@@ -1,5 +1,6 @@
 import { enInstant, enText } from '../../../../../../testing/en-pack';
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import type { SeededTodayResponse } from '@singularity/pmd-contracts';
 import { seededRunForKey } from '../../../lib/seeded-entry';
 import { SEEDED_DAILY_ID, SEEDED_REFUSAL_KEYS, SEEDED_WEEKLY_ID } from '../../../lib/seeded-run';
 import { specialRows } from '../dungeon-select-dialog/gate-rows';
@@ -17,9 +18,16 @@ import { seededOmenLines } from '../../../lib/seeded-omen';
 const t = (key: string, params?: Record<string, string | number>) => enInstant(key, params);
 // Thursday 2026-11-05 10:30 EST.
 const clock = { now: new Date('2026-11-05T15:30:00Z'), lang: 'en', timeZone: 'America/New_York' };
-// The build plays the keys' own generator, whatever today's pins say (#7345).
 const generatorVersion = seededRunForKey('daily', '2026-11-05')!.generatorVersion;
 const input = { t, record: {}, dayKey: '2026-11-05', weekKey: '2026-W45', clock, generatorVersion };
+
+/** Both runs as api-time releases them on `version`. */
+function released(version: number, restartedAt?: string): SeededTodayResponse {
+    const of = (mode: 'daily' | 'weekly', key: string) => ({
+        mode, key, generatorVersion: version, seed: 77, releasedAt: '2026-11-05T07:00:00.000Z', ...(restartedAt ? { restartedAt } : {}),
+    });
+    return { daily: of('daily', '2026-11-05'), weekly: of('weekly', '2026-W45'), nextDayAt: '2026-11-06T07:00:00.000Z' };
+}
 
 describe('seeded-gate (doc 87 §4.4, SR-3)', () => {
     it('lists the Daily Descent and the Weekly Trial after the Pit and the raid, each saying where it stands', () => {
@@ -112,31 +120,31 @@ describe('seeded-gate (doc 87 §4.4, SR-3)', () => {
     });
 
     it('says why a build on another generator cannot play the run, on the row and in the panel (#7345)', () => {
-        expect(seededRunForKey('weekly', '2026-W45')!.generatorVersion).toBe(generatorVersion);
-        // A pin table of the spec's own: the next generator from Wednesday 2026-11-11.
-        const pins = [
-            { fromDay: '2026-11-01', version: generatorVersion },
-            { fromDay: '2026-11-11', version: generatorVersion + 1 },
-        ];
-        const newer = { ...input, generatorVersion: generatorVersion + 1, pins };
+        const newer = { ...input, released: released(generatorVersion), generatorVersion: generatorVersion + 1 };
         const rows = seededGateEntries(newer);
-        expect(rows.daily.status).toBe(enInstant('set_out.seeded.status.newer_daily', { date: '2026-11-11' }));
-        expect(rows.weekly.status).toBe(enInstant('set_out.seeded.status.newer_weekly', { date: '2026-11-16' }));
+        expect([rows.daily.status, rows.weekly.status]).toEqual([enText('set_out.seeded.status.newer'), enText('set_out.seeded.status.newer')]);
         const panel = seededEventPanel(newer, 'daily');
         expect(panel.status).toBe(rows.daily.status);
         // The press's own line, gen numbers and all, and never "reload".
-        expect(panel.notes).toEqual([
-            enInstant(SEEDED_REFUSAL_KEYS.dailyGeneratorNewer, { build: generatorVersion + 1, run: generatorVersion, date: '2026-11-11' }),
-        ]);
+        expect(panel.notes).toEqual([enInstant(SEEDED_REFUSAL_KEYS.generatorNewer, { build: generatorVersion + 1, run: generatorVersion })]);
         expect(panel.notes.join(' ')).not.toMatch(/reload/i);
         // An older build: reload for the update.
-        const older = seededEventPanel({ ...input, generatorVersion: generatorVersion - 1, pins }, 'weekly');
+        const older = seededEventPanel({ ...newer, generatorVersion: generatorVersion - 1 }, 'weekly');
         expect(older.status).toBe(enText('set_out.seeded.status.older'));
         expect(older.notes).toContain(
             enInstant(SEEDED_REFUSAL_KEYS.weeklyGenerator, { build: generatorVersion - 1, run: generatorVersion }),
         );
         // The same build: open, and no such note.
         expect(seededEventPanel(input, 'daily').notes).toEqual([]);
+    });
+
+    it('says the day and the week started again on new floors, first in each panel, and names their new seed (doc 87 §12)', () => {
+        const restarted = { ...input, released: released(generatorVersion, '2026-11-05T14:00:00.000Z') };
+        expect(seededEventPanel(restarted, 'daily').notes).toEqual([enText('set_out.seeded.panel.restarted_daily')]);
+        const weekly = seededEventPanel(restarted, 'weekly');
+        expect(weekly.notes[0]).toBe(enText('set_out.seeded.panel.restarted_weekly'));
+        expect(weekly.status).toBe(enText('set_out.seeded.status.restarted_weekly'));
+        expect(weekly.paragraphs[0]).toContain('number 77');
     });
 });
 
@@ -182,7 +190,7 @@ describe('the week\'s one rewarded attempt at the gate (doc 87 §10.3)', () => {
     });
 
     it('never says ready of a week this build cannot play: Enter asks nothing there, and the row says why instead', () => {
-        const unplayable = { ...input, reward: { kind: 'unspent', weekKey } as const, generatorVersion: generatorVersion + 1 };
+        const unplayable = { ...input, reward: { kind: 'unspent', weekKey } as const, released: released(generatorVersion), generatorVersion: generatorVersion + 1 };
         expect(seededGateEntries(unplayable).weekly.reward).toBeUndefined();
         const { notes } = seededEventPanel(unplayable, 'weekly');
         expect(notes).not.toContain(enText('set_out.seeded.reward.panel.unspent'));
@@ -199,9 +207,22 @@ describe('the week\'s one rewarded attempt at the gate (doc 87 §10.3)', () => {
         for (const stand of [PAID, { kind: 'guest' }, { kind: 'off' }, undefined] as const) expect(ask(stand)).toBe('none');
         // An attempt in play comes back as what it is; a build on other floors is told so by the launch.
         expect(ask({ kind: 'unspent', weekKey }, playing(false))).toBe('none');
-        expect(weeklyAttemptAsk({ ...input, reward: { kind: 'unspent', weekKey }, generatorVersion: generatorVersion + 1 })).toBe('none');
+        expect(weeklyAttemptAsk({ ...input, reward: { kind: 'unspent', weekKey }, released: released(generatorVersion), generatorVersion: generatorVersion + 1 })).toBe('none');
         // Last week's answer, the gate still open as the week turned over, is read again.
         expect(ask({ kind: 'unspent', weekKey: '2026-W44' })).toBe('read');
         expect(rowOf({ kind: 'unspent', weekKey: '2026-W44' }).reward).toBeUndefined();
+    });
+
+    it('a week that paid and started again offers one attempt for the board, and says it pays nothing (doc 87 §12)', () => {
+        const AGAIN: SeededRewardStand = { kind: 'again', weekKey, paid: { seal: 2, vaultPoke: 800 } };
+        expect(rowOf(AGAIN).reward).toBe('Ranked attempt ready');
+        expect(notesOf(AGAIN)).toContain(enInstant('set_out.seeded.reward.panel.again', { poke: '800' }));
+        const ask = (record = {}) => weeklyAttemptAsk({ ...input, record, reward: AGAIN });
+        expect(ask()).toBe('rank');
+        const ranked = { weekly: { attempt: { ...attempt, recording: { attemptKey: 'k' }, rewarded: true as const, paidBefore: true as const } } };
+        expect(ask(ranked)).toBe('none');
+        expect(rowOf(AGAIN, ranked).reward).toBe('Ranked attempt in play');
+        expect(notesOf(AGAIN, ranked)).toContain(enText('set_out.seeded.reward.panel.ranked_in_play'));
+        expect(weeklyAttemptAsk({ ...input, weekKey: '2026-W46', reward: AGAIN })).toBe('read');
     });
 });

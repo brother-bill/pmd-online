@@ -13,6 +13,7 @@ const paid = (reward?: SeededGrant): SeededResult => ({
     rewarded: true,
     recording: { attemptKey: 'k', state: 'recorded', timeMs: 1, ...(reward ? { reward } : {}) },
 });
+const cleared = (reward: SeededGrant): SeededResult => ({ ...paid(reward), floor: 99, end: 'cleared' });
 const texts = (result: SeededResult) => seededRewardView(t, 'weekly', result)!.lines.map(line => line.text);
 
 describe('seals in words', () => {
@@ -72,7 +73,7 @@ describe('what the result screen says of the reward', () => {
         const view = seededRewardView(
             t,
             'weekly',
-            paid({ seal: 5, vaultPoke: 4000, items: [{ itemId: 'reviver_seed', qty: 2 }, { itemId: 'joy_seed', qty: 1 }], badges: ['trial-master', 'a-later-badge'] }),
+            cleared({ seal: 5, vaultPoke: 4000, items: [{ itemId: 'reviver_seed', qty: 2 }, { itemId: 'joy_seed', qty: 1 }], badges: ['trial-master', 'a-later-badge'] }),
         )!;
         expect(view.kind).toBe('paid');
         expect(view.lines.map(line => line.text)).toEqual([
@@ -84,6 +85,18 @@ describe('what the result screen says of the reward', () => {
         ]);
         expect(new Set(view.lines.map(line => line.key)).size).toBe(view.lines.length);
         for (const line of view.lines) expect(LIB_ICON_NAMES).toContain(line.icon);
+    });
+
+    it('says when the seal paid was reached before the trial started again (doc 87 §12)', () => {
+        const short = { ...paid({ seal: 2, vaultPoke: 800, items: [], badges: [] }), floor: 12 };
+        expect(texts(short)).toEqual(['Seal II', enText('dungeon.seeded.reward.earlier'), '800 Poké, in your vault wallet at the Trade Post']);
+        expect(texts({ ...short, floor: 25 })).toEqual(['Seal II', '800 Poké, in your vault wallet at the Trade Post']);
+    });
+
+    it('says an attempt after a paid week counts for the board only, whatever its depth', () => {
+        const view = seededRewardView(t, 'weekly', { ...paid(), paidBefore: true })!;
+        expect(view.kind).toBe('ranked');
+        expect(view.lines.map(line => line.text)).toEqual([enText('dungeon.seeded.reward.ranked')]);
     });
 
     it('says an attempt that ended before B10F reached no seal, and a seal whose credit was withheld', () => {

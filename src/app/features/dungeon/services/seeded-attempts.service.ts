@@ -24,6 +24,7 @@ import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
 import type { SeededEnd, SeededGrant, SeededResult, SeededResultRecording } from '../../../shared/lib/records/seeded-records';
 import { seededPendingEnds } from '../../../shared/lib/records/seeded-records';
 import { mintId } from '../../../shared/lib/util/mint-id';
+import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
 import { dropSeededLog, keptSeededLog } from '../lib/seeded-input-log/seeded-log-store';
 import { dropRewardOpen, keepRewardOpen, keptRewardOpen } from '../lib/seeded-reward-open';
 import type * as SeededFetch from './seeded-attempt-fetch';
@@ -73,6 +74,8 @@ export type SeededSource =
  *   never got to start (`seeded-reward-open.ts`): asking again gets it back.
  * - `spent`: opened, on this device or another. `seal` and `vaultPoke` say
  *   what it paid once it is settled; null while it is in play.
+ * - `again`: the week has paid (`paid`) and then started again on new floors
+ *   (doc 87 §12). The gate offers a fresh attempt that ranks and pays nothing.
  */
 export type SeededRewardStand =
     | { readonly kind: 'guest' }
@@ -84,7 +87,8 @@ export type SeededRewardStand =
           readonly kind: 'spent';
           readonly weekKey: string;
           readonly paid: { readonly seal: SeededSeal; readonly vaultPoke: number } | null;
-      };
+      }
+    | { readonly kind: 'again'; readonly weekKey: string; readonly paid: { readonly seal: SeededSeal; readonly vaultPoke: number } };
 
 /** A friends board read: the board, or why there is none to show. */
 export type SeededBoardAnswer =
@@ -182,13 +186,21 @@ export class SeededAttemptsService {
      * Read today's released seeds now, while the player is still choosing
      * (the Set Out gate's opening), so a guest's start finds them there and
      * the gate's panel can name the seed the run will play. An answer is
-     * kept until the game day it belongs to ends (`nextDayAt`).
+     * kept until the game day it belongs to ends (`nextDayAt`), and only
+     * while this build plays it: a day or week may move to this build's
+     * floors, or off them, in between (doc 87 §12), so one it cannot play is
+     * asked for again.
      */
     prepareToday(now: Date = new Date()): void {
         void this.released(now);
     }
 
-    /** `mode`'s released seed, asked for if today's answer is not in yet. Null with no answer. */
+    /** Both runs as they are released now, asked for if no answer this build plays is in yet. Null with no answer. */
+    releasedNow(now: Date = new Date()): Promise<SeededTodayResponse | null> {
+        return this.released(now);
+    }
+
+    /** `mode`'s released seed, as `releasedNow` reads it. */
     async release(mode: SeededAttemptMode, now: Date = new Date()): Promise<SeededRelease | null> {
         const today = await this.released(now);
         return today ? today[mode] : null;
@@ -218,7 +230,9 @@ export class SeededAttemptsService {
         const startedAt = Date.now();
         const reply = await fetch.openSeededAttempt(this.http, this.auth, mode, mintId('seeded-'), BALANCE.seededOpenTimeoutMs, save);
         if (reply.kind === 'opened') return { kind: 'recorded', ticket: reply.ticket };
-        if (reply.kind === 'refused') return { kind: 'refused', code: reply.code };
+        if (reply.kind === 'refused') return this.refusedOpen(reply.code);
+        // Only a kept key can be stale, and this one is new.
+        if (reply.kind === 'stale-key') return { kind: 'public' };
         if (reply.timedOut) this.health.record('timeout', Date.now() - startedAt);
         return { kind: 'public' };
     }
@@ -230,8 +244,14 @@ export class SeededAttemptsService {
      * no answer, and should not wait out another.
      */
     unrecordedSource(mode: SeededAttemptMode, now: Date = new Date()): SeededSource {
-        const today = this._today();
-        return today && Date.parse(today.nextDayAt) > now.getTime() ? { kind: 'released', release: today[mode] } : { kind: 'public' };
+        const release = this.knownToday(now)?.[mode];
+        return release?.generatorVersion === GENERATOR_VERSION ? { kind: 'released', release } : { kind: 'public' };
+    }
+
+    /** The server's no to an open. On other floors than the last answer's, that answer is out of date: the next ask reads anew. */
+    private refusedOpen(code: SeededFetch.SeededOpenRefusal): SeededSource {
+        if (code === 'seeded.generator-mismatch') this._today.set(null);
+        return { kind: 'refused', code };
     }
 
     /** Open `week`'s one rewarded attempt, or ask again for the one a lost answer opened. */
@@ -242,14 +262,18 @@ export class SeededAttemptsService {
         if (!this.online || !this.auth.isSignedIn() || user === undefined) return { kind: 'no-answer' };
         const fetch = await this.fetch();
         if (!fetch) return { kind: 'no-answer' };
-        const key = this.keptRewardKey(user, week) ?? mintId();
-        this.rewardOpen = { user, week, key };
-        keepRewardOpen(user, week, key);
+        const ask = (key: string): Promise<SeededFetch.SeededOpenReply> => {
+            this.rewardOpen = { user, week, key };
+            keepRewardOpen(user, week, key);
+            return fetch.openSeededAttempt(this.http, this.auth, 'weekly', key, BALANCE.seededOpenTimeoutMs, null, true);
+        };
         const startedAt = Date.now();
-        const reply = await fetch.openSeededAttempt(this.http, this.auth, 'weekly', key, BALANCE.seededOpenTimeoutMs, null, true);
+        let reply = await ask(this.keptRewardKey(user, week) ?? mintId());
+        // Kept from before an update, which cannot bring that attempt back: ask for this build's own.
+        if (reply.kind === 'stale-key') reply = await ask(mintId());
         if (reply.kind === 'refused') {
             this.dropRewardKey();
-            return { kind: 'refused', code: reply.code };
+            return this.refusedOpen(reply.code);
         }
         if (reply.kind === 'opened') {
             if (reply.ticket.rewarded === true) return { kind: 'recorded', ticket: reply.ticket };
@@ -259,7 +283,7 @@ export class SeededAttemptsService {
             this.dropRewardKey();
             return { kind: 'no-answer' };
         }
-        if (reply.timedOut) this.health.record('timeout', Date.now() - startedAt);
+        if (reply.kind === 'unanswered' && reply.timedOut) this.health.record('timeout', Date.now() - startedAt);
         return { kind: 'no-answer' };
     }
 
@@ -315,11 +339,14 @@ export class SeededAttemptsService {
     }
 
     private standOf(answer: SeededWeeklyRewardResponse): SeededRewardStand {
-        const { weekKey, state, reward } = answer;
+        const { weekKey, state, reward, again } = answer;
         if (state === 'unspent') return { kind: 'unspent', weekKey };
         const user = this.auth.user()?.id;
-        if (state === 'in-play' && user !== undefined && this.keptRewardKey(user, weekKey) !== null) return { kind: 'unspent', weekKey };
-        return { kind: 'spent', weekKey, paid: reward ? { seal: reward.seal as SeededSeal, vaultPoke: reward.vaultPoke } : null };
+        // Opened here and never started: asking again gets it back.
+        const kept = user !== undefined && this.keptRewardKey(user, weekKey) !== null;
+        if (state === 'in-play' && kept) return { kind: 'unspent', weekKey };
+        const paid = reward ? { seal: reward.seal as SeededSeal, vaultPoke: reward.vaultPoke } : null;
+        return paid && (again || kept) ? { kind: 'again', weekKey, paid } : { kind: 'spent', weekKey, paid };
     }
 
     /**
@@ -503,9 +530,15 @@ export class SeededAttemptsService {
         }
     }
 
-    private released(now: Date): Promise<SeededTodayResponse | null> {
+    /** The last answer, while its game day lasts. */
+    private knownToday(now: Date): SeededTodayResponse | null {
         const known = this._today();
-        if (known && Date.parse(known.nextDayAt) > now.getTime()) return Promise.resolve(known);
+        return known && Date.parse(known.nextDayAt) > now.getTime() ? known : null;
+    }
+
+    private released(now: Date): Promise<SeededTodayResponse | null> {
+        const known = this.knownToday(now);
+        if (known && [known.daily, known.weekly].every(release => release.generatorVersion === GENERATOR_VERSION)) return Promise.resolve(known);
         if (!this.online) return Promise.resolve(null);
         this.todayAsk ??= this.askToday().finally(() => (this.todayAsk = null));
         return this.todayAsk;

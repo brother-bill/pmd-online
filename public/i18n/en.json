@@ -728,9 +728,9 @@
                 "weekly_best": "Best this week: B{{floor}}F · {{time}}",
                 "weekly_none": "No attempt finished this week",
                 "older": "This build is out of date for this run. Reload for the update",
-                "newer_daily": "Today's run uses the previous floors. This build plays from {{date}}",
-                "newer_weekly": "This week's run uses the previous floors. This build plays from the week of {{date}}",
-                "newer_undated": "This run uses the previous floors. This build's floors have no date yet"
+                "newer": "New floors open soon. Try again in a few minutes",
+                "restarted_daily": "Started again on new floors. Today's attempt is open",
+                "restarted_weekly": "Started again on new floors. No attempt finished yet"
             },
             "panel": {
                 "heading_daily": "About the Daily Descent",
@@ -746,7 +746,9 @@
                 "what_weekly": "{{floors}} floors in the Pit's shape, played with the week's preset team and bag. Try as often as you like: your best run is kept.",
                 "share": "At the end, Copy result gives you a line to share.",
                 "recorded": "Signed in and online, the server records your attempt and ranks it on your friends board: deepest floor first, then the time the server measured. An attempt started offline is never recorded.",
-                "recorded_weekly": "Signed in and online, the server records your attempts. The friends board ranks each player's rewarded attempt of the week only: deepest floor first, then the time the server measured. An attempt started offline is never recorded."
+                "recorded_weekly": "Signed in and online, the server records your attempts. The friends board ranks each player's rewarded attempt of the week only: deepest floor first, then the time the server measured. An attempt started offline is never recorded.",
+                "restarted_daily": "Today's Daily Descent started again on new floors, for everyone. An attempt that was in play ended at no cost, and everyone has a fresh one.",
+                "restarted_weekly": "This week's trial started again on new floors, for everyone. An attempt that was in play ended at no cost, everyone has a fresh one, and rewards already paid stay yours."
             },
             "reward": {
                 "status": {
@@ -754,7 +756,9 @@
                     "in_play": "Rewarded attempt in play",
                     "spent": "Practice only: {{seal}}",
                     "spent_open": "Practice only",
-                    "guest": "Sign in to earn this week's seals"
+                    "guest": "Sign in to earn this week's seals",
+                    "again": "Ranked attempt ready",
+                    "ranked_in_play": "Ranked attempt in play"
                 },
                 "panel": {
                     "unspent": "This week's one rewarded attempt is still yours. Enter asks which this is: the rewarded attempt, or practice.",
@@ -765,7 +769,9 @@
                     "guest": "Sign in to earn this week's seals. Until then every attempt is practice.",
                     "asking": "Checking whether this week's rewarded attempt is still yours…",
                     "unanswered": "The server didn't say whether this week's rewarded attempt is still yours. Enter offers to ask again.",
-                    "table": "The rewarded attempt's seals: I at B{{first}}F, II at B{{second}}F, III at B{{third}}F, IV at B{{fourth}}F, and V for taking the last floor's stairs. All five pay {{poke}} Poké and {{items}} Trial Chest items at the Trade Post, and badges for your player card."
+                    "table": "The rewarded attempt's seals: I at B{{first}}F, II at B{{second}}F, III at B{{third}}F, IV at B{{fourth}}F, and V for taking the last floor's stairs. All five pay {{poke}} Poké and {{items}} Trial Chest items at the Trade Post, and badges for your player card.",
+                    "again": "This week's reward is already paid: {{poke}} Poké. The trial started again on new floors since, so you have one more attempt for the board. It pays nothing.",
+                    "ranked_in_play": "The attempt in play is your one attempt on this week's new board. This week's reward is already paid, so it pays nothing."
                 },
                 "ask": {
                     "title": "Rewarded attempt or practice?",
@@ -774,13 +780,18 @@
                     "practice": "Practice",
                     "retry": "Try again",
                     "unreachable_title": "The server can't be reached",
-                    "unreachable_body": "So it can't say whether this week's rewarded attempt is still yours. Try again, or practice: practice pays nothing, and doesn't use the rewarded attempt up."
+                    "unreachable_body": "So it can't say whether this week's rewarded attempt is still yours. Try again, or practice: practice pays nothing, and doesn't use the rewarded attempt up.",
+                    "ranked_title": "Ranked attempt or practice?",
+                    "ranked_body": "You have one ranked attempt on this week's new board. This week's reward is already paid, so it pays nothing. Practice is the same floors, as often as you like, and is on no board.",
+                    "ranked": "Ranked attempt"
                 },
                 "confirm": {
                     "title": "Start the rewarded attempt?",
                     "body": "This is your one rewarded attempt this week. It counts however it ends.",
                     "go": "Start it",
-                    "back": "Not yet"
+                    "back": "Not yet",
+                    "ranked_title": "Start the ranked attempt?",
+                    "ranked_body": "This is your one attempt on this week's new board. It counts however it ends, and pays nothing."
                 }
             }
         },
@@ -22582,16 +22593,15 @@
                 "daily-generator": "This build plays a different version of today's Daily Descent (gen {{build}}; today's run is gen {{run}}), so its floors would come out different. Reload for the update.",
                 "weekly-generator": "This build plays a different version of this week's Weekly Trial (gen {{build}}; this week's run is gen {{run}}), so its floors would come out different. Reload for the update.",
                 "unknown-dungeon": "This build doesn't know one of the run's dungeons ({{dungeon}}), so it can't lay its floors. Reload for the update.",
-                "daily-generator-newer": "Today's Daily Descent is still played on the previous floors (gen {{run}}), and this build lays newer ones (gen {{build}}), so it can't play today's run. Its floors start with the Daily Descent of {{date}}.",
-                "weekly-generator-newer": "This week's Weekly Trial is still played on the previous floors (gen {{run}}), and this build lays newer ones (gen {{build}}), so it can't play this week's run. Its floors start with the Weekly Trial of the week of {{date}}.",
-                "newer-undated": "This run is still played on the previous floors (gen {{run}}), and this build lays newer ones (gen {{build}}), so it can't play it. No run on this build's floors has a date yet."
+                "generator-newer": "The server is still on the floors from before this update (gen {{run}}; this build is gen {{build}}). It moves to the new floors soon, and this run starts again on them. Try again in a few minutes."
             },
             "give-up": {
                 "title": "Give up this attempt?",
                 "body": "A seeded run can't be saved for later. Leaving ends the attempt here, and nothing from it comes home.",
                 "body_rewarded": "A seeded run can't be saved for later. Leaving ends this week's rewarded attempt here. The seals it has banked are kept.",
                 "yes": "Give up",
-                "no": "Keep going"
+                "no": "Keep going",
+                "body_ranked": "A seeded run can't be saved for later. Leaving ends your one ranked attempt here, and its result goes on the board."
             },
             "end": {
                 "cleared": "Reached the last floor",
@@ -22616,7 +22626,9 @@
                 "would_poke": "{{poke}} Poké at the Trade Post",
                 "would_items": "Items from the Trial Chest: {{count}}",
                 "would_badge": "Badge, the first time: {{badge}}",
-                "waiting": "The server pays by the deepest floor it recorded. Open Set Out Exploring while you're online to see what this attempt earned."
+                "waiting": "The server pays by the deepest floor it recorded. Open Set Out Exploring while you're online to see what this attempt earned.",
+                "ranked": "This week had already paid you before the trial started again on new floors. This attempt counts for the board only.",
+                "earlier": "Paid for the seal you reached before the trial started again on new floors."
             },
             "result": {
                 "share_label": "Result to share",
@@ -22659,7 +22671,9 @@
                 "pending": "Not recorded yet: the server didn't answer. The result is sent again the next time you open the gate or the friends board.",
                 "refused": "The server didn't record this attempt, so it is on no board.",
                 "recorded": "Recorded: B{{floor}}F in {{time}} by the server's clock. Your friends see it on the friends board.",
-                "recorded_practice": "Recorded: B{{floor}}F in {{time}} by the server's clock. A practice attempt is on no board."
+                "recorded_practice": "Recorded: B{{floor}}F in {{time}} by the server's clock. A practice attempt is on no board.",
+                "restarted": "The run started again on new floors while you played, so this attempt is on no board. It cost you nothing: reload for the update, and a fresh attempt is waiting.",
+                "restarted_rewarded": "The trial started again on new floors while you played, so this attempt is on no board. It cost you nothing: reload for the update, and a fresh rewarded attempt is waiting. The floors the server recorded still count for this week's reward."
             },
             "team": {
                 "held": "Your team passed the server's check, so this result can go on the public board.",
@@ -22738,7 +22752,8 @@
                         "offline": "Could not reach the server. Check your connection and try again.",
                         "unavailable": "Could not send the report just now. Please try again."
                     }
-                }
+                },
+                "restarted": "This board started again when the run moved to new floors. Earlier results are kept, but they aren't ranked here."
             },
             "modifier": {
                 "name": {

@@ -92,6 +92,8 @@ const RESULT = SeededAttemptResultSchema.extend({ team: TEAM });
 export type SeededOpenReply =
     | { readonly kind: 'opened'; readonly ticket: SeededAttemptTicket }
     | { readonly kind: 'refused'; readonly code: SeededOpenRefusal }
+    /** The key was used for another request: the kept one opened an attempt under another generator, before an update. */
+    | { readonly kind: 'stale-key' }
     | SeededUnanswered;
 
 /** The open's keyed refusals: the day's attempt is spent, the week's reward is, or this build is on other floors. */
@@ -123,8 +125,9 @@ function isOpenRefusal(code: SeededAttemptErrorCode | null): code is SeededOpenR
  * only). Its `idempotencyKey` is the one kept for the week
  * (`seeded-reward-open.ts`), so asking again after a lost answer gets the
  * same attempt back. A 422 says the key opened an attempt this build cannot
- * ask for again (an update changed the generator in between): the week's
- * reward went with that attempt, so it reads as spent.
+ * ask for again (an update changed the generator in between): `stale-key`,
+ * and a new key asks the server where the week stands now, since it may have
+ * started again on this build's floors (doc 87 §12).
  */
 export async function openSeededAttempt(
     http: HttpClient,
@@ -147,7 +150,7 @@ export async function openSeededAttempt(
     }
     const code = answer.status === 409 ? seededRefusalCode(answer.body) : null;
     if (isOpenRefusal(code)) return { kind: 'refused', code };
-    if (rewarded && answer.status === 422) return { kind: 'refused', code: SEEDED_ATTEMPT_ERRORS.rewardSpent };
+    if (rewarded && answer.status === 422) return { kind: 'stale-key' };
     return unanswered(answer);
 }
 

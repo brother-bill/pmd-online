@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SEEDED_GENERATOR_PINS, gameWeekKey } from '@singularity/pmd-contracts';
 
 import { HubWorldScene } from './hub-world.scene';
 import { RELEASED_EXPEDITION_ROW, RELEASED_PIT_ROW } from '../../../../../testing/parked-rows.fixture';
@@ -9,7 +8,6 @@ import type { PmdRunState } from '../../../../core/services/database/database.se
 import { getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { PIT_ID } from '../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../shared/config/raid-config';
-import { GENERATOR_VERSION } from '../../../dungeon/lib/dungeon-generator/generator-version';
 import type { ConfirmData } from '../../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import type { ResolvedRaidWeek } from '../../../dungeon/services/raid-schedule.service';
@@ -26,8 +24,8 @@ import { SKYREACH_BELL_ID, RASCAL_CHASE_ID } from '../../../story/config/story-r
 
 const TARGET = getDungeonById('tiny-woods')!;
 /** A day and a week this build plays the seeded runs of. */
-const DAY = SEEDED_GENERATOR_PINS.find(pin => pin.version === GENERATOR_VERSION)!.fromDay;
-const WEEK_KEY = gameWeekKey(new Date(Date.parse(`${DAY}T17:00:00Z`) + 7 * 24 * 60 * 60 * 1000));
+const DAY = '2026-12-30';
+const WEEK_KEY = '2026-W53';
 const RAID_WEEK: ResolvedRaidWeek = { weekKey: WEEK_KEY, raid: { boss: 'Kyogre', dexNo: 382, sourceDungeonId: 'mt-thunder' }, source: 'server' };
 const RESCUE_SEED = { publicSeed: 77, layoutSeed: 77, layoutSource: 'offline' as const };
 
@@ -52,8 +50,8 @@ function square(rows: PmdRunState[], opts: { party?: Party; answer?: boolean; re
         storyClock: { gameDay: () => DAY, gameWeek: () => WEEK_KEY },
         raidSchedule: { resolve: async () => RAID_WEEK },
         layoutSeeds: { takeFresh: async () => ({ publicSeed: 5, layoutSeed: 5, layoutSource: 'offline' }) },
-        seededAttempts: { sendPendingEnds: async () => undefined, source: async () => ({ kind: 'public' }) },
-        townRecords: { seeded: async () => ({}), beginSeededAttempt: async () => true },
+        seededAttempts: { sendPendingEnds: async () => undefined, releasedNow: async () => null, source: async () => ({ kind: 'public' }) },
+        townRecords: { seededNow: async () => ({}), beginSeededAttempt: async () => true },
         guildRegistry: { requestRunNumber: async () => null },
         gatheringLine: { during: (work: Promise<unknown>) => work },
         crashReports: { reportRejection: () => (error: unknown) => { throw error; } },

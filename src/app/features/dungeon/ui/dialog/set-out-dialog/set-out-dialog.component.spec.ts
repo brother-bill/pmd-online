@@ -24,6 +24,8 @@ import { InputDeviceService } from '../../../../../core/services/input/input-dev
 import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY, dungeonLevel, dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../../../shared/config/pit-config';
+import type { SeededTodayResponse } from '@singularity/pmd-contracts';
+import { SeededReleaseStore } from '../../../services/seeded-release.store';
 import { DAILY_POOLS_FROM_DAY, dailyJobsFor, generateDailyBoard } from '@singularity/pmd-contracts';
 import { raidDungeonDef } from '../../../../../shared/config/raid-config';
 import { haulPool } from '../../../../../shared/lib/material-haul/material-haul';
@@ -595,7 +597,14 @@ describe('SetOutDialogComponent', () => {
         it('a build on a newer generator than the day\'s says why on the row and the panel, never open (#7345)', async () => {
             onServerDay('2026-11-05T15:30:00Z', '2026-11-05', '2026-W45');
             seededGenerator = SPEC_DAY_GENERATOR + 1;
-            const why = seededGeneratorStatus(enInstant, 'daily', '2026-11-05', seededGenerator);
+            const release = { generatorVersion: SPEC_DAY_GENERATOR, seed: 1, releasedAt: '2026-11-05T07:00:00.000Z' };
+            const released: SeededTodayResponse = {
+                daily: { ...release, mode: 'daily', key: '2026-11-05' },
+                weekly: { ...release, mode: 'weekly', key: '2026-W45' },
+                nextDayAt: '2026-11-06T07:00:00.000Z',
+            };
+            TestBed.inject(SeededReleaseStore).today.set(released);
+            const why = seededGeneratorStatus(enInstant, 'daily', '2026-11-05', released, seededGenerator);
             expect(why).not.toBeNull();
             await open();
             tab('set_out.tab.events.name').click();
@@ -653,6 +662,16 @@ describe('SetOutDialogComponent', () => {
                 expect(closed).not.toHaveBeenCalled();
                 await press(enterButton());
                 await press(choice('rewarded'));
+                await press(confirmButton('set_out.seeded.reward.confirm.go'));
+                expect(closed).toHaveBeenCalledWith(expect.objectContaining({ id: SEEDED_WEEKLY_REWARDED_ID }));
+            });
+
+            it('in a week that paid and started again, asks about a ranked attempt that pays nothing (§12)', async () => {
+                const closed = await enterWeekly({ kind: 'again', weekKey: WEEK, paid: { seal: 2, vaultPoke: 800 } });
+                expect(document.querySelector('app-seeded-choice-dialog')!.textContent).toContain(enText('set_out.seeded.reward.ask.ranked_body'));
+                expect(choice('rewarded')!.textContent!.trim()).toBe(enText('set_out.seeded.reward.ask.ranked'));
+                await press(choice('rewarded'));
+                expect(document.querySelector('app-confirm-dialog')!.textContent).toContain(enText('set_out.seeded.reward.confirm.ranked_body'));
                 await press(confirmButton('set_out.seeded.reward.confirm.go'));
                 expect(closed).toHaveBeenCalledWith(expect.objectContaining({ id: SEEDED_WEEKLY_REWARDED_ID }));
             });

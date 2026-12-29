@@ -1,6 +1,8 @@
+import { SEEDED_ATTEMPT_ERRORS, type SeededTodayResponse } from '@singularity/pmd-contracts';
 import { enInstant, enText } from '../../../../testing/en-pack';
 import type { SeededAttempt, SeededResult } from '../../../shared/lib/records/seeded-records';
 import {
+    SEEDED_RESTARTED_CODE,
     formatSeededTime,
     seededEndOf,
     seededGeneratorStatus,
@@ -124,26 +126,23 @@ describe('seeded-entry (doc 87 §4.4, SR-3)', () => {
         );
     });
 
+    /** Both runs of 2026-12-11 as api-time releases them on `generatorVersion`. */
+    const released = (generatorVersion: number, restartedAt?: string): SeededTodayResponse => {
+        const of = (mode: 'daily' | 'weekly', key: string) => ({
+            mode, key, generatorVersion, seed: 9, releasedAt: '2026-12-11T07:00:00.000Z', ...(restartedAt ? { restartedAt } : {}),
+        });
+        return { daily: of('daily', '2026-12-11'), weekly: of('weekly', '2026-W50'), nextDayAt: '2026-12-12T07:00:00.000Z' };
+    };
+
     it('says why a build on another generator cannot play the run, in place of open or no attempt (#7345)', () => {
-        const run = seededRunForKey('daily', '2026-12-11')!.generatorVersion;
-        // A pin table of the spec's own: the next generator from Wednesday 2027-01-06.
-        const pins = [
-            { fromDay: '2026-12-01', version: run },
-            { fromDay: '2027-01-06', version: run + 1 },
-        ];
-        const base = { t, dayKey: '2026-12-11', weekKey: '2026-W50', record: {}, pins };
-        // Newer: the date its floors start, and no reload.
-        expect(seededStatusLine({ ...base, generatorVersion: run + 1 }, 'daily')).toBe(
-            enInstant('set_out.seeded.status.newer_daily', { date: '2027-01-06' }),
-        );
-        expect(seededStatusLine({ ...base, generatorVersion: run + 1 }, 'weekly')).toBe(
-            enInstant('set_out.seeded.status.newer_weekly', { date: '2027-01-11' }),
-        );
-        expect(seededStatusLine({ ...base, generatorVersion: run + 1 }, 'daily')).not.toMatch(/reload/i);
-        expect(seededStatusLine({ ...base, generatorVersion: run + 9 }, 'daily')).toBe(enText('set_out.seeded.status.newer_undated'));
-        // Older: reload for the update.
-        expect(seededStatusLine({ ...base, generatorVersion: run - 1 }, 'daily')).toBe(enText('set_out.seeded.status.older'));
-        expect(seededStatusLine({ ...base, generatorVersion: run - 1 }, 'weekly')).toBe(enText('set_out.seeded.status.older'));
+        const run = 30;
+        const base = { t, dayKey: '2026-12-11', weekKey: '2026-W50', record: {}, released: released(run) };
+        for (const mode of ['daily', 'weekly'] as const) {
+            // Newer: its floors open soon, and no reload. Older: reload for the update.
+            expect(seededStatusLine({ ...base, generatorVersion: run + 1 }, mode)).toBe(enText('set_out.seeded.status.newer'));
+            expect(seededStatusLine({ ...base, generatorVersion: run - 1 }, mode)).toBe(enText('set_out.seeded.status.older'));
+        }
+        expect(enText('set_out.seeded.status.newer')).not.toMatch(/reload/i);
         // An attempt in play, a spent day and a week's best keep their own words.
         expect(seededStatusLine({ ...base, generatorVersion: run + 1, record: { daily: { result: RESULT } } }, 'daily')).toBe(
             enInstant('set_out.seeded.status.played', { floor: 47, time: '38:12' }),
@@ -151,9 +150,21 @@ describe('seeded-entry (doc 87 §4.4, SR-3)', () => {
         expect(
             seededStatusLine({ ...base, generatorVersion: run + 1, record: { weekly: { best: { ...RESULT, key: '2026-W50' } } } }, 'weekly'),
         ).toBe(enInstant('set_out.seeded.status.weekly_best', { floor: 47, time: '38:12' }));
-        // The same build, or a key no run has: nothing to say.
-        expect(seededGeneratorStatus(t, 'daily', '2026-12-11', run, pins)).toBeNull();
-        expect(seededGeneratorStatus(t, 'daily', 'not-a-day', run + 1, pins)).toBeNull();
+        // The same build, no release read, another day's release, or a key no run has: nothing to say.
+        expect(seededGeneratorStatus(t, 'daily', '2026-12-11', released(run), run)).toBeNull();
+        expect(seededGeneratorStatus(t, 'daily', '2026-12-11', null, run)).toBeNull();
+        expect(seededGeneratorStatus(t, 'daily', '2026-12-12', released(run), run + 1)).toBeNull();
+        expect(seededGeneratorStatus(t, 'daily', 'not-a-day', released(run), run + 1)).toBeNull();
+    });
+
+    it('says a day or week started again on new floors, while no attempt since says more (doc 87 §12)', () => {
+        const base = { t, dayKey: '2026-12-11', weekKey: '2026-W50', record: {}, generatorVersion: 30, released: released(30, '2026-12-11T15:00:00.000Z') };
+        expect(seededStatusLine(base, 'daily')).toBe(enText('set_out.seeded.status.restarted_daily'));
+        expect(seededStatusLine(base, 'weekly')).toBe(enText('set_out.seeded.status.restarted_weekly'));
+        expect(seededStatusLine({ ...base, generatorVersion: 29 }, 'daily')).toBe(enText('set_out.seeded.status.older'));
+        expect(seededStatusLine({ ...base, record: { daily: { result: RESULT } } }, 'daily')).toBe(
+            enInstant('set_out.seeded.status.played', { floor: 47, time: '38:12' }),
+        );
     });
 
     describe('phase 2: where an attempt takes its seed (doc 87 §5.2, SR-5)', () => {
@@ -183,16 +194,27 @@ describe('seeded-entry (doc 87 §4.4, SR-3)', () => {
             expect(start?.attempt.recording).toBeUndefined();
         });
 
-        it('plays the public seed with no answer: phase 1, nothing server-held, never recorded', () => {
-            const start = seededStartOf('daily', DAY, { kind: 'public' });
-            expect(start?.run).toEqual(seededRunForKey('daily', DAY));
-            expect(start?.attempt).toEqual({ key: DAY });
+        it('plays the public seed with no answer, on this build\'s own floors: phase 1, never recorded', () => {
+            const start = seededStartOf('daily', DAY, { kind: 'public' }, 30);
+            expect(start?.run).toEqual({ ...seededRunForKey('daily', DAY), generatorVersion: 30 });
+            expect(start?.attempt).toEqual({ key: DAY, generatorVersion: 30 });
+        });
+
+        it('keeps the server\'s marks: a rewarded attempt, and one the week had paid before (doc 87 §12)', () => {
+            const ticket = { attemptKey: ATTEMPT_KEY, key: '2026-W51', seed: 5, generatorVersion: 30, rewarded: true };
+            const marks = (more: object) => seededStartOf('weekly', '2026-W51', { kind: 'recorded', ticket: { ...ticket, ...more } })?.attempt;
+            expect(marks({})).toMatchObject({ rewarded: true });
+            expect(marks({})).not.toHaveProperty('paidBefore');
+            expect(marks({ paidBefore: true })).toMatchObject({ rewarded: true, paidBefore: true });
+            expect(marks({ rewarded: false, paidBefore: true })).not.toHaveProperty('paidBefore');
         });
 
         it('lays a saved attempt\'s floors again from the seed it started on', () => {
             const base = { key: DAY, salt: 1, startedAt: '', floor: 3, turns: 0, elapsedMs: 0, team: [] } satisfies SeededAttempt;
             expect(seededRunOfAttempt('daily', base)).toEqual(seededRunForKey('daily', DAY));
             expect(seededRunOfAttempt('daily', { ...base, seed: 9, generatorVersion: 17 })?.seed).toBe(9);
+            // An offline attempt: the public seed, on the build it began on.
+            expect(seededRunOfAttempt('daily', { ...base, generatorVersion: 30 })).toEqual({ ...seededRunForKey('daily', DAY), generatorVersion: 30 });
         });
 
         it('says where a result stands with the server', () => {
@@ -203,6 +225,12 @@ describe('seeded-entry (doc 87 §4.4, SR-3)', () => {
             expect(seededRecordingLine(t, 'daily', { ...RESULT, recording: { attemptKey: ATTEMPT_KEY, state: 'refused', code: 'seeded.pace' } })).toBe(
                 enText('dungeon.seeded.record.refused'),
             );
+            // Its day or week started again while it was played: it cost nothing (doc 87 §12).
+            expect(SEEDED_RESTARTED_CODE).toBe(SEEDED_ATTEMPT_ERRORS.attemptRestarted);
+            const restarted = { ...RESULT, recording: { attemptKey: ATTEMPT_KEY, state: 'refused' as const, code: SEEDED_RESTARTED_CODE } };
+            expect(seededRecordingLine(t, 'daily', restarted)).toBe(enText('dungeon.seeded.record.restarted'));
+            expect(seededRecordingLine(t, 'weekly', { ...restarted, rewarded: true })).toBe(enText('dungeon.seeded.record.restarted_rewarded'));
+            expect(seededRecordingLine(t, 'weekly', { ...restarted, rewarded: true, paidBefore: true })).toBe(enText('dungeon.seeded.record.restarted'));
             expect(
                 seededRecordingLine(t, 'daily', { ...RESULT, recording: { attemptKey: ATTEMPT_KEY, state: 'recorded', timeMs: (38 * 60 + 40) * 1000 } }),
             ).toBe('Recorded: B47F in 38:40 by the server\'s clock. Your friends see it on the friends board.');

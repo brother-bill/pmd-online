@@ -444,9 +444,9 @@ host decides who wakes. A follower's copy wakes on the host's word, or as soon
 as the host moves it, swings it or hurts it.
 
 **When it starts.** Who is asleep is part of the floor a seed promises, so it
-can only change with `GENERATOR_VERSION`, and the Daily Descent and the Weekly
-Trial play a new version from the date its row in pmd-contracts'
-`SEEDED_GENERATOR_PINS` names (doc 87 §4.3). `WILD_SLEEP_GENERATOR` is 22: the
+can only change with `GENERATOR_VERSION`, on which the Daily Descent and the
+Weekly Trial start again (doc 87 §12; this one still had a date in
+pmd-contracts' `SEEDED_GENERATOR_PINS`). `WILD_SLEEP_GENERATOR` is 22: the
 bump that takes in the Monster House chances (#6899) and the late floor loot
 (#7680) turned this on with them, on one date (2026-12-27).
 

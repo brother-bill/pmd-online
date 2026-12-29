@@ -91,6 +91,21 @@ async function render(data: SeededBoardData, answers: SeededBoardAnswer[], optio
 afterEach(() => TestBed.resetTestingModule());
 
 describe('SeededBoardDialogComponent', () => {
+    it('says on both boards that a run which moved to new floors started its board again, and nothing otherwise (doc 87 §12)', async () => {
+        const again = <T extends { kind: 'board'; board: object }>(answer: T): T => ({ ...answer, board: { ...answer.board, restartedAt: '2026-12-15T15:00:00.000Z' } });
+        const { byId, settle } = await render({ mode: 'weekly' }, [again(BOARD as typeof BOARD & { kind: 'board'; board: object }), BOARD], {
+            publicAnswers: [again(PUBLIC as typeof PUBLIC & { kind: 'board'; board: object })],
+        });
+        const line = () => byId('seeded-board-restarted')?.textContent!.trim();
+        expect(line()).toBe(enText('dungeon.seeded.board.restarted'));
+        byId<HTMLButtonElement>('seeded-board-public')!.click();
+        await settle();
+        expect(line()).toBe(enText('dungeon.seeded.board.restarted'));
+        byId<HTMLButtonElement>('seeded-board-friends')!.click();
+        await settle();
+        expect(line()).toBeUndefined();
+    });
+
     it('sends owed ends, then lists the board deepest first, the caller\'s row marked in words', async () => {
         const { host, byId, board, sendPendingEnds } = await render({ mode: 'daily' }, [BOARD]);
         expect(sendPendingEnds).toHaveBeenCalled();

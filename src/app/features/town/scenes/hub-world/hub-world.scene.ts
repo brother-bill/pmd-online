@@ -6067,10 +6067,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      *
      * Solo by rule: nothing is broadcast, and the copies or the preset never
      * touch a team awaiting rescue, so neither the SOS block nor a parked
-     * run's offer applies (the Pit's rule). The generator pin's refusal is
-     * said, and nothing is begun. A fresh attempt checks it on this device
-     * before the server's open (#7345), so a build ahead of the day's pin
-     * names the day its floors start, and is never told to reload.
+     * run's offer applies (the Pit's rule).
+     *
+     * **Which floors** (doc 87 §12): the run is read as api-time plays it now,
+     * before anything is resumed or opened. A build on other floors says so
+     * and begins nothing (an older one reloads, a newer one's floors open
+     * soon). A day or week that started again on this build's floors lets go
+     * of what was played on the earlier ones, so a fresh attempt opens.
      *
      * `rewarded` is the week's one rewarded Weekly Trial attempt, as the
      * gate confirmed it (doc 87 §10.3). It starts only on the server's word
@@ -6090,14 +6093,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
             return;
         }
-        const { seededKeyFor, seededResumeOf, seededRunForKey, seededRunOfAttempt, seededStartOf } = entry;
+        const { seededKeyFor, seededReleaseFor, seededResumeOf, seededRunNow, seededRunOfAttempt, seededStartOf } = entry;
         const clientKey = seededKeyFor(mode, this.storyClock);
         // An end the server never answered goes again before anything new
         // opens (SR-5). Not awaited: it decides nothing here.
         void this.seededAttempts.sendPendingEnds();
+        const released = await this.seededAttempts.releasedNow();
+        const release = seededReleaseFor(released, mode, clientKey);
         let record: PmdSeededRecord;
         try {
-            record = await this.townRecords.seeded();
+            record = await this.townRecords.seededNow(released, GENERATOR_VERSION);
         } catch (error) {
             this.crashReports.reportRejection('hub/seeded-record')(error);
             await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
@@ -6120,22 +6125,20 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // In play: the attempt comes back on its own floors (its server seed,
         // or the public one) and its own recording, never a new open.
         const resumed = status.kind === 'in-progress' ? status.attempt : null;
+        // The generator first, on this device (#7345): a build that cannot
+        // play the run says why before an attempt is resumed on floors that
+        // take no more reports, or a signed-in player's open is asked for.
+        const runNow = seededRunNow(mode, clientKey, release, GENERATOR_VERSION);
+        const local = runNow ? seededRunRefusal(runNow, GENERATOR_VERSION) : null;
+        if (local) {
+            await this.saySeededLine(local);
+            return;
+        }
         let start: ReturnType<typeof seededStartOf>;
         if (resumed) {
             const run = seededRunOfAttempt(mode, resumed);
             start = run ? { run, attempt: resumed } : null;
         } else {
-            // The generator pin first, on this device (#7345): a build that
-            // cannot play the key's run says why (an older one reloads, a
-            // newer one names the day its floors start) before anything is
-            // asked of the server, so a signed-in player's open is never
-            // spent on a run this build would refuse.
-            const clientRun = seededRunForKey(mode, clientKey);
-            const local = clientRun ? seededRunRefusal(clientRun, GENERATOR_VERSION) : null;
-            if (local) {
-                await this.saySeededLine(local);
-                return;
-            }
             // Doc 87 §5.2: a signed-in player's attempt is opened on the
             // server and plays its seed; a guest plays the released seed;
             // with no answer it plays as phase 1, never recorded.
@@ -6154,7 +6157,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 await this.saySeededLine(
                     source.code === 'seeded.daily-spent'
                         ? { key: 'story.hub.seeded.daily_spent_account' }
-                        : seededServerGeneratorLine(clientRun, GENERATOR_VERSION),
+                        : // It moved since it was read: ask which way.
+                          seededServerGeneratorLine(await this.seededAttempts.release(mode), GENERATOR_VERSION),
                 );
                 return;
             }
@@ -6174,10 +6178,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                       salt: resumed.salt,
                       resume: seededResumeOf(resumed),
                       elapsedMs: resumed.elapsedMs,
-                      ...(attemptKey ? { attemptKey, rewarded: resumed.rewarded === true } : {}),
+                      ...(attemptKey ? { attemptKey, rewarded: resumed.rewarded === true, paidBefore: resumed.paidBefore === true } : {}),
                   }
                 : attemptKey
-                  ? { salt: null, attemptKey, rewarded: attempt.rewarded === true }
+                  ? { salt: null, attemptKey, rewarded: attempt.rewarded === true, paidBefore: attempt.paidBefore === true }
                   : undefined,
         );
         if (refusal) {
