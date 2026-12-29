@@ -1,7 +1,7 @@
 /**
  * Are the columns of every list of moves columns (owner, 2026-12-29)? For each
  * list that draws `app-move-row` or a comparing `app-move-box`, and for the
- * Register's Traveling Pokémon, it compares every column's left and right edge
+ * Register's Traveling Pokémon and To register, it compares every column's left and right edge
  * in all rows, on a computer (1920x1080), a phone held upright (390x844) and
  * one on its side (844x390), at the normal and the largest interface size.
  *
@@ -38,6 +38,7 @@ const ROW = {
     type: '.badge', name: '.name-col', state: '.state-col', rank: 'app-move-rank-meter .track', category: '.cat',
     'power>': '.power', 'pp>': '.pp',
 };
+const REGISTER = { name: '.name', 'level>': '.level', place: '.place', until: '.until' };
 const TRAVEL = { name: '.name-col', 'level>': '.level-col', origin: '.origin-col', state: '.chip', button: 'button' };
 
 /** In the page: what is wrong with the rows of `rowSelector`, and the column edges they share. */
@@ -62,6 +63,8 @@ const measure = ([rowSelector, columns]) => {
         for (const row of rows) {
             const cell = row.querySelector(selector);
             if (!cell) { seen.push(null); continue; }
+            // A column a narrow screen leaves out, in every row.
+            if (getComputedStyle(cell).display === 'none') continue;
             const r = cell.getBoundingClientRect();
             const box = row.getBoundingClientRect();
             const text = textBox(cell);
@@ -81,7 +84,7 @@ const measure = ([rowSelector, columns]) => {
         }
         const there = seen.filter(Boolean);
         if (there.length === 0) continue;
-        if (there.length !== rows.length) faults.push(`${key} is missing in ${rows.length - there.length} of ${rows.length} rows`);
+        if (seen.length !== rows.length || there.length !== rows.length) faults.push(`${key} is missing in ${rows.length - there.length} of ${rows.length} rows`);
         const spread = side => Math.max(...there.map(c => c[side])) - Math.min(...there.map(c => c[side]));
         for (const side of ['left', 'right']) if (spread(side) > 0.05) faults.push(`${key}: ${side} edges differ by ${spread(side).toFixed(2)} px`);
         if (spread('line') > 0) faults.push(`${key} is on another line in some rows`);
@@ -147,6 +150,27 @@ const TRAVEL_API = {
         })),
     },
 };
+
+/** Four that joined and can still be registered: levels of one to three digits. */
+async function openReceipts(page) {
+    const recruits = await page.evaluate(async () => {
+        const api = window.__pmdTestApi;
+        await api.arrange(async () => {
+            for (const [species, level] of [['Abra', 5], ['Crabominable', 100], ['Eevee', 42], ['Fletchinder', 9]]) await api.addToRoster(species, level, true);
+        });
+        return (await api.getRoster()).filter(entry => entry.species !== 'Charmander').map(({ id, species, shiny }) => ({ id, species, shiny: shiny === true }));
+    });
+    const day = 86_400_000;
+    TRAVEL_API['/pmd/registry/acquisition/receipts'] = {
+        items: recruits.map(({ id, species, shiny }, i) => ({
+            receiptKey: uuid(40 + i), entryId: id, runKey: uuid(60 + i), kind: 'wild', dungeonId: i % 2 ? 'mt-steel' : 'tiny-woods', floor: 3 + i * 4,
+            species, dexNo: { Abra: 63, Crabominable: 740, Eevee: 133, Fletchinder: 662 }[species], shiny, gender: 'M',
+            issuedAt: new Date(Date.now() - i * day).toISOString(), registerBy: new Date(Date.now() + (9 - i) * day).toISOString(),
+        })),
+        nextCursor: null, hasMore: false,
+        places: { left: 5, ordinaryBossesLeft: 2 },
+    };
+}
 
 async function signIn(page) {
     const json = (route, status, body) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -218,11 +242,16 @@ async function dialogs(page, sizes) {
         }
     }
 
+    await openReceipts(page);
     await page.evaluate(() => window.__pmdTestApi.openHubStation('team'));
     const team = 'app-team-management-dialog';
     await press(page.locator(`${team} app-pmd-tab-strip [role=tab]`).last());
     await page.locator('app-travelling-pokemon-pane .row button').first().waitFor();
     await check(page, 'traveling-pokemon', sizes, 'app-travelling-pokemon-pane .row', TRAVEL);
+    await page.setViewportSize(sizes[0]);
+    await press(page.locator(`${team} app-pmd-tab-strip [role=tab]`).nth(4));
+    await page.locator('app-recruit-register-pane .pick').first().waitFor();
+    await check(page, 'to-register', sizes, 'app-recruit-register-pane .pick', REGISTER);
     await page.setViewportSize(sizes[0]);
     await press(page.locator(`${team} app-pmd-tab-strip [role=tab]`).first());
     await press(page.locator(`${team} .icon[aria-label*="Charmander"]`).first());
@@ -248,9 +277,16 @@ async function menus(page, sizes) {
         await page.keyboard.press('Escape');
         if (await open()) break;
     }
-    // Bag, then Team, whose page has Moves once the leader's moves are read.
-    await page.locator('.ground-menu .menu-item').nth(1).evaluate(el => el.click());
-    await page.locator('[data-testid="hub-menu-moves"]:not([disabled])').evaluate(el => el.click());
+    // Bag, then Team, whose page has Moves once the leader's moves are read:
+    // opened again if they were not by the first time.
+    const moves = page.locator('[data-testid="hub-menu-moves"]:not([disabled])');
+    for (let i = 0; i < 4; i++) {
+        await page.locator('.ground-menu .menu-item').nth(1).evaluate(el => el.click());
+        if (await moves.waitFor({ timeout: 3000 }).then(() => true, () => false)) break;
+        await page.keyboard.press('Escape');
+        if (!(await open())) await page.keyboard.press('Escape');
+    }
+    await moves.evaluate(el => el.click());
     await check(page, 'town-menu', sizes, '.ground-menu app-move-row', ROW);
     await page.setViewportSize(sizes[0]);
     for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
