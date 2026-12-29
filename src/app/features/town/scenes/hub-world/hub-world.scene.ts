@@ -3273,7 +3273,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 // Never `manager.destroy()`: the loader shares this manager
                 // with every caller of the same species and coat here (two
                 // players' Pikachus), and destroying it freed their sheets
-                // under them (Sentry PMD-ONLINE-BF). The cache frees it.
+                // under them (Sentry PMD-ONLINE-BF). The cache frees it, once
+                // everybody who asked has given it back.
+                this.pokemonLoader.giveBack(manager);
                 return;
             }
             const driver = new PMDAnimationDriver(this, manager);
@@ -3320,6 +3322,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             // cursor hit-tests these bodies on every pointer move, and a dead
             // one threw out of `getBounds` (Sentry PMD-ONLINE 7879826284).
             onGhostDestroyed(sprites.sprite, () => {
+                this.pokemonLoader.giveBack(manager);
                 if (this.hubGhosts.get(peerId) !== ghost) return;
                 this.hubGhosts.delete(peerId);
                 ghost.shadow.destroy();

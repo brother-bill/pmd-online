@@ -208,7 +208,12 @@ export function installMemoryMeter(options: { gpuName: string }): void {
             canvases: 0, canvasBytes: 0, images: 0, imageBytes: 0, sounds: 0, soundBytes: 0, media: 0 };
         for (const ledger of ledgers) {
             const gl = ledger.ref.deref();
-            if (!gl || gl.isContextLost()) continue;
+            if (!gl || gl.isContextLost()) {
+                // A lost context has given everything back, and its handles must go from here too: each one
+                // holds its context, that its canvas, and that the whole 3D view the canvas belonged to.
+                for (const held of [ledger.textures, ledger.sizes, ledger.buffers, ledger.renderbuffers, ledger.bound]) held.clear();
+                continue;
+            }
             out.contexts++;
             for (const [texture, levels] of ledger.textures) {
                 out.textures++;
@@ -243,4 +248,16 @@ export function installMemoryMeter(options: { gpuName: string }): void {
         peak = 0;
         return reading;
     };
+}
+
+/** In the page (`addInitScript`): WebGL draw calls do nothing while `__skipDraws` is set. A draw allocates nothing, and software GL takes seconds over one. */
+export function skipDraws(): void {
+    for (const type of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+        const proto = type?.prototype as any;
+        for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+            const draw = proto?.[name];
+            if (typeof draw !== 'function') continue;
+            proto[name] = function (this: unknown, ...args: unknown[]) { if (!(window as any).__skipDraws) draw.apply(this, args); };
+        }
+    }
 }

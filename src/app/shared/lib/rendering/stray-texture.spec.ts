@@ -26,6 +26,13 @@ describe('withoutStrayTexture', () => {
         expect(held[1]).toBe(made.texture.drawingContext.texture);
     });
 
+    it('takes a dynamic texture made without a game object, and a scene that makes nothing', () => {
+        const { scene, held, make } = game(1);
+        withoutStrayTexture(scene, () => make().texture);
+        expect(held).toEqual([{ name: 'a sheet' }, { name: 'own' }]);
+        expect(withoutStrayTexture(scene, () => undefined)).toBeUndefined();
+    });
+
     it('leaves the Canvas renderer, which has no GL textures, alone', () => {
         const made = { texture: { drawingContext: null } };
         expect(withoutStrayTexture({ renderer: {} } as unknown as Phaser.Scene, () => made)).toBe(made);

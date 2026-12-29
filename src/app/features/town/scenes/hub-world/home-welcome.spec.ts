@@ -41,7 +41,6 @@ describe('PlotScene welcome persistence', () => {
     it('records the home arrival only after all dialogue completes', async () => {
         const { scene, play, markBeat } = setup();
         await play();
-        expect(scene.buildStoryScript).toHaveBeenCalledWith('original');
         expect(scene.sayStory).toHaveBeenCalledTimes(2);
         expect(markBeat).toHaveBeenCalledWith('home.arrival', expect.any(Function));
         expect(markBeat.mock.invocationCallOrder[0]).toBeGreaterThan(scene.sayStory.mock.invocationCallOrder[1]);

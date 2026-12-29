@@ -667,7 +667,8 @@ export class PeerGhostLayer {
                 // with every caller of the same species, coat and set here,
                 // a station keeper included, and destroying it freed their
                 // sheets under them (Sentry PMD-ONLINE-BG). The cache frees
-                // it, at the scene's shutdown or the next `unloadAllExcept`.
+                // it, once everybody who asked has given it back.
+                this.loader.giveBack(manager);
                 return;
             }
             const driver = new PMDAnimationDriver(this.scene, manager, spriteInfo.spriteId, this.opts.readinessPolicy);
@@ -722,6 +723,7 @@ export class PeerGhostLayer {
             // The body is already dying here, so it is not destroyed again
             // (`destroyGhost`'s `bodyDying`).
             onGhostDestroyed(sprites.sprite, () => {
+                this.loader.giveBack(manager);
                 if (this.ghosts.get(peerId) === ghost) this.destroyGhost(peerId, ghost, true);
             });
         } catch {

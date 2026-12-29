@@ -2,10 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import {
     IQ_SKILLS_OFF_LIMIT,
+    PmdRosterEntrySchema,
     PmdSaveBlobSchema,
     PutSaveRequestSchema,
     REGISTER_CONFIG,
     SAVE_LIMITS,
+    hashString,
     saveBaseFigures,
     saveBlobHash,
     serializedSaveBytes,
@@ -67,11 +69,13 @@ describe('SyncService: the roster as rows', () => {
     let restore: () => void;
     let putStatus: number;
     /** What a stored PUT's answer says besides the usual. */
-    let putExtra: (put: Put) => Record<string, unknown>;
+    let putExtra: (put: Put) => Record<string, unknown> | Promise<Record<string, unknown>>;
     /** Answers instead of the rules, one per PUT, while there are any. */
     let refusePuts: ((put: Put) => PmdApiAnswer)[];
     /** Does the save GET get no answer? */
     let getsOffline: boolean;
+    /** Marked PUTs whose roster was not the rows'. */
+    let disagreements: number;
 
     const said = () => (keepsRows ? { rosterRows: api.said, slotRevision: api.generation } : {});
 
@@ -90,14 +94,32 @@ describe('SyncService: the roster as rows', () => {
         if (putStatus !== 200) return { status: putStatus, body: {} };
         const refusal = refusePuts.shift();
         if (refusal) return refusal(body as Put);
-        const { rosterRows, ...blob } = body as Put;
-        cloud = blob;
-        if (keepsRows && rosterRows === undefined) api.storeWhole(blob.roster);
-        return { body: { savedAt: blob.savedAt, accountId: auth.user?.id, ...said(), ...putExtra(body as Put) } };
+        const { rosterRows, basedOnRevision: _base, expectedAccountId: _account, ...blob } = body as Put & Record<string, unknown>;
+        // Left out of what is stored, whoever sends it: another slot of the account holds it.
+        const roster = blob.roster.filter(entry => !api.otherSlot.has(entry.id));
+        const stripped = rosterRows === undefined && roster.length < blob.roster.length;
+        const stored = rosterRows === undefined ? roster : rosterRows === 'held' ? liveRows() : rowsAtPut(blob.roster);
+        cloud = { ...blob, roster: stored } as PmdSaveBlob;
+        if (keepsRows && rosterRows === undefined) api.storeWhole(roster);
+        return Promise.resolve(putExtra(body as Put)).then(extra => ({
+            body: { savedAt: blob.savedAt, accountId: auth.user?.id, blob: stripped ? cloud : null, ...said(), ...extra },
+        }));
+    }
+
+    /** The slot's rows as a save lists them: oldest first, not in the device's order. */
+    const liveRows = () => [...api.rows.values()].flatMap(row => (row.entry ? [row.entry] : []));
+
+    /** What a PUT marked `push` stores (`RosterRowsService.rosterAtPut`): the save's own list when it is the rows', else the rows in theirs. */
+    function rowsAtPut(sent: PmdSaveBlob['roster']): PmdSaveBlob['roster'] {
+        const live = liveRows();
+        const same = sent.length === live.length && sent.every(entry => api.entry(entry.id));
+        if (!same) disagreements++;
+        return same ? sent : live;
     }
 
     beforeEach(async () => {
         localStorage.clear();
+        disagreements = 0;
         restore = fastRosterRows();
         auth = { user: A, refreshStatus: 401 };
         api = new FakeRosterServer();
@@ -347,20 +369,28 @@ describe('SyncService: the roster as rows', () => {
         expect(TestBed.inject(TransferNoticeService).notice()?.key).toBe('transfer.sync.tooLargeTeamKept');
     });
 
-    it('tells of a Pokémon another account holds, once the banner is free', async () => {
+    it('never calls a Pokémon the rows refuse another account\'s: another save slot may hold it', async () => {
         const sync = await boot();
         await started();
-        const notices = TestBed.inject(TransferNoticeService);
         const [id] = (await ids()) as [string];
-        api.put(null, id, 'foreign');
-        notices.show('transfer.sync.unparked');
+        api.otherSlot.add(id);
         await save().updateRosterEntry(id, { level: 6 });
         expect(await sync.pushSnapshot()).toBe(true);
-        expect(notices.notice()?.key).toBe('transfer.sync.unparked');
-        notices.dismiss();
-        expect(await sync.pushSnapshot()).toBe(true);
-        expect(notices.notice()).toMatchObject({ key: 'transfer.sync.registeredElsewhereOne', params: { count: 1 }, action: 'contact-support' });
+        expect(readRosterRows()?.unbacked).toEqual([id]);
+        expect(puts.at(-1)).toMatchObject({ rosterRows: 'held' });
+        expect(TestBed.inject(TransferNoticeService).notice()).toBeNull();
         expect(await ids()).toEqual([id]);
+    });
+
+    it('leaves the line about another account\'s Pokémon up, which only a whole PUT can say is over', async () => {
+        putExtra = put => (put.rosterRows ? {} : { registeredToAnotherAccount: 1 });
+        const sync = await boot();
+        await started();
+        const line = { key: 'transfer.sync.registeredElsewhereOne', params: { count: 1 }, action: 'contact-support' };
+        expect(TestBed.inject(TransferNoticeService).notice()).toMatchObject(line);
+        expect(await sync.pushSnapshot()).toBe(true);
+        expect(puts.at(-1)).toMatchObject({ rosterRows: 'held' });
+        expect(TestBed.inject(TransferNoticeService).notice()).toMatchObject(line);
     });
 
     // ─── the save a world ticket names (doc 50 §8) ───
@@ -545,6 +575,70 @@ describe('SyncService: the roster as rows', () => {
         const incoming = PmdSaveBlobSchema.parse({ ...blob, roster: [{ ...blob.roster[0]!, iqSkillsOff: [...iqSkillsOff, 'Item Catcher'] }] });
         await save().importBlob(incoming);
         expect((await save().getRoster())[0]).toMatchObject({ iqSkillsOff: ['Item Catcher'] });
+    });
+
+    // ─── a Pokémon another save slot holds: never stored here (2026-12-27, one account's 57) ───
+
+    /** Would api-time mint a world ticket, or hold a daily's team, for `named`: is it the save as stored? */
+    const namesStored = async (named: { blobHash: string } | null) => named !== null && named.blobHash === (await saveBlobHash(cloud));
+
+    it('names the save as stored when the server leaves out a Pokémon another slot holds, from the first PUT on', async () => {
+        const { id } = await save().addToRoster('Vulpix', 7, { id: '11111111-2222-4333-8444-555555555555', registeredAt: '2026-12-01T00:00:00.000Z' });
+        api.otherSlot.add(id);
+        const sync = await boot();
+        expect(await namesStored(await sync.worldTicketSave())).toBe(true);
+        await started();
+        await vi.waitFor(() => expect(readRosterRows()?.unbacked).toEqual([id]));
+
+        await save().addToRoster('Eevee', 5);
+        expect(await namesStored(await sync.worldTicketSave())).toBe(true);
+        expect(puts.at(-1)!.rosterRows).toBe('push');
+        expect(puts.at(-1)!.roster.map(entry => entry.species).sort()).toEqual(['Eevee', 'Pikachu']);
+        expect(disagreements).toBe(0);
+        // Nothing on this device is taken away for it.
+        expect((await save().getRoster()).map(entry => entry.species).sort()).toEqual(['Eevee', 'Pikachu', 'Vulpix']);
+    });
+
+    it('names it without sending the roster at all, whatever order the server lists its rows in', async () => {
+        const { id } = await save().addToRoster('Vulpix', 7, { id: '11111111-2222-4333-8444-555555555555', registeredAt: '2026-12-01T00:00:00.000Z' });
+        api.otherSlot.add(id);
+        putExtra = async put => stamped(await saveBlobHash(cloud))(put);
+        const sync = await boot();
+        await started();
+        // By id these come before the Pikachu; as rows, after it.
+        await save().addToRoster('Eevee', 5, { id: '00000000-2222-4333-8444-555555555555', registeredAt: '2026-12-01T00:00:00.000Z' });
+        await save().addToRoster('Oddish', 5, { id: '00000000-1111-4333-8444-555555555555', registeredAt: '2026-12-01T00:00:00.000Z' });
+        expect(await namesStored(await sync.worldTicketSave())).toBe(true);
+        expect(puts.at(-1)).toMatchObject({ rosterRows: 'held', roster: [] });
+        expect(cloud!.roster).toHaveLength(3);
+    });
+
+    it('mends a device that took such a Pokémon for stored before this build', async () => {
+        const { id } = await save().addToRoster('Vulpix', 7, { id: '11111111-2222-4333-8444-555555555555', registeredAt: '2026-12-01T00:00:00.000Z' });
+        const sync = await boot();
+        await started();
+        TestBed.inject(RosterRowsService).pause();
+        // The record of a build that never read what the server left out.
+        const older = hashString(Object.keys(PmdRosterEntrySchema.shape).sort().join());
+        localStorage.setItem(rosterRowsKey(), JSON.stringify({ ...readRosterRows()!, wire: older }));
+        api.otherSlot.add(id);
+        api.put(null, id, 'foreign');
+        cloud = { ...cloud!, roster: cloud!.roster.filter(entry => entry.id !== id) };
+
+        expect(await namesStored(await sync.worldTicketSave())).toBe(true);
+        await started();
+        expect(await namesStored(await sync.worldTicketSave())).toBe(true);
+        expect(disagreements).toBe(0);
+        expect(await save().getRoster()).toHaveLength(2);
+    });
+
+    it('sends every Pokémon of an ordinary slot, and names the save as sent', async () => {
+        const sync = await boot();
+        await started();
+        await save().addToRoster('Eevee', 5);
+        expect(await namesStored(await sync.worldTicketSave())).toBe(true);
+        expect(puts.at(-1)!.roster).toHaveLength(2);
+        expect(readRosterRows()?.unbacked).toEqual([]);
     });
 
     // ─── the pull (doc 96 §13) ───

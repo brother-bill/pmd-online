@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { BALANCE } from '../../config/balance.config';
 import { lightFalloff, lightMapAt, lightMapIdle, lightMapKey, lightMapRedrawDue, lightMapRegionCovers, lightMapStructure, quantiseLevel } from './light-map';
 import type { LightMapRegion, LightSource, Rgb } from './light-map';
+import { withoutStrayTexture } from '../rendering/stray-texture';
 
 /** How the map is drawn on this renderer (`LightMapLayer.mode`). */
 export type LightMapMode = 'map' | 'flat' | 'off';
@@ -194,7 +195,7 @@ export class LightMapLayer {
     private build(): LightMapMode {
         const { width, height, depth } = this.opts;
         try {
-            const rt = this.scene.add?.renderTexture?.(this.ox, this.oy, Math.ceil(width), Math.ceil(height));
+            const rt = withoutStrayTexture(this.scene, () => this.scene.add?.renderTexture?.(this.ox, this.oy, Math.ceil(width), Math.ceil(height)));
             if (rt) {
                 rt.setOrigin(0, 0).setDepth(depth).setName('light-map').setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
                 // NEAREST, on the art's own pixel grid. The smooth stamps step

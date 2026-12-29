@@ -78,8 +78,6 @@ export interface RosterRowsHost {
     unbackedChanged(ids: ReadonlySet<string>): void;
     /** The server's roster is full: these were not backed up. */
     full(count: number): void;
-    /** `count` Pokémon here, in all, are another account's, so the server keeps no row for them. They stay. */
-    foreign(count: number): void;
     /** The server stored these values otherwise than sent, and the rows it answered are adopted. */
     corrected(entries: readonly SaveCorrectionEntry[]): void;
     /** The server took a change to a sealed Pokémon: its register's copy of it (the mirror) moved. */
@@ -155,8 +153,6 @@ export class RosterRowsReplication {
     private readonly state: RxReplicationState<PmdRosterEntry, RosterCheckpoint>;
     private readonly bases: RosterBases;
     private readonly unbacked: Set<string>;
-    /** Those of `unbacked` this run was told are another account's. */
-    private readonly foreign = new Set<string>();
     private closed = false;
     private failures = 0;
     private lastSentAt = 0;
@@ -522,7 +518,6 @@ export class RosterRowsReplication {
         const before = [...this.unbacked].sort().join();
         const winners: WithDeleted<PmdRosterEntry>[] = [];
         const gone: RosterRow[] = [];
-        const foreignBefore = this.foreign.size;
         let full = 0;
         let sealed = false;
         for (const id of kept) this.unbacked.add(id);
@@ -531,13 +526,11 @@ export class RosterRowsReplication {
             const settled = settle(result);
             if (settled.kind === 'unbacked') {
                 this.unbacked.add(id);
-                if (settled.why === 'full') full++;
-                if (settled.why === 'foreign') this.foreign.add(id);
+                if (settled.full) full++;
                 continue;
             }
             sealed ||= movedMirror(result, sent.get(id));
             this.unbacked.delete(id);
-            this.foreign.delete(id);
             if (settled.kind === 'drop' && !sent.get(id)?._deleted) gone.push(settled.row);
             if (settled.kind !== 'adopt') continue;
             const local = sent.get(id);
@@ -555,7 +548,6 @@ export class RosterRowsReplication {
         if (gone.length > 0) for (const id of await this.run.host.drop(gone)) this.unbacked.add(id);
         if ([...this.unbacked].sort().join() !== before) this.run.host.unbackedChanged(this.unbacked);
         if (full > 0) this.run.host.full(full);
-        if (this.foreign.size > foreignBefore) this.run.host.foreign(this.foreign.size);
         if (sealed) this.run.host.sealedPushed();
         return winners;
     }
@@ -663,7 +655,6 @@ export class RosterRowsReplication {
         const arrived: WireRoster = [];
         const documents: WithDeleted<PmdRosterEntry>[] = [];
         const gone: RosterRow[] = [];
-        const foreignBefore = this.foreign.size;
         let changed = false;
         for (const row of read.rows.values()) {
             if (row.entry) {
@@ -672,7 +663,6 @@ export class RosterRowsReplication {
                 const doc = withRosterLocal(rosterEntryDoc(row.entry), own?.toJSON() as PmdRosterEntry | undefined);
                 await this.bases.adopted(doc, row.entry);
                 this.unbacked.delete(row.id);
-                this.foreign.delete(row.id);
                 documents.push({ ...doc, _deleted: false });
                 const theirs = wireEntry(doc);
                 const ours = own ? wireEntry(own.toJSON()) : null;
@@ -681,10 +671,8 @@ export class RosterRowsReplication {
                 arrived.push(theirs);
             } else if (settled(row.id)) {
                 // Another account's (or slot's): it stays, as beside a PUT (`settle`).
-                if (row.deletedReason === 'foreign') {
-                    this.foreign.add(row.id);
-                    this.unbacked.add(row.id);
-                } else gone.push(row);
+                if (row.deletedReason === 'foreign') this.unbacked.add(row.id);
+                else gone.push(row);
             }
         }
         for (const id of absent) {
@@ -701,7 +689,6 @@ export class RosterRowsReplication {
         const stay = gone.length > 0 ? await host.drop(gone) : [];
         for (const id of stay) this.unbacked.add(id);
         if ([...this.unbacked].sort().join() !== before) host.unbackedChanged(this.unbacked);
-        if (this.foreign.size > foreignBefore) host.foreign(this.foreign.size);
 
         // Tombstones of what is not here: nothing to write, but a pull that
         // hands RxDB no document at all does not move its checkpoint.

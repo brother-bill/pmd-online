@@ -31,8 +31,9 @@ async function setup(policy?: PeerGhostOptions['readinessPolicy']) {
         addLabel: () => ({ setPosition() {}, setText() {}, setColor() {}, destroy() {} }),
         sort() {}, onSpawn,
     };
-    const layer = new PeerGhostLayer(fake.scene, { loadPokemon } as unknown as PokemonLoaderService, opts);
-    return { fake, manager, layer, onSpawn, complete, pending, opts, loadPokemon };
+    const giveBack = vi.fn();
+    const layer = new PeerGhostLayer(fake.scene, { loadPokemon, giveBack } as unknown as PokemonLoaderService, opts);
+    return { fake, manager, layer, onSpawn, complete, pending, opts, loadPokemon, giveBack };
 }
 
 describe('peer ghost readiness and pending lifetime', () => {
@@ -62,9 +63,23 @@ describe('peer ghost readiness and pending lifetime', () => {
         await f.pending;
         expect(destroy).not.toHaveBeenCalled();
         expect(f.manager.fault()).toBeUndefined();
+        expect(f.giveBack).toHaveBeenCalledExactlyOnceWith(f.manager);
         expect(f.layer.size).toBe(0);
         expect(f.onSpawn).not.toHaveBeenCalled();
         expect(f.fake.sprites).toHaveLength(0);
+    });
+
+    // The room kept the sheets of everybody who had ever stood in it (Sentry PMD-ONLINE-HA).
+    it('gives a body\'s sheets back when the player leaves, once', async () => {
+        const f = await setup();
+        withDestroyEvents(f.fake.scene);
+        f.layer.render([peer]);
+        f.complete(f.manager);
+        await f.pending;
+        expect(f.giveBack).not.toHaveBeenCalled();
+        f.layer.render([]);
+        f.layer.reset();
+        expect(f.giveBack).toHaveBeenCalledExactlyOnceWith(f.manager);
     });
 });
 

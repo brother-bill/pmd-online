@@ -250,6 +250,10 @@ export class RosterRowsService implements RosterRowsSync {
         });
     }
 
+    unbacked(): ReadonlySet<string> {
+        return new Set(readRosterRows()?.unbacked);
+    }
+
     afterPut(end: PutEnd): void {
         this.release(end);
         // Its answer named the highest row there is.
@@ -398,9 +402,6 @@ export class RosterRowsService implements RosterRowsSync {
             clear: () => this.clear(),
             unbackedChanged: ids => this.amend(run, { unbacked: [...ids] }),
             full: count => this.tellFull(count),
-            foreign: count => {
-                for (const listener of this.listeners) listener.registeredElsewhere(count);
-            },
             corrected: entries => {
                 for (const listener of this.listeners) listener.corrected(entries);
             },

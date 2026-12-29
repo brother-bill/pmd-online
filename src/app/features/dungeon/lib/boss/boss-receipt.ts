@@ -31,20 +31,20 @@ export function nextPitReceiptFloor(floor: number): number {
  * What a boss's receipt is asked with on `run` (doc 28 §3.1.16), or null
  * where the Guild Register files none: a dungeon's own boss on an expedition,
  * also at the end of a story descent, and the prize of a Pit trial on
- * `isPitReceiptFloor`.
+ * `isPitReceiptFloor`, whose boss is the run's own order's (doc 106).
  *
  * A shiny is filed under the run's number, or not at all. The floor goes
  * with the ask: a story descent's boss stands higher up than the dungeon's
  * own, and the floor is part of what its coat was rolled from.
  */
 export function bossReceiptAsk(
-    run: Pick<RunGrantAsk, 'dungeonId' | 'entryKind' | 'numberKey'>,
+    run: Pick<RunGrantAsk, 'dungeonId' | 'entryKind' | 'numberKey' | 'pitDay' | 'pitRule'>,
     { species, shiny, floor, slot }: JoiningBoss,
 ): ReceiptAsk | null {
     // The gender is the kept one's (`KeptRecruitsStore.keep`)
     if (run.entryKind === 'pit') {
         if (!shiny || !run.numberKey || !isPitReceiptFloor(floor)) return null;
-        return acquisitionPitBossIn(ACQUISITION_CATALOG, floor)?.species === species ? { kind: 'pit', floor, gender: null } : null;
+        return acquisitionPitBossIn(ACQUISITION_CATALOG, floor, run)?.species === species ? { kind: 'pit', floor, gender: null } : null;
     }
     if (run.entryKind !== undefined) return null;
     const boss = acquisitionBossOnFloorIn(ACQUISITION_CATALOG, run.dungeonId, floor);

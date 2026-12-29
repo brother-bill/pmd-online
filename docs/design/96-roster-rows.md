@@ -2,9 +2,8 @@
 
 _Provenance: **built: a design approved by the owner on 2026-12-21 with the
 conflict rule of §4.1 (§11), and all of its §9 steps, the last on 2026-12-24
-(R-8, §14). The server's half (R-2 to R-5, R-9) is merged in api-time and was
-not deployed yet that day; until it is, the client sends whole saves by
-itself (§5.3)** (fleet job 10780,
+(R-8, §14). The server's half (R-2 to R-5, R-9) has been in production since
+2026-12-27** (fleet job 10780,
 2026-12-20, ticket #7237: "Plan back to the owner before code").
 It builds doc 93 §6's option C, which the owner chose, on the production
 figures the owner ran on 2026-12-20 (the superproject's
@@ -714,6 +713,19 @@ build says more than §6, or something else:
   drop it. A PUT that meets the same Pokémon leaves it and tells the player
   how to reach support (owner, 2026-12-19), and until R-7 both run side by
   side. It is kept with no row, as one over the cap is.
+- **A marked PUT leaves out what has no row** (2026-12-28). A roster that is
+  not the rows' is not stored as sent (the server logs a disagreement and
+  stores the rows, in their order), so the hash the client named its save by
+  never matched, and the world ticket and the Daily Descent's team check
+  refused it for good. That was a slot holding Pokémon the account's other
+  slot has. The client now takes the save an unmarked PUT's answer carries
+  (`blob`, there only when it is not the one sent) for the stored one, for the
+  ticket and for the push's start, so those Pokémon are weighed, refused and
+  recorded as unbacked instead of counted as stored. The `as-stored` in
+  `ROSTER_WIRE` starts each older record over once, which mends the devices
+  already in that state. They stay on the device, as above. Settings, Load
+  save file, no longer brings them in: it warns, and leaves them out
+  (`SaveSlotsService.heldByOtherSlot`).
 - **Adopted rows can break the party's slots** (each row brings its own
   `partySlot`), so `SaveService.settlePartySlots` leaves one Pokémon a slot
   and always a leader.
@@ -807,9 +819,11 @@ than §5.3 and §9, or something else:
   `awayInMinecraft` and `registeredToAnotherAccount` are read only from the
   answer to a PUT that carried the roster. They were not removed: that PUT is
   the fallback above, and without them it could leave one Pokémon in two games.
-  From the rows come the tombstone (§13), the values the server clamped in one
-  Pokémon, told by the same "some values were corrected" notice, and the line
-  for a Pokémon registered to another account.
+  From the rows come the tombstone (§13) and the values the server clamped in
+  one Pokémon, told by the same "some values were corrected" notice. The line
+  for a Pokémon registered to another account stays the whole PUT's: the rows
+  refuse one this account's other save slot holds with the same
+  `roster.foreign`, and support has nothing to move for that one.
 - **The size refusal does not count the roster.** A roster over its cap no
   longer stops the save: the Pokémon over it have no row, and the banner says
   how many (`rowsFullOne`, `rowsFullMany`). When the rest of the save is too
@@ -829,7 +843,7 @@ than §5.3 and §9, or something else:
 - #7237 done: R-1, the contract (§9 step 1).
 - #7237 done: R-2, the server's rows and their two routes (§9 step 2), merged in api-time; with no flag, a server that has them keeps them.
 - #7237 done: R-3, the migration (§8.1), merged in api-time.
-- #7237 Deploying api-time with R-2 to R-5, which runs the migration: the owner's. The client needs no release for it.
+- #7237 done: api-time with R-2 to R-5, and its migration, deployed on 2026-12-27.
 - #7237 done: R-4, the server adapter (§5, §4.3, §3.4), merged in api-time.
 - #7237 done: R-5, the server readers (§7.1), merged in api-time.
 - #7237 The rest of R-5: the stored blob still carries a copy of `roster`, kept in step with the rows, until the agreement signal has been at zero for a week (§9 step 5).

@@ -102,7 +102,6 @@ describe('RosterRowsService', () => {
     const listener = () => ({
         superseded: vi.fn(),
         pulling: async () => () => undefined,
-        registeredElsewhere: vi.fn(),
         corrected: vi.fn(),
     });
 
@@ -288,15 +287,12 @@ describe('RosterRowsService', () => {
 
     it('never takes a Pokémon another account holds: it stays, as beside a PUT', async () => {
         await begin();
-        const heard = listener();
-        rows().listen(heard);
         const { id } = await named('Eevee');
         server.put(null, id, 'foreign');
         await save().updateRosterEntry(id, { level: 6 });
         await vi.waitFor(() => expect(readRosterRows()?.unbacked).toEqual([id]));
         await flushed();
         expect(await named('Eevee')).toMatchObject({ level: 6 });
-        expect(heard.registeredElsewhere.mock.calls).toEqual([[1]]);
     });
 
     it('adopts a value the server clamped, and says which Pokémon it was', async () => {

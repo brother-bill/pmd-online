@@ -62,6 +62,8 @@ interface PokemonLoad extends LoadedPokemon {
     visit?: number;
     /** The stretch that last asked for it (`beginStretch`). */
     stretch: number;
+    /** How many callers have asked for it and not given it back (`giveBack`). */
+    asks: number;
 }
 
 @Injectable({
@@ -140,6 +142,7 @@ export class PokemonLoaderService {
         const existing = this.loadedPokemon.get(cacheKey);
         if (existing?.scene === scene && existing.loadState !== 'error') {
             existing.stretch = this.stretch;
+            existing.asks++;
             return existing.pending;
         }
         // Another scene's entry that it still draws with is left to that
@@ -167,6 +170,7 @@ export class PokemonLoaderService {
             phase: 'manifest wait',
             visit: (scene as Phaser.Scene & { debugLifecycleVisit?: number }).debugLifecycleVisit,
             stretch: this.stretch,
+            asks: 1,
             pending,
             cancel: () => {
                 if (cancellation.signal.aborted) return;
@@ -267,6 +271,31 @@ export class PokemonLoaderService {
             if (sceneStillDraws(pokemon.scene)) continue;
             pokemon.cancel();
         }
+    }
+
+    /**
+     * The other half of ONE `loadPokemon` call: its caller is done with the
+     * manager and has destroyed what it drew with it. Once everybody who
+     * asked has given it back, its sheets go. A caller that never gives back
+     * (a keeper, the leader, the player card) keeps them until the scene
+     * ends, as before, so nothing somebody still holds is freed.
+     *
+     * For bodies that come and go while a scene stays up. The town kept the
+     * sheets of every player who had stood in it: 76 MiB counted on arrival,
+     * 1,381 after eighty had passed through (Sentry PMD-ONLINE-HA, Safari
+     * ending the tab; `e2e/perf/town-home-memory.spec.ts`).
+     *
+     * It frees a microtask later, so it may be called from a sprite's own
+     * DESTROY event, and a body rebuilt on the same sheet in the same step
+     * keeps it.
+     */
+    giveBack(manager: PokemonSpriteManager): void {
+        const entry = [...this.loadedPokemon.values()].find(held => held.manager === manager);
+        if (!entry) return;
+        entry.asks--;
+        queueMicrotask(() => {
+            if (entry.asks <= 0) entry.cancel();
+        });
     }
 
     /**

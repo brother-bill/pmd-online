@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { DEFAULT_SAVE_SLOT } from '@singularity/pmd-contracts';
+import { DEFAULT_SAVE_SLOT, SAVE_SLOT_IDS } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob, SaveSlotId } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
@@ -118,7 +118,8 @@ export const SAVE_FILE_FAILED_NOTICE = 'saveSlots.file.loadFailed';
  * so.
  *
  * Load save file (ticket 5418) replaces the slot in use with a save the
- * player downloaded earlier (`../lib/save-file.ts`): back the slot up when
+ * player downloaded earlier (`../lib/save-file.ts`), less the Pokémon the
+ * other slot already has (`heldByOtherSlot`): back the slot up when
  * signed in (as a switch does, so the account's history holds the save being
  * replaced), let queued writes land, import the file
  * (`SyncService.importSaveFile`), forget the notes that described the old
@@ -188,6 +189,29 @@ export class SaveSlotsService {
     registeredLeftBehind(blob: PmdSaveBlob): number {
         const account = this.auth.isSignedIn() ? (this.auth.user()?.id ?? null) : null;
         return account === null ? 0 : registeredLeftBehind(blob, account, true);
+    }
+
+    /**
+     * The Pokémon in a picked file that the other save slot already has. A
+     * Pokémon is in one slot at a time (the server stores a registered one in
+     * the slot that had it first, and leaves it out of the other's save), so
+     * the file loads without them (owner, 2026-12-28), and the confirm says so
+     * first.
+     *
+     * Signed in, the account's copy of that slot answers. A guest's, and one
+     * the server gives no answer about, is read on this device, unless the
+     * save there is another account's.
+     */
+    async heldByOtherSlot(blob: PmdSaveBlob): Promise<ReadonlySet<string>> {
+        const account = this.auth.isSignedIn() ? (this.auth.user()?.id ?? null) : null;
+        const held = new Set<string>();
+        for (const slot of SAVE_SLOT_IDS.filter(id => id !== this.active)) {
+            const owner = readSaveOwner(slot);
+            const here = account === null || owner === null || owner === account;
+            const ids = (await this.sync.storedRosterIds(slot)) ?? (here ? await this.db.rosterIdsInSlot(slot) : null);
+            for (const { id } of blob.roster) if (ids?.has(id)) held.add(id);
+        }
+        return held;
     }
 
     /**

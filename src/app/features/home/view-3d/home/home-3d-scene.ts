@@ -45,6 +45,7 @@ import { particleSheetPath, type ParticleFlipbook, type ParticleFlipbookSheet, t
 import type { StagePost } from '../../../../shared/lib/three/stage-post';
 import type * as StagePostChunk from '../../../../shared/lib/three/stage-post';
 import { StaticShadows } from '../../../../shared/lib/three/static-shadows';
+import { releaseSharedThreeObjects } from '../../../../shared/lib/three/shared-three-objects';
 import { createStageRenderer, ThreeStage, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
 import { blendStageGrade, StageLightRig, type StageBlend } from '../../../../shared/lib/three/stage-look';
 import type { StageGradeValue } from '../../../../shared/lib/three/stage-grade';
@@ -1232,6 +1233,7 @@ export class Home3dScene {
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
+        releaseSharedThreeObjects(this.stage.renderer, this.stage.scene);
         this.outline?.dispose();
         this.outline = null;
         this.actors.dispose();
