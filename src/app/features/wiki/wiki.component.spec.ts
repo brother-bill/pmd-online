@@ -8,7 +8,6 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SEARCH_LIMIT, WikiComponent } from './wiki.component';
 import { MOVE_TYPE_LINKS, WIKI_SECTIONS } from './wiki.content';
 import { inWikiOrder, WIKI_GROUPS } from './wiki-groups';
-import { DIFFERENCES_SECTION, DIFFERENCES_SECTION_ID } from './wiki-differences.content';
 import { DUNGEON_MYSTERY_URL, FLOOR_GENERATION_ROWS, FLOOR_GENERATION_SECTION_ID, floorGenerationBands } from './lib/floor-generation';
 import { boardDepthLines } from './lib/board-depth';
 import { WIKI_MEDIA } from './wiki-media';
@@ -455,13 +454,9 @@ describe('WikiComponent', () => {
         expect([...table.querySelectorAll('tbody tr')]).toHaveLength(FLOOR_GENERATION_ROWS.length);
         for (const row of table.querySelectorAll('tbody tr')) expect(row.children[0].getAttribute('scope')).toBe('row');
         expect([...block.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual([DUNGEON_MYSTERY_URL, '/wiki#credits']);
-        // The board's depth rule, in the player's language too. The one other
-        // section with such lists is the differences page, all of it.
-        const lists = [...root.querySelectorAll<HTMLElement>(`main > section:not([aria-labelledby="${DIFFERENCES_SECTION_ID}"]) > ul[lang]`)];
+        // The board's depth rule, the page's other text in the player's language.
+        const lists = [...root.querySelectorAll<HTMLElement>('main > section > ul[lang]')];
         expect(lists).toHaveLength(1);
-        const differences = [...root.querySelectorAll<HTMLElement>(`main > section[aria-labelledby="${DIFFERENCES_SECTION_ID}"] > ul[lang]`)];
-        expect(differences).toHaveLength(DIFFERENCES_SECTION.topics.length);
-        for (const list of differences) expect(list.getAttribute('lang')).toBe('en');
         expect(lists[0].getAttribute('lang')).toBe('en');
         expect(lists[0].previousElementSibling?.tagName).toBe('UL');
         // An echoed key is followed by its params.

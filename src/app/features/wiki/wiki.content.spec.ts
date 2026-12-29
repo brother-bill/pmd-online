@@ -161,7 +161,7 @@ describe('player wiki structure', () => {
             expect(s.topics.length, s.id).toBeGreaterThan(0);
             expect(s.sources.length, s.id).toBeGreaterThan(0);
             for (const topic of s.topics) {
-                const hasBody = !!(topic.paragraphs?.length || topic.bullets?.length || topic.keyedBullets?.length || topic.table
+                const hasBody = !!(topic.paragraphs?.length || topic.bullets?.length || topic.table
                     || topic.extraTable || topic.links?.length || topic.note || topic.difference || topic.finder);
                 expect(hasBody, `${s.id} / ${topic.title}`).toBe(true);
                 for (const table of [topic.table, topic.extraTable]) {
@@ -1037,17 +1037,23 @@ const CHECKED_AGAINST_EXPLORERS: Readonly<Record<string, string>> = {
     golden_seed: `Raises the eater's level by 5.${ATE_BELLY}`,
     warp_seed: `Warps the user to a random spot on the floor.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
     totter_seed: `Inflicts confusion on the target.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
+    blinker_seed: `Inflicts blinker on the target.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
     heal_seed: `Cures every status condition.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
     // Timed since 2026-10-06 (`travel-speed.ts`), as Explorers of Sky times
     // every item speed-up; the text said "the rest of the floor" until the
     // item effects audit (2026-12-03).
     quick_seed: `Gives the eater double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.${ATE_BELLY}`,
+    life_seed: `Permanently raises max HP by 5.${ATE_BELLY}`,
     escape_orb: 'Whisks the team out of the dungeon, ending the expedition safely.',
+    petrify_orb: 'Petrifies every foe in the room in place.',
     totter_orb: 'Confuses every foe in the room.',
     slumber_orb: 'Puts every foe in the room to sleep — until something wakes them.',
     luminous_orb: 'Reveals the whole floor layout.',
     all_mach_orb: `Gives the whole team double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.`,
     cleanse_orb: 'Frees every sticky item in the bag and on the team.',
+    invisify_orb: 'Hides the whole team — enemies stop picking you out to chase.',
+    gravelerock: 'Deals 10 damage. Thrown: deals 10 damage; lobbed in an arc over walls and teammates (range 5).',
+    geo_pebble: 'Deals 6 damage. Thrown: deals 6 damage; lobbed in an arc over walls and teammates (range 5).',
 };
 
 describe('items compared with Explorers of Sky', () => {

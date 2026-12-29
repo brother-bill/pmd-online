@@ -1,24 +1,28 @@
 # 110. Where this game differs from the original Mystery Dungeon games
 
+**Each row is true for the date it was checked (2026-12-29 unless it says
+otherwise). Rules changing in the next release (healing while walking, vitamins,
+partner pickup, screens with items, Primal forms) must be checked again before
+any wiki page is made from this list.**
+
 _Provenance: **asked for by the owner on 2026-12-29**: "if we move away from the
 original games, those differences must be tracked, in the wiki and in the
 codebase". Written that day by an automated job (fleet job 12408). It decides
-nothing. Each row says who decided, and "no decision found" means just that._
+nothing. Each row says who decided, and "no decision found" means just that.
+The same day the owner chose to keep the list in the codebase only, with no wiki
+page for now: "a lot of these details aren't up to date with our new changes"._
 
 ## The rule for this list
 
 - **Every change to a rule that differs from the originals adds or edits a row
   here, in the same pull request.** So does a change that brings a rule back to
   the original: its row goes.
-- **If a player would notice it,** the wiki page changes too:
-  `wiki-differences.content.ts` in `src/app/features/wiki/`, "Differences from
-  the original games". Its lines are `story.wiki.differences.*`.
 - **The original is Explorers of Sky first.** Another game is named where the
   rule comes from it.
 - **A source, or nothing.** Give the file in the decompiled game. If nobody has
   read the original, the rule goes in "Not compared yet", never in the tables.
-- `wiki-differences.content.spec.ts` fails when a `BALANCE` key named here is
-  gone. It cannot tell when a value moved, so the table names the key.
+- **Name the `BALANCE` key** where there is one. No test holds this list to the
+  code, so the key is how the next reader checks a value.
 
 ## How to read it
 
@@ -201,23 +205,9 @@ The Pit of 104 Trials has rules of its own (docs 97, 103, 104 and 106): level-5
 copies, 500 turns a floor (`BALANCE.pitFloorTurnLimit`), its own experience
 (`BALANCE.pitExp.scale`), rest floors, a restock and only shiny recruits.
 
-## The wiki page
-
-What a player reads, on a computer, a phone, in Spanish and in Japanese. The
-headings and links are English, as on every wiki page.
-
-![The page on a computer](110-differences-from-the-originals/1-computer.png)
-
-![Fighting, on a phone](110-differences-from-the-originals/2-phone.png)
-
-![In Spanish](110-differences-from-the-originals/3-spanish.png)
-
-![In Japanese](110-differences-from-the-originals/4-japanese.png)
-
 ## Not compared yet
 
-The code has these rules, and nobody has read the original's. None is on the
-wiki page as a difference.
+The code has these rules, and nobody has read the original's.
 
 - A Summon Trap is spent after two uses (`BALANCE.trapSummonUses`).
 - A blast trap takes a share of max HP (`BALANCE.trapExplosionHpFraction`).
@@ -232,16 +222,16 @@ wiki page as a difference.
 ## What this list found
 
 Reading the game's data again turned up places where our own words were wrong.
-They were put right with this document. No rule or number changed.
+The first two were put right with this document. No rule or number changed.
 
 - **food-supply.md §9** said a defeat costs every item in the original. It
   costs each with a 50% chance, and half the Poké.
 - **`balance.config.ts`** called three numbers the original's that are not:
   Leech Seed's 1 HP, the Life Seed's +5, and "around 8 turns" for the screens.
   It also called Scope Lens's figure unknown. It is 15 points, the same as ours.
-- **The wiki** called six items the same as in Explorers of Sky whose numbers
-  differ: the Life Seed, Blinker Seed, Gravelerock, Geo Pebble, Petrify Orb and
-  Invisify Orb.
+- **The wiki** still calls six items the same as in Explorers of Sky whose
+  numbers differ (`EXPLORERS_SAME`): the Life Seed, Blinker Seed, Gravelerock,
+  Geo Pebble, Petrify Orb and Invisify Orb.
 
 ## Open items
 
@@ -250,7 +240,9 @@ They were put right with this document. No rule or number changed.
 - none (owner's call): one major condition at a time. Doc 07 took it for the
   originals' rule.
 - none (waiting for the owner): healing while walking, in
-  [PR 3808](https://github.com/brother-bill/pmd-online/pull/3808). Its row and
-  two wiki lines change with it.
+  [PR 3808](https://github.com/brother-bill/pmd-online/pull/3808). Its row
+  changes with it.
+- none (owner, 2026-12-29: not now): a wiki page for players, and the six item
+  notes in "What this list found". Check the rows again first.
 - none (proposed in the pull request of this document): the rules under "Not
   compared yet".

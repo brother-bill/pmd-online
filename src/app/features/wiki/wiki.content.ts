@@ -88,7 +88,6 @@ import {
     BOX_DIFFERENCE, EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_BOX_FOE_TEXT, TREASURE_BOX_TEXT, TREASURE_SECTION,
     TREASURE_SECTION_ID,
 } from './wiki-treasure.content';
-import { DIFFERENCES_SECTION } from './wiki-differences.content';
 import { EXCLUSIVE_SECTION, EXCLUSIVE_SECTION_ID } from './wiki-exclusive.content';
 import { FRIEND_AREAS_SECTION, FRIEND_AREAS_SECTION_ID } from './wiki-friend-areas.content';
 import { FLOOR_LOOT_SECTION, FLOOR_LOOT_SECTION_ID } from './wiki-floor-loot.content';
@@ -958,33 +957,24 @@ type ExplorersGroup = keyof typeof EXPLORERS_ITEM_PAGES;
  */
 export const EXPLORERS_SAME: Readonly<Record<string, ExplorersGroup>> = {
     sleep_seed: 'seed', joy_seed: 'seed', doom_seed: 'seed', golden_seed: 'seed', warp_seed: 'seed',
-    totter_seed: 'seed', heal_seed: 'seed', quick_seed: 'seed',
-    escape_orb: 'orb', totter_orb: 'orb', slumber_orb: 'orb', luminous_orb: 'orb',
-    all_mach_orb: 'orb', cleanse_orb: 'orb',
+    totter_seed: 'seed', blinker_seed: 'seed', heal_seed: 'seed', quick_seed: 'seed', life_seed: 'seed',
+    escape_orb: 'orb', petrify_orb: 'orb', totter_orb: 'orb', slumber_orb: 'orb', luminous_orb: 'orb',
+    all_mach_orb: 'orb', cleanse_orb: 'orb', invisify_orb: 'orb',
+    gravelerock: 'throwing', geo_pebble: 'throwing',
 };
 
-/**
- * Items checked against Explorers of Sky that work differently here, and how.
- * The numbers of the Life Seed, the Blinker Seed, the two rocks and the
- * Petrify and Invisify Orbs were read in the decompiled game (doc 110).
- */
+/** Items checked against Explorers of Sky that work differently here, and how. */
 export const EXPLORERS_DIFFERENT: Readonly<Record<string, string>> = {
     protein: 'Explorers of Sky gives +3.',
     iron: 'Explorers of Sky gives +3.',
     calcium: 'Explorers of Sky gives +3.',
     zinc: 'Explorers of Sky gives +3.',
-    life_seed: 'Explorers of Sky gives +3.',
     stun_seed: 'Explorers of Sky petrifies instead.',
     violent_seed: 'Explorers of Sky raises them to the top stage.',
     vile_seed: 'Explorers of Sky drops them to the bottom stage.',
-    blinker_seed: `In Explorers of Sky it lasts about 10 turns, not ${BALANCE.blinkerTurns}.`,
     eyedrop_seed: 'In Explorers of Sky it also reveals hidden traps and invisible Pokémon.',
-    petrify_orb: 'In Explorers of Sky a foe stays petrified until something hits it.',
-    invisify_orb: `In Explorers of Sky it lasts 20 turns or more, not ${BALANCE.invisibleTurns}.`,
     warp_orb: 'Explorers of Sky warps one distant Pokémon.',
     foe_hold_orb: 'Explorers of Sky holds every foe on the floor.',
-    gravelerock: 'Explorers of Sky deals 20.',
-    geo_pebble: 'Explorers of Sky deals 10.',
     iron_thorn: 'Explorers of Sky stops it at the first Pokémon it hits.',
     silver_spike: 'Explorers of Sky stops it at the first Pokémon it hits.',
 };
@@ -4013,9 +4003,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
         ],
     },
-    DIFFERENCES_SECTION,
     {
-        id: 'gaps', title: 'Remaining gaps',
+        id: 'gaps', title: 'Remaining gaps & differences',
         summary: 'What is missing or not finished yet.',
         sources: ['src/app/features/dungeon/lib/turn-system/move-support.ts', 'src/app/features/dungeon/lib/turn-system/status-engine.ts'],
         topics: [

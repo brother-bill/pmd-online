@@ -9070,57 +9070,6 @@
             "readMore": {
                 "button": "Más información en la Wiki",
                 "about": "Wiki: más información sobre {{move}}"
-            },
-            "differences": {
-                "team": {
-                    "size": "Aquí un equipo de mazmorra tiene hasta {{ours}} Pokémon, y en Exploradores del Cielo hasta {{sky}}.",
-                    "reach": "Un Pokémon que tu líder debilita desde lejos puede pedir unirse al equipo. En Exploradores del Cielo tiene que estar justo al lado del líder.",
-                    "again": "Una especie que ya tienes se une con la misma facilidad que una nueva. En Exploradores del Cielo su probabilidad se reduce a la mitad.",
-                    "bow": "Un Lazo Amistad suma {{ours}} puntos porcentuales a la probabilidad de que un Pokémon se una, no {{sky}}. Aquí un rango de equipo más alto también ayuda un poco, pero en Exploradores del Cielo no.",
-                    "species": "Aquí hay Pokémon de todas las generaciones, y también el tipo Hada. Exploradores del Cielo llega solo hasta la cuarta generación.",
-                    "mega": "Tu líder puede megaevolucionar. En Exploradores del Cielo no existe la megaevolución."
-                },
-                "growth": {
-                    "exp": "A partir de la mazmorra {{dungeon}}, derrotar a un enemigo da más experiencia a un Pokémon de menor nivel que él y menos a uno de mayor nivel. En Exploradores del Cielo tu propio nivel no importa.",
-                    "learnset": "Los Pokémon aprenden por nivel los movimientos de los juegos principales más recientes, así que muchas especies aprenden movimientos que no tenían en Exploradores del Cielo.",
-                    "ranks": "Los movimientos de tu equipo mejoran un poco cuanto más los usas, como en Equipo de rescate DX. En Exploradores del Cielo usar un movimiento no lo mejora.",
-                    "gummi": "Una Gominola nunca sube una característica. En Exploradores del Cielo lo hace el {{sky}}% de las veces.",
-                    "vitamins": "Proteína, Hierro, Calcio y Zinc suben una característica en {{ours}}, no en {{sky}}. Una Semilla Vida sube los PS máximos en {{oursLife}}, no en {{skyLife}}."
-                },
-                "fight": {
-                    "damage": "El daño usa la fórmula y la potencia de los movimientos de los juegos principales. Al mismo nivel, un golpe quita una parte menor de los PS que en Exploradores del Cielo, así que los combates duran más.",
-                    "oneCondition": "Un Pokémon solo puede sufrir a la vez uno de estos estados: sueño, veneno, quemadura, parálisis o congelación. En Exploradores del Cielo puede estar dormido y envenenado al mismo tiempo.",
-                    "paralysis": "Un Pokémon paralizado pierde más o menos la mitad de sus turnos durante {{min}} a {{max}} turnos. En Exploradores del Cielo no puede atacar en absoluto, pero solo durante un turno o dos.",
-                    "infatuation": "Un Pokémon enamorado sigue actuando más o menos la mitad de las veces. En Exploradores del Cielo no puede atacar hasta que se le pasa el enamoramiento.",
-                    "petrify": "Un enemigo petrificado vuelve a moverse después de {{turns}} turnos. En Exploradores del Cielo sigue petrificado hasta que algo lo golpea.",
-                    "leechSeed": "Drenadoras quita {{hp}} PS cada {{turns}} turnos y no se pasa por sí solo. En Exploradores del Cielo quita {{skyHp}} PS cada {{skyTurns}} turnos, pero se pasa después de unos {{skyLasts}} turnos.",
-                    "screens": "Reflejo, Pantalla de Luz, Velo Sagrado y Neblina duran {{ours}} turnos. En Exploradores del Cielo duran de {{min}} a {{max}}.",
-                    "squeeze": "Bind, Wrap y otros movimientos parecidos quitan una parte de los PS máximos cada turno. En Exploradores del Cielo quitan {{bind}} o {{wrap}} PS un turno sí y otro no.",
-                    "weather": "Una tormenta de arena o el granizo quita {{hp}} PS cada {{turns}} turnos. En Exploradores del Cielo quita {{skyHp}} PS cada {{skyTurns}} turnos.",
-                    "strength": "Strength y Knock Off hacen daño, como en los juegos principales. En Exploradores del Cielo, Strength lanza al enemigo y Knock Off solo le quita el objeto.",
-                    "weatherHeals": "Synthesis, Moonlight y Morning Sun curan una parte de los PS máximos. En Exploradores del Cielo curan una cantidad fija, por ejemplo {{sky}} PS en un piso despejado."
-                },
-                "bag": {
-                    "heal": "Al caminar recuperas 1 PS cada {{turns}} turnos, sean cuales sean tus PS máximos. En Exploradores del Cielo, cuantos más PS máximos tienes, más rápido te curas, así que curarse del todo lleva siempre unos {{sky}} turnos.",
-                    "healPause": "Tu líder no se cura en un turno en el que ataca, y nadie se cura mientras tiene una quemadura. En Exploradores del Cielo ninguna de las dos cosas detiene la curación.",
-                    "belly": "Todo el equipo comparte una sola barriga. En Exploradores del Cielo cada Pokémon tiene la suya, y al caminar solo se vacía la del líder.",
-                    "slots": "Tu bolsa crece con el rango de tu equipo, de {{first}} huecos a {{last}}. En Exploradores del Cielo crece con la historia, de {{skyFirst}} a {{skyLast}}.",
-                    "stacks": "Varias Manzanas, bayas o semillas de la misma clase comparten un hueco. En Exploradores del Cielo cada una ocupa su propio hueco.",
-                    "sitrus": "Una Baya Zidra cura {{ours}} PS, no {{sky}}.",
-                    "guard": "Una baya que cura un estado también evita que vuelva durante {{turns}} turnos, o hasta el siguiente piso. En Exploradores del Cielo, las Bayas Meloc, Zreza y Safre solo curan.",
-                    "reviver": "Una Semilla Revivir devuelve la mitad de los PP. En Exploradores del Cielo los devuelve todos.",
-                    "rocks": "Una Gravelerroca hace {{big}} de daño, no {{skyBig}}, y un Geoguijarro {{small}}, no {{skySmall}}."
-                },
-                "floor": {
-                    "money": "Cuando tu equipo cae, pierdes todos los Pokés que llevabas. En Exploradores del Cielo pierdes la mitad.",
-                    "items": "También pierdes la mitad de cada montón de la bolsa, y un objeto que va solo se pierde. En Exploradores del Cielo cada objeto tiene un {{sky}}% de probabilidad de perderse.",
-                    "spawns": "Un nuevo Pokémon salvaje llega cada {{ours}} turnos, no cada {{sky}}."
-                },
-                "only": {
-                    "party": "Puedes explorar una mazmorra junto con otros jugadores. En Exploradores del Cielo exploras en solitario.",
-                    "places": "La fabricación, tu propia casa, el Coliseo de Marowak, las incursiones semanales y la Sima de las 104 Pruebas se hicieron para este juego.",
-                    "codes": "Los códigos de rescate son propios de este juego. El Correo Maravilloso de los juegos originales no funciona aquí."
-                }
             }
         },
         "restaurant": {
