@@ -377,6 +377,8 @@ export class ItemUseHandler {
     sendUse?: (itemKey: string, user: DungeonEntity, resolve: boolean) => void;
     /** Host-combat floors: a throw at a host-owned body goes here (`throwViaHost`). */
     sendThrow?: (request: HostThrowRequest) => HostThrowTicket | null;
+    /** Our goods may not reach another player (`TurnEngine.goodsClosed`). */
+    goodsClosed?: () => boolean;
     /** A party floor: a throw resolved here goes on the wire as it starts. */
     announceThrow?: (cue: LocalThrowCue) => void;
 
@@ -733,6 +735,33 @@ export class ItemUseHandler {
     }
 
     /**
+     * Would throwing `itemKey` now hand it to a teammate player while our
+     * goods may not reach one (`goodsClosed`)? The engine refuses that throw
+     * before the item or the turn is spent, as it does one at the calm
+     * shopkeeper. A confused thrower's flight is not known yet: `throwItem`
+     * then lets it pass the teammate by. A Reviver Seed for a fallen
+     * teammate is a rescue, not a gift, and stays open.
+     */
+    throwGivesToTeammate(itemKey: string, entity: DungeonEntity, context: TurnEngineContext): boolean {
+        const def = getItemDef(itemKey);
+        if (!this.goodsClosed?.() || !def || !this.hasItem(itemKey, context) || hasStatus(entity, 'confusion')) return false;
+        const pierce =
+            (def.throwable?.pierce ?? false) || iqPierceHurler(entity) || thrownPierceFromHeldItem(entity);
+        const { path, targets } = itemThrowPath(
+            def, entity.position, entity.direction, entity.id, context, pierce, throwerFlight(entity),
+        );
+        return !this.downedTeammateOnPath(def, path, targets) && this.pastTeammates(def, targets).length < targets.length;
+    }
+
+    /** `onLine` as it is, or without the teammate players a throw would give `def` to while our goods are closed. */
+    private pastTeammates(def: ItemDef, onLine: DungeonEntity[]): DungeonEntity[] {
+        if (!this.goodsClosed?.()) return onLine;
+        const helps = def.throwable?.applyEffectOnHit === true && isSupportiveEffect(def.effect.kind);
+        const gives = helps || throwCatcher(def, onLine)?.isRemotePeer === true;
+        return gives ? onLine.filter(target => !target.isRemotePeer) : onLine;
+    }
+
+    /**
      * Ammunition aims at the nearest foe ahead; other items follow facing.
      * Piercing throws continue down the aimed line. Doc 06 §3.2.
      */
@@ -784,9 +813,10 @@ export class ItemUseHandler {
         // Gap Prober IQ lets a thrown item fly over allies to reach a foe, and
         // the bag's Long Toss and Slip Scarf change a flight too (EX-6f).
         const gifts = throwerFlight(entity);
-        const { path, targets: onLine, landing } = itemThrowPath(
+        const { path, targets: reachable, landing } = itemThrowPath(
             def, entity.position, entity.direction, entity.id, context, pierce, gifts,
         );
+        const onLine = this.pastTeammates(def, reachable);
         // A Reviver Seed thrown at the body (doc 10 §5, owner 2026-09-21 —
         // "just throw the reviver seed at the corpse"). A downed teammate is
         // NOT an entity on anybody's grid, so `targets` can never contain

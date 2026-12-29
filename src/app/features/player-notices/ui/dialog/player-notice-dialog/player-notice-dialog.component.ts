@@ -5,6 +5,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { InfractionLevel, OnlineBan, PlayerNotice } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { restrictionReason } from '../../../lib/restriction';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
 /**
@@ -13,6 +14,8 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
  * - `notice`: the admin's notice, or null when the dialog only explains a
  *   ban (a refused join, with no ban notice left in the standing).
  * - `ban`: the ban in force, null when there is none.
+ * - `restricted`: this notice is the account restriction's (or, with no
+ *   notice, the dialog only explains one): it says what is closed.
  * - `appealUrl`: where the player appeals (the Discord server), null when
  *   this deployment has none.
  * - `acknowledge`: set for a notice that must be acknowledged. The dialog
@@ -22,6 +25,7 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 export interface PlayerNoticeDialogData {
     readonly notice: PlayerNotice | null;
     readonly ban: OnlineBan | null;
+    readonly restricted: boolean;
     readonly appealUrl: string | null;
     readonly acknowledge: (() => Promise<boolean>) | null;
 }
@@ -42,7 +46,8 @@ const HEADING_KEYS: Record<InfractionLevel, string> = {
  * One notice from an admin about the player's account (`PlayerNotice`): its
  * summary as the admin wrote it, what was changed in the save (each value
  * before and after), the ban's end ("permanent" when it has none) and the
- * appeal link.
+ * appeal link. A restriction's says what is closed and what stays open in
+ * the player's language, after the admin's reason.
  *
  * A notice that must be acknowledged is an `alertdialog` opened with
  * `disableClose` and no X: the player leaves it by acknowledging. When the
@@ -63,8 +68,8 @@ const HEADING_KEYS: Record<InfractionLevel, string> = {
 
             @if (notice; as notice) {
                 <p class="sent">{{ 'player_notices.notice.sent' | translate: { date: formatDate(notice.createdAt) } }}</p>
-                @if (notice.summary) {
-                    <p class="summary" data-testid="player-notice-summary">{{ notice.summary }}</p>
+                @if (summary) {
+                    <p class="summary" id="player-notice-summary" data-testid="player-notice-summary">{{ summary }}</p>
                 }
                 @if (notice.changes.length > 0) {
                     <table class="changes" data-testid="player-notice-changes">
@@ -93,8 +98,18 @@ const HEADING_KEYS: Record<InfractionLevel, string> = {
                 <p class="ban" data-testid="player-notice-ban">{{ line | translate: { date: banUntil() } }}</p>
             }
 
+            @if (data.restricted) {
+                <div id="player-notice-closed" data-testid="player-notice-closed">
+                    <p class="closed">{{ 'player_notices.restriction.closed' | translate }}</p>
+                    <p class="closed">{{ 'player_notices.restriction.open' | translate }}</p>
+                    <p class="closed" id="player-notice-appeal-hint">{{ 'player_notices.restriction.appeal' | translate }}</p>
+                </div>
+            }
+
             @if (data.appealUrl; as appealUrl) {
-                <p class="appeal-hint" id="player-notice-appeal-hint">{{ 'player_notices.appeal.hint' | translate }}</p>
+                @if (!data.restricted) {
+                    <p class="appeal-hint" id="player-notice-appeal-hint">{{ 'player_notices.appeal.hint' | translate }}</p>
+                }
                 <a libGameBtn variant="secondary" class="action appeal" data-testid="player-notice-appeal"
                     [href]="appealUrl" target="_blank" rel="noopener noreferrer"
                     aria-describedby="player-notice-appeal-hint"
@@ -117,12 +132,12 @@ const HEADING_KEYS: Record<InfractionLevel, string> = {
                         </button>
                     }
                     <button type="button" libGameBtn class="action" data-testid="player-notice-acknowledge"
-                        cdkFocusInitial [attr.aria-busy]="busy() || null" (click)="acknowledge()">
+                        cdkFocusInitial [attr.aria-busy]="busy() || null" [attr.aria-describedby]="describedBy" (click)="acknowledge()">
                         {{ (failed() ? 'player_notices.notice.retry' : 'player_notices.notice.acknowledge') | translate }}
                     </button>
                 } @else {
                     <button type="button" libGameBtn variant="secondary" class="action" data-testid="player-notice-close"
-                        cdkFocusInitial (click)="dialogRef.close('closed')">
+                        cdkFocusInitial [attr.aria-describedby]="describedBy" (click)="dialogRef.close('closed')">
                         {{ 'player_notices.notice.close' | translate }}
                     </button>
                 }
@@ -143,6 +158,7 @@ const HEADING_KEYS: Record<InfractionLevel, string> = {
             .sent,
             .summary,
             .ban,
+            .closed,
             .appeal-hint,
             .status {
                 margin: 0 0 8px;
@@ -236,7 +252,16 @@ export class PlayerNoticeDialogComponent {
     private readonly document = inject(DOCUMENT);
 
     protected readonly notice = this.data.notice;
-    protected readonly headingKey = HEADING_KEYS[this.notice?.level ?? 'ban'];
+    protected readonly headingKey = this.data.restricted
+        ? 'player_notices.notice.heading.restricted'
+        : HEADING_KEYS[this.notice?.level ?? 'ban'];
+    protected readonly summary = this.data.restricted
+        ? restrictionReason(this.notice?.summary ?? '')
+        : (this.notice?.summary ?? '');
+    /** A restriction's reason and what it closes, read out with the button focus lands on. */
+    protected readonly describedBy = this.data.restricted
+        ? [...(this.summary ? ['player-notice-summary'] : []), 'player-notice-closed'].join(' ')
+        : null;
 
     protected readonly busy = signal(false);
     protected readonly failed = signal(false);

@@ -15,6 +15,7 @@ import {
     trackSubtleCrypto,
 } from '../../../../testing/dojo-seal.fixture';
 import type { SealServer } from '../../../../testing/dojo-seal.fixture';
+import { FakeAccountRestriction } from '../../../../testing/fake-account-restriction';
 import { FakeServerClock } from '../../../../testing/fake-server-clock';
 import { emptyDojoRecord } from '../../../shared/lib/records/dojo-tickets';
 import type { PmdDojoRecord } from '../../../shared/lib/records/dojo-tickets';
@@ -175,6 +176,7 @@ interface Client {
     betting: ReturnType<typeof fakeBetting>;
     /** The player's save leader and signed roster. */
     account: SealAccount;
+    restriction: FakeAccountRestriction;
 }
 
 /** The registry's stand-in key, made once for the file (`RegistryService.attestationPublicKey`). */
@@ -196,8 +198,10 @@ function party(ids: string[]): { net: FakeNet; c: Record<string, Client>; join: 
         const records = fakeRecords();
         const betting = fakeBetting();
         const account = new SealAccount(SERVER, Object.keys(c).length + 1, sealLeader(`${id}-leader`));
+        const restriction = new FakeAccountRestriction();
         const injector = createEnvironmentInjector(
             [
+                restriction.provider(),
                 { provide: PartySessionService, useValue: session },
                 { provide: SparBettingService, useValue: betting },
                 { provide: TownRecordsService, useValue: records },
@@ -220,7 +224,7 @@ function party(ids: string[]): { net: FakeNet; c: Record<string, Client>; join: 
         clientInjectors.push(injector);
         const dojo = injector.get(DojoSessionService);
         dojo.listen();
-        return (c[id] = { id, injector, dojo, session, records, betting, account });
+        return (c[id] = { id, injector, dojo, session, records, betting, account, restriction });
     };
     for (const id of ids) make(id);
     for (const a of ids) for (const b of ids) if (a !== b) c[a].session.connected.add(b);
@@ -322,6 +326,34 @@ describe('a lobby torn down mid-handshake', () => {
         expect(c['a'].betting.cancel).not.toHaveBeenCalled();
         expect(c['a'].records.refundDojoTickets).not.toHaveBeenCalled();
         expect(c['a'].dojo.abortedStart()).toBeNull();
+    });
+});
+
+describe('a restricted account at Spar (doc 100 §4.4)', () => {
+    it('takes no seat: nothing is asked of the host', async () => {
+        const { c } = party(['a', 'b']);
+        c['b'].restriction.on.set(true);
+        expect(c['b'].dojo.takeSeat()).toBe(false);
+        await settle();
+        expect(c['b'].dojo.seatRequestPending()).toBe(false);
+        expect(c['a'].dojo.seats()).toEqual([]);
+        // The other player's seat is theirs as ever.
+        expect(c['a'].dojo.takeSeat()).toBe(true);
+    });
+
+    it('cannot press Ready in a seat it took before, and can stand up', async () => {
+        const { c } = party(['a', 'b']);
+        c['a'].dojo.takeSeat();
+        await settle();
+        c['b'].dojo.takeSeat();
+        await settle();
+        c['b'].restriction.on.set(true);
+        c['b'].dojo.setSelfReady(true);
+        await settle();
+        expect(c['b'].dojo.isReady('b')).toBe(false);
+        c['b'].dojo.leaveSeat();
+        await settle();
+        expect(c['a'].dojo.seats()).toEqual(['a']);
     });
 });
 

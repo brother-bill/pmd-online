@@ -5,6 +5,7 @@ import { DojoSessionService } from '../../../services/dojo-session.service';
 import type { SparBlockReason } from '../../../services/dojo-session.service';
 import type { DojoHazards, DojoItems, DojoMode } from '../../../lib/dojo-ruleset';
 import { teamLetter, teamShape } from '../../../lib/dojo-ruleset';
+import { ACCOUNT_RESTRICTION } from '../../../../../core/services/online/account-restriction';
 import { SparBettingComponent } from './spar-betting.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { freshSeed } from '../../../../../shared/lib/util/rng';
@@ -76,6 +77,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     type="button"
                     libGameBtn variant="secondary"
                     [attr.aria-pressed]="selfReady()"
+                    [attr.aria-disabled]="restriction.restricted() ? 'true' : null"
+                    [attr.aria-describedby]="restriction.restricted() ? closedId : null"
                     (click)="toggleReady()">
                     {{ selfReady() ? '✓ ' : '' }}{{ t('story.dojo.lobby.ready-toggle') }}
                 </button>
@@ -84,11 +87,20 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     [disabled]="dojo.betting.active() || dojo.seatRequestPending()"
                     type="button"
                     libGameBtn variant="secondary"
+                    [attr.aria-disabled]="restriction.restricted() ? 'true' : null"
+                    [attr.aria-describedby]="restriction.restricted() ? closedId : null"
                     (click)="takeSeat()">
                     {{ t('story.dojo.lobby.take-seat') }}
                 </button>
                 }
             </div>
+            <!-- aria-disabled, never [disabled]: whoever reaches the button hears why -->
+            @if (restriction.restricted()) {
+            <p class="notice" [id]="closedId">{{ t('story.dojo.lobby.restricted') }}</p>
+            <button type="button" libGameBtn variant="secondary" class="why-closed" (click)="restriction.explain()">
+                {{ t('player_notices.restriction.why') }}
+            </button>
+            }
             <!-- The lobby host decides every seat; until it answers, say so -->
             @if (dojo.seatRequestPending()) {
             <p class="hint" role="status">{{ t('story.dojo.lobby.seat-asking') }}</p>
@@ -335,6 +347,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 export class SparLobbyComponent {
     protected readonly session = inject(PartySessionService);
     protected readonly dojo = inject(DojoSessionService);
+    protected readonly restriction = inject(ACCOUNT_RESTRICTION);
+    /** The line that says why the seat is closed; one lobby is on screen at a time. */
+    protected readonly closedId = 'spar-lobby-closed';
     private readonly trans = inject(TranslationService);
 
     /** Bumped by every lobby action so the derived views recompute. */

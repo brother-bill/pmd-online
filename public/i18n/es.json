@@ -556,7 +556,8 @@
                 "nothing": "Ahora mismo no tienes nada que dar, y no pasa nada. Quien te rescató recibe igualmente la recompensa del tablón.",
                 "nothing-offered": "Tu oferta del SOS, {{item}}, ya fue para quien te rescató. Ahora mismo no tienes nada más que dar, y no pasa nada.",
                 "nothing-ok": "Aceptar",
-                "held": "Hoy ya has recibido {{max}} objetos de otros jugadores, el máximo diario. Regalos de agradecimiento que te esperan: {{count}}. Llegarán otro día."
+                "held": "Hoy ya has recibido {{max}} objetos de otros jugadores, el máximo diario. Regalos de agradecimiento que te esperan: {{count}}. Llegarán otro día.",
+                "restricted": "No puedes enviar un agradecimiento mientras tu cuenta esté restringida. No se ha quitado nada. Quien te rescató recibe igualmente la recompensa del tablón."
             },
             "sos": {
                 "title": "¿Enviar un SOS?",
@@ -583,7 +584,8 @@
                 "none": "Ningún objeto",
                 "none-detail": "Publicar el SOS sin oferta",
                 "from-bag": "{{count}} en tu bolsa",
-                "from-storage": "{{count}} en el almacén"
+                "from-storage": "{{count}} en el almacén",
+                "restricted": "No puedes ofrecer un objeto mientras tu cuenta esté restringida. Tu SOS se puede publicar sin él."
             },
             "ended": {
                 "expired-title": "No llegó ningún rescate…",
@@ -3180,7 +3182,8 @@
                 "blocked-unsynced": "Chansey vuelve una página de su registro. “¡Vaya! Tu luchador ha cambiado desde la última vez que lo vio el Gremio. Deja que el Gremio lo vea de nuevo y vuelve a combatir.”",
                 "blocked-seal-unavailable": "Chansey cierra su registro con cuidado. “Para combatir con otros jugadores hace falta un equipo inscrito en el Gremio. ¡Los laberintos de entrenamiento siguen abiertos para ti!”",
                 "aborted-refused": "El combate se canceló antes de empezar: un asiento no pudo confirmar a su luchador en el registro de Chansey. Se devolvió el ticket y no se registró nada.",
-                "offline": "No hay señal, así que no se puede formar un grupo. Todo lo demás sigue funcionando."
+                "offline": "No hay señal, así que no se puede formar un grupo. Todo lo demás sigue funcionando.",
+                "restricted": "Los Amistosos están cerrados mientras tu cuenta esté restringida. Puedes seguir mirando."
             },
             "rules": {
                 "title": "Reglas del combate",
@@ -11071,7 +11074,8 @@
                 "trading": "Ya tienes un intercambio abierto.",
                 "pendingFull": "Hay {{max}} entregas pendientes. Tiene que terminar una antes de empezar otra.",
                 "notStarted": "Los intercambios aún se están preparando. Inténtalo de nuevo en un momento.",
-                "absent": "{{name}} ya no está en el grupo."
+                "absent": "{{name}} ya no está en el grupo.",
+                "restricted": "Los intercambios están cerrados mientras tu cuenta esté restringida."
             },
             "request": {
                 "title": "Petición de intercambio",
@@ -11136,7 +11140,8 @@
                     "unknown": "Tu juego no puede recibir un mueble del otro lado. Recarga el juego para tener la última versión, o pide que lo quiten de la mesa.",
                     "full": "Tu casa no puede guardar más tipos de muebles. Pide que quiten los nuevos de la mesa antes de pulsar Listo."
                 }
-            }
+            },
+            "restrictedAsk": "{{name}} te propuso un intercambio. Los intercambios están cerrados mientras tu cuenta esté restringida."
         },
         "results": {
             "lootStored": "📦 La bolsa estaba llena. Enviado al almacén:",
@@ -21453,7 +21458,9 @@
                 },
                 "own-floor": "Solo tú ves {{item}} aquí. No se puede entregar a un compañero.",
                 "goods-limit": "Hoy ya has recibido {{max}} objetos de otros jugadores, así que {{item}} se queda en el suelo.",
-                "goods-limit-room": "{{item}} se queda en el suelo: aquí hay {{count}} y hoy aún puedes recibir {{room}} de otros jugadores."
+                "goods-limit-room": "{{item}} se queda en el suelo: aquí hay {{count}} y hoy aún puedes recibir {{room}} de otros jugadores.",
+                "restricted-throw": "No puedes lanzar {{item}} a un compañero mientras tu cuenta esté restringida. Lo sigues teniendo.",
+                "restricted-floor": "Solo tú ves {{item}} aquí. Tus compañeros no pueden recoger tus objetos mientras tu cuenta esté restringida."
             },
             "rescue": {
                 "unavailable": "No se pudo contactar con el gremio para confirmarlo. Se confirmará y se entregará por ti cuando el gremio responda.",
@@ -24767,7 +24774,8 @@
                 "warning": "Una advertencia del Gremio",
                 "rollback": "Tu partida se ha revertido",
                 "reset": "Tu partida se ha reiniciado",
-                "ban": "Juego en línea suspendido"
+                "ban": "Juego en línea suspendido",
+                "restricted": "Tu cuenta está restringida"
             },
             "sent": "Enviado el {{date}}",
             "changes_caption": "Qué cambió en tu partida",
@@ -24807,6 +24815,12 @@
                 "bag_qty": "{{name}} en la bolsa",
                 "storage_qty": "{{name}} en el almacén"
             }
+        },
+        "restriction": {
+            "closed": "Hasta que aceptes una corrección, esto está cerrado para ti: las clasificaciones, los Amistosos, el mercado, los premios, los cambios en el gremio, y los regalos, envíos e intercambios con otros.",
+            "open": "Puedes seguir jugando, guardando, chateando, rescatando y uniéndote a tus amigos. No se ha borrado nada.",
+            "appeal": "Para aceptar una corrección, o para apelar, escríbenos en Discord.",
+            "why": "¿Por qué está cerrado?"
         }
     },
     "online_consent": {
