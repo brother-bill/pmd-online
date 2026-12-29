@@ -344,8 +344,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'packRooms.wares.whole.*': one(['open', 'stands', 'each', 'none', 'amount', 'total', 'left', 'full', 'tooMany', 'bought', 'failed']),
     'packRooms.wares.*': one([
         'title', 'trackRoom', 'trackedRooms', 'looksInfo', 'todayInfo', 'roomsInfo', 'roomsOnly', 'elsewhere', 'forSale', 'next', 'keys', 'choose', 'row', 'exit', 'shut', 'retry', 'broken', 'counterComing', 'counterFailed', 'goIn', 'ready', 'plainInfo',
-        'alikeBack', 'noneTracked', 'shelf.today', 'shelf.rooms', 'shelf.tracked', 'shelf.emotes', 'shelf.outfits', 'shelf.ground', 'shelf.more',
+        'alikeBack', 'noneTracked', 'shelf.today', 'shelf.rooms', 'shelf.tracked', 'shelf.workshop', 'shelf.emotes', 'shelf.outfits', 'shelf.ground', 'shelf.more', 'menu.quick',
     ]),
+    'packRooms.wares.menu.*': one(['walkIn', 'walkInHint', 'quick', 'quickHint', 'workshop', 'workshopHint', 'leave']),
     'packRooms.home.*': one([
         'label', 'hint', 'roomIs', 'kindInfo', 'size', 'sizeInfo', 'wallsInfo', 'slide', 'wide', 'deep', 'meters', 'walls', 'floor', 'kind', 'toRoom', 'remove', 'kept', 'has', 'slideBack', 'slideOn', 'move', 'out', 'in', 'windows', 'looks', 'everywhere',
         ...['less', 'more'].flatMap(way => [`${way}.wide`, `${way}.deep`]), ...['add', 'side'].flatMap(what => HOME_SIDES.map(side => `${what}.${side}`)),

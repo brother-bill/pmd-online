@@ -696,6 +696,23 @@ pattern (`party-session.service.ts:258-261`):
 - The owner leaving (or the party dropping) fades the visitor back to their
   own plot with one authored line.
 
+**Sudowoodo's menu** (owner 2026-12-28). Where the shop can be walked into
+(the packs are on, and the camp is not kept in 2D), pressing interact at his
+stall asks first (`WaresMenuDialogComponent`, `WARES_MENU_DIALOG`): walk into
+the shop, quick shop, Workshop, or leave. Only the first loads the 3D shop.
+Elsewhere the stall opens its counter at once, as before.
+
+- The quick shop (`WaresQuickDialogComponent`) is the plain list the shop
+  shows while it is slow, in a window of its own. Its rows come from
+  `WARE_ROOM_TABLE`, the list the server sells by, so no room and no file of
+  the packs is fetched. It therefore has names and prices, and no sizes.
+- The shop and the quick shop sell through one class, `WaresSale`: the
+  server's check comes before any Poké moves. Never write a second one.
+- The Workshop is the counter's own dialog on that shelf alone
+  (`ShopDialogData.only`). In the shop it has its own button in the top row.
+- The list and the Workshop open over the menu, and closing them comes back
+  to it.
+
 **Buying a whole room** (owner 2026-12-27). In Sudowoodo's walk-in shop one
 button lists the furniture of the room the player is in
 (`WaresRoomListDialogComponent`), a line for each kind, starting with what

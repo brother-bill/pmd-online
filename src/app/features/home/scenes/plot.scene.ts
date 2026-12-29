@@ -128,6 +128,7 @@ import type { YardBox, YardMoves, YardNeeds, YardPiece, YardPlot, YardSpots } fr
 import type { RoomBody } from '../view-3d/rooms/pack-room';
 import { clampHomeTier } from '../../../shared/config/home.config';
 import { packsOn, yardPiecesOn } from '../../../shared/config/pack-assets';
+import { WARES_MENU_DIALOG } from '../../../core/dialogs/wares-menu.dialog';
 import { WARES_SHOP } from '../../../core/dialogs/wares-shop';
 import { HomeResidentsDialogComponent } from '../ui/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../services/home-residents.service';
@@ -4869,12 +4870,18 @@ export class PlotScene extends DistrictScene {
         return look ? { species: look.species, variant: spriteVariantFor(look, 'held-stone') } : null;
     }
 
-    /** Sudowoodo's shop to walk into, or his counter where there is none. */
+    /** Sudowoodo's menu, and his shop when that is what is chosen of it; his counter where there is no shop to walk into. */
     private async openWares(): Promise<void> {
         this.dialogBusy = true;
         try {
             let walkedIn = false;
             if (this.livesInPacks()) {
+                // Not answered with the press that opened it, held.
+                const menu = this.dialogService.openDialog(WARES_MENU_DIALOG, HOME_DIALOG, { prompt: true });
+                if ((await firstValueFrom(menu.closed, { defaultValue: undefined })) !== 'walk-in') {
+                    this.dialogBusy = false;
+                    return;
+                }
                 await this.throughDoor(async () => {
                     const shop = await this.waresShop();
                     if (!shop) return;

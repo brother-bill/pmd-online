@@ -1,8 +1,9 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { Subject } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { PlotScene } from './plot.scene';
 import { usePacks } from '../../../shared/config/pack-switch';
 import { SHOP_DIALOG } from '../../../core/dialogs/shop.dialog';
+import { WARES_MENU_DIALOG } from '../../../core/dialogs/wares-menu.dialog';
 import { WARES_KEEPER, WARES_KEEPER_3D_OFFSET, WARES_STALLS, WARES_STALL_ART, waresStallBox } from '../config/wares-stall';
 
 /**
@@ -69,10 +70,29 @@ describe("Sudowoodo's stall on the plot scene", () => {
         expect(scene.dialogBusy).toBe(false);
     });
 
+    /** A dialog layer whose menu answers what the player chose; the counter stays open. */
+    const answering = (choice: 'walk-in' | undefined) => ({ openDialog: vi.fn((key: unknown) => ({ closed: key === WARES_MENU_DIALOG ? of(choice) : new Subject<unknown>() })) });
+
+    it('asks first where the shop can be walked into, and loads nothing of it for a player who only used the menu', async () => {
+        const menu = new Subject<undefined>();
+        const throughDoor = vi.fn();
+        const waresShop = vi.fn();
+        const { scene } = subject({ livesInPacks: () => true, throughDoor, waresShop, dialogService: { openDialog: vi.fn(() => ({ closed: menu })) } });
+        call(scene, 'openAnchor', 'wares');
+        // Held like a yes/no question: the press that opened it does not answer it.
+        expect(scene.dialogService.openDialog).toHaveBeenCalledExactlyOnceWith(WARES_MENU_DIALOG, expect.anything(), { prompt: true });
+        expect(scene.dialogBusy).toBe(true);
+        menu.next(undefined);
+        await vi.waitFor(() => expect(scene.dialogBusy).toBe(false));
+        expect(throughDoor).not.toHaveBeenCalled();
+        expect(waresShop).not.toHaveBeenCalled();
+    });
+
     it('is walked into as through a door, black before any of it is fetched, and the walker is held until the player is out', async () => {
         const steps: string[] = [];
         const { scene, closed } = subject({
             livesInPacks: () => true,
+            dialogService: answering('walk-in'),
             waresShop: async () => { steps.push('shop'); return { closed }; },
             throughDoor: async (indoors: () => Promise<void>) => { steps.push('black'); await indoors(); steps.push('camp'); },
         });
@@ -82,17 +102,17 @@ describe("Sudowoodo's stall on the plot scene", () => {
         closed.next(undefined);
         await vi.waitFor(() => expect(scene.dialogBusy).toBe(false));
         expect(steps).toEqual(['black', 'shop', 'camp']);
-        expect(scene.dialogService.openDialog).not.toHaveBeenCalled();
+        expect(scene.dialogService.openDialog).toHaveBeenCalledOnce();
     });
 
     it('lets the walker go when that shop fails, and opens the counter where there is only that', async () => {
         const throughDoor = async (indoors: () => Promise<void>) => indoors();
-        const failed = subject({ livesInPacks: () => true, throughDoor, waresShop: async () => { throw new Error('no chunk'); } }).scene;
+        const failed = subject({ livesInPacks: () => true, throughDoor, dialogService: answering('walk-in'), waresShop: async () => { throw new Error('no chunk'); } }).scene;
         call(failed, 'openAnchor', 'wares');
         await vi.waitFor(() => expect(failed.dialogBusy).toBe(false));
-        const counter = subject({ livesInPacks: () => true, throughDoor, waresShop: async () => null }).scene;
+        const counter = subject({ livesInPacks: () => true, throughDoor, dialogService: answering('walk-in'), waresShop: async () => null }).scene;
         call(counter, 'openAnchor', 'wares');
-        await vi.waitFor(() => expect(counter.dialogService.openDialog).toHaveBeenCalled());
+        await vi.waitFor(() => expect(counter.dialogService.openDialog).toHaveBeenLastCalledWith(SHOP_DIALOG, expect.objectContaining({ data: { kind: 'wares' } })));
         expect(counter.dialogBusy).toBe(true);
     });
 

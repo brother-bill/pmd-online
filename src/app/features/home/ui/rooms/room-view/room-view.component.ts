@@ -83,11 +83,7 @@ const EDGE = 4;
 /** The words over a thing need this much of the view to each side of it, and above it. */
 const PROMPT_ROOM = { x: 60, y: 24 } as const;
 
-/** A room's name for people. */
-export function roomLabel(t: (key: string, params?: Record<string, unknown>) => string, set: PackRoomSet): string {
-    const name = t(set.labelKey);
-    return set.number ? t('packRooms.numbered', { name, number: set.number }) : name;
-}
+export { roomLabel } from '../../../view-3d/rooms/pack-room';
 
 /** The picture taken of a room, or '' for one that is built to a plan. */
 export function roomPicture({ id, parts, picture }: PackRoomSet): string {

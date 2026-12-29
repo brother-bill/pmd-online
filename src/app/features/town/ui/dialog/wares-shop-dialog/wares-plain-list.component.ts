@@ -22,14 +22,16 @@ export interface PlainWare {
 /**
  * Today's furniture as text, to buy from while the shop itself is not there
  * (owner 2026-12-26: "players can buy them without having to look at the
- * models"). It needs no picture and no 3D view.
+ * models"), and the quick shop's whole list. It needs no picture and no 3D view.
  */
 @Component({
     selector: 'app-wares-plain-list',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective, PmdDialogScrollDirective],
+    host: { '[class.alone]': 'alone()' },
     template: `
+        @if (!alone()) {
         <header>
             <h2 #head tabindex="-1" data-lib-focus-target>{{ t('shelf.today') }}</h2>
             <p class="purse">{{ purse() }}</p>
@@ -44,7 +46,8 @@ export interface PlainWare {
         </header>
         <p class="state" role="status" data-testid="plain-state">{{ ready() ? t('ready') : state() }} {{ ready() ? '' : t('plainInfo') }}</p>
         <p class="notice" role="status" data-testid="plain-notice" [class.failed]="failed()">{{ notice() }}</p>
-        <div class="list" appPmdDialogScroll [attr.aria-label]="t('shelf.today')">
+        }
+        <div class="list" [appPmdDialogScroll]="!alone()" [attr.aria-label]="t('shelf.today')">
             @for (room of rooms(); track room.name) {
                 <h3>{{ room.name }}</h3>
                 <ul>
@@ -74,6 +77,9 @@ export interface PlainWare {
             .notice { min-height: 1.35em; color: var(--pmd-ok); }
             .notice.failed { color: var(--pmd-warn); }
             .list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-inline-end: var(--ui-space-3); }
+            :host(.alone) { width: 100%; height: auto; padding: 0; font-size: inherit; }
+            :host(.alone) .list { flex: none; padding-inline-end: 0; overflow: visible; }
+            :host(.alone) h3:first-child { margin-top: 0; }
             li { display: flex; align-items: center; gap: var(--ui-space-3); padding: 3px 0; border-bottom: 1px solid rgb(255 255 255 / 0.14); list-style: none; }
             .what { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
             .facts { color: rgb(255 255 255 / 0.75); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); }
@@ -83,6 +89,8 @@ export interface PlainWare {
 })
 export class WaresPlainListComponent {
     readonly rows = input.required<readonly PlainWare[]>();
+    /** Only the rows: the window they are in has the name, the purse and the last word, and scrolls them (the quick shop). */
+    readonly alone = input(false);
     readonly purse = input('');
     /** How the last purchase went. */
     readonly notice = input('');

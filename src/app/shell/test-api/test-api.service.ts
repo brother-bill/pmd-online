@@ -88,6 +88,7 @@ import { DungeonConfig } from '../../shared/lib/floor-generator/tile-config';
 import { DialogService } from '../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../core/services/town-menu/hub-menu.service';
 import { KecleonShopDialogComponent } from '../../features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
+import { WaresMenuDialogComponent } from '../../features/town/ui/dialog/wares-shop-dialog/wares-menu-dialog.component';
 import { StorageDialogComponent } from '../../features/town/ui/dialog/storage-dialog/storage-dialog.component';
 import { TeamManagementDialogComponent } from '../../features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
 import { BulletinBoardDialogComponent } from '../../features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
@@ -327,7 +328,7 @@ function sceneObjectKeys(object: unknown): string[] {
  */
 const HUB_STATION_DIALOGS: Record<
     | 'appraisal' | 'bank' | 'board' | 'casino' | 'dojo' | 'log' | 'megashop' | 'party'
-    | 'post' | 'rps' | 'shop' | 'storage' | 'swapshop' | 'team' | 'tmshop' | 'wareshop' | 'yard',
+    | 'post' | 'rps' | 'shop' | 'storage' | 'swapshop' | 'team' | 'tmshop' | 'waresmenu' | 'wareshop' | 'yard',
     { component: Parameters<DialogService['open']>[0]; data?: unknown }
 > = {
     shop: { component: KecleonShopDialogComponent },
@@ -339,6 +340,8 @@ const HUB_STATION_DIALOGS: Record<
     // category shelves, so a probe opens it to assert the tab strip, not
     // just a buy.
     wareshop: { component: KecleonShopDialogComponent, data: { kind: 'wares' } },
+    /** What he asks first where the packs are on: walk in, quick shop, Workshop. */
+    waresmenu: { component: WaresMenuDialogComponent },
     storage: { component: StorageDialogComponent },
     team: { component: TeamManagementDialogComponent },
     board: { component: BulletinBoardDialogComponent },

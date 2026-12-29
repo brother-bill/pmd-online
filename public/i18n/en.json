@@ -24158,10 +24158,11 @@
                 "today": "Today's furniture",
                 "rooms": "Showrooms",
                 "tracked": "Tracked",
+                "workshop": "Workshop",
                 "emotes": "Emotes",
                 "outfits": "Outfits",
                 "ground": "Ground",
-                "more": "Seeds, craft, sell"
+                "more": "Seeds, sell"
             },
             "choose": "Choose a piece to see its price.",
             "price": "{{price}} Poké",
@@ -24236,6 +24237,15 @@
                 "tooMany": "Take off what has no space: {{count}}",
                 "bought": "Bought: {{count}}. It is all waiting at home.",
                 "failed": "Nothing was bought, and nothing was paid."
+            },
+            "menu": {
+                "walkIn": "Walk into the shop",
+                "walkInHint": "Furniture in its rooms, emotes, outfits, ground, seeds and selling.",
+                "quick": "Quick shop",
+                "quickHint": "Today's furniture as a list.",
+                "workshop": "Workshop",
+                "workshopHint": "Crafting Table, tools, materials and recipe scrolls.",
+                "leave": "Leave"
             }
         },
         "panel": {

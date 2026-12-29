@@ -23787,10 +23787,11 @@
                 "today": "Muebles de hoy",
                 "rooms": "Exposición",
                 "tracked": "Marcadas",
+                "workshop": "Taller",
                 "emotes": "Gestos",
                 "outfits": "Atuendos",
                 "ground": "Tierra",
-                "more": "Semillas, taller y venta"
+                "more": "Semillas y venta"
             },
             "choose": "Elige un mueble para ver su precio.",
             "price": "{{price}} Poké",
@@ -23865,6 +23866,15 @@
                 "tooMany": "Quita lo que no cabe: {{count}}",
                 "bought": "Comprado: {{count}}. Todo te espera en casa.",
                 "failed": "No se ha comprado nada ni se ha cobrado nada."
+            },
+            "menu": {
+                "walkIn": "Entrar en la tienda",
+                "walkInHint": "Muebles en sus salas, gestos, atuendos, tierra, semillas y venta.",
+                "quick": "Compra rápida",
+                "quickHint": "Los muebles de hoy, en una lista.",
+                "workshop": "Taller",
+                "workshopHint": "Mesa de trabajo, herramientas, materiales y recetas.",
+                "leave": "Salir"
             }
         },
         "panel": {

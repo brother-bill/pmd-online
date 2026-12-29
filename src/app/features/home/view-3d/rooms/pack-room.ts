@@ -56,6 +56,12 @@ export interface PackRoomSet {
     readonly picture?: string;
 }
 
+/** A room's name for people. */
+export function roomLabel(t: (key: string, params?: Record<string, unknown>) => string, set: PackRoomSet): string {
+    const name = t(set.labelKey);
+    return set.number ? t('packRooms.numbered', { name, number: set.number }) : name;
+}
+
 /**
  * A room file's plot, meters: the interactive pack builds every room to it, so
  * rooms tile. A square room starts at the same back left corner.

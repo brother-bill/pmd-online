@@ -16,7 +16,12 @@ const OPENERS: Readonly<Record<string, readonly string[]>> = {
     TABLE_DIALOG: ['features/home/scenes/plot.scene.ts'],
     CRAFTING_DIALOG: ['features/home/scenes/plot.scene.ts'],
     FRIEND_AREAS_DIALOG: ['features/home/scenes/plot.scene.ts'],
-    SHOP_DIALOG: ['features/home/scenes/plot.scene.ts'],
+    SHOP_DIALOG: [
+        'features/home/scenes/plot.scene.ts',
+        // Sudowoodo's menu, itself opened only by the plot (the row below).
+        'features/town/ui/dialog/wares-shop-dialog/wares-menu-dialog.component.ts',
+    ],
+    WARES_MENU_DIALOG: ['features/home/scenes/plot.scene.ts'],
     BULLETIN_BOARD_DIALOG: [
         // Set Out Exploring: raised by the square and the regions (`WorldMapService`).
         'features/dungeon/ui/dialog/set-out-dialog/set-out-dialog.component.ts',
@@ -41,7 +46,7 @@ describe('the dialogs opened by key', () => {
 
     it('finds them (the audit is not scanning a stub)', () => {
         expect(keyed.length).toBeGreaterThanOrEqual(15);
-        expect(world.length).toBe(8);
+        expect(world.length).toBe(9);
     });
 
     it('each is registered once: provided at start-up, or with the world', () => {

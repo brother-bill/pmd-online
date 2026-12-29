@@ -309,7 +309,7 @@ describe('the Sudowoodo Wares preview', () => {
 
     it('has everything one press away in the row, and puts it away with a second', async () => {
         const { root, click, text } = await mount();
-        expect([...root.querySelectorAll('[data-entry]')].map(each => each.textContent!.trim())).toEqual(['Today\'s furniture', 'Showrooms', 'Emotes', 'Outfits', 'Ground', 'Seeds, craft, sell']);
+        expect([...root.querySelectorAll('[data-entry]')].map(each => each.textContent!.trim())).toEqual(['Today\'s furniture', 'Showrooms', 'Workshop', 'Emotes', 'Outfits', 'Ground', 'Seeds, sell']);
         // Somewhere else, and not by its color alone.
         expect([...root.querySelectorAll('[data-entry] app-room-icon')].map(icon => icon.closest('[data-entry]')!.getAttribute('data-entry'))).toEqual(['rooms']);
         for (const [entry, name] of [['today', 'Today\'s furniture'], ['emotes', 'Emotes'], ['ground', 'Ground']]) {
@@ -321,7 +321,7 @@ describe('the Sudowoodo Wares preview', () => {
         expect(root.querySelector('.split')!.classList).toContain('shut');
     });
 
-    it.each([['emotes', ['emotes']], ['outfits', ['wardrobe']], ['ground', ['ground']], ['more', ['plants', 'workshop', 'sell', 'buyback']]] as const)('tells the counter to show only its own shelves for %s', async (entry, beside) => {
+    it.each([['workshop', ['workshop']], ['emotes', ['emotes']], ['outfits', ['wardrobe']], ['ground', ['ground']], ['more', ['plants', 'sell', 'buyback']]] as const)('tells the counter to show only its own shelves for %s', async (entry, beside) => {
         const { shop, click } = await mount();
         await click(`[data-entry="${entry}"]`);
         const { counterOutlet } = shop as unknown as { counterOutlet(): { get(token: unknown, none: null): unknown } };

@@ -560,7 +560,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 #strip="pmdTabStrip"
                 class="tabs"
                 [class.shelves]="kind === 'wares'"
-                [class.single]="beside && tabs().length < 2"
+                [class.single]="asked && tabs().length < 2"
                 pmdDialogHeader
                 [overflow]="kind === 'wares' && phone() ? 'scroll' : 'wrap'"
                 [tabs]="tabs()"
@@ -877,7 +877,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
             }
 
             :host(.beside) .title,
-            :host(.beside) .tabs.single {
+            .tabs.single {
                 display: none;
             }
 
@@ -1261,7 +1261,10 @@ export class KecleonShopDialogComponent {
      */
     private readonly keeperKey =
         this.kind === 'wares' ? 'story.shop.keeper.sudowoodo' : 'story.shop.keeper.kecleon';
-    protected readonly title = this.t(TITLE_KEYS[this.kind]);
+    /** The shelves it was opened for; undefined for all of them. */
+    protected readonly asked: readonly ShopTab[] | undefined = this.data?.beside ?? this.data?.only;
+    /** A window with one shelf in it goes by the shelf's name. */
+    protected readonly title = this.t(this.data?.only?.length === 1 ? TAB_LABEL_KEYS[this.data.only[0]] : TITLE_KEYS[this.kind]);
 
     /** Its shelves are in a panel of the walk-in shop. */
     protected readonly beside = !!this.data?.beside;
@@ -1317,15 +1320,14 @@ export class KecleonShopDialogComponent {
             : this.openTabs,
     );
 
-    /** Whether a shelf is one of those this counter was opened for; all of them are, but in a panel. */
+    /** Whether a shelf is one of those this counter was opened for; all of them are, but where only some were asked for. */
     private shows(key: ShopTab): boolean {
-        const { beside } = this.data ?? {};
-        return !beside || (beside as readonly ShopTab[]).includes(key);
+        return !this.asked || this.asked.includes(key);
     }
 
     /** At a closed stall: "closed" stands for the shelves that need its stock, where one of those was asked for. */
     private closedShows(key: ShopTab): boolean {
-        return key === 'closed' ? !this.beside || this.openTabs.some(({ key: open }) => open !== 'emotes' && open !== 'sell' && open !== 'buyback') : this.shows(key);
+        return key === 'closed' ? !this.asked || this.openTabs.some(({ key: open }) => open !== 'emotes' && open !== 'sell' && open !== 'buyback') : this.shows(key);
     }
 
     /** Just the keys, for the loop that rebuilds the pane (see the template). */
@@ -1870,6 +1872,7 @@ export class KecleonShopDialogComponent {
             const moves = this.rows().flatMap(row => tmMoveOf(row.key) ?? []);
             untracked(() => this.readTmLearners(moves));
         });
+        if (this.data?.only) this.startOnTheShelf();
         if (this.kind === 'wares') {
             // api-time's day stock: no rank term, one list for everyone.
             void this.reloadWares();
@@ -1901,6 +1904,22 @@ export class KecleonShopDialogComponent {
             }
         }).catch(this.crashReports.reportRejection('KecleonShop.leader'));
         void this.refresh();
+    }
+
+    /**
+     * A window of some shelves only has no tab to start on when it is one
+     * shelf: the keys go to its first ware once it is there, or to Try again.
+     */
+    private startOnTheShelf(): void {
+        const starting = effect(() => {
+            const closed = this.counter() === 'closed';
+            if (!closed && !this.rows().length) return;
+            untracked(() => {
+                starting.destroy();
+                if (!closed) this.returnToShelf();
+                else afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.closed-retry')?.focus(), { injector: this.injector });
+            });
+        });
     }
 
     /**
@@ -2022,8 +2041,8 @@ export class KecleonShopDialogComponent {
     /**
      * Try again at a closed stall: ask api-time afresh, past the cached
      * failure (`WaresStockService.reload`). On an answer the shelves come
-     * back and focus goes to the first shelf's tab, since the button it was
-     * on is gone; on none the panel stays, and says so again.
+     * back and focus goes to the first shelf's tab (its first ware, where
+     * there is only one shelf), since the button it was on is gone; on none the panel stays, and says so again.
      */
     protected async retryWares(): Promise<void> {
         if (this.retrying() || this.counter() !== 'closed') return;
@@ -2037,6 +2056,11 @@ export class KecleonShopDialogComponent {
             this.retrying.set(false);
         }
         if (this.destroyRef.destroyed || this.counter() !== 'open') return;
+        // The strip of a single shelf is not on show, so its tab cannot have the focus.
+        if (this.asked && this.tabs().length < 2) {
+            this.returnToShelf();
+            return;
+        }
         afterNextRender(
             {
                 read: () => {
