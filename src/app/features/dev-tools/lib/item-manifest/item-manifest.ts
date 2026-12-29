@@ -133,7 +133,7 @@ function addShopAndLootSources(index: SourceIndex): void {
         if (found.greenCounter) add(index, key, 'shop', 'green Kecleon counter');
         if (tmCounter.has(item.id)) add(index, key, 'shop', 'purple Kecleon counter (TMs)');
         if (item.megaStone) add(index, key, 'shop', 'Kecleon mega counter');
-        if (item.formeFor) add(index, key, 'loot', `${item.formeFor}'s own boss, once formeItems.dropsEnabled is on`);
+        if (item.formeFor) add(index, key, 'loot', `${item.formeFor}: own boss (BALANCE.formeItems)`);
         if (found.importStall) add(index, key, 'shop', 'Kecleon Imports at the Post');
         if (dungeonStall.has(item.id)) {
             add(

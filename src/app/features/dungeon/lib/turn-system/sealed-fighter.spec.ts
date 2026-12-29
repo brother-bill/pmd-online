@@ -243,6 +243,16 @@ describe('sealPresence: presence folds no higher than the declaration', () => {
         expect(sealedForme(declaration({ heldItem: 'charizardite_y' }), 'Mega-Y')).toBe('Mega-Y');
         expect(sealedForme(declaration(), undefined)).toBe('');
     });
+
+    it('accepts the forme the declared item gives, a Primal’s or an Origin’s, and no other (doc 109)', () => {
+        const declare = (species: string, dexNo: number, heldItem: string | null) => ({ ...declaration({ heldItem }), species, dexNo });
+        expect(sealedForme(declare('Groudon', 383, 'red_orb'), 'Primal')).toBe('Primal');
+        expect(sealedForme(declare('Groudon', 383, 'power_band'), 'Primal')).toBe('');
+        expect(sealedForme(declare('Dialga', 483, 'adamant_crystal'), 'Dialga-Origin')).toBe('Dialga-Origin');
+        expect(sealedForme(declare('Dialga', 483, 'power_band'), 'Dialga-Origin')).toBe('');
+        expect(sealedForme(declare('Dialga', 483, 'adamant_crystal'), 'Primal')).toBe('');
+        expect(sealPresence({ hp: 7, maxHp: 50, fm: 'Dialga-Origin' }, declare('Dialga', 483, 'adamant_crystal')).fm).toBe('Dialga-Origin');
+    });
 });
 
 describe("a declared Meloetta's Relic Song forme (Pirouette)", () => {

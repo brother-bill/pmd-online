@@ -29,6 +29,7 @@
         "sim:colosseum": "node scripts/colosseum-sim.mjs",
         "sim:opening": "vitest run --config vitest.opening-sim.config.ts --reporter=dot",
         "sim:pit": "vitest run --config vitest.pit-sim.config.ts --reporter=dot pit-depth.run",
+        "sim:pit-formes": "vitest run --config vitest.pit-sim.config.ts --reporter=dot forme-items.run",
         "sim:pit-order": "vitest run --config vitest.pit-sim.config.ts --reporter=dot pit-order.run",
         "sim:partner": "vitest run --config vitest.partner-sim.config.ts --reporter=dot partner-sim.run",
         "sim:team-of-three": "vitest run --config vitest.partner-sim.config.ts --reporter=dot team-of-three.run",

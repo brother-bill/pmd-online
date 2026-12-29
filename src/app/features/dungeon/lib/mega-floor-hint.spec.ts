@@ -197,7 +197,7 @@ describe('megaHoldHint', () => {
             expect(town).toContain(row);
             const townOther = render(p, megaHoldTownLine(other, 'Grovyle'));
             for (const word of [stoneName(p), 'Sceptile']) expect(townOther).toContain(word);
-            const teammate = render(p, megaHoldLogLine(fits, { name: 'Sceptile', isLeader: false }));
+            const teammate = render(p, megaHoldLogLine(fits, { name: 'Sceptile', isLeader: false })!);
             for (const word of ['Sceptile', stoneName(p)]) expect(teammate).toContain(word);
             for (const text of [town, townOther, teammate]) {
                 expect(text).not.toMatch(/\{\{|undefined/);

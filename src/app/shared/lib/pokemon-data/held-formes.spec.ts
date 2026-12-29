@@ -4,7 +4,8 @@ import { isTradeable } from '../items/item-trade';
 import { DEPOSIT_BOXES } from '../../config/deposit-box.config';
 import { depositBoxPrizesFor } from '../items/deposit-box';
 import { isNeverCraftable } from '../craft-resolver/craft-catalog';
-import { HELD_FORMES, heldFormeByItem, isPrimalForme } from './held-formes';
+import { entryFormeSpecies, heldFormeTarget } from './battle-formes';
+import { HELD_FORMES, heldFormeByItem, isPrimalForme, townFormeOf, townFormeSpecies } from './held-formes';
 import {
     bodyFaceSpecies,
     megaEligibility,
@@ -98,5 +99,29 @@ describe('the Primals ride the Mega path', () => {
 
     it('Primal Groudon is Ground and Fire', () => {
         expect(megaFormeByName('Groudon', 'Primal')!.types).toEqual(['Ground', 'Fire']);
+    });
+});
+
+describe('the forme an item gives by itself', () => {
+    it('is its own species’, while held, in a dungeon and in town', () => {
+        const dialga = { species: 'Dialga', moves: [], heldItem: 'adamant_crystal' };
+        expect(entryFormeSpecies(dialga)).toBe('Dialga-Origin');
+        expect(entryFormeSpecies({ ...dialga, heldItem: 'lustrous_globe' })).toBe('Dialga');
+        expect(entryFormeSpecies({ ...dialga, heldItem: null })).toBe('Dialga');
+        // The leader has to act with an orb, so holding it changes nothing by itself.
+        expect(entryFormeSpecies({ species: 'Kyogre', moves: [], heldItem: 'blue_orb' })).toBe('Kyogre');
+        expect(townFormeOf('Kyogre', 'blue_orb')).toBe('Primal');
+        expect(townFormeOf('Dialga', 'adamant_crystal')).toBe('Origin');
+        expect(townFormeOf('Dialga', 'blue_orb')).toBe('');
+        expect(townFormeSpecies('Dialga', 'Origin')).toBe('Dialga-Origin');
+        expect(townFormeSpecies('Dialga', 'Primal')).toBeUndefined();
+    });
+
+    it('comes and goes with the hand, and leaves every other forme alone', () => {
+        expect(heldFormeTarget({ species: 'Dialga', heldItem: 'adamant_crystal' })).toBe('Dialga-Origin');
+        expect(heldFormeTarget({ species: 'Dialga', heldItem: 'adamant_crystal', formeSpecies: 'Dialga-Origin' })).toBeNull();
+        expect(heldFormeTarget({ species: 'Dialga', heldItem: null, formeSpecies: 'Dialga-Origin' })).toBe('Dialga');
+        expect(heldFormeTarget({ species: 'Dialga', heldItem: null })).toBeNull();
+        expect(heldFormeTarget({ species: 'Meloetta', heldItem: null, formeSpecies: 'Meloetta-Pirouette' })).toBeNull();
     });
 });

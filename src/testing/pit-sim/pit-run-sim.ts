@@ -62,7 +62,9 @@ import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-
 import { relearnableMoves } from '../../app/features/dungeon/lib/progression/move-learn';
 import { tutorMovePower } from '../../app/features/dungeon/lib/progression/pit-tutor';
 import { pitMiniBossItems, pitMiniBossSpecies } from '../../app/features/dungeon/lib/pit-mini-boss';
-import { applyFoeStrength, getBossMoveset, getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import { resolveFloorWeatherSetter } from '../../app/features/dungeon/lib/turn-system/ability-engine';
+import { heldBonuses } from '../../app/features/dungeon/lib/turn-system/held-item-gate';
+import { applyFoeStrength, createEntityStats, getBossMoveset, getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity, FoeStrength } from '../../app/features/dungeon/lib/turn-system/entity-types';
 import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrants';
 import { getPMDMove } from '../../app/shared/lib/pokemon-data';
@@ -131,6 +133,14 @@ export interface PitSimOptions {
      * and the floor's Monster House, always walked into, once. Absent: neither.
      */
     surroundings?: boolean;
+    /**
+     * What the first leader holds and is while it leads (doc 109 §6): the forme
+     * its numbers are the dex's of, its Mega or Primal suffix, and its held
+     * item, whose flat bonus and forme bonus both count. Every fight of the
+     * run then stands under the sky the abilities on the floor bring, so a
+     * plain Groudon has its sun too. Absent: the leader as it is, and no sky.
+     */
+    leaderForm?: { readonly species?: string; readonly mega?: string; readonly heldItem?: string };
     /** As `SimOptions.sleepPercent`: a what-if for the sleeping wild Pokémon. */
     sleepPercent?: (dungeonLevel: number) => number;
 }
@@ -200,6 +210,7 @@ export class PitRunSim extends OpeningRunSim {
 
     async descend(): Promise<PitSimRun> {
         await this.buildTeams();
+        this.dress();
         if (!this.pit.careless) for (const member of this.teamBodies()) await this.relearn(member);
         let reached = this.pit.lastFloor + 1;
         for (let floor = 1; floor <= this.pit.lastFloor; floor++) {
@@ -249,7 +260,33 @@ export class PitRunSim extends OpeningRunSim {
     }
 
     protected override weather(): string | null {
+        if (this.pit.leaderForm) {
+            const setter = resolveFloorWeatherSetter(this.living());
+            if (setter) return setter === 'clear' ? null : setter === 'sun' ? 'sunny' : setter;
+        }
         return this.sky;
+    }
+
+    /** Put the leader in `leaderForm`: its item in its hands, its stats at its level in the forme. */
+    private dress(): void {
+        const form = this.pit.leaderForm;
+        const leader = this.teams[0]?.leader;
+        if (!form || !leader) return;
+        // Desolate Land and Primordial Sea read everyone on the floor
+        Object.assign(this.context, { getFloorBodies: () => this.living() });
+        leader.heldItem = form.heldItem ?? null;
+        if (form.mega) leader.megaForme = form.mega;
+        else if (form.species) leader.formeSpecies = form.species;
+        leader.stats = { ...this.statsAt(leader, leader.stats.level), xp: leader.stats.xp };
+    }
+
+    protected override statsAt(member: DungeonEntity, level: number): DungeonEntity['stats'] {
+        const form = this.pit.leaderForm;
+        if (!form || member !== this.teams[0]?.leader) return super.statsAt(member, level);
+        const stats = createEntityStats(form.species ?? member.speciesName, level);
+        const held = heldBonuses({ heldItem: member.heldItem, stats });
+        for (const key of ['atk', 'def', 'spAtk', 'spDef'] as const) stats[key] += held?.[key] ?? 0;
+        return stats;
     }
 
     protected override walk(turns: number): void {
