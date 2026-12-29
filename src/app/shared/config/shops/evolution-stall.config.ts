@@ -23,7 +23,7 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../balance.config';
 import type { EvolutionBand } from '../evolution-band.config';
 import { ITEM_REGISTRY } from '../item-registry';
-import { evolutionItemsInBand } from '../../lib/items/evolution-bands';
+import { itemsInBand } from '../../lib/items/evolution-bands';
 import { hash32, shuffleInPlace, unitHash } from '../../lib/util/rng';
 import { dungeonBuyPrice, dungeonSellPrice, dungeonShopStock } from './kecleon-shop.config';
 import type { DungeonShopEntry } from './kecleon-shop.config';
@@ -88,7 +88,7 @@ export function evolutionStallStock(floorSeed: number, dungeonLevel: number, ban
     const { min, max } = BALANCE.evolutionItems.stallStockSize;
     const size = min + Math.floor(rng() * (max - min + 1));
     const basePrice = BALANCE.evolutionItems.stallBasePrice[band];
-    return shuffleInPlace(evolutionItemsInBand(band), rng)
+    return shuffleInPlace(itemsInBand(band), rng)
         .slice(0, size)
         .map(id => {
             const item = ITEM_REGISTRY[id];

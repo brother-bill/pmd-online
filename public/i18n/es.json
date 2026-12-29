@@ -18262,6 +18262,38 @@
             "origin": {
                 "fits": "{{name}} está en su Forma Origen mientras lleve {{stone}}.",
                 "other": "Solo {{species}} cambia con {{stone}}."
+            },
+            "gender": {
+                "hint": "¿Quién lo usa? Un Pokémon cuya especie puede ser macho o hembra pasa a ser del otro género. No cambia nada más.",
+                "male": "macho",
+                "female": "hembra",
+                "fact": {
+                    "becomes": "{{now}}, pasa a ser {{next}}",
+                    "unrecorded": "su género no consta, así que lo eliges tú"
+                },
+                "ask": {
+                    "title": "¿Hacer que {{name}} sea {{gender}}?",
+                    "body": "Ahora es {{now}}. No cambia nada más. Se gastará {{item}}.",
+                    "body-unrecorded": "Su género no consta, así que lo eliges tú: primero hembra y luego macho. {{item}} se gastará cuando digas que sí.",
+                    "yes": "Sí",
+                    "no": "No"
+                },
+                "done": "{{name}} ahora es {{gender}}. Se ha gastado {{item}}.",
+                "unused": "No se usó {{item}}.",
+                "refused": {
+                    "no-gender": "su especie no tiene género",
+                    "male-only": "su especie siempre es macho",
+                    "female-only": "su especie siempre es hembra",
+                    "away": "está en una expedición guardada",
+                    "waiting": "su registro en el gremio aún está pendiente",
+                    "travelled": "ha estado en Minecraft o vino de Twitch, donde su género no cambia",
+                    "can-register": "todavía puedes registrarlo en el gremio, así que hazlo primero en el mostrador de Chansey",
+                    "signed-out": "inicia sesión primero, porque el gremio lleva su registro",
+                    "offline": "ahora no se puede contactar con el gremio, así que inténtalo de nuevo cuando tengas conexión",
+                    "not-on-team": "el Registro del Gremio no lo tiene en tu equipo",
+                    "not-accepted": "el Registro del Gremio no aceptó el cambio",
+                    "changed": "algo cambió mientras elegías, así que inténtalo de nuevo"
+                }
             }
         },
         "boss-reward": {
@@ -25093,6 +25125,7 @@
             "scope_lens": "Periscopio",
             "weather_band": "Lazo Clima",
             "luminous_ribbon": "Lazo Luminoso",
+            "mirror_ribbon": "Cinta Espejo",
             "key": "Llave",
             "link_box": "Caja Enlace",
             "box_nifty": "Cofre Gracia",

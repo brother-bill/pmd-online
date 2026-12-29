@@ -69,10 +69,16 @@ import {
     receiptMatchesGrant,
     rowRegistersReceipt,
 } from '../../../shared/lib/registry/acquisition-grant';
-import type { WaitingRunBody } from '../../../shared/lib/registry/waiting-receipts';
+import { idsWaitingToRegister, type WaitingRunBody } from '../../../shared/lib/registry/waiting-receipts';
 import { within } from '../../../shared/lib/util/within';
 import { registryPublicKeyFor, verifyAttestation } from '../../../shared/lib/registry/attestation';
 import { isEggRosterFullRefusal } from '../../../shared/lib/registry/egg-mint-refusal';
+import {
+    ChangeGenderAnswerSchema,
+    changeGenderRoute,
+    genderChangeRefusal,
+    type GenderChange,
+} from '../../../shared/lib/registry/gender-change';
 import { mintSpecies, starterMintNatures } from '../../../shared/lib/registry/starter-mint';
 import type {
     PendingPrize,
@@ -897,6 +903,39 @@ export class RegistryService {
     async recordMinted(id: string): Promise<void> {
         const snapshot = await this.unlockLedger.snapshot(await this.save.getProfile());
         await this.unlockLedger.record('register-mint', id, snapshot);
+    }
+
+    // ─── a gender the player changes (doc 111 §4) ───
+
+    /**
+     * Ask the register to give one of its Pokémon the gender named. Asked
+     * BEFORE anything is written here, and never queued: the item is spent
+     * only on a `changed`. Its failures are the player's answer, no sync
+     * trouble for the Register page.
+     */
+    async changeGender(id: string, gender: 'M' | 'F'): Promise<GenderChange> {
+        if (!this.auth.isSignedIn()) return { kind: 'signed-out' };
+        const path = `/pmd/registry/${encodeURIComponent(id)}/gender`;
+        const res = await this.write<unknown>(
+            path,
+            pmdRouteSend(this.http, changeGenderRoute, { params: { id }, body: { gender } }),
+            { readRefusal: true },
+        );
+        this.setFailure(path, null);
+        if (res.data === null) {
+            const { status } = res;
+            if (status === 401) return { kind: 'signed-out' };
+            if (status === undefined || status === 408 || status === 429 || status < 400 || status >= 500) return { kind: 'unreachable' };
+            return { kind: 'refused', why: genderChangeRefusal(res.refusal) };
+        }
+        const parsed = ChangeGenderAnswerSchema.safeParse(res.data);
+        const row = parsed.success ? parsed.data.pokemon : null;
+        return row?.id === id && row.gender === gender ? { kind: 'changed' } : { kind: 'unreachable' };
+    }
+
+    /** The roster ids whose registration is on its way (`idsWaitingToRegister`). */
+    async waitingToRegister(): Promise<ReadonlySet<string>> {
+        return idsWaitingToRegister(await this.save.getTownRecords());
     }
 
     private isMintable(origin: RosterOrigin): boolean {

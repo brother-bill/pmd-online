@@ -13,10 +13,10 @@ import { evolutionItemsInBand } from './evolution-bands';
  * band changes how rare it is everywhere at once (stall, box and notice).
  */
 describe('evolution bands (item-registry)', () => {
-    it('gives every evolution item exactly one band, and nothing else a band', () => {
+    it('gives every evolution item exactly one band, and nothing else a band but the Mirror Ribbon (doc 111)', () => {
         for (const item of Object.values(ITEM_REGISTRY)) {
             if (item.evolutionItem) expect(EVOLUTION_BANDS, item.id).toContain(item.evolutionBand);
-            else expect(item.evolutionBand, item.id).toBeUndefined();
+            else expect(item.evolutionBand, item.id).toBe(item.genderItem ? 'special' : undefined);
         }
     });
 

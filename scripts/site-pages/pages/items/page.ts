@@ -35,7 +35,7 @@ import { isVaultEligible } from '@singularity/pmd-contracts';
 import { bagLimitCell, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME } from '../../../../src/app/features/wiki/wiki.content.ts';
 import { bagLimitFor } from '../../../../src/app/shared/config/bag-limits.config.ts';
 import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
-import { describeItem, isLookalike, ITEM_REGISTRY, type ItemCategoryId, type ItemDef } from '../../../../src/app/shared/config/item-registry.ts';
+import { describeItem, isHeldBackItem, isLookalike, ITEM_REGISTRY, type ItemCategoryId, type ItemDef } from '../../../../src/app/shared/config/item-registry.ts';
 import { moveByName } from '../../../../src/app/features/wiki/lib/move-facts.ts';
 import { itemIconChain, type ItemIcon } from '../../../../src/app/shared/lib/items/item-icon.ts';
 import { isTradeable, TRADE_CATEGORY_RULES } from '../../../../src/app/shared/lib/items/item-trade.ts';
@@ -160,10 +160,10 @@ export function categoryPath(category: PageCategory): SitePath {
     return `${PARENT_PATH}${category}/`;
 }
 
-/** A category's items, by name. Never a lookalike: those are the wiki's `LOOKALIKE_TABLE`. */
+/** A category's items, by name. Never a lookalike: those are the wiki's `LOOKALIKE_TABLE`. Nor one nothing hands out yet. */
 export function categoryItems(category: PageCategory): ItemDef[] {
     return Object.values(ITEM_REGISTRY)
-        .filter(item => item.category === category && !isLookalike(item))
+        .filter(item => item.category === category && !isLookalike(item) && !isHeldBackItem(item))
         .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id));
 }
 

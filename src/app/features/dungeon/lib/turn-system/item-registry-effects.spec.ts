@@ -306,7 +306,8 @@ describe('item registry — data invariants', () => {
         //
         // A3-4b's keepsakes (`KEEPSAKE_ITEMS`) are carried, never used: a
         // deliver job's client takes them on its floor, which is their verb.
-        const allowed = new Set(['luminous_ribbon', ...Object.values(KEEPSAKE_ITEMS)]);
+        // The Mirror Ribbon's verb is the town's (`GenderItemService`, doc 111).
+        const allowed = new Set(['luminous_ribbon', 'mirror_ribbon', ...Object.values(KEEPSAKE_ITEMS)]);
         for (const item of ALL_ITEMS) {
             if (item.effect.kind === 'none') {
                 const ok =

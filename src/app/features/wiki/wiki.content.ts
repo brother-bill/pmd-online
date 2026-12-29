@@ -16,12 +16,13 @@ import { CROPS } from '../../shared/config/crops.config';
 import { stageFraction } from '../../shared/lib/garden/garden-growth';
 import { scrollRecipesFor } from '../../shared/lib/material-haul/material-haul';
 import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
+import { EVOLUTION_STALL_DUNGEONS } from '../../shared/config/shops/evolution-stall.config';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import { packsOn } from '../../shared/config/pack-switch';
 import { CAMPS } from '../../shared/config/terrain-registry';
 import type { ItemCategoryId, ItemDef, MinimapReveal } from '../../shared/config/item-registry';
-import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef, isLookalike, lookalikeLooksLike } from '../../shared/config/item-registry';
+import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef, isHeldBackItem, isLookalike, lookalikeLooksLike } from '../../shared/config/item-registry';
 import { RANK_TIERS, RP_AWARDS, type RankTier } from '../../shared/config/rank.config';
 import { firstClearRp } from '../../shared/lib/rank/rank-engine';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_NAME } from '../../shared/config/pit-config';
@@ -1199,11 +1200,40 @@ export function formeItemTopics(enabled: boolean = BALANCE.formeItems.dropsEnabl
         : [];
 }
 
+/**
+ * The Mirror Ribbon (doc 111), once it can be found
+ * (`BALANCE.genderItem.dropsEnabled`; off, nothing here is on the page). The
+ * rules are `GenderItemService`'s.
+ */
+export const GENDER_ITEM_TEXT: readonly string[] = [
+    'A Mirror Ribbon changes a Pokémon’s gender to the other one its species can have. In town, open it in your bag or in Kangaskhan’s storage, choose Use, and pick the Pokémon. The game asks you first, and the ribbon is used up. Level, moves, nickname and everything else stay as they are, and another ribbon changes it back.',
+    'It works on any Pokémon on your team whose species can be both male and female, your hero and your partner included. It does nothing for a species with no gender, or one that is always male or always female, and then it is not used up. The list says which is which.',
+    'Some evolutions depend on gender, so it can open one: only a female Combee becomes a Vespiquen, and only a male Kirlia becomes a Gallade.',
+    'A Pokémon registered with the Guild can only change while you are signed in and online, and not while its registration is still waiting. A Pokémon that is out on a saved run, or that has been in Minecraft or came from Twitch, cannot change.',
+];
+export function genderItemTopics(enabled: boolean = BALANCE.genderItem.dropsEnabled): readonly WikiTopic[] {
+    if (!enabled) return [];
+    const { stallBasePrice, tier2BoxBands } = BALANCE.evolutionItems;
+    const stalls = Object.entries(EVOLUTION_STALL_DUNGEONS).filter(([, band]) => band === 'special')
+        .map(([id]) => DUNGEON_REGISTRY.find(def => def.id === id)?.displayName ?? id);
+    const boxes = Object.entries(tier2BoxBands).filter(([, bands]) => bands.includes('special'))
+        .map(([id]) => getItemDef(id)?.name ?? id);
+    return [{
+        title: 'The Mirror Ribbon',
+        paragraphs: [
+            ...GENDER_ITEM_TEXT,
+            `It is found where the rarer evolution items are: Kecleon’s evolution stalls in ${listAnd(stalls)}, from ${commas(stallBasePrice.special)} Poké and more the deeper you are, and in a ${boxes.join(' or a ')} once Xatu opens it. No shop in town sells it.`,
+        ],
+        difference: 'No Mystery Dungeon or main series game has an item like this. There a Pokémon keeps its gender for life.',
+        links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')],
+    }];
+}
+
 export const FOOD_TABLE = itemTable('Food, berries and drinks',
     i => i.category === 'food' || i.category === 'berry' || i.category === 'drink');
 export const SEED_ORB_TABLE = itemTable('Seeds and orbs', i => i.category === 'seed' || i.category === 'orb');
 export const HELD_TABLE = itemTable('Held items',
-    i => i.category === 'held' && !i.megaStone && !i.evolutionItem && !i.formeFor);
+    i => i.category === 'held' && !i.megaStone && !i.evolutionItem && !i.formeFor && !i.genderItem);
 export const STONE_TABLE = itemTable('Mega stones and evolution items', i => !!i.megaStone || !!i.evolutionItem);
 export const THROWABLE_TM_TABLE = itemTable('Throwing items and TMs', i => i.category === 'throwable' || i.category === 'tm');
 export const KEY_BOX_TABLE = itemTable('Keys, boxes and the Link Box', i => i.category === 'key' || i.category === 'box');
@@ -1296,7 +1326,7 @@ export const ZOOM_ITEMS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
     .filter(item => item.held?.dungeonZoom === true);
 
 export const ITEM_COUNTS = {
-    total: Object.keys(ITEM_REGISTRY).length,
+    total: Object.values(ITEM_REGISTRY).filter(i => !isHeldBackItem(i)).length,
     furniture: Object.values(ITEM_REGISTRY).filter(i => i.category === 'furniture').length,
     stones: Object.values(ITEM_REGISTRY).filter(i => i.megaStone).length,
 };
@@ -3256,6 +3286,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')] },
             ...formeItemTopics(),
+            ...genderItemTopics(),
             { title: 'Lookalike items', paragraphs: [
                 'A lookalike wears the icon of a real item and has a name one letter or so away from it: an Oren Berry beside an Oran Berry. Its Info text is the real item’s, with “...?” after it, and nothing in the game says what it really does. This table does.',
                 `A lookalike lies among the other items on the floors of the dungeons named after the Explorers of Sky dungeons that hold it. On those floors each one is about one floor item in ${Math.round(100 / Math.max(...LOOKALIKE_PERCENTS))} to one in ${Math.round(100 / Math.min(...LOOKALIKE_PERCENTS))}: Explorers of Sky’s own odds where they are known, and a guess under its rarest where they are not.`,

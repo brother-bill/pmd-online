@@ -14,6 +14,9 @@
  *  - `treasure`: Sun Ribbon, Lunar Ribbon and Beauty Scarf, which EoS never
  *    sold at all: only top-rank jobs and the Golden Chamber's Deluxe Boxes.
  *
+ * The special band also holds one item that evolves nothing, the Mirror
+ * Ribbon (doc 111), while `BALANCE.genderItem.dropsEnabled` is on.
+ *
  * Which item is in which band is the `band` column of the evolution-item
  * table in `item-registry.ts` (`ItemDef.evolutionBand`), read as a list by
  * `evolutionItemsInBand` (`lib/items/evolution-bands.ts`). Where each band

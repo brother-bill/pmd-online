@@ -11,9 +11,10 @@ import { BALANCE } from '../../config/balance.config';
 import { ITEM_REGISTRY, VAULT_KEY_ITEM_IDS } from '../../config/item-registry';
 import { DEPOSIT_BOXES, depositBox } from '../../config/deposit-box.config';
 import type { DepositBoxTier } from '../../config/deposit-box.config';
+import { EVOLUTION_BANDS } from '../../config/evolution-band.config';
 import { clamp, clamp01 } from '../util/clamp';
 import { hash32, unitHash } from '../util/rng';
-import { evolutionItemsInBand, registryRows } from './evolution-bands';
+import { itemsInBand, registryRows } from './evolution-bands';
 
 /**
  * What a tier can hold, sorted so the draw is an index into one agreed
@@ -32,7 +33,7 @@ import { evolutionItemsInBand, registryRows } from './evolution-bands';
  *    the part of that list you can only buy or earn — Max Reviver Seed, the
  *    ribbons, the bow, the band.
  *
- * Tier 2 here is every evolution item: the union of the three tier-2 boxes'
+ * Tier 2 here is every item with an evolution band: the union of the three tier-2 boxes'
  * pools. A tier-2 box draws from its own band's share of it
  * (`depositBoxPrizesFor`), never from the whole list.
  *
@@ -45,7 +46,7 @@ export function depositBoxPrizes(tier: DepositBoxTier): string[] {
         tier === 3
             ? all.filter(item => item.megaStone).map(item => item.id)
             : tier === 2
-              ? all.filter(item => item.evolutionItem).map(item => item.id)
+              ? EVOLUTION_BANDS.flatMap(itemsInBand)
               : VAULT_KEY_ITEM_IDS.filter(id => ITEM_REGISTRY[id] && !ITEM_REGISTRY[id].floorLoot);
     return [...pool].sort((a, b) => a.localeCompare(b));
 }
@@ -62,7 +63,7 @@ function isTier2BoxId(boxId: string): boxId is Tier2BoxId {
  * order.
  *
  * A tier-2 box holds its own bands (owner, 2026-12-04, #5498 option 2):
- * the sorted union of `evolutionItemsInBand` over its
+ * the sorted union of `itemsInBand` over its
  * `BALANCE.evolutionItems.tier2BoxBands` row, so a Pretty Box is a common
  * evolution item, a Shiny Box a special one and a Deluxe Box a special or
  * treasure one. Every other box holds its tier's pool (`depositBoxPrizes`).
@@ -73,7 +74,7 @@ export function depositBoxPrizesFor(boxId: string): string[] {
     if (!box) return [];
     if (box.tier !== 2 || !isTier2BoxId(boxId)) return depositBoxPrizes(box.tier);
     const bands = BALANCE.evolutionItems.tier2BoxBands[boxId];
-    return [...new Set(bands.flatMap(band => evolutionItemsInBand(band)))].sort((a, b) =>
+    return [...new Set(bands.flatMap(itemsInBand))].sort((a, b) =>
         a.localeCompare(b),
     );
 }
@@ -84,15 +85,17 @@ export function depositBoxPrizesFor(boxId: string): string[] {
  * 1,115) V8 keeps it as a dictionary, where every `Object.values` walk costs
  * about ten times what it did, so a pool is not rebuilt on every open.
  * Keyed on the registry object rather than held in one module-wide slot,
- * so a spec's stand-in registry gets pools of its own.
+ * so a spec's stand-in registry gets pools of its own, and on the Mirror
+ * Ribbon's switch, which a spec turns on.
  */
 const PRIZE_CACHE = new WeakMap<object, Map<string, readonly string[]>>();
 
 function cachedPrizes(boxId: string): readonly string[] {
     let pools = PRIZE_CACHE.get(ITEM_REGISTRY);
     if (!pools) PRIZE_CACHE.set(ITEM_REGISTRY, (pools = new Map()));
-    let prizes = pools.get(boxId);
-    if (!prizes) pools.set(boxId, (prizes = Object.freeze(depositBoxPrizesFor(boxId))));
+    const key = `${boxId}:${BALANCE.genderItem.dropsEnabled}`;
+    let prizes = pools.get(key);
+    if (!prizes) pools.set(key, (prizes = Object.freeze(depositBoxPrizesFor(boxId))));
     return prizes;
 }
 
