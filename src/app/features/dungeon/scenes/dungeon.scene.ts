@@ -145,7 +145,7 @@ import {
 // Directly, not through the barrel: see the note there (#4924).
 import { TurnEngine, type LeaveAnswer } from '../lib/turn-system/turn-engine';
 import { stepName } from '../lib/turn-system/round-trace';
-import { applyResumedVitals, entrySaveVitals, resumedFloorClock } from '../lib/run-resume/resumed-vitals';
+import { applyResumedVitals, entrySaveVitals, resumedFloorClock, vitalsStillWaiting } from '../lib/run-resume/resumed-vitals';
 import { parkedStoryGuest, resumedStoryGuestCarry, resumedStoryGuestRecord } from '../lib/run-resume/parked-story-guest';
 import type {
     EntityStats,
@@ -6264,7 +6264,11 @@ export class DungeonScene extends BaseScene {
         if (guestBody && !saved.rescued) this.turnEngine.restoreBerryGuards(guestBody, guest.guards);
     }
 
-    /** Party vitals for the floor-granular quicksave (doc 09 §1 runState). */
+    /**
+     * Party vitals for the floor-granular quicksave (doc 09 §1 runState). A
+     * resumed floor is saved before `applySavedVitals`, so a member whose
+     * saved vitals still wait is written with those, never its fresh body's.
+     */
     private snapshotPartyVitals(): PmdRunPartyMember[] {
         const party: PmdRunPartyMember[] = [];
         if (this.leaderEntry && this.playerAdapter) {
@@ -6272,19 +6276,22 @@ export class DungeonScene extends BaseScene {
                 rosterId: this.leaderEntry.id,
                 hp: this.playerAdapter.stats.hp,
                 maxHp: this.playerAdapter.stats.maxHp,
-                // Empty pp = fully rested (floor-start snapshots pre-date PP tracking)
+                // Empty pp = every move full: a run's first floor, before its PP is set up
                 pp: this.turnEngine?.getPpSnapshot(this.playerAdapter.id) ?? [],
                 ...parkedBerryGuards(this.playerAdapter.statuses),
+                ...vitalsStillWaiting(this.pendingVitalsRestore, this.leaderEntry.id),
             });
         }
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
             if (!this.allyRoster.has(ally.id)) continue;
+            const rosterId = memberIdOf(this.allyRoster, ally.id);
             party.push({
-                rosterId: memberIdOf(this.allyRoster, ally.id),
+                rosterId,
                 hp: ally.stats.hp,
                 maxHp: ally.stats.maxHp,
                 pp: this.turnEngine?.getPpSnapshot(ally.id) ?? [],
                 ...parkedBerryGuards(ally.statuses),
+                ...vitalsStillWaiting(this.pendingVitalsRestore, rosterId),
             });
         }
         for (const held of this.heldBack?.values() ?? []) {
@@ -6305,12 +6312,18 @@ export class DungeonScene extends BaseScene {
         const waiting = [...(scene.heldBack ?? [])].flatMap(([id, held]) =>
             held.carry ? [{ id, stats: held.carry.stats, moves: held.carry.moves }] : []);
         const waitingCarryOf = (id: string) => scene.heldBack?.get(id)?.carry;
-        return parkedStoryGuest(
+        const parked = parkedStoryGuest(
             dungeonId,
             [...(scene.entityGrid?.getAllAllies() ?? []), ...waiting],
             id => waitingCarryOf(id)?.pp ?? scene.turnEngine?.getPpSnapshot(id),
             id => waitingCarryOf(id)?.moveLinks ?? scene.turnEngine?.getMoveLinks(id),
         );
+        // Its HP and PP came back in the carry; its berry guards still wait,
+        // as a member's vitals do (`vitalsStillWaiting`).
+        const { rescued, storyGuest } = scene.pendingVitalsRestore ?? {};
+        return parked && !rescued && storyGuest?.id === parked.id && storyGuest.guards
+            ? { ...parked, guards: storyGuest.guards }
+            : parked;
     }
 
     /**
