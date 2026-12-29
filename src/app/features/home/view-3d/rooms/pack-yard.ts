@@ -38,6 +38,12 @@ export function takenGround(cells: Iterable<string>, { w, d }: Pick<YardPlot, 'w
     return out;
 }
 
+/** The door's own cell and the one in front of it, what of them is in the yard. The door may stand between two cells. */
+export function doorwayGround({ x, y }: { readonly x: number; readonly y: number }, { w, d }: Pick<YardPlot, 'w' | 'd'>): YardBox[] {
+    const [minX, maxX, minZ, maxZ] = [Math.max(0, x), Math.min(w, x + 1), Math.max(0, y), Math.min(d, y + 2)];
+    return minX < maxX && minZ < maxZ ? [{ minX: minX - w / 2, maxX: maxX - w / 2, minZ: minZ - d / 2, maxZ: maxZ - d / 2 }] : [];
+}
+
 /** More of a thing than this inside the house or the shop, and it is gone from view. */
 export const BURIED = 0.5;
 

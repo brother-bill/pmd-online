@@ -656,12 +656,13 @@ describe('boundHomeSnapshot (doc 22 §6.1: the 12 KB party budget)', () => {
 
 describe('the home of the furniture packs in the snapshot', () => {
     it('takes where the house and the shop stand as the contract has it, and leaves a bad one out', () => {
-        const spots = { house: { x: 2, y: -1 }, shop: { x: 0, y: 3 } };
-        const snapshot = sanitizeHomeSnapshot({ ...validSnapshot(), spots })!;
-        expect(snapshot.spots).toEqual(spots);
-        expect(boundHomeSnapshot(snapshot).spots).toEqual(spots);
-        expect(PmdHomeSchema.parse(publishableHomeSnapshot(snapshot))).toMatchObject({ spots });
-        for (const bad of [null, { house: { x: 0.5, y: 0 } }, { house: { x: 99, y: 0 } }, { camp: 'forest' }]) {
+        for (const spots of [{ house: { x: 2, y: -1 }, shop: { x: 0, y: 3 } }, { house: { x: 2.3, y: -1.07 }, shop: { x: 0.5, y: 3 } }]) {
+            const snapshot = sanitizeHomeSnapshot({ ...validSnapshot(), spots })!;
+            expect(snapshot.spots).toEqual(spots);
+            expect(boundHomeSnapshot(snapshot).spots).toEqual(spots);
+            expect(PmdHomeSchema.parse(publishableHomeSnapshot(snapshot))).toMatchObject({ spots });
+        }
+        for (const bad of [null, { house: { x: '2', y: 0 } }, { house: { x: 99, y: 0 } }, { camp: 'forest' }]) {
             expect(sanitizeHomeSnapshot({ ...validSnapshot(), spots: bad })).not.toHaveProperty('spots');
         }
     });

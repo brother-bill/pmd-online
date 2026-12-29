@@ -124,7 +124,7 @@ import { PrizeHomeLoader } from '../services/prize-home.lazy';
 import { YardPiecesService } from '../services/yard-pieces.service';
 import { YardBedsService } from '../services/yard-beds.service';
 import { readSpots, type CellsAway } from '../lib/camp-spots';
-import { coveredCells, inTheWay, takenGround } from '../view-3d/rooms/pack-yard';
+import { coveredCells, doorwayGround, inTheWay, takenGround } from '../view-3d/rooms/pack-yard';
 import type { YardBox, YardMoves, YardNeeds, YardPiece, YardPlot, YardSpots } from '../view-3d/rooms/pack-yard-plot';
 import type { RoomBody } from '../view-3d/rooms/pack-room';
 import { clampHomeTier } from '../../../shared/config/home.config';
@@ -199,7 +199,6 @@ import {
     roomDoor,
     roomSlotCap,
     tentRoom,
-    cellKey,
     yardDoorCell,
     yardShape,
 } from '../../../shared/lib/home-layout/placement';
@@ -2563,7 +2562,8 @@ export class PlotScene extends DistrictScene {
         if (!yardPiecesOn() || this.view2d.camp()) return check.stand(null);
         if (!this.visits.readOnly()) return check.stand(this.packHomes.home().spots);
         const spots = this.visits.snapshot()?.spots;
-        return check.stand(spots && { camp: this.viewTerrain().id, ...spots });
+        // Read as the host's own save is, so that both have the same place.
+        return check.stand(readSpots({ camp: this.viewTerrain().id, ...spots }));
     }
 
     private checkOfSpots(): CampSpotsCheck | null {
@@ -5025,9 +5025,9 @@ export class PlotScene extends DistrictScene {
         const ground = (): YardBox[] => {
             const { house, stall } = spots();
             // The ways in stay free: whatever stood there would be walked through (`plotPropColliders`).
-            const { x, y } = yardDoorCell(this.yardSize());
+            const door = yardDoorCell(this.yardSize());
             const land = this.blockedGround(this.awayFrom(this.yardMiddle(), house), null, null);
-            return [...takenGround([...land, cellKey(x + house.x, y + house.y), cellKey(x + house.x, y + house.y + 1)], { w, d }), ...this.groundOf({ house, shop: stall }).ways];
+            return [...takenGround(land, { w, d }), ...doorwayGround({ x: door.x + house.x, y: door.y + house.y }, { w, d }), ...this.groundOf({ house, shop: stall }).ways];
         };
         const limit = campYardLimit(this.viewTerrain().id);
         await this.yardBeds.open({ blocked, shown: yard => yardWithinLimit(yard, limit) });

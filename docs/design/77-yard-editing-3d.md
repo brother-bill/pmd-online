@@ -516,20 +516,21 @@ W1, P1 and C1 share no file, so they start together.
   its rule: the plot has no click walk (`PlotScene.clickWalkEnabled`), and
   a visitor's tap in a walked 2D room does nothing.
 
-## §7 The house and the shop, placed as finely as furniture (plan, 2026-12-29)
+## §7 The house and the shop, placed as finely as furniture (2026-12-29)
 
-**Status: a plan. No game code has changed.** The owner asked on 2026-12-27
-for the house and Sudowoodo's shop to be placed as finely as the furniture
-outdoors, and to see the plan before it is built. A place between two cells
-breaks today's server and today's game, so it takes two releases (§7.2).
+**Status: release 1 of two is built, and nothing writes a finer place yet**
+(plan approved by the owner, 2026-12-29). The owner asked on 2026-12-27 for
+the house and Sudowoodo's shop to be placed as finely as the furniture
+outdoors. A place between two cells broke the server and the game of that day
+(§7.1), so it takes two releases (§7.2).
 
-### §7.1 What reads a stored place today
+### §7.1 What read a stored place before release 1
 
-A place is `{ x, y }`, whole yard cells (1 m) from where the camp puts the
+A place is `{ x, y }`, yard cells (1 m) from where the camp puts the
 house or the shop. It is kept in the save (`pmdHome.placed`, the `pack-home`
 record's `spots`) and sent to visitors (`spots` in the home upload and in a
-live visit). The table is what each reader did with a house at `x: 2.3`, run
-against `main` on 2026-12-29.
+live visit). It was whole cells only. The table is what each reader did with a
+house at `x: 2.3`, run against `main` on 2026-12-29.
 
 | Reader | What happens |
 |---|---|
@@ -560,7 +561,7 @@ still erase the finer one. So the plan widens the field that is there.
 Whole cells are valid numbers under the wider rule, so every place kept today
 is read as the same place, and nothing is migrated.
 
-### §7.3 Behavior (proposed)
+### §7.3 Behavior (decided; the first bullet and the line come with release 2)
 
 - **House and shop:** the furniture's own steps, 0.1 m a press and 0.01 m with
   Shift. A drag and the stick follow the hand and settle on 0.01 m.
@@ -578,26 +579,27 @@ is read as the same place, and nothing is migrated.
   it. Shift with the arrows: a small step. Enter: set it down. Escape: put it
   back where it was."
 
-### §7.4 What has to work between cells
+### §7.4 What works between cells since release 1
 
-- **The guard (`camp-spots-check.ts`)** already works in pixels. On
-  2026-12-29 it was asked about 6,553 places of the largest house on each of
-  the four camps, 0.1 m apart in a pattern over 18 m by 18 m. It allowed
-  168 to 1,114 of them. At least 120 of those on each camp, spread evenly,
-  were walked with the finer 2 px reach map: the step, the counter, the sign
-  and the road home were open from every one. The mean answer took 0.1 ms or
-  less, the slowest 6.5 ms. The shop, and the smaller houses, still have to be
-  run the same way. That sweep becomes a test in release 1.
-- **The guard's memory of answers (`known`)** holds one entry a place. With a
-  hundred steps a meter it needs a bound.
-- **The yard's taken ground (`PlotScene.packYard`)** names the two cells at the
-  door by `x + house.x`. Between cells that matches no cell, and those cells
-  silently stop being taken. They have to be the cells the doorway touches.
-- **`YardMover`** rounds each place to a hundredth, or 0.1 added ten times is
-  not 1 and "where it was" is never met again.
-- **Already in pixels, to be pinned by a test:** the walls, the doorstep, the
-  door's prompt, the 3D house, the depth order, the visitor's camp, and the
-  cells closed to the garden (`blockedYardCells`).
+- **The readers.** `CellsAwaySchema` takes any number within
+  `HOME_LIMITS.cellsAway`. `readSpots` rounds it to a hundredth, for the save
+  and for a visitor's copy alike, so the owner and a visitor see one place. A
+  change to something else of the home keeps it.
+- **The guard (`camp-spots-check.ts`)** works in pixels and needed no new
+  rule. `camp-spots-check.spec.ts` asks it about places between the cells for
+  every house there is (42 different grounds) and for the shop, on all four
+  camps, and walks to some of what it allows on the finer 2 px reach map.
+  Forty places a house and a hundred for the shop held on 2026-12-29; the test
+  walks four and eight. One thing it allows is no better than on whole cells:
+  on the spring, the dome or the hut at the largest size may stand against the
+  front of the shop's counter. The shop is then served from its side. A
+  stricter rule would move houses that stand there now.
+- **The guard's memory of answers (`known`)** starts again after 500 places.
+- **The ground at the door** that furniture keeps off is a box
+  (`doorwayGround`), no longer two named cells, which a door between cells
+  never matched.
+- **`YardMover`** still moves by whole cells. From between two cells it goes
+  on between two cells.
 
 ## Open items
 
@@ -609,9 +611,8 @@ plan filed is left undone. §7 is a later plan, and is open.
   interact's target** (§6, taps in walk mode). Closed by the owner on
   2026-12-14: in 3D, a tap on a piece already walks the leader to it and
   uses it, for a visitor too, and 2D keeps its no-tap rule.
-- none (no ticket of its own yet) **§7 release 1: the readers.** The wider
-  `CellsAwaySchema` in pmd-contracts, api-time shipped with it, then
-  `readCells` and §7.4 in the game. Nothing writes a finer place.
-- none (no ticket of its own yet; waits for release 1 to be live on api-time)
-  **§7 release 2: the editor.** `YardMover`'s steps, Shift, and the one line in
-  en, es and ja.
+- none (ships with the job that built it) **§7 release 1: the readers.** Built
+  2026-12-29. api-time has to run the wider `CellsAwaySchema` before release 2.
+- none (filed as a proposal with release 1; waits for it to be live on api-time
+  and in the game) **§7 release 2: the editor.** `YardMover`'s steps, rounded
+  to a hundredth, Shift, and the one line in en, es and ja.
