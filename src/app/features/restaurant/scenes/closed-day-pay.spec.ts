@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
 );
+import { hearVisits } from '../../../../testing/heard-visits';
 import { initKitchen, type KitchenState } from '../lib/kitchen/kitchen-machine';
+import type { RunStatus } from '../lib/kitchen/kitchen-run';
+import type { MinigameVisit } from '../../../core/services/play-numbers/minigame-visits';
 import type { KitchenLink } from './kitchen-link';
 import { RestaurantScene } from './restaurant.scene';
 
@@ -14,7 +17,7 @@ import { RestaurantScene } from './restaurant.scene';
  */
 const MENU = ['apple_slices', 'oran_stew', 'sitrus_sizzle'];
 const RUN = initKitchen({ seed: 7, blueprintId: 'diner', menu: MENU, chefs: [{ peer: 'me', species: 'Pikachu' }], run: { dishes: MENU } });
-const at = (phase: KitchenState['phase'], day: number): KitchenState => ({ ...RUN, phase, run: { ...RUN.run!, id: 'rn1', day } });
+const at = (phase: KitchenState['phase'], day: number, status: RunStatus = 'on'): KitchenState => ({ ...RUN, phase, run: { ...RUN.run!, id: 'rn1', day, status } });
 
 /** What the scene knows of the service besides its state; the default is a run cooked with others. */
 interface Service {
@@ -33,6 +36,7 @@ function cafe(self = 0, { solo = false, ...shift }: Service = {}) {
         return { paid: 100, fresh };
     });
     const did = vi.fn();
+    const hears = hearVisits();
     const kitchen = { self, solo } as KitchenLink;
     const scene = Object.assign(Object.create(RestaurantScene.prototype), {
         kitchen,
@@ -41,12 +45,13 @@ function cafe(self = 0, { solo = false, ...shift }: Service = {}) {
         records: { settle, completeTutorial: async () => undefined },
         cafeWeekly: { sendBest: async () => undefined },
         guildNight: { did },
+        visits: hears.visits,
         tutorialShift: false,
         ...shift,
         crashReports: { reportRejection: () => () => undefined },
-    }) as { dayPay?: unknown; payEveryClosedDay(kitchen: KitchenLink): void; settleClosedDay(state: KitchenState): Promise<unknown> };
+    }) as { dayPay?: unknown; payEveryClosedDay(kitchen: KitchenLink): void; settleClosedDay(state: KitchenState): Promise<unknown>; playVisit?: MinigameVisit };
     scene.payEveryClosedDay(kitchen);
-    return { scene, settle, did, apply: (...states: KitchenState[]) => states.forEach(state => applied(state)) };
+    return { scene, settle, did, heard: hears.heard, walkOut: () => scene.playVisit?.close(), apply: (...states: KitchenState[]) => states.forEach(state => applied(state)) };
 }
 
 describe('a closed day is paid off the applied state', () => {
@@ -103,5 +108,41 @@ describe('a closed day is a café shift worked together (doc 107 §2)', () => {
         apply(at('ended', 1));
         await settled();
         expect(did).not.toHaveBeenCalled();
+    });
+});
+
+describe('the visit, for the player numbers', () => {
+    it('is one for the stay, a round for each day closed', () => {
+        const { heard, walkOut, apply, settle } = cafe();
+        apply(at('countdown', 1), at('service', 1), at('service', 1), at('lastOrders', 1), at('ended', 1), at('ended', 1));
+        apply(at('planning', 2), at('service', 2), at('ended', 2), at('planning', 3));
+        expect(heard).toEqual([]);
+        walkOut();
+        expect(heard).toEqual([{ game: 'cafe-shift', end: 'done', rounds: 2, players: 1 }]);
+        expect(settle).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([['lost', 'lost'], ['complete', 'won']] as const)('a run %s on its last day is a visit %s', (status, end) => {
+        const { heard, walkOut, apply } = cafe();
+        apply(at('service', 1), at('ended', 1), at('service', 2), at('ended', 2, status));
+        walkOut();
+        expect(heard).toMatchObject([{ end, rounds: 2 }]);
+    });
+
+    it('walking out in the middle of a shift leaves it', () => {
+        const { heard, walkOut, apply } = cafe();
+        apply(at('service', 1), at('ended', 1), at('service', 2));
+        walkOut();
+        expect(heard).toEqual([{ game: 'cafe-shift', end: 'left', rounds: 1, players: 1 }]);
+    });
+
+    it('is none for a spectator, or for results that were read again', () => {
+        const watching = cafe(-1);
+        watching.apply(at('service', 1), at('ended', 1));
+        watching.walkOut();
+        const back = cafe();
+        back.apply(at('ended', 1));
+        back.walkOut();
+        expect([...watching.heard, ...back.heard]).toEqual([]);
     });
 });

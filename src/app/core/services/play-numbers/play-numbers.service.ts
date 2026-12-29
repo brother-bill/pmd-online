@@ -17,10 +17,12 @@ import { RUN_IN_PLAY } from '../sync/run-in-play';
 import { PlayDataSharingService } from './play-data-sharing.service';
 import { playHit } from './play-hit';
 import {
+    addVisit,
     isCommonItem,
     readPlayNumbers,
     settlePlayNumbers,
     writePlayNumbers,
+    type FinishedVisit,
     type ItemCounts,
     type PlayNumbersState,
     type RunNote,
@@ -32,13 +34,15 @@ import { RUN_NOTES, type RunBlow, type RunCloseReason, type RunNotes, type RunSt
 const NOT_IN_TOWN: ReadonlySet<string> = new Set([Scenes.Boot, Scenes.Preloader, Scenes.Dungeon]);
 
 /**
- * How runs end, so a dungeon can be balanced on where players lose: one small
- * message a run, sent from town (pmd-contracts' `play-numbers.ts` is the
- * message, `POST /pmd/play-numbers` the route).
+ * How runs and minigame visits end, so a dungeon can be balanced on where
+ * players lose: one small message each, sent from town (pmd-contracts'
+ * `play-numbers.ts` is the message, `POST /pmd/play-numbers` the route).
  *
  * The dungeon keeps one open note a run on this device (`RunNotes`). The note
  * becomes a message when the run is over, and the messages go out together
  * the next time the player is in town or at the title.
+ * A minigame has no note: `MinigameVisitsService` keeps the visit in memory
+ * and hands it over once, as it closes (`visited`).
  *
  * - **Never in a turn.** The note is written as the run begins, on each new
  *   floor and as the run closes. A turn changes memory at most: a common
@@ -227,6 +231,22 @@ export class PlayNumbersService implements RunNotes {
                 note.end = 'gave-up';
                 note.at = Date.now();
             }
+            writePlayNumbers(state);
+            this.send();
+        });
+    }
+
+    /** Whether anything is noted now: a build with a server, and the player's switch on. */
+    noting(): boolean {
+        return this.on();
+    }
+
+    /** A minigame visit is over. */
+    visited(visit: FinishedVisit): void {
+        this.quietly(() => {
+            if (!this.on()) return;
+            const state = readPlayNumbers();
+            addVisit(state, visit, Date.now());
             writePlayNumbers(state);
             this.send();
         });

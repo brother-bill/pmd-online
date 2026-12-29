@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { PLAY_MINIGAMES } from '@singularity/pmd-contracts';
 import type { YardPersona } from '../../../shared/config/yard-personas';
 import { personasFor } from '../../../shared/config/yard-personas';
 import { getYardGame } from '../../../shared/lib/minigames/yard-games';
@@ -43,6 +44,7 @@ import {
 import { mplog } from '../lib/mp-debug';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PartySessionService } from './party-session.service';
+import { MINIGAME_VISITS, type MinigameVisit } from '../../../core/services/play-numbers/minigame-visits';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { freshSeed } from '../../../shared/lib/util/rng';
@@ -90,6 +92,7 @@ export class TableSessionService {
     private readonly session = inject(PartySessionService);
     private readonly save = inject(SaveService);
     private readonly clock = inject(ServerClock);
+    private readonly visits = inject(MINIGAME_VISITS);
 
     private def: MinigameDef<unknown, unknown> | null = null;
     private host: TableHost<unknown, unknown> | null = null;
@@ -111,6 +114,8 @@ export class TableSessionService {
     /** Pending persona move (see maybeTakeNpcTurn) — cleared when the table closes. */
     private npcTimer?: ReturnType<typeof setTimeout>;
     private paidOut = false;
+    /** This sitting at a yard table, for the player numbers. A table is one round. */
+    private visit: MinigameVisit | null = null;
     /** Our sequenced intents the host has not acked yet (doc 39 §2.10). */
     private outbox: Outbox<TableIntent> = createOutbox();
 
@@ -182,6 +187,8 @@ export class TableSessionService {
         this.paysYard = paysYard;
         this._gameId.set(gameId);
         this.paidOut = false;
+        const yardGame = paysYard && PLAY_MINIGAMES.find(id => id === gameId);
+        this.visit = yardGame ? this.visits.open(yardGame) : null;
         this._award.set(null);
         this._desynced.set(false);
         this.members = new Set([this.session.selfId]);
@@ -200,6 +207,9 @@ export class TableSessionService {
     }
 
     close(): void {
+        // Before our own leave, which ends a game under way as a resignation.
+        this.visit?.close();
+        this.visit = null;
         const state = this._state();
         if (state) {
             this.submit({ kind: 'leave' });
@@ -419,6 +429,7 @@ export class TableSessionService {
         const next = applyTableEvent(this.def, state, event);
         if (next === state) return;
         this._state.set(next);
+        this.noteRound(next);
         if (event.body.kind === 'intentsSeen') this.retireAcked(event.body.through[this.session.selfId]);
         if (next.phase === 'over' && this.paysYard) void this.payOut(next);
     }
@@ -494,6 +505,7 @@ export class TableSessionService {
             // A snapshot is the host's word on everything; adopt it wholesale
             // rather than trying to reconcile a log we know has a hole in it.
             this._state.set(snapshot.state);
+            this.noteRound(snapshot.state);
             this._desynced.set(false);
             this.host?.resumeFrom(snapshot.state.seq);
             this.rebase(snapshot.state);
@@ -636,6 +648,18 @@ export class TableSessionService {
             if (move === null) return;
             this.hostReceive(persona.id, { kind: 'move', move });
         }, BALANCE.yardNpcMoveDelayMs);
+    }
+
+    /** Tell the player numbers how our own game stands. A spectator has none. */
+    private noteRound(state: TableState): void {
+        const seat = seatIndexOf(state, this.session.selfId);
+        if (seat < 0) return;
+        const players = state.seats.filter(({ kind }) => kind === 'peer').length;
+        if (state.phase === 'playing') this.visit?.roundStarted(players);
+        else if (state.phase === 'over' && state.outcome) {
+            const { winner } = state.outcome;
+            this.visit?.roundEnded(winner === seat ? 'won' : winner === null ? 'drawn' : 'lost', players);
+        }
     }
 
     /**

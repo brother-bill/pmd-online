@@ -75,6 +75,7 @@ import { provideCarriedEgg } from './features/town/services/egg.service';
 import { providePieceHome } from './features/home/services/prize-home.lazy';
 import { provideTradeFurniture } from './features/home/services/trade-furniture.lazy';
 import { providePlayedBeats } from './features/story/services/played-beats';
+import { provideMinigameVisits } from './core/services/play-numbers/minigame-visits.service';
 import { provideRunNotes } from './core/services/play-numbers/play-numbers.service';
 import { provideRunInPlay } from './features/dungeon/services/dungeon-run.service';
 import { providePlayerNotices } from './features/player-notices/services/player-notices.service';
@@ -261,6 +262,7 @@ export const appConfig: ApplicationConfig = {
         provideTradeFurniture(),
         // How runs end is noted and sent from town (`RUN_NOTES`).
         provideRunNotes(),
+        provideMinigameVisits(),
         // The cloud save's background checkpoint waits out a run in play (`RUN_IN_PLAY`).
         provideRunInPlay(),
         // The roster's changes go up as rows beside the save, on a server that keeps them (`ROSTER_ROWS_SYNC`, doc 96).

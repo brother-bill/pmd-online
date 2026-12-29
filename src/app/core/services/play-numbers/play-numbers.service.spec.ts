@@ -700,7 +700,7 @@ describe('PlayNumbersService', () => {
             await at.town();
             const { waiting } = readPlayNumbers();
             expect(waiting).toHaveLength(PLAY_NUMBERS_LIMITS.maxWaiting);
-            expect(waiting[0].message.floor).toBe(11);
+            expect(waiting[0].message).toMatchObject({ floor: 11 });
             expect(localStorage.getItem(PLAY_NUMBERS_KEY)!.length).toBeLessThan(20_000);
             failPmdRequestOffline(at.sent()[0]);
             vi.advanceTimersByTime(7 * DAY_MS + 60_000);
