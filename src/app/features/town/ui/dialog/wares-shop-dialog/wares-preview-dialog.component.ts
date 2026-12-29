@@ -1,4 +1,4 @@
-import { DIALOG_DATA } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { LibGameButtonDirective, LibGameStepperComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -17,7 +17,11 @@ export interface WaresPreviewData {
     readonly at: number;
 }
 
-/** One ware of the quick shop, large, with the ones before and after it a press away. It can be ticked from here. */
+/**
+ * One ware of the quick shop, large, with the ones before and after it a
+ * press away. It can be ticked from here; what is chosen in a window of its
+ * own is this dialog's result, for the shop to open.
+ */
 @Component({
     selector: 'app-wares-preview-dialog',
     standalone: true,
@@ -33,10 +37,13 @@ export interface WaresPreviewData {
                     @if (ware().facts) {
                         <p>{{ ware().facts }}</p>
                     }
-                    <p>{{ t('packRooms.wares.have', { count: ware().owned }) }}</p>
+                    @if (data.shop.tab() !== 'ground') {
+                        <p>{{ t('packRooms.wares.have', { count: number(ware().owned) }) }}</p>
+                    }
                     @if (words()) {
                         <p class="words">{{ words() }}</p>
                     }
+                    <p class="purse" data-testid="preview-purse">{{ data.shop.sale.purse() }}</p>
                     @if (ware().closed) {
                         <p class="closed">{{ ware().closed }}</p>
                     } @else if (ware().most > 0) {
@@ -44,6 +51,8 @@ export interface WaresPreviewData {
                         @if (count() && ware().most > 1) {
                             <lib-game-stepper [value]="count()" (valueChange)="data.shop.take(ware(), $event)" [min]="0" [max]="ware().most" [label]="t('packRooms.wares.whole.amount', { name: ware().name })" [decreaseLabel]="t('story.storage.qty.less')" [increaseLabel]="t('story.storage.qty.more')" [spinbuttonAttrs]="spinbuttonAttrs" />
                         }
+                    } @else {
+                        <button type="button" libGameBtn variant="secondary" data-testid="preview-choose" (click)="ref.close(ware())">{{ t('story.camp.ware.browse') }}</button>
                     }
                 </div>
             </div>
@@ -64,6 +73,7 @@ export interface WaresPreviewData {
             .facts > * { flex: none; }
             .facts { flex: 1 1 30%; min-width: 120px; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ui-space-2); }
             @media (max-aspect-ratio: 1/1) { .body { flex-direction: column; } .art { flex: 1 1 auto; } .facts { flex: 0 1 auto; max-height: 45%; flex-flow: row wrap; align-items: center; column-gap: var(--ui-space-4); } }
+            .purse { color: var(--pmd-gold); }
             .price { color: var(--pmd-gold); font-size: max(var(--ui-text-floor, 0px), 14px); }
             .closed { color: var(--pmd-info); }
             button { font-size: inherit; line-height: 1.2; --lib-game-btn-min-height: var(--ui-target-min); --lib-game-btn-padding: 4px 12px; }
@@ -73,6 +83,7 @@ export interface WaresPreviewData {
     ],
 })
 export class WaresPreviewDialogComponent {
+    protected readonly ref = inject<DialogRef<QuickWare>>(DialogRef);
     protected readonly data = inject<WaresPreviewData>(DIALOG_DATA);
     protected readonly phone = inject(PmdPointerMediaService).phone;
     private readonly translations = inject(TranslationService);

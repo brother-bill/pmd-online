@@ -340,7 +340,7 @@ const HUB_STATION_DIALOGS: Record<
     // category shelves, so a probe opens it to assert the tab strip, not
     // just a buy.
     wareshop: { component: KecleonShopDialogComponent, data: { kind: 'wares' } },
-    /** What he asks first where the packs are on: walk in, quick shop, Workshop. */
+    /** What he asks first where the packs are on: quick shop, Workshop, or the shop to walk round. */
     waresmenu: { component: WaresMenuDialogComponent },
     storage: { component: StorageDialogComponent },
     team: { component: TeamManagementDialogComponent },

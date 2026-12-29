@@ -7,12 +7,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { enTranslation } from '../../../../../../testing/fakes/translation';
 import { SHOP_DIALOG } from '../../../../../core/dialogs/shop.dialog';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { View2dOnlyService } from '../../../../home/services/view-2d-only.service';
 import { WaresMenuDialogComponent } from './wares-menu-dialog.component';
 import { WaresQuickDialogComponent } from './wares-quick-dialog.component';
 
 afterEach(() => TestBed.resetTestingModule());
 
-function mount() {
+function mount({ flat = false } = {}) {
     const close = vi.fn();
     const over = new Subject<void>();
     const dialogs = { open: vi.fn(() => ({ closed: over })), openDialog: vi.fn(() => ({ closed: over })) };
@@ -21,6 +22,7 @@ function mount() {
             { provide: DialogRef, useValue: { close, config: {} } },
             { provide: DialogService, useValue: dialogs },
             { provide: TranslationService, useValue: enTranslation() },
+            { provide: View2dOnlyService, useValue: { camp: () => flat } },
         ],
     });
     const fixture = TestBed.createComponent(WaresMenuDialogComponent);
@@ -41,9 +43,14 @@ describe('Sudowoodo\'s menu', () => {
         expect(said).toEqual([
             ['Quick shop', 'Today\'s furniture, outfits, emotes, ground, seeds, and selling.'],
             ['Workshop', 'Crafting Table, tools, materials and recipe scrolls.'],
-            ['Browse', 'Walk round the 3D shop and look into every showroom.'],
+            ['Browse', 'Walk around the 3D shop and look into every showroom.'],
             ['Leave'],
         ]);
+    });
+
+    it('has no shop to walk round on a device that cannot draw it, and all of the rest', () => {
+        const { root } = mount({ flat: true });
+        expect([...root.querySelectorAll<HTMLElement>('button[data-choice]')].map(button => button.dataset['choice'])).toEqual(['quick', 'workshop', 'leave']);
     });
 
     it('leaves the walk into the shop to the camp', () => {

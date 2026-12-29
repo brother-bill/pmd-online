@@ -52,9 +52,10 @@ import EN from '../../public/i18n/en.json';
  *     and says in words what is bought and how it is used. Which art each
  *     kind picks, and its fallback, is `emote-preview.component.spec.ts`;
  *     this is the seam a unit spec cannot see: the real files loading;
- *  7. Sudowoodo's menu (owner 2026-12-28) sells from the quick shop's list
- *     and opens the Workshop shelf without the 3D shop: no room view, no
- *     canvas of one, and no request for a file of the packs. The suite's
+ *  7. Sudowoodo's menu (owner 2026-12-28) sells from the quick shop, two
+ *     things of two shelves in one press,
+ *     and opens the Workshop shelf without the 3D shop: no room view, and no
+ *     request for a model before the preview panel is open. The suite's
  *     build has the packs off, where his stall opens the counter itself, so
  *     the menu is opened by the test API; that the walk-up opens it where
  *     they are on is `plot-wares-stall.spec.ts`'s.
@@ -277,7 +278,7 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
         await expect(dialog).toHaveCount(0);
     });
 
-    test('his menu sells from the quick list and opens the Workshop, and never loads the 3D shop', async ({ game }) => {
+    test('his menu sells from the quick shop and opens the Workshop, and never loads the 3D shop', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
         await routeWaresStock(page);
@@ -285,37 +286,58 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
             const api = (window as any).__pmdTestApi;
             return api.arrange(() => api.earnMoney(50_000));
         });
-        // The packs' files, wherever a build has them, and the room's own chunk.
-        const ofTheShop: string[] = [];
+        // What a room or a piece is drawn from in 3D, wherever a build has the
+        // packs; their lists and pictures are the quick shop's to read.
+        const models: string[] = [];
         const hear = (request: Request) => {
-            if (/localhost:8098|\/packs\/|pack-room-stage/.test(request.url())) ofTheShop.push(request.url());
+            if (/\/pack\/piece\//.test(request.url())) models.push(request.url());
         };
         page.on('request', hear);
+        // Answered at once: there is nothing at the address a build without the packs has for them.
+        const nowhere = 'http://localhost:8098/**';
+        await page.route(nowhere, route => route.fulfill({ status: 404 }));
         try {
             expect(await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('waresmenu'))).toBe(true);
             const words = EN.packRooms.wares.menu;
             const menu = page.locator('app-wares-menu-dialog');
-            const choice = (key: 'walkIn' | 'quick' | 'workshop' | 'leave') => menu.locator(`[data-choice="${key}"]`);
-            await expect(choice('walkIn')).toBeFocused();
-
-            // By the keys: down one, and Enter.
-            await page.keyboard.press('ArrowDown');
+            const choice = (key: 'quick' | 'workshop' | 'browse' | 'leave') => menu.locator(`[data-choice="${key}"]`);
             await expect(choice('quick')).toBeFocused();
             await page.keyboard.press('Enter');
             const quick = page.locator('app-wares-quick-dialog');
             await expect(quick.locator('h2')).toHaveText(words.quick);
-            // On its name, on nothing that buys.
-            await expect(quick.locator('h2')).toBeFocused();
-            const row = quick.locator('[data-ware]').first();
-            await expect(row).toBeVisible();
             const money = () => page.evaluate(async () => (await (window as any).__pmdTestApi.getProfile()).money as number);
             const before = await money();
-            await page.keyboard.press('ArrowDown');
-            await expect(row.locator('button')).toBeFocused();
+
+            // Two things ticked by the keys, on two shelves, and one press for both.
+            const ware = quick.locator('[data-ware]').first();
+            await ware.locator('input').focus();
+            await page.keyboard.press('Space');
+            await expect(ware.locator('input')).toBeChecked();
+            await quick.getByRole('tab', { name: EN.packRooms.wares.shelf.emotes }).click();
+            await quick.locator('[data-ware] input').first().focus();
+            await page.keyboard.press('Space');
+            await expect(quick.locator('[data-testid="quick-count"]')).toHaveText('Selected: 2');
+            const total = Number((await quick.locator('[data-testid="quick-total"]').textContent())!.replace(/\D/g, ''));
+            await quick.locator('[data-testid="quick-pay"]').focus();
             await page.keyboard.press('Enter');
-            await expect(quick.locator('[data-testid="quick-notice"]')).toContainText('is yours');
-            await expect(row).toContainText('You own 1');
-            expect(await money()).toBeLessThan(before);
+            await expect(quick.locator('[data-testid="quick-notice"]')).toHaveText('Bought: 2.');
+            expect(await money()).toBe(before - total);
+            await quick.getByRole('tab', { name: EN.packRooms.wares.quick.furniture }).click();
+            await expect(ware).toContainText('You own 1');
+
+            // 3D is asked for by the preview panel, and by nothing before it.
+            // This build has no packs to answer, so the panel keeps the picture.
+            expect(models).toEqual([]);
+            await ware.locator('[data-control="look"]').click();
+            const panel = page.locator('app-wares-preview-dialog');
+            await expect(panel.locator('[data-preview="flat"]')).toBeVisible();
+            expect(models.length).toBeGreaterThan(0);
+            const first = await panel.locator('h2').textContent();
+            await expect(panel.locator('[data-testid="preview-next"]')).toBeFocused();
+            await page.keyboard.press('Enter');
+            await expect(panel.locator('h2')).not.toHaveText(first!);
+            await closeDialog(panel);
+            await expect(ware.locator('[data-control="look"]')).toBeFocused();
 
             // Back to the menu, and on to the Workshop.
             await page.keyboard.press('Escape');
@@ -333,11 +355,11 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
             await expect(choice('workshop')).toBeFocused();
 
             await expect(page.locator('app-room-view, app-wares-shop-dialog')).toHaveCount(0);
-            expect(ofTheShop).toEqual([]);
             await choice('leave').click();
             await expect(menu).toHaveCount(0);
         } finally {
             page.off('request', hear);
+            await page.unroute(nowhere);
         }
     });
 

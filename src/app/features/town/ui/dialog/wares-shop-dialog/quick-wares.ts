@@ -4,7 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
-import { ORDER_MOST, costOf, missingOf, putOn, withoutSpace } from '../../../../home/lib/room-order';
+import { ORDER_MOST, costOf, missingOf, withoutSpace } from '../../../../home/lib/room-order';
 import { PackHomeService } from '../../../../home/services/pack-home.service';
 import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER } from '../../../../home/services/pack-lists';
 import { WaresTodayService } from '../../../../home/services/wares-today.service';
@@ -45,8 +45,6 @@ export interface QuickWare {
     readonly owned: number;
     /** The most of it in one purchase; 0 for what is chosen in a window of its own. */
     readonly most: number;
-    /** How many a tick takes. */
-    readonly start: number;
     /** Why it cannot be taken at all, in words; null when it can. */
     readonly closed: string | null;
     /** The packs' picture of it; null for a ware the counter draws. */
@@ -109,7 +107,7 @@ export class QuickWares {
             const has = owned[id] ?? 0;
             const picture = id.slice(id.indexOf('/') + 1);
             const ware: QuickWare = {
-                id, name, price, owned: has, most: ORDER_MOST, start: putOn(known?.stands ?? 1, has), closed: null,
+                id, name, price, owned: has, most: ORDER_MOST, closed: null,
                 picture: piecePicture({ file, picture }),
                 piece: { file, name: known?.piece.name ?? picture },
                 facts: known ? this.text('packRooms.wares.whole.stands', { count: known.stands }) : '',
@@ -123,7 +121,7 @@ export class QuickWares {
             const id = lookWare(kind, file);
             const has = owned[id] ?? 0;
             return {
-                id, name: this.text(`packRooms.home.nth.${word}`, { number: at + 1 }), price: BALANCE.wallpaperPrice, owned: has, most: 1, start: 1,
+                id, name: this.text(`packRooms.home.nth.${word}`, { number: at + 1 }), price: BALANCE.wallpaperPrice, owned: has, most: 1,
                 // One roll papers every room.
                 closed: has ? this.text('packRooms.wares.whyNot.owned') : null,
                 picture: lookPicture(kind, file), piece: null, facts: '',
@@ -158,7 +156,7 @@ export class QuickWares {
             return {
                 id: entry.itemKey, name: this.counter.nameOf(entry.itemKey), price: entry.buyPrice,
                 owned: this.counter.carried().get(entry.itemKey) ?? 0,
-                most: window ? 0 : this.counter.isMany(entry) ? ORDER_MOST : 1, start: 1,
+                most: window ? 0 : this.counter.isMany(entry) ? ORDER_MOST : 1,
                 closed: entry.qty > 0 ? null : this.text('story.shop.grid.soldOut'),
                 picture: null, piece: null, facts: '',
             };
@@ -168,12 +166,12 @@ export class QuickWares {
     private readonly shelves = computed<Readonly<Record<Exclude<QuickTab, 'furniture'>, readonly QuickWare[]>>>(() => ({
         outfits: this.counted('outfits'), emotes: this.counted('emotes'), ground: this.counted('ground'), seeds: this.counted('seeds'),
         sell: this.counter.sellable().map(({ itemId, qty, stickyQty, sellPrice }) => ({
-            id: itemId, name: this.counter.nameOf(itemId), price: sellPrice, owned: qty, most: qty - stickyQty, start: 1,
+            id: itemId, name: this.counter.nameOf(itemId), price: sellPrice, owned: qty, most: qty - stickyQty,
             closed: qty > stickyQty ? null : this.text('story.shop.grid.allStuck'), picture: null, piece: null, facts: '',
         })),
         // Each copy kept has a price of its own: one of a kind at a time.
         buyback: this.counter.returnable().map(({ itemId, qty, price }) => ({
-            id: itemId, name: this.counter.nameOf(itemId), price, owned: this.counter.carried().get(itemId) ?? 0, most: 1, start: 1,
+            id: itemId, name: this.counter.nameOf(itemId), price, owned: this.counter.carried().get(itemId) ?? 0, most: 1,
             closed: null, picture: null, piece: null, facts: this.text('story.shop.grid.buyback_qty', { count: qty }),
         })),
     }));
@@ -205,6 +203,8 @@ export class QuickWares {
     /** What is ticked, of the list that is open. */
     readonly lines = computed(() => this.linesOf(this.way()));
     private readonly counts = computed(() => new Map(this.lines().map(({ ware: { id }, count }) => [id, count])));
+    /** How many things that is, every copy counted. */
+    readonly copies = computed(() => this.lines().reduce((all, { count }) => all + count, 0));
     readonly total = computed(() => costOf(this.lines().map(({ ware: { price }, count }) => ({ price, count }))));
     /** How many Poké are missing for it. */
     readonly short = computed(() => (this.way() === 'sell' ? 0 : Math.max(0, this.total() - (this.sale.money() ?? 0))));
@@ -251,7 +251,7 @@ export class QuickWares {
     }
 
     toggle(ware: QuickWare): void {
-        this.take(ware, this.countOf(ware) ? 0 : ware.start);
+        this.take(ware, this.countOf(ware) ? 0 : 1);
     }
 
     untick(): void {
@@ -259,15 +259,16 @@ export class QuickWares {
         this.change(this.way(), taken => taken.clear());
     }
 
-    /** The whole room on show is ticked. */
-    readonly wholeRoom = computed(() => this.toTake().length > 0 && this.toTake().every(({ ware }) => this.countOf(ware) > 0));
+    /** The whole room on show is ticked, as many of each as `toTake` says. */
+    readonly wholeRoom = computed(() => this.toTake().length > 0 && this.toTake().every(({ ware, count }) => this.countOf(ware) >= count));
 
     /** What of the room on show the player does not have yet; all of it over again for one who has it all. */
     private toTake(): readonly Line[] {
         const kinds = this.kinds();
         const wares = this.shown().filter(({ closed }) => closed === null);
-        const missing = wares.map(ware => ({ ware, count: missingOf(kinds.get(ware.id)?.stands ?? 1, ware.owned) })).filter(({ count }) => count);
-        return missing.length ? missing : wares.map(ware => ({ ware, count: ware.start }));
+        const room = wares.map(ware => ({ ware, count: kinds.get(ware.id)?.stands ?? 1 }));
+        const missing = room.map(({ ware, count }) => ({ ware, count: missingOf(count, ware.owned) })).filter(({ count }) => count);
+        return missing.length ? missing : room;
     }
 
     /** Tick everything in the room on show, or untick it when it all is. */
@@ -275,7 +276,7 @@ export class QuickWares {
         this.outcome.set(null);
         const lines = this.toTake();
         const off = this.wholeRoom();
-        this.change('buy', taken => { for (const { ware, count } of lines) taken.set(ware.id, off ? 0 : taken.get(ware.id) || count); });
+        this.change('buy', taken => { for (const { ware, count } of lines) taken.set(ware.id, off ? 0 : Math.max(taken.get(ware.id) ?? 0, count)); });
     }
 
     private change(way: QuickWay, edit: (taken: Map<string, number>) => void): void {

@@ -4875,7 +4875,8 @@ export class PlotScene extends DistrictScene {
         this.dialogBusy = true;
         try {
             let walkedIn = false;
-            if (this.livesInPacks()) {
+            // A device without 3D has the menu too, for today's furniture is only on it.
+            if (packsOn() && !this.visits.readOnly()) {
                 // Not answered with the press that opened it, held.
                 const menu = this.dialogService.openDialog(WARES_MENU_DIALOG, HOME_DIALOG, { prompt: true });
                 if ((await firstValueFrom(menu.closed, { defaultValue: undefined })) !== 'walk-in') {

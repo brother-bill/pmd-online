@@ -1,7 +1,9 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
 import type { ShopDialogData } from '../../../../../core/dialogs/shop.dialog';
-import { CAMP_WARE_ID, waresCategory, type ShopStockEntry, type WaresCategory } from '../../../../../shared/config/shops/shop.config';
+import { GAME_CLOCK } from '../../../../../core/services/clock/game-clock';
+import { campPicture } from '../../../../../shared/config/pack-seasons.config';
+import { CAMP_WARE_ID, TERRAIN_WARE_ID, waresCategory, type ShopStockEntry, type WaresCategory } from '../../../../../shared/config/shops/shop.config';
 import { isFlowerRow } from '../../../../../shared/config/flower-genetics';
 import { cropOf } from '../../../../../shared/config/crops.config';
 import { ShopCounter } from '../kecleon-shop-dialog/shop-counter';
@@ -23,6 +25,7 @@ export class WaresCounter extends ShopCounter {
     readonly sellable = this.pricedBag;
     readonly returnable = this.buyback.asReadonly();
     readonly isOnline = this.online;
+    private readonly clock = inject(GAME_CLOCK);
 
     constructor() {
         super();
@@ -59,6 +62,12 @@ export class WaresCounter extends ShopCounter {
     drawing = (itemKey: string) => this.previewFor(itemKey);
     worn = (itemKey: string) => this.pieceFor(itemKey);
     bloom = (itemKey: string) => this.flowerOf(itemKey);
+    /** The camps a change of ground can go to, as they look this week; none for any other ware. */
+    camps = (itemKey: string): readonly { readonly name: string; readonly picture: string }[] =>
+        itemKey !== TERRAIN_WARE_ID ? [] : this.terrains.options().flatMap(({ id, nameKey }) => {
+            const picture = campPicture(id, this.clock.gameDay());
+            return picture ? [{ name: this.t(nameKey), picture }] : [];
+        });
     glyph = (itemKey: string): string => this.glyphFor(itemKey);
     noIcon = (itemKey: string): void => this.iconFailed(itemKey);
     empty = (key: 'wardrobe' | 'emotes' | 'buyback' | 'sell'): string =>

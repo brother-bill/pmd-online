@@ -9,6 +9,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
+import { View2dOnlyService } from '../../../../home/services/view-2d-only.service';
 import { WaresQuickDialogComponent } from './wares-quick-dialog.component';
 
 const CHOICES = ['quick', 'workshop', 'browse'] as const;
@@ -19,7 +20,7 @@ const HINTS = { quick: 'quickHint', workshop: 'workshopHint', browse: 'browseHin
 /**
  * Sudowoodo's menu (owner 2026-12-28: players do not want to load the whole
  * shop for one purchase, and many cannot find the Workshop). Only Browse, the
- * last choice, loads the shop. The other two open over the menu and come back to
+ * last choice, loads the shop, and it is not offered where 3D cannot be drawn. The other two open over the menu and come back to
  * it, so a player can buy a chair and then a hammer.
  */
 @Component({
@@ -62,7 +63,7 @@ export class WaresMenuDialogComponent {
     private readonly dialogs = inject(DialogService);
     private readonly translations = inject(TranslationService);
     protected readonly phone = inject(PmdPointerMediaService).phone;
-    protected readonly choices = CHOICES;
+    protected readonly choices = inject(View2dOnlyService).camp() ? CHOICES.filter(choice => choice !== 'browse') : CHOICES;
     protected readonly hints = HINTS;
     protected readonly title = this.translations.instant('packRooms.wares.title') as string;
 

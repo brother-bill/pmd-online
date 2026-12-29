@@ -696,22 +696,36 @@ pattern (`party-session.service.ts:258-261`):
 - The owner leaving (or the party dropping) fades the visitor back to their
   own plot with one authored line.
 
-**Sudowoodo's menu** (owner 2026-12-28). Where the shop can be walked into
-(the packs are on, and the camp is not kept in 2D), pressing interact at his
-stall asks first (`WaresMenuDialogComponent`, `WARES_MENU_DIALOG`): walk into
-the shop, quick shop, Workshop, or leave. Only the first loads the 3D shop.
-Elsewhere the stall opens its counter at once, as before.
+**Sudowoodo's menu** (owner 2026-12-28, 2026-12-29). Where the packs are on,
+pressing interact at his stall asks first (`WaresMenuDialogComponent`,
+`WARES_MENU_DIALOG`): Quick shop, Workshop, Browse, or Leave. Only Browse
+loads the 3D shop to walk round. On a device without 3D the menu has no
+Browse, and all the rest. Without the packs the stall opens its counter at
+once, as before.
 
-- The quick shop (`WaresQuickDialogComponent`) is the plain list the shop
-  shows while it is slow, in a window of its own. Its rows come from
-  `WARE_ROOM_TABLE`, the list the server sells by, so no room and no file of
-  the packs is fetched. It therefore has names and prices, and no sizes.
-- The shop and the quick shop sell through one class, `WaresSale`: the
-  server's check comes before any Poké moves. Never write a second one.
+- The quick shop (`WaresQuickDialogComponent`, its state in `QuickWares`)
+  sells all the walk-in shop does except the showrooms: today's furniture a
+  room at a time, walls and floors, outfits, emotes, ground, seeds, selling
+  and buying back. Nobody has to walk in to buy or sell.
+- Things are ticked, one by one or a room at a time, over all the shelves,
+  and one press pays. A tick takes one of a thing; "Select the whole room"
+  takes what the player is missing of it, as the room list below does.
+- It has no till of its own. Furniture, walls and floors are one purchase, all
+  or nothing, through `WaresSale.sellAll`, the server's check before any
+  Poké moves. The rest is bought one copy at a time from the counter
+  (`WaresCounter`, a `ShopCounter` nobody draws). So a press can stop part
+  way: a notice then names what was bought, what was not and why, and what was
+  not stays ticked. Never write a second way to sell.
+- The furniture's names and prices come from `WARE_ROOM_TABLE`, the list the
+  server sells by; the packs' own lists only add pictures, sizes and numbers.
+- The eye on a thing opens the preview panel (`WaresPreviewDialogComponent`),
+  with the next and the one before it in reach. Furniture is in 3D there from
+  its own small file (`PiecePreviewComponent`), and that is the first 3D the
+  quick shop loads. Where it cannot be drawn, the picture stays.
 - The Workshop is the counter's own dialog on that shelf alone
   (`ShopDialogData.only`). In the shop it has its own button in the top row.
-- The list and the Workshop open over the menu, and closing them comes back
-  to it.
+- The quick shop and the Workshop open over the menu, and closing them comes
+  back to it.
 
 **Buying a whole room** (owner 2026-12-27). In Sudowoodo's walk-in shop one
 button lists the furniture of the room the player is in

@@ -25,9 +25,8 @@ import { PageOwnerService } from '../../../../../core/services/input/page-owner.
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import type { StageTime } from '../../../../../shared/lib/three/stage-time';
 import { activeGamepad, padButtonPressed } from '../../../../../shared/lib/input/gamepad-poll';
-import { HOME_KIT_URL, NO_LOOKS, readLooks, type HomeLooks } from '../../../view-3d/rooms/home-looks';
 import { PACK_ROOM_LOCAL_GAME, type PackRoomAction, type PackRoomSet, type PackRoomStage, type RoomSpot } from '../../../view-3d/rooms/pack-room';
-import { PACK_ROOM_CATALOGS, PACK_ROOM_CATALOG_URL, readCatalog, type CatalogPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
+import { PACK_ROOM_CATALOG_URL, type CatalogPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
 import { NATURE_CATALOG_URL, readNature } from '../../../view-3d/rooms/pack-yard';
 import type { CampMovable } from '../../../lib/camp-spots';
 import type { MoveState } from '../../../view-3d/rooms/pack-yard-plot';

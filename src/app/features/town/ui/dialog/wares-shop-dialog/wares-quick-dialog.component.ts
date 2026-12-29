@@ -50,18 +50,20 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
             <app-pmd-scroll-shell class="shell" fill>
                 <div #shelf class="shelf" role="tabpanel" appPmdDialogScroll [id]="strip.panelId(shop.tab())" [attr.aria-labelledby]="strip.tabId(shop.tab())">
                     @if (shop.tab() === 'furniture' && shop.rooms().length) {
-                        <div class="rooms" libRovingToolbar [attr.aria-label]="t('packRooms.wares.shelf.today')">
-                            <lib-game-scroll-strip [prevLabel]="t('packRooms.decor.actsBack')" [nextLabel]="t('packRooms.decor.actsOn')">
-                                @for (room of shop.rooms(); track room.id) {
-                                    <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="room" [attr.data-room]="room.id" [attr.aria-pressed]="shop.room()?.id === room.id" (click)="shop.goTo(room.id)">
-                                        <img alt="" width="32" height="32" decoding="async" [src]="room.picture" (error)="hide($event)" />{{ room.name }}
-                                    </button>
-                                }
-                            </lib-game-scroll-strip>
+                        <div class="aisle">
+                            <div class="rooms" libRovingToolbar [attr.aria-label]="t('packRooms.wares.shelf.today')">
+                                <lib-game-scroll-strip [prevLabel]="t('packRooms.decor.actsBack')" [nextLabel]="t('packRooms.decor.actsOn')">
+                                    @for (room of shop.rooms(); track room.id) {
+                                        <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="room" [attr.data-room]="room.id" [attr.aria-pressed]="shop.room()?.id === room.id" (click)="shop.goTo(room.id)">
+                                            <img alt="" width="32" height="32" decoding="async" [src]="room.picture" (error)="hide($event)" />{{ room.name }}
+                                        </button>
+                                    }
+                                </lib-game-scroll-strip>
+                            </div>
+                            @if (shop.room()?.id !== looks) {
+                                <button type="button" libGameBtn variant="secondary" class="whole" data-testid="quick-room" [attr.aria-pressed]="shop.wholeRoom()" (click)="shop.takeRoom()"><app-room-icon name="several" />{{ t('packRooms.wares.quick.room') }}</button>
+                            }
                         </div>
-                        @if (shop.room()?.id !== looks) {
-                            <button type="button" libGameBtn variant="secondary" class="whole" data-testid="quick-room" [attr.aria-pressed]="shop.wholeRoom()" (click)="shop.takeRoom()"><app-room-icon name="several" />{{ t('packRooms.wares.quick.room') }}</button>
-                        }
                     }
                     @if (note(); as words) {
                         @if (closed() && !shop.counter.isOnline) {
@@ -73,6 +75,7 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
                             }
                         }
                     }
+                    <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -- a grid of controls: keydown is delegated from the focused one -->
                     <ul class="wares" data-pmd-arrow-owner (keydown)="onArrow($event)">
                         @for (ware of shop.shown(); track ware.id) {
                             @let count = shop.countOf(ware);
@@ -104,7 +107,7 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
                 <p class="sums">
                     <span class="purse" data-testid="quick-purse">{{ shop.sale.purse() }}</span>
                     @if (shop.tab() !== 'ground' && shop.lines().length) {
-                        <span data-testid="quick-count">{{ t('packRooms.wares.quick.ticked', { count: shop.lines().length }) }}</span>
+                        <span data-testid="quick-count">{{ t('packRooms.wares.quick.ticked', { count: shop.number(shop.copies()) }) }}</span>
                         <span class="total" data-testid="quick-total">{{ t(shop.way() === 'sell' ? 'packRooms.wares.quick.get' : 'packRooms.wares.whole.total', { price: shop.number(shop.total()) }) }}</span>
                     }
                 </p>
@@ -122,9 +125,11 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
                 <span class="words">
                     <span class="name">{{ ware.name }}</span>
                     <span class="price">{{ t('packRooms.wares.price', { price: shop.number(ware.price) }) }}</span>
-                    @if (factsOf(ware); as facts) {
-                        <span class="facts">{{ facts }}</span>
-                    }
+                    <span class="facts">
+                        @for (fact of factsOf(ware); track $index) {
+                            <span>{{ fact }}</span>
+                        }
+                    </span>
                     @if (ware.closed ?? (shop.noSpace().has(ware.id) ? noSpaceText : null); as why) {
                         <span class="why">{{ why }}</span>
                     }
@@ -145,7 +150,10 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
             .shell { flex: 1 1 0; min-height: 0; }
             .shelf { height: 100%; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ui-space-3); }
             .shelf > * { flex: none; max-width: 100%; }
-            .rooms { align-self: stretch; --lib-game-btn-padding: 3px 8px 3px 3px; }
+            .aisle { align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ui-space-3); }
+            /* A phone held sideways has the height for the wares or for these, one above the other. */
+            @media (max-height: 480px) { .aisle { flex-direction: row; align-items: center; } .aisle .rooms { flex: 1 1 0; min-width: 0; align-self: auto; } .aisle .room { padding-inline: 10px; } .aisle img { display: none; } .aisle .whole { flex: none; } }
+            .rooms { align-self: stretch; max-width: 100%; --lib-game-btn-padding: 3px 8px 3px 3px; }
             .room { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
             .room img { width: 28px; height: 28px; border-radius: 3px; object-fit: contain; background: rgb(255 255 255 / 0.1); }
             .whole { display: inline-flex; align-items: center; gap: 6px; --room-icon-size: var(--ui-icon-sm); --lib-game-btn-padding: 4px 12px; }
@@ -158,7 +166,7 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
             .still { min-height: 44px; padding: 2px 4px; }
             .words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
             .price, .purse, .total { color: var(--pmd-gold); }
-            .facts { color: rgb(255 255 255 / 0.8); font-size: max(var(--ui-text-floor, 0px), 11px); }
+            .facts { display: flex; flex-wrap: wrap; column-gap: var(--ui-space-3); color: rgb(255 255 255 / 0.8); font-size: max(var(--ui-text-floor, 0px), 11px); }
             .why { color: var(--pmd-warn); font-size: max(var(--ui-text-floor, 0px), 11px); }
             .look { flex: none; min-width: max(var(--ui-target-min), 28px); --room-icon-size: 18px; --lib-game-btn-padding: 4px; }
             .choose { align-self: stretch; --lib-game-btn-padding: 4px 8px; }
@@ -230,8 +238,8 @@ export class WaresQuickDialogComponent {
         return this.translations.instant(key, params) as string;
     }
 
-    protected factsOf({ facts, owned }: QuickWare): string {
-        return [facts, owned ? this.t('packRooms.wares.have', { count: this.shop.number(owned) }) : ''].filter(Boolean).join(' · ');
+    protected factsOf({ facts, owned }: QuickWare): readonly string[] {
+        return [facts, owned ? this.t('packRooms.wares.have', { count: this.shop.number(owned) }) : ''].filter(Boolean);
     }
 
     /** Everything that was bought or sold, by name and number, and everything that was not. */
@@ -259,8 +267,11 @@ export class WaresQuickDialogComponent {
     protected preview(ware: QuickWare): void {
         const wares = this.shop.shown();
         this.covered.set(true);
-        this.dialogs.open<WaresPreviewDialogComponent, WaresPreviewData>(WaresPreviewDialogComponent, { data: { shop: this.shop, wares, at: wares.indexOf(ware) } })
-            .closed.subscribe(() => this.covered.set(false));
+        this.dialogs.open<WaresPreviewDialogComponent, WaresPreviewData, QuickWare>(WaresPreviewDialogComponent, { data: { shop: this.shop, wares, at: wares.indexOf(ware) } })
+            .closed.subscribe(chosen => {
+                this.covered.set(false);
+                if (chosen) void this.choose(chosen);
+            });
     }
 
     protected async choose({ id }: QuickWare): Promise<void> {

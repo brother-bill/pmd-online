@@ -46,9 +46,9 @@ export const environment = {
      * them from this computer's own pack server. Production stays empty until
      * the owner has put the files on the CDN (`environment.spec.ts`).
      */
-    packsUrl: '/assets-local/packs/v1/',
+    packsUrl: '',
     furnitureConversion: false,
-    yardPieces: true,
+    yardPieces: false,
     // The published key; dojo-seal.spec.ts hands over its own per-run key
     // through __pmdTestApi.useRegistryKey (environment.ts says more).
     registryPublicKey: '',
