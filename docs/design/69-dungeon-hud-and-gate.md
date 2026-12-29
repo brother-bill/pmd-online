@@ -281,6 +281,12 @@ sections under gem dividers:
   you); multiplayer adds the round, whose turn, "Enemy near" and the sync
   chip, the host line (crown icon) and the Status / Co-op / Forfeit buttons;
   the leader's weather and status chips and the buffered-action chip.
+  **Since 2026-12-29** (owner: folded, the chip's words broke to a few
+  letters a line) the panel's own width (`@container dhud-side`) decides how
+  a queued move shows. A computer's open panel has the chip. A folded one, and
+  every phone's, has one square button beside the panel, under the fold tab:
+  a dashed gold ring turning round the move's type or the item's icon, no
+  text, the sentence in its name and tooltip. It covers no row and moves none.
 - the leader's row (`app-dungeon-status-panel`, which was [G]): the
   largest face in a gold frame, the name row with the level in gold, the HP
   meter on one line (numbers printed; the fill solid, hatched or segmented
