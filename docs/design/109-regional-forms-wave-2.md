@@ -1,22 +1,28 @@
 # 109. Galarian, Hisuian and Paldean Pokémon in the wild
 
-_Provenance: **a plan, waiting for the owner's yes to the table in §2.**
-Written by an automated job (fleet job 12374, 2026-12-29). The idea was
-approved by the owner on 2026-12-26 (decision page w398). On 2026-12-29 the
-owner asked for the plan now, how much it affects the game, and whether it is
-simple enough for the next release. No game code is written. The code was read
-at pmd-online `99c56f872` and pmd-shared `54ca305`, and the art was checked on
-the live asset host on 2026-12-29._
+_Provenance: **built (fleet job 12382, 2026-12-29), and it ships with the next
+release.** The plan was written the same day by fleet job 12374, on the idea
+the owner approved on 2026-12-26 (decision page w398)._
+
+**The owner's answer (2026-12-29), which changes the plan in four places:**
+
+- The table in §2 is right, and **Galarian Stunfisk comes too**, so it is all
+  26. Where a sprite is missing, the Substitute doll shows, and the Pokémon
+  keeps its own stats, types and ability. The same goes for any other missing
+  animation (§3.1).
+- It ships in the **next release, on any day**, and does not wait for a Sunday.
+  Restarting the week is a ticket of its own (§4).
+- Partners pick up items in the daily and the weekly from version 23.
+- The unbuilt abilities are built where that is small: five of the six (§3.2).
 
 ## §1 The answer
 
-**Yes, it is small enough for the next release: 25 of the 26, all at once.**
-Galarian Stunfisk waits, because nobody has drawn its sprite.
+**Yes, it is small enough for the next release: all 26 at once.**
 
-- **Two conditions.** The server is deployed before the game, and the game is
-  deployed on a **Sunday evening, New York time**. On any other day the Weekly
-  Trial is closed to updated players until the next Monday (§4).
-- **What players notice:** 25 of the 104 dungeons each get one new Pokémon.
+- **One condition.** The server is deployed before the game (§7). On any day
+  but a Sunday the Weekly Trial is closed to updated players until the next
+  Monday (§4).
+- **What players notice:** 26 of the 104 dungeons each get one new Pokémon.
   There, about 1 in 25 wild Pokémon is a new first stage, or 1 in 50 a new
   evolved form. Over the whole game it is under 1 in 100.
 - **Difficulty barely moves.** The average strength of a changed dungeon moves
@@ -24,8 +30,6 @@ Galarian Stunfisk waits, because nobody has drawn its sprite.
   first ten dungeons.
 - **Nothing is taken out.** Every Pokémon that lives in these dungeons stays.
 - **Saves are safe.** No save change, no new server route, no database change.
-- **What can go first:** six abilities that are not built yet (§3.2). That work
-  moves no floor, so it can ship on any day.
 
 **About the number 26.** The approved list says "26 first-stage". It is really
 18 first stages and 8 evolved forms (Galarian Rapidash, Slowbro, Slowking,
@@ -40,7 +44,8 @@ table holds one of ours.
 The rules are the Alolan wave's:
 
 - First stages are on every floor and "uncommon" at the Dungeon Gate.
-- Evolved forms and the three Tauros are on the back half and "rare".
+- Evolved forms, the three Tauros and Galarian Stunfisk are on the back half
+  and "rare".
 - Levels are the dungeon's own.
 - Nothing goes in the Hometown Wilds (dungeons 1 to 8).
 
@@ -49,7 +54,7 @@ dungeon. For a back-half row it is about double on the floors where it lives.
 "Joins" is the chance that one asks to join when a leader of level 30 / 50 /
 99 knocks it out, before rank and held items.
 
-### First stages, and Tauros
+### First stages, Tauros and Stunfisk
 
 | # | Dungeon | New Pokémon | Type | Floors | Level | Share | Joins |
 |---|---|---|---|---|---|---|---|
@@ -70,6 +75,7 @@ dungeon. For a back-half row it is about double on the floors where it lives.
 | 55 | Steam Cave | **Paldean Tauros, Blaze** | Fighting, Fire | 15–28 | 56–58 | 1.9% | 9 / 17 / 29% |
 | 59 | Water Maze | **Paldean Tauros, Aqua** | Fighting, Water | 16–30 | 60–62 | 1.9% | 9 / 17 / 29% |
 | 60 | Sky Peak 7th Pass | **Paldean Tauros, Combat** | Fighting | 18–34 | 61–63 | 2.0% | 9 / 17 / 29% |
+| 80 | Deep Boulder Quarry | **Galarian Stunfisk** | Ground, Steel | 25–48 | 80–82 | 2.1% | 9 / 17 / 29% |
 
 ### Evolved forms
 
@@ -86,7 +92,7 @@ dungeon. For a back-half row it is about double on the floors where it lives.
 
 **Two rows are placed by home, not by type.** Slowpoke and Qwilfish live by the
 sea, so Galarian Slowpoke is in Stormy Sea and Hisuian Qwilfish at Craggy
-Coast, though neither is a Water type. The other 23 have a type their dungeon
+Coast, though neither is a Water type. The other 24 have a type their dungeon
 already draws from. By type alone, Slowpoke would go to Meteor Cave (#22,
 4.1%).
 
@@ -124,59 +130,62 @@ raise one from its first stage.
 
 ### §3.1 Art
 
-23 of the 25 have everything a dungeon uses (idle, walk, attack, hurt, sleep),
+23 of the 26 have everything a dungeon uses (idle, walk, attack, hurt, sleep),
 in the plain and the shiny coat. All of it is SpriteCollab's and is already on
 the asset host. The exceptions:
 
 | Pokémon | Missing | What the player sees |
 |---|---|---|
-| **Galarian Stunfisk** | Its whole sprite. SpriteCollab has none either | **Left out.** It would be drawn as a usual Stunfisk, which itself has no walk, attack, hurt or sleep. The game does not catch this by itself, so its row must not be added |
+| **Galarian Stunfisk** | Its whole sprite. SpriteCollab has none either | **The Substitute doll**, with "Stunfisk-Galar" written over it, wild, in the party, in town and on a friend's screen. Its portrait is its own. A shiny one looks the same and keeps the ✨ mark |
 | Galarian Meowth | The shiny sprite | A shiny one walks in the plain colors, with its shiny portrait and the ✨ mark |
 | Galarian Darumaka | The shiny sprite | The same |
-| Sirfetch'd (evolution only) | Attack, hurt and sleep | It stands still through those moments. True today in Mt. Steel (#79) |
+| Sirfetch'd (evolution only) | Attack, hurt and sleep | **It turns into the doll for that moment** and back. It stood still before. Also in Mt. Steel (#79), where it is wild |
 
 That is three of the 26 with a gap, plus one evolution. The other evolutions
 are complete.
 
-When SpriteCollab draws Galarian Stunfisk, its place is Deep Boulder Quarry
-(#80, Rock and Steel), on the back half.
+The two rules are lists, not guesses (`shared/config/substitute-art.ts`):
+`SPRITELESS_FORMS` names the forms that are the doll, `DOLL_ANIMATIONS` the
+sprites whose missing animations the doll plays. `sprite-sets.spec.ts` holds
+both to the asset host, so a row fails there the day its art lands. The doll
+plays nothing for the other 20 or so species that lack an animation: several
+lack their walk, and would change bodies at every step.
 
 ### §3.2 Abilities and moves
 
 All 26 have their own stats, types and level-up moves in the game.
 
-**Six Galarian Pokémon have an ability the game has never built.** The check
-that lists missing abilities skips every regional form, so it never reported
-them. Two abilities of Alolan Pokémon that are already in the wild have the
-same gap.
+**Six Galarian Pokémon had an ability the game had never built**, and so did
+three Alolan ones that were already wild. The check that lists missing
+abilities skipped every regional form, so it never said so; it reads each one a
+dungeon has now.
 
-| Ability | Who | In the main series | Here today |
+| Ability | Who | In the main series | Here |
 |---|---|---|---|
-| **Gorilla Tactics** | Galarian Darmanitan | Attack ×1.5, but only its first move can be used | **The ×1.5 works and the limit does not** (measured: Ice Punch 94.5 against 63). It is this Pokémon's only ability |
-| Pastel Veil | Galarian Ponyta, Rapidash | The holder and its team cannot be poisoned | Nothing |
-| Quick Draw | Galarian Slowbro | Sometimes acts first | Nothing |
-| Curious Medicine | Galarian Slowking | Clears its team's stat changes on arrival | Nothing |
-| Mimicry | Galarian Stunfisk | Its type follows the terrain | Nothing. Waits with Stunfisk |
-| Tangling Hair | Alolan Diglett, Dugtrio (wild today) | A Pokémon that touches it is slowed | Nothing |
-| Surge Surfer | Alolan Raichu (wild today) | Twice as fast on Electric Terrain | Nothing |
+| **Gorilla Tactics** | Galarian Darmanitan | Attack ×1.5, but only its first move can be used | **Built.** It could use every move before. Now, on each floor, only the first move it used there. Its regular attack stays free, and a linked move does not follow. The menus gray the other moves and say why |
+| Pastel Veil | Galarian Ponyta, Rapidash | The holder and its team cannot be poisoned | **Built**, for teammates within 2 tiles, as Sweet Veil is for sleep |
+| Quick Draw | Galarian Slowbro | Sometimes acts first | **Built.** A dungeon has no "first", so a damaging move has a 30% chance not to use up its turn, once a turn, as Prankster's extra action works |
+| Tangling Hair | Alolan Diglett, Dugtrio | A Pokémon that touches it is slowed | **Built**, the same as Gooey |
+| Surge Surfer | Alolan Raichu | Twice as fast on Electric Terrain | **Built.** On Electric Terrain its attacks strike twice, as Swift Swim's do in rain |
+| Curious Medicine | Galarian Slowking | Clears its team's stat changes on arrival | Nothing. A floor already begins with every stat change gone, so it would never do anything a player sees |
+| Mimicry | Galarian Stunfisk | Its type follows the terrain | Nothing. It needs doc 98's live types to follow the floor |
 
-This does not have to hold up the release: nothing breaks, and each of the
-newcomers but Darmanitan has a second ability that works. The one worth fixing first is
-Gorilla Tactics, since a caught Galarian Darmanitan hits half again as hard at
-no cost. It lives in dungeon 89, so few players meet it early.
+One more came out of reading the forms: **Alolan Persian's Technician** never
+raised its own attacks, because its Fur Coat took the damage formula's one
+place for an ability. It does now.
 
 ### §3.3 Everything else
 
 | Part | Change |
 |---|---|
-| **Spawn tables** | 25 rows in `dungeon-spawn-overrides.ts` (doc 02 §5.1), then `apply:spawn-overrides` and the scripts it feeds |
+| **Spawn tables** | 26 rows in `dungeon-spawn-overrides.ts` (doc 02 §5.1), then `apply:spawn-overrides` and the scripts it feeds |
 | **Floor generator version** | **22 to 23**, by hand. The test that guards the version does not look at which Pokémon spawn, so it stays green without it |
 | **Shared library** | The next row of `SEEDED_GENERATOR_PINS`, and two lists written again from the new tables: which Pokémon each dungeon has (`ACQUISITION_CATALOG`) and what a save may hold (`LEGALITY_TABLE`) |
 | **Server** | Only the new library. No route, no table. **It goes first:** with the game ahead of it, wild recruits cannot be registered until it catches up, and a save holding a new one is flagged for review |
 | **Save** | None. A Pokémon is stored by name, and these names already arrive from Minecraft |
-| **Wiki** | 25 rows in the regional forms list (`REGIONAL_FORM_DUNGEONS`). The spawn finder reads the tables itself |
-| **Text** | None new in the game. A patch note |
-| **Tests** | `regional-form-spawns.spec.ts` gets a second wave, with the two missing shiny sprites named as exceptions |
+| **Wiki** | 26 rows in the regional forms list (`REGIONAL_FORM_DUNGEONS`). The spawn finder reads the tables itself |
+| **Text** | Three lines for Gorilla Tactics (the move menus and the log), in English, Spanish and Japanese. A patch note |
+| **Tests** | `regional-form-spawns.spec.ts` has the second wave, each row held to its share in §2, with the art gaps named |
 
 ## §4 The Daily Descent and the Weekly Trial
 
@@ -197,9 +206,13 @@ that, and it works like this:
 | Wednesday evening | The same | Closed until Monday, 4 days |
 | Monday evening | The same | Closed until Monday, 6 days |
 
-**So: deploy on a Sunday evening, with the version starting that Monday.** The
-next ones are January 3 (version 23 from 2027-01-04) and January 10. Runs that
-were already played keep their results.
+**The owner's call (2026-12-29): do not wait for a Sunday.** The pin reads
+2026-12-31, for a deploy on the evening of Wednesday, December 30. If the
+deploy moves, that day moves with it, always to the day after the deploy, and
+`pnpm run build` refuses a build whose version plays neither today nor
+tomorrow. Until the ticket that restarts the week lands, updated players have
+no Weekly Trial from the deploy to the next Monday. Runs that were already
+played keep their results.
 
 The other costs come with every new version, so they are paid once however many
 changes share it:
@@ -211,7 +224,7 @@ changes share it:
 - An ordinary dungeon or Pit run that was paused goes on with the same floors
   and can meet the new Pokémon.
 - A party with one player who has not reloaded can see different Pokémon in
-  these 25 dungeons until they do.
+  these 26 dungeons until they do.
 
 **If the next release has a new version for another reason, this plan adds no
 cost to it at all.**
@@ -220,6 +233,8 @@ cost to it at all.**
 
 - **Strength.** The largest change is Quicksand Cave, whose average goes from
   390 to 385 base stat points. Most move by 2 or less.
+- **EXP.** A team that clears every dungeon once at three kills a floor leaves
+  one dungeon of the 104 a level lower than before, and no other changes.
 - **Newcomers fit their dungeon's level.** Hisuian Arcanine is the strongest at
   555, and is held to dungeon 96 because wild Pokémon over 540 are kept below
   level 80 by rule.
@@ -233,16 +248,7 @@ cost to it at all.**
 - **The café.** They can turn up as customers in a café decorated like one of
   these dungeons. The Weekly Shift's customers are a fixed list and stay.
 
-## §6 Which part could go first
-
-| Choice | For | Against |
-|---|---|---|
-| **A. All 25 together (recommended)** | One new version, one server deploy, one patch note | Needs the Sunday deploy |
-| B. The 17 of the first table now, the 8 evolved later | A smaller first step | Pays the costs of §4 twice, for eight rows of data |
-| C. Abilities now, Pokémon in a later release | Moves no floor and can ship on any day | Players wait for the Pokémon |
-
-If the next release cannot go out on a Sunday and has no other reason for a new
-version, C is the better choice.
+## §6 What is not in it
 
 **Basculin (White-Striped) is not in the 26 and not in this plan.** The scan put
 it beside them because it evolves into Basculegion. But a female one becomes
@@ -251,35 +257,30 @@ the male form. When the step is built, its place is Waterfall Pond (#33), on
 every floor, at about 4%. Basculegion itself is already wild in Dark Hill
 Summit (#77).
 
-## §7 Build steps
+## §7 The order things go live
 
-1. **Abilities** (can go first): make `audit:abilities` read every wild form,
-   then build Gorilla Tactics' limit, Pastel Veil, Quick Draw, Curious
-   Medicine, Tangling Hair and Surge Surfer.
-2. **The table:** the 25 rows, version 23 with its history entry, the generated
-   files, the wiki rows and the specs. One change in the game and one in the
-   shared library. The version's day is the Monday after the planned deploy.
-3. **Server:** take the new library and deploy.
-4. **Game:** deploy on the Sunday evening. The build already refuses to ship
-   when the version's day is not today or tomorrow.
+1. **pmd-shared**: the pin (`SEEDED_GENERATOR_PINS`, 23), the catalog
+   (`ACQUISITION_CATALOG`) and what a save may hold (`LEGALITY_TABLE`). Check
+   the pin's day against the deploy before merging.
+2. **Server (api-time)**: take that library and deploy. It accepts the outgoing
+   catalog beside the new one, so players who have not updated go on
+   registering their recruits.
+3. **Game**: point `libs/pmd-shared` at the merged commit, merge, and deploy
+   the evening before the pin's day, New York time.
 
-## §8 For the owner
-
-1. **Is the table in §2 right?** Any row can move without touching the others.
-   Recommended: yes, as it is.
-2. **All 25 in the next release, on a Sunday evening?** Recommended: yes (A in
-   §6). Otherwise the abilities go first and the Pokémon wait.
+With the game ahead of the server, wild recruits cannot be registered until it
+catches up, and a save holding a new one is flagged for review.
 
 ## Open items
 
-- none (waiting for the owner's answers in §8; proposed by fleet job 12374 as
-  a ticket): the table, version 23 and the shared library's lists (§7, steps 2
-  to 4).
-- none (proposed by fleet job 12374 as a ticket): the six abilities of §3.2 and
-  the ability audit's blind spot for regional forms (§7, step 1).
-- none (waiting for SpriteCollab): Galarian Stunfisk and its ability Mimicry,
-  and the shiny sprites of Galarian Meowth and Darumaka (§3.1).
+- none (proposed by fleet job 12382 as a ticket): Curious Medicine and Mimicry,
+  the two abilities of §3.2 that are not built.
+- none (waiting for SpriteCollab): Galarian Stunfisk's sprite, Sirfetch'd's
+  attack, hurt and sleep, and the shiny sprites of Galarian Meowth and Darumaka
+  (§3.1).
 - none (proposed by fleet job 12374 as a ticket): Basculin (White-Striped) in
   the wild, with the female step to Basculegion-F (§6).
 - none (the owner's call, not asked here): where the Galarian Articuno, Zapdos
   and Moltres could be met.
+- none (a ticket of its own, owner 2026-12-29): the Weekly Trial starting again
+  when a new version ships in the middle of a week (§4).

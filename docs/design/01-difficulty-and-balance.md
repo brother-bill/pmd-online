@@ -449,7 +449,7 @@ leader 55 EXP and a level-25 teammate 133.
 | | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
 |---|---|---|---|---|---|---|---|
 | share by dungeon | 14.6 | 15.6 | 11.4 | 12.4 | 32.7 | 25.6 | 21.0 |
-| the formula | 14.6 | 15.6 | 6.4 | 7.9 | 23.4 | 16.3 | 12.4 |
+| the formula | 14.6 | 15.6 | 6.4 | 7.9 | 23.4 | 15.5 | 12.4 |
 
 Their foes average a base EXP of about 35, against 50 in dungeons 6 and 7 and
 86 in dungeon 10, and the team arrives three or four levels over their

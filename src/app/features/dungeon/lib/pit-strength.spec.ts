@@ -57,7 +57,7 @@ describe("a floor's wild Pokémon", () => {
             return [Math.min(...factors), Math.max(...factors)].map(factor => Number(factor.toFixed(2)));
         };
         expect(range(3)).toEqual([0.57, 1.22]);
-        expect(range(98)).toEqual([0.66, 1.39]);
+        expect(range(98)).toEqual([0.65, 1.39]);
     });
 
     it('come out as its two examples', () => {

@@ -1418,7 +1418,8 @@ the host drops, leave the item.
 
 **Seeded runs** (doc 87 §4.3). A Daily Descent or a Weekly Trial plays without
 it until generator 23 (`ALLY_PICKUP_GENERATOR`, `lib/ally-pickup.ts`), which
-every player starts on the same game day. The skill itself moves no floor, so
+every player starts on the same game day: 23 came with doc 109, and plays from
+2026-12-31. The skill itself moves no floor, so
 it is no reason for a bump. Every other run has it at once.
 
 Nothing new is saved. A run parked before the skill existed resumes with it on.

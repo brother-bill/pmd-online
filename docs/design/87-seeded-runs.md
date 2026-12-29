@@ -294,7 +294,9 @@ filed (§10.9).
   still pinned to 19 (#7345). Its row went, and 21 plays from 2026-12-22
   (operator, 2026-12-20), the game day after the owner's deploy on the
   evening of 2026-12-21, New York time. 22 plays from 2026-12-27, the game
-  day after the owner's deploy on 2026-12-26. A released day is
+  day after the owner's deploy on 2026-12-26. 23 (doc 109) plays from
+  2026-12-31, for a deploy on the evening of 2026-12-30; the day moves with
+  the deploy until it ships. A released day is
   never re-pinned. A tab still on 20 keeps its layout seeds through 21's
   first day, since the oldest live version is the day before's pin (§9.2.2).
 - **A rule that moves no floor can wait for a generator too.** Partners
