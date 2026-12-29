@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { MOVE_BOX_SIZE, type MoveBoxSize } from '../../config/list-rows.config';
-import { moveDetails, moveRangeShortKey, moveRankDetail } from '../../lib/pokemon-data';
-import { moveCategoryKey, MoveDetailsComponent } from '../move-details/move-details.component';
+import { moveDetails, moveRankDetail } from '../../lib/pokemon-data';
+import { MoveDetailsComponent } from '../move-details/move-details.component';
 import type { MoveRowPp } from '../move-row/move-row-label';
 import { TypeChipComponent } from '../type-chip/type-chip.component';
+import { moveBoxValues, type MoveBoxValues } from './move-box-values';
 
 /** The full panel's ids, one per box. */
 let nextDetailsId = 0;
@@ -28,8 +29,9 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
  * The move under the cursor, in detail (doc 85 §3, mockup
  * `01-dungeon-moves.svg`), display only. The compact box, in order:
  *
- * 1. the type chip and the category word (`story.moveDetails.category.*`);
- * 2. Power, Accuracy, Range and PP as four labeled values, the labels
+ * 1. the type chip and the category word (`story.moveDetails.category.*`),
+ *    after the move's name in a `compare` box;
+ * 2. Power, Range, PP and Accuracy as four labeled values, the labels
  *    `story.moveDetails.label.*` and the range the move card's own short
  *    word (`moveRangeShortKey`, "Line 10 tiles"), so no raw range id such as
  *    `front-1` ever reaches the screen;
@@ -54,6 +56,18 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
  * the info line did, never hover alone. The host gives it an `id` and points
  * the list's cursor row at it with `aria-describedby` (a `lib-game-menu`
  * through `activeDescribedBy`).
+ *
+ * ## Boxes to compare
+ *
+ * `compare` is the box drawn on its own, several to a screen (the
+ * move-replace dialog's five): it starts with the move's name, takes the
+ * height it needs, wraps every line and shows the effect whole. Each part is
+ * a column of the boxes' list, which carries `[appMoveColumns]`
+ * (`MoveColumnsDirective`): the type chips are one width with their word
+ * centered, every category, label and range starts at the same place in every
+ * box, and the numbers end at the same place. The four values stand beside
+ * the name where the box is wide enough and under it where it is not, in
+ * every box alike.
  */
 @Component({
     selector: 'app-move-box',
@@ -63,6 +77,7 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
     host: {
         '[attr.data-move]': 'details().name',
         '[attr.data-size]': 'size()',
+        '[class.compare]': 'compare()',
         '[style.--move-box-lines]': 'lines()',
     },
     template: `
@@ -74,24 +89,24 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
              keeps), so the words read apart on screen and in the list
              row's description: "Power 40", never "Power40". -->
         <span class="line head"
-            ><app-type-chip lang="en" [type]="m.type" />&ngsp;<span class="category">{{ t(categoryKey()) }}</span></span
+            >@if (compare()) {<span class="name pmd-col" lang="en">{{ m.name }}</span>&ngsp;}<app-type-chip lang="en" [class.pmd-col]="compare()" [type]="m.type" />&ngsp;<span class="category" [class.pmd-col]="compare()">{{ values().category }}</span></span
         >
         <span class="line stats"
             ><span class="stat" data-stat="power"
-                ><span class="label">{{ t('story.moveDetails.label.power') }}</span>&ngsp;<span class="value">{{
-                    power()
-                }}</span></span
-            >&ngsp;<span class="stat" data-stat="accuracy"
-                ><span class="label">{{ t('story.moveDetails.label.accuracy') }}</span>&ngsp;<span class="value">{{
-                    accuracy()
+                ><span class="label">{{ t('story.moveDetails.label.power') }}</span>&ngsp;<span class="value" [class.pmd-col]="compare()" [class.end]="compare()">{{
+                    values().power
                 }}</span></span
             >&ngsp;<span class="stat range" data-stat="range"
-                ><span class="label">{{ t('story.moveDetails.label.range') }}</span>&ngsp;<span class="value">{{
-                    t(rangeKey())
+                ><span class="label">{{ t('story.moveDetails.label.range') }}</span>&ngsp;<span class="value" [class.pmd-col]="compare()">{{
+                    values().range
                 }}</span></span
             >&ngsp;<span class="stat" data-stat="pp"
-                ><span class="label">{{ t('story.moveDetails.label.pp') }}</span>&ngsp;<span class="value">{{
-                    ppText()
+                ><span class="label">{{ t('story.moveDetails.label.pp') }}</span>&ngsp;<span class="value" [class.pmd-col]="compare()" [class.end]="compare()">{{
+                    values().pp
+                }}</span></span
+            >&ngsp;<span class="stat" data-stat="accuracy"
+                ><span class="label">{{ t('story.moveDetails.label.accuracy') }}</span>&ngsp;<span class="value" [class.pmd-col]="compare()">{{
+                    values().accuracy
                 }}</span></span
             ></span
         >
@@ -125,6 +140,12 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: var(--move-box-white-space, nowrap);
+            }
+
+            .name {
+                margin-right: 0.35em;
+                font-size: 1.2em;
+                color: white;
             }
 
             .category {
@@ -186,6 +207,81 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
             .details {
                 flex: none;
             }
+
+            :host(.compare) {
+                --move-box-white-space: normal;
+                --move-box-stats-wrap: wrap;
+                --move-box-clamp: none;
+                --move-box-text-max: none;
+                flex-flow: row wrap;
+                align-items: baseline;
+                column-gap: 0.8em;
+            }
+
+            :host(.compare) .head {
+                display: flex;
+                flex: none;
+                flex-wrap: wrap;
+                align-items: baseline;
+                gap: 0.2em 0.6em;
+                max-width: 100%;
+                font-size: 1.1em;
+            }
+
+            /* One size for the three, so they share a baseline and a middle:
+               at three sizes the chip and the category hung below the name. */
+            :host(.compare) .name,
+            :host(.compare) .category,
+            :host(.compare) app-type-chip {
+                margin: 0;
+                font-size: 1em;
+            }
+
+            :host(.compare) .name {
+                --pmd-col-widest: var(--move-col-name, none);
+            }
+
+            :host(.compare) app-type-chip {
+                display: inline-grid;
+                justify-items: center;
+                --pmd-col-widest: var(--move-col-type, none);
+            }
+
+            :host(.compare) .category {
+                --pmd-col-widest: var(--move-col-category, none);
+            }
+
+            :host(.compare) .stats {
+                flex: 0 1 auto;
+                align-items: baseline;
+            }
+
+            :host(.compare) .stat {
+                display: flex;
+                align-items: baseline;
+                gap: 0.3em;
+                overflow: visible;
+            }
+
+            :host(.compare) [data-stat='power'] .value {
+                --pmd-col-widest: var(--move-col-power-word, none);
+            }
+
+            :host(.compare) [data-stat='accuracy'] .value {
+                --pmd-col-widest: var(--move-col-accuracy, none);
+            }
+
+            :host(.compare) [data-stat='range'] .value {
+                --pmd-col-widest: var(--move-col-range, none);
+            }
+
+            :host(.compare) [data-stat='pp'] .value {
+                --pmd-col-widest: var(--move-col-pp, none);
+            }
+
+            :host(.compare) .text {
+                width: 100%;
+            }
         `,
     ],
 })
@@ -202,6 +298,8 @@ export class MoveBoxComponent {
     readonly rankPoints = input<number | undefined>(undefined);
     /** The host page's own line, translated, or '' for none. */
     readonly hint = input('');
+    /** One of several boxes to weigh against each other: see "Boxes to compare". */
+    readonly compare = input(false);
     /** Owner question Q3: the compact box, or the full details panel. */
     readonly size = input<MoveBoxSize>(MOVE_BOX_SIZE);
     private readonly trans = inject(TranslationService);
@@ -210,28 +308,10 @@ export class MoveBoxComponent {
     protected readonly lines = computed(() => MOVE_BOX_LINES[this.size()]);
     /** The inner details panel's own id (it requires one); nothing points at it, the box is what a list names. */
     protected readonly detailsId = `move-box-details-${nextDetailsId++}`;
-    protected readonly categoryKey = computed(() => moveCategoryKey(this.details().category));
-    protected readonly rangeKey = computed(() => moveRangeShortKey(this.details().range));
-
-    /** The power, or "None" for a Status move or one with no power of its own. */
-    protected readonly power = computed(() => {
-        const m = this.details();
-        return m.category === 'Status' || !(m.basePower > 0) ? this.t('story.moveDetails.power.none') : String(m.basePower);
-    });
-
-    /** "95%", or "Never misses" for a move with no accuracy roll (the details panel's words). */
-    protected readonly accuracy = computed(() => {
-        const accuracy = this.details().accuracy;
-        return accuracy === 0
-            ? this.t('story.moveDetails.accuracy.sure')
-            : this.t('story.moveDetails.accuracy.value', { value: accuracy });
-    });
-
-    /** "22/25", or the move's own max where the list carries no PP. */
-    protected readonly ppText = computed(() => {
-        const pp = this.pp();
-        return pp ? `${pp.now}/${pp.max}` : String(this.details().maxPp);
-    });
+    /** The words and figures of the first two lines, in the player's language. */
+    protected values(): MoveBoxValues {
+        return moveBoxValues(this.move(), this.pp(), (key, params) => this.t(key, params));
+    }
 
     /** The rank line (doc 87 §7), or '' where the list shows no rank. */
     protected readonly rankLine = computed(() =>

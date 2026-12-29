@@ -62,7 +62,8 @@ export const CAMP_3D_PILOT_TERRAINS = new InjectionToken<readonly TerrainId[]>('
  * **2D-only** (owner 2026-12-21, `View2dOnlyService.camp`): while the
  * device cannot draw 3D or the camp's 3D failed, the 2D camp is the one
  * default camp, nothing on it is customizable, and each visit's attach puts
- * the notice up once (`interrupted`), with "Report a bug".
+ * the notice up once (`interrupted`), with "Report a bug". The simple camp a
+ * player chose (`View2dOnlyService.simple`) is the same camp with no notice.
  */
 @Injectable({ providedIn: 'root' })
 export class Camp3dWalkService extends FullViewHost {
@@ -236,7 +237,7 @@ export class Camp3dWalkService extends FullViewHost {
     }
 
     private shows(): boolean {
-        return this.offered() && this.preference.renderer() === '3d' && !this._held();
+        return this.offered() && this.preference.renderer() === '3d' && !this._held() && !this.modes.simple();
     }
 
     /** Is this camp in the pilot? The scene asks before attaching, so the two agree. */
@@ -258,7 +259,7 @@ export class Camp3dWalkService extends FullViewHost {
         // after a failure (`leavePlot`, then this) says it again.
         // The effect opens the view, or it does not come after all.
         if (!untracked(() => this.shows())) this._coming.set(false);
-        if (!this.noticed && untracked(this.modes.camp)) this.interrupted.set(true);
+        if (!this.noticed && untracked(this.modes.campForced)) this.interrupted.set(true);
         this.noticed = true;
         return () => {
             if (this.source() === source) this.source.set(null);
@@ -309,10 +310,11 @@ export class Camp3dWalkService extends FullViewHost {
         return !!now && now !== mine;
     }
 
-    /** J / L3 outdoors, the dock's "3D view" and the notice's button: try 3D again after it failed. */
+    /** J / L3 outdoors, the dock's "3D view" and the notice's button: 3D again, after it failed or from the simple camp the player chose. */
     to3d(): void {
         if (!untracked(this.offered) || untracked(this.isOpen)) return;
         this.recover();
+        if (untracked(this.modes.simple)) this.modes.choose(false);
         this.preference.setRenderer('3d');
     }
 

@@ -6,7 +6,7 @@ import type { SeededRunMode } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { SeededResult } from '../../../../../shared/lib/records/seeded-records';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { SEEDED_END_KEYS, formatSeededTime, seededPresetName, seededRecordingLine, seededShareLine, seededTeamLine } from '../../../lib/seeded-entry';
+import { SEEDED_END_KEYS, cutShortByRestart, formatSeededTime, seededPresetName, seededRecordingLine, seededShareLine, seededTeamLine } from '../../../lib/seeded-entry';
 import { seededRewardView } from '../../../lib/seeded-reward-lines';
 import { SeededBoardDialogComponent, type SeededBoardData } from '../seeded-board-dialog/seeded-board-dialog.component';
 
@@ -319,7 +319,10 @@ export class SeededResultDialogComponent {
     }
 
     private noteLine(): string {
-        if (this.data.mode === 'daily') return this.t('dungeon.seeded.result.note_daily');
+        if (this.data.mode === 'daily') {
+            // Not today's one attempt when the floors changed under it: a fresh one is open, as the line below says.
+            return cutShortByRestart(this.data.result) ? '' : this.t('dungeon.seeded.result.note_daily');
+        }
         const best = this.data.best;
         if (!best) return '';
         const mine = this.data.result;

@@ -207,6 +207,8 @@ test('lists no body whose second damage ability the calc never holds', () => {
     // And by the priority pass: Dazzling is the resolver's now, so the calc
     // holds Bruxish's Strong Jaw and loses nothing.
     assert.ok(!lost.some(entry => entry.body.name === 'Bruxish'));
+    // And Alolan Persian's Technician (doc 109): its Fur Coat acts on the hits
+    // it takes, so it no longer fills the calc's slot on its own attacks.
     // None is left.
     assert.deepEqual(lost, []);
 });
@@ -315,4 +317,14 @@ test('every shipped tracking row opens with a ticket id or a reason, and covers 
         else assert.ok(entry.none.trim().length > 0, key);
     }
     for (const kind of ['inert', 'calc-only', 'calc-collision'] satisfies CandidateKind[]) assert.ok(AUDIT_TRACKING[kind], kind);
+});
+
+test('reads the forms a dungeon has, whose abilities no base species holds (doc 109)', () => {
+    // It skipped every forme, so Gorilla Tactics' missing half was never reported.
+    for (const name of ['Pastel Veil', 'Quick Draw', 'Tangling Hair', 'Surge Surfer']) assert.equal(row(name).state, 'works', name);
+    assert.equal(row('Gorilla Tactics').state, 'works-damage');
+    assert.deepEqual(rows.filter(r => r.state === 'inert').map(r => r.name).sort(), ['Curious Medicine', 'Mimicry']);
+    assert.ok(row('Mimicry').reliant.some(holder => holder.name === 'Stunfisk-Galar'));
+    // A forme no dungeon has is not counted.
+    assert.ok(!bodies.some(holder => holder.name === 'Calyrex-Ice'));
 });

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { FLAT_REGEN } from '../lib/turn-system/natural-regen';
 import { DungeonScene } from './dungeon.scene';
 import { EnemySpawner } from '../lib/turn-system';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
@@ -193,6 +194,7 @@ function expeditionFloor() {
             cafeMealOn: () => null,
             isTutorial: () => false,
             isPit: () => false,
+            naturalRegenRule: () => FLAT_REGEN,
             isRaid: () => false,
             isDojo: () => false,
             dl: () => 3,

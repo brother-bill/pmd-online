@@ -1,3 +1,4 @@
+import { boostLimit } from '../../../../../shared/lib/permanent-boosts/boost-limits';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -200,19 +201,35 @@ describe('town item use dialog — a vitamin (owner, 2026-12-22)', () => {
             {
                 roster,
                 left: 5,
-                outcome: { kind: 'boosted', name: 'Bulbasaur', itemId: 'zinc', stat: 'spDef', eaten: 3, amount: 3 },
+                outcome: { kind: 'boosted', name: 'Bulbasaur', itemId: 'zinc', stat: 'spDef', asked: 3, eaten: 3, amount: 3 },
             },
         );
         await ui.ready();
         const el = ui.fixture.nativeElement as HTMLElement;
         expect(el.textContent).toContain('It raises Sp. Def for good, just as it would in a dungeon.');
-        expect(ui.component.options().map(option => option.description)).toEqual(['Sp. Def +0 so far', 'Sp. Def +2 so far']);
+        expect(ui.component.options().map(option => option.description)).toEqual([
+            `Sp. Def boost: 0 of ${boostLimit('Charmander', 'spDef')}`,
+            `Sp. Def boost: 2 of ${boostLimit('Bulbasaur', 'spDef')}`,
+        ]);
         expect(el.querySelector('app-gummi-qty')).not.toBeNull();
 
         ui.component.qty.set(3);
         await ui.component.useOn('partner');
         expect(ui.use.use).toHaveBeenCalledWith('zinc', 'bag', 'partner', undefined, 3);
         expect(ui.component.notice()).toMatch(/^Bulbasaur drank the Zinc.*! Its Sp\. Def rose by 3!$/);
+    });
+
+    it('says a handful that reached the limit stopped there, and refuses at it by name', async () => {
+        const ui = open(
+            { itemId: 'zinc', source: 'bag' },
+            { roster, left: 5, outcome: { kind: 'boosted', name: 'Bulbasaur', itemId: 'zinc', stat: 'spDef', asked: 5, eaten: 2, amount: 2 } },
+        );
+        await ui.ready();
+        await ui.component.useOn('partner');
+        expect(ui.component.notice()).toContain("It stopped after 2: Sp. Def can't go any higher.");
+        ui.use.use.mockResolvedValueOnce({ kind: 'refused', reason: 'stat-max', name: 'Bulbasaur' });
+        await ui.component.useOn('partner');
+        expect(ui.component.notice()).toBe('Bulbasaur is at its limit for Sp. Def, so the Zinc would do nothing. Nothing was used.');
     });
 });
 

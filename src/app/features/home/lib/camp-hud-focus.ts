@@ -28,6 +28,9 @@ export function padRouteAmount(pad: Gamepad | null, index: number): number {
         case PAD_STICK.RIGHT_UP:
             value = -(pad.axes[3] ?? 0);
             break;
+        case PAD_STICK.RIGHT_DOWN:
+            value = pad.axes[3] ?? 0;
+            break;
         default: {
             const button = pad.buttons[index];
             value = button ? button.value || (button.pressed ? 1 : 0) : 0;

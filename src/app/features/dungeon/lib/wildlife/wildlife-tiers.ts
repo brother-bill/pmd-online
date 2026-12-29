@@ -21,7 +21,7 @@
  */
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { getDungeonById, type SpawnEntry } from '../../../../shared/config/dungeon-registry';
-import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
+import { canLiveWild } from '../../../../shared/lib/pokemon-data';
 
 export type WildTier = 'common' | 'uncommon' | 'rare' | 'veryRare';
 
@@ -83,7 +83,7 @@ export function tierWildlife(
 
 /** Species that can actually spawn: the pool builder's sprite filter. */
 function spawnable(table: readonly SpawnEntry[]): SpawnEntry[] {
-    return table.filter(e => getPMDSpriteInfo(e.species).hasSprite);
+    return table.filter(e => canLiveWild(e.species));
 }
 
 /** Per tables object, then per dungeon id: a stand-in table never reads the real one's answers. */

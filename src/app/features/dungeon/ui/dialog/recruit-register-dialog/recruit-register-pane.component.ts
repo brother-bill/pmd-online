@@ -172,6 +172,7 @@ const OUTCOME_KEYS: Readonly<Record<Exclude<RegisterOutcome, 'registered'>, stri
                 flex-direction: column;
                 flex: 1;
                 min-height: 0;
+                container-type: inline-size;
             }
 
             .note,
@@ -307,6 +308,17 @@ const OUTCOME_KEYS: Readonly<Record<Exclude<RegisterOutcome, 'registered'>, stri
                 white-space: nowrap;
             }
 
+            /* A long place takes two lines: the row has the height for them. */
+            .pick .place {
+                line-height: 1.15;
+                white-space: normal;
+            }
+
+            /* Numbers end at the same place: Lv 5 over Lv 100. */
+            .level {
+                text-align: end;
+            }
+
             .pick .level,
             .pick .place,
             .pick .until {
@@ -328,6 +340,44 @@ const OUTCOME_KEYS: Readonly<Record<Exclude<RegisterOutcome, 'registered'>, stri
 
                 .place {
                     display: none;
+                }
+            }
+
+            /* That phone at a large text size: a name and a date do not fit
+               one line. Two in every row, still one grid: the tick over the
+               face, the name over its level and date. */
+            @container (max-width: 240px) {
+                .list-box {
+                    --row-height: calc(62px * var(--ui-font-scale, 1));
+                }
+
+                .cells {
+                    grid-template-columns:
+                        calc(24px * var(--ui-font-scale, 1))
+                        calc(38px * var(--ui-font-scale, 1))
+                        minmax(0, 1fr);
+                    row-gap: var(--ui-space-2);
+                }
+
+                .tick {
+                    justify-self: center;
+                }
+
+                .name,
+                .head .who {
+                    grid-column: 2 / -1;
+                }
+
+                .face {
+                    grid-area: 2 / 1;
+                }
+
+                .level {
+                    grid-area: 2 / 2;
+                }
+
+                .until {
+                    grid-area: 2 / 3;
                 }
             }
 

@@ -65,6 +65,7 @@ import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/
 import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
 import { ItemBoxComponent } from '../../../../shared/components/bag-row/item-box.component';
 import { MoveBoxComponent } from '../../../../shared/components/move-box/move-box.component';
+import { MoveColumnsDirective } from '../../../../shared/components/move-row/move-columns.directive';
 import { MoveRowComponent } from '../../../../shared/components/move-row/move-row.component';
 import {
     moveRowAriaLabel,
@@ -421,6 +422,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         BagRowComponent,
         ItemBoxComponent,
         MoveBoxComponent,
+        MoveColumnsDirective,
         MoveRowComponent,
     ],
     template: `
@@ -717,6 +719,8 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                     [pageSize]="menuState() === 'moves' ? moves().length : 'auto'"
                     arrowsOut="pass"
                     #list="appPmdCursorList"
+                    [appMoveColumns]="moveColumns()"
+                    #columns="appMoveColumns"
                     [ariaLabel]="menuState() === 'items' ? t('story.hub_menu.bag') : t('story.hub_menu.moves')">
                     @for (slot of list.window(); track slot.item.key) { @let entry = slot.item;
                     <li [appPmdCursorRow]="slot">
@@ -754,8 +758,8 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                                  marks. The button's aria-label says all of
                                  it in words (moveRowLabel). -->
                             <span class="move-entry">
-                                @if (move.bracket) {
-                                <span class="link-mark" aria-hidden="true">{{ move.bracket }}</span>
+                                @if (chained()) {
+                                <span class="link-col">@if (move.bracket) {<span class="link-mark" aria-hidden="true">{{ move.bracket }}</span>}</span>
                                 }
                                 <app-move-row
                                     [name]="entry.label"
@@ -765,8 +769,8 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                                     [pp]="move.pp"
                                     [state]="moveStateWord(move)"
                                     [stateAlert]="move.pp.now <= 0">
-                                    @if (entry.rank; as rank) {
-                                    <app-move-rank-meter [progress]="rank" />
+                                    @if (columns.ranked()) {
+                                    <app-move-rank-meter [progress]="entry.rank ?? null" />
                                     }
                                 </app-move-row>
                             </span>
@@ -939,14 +943,17 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 align-items: center;
                 flex: 1 1 auto;
                 min-width: 0;
-                --move-row-block-size: 1em;
+                --move-row-wrap: wrap;
             }
 
             /* The chain bracket, as the dungeon's Moves page draws it. */
-            .link-mark {
+            .link-col {
                 flex: none;
                 width: 1em;
                 margin-right: 2px;
+            }
+
+            .link-mark {
                 color: var(--pmd-gold);
             }
 
@@ -973,8 +980,6 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             .ground-menu.sheet .move-entry {
                 font-size: calc(14px / 0.86 * var(--ui-font-scale, 1));
                 line-height: 0.8;
-                --move-row-block-size: auto;
-                --move-row-wrap: wrap;
             }
 
             /* A map that fills the screen above the deck (the square, the districts):
@@ -1383,6 +1388,15 @@ export class HubMenuComponent {
      * menu it was mounted alongside.
      */
     private lastSceneKey = this.sceneService.getCurrentScene()?.scene?.key;
+
+    /** The Moves page's columns, one entry a move (no columns on the Bag). */
+    protected readonly moveColumns = computed(() =>
+        this.entries().map(({ label, move, rank }) =>
+            move ? { name: label, pp: move.pp, state: this.moveStateWord(move), rank } : null,
+        ),
+    );
+    /** Some move is in a chain: every row then keeps the bracket's room. */
+    protected readonly chained = computed(() => this.entries().some(entry => !!entry.move?.bracket));
 
     /** Bag or moves, in the one row shape the windowed list renders. */
     protected readonly entries = computed<MenuEntry[]>(() => {

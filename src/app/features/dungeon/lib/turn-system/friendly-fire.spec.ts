@@ -11,6 +11,7 @@ import { TurnEngine } from './turn-engine';
 import { CombatResolver } from './combat-resolver';
 import { EntityGrid } from './entity-grid';
 import { EnemyAI } from './enemy-ai';
+import { RangeResolver } from './range-resolver';
 import { hitsAllySide } from './move-support';
 import { createEntityStats, createKecleonStats } from './entity-stats-factory';
 import { setGameplayRng, resetGameplayRng } from '../../../../shared/lib/util/rng';
@@ -19,7 +20,7 @@ import { RemotePeerEntity } from './remote-peer-entity';
 import { areHostile, isEnemy } from './entity-queries';
 import { enemyDamageScalarFor } from '../../../../shared/config/balance.config';
 import { pushLog } from '../../../../../testing/log-text';
-import { KEEPER_AWAY, KEEPER_IN_ROOM, REGULAR_SWING, shopkeeperBoard } from '../../../../../testing/shopkeeper-board';
+import { KEEPER_AWAY, KEEPER_IN_ROOM, shopkeeperBoard } from '../../../../../testing/shopkeeper-board';
 import { specRooms } from '../../../../../testing/spec-rooms';
 
 describe('hitsAllySide (move data)', () => {
@@ -388,7 +389,7 @@ describe('sparring damage never takes the enemy tuning layer (doc 25 §5)', () =
 });
 
 
-describe('calm Kecleon is neutral to AI, not immune to players', () => {
+describe('calm Kecleon is nobody’s target (owner 2026-12-29)', () => {
     function keeper(position = { x: 2, y: 1 }): DungeonEntity {
         return partner({
             id: 'kecleon-shopkeeper', speciesName: 'Kecleon', pokemonId: '0352',
@@ -407,23 +408,19 @@ describe('calm Kecleon is neutral to AI, not immune to players', () => {
         expect(areHostile(shopkeeper, ally)).toBe(false);
         expect(EnemyAI.decide(ally, context).type).not.toBe('attack');
 
-        shopkeeper.isPassive = false; // Both theft and player damage remove this flag.
+        shopkeeper.isPassive = false; // Only a theft removes this flag.
         expect(areHostile(ally, shopkeeper)).toBe(true);
         expect(areHostile(shopkeeper, ally)).toBe(true);
         expect(EnemyAI.decide(ally, context)).toMatchObject({ type: 'attack', direction: 'right' });
     });
 
-    it.each(['Surf', 'Discharge'])('partners do not splash a calm keeper with %s', moveName => {
+    it.each(['Surf', 'Discharge'])('partners use %s beside a calm keeper: it passes him by', moveName => {
         setGameplayRng(() => 0.5);
         const ally = partner({ moves: [moveName, 'Tackle'] });
         const shopkeeper = keeper({ x: 1, y: 2 });
         const context = aiContext([ally, foe, shopkeeper]);
-        // The aimed swing (Tackle, or the regular attack it ties with).
-        const calm = EnemyAI.decide(ally, context);
-        expect(calm.type).toBe('attack');
-        expect([undefined, 'Tackle']).toContain(calm.moveName);
-        shopkeeper.isPassive = false;
         expect(EnemyAI.decide(ally, context)).toMatchObject({ type: 'attack', moveName });
+        expect(RangeResolver.findTargetsInRange(ally, moveName, context)).not.toContain(shopkeeper);
     });
 
     it('wild enemies also avoid splashing a calm keeper', () => {
@@ -434,14 +431,14 @@ describe('calm Kecleon is neutral to AI, not immune to players', () => {
             .toMatchObject({ type: 'attack', moveName: 'Tackle' });
     });
 
-    it('a player can still damage a calm keeper with the regular attack', async () => {
+    it('a player’s regular attack does nothing to him', async () => {
         setGameplayRng(() => 0.5);
         const { grid, basicAttack } = makeEngine();
         const shopkeeper = keeper();
         grid.add(shopkeeper);
         const before = shopkeeper.stats.hp;
         await basicAttack({ direction: 'right' });
-        expect(shopkeeper.stats.hp).toBeLessThan(before);
+        expect(shopkeeper.stats.hp).toBe(before);
     });
 });
 
@@ -451,19 +448,20 @@ describe('a calm keeper who moves into range before a queued attack lands', () =
 
     const BLIZZARD = { type: 'attack', moveName: 'Blizzard', direction: 'right' } as const;
 
-    it('the ally swings its regular attack at the foe in front instead', async () => {
+    it('the move goes off at the foe and leaves him unhurt', async () => {
         const board = shopkeeperBoard({ moves: ['Blizzard'], keeperAt: KEEPER_AWAY });
-        const pp = board.ppLeft('Blizzard');
         await board.turn(BLIZZARD, () => board.moveTo(board.keeper, KEEPER_IN_ROOM));
-        expect(board.swings).toEqual([REGULAR_SWING]);
+        expect(board.swings).toEqual(['Blizzard']);
         expect(board.foe.stats.hp).toBeLessThan(900);
         expect(board.keeperHurt()).toBe(false);
-        expect(board.ppLeft('Blizzard')).toBe(pp);
     });
 
-    it('it waits when the foe is out of its swing', async () => {
-        const board = shopkeeperBoard({ moves: ['Blizzard'], keeperAt: KEEPER_AWAY, foeAt: { x: 8, y: 8 } });
-        await board.turn(BLIZZARD, () => board.moveTo(board.keeper, KEEPER_IN_ROOM));
+    it('the ally waits when he is all it would reach', async () => {
+        const board = shopkeeperBoard({ moves: ['Tackle'], keeperAt: KEEPER_AWAY, foeAt: null });
+        await board.turn(
+            { type: 'attack', moveName: 'Tackle', direction: 'right' },
+            () => board.moveTo(board.keeper, { x: 6, y: 5 }),
+        );
         expect(board.swings).toEqual([]);
         expect(board.keeperHurt()).toBe(false);
     });

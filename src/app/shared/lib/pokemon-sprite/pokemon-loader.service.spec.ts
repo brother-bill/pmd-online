@@ -92,6 +92,14 @@ describe('PokemonLoaderService animation-set cache keys', () => {
         service = TestBed.inject(PokemonLoaderService);
     });
 
+    it('loads the Substitute doll for a form with no sprite, asked for under its dex number (doc 109)', async () => {
+        const { scene } = makeFakeScene(makeManifest(['Walk', 'Idle']));
+        const galar = await service.loadPokemon(scene, '0618', 'Stunfisk-Galar', { animations: ['Idle'] });
+        const usual = await service.loadPokemon(scene, '0618', 'Stunfisk', { animations: ['Idle'] });
+        expect(galar?.getPokemonId()).toBe('0000');
+        expect(usual?.getPokemonId()).toBe('0618');
+    });
+
     it('returns the cached manager for the same species and same set', async () => {
         const { scene } = makeFakeScene(makeManifest(['Walk', 'Idle', 'QuickStrike']));
         const first = await service.loadPokemon(scene, '0352', 'Kecleon', {

@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import type { HomePack } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 import { By } from '@angular/platform-browser';
+import { Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { enTranslation } from '../../../../../../testing/fakes/translation';
@@ -13,8 +14,11 @@ import { StorySayService } from '../../../../story/services/story-say.service';
 import { HomeResidentsService } from '../../../services/home-residents.service';
 import { modelHomeRooms } from '../../../config/model-home-rooms';
 import { AssetService } from '../../../../../core/services/asset.service';
+import { CRAFTING_DIALOG } from '../../../../../core/dialogs/crafting.dialog';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
+import { ScreenNoticeService } from '../../../../../core/services/screen-notice/screen-notice.service';
+import { graphicsPreset } from '../../../../../shared/lib/graphics/graphics-settings';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { HomeVisitStore } from '../../../services/home-visit.store';
@@ -40,9 +44,11 @@ async function mount(visit: { kind?: string; plotKey?: string } = {}) {
     const spokenKey = vi.fn((_who: { id: string; species: string }, _day: string) => 'story.home.resident.fond.1');
     const snapshot = signal<{ tier: number; pack?: HomePack; residents: readonly { species: string; shiny: boolean }[]; updatedAt?: string } | null>({ tier: 1, pack: PACK, residents: [{ species: 'Snorlax', shiny: true }] });
     const hostLeft = signal(false);
-    const stage = { show: vi.fn(async (_set: PackRoomSet) => ({ kind: 'shown' })), setTime: vi.fn(), setBodies: vi.fn(), talkWith: vi.fn(), setDecorating: vi.fn(), resize: vi.fn(), dispose: vi.fn() };
+    const stage = { show: vi.fn(async (_set: PackRoomSet) => ({ kind: 'shown' })), setTime: vi.fn(), setGraphics: vi.fn(), setBodies: vi.fn(), talkWith: vi.fn(), setDecorating: vi.fn(), resize: vi.fn(), dispose: vi.fn() };
     const create = vi.fn((_deps: PackRoomStageDeps) => stage);
     const [close, detach] = [vi.fn(), vi.fn()];
+    const crafted = new Subject<undefined>();
+    const openDialog = vi.fn((_key: unknown, _config: unknown) => ({ closed: crafted }));
     const attach = vi.fn((_stage: unknown, _home: string) => detach);
     TestBed.configureTestingModule({
         imports: [PackVisitDialogComponent],
@@ -55,9 +61,8 @@ async function mount(visit: { kind?: string; plotKey?: string } = {}) {
             { provide: CrashReportService, useValue: { reportRejection: () => (error: unknown) => { throw error; } } },
             { provide: PACK_ROOM_STAGE_LOADER, useValue: async () => create },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
-            { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn(), cover: () => () => undefined } },
             { provide: UiSettingsService, useValue: { reduceMotion: () => false, touchButtonsHidden: () => false, scale: () => 1 } },
-            { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => true } },
+            { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => true, openDialog } },
             { provide: DIALOG_DATA, useValue: { leader: LEADER } },
             { provide: DialogRef, useValue: { close } },
             { provide: TranslationService, useValue: enTranslation() },
@@ -73,7 +78,7 @@ async function mount(visit: { kind?: string; plotKey?: string } = {}) {
         }
     };
     await settle();
-    return { says, spokenKey, root, stage, create, close, attach, detach, snapshot, hostLeft, settle, fixture, frame: () => fixture.debugElement.query(By.directive(PmdDialogFrameComponent)).componentInstance as PmdDialogFrameComponent };
+    return { says, spokenKey, openDialog, crafted, root, stage, create, close, attach, detach, snapshot, hostLeft, settle, fixture, frame: () => fixture.debugElement.query(By.directive(PmdDialogFrameComponent)).componentInstance as PmdDialogFrameComponent };
 }
 
 describe('a visit to a home of the packs', () => {
@@ -92,6 +97,40 @@ describe('a visit to a home of the packs', () => {
         expect(stage.setDecorating).not.toHaveBeenCalled();
         fixture.destroy();
         expect(detach).toHaveBeenCalledOnce();
+    });
+
+    it('lets them craft at the host\'s table, and gives the room its keys back after', async () => {
+        const { root, create, openDialog, crafted, settle } = await mount();
+        create.mock.lastCall![0].onCraft!();
+        expect(openDialog).toHaveBeenCalledExactlyOnceWith(CRAFTING_DIALOG, { data: { station: 'table' } });
+        (document.activeElement as HTMLElement).blur();
+        crafted.next(undefined);
+        await settle();
+        expect(document.activeElement).toBe(root.querySelector('[data-testid="pack-room-walk"]'));
+    });
+
+    it('steps the video quality down while the rooms draw slowly, says so once, and draws what it is given', async () => {
+        const { create, stage, settle } = await mount();
+        const graphics = TestBed.inject(GraphicsSettingsService);
+        const said = vi.spyOn(TestBed.inject(ScreenNoticeService), 'show');
+        const deps = create.mock.lastCall![0];
+        const card = { gpu: 'NVIDIA GeForce GTX 1050', memoryGb: 8, mobile: false };
+        graphics.recordAutoGuess(card);
+        graphics.recordAutoProbe(50, card);
+        const before = graphics.settings();
+        expect(deps.graphics(card.gpu)).toBe(before);
+        const clock = vi.spyOn(performance, 'now');
+        // Eleven seconds at 20 frames each.
+        for (let i = 0; i < 220; i++) {
+            clock.mockReturnValue(1000 + i * 50);
+            deps.onFrame!();
+        }
+        clock.mockRestore();
+        expect(graphics.settings()).toEqual(graphicsPreset('low'));
+        expect(before).not.toEqual(graphicsPreset('low'));
+        expect(said).toHaveBeenCalledOnce();
+        await settle();
+        expect(stage.setGraphics).toHaveBeenLastCalledWith(graphicsPreset('low'));
     });
 
     it('shows the rooms anew when the host changed them, and not for the rest of the home', async () => {

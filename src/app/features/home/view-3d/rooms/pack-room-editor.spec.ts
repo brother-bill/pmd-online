@@ -7,6 +7,7 @@ import type { DecorPiece, DecorState } from './pack-room-decor';
 import { PackRoomEditor } from './pack-room-editor';
 import { PackPieces } from './pack-room-pieces';
 import { PackSet } from './pack-room-set';
+import { CRAFTING_TABLE_PIECE } from '../../../../shared/config/crafting-table-piece';
 
 const PART: PackRoomPart = { file: 1, col: 0, row: 0 };
 
@@ -405,6 +406,29 @@ describe('decorating a room', () => {
         editor.startOver();
         editor.save();
         expect(kept.at(-1)).toBeNull();
+    });
+
+    it('has a Crafting Table used from in front of it and by a click on it, and nobody else is told', () => {
+        const root = room();
+        const table = block(CRAFTING_TABLE_PIECE.name, [1.6, 1, 0.8], [0, 0, -2], new THREE.MeshStandardMaterial({ name: 'paint' }));
+        table.add(block('Hammer', [0.3, 0.1, 0.1], [0, 0.5, 0], table.material as THREE.Material));
+        root.children[0].add(table);
+        const { set, id } = start(root);
+        const [crafting, switched] = [vi.fn(), vi.fn()];
+        Object.assign(set(), { crafting, switched });
+        const near = set().inReach({ x: 0, z: -1 }, { x: 0, z: -1 }, 0.95)!;
+        expect(near.action()).toBe('craft');
+        expect(near.seat).toBeNull();
+        expect(near.act({ x: 0, z: -1 })).toBeNull();
+        expect(crafting).toHaveBeenCalledOnce();
+        expect(set().inReach({ x: 0, z: 1.2 }, { x: 0, z: -1 }, 0.95)?.action()).not.toBe('craft');
+        // What lies on it is of it.
+        const hit = set().pointedAt(new THREE.Raycaster(new THREE.Vector3(0, 3, -2), new THREE.Vector3(0, -1, 0)));
+        expect(hit?.use).toBe(near);
+        expect(set().useOf(id(CRAFTING_TABLE_PIECE.name))).toBe(near);
+        // Whoever lives there leaves it alone.
+        expect(set().things().some(thing => thing.id === id(CRAFTING_TABLE_PIECE.name))).toBe(false);
+        expect(switched).not.toHaveBeenCalled();
     });
 
     it('takes in what someone else turned and opened, as no step of its own', () => {

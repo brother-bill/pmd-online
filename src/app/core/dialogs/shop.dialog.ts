@@ -9,6 +9,8 @@ export interface ShopDialogData {
      * window of its own: the walk-in shop's (`WaresShopDialogComponent`).
      */
     readonly beside?: readonly BesideShelf[];
+    /** These shelves only, in a window of their own: the Workshop from Sudowoodo's menu (`WaresMenuDialogComponent`). */
+    readonly only?: readonly BesideShelf[];
 }
 
 /** The shelves of Sudowoodo's counter that are no furniture. */

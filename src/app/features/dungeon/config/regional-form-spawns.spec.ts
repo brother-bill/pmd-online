@@ -2,20 +2,23 @@ import { describe, expect, it } from 'vitest';
 
 import SETS from '../../../../testing/fixtures/sprite-sets.json';
 import type { SpriteSetEntry, SpriteSets } from '../../../../testing/sprite-sets';
+import { SPRITELESS_FORMS } from '../../../shared/config/substitute-art';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { isLegendarySpecies } from '../../../shared/lib/pokemon-data/legendary';
 import { drawnVariantId, speciesFormVariant } from '../../../shared/lib/sprites/sprite-variant';
+import { SUBSTITUTE_SPRITE_ID } from '../../../shared/lib/sprites/substitute-doll';
 import type { SpriteVariantManifest } from '../../../shared/lib/sprites/sprite-variant';
 import { liveSpawnIndex } from '../../wiki/spawn-finder/spawn-finder-data';
 import { type WildTier, wildlifeTiers } from '../lib/wildlife/wildlife-tiers';
 import { DUNGEON_SPAWN_TABLES } from './dungeon-spawn-tables.generated';
 
 /**
- * Wave 1 of the regional forms in the wild: the 18 Alolan forms, hand-added
- * to 14 dungeons from Mt. Faraway on (#6340, owner-approved 2026-12-10;
- * Discord #8874 asked for the "Ice Fox" without Minecraft). Nothing goes in
- * Hometown Wilds (dungeons 1-8).
+ * The regional forms in the wild, hand-added from Mt. Faraway on. Wave 1 is
+ * the 18 Alolan forms in 14 dungeons (#6340, owner-approved 2026-12-10;
+ * Discord #8874 asked for the "Ice Fox" without Minecraft). Wave 2 is the 26
+ * Galarian, Hisuian and Paldean ones, one a dungeon (doc 109 §2, owner
+ * 2026-12-29). Nothing goes in Hometown Wilds (dungeons 1-8).
  *
  * Each row is floor-formula levelled (no `level`), on a band of the dungeon's
  * regular floors, weighted so the Dungeon Gate's `wildlifeTiers` sorts it
@@ -31,6 +34,10 @@ interface WaveRow {
     readonly index: number;
     readonly band: Band;
     readonly tier: WildTier;
+    /** The share of the dungeon's wild Pokémon the owner approved, in % (doc 109 §2). */
+    readonly share?: number;
+    /** The art SpriteCollab lacks: the shiny coat (it walks in the plain one), or the whole sprite (the Substitute doll). */
+    readonly lacks?: 'shiny' | 'sprite';
 }
 
 const WAVE_1: readonly WaveRow[] = [
@@ -52,6 +59,35 @@ const WAVE_1: readonly WaveRow[] = [
     { form: 'Exeggutor-Alola', base: 'Exeggutor', dungeon: 'joyous-tower', index: 57, band: 'back half', tier: 'rare' },
     { form: 'Grimer-Alola', base: 'Grimer', dungeon: 'poison-maze', index: 64, band: 'all', tier: 'uncommon' },
     { form: 'Muk-Alola', base: 'Muk', dungeon: 'murky-cave', index: 70, band: 'back half', tier: 'rare' },
+];
+
+const WAVE_2: readonly WaveRow[] = [
+    { form: 'Darumaka-Galar', base: 'Darumaka', dungeon: 'mt-faraway', index: 11, band: 'all', tier: 'uncommon', share: 3.8, lacks: 'shiny' },
+    { form: 'Zigzagoon-Galar', base: 'Zigzagoon', dungeon: 'purity-forest', index: 12, band: 'all', tier: 'uncommon', share: 3.8 },
+    { form: 'Wooper-Paldea', base: 'Wooper', dungeon: 'aegis-cave-rock', index: 13, band: 'all', tier: 'uncommon', share: 4.0 },
+    { form: 'Meowth-Galar', base: 'Meowth', dungeon: 'aegis-cave-steel', index: 15, band: 'all', tier: 'uncommon', share: 3.9, lacks: 'shiny' },
+    { form: 'Farfetch’d-Galar', base: 'Farfetch’d', dungeon: 'northern-range', index: 17, band: 'all', tier: 'uncommon', share: 4.0 },
+    { form: 'Slowpoke-Galar', base: 'Slowpoke', dungeon: 'stormy-sea', index: 18, band: 'all', tier: 'uncommon', share: 3.9 },
+    { form: 'Growlithe-Hisui', base: 'Growlithe', dungeon: 'magma-cavern', index: 19, band: 'all', tier: 'uncommon', share: 4.1 },
+    { form: 'Yamask-Galar', base: 'Yamask', dungeon: 'quicksand-cave', index: 24, band: 'all', tier: 'uncommon', share: 5.7 },
+    { form: 'Ponyta-Galar', base: 'Ponyta', dungeon: 'crystal-crossing', index: 25, band: 'all', tier: 'uncommon', share: 4.6 },
+    { form: 'Zorua-Hisui', base: 'Zorua', dungeon: 'concealed-ruins', index: 29, band: 'all', tier: 'uncommon', share: 3.6 },
+    { form: 'Sneasel-Hisui', base: 'Sneasel', dungeon: 'sky-peak-summit', index: 35, band: 'all', tier: 'uncommon', share: 4.2 },
+    { form: 'Linoone-Galar', base: 'Linoone', dungeon: 'final-maze', index: 37, band: 'back half', tier: 'rare', share: 2.1 },
+    { form: 'Voltorb-Hisui', base: 'Voltorb', dungeon: 'lush-prairie', index: 40, band: 'all', tier: 'uncommon', share: 4.3 },
+    { form: 'Qwilfish-Hisui', base: 'Qwilfish', dungeon: 'craggy-coast', index: 47, band: 'all', tier: 'uncommon', share: 3.9 },
+    { form: 'Corsola-Galar', base: 'Corsola', dungeon: 'dark-wasteland', index: 51, band: 'all', tier: 'uncommon', share: 4.4 },
+    { form: 'Zoroark-Hisui', base: 'Zoroark', dungeon: 'deep-sealed-ruin', index: 54, band: 'back half', tier: 'rare', share: 1.6 },
+    { form: 'Tauros-Paldea-Blaze', base: 'Tauros', dungeon: 'steam-cave', index: 55, band: 'back half', tier: 'rare', share: 1.9 },
+    { form: 'Electrode-Hisui', base: 'Electrode', dungeon: 'grass-maze', index: 58, band: 'back half', tier: 'rare', share: 2.0 },
+    { form: 'Tauros-Paldea-Aqua', base: 'Tauros', dungeon: 'water-maze', index: 59, band: 'back half', tier: 'rare', share: 1.9 },
+    { form: 'Tauros-Paldea-Combat', base: 'Tauros', dungeon: 'sky-peak-7th-pass', index: 60, band: 'back half', tier: 'rare', share: 2.0 },
+    { form: 'Slowking-Galar', base: 'Slowking', dungeon: 'moonlit-courtyard', index: 63, band: 'back half', tier: 'rare', share: 1.6 },
+    { form: 'Rapidash-Galar', base: 'Rapidash', dungeon: 'hidden-highland', index: 68, band: 'back half', tier: 'rare', share: 2.0 },
+    { form: 'Slowbro-Galar', base: 'Slowbro', dungeon: 'chasm-cave', index: 74, band: 'back half', tier: 'rare', share: 2.2 },
+    { form: 'Stunfisk-Galar', base: 'Stunfisk', dungeon: 'deep-boulder-quarry', index: 80, band: 'back half', tier: 'rare', share: 2.1, lacks: 'sprite' },
+    { form: 'Darmanitan-Galar', base: 'Darmanitan', dungeon: 'snow-path', index: 89, band: 'back half', tier: 'rare', share: 2.0 },
+    { form: 'Arcanine-Hisui', base: 'Arcanine', dungeon: 'golden-chamber', index: 96, band: 'back half', tier: 'rare', share: 2.0 },
 ];
 
 /**
@@ -76,24 +112,34 @@ function asManifest(entry: SpriteSetEntry): SpriteVariantManifest {
 
 const sets = SETS as SpriteSets;
 
-describe('wave 1: the Alolan forms in the wild (#6340)', () => {
-    it('pins 18 forms in 14 dungeons, none in Hometown Wilds', () => {
+/** SpriteCollab's name for a form that is not its region's alone. */
+const SPRITE_NAMES: Readonly<Record<string, string>> = {
+    'Tauros-Paldea-Blaze': 'Paldea_Blaze',
+    'Tauros-Paldea-Aqua': 'Paldea_Aqua',
+};
+
+const WAVES: readonly WaveRow[] = [...WAVE_1, ...WAVE_2];
+
+describe('the regional forms in the wild (#6340, doc 109)', () => {
+    it('pins 18 forms in 14 dungeons and 26 in 26, none in Hometown Wilds', () => {
         expect(WAVE_1).toHaveLength(18);
         expect(new Set(WAVE_1.map(row => row.dungeon)).size).toBe(14);
-        for (const row of WAVE_1) {
+        expect(WAVE_2).toHaveLength(26);
+        expect(new Set(WAVE_2.map(row => row.dungeon)).size).toBe(26);
+        for (const row of WAVES) {
             expect(getDungeonById(row.dungeon)?.index, row.dungeon).toBe(row.index);
             expect(row.index, row.form).toBeGreaterThan(8);
         }
-        // No other table names a wave-1 form.
-        const forms = new Set(WAVE_1.map(row => row.form));
+        // No other table names one of them.
+        const forms = new Set(WAVES.map(row => row.form));
         for (const [dungeon, table] of Object.entries(DUNGEON_SPAWN_TABLES)) {
             for (const entry of table.filter(e => forms.has(e.species))) {
-                expect(WAVE_1.some(row => row.form === entry.species && row.dungeon === dungeon), `${dungeon}: ${entry.species}`).toBe(true);
+                expect(WAVES.some(row => row.form === entry.species && row.dungeon === dungeon), `${dungeon}: ${entry.species}`).toBe(true);
             }
         }
     });
 
-    describe.each(WAVE_1)('$form in $dungeon', row => {
+    describe.each(WAVES)('$form in $dungeon', row => {
         const def = getDungeonById(row.dungeon)!;
         const table = DUNGEON_SPAWN_TABLES[row.dungeon];
 
@@ -111,6 +157,11 @@ describe('wave 1: the Alolan forms in the wild (#6340)', () => {
             expect(tier).toBe(row.tier);
         });
 
+        it.runIf(row.share !== undefined)(`is ${row.share}% of the dungeon's wild Pokémon`, () => {
+            const share = wildlifeTiers(row.dungeon, DUNGEON_SPAWN_TABLES).find(e => e.species === row.form)?.share ?? 0;
+            expect(Math.round(share * 1000) / 10).toBe(row.share);
+        });
+
         it('leaves its base species spawning somewhere', () => {
             const anywhere = Object.values(DUNGEON_SPAWN_TABLES).some(t => t.some(e => e.species === row.base && e.weight > 0));
             expect(anywhere).toBe(true);
@@ -120,7 +171,17 @@ describe('wave 1: the Alolan forms in the wild (#6340)', () => {
             expect(isLegendarySpecies(row.form)).toBe(false);
         });
 
-        it('draws its own Alolan sprite, plain and shiny, never a stand-in', () => {
+        it.runIf(row.lacks === 'sprite')('has no sprite to draw, so it stands as the Substitute doll', () => {
+            const info = getPMDSpriteInfo(row.form);
+            expect(info).toMatchObject({ spriteId: SUBSTITUTE_SPRITE_ID, isSubstitute: true });
+            // Its base species does have one, and the CDN has none of the form: when it lands, the row goes.
+            const { sprite, form } = SPRITELESS_FORMS[row.form];
+            expect(sprite).toBe(getPMDSpriteInfo(row.base).spriteId);
+            expect(form).toBe(speciesFormVariant(row.form));
+            expect(sets.sprites[sprite].variants[form]).toBeUndefined();
+        });
+
+        it.runIf(row.lacks !== 'sprite')('draws its own sprite, plain and shiny, never a stand-in', () => {
             const info = getPMDSpriteInfo(row.form);
             expect(info.hasSprite).toBe(true);
             expect(info.isSubstitute).toBeFalsy();
@@ -130,11 +191,14 @@ describe('wave 1: the Alolan forms in the wild (#6340)', () => {
             expect(entry, `sprites/${info.spriteId}`).toBeDefined();
             const manifest = asManifest(entry);
             expect(drawnVariantId(manifest, { form: form! })).toBe(form);
-            expect(entry.variants[form!]).toBe('Alola');
-            const shiny = drawnVariantId(manifest, { form: form!, shiny: true })!;
-            expect(shiny).toBe(`${form}/0001`);
-            expect(entry.variants[shiny]).toBe('Alola_Shiny');
+            const name = SPRITE_NAMES[row.form] ?? row.form.split('-')[1];
+            expect(entry.variants[form!]).toBe(name);
             expect(entry.gaps?.[form!] ?? []).toEqual([]);
+            const shiny = drawnVariantId(manifest, { form: form!, shiny: true })!;
+            // No shiny sheet: a shiny walks in the plain colors, never as the usual form's shiny.
+            expect(shiny).toBe(row.lacks === 'shiny' ? form : `${form}/0001`);
+            if (row.lacks === 'shiny') return;
+            expect(entry.variants[shiny]).toBe(`${name}_Shiny`);
             expect(entry.gaps?.[shiny] ?? []).toEqual([]);
         });
     });

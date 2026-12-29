@@ -1,6 +1,6 @@
 # 87. Daily and weekly seeded runs, and what a leaderboard can trust
 
-<!-- doc-followups-baseline: 8 -->
+<!-- doc-followups-baseline: 7 -->
 
 _Provenance: **a plan, its phases approved by the owner on 2026-12-12**
 (written by fleet job 9103 on 2026-12-10, epic #84; the decision is in the
@@ -263,54 +263,37 @@ filed (§10.9).
 
 ### §4.3 The generator pin
 
-- A day's run names the `GENERATOR_VERSION` it is played on: in phase 1 the
-  version the shipped client carries at the day's start, and in phase 2 the
-  version the server recorded when it released the seed.
+- A day's run names the `GENERATOR_VERSION` it is played on: the version the
+  server recorded when it released the seed, which is the one in use then
+  (§12).
 - A client whose generator differs does not play other floors under the
   same name. What it says depends on the direction (#7345,
   `seededGeneratorFit` in `seeded-run.ts`):
   - A build OLDER than the run says "This build plays a different version
     of today's run. Reload for the update", which is the rescue code's
     refusal reworded.
-  - A build NEWER than the run (a deploy ahead of its pin: 2026-12-19 to
-    12-23 for the daily, to 12-28 for the weekly) never says reload, since a
-    reload loads it again. It says the run is still played on the previous
-    floors and names the date this build's floors start: the first pin
-    row's `fromDay` for its version, and for the weekly the first Monday on
-    or after it.
+  - A build NEWER than the run never says reload, since a reload loads it
+    again. It says the new floors open soon: its deploy is live, and
+    api-time takes its floors into use within minutes.
   - The gate's rows, its event panel and the board's Daily Descent notice
     say the same in place of "Today's attempt is open" or "No attempt
     finished this week". The row stays pressable, and the press speaks the
-    full line. The hub checks the pin on the device before it opens an
-    attempt on the server, and words api-time's `seeded.generator-mismatch`
-    by the same rule.
-- **Deploy rule:** a generator bump plays from the next game day. Today's
-  run keeps the old version for anyone still on that build.
-- **A client plays only its own version**, so a pin row must name the
-  version the deployed build carries on that day. A version that ships but
-  whose row's day is never reached has its row dropped before that day,
-  never kept: 18 never shipped, and 20 shipped (build 2026.12.19+579d11c)
-  while its row said 2026-12-23, so every live client refused the days
-  still pinned to 19 (#7345). Its row went, and 21 plays from 2026-12-22
-  (operator, 2026-12-20), the game day after the owner's deploy on the
-  evening of 2026-12-21, New York time. 22 plays from 2026-12-27, the game
-  day after the owner's deploy on 2026-12-26. A released day is
-  never re-pinned. A tab still on 20 keeps its layout seeds through 21's
-  first day, since the oldest live version is the day before's pin (§9.2.2).
+    full line. The hub reads the run as released now before it resumes or
+    opens an attempt, and words api-time's `seeded.generator-mismatch` by
+    asking for the run again.
+- **No deploy rule, and no date** (owner 2026-12-29). Until generator 22 a
+  bump named the day it would start in pmd-contracts'
+  `SEEDED_GENERATOR_PINS`, and played from the next game day, or for the
+  weekly the next Monday. A date is a guess at when a deploy lands, and a
+  wrong one turned every live client away (#7345); a right one still closed
+  the week to updated players. The table is closed at 22 and says what the
+  days before it played. A bump now writes its number in
+  `public/generator.json` (`generator-pin.spec.ts` holds the two equal), and
+  §12 does the rest.
 - **A rule that moves no floor can wait for a generator too.** Partners
   picking up floor items (doc 06 §3.13.1) would give the later attempts of a
   week more items than the earlier ones had, so seeded runs have it from
   generator 23 (`ALLY_PICKUP_GENERATOR`), as they had sleepers from 22.
-- **The build holds the deploy rule** (#7345). `pnpm run build`, the
-  production build the deploy publishes, runs `scripts/check-seeded-pin.ts`
-  after `ng build`. It takes the game day by pmd-contracts' 02:00 New York
-  rollover and fails when neither today's nor tomorrow's game day plays the
-  build's `GENERATOR_VERSION`. Its message names the fix: move the pin's
-  `fromDay` to tomorrow's game day in pmd-shared, never onto a day api-time
-  has already released. The e2e build does not run it. It cannot see when
-  the deploy actually lands, so a pin set for tomorrow behind a deploy that
-  slips past tomorrow's start still has the old live build refuse that day
-  (Open items).
 
 ### §4.4 What the player sees
 
@@ -351,8 +334,12 @@ filed (§10.9).
 
 - **The synced level is the Pit's entry level** (`BALANCE.seededRunEntryLevel`,
   5), because the floors use the Pit's enemy ramp. The daily's team is copies of your
-  own at that level, with that level's moves and no held items. The weekly's
-  team is the preset as written.
+  own at that level, with that level's moves and no held items. Since
+  2026-12-29 (owner) their permanent stat boosts (`statBoosts`: vitamins, the
+  Life Seed) stay home too, on a resumed attempt as well, so one species at
+  one IQ has one set of stats. IQ still counts, and the Pit's copies keep
+  their boosts. The gate says so in the daily's About panel and under Rules.
+  The weekly's team is the preset as written.
 - **The daily's kit is the weekly's base kit** (`SEEDED_DAILY_KIT`: three Oran
   Berries, a Reviver Seed, two Big Apples). The weekly's kit is the preset's bag.
 - **No boss floors.** The last floor's stairs (the daily's 50th, the weekly's
@@ -981,8 +968,9 @@ replay it with no server. The cases:
   derivation's identity (the contracts' `v1` message format and its
   `expedition` tag) next to the version, so a later change to the
   derivation goes red pointing at `generator-version.ts`.
-- **The pin row.** The bump appends a `SEEDED_GENERATOR_PINS` row, as §4.3
-  asks: version 17 from the game day after it ships.
+- **The pin row** (the rule until generator 22; §12 replaced it). The bump
+  appends a `SEEDED_GENERATOR_PINS` row: version 17 from the game day after
+  it ships.
   - The table is already one row behind. The v16 bump on 2026-12-12
     appended none, so the table still ends at 15. No spec holds the newest
     pin equal to `GENERATOR_VERSION`.
@@ -1859,15 +1847,96 @@ What that settles, from §11.3's row for (d):
   §10 (#7262), which the owner approved on 2026-12-20 (§10.8). Its build
   tickets are filed (§10.9).
 
+## §12 A release that changes the floors starts the day and week again (built, fleet job 12379)
+
+Owner, 2026-12-29: a release has to be possible on any day. A week pinned to
+its Monday's floors closed the Weekly Trial to every updated player until the
+next Monday.
+
+### §12.1 Restarting, against letting the new game play the old floors out
+
+1. *Play out*: the new build keeps laying the old floors until Sunday, so
+   nobody loses a run and no board restarts.
+2. It needs every input of a floor kept twice: `GENERATOR_VERSION` names the
+   whole surface (`generator-version.ts`), and only a few rules read a number.
+3. The rest is unversioned data: spawn tables, item pools and bands, shop and
+   Monster House chances, learnsets, the dungeon registry, balance numbers.
+4. The weekly pins its contents too, so an item's price or a move's power
+   that shifts a draw is part of it.
+5. So it would work for a change behind a version check, and quietly lay
+   other floors for any change that forgot one.
+6. A second copy of the generator and its data beside the first is the only
+   form that covers every change, in the bundle and in every later bump.
+7. *Restart*: one number moves on the server, whatever changed about the
+   floors, and the client keeps one generator.
+8. Its cost is a week cut short: a run in play ends, and a board starts over.
+9. That cost is bounded: nothing earned is lost, everybody gets a fresh
+   attempt, and it falls only on releases that move floors.
+10. Playing out is neither simpler nor able to cover every kind of change,
+    so the restart is what is built.
+
+### §12.2 What happens
+
+- **The live game decides when.** The server ships first, so its own version
+  says nothing. The game's site carries `generator.json`. Once a deploy is
+  proved live (`/webhooks/deployed`), api-time reads that file and takes its
+  generator into use (`SeededGeneratorService`). Nobody types a version.
+- **The running day and week start again**, each as a new *round* with its
+  own seed (`layoutSeedMessage`'s round), so a round never lays floors anyone
+  has seen. The preset, the omen and the segments stay the week's.
+- **The reset times never move**, however many updates come (owner,
+  2026-12-29). The week still ends on Monday at 2 AM Eastern and the day at
+  2 AM: a restart keeps the key, and the end and the countdown are read from
+  the key and the clock, never from the restart. `seeded-restart.integration.spec.ts`
+  (the server) and `seeded-gate.spec.ts` (the gate) hold a week and a day
+  restarted twice to it.
+- **Attempts are not touched.** Each carries its round. One of an earlier
+  round takes no more reports (`seeded.attempt-restarted`), is on no board,
+  and counts against no limit, so everyone may open the day's and the week's
+  attempt again.
+- **A week pays once.** An account the week has paid may play the new board's
+  one ranked attempt, which pays nothing (`paidBefore`). One it has not paid
+  is paid the best seal of its rewarded attempts of the week, the one cut
+  short included, at the fresh attempt's end or the week's close. So the
+  restart never takes a seal away.
+- **The boards** show the new round. Old results stay stored.
+- **One small icon says it** (owner, 2026-12-29), ngx-ui's `lib-info-tip`, on
+  the run's row at the gate and beside the board's title: "New floors since
+  this week began, after an update. It still resets on Monday.", or "New
+  floors since today began, after an update." It opens on hover, on focus (Tab
+  or Right from the row, the pad's walk) and on a tap. Besides it there are
+  three lines: "New floors open soon. Try again in a few minutes." before the
+  server has followed the game (the row, and the answer to pressing it), "The
+  floors changed while you played, so this run is not ranked. You have a fresh
+  attempt." on the result of a run cut short, and "This week's reward is
+  already paid. You can play once more for the ranking." in the row, the panel
+  and the confirm of a week that has paid.
+- **A tab on the old build** is told to reload when it opens an attempt. One
+  in the middle of a run finishes it, and the result screen says it is not
+  ranked and a fresh attempt is open.
+- **Undo** (`POST /admin/pmd/seeded/generator/undo`, or a deploy of the
+  earlier game) goes back a step: a day or week the change restarted is again
+  what it was, attempts in play included. One that began since the change has
+  no earlier round, so it starts again on the earlier floors.
+- **Repeating any of it changes nothing**, under one database lock that a
+  key's first release takes too.
+- **Expedition seeds** (§9.2.2) follow the same record: a generator is
+  retired once another has been in use for a whole game day.
+
+### §12.3 Behavior (decided)
+
+- No top-up: a deeper attempt on the new board does not pay the difference
+  in a week that has paid.
+- An attempt offline at the restart whose end was never sent is treated as
+  one in play: the floors the server had count, the unsent ones do not.
+- In the minutes between the game going live and the server following it, an
+  updated player reads that the new floors open soon.
+
 ## Open items
 
-- none (an owner design call; proposed as a fleet ticket by job 10858):
-  the build guard of §4.3 cannot close a slipped deploy. A pin set for
-  tomorrow and a deploy that lands after tomorrow's game day starts still
-  has the OLD live build refuse that day, since it plays only its own
-  generator. The full fix is api-time recording the live deploy's generator
-  when it first releases a day's key, so the day plays what was live then
-  rather than what a table guessed ahead of time.
+- none (proposed as a fleet ticket by job 12379): a button on the admin's
+  seeded runs page for `/admin/pmd/seeded/generator` (state, follow, undo).
+  The routes are there; until then an operator calls them.
 - none (proposed as a discord-bot ticket by fleet job 9289): the `seeds`
   forum channel in `apps/discord-bot/servers/home.yaml`.
 - none (built 2026-12-22 by fleet job 11056, after fleet job 10990's engine

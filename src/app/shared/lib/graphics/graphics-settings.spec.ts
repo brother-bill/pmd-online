@@ -47,7 +47,7 @@ describe('graphics presets', () => {
 
     it('leave the four player presets exactly as they were: the software row\'s levers are all at "no change"', () => {
         for (const preset of GRAPHICS_PRESET_ORDER) {
-            expect(graphicsPreset(preset), preset).toMatchObject({ groundStepScale: 1, coverShare: 1, farTreeShare: 1 });
+            expect(graphicsPreset(preset), preset).toMatchObject({ groundStepScale: 1, coverShare: 1, farTreeShare: 1, maxPixels: 0, plainLight: false });
         }
     });
 
@@ -68,6 +68,8 @@ describe('graphics presets', () => {
         // The far forest thins; the ring round the camp stays.
         expect(software.thinTreesFrom).toBeGreaterThan(software.impostorFrom);
         expect(software.thinTreesFrom).toBeLessThan(software.drawDistance);
+        expect(software.maxPixels).toBeGreaterThan(0);
+        expect(software.plainLight).toBe(true);
         // A verdict, never a choice.
         expect(GRAPHICS_PRESET_ORDER).not.toContain('software');
         expect(isGraphicsPreset('software')).toBe(true);
@@ -80,6 +82,25 @@ describe('graphics presets', () => {
         expect(graphicsPixelRatio(graphicsPreset('low'), 1)).toBe(0.75);
         expect(graphicsPixelRatio(graphicsPreset('high'), Number.NaN)).toBe(1);
         expect(GRAPHICS.maxDevicePixelRatio).toBe(2);
+    });
+
+    it('draw no more pixels than the software row allows, however large the window; every other row draws them all', () => {
+        const software = graphicsPreset('software');
+        const pixels = (width: number, height: number) => width * height * graphicsPixelRatio(software, 1, 2, width * height) ** 2;
+        expect(pixels(1920, 919)).toBeCloseTo(software.maxPixels, 3);
+        expect(pixels(3840, 2160)).toBeCloseTo(software.maxPixels, 3);
+        // A window it was tuned at is drawn as before.
+        expect(graphicsPixelRatio(software, 1, 2, 960 * 540)).toBe(software.renderScale);
+        for (const preset of GRAPHICS_PRESET_ORDER) {
+            const row = graphicsPreset(preset);
+            expect(graphicsPixelRatio(row, 1, 2, 3840 * 2160), preset).toBe(row.renderScale);
+        }
+    });
+
+    it('draw as sharp as the player says once they move the software row\'s render scale, on the next visit too', () => {
+        const sharper = withGraphicsControl(graphicsPreset('software'), 'renderScale', 1);
+        expect(graphicsPixelRatio(sharper, 1, 2, 1920 * 919)).toBe(1);
+        expect(parseGraphicsSettings({ ...sharper }, graphicsPreset('high'))).toEqual(sharper);
     });
 });
 

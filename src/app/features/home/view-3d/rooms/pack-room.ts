@@ -1,6 +1,7 @@
 import { HOME_PLAN_START, homePart, type HomePlan, type HomeSide } from './home-plan';
 import type { DecorPiece } from './pack-room-decor';
 import type { SharedRoomStage } from './pack-room-together';
+import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import type { StageTime } from '../../../../shared/lib/three/stage-time';
 import type { CampMovable } from '../../lib/camp-spots';
 import type { YardPlot } from './pack-yard-plot';
@@ -54,6 +55,12 @@ export interface PackRoomSet {
     readonly parts: readonly PackRoomPart[];
     /** Whose picture stands for it, where it has none of its own. */
     readonly picture?: string;
+}
+
+/** A room's name for people. */
+export function roomLabel(t: (key: string, params?: Record<string, unknown>) => string, set: PackRoomSet): string {
+    const name = t(set.labelKey);
+    return set.number ? t('packRooms.numbered', { name, number: set.number }) : name;
 }
 
 /**
@@ -194,7 +201,7 @@ export type PackRoomResult =
     | { readonly kind: 'stale' };
 
 /** What using a thing would do now, for the hint. */
-export const PACK_ROOM_ACTIONS = ['open', 'close', 'turn', 'sit', 'lie', 'rise', 'seated', 'face', 'lightOn', 'lightOff', 'pick', 'drag', 'look', 'place', 'blocked', 'slide', 'spin', 'talk'] as const;
+export const PACK_ROOM_ACTIONS = ['open', 'close', 'turn', 'sit', 'lie', 'rise', 'seated', 'face', 'lightOn', 'lightOff', 'pick', 'drag', 'look', 'place', 'blocked', 'slide', 'spin', 'talk', 'craft'] as const;
 export type PackRoomAction = (typeof PACK_ROOM_ACTIONS)[number];
 
 /** What can be done to the chosen piece: the buttons over it, in their order. */
@@ -239,6 +246,8 @@ export type NudgeWay = 'left' | 'right' | 'up' | 'down';
 export interface PackRoomStage extends SharedRoomStage {
     show(set: PackRoomSet): Promise<PackRoomResult>;
     setTime(time: StageTime): void;
+    /** The video settings, changed under an open room. */
+    setGraphics(settings: GraphicsSettings): void;
     setSpecies(species: PackRoomSpecies): void;
     /** Who walks the room, and who else lives in it; `talk` when those can be talked to (`RoomSpot`'s `resident`). */
     setBodies(leader: RoomBody, others: readonly RoomBody[], talk?: boolean): void;

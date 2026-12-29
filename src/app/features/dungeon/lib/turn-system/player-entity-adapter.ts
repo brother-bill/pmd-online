@@ -11,6 +11,7 @@ import { StatusBadgeRig } from '../badges/status-badge-rig';
 import { STATUS_ACTIONS, showsSleepPose, walkBlocker } from './status-engine';
 import { isCalmShopkeeper } from './entity-queries';
 import type { DungeonActionService } from '../../services/dungeon-action.service';
+import { hitBlinksAt } from '../hit-flash';
 import { who } from './log-ref';
 
 export class PlayerEntityAdapter implements DungeonEntity {
@@ -541,8 +542,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return this.player.getAttackAnimMs();
     }
 
-    async playDamageFlash(): Promise<void> {
-        await this.player.playDamageFlash();
+    async playDamageFlash(pace = 1): Promise<void> {
+        await this.player.playDamageFlash(hitBlinksAt(pace));
     }
 
     playFaintSpin(): void {

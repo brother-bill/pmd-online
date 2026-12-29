@@ -58,11 +58,15 @@ function setup(opts: { known?: (x: number, y: number) => boolean } = {}) {
     const listenerCount = () => [...handlers.values()].reduce((n, set) => n + set.size, 0);
 
     const bodies = new Set<string>();
+    const items = new Set<string>();
+    const traps = new Set<string>();
+    const stairs = new Set<string>();
     const walls = (x: number, y: number) => x <= 0 || y <= 0 || x >= SIZE - 1 || y >= SIZE - 1;
 
     const state = {
         blocked: null as ClickWalkCancelCause | null,
         levelUp: false,
+        mouseWalk: true,
         snapshot: {
             visibleEnemyIds: [],
             leaderHp: 30,
@@ -76,12 +80,14 @@ function setup(opts: { known?: (x: number, y: number) => boolean } = {}) {
         blockedBy: () => state.blocked,
         floor: {
             isKnown: (x, y) => opts.known?.(x, y) ?? true,
-            knownTrapAt: () => false,
-            isStairs: () => false,
+            knownTrapAt: (x, y) => traps.has(key(x, y)),
+            isStairs: (x, y) => stairs.has(key(x, y)),
             occupantAt: (x, y) => bodies.has(key(x, y)),
+            itemAt: (x, y) => items.has(key(x, y)),
         },
         snapshot: () => state.snapshot,
         levelUpDismissible: () => state.levelUp,
+        mouseWalk: () => state.mouseWalk,
     };
 
     const domTarget = new EventTarget();
@@ -123,6 +129,9 @@ function setup(opts: { known?: (x: number, y: number) => boolean } = {}) {
         leader,
         state,
         bodies,
+        items,
+        traps,
+        stairs,
         canvas,
         input,
         emit,
@@ -236,6 +245,67 @@ describe('DungeonPointerWalk: the dungeon pointer (#4540)', () => {
             held.x = tileToWorld(8);
             t.turn();
             expect(t.walk.walk.goal?.tile).toEqual({ x: 3, y: 7 });
+        });
+
+        describe('with walking by mouse off (owner 2026-12-29)', () => {
+            const off = () => {
+                const t = setup();
+                t.state.mouseWalk = false;
+                return t;
+            };
+
+            it('a click on the floor, a known trap or the stairs walks nowhere', () => {
+                const t = off();
+                t.traps.add(key(6, 2));
+                t.stairs.add(key(2, 6));
+                for (const tile of [{ x: 5, y: 2 }, { x: 6, y: 2 }, { x: 2, y: 6 }]) {
+                    t.emit('pointerdown', t.at(tile));
+                    expect(t.walk.walk.active, key(tile.x, tile.y)).toBe(false);
+                }
+                expect(t.turn()).toBeNull();
+            });
+
+            it('a click on somebody still walks up beside them and faces them', () => {
+                const t = off();
+                t.bodies.add(key(5, 2));
+                t.emit('pointerdown', t.at({ x: 5, y: 2 }));
+                for (let i = 0; i < 4; i++) t.turn();
+                expect(t.leader.currentGridPosition).toEqual({ x: 4, y: 2 });
+                expect(t.leader.facing).toBe('right');
+            });
+
+            it('a click on an item still walks onto it, and holding the button steers nothing', () => {
+                const t = off();
+                t.items.add(key(5, 2));
+                const held = t.at({ x: 5, y: 2 });
+                t.emit('pointerdown', held);
+                t.turn();
+                held.y = tileToWorld(7);
+                t.emit('pointermove', held);
+                t.turn();
+                expect(t.walk.walk.goal?.tile).toEqual({ x: 5, y: 2 });
+                t.turn();
+                expect(t.leader.currentGridPosition).toEqual({ x: 5, y: 2 });
+            });
+
+            it('a finger still walks and steers', () => {
+                const t = off();
+                const finger = t.at({ x: 7, y: 2 }, { wasTouch: true, buttons: 0 });
+                t.emit('pointerdown', finger);
+                t.turn();
+                finger.x = tileToWorld(3);
+                finger.y = tileToWorld(7);
+                t.turn();
+                expect(t.walk.walk.goal?.tile).toEqual({ x: 3, y: 7 });
+            });
+
+            it('the right button still faces, and the minimap still walks', () => {
+                const t = off();
+                t.emit('pointerdown', t.at({ x: 2, y: 6 }, { button: 2, buttons: 2 }));
+                expect(t.leader.facing).toBe('down');
+                t.emit('pointerup', t.at({ x: 2, y: 6 }, { button: 2, buttons: 0, isDown: false }));
+                expect(t.walk.walkToMapTile({ x: 5, y: 2 })).toBe(true);
+            });
         });
 
         it('the press that puts the level-up panel away does not also walk', () => {

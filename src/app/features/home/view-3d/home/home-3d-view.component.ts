@@ -94,7 +94,8 @@ import { Home3dStageCamera } from './home-3d-stage-camera';
 import { Home3dCameraCarry } from './home-3d-camera-carry';
 import { LibGameButtonDirective, type LibIconName } from '@singularity/ngx-ui';
 import { VIEW_3D_ZOOM_GROUP_KEY, View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
-import { PANEL_DECORATE, PANEL_RESIDENTS, view3dHudTools } from '../../ui/view-3d-hint/view-3d-hud-tools';
+import { pressView3dHudTool, view3dHudTools } from '../../ui/view-3d-hint/view-3d-hud-tools';
+import { HomeSongService } from '../../services/home-song.service';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { View3dPhoneService } from '../../services/view-3d-phone.service';
 import { promptChipFootY } from '../../../../shared/lib/prompt-chip/prompt-chip';
@@ -422,6 +423,7 @@ export class Home3dViewComponent {
      */
     protected readonly phone = inject(View3dPhoneService).isPhone;
     private readonly hudPanel = inject(View3dHudPanelService);
+    private readonly songs = inject(HomeSongService);
     /** Walking on a phone: the row holds the house's HUD buttons, and the dock leaves its own out. */
     protected readonly holdsHud = computed(() => this.walk() && this.phone());
     /**
@@ -447,7 +449,8 @@ export class Home3dViewComponent {
         if (!this.holdsHud()) return camera;
         return [...camera, ...view3dHudTools({
             residents: this.editor.insideHouse(),
-            decorate: this.editor.entry(),
+            editor: this.editor,
+            songs: this.songs,
             name: (key, params) => this.t(key, params),
             shortcut: action => {
                 const key = this.bindings.keysFor(action)[0];
@@ -654,16 +657,9 @@ export class Home3dViewComponent {
         this.leave.emit();
     }
 
-    /** A camera button: one step of the gesture it stands for; the phone row's Residents and Decorate their own. */
+    /** A camera button: one step of the gesture it stands for; the phone row's Residents, Decorate and song their own. */
     protected pressTool(command: string): void {
-        if (command === PANEL_RESIDENTS) {
-            this.hudPanel.requestResidents();
-            return;
-        }
-        if (command === PANEL_DECORATE) {
-            this.editor.pressDecorate();
-            return;
-        }
+        if (pressView3dHudTool(command, { editor: this.editor, songs: this.songs, panel: this.hudPanel })) return;
         const button = CAMERA_BUTTONS.find(candidate => candidate.command === command);
         if (button) this.controls.press(button.command);
     }

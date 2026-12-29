@@ -563,7 +563,7 @@ export class Home3dScene {
             onContextLost: () => options.onContextLost(),
             // The camp's rule: the preset's render scale over the device's
             // ratio under the player's cap (Settings → Video).
-            pixelRatio: dpr => graphicsPixelRatio(this.graphics, dpr, this.limits.devicePixelRatioCap),
+            pixelRatio: (dpr, _quality, area) => graphicsPixelRatio(this.graphics, dpr, this.limits.devicePixelRatioCap, area),
             quality: 'full',
             createRenderer: next => this.createRenderer(next),
         });

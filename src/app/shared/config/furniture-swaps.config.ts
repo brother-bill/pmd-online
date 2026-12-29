@@ -11,8 +11,10 @@
  * Every tent becomes the one all players start in, whichever starter it was
  * made for (owner 2026-12-26).
  *
- * Not here: the flowers, which keep their ids, and the Crafting Table, which
- * crafting still needs in the home.
+ * The Crafting Table is one thing to its owner before and after, so nobody is
+ * told of it, and one that stood in the yard stays there (`crafting-table.ts`).
+ *
+ * Not here: the flowers, which keep their ids.
  */
 /** The old piece, the ware that takes its place, what the old one is worth, and what the new one costs. */
 export const FURNITURE_SWAPS: readonly (readonly [id: string, ware: string, worth: number, price: number])[] = [
@@ -94,6 +96,7 @@ export const FURNITURE_SWAPS: readonly (readonly [id: string, ware: string, wort
     ['cottage_log_stool', 'nature/farm-stump', 260, 260],
     ['cottage_mushroom_stool', '368/R368_Mushroom_1', 260, 50],
     ['craft_barrel_of_wood', '303/R303_Log_1', 260, 260],
+    ['crafting_table', '1606/R1606_Crafting_Table_1', 850, 850],
     ['crate', '110/R110_Storage_box_3', 260, 260],
     ['crystal_cluster', 'nature/nature-crystal-cluster-c', 850, 260],
     ['crystal_geode', 'nature/nature-crystal-cluster-a', 260, 260],

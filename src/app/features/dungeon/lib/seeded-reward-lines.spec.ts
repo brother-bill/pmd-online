@@ -86,6 +86,10 @@ describe('what the result screen says of the reward', () => {
         for (const line of view.lines) expect(LIB_ICON_NAMES).toContain(line.icon);
     });
 
+    it('says nothing of a reward on an attempt opened after the week had paid (doc 87 §12)', () => {
+        expect(seededRewardView(t, 'weekly', { ...paid(), paidBefore: true })).toBeNull();
+    });
+
     it('says an attempt that ended before B10F reached no seal, and a seal whose credit was withheld', () => {
         expect(texts(paid({ seal: 0, vaultPoke: 0, items: [], badges: [] }))).toEqual(['No seal: the first one is at B10F.']);
         expect(texts(paid({ seal: 2, vaultPoke: 0, items: [], badges: [] }))).toEqual(['Seal II', enText('dungeon.seeded.reward.withheld')]);

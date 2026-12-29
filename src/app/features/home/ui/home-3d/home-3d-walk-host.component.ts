@@ -42,7 +42,7 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
                 <app-view-3d-chunk-failed (failed)="walk.fail('chunk')" />
             }
         } @else if (walk.offered()) {
-            <!-- The way out of 2D, which is only where a failed 3D view left the player. -->
+            <!-- The way out of 2D, where a failed 3D view left the player or the simple camp was chosen. -->
             <ng-template appHudDockItem [dockOrder]="10">
                 <app-view-3d-toggle [name]="t('story.home.view3d.to-3d')" [prompt]="to3dPrompt()"
                     [shortcut]="to3dShortcut()" (toggled)="walk.to3d()" />

@@ -142,7 +142,7 @@ describe('wiki: Friend Areas (player report 2026-12-08)', () => {
         expect(row.buyPrice).toBe(BALANCE.camps.price[PRICE_TIERS[0]]);
         expect(waresCategory(CAMP_WARE_ID)).toBe('ground');
         const file = ['', 'apps/pmd-online/']
-            .map(root => join(process.cwd(), `${root}src/app/features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component.ts`))
+            .map(root => join(process.cwd(), `${root}src/app/features/town/ui/dialog/kecleon-shop-dialog/shop-counter.ts`))
             .find(existsSync)!;
         const source = readFileSync(file, 'utf-8');
         // Only the Wares counter stocks the ground shelf, and its Friend Areas row opens the list in shop mode.

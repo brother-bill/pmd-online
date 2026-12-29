@@ -1099,9 +1099,14 @@ export class MarketCounterComponent {
             await this.store.afterWrite();
         } finally {
             this.acting = false;
-            // The listing has left the page, so the pane now shows the next
-            // one: a second Enter must not buy that.
-            if (bought && fromPanel && !this.destroyRef.destroyed) this.returnToShelf();
+            // A listing that left the page leaves the pane on the next one: a
+            // second Enter must not buy that. One that somebody else bought
+            // meanwhile stays with its Buy disabled, which cannot hold focus.
+            if (fromPanel && !this.destroyRef.destroyed) {
+                const now = this.selected();
+                const canPressAgain = !bought && now?.id === listing.id && !this.blocked(now) && !this.frozen();
+                if (!canPressAgain) this.returnToShelf();
+            }
         }
     }
 }

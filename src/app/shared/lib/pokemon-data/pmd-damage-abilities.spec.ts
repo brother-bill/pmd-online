@@ -107,6 +107,15 @@ describe('two abilities, one calc slot', () => {
         expect(own(eosAbilities('Porygon-Z')) / own(['Download'])).toBeCloseTo(4 / 3, 1);
     });
 
+    it("gives Alolan Persian's attacks its Technician, and the hits it takes its Fur Coat", () => {
+        const both = eosAbilities('Persian-Alola');
+        expect(both).toEqual(['Fur Coat', 'Technician']);
+        expect(calcAbilityOf(both, 'attacker')).toBe('Technician');
+        expect(calcAbilityOf(both, 'defender')).toBe('Fur Coat');
+        const bite = (abilities: readonly string[]) => hit('Persian-Alola', 'Geodude', 'Bite', { attacker: abilities });
+        expect(bite(both) / bite([])).toBeCloseTo(1.5, 1);
+    });
+
     it('lists every Explorers of Sky species that still loses a calc ability to the one slot', () => {
         // Two abilities the calc applies, acting on the same side: the
         // second does nothing there. A new pair here is a decision to make

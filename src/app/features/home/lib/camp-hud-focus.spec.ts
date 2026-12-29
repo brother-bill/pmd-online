@@ -14,6 +14,8 @@ describe('the 3D camp row\'s pad route (ticket 5258)', () => {
     it('reads the right stick pushed up as its own route, apart from the sideways turns', () => {
         expect(padRouteAmount(pad(0, -1), PAD_STICK.RIGHT_UP)).toBe(1);
         expect(padRouteAmount(pad(0, 1), PAD_STICK.RIGHT_UP)).toBe(0);
+        expect(padRouteAmount(pad(0, 1), PAD_STICK.RIGHT_DOWN)).toBe(1);
+        expect(padRouteAmount(pad(0, -1), PAD_STICK.RIGHT_DOWN)).toBe(0);
         expect(padRouteAmount(pad(-1, 0), PAD_STICK.RIGHT_UP)).toBe(0);
         expect(padRouteAmount(pad(-1, 0), PAD_STICK.RIGHT_LEFT)).toBe(1);
         expect(padRouteAmount(pad(1, 0), PAD_STICK.RIGHT_RIGHT)).toBe(1);

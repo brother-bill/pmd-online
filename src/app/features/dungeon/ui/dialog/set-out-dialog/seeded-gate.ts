@@ -2,21 +2,22 @@ import {
     SEEDED_RUN_FLOORS_BY_MODE,
     nextGameDayRollover,
     seededPresetForWeekKey,
-    type SeededGeneratorPin,
     type SeededRunMode,
     type SeededTodayResponse,
 } from '@singularity/pmd-contracts';
 import { seededStatus, type PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
 import {
     seededGeneratorStatus,
+    seededNewFloors,
     seededPresetName,
-    seededRunForKey,
+    seededReleaseFor,
+    seededRunNow,
     seededStatusLine,
     seededTimeLeftLabel,
     seededTimeLeftMs,
 } from '../../../lib/seeded-entry';
 import { GENERATOR_VERSION } from '../../../lib/dungeon-generator/generator-version';
-import { seededGeneratorRefusal, seededModifier } from '../../../lib/seeded-run';
+import { SEEDED_REFUSAL_KEYS, seededGeneratorRefusal, seededModifier } from '../../../lib/seeded-run';
 import { seededOmenForWeek, seededOmenLines, seededOmenName } from '../../../lib/seeded-omen';
 import { seededPoke, seededSealName, seededSealTableParams } from '../../../lib/seeded-reward-lines';
 import type { SeededRewardStand } from '../../../services/seeded-attempts.service';
@@ -36,7 +37,7 @@ import { eventPanelTimer, type EventPanel, type EventPanelClock } from './detail
  * in play ("Resume on B12F"), today's spent one ("Played today: B47F ·
  * 38:12"), the weekly's best so far, or, where the run would be open, why
  * this build cannot play it (#7345: an older build needs the update, a newer
- * one names the day its floors start). The time left runs to 02:00 New York
+ * one's floors open soon). The time left runs to 02:00 New York
  * time (the game day's rollover) for the daily, and to the next game week
  * for the weekly.
  *
@@ -64,14 +65,11 @@ export interface SeededGateInput {
     readonly reward?: SeededRewardStand;
     /** The build's floor generator (`SEEDED_BUILD_GENERATOR`); `GENERATOR_VERSION` when absent. */
     readonly generatorVersion?: number;
-    /** The pin table; pmd-contracts' `SEEDED_GENERATOR_PINS` when absent. */
-    readonly pins?: readonly SeededGeneratorPin[];
 }
 
 /** The seed the panel names for `mode`'s `key`: the released one when it is that key's, else the public one. */
 export function seededPanelSeed(input: Pick<SeededGateInput, 'released'>, mode: SeededRunMode, key: string, publicSeed: number): number {
-    const release = input.released?.[mode];
-    return release && release.key === key ? release.seed : publicSeed;
+    return seededReleaseFor(input.released, mode, key)?.seed ?? publicSeed;
 }
 
 /** A refusal's params as the translator takes them (a generator refusal's are all numbers and dates). */
@@ -112,13 +110,15 @@ function weeklyOmenName(t: GateTranslate, weekKey: string): { omen?: string } {
  */
 export function seededRewardStandFor(stand: SeededRewardStand | undefined, weekKey: string): SeededRewardStand {
     if (!stand) return { kind: 'off' };
-    return (stand.kind === 'unspent' || stand.kind === 'spent') && stand.weekKey !== weekKey ? { kind: 'asking' } : stand;
+    return (stand.kind === 'unspent' || stand.kind === 'spent' || stand.kind === 'again') && stand.weekKey !== weekKey ? { kind: 'asking' } : stand;
 }
 
 /**
  * What Enter on the Weekly Trial asks before the run starts (doc 87 §10.3):
  *
  * - `choose`: the reward is unspent, so Rewarded attempt or Practice.
+ * - `rank`: the week paid and then started again, so one more attempt for
+ *   the board, which pays nothing, or Practice (doc 87 §12).
  * - `read`: not known yet; read it, then look again.
  * - `unreachable`: asked, and the server did not answer. The player is told
  *   rather than started on a practice they might take for the real one.
@@ -126,32 +126,36 @@ export function seededRewardStandFor(stand: SeededRewardStand | undefined, weekK
  *   build on other floors is told so by the launch, and with the reward
  *   spent, or none to have, every attempt is practice.
  */
-export function weeklyAttemptAsk(input: SeededGateInput): 'choose' | 'read' | 'unreachable' | 'none' {
+export function weeklyAttemptAsk(input: SeededGateInput): 'choose' | 'rank' | 'read' | 'unreachable' | 'none' {
     if (seededStatus(input.record, 'weekly', input.weekKey).kind === 'in-progress') return 'none';
     if (weeklyUnplayable(input)) return 'none';
     const stand = seededRewardStandFor(input.reward, input.weekKey);
     if (stand.kind === 'unspent') return 'choose';
+    if (stand.kind === 'again') return 'rank';
     if (stand.kind === 'asking') return 'read';
     return stand.kind === 'unanswered' ? 'unreachable' : 'none';
 }
 
-/** Whether the attempt in play is the week's rewarded one. */
-function rewardedInPlay(input: SeededGateInput): boolean {
+/** Which of the week's counted attempts is in play: the rewarded one, one that only ranks (doc 87 §12), or neither. */
+function countedInPlay(input: SeededGateInput): 'rewarded' | 'ranked' | null {
     const status = seededStatus(input.record, 'weekly', input.weekKey);
-    return status.kind === 'in-progress' && status.attempt.rewarded === true;
+    if (status.kind !== 'in-progress' || status.attempt.rewarded !== true) return null;
+    return status.attempt.paidBefore ? 'ranked' : 'rewarded';
 }
 
 /** Whether this build lays other floors than the week's run, so Enter only says why it cannot start one. */
 function weeklyUnplayable(input: SeededGateInput): boolean {
-    return seededGeneratorStatus(input.t, 'weekly', input.weekKey, input.generatorVersion, input.pins) !== null;
+    return seededGeneratorStatus(input.t, 'weekly', input.weekKey, input.released, input.generatorVersion) !== null;
 }
 
 /** The row's few words on the week's reward, or '' while there is nothing to say (never "ready" on a run this build cannot play). */
 function rewardStatus(input: SeededGateInput): string {
     const { t } = input;
-    if (rewardedInPlay(input)) return t('set_out.seeded.reward.status.in_play');
+    const inPlay = countedInPlay(input);
+    if (inPlay) return inPlay === 'ranked' ? '' : t('set_out.seeded.reward.status.in_play');
     const stand = seededRewardStandFor(input.reward, input.weekKey);
     if (stand.kind === 'unspent') return weeklyUnplayable(input) ? '' : t('set_out.seeded.reward.status.unspent');
+    if (stand.kind === 'again') return weeklyUnplayable(input) ? '' : t('set_out.seeded.reward.again');
     if (stand.kind === 'guest') return t('set_out.seeded.reward.status.guest');
     if (stand.kind !== 'spent') return '';
     return stand.paid
@@ -162,7 +166,8 @@ function rewardStatus(input: SeededGateInput): string {
 /** The panel's sentence on the week's reward, or null while there is nothing to say. */
 function rewardNote(input: SeededGateInput): string | null {
     const { t } = input;
-    if (rewardedInPlay(input)) return t('set_out.seeded.reward.panel.in_play');
+    const inPlay = countedInPlay(input);
+    if (inPlay) return inPlay === 'ranked' ? null : t('set_out.seeded.reward.panel.in_play');
     const stand = seededRewardStandFor(input.reward, input.weekKey);
     switch (stand.kind) {
         case 'off':
@@ -175,6 +180,8 @@ function rewardNote(input: SeededGateInput): string | null {
             return weeklyUnplayable(input) ? null : t('set_out.seeded.reward.panel.unanswered');
         case 'unspent':
             return weeklyUnplayable(input) ? null : t('set_out.seeded.reward.panel.unspent');
+        case 'again':
+            return weeklyUnplayable(input) ? null : t('set_out.seeded.reward.again');
         case 'spent':
             if (!stand.paid) return t('set_out.seeded.reward.panel.spent_open');
             if (stand.paid.seal === 0) return t('set_out.seeded.reward.panel.spent_none');
@@ -193,10 +200,12 @@ export function seededGateEntries(input: SeededGateInput): { daily: SeededGateEn
         daily: {
             status: seededStatusLine(input, 'daily'),
             timeLeft: seededTimeLeftLabel(t, seededTimeLeftMs('daily', clock.now)),
+            newFloors: seededNewFloors(input.released, 'daily', input.dayKey),
         },
         weekly: {
             status: seededStatusLine(input, 'weekly'),
             timeLeft: seededTimeLeftLabel(t, seededTimeLeftMs('weekly', clock.now)),
+            newFloors: seededNewFloors(input.released, 'weekly', input.weekKey),
             preset: seededPresetInfo(t, input.weekKey).presetName,
             ...weeklyOmenName(t, input.weekKey),
             ...(reward ? { reward } : {}),
@@ -213,18 +222,20 @@ export function seededGateEntries(input: SeededGateInput): { daily: SeededGateEn
 export function seededEventPanel(input: SeededGateInput, mode: SeededRunMode): EventPanel {
     const { t, clock } = input;
     const key = keyOf(input, mode);
-    const run = seededRunForKey(mode, key);
+    const release = seededReleaseFor(input.released, mode, key);
+    const run = seededRunNow(mode, key, release, input.generatorVersion ?? GENERATOR_VERSION);
     const end = new Date(clock.now.getTime() + seededTimeLeftMs(mode, clock.now));
     const status = seededStatus(input.record, mode, key);
     const notes: string[] = [];
     if (status.kind === 'in-progress') notes.push(t('set_out.seeded.panel.resume', { floor: status.attempt.floor }));
     if (status.kind === 'done') notes.push(t('set_out.seeded.panel.spent'));
     // A run this build cannot play: the press's own line, gen numbers and
-    // all, beside the status that says it short. Never over an attempt in
-    // play or spent, whose own floors already decided.
+    // all, beside the status that says it short. A newer build's status is
+    // that line already. Never over an attempt in play or spent, whose own
+    // floors already decided.
     const refusal =
-        status.kind === 'open' && run ? seededGeneratorRefusal(run, input.generatorVersion ?? GENERATOR_VERSION, input.pins) : null;
-    if (refusal) notes.push(t(refusal.key, stringParams(refusal.params)));
+        status.kind === 'open' && run ? seededGeneratorRefusal(run, input.generatorVersion ?? GENERATOR_VERSION) : null;
+    if (refusal && refusal.key !== SEEDED_REFUSAL_KEYS.generatorNewer) notes.push(t(refusal.key, stringParams(refusal.params)));
     if (mode === 'weekly') {
         const reward = rewardNote(input);
         if (reward) notes.push(reward);
@@ -273,6 +284,8 @@ export function seededEventPanel(input: SeededGateInput, mode: SeededRunMode): E
             t(daily ? 'set_out.seeded.panel.what_daily' : 'set_out.seeded.panel.what_weekly', {
                 floors: run?.floors ?? SEEDED_RUN_FLOORS_BY_MODE[mode],
             }),
+            // Said here as well as under Rules, which starts closed.
+            ...(daily ? [t('dungeon_select.info.seeded_rule.boosts')] : []),
             ...(daily || seededRewardStandFor(input.reward, input.weekKey).kind === 'off'
                 ? []
                 : [t('set_out.seeded.reward.panel.table', seededSealTableParams())]),

@@ -273,6 +273,7 @@ import { decodeSparLobby, encodeSparLobby, parseSparAck } from './spar-lobby-lin
 import type { SparAck, SparLinkStamp, SparLobbyMessage } from './spar-lobby-link';
 import type {
     FloorEvent,
+    FloorPlaceField,
     FloorHistoryRequest,
     FloorHistoryPage,
     IntentEnvelope,
@@ -292,6 +293,7 @@ import type { ExclusiveBagEntry } from '../../../shared/lib/items/exclusive-bag-
 import type { FloorBoostOffer } from '../../../shared/lib/items/exclusive-floor-boosts';
 import {
     parseFloorEvent,
+    parseFloorPlace,
     parseFloorHistoryRequest,
     parseFloorHistoryPage,
     parseHubEmote,
@@ -1305,6 +1307,17 @@ export class PartySessionService {
                 this.broadcastPresence();
             });
         });
+        // A team name other players are not to see is learned from the card
+        // too, some time after the join: the party is told the stand-in then.
+        let unfitTeamName: string | null = null;
+        effect(() => {
+            const unfit = this.aliases.unfitName('team');
+            untracked(() => {
+                if (unfit === unfitTeamName) return;
+                unfitTeamName = unfit;
+                void this.reannounceIdentity();
+            });
+        });
         // The run's party latch (`DungeonRunService.partyRun`, doc 51 §3 E)
         // hears every time a party with peers appears or empties; the run
         // service decides what a report means for the run in progress.
@@ -1609,17 +1622,25 @@ export class PartySessionService {
      * answer to "who sent this" — `envelope.from` is the sender's own claim
      * and stays on the wire purely so older peers keep parsing (F2).
      */
-    onFloorIntent?: (envelope: IntentEnvelope, fromPeerId: string) => void;
+    onFloorIntent?: (envelope: IntentEnvelope, fromPeerId: string, place?: number) => void;
     /** Everyone applies ordered floor events through the pure reducer.
      *  `fromPeerId` lets the consumer check the sender is the host (F3). */
-    onFloorEvent?: (event: FloorEvent, fromPeerId: string) => void;
+    onFloorEvent?: (event: FloorEvent, fromPeerId: string, place?: number) => void;
     onFloorHistoryRequest?: (request: FloorHistoryRequest, fromPeerId: string) => void;
     onFloorHistoryPage?: (page: FloorHistoryPage, fromPeerId: string) => void;
     /** Host answers snapshot requests (seq-gap / desync resync, doc 10 §4). */
     onSnapshotRequest?: (fromPeerId: string) => void;
     /** Requester applies the host's authoritative snapshot — after checking
      *  `fromPeerId` really is the host (a snapshot replaces everything). */
-    onSnapshot?: (state: FloorSimState, fromPeerId: string) => void;
+    onSnapshot?: (state: FloorSimState, fromPeerId: string, place?: number) => void;
+    /**
+     * Which part of the floor number we stand on: 0 the floor itself, else
+     * the detour room (`FloorSyncService` sets it per floor). A detour keeps
+     * the floor's number, so an intent, an event and a snapshot each say this
+     * beside it, or one from the floor being left lands in the room. An extra
+     * field: a build that does not know it reads the rest as before.
+     */
+    floorPlace = 0;
     /** Reusable co-op voting; ballots are broadcast for host handover. */
     onVoteMessage?: (message: PartyVoteMessage, fromPeerId: string) => void;
     onVotePeerLeave?: (peerId: string) => void;
@@ -2189,19 +2210,19 @@ export class PartySessionService {
         // Envelopes are plain JSON and UNTRUSTED: every one of them becomes a
         // typed value through `parse.ts` or it becomes nothing (MP-1), and
         // every one of them is delivered with the TRANSPORT's sender id.
-        const intents = makeAction<IntentEnvelope>('intent');
-        const events = makeAction<FloorEvent>('event');
-        this.sendIntentAction = payload => void intents.send(payload);
-        this.sendEventAction = payload => void events.send(payload);
+        const intents = makeAction<IntentEnvelope & FloorPlaceField>('intent');
+        const events = makeAction<FloorEvent & FloorPlaceField>('event');
+        this.sendIntentAction = payload => void intents.send({ ...payload, place: this.floorPlace });
+        this.sendEventAction = payload => void events.send({ ...payload, place: this.floorPlace });
         intents.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
             const envelope = parseIntentEnvelope(payload);
-            if (envelope) this.onFloorIntent?.(envelope, context.peerId);
+            if (envelope) this.onFloorIntent?.(envelope, context.peerId, parseFloorPlace(payload));
         };
         events.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
             const event = parseFloorEvent(payload);
-            if (event) this.onFloorEvent?.(event, context.peerId);
+            if (event) this.onFloorEvent?.(event, context.peerId, parseFloorPlace(payload));
         };
 
         // Retired presentation channels: no incoming state touches this
@@ -2520,17 +2541,17 @@ export class PartySessionService {
         };
 
         const snapshotRequests = makeAction<{ floor: number }>('snapReq');
-        const snapshots = makeAction<FloorSimState>('snap');
+        const snapshots = makeAction<FloorSimState & FloorPlaceField>('snap');
         this.sendSnapshotRequestAction = payload => void snapshotRequests.send(payload);
         this.sendSnapshotAction = (payload, to) =>
-            void snapshots.send(payload, { target: to });
+            void snapshots.send({ ...payload, place: this.floorPlace }, { target: to });
         snapshotRequests.onMessage = (_payload, context) => {
             if (isCurrentRoom()) this.onSnapshotRequest?.(context.peerId);
         };
         snapshots.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
             const snapshot = parseFloorSnapshot(payload);
-            if (snapshot) this.onSnapshot?.(snapshot, context.peerId);
+            if (snapshot) this.onSnapshot?.(snapshot, context.peerId, parseFloorPlace(payload));
         };
 
         room.onPeerJoin = peerId => {
@@ -4982,7 +5003,7 @@ export class PartySessionService {
             this.presenceLooks = { dungeon: presenceLookOf(leader), town: presenceLookOf(look) };
             this.localStatus = {
                 ...this.localStatus,
-                name: profile.teamName,
+                name: this.aliases.teamNameForOthers(profile.teamName),
                 badge: rank.badge.glyph,
                 rankTier: rank.tier,
                 // The leader's own level. Only the dungeon pushes this on the

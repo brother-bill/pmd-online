@@ -49,6 +49,7 @@ describe('Settings → Account section', () => {
         alias: ReturnType<typeof signal<PlayerAlias | null>>;
         load: ReturnType<typeof vi.fn>;
         reset: ReturnType<typeof vi.fn>;
+        unfitName: ReturnType<typeof vi.fn>;
     };
     let teamRead: ReturnType<typeof vi.fn>;
     let portraits: { getManifest: ReturnType<typeof vi.fn>; preloadTraits: ReturnType<typeof vi.fn>; buildImageUrl: ReturnType<typeof vi.fn> };
@@ -111,6 +112,7 @@ describe('Settings → Account section', () => {
                 return fetched();
             }),
             reset: vi.fn(() => fetched.set(null)),
+            unfitName: vi.fn((): string | null => null),
         };
         teamRead = vi.fn(async () => state.team ?? null);
         portraits = {
@@ -515,6 +517,14 @@ describe('Settings → Account section', () => {
             await vi.waitFor(() => expect(row()).not.toBeNull());
             change().click();
             expect(dialogs.open).toHaveBeenCalledWith(DisplayNameDialogComponent, { data: { current: ME.name } });
+        });
+
+        it('says so in the form when the stored name is one other players are not shown', async () => {
+            render({ signedIn: true, user: { id: 7, email: 'player@example.com' }, me: ME });
+            alias.unfitName.mockReturnValue('Example');
+            await vi.waitFor(() => expect(row()).not.toBeNull());
+            change().click();
+            expect(dialogs.open).toHaveBeenCalledWith(DisplayNameDialogComponent, { data: { current: ME.name, unfit: 'Example' } });
         });
 
         it("follows the card: a stored name moves the row and the card's headline together", async () => {

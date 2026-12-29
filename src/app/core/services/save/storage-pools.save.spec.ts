@@ -410,11 +410,29 @@ describe('storage limits in the save (doc 57)', () => {
                 ],
                 leftover: { kangaskhan: 4 + 22, home: 0, materials: 0 },
                 sticky: 0,
+                kept: 0,
             });
             expect(await save.getBag()).toEqual([
                 { itemId: 'power_band', qty: 4, stickyQty: 0 },
                 { itemId: 'gravelerock', qty: 22, stickyQty: 0 },
             ]);
+        });
+
+        it('leaves the starred items in the bag when asked, whole, and stores them when not (owner 2026-12-29)', async () => {
+            const { save } = harness({
+                bag: [{ itemId: 'power_band', qty: 2 }, { itemId: 'gravelerock', qty: 22 }, { itemId: 'wood', qty: 4 }],
+            });
+            await save.setFavoriteItem('gravelerock', true);
+            await save.setFavoriteItem('wood', true);
+            const kept = await save.depositBagToStorage(undefined, { keepFavorites: true });
+            expect([kept.moves, kept.kept]).toEqual([[{ itemId: 'power_band', qty: 2 }], 26]);
+            expect((await save.getBag()).map(row => [row.itemId, row.qty])).toEqual([['gravelerock', 22], ['wood', 4]]);
+
+            // The chest counts only what it would have taken
+            expect((await save.depositBagToStorage(['home', 'materials'], { keepFavorites: true })).kept).toBe(4);
+            await save.depositBagToStorage();
+            expect(await save.getBag()).toEqual([]);
+            expect(await totals(save)).toEqual({ power_band: 2, gravelerock: 22, wood: 4 });
         });
 
         it("the home chest's unpack moves home items and materials and counts no dungeon item as left over", async () => {
@@ -434,6 +452,7 @@ describe('storage limits in the save (doc 57)', () => {
                 ],
                 leftover: { kangaskhan: 0, home: 0, materials: 0 },
                 sticky: 0,
+                kept: 0,
             });
             expect(await save.getBag()).toEqual([
                 { itemId: 'oran_berry', qty: 5, stickyQty: 0 },

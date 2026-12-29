@@ -4,6 +4,7 @@ import { ITEM_REGISTRY, getItemDef, type PermanentStat } from '../../../../../sh
 import { logLine, type LogLine } from '../../../../../shared/lib/log-line/log-line';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { rosterPickerOrder } from '../../../../../shared/lib/team/roster-picker-order';
+import { boostLimit, boostRoom, countedBoost } from '../../../../../shared/lib/permanent-boosts/boost-limits';
 import { MAX_LEVEL } from '../../../../../shared/types/pokemon';
 import { isJuiceBarItem, juiceBarEffect, seedLevel } from '../../../../dungeon/services/stat-item-feed/stat-item-feed';
 import type {
@@ -218,7 +219,8 @@ export interface JuiceBarRow {
     chip: LogLine;
     /**
      * Still listed, and says why on press: a raising seed for a Pokémon
-     * already at `MAX_LEVEL`, or a Gummi that gives this Pokémon no IQ.
+     * already at `MAX_LEVEL`, a vitamin or Life Seed for a stat at its limit,
+     * or a Gummi that gives this Pokémon no IQ.
      */
     refused: boolean;
 }
@@ -230,9 +232,9 @@ export type GummiGainFor = (entry: PmdRosterEntry, itemId: string) => number;
  * Every roster member as a row, in the picker's order (`rosterPickerOrder`:
  * the party first, then by species name, highest level first).
  *
- * A vitamin or the Life Seed says how far that stat has been boosted so far
- * (`statBoosts`); there is no cap, as there is none in a dungeon, so no row
- * is refused. A Joy or Golden Seed says the level and where it takes it;
+ * A vitamin or the Life Seed says how far that stat has been boosted, out of
+ * the most this species takes (`boost-limits.ts`); at that limit the row is
+ * refused. A Joy or Golden Seed says the level and where it takes it;
  * at `MAX_LEVEL` the row is refused, because the service would spend
  * nothing and do nothing.
  *
@@ -275,13 +277,19 @@ export function juiceBarRows(
             };
         }
         if (effect?.kind === 'permanent-stat') {
-            const boost = entry.statBoosts?.[effect.stat] ?? 0;
+            const saved = entry.statBoosts?.[effect.stat];
+            const boost = countedBoost(entry.species, effect.stat, saved);
+            const most = boostLimit(entry.species, effect.stat);
             const stat = logLine(STAT_KEYS[effect.stat]);
+            const refused = boostRoom(entry.species, effect.stat, saved) <= 0;
             return {
                 ...base,
-                fact: logLine('story.restaurant.juice_bar.fact.stat', { stat, boost }),
-                chip: logLine('story.restaurant.juice_bar.chip.boost', { stat, boost }),
-                refused: false,
+                fact: logLine(
+                    refused ? 'story.restaurant.juice_bar.fact.statMax' : 'story.restaurant.juice_bar.fact.stat',
+                    { stat, boost, most },
+                ),
+                chip: logLine('story.restaurant.juice_bar.chip.boost', { stat, boost, most }),
+                refused,
             };
         }
         if (effect?.kind === 'level-change') {
@@ -362,7 +370,7 @@ function skillLine(skills: readonly string[]): LogLine[] {
  * or turned down). A refusal says why; nothing was spent for one. `who` is
  * the name the row showed, for a refusal (which carries no name of its own).
  */
-export function feedLines(outcome: StatItemFeedOutcome, item: string, who: string): LogLine[] {
+export function feedLines(outcome: StatItemFeedOutcome, item: string, who: string, itemId = ''): LogLine[] {
     switch (outcome.kind) {
         case 'boosted': {
             const stat = logLine(STAT_KEYS[outcome.stat]);
@@ -371,6 +379,9 @@ export function feedLines(outcome: StatItemFeedOutcome, item: string, who: strin
                     ? logLine('story.restaurant.juice_bar.done.drankMany', { name: outcome.name, item, count: outcome.eaten })
                     : logLine('story.restaurant.juice_bar.done.drank', { name: outcome.name, item }),
                 logLine('story.restaurant.juice_bar.done.stat', { stat, amount: outcome.amount }),
+                ...(outcome.eaten < outcome.asked
+                    ? [logLine('story.restaurant.juice_bar.done.statStopped', { stat, count: outcome.eaten })]
+                    : []),
             ];
         }
         case 'leveled':
@@ -384,7 +395,7 @@ export function feedLines(outcome: StatItemFeedOutcome, item: string, who: strin
                 ...outcome.kept.map(move => logLine('story.restaurant.juice_bar.done.kept', { name: outcome.name, move })),
             ];
         case 'refused':
-            return [logLine(REFUSAL_KEYS[outcome.reason], { name: who, item, max: MAX_LEVEL })];
+            return [logLine(REFUSAL_KEYS[outcome.reason], { name: who, item, max: MAX_LEVEL, ...statParam(itemId) })];
     }
 }
 
@@ -411,6 +422,12 @@ export function gummiFeedLines(outcome: GummiFeedOutcome, item: string, who: str
     return lines;
 }
 
+/** The stat a vitamin or the Life Seed raises, for the lines that name it. */
+export function statParam(itemId: string): { stat?: LogLine } {
+    const effect = juiceBarEffect(itemId);
+    return effect?.kind === 'permanent-stat' ? { stat: logLine(STAT_KEYS[effect.stat]) } : {};
+}
+
 const GUMMI_REFUSAL_KEYS: Readonly<Record<Extract<GummiFeedOutcome, { kind: 'refused' }>['reason'], string>> = {
     unusable: 'story.restaurant.juice_bar.refused.noIq',
     'no-member': 'story.restaurant.juice_bar.refused.noMember',
@@ -422,5 +439,6 @@ const REFUSAL_KEYS: Readonly<Record<Extract<StatItemFeedOutcome, { kind: 'refuse
     'no-member': 'story.restaurant.juice_bar.refused.noMember',
     missing: 'story.restaurant.juice_bar.refused.missing',
     'level-max': 'story.restaurant.juice_bar.refused.levelMax',
+    'stat-max': 'story.restaurant.juice_bar.refused.statMax',
     stale: 'story.restaurant.juice_bar.refused.stale',
 };

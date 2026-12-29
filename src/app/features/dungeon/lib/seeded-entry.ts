@@ -4,10 +4,11 @@ import {
     nextGameDayRollover,
     seededRunFor,
     seededWeekFor,
-    type SeededGeneratorPin,
     type SeededRun,
     type SeededRunMode,
+    type SeededRelease,
     type SeededTeamVerdict,
+    type SeededTodayResponse,
 } from '@singularity/pmd-contracts';
 import {
     seededStatus,
@@ -38,8 +39,7 @@ export type SeededTranslate = (key: string, params?: Record<string, string | num
 /**
  * The floor generator this build plays seeded runs on, as the gate and the
  * board read it (#7345): `GENERATOR_VERSION`. A token only so a component
- * spec can state the version its day keys are pinned to, rather than lean
- * on today's pin table.
+ * spec can state a version of its own.
  */
 export const SEEDED_BUILD_GENERATOR = new InjectionToken<number>('SEEDED_BUILD_GENERATOR', {
     providedIn: 'root',
@@ -71,17 +71,33 @@ export function withServerSeed<R extends SeededRun>(run: R, seed: number, genera
     return { ...run, seed, generatorVersion };
 }
 
+/** The release of `mode` for `key` among the ones read, or null when the last answer has none for it. */
+export function seededReleaseFor(released: SeededTodayResponse | null | undefined, mode: SeededRunMode, key: string): SeededRelease | null {
+    const release = released?.[mode];
+    return release?.key === key ? release : null;
+}
+
+/**
+ * `mode`'s run for `key` as it is played now (doc 87 §12): on the seed and
+ * generator api-time releases it at. With no release read, the public seed
+ * on this build's own floors, which is what an attempt with no answer plays.
+ * Null for a key no run has.
+ */
+export function seededRunNow(mode: SeededRunMode, key: string, release: Pick<SeededRelease, 'key' | 'seed' | 'generatorVersion'> | null, build: number): SeededRun | null {
+    const run = seededRunForKey(mode, key);
+    if (!run) return null;
+    return release?.key === key ? withServerSeed(run, release.seed, release.generatorVersion) : { ...run, generatorVersion: build };
+}
+
 /**
  * The run a saved attempt plays: its own key's, on the server-held seed it
- * was started with, or on the public seed for a phase 1 attempt. Null for a
- * key no run has.
+ * was started with, or on the public seed for a phase 1 attempt, and always
+ * on the generator it was started on. Null for a key no run has.
  */
 export function seededRunOfAttempt(mode: SeededRunMode, attempt: SeededAttempt): SeededRun | null {
     const run = seededRunForKey(mode, attempt.key);
     if (!run) return null;
-    return attempt.seed !== undefined && attempt.generatorVersion !== undefined
-        ? withServerSeed(run, attempt.seed, attempt.generatorVersion)
-        : run;
+    return withServerSeed(run, attempt.seed ?? run.seed, attempt.generatorVersion ?? run.generatorVersion);
 }
 
 /**
@@ -93,7 +109,7 @@ export function seededRunOfAttempt(mode: SeededRunMode, attempt: SeededAttempt):
  *   `attemptKey` the reports name, and the ticket's own `rewarded` mark (doc
  *   87 §10.3), never what was asked for.
  * - **Released** (a guest online): the day's released seed, unrecorded.
- * - **Public** (no answer): `clientKey`'s phase 1 run.
+ * - **Public** (no answer): `clientKey`'s phase 1 run, on this build's floors.
  *
  * The attempt fields are what `beginSeededAttempt` stores, so a reload
  * comes back to the same floors and the same recording. Null for a key no
@@ -103,13 +119,14 @@ export function seededStartOf(
     mode: SeededRunMode,
     clientKey: string,
     source:
-        | { readonly kind: 'recorded'; readonly ticket: { readonly attemptKey: string; readonly key: string; readonly seed: number; readonly generatorVersion: number; readonly rewarded?: boolean } }
+        | { readonly kind: 'recorded'; readonly ticket: { readonly attemptKey: string; readonly key: string; readonly seed: number; readonly generatorVersion: number; readonly rewarded?: boolean; readonly paidBefore?: true } }
         | { readonly kind: 'released'; readonly release: { readonly key: string; readonly seed: number; readonly generatorVersion: number } }
         | { readonly kind: 'public' },
-): { run: SeededRun; attempt: Pick<SeededAttempt, 'key' | 'seed' | 'generatorVersion' | 'recording' | 'rewarded'> } | null {
+    build: number = GENERATOR_VERSION,
+): { run: SeededRun; attempt: Pick<SeededAttempt, 'key' | 'seed' | 'generatorVersion' | 'recording' | 'rewarded' | 'paidBefore'> } | null {
     if (source.kind === 'public') {
-        const run = seededRunForKey(mode, clientKey);
-        return run ? { run, attempt: { key: clientKey } } : null;
+        const run = seededRunNow(mode, clientKey, null, build);
+        return run ? { run, attempt: { key: clientKey, generatorVersion: build } } : null;
     }
     const served = source.kind === 'recorded' ? source.ticket : source.release;
     const base = seededRunForKey(mode, served.key);
@@ -121,10 +138,16 @@ export function seededStartOf(
             seed: served.seed,
             generatorVersion: served.generatorVersion,
             ...(source.kind === 'recorded'
-                ? { recording: { attemptKey: source.ticket.attemptKey }, ...(source.ticket.rewarded === true ? { rewarded: true as const } : {}) }
+                ? { recording: { attemptKey: source.ticket.attemptKey }, ...ticketMarks(source.ticket) }
                 : {}),
         },
     };
+}
+
+/** The server's marks on a ticket, as the record keeps them. */
+function ticketMarks(ticket: { readonly rewarded?: boolean; readonly paidBefore?: true }): Pick<SeededAttempt, 'rewarded' | 'paidBefore'> {
+    if (ticket.rewarded !== true) return {};
+    return ticket.paidBefore ? { rewarded: true, paidBefore: true } : { rewarded: true };
 }
 
 /**
@@ -226,10 +249,31 @@ export function seededShareLine(t: SeededTranslate, mode: SeededRunMode, result:
     return t('dungeon.seeded.share.weekly', params);
 }
 
+/** api-time's refusal of a report from before its day or week started again: `SEEDED_ATTEMPT_ERRORS.attemptRestarted`, held equal by the spec. */
+export const SEEDED_RESTARTED_CODE = 'seeded.attempt-restarted';
+
+/** Whether the attempt's day or week started again on new floors while it was played (doc 87 §12): it is not ranked, and a fresh one is open. */
+export function cutShortByRestart(result: Pick<SeededResult, 'recording'>): boolean {
+    return result.recording?.state === 'refused' && result.recording.code === SEEDED_RESTARTED_CODE;
+}
+
+/**
+ * Whether `mode`'s run for `key` started again on new floors since the day or
+ * week began (doc 87 §12): the row's icon. Its reset never moved for it.
+ */
+export function seededNewFloors(released: SeededTodayResponse | null | undefined, mode: SeededRunMode, key: string): boolean {
+    return seededReleaseFor(released, mode, key)?.restartedAt !== undefined;
+}
+
+/** What that icon's tooltip says, on the gate's row and on the board. */
+export function seededNewFloorsKey(mode: SeededRunMode): string {
+    return mode === 'weekly' ? 'dungeon.seeded.new_floors.weekly' : 'dungeon.seeded.new_floors.daily';
+}
+
 /**
  * The result screen's line on where the attempt stands with the server
  * (SR-5): recorded with its server time, still to be sent,
- * refused, or never recorded (offline or a guest). A recorded practice
+ * refused (`cutShortByRestart` says why), or never recorded (offline or a guest). A recorded practice
  * weekly says it is on no board: the week's boards rank the rewarded
  * attempts only (doc 87 §10.5).
  */
@@ -237,7 +281,9 @@ export function seededRecordingLine(t: SeededTranslate, mode: SeededRunMode, res
     const recording = result.recording;
     if (!recording) return t('dungeon.seeded.record.unrecorded');
     if (recording.state === 'pending') return t('dungeon.seeded.record.pending');
-    if (recording.state === 'refused') return t('dungeon.seeded.record.refused');
+    if (recording.state === 'refused') {
+        return t(cutShortByRestart(result) ? 'dungeon.seeded.record.restarted' : 'dungeon.seeded.record.refused');
+    }
     const practice = mode === 'weekly' && !result.rewarded;
     return t(practice ? 'dungeon.seeded.record.recorded_practice' : 'dungeon.seeded.record.recorded', {
         floor: result.floor,
@@ -287,31 +333,29 @@ export interface SeededStatusInput {
     readonly weekKey: string;
     /** The build's floor generator; `GENERATOR_VERSION` when absent. */
     readonly generatorVersion?: number;
-    /** The pin table; pmd-contracts' `SEEDED_GENERATOR_PINS` when absent. */
-    readonly pins?: readonly SeededGeneratorPin[];
+    /** The runs as api-time last released them; absent, nothing is known against playing them. */
+    readonly released?: SeededTodayResponse | null;
 }
 
 /**
  * Why this build cannot play `mode`'s run for `key`, as a status line, or
  * null when it can (doc 87 §4.3 and §4.4, #7345): a build older than the
- * run needs the update; a newer one says the run is on the previous floors
- * and the date this build's floors start (`seededGeneratorFit`), never
- * "reload". Null too for a key no run has.
+ * run needs the update; a newer one says its floors open soon
+ * (`seededGeneratorFit`), never "reload". Null too with no release read, and
+ * for a key no run has.
  */
 export function seededGeneratorStatus(
     t: SeededTranslate,
     mode: SeededRunMode,
     key: string,
+    released: SeededTodayResponse | null | undefined,
     generatorVersion: number = GENERATOR_VERSION,
-    pins?: readonly SeededGeneratorPin[],
 ): string | null {
-    const run = seededRunForKey(mode, key);
+    const run = seededRunNow(mode, key, seededReleaseFor(released, mode, key), generatorVersion);
     if (!run) return null;
-    const fit = seededGeneratorFit(run, generatorVersion, pins);
+    const fit = seededGeneratorFit(run, generatorVersion);
     if (fit.kind === 'plays') return null;
-    if (fit.kind === 'older') return t('set_out.seeded.status.older');
-    if (fit.from === null) return t('set_out.seeded.status.newer_undated');
-    return t(mode === 'daily' ? 'set_out.seeded.status.newer_daily' : 'set_out.seeded.status.newer_weekly', { date: fit.from });
+    return t(fit.kind === 'older' ? 'set_out.seeded.status.older' : 'set_out.seeded.status.newer');
 }
 
 /**
@@ -329,7 +373,7 @@ export function seededStatusLine(input: SeededStatusInput, mode: SeededRunMode):
     if (status.kind === 'done') {
         return t('set_out.seeded.status.played', { floor: status.result.floor, time: formatSeededTime(status.result.elapsedMs) });
     }
-    const unplayable = seededGeneratorStatus(t, mode, key, input.generatorVersion, input.pins);
+    const unplayable = seededGeneratorStatus(t, mode, key, input.released, input.generatorVersion);
     if (mode === 'daily') return unplayable ?? t('set_out.seeded.status.open');
     const best = seededWeeklyBest(input.record, key);
     if (best) return t('set_out.seeded.status.weekly_best', { floor: best.floor, time: formatSeededTime(best.elapsedMs) });

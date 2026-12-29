@@ -212,6 +212,17 @@ export function isWalkPress(pointer: WalkPressPointer, canvas: unknown): boolean
     return target === undefined || target === null || target === canvas;
 }
 
+/**
+ * May this press walk to bare ground? A finger always may; the mouse only
+ * while Settings → Controls says so (`UiSettingsService.mouseWalk`, owner
+ * 2026-12-29). The ways out (a road, a door out, a dungeon's stairs) count
+ * as ground: a stray click must not leave the map. Somebody or something
+ * clicked on is walked up to and used either way.
+ */
+export function pressWalksGround(pointer: Pick<WalkPressPointer, 'wasTouch'>, mouseWalk: boolean): boolean {
+    return pointer.wasTouch === true || mouseWalk;
+}
+
 /** A box in world px, edges inclusive. */
 export interface ClickBox {
     left: number;

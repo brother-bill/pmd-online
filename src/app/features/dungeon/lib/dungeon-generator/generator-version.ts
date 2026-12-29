@@ -81,21 +81,12 @@
  * (its `v1` message formats, the `expedition` tag, the digest's first four
  * bytes) and goes red pointing here when it moves, which is a bump too.
  *
- * A bump also needs a new row in pmd-contracts' `SEEDED_GENERATOR_PINS`
- * (`seeded-gen.ts`, doc 87 §4.3), because the Daily Descent and the Weekly
- * Trial name the generator they are played on. Append
- * `{ fromDay: <the game day after the bump lands>, version: <the new one> }`
- * (append only) and point `libs/pmd-shared` at it. `generator-pin.spec.ts`
- * fails while the newest row is not this version, so a forgotten row goes
- * red, as v16's did (2026-12-12, its row added 2026-12-13).
- *
- * The row's date is held too: `pnpm run build`, the production build,
- * runs `scripts/check-seeded-pin.ts` after `ng build`, and it fails when
- * neither today's nor tomorrow's game day plays this version (#7345: a
- * generator-20 build shipped while its row said a day four days off, and
- * every live client refused the seeded runs). Its fix is to move the row's
- * `fromDay` to tomorrow's game day in pmd-shared, never onto a day api-time
- * has already released. The e2e build does not run it.
+ * A bump also writes its number in `public/generator.json`, because the
+ * Daily Descent and the Weekly Trial name the generator they are played on.
+ * api-time reads that file from the live site once the deploy is proved, and
+ * starts the running day and week again on the new floors (doc 87 §12).
+ * There is no date to choose and no pmd-contracts change, and any day will
+ * do. `generator-pin.spec.ts` fails while the file is not this version.
  *
  * Bumping invalidates every outstanding code, which is the point: a player
  * who types a stale one is told it is from an older version of the game
@@ -494,5 +485,22 @@
  *     fingerprint does not see it.
  *     A v21 code's floor may hold a shop, a house or an item a v22 floor
  *     lacks, so it is refused by name.
+ * 23 — the Galarian, Hisuian and Paldean Pokémon in the wild (doc 109, owner
+ *     2026-12-29; the seeded runs start again on it once the game carrying
+ *     it is live, doc 87 §12).
+ *     26 dungeons' spawn tables gained one row each
+ *     (`dungeon-spawn-overrides.ts`, wave 2). The species draw is one
+ *     weighted pick over the floor's rows, so on a floor where the new row
+ *     is live the same draw can name another Pokémon, its own or a
+ *     neighbor's; what a body draws after its species (its level is the
+ *     floor's, its coat one draw) keeps its place in the stream, but a wild
+ *     Pokémon that fights otherwise takes other gameplay draws. A chasm,
+ *     water or lava tile draws over the rows that live on it, so it moves
+ *     only where the new one does. No tile, item, trap or spawn tile moved,
+ *     so no floor-purity fingerprint did: none of them picks a species.
+ *     The seeded runs also turn on ally pickup with it
+ *     (`ALLY_PICKUP_GENERATOR`), which draws nothing.
+ *     A v22 code's floor may hold another Pokémon than a v23 floor, so it is
+ *     refused by name.
  */
-export const GENERATOR_VERSION = 22;
+export const GENERATOR_VERSION = 23;

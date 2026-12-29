@@ -15,11 +15,6 @@ export interface DungeonHudPrefs {
     readonly partyCards: HudFold;
     readonly log: HudFold;
     readonly requests: HudFold;
-    /**
-     * The slim row of moves and quick slots on a touch phone on its side
-     * (doc 69 §7): put away until the player asks for it in Settings.
-     */
-    readonly slimBar: HudFold;
     readonly minimap: MinimapSize;
 }
 
@@ -29,7 +24,7 @@ export type HudFoldPanel = Exclude<keyof DungeonHudPrefs, 'minimap'>;
 export const HUD_FOLDS: readonly HudFold[] = ['expanded', 'collapsed'];
 /** The cycle order of the minimap button / `M` / pad View. */
 export const MINIMAP_SIZES: readonly MinimapSize[] = ['small', 'large', 'hidden'];
-export const HUD_FOLD_PANELS: readonly HudFoldPanel[] = ['partyCards', 'log', 'requests', 'slimBar'];
+export const HUD_FOLD_PANELS: readonly HudFoldPanel[] = ['partyCards', 'log', 'requests'];
 
 /** Everything expanded and the minimap small; a phone folds cards and log. */
 export function defaultDungeonHudPrefs(phone: boolean): DungeonHudPrefs {
@@ -37,7 +32,6 @@ export function defaultDungeonHudPrefs(phone: boolean): DungeonHudPrefs {
         partyCards: phone ? 'collapsed' : 'expanded',
         log: phone ? 'collapsed' : 'expanded',
         requests: 'expanded',
-        slimBar: 'collapsed',
         minimap: 'small',
     };
 }

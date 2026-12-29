@@ -1,4 +1,6 @@
+import { NEVER } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CRAFTING_DIALOG } from '../../../core/dialogs/crafting.dialog';
 import { PlotScene, padStandsUp } from './plot.scene';
 import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
 import { GROUND_TIMBER } from '../../../core/scenes/district-kit/district-ground-surfaces';
@@ -175,6 +177,7 @@ describe('the installed Plot fade callback reports only unexpected welcome failu
             watchYardPieces: vi.fn(),
             watchSpots: vi.fn(),
             watchYardDoor: vi.fn(),
+            watchHomeSong: vi.fn(),
             createCampScenery: vi.fn(async () => undefined),
             plotRefunds: { refresh: vi.fn(async () => undefined) },
             saySettledLine: vi.fn(async () => undefined),
@@ -344,7 +347,7 @@ describe('the outdoor plot and the camp 3D view', () => {
     });
 
     describe('taps in 3D walk mode (doc 77 §6, W2; click to walk, owner 2026-11-21)', () => {
-        interface CampSource { tap?(at: { point: { x: number; y: number }; piece: string | null } | null): void; pointsAt?(at: { point: { x: number; y: number }; piece: string | null } | null): boolean; face?(at: { x: number; y: number }): void }
+        interface CampSource { tap?(at: { point: { x: number; y: number }; piece: string | null; table?: string } | null): void; pointsAt?(at: { point: { x: number; y: number }; piece: string | null; table?: string } | null): boolean; face?(at: { x: number; y: number }): void }
         interface RoomSource { tap?(at: { cell: { x: number; y: number }; point: { x: number; y: number }; piece: string | null } | null): void; face?(point: { x: number; y: number }): void }
         const CELL = 16;
         /** A room with a chair at (3, 2); the door is the bottom edge's middle, (3, 5). */
@@ -444,6 +447,49 @@ describe('the outdoor plot and the camp 3D view', () => {
             const busy = tapFixture({ uiCaptured: true });
             campSource(busy).tap?.({ point: { x: 160, y: 120 }, piece: null });
             expect(busy.walk().active).toBe(false);
+        });
+
+        it('a tap on a Crafting Table of the packs walks up to it and opens the Crafting window from there', () => {
+            const f = tapFixture();
+            // Its middle at (100, 40) of the camp: a yard of 7 by 7 cells.
+            const [x, z] = [(100 - YARD_ORIGIN.x) / CELL - yard.w / 2, (40 - YARD_ORIGIN.y) / CELL - yard.h / 2];
+            const openDialog = vi.fn(() => ({ closed: NEVER }));
+            Object.assign(f.scene, {
+                yardPieces: { walls: () => [{ minX: x - 0.8, maxX: x + 0.8, minZ: z - 0.4, maxZ: z + 0.4, table: 'bench' }] },
+                yardSize: () => ({ w: yard.w, h: yard.h }),
+                dialogService: { openDialog, hasOpenDialogs: () => false },
+            });
+            const source = campSource(f);
+            expect(source.pointsAt?.({ point: { x: 100, y: 20 }, piece: null, table: 'bench' })).toBe(true);
+            source.tap?.({ point: { x: 100, y: 20 }, piece: null, table: 'bench' });
+            expect(f.walk().destination).toEqual({ x: 100, y: 40 });
+            expect(openDialog).not.toHaveBeenCalled();
+            f.arriveAt({ x: 100, y: 62 });
+            expect(openDialog).toHaveBeenCalledExactlyOnceWith(CRAFTING_DIALOG, expect.objectContaining({ data: { station: 'table' } }));
+            // Put away meanwhile: the ground there, as anywhere.
+            Object.assign(f.scene, { dialogBusy: false, yardPieces: { walls: () => [] } });
+            source.tap?.({ point: { x: 160, y: 120 }, piece: null, table: 'bench' });
+            expect(f.walk().destination).toEqual({ x: 160, y: 120 });
+        });
+
+        it('the key does the same from in front of it, for a visitor too, and takes the nearer of it and a seat', () => {
+            const f = tapFixture({ visitor: true });
+            const openDialog = vi.fn(() => ({ closed: NEVER }));
+            const sitOutside = vi.fn();
+            const table = { minX: -1, maxX: 1, minZ: -1, maxZ: 0, table: 'bench' };
+            const bench = { minX: 2, maxX: 3, minZ: -1, maxZ: 0, seat: () => null };
+            const middle = { x: YARD_ORIGIN.x + (yard.w * CELL) / 2, y: YARD_ORIGIN.y + (yard.h * CELL) / 2 };
+            Object.assign(f.scene, { yardPieces: { walls: () => [bench, table] }, yardSize: () => ({ w: yard.w, h: yard.h }), dialogService: { openDialog, hasOpenDialogs: () => false }, sitOutside });
+            const at = (x: number, z: number) => Reflect.get(PlotScene.prototype, 'yardUseAt').call(f.scene, middle.x + x * CELL, middle.y + z * CELL);
+            const use = (piece: unknown) => Reflect.get(PlotScene.prototype, 'useOutside').call(f.scene, piece);
+            expect(at(0, 0.5)).toBe(table);
+            expect(at(1.7, 0.2)).toBe(bench);
+            expect(at(0, 1)).toBeUndefined();
+            use(at(1.7, 0.2));
+            expect(sitOutside).toHaveBeenCalledExactlyOnceWith(bench);
+            expect(openDialog).not.toHaveBeenCalled();
+            use(at(0, 0.5));
+            expect(openDialog).toHaveBeenCalledExactlyOnceWith(CRAFTING_DIALOG, expect.objectContaining({ data: { station: 'table' } }));
         });
 
         it("a tap on a walk-up the camp offers there walks up to it and uses it, as the 2D map's click does", () => {
@@ -955,6 +1001,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             watchYardPieces: vi.fn(),
             watchSpots: vi.fn(),
             watchYardDoor: vi.fn(),
+            watchHomeSong: vi.fn(),
             createCampScenery: vi.fn(async () => undefined),
             plotRefunds: { refresh: vi.fn(async () => undefined) },
             saySettledLine: vi.fn(async () => undefined),
@@ -1425,8 +1472,8 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
         Object.assign(f.scene, { player: { sprite, face, direction: 'down' }, cameras: { main: { stopFollow: vi.fn(), startFollow: vi.fn() } }, leader: null, bodyAnimation: () => null });
         const call = (name: string, ...args: unknown[]) => (Reflect.get(PlotScene.prototype, name) as (...all: unknown[]) => unknown).call(f.scene, ...args);
         const far = at(-3, 3.4);
-        expect(call('yardSeatAt', far.x, far.y)).toBeUndefined();
-        expect(call('yardSeatAt', sprite.x, sprite.y)).toBe(bench);
+        expect(call('yardUseAt', far.x, far.y)).toBeUndefined();
+        expect(call('yardUseAt', sprite.x, sprite.y)).toBe(bench);
 
         call('sitOutside', bench);
         expect(seat).toHaveBeenCalledWith({ x: expect.closeTo(-3), z: expect.closeTo(2) });

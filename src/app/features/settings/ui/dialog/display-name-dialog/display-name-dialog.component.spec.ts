@@ -10,7 +10,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import type { InputDevice } from '../../../../../core/services/input/input-device.service';
 import { DisplayNameDialogComponent, checkDisplayName, isChosenName } from './display-name-dialog.component';
-import type { DisplayNameDialogData } from './display-name-dialog.component';
+import type { DisplayNameDialogData } from '../../../../../core/dialogs/display-name.dialog';
 import { enText } from '../../../../../../testing/en-pack';
 import { fakeInputDevice } from '../../../../../../testing/input-device-drive';
 
@@ -103,6 +103,27 @@ function render(
     };
     return { fixture, el, field, error, type, press, close, sent, aliases, claims };
 }
+
+describe('a display name other players are not shown', () => {
+    const data = { current: PSEUDONYM, unfit: 'Example' };
+
+    it('says what they see instead, starts empty, and still offers the way back to the pseudonym', async () => {
+        const { el, field, press, sent } = render(data);
+        const body = el.querySelector('.body')!.textContent!;
+        expect(body).toContain('"Example"');
+        expect(body).toContain(`"${PSEUDONYM}"`);
+        expect(field().value).toBe('');
+        await press('button.use-pseudonym');
+        expect(sent).toEqual([null]);
+    });
+
+    it('leaves the same name for the server to refuse, rather than closing as unchanged', async () => {
+        const { type, press, sent } = render(data);
+        type('Example');
+        await press('button.save');
+        expect(sent).toEqual(['Example']);
+    });
+});
 
 describe('the display name rule', () => {
     it('is the app rule at 12, then the server rule', () => {

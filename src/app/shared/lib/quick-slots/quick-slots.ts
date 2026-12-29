@@ -6,7 +6,7 @@ import type { ItemStack } from '../items/item-stacking';
  * The player's quick slots (#6105): eight slots the player fills from the
  * bag, one item each, never auto-filled. This file is the model; the store
  * is `QuickSlotsService` (`features/dungeon/services/quick-slots/`). In `shared/`
- * because Kangaskhan's refill reads the slots too (`quick-slot-refill.ts`).
+ * because Kangaskhan's refill reads the slots too (`bag-refill.ts`).
  *
  * One slot per item key, so the slot count IS the key count: deriving it
  * from `DUNGEON_ITEM_ACTIONS` means a ninth key cannot ship without a ninth

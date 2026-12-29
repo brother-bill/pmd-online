@@ -5,16 +5,21 @@ import {
     ElementRef,
     InjectionToken,
     computed,
+    effect,
     inject,
     input,
     output,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibRovingToolbarDirective, LibSpinnerComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { AssetService } from '../../../../../core/services/asset.service';
+import { GraphicsAutoRun } from '../../../../../core/services/graphics/graphics-auto-run';
+import { graphicsStepDownNotice } from '../../../../../core/services/graphics/graphics-step-down-notice';
+import { ScreenNoticeService } from '../../../../../core/services/screen-notice/screen-notice.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { HeldInputService } from '../../../../../core/services/input/held-input.service';
@@ -25,9 +30,8 @@ import { PageOwnerService } from '../../../../../core/services/input/page-owner.
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import type { StageTime } from '../../../../../shared/lib/three/stage-time';
 import { activeGamepad, padButtonPressed } from '../../../../../shared/lib/input/gamepad-poll';
-import { HOME_KIT_URL, NO_LOOKS, readLooks, type HomeLooks } from '../../../view-3d/rooms/home-looks';
 import { PACK_ROOM_LOCAL_GAME, type PackRoomAction, type PackRoomSet, type PackRoomStage, type RoomSpot } from '../../../view-3d/rooms/pack-room';
-import { PACK_ROOM_CATALOGS, PACK_ROOM_CATALOG_URL, readCatalog, type CatalogPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
+import { PACK_ROOM_CATALOG_URL, type CatalogPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
 import { NATURE_CATALOG_URL, readNature } from '../../../view-3d/rooms/pack-yard';
 import type { CampMovable } from '../../../lib/camp-spots';
 import type { MoveState } from '../../../view-3d/rooms/pack-yard-plot';
@@ -42,33 +46,12 @@ export const PACK_ROOM_STAGE_LOADER = new InjectionToken<() => Promise<PackRoomS
     factory: () => async () => (await import('../../../view-3d/rooms/pack-room-stage')).createPackRoomStage,
 });
 
-/** Reads the pack's list of pieces. A token so a spec needs no server. */
-export const PACK_ROOM_CATALOG_LOADER = new InjectionToken<() => Promise<CatalogPiece[]>>('PACK_ROOM_CATALOG_LOADER', {
-    providedIn: 'root',
-    factory: () => async () => {
-        const lists = await Promise.all(PACK_ROOM_CATALOGS.map(async name => {
-            const response = await fetch(`${PACK_ROOM_CATALOG_URL}${name}`);
-            return response.ok ? readCatalog(await response.json()) : [];
-        }));
-        return lists.flat();
-    },
-});
-
 /** Lists the nature models, which only their owners are shown. A token for the same reason. */
 export const NATURE_CATALOG_LOADER = new InjectionToken<() => Promise<CatalogPiece[]>>('NATURE_CATALOG_LOADER', {
     providedIn: 'root',
     factory: () => async () => {
         const response = await fetch(NATURE_CATALOG_URL);
         return response.ok ? readNature(await response.json()) : [];
-    },
-});
-
-/** Reads what a home's walls and floors may be. A token so a spec needs no server. */
-export const HOME_LOOKS_LOADER = new InjectionToken<() => Promise<HomeLooks>>('HOME_LOOKS_LOADER', {
-    providedIn: 'root',
-    factory: () => async () => {
-        const response = await fetch(`${HOME_KIT_URL}shell.json`);
-        return response.ok ? readLooks(await response.json()) : NO_LOOKS;
     },
 });
 
@@ -83,11 +66,8 @@ const EDGE = 4;
 /** The words over a thing need this much of the view to each side of it, and above it. */
 const PROMPT_ROOM = { x: 60, y: 24 } as const;
 
-/** A room's name for people. */
-export function roomLabel(t: (key: string, params?: Record<string, unknown>) => string, set: PackRoomSet): string {
-    const name = t(set.labelKey);
-    return set.number ? t('packRooms.numbered', { name, number: set.number }) : name;
-}
+export { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER } from '../../../services/pack-lists';
+export { roomLabel } from '../../../view-3d/rooms/pack-room';
 
 /** The picture taken of a room, or '' for one that is built to a plan. */
 export function roomPicture({ id, parts, picture }: PackRoomSet): string {
@@ -185,7 +165,8 @@ const PAD_BACK = 1;
         `
             :host { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
             .stage { flex: 1 1 0; position: relative; overflow: hidden; min-width: 0; min-height: 0; background: #0a0c14; }
-            .canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+            /* Smooth where a video setting draws it smaller than it is shown: the frame round it is for pixel art. */
+            .canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: auto; touch-action: none; cursor: grab; }
             .loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: var(--ui-space-3); padding: 6px 12px; border-radius: var(--ui-radius-md); background: var(--pmd-place-panel); font-size: max(var(--ui-text-floor, 0px), calc(13px * var(--ui-font-scale, 1))); line-height: 1.35; pointer-events: none; }
             /* The next room comes up out of the last one, not in one cut. */
             .canvas.fresh { animation: fresh 260ms ease-out; }
@@ -212,7 +193,7 @@ const PAD_BACK = 1;
             .framed .keys { position: absolute; inset: 0 0 calc(max(var(--ui-target-min), 25px) + 8px); max-width: none; color: transparent; --lib-game-btn-secondary-bg: transparent; background: transparent; border-color: transparent; box-shadow: none; pointer-events: none; }
             .over .keys { inset: 0; }
             /* As wide as its buttons and no wider: a press beside them is on the room. */
-            .over .tools { flex: 0 1 calc(6 * (max(var(--ui-target-min), var(--ui-icon-md) + 10px) + 3px) + 6px); box-sizing: border-box; margin: var(--ui-space-2); padding: 3px; border-radius: var(--ui-radius-md); background: var(--pmd-place-panel); pointer-events: auto; }
+            .over .tools { flex: 0 1 calc(var(--room-view-tools, 6) * (max(var(--ui-target-min), var(--ui-icon-md) + 10px) + 3px) + 6px); box-sizing: border-box; margin: var(--ui-space-2); padding: 3px; border-radius: var(--ui-radius-md); background: var(--pmd-place-panel); pointer-events: auto; }
             .tools { flex: 1 1 0; min-width: 0; --hud-icon-size: var(--ui-icon-md); --room-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); --lib-game-scroll-strip-gap: 3px; --lib-game-scroll-strip-arrow-width: 14px; }
             .keys { flex: 0 1 auto; max-width: 45%; --lib-game-btn-padding: 4px 10px; --lib-game-btn-min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .status, .hint { margin: 0; padding: 2px 6px; border-radius: var(--ui-radius-sm); background: var(--pmd-place-panel); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
@@ -247,6 +228,8 @@ export class RoomViewComponent {
     readonly filled = signal(false);
     /** Which room of a home the Pokémon is in now. */
     readonly entered = output<number | null>();
+    /** A Crafting Table is used. */
+    readonly crafts = output<void>();
 
     protected readonly status = signal<Status>({ kind: 'loading' });
     protected readonly hint = signal<PackRoomAction | null>(null);
@@ -295,6 +278,7 @@ export class RoomViewComponent {
 
     private readonly assets = inject(AssetService);
     private readonly graphics = inject(GraphicsSettingsService);
+    private readonly notices = inject(ScreenNoticeService);
     private readonly holds = inject(HeldInputService);
     private readonly ui = inject(UiSettingsService);
     protected readonly still = this.ui.reduceMotion();
@@ -324,11 +308,32 @@ export class RoomViewComponent {
         }
     }
 
+    /**
+     * Auto's watch, as the camp's (`GraphicsAutoRun`): a furnished room is
+     * more to draw than the camp, so a device the camp runs well on may be
+     * slow here (player report 2026-12-27). Only the watch: the verdict is
+     * made in the camp, whose cap (`campLimits`) is a covered view's while a
+     * room is up.
+     */
+    private readonly watch = new GraphicsAutoRun({
+        mode: this.graphics.mode, campLimits: this.graphics.limits, autoWanted: () => false,
+        device: gpu => this.graphics.device(gpu), noteSoftwareRenderer: device => this.graphics.noteSoftwareRenderer(device),
+        recordAutoGuess: device => this.graphics.recordAutoGuess(device), recordAutoProbe: (fps, device) => this.graphics.recordAutoProbe(fps, device),
+        autoStepDown: () => this.graphics.autoStepDown(),
+    }, ({ preset, tell }) => {
+        if (tell) this.notices.show(graphicsStepDownNotice((key, params) => this.t(key, params), preset));
+    });
+
     constructor() {
+        effect(() => {
+            const settings = this.graphics.settings();
+            untracked(() => this.stage?.setGraphics(settings));
+        });
         // Whatever 3D the game has behind this rests while it is up.
         const uncover = this.graphics.cover();
         inject(DestroyRef).onDestroy(() => {
             uncover();
+            this.watch.stop();
             this.destroyed = true;
             this.resizes?.disconnect();
             this.stage?.dispose();
@@ -425,11 +430,13 @@ export class RoomViewComponent {
             keys: this.keys().nativeElement,
             resolveUrl: relative => this.assets.getAssetUrl(relative),
             graphics: gpu => {
-                this.graphics.device(gpu);
+                this.watch.begin(gpu);
                 return this.graphics.settings();
             },
             limits: this.graphics.limits(),
+            plainLight: this.graphics.settings().plainLight,
             reducedMotion: this.ui.reduceMotion(),
+            onFrame: () => { if (this.shown()) this.watch.frame(performance.now()); },
             onFrameError: error => this.fail(error),
             onContextLost: () => this.status.set({ kind: 'lost' }),
             onHint: action => this.hint.set(action),
@@ -449,6 +456,7 @@ export class RoomViewComponent {
                 this.pressed.emit({ spot, menu, x: (at.x - rect.left) * scale, y: (at.y - rect.top) * scale });
             },
             onRoom: room => this.entered.emit(room),
+            onCraft: () => this.crafts.emit(),
             kept: this.kept(),
             running: pad => this.holds.isHeld(INPUT_ACTIONS.SPRINT, pad),
             // A presses whatever has the focus, so it is left to do that.

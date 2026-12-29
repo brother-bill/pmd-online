@@ -1424,7 +1424,7 @@ describe('TouchControlsComponent: the log\'s button in the row (owner 2026-12-27
         plan.set({ place: 'floor' });
         TestBed.inject(UiSettingsService).setChatUi('hide');
         fixture.detectChanges();
-        expect(row(), 'hidden in Settings').toEqual(five.filter(name => name !== 'log'));
+        expect(row(), 'hidden in Settings: still the way to open it').toEqual(five);
         fixture.destroy();
     });
 

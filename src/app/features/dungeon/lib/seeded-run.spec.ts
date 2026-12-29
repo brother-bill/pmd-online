@@ -1,16 +1,17 @@
-import { SEEDED_GENERATOR_PINS, SEEDED_WEEKLY_SCHEDULE, seededRunFor, seededWeekFor } from '@singularity/pmd-contracts';
+import { SEEDED_WEEKLY_SCHEDULE, seededRunFor, seededWeekFor } from '@singularity/pmd-contracts';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { enInstant } from '../../../../testing/en-pack';
 import { writePitMovePick } from './progression/pit-move-picks';
+import { pitCopyOf } from './progression/run-copy';
 import {
     SEEDED_DAILY_KIT,
     SEEDED_REFUSAL_KEYS,
     isSeededWeek,
     SEEDED_SERVER_GENERATOR_KEY,
     seededCopyOf,
-    seededFirstDateOn,
     seededGeneratorFit,
     seededKit,
     seededPresetEntry,
@@ -20,6 +21,7 @@ import {
     seededSegmentDef,
     seededServerGeneratorLine,
 } from './seeded-run';
+import { createRosterStats } from './turn-system/entity-stats-factory';
 
 /** What a seeded run adds to the day's definition (`seeded-run.ts`, doc 87 §4.1, §4.3). */
 describe('seeded-run', () => {
@@ -93,80 +95,33 @@ describe('seeded-run', () => {
         });
     });
 
-    describe('the generator pin has a direction (#7345)', () => {
-        // A pin table of the spec's own, so nothing here moves with today's
-        // rows: the day's generator, and the next one from Wednesday
-        // 2027-01-06 (its first Monday is 2027-01-11).
+    describe('a generator that is not the run\'s has a direction (#7345, doc 87 §12)', () => {
         const run = day.generatorVersion;
-        const PINS = [
-            { fromDay: '2026-12-01', version: run },
-            { fromDay: '2027-01-06', version: run + 1 },
-        ];
 
         it('tells an older build to reload, and the same build nothing', () => {
-            expect(seededGeneratorFit(day, run, PINS)).toEqual({ kind: 'plays' });
-            expect(seededGeneratorFit(day, run - 1, PINS)).toEqual({ kind: 'older', build: run - 1, run });
-            expect(seededRunRefusal(week, week.generatorVersion - 1, PINS)).toEqual({
+            expect(seededGeneratorFit(day, run)).toEqual({ kind: 'plays' });
+            expect(seededGeneratorFit(day, run - 1)).toEqual({ kind: 'older', build: run - 1, run });
+            expect(seededRunRefusal(day, run - 1)?.key).toBe(SEEDED_REFUSAL_KEYS.dailyGenerator);
+            expect(seededRunRefusal(week, week.generatorVersion - 1)).toEqual({
                 key: SEEDED_REFUSAL_KEYS.weeklyGenerator,
                 params: { build: week.generatorVersion - 1, run: week.generatorVersion },
             });
         });
 
-        it('tells a newer build the day its floors start, and never to reload', () => {
-            expect(seededGeneratorFit(day, run + 1, PINS)).toEqual({ kind: 'newer', build: run + 1, run, from: '2027-01-06' });
-            expect(seededRunRefusal(day, run + 1, PINS)).toEqual({
-                key: SEEDED_REFUSAL_KEYS.dailyGeneratorNewer,
-                params: { build: run + 1, run, date: '2027-01-06' },
-            });
-            // The weekly's first week on it is the one whose Monday is on or after that day.
-            const weekRun = { ...week, generatorVersion: run };
-            expect(seededRunRefusal(weekRun, run + 1, PINS)).toEqual({
-                key: SEEDED_REFUSAL_KEYS.weeklyGeneratorNewer,
-                params: { build: run + 1, run, date: '2027-01-11' },
-            });
+        it('tells a newer build that its floors open soon, in either mode, and never to reload', () => {
+            expect(seededGeneratorFit(day, run + 1)).toEqual({ kind: 'newer', build: run + 1, run });
+            for (const one of [day, { ...week, generatorVersion: run }]) {
+                expect(seededRunRefusal(one, run + 1)).toEqual({ key: SEEDED_REFUSAL_KEYS.generatorNewer, params: { build: run + 1, run } });
+            }
+            expect(enInstant(SEEDED_REFUSAL_KEYS.generatorNewer, { build: run + 1, run })).not.toMatch(/reload/i);
         });
 
-        it('names the first Monday on or after the row\'s day for the weekly', () => {
-            expect(seededFirstDateOn('weekly', run + 1, PINS)).toBe('2027-01-11');
-            // A row that starts on a Monday names that Monday; one on a Sunday, the next day.
-            expect(seededFirstDateOn('weekly', 7, [{ fromDay: '2027-01-11', version: 7 }])).toBe('2027-01-11');
-            expect(seededFirstDateOn('weekly', 7, [{ fromDay: '2027-01-10', version: 7 }])).toBe('2027-01-11');
-            expect(seededFirstDateOn('daily', 7, [{ fromDay: '2027-01-10', version: 7 }])).toBe('2027-01-10');
-        });
-
-        it('names no day when no row has the build\'s generator, or a later row takes its Monday', () => {
-            expect(seededGeneratorFit(day, run + 5, PINS)).toEqual({ kind: 'newer', build: run + 5, run, from: null });
-            expect(seededRunRefusal(day, run + 5, PINS)).toEqual({
-                key: SEEDED_REFUSAL_KEYS.generatorNewerUndated,
-                params: { build: run + 5, run },
-            });
-            const crowded = [...PINS, { fromDay: '2027-01-08', version: run + 2 }];
-            expect(seededFirstDateOn('daily', run + 1, crowded)).toBe('2027-01-06');
-            expect(seededFirstDateOn('weekly', run + 1, crowded)).toBeNull();
-        });
-
-        it('tells the build on the newest row, on a day still pinned to the row before, that row\'s day', () => {
-            // The shape of #7345 over the real table, whatever its rows are.
-            const newest = SEEDED_GENERATOR_PINS.at(-1)!;
-            const before = SEEDED_GENERATOR_PINS.at(-2)!;
-            const pinned = seededRunFor(before.fromDay)!;
-            expect(pinned.generatorVersion).toBe(before.version);
-            expect(seededRunRefusal(pinned, newest.version)).toEqual({
-                key: SEEDED_REFUSAL_KEYS.dailyGeneratorNewer,
-                params: { build: newest.version, run: before.version, date: newest.fromDay },
-            });
-        });
-
-        it('words the server\'s generator refusal by the same rule', () => {
-            expect(seededServerGeneratorLine(day, run + 1, PINS)).toEqual({
-                key: SEEDED_REFUSAL_KEYS.dailyGeneratorNewer,
-                params: { build: run + 1, run, date: '2027-01-06' },
-            });
-            // Behind the run, level with it (the server disagrees with this
-            // device's table), or no run for the key: reload for the update.
-            expect(seededServerGeneratorLine(day, run - 1, PINS)).toEqual({ key: SEEDED_SERVER_GENERATOR_KEY });
-            expect(seededServerGeneratorLine(day, run, PINS)).toEqual({ key: SEEDED_SERVER_GENERATOR_KEY });
-            expect(seededServerGeneratorLine(null, run, PINS)).toEqual({ key: SEEDED_SERVER_GENERATOR_KEY });
+        it('words the server\'s generator refusal by the run as asked for again', () => {
+            expect(seededServerGeneratorLine(day, run + 1)).toEqual({ key: SEEDED_REFUSAL_KEYS.generatorNewer, params: { build: run + 1, run } });
+            expect(seededServerGeneratorLine(day, run - 1)).toEqual({ key: SEEDED_REFUSAL_KEYS.dailyGenerator, params: { build: run - 1, run } });
+            // It fits after all, or nothing answered: reload for the update.
+            expect(seededServerGeneratorLine(day, run)).toEqual({ key: SEEDED_SERVER_GENERATOR_KEY });
+            expect(seededServerGeneratorLine(null, run)).toEqual({ key: SEEDED_SERVER_GENERATOR_KEY });
         });
     });
 
@@ -195,6 +150,54 @@ describe('seeded-run', () => {
         expect(copy.heldItemSticky).toBe(false);
         // The real entry is not touched.
         expect(entry.level).toBe(42);
+    });
+
+    describe('permanent stat boosts (owner 2026-12-29)', () => {
+        const moveset = async (): Promise<string[]> => ['Thunder Shock'];
+        const plain: PmdRosterEntry = {
+            id: 'roster-1',
+            species: 'Pikachu',
+            dexNo: 25,
+            level: 42,
+            xp: 9000,
+            iq: 400,
+            moves: ['Thunderbolt'],
+            partySlot: 0,
+            isBossRecruit: false,
+            recruitedAt: '2026-01-01T00:00:00.000Z',
+        };
+        const boosts = { atk: 40, def: 3, spAtk: 999, spDef: 1, speed: 5, maxHp: 60 };
+        const boosted: PmdRosterEntry = { ...plain, id: 'roster-2', statBoosts: { ...boosts } };
+        const parked = { rosterId: 'roster-2', species: 'Pikachu', dexNo: 25, level: 12, xp: 30, moves: ['Thunder Shock'] };
+
+        it('stay home: two copies of one species at one IQ have equal stats', async () => {
+            const stats = createRosterStats(await seededCopyOf(boosted, moveset));
+            expect(stats).toEqual(createRosterStats(await seededCopyOf(plain, moveset)));
+            expect(stats.iq).toBe(400);
+        });
+
+        it('stay home on a resumed attempt too', async () => {
+            const copy = await seededCopyOf(boosted, moveset, parked);
+            expect(copy.level).toBe(12);
+            expect(createRosterStats(copy)).toEqual(
+                createRosterStats(await seededCopyOf(plain, moveset, { ...parked, rosterId: 'roster-1' })),
+            );
+        });
+
+        it('are untouched on the saved Pokémon', async () => {
+            await seededCopyOf(boosted, moveset);
+            await seededCopyOf(boosted, moveset, parked);
+            expect(boosted.statBoosts).toEqual(boosts);
+        });
+
+        it('still count in the Pit', async () => {
+            const pit = createRosterStats(await pitCopyOf(boosted, undefined, moveset));
+            const bare = createRosterStats(await pitCopyOf(plain, undefined, moveset));
+            expect(pit.maxHp - bare.maxHp).toBe(boosts.maxHp);
+            expect(pit.atk - bare.atk).toBe(boosts.atk);
+            // Speed has no vitamin, so none of it counts (`boost-limits.ts`).
+            expect(pit.speed - bare.speed).toBe(0);
+        });
     });
 
     it('ignores the moves picked for the Pit: everyone starts on the level learnset', async () => {

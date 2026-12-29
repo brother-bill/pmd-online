@@ -5,6 +5,8 @@ import type { SpriteResourceRequest } from './sprite-request-policy';
 import { hasLiveAnimationFrames } from './animation-lifetime';
 import { spriteLoadMeter } from '../sprites/sprite-load-meter';
 import { ANIMATION_FALLBACKS } from '../../config/sprite-animation-sets';
+import { dollAnimationsOf } from '../../config/substitute-art';
+import { SUBSTITUTE_SPRITE_ID, SUBSTITUTE_VARIANT_ID } from '../sprites/substitute-doll';
 import type { OffsetData } from '../sprites/accessory-pose';
 import { pmdDirIndex } from '../grid/grid-util';
 import type { Direction8 } from '../../types/grid';
@@ -21,6 +23,12 @@ import { nextPaintTask, paintSpottedAtlas, spindaCoatOfVariant, spottedAtlasKey,
 
 // The looping rule lives in its own Phaser-free file, so a 3D chunk reads it too.
 export { isLoopingAnimation };
+
+/**
+ * The Substitute doll's coat as a variant of another sprite's manifest: the
+ * one that plays the animations this sprite has none of (`borrowDoll`).
+ */
+const DOLL_VARIANT = 'substitute';
 
 export class PokemonSpriteManager {
     // IDs are local to a scene; the WeakMap never owns a scene's lifetime.
@@ -432,6 +440,11 @@ export class PokemonSpriteManager {
 
         const initialVariant = drawnVariantId(this.manifest, variant) ?? this.manifest.default_variant;
         this.noteBorrowing(initialVariant, variant);
+        const dolls = dollAnimationsOf(this.pokemonId);
+        if (dolls.length > 0) {
+            await this.borrowDoll(dolls);
+            if (this.destroyed) return;
+        }
         if (this.loadedVariants.size === 0) this.currentVariant = initialVariant;
         await this.loadVariant(initialVariant);
     }
@@ -448,6 +461,31 @@ export class PokemonSpriteManager {
         if (!this.manifest || !want?.look) return;
         const usual = drawnVariantId(this.manifest, { ...want, look: undefined });
         if (usual && usual !== variantId && this.manifest.variants[usual]) this.borrowFrom.set(variantId, usual);
+    }
+
+    /**
+     * Have the Substitute doll play `names`, which this sprite has no sheet
+     * of (`dollAnimationsOf`): the doll's coat joins a copy of the manifest,
+     * carrying those animations alone, and every coat here borrows from it
+     * (`borrowFrom`). A doll that does not arrive leaves the sprite as it was,
+     * standing in its Idle for them.
+     */
+    private async borrowDoll(names: readonly string[]): Promise<void> {
+        const own = this.manifest;
+        if (!own || own.variants[DOLL_VARIANT]) return;
+        const key = `pokemon_${SUBSTITUTE_SPRITE_ID}_manifest`;
+        this.hold('json', key);
+        this.queueResource('json', key, () => {
+            this.scene.load.json(key, this.url(`sprites/${SUBSTITUTE_SPRITE_ID}/manifest.json`));
+        }, false, true);
+        await this.runLoad('manifest wait', this.currentVariant, () => {});
+        if (this.destroyed) return;
+        const doll = (this.scene.cache.json.get(key) as PokemonManifest | undefined)?.variants[SUBSTITUTE_VARIANT_ID];
+        if (!doll) return;
+        const animations = Object.fromEntries(names.flatMap(name => doll.animations[name] ? [[name, doll.animations[name]]] : []));
+        for (const id of Object.keys(own.variants)) if (!this.borrowFrom.has(id)) this.borrowFrom.set(id, DOLL_VARIANT);
+        // A copy: the cache's manifest is every manager's of this species.
+        this.manifest = { ...own, variants: { ...own.variants, [DOLL_VARIANT]: { ...doll, animations } } };
     }
 
     /**
@@ -661,6 +699,7 @@ export class PokemonSpriteManager {
 
     /** Asset root for a variant (`sprites/<id>/<variant path>/`). */
     private variantRel(variantId: string): string {
+        if (variantId === DOLL_VARIANT) return `sprites/${SUBSTITUTE_SPRITE_ID}/${SUBSTITUTE_VARIANT_ID}/`;
         const vPath = this.manifest?.variants[variantId]?.metadata.path ?? variantId;
         return `${this.baseRel}${vPath}/`;
     }
@@ -885,7 +924,7 @@ export class PokemonSpriteManager {
 
     /** Every variant, `id` being the manifest KEY `switchVariant` takes. */
     getAvailableVariants(): PokemonVariant[] {
-        return this.manifest ? manifestVariants(this.manifest) : [];
+        return this.manifest ? manifestVariants(this.manifest).filter(({ id }) => id !== DOLL_VARIANT) : [];
     }
 
     getCurrentVariant(): PokemonVariant | null {

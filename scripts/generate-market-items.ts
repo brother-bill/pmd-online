@@ -107,6 +107,14 @@ const MIN_ROWS = 380;
 const MIN_FURNITURE_ROWS = 200;
 
 /** doc 24 §4.1: progression-bound items out, and Poké is the wallet. */
+/**
+ * The Crafting Table joined the converted furniture on 2026-12-29, after the
+ * table in pmd-contracts was made. Its row says what the server still says
+ * until pmd-contracts is made anew; then this set goes. No player can list
+ * one meanwhile: a converted piece is in no list of the bag.
+ */
+const LISTED_UNTIL_NEXT_TABLE: ReadonlySet<string> = new Set(['crafting_table']);
+
 const isVaultEligible = (item: ItemDef): boolean =>
     item.megaStone !== true &&
     item.evolutionItem !== true &&
@@ -122,7 +130,7 @@ const isVaultEligible = (item: ItemDef): boolean =>
     item.retired !== true &&
     // Old furniture the art packs' replaced: every copy is converted once, in
     // the save that holds it, so none may pass from one save to another.
-    item.replaced !== true &&
+    (item.replaced !== true || LISTED_UNTIL_NEXT_TABLE.has(item.id)) &&
     // A lookalike, or the Plain Seed only a Reviser Seed leaves behind
     // (doc 06 §3.12, #6643): never minted, never a board reward.
     !isLookalikeFamily(item) &&

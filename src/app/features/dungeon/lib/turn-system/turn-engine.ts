@@ -19,7 +19,7 @@ import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-s
 import { DEFEAT_SOURCE, type DamageSource, type DamageSourceName, type FatalDamage } from './defeat-report';
 import { trapDef, trapDisplayName, trapIsHazard } from '../../../../shared/config/trap-table';
 import type { Scene } from 'phaser';
-import { emitMoveVfx, emitStrikeSfx, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
+import { emitMoveVfx, emitStrikeSfx, strikeSfxAtPace, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import type { MoveVfxHit, StrikeSfx } from './combat-vfx';
 import { rollConfusedDirection } from './confusion-roll';
 import { hitDoesAnything, replicatedHitsFromResults } from './replicated-hits';
@@ -41,6 +41,7 @@ import {
     dungeonBuyPrice,
     dungeonSellPrice,
     KECLEON_SHOPKEEPER_ID,
+    isKecleonShopEnemy,
 } from '../../../../shared/config/shops/kecleon-shop.config';
 import type { EntityGrid } from './entity-grid';
 import type { Direction8 } from '../../../../shared/types/grid';
@@ -78,6 +79,7 @@ import {
     STATUS_META,
     disabledMove,
     encoredMove,
+    firstMoveLock,
     hasStatus,
     countsAsAsleep,
     isAsleep,
@@ -136,12 +138,13 @@ import {
     abilityShieldRestores,
     abilityStateForme,
     abilitySuppressesExplosions,
-    abilityBlocksWeatherChip,
     abilityClearsScreensOnFloorEntry,
     abilityNamed,
     abilityTeamHost,
+    abilityKeepsFirstMove,
     abilityLeaveHeal,
     abilityActsLast,
+    abilityQuickDraw,
     abilityQuickensMove,
     hasAbilityMechanic,
     abilityFaintStages,
@@ -259,26 +262,15 @@ import {
 } from './move-support';
 import { activeTerrain, floorConditionLabel, floorRegenScale, magicRoomActive, terrainBlocksStatus } from './floor-conditions';
 import { isSupportiveEffect } from './item-throw-path';
-import { isDamagingWeather, weatherChipImmune } from './weather-rules';
-import { liveTypes } from './live-types';
-
-/**
- * Weather chip passes this body by: its type, Overcoat, Magic Guard (only a
- * direct hit hurts it), or a held Weather Band (doc 06 §3.14; `heldBonuses`,
- * so Klutz turns it off).
- */
-function chipImmune(entity: DungeonEntity, weather: string | null | undefined): boolean {
-    return (
-        weatherChipImmune(liveTypes(entity), weather) ||
-        abilityBlocksWeatherChip(entity) ||
-        heldBonuses(entity)?.weatherProof === true
-    );
-}
+import { FLAT_REGEN, naturalRegenPerTurn, takeWholeHp, type NaturalRegenRule } from './natural-regen';
+import { chipImmune } from './weather-chip';
+import { isDamagingWeather } from './weather-rules';
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
-import { wouldHitCalmShopkeeper } from './spare-shopkeeper';
+import { aimedOnlyAtCalmShopkeeper, allyHoldsForShopkeeper } from './spare-shopkeeper';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
+import { PartnerPhasePace } from './partner-pace';
 import { RoundTrace } from './round-trace';
 import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
@@ -1691,7 +1683,10 @@ export class TurnEngine implements TurnEngineContext {
      * us they would count as ours, past the daily limit on received goods
      * (doc 100 §4.8).
      */
-    private returnWares(putBack: (ground: PutBackGround) => UnpaidItem[]): UnpaidItem[] {
+    private returnWares(
+        putBack: (ground: PutBackGround) => UnpaidItem[],
+        how: 'put-back' | 'reclaimed' = 'put-back',
+    ): UnpaidItem[] {
         const at = this.playerAdapter.position;
         const displaced: { item: LooseFloorItem; from: GridPosition }[] = [];
         const returned = putBack({
@@ -1700,7 +1695,7 @@ export class TurnEngine implements TurnEngineContext {
                 if (!this.floorItemIsOthers?.(from)) displaced.push({ item, from });
             },
         });
-        this.announceShopReturn(returned);
+        this.announceShopReturn(returned, how);
         for (const { item, from } of displaced) {
             if (this.scatterItem(item.itemKey, from, false, item.count)) continue;
             if (this.scatterItem(item.itemKey, at, false, item.count)) continue;
@@ -1741,8 +1736,15 @@ export class TurnEngine implements TurnEngineContext {
         return 'short';
     }
 
+    /** An Escape Orb with unpaid wares in the bag: they go back on the shelf before the leader goes. */
+    private reclaimHeldWares(): void {
+        if (this.store.unpaidItems().length === 0) return;
+        const returned = this.returnWares(ground => putBackShopItems(this.store, this.dungeonState, ground), 'reclaimed');
+        if (returned.length > 0) this.store.syncEntities(this.snapshotEntities());
+    }
+
     /** Wares that went back on the carpet: drawn, logged, and told to the host's ledger. */
-    private announceShopReturn(returned: UnpaidItem[]): void {
+    private announceShopReturn(returned: UnpaidItem[], how: 'put-back' | 'reclaimed'): void {
         for (const entry of returned) {
             EventBus.emit(AppEvents.ITEM_DROPPED, {
                 x: entry.from.x,
@@ -1753,7 +1755,7 @@ export class TurnEngine implements TurnEngineContext {
             });
         }
         if (returned.length > 0) {
-            this.addMessage('dungeon.log.shop.put-back');
+            this.addMessage(how === 'reclaimed' ? 'dungeon.log.shop.reclaimed' : 'dungeon.log.shop.put-back');
             this.onShopDebtSettled?.('returned', returned);
         }
     }
@@ -1983,6 +1985,8 @@ export class TurnEngine implements TurnEngineContext {
      */
     onAnnihilationVictory?: () => Promise<void | 'continue'> | void | 'continue';
 
+    /** Solo or floor host: put one more Kecleon on a robbed shop's floor (the scene owns his sprite). */
+    onKecleonPursuit?: () => Promise<void>;
     /** MP host: a reinforcement spawned locally — announce it to the party. */
     onReinforcementSpawned?: (enemy: DungeonEntity) => void;
 
@@ -2444,6 +2448,21 @@ export class TurnEngine implements TurnEngineContext {
             const pickedStack = playerAction.bagIndex !== undefined && !!playerAction.itemKey;
             if (pickedStack) this.store.chooseStack(playerAction.itemKey ?? '', playerAction.bagIndex);
 
+            // An attack or a throw that would only reach the calm shopkeeper
+            // does nothing to him, so it is refused as a Place is: said once,
+            // nothing spent, and the leader is prompted again in the same slot.
+            if (this.aimedAtShopkeeper(playerAction)) {
+                this.addMessage('dungeon.log.shop.untouchable');
+                // A two-turn move's charge is already gone, and a confused
+                // swing is confusion's: those keep the turn they cost.
+                if (!playerAction.chargedRelease && !playerAction.confused) {
+                    if (pickedStack) this.store.clearChosenStack();
+                    this.holdLeaderSlot = true;
+                    if (!this.roundSpannedFrame(roundFrame)) await this.yieldFrame();
+                    continue;
+                }
+            }
+
             // Handle useItem action
             if (playerAction.type === 'useItem' && playerAction.itemKey) {
                 // The bag's one target picker answers WHO, in two flavours the
@@ -2479,9 +2498,12 @@ export class TurnEngine implements TurnEngineContext {
                 this.store.syncEntities(this.snapshotEntities());
                 // Check if escape orb was used
                 if (this.store.endReason() === 'escape') {
-                    // Escaping the dungeon with unpaid wares is theft, and
-                    // the brothers get their word in before the run settles
-                    // (doc 30 §1.3) — the run-end penalty reads the ledger.
+                    // Held wares stay behind: he takes them back, and leaving
+                    // by orb is no theft (owner 2026-12-29, as in the
+                    // originals, which clear the shop's goods from the bag).
+                    // What was already used or thrown away cannot go back,
+                    // and is still stolen.
+                    this.reclaimHeldWares();
                     commitShopTheft(this.store, (key, params) => this.addMessage(key, params));
                     this.onRunEscaped?.();
                     this.stop();
@@ -2611,7 +2633,7 @@ export class TurnEngine implements TurnEngineContext {
                     // The scene parked this player on stairs, but teammates
                     // still need this engine to replay shared world rounds.
                     // Only the eventual floor rebuild tears the engine down.
-                    if (this.mpRoundMode?.() && this.mpFloorDone?.()) continue;
+                    if (this.waitsOffTheBoard()) continue;
                     this.running = false;
                     break;
                 }
@@ -2641,8 +2663,12 @@ export class TurnEngine implements TurnEngineContext {
                         tileResult.hiddenTrap,
                     );
                     if (halt) {
-                        this.running = false;
                         this.store.syncEntities(this.snapshotEntities());
+                        // A Pitfall with teammates on the floor opens the
+                        // stairs vote, and this floor's rounds go on under it
+                        // as they do for a leader waiting on the stairs.
+                        if (this.waitsOffTheBoard()) continue;
+                        this.running = false;
                         break;
                     }
                 }
@@ -2865,10 +2891,7 @@ export class TurnEngine implements TurnEngineContext {
             if (allyAttackThunks.length > 0) {
                 this.store.setPhase('ally');
                 this.atStage('ally-attacks');
-                for (const runAttack of allyAttackThunks) {
-                    if (!this.running) break;
-                    await this.tracked('ally-attack', runAttack);
-                }
+                await this.runPartnerAttacks('ally-attack', allyAttackThunks);
                 this.store.setPhase('enemy');
             }
             // A partner's blow can fell the LEADER (the Aftermath of the foe
@@ -4246,11 +4269,10 @@ export class TurnEngine implements TurnEngineContext {
      * it was) a free-roamer standing still bled on a teammate's rounds while
      * its regen, which counts its own turns, never moved.
      *
-     * `damagingWeatherDamage` every `damagingWeatherTickEvery` turns, just
-     * under base regen, so
-     * a walking party that is not immune nets a little HP rather than losing
-     * it (owner: "you should just barely out-regen it"). `weatherChipImmune`
-     * still spares a type line. Owner-authoritative in MP like the regen:
+     * `damagingWeatherDamage` every `damagingWeatherTickEvery` turns. A body
+     * it hurts does not heal by itself meanwhile (`BALANCE.stormHealing`,
+     * owner 2026-12-29), so a walking party that is not immune slowly loses
+     * HP. `chipImmune` says who is spared. Owner-authoritative in MP like the regen:
      * remote-peer mirrors are never chipped here. Returns false when the run
      * ended under it.
      */
@@ -4511,7 +4533,18 @@ export class TurnEngine implements TurnEngineContext {
         // tick something else wandered in would be two endings to one turn.
         if (!this.checkFloorClock()) return false;
 
+        // A robbed shop's floor: more Kecleon keep arriving, and nothing else
+        // does (owner 2026-12-29, Explorers of Sky's
+        // `TrySpawnMonsterAndTickSpawnCounter` under its thief alert).
+        const robbed = this.store.shopHostile?.() === true;
+        if (robbed && !this.isPuppet() && this.kecleonDue()) {
+            const pursue = this.onKecleonPursuit;
+            if (pursue) await this.tracked('kecleon-pursuit', () => pursue());
+            if (this.halted) return false;
+        }
+
         if (
+            !robbed &&
             !this.isPuppet() &&
             this.turnsOnFloor > 0 &&
             this.turnsOnFloor % BALANCE.reinforcementIntervalTurns === 0 &&
@@ -4547,6 +4580,13 @@ export class TurnEngine implements TurnEngineContext {
         const worldPhaseEnd = this.onWorldPhaseEnd;
         if (worldPhaseEnd) await this.tracked('world-phase-end', () => Promise.resolve(worldPhaseEnd()));
         return true;
+    }
+
+    /** Is it a turn another hunter arrives on, with room for one (`BALANCE.kecleonPursuit`)? */
+    private kecleonDue(): boolean {
+        const { intervalTurns, maxOnFloor } = BALANCE.kecleonPursuit;
+        return this.turnsOnFloor % intervalTurns === 0 &&
+            this.enemies.filter(enemy => enemy.stats.hp > 0 && isKecleonShopEnemy(enemy.id)).length < maxOnFloor;
     }
 
     /**
@@ -4932,10 +4972,7 @@ export class TurnEngine implements TurnEngineContext {
         }
         await this.drainTrapSteps();
 
-        for (const runAttack of allyAttacks) {
-            if (!this.running) break;
-            await this.tracked('speed-ally-attack', runAttack);
-        }
+        if (allyAttacks.length > 0) await this.runPartnerAttacks('speed-ally-attack', allyAttacks);
         // As the normal round: what the partners' blows and the walk's traps
         // felled goes down before the foes swing (`settleFaints`).
         if (this.running && !(await this.settleFaints())) return false;
@@ -4991,10 +5028,8 @@ export class TurnEngine implements TurnEngineContext {
     ): Promise<boolean> {
         if (allyAttacks.length > 0) {
             this.store.setPhase('ally');
-            for (const runAttack of allyAttacks) {
-                if (!this.running) return false;
-                await this.tracked('late-ally-attack', runAttack);
-            }
+            await this.runPartnerAttacks('late-ally-attack', allyAttacks);
+            if (!this.running) return false;
             this.store.setPhase('enemy');
             if (this.running && !(await this.settleFaints())) return false;
         }
@@ -5258,7 +5293,8 @@ export class TurnEngine implements TurnEngineContext {
         if (!action.moveName || action.chargedRelease) {
             return action.moveName ? [action.moveName] : [];
         }
-        if (!BALANCE.linkedMovesEnabled || !this.holdsMoveLinks(attacker)) return [action.moveName];
+        // Gorilla Tactics holds its user to one move, so nothing goes off behind it.
+        if (!BALANCE.linkedMovesEnabled || !this.holdsMoveLinks(attacker) || abilityKeepsFirstMove(attacker)) return [action.moveName];
         return chainForMove(attacker.moves, this.getMoveLinks(attacker.id), action.moveName);
     }
 
@@ -5688,7 +5724,7 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
         if (!cast) return;
-        const doubleStrike = abilityDoubleStrikeName(adapter, this.getWeather());
+        const doubleStrike = abilityDoubleStrikeName(adapter, this.getWeather(), this.getFloorConditions());
         if (doubleStrike !== undefined) {
             this.addMessage('dungeon.log.ability.strike-again', {
                 name: who(adapter),
@@ -5716,16 +5752,26 @@ export class TurnEngine implements TurnEngineContext {
 
     /** Set per round before the world phase; attack turns pause healing. */
     private playerAttackedThisTurn = false;
-    /** Walk-to-heal progress per entity id (classic 1 HP / 4 turns). */
+    /** The part of 1 HP each body has healed so far, by entity id. */
     private readonly regenCounters = new Map<string, number>();
+    private naturalRegenRule: NaturalRegenRule = FLAT_REGEN;
 
     /**
-     * Natural walking regen (doc 01, classic PMD rates): the player and
-     * allies heal 1 HP every naturalRegenEveryTurns turns. The counter only
-     * advances on turns where healing is possible — an empty belly, a
-     * damaging status (poison/bad poison/burn) or attacking all pause it.
-     * Damaging weather does not (EoS, #5509): its chip runs beside this on
-     * the same personal clock, a little slower (`applyPartyWeatherChip`).
+     * How fast the team heals by itself (`DungeonRunService.naturalRegenRule`,
+     * set on every floor's engine). The flat rate by default, which is what
+     * the combat goldens run.
+     */
+    setNaturalRegenRule(rule: NaturalRegenRule): void {
+        this.naturalRegenRule = rule;
+    }
+
+    /**
+     * Natural walking regen (doc 01): the player and allies heal at
+     * `naturalRegenPerTurn`. The count only advances on turns where healing
+     * is possible — an empty belly, a damaging status (poison/bad
+     * poison/burn) or attacking all pause it. Damaging weather runs its chip
+     * beside this on the same personal clock (`applyPartyWeatherChip`), and
+     * whoever it hurts heals by the rule's `storm`.
      * Local-only in MP by
      * construction: each client heals its own player (stats are
      * client-authoritative) and presence carries the HP to teammates'
@@ -5895,12 +5941,12 @@ export class TurnEngine implements TurnEngineContext {
                 // Heal Block (EoS): "including natural HP recovery".
                 isHealBlocked(member);
             if (paused) continue;
-            // Grassy Terrain (Super) triples natural recovery: a third of
-            // the interval, and three times a Wish's share. 1 elsewhere.
+            // Grassy Terrain (Super) triples natural recovery, a Wish's
+            // share included. 1 elsewhere.
             const terrainScale = floorRegenScale(member, this.getFloorConditions());
 
             // Wish (EoS): natural recovery becomes a share of max HP every
-            // turn while it holds, in place of the 1 HP a cadence below. The
+            // turn while it holds, in place of the rate below. The
             // pauses above still hold it — Wish raises the rate, it does not
             // heal through a poison.
             const wished = wishRegenPerTurn(member);
@@ -5914,27 +5960,23 @@ export class TurnEngine implements TurnEngineContext {
             // Quick Healer IQ halves the regen interval (recovery doubled);
             // Rain Dish scales it again while its weather holds. Both are
             // interval SCALARS on the same number, so a Ludicolo with Quick
-            // Healer in the rain heals four times as often rather than
+            // Healer in the rain heals four times as fast rather than
             // twice — which is what both descriptions promise separately.
             // A bag item's rate (EX-6d) is one more scalar on it.
-            const regenEvery = Math.max(
-                1,
-                Math.ceil(
-                    (iqQuickHealer(member)
-                        ? BALANCE.naturalRegenEveryTurns / 2
-                        : BALANCE.naturalRegenEveryTurns) *
-                        abilityRegenIntervalScalar(member, weather) *
-                        exclusiveRegenIntervalScalar(member.stats) /
-                        terrainScale,
-                ),
-            );
-            const progress = (this.regenCounters.get(member.id) ?? 0) + 1;
-            if (progress >= regenEvery) {
-                this.regenCounters.delete(member.id);
-                member.stats.hp = Math.min(member.stats.maxHp, member.stats.hp + 1);
+            const perTurn = naturalRegenPerTurn(this.naturalRegenRule, {
+                maxHp: member.stats.maxHp,
+                intervalScalar:
+                    (iqQuickHealer(member) ? 0.5 : 1) *
+                    abilityRegenIntervalScalar(member, weather) *
+                    exclusiveRegenIntervalScalar(member.stats),
+                terrainScale,
+                hurtByWeather: !chipImmune(member, weather),
+            });
+            const { hp, left } = takeWholeHp((this.regenCounters.get(member.id) ?? 0) + perTurn);
+            this.regenCounters.set(member.id, left);
+            if (hp > 0) {
+                member.stats.hp = Math.min(member.stats.maxHp, member.stats.hp + hp);
                 healed = true;
-            } else {
-                this.regenCounters.set(member.id, progress);
             }
         }
         if (healed) this.store.syncEntities(this.snapshotEntities());
@@ -6129,13 +6171,13 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Does an ally hold this cast back because it would hit a calm
-     * shopkeeper (`wouldHitCalmShopkeeper`, owner 2026-12-21)? Never a
+     * Does an ally hold this cast back because it would reach only a calm
+     * shopkeeper (`allyHoldsForShopkeeper`, owner 2026-12-21)? Never a
      * confused one: its aim is not its own.
      */
     private sparesShopkeeper(entity: DungeonEntity, action: EntityAction): boolean {
         if (action.type !== 'attack' || !action.moveName || action.confused) return false;
-        return wouldHitCalmShopkeeper(entity, action.moveName, action.direction ?? entity.direction, this);
+        return allyHoldsForShopkeeper(entity, action.moveName, action.direction ?? entity.direction, this);
     }
 
     /**
@@ -6189,16 +6231,15 @@ export class TurnEngine implements TurnEngineContext {
         if (!this.running || entity.stats.hp <= 0) return;
         if (entity === this.playerAdapter || entity.isPlayer || !entity.isAlly) return;
         if (entity.isRemotePeer || entity.isDecoy || entity.id.startsWith('escort-')) return;
-        const doubleStrike = this.isDamagingAttack(action) ? abilityDoubleStrikeName(entity, this.getWeather()) : undefined;
+        const doubleStrike = this.isDamagingAttack(action) ? abilityDoubleStrikeName(entity, this.getWeather(), this.getFloorConditions()) : undefined;
         if (doubleStrike === undefined || this.sparesShopkeeper(entity, action)) return;
         this.addMessage('dungeon.log.ability.strike-again', {
             name: who(entity),
             ability: doubleStrike,
         });
-        const animDone = entity.executeAction(action, this);
-        const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
-        if (hitDelay > 0) {
-            await this.delayMs(hitDelay);
+        const { animation: animDone, hitDelayMs } = this.startSwing(entity, action);
+        if (hitDelayMs > 0) {
+            await this.delayMs(hitDelayMs);
         }
         await this.playCombatStrikes(
             entity,
@@ -6207,6 +6248,35 @@ export class TurnEngine implements TurnEngineContext {
             results => this.reportPeerFriendlyFire(entity, results, action.moveName),
             true,
         );
+    }
+
+    /**
+     * One partner phase: the queued attacks, one after another. Past
+     * `BALANCE.partnerPhasePace.fullSpeedMs` the rest of its hits play
+     * faster (`partner-pace.ts`), a foe's answer to one of them included.
+     */
+    private async runPartnerAttacks(label: string, attacks: readonly (() => Promise<void>)[]): Promise<void> {
+        this.partnerPace.begin();
+        try {
+            for (const runAttack of attacks) {
+                if (!this.running) break;
+                await this.tracked(label, runAttack);
+            }
+        } finally {
+            this.partnerPace.end();
+        }
+    }
+
+    /**
+     * Start one swing of a strike that may be a partner phase's: its
+     * animation, and how long until its hit frame, both at the phase's pace.
+     * The leader's own swing (a Dancer's copy) is driven by the player's
+     * body and keeps its usual speed.
+     */
+    private startSwing(attacker: DungeonEntity, action: EntityAction): { animation: Promise<void>; hitDelayMs: number } {
+        const pace = attacker === this.playerAdapter ? 1 : this.partnerPace.rate();
+        const animation = attacker.executeAction(pace === 1 ? action : { ...action, pace }, this);
+        return { animation, hitDelayMs: (attacker.getAttackHitDelayMs?.() ?? 0) / pace };
     }
 
     /**
@@ -6232,10 +6302,9 @@ export class TurnEngine implements TurnEngineContext {
         }
         const action = this.payEntityMovePp(entity, decided);
         // Start attack animation, resolve combat at hitFrame
-        const animDone = entity.executeAction(action, this);
-        const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
-        if (hitDelay > 0) {
-            await this.delayMs(hitDelay);
+        const { animation: animDone, hitDelayMs } = this.startSwing(entity, action);
+        if (hitDelayMs > 0) {
+            await this.delayMs(hitDelayMs);
         }
 
         await this.playCombatStrikes(entity, action, animDone, results => {
@@ -6282,10 +6351,9 @@ export class TurnEngine implements TurnEngineContext {
      */
     private async performPartnerStruggle(entity: DungeonEntity, action: EntityAction): Promise<void> {
         const swing: EntityAction = { ...action, moveName: undefined };
-        const animDone = entity.executeAction(swing, this);
-        const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
-        if (hitDelay > 0) {
-            await this.delayMs(hitDelay);
+        const { animation: animDone, hitDelayMs } = this.startSwing(entity, swing);
+        if (hitDelayMs > 0) {
+            await this.delayMs(hitDelayMs);
         }
         this.addMessage('dungeon.log.move.struggle', { name: who(entity) });
         const results = this.applyStruggleDamage(entity, action);
@@ -6314,17 +6382,24 @@ export class TurnEngine implements TurnEngineContext {
      * more speed level would have given it (`quickEarned`). Nothing at the
      * top speed level, which has no level above it, and nothing for a
      * co-op leader, whose actions a round are the party's allowance
-     * (doc 10 §3), counted alike on every client. Reads no RNG.
+     * (doc 10 §3), counted alike on every client. Quick Draw earns the same
+     * action on its chance, after a damaging move: the one draw here, taken
+     * only for its holder.
      */
     private noteQuickMove(entity: DungeonEntity, moveName: string | undefined): void {
         if (entity.stats.hp <= 0 || this.quickSpent.has(entity.id)) return;
         if (entity.id === this.playerAdapter.id && this.mpRoundMode?.()) return;
         if ((entity.stats.travelSpeed ?? 1) >= Math.max(...TurnEngine.SPEED_SUB_ROUNDS)) return;
-        const quick = abilityQuickensMove(entity, moveName);
-        if (!quick || !moveName) return;
+        if (!moveName) return;
+        let ability = abilityQuickensMove(entity, moveName)?.name;
+        if (ability === undefined) {
+            const draw = abilityQuickDraw(entity, moveName);
+            if (!draw || !chance(draw.chance)) return;
+            ability = draw.ability;
+        }
         this.quickSpent.add(entity.id);
         this.quickEarned.add(entity.id);
-        this.addMessage('dungeon.log.ability.quick-move', { name: who(entity), ability: quick.name, move: moveName });
+        this.addMessage('dungeon.log.ability.quick-move', { name: who(entity), ability, move: moveName });
     }
 
     private payEntityMovePp(entity: DungeonEntity, action: EntityAction): EntityAction {
@@ -6358,14 +6433,17 @@ export class TurnEngine implements TurnEngineContext {
         for (const resolve of CombatResolver.strikes(attacker, action, this)) {
             let animation = firstAnimation;
             if (!first) {
-                animation = attacker.executeAction(action, this);
-                const hitDelay = attacker.getAttackHitDelayMs?.() ?? 0;
-                if (hitDelay > 0) await this.delayMs(hitDelay);
+                const swing = this.startSwing(attacker, action);
+                animation = swing.animation;
+                if (swing.hitDelayMs > 0) await this.delayMs(swing.hitDelayMs);
             }
+            // One pace for all this strike shows, so its shot, number, sound
+            // and flash still land together (1 outside a partner phase).
+            const pace = this.partnerPace.rate();
             // An area move's targets land one at a time (doc 07 §3.5): what
             // target i did is held and shown `aoeHitStaggerMs(i)` after the
             // first, and the strike's faints wait for the last of them.
-            this.areaHits.beginStrike();
+            this.areaHits.beginStrike(true, pace);
             let results: CombatResult[];
             try {
                 results = this.resolveMirrored(attacker, action, () => {
@@ -6385,6 +6463,7 @@ export class TurnEngine implements TurnEngineContext {
                 results,
                 action.moveName ?? REGULAR_ATTACK_MOVE,
                 action.direction ?? attacker.direction,
+                pace,
             );
             // Bounded, as a puppet's is: a dropped callback costs the flash, not
             // the round. The travel and stagger are waits, not a stall.
@@ -6392,7 +6471,7 @@ export class TurnEngine implements TurnEngineContext {
                 (most, result) => Math.max(most, resultImpactDelayMs(result) + aoeHitStaggerMs(result.hitIndex ?? 0)), 0,
             );
             await this.tracked('damage-flash', () => this.awaitAnimation(
-                this.playDamageFlashes(results, landed), 'damage-flash', leadMs + ANIMATION_BOUND_MS,
+                this.playDamageFlashes(results, landed, 0, pace), 'damage-flash', leadMs + ANIMATION_BOUND_MS,
             ));
             // After its lines and flashes, before anyone it felled leaves the
             // board: a story crew's tell follows the hit it is about.
@@ -6506,9 +6585,8 @@ export class TurnEngine implements TurnEngineContext {
                 holder.direction = direction;
                 this.payEntityMovePp(holder, blast);
             }
-            const animDone = holder.executeAction(blast, this);
-            const hitDelay = holder.getAttackHitDelayMs?.() ?? 0;
-            if (hitDelay > 0) await this.delayMs(hitDelay);
+            const { animation: animDone, hitDelayMs } = this.startSwing(holder, blast);
+            if (hitDelayMs > 0) await this.delayMs(hitDelayMs);
             await this.playCombatStrikes(holder, blast, animDone);
         }
     }
@@ -6542,9 +6620,8 @@ export class TurnEngine implements TurnEngineContext {
             this.dancedThisTurn.add(holder.id);
             holder.direction = direction;
             this.addMessage('dungeon.log.ability.dancer', { name: who(holder), ability, move: moveName });
-            const animDone = holder.executeAction(copy, this);
-            const hitDelay = holder.getAttackHitDelayMs?.() ?? 0;
-            if (hitDelay > 0) await this.delayMs(hitDelay);
+            const { animation: animDone, hitDelayMs } = this.startSwing(holder, copy);
+            if (hitDelayMs > 0) await this.delayMs(hitDelayMs);
             await this.playCombatStrikes(holder, copy, animDone);
         }
     }
@@ -7132,6 +7209,11 @@ export class TurnEngine implements TurnEngineContext {
     private stage: { label: string; since: number } = { label: 'not-started', since: performance.now() };
     private readonly awaiting: { label: string; since: number }[] = [];
     private readonly trace = new RoundTrace();
+    /** How fast the partner phase under way plays its hits; the player's own time is left out. */
+    private readonly partnerPace = new PartnerPhasePace(() => {
+        this.samplePlayerWait();
+        return this.trace.now();
+    });
 
     private atStage(label: string): void {
         this.stage = { label, since: performance.now() };
@@ -7492,6 +7574,10 @@ export class TurnEngine implements TurnEngineContext {
 
     hitStaggerMs(): number {
         return this.areaHits.staggerMs();
+    }
+
+    hitPace(): number {
+        return this.areaHits.hitPace();
     }
 
     isWalkable(pos: GridPosition): boolean {
@@ -7996,6 +8082,17 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Party floors: the leader is done with this floor but the party is not
+     * (the stairs vote is open), so this engine still has shared rounds to
+     * play. Stopping here refused every round until the vote closed, up to
+     * ten seconds of them, and each refusal was a desync: a host who fell
+     * down a Pitfall left the whole floor with nobody to order it.
+     */
+    private waitsOffTheBoard(): boolean {
+        return !this.halted && this.mpRoundMode?.() === true && this.mpFloorDone?.() === true;
+    }
+
+    /**
      * Pitfall trap: the leader (and the party with them) drops to the next
      * floor. A plain mob falls out of this floor entirely; anything with a
      * story job on it — a boss, an outlaw, an escort, an ally — scrambles
@@ -8081,7 +8178,7 @@ export class TurnEngine implements TurnEngineContext {
             }
             if (step.trapType) {
                 const halt = await this.resolveTrap(step.entity, step.trapType, step.pos);
-                if (halt) this.running = false;
+                if (halt && !this.waitsOffTheBoard()) this.running = false;
                 continue;
             }
             await this.checkEntityTrap(step.entity, step.pos);
@@ -8581,7 +8678,7 @@ export class TurnEngine implements TurnEngineContext {
      * this a Taunted leader only learned from the log). In the order a
      * player can do something about: the category states first, then the
      * named-move ones (Blood Moon's and Gigaton Hammer's own repeat lockout
-     * beside Torment), then Heal Block (dungeon moves 2/2: a status move the
+     * beside Torment, and Gorilla Tactics' hold on the first move used), then Heal Block (dungeon moves 2/2: a status move the
      * dex flags as healing), then Throat Chop (doc 83 §3.11: a move the dex
      * flags as sound, damaging or not), then Encore — which never refuses a cast, it
      * rewrites it (`applyEncore`), so it grays every slot but the locked one
@@ -8593,6 +8690,7 @@ export class TurnEngine implements TurnEngineContext {
         if (category !== null) return 'terrified';
         if (tormentBlocksMove(entity, moveName)) return 'torment';
         if (repeatLockoutBlocksMove(entity, moveName)) return 'repeatLockout';
+        if ((firstMoveLock(entity) ?? moveName) !== moveName) return 'firstMoveOnly';
         if (disabledMove(entity) === moveName) return 'disable';
         if (isHealBlocked(entity) && isHealBlockedMove(moveName)) return 'healBlock';
         if (isThroatChopped(entity) && isSoundMove(moveName)) return 'throatChop';
@@ -8622,6 +8720,8 @@ export class TurnEngine implements TurnEngineContext {
                 return 'dungeon.log.move.tormented';
             case 'repeatLockout':
                 return 'dungeon.log.move.repeat-locked';
+            case 'firstMoveOnly':
+                return 'dungeon.log.move.first-move-only';
             case 'disable':
                 return 'dungeon.log.move.disabled';
             case 'healBlock':
@@ -8692,12 +8792,43 @@ export class TurnEngine implements TurnEngineContext {
      * `mustStruggle` is where the engine already decides that.
      */
     private applyEncore(entity: DungeonEntity, action: EntityAction): EntityAction {
-        if (action.type !== 'attack' || action.chargedRelease || !action.moveName) return action;
-        const locked = encoredMove(entity);
-        if (!locked || action.moveName === locked) return action;
-        if (!this.canEntityUseMove(entity.id, locked)) return action;
+        const locked = this.encoreRewrite(entity, action);
+        if (!locked) return action;
         this.addMessage('dungeon.log.move.encored', { name: who(entity), move: locked });
         return { ...action, moveName: locked };
+    }
+
+    /** The move an Encore turns this attack into, or null when it leaves it alone. */
+    private encoreRewrite(entity: DungeonEntity, action: EntityAction): string | null {
+        if (action.type !== 'attack' || action.chargedRelease || !action.moveName) return null;
+        const locked = encoredMove(entity);
+        if (!locked || action.moveName === locked) return null;
+        return this.canEntityUseMove(entity.id, locked) ? locked : null;
+    }
+
+    /**
+     * Does the leader's attack or throw reach the calm shopkeeper and nobody
+     * else (owner 2026-12-29)? Asked of the move it will really use: an
+     * Encore's, or the regular attack when there is nothing left to cast. A
+     * confused swing the floor host aims (`deferredSwing`) has no direction
+     * to ask about yet.
+     */
+    private aimedAtShopkeeper(action: EntityAction): boolean {
+        const leader = this.playerAdapter;
+        if (action.synthetic || action.deferredSwing) return false;
+        if (!this.enemies.some(enemy => enemy.stats.hp > 0 && isCalmShopkeeper(enemy))) return false;
+        if (action.type === 'throwItem' && action.itemKey) {
+            const facing = leader.direction;
+            if (action.direction) leader.direction = action.direction;
+            const stops = this.itemHandler.throwStopsAtShopkeeper(action.itemKey, leader, this);
+            leader.direction = facing;
+            return stops;
+        }
+        if (action.type !== 'attack') return false;
+        const move = action.moveName && !this.mustStruggle(leader, action)
+            ? (this.encoreRewrite(leader, action) ?? action.moveName)
+            : REGULAR_ATTACK_MOVE;
+        return aimedOnlyAtCalmShopkeeper(leader, move, action.direction ?? leader.direction, this);
     }
 
     /**
@@ -12501,21 +12632,24 @@ export class TurnEngine implements TurnEngineContext {
         results: CombatResult[],
         moveName?: string,
         attackerDir?: Direction8,
+        pace = 1,
     ): void {
-        emitStrikeSfx(strikeSfxFromResults(results), moveName);
-        emitMoveVfx(vfxHitsFromResults(results), attackerDir);
+        emitStrikeSfx(strikeSfxAtPace(strikeSfxFromResults(results), pace), moveName);
+        emitMoveVfx(vfxHitsFromResults(results), attackerDir, pace);
     }
 
     /**
      * `areaHitsLanded` is set for a strike whose hits are held
      * (`AreaHitPlayback.endStrike`): each later target's flash then waits
      * its stagger too, after `leadMs` (`AreaHitPlayback.beginHit`'s), and the
-     * strike waits for the last hit.
+     * strike waits for the last hit. `pace` is the strike's
+     * (`partner-pace.ts`); `leadMs` is another screen's swing and never is.
      */
     private async playDamageFlashes(
         results: CombatResult[],
         areaHitsLanded?: Promise<void>,
         leadMs = 0,
+        pace = 1,
     ): Promise<void> {
         const flashPromises: Promise<void>[] = areaHitsLanded ? [areaHitsLanded] : [];
         for (const result of results) {
@@ -12528,16 +12662,16 @@ export class TurnEngine implements TurnEngineContext {
             // lands with the particle (shared impactDelayMs — the same
             // clock delays damage numbers and the hit sfx).
             const delayMs =
-                resultImpactDelayMs(result) +
-                (areaHitsLanded ? leadMs + aoeHitStaggerMs(result.hitIndex ?? 0) : 0);
+                resultImpactDelayMs(result) / pace +
+                (areaHitsLanded ? leadMs + aoeHitStaggerMs(result.hitIndex ?? 0, 1 / pace) : 0);
 
             const entity = target;
             flashPromises.push(
                 delayMs > 0
                     ? new Promise<void>(resolve => setTimeout(resolve, delayMs)).then(() =>
-                          entity.playDamageFlash!(),
+                          entity.playDamageFlash!(pace),
                       )
-                    : entity.playDamageFlash!(),
+                    : entity.playDamageFlash!(pace),
             );
         }
         if (flashPromises.length > 0) {
@@ -12742,7 +12876,9 @@ export class TurnEngine implements TurnEngineContext {
             // Bounded: the fade runs on the scene's clock, and one that never
             // ended held the round for good (Sentry PMD-ONLINE-HK, -HH). The
             // body is off the board below either way.
-            await this.tracked(`faint:${defeated.id}`, () => this.awaitAnimation(defeated.playFaint?.(), 'faint'));
+            await this.tracked(`faint:${defeated.id}`, () => this.awaitAnimation(
+                defeated.playFaint?.(this.partnerPace.rate()), 'faint',
+            ));
         }
         // What it held comes back down where it fell (`dropCarriedItem`).
         this.removeEntity(defeated);

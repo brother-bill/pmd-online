@@ -14,6 +14,7 @@ import { NORTH_BGM } from '../../../../shared/config/music-registry';
 import { LOADING_PLACE_KEYS, loadingTitleFor } from '../../../../shared/config/loading-titles';
 import { presenceForScene, sceneEscOpensMenu, sceneHasHubMenu, sceneHasTownClock } from '../../../../shared/config/scene-registry';
 import { getTownFeature } from '../../../../shared/config/town/town-features';
+import { TRADE_POST_AUTO_FOCUS } from '../../ui/dialog/trade-post-dialog/trade-post-dialog.component';
 import { POST_OFFICE_PLACE_KEY, TOWN_PLACE_LABEL_KEYS } from '../../../multiplayer/lib/location-label';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -295,14 +296,15 @@ describe('walking up to a window (doc 87 §2.1, §2.3)', () => {
         expect(scene.storyState.markBeat).toHaveBeenCalledWith(POST_INTRO_BEAT);
         expect(scene.sayStory).not.toHaveBeenCalled();
         expect(scene.dialogService.open).toHaveBeenCalledOnce();
-        expect(scene.dialogService.open.mock.calls[0][1]).toEqual({ data: { tab: 'vault' } });
+        expect(scene.dialogService.open.mock.calls[0][1]).toMatchObject({ data: { tab: 'vault' } });
     });
 
     it('records nothing when the introduction was not told to its end, and still opens the counter', async () => {
         const { scene, press } = standIn({ introduced: false, intro: false });
         await press('postmaster');
         expect(scene.storyState.markBeat).not.toHaveBeenCalled();
-        expect(scene.dialogService.open.mock.calls[0][1]).toEqual({ data: { tab: 'market' } });
+        // Focus opens on the counter's tab, not on How the Post works.
+        expect(scene.dialogService.open.mock.calls[0][1]).toEqual({ data: { tab: 'market' }, autoFocus: TRADE_POST_AUTO_FOCUS });
     });
 
     it('after the introduction, says each bird\'s next turn this visit, then opens his own counter', async () => {
@@ -321,7 +323,7 @@ describe('walking up to a window (doc 87 §2.1, §2.3)', () => {
         // The sorter keeps his own count, and opens on the Vault.
         await press('sorter');
         expect(said.at(-1)!.map(line => line.text)).toEqual(POST_OFFICE_TURNS.sorter[0].map(line => line.key));
-        expect(scene.dialogService.open.mock.calls.at(-1)![1]).toEqual({ data: { tab: 'vault' } });
+        expect(scene.dialogService.open.mock.calls.at(-1)![1]).toMatchObject({ data: { tab: 'vault' } });
 
         // A new visit starts each count again.
         scene.debugVisit++;

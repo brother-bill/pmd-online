@@ -55,8 +55,9 @@ describe('WikiSpawnFinderComponent', () => {
         expect(root.querySelectorAll('article')).toHaveLength(1);
         expect(text(card.querySelector('.card-title'))).toContain('Linoone-Galar');
         expect(text(card.querySelector('.card-title'))).toContain('Galarian Linoone');
-        expect(text(card)).toContain('Not found in dungeons.');
-        // Any Spring evolves a Galarian Zigzagoon into one, so Minecraft is not the only way in.
+        // In the wild since doc 109; it still arrives from Minecraft too.
+        expect(text(card)).toContain('Final Maze');
+        expect(text(card)).not.toContain('Not found in dungeons.');
         expect(text(card)).toContain('Also travels here from the Minecraft server');
         expect(text(card)).not.toContain('only from the Minecraft server');
         expect(text(card)).toContain('Zigzagoon-Galar → Linoone-Galar at level 20');

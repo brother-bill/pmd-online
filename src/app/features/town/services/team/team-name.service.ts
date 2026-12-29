@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { HomeService } from '../../../home/services/home.service';
@@ -40,15 +41,31 @@ export class TeamNameService {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly home = inject(HomeService);
+    private readonly aliases = inject(PlayerAliasService);
+    /** The unfit name the player has been asked about since the game started. */
+    private askedAbout: string | null = null;
 
     /** The team's name as saved. */
     async current(): Promise<string> {
         return (await this.save.getProfile()).teamName;
     }
 
-    /** Does this save still owe the one-time naming prompt? (`needsTeamNamePrompt`) */
-    async needsPrompt(): Promise<boolean> {
-        return needsTeamNamePrompt(await this.save.getProfile());
+    /**
+     * What the square should ask about the name, if anything: `first` while
+     * the save still owes the one-time naming prompt (`needsTeamNamePrompt`),
+     * `unfit` when other players are not shown the name the team has now and
+     * the player has not put the question off since the game started.
+     */
+    async promptDue(): Promise<'first' | 'unfit' | null> {
+        const profile = await this.save.getProfile();
+        if (needsTeamNamePrompt(profile)) return 'first';
+        const unfit = this.aliases.unfitName('team') === profile.teamName;
+        return unfit && this.askedAbout !== profile.teamName ? 'unfit' : null;
+    }
+
+    /** The player keeps an unfit name for now: asked again the next time the game starts. */
+    askLater(name: string): void {
+        this.askedAbout = name;
     }
 
     /**

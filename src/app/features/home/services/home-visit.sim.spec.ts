@@ -8,6 +8,7 @@ import { HomeResidentsService } from './home-residents.service';
 import { HomeVisitStore } from './home-visit.store';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { PlayerAliasService } from '../../../core/services/alias/player-alias.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
 import { StoryStateService } from '../../story/services/story-state.service';
@@ -577,6 +578,7 @@ function makeCampsitePeer(id: string, bus: Bus) {
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: PmdAuthService, useValue: { accountVersion: 0, isSignedIn: () => false, renewSession: async () => false } },
+            { provide: PlayerAliasService, useValue: { teamNameForOthers: (name: string) => name } },
             { provide: SaveService, useValue: save },
             { provide: HomeResidentsService, useValue: { residents: async () => [{ id: 'r-pichu', species: 'Pichu', shiny: true }] } },
             // Each resident's saved look and nudges, by roster id (parent #7316).

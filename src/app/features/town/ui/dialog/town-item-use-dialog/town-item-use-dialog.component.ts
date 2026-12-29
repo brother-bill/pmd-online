@@ -324,12 +324,22 @@ export class TownItemUseDialogComponent {
                 return describeGummiFeed(outcome, item, t);
             case 'boosted':
                 // The dungeon log's own line, with the total for a handful.
-                return this.t('dungeon.log.item.vitamin', {
-                    name: outcome.name,
-                    item,
-                    stat: this.t(statLabel(outcome.stat).key),
-                    amount: outcome.amount,
-                });
+                return [
+                    this.t('dungeon.log.item.vitamin', {
+                        name: outcome.name,
+                        item,
+                        stat: this.t(statLabel(outcome.stat).key),
+                        amount: outcome.amount,
+                    }),
+                    ...(outcome.eaten < outcome.asked
+                        ? [
+                              this.t('story.restaurant.juice_bar.done.statStopped', {
+                                  count: outcome.eaten,
+                                  stat: this.t(statLabel(outcome.stat).key),
+                              }),
+                          ]
+                        : []),
+                ].join(' ');
             case 'given':
                 return outcome.swapped
                     ? this.t('story.town_use.done.swapped', { name: outcome.name, item, old: this.nameOf(outcome.swapped) })
@@ -349,6 +359,12 @@ export class TownItemUseDialogComponent {
                 return this.t('story.town_use.refused.kept', { item });
             case 'stale':
                 return this.t('story.town_use.refused.stale', { item });
+            case 'stat-max':
+                return this.t('story.restaurant.juice_bar.refused.statMax', {
+                    name: outcome.name ?? '',
+                    item,
+                    stat: this.def?.effect.kind === 'permanent-stat' ? this.t(statLabel(this.def.effect.stat).key) : '',
+                });
             case 'no-member':
                 return this.t('story.town_use.refused.no-member');
             case 'missing':

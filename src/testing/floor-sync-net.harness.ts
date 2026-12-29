@@ -75,9 +75,12 @@ export class FakeSession {
     onFloorIntent?: (
         envelope: { from: string; intent: unknown; sentAt: number; seq?: number; floor?: number },
         from: string,
+        place?: number,
     ) => void;
-    onFloorEvent?: (event: FloorEvent, from: string) => void;
-    onSnapshot?: (state: FloorSimState, from: string) => void;
+    onFloorEvent?: (event: FloorEvent, from: string, place?: number) => void;
+    onSnapshot?: (state: FloorSimState, from: string, place?: number) => void;
+    /** `PartySessionService.floorPlace`; the linked session sends it beside what the real one does. */
+    floorPlace = 0;
     onSnapshotRequest?: (from: string) => void;
     onSparArenaState: Mock = vi.fn();
 }
@@ -155,7 +158,8 @@ export class LinkedSession extends FakeSession {
     override broadcastFloorEvents = (events: FloorEvent[]) => void this.broadcast(events);
     override sendFloorIntent = (envelope: IntentEnvelope) => {
         this.intentsSent.push(envelope);
-        this.net.post(null, this.selfId, peer => peer.onFloorIntent?.(structuredClone(envelope), this.selfId));
+        const place = this.floorPlace;
+        this.net.post(null, this.selfId, peer => peer.onFloorIntent?.(structuredClone(envelope), this.selfId, place));
         return true;
     };
     override requestSnapshot = () => void this.askForSnapshot();
@@ -165,8 +169,9 @@ export class LinkedSession extends FakeSession {
 
     private broadcast(events: FloorEvent[]): void {
         this.sent.push(...events);
+        const place = this.floorPlace;
         for (const event of events) {
-            this.net.post(null, this.selfId, peer => peer.onFloorEvent?.(structuredClone(event), this.selfId));
+            this.net.post(null, this.selfId, peer => peer.onFloorEvent?.(structuredClone(event), this.selfId, place));
         }
     }
 
@@ -177,7 +182,8 @@ export class LinkedSession extends FakeSession {
 
     private snapshotTo(state: FloorSimState, to: string): void {
         this.snapshotsSent.push({ state, to });
-        this.net.post(to, this.selfId, peer => peer.onSnapshot?.(structuredClone(state), this.selfId));
+        const place = this.floorPlace;
+        this.net.post(to, this.selfId, peer => peer.onSnapshot?.(structuredClone(state), this.selfId, place));
     }
 
     private historyRequestTo(request: FloorHistoryRequest, to: string): void {

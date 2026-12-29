@@ -124,6 +124,8 @@ function shinyClient(
             getProfile: async () => ({ rankPoints: 0 }),
             getLeader: async () => ({ heldItem: '' }),
             canAddToRoster: async () => opts.full !== true,
+            // No open place: the second question is `team-place-ask.spec.ts`'s
+            hasPlaceFor: async () => false,
             addToRoster: async (species: string, _level: number, o: Record<string, unknown>) => {
                 added.push({ species, opts: o });
                 return {};

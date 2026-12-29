@@ -446,6 +446,7 @@ export function seededEntryInfo(ctx: Pick<GateInfoContext, 't' | 'seeded'>, mode
           ]
         : [
               t('dungeon_select.info.seeded_rule.copies', { level: BALANCE.seededRunEntryLevel }),
+              t('dungeon_select.info.seeded_rule.boosts'),
               t('dungeon_select.info.seeded_rule.kit'),
               t('dungeon_select.info.seeded_rule.rerolled'),
               t('dungeon_select.info.seeded_rule.one_attempt'),

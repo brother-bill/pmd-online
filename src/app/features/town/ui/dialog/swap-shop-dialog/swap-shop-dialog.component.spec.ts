@@ -1,7 +1,7 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -13,6 +13,7 @@ import { SwapShopService } from '../../../services/swap-shop/swap-shop.service';
 import type { SwapResult } from '../../../services/swap-shop/swap-shop.service';
 import { SwapShopDialogComponent } from './swap-shop-dialog.component';
 import { enNode } from '../../../../../../testing/en-pack';
+import { HELD_CONFIRMS } from '../../../../../../testing/held-confirm';
 
 /**
  * Croagunk's counter (doc 88 §5, EX-2b): what each tab lists, what the
@@ -85,7 +86,12 @@ describe('SwapShopDialogComponent', () => {
                 { provide: TranslationService, useValue: { instant } },
                 {
                     provide: LibGamepadService,
-                    useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad },
+                    useValue: {
+                        registerAction: vi.fn(),
+                        unregisterAction: vi.fn(),
+                        armConfirmGrace: vi.fn(),
+                        buttonEvents: () => pad,
+                    },
                 },
             ],
         });
@@ -162,6 +168,43 @@ describe('SwapShopDialogComponent', () => {
             expect(swap).toHaveBeenCalledWith('steel_charm', { picks: [], interactive: true });
             expect(live()).toBe('Swapped for Steel Charm.');
         });
+    });
+
+    /** An item spent here is an exclusive one, and Swap asks nothing first. */
+    describe('a held press', () => {
+        beforeEach(() => {
+            // The real pad service: its repeat of a held button is the subject.
+            TestBed.overrideProvider(LibGamepadService, { useFactory: () => new LibGamepadService(), deps: [] });
+            TestBed.overrideProvider(LibSoundFxService, { useValue: { play: () => undefined } });
+            vi.useFakeTimers();
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        for (const press of HELD_CONFIRMS) {
+            it(`${press.name} on a row stops at Swap, and each swap takes a press of its own`, async () => {
+                // Enough for two Steel Charms; the row stays after the first.
+                bag = [{ itemId: 'scizor_wing', qty: 2 }, { itemId: 'scizor_card', qty: 2 }];
+                await open();
+                rows()[0].focus();
+
+                await press.hold();
+                expect(document.activeElement).toBe(swapButton());
+                expect(swap).not.toHaveBeenCalled();
+                await press.letGo();
+
+                await press.hold();
+                expect(swap).toHaveBeenCalledTimes(1);
+                expect(live()).toBe('Swapped for Steel Charm.');
+                await press.letGo();
+
+                await press.hold();
+                expect(swap).toHaveBeenCalledTimes(2);
+                await press.letGo();
+            });
+        }
     });
 
     describe('Any five', () => {

@@ -31,8 +31,9 @@
  * through `weatherHolds`. Four are read off the same record by readers of
  * their own, since no ability does exactly what they do:
  * `exclusivePiercesScreens` (Reflect and Light Screen only, where
- * Infiltrator also passes Safeguard and Mist), `exclusiveDamageScalar`
- * (`damageTakenScale`, `damageDealtScale`) and `exclusiveCounter`
+ * Infiltrator also passes Safeguard and Mist), `exclusiveDamageTakenScalar`
+ * (`damageTakenScale`), `exclusiveDamageDealtScalar` (`damageDealtScale`)
+ * and `exclusiveCounter`
  * (`physicalCounter`, a permanent Counter of the item's share).
  *
  * EX-3a (doc 88 §8) added the type families' Gems and Globes, and the
@@ -106,7 +107,8 @@ import type { StatusType } from '../../../../shared/types/status';
  * the ability mechanics (EX-1c's five, EX-1d's two weather kinds, EX-6a's
  * two, EX-3a's two guards), `ppSaver` (EX-1d), which `iqPpSaver` reads
  * through `exclusivePpSaver`, EX-6a's four that have readers of their own
- * (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`),
+ * (`exclusivePiercesScreens`, `exclusiveDamageDealtScalar`,
+ * `exclusiveDamageTakenScalar`, `exclusiveCounter`),
  * EX-3a's `weatherSpeed` (`exclusiveWeatherSpeeds`), EX-6b's
  * `counterStatus` (`exclusiveCounterStatuses`), EX-6c's eleven
  * (`exclusiveItemOfKind`, `exclusiveXpOnDamage`, `exclusiveTypeMatchups`),
@@ -374,28 +376,39 @@ export function exclusivePiercesScreens(
 }
 
 /**
- * What the bag does to one hit's damage (EX-6a): the attacker's
- * `damageDealtScale` (Palkia's Air Blade, ×1.5) times the target's
- * `damageTakenScale` of the move's category (the Regis' Sashes and Dialga's
- * Time Shield halve physical damage, Suicune's Aqua Mantle and three species
- * items special damage). 1 when neither body has one, so a hit without
- * these items lands what it landed. Different items multiply (doc 88 §3,
- * rule 2: different items add up); no Pokémon has two of these today. The
- * regular attack is Physical, as the screens read it. `landOn` applies it
- * with the screens, after the tuning layer (`landedDamage`'s `bagScalar`),
- * so a fixed-damage or one-hit-KO move is left alone. Reads no RNG.
+ * What the attacker's bag does to its hit (EX-6a, `damageDealtScale`:
+ * Palkia's Air Blade, ×1.5). 1 without such an item, and for a hit on
+ * itself (confusion). `landOn` applies it after the tuning layer
+ * (`landedDamage`'s `bagDealtScalar`), so a fixed-damage or one-hit-KO move
+ * is left alone. Reads no RNG.
  */
-export function exclusiveDamageScalar(
+export function exclusiveDamageDealtScalar(
     attacker: { stats?: { exclusiveGrant?: { mechanics?: readonly string[] } } } | undefined,
+    target: object,
+): number {
+    if (!attacker || attacker === target) return 1;
+    let scalar = 1;
+    for (const { effect } of exclusiveEffectsOf(attacker.stats)) {
+        if (effect.kind === 'damageDealtScale') scalar *= effect.scalar;
+    }
+    return scalar;
+}
+
+/**
+ * What the target's bag lets through of a hit of this category (EX-6a,
+ * `damageTakenScale`: the Regis' Sashes and Dialga's Time Shield halve
+ * physical damage, Suicune's Aqua Mantle and three species items special
+ * damage). 1 without such an item. Different items multiply (doc 88 §3,
+ * rule 2: different items add up); no Pokémon has two of these today. The
+ * regular attack is Physical, as the screens read it. `landedDamage` takes
+ * it as `bagTakenScalar` and holds it and a screen to half together. Reads
+ * no RNG.
+ */
+export function exclusiveDamageTakenScalar(
     target: { stats?: { exclusiveGrant?: { mechanics?: readonly string[] } } },
     category: string | undefined,
 ): number {
     let scalar = 1;
-    if (attacker && attacker !== target) {
-        for (const { effect } of exclusiveEffectsOf(attacker.stats)) {
-            if (effect.kind === 'damageDealtScale') scalar *= effect.scalar;
-        }
-    }
     for (const { effect } of exclusiveEffectsOf(target.stats)) {
         if (effect.kind !== 'damageTakenScale') continue;
         if ((effect.category === 'physical' && category === 'Physical') || (effect.category === 'special' && category === 'Special')) {

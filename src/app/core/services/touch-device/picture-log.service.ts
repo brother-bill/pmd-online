@@ -1,14 +1,20 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { MediaMatcher } from '@angular/cdk/layout';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { trackMediaQuery } from '../../../shared/components/hover-detail/pmd-pointer-media.service';
+import { UI_PHONE_LAYOUT_QUERY } from '../../../shared/config/ui-scale.config';
+import { Scenes } from '../../../shared/enums/scenes';
+import { SceneService } from '../scene/scene.service';
 import { UiSettingsService } from '../ui-settings/ui-settings.service';
+import { TouchDeviceService } from './touch-device.service';
 import { UprightLayoutService } from './upright-layout.service';
 
 /** The open log's panel, which the button in the touch row names as what it controls. */
 export const PICTURE_LOG_ID = 'pmd-picture-log';
 
 /**
- * The dungeon's log on a phone held upright (owner 2026-12-27): two lines on
- * the picture's foot, and open, a panel over the picture and the row of
- * buttons. One button in that row opens and closes it.
+ * The dungeon's log on a phone (owner 2026-12-27): two lines on the picture,
+ * and open, a panel over it. One button of the touch deck opens and closes it.
+ * Upright the lines are at the picture's foot; on its side, under HP and Belly.
  *
  * The seam between the three that share it: the chat draws the log and says
  * whether it can open now (`live`) and what waits unread, the touch deck draws
@@ -18,11 +24,28 @@ export const PICTURE_LOG_ID = 'pmd-picture-log';
 export class PictureLogService {
     private readonly upright = inject(UprightLayoutService);
     private readonly settings = inject(UiSettingsService);
+    private readonly touch = inject(TouchDeviceService);
+    private readonly scenes = inject(SceneService);
+    private readonly phone = trackMediaQuery(inject(MediaMatcher), inject(DestroyRef), UI_PHONE_LAYOUT_QUERY);
 
-    /** The log rests on the picture: a floor, on a phone held upright. */
-    readonly placed = computed(() => this.upright.plan()?.place === 'floor');
-    /** The row has the log's button: always there, unless the log is hidden in Settings. */
-    readonly offered = computed(() => this.placed() && this.settings.chatUi() === 'show');
+    /** A floor, on a phone on its side. */
+    readonly onSide = computed(
+        () =>
+            this.touch.isTouchDevice() &&
+            !this.touch.isPortraitTouch() &&
+            this.phone() &&
+            this.scenes.currentScene()?.scene?.key === Scenes.Dungeon,
+    );
+
+    /** The log rests on the picture: a floor, on a phone. */
+    readonly placed = computed(() => this.onSide() || this.upright.plan()?.place === 'floor');
+    /**
+     * Hidden in Settings: nothing rests on the picture, and the button still
+     * opens the panel until it is put away again (owner 2026-12-29).
+     */
+    readonly onCall = computed(() => this.placed() && this.settings.chatUi() === 'hide');
+    /** The deck has the log's button: on every floor of a phone, whatever Settings says. */
+    readonly offered = this.placed;
 
     /** The panel is up. It stays up while the player walks. */
     readonly open = signal(false);

@@ -4,7 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
 import { computed, enableProdMode, isDevMode, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../../../environments/environment';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
@@ -44,6 +44,7 @@ import { RestaurantSessionService } from '../../../restaurant/services/restauran
 import type { KitchenSetup, KitchenState } from '../../../restaurant/lib/kitchen/kitchen-machine';
 import { initKitchen } from '../../../restaurant/lib/kitchen/kitchen-machine';
 import { emptyRestaurantRecord, unlockEverything } from '../../../restaurant/lib/economy/restaurant-records';
+import { buildItemManifest } from '../../lib/item-manifest/item-manifest';
 
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
@@ -522,6 +523,9 @@ describe('the Dev tools hub: keys inside it', () => {
         expect(el.querySelector('app-debug-asset-map input.mood')).toBeNull();
     });
 
+    // The first build walks every dungeon's finds (about 3 s) and the lists it reads keep them, so no test pays for it.
+    beforeAll(() => void buildItemManifest());
+
     it('the asset map\'s Catalog tab lists the item manifest, and nothing in it lacks a source (doc 43 M1)', async () => {
         const { go, fixture, el, button } = await openMenu(true);
         await go('previews', 'assets');
@@ -533,12 +537,15 @@ describe('the Dev tools hub: keys inside it', () => {
         fixture.detectChanges();
         expect(tab!.getAttribute('aria-pressed')).toBe('true');
         const rows = () => el.querySelectorAll('[data-testid="asset-map-catalog"] tbody tr');
-        expect(rows().length).toBeGreaterThan(1000);
+        const total = () => el.querySelector('app-debug-asset-map .catalog-count')!.textContent!.trim();
+        expect(Number(/^(\d+) of \1, first 200 shown$/.exec(total())?.[1])).toBeGreaterThan(1000);
+        expect(rows().length).toBe(200);
         const source = el.querySelectorAll<HTMLSelectElement>('app-debug-asset-map .catalog-controls select')[1];
         source.value = 'none';
         source.dispatchEvent(new Event('change'));
         fixture.detectChanges();
         expect(rows().length).toBe(0);
+        expect(total()).toMatch(/^0 of \d+$/);
     });
 
     it('carries the Model viewer entry under Previews, a game button with its hint', async () => {

@@ -92,12 +92,9 @@ describe('PhoneLayoutService', () => {
         expect(phone.faceInMenu()).toBe(true);
     });
 
-    it('leaves a touch phone on its side its own layout, with the moves in sight only behind the developer switch', () => {
+    it('leaves a touch phone on its side its own layout', () => {
         const sideways = { width: 844, box: [1948, 900] as [number, number], queries: { [UI_PHONE_LAYOUT_QUERY]: true }, touch: true };
         expect(drawnAt(sideways).barShape()).toBeNull();
-        expect(drawnAt(sideways).sidewaysMoves()).toBe(false);
-        expect(drawnAt({ ...sideways, on: 'hudBarSide' }).sidewaysMoves()).toBe(true);
-        expect(drawnAt({ width: 1920, on: 'hudBarSide' }).sidewaysMoves()).toBe(false);
     });
 
     it('folds the HUD on a phone, on a floor, while a scene is scripted — and only then', () => {

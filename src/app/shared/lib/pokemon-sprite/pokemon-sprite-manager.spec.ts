@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
+import { fakePhaserScene, makeAnimDataXml, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
 import { hasLiveAnimationFrames } from './animation-lifetime';
 import type { Scene } from 'phaser';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
@@ -331,6 +331,65 @@ describe('PokemonSpriteManager borrowed animations (a look)', () => {
         expect(queuedAnimAtlases(atlas, '0000')).toEqual([]);
         expect(manager.hasAnimationInManifest('Attack')).toBe(false);
         expect(manager.getBorrowedAnimationNames()).toEqual([]);
+    });
+});
+
+/**
+ * The Substitute doll plays what a sprite lacks (owner 2026-12-29, doc 109
+ * §3.1): Sirfetch'd has Idle and Walk and no Attack, Hurt or Sleep.
+ */
+describe('PokemonSpriteManager animations the Substitute doll plays', () => {
+    const sirfetchd = () => makeSpriteManifest(['Walk', 'Idle', 'Swing'], { id: '0865', variants: ['0000', '0000/0001'] });
+    const doll = () => makeSpriteManifest(['Walk', 'Idle', 'Attack', 'Hurt', 'Sleep', 'Eat'], { id: '0000', variants: ['0000', '0001'] });
+
+    function stage(withDoll = true) {
+        const fake = fakePhaserScene(sirfetchd());
+        if (withDoll) fake.seedJson('pokemon_0000_manifest', doll());
+        else fake.seedJson('pokemon_0000_manifest', { ...doll(), variants: {} });
+        // The fake serves one AnimData.xml for all; the doll's names its own animations.
+        vi.spyOn(fake.scene.cache.xml, 'get').mockImplementation(key =>
+            makeAnimDataXml(String(key).endsWith('_substitute') ? ['Walk', 'Idle', 'Attack', 'Hurt', 'Sleep', 'Eat'] : ['Walk', 'Idle', 'Swing']));
+        return { fake, atlas: vi.spyOn(fake.scene.load, 'atlas') };
+    }
+
+    it('plays Attack, Hurt and Sleep off the doll, and its own for the rest', async () => {
+        const { fake, atlas } = stage();
+        const manager = new PokemonSpriteManager(fake.scene, '0865');
+        await manager.initialize({ shiny: true });
+
+        expect(manager.getCurrentVariantId()).toBe('0000/0001');
+        expect(manager.getBorrowedAnimationNames().sort()).toEqual(['Attack', 'Hurt', 'Sleep']);
+        const attack = atlas.mock.calls.find(call => String(call[0]).startsWith('Attack_Anim'));
+        expect(attack?.[1]).toBe('sprites/0000/0001/Attack-Anim.png');
+        expect(manager.getAnimTextureKey('Walk')).toBe('Walk_Anim_0865_0000/0001');
+        for (const name of ['Attack', 'Hurt', 'Sleep']) expect(fake.scene.anims.exists(manager.getAnimationKey(name, 'down')), name).toBe(true);
+        // Only what it lacks: the doll's Eat would have it change bodies over a meal.
+        expect(manager.hasAnimationInManifest('Eat')).toBe(false);
+        // The doll's coat is no coat of this species.
+        expect(manager.getAvailableVariants().map(v => v.id)).toEqual(['0000', '0000/0001']);
+    });
+
+    it('leaves the cached manifest alone, which every manager of the species reads', async () => {
+        const { fake } = stage();
+        await new PokemonSpriteManager(fake.scene, '0865').initialize();
+        expect(Object.keys((fake.scene.cache.json.get('pokemon_0865_manifest') as PokemonManifest).variants)).toEqual(['0000', '0000/0001']);
+    });
+
+    it('stands as it did when the doll does not arrive', async () => {
+        const { fake } = stage(false);
+        const manager = new PokemonSpriteManager(fake.scene, '0865');
+        await manager.initialize();
+        expect(manager.isReady()).toBe(true);
+        expect(manager.hasAnimationInManifest('Attack')).toBe(false);
+    });
+
+    it('asks nothing of the doll for any other sprite', async () => {
+        const { scene, atlas, json } = makeFakeScene(makeManifest(['Walk', 'Idle']));
+        const manager = new PokemonSpriteManager(scene, '0352');
+        await manager.initialize();
+        expect(json.mock.calls.flat().join()).not.toContain('0000/manifest');
+        expect(atlas.mock.calls.flat().join()).not.toContain('sprites/0000/');
+        expect(manager.hasAnimationInManifest('Attack')).toBe(false);
     });
 });
 

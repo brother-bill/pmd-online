@@ -95,7 +95,8 @@ import { StoryDirectorService } from '../../../../story/services/story-director.
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { PartyGoodsService } from '../../../../../core/services/party-goods/party-goods.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
-import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
+import { withoutEarlierFloors, type PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
+import { SeededReleaseStore } from '../../../../dungeon/services/seeded-release.store';
 import { SPECIALS_OPEN_AFTER } from '../../../../dungeon/ui/dialog/dungeon-select-dialog/gate-rows';
 import { SEEDED_BUILD_GENERATOR, seededStatusLine } from '../../../../dungeon/lib/seeded-entry';
 import { ProgressionService } from '../../../../story/services/progression.service';
@@ -1752,6 +1753,8 @@ export class BulletinBoardDialogComponent {
     private readonly seededRecord = signal<PmdSeededRecord>({});
     /** The floor generator this build plays the seeded runs on (#7345). */
     private readonly seededGenerator = inject(SEEDED_BUILD_GENERATOR);
+    /** The released runs as the gate last read them: whether today's started again on new floors (doc 87 §12). */
+    private readonly seededReleases = inject(SeededReleaseStore);
     /**
      * The Daily Descent's notice: today's seed is posted, and where today's
      * attempt stands, or why this build cannot play today's run (#7345).
@@ -1762,10 +1765,12 @@ export class BulletinBoardDialogComponent {
         // The Daily Descent is the square's notice only (doc 68 §5).
         if (this.regionId !== undefined) return null;
         if (!this.progress.isCleared(SPECIALS_OPEN_AFTER)) return null;
+        const released = this.seededReleases.today();
         const status = seededStatusLine(
             {
                 t: (key, params) => this.t(key, params),
-                record: this.seededRecord(),
+                record: withoutEarlierFloors(this.seededRecord(), released, this.seededGenerator),
+                released,
                 dayKey: this.serverClock.gameDay(),
                 weekKey: this.serverClock.gameWeek(),
                 generatorVersion: this.seededGenerator,

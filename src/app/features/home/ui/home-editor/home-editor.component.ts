@@ -22,6 +22,7 @@ import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../services/home-3d-c
 import { View3dHandoverService } from '../../services/view-3d-handover.service';
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
+import { HomeSongService } from '../../services/home-song.service';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { HomeEditorControlsHintService } from '../../services/home-editor-controls-hint.service';
 import type { CatalogueRow } from '../../services/home-editor.store';
@@ -224,6 +225,13 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
         @if (store.insideHouse() && !store.open() && !docked() && !hudPanel.holdsHud()) {
         <ng-template appHudDockItem [dockOrder]="21">
             <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="releasePointerFocus($event); openResidents()">{{ inputDevice.boundPrompt(t('story.home.residents.title'), actions.HOME_RESIDENTS) }}</button>
+        </ng-template>
+        }
+        <!-- The song at home, camp and house (owner 2026-12-29), wherever the
+             ground is the player's own; the scene opens the choice. -->
+        @if (store.door() && !store.open() && !docked() && !hudPanel.holdsHud()) {
+        <ng-template appHudDockItem [dockOrder]="22">
+            <button type="button" libGameBtn variant="secondary" class="dock-button" data-testid="home-song" (click)="releasePointerFocus($event); songs.openMenu()">{{ inputDevice.boundPrompt(songs.buttonLabel(), actions.HOME_SONG) }}</button>
         </ng-template>
         }
         @if (store.reconciliationNotice()) {
@@ -1064,6 +1072,8 @@ export class HomeEditorComponent {
 
     /** Whether a walking 3D view's phone row holds Decorate and Residents (`holdsHud`). */
     protected readonly hudPanel = inject(View3dHudPanelService);
+    /** The song at home: its button's words, and the way to the choice. */
+    protected readonly songs = inject(HomeSongService);
     /** The dock's Decorate: the 2D copy draws it whenever the entry is not hidden (`store.entry()`). */
     protected readonly decorateShown = computed(() => !this.docked() && this.store.entry().kind !== 'hidden');
     /** Why Decorate does not open here, or null where it does. */

@@ -1,8 +1,6 @@
 import {
-    SEEDED_GENERATOR_PINS,
     SEEDED_RUN_MAX_FLOORS,
     seededSegmentAt,
-    type SeededGeneratorPin,
     type SeededRunMode,
     type SeededKitItem,
     type SeededModifierId,
@@ -23,10 +21,10 @@ import { normalizeMoveLinks } from './progression/move-links';
  * The day's or week's definition is pmd-contracts' (`seededRunFor`,
  * `seededWeekFor`); this file is what the app adds to it:
  *
- * - **The generator pin's refusal** (`seededRunRefusal`): a run names the
+ * - **The generator's refusal** (`seededRunRefusal`): a run names the
  *   floor generator it is played on, and a build on another one says so
  *   instead of laying other floors under the run's name: an older build
- *   reloads for the update, a newer one is told the day its floors start
+ *   reloads for the update, a newer one is told its floors open soon
  *   (`seededGeneratorFit`). The rescue code's refusal (`rescue-code.ts`'s
  *   `generator`), reworded for a day and a week.
  * - **The skin of each floor** (`seededSegmentDef`): the registry dungeon a
@@ -132,138 +130,53 @@ export const SEEDED_REFUSAL_KEYS = {
     /** An older build than the run: reload for the update. */
     dailyGenerator: 'dungeon.seeded.refuse.daily-generator',
     weeklyGenerator: 'dungeon.seeded.refuse.weekly-generator',
-    /** A newer build than the run: the run is on the previous floors, and this build's start on a named day. */
-    dailyGeneratorNewer: 'dungeon.seeded.refuse.daily-generator-newer',
-    weeklyGeneratorNewer: 'dungeon.seeded.refuse.weekly-generator-newer',
-    /** A newer build than the run whose generator no pin row names yet: no day to name. */
-    generatorNewerUndated: 'dungeon.seeded.refuse.newer-undated',
+    /** A newer build than the run: its floors open once the server takes them into use. */
+    generatorNewer: 'set_out.seeded.status.newer',
     unknownDungeon: 'dungeon.seeded.refuse.unknown-dungeon',
 } as const;
 
 /**
- * How this build's generator stands to a run's (doc 87 §4.3, #7345):
+ * How this build's generator stands to a run's (doc 87 §4.3 and §12):
  *
  * - `plays`: the same generator, so the build lays the run's floors.
  * - `older`: the build is behind the run. A reload fetches the deploy that
  *   carries the run's generator.
- * - `newer`: the build is ahead of the run, which a deploy ahead of its pin
- *   makes (a bump plays from a later game day). A reload changes nothing;
- *   the run stays on the previous floors to its end, and `from` is the key
- *   date of the first run this build can play (`seededFirstDateOn`), or
- *   null when no pin row names its generator.
+ * - `newer`: the build is ahead of the run: its deploy is live and api-time
+ *   has not taken its floors into use yet, which it does within minutes. A
+ *   reload changes nothing.
  */
-export type SeededGeneratorFit =
-    | { readonly kind: 'plays' }
-    | { readonly kind: 'older'; readonly build: number; readonly run: number }
-    | { readonly kind: 'newer'; readonly build: number; readonly run: number; readonly from: string | null };
+export type SeededGeneratorFit = { readonly kind: 'plays' } | { readonly kind: 'older' | 'newer'; readonly build: number; readonly run: number };
 
-/**
- * The fit of a build on generator `generatorVersion` to `run`
- * (`SeededGeneratorFit`). The version and the pin table are parameters so a
- * spec states both rather than leaning on today's.
- */
-export function seededGeneratorFit(
-    run: Pick<SeededRun, 'mode' | 'generatorVersion'>,
-    generatorVersion: number,
-    pins: readonly SeededGeneratorPin[] = SEEDED_GENERATOR_PINS,
-): SeededGeneratorFit {
+/** The fit of a build on generator `generatorVersion` to `run` (`SeededGeneratorFit`). */
+export function seededGeneratorFit(run: Pick<SeededRun, 'generatorVersion'>, generatorVersion: number): SeededGeneratorFit {
     if (run.generatorVersion === generatorVersion) return { kind: 'plays' };
-    if (generatorVersion < run.generatorVersion) return { kind: 'older', build: generatorVersion, run: run.generatorVersion };
-    return {
-        kind: 'newer',
-        build: generatorVersion,
-        run: run.generatorVersion,
-        from: seededFirstDateOn(run.mode, generatorVersion, pins),
-    };
-}
-
-/**
- * The date (`YYYY-MM-DD`) of the first `mode` run played on generator
- * `version`, or null when no pin row names it:
- *
- * - **The daily:** the first pin row's `fromDay` for that version.
- * - **The weekly:** the first Monday on or after it, since a week plays the
- *   generator pinned for its Monday (pmd-contracts' `seededWeekFor`). Null
- *   if a later row takes that Monday first.
- */
-export function seededFirstDateOn(
-    mode: SeededRunMode,
-    version: number,
-    pins: readonly SeededGeneratorPin[] = SEEDED_GENERATOR_PINS,
-): string | null {
-    const pin = pins.find(row => row.version === version);
-    if (!pin) return null;
-    if (mode === 'daily') return pin.fromDay;
-    const monday = mondayOnOrAfter(pin.fromDay);
-    return monday !== null && pinnedVersionOn(monday, pins) === version ? monday : null;
-}
-
-/** The Monday on or after day key `dayKey`, or null for a key that is no date. */
-function mondayOnOrAfter(dayKey: string): string | null {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayKey);
-    if (!match) return null;
-    const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-    if (Number.isNaN(date.getTime())) return null;
-    // getUTCDay: Sunday 0, Monday 1. Days to add to reach Monday: 0 to 6.
-    date.setUTCDate(date.getUTCDate() + ((8 - date.getUTCDay()) % 7));
-    return date.toISOString().slice(0, 10);
-}
-
-/** `seededGeneratorVersionFor` over the table `pins` (`YYYY-MM-DD` keys order as strings). */
-function pinnedVersionOn(dayKey: string, pins: readonly SeededGeneratorPin[]): number | null {
-    let version: number | null = pins[0]?.version ?? null;
-    for (const pin of pins) if (pin.fromDay <= dayKey) version = pin.version;
-    return version;
+    return { kind: generatorVersion < run.generatorVersion ? 'older' : 'newer', build: generatorVersion, run: run.generatorVersion };
 }
 
 /**
  * The line for a build whose generator does not fit `run`
  * (`seededGeneratorFit`), or null when it plays it. An older build is told
- * to reload; a newer one is told the run stays on the previous floors and
- * which day its own floors start, and never to reload (#7345).
+ * to reload; a newer one that its floors open soon, and never to reload
+ * (#7345).
  */
-export function seededGeneratorRefusal(
-    run: Pick<SeededRun, 'mode' | 'generatorVersion'>,
-    generatorVersion: number,
-    pins: readonly SeededGeneratorPin[] = SEEDED_GENERATOR_PINS,
-): LogLine | null {
-    const fit = seededGeneratorFit(run, generatorVersion, pins);
+export function seededGeneratorRefusal(run: Pick<SeededRun, 'mode' | 'generatorVersion'>, generatorVersion: number): LogLine | null {
+    const fit = seededGeneratorFit(run, generatorVersion);
     if (fit.kind === 'plays') return null;
-    const weekly = run.mode === 'weekly';
-    if (fit.kind === 'older') {
-        return {
-            key: weekly ? SEEDED_REFUSAL_KEYS.weeklyGenerator : SEEDED_REFUSAL_KEYS.dailyGenerator,
-            params: { build: fit.build, run: fit.run },
-        };
-    }
-    if (fit.from === null) return { key: SEEDED_REFUSAL_KEYS.generatorNewerUndated, params: { build: fit.build, run: fit.run } };
-    return {
-        key: weekly ? SEEDED_REFUSAL_KEYS.weeklyGeneratorNewer : SEEDED_REFUSAL_KEYS.dailyGeneratorNewer,
-        params: { build: fit.build, run: fit.run, date: fit.from },
-    };
+    const older = run.mode === 'weekly' ? SEEDED_REFUSAL_KEYS.weeklyGenerator : SEEDED_REFUSAL_KEYS.dailyGenerator;
+    return { key: fit.kind === 'older' ? older : SEEDED_REFUSAL_KEYS.generatorNewer, params: { build: fit.build, run: fit.run } };
 }
 
-/** The i18n key of the server's generator refusal when the build is not ahead of the run. */
+/** The i18n key of the server's generator refusal when the run's own generator is not known here. */
 export const SEEDED_SERVER_GENERATOR_KEY = 'story.hub.seeded.server_generator';
 
 /**
- * The line for api-time's `seeded.generator-mismatch` (doc 87 §5.2), worded
- * by the same direction rule as the local refusal: the reply names no
- * version, so the build's generator is compared with `clientRun`'s, the
- * run this device's pin table gives the client key. A build ahead of it
- * gets the newer line with its date (`seededGeneratorRefusal`); otherwise
- * (behind it, level with it, or no run for the key) "reload for the update".
+ * The line for api-time's `seeded.generator-mismatch` (doc 87 §5.2). The
+ * reply names no version, so `release` is the run as asked for again since
+ * (`SeededAttemptsService.release`): it says which way the two differ. With
+ * no answer, or one that fits after all, "reload for the update".
  */
-export function seededServerGeneratorLine(
-    clientRun: Pick<SeededRun, 'mode' | 'generatorVersion'> | null,
-    generatorVersion: number,
-    pins: readonly SeededGeneratorPin[] = SEEDED_GENERATOR_PINS,
-): LogLine {
-    if (clientRun && generatorVersion > clientRun.generatorVersion) {
-        const newer = seededGeneratorRefusal(clientRun, generatorVersion, pins);
-        if (newer) return newer;
-    }
-    return { key: SEEDED_SERVER_GENERATOR_KEY };
+export function seededServerGeneratorLine(release: Pick<SeededRun, 'mode' | 'generatorVersion'> | null, generatorVersion: number): LogLine {
+    return (release && seededGeneratorRefusal(release, generatorVersion)) ?? { key: SEEDED_SERVER_GENERATOR_KEY };
 }
 
 /**
@@ -272,23 +185,14 @@ export function seededServerGeneratorLine(
  * - **Another generator** (`seededGeneratorRefusal`). The same seed on
  *   another `GENERATOR_VERSION` builds other floors, so a client whose
  *   generator is not the run's says so rather than playing other floors
- *   under the day's name. Which way it says so depends on the direction:
- *   a build OLDER than the run is told to reload for the update; a build
- *   NEWER than the run (a deploy that bumped the generator, playing a day
- *   still pinned to the old one: 2026-12-19 to 12-23 for the daily, #7345)
- *   is told the run stays on the previous floors and the day this build's
- *   floors start, since a reload would only load it again.
+ *   under the day's name.
  * - **A segment this registry lacks.** The run's segments name registry
  *   dungeons by id; a build that does not know one cannot lay its floors.
  *   pmd-contracts' mirror and the registry move together, so this is a
  *   guard, not a case anyone should meet.
  */
-export function seededRunRefusal(
-    run: SeededRun,
-    generatorVersion: number,
-    pins: readonly SeededGeneratorPin[] = SEEDED_GENERATOR_PINS,
-): LogLine | null {
-    const generator = seededGeneratorRefusal(run, generatorVersion, pins);
+export function seededRunRefusal(run: SeededRun, generatorVersion: number): LogLine | null {
+    const generator = seededGeneratorRefusal(run, generatorVersion);
     if (generator) return generator;
     const missing = run.segments.find(segment => !getDungeonById(segment.dungeonId));
     if (missing) return { key: SEEDED_REFUSAL_KEYS.unknownDungeon, params: { dungeon: missing.dungeonId } };
@@ -300,7 +204,9 @@ export function seededRunRefusal(
  * of your own, entered at a synced level"): the Pit's copy (`pitCopyOf`) at
  * `BALANCE.seededRunEntryLevel`, so every player's team starts at one level
  * with that level's learnset, and with no held item, because a seeded run's
- * items stay in town with the bag. Its roster id is the member's own (the
+ * items stay in town with the bag. Permanent stat boosts (vitamins, a Life
+ * Seed) stay home too, on a resumed attempt as on a fresh one, so one species
+ * at one IQ has one set of stats (owner 2026-12-29). IQ still counts. Its roster id is the member's own (the
  * scene's faint and escort bookkeeping keys on it), and nothing writes it
  * back.
  */
@@ -315,7 +221,7 @@ export async function seededCopyOf(
     parked?: PmdPitPartyMember,
 ): Promise<PmdRosterEntry> {
     const copy = await pitCopyOf(entry, parked, defaultMoveset, BALANCE.seededRunEntryLevel);
-    return { ...copy, heldItem: parked?.heldItem ?? null, heldItemSticky: false };
+    return { ...copy, statBoosts: undefined, heldItem: parked?.heldItem ?? null, heldItemSticky: false };
 }
 
 /** The roster id a weekly preset member goes by in the run: never a real roster row's. */

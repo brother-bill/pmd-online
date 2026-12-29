@@ -57,6 +57,18 @@ describe('MoveRankMeterComponent (doc 87 §7)', () => {
         expect(el.getAttribute('data-rank')).toBe('2');
     });
 
+    it('keeps its room for a move that does not rank, and says and shows nothing', () => {
+        const fixture = TestBed.createComponent(MoveRankMeterComponent);
+        fixture.componentRef.setInput('progress', null);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        expect(el.classList).toContain('blank');
+        expect(SOURCE).toMatch(/:host\(\.blank\) \{\s*visibility: hidden;/);
+        expect(el.querySelector('.sr-only')).toBeNull();
+        expect(el.getAttribute('data-rank')).toBeNull();
+        expect(render(32).classList).not.toContain('blank');
+    });
+
     it('is full and reads "Max" at rank 5', () => {
         const el = render(MOVE_RANK_POINTS_CAP);
         expect(text(el, '.chip')).toBe('R5');

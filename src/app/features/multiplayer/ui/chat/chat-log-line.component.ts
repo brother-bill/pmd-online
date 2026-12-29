@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/core';
 
 /**
- * How the floor's log looks beside the dungeon's bar, and as one line over it
+ * The floor's own rules of the chat panel: what the channel button carries
+ * while the log leaves something out, and how the log looks beside the dungeon's bar, and as one line over it
  * (`PhoneLayoutService.logOverBar`).
  *
  * It draws nothing: it is these rules, on the chat panel's own classes. They
@@ -20,6 +21,57 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
     styles: [
         `
             @use './chat-chrome' as *;
+
+            /* A funnel before the channel's name, and on the corner away from
+               the handles the chat lines the log leaves out. */
+            .chat-panel .channel-btn {
+                position: relative;
+                justify-content: center;
+                gap: 0.35em;
+                --hud-icon-size: 1em;
+
+                > lib-game-count {
+                    position: absolute;
+                    top: -0.7em;
+                    left: -0.7em;
+                    font-size: max(var(--pmd-hud-text-floor, 12px), 0.8em);
+                }
+            }
+
+            .chat-panel .channel-btn > span {
+                min-width: 0;
+                margin: -0.2em 0;
+                padding: 0.2em 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            /* On the desktop's strip a long name ends in an ellipsis before
+               it runs out of the panel, and where the funnel leaves the
+               log's own name no room in Spanish or Japanese, that goes. */
+            .chat-panel.tabbed .channel-btn {
+                max-width: calc(100% - var(--chat-strip-btn) - #{design-em(34px)});
+            }
+
+            .chat-panel.tabbed.with-handles .channel-btn {
+                max-width: calc(100% - 3 * var(--chat-strip-btn) - #{design-em(32px)});
+            }
+
+            .chat-panel.tabbed .log-head {
+                container-type: inline-size;
+            }
+
+            @container (width < 14em) {
+                .chat-panel.chat-panel.tabbed .log-title:is(:lang(es), :lang(ja)):has(~ .channel-btn > app-hud-icon) {
+                    display: none;
+                }
+            }
+
+            @media (hover: none) and (pointer: coarse) {
+                .chat-panel .channel-btn {
+                    min-width: 44px;
+                }
+            }
 
             /* The floor's log starts as narrow as its footer allows and never
                grows into the bar's room by itself. The Resize grip widens it. */

@@ -257,6 +257,8 @@ describe('checkbox keyboard operability', () => {
                             setTouchPad: () => undefined,
                             warnFriendlyFire: signal(true).asReadonly(),
                             setWarnFriendlyFire: () => undefined,
+                            mouseWalk: signal(true).asReadonly(),
+                            setMouseWalk: () => undefined,
                         },
                     },
                     {
@@ -335,7 +337,10 @@ describe('checkbox keyboard operability', () => {
 
             document.querySelector<HTMLButtonElement>('cdk-dialog-container [role="tab"][id$="-tab-controls"]')!.click();
             await settle();
-            const [quick] = boxes();
+            const [mouseWalk, quick] = boxes();
+            expect(mouseWalk.id).toBe('mouse-walk-toggle');
+            expect(mouseWalk.checked).toBe(true);
+            expectCheckboxSemantics(mouseWalk);
             expect(quick.id).toBe('quick-slots-instant-toggle');
             expect(quick.checked).toBe(false);
             expectCheckboxSemantics(quick);

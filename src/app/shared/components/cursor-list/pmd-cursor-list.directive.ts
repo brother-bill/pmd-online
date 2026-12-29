@@ -20,6 +20,7 @@ import { UI_SFX_VOLUME } from '../../config/ui-sfx.config';
 import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
 import { DragPage } from '../../lib/input/drag-page';
 import { WheelPage } from '../../lib/input/wheel-page';
+import { pinnedInsets, visibleHeight } from '../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { measureRowFit } from './row-fit';
 import { PmdDialogLists } from './pmd-dialog-lists';
 
@@ -713,7 +714,9 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
     private rowsInView(): number {
         const [first, second] = Array.from(this.element.children);
         const stride = first && second ? second.getBoundingClientRect().top - first.getBoundingClientRect().top : 0;
-        const height = this.scroller()?.getBoundingClientRect().height ?? 0;
+        const region = this.scroller();
+        const box = region?.getBoundingClientRect().height ?? 0;
+        const height = region && region.clientHeight > 0 ? (box * visibleHeight(region)) / region.clientHeight : box;
         // No layout to measure (jsdom): the declared fallback.
         return stride > 0 && height > 0 ? Math.max(1, Math.floor(height / stride)) : BALANCE.cursorListWindow;
     }
@@ -732,7 +735,9 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         const at = row.getBoundingClientRect();
         // Rects are screen px; scrollTop is the pane's own, before its zoom.
         const zoom = region.clientHeight > 0 ? box.height / region.clientHeight : 1;
-        const over = at.top < box.top ? at.top - box.top : Math.max(0, at.bottom - box.bottom);
+        const pinned = pinnedInsets(region);
+        const top = box.top + pinned.top * zoom;
+        const over = at.top < top ? at.top - top : Math.max(0, at.bottom - (box.bottom - pinned.bottom * zoom));
         if (over !== 0) region.scrollTop += over / zoom;
     }
 

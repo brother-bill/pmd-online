@@ -243,6 +243,22 @@ describe('the entry save: a carried bag is in the home bag or a saved run', () =
         expect(h.reports).toEqual([{ where: 'dungeon/recruit-settle', error: refused }]);
     });
 
+    it('says which Pit legendary can be registered on a fresh entry, and not again when the run is resumed', async () => {
+        const h = await harness({ pit: true });
+        await h.save.addToBag('apple_red', 1);
+        const say = vi.fn();
+        Object.assign(h.scene, {
+            openAcquisitionRun: () => undefined, sayNoRunNumber: () => undefined, sayPitRegisters: say,
+            // The step after the lines
+            recruitReceipts: { nudge: () => { throw BUILD_FAILED; } },
+        });
+        await h.enter();
+        expect(say).toHaveBeenCalledOnce();
+        // The saved run comes back through its resume
+        await h.enter();
+        expect(say).toHaveBeenCalledOnce();
+    });
+
     it('settles which run of its seed this is before the entry save, and a resume keeps it (#7897)', async () => {
         const h = await harness();
         const grants = TestBed.inject(PendingGrantStore);
