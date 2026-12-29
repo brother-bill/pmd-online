@@ -3561,7 +3561,7 @@ export class DungeonGroundMenuComponent {
             openPartyStatus(this.dialogService);
             return;
         }
-        if (member) openStatusPanel(this.dialogService, member, this.store.currentWeather());
+        if (member) openStatusPanel(this.dialogService, member, this.store.currentWeather(), this.runService.naturalRegenRule());
     }
 
     /** Same screen and opener as the town Tab menu and the party rail. */

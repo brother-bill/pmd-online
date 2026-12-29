@@ -8,6 +8,7 @@ import {
     LAST_RUN_LOG_MAX_CHARS,
     writeLastRunLog,
 } from './dungeon-run.service';
+import { EXPEDITION_REGEN, FLAT_REGEN } from '../lib/turn-system/natural-regen';
 import { TUTORIAL_DUNGEON_ID } from '../../story/config/tutorial.config';
 import { RASCAL_CHASE_ID } from '../../story/config/story-runs.config';
 import { firstClearLevelCap } from '../lib/progression/first-clear-cap';
@@ -450,6 +451,19 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
         expect(service.contentsSalt()).toBeNull();
         service.startPitRun(7);
         expect(service.contentsSalt()).not.toBe(first);
+    });
+});
+
+describe('how the team heals by itself (owner 2026-12-29)', () => {
+    it('a share of max HP on an expedition, the flat rate in the Pit and a dojo bout', () => {
+        TestBed.configureTestingModule({});
+        const service = TestBed.inject(DungeonRunService);
+        service.startRun(getDungeonByIndex(1)!);
+        expect(service.naturalRegenRule()).toBe(EXPEDITION_REGEN);
+        service.startPitRun(7);
+        expect(service.naturalRegenRule()).toBe(FLAT_REGEN);
+        expect(service.startDojoBout('marowak-first', 42)).toBe(true);
+        expect(service.naturalRegenRule()).toBe(FLAT_REGEN);
     });
 });
 

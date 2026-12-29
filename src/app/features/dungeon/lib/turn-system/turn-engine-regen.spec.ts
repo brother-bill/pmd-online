@@ -11,13 +11,15 @@ vi.mock('phaser', async () =>
 import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
+import { EXPEDITION_REGEN } from './natural-regen';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DEFAULT_ALLY_TACTIC } from './ally-tactics';
 import type { AllyTactic } from './ally-tactics';
 
 /**
- * Natural walking regen (doc 01, classic PMD): 1 HP every
- * naturalRegenEveryTurns turns for the player and allies, paused by an
+ * Natural walking regen (doc 01) at the flat rate, the engine's default and
+ * the Pit's: 1 HP every naturalRegenEveryTurns turns for the player and
+ * allies (`natural-regen.spec.ts` has the share of max HP), paused by an
  * empty belly, poison/burn and attack turns. Damaging weather does NOT pause
  * it (#5509): its chip runs beside regen, `weather-regen-balance.spec.ts`.
  */
@@ -74,7 +76,7 @@ function makeAlly(id = 'ally-1') {
     };
 }
 
-describe('natural walking regen (classic 1 HP / 4 turns)', () => {
+describe('natural walking regen, the flat rate', () => {
     it('heals 1 HP after naturalRegenEveryTurns clean turns, then restarts', () => {
         const { playerAdapter, tick } = makeEngine();
         playerAdapter.stats.hp = playerAdapter.stats.maxHp - 3;
@@ -151,6 +153,50 @@ describe('natural walking regen (classic 1 HP / 4 turns)', () => {
         priv.playerAttackedThisTurn = false;
         tick(); // counter kept its progress: heals now
         expect(playerAdapter.stats.hp).toBe(6);
+    });
+});
+
+describe('natural walking regen, a share of max HP (owner 2026-12-29)', () => {
+    /** Turns from 1 HP to full. */
+    function turnsToFull(maxHp: number, arrange?: (made: ReturnType<typeof makeEngine>) => void): number {
+        const made = makeEngine();
+        made.engine.setNaturalRegenRule(EXPEDITION_REGEN);
+        Object.assign(made.playerAdapter.stats, { maxHp, hp: 1 });
+        arrange?.(made);
+        for (let turn = 1; turn <= 5000; turn++) {
+            made.tick();
+            if (made.playerAdapter.stats.hp >= maxHp) return turn;
+        }
+        return Infinity;
+    }
+
+    it('a strong body is full in about 200 turns, a weak one no later than before', () => {
+        expect(turnsToFull(281)).toBe(200);
+        expect(turnsToFull(145)).toBe(199);
+        // Under 34 max HP the flat rate is the faster
+        expect(turnsToFull(23)).toBe(22 * BALANCE.naturalRegenEveryTurns);
+    });
+
+    it('Quick Healer still doubles it, weak or strong', () => {
+        const quick = (made: ReturnType<typeof makeEngine>) => {
+            made.playerAdapter.stats.iqSkills = ['Quick Healer'];
+        };
+        expect(turnsToFull(281, quick)).toBe(100);
+        expect(turnsToFull(23, quick)).toBe(11 * BALANCE.naturalRegenEveryTurns);
+    });
+
+    it('a pause keeps the part of an HP already healed', () => {
+        const { engine, playerAdapter, tick } = makeEngine();
+        engine.setNaturalRegenRule(EXPEDITION_REGEN);
+        Object.assign(playerAdapter.stats, { maxHp: 100, hp: 50 });
+        const priv = engine as never as { playerAttackedThisTurn: boolean };
+        tick();
+        priv.playerAttackedThisTurn = true;
+        for (let i = 0; i < 10; i++) tick();
+        expect(playerAdapter.stats.hp).toBe(50);
+        priv.playerAttackedThisTurn = false;
+        tick();
+        expect(playerAdapter.stats.hp).toBe(51);
     });
 });
 

@@ -12,9 +12,11 @@ import {
     STAT_TRADE_UP,
     TIME_TRIPPER_SPEED_LEVELS,
 } from '../turn-system/iq-skills';
+import { FLAT_REGEN, stormHealingEffect, type NaturalRegenRule } from '../turn-system/natural-regen';
+import { chipImmune } from '../turn-system/weather-chip';
 import { weatherChipImmune } from '../turn-system/weather-rules';
 import { liveTypes } from '../turn-system/live-types';
-import type { EntityStatus } from '../turn-system/entity-types';
+import type { DungeonEntity, EntityStatus } from '../turn-system/entity-types';
 import { logLine } from '../../../../shared/lib/log-line/log-line';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 import {
@@ -544,6 +546,7 @@ function weatherParams(weather: StatusWeather): Record<string, string | number> 
 function weatherRows(
     subject: StatusSubject,
     weather: StatusWeather | null | undefined,
+    regen: NaturalRegenRule,
 ): StatusModifierRow[] {
     if (!weather) return [];
     const rows: StatusModifierRow[] = [
@@ -566,6 +569,17 @@ function weatherRows(
             id: `weather.${weather}.immune`,
             name: { key: `dungeon.hud.weather.${weather}` },
             effect: logLine('story.status.weather.immune'),
+        });
+    }
+    // What the storm does to the healing of whoever it hurts. The engine's own
+    // question, so an Overcoat or a Weather Band gets no such row.
+    const healing = chipImmune(subject as DungeonEntity, weather) ? null : stormHealingEffect(regen, subject.stats.maxHp);
+    if (healing) {
+        rows.push({
+            source: 'weather',
+            id: `weather.${weather}.healing`,
+            name: { key: `dungeon.hud.weather.${weather}` },
+            effect: logLine(healing === 'none' ? 'story.status.weather.noHealing' : 'story.status.weather.slowHealing'),
         });
     }
     return rows;
@@ -683,11 +697,13 @@ function vitaminBoost(subject: StatusSubject, stat: VitaminStat): number {
  * Everything the Status panel shows about one Pokémon, in one pure call.
  *
  * `weather` is the floor's (`DungeonTurnStore.currentWeather()`); pass `null`
- * in town, where there is none.
+ * in town, where there is none. `regen` is how the run heals the team
+ * (`DungeonRunService.naturalRegenRule`), for what a storm does to it.
  */
 export function describeStatus(
     subject: StatusSubject,
     weather: StatusWeather | null | undefined = null,
+    regen: NaturalRegenRule = FLAT_REGEN,
 ): StatusReport {
     const stats = subject.stats;
     const stages = stageRows(stats);
@@ -713,7 +729,7 @@ export function describeStatus(
         modifiers: [
             ...heldItemRows(subject),
             ...statusRows(subject),
-            ...weatherRows(subject, weather),
+            ...weatherRows(subject, weather, regen),
             ...abilityRows(subject),
             ...iqRows(subject),
         ],

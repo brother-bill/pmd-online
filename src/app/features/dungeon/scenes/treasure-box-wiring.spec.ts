@@ -10,6 +10,8 @@ import { DungeonScene } from './dungeon.scene';
 import { EnemySpawner } from '../lib/turn-system';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { TurnEngine } from '../lib/turn-system/turn-engine';
+import { EXPEDITION_REGEN, FLAT_REGEN } from '../lib/turn-system/natural-regen';
+import { DungeonRunService } from '../services/dungeon-run.service';
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -64,6 +66,7 @@ async function chancesSet({ kind = 'expedition', active = true }: { kind?: CapRu
             expCatchUp: () => undefined,
             cafeMealOn: () => null,
             seededModifier: () => null,
+            naturalRegenRule: DungeonRunService.prototype.naturalRegenRule,
             dl: () => 3,
             totalFloors: () => 5,
             buildEnemyPool: async () => [],
@@ -114,5 +117,15 @@ describe('which runs let a foe leave a Treasure Box', () => {
 
     it('free roam, with no run, does not', async () => {
         expect(await chancesSet({ active: false })).toEqual([0]);
+    });
+});
+
+describe('how each run heals the team (owner 2026-12-29)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it.each(['expedition', ...OTHER_KINDS] as const)('a %s run hands its engine the right rule', async kind => {
+        const set = vi.spyOn(TurnEngine.prototype, 'setNaturalRegenRule');
+        await chancesSet({ kind });
+        expect(set.mock.calls).toEqual([[kind === 'pit' || kind === 'dojo' ? FLAT_REGEN : EXPEDITION_REGEN]]);
     });
 });

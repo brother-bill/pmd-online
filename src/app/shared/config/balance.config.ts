@@ -3661,8 +3661,8 @@ export const BALANCE = {
      * keeps running through it (`TickStatusAndHealthRegen` only adds the
      * weather abilities' bonuses). EoS regen scales with level and max HP,
      * so whether its party out-heals that is a function of level; the
-     * owner's fixed target wins here, and the EoS half that carries over is
-     * the regen never pausing.
+     * owner's fixed target wins here: whoever the weather hurts heals at the
+     * flat rate alone, never by the share of max HP (`stormHealing`).
      *
      * The party is chipped on each player's PERSONAL clock beside regen;
      * enemies on the floor's shared round clock (doc 10 §3). One rate for
@@ -3771,13 +3771,34 @@ export const BALANCE = {
      */
     darknessAlpha: 0.92,
     /**
-     * Natural regen (classic PMD): the team heals 1 HP every N turns while
-     * walking. Paused by an empty belly, damaging statuses (poison/burn),
-     * and attack turns. Damaging weather does NOT pause it (EoS, #5509): its
-     * chip runs on the same personal clock at a slightly slower rate
-     * (`damagingWeatherTickEvery`).
+     * Natural regen, the flat half: the team heals at least 1 HP every N
+     * turns while walking. Paused by an empty belly, damaging statuses
+     * (poison/burn), and attack turns. Damaging weather does NOT pause it
+     * (EoS, #5509): its chip runs on the same personal clock at a slightly
+     * slower rate (`damagingWeatherTickEvery`). The Pit of 104 Trials and
+     * dojo bouts heal by this alone (`FLAT_REGEN`, `natural-regen.ts`).
      */
     naturalRegenEveryTurns: 6,
+    /**
+     * Natural regen, the share half (owner 2026-12-29,
+     * docs/audit/walking-heal-built.md): max HP / 200 a turn, Rescue Team's and
+     * Explorers of Sky's rate, whenever that is more than the flat half
+     * (over 33 max HP). Without it a level 100 team needs 1,700 turns for a
+     * full heal, more than a full Belly lasts. Quick Healer, Rain Dish,
+     * Grassy Terrain and the exclusive items multiply both halves.
+     */
+    naturalRegenShare: 1 / 200,
+    /**
+     * How a body that a damaging weather HURTS heals (owner 2026-12-29;
+     * `StormHealing`). A share of max HP against a flat chip would turn a
+     * storm into free healing, so the share never counts for it:
+     *  - 'slow': the flat half only, "you should just barely out-regen it".
+     *  - 'none': no natural regen at all, as in the newer games.
+     * Whoever the weather spares heals as usual under both. This one word is
+     * the whole switch: the engine, the Status panel, the wiki and the
+     * simulators read it.
+     */
+    stormHealing: 'slow' as 'slow' | 'none',
     /**
      * Wait (Sprint + attack held, `rest-hold.ts`): how long the chord must
      * be held after its press before a second wait follows the first. It
@@ -4054,11 +4075,11 @@ export const BALANCE = {
         sandVeilEvasionStages: 2,
         /** Tangled Feet: evasion steps while confused (one stage, EoS's figure). */
         tangledFeetEvasionStages: 2,
-        /** Rain Dish: scale on the natural-regen interval in rain — twice as often. Our pick. */
+        /** Rain Dish: scale on the natural-regen interval in rain — twice as fast. Our pick. */
         rainDishRegenScalar: 0.5,
         /**
          * Ice Body (hail) and Dry Skin (rain): scale on the natural-regen
-         * interval, four times as often. EoS raises those holders' regen
+         * interval, four times as fast. EoS raises those holders' regen
          * fourfold in their weather (Bulbapedia, both abilities' Mystery
          * Dungeon sections: 0.5% to 2% of max HP a turn for Dry Skin).
          */

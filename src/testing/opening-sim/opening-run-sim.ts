@@ -21,8 +21,8 @@
  *   into view `ENCOUNTER_GAP` tiles off, so a ranged kit gets its free shots
  *   as it does on a real floor.
  * - Before each encounter the team walks `WALK_TURNS` turns, healing at the
- *   engine's walking rate (`BALANCE.naturalRegenEveryTurns`). HP, PP and
- *   levels carry from floor to floor and into the boss.
+ *   engine's own rate (`naturalRegenPerTurn`, a storm's part in it included).
+ *   HP, PP and levels carry from floor to floor and into the boss.
  * - The leader is played by the same AI as everyone else, plus the player's
  *   two item habits: an Oran Berry (or Sitrus) eaten at `EAT_AT` of max HP,
  *   and a Reviver Seed in the bag getting the leader back up (the engine's
@@ -59,6 +59,7 @@ import {
     dungeonExpLadderScale,
     dungeonLevel,
     getDungeonById,
+    weatherPoolFor,
     type DungeonDef,
     type SpawnEntry,
 } from '../../app/shared/config/dungeon-registry';
@@ -74,6 +75,9 @@ import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrant
 import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-spawn-tables.generated';
 import { CombatResolver } from '../../app/features/dungeon/lib/turn-system/combat-resolver';
 import { EnemyAI } from '../../app/features/dungeon/lib/turn-system/enemy-ai';
+import { EXPEDITION_REGEN, naturalRegenPerTurn, takeWholeHp, type NaturalRegenRule } from '../../app/features/dungeon/lib/turn-system/natural-regen';
+import { chipImmune } from '../../app/features/dungeon/lib/turn-system/weather-chip';
+import { isDamagingWeather } from '../../app/features/dungeon/lib/turn-system/weather-rules';
 import { EntityGrid } from '../../app/features/dungeon/lib/turn-system/entity-grid';
 import { createEntityStats, getDefaultMoveset, getWildMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import { wildMovesetRng } from '../../app/features/dungeon/lib/wild-moveset';
@@ -85,7 +89,7 @@ import { DEFAULT_PMD_STAT_STAGES, getPMDMove, pmdGenerations } from '../../app/s
 import { calcPMDTypeEffectiveness } from '../../app/shared/lib/pokemon-data/pmd-type-effectiveness';
 import { levelForXp, xpForLevel, xpYield } from '../../app/shared/lib/xp-engine/xp-engine';
 import { chebyshev } from '../../app/shared/lib/grid/grid-util';
-import { floorSeedFrom, withGameplayRng } from '../../app/shared/lib/util/rng';
+import { floorSeedFrom, mixSeed, withGameplayRng } from '../../app/shared/lib/util/rng';
 import type { Direction8, GridPosition } from '../../app/shared/types/grid';
 import type { StatusType } from '../../app/shared/types/status';
 
@@ -118,6 +122,8 @@ const HEALS: Readonly<Record<string, number>> = { oran_berry: 100, sitrus_berry:
 const SEEDS = new Set(['reviver_seed', 'max_reviver_seed']);
 /** How far each straight-line range reaches, for the player's pick (area ranges reach the adjacent ring). */
 const REACH: Partial<Record<string, number>> = { 'front-1': 1, 'front-1-wide': 1, 'front-2': 2, 'front-area': 2, 'front-10': 10, 'front-10-piercing': 10, 'front-endlessly': 10, 'around-1': 1, 'around-2': 2, room: 10 };
+/** A stream of its own for the floors' weather, so a floor's foes are the same with and without. */
+const WEATHER_SALT = 0x5c1e5;
 const GEN = pmdGenerations.get(9);
 const DIRS: Readonly<Record<Direction8, readonly [number, number]>> = {
     up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0],
@@ -188,6 +194,10 @@ export interface SimOptions {
      * the rows read as the most sleepers can give a team that fights them.
      */
     sleepPercent?: (dungeonLevel: number) => number;
+    /** A what-if for how the team heals as it walks. Absent is the shipped rule outside the Pit (`EXPEDITION_REGEN`). */
+    regen?: NaturalRegenRule;
+    /** Rolls each floor's weather as the scene does (its chip while the team walks, its part in every strike). Absent: clear skies. */
+    floorWeather?: boolean;
 }
 
 export interface SimRun {
@@ -314,6 +324,11 @@ export class OpeningRunSim {
         met: 0,
         metAsleep: 0,
     };
+    protected sky: string | null = null;
+    /** Turns the floor's damaging weather still has. */
+    protected skyTurns = 0;
+    /** The part of 1 HP each body has healed so far, as the engine keeps it. */
+    private readonly owedHp = new WeakMap<DungeonEntity, number>();
     private readonly party: boolean;
     private readonly context: TurnEngineContext;
 
@@ -344,6 +359,7 @@ export class OpeningRunSim {
             this.floor = floor;
             const boss = floor > floors;
             this.rollLoot();
+            this.rollWeather(this.options.seed, floor, this.options.floorWeather === true && !boss);
             this.arriveOnFloor();
             const survived = boss ? this.encounter(await this.bossGroup()) : await this.fightFloor(floor);
             if (!survived) {
@@ -478,9 +494,24 @@ export class OpeningRunSim {
     /** A floor's wild Pokémon as it is built, before it is met: here it stays as its species and level make it. */
     protected fitWild(_enemy: DungeonEntity, _floor: number): void {}
 
-    /** The sky the fight is under: none here (this sim has no weather). */
+    /** The sky the fight is under. */
     protected weather(): string | null {
-        return null;
+        return this.sky;
+    }
+
+    /** The floor's weather as the scene rolls it, or a clear sky. */
+    protected rollWeather(seed: number, floor: number, rolls: boolean): void {
+        this.sky = null;
+        this.skyTurns = 0;
+        if (!rolls) return;
+        const draw = mulberry32(mixSeed(floorSeedFrom(seed, floor), WEATHER_SALT));
+        const pool = weatherPoolFor(this.def);
+        if (pool.length > 0 && draw() < BALANCE.floorWeatherChance) this.sky = pool[Math.floor(draw() * pool.length)]!;
+        this.skyTurns = isDamagingWeather(this.sky) ? BALANCE.damagingWeatherTurns : 0;
+    }
+
+    protected regenRule(): NaturalRegenRule {
+        return this.options.regen ?? EXPEDITION_REGEN;
     }
 
     /** `opening`: here since the floor began, so some are asleep; a newcomer never is. */
@@ -799,8 +830,22 @@ export class OpeningRunSim {
     }
 
     protected walk(turns: number): void {
-        const heal = Math.floor(turns / BALANCE.naturalRegenEveryTurns);
-        for (const e of this.teamBodies()) e.stats.hp = Math.min(e.stats.maxHp, e.stats.hp + heal);
+        const stormy = Math.min(turns, this.skyTurns);
+        const chip = Math.floor(stormy / BALANCE.damagingWeatherTickEvery) * BALANCE.damagingWeatherDamage;
+        for (const e of this.teamBodies()) {
+            const { maxHp } = e.stats;
+            const hurtByWeather = stormy > 0 && !chipImmune(e, this.sky);
+            const { hp, left } = takeWholeHp(
+                (this.owedHp.get(e) ?? 0) +
+                    stormy * naturalRegenPerTurn(this.regenRule(), { maxHp, hurtByWeather }) +
+                    (turns - stormy) * naturalRegenPerTurn(this.regenRule(), { maxHp }),
+            );
+            e.stats.hp = Math.min(maxHp, e.stats.hp + hp);
+            this.owedHp.set(e, e.stats.hp >= maxHp ? 0 : left);
+            if (hurtByWeather) e.stats.hp = Math.max(1, e.stats.hp - chip);
+        }
+        this.skyTurns -= stormy;
+        if (stormy > 0 && this.skyTurns <= 0) this.sky = null;
     }
 
     private inRoom(pos: GridPosition): boolean {

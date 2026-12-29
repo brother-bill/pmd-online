@@ -20,6 +20,7 @@ import {
 import { FloorSyncService } from '../../../multiplayer/services/floor-sync.service';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { DungeonTurnStore } from '../../lib/turn-system';
+import { DungeonRunService } from '../../services/dungeon-run.service';
 import { DANGER_RANGE_TILES } from '../../../multiplayer/lib/floor-state';
 import { TurnClockAnnouncer, visibleTurnClocks } from '../../../multiplayer/lib/turn-clock';
 import { teamLetter, teamShape } from '../../../multiplayer/lib/dojo-ruleset';
@@ -1609,6 +1610,7 @@ export class PartySidebarComponent implements OnDestroy {
     protected readonly session = inject(PartySessionService);
     protected readonly floorSync = inject(FloorSyncService);
     protected readonly store = inject(DungeonTurnStore);
+    private readonly run = inject(DungeonRunService);
     private readonly trans = inject(TranslationService);
     private readonly dialogService = inject(DialogService);
     private readonly assets = inject(AssetService);
@@ -1913,7 +1915,7 @@ export class PartySidebarComponent implements OnDestroy {
     protected openStatus(): void {
         const leader = this.store.playerEntity();
         if (!leader) return;
-        openStatusPanel(this.dialogService, leader, this.store.currentWeather());
+        openStatusPanel(this.dialogService, leader, this.store.currentWeather(), this.run.naturalRegenRule());
     }
 
     protected openPartyStatus(): void {

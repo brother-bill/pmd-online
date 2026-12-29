@@ -5,12 +5,15 @@ import type { DialogService } from '../../../../../core/services/dialog/dialog.s
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { describeStatus } from '../../../lib/status/describe-status';
 import type { StatusSubject, StatusWeather } from '../../../lib/status/describe-status';
+import type { NaturalRegenRule } from '../../../lib/turn-system/natural-regen';
 import { StatusSheetComponent } from '../../status-sheet/status-sheet.component';
 
 /** What the opener hands the panel: who, and what the floor's sky is doing. */
 export interface StatusPanelData {
     subject: StatusSubject;
     weather?: StatusWeather | null;
+    /** How this run heals the team (`DungeonRunService.naturalRegenRule`). */
+    regen?: NaturalRegenRule;
 }
 
 /**
@@ -78,7 +81,7 @@ export class StatusPanelDialogComponent {
     private readonly data = inject<StatusPanelData>(DIALOG_DATA);
 
     protected readonly report = computed(() =>
-        describeStatus(this.data.subject, this.data.weather ?? null),
+        describeStatus(this.data.subject, this.data.weather ?? null, this.data.regen),
     );
 
     protected readonly subtitle = computed(() =>
@@ -103,8 +106,9 @@ export function openStatusPanel(
     dialogService: DialogService,
     subject: StatusSubject,
     weather: StatusWeather | null = null,
+    regen?: NaturalRegenRule,
 ): void {
     dialogService.open<StatusPanelDialogComponent, StatusPanelData>(StatusPanelDialogComponent, {
-        data: { subject, weather },
+        data: { subject, weather, regen },
     });
 }

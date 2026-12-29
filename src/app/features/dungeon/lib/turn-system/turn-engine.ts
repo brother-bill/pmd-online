@@ -136,7 +136,6 @@ import {
     abilityShieldRestores,
     abilityStateForme,
     abilitySuppressesExplosions,
-    abilityBlocksWeatherChip,
     abilityClearsScreensOnFloorEntry,
     abilityNamed,
     abilityTeamHost,
@@ -259,21 +258,9 @@ import {
 } from './move-support';
 import { activeTerrain, floorConditionLabel, floorRegenScale, magicRoomActive, terrainBlocksStatus } from './floor-conditions';
 import { isSupportiveEffect } from './item-throw-path';
-import { isDamagingWeather, weatherChipImmune } from './weather-rules';
-import { liveTypes } from './live-types';
-
-/**
- * Weather chip passes this body by: its type, Overcoat, Magic Guard (only a
- * direct hit hurts it), or a held Weather Band (doc 06 §3.14; `heldBonuses`,
- * so Klutz turns it off).
- */
-function chipImmune(entity: DungeonEntity, weather: string | null | undefined): boolean {
-    return (
-        weatherChipImmune(liveTypes(entity), weather) ||
-        abilityBlocksWeatherChip(entity) ||
-        heldBonuses(entity)?.weatherProof === true
-    );
-}
+import { FLAT_REGEN, naturalRegenPerTurn, takeWholeHp, type NaturalRegenRule } from './natural-regen';
+import { chipImmune } from './weather-chip';
+import { isDamagingWeather } from './weather-rules';
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { wouldHitCalmShopkeeper } from './spare-shopkeeper';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
@@ -4247,10 +4234,10 @@ export class TurnEngine implements TurnEngineContext {
      * its regen, which counts its own turns, never moved.
      *
      * `damagingWeatherDamage` every `damagingWeatherTickEvery` turns, just
-     * under base regen, so
-     * a walking party that is not immune nets a little HP rather than losing
-     * it (owner: "you should just barely out-regen it"). `weatherChipImmune`
-     * still spares a type line. Owner-authoritative in MP like the regen:
+     * under the flat regen, which is all a body it hurts heals at
+     * (`BALANCE.stormHealing`), so a walking party that is not immune nets a
+     * little HP rather than losing it (owner: "you should just barely
+     * out-regen it"). `chipImmune` says who is spared. Owner-authoritative in MP like the regen:
      * remote-peer mirrors are never chipped here. Returns false when the run
      * ended under it.
      */
@@ -5716,16 +5703,26 @@ export class TurnEngine implements TurnEngineContext {
 
     /** Set per round before the world phase; attack turns pause healing. */
     private playerAttackedThisTurn = false;
-    /** Walk-to-heal progress per entity id (classic 1 HP / 4 turns). */
+    /** The part of 1 HP each body has healed so far, by entity id. */
     private readonly regenCounters = new Map<string, number>();
+    private naturalRegenRule: NaturalRegenRule = FLAT_REGEN;
 
     /**
-     * Natural walking regen (doc 01, classic PMD rates): the player and
-     * allies heal 1 HP every naturalRegenEveryTurns turns. The counter only
-     * advances on turns where healing is possible — an empty belly, a
-     * damaging status (poison/bad poison/burn) or attacking all pause it.
-     * Damaging weather does not (EoS, #5509): its chip runs beside this on
-     * the same personal clock, a little slower (`applyPartyWeatherChip`).
+     * How fast the team heals by itself (`DungeonRunService.naturalRegenRule`,
+     * set on every floor's engine). The flat rate by default, which is what
+     * the Pit, dojo bouts and the combat goldens run.
+     */
+    setNaturalRegenRule(rule: NaturalRegenRule): void {
+        this.naturalRegenRule = rule;
+    }
+
+    /**
+     * Natural walking regen (doc 01): the player and allies heal at
+     * `naturalRegenPerTurn`. The count only advances on turns where healing
+     * is possible — an empty belly, a damaging status (poison/bad
+     * poison/burn) or attacking all pause it. Damaging weather runs its chip
+     * beside this on the same personal clock (`applyPartyWeatherChip`), and
+     * whoever it hurts heals by the rule's `storm`.
      * Local-only in MP by
      * construction: each client heals its own player (stats are
      * client-authoritative) and presence carries the HP to teammates'
@@ -5895,12 +5892,12 @@ export class TurnEngine implements TurnEngineContext {
                 // Heal Block (EoS): "including natural HP recovery".
                 isHealBlocked(member);
             if (paused) continue;
-            // Grassy Terrain (Super) triples natural recovery: a third of
-            // the interval, and three times a Wish's share. 1 elsewhere.
+            // Grassy Terrain (Super) triples natural recovery, a Wish's
+            // share included. 1 elsewhere.
             const terrainScale = floorRegenScale(member, this.getFloorConditions());
 
             // Wish (EoS): natural recovery becomes a share of max HP every
-            // turn while it holds, in place of the 1 HP a cadence below. The
+            // turn while it holds, in place of the rate below. The
             // pauses above still hold it — Wish raises the rate, it does not
             // heal through a poison.
             const wished = wishRegenPerTurn(member);
@@ -5914,27 +5911,23 @@ export class TurnEngine implements TurnEngineContext {
             // Quick Healer IQ halves the regen interval (recovery doubled);
             // Rain Dish scales it again while its weather holds. Both are
             // interval SCALARS on the same number, so a Ludicolo with Quick
-            // Healer in the rain heals four times as often rather than
+            // Healer in the rain heals four times as fast rather than
             // twice — which is what both descriptions promise separately.
             // A bag item's rate (EX-6d) is one more scalar on it.
-            const regenEvery = Math.max(
-                1,
-                Math.ceil(
-                    (iqQuickHealer(member)
-                        ? BALANCE.naturalRegenEveryTurns / 2
-                        : BALANCE.naturalRegenEveryTurns) *
-                        abilityRegenIntervalScalar(member, weather) *
-                        exclusiveRegenIntervalScalar(member.stats) /
-                        terrainScale,
-                ),
-            );
-            const progress = (this.regenCounters.get(member.id) ?? 0) + 1;
-            if (progress >= regenEvery) {
-                this.regenCounters.delete(member.id);
-                member.stats.hp = Math.min(member.stats.maxHp, member.stats.hp + 1);
+            const perTurn = naturalRegenPerTurn(this.naturalRegenRule, {
+                maxHp: member.stats.maxHp,
+                intervalScalar:
+                    (iqQuickHealer(member) ? 0.5 : 1) *
+                    abilityRegenIntervalScalar(member, weather) *
+                    exclusiveRegenIntervalScalar(member.stats),
+                terrainScale,
+                hurtByWeather: !chipImmune(member, weather),
+            });
+            const { hp, left } = takeWholeHp((this.regenCounters.get(member.id) ?? 0) + perTurn);
+            this.regenCounters.set(member.id, left);
+            if (hp > 0) {
+                member.stats.hp = Math.min(member.stats.maxHp, member.stats.hp + hp);
                 healed = true;
-            } else {
-                this.regenCounters.set(member.id, progress);
             }
         }
         if (healed) this.store.syncEntities(this.snapshotEntities());

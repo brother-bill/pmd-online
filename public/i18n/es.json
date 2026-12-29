@@ -8613,7 +8613,9 @@
                 "snow": "{{damage}} PS cada {{turns}} turnos, salvo el tipo Hielo.",
                 "cloudy": "Todos los movimientos que no son de tipo Normal hacen ×{{scalar}}.",
                 "fog": "Los movimientos de tipo Eléctrico hacen ×{{scalar}} y los enemigos ven la mitad de lejos.",
-                "immune": "Su tipo lo protege del daño del tiempo."
+                "immune": "Su tipo lo protege del daño del tiempo.",
+                "slowHealing": "Su recuperación natural de PS es más lenta mientras este tiempo le hace daño.",
+                "noHealing": "Sin recuperación natural de PS mientras este tiempo le hace daño."
             },
             "ability": {
                 "desc": "{{desc}}",
