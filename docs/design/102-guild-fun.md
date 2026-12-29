@@ -342,6 +342,13 @@ emblem.
 - In your own week it says so, with nothing to visit.
 - "Changed since your last visit" is remembered on the device, from visits
   that set out from a guildmate's card or this list.
+- **The banner at the gate** (2026-12-29; [pictures](previews/guild-gate/README.md)).
+  A camp has no gate of its own, so it stands by the road in, near the road
+  sign. It is the hall's banner on a wooden post, one picture in the 2D and the
+  3D camp. Only members of that Guild see it: on a visit to the home of the
+  week, on a party-mate's own plot in their week, and on their own plot in
+  their own week. It is scenery: nothing to press, nothing solid and no words,
+  since the hall and the Guild's card say whose week it is.
 
 ### 7. Guild night
 
@@ -457,7 +464,7 @@ The owner approved all of these on 2026-12-24.
 - #7813, #7808 (idea 3; after Friends chat, #7144): a Guild channel, and who is around. The game half is built, against pmd-shared `3b92792c`. It shows nothing until the town server and api-time have their halves.
 - #7804, #7805 (idea 4): guildmates' calls for help first. The rescue board is built. The small flag on a guildmate's Pokémon in the hall's corner is not: a call says that a guildmate posted it, never which one.
 - #7809 (idea 5; after the tag reset): the Guild's mark on cards and in town. The game half is built. It shows nothing until the player card carries `guild`, the relay stamps presence `gm` from the town ticket, and `GET /pmd/guilds/mine` says `markShown`.
-- #7814 (idea 6): the home of the week. The game half is built. It shows nothing until api-time answers `GET /pmd/guilds/mine/homes`, and the banner at the home's gate waits for the 3D homes work.
+- #7814 (idea 6): the home of the week. The game half is built. It shows nothing until api-time answers `GET /pmd/guilds/mine/homes`. The banner at the home's gate is built, and waits for the same answer.
 - #7810 (idea 7; one migration): Guild night. Both halves are built. The game shows nothing from a server that sends no `night`.
 - #8007 (idea 7's reward; one migration): built, behind a flag that is off. The rollout is left ([doc 107 §10](107-guild-night-reward.md#10-build-steps), step 7).
 - #7811 (idea 8): the Guild's book. The game half is built, against pmd-shared `4eb1d5c`. There is no book until api-time answers `GET /pmd/guilds/mine/book`.

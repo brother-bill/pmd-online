@@ -65,6 +65,7 @@ import { providePlayerStoryShelf } from './features/player-stories/services/play
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { provideFloorChat } from './features/multiplayer/services/floor-chat';
 import { provideGuildRoster } from './features/town/services/guild-roll/guild-roster.provider';
+import { provideGuildGateBanner } from './features/town/services/guild-roll/guild-gate-banner';
 import { provideGuildNightReport } from './features/town/services/guild-roll/guild-night-report.service';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideDungeonFishing } from './features/fishing/services/dungeon-fishing.service';
@@ -238,6 +239,8 @@ export const appConfig: ApplicationConfig = {
         provideGuildNightReport(),
         // The minutes spent with somebody on one plot, which that report counts for a home visit.
         provideHomeCompany(),
+        // The Guild's banner at the gate of its home of the week, which the town knows.
+        provideGuildGateBanner(),
         // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).
         provideUiText(),
         // The bag menus and quick items follow a language switch while open (`PAGE_LANGUAGE`).

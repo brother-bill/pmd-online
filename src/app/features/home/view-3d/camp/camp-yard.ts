@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { isCraftingTable } from '../../../../shared/config/crafting-table-piece';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
+import { GATE_BANNER_GROUP } from '../../config/gate-banner.config';
 import { furniturePointLight } from '../../lib/furniture-light-3d';
 import { emissionReader, givesLight, lightKind, type LightKind } from '../rooms/pack-room-bulb';
 import { PackFiles } from '../rooms/pack-files';
@@ -234,7 +235,7 @@ function free(pack: PackPieces, drawn: ReadonlySet<THREE.Material>): void {
 }
 
 /** What of the camp stands round the yard while it is furnished; no lawn, no sky, nobody. */
-const AROUND: readonly string[] = ['camp-3d-ground', 'camp-3d-foliage', 'camp-3d-scenery', 'camp-3d-wild-flowers', 'camp-3d-props', 'camp-3d-garden'];
+const AROUND: readonly string[] = ['camp-3d-ground', 'camp-3d-foliage', 'camp-3d-scenery', 'camp-3d-wild-flowers', 'camp-3d-props', 'camp-3d-garden', GATE_BANNER_GROUP];
 /** Where its garden beds are. */
 const BEDS_IN: readonly string[] = ['camp-3d-props', 'camp-3d-garden'];
 /** Its own shadows lie on the ground there already. */
