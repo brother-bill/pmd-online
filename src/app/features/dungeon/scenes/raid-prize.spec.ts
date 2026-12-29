@@ -68,7 +68,10 @@ function player(selfId: string, peers: Peer[], { inRaid = true } = {}) {
                 held.push({ ...prize, id: `held-${held.length}`, wonAt: '2026-12-02T00:00:00.000Z' });
             },
         },
+        crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
         dialogService: {
+            // Its nickname: `recruit-nickname-ask.spec.ts`
+            confirm: async () => false,
             open: (_component: unknown, { data }: { data: StoryTextData }) => {
                 said.push(...(data.lines as string[]));
                 return { closed: of(undefined) };

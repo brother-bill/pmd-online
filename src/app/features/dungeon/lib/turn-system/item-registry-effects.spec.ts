@@ -281,11 +281,12 @@ describe('item registry — data invariants', () => {
 
     it("every effect-kind 'held' item either has bonuses, is a mega stone, or is deliberately inert", () => {
         // poke_money never enters a bag (tile pickup credits run money);
-        // mega stones act via the megaStone flag at dungeon entry.
+        // mega stones act via the megaStone flag at dungeon entry, and the
+        // orbs through `HELD_FORMES` (doc 109).
         const deliberatelyInert = new Set(['poke_money']);
         for (const item of ALL_ITEMS) {
             if (item.effect.kind !== 'held') continue;
-            const ok = !!item.held || item.megaStone === true || deliberatelyInert.has(item.id);
+            const ok = !!item.held || item.megaStone === true || item.formeFor !== undefined || deliberatelyInert.has(item.id);
             expect(ok, `${item.id}: 'held' item with NO held bonuses, no megaStone flag, not allowlisted — it does nothing`).toBe(true);
         }
     });

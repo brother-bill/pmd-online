@@ -48,6 +48,9 @@ import {
     stepSpendsAction,
     tileKey,
     teamOf,
+    enemyAt,
+    escortAt,
+    tilesOfOthers,
     upsertPeer,
     presenceSweepVerdict,
     CO_OP_TEAM,
@@ -1811,6 +1814,17 @@ export class FloorSyncService {
     selfSharedPos(): GridPos | null {
         const pos = this.state?.peers[this.session.selfId]?.pos;
         return pos ? { ...pos } : null;
+    }
+
+    /** Does the shared floor have a wild or an escort on our own tile? (Seated on arrival, `handleIntent`.) */
+    sharesOwnTile(): boolean {
+        const at = this.selfSharedPos();
+        return !!at && !!this.state && (!!enemyAt(this.state, at) || !!escortAt(this.state, at));
+    }
+
+    /** Every tile the shared floor has somebody else on (`tilesOfOthers`). */
+    tilesOfOthers(): GridPos[] {
+        return this.state ? tilesOfOthers(this.state, this.session.selfId) : [];
     }
 
     /** Where the shared floor has every member of the party, us included. */

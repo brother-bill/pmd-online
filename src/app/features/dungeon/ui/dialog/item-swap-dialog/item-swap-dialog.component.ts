@@ -5,6 +5,8 @@ import { translateLine, type LogLine } from '../../../../../shared/lib/log-line/
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { itemSentence, type ItemSentence } from '../../../../../shared/lib/items/item-sentence';
 import { ItemMentionComponent } from '../../../../../shared/components/item-icon/item-mention.component';
+import { bagTmFacts } from '../../../../../shared/components/bag-row/bag-row-label';
+import { MoveBoxComponent } from '../../../../../shared/components/move-box/move-box.component';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
@@ -40,14 +42,15 @@ export interface ItemSwapData {
 
 /**
  * Full-bag step-over prompt (doc 06 §3.1, classic PMD): swap a carried
- * stack onto the tile for the new item, or leave the new item behind.
+ * stack onto the tile for the new item, or leave the new item behind. A TM
+ * on the floor says what its move does (`app-move-box`, owner 2026-12-29).
  * Closes with the swapped stack's bag slot index, or null to leave it.
  */
 @Component({
     selector: 'app-item-swap-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ItemMentionComponent, LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [ItemMentionComponent, LibGameButtonDirective, MoveBoxComponent, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('dungeon.swap.label')">
             <h2 class="title" pmdDialogHeader>{{ t('dungeon.swap.title') }}</h2>
@@ -58,6 +61,9 @@ export interface ItemSwapData {
             </p>
             @let line = body();
             <p class="body">{{ line.before }}<app-item-mention [itemId]="data.newItemKey">{{ newItem() }}</app-item-mention>{{ line.after }}</p>
+            @if (newMove; as move) {
+            <app-move-box class="move" size="compact" [move]="move" [whole]="true" />
+            }
             <div class="items">
                 @for (row of data.bag; track row.index) {
                 <button
@@ -116,6 +122,13 @@ export interface ItemSwapData {
                 line-height: 1.5;
             }
 
+            .move {
+                margin: 0 0 8px;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.35;
+                color: var(--pmd-info);
+            }
+
             .items {
                 display: flex;
                 flex-direction: column;
@@ -140,6 +153,9 @@ export class ItemSwapDialogComponent {
     protected readonly dialogRef = inject<DialogRef<number | null>>(DialogRef);
     protected readonly data = inject<ItemSwapData>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
+
+    /** The move the TM on the floor teaches, or null for any other item. */
+    protected readonly newMove = bagTmFacts(this.data.newItemKey)?.move ?? null;
 
     protected readonly fill = { used: this.data.used, max: this.data.max };
 

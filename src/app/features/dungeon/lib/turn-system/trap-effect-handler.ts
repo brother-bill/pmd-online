@@ -1,3 +1,4 @@
+import { isFormeItem } from '../../../../shared/config/item-registry';
 import { ItemCategory, itemConfigOf } from '../../../../shared/types/dungeon-item-types';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { EventBus, AppEvents } from '../../../../shared/events';
@@ -384,7 +385,7 @@ export class TrapEffectHandler {
             });
             return {};
         }
-        const droppedKey = entity.isPlayer ? this.store.dropRandomItem() : this.dropHeldItem(entity);
+        const droppedKey = entity.isPlayer ? this.store.dropRandomItem(key => !isFormeItem(key)) : this.dropHeldItem(entity);
         if (droppedKey) {
             context.addMessage('dungeon.log.trap.tripped-drop', {
                 name: who(entity),
@@ -420,11 +421,12 @@ export class TrapEffectHandler {
      * or when what it holds is STUCK (doc 30 §1.4). A Sticky Trap that could
      * be undone by tripping over the next one would be no trap at all, and
      * `dropRandomItem` already skips stuck piles on the bag side, so this is
-     * the same rule on the other inventory.
+     * the same rule on the other inventory. An item that gives a forme stays
+     * on both (`isFormeItem`, doc 109).
      */
     private dropHeldItem(entity: DungeonEntity): string | null {
         const held = entity.heldItem;
-        if (!held || entity.heldItemSticky) return null;
+        if (!held || entity.heldItemSticky || isFormeItem(held)) return null;
         entity.heldItem = null;
         return held;
     }

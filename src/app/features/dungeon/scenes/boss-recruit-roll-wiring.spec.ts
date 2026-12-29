@@ -124,14 +124,15 @@ function shinyClient(
             getProfile: async () => ({ rankPoints: 0 }),
             getLeader: async () => ({ heldItem: '' }),
             canAddToRoster: async () => opts.full !== true,
-            // No open place: the second question is `team-place-ask.spec.ts`'s
-            hasPlaceFor: async () => false,
+            // Nobody to name: the second question is `recruit-nickname-ask.spec.ts`'s
+            getRosterEntry: async () => undefined,
             addToRoster: async (species: string, _level: number, o: Record<string, unknown>) => {
                 added.push({ species, opts: o });
                 return {};
             },
         },
         guildRegistry: { holdPrize: async (prize: PrizeToHold) => void held.push(prize) },
+        crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
         dialogService: {
             confirm: async (o: { title: string }) => {
                 offers.push(o.title);

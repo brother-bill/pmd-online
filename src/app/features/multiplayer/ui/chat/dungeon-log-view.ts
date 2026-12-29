@@ -2,6 +2,8 @@ import type { LogLine, LogTone, Translate } from '../../../../shared/lib/log-lin
 import { segmentLine, toneOf, type LogSegment } from '../../../../shared/lib/log-tone/log-tone';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import { timesSuffix } from '../../../../shared/lib/log-line/fold-ticks';
+import { RECRUIT_ASK_ICON } from '../../../../shared/lib/recruit-ask/recruit-ask';
+import type { HudIconName } from '../../../../shared/components/hud-icon/hud-icon.component';
 
 /**
  * One dungeon log line as the chat widget draws it (doc 69 §5.2, ticket
@@ -13,7 +15,18 @@ export interface DungeonLogView {
     readonly text: string;
     readonly tone: LogTone;
     readonly segments: readonly LogSegment[];
+    /** The HUD icon at its head, in place of its tone's glyph; null for almost every line. */
+    readonly icon: HudIconName | null;
 }
+
+/**
+ * The lines that ask the player something and must not be missed, each with
+ * an icon larger than the tone glyphs: a beaten Pokémon wants to join.
+ */
+const LOG_LINE_ICONS: ReadonlyMap<string, HudIconName> = new Map([
+    ['dungeon.log.recruit.offer', RECRUIT_ASK_ICON],
+    ['dungeon.log.recruit.offer-shiny', RECRUIT_ASK_ICON],
+]);
 
 /** `times`: how many repeated ticks the row stands for; its count ends the sentence ("×3", doc 69 §5.3). */
 export function dungeonLogView(line: LogLine, translate: Translate, times = 1): DungeonLogView {
@@ -23,6 +36,7 @@ export function dungeonLogView(line: LogLine, translate: Translate, times = 1): 
         text: translateLine(line, translate) + suffix,
         tone: toneOf(line),
         segments: suffix ? [...segments, { kind: 'number', text: suffix }] : segments,
+        icon: LOG_LINE_ICONS.get(line.key) ?? null,
     };
 }
 

@@ -108,6 +108,8 @@ export function ownRunResume(
         ...(parked.bossTakenFloor !== undefined ? { bossTakenFloor: parked.bossTakenFloor } : {}),
         // …and the floors its shortcuts skipped (doc 105 §8)
         ...(shortcuts !== undefined ? { shortcuts } : {}),
+        // …and who was sent home on it
+        ...(parked.sentHome?.length ? { sentHome: parked.sentHome } : {}),
         // So is a shiny still waiting for our answer
         ...(parked.recruitAsks?.length ? { recruitAsks: parked.recruitAsks } : {}),
         ...(sameFloor

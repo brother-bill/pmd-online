@@ -42,12 +42,14 @@ describe('exclusiveWhoLine: who can use an exclusive item, in one sentence', () 
         }
     });
 
-    it('names a list that is no one family whole', () => {
+    it('names the first stage of the two lines the source table had wrong', () => {
+        expect(line('impact_torc')).toBe('Nidoran-F and its evolutions can use it.');
+        expect(line('hail_scarf')).toBe('Snorunt and its evolutions can use it.');
+    });
+
+    it('needs no list of names: every item is for one Pokémon, one line or one type', () => {
         const named = EXCLUSIVE_ITEMS_TABLE.map(row => exclusiveItemId(row.name)).filter(id => exclusiveItemWho(id)!.kind === 'named');
-        expect(named.map(line)).toEqual([
-            expect.stringMatching(/^Nidoran-F, .* and .* can use it\.$/),
-            expect.stringMatching(/^Snover, Glalie,? and Froslass can use it\.$/),
-        ]);
+        expect(named).toEqual([]);
     });
 
     it('is nothing for an item that is not exclusive', () => {

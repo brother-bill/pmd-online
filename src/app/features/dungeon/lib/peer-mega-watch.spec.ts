@@ -8,7 +8,7 @@ describe('PeerMegaWatch: a teammate\'s Mega ending, read off presence', () => {
         const watch = new PeerMegaWatch();
         expect(watch.observe([zard('Mega-X')])).toEqual([]);
         expect(watch.observe([zard('Mega-X')])).toEqual([]);
-        expect(watch.observe([zard('')])).toEqual([{ peerId: 'p1', forme: 'Mega Charizard X' }]);
+        expect(watch.observe([zard('')])).toEqual([{ peerId: 'p1', forme: 'Mega Charizard X', suffix: 'Mega-X' }]);
         expect(watch.observe([zard('')])).toEqual([]);
     });
 
@@ -23,7 +23,7 @@ describe('PeerMegaWatch: a teammate\'s Mega ending, read off presence', () => {
         const watch = new PeerMegaWatch();
         watch.observe([zard('Mega-X')]);
         expect(watch.observe([zard()])).toEqual([]);
-        expect(watch.observe([zard('')])).toEqual([{ peerId: 'p1', forme: 'Mega Charizard X' }]);
+        expect(watch.observe([zard('')])).toEqual([{ peerId: 'p1', forme: 'Mega Charizard X', suffix: 'Mega-X' }]);
     });
 
     it('another species (an identity that arrived late) is no end', () => {
@@ -35,7 +35,7 @@ describe('PeerMegaWatch: a teammate\'s Mega ending, read off presence', () => {
     it('a suffix this build does not know is named as sent', () => {
         const watch = new PeerMegaWatch();
         watch.observe([zard('Mega-Z')]);
-        expect(watch.observe([zard('')])).toEqual([{ peerId: 'p1', forme: 'Mega-Z' }]);
+        expect(watch.observe([zard('')])).toEqual([{ peerId: 'p1', forme: 'Mega-Z', suffix: 'Mega-Z' }]);
     });
 
     it('clear forgets everyone', () => {

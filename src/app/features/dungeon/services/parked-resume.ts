@@ -64,6 +64,8 @@ export interface RunResume {
     bossTakenFloor?: number;
     /** What the run's shortcuts skipped, and where the last one came out (doc 105 §8). Absent = it took none. */
     shortcuts?: PmdRunShortcuts;
+    /** Members sent home on this run, who stay in town. Absent = none. */
+    sentHome?: string[];
     /** Beaten shinies whose question to join was still open at the park, on whatever floor: they ask again. Absent = none. */
     recruitAsks?: PmdRecruitAsk[];
 }
@@ -105,6 +107,7 @@ export function parkedRunResume(state: PmdRunState, floor: number): RunResume {
         ...(state.coatsTaken?.length ? { coatsTaken: state.coatsTaken } : {}),
         ...(state.bossTakenFloor !== undefined ? { bossTakenFloor: state.bossTakenFloor } : {}),
         ...(state.shortcuts !== undefined ? { shortcuts: state.shortcuts } : {}),
+        ...(state.sentHome?.length ? { sentHome: state.sentHome } : {}),
         ...(state.recruitAsks?.length ? { recruitAsks: state.recruitAsks } : {}),
     };
 }

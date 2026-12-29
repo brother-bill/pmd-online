@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 
-import { classifyEffect } from './generate-exclusive-items.ts';
+import { classifyEffect, correctedCompatible } from './generate-exclusive-items.ts';
 import { run } from './audit-exclusive-items.ts';
 import { describeExclusiveEffect as describeEffect } from '../src/app/shared/config/exclusive-items/exclusive-effect-text.ts';
 
@@ -34,4 +34,12 @@ test('a sentence no rule knows stays unclassified, so the fidelity spec fails on
     const effect = classifyEffect('When in the Treasure Bag, something nobody has seen happens.');
     assert.equal(effect.kind, 'unclassified');
     assert.match(describeEffect(effect), /^UNCLASSIFIED/);
+});
+
+test('puts a page\'s wrong Pokémon right, and says when the wiki has done so itself', () => {
+    assert.deepEqual(correctedCompatible('Impact Torc', ['Nidoqueen', 'Nidoran♀', 'Nidorino']), ['Nidoqueen', 'Nidoran♀', 'Nidorina']);
+    assert.deepEqual(correctedCompatible('Hail Scarf', ['Froslass', 'Glalie', 'Snover']), ['Froslass', 'Glalie', 'Snorunt']);
+    // Any other page is read as it stands: King Sash is a Nidorino's.
+    assert.deepEqual(correctedCompatible('King Sash', ['Nidoking', 'Nidoran♂', 'Nidorino']), ['Nidoking', 'Nidoran♂', 'Nidorino']);
+    assert.throws(() => correctedCompatible('Hail Scarf', ['Froslass', 'Glalie', 'Snorunt']), /drop its COMPATIBLE_CORRECTIONS row/);
 });

@@ -25,6 +25,7 @@ import { DungeonScene } from './dungeon.scene';
 type Caught = Extract<DungeonCastOutcome, { kind: 'caught' }>;
 const caught = (over: Partial<Caught> = {}): Caught => ({
     kind: 'caught',
+    rosterId: 'poliwag-1',
     species: 'Poliwag',
     shiny: false,
     sizeCm: 61,
@@ -56,6 +57,7 @@ function setup({ hasRod = () => Promise.resolve(true), kind, outcomes = [] }: Op
     const at = { floor: 3, turn: 12, water: true };
     const said: { key: string; params?: LogParams }[] = [];
     const reported: string[] = [];
+    const named: string[] = [];
     const host: FloorFishingHost = {
         fishing: TestBed.inject(DUNGEON_FISHING),
         run: {
@@ -72,10 +74,11 @@ function setup({ hasRod = () => Promise.resolve(true), kind, outcomes = [] }: Op
         waterBeside: () => at.water,
         say: (key, params) => void said.push({ key, params }),
         report: where => void reported.push(where),
+        name: async rosterId => void named.push(rosterId),
     };
     const fishing = new FloorFishing(host);
     const keys = () => said.map(line => line.key.replace('dungeon.log.fish.', ''));
-    return { fishing, stub, spots, at, said, keys, reported };
+    return { fishing, stub, spots, at, said, keys, reported, named };
 }
 
 describe('where Fish is offered', () => {
@@ -158,6 +161,13 @@ describe("the floor's cap", () => {
         await fishing.beginFloor(false);
         expect(await fishing.cast()).toBe('spent');
         expect(stub.cast).toHaveBeenCalledTimes(4);
+    });
+
+    it('asks for the nickname of each Pokémon it lands, and of nothing else', async () => {
+        const { fishing, at, named } = setup({ outcomes: [{ kind: 'nothing' }, caught({ rosterId: 'r-1' }), { kind: 'storage-full', species: 'Poliwag' }] });
+        await fishing.beginFloor(false);
+        for (let i = 0; i < 3; i++, at.turn++) await fishing.cast();
+        expect(named).toEqual(['r-1']);
     });
 
     it('is kept by a rebuild of the same floor (a leader switch), without a second rod read', async () => {

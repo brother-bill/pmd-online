@@ -84,6 +84,7 @@ export const LOG_TONE_OVERRIDES: Readonly<Record<string, LogTone>> = {
     'combat.protected': 'status',
     'combat.decoy': 'status',
     'combat.mega-evolved': 'levelUp',
+    'combat.primal-reverted': 'levelUp',
     'exp.level-up': 'levelUp',
     'exp.level-up-banked': 'levelUp',
     'lookalike.hurt': 'hurt',
@@ -147,6 +148,9 @@ export const LOG_TONE_OVERRIDES: Readonly<Record<string, LogTone>> = {
     // how a player learns the ground menu's Mega Evolve row exists at all.
     'floor.mega-ready': 'reward',
     'floor.mega-wrong-stone': 'reward',
+    // Primal Reversion's, the same two (doc 109).
+    'floor.primal-ready': 'reward',
+    'floor.primal-wrong-orb': 'reward',
     'party.leader-down': 'danger',
     'party.leader-defeated': 'danger',
     'party.peer-fallen': 'danger',

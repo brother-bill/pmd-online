@@ -24,6 +24,8 @@ export interface PitMiniBossAskHost extends BossOfferHost {
     sayNoAccount(): Promise<void>;
     /** It joined: on the save, then the question closed (`settleJoinedShiny`). */
     settle(): Promise<void>;
+    /** Its nickname, asked once it is settled (`recruit-nickname-ask.ts`). */
+    name(id: string): Promise<void>;
 }
 
 /**
@@ -60,5 +62,6 @@ export async function askPitMiniBoss(host: PitMiniBossAskHost, met: ShinyMet, { 
     if (answer !== 'joined') return;
     await host.settle();
     host.dungeonTurnStore.addMessage('dungeon.log.recruit.stored', { name: entityRef('neutral', species) });
+    await host.name(id);
     await host.sayNoAccount();
 }

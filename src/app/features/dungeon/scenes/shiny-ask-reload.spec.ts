@@ -106,7 +106,11 @@ async function page(from: 'fresh' | 'resume' = 'fresh') {
         session: { selfId: 'me', isActive: () => false, peers: () => [] },
         trans: { instant: (key: string) => key },
         dialogService: {
-            confirm: (data: { title: string }) => new Promise<boolean>(answer => questions.push({ title: data.title, answer })),
+            confirm: (data: { title: string }) => {
+                // No nickname: the second question is `recruit-nickname-ask.spec.ts`'s
+                if (data.title === 'story.dungeon.recruit.nickname.title') return Promise.resolve(false);
+                return new Promise<boolean>(answer => questions.push({ title: data.title, answer }));
+            },
         },
         battleSfx: { play: async () => undefined },
         crashReports: { reportRejection: (where: string) => () => reported.push(where) },

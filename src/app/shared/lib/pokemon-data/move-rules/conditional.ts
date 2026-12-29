@@ -17,6 +17,12 @@ const SLEEPS: readonly StatusType[] = ['sleep', 'napping', 'nightmare'];
 const NEEDS_SLEEPING_TARGET: ReadonlySet<string> = new Set(['dreameater']);
 
 /**
+ * Fails unless the user and the target are of opposite genders, so on a
+ * genderless one too, and on a target with Oblivious (`DoMoveCaptivate`).
+ */
+const NEEDS_OPPOSITE_GENDER: ReadonlySet<string> = new Set(['captivate']);
+
+/**
  * Works only while its user sleeps, by itself, when somebody strikes it
  * (`DoMoveSnore`, and the `snore_direction` a hit on a sleeper sets).
  */
@@ -59,6 +65,11 @@ function toMoveId(moveIdOrName: string): string {
 /** Does the move do nothing to a target that is awake (Dream Eater)? */
 export function needsSleepingTarget(moveIdOrName: string): boolean {
     return NEEDS_SLEEPING_TARGET.has(toMoveId(moveIdOrName));
+}
+
+/** Does the move work only between opposite genders (Captivate)? */
+export function needsOppositeGender(moveIdOrName: string): boolean {
+    return NEEDS_OPPOSITE_GENDER.has(toMoveId(moveIdOrName));
 }
 
 /** Is the move used by a sleeper, on whoever strikes it (Snore)? */

@@ -2,6 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { TranslationService } from '@singularity/ngx-utils';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
+import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
+import { joinNames } from '../../../../shared/lib/items/exclusive-team-helps';
+import { itemNameLang, itemNameText } from '../../../../shared/lib/items/item-name';
 import { knowsOnlyFirstIqSkills } from '../../../../shared/lib/pokemon-data';
 import type { ModifierSource, StatusReport } from '../../lib/status/describe-status';
 
@@ -21,7 +24,8 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
  * How much of the sheet a host shows.
  *
  * - `full`: everything the report carries, which is the Status panel's body
- *   (HP and the five stats as six tiles, then the stage table and the speed rule when the subject has
+ *   (HP and the five stats as six tiles, then the bag's exclusive items that
+ *   help it, then the stage table and the speed rule when the subject has
  *   them, then every modifier group, then every unlocked IQ skill).
  * - `stats`: the HP line and the five stats, one per line, with no heading.
  *   The team desk's cursor card, whose height must not change with the
@@ -124,6 +128,29 @@ export type StatusSheetPart = 'full' | 'stats';
                     </ul>
                 </div>
             </section>
+
+            <!-- The bag's exclusive items that help this Pokémon (owner
+                 2026-12-29): they work unheld, so without this list a
+                 working item looked dead. Right under the numbers they add
+                 to: below a floor's stage table they were off the screen. -->
+            @if (report().bagItems.length > 0) {
+            <section class="block" data-testid="status-bag-items">
+                <p class="block-title" role="heading" [attr.aria-level]="headingLevel()">
+                    {{ t('story.status.section.bag-items') }}
+                </p>
+                <ul class="rows">
+                    @for (item of report().bagItems; track item.itemId) {
+                    <li class="row skill" [attr.data-item]="item.itemId">
+                        <span class="row-name" [attr.lang]="nameLang(item.itemId)">{{ itemName(item.itemId) }}</span>&ngsp;@if (item.lent) {<span class="lent">{{
+                            t('story.status.bag-items.lent')
+                        }}</span>&ngsp;}<span class="row-effect" [attr.lang]="item.effect === null ? null : 'en'">{{
+                            item.effect ?? statsText(item.stats)
+                        }}</span>
+                    </li>
+                    }
+                </ul>
+            </section>
+            }
 
             @if (report().stages.length > 0) {
             <section class="block">
@@ -421,8 +448,8 @@ export type StatusSheetPart = 'full' | 'stats';
                 color: var(--pmd-gold-bright);
             }
 
-            /* A skill's effect is a sentence, and a skill's name can be three
-               words long: the sentence takes its own line under the name. */
+            /* A skill's or a bag item's effect is a sentence, and its name
+               can be three words long: the sentence takes its own line under the name. */
             .row.skill {
                 flex-direction: column;
                 align-items: stretch;
@@ -437,6 +464,11 @@ export type StatusSheetPart = 'full' | 'stats';
                 font-size: max(var(--ui-text-floor, 0px), 0.92em);
             }
 
+            .lent {
+                font-size: max(var(--ui-text-floor, 0px), 0.92em);
+                color: var(--pmd-info);
+            }
+
             /* The word is what says it is off; the color only repeats it.
                No dimming: the effect line must stay readable (WCAG 1.4.3). */
             .skill-off {
@@ -448,6 +480,7 @@ export type StatusSheetPart = 'full' | 'stats';
 })
 export class StatusSheetComponent {
     private readonly trans = inject(TranslationService);
+    private readonly language = inject(PAGE_LANGUAGE);
 
     /** `describeStatus()`'s answer: the only source of a number here. */
     readonly report = input.required<StatusReport>();
@@ -499,6 +532,20 @@ export class StatusSheetComponent {
     /** A registry name as itself; a status or weather in the player's language. */
     protected rowName(name: string | LogLine): string {
         return typeof name === 'string' ? name : this.line(name);
+    }
+
+    protected itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.t(key, params));
+    }
+
+    /** `en` on a name shown in English on a page that is not (WCAG 3.1.2). */
+    protected nameLang(itemId: string): 'en' | null {
+        return itemNameLang(itemId, this.language());
+    }
+
+    /** "Attack +10 and Defense +7". */
+    protected statsText(stats: readonly LogLine[]): string {
+        return joinNames(stats.map(stat => this.line(stat)), this.language());
     }
 
     protected vitaminText(amount: number, most: number): string {

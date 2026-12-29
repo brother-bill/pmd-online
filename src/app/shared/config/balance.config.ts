@@ -1608,6 +1608,23 @@ export const BALANCE = {
         enabled: true as boolean,
     },
     /**
+     * The items that give a legendary its other forme, from its own boss (doc
+     * 109 §3, `forme-item-drop.ts`; the odds are the owner's, 2026-12-29).
+     *
+     * - `dropsEnabled`: the switch, on since 2026-12-29 (the owner). While it
+     *   is off no boss drops one, nobody can get one, and the wiki says
+     *   nothing of them. api-time has to know the items (pmd-contracts'
+     *   lists) before a game with it on is released, or it flags every save
+     *   that holds one.
+     * - `dropChance`: for each win after the dungeon's first clear.
+     * - `certainByWin`: the win without a drop before it that drops for certain.
+     */
+    formeItems: {
+        dropsEnabled: true as boolean,
+        dropChance: 0.1,
+        certainByWin: 10,
+    },
+    /**
      * The Pit's dungeons in another order every day (doc 106).
      *
      * - `enabled`: the switch, on since 2026-12-27. It says which order a NEW
