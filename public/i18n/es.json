@@ -8889,7 +8889,9 @@
                     "none": {
                         "no-effect": "{{move}} no afecta a {{defender}}, así que el golpe no hace nada.",
                         "absorbed": "{{ability}} de {{defender}} absorbe {{move}}, así que el golpe no hace nada.",
-                        "wonder-guard": "Superguarda de {{defender}} detiene todo golpe que no sea supereficaz, así que este no hace nada."
+                        "wonder-guard": "Superguarda de {{defender}} detiene todo golpe que no sea supereficaz, así que este no hace nada.",
+                        "smothered-rain": "Con Mar del Albor en el piso, los ataques de tipo Fuego fallan bajo la lluvia, así que este no hace nada.",
+                        "smothered-sunny": "Con Tierra del Ocaso en el piso, los ataques de tipo Agua fallan bajo el sol, así que este no hace nada."
                     },
                     "wide-open": "{{defender}} está desprotegido: ×{{factor}}, redondeado hacia abajo: de {{min}} a {{max}}."
                 },
@@ -20626,6 +20628,8 @@
                 "recovered": "¡{{name}} recuperó {{amount}} PS!",
                 "hp-full": "¡Los PS de {{name}} ya están al máximo!",
                 "failed": "...¡pero falló!",
+                "smothered-rain": "¡El ataque de tipo Fuego se apagó bajo el diluvio!",
+                "smothered-sun": "¡El ataque de tipo Agua se evaporó bajo el sol abrasador!",
                 "magnitude": "¡Magnitud {{level}}!",
                 "stockpiled": "¡{{name}} reservó {{count}}!",
                 "curse-cost": "¡{{name}} sacrificó sus propios PS para lanzar la maldición! (−{{amount}} PS)",

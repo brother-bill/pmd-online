@@ -13,7 +13,7 @@ import { TurnEngine } from './turn-engine';
 import { StatusEngine, hasStatus } from './status-engine';
 import { createEntityStats } from './entity-stats-factory';
 import { estimateStrike } from './ally-move-scoring';
-import { castFails } from './move-conditions';
+import { castFails } from './cast-fails';
 import { combatSheetOf } from './combat-sheet';
 import { statsAfterRebuild, type PartyCarry } from './leader-switch';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';

@@ -104,7 +104,8 @@ import {
 } from './ability-engine';
 import { explosionFizzles } from './explosion-blast';
 import { heldBonuses } from './held-item-gate';
-import { castFails, chargingStages, conditionContext, targetSparedBy, wastedOn } from './move-conditions';
+import { castFails } from './cast-fails';
+import { chargingStages, conditionContext, targetSparedBy, wastedOn } from './move-conditions';
 import { hasLiveType, liveTypes, retypedContext, typeStateChangesNothing, typesUnder } from './live-types';
 
 /**

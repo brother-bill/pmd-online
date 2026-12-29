@@ -86,7 +86,8 @@ import { floorConditionDamageScale } from './floor-conditions';
 import { iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from './iq-skills';
 import { burnWeakens, landedDamage } from './landed-damage';
 import { RangeResolver } from './range-resolver';
-import { castFails, targetSparedBy } from './move-conditions';
+import { castFails } from './cast-fails';
+import { targetSparedBy } from './move-conditions';
 import { floatsOverGround, hasStatus, screenScalarFor, wideOpenScalarFor } from './status-engine';
 import { exclusiveDamageScalar } from '../exclusive/exclusive-mechanics';
 import {

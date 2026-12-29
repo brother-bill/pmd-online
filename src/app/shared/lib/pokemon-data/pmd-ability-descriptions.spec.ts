@@ -603,6 +603,9 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
         case 'strongWinds':
             out.push(/While it is on the floor, no move is super effective on a Pokémon for being Flying-type/, /Electric-, Ice- and Rock-type moves/);
             break;
+        case 'skySmothersType':
+            out.push(`damaging ${mechanic.type}-type moves fail, whoever uses them`, WEATHER_WORDS[mechanic.weather], /foes, itself and its own team alike/);
+            break;
         case 'formeChange':
             // Every forme ability says who changes and, but for Hunger
             // Switch's same-stat flip, what a change of forme keeps.

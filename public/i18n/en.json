@@ -10792,7 +10792,9 @@
                     "none": {
                         "no-effect": "{{move}} does not affect {{defender}}, so the hit does nothing.",
                         "absorbed": "{{defender}}'s {{ability}} absorbs {{move}}, so the hit does nothing.",
-                        "wonder-guard": "{{defender}}'s Wonder Guard stops every hit that is not super effective, so this one does nothing."
+                        "wonder-guard": "{{defender}}'s Wonder Guard stops every hit that is not super effective, so this one does nothing.",
+                        "smothered-rain": "With Primordial Sea on the floor, a damaging Fire-type move fails in rain, so this one does nothing.",
+                        "smothered-sunny": "With Desolate Land on the floor, a damaging Water-type move fails in sun, so this one does nothing."
                     },
                     "wide-open": "{{defender}} is Wide Open: ×{{factor}}, rounded down: {{min}} to {{max}}."
                 },
@@ -21237,6 +21239,8 @@
                 "recovered": "{{name}} recovered {{amount}} HP!",
                 "hp-full": "{{name}}'s HP is already full!",
                 "failed": "...but it failed!",
+                "smothered-rain": "The Fire-type attack fizzled out in the heavy rain!",
+                "smothered-sun": "The Water-type attack evaporated in the harsh sunlight!",
                 "magnitude": "Magnitude {{level}}!",
                 "stockpiled": "{{name}} stockpiled {{count}}!",
                 "curse-cost": "{{name}} cut its own HP to lay the curse! (−{{amount}} HP)",
