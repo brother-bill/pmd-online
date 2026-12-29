@@ -39,7 +39,7 @@ import { ChatQuickLabelComponent } from './chat-quick-label.component';
 import { ChatLogLineComponent } from './chat-log-line.component';
 import { ChatLogSheetComponent } from './chat-log-sheet.component';
 import { ChatLogStripComponent } from './chat-log-strip.component';
-import { CHAT_CHANNEL_MENU_ID, ChatChannelMenuComponent, type ChatChannelRow } from './chat-channel-menu.component';
+import { CHAT_CHANNEL_MENU_ID, ChatChannelMenuComponent, type ChatChannelRow, type ChatFilterRow } from './chat-channel-menu.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
@@ -191,12 +191,12 @@ const CHAT_OPEN_KEY = 'Enter';
  */
 const LOG_STICK_EPSILON_PX = 24;
 
-/** The filter's word and icon, by what the log shows. */
-const LOG_FILTER_LOOK = {
-    all: { key: 'story.chat.filter.all', icon: 'log' },
-    chat: { key: 'story.chat.title', icon: 'chat' },
-    dungeon: { key: 'story.chat.filter.dungeon', icon: 'combat' },
-} as const satisfies Record<ChatLogFilter, { key: string; icon: string }>;
+/** The words for what a floor's log shows. */
+const LOG_FILTER_KEYS = {
+    all: 'story.chat.filter.all',
+    chat: 'story.chat.filter.chat',
+    dungeon: 'story.chat.filter.dungeon',
+} as const satisfies Record<ChatLogFilter, string>;
 
 /** The keys that walk the transcript's rows (`onLogKeydown`). */
 const LOG_ROW_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End']);
@@ -418,29 +418,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  one roving toolbar: the two handles take the arrows
                  themselves, to move and size the panel. -->
             <div class="log-head">
-                @if (filterShown()) {
-                <!-- What a floor's log shows: All, Chat or Dungeon (owner
-                     2026-12-29). Each press is the next one. It stands where
-                     the log's name does, and counts the chat lines it leaves
-                     out while nothing else does. -->
-                <button
-                    type="button"
-                    libGameBtn variant="secondary" class="log-filter" data-wheel-avoid
-                    [attr.data-filter]="logShows()"
-                    [attr.aria-label]="filterLabel()"
-                    [libTooltip]="filterLabel()" libTooltipPosition="above" libTooltipPassEscape
-                    (mousedown)="$event.preventDefault()"
-                    (click)="nextFilter()">
-                    <span>{{ t(filterLook().key) }}</span>
-                    <app-hud-icon [name]="filterLook().icon" />
-                </button>
-                @if (filterUnread() > 0) {
-                <span class="log-filter-count"><lib-game-count [count]="filterUnread()" /></span>
-                }
-                } @else {
                 <span class="log-title" data-wheel-avoid aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
-                }
-                @if (chat.channelChoice() && !logOnly()) {
+                @if (channelMenuShown()) {
                 <!-- The channel in use (doc 84 §3.1), only with two or more to
                      pick from. It opens the menu of them, each with who
                      hears it. A press moves no focus by itself, as the
@@ -448,24 +427,32 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                      to a half-typed line. A tab stop at rest as well (owner
                      2026-12-09: the whole HUD can be tabbed through). It is
                      its name and no icon: a chevron here read as a second
-                     fold arrow. -->
+                     fold arrow. On a floor the menu also says what the log
+                     shows (owner 2026-12-29), so the button is always there,
+                     with a funnel while something is left out; with nobody to
+                     talk to the funnel is all of it. -->
                 <button
                     #channelButton
                     type="button"
                     libGameBtn variant="secondary" class="channel-btn" data-wheel-avoid
-                    aria-haspopup="listbox"
-                    [attr.data-channel]="chat.channel()"
+                    [attr.aria-haspopup]="filterShown() ? 'dialog' : 'listbox'"
+                    [attr.data-channel]="talkChannel()"
+                    [attr.data-filter]="filterShown() ? logShows() : null"
+                    [attr.aria-label]="filterShown() ? channelLabel() : null"
                     [attr.aria-expanded]="channelMenuOpen()"
                     [attr.aria-controls]="channelMenuId"
-                    [libTooltip]="channelSays(chat.channel())" libTooltipPosition="above" libTooltipPassEscape
+                    [libTooltip]="channelHint()" libTooltipPosition="above" libTooltipPassEscape
                     (mousedown)="$event.preventDefault()"
-                    (click)="toggleChannelMenu()">{{ t(channelNameKeys[chat.channel()]) }}</button>
+                    (click)="toggleChannelMenu()">@if (filterShown() && (logShows() !== 'all' || !talkChannel())) {<app-hud-icon name="filter" />}@if (talkChannel(); as talk) {<span>{{ t(channelNameKeys[talk]) }}</span>}@if (filterUnread() > 0) {<lib-game-count [count]="filterUnread()" />}</button>
                 <app-chat-channel-menu
                     [covered]="covered()"
                     [rows]="channelRows()"
-                    [channel]="chat.channel()"
+                    [channel]="talkChannel()"
+                    [filters]="filterRows()"
+                    [filter]="logShows()"
                     [below]="touch.isPortraitTouch()"
                     (picked)="onChannelPicked($event)"
+                    (filterPicked)="onFilterPicked($event)"
                     (dismissed)="returnFromChannels()" />
                 }
                 @if (movable()) {
@@ -2075,16 +2062,19 @@ export class ChatWidgetComponent {
     protected readonly logShows = computed<ChatLogFilter>(() =>
         this.filterShown() ? this.uiSettings.chatLogFilter() : CHAT_LOG_FILTER_DEFAULT,
     );
-    protected readonly filterLook = computed(() => LOG_FILTER_LOOK[this.logShows()]);
-    /** The count the filter carries: at rest the footer's badge, or the touch row's, says it. */
+    /** The count the channel button carries: at rest the footer's badge, or the touch row's, says it. */
     protected readonly filterUnread = computed(() =>
         this.chat.linesHidden() && (this.onPicture() || this.chat.panelOpen() || this.soloLog()) ? this.chat.unread() : 0,
     );
     protected readonly filterLabel = computed(() => {
-        const label = this.t('story.chat.filter.label', { shown: this.t(this.filterLook().key) });
+        const label = this.t('story.chat.filter.label', { shown: this.t(LOG_FILTER_KEYS[this.logShows()]) });
         const unread = this.filterUnread();
         return unread > 0 ? this.t('story.chat.filter.unread', { label, unread }) : label;
     });
+    /** What a floor's log can show, for the menu's second group; none elsewhere. */
+    protected readonly filterRows = computed<ChatFilterRow[]>(() =>
+        this.filterShown() ? CHAT_LOG_FILTER_CHOICES.map(id => ({ id, name: this.t(LOG_FILTER_KEYS[id]) })) : [],
+    );
     protected readonly panelTitle = computed(() => {
         if (this.logOnly()) return this.t('dungeon.hud.log.panel_title');
         return this.t(this.store.dungeonActive() ? 'story.chat.dungeonTitle' : 'story.chat.title');
@@ -2342,8 +2332,33 @@ export class ChatWidgetComponent {
 
     /** The channel menu's rows: only the channels there are now. */
     protected readonly channelRows = computed<ChatChannelRow[]>(() =>
-        this.chat.channels().map(id => ({ id, name: this.t(CHAT_CHANNEL_NAME_KEYS[id]), who: this.channelSays(id) })),
+        (this.talkChannel() === null ? [] : this.chat.channels().length > 0 ? this.chat.channels() : ['team' as const]).map(id => ({
+            id,
+            name: this.t(CHAT_CHANNEL_NAME_KEYS[id]),
+            who: this.channelSays(id),
+        })),
     );
+
+    /** The menu has something to pick: a channel, or on a floor what the log shows. */
+    protected readonly channelMenuShown = computed(() => this.filterShown() || (this.chat.channelChoice() && !this.logOnly()));
+
+    /** The channel the button names: a party with no world around it talks to itself. Null alone, or with no way to write. */
+    protected readonly talkChannel = computed<ChatChannel | null>(() => {
+        if (this.logOnly()) return null;
+        if (this.chat.channels().length > 0) return this.chat.channel();
+        return this.session.isActive() ? 'team' : null;
+    });
+
+    /** The button's name on a floor: the channel, and what the log shows. */
+    protected readonly channelLabel = computed(() => {
+        const talk = this.talkChannel();
+        return talk ? `${this.t(CHAT_CHANNEL_NAME_KEYS[talk])}. ${this.filterLabel()}` : this.filterLabel();
+    });
+
+    protected channelHint(): string {
+        const talk = this.talkChannel();
+        return [talk ? this.channelSays(talk) : '', this.filterShown() ? this.filterLabel() : ''].filter(Boolean).join(' ');
+    }
 
     /** Talking on the Team channel: two rooms held, the party picked. */
     protected readonly teamChannel = computed(
@@ -2621,9 +2636,11 @@ export class ChatWidgetComponent {
         }
         // A pad's way to the channel menu: the composer's d-pad belongs to
         // this menu and the on-screen keyboard, never to the head.
-        if (this.chat.channelChoice() && this.inputDevice.device() === 'gamepad') {
+        if (this.channelMenuShown() && this.inputDevice.device() === 'gamepad') {
             options.push({
-                label: this.t('story.chat.channel.pick', { channel: this.t(CHAT_CHANNEL_NAME_KEYS[this.chat.channel()]) }),
+                label: this.filterShown()
+                    ? this.channelLabel()
+                    : this.t('story.chat.channel.pick', { channel: this.t(CHAT_CHANNEL_NAME_KEYS[this.chat.channel()]) }),
                 value: { type: 'channels' },
             });
         }
@@ -3173,14 +3190,6 @@ export class ChatWidgetComponent {
         }
     }
 
-    /** All, Chat, Dungeon, and round again; the log goes to its newest line. */
-    protected nextFilter(): void {
-        const at = CHAT_LOG_FILTER_CHOICES.indexOf(this.logShows());
-        this.followLatest = true;
-        this.uiSettings.setChatLogFilter(CHAT_LOG_FILTER_CHOICES[(at + 1) % CHAT_LOG_FILTER_CHOICES.length]);
-        this.say(this.filterLabel());
-    }
-
     protected onLogScroll(event: Event): void {
         // Folded, the only scroll this box sees is the browser clamping it
         // as its rows go: not the player's, so it must not overwrite where
@@ -3534,7 +3543,7 @@ export class ChatWidgetComponent {
         this.quickOpen.set(false);
         this.quickGroup.set(null);
         this.actionsFor.set(null);
-        menu.toggle(trigger);
+        menu.toggle(trigger, this.filterShown() ? this.panelBox()?.nativeElement.querySelector<HTMLElement>('.input-row') : null);
     }
 
     /** Out of the channel menu with nothing picked: focus goes back to where it was. */
@@ -3552,6 +3561,14 @@ export class ChatWidgetComponent {
         if (!asksWho) this.channelReturn();
         this.pickChannel(channel);
         if (asksWho) this.openFriendPicker();
+    }
+
+    /** What the floor's log shows, picked in the same menu and said aloud; the log goes to its newest line. */
+    protected onFilterPicked(filter: ChatLogFilter): void {
+        this.returnFromChannels();
+        this.followLatest = true;
+        this.uiSettings.setChatLogFilter(filter);
+        this.say(this.filterLabel());
     }
 
     /** Pick a channel, said aloud: who hears the next line changes under focus. */

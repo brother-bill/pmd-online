@@ -276,7 +276,7 @@ export class UiSettingsService {
      */
     readonly chatUi = this._chatUi.asReadonly();
 
-    /** What a floor's log shows (`ChatLogFilter`), picked on the log itself. */
+    /** What a floor's log shows (`ChatLogFilter`), picked in the log's channel menu. */
     readonly chatLogFilter = this._chatLogFilter.asReadonly();
 
     /**

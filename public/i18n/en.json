@@ -7912,8 +7912,10 @@
                 "lost": "The Guild channel is not available right now. Your line stays here and is not sent."
             },
             "filter": {
-                "all": "All",
-                "dungeon": "Dungeon",
+                "title": "Show in the log",
+                "all": "Everything",
+                "chat": "Only chat",
+                "dungeon": "Only the dungeon",
                 "label": "Log shows: {{shown}}",
                 "unread": "{{label}}, {{unread}} unread"
             }

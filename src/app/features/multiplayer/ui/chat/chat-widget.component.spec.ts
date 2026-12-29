@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Component, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject, NEVER } from 'rxjs';
-import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatService } from '../../services/chat.service';
 import { PhoneLayoutService } from '../../../dungeon/services/phone-layout/phone-layout.service';
@@ -185,18 +185,18 @@ class FakeSession {
 }
 
 class FakePad {
-    readonly events = new Subject<{ type: string; action: string }>();
+    readonly events = new Subject<{ type: string; action: string; device: LibGamepadInputDevice }>();
     readonly registered = new Map<string, number[]>();
     readonly sticks = new Subject<{ leftStick: { x: number; y: number } }>();
     analog() { return this.sticks.asObservable(); }
     press(button: number) {
         for (const [action, buttons] of this.registered) {
-            if (buttons.includes(button)) this.events.next({ type: 'down', action });
+            if (buttons.includes(button)) this.events.next({ type: 'down', action, device: LibGamepadInputDevice.GAMEPAD });
         }
     }
     release(button: number) {
         for (const [action, buttons] of this.registered) {
-            if (buttons.includes(button)) this.events.next({ type: 'up', action });
+            if (buttons.includes(button)) this.events.next({ type: 'up', action, device: LibGamepadInputDevice.GAMEPAD });
         }
     }
 
@@ -751,7 +751,7 @@ describe('ChatWidgetComponent — the input matches who can hear it', () => {
                 ui.detect();
             }
             const button = ui.channelBtn()!;
-            expect(button.childElementCount, 'no icon, the menu shut or open').toBe(0);
+            expect(button.querySelector('app-hud-icon, lib-game-count'), 'no icon, the menu shut or open').toBeNull();
             // Its words are its whole accessible name (2.5.3), and it still says it opens a list.
             expect(button.textContent?.trim()).toBe('story.chat.channel.nameTown');
             expect(button.hasAttribute('aria-label')).toBe(false);
@@ -1233,12 +1233,12 @@ describe('ChatWidgetComponent — typing and shared dungeon log', () => {
         pad.press(LibGamepadButton.SELECT); // service auto-repeat must not toggle closed
         expect(ui.chat.panelOpen()).toBe(true);
         pad.release(LibGamepadButton.SELECT);
-        pad.events.next({ type: 'down', action: 'chatClose' });
+        pad.events.next({ type: 'down', action: 'chatClose', device: LibGamepadInputDevice.GAMEPAD });
         ui.detect();
         await new Promise(resolve => setTimeout(resolve));
         expect(document.activeElement).toBe(ui.canvas);
         ui.modalOpen.set(true);
-        pad.events.next({ type: 'down', action: 'chatToggle' });
+        pad.events.next({ type: 'down', action: 'chatToggle', device: LibGamepadInputDevice.GAMEPAD });
         expect(ui.chat.panelOpen()).toBe(false);
     });
 
@@ -1798,7 +1798,7 @@ describe('ChatWidgetComponent — alone on a floor, by touch', () => {
         return { ...ui, logButton: () => ui.root.querySelector<HTMLButtonElement>('.input-row .log-open') };
     }
 
-    const COMPOSER = ['.talk-input', '.talk-open', '.quick-btn', '.keyboard-toggle', '.send-btn', '.channel-btn'];
+    const COMPOSER = ['.talk-input', '.talk-open', '.quick-btn', '.keyboard-toggle', '.send-btn'];
 
     it('on its side: the newest two lines on the picture, as upright, and the field once opened', async () => {
         const ui = await soloFloor('touch', { touch: true, short: true });
@@ -1818,6 +1818,7 @@ describe('ChatWidgetComponent — alone on a floor, by touch', () => {
         expect(ui.panel()?.classList.contains('log-only')).toBe(true);
         expect(ui.panel()?.getAttribute('aria-label')).toBe('dungeon.hud.log.panel_title');
         for (const selector of COMPOSER) expect(ui.root.querySelector(selector), selector).toBeNull();
+        expect(ui.channelBtn()?.textContent?.trim(), 'no channel, only what the log shows').toBe('');
         expect(ui.root.querySelector('.unlock-notice'), 'chat is unlocked').toBeNull();
         expect(ui.logButton()?.textContent?.trim()).toBe('dungeon.hud.log.open');
         expect(ui.logButton()?.getAttribute('aria-expanded')).toBe('false');
@@ -5491,7 +5492,7 @@ describe('ChatWidgetComponent — a floor on a phone held upright (owner 2026-12
     });
 });
 
-describe('ChatWidgetComponent — All, Chat or Dungeon on a floor\'s log (owner 2026-12-29)', () => {
+describe('ChatWidgetComponent — what a floor\'s log shows, in the channel menu (owner 2026-12-29)', () => {
     /** A party's floor with one chat line under a flood of combat. */
     async function floor(phone = false) {
         if (phone) {
@@ -5513,56 +5514,127 @@ describe('ChatWidgetComponent — All, Chat or Dungeon on a floor\'s log (owner 
         hear('wait for me');
         for (const line of ['One.', 'Two.', 'Three.']) ui.store.addMessage(line);
         ui.detect();
-        const filter = () => ui.root.querySelector<HTMLButtonElement>('.log-filter');
+        const settle = async () => {
+            ui.detect();
+            await new Promise(resolve => setTimeout(resolve));
+            ui.detect();
+        };
+        const lists = () => [...document.querySelectorAll('#pmd-chat-channel-menu [role="listbox"]')];
+        const choices = () => [...(lists().at(-1)?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [])];
         return {
             ...ui,
             hear,
-            filter,
+            settle,
+            lists,
+            choices,
             log: TestBed.inject(PictureLogService),
-            next: () => { filter()!.click(); ui.detect(); },
+            open: async () => { ui.channelBtn()!.click(); await settle(); },
+            pick: async (choice: 0 | 1 | 2) => {
+                ui.channelBtn()!.click();
+                await settle();
+                choices()[choice].click();
+                await settle();
+            },
             lines: () => [...ui.root.querySelectorAll('.chat-log > .line .text, .chat-log > .message')].map(el => el.textContent?.trim()),
             strip: () => [...ui.root.querySelectorAll('.log-strip-lines > *')].map(el => el.textContent?.replace(/\s+/g, ' ').trim()),
-            badge: () => ui.root.querySelector('.log-filter-count')?.textContent?.trim() ?? null,
+            badge: () => ui.root.querySelector('.channel-btn lib-game-count')?.textContent?.trim() ?? null,
         };
     }
 
-    it('goes All, Chat, Dungeon and round, in the open panel and at rest, and is remembered', async () => {
+    it('shows Everything, Only chat or Only the dungeon, in the open panel and at rest, and is remembered', async () => {
         const ui = await floor();
         const settings = TestBed.inject(UiSettingsService);
         for (const open of [false, true]) {
             ui.chat.panelOpen.set(open);
             ui.detect();
-            const seen = [0, 1, 2, 3].map(() => {
-                const now = [ui.filter()!.dataset['filter'], settings.chatLogFilter(), ui.lines()];
-                ui.next();
-                return now;
-            });
+            const seen: unknown[] = [];
+            for (const choice of [1, 2, 0] as const) {
+                await ui.pick(choice);
+                seen.push([settings.chatLogFilter(), ui.channelBtn()!.querySelector('app-hud-icon') !== null, ui.lines()]);
+            }
             expect(seen).toEqual([
-                ['all', 'all', ['wait for me', 'One.', 'Two.', 'Three.']],
-                ['chat', 'chat', ['wait for me']],
-                ['dungeon', 'dungeon', ['One.', 'Two.', 'Three.']],
-                ['all', 'all', ['wait for me', 'One.', 'Two.', 'Three.']],
+                ['chat', true, ['wait for me']],
+                ['dungeon', true, ['One.', 'Two.', 'Three.']],
+                ['all', false, ['wait for me', 'One.', 'Two.', 'Three.']],
             ]);
-            settings.setChatLogFilter('all');
         }
     });
 
-    it('is a named button that says what it shows, and takes no focus from the field by a press', async () => {
+    it('is two named lists in one menu, each with its own choice marked, on one button that names the channel', async () => {
         const ui = await floor();
-        const button = ui.filter()!;
-        expect(button.tabIndex).toBe(0);
-        expect(button.getAttribute('aria-label')).toBe('story.chat.filter.label');
-        expect(button.textContent?.trim()).toBe('story.chat.filter.all');
-        const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
-        button.dispatchEvent(press);
-        expect(press.defaultPrevented).toBe(true);
-        for (const key of ['Enter', ' ']) {
-            button.focus();
-            const down = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
-            button.dispatchEvent(down);
-            expect([down.defaultPrevented, ui.chat.panelOpen()], `${key} is the button's`).toEqual([false, false]);
+        expect(ui.channelBtn()!.textContent?.trim()).toBe('story.chat.channel.nameTeam');
+        expect(ui.channelBtn()!.getAttribute('aria-label')).toBe('story.chat.channel.nameTeam. story.chat.filter.label');
+        expect(ui.root.querySelector('.log-title')?.textContent).toBe('dungeon.hud.log.title');
+        await ui.pick(2);
+        await ui.open();
+        const menu = document.getElementById('pmd-chat-channel-menu')!;
+        expect([menu.getAttribute('role'), ui.channelBtn()!.getAttribute('aria-haspopup')]).toEqual(['dialog', 'dialog']);
+        expect(menu.getAttribute('aria-label')).toBeTruthy();
+        expect(ui.lists().map(list => list.getAttribute('aria-label'))).toEqual(['story.chat.channel.label', 'story.chat.filter.title']);
+        expect(ui.choices().map(row => row.textContent?.trim())).toEqual([
+            'story.chat.filter.all', 'story.chat.filter.chat', 'story.chat.filter.dungeon',
+        ]);
+        const marked = (list: Element) => [...list.querySelectorAll('[role="option"]')].map(row => [row.getAttribute('aria-selected'), row.querySelector('.check') !== null]);
+        expect(ui.lists().map(marked)).toEqual([[['true', true]], [['false', false], ['false', false], ['true', true]]]);
+    });
+
+    it.each(['the arrows', 'the d-pad'] as const)('%s walk from one list into the other and back, one step a press', async way => {
+        const ui = await floor();
+        ui.channelBtn()!.focus();
+        await ui.open();
+        const [team] = ui.channelRows();
+        const [all, chat] = ui.choices();
+        expect(document.activeElement).toBe(team);
+        const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
+        const step = async (down: boolean) => {
+            if (way === 'the arrows') ui.press(down ? 'ArrowDown' : 'ArrowUp');
+            else pad.press(down ? LibGamepadButton.DPAD_DOWN : LibGamepadButton.DPAD_UP);
+            await ui.settle();
+        };
+        await step(true);
+        expect(document.activeElement).toBe(all);
+        await step(true);
+        expect(document.activeElement).toBe(chat);
+        await step(false);
+        await step(false);
+        expect(document.activeElement).toBe(team);
+        await step(false);
+        expect(document.activeElement, 'round to the end').toBe(ui.choices()[2]);
+        ui.choices()[2].click();
+        await ui.settle();
+        expect(document.activeElement, 'focus is back on the button').toBe(ui.channelBtn());
+    });
+
+    it('a composing pad reaches it from the Quick Chat menu, and is back at the keyboard after the pick', async () => {
+        const ui = await floor();
+        TestBed.inject(InputDeviceService).use('gamepad');
+        const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
+        pad.press(LibGamepadButton.RB);
+        await ui.settle();
+        [...ui.root.querySelectorAll<HTMLButtonElement>('.quick-menu .lib-game-menu-item')]
+            .find(item => item.textContent?.trim() === 'story.chat.channel.nameTeam. story.chat.filter.label')!.click();
+        await ui.settle();
+        for (const button of [LibGamepadButton.DPAD_DOWN, LibGamepadButton.DPAD_DOWN, LibGamepadButton.A]) {
+            pad.press(button);
+            await ui.settle();
         }
-        expect(enText('story.chat.filter.label')).toContain('{{shown}}');
+        expect(TestBed.inject(UiSettingsService).chatLogFilter()).toBe('chat');
+        expect(ui.root.querySelector('app-chat-keyboard')).not.toBeNull();
+    });
+
+    it('alone, with nobody to talk to, the button is the funnel and the menu the one list', async () => {
+        const ui = await setup(Scenes.Dungeon);
+        ui.store.startDungeon();
+        ui.detect();
+        expect(ui.channelBtn()!.textContent?.trim()).toBe('');
+        expect(ui.channelBtn()!.getAttribute('aria-label')).toBe('story.chat.filter.label');
+        ui.channelBtn()!.click();
+        ui.detect();
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect([...document.querySelectorAll('#pmd-chat-channel-menu [role="listbox"]')].map(list => list.getAttribute('aria-label')))
+            .toEqual(['story.chat.filter.title']);
+        expect(document.activeElement).toBe(ui.channelRows()[0]);
     });
 
     it('on Dungeon an open log leaves a new chat line unread and counts it, until the chat is shown', async () => {
@@ -5570,14 +5642,14 @@ describe('ChatWidgetComponent — All, Chat or Dungeon on a floor\'s log (owner 
         ui.chat.markRead();
         TestBed.inject(UiSettingsService).setChatLogFilter('dungeon');
         ui.pill()!.click();
-        ui.detect();
+        await ui.settle();
         expect([ui.chat.panelOpen(), ui.badge()]).toEqual([true, null]);
         ui.hear('help!');
-        expect([ui.chat.unread(), ui.badge(), ui.filter()!.getAttribute('aria-label')]).toEqual([1, '1', 'story.chat.filter.unread']);
+        expect([ui.chat.unread(), ui.badge(), ui.channelBtn()!.getAttribute('aria-label')]).toEqual([1, '1', 'story.chat.channel.nameTeam. story.chat.filter.unread']);
         expect(ui.chat.sendTeamTalk('coming')).toBe(true);
         ui.detect();
         expect(ui.chat.unread(), 'our own line is no news').toBe(1);
-        ui.next();
+        await ui.pick(0);
         expect([ui.chat.unread(), ui.badge(), ui.lines()]).toEqual([0, null, ['wait for me', 'One.', 'Two.', 'Three.', 'help!', 'coming']]);
     });
 
@@ -5611,7 +5683,7 @@ describe('ChatWidgetComponent — All, Chat or Dungeon on a floor\'s log (owner 
         expect(ui.root.querySelector('.chat-log .empty')?.textContent, 'says chat is empty, not the floor').toContain('story.chat.empty');
     });
 
-    it('a phone on Dungeon: the touch row counts at rest, the filter while open, the strip with no touch row', async () => {
+    it('a phone on Dungeon: the touch row counts at rest, the channel button while open, the strip with no touch row', async () => {
         const ui = await floor(true);
         ui.chat.markRead();
         TestBed.inject(UiSettingsService).setChatLogFilter('dungeon');
@@ -5632,7 +5704,7 @@ describe('ChatWidgetComponent — All, Chat or Dungeon on a floor\'s log (owner 
         TestBed.inject(UiSettingsService).setChatLogFilter('dungeon');
         town.chat.sendTeamTalk('hello');
         town.detect();
-        expect(town.root.querySelector('.log-filter')).toBeNull();
+        expect(town.channelBtn()).toBeNull();
         expect(town.root.querySelector('.chat-log')?.textContent).toContain('hello');
         TestBed.resetTestingModule();
 
@@ -5641,7 +5713,7 @@ describe('ChatWidgetComponent — All, Chat or Dungeon on a floor\'s log (owner 
         locked.store.startDungeon();
         locked.store.addMessage('One.');
         locked.detect();
-        expect(locked.root.querySelector('.log-filter')).toBeNull();
+        expect(locked.channelBtn()).toBeNull();
         expect(locked.root.querySelector('.log-title')).not.toBeNull();
         expect(locked.root.querySelector('.chat-log')?.textContent).toContain('One.');
     });

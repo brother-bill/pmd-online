@@ -27,7 +27,8 @@
  * `PMD_PROBE_DUNGEON=dark-crater` another floor than Frosty Forest's snow.
  * `PMD_PROBE_LANG=es` draws the HUD's words from that pack.
  * `PMD_PROBE_CHAT=1` says a few chat lines among the turns, and
- * `PMD_PROBE_FILTER=chat` (or `dungeon`) presses the open log's filter to it.
+ * `PMD_PROBE_FILTER=chat` (or `dungeon`) picks it in the open log's channel menu;
+ * `PMD_PROBE_MENU=1` leaves that menu open.
  * `PMD_PROBE_HIDE_LOG=1` hides the chat and the log, as Settings does.
  * `PMD_PROBE_NOTCH=1` gives the screen an iPhone's safe area: 47px of notch
  * at the sides and 21px of home bar on its side, 47px and 34px upright.
@@ -532,11 +533,17 @@ async function floor(browser) {
                 });
                 await settled(page);
             }
-            const filter = page.locator('.log-filter');
-            for (let i = 0; i < 3 && process.env.PMD_PROBE_FILTER && (await filter.count()); i++) {
-                if ((await filter.getAttribute('data-filter')) === process.env.PMD_PROBE_FILTER) break;
-                await (PHONE || TABLET ? filter.tap() : filter.click());
-                await page.mouse.move(385, 3);
+            const channel = page.locator('.chat-panel .channel-btn');
+            const press = target => (PHONE || TABLET ? target.tap() : target.click());
+            if (await channel.isVisible()) {
+                const want = ['all', 'chat', 'dungeon'].indexOf(process.env.PMD_PROBE_FILTER);
+                if (want >= 0) {
+                    await press(channel);
+                    await settled(page);
+                    await press(page.locator('#pmd-chat-channel-menu [role="listbox"]').last().locator('[role="option"]').nth(want));
+                }
+                if (process.env.PMD_PROBE_MENU) await press(channel);
+                else await page.mouse.move(385, 3);
                 await settled(page);
             }
             await cameraAtRest(page);

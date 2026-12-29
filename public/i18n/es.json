@@ -6019,8 +6019,10 @@
                 "lost": "El canal del Gremio no está disponible ahora. Tu línea se queda aquí y no se envía."
             },
             "filter": {
+                "title": "Mostrar en el registro",
                 "all": "Todo",
-                "dungeon": "Mazmorra",
+                "chat": "Solo el chat",
+                "dungeon": "Solo la mazmorra",
                 "label": "El registro muestra: {{shown}}",
                 "unread": "{{label}}, {{unread}} sin leer"
             }

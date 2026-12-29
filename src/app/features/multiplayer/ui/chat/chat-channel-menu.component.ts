@@ -2,6 +2,7 @@ import {
     afterNextRender,
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     computed,
     DOCUMENT,
     inject,
@@ -22,6 +23,7 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
+import type { ChatLogFilter } from '../../../../core/services/ui-settings/ui-settings.service';
 import type { ChatChannel } from '../../lib/chat/chat-protocol';
 
 /**
@@ -37,6 +39,19 @@ export interface ChatChannelRow {
     readonly name: string;
     readonly who: string;
 }
+
+/** One thing a floor's log can show. */
+export interface ChatFilterRow {
+    readonly id: ChatLogFilter;
+    readonly name: string;
+}
+
+/** The menu's two lists: who the player talks to, and what the log shows. */
+type Group = 'channel' | 'filter';
+
+/** Between the menu and what it stands clear of, and from the screen's edge. */
+const GAP_PX = 6;
+const EDGE_PX = 8;
 
 /** Over the button, or under it where there is no room above. */
 const ABOVE_FIRST: ConnectedPosition[] = [
@@ -58,6 +73,14 @@ const BELOW_FIRST: ConnectedPosition[] = [ABOVE_FIRST[1], ABOVE_FIRST[0]];
  * A pointer press elsewhere is the widget's too (`onAnyPointerDown`), which
  * calls `close()`: nothing is said, since the player has gone somewhere.
  *
+ * On a dungeon floor it has a second list, what the log shows (owner
+ * 2026-12-29: two buttons, "Chat" beside "Town chat", were confusing). Each is
+ * a listbox with a name and a choice of its own. One cursor runs through both:
+ * past the end of one, the arrows and the d-pad go on into the other, and
+ * Tab goes from list to list. There it also stands clear of the field, so a
+ * half-typed line stays in sight (`keepClear`), and on a screen as short as a phone on its
+ * side the two lists are side by side.
+ *
  * It is its own component because the widget's stylesheet is held to the
  * 12 kB anyComponentStyle budget (angular.json), as `DungeonLogLineComponent` is.
  */
@@ -73,16 +96,27 @@ const BELOW_FIRST: ConnectedPosition[] = [ABOVE_FIRST[1], ABOVE_FIRST[0]];
             class="channel-menu"
             data-screen-notice-avoid
             [id]="menuId"
+            [class.two]="filters().length > 0 && rows().length > 0"
+            [attr.role]="filters().length > 0 ? 'dialog' : null"
+            [attr.aria-label]="filters().length > 0 ? t('story.chat.dungeonTitle') : null"
             [hidden]="!isOpen()"
             (focusout)="onFocusOut($event)">
             @if (isOpen()) {
+            @if (rows().length > 0) {
+            <div class="group">
+            @if (filters().length > 0) {
+            <!-- The list's own name, for the eye. -->
+            <p class="heading" aria-hidden="true">{{ t('story.chat.channel.label') }}</p>
+            }
             <lib-game-menu
                 [options]="options()"
                 [chosenIndex]="current()"
-                [(activeIndex)]="index"
+                [activeIndex]="at('channel')"
+                (activeIndexChange)="cursor.set({ group: 'channel', index: $event })"
                 [ariaLabel]="t('story.chat.channel.label')"
-                [keyboardEnabled]="!covered()"
-                [gamepadEnabled]="!covered()"
+                [autoFocus]="cursor().group === 'channel'"
+                [keyboardEnabled]="!covered() && cursor().group === 'channel'"
+                [gamepadEnabled]="!covered() && cursor().group === 'channel'"
                 (selected)="onSelected($event)"
                 (back)="overlay.close()">
                 <ng-template [libGameMenuRow]="options()" let-row let-i="index">
@@ -96,6 +130,33 @@ const BELOW_FIRST: ConnectedPosition[] = [ABOVE_FIRST[1], ABOVE_FIRST[0]];
                     </span>
                 </ng-template>
             </lib-game-menu>
+            </div>
+            }
+            @if (filters().length > 0) {
+            <div class="group">
+            <p class="heading" aria-hidden="true">{{ t('story.chat.filter.title') }}</p>
+            <lib-game-menu
+                [options]="filterOptions()"
+                [chosenIndex]="currentFilter()"
+                [activeIndex]="at('filter')"
+                (activeIndexChange)="cursor.set({ group: 'filter', index: $event })"
+                [ariaLabel]="t('story.chat.filter.title')"
+                [autoFocus]="cursor().group === 'filter'"
+                [keyboardEnabled]="!covered() && cursor().group === 'filter'"
+                [gamepadEnabled]="!covered() && cursor().group === 'filter'"
+                (selected)="onFilterSelected($event)"
+                (back)="overlay.close()">
+                <ng-template [libGameMenuRow]="filterOptions()" let-row let-i="index">
+                    <span class="row">
+                        <span class="shown">{{ row.label }}</span>
+                        @if (i === currentFilter()) {
+                        <app-hud-icon class="check" name="check" />
+                        }
+                    </span>
+                </ng-template>
+            </lib-game-menu>
+            </div>
+            }
             }
         </div>
     `,
@@ -164,6 +225,38 @@ const BELOW_FIRST: ConnectedPosition[] = [ABOVE_FIRST[1], ABOVE_FIRST[0]];
                 --hud-icon-size: 1em;
             }
 
+            .heading {
+                margin: 0;
+                padding: 0.1em 0.6em 0;
+                color: var(--dhud-header-text);
+            }
+
+            .two > .group + .group {
+                margin-top: 0.15em;
+                padding-top: 0.15em;
+                border-top: 1px solid var(--dhud-frame-soft);
+            }
+
+            /* A phone on its side: beside each other, the line between them. */
+            @media (max-height: 500px) {
+                .channel-menu.two {
+                    display: grid;
+                    grid-template-columns: 3fr 2fr;
+                    width: min(34em, calc(100vw - 16px));
+
+                    > .group + .group {
+                        margin: 0 0 0 0.3em;
+                        padding: 0 0 0 0.3em;
+                        border-top: 0;
+                        border-left: 1px solid var(--dhud-frame-soft);
+                    }
+                }
+
+                .channel-menu.two[hidden] {
+                    display: none;
+                }
+            }
+
             @media (hover: none) and (pointer: coarse) {
                 .channel-menu {
                     --lib-game-menu-item-min-height: 44px;
@@ -182,22 +275,35 @@ export class ChatChannelMenuComponent {
     readonly covered = input(false);
     /** The channels there are, in the order they are offered. */
     readonly rows = input.required<readonly ChatChannelRow[]>();
-    /** The one in use. */
-    readonly channel = input.required<ChatChannel>();
+    /** The one in use; null with nobody to talk to. */
+    readonly channel = input.required<ChatChannel | null>();
+    /** What a floor's log can show; empty anywhere else. */
+    readonly filters = input<readonly ChatFilterRow[]>([]);
+    /** What it shows. */
+    readonly filter = input<ChatLogFilter>('all');
     /** Open under the button first: a phone held upright, whose game is over it. */
     readonly below = input(false);
 
     /** The channel to talk on. */
     readonly picked = output<ChatChannel>();
+    /** What the log is to show. */
+    readonly filterPicked = output<ChatLogFilter>();
     /** Left by Escape, B or the button, nothing picked. */
     readonly dismissed = output<void>();
 
     protected readonly menuId = CHAT_CHANNEL_MENU_ID;
-    protected readonly index = signal(0);
+    /** The next look at where the button is, while `keepClear` runs. */
+    private frame = 0;
+    /** The one cursor of the two lists. */
+    protected readonly cursor = signal<{ readonly group: Group; readonly index: number }>({ group: 'channel', index: 0 });
     protected readonly options = computed<LibGameMenuOption<ChatChannel>[]>(() =>
         this.rows().map(({ id, name, who }) => ({ label: name, description: who, value: id })),
     );
     protected readonly current = computed(() => this.rows().findIndex(({ id }) => id === this.channel()));
+    protected readonly filterOptions = computed<LibGameMenuOption<ChatLogFilter>[]>(() =>
+        this.filters().map(({ id, name }) => ({ label: name, value: id })),
+    );
+    protected readonly currentFilter = computed(() => this.filters().findIndex(({ id }) => id === this.filter()));
 
     private readonly open = signal(false);
     readonly isOpen = this.open.asReadonly();
@@ -216,21 +322,82 @@ export class ChatChannelMenuComponent {
         onClosed: () => this.afterClose(),
     });
 
-    /** Open against the channel button, or close as Escape does. */
-    toggle(trigger: HTMLElement): void {
+    constructor() {
+        // Before the lists' own listeners, which step inside one list. The
+        // d-pad and WASD come through here too, as the arrows they stand for.
+        afterNextRender(() => this.panel().nativeElement.addEventListener('keydown', event => this.crossOver(event), true));
+        inject(DestroyRef).onDestroy(() => cancelAnimationFrame(this.frame));
+    }
+
+    /** The cursor's row in `group`, or -1 while it is in the other one: a list with no cursor. */
+    protected at(group: Group): number {
+        const cursor = this.cursor();
+        return cursor.group === group ? cursor.index : -1;
+    }
+
+    /** An arrow past the end of one list goes on into the other. */
+    private crossOver(event: KeyboardEvent): void {
+        if (this.rows().length === 0 || this.filters().length === 0 || this.covered()) return;
+        if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || event.ctrlKey || event.metaKey || event.altKey) return;
+        const { group, index } = this.cursor();
+        const down = event.key === 'ArrowDown';
+        const last = (of: Group) => (of === 'channel' ? this.rows() : this.filters()).length - 1;
+        if (index !== (down ? last(group) : 0)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const other: Group = group === 'channel' ? 'filter' : 'channel';
+        this.cursor.set({ group: other, index: down ? 0 : last(other) });
+    }
+
+    /**
+     * Stand clear of the button and of `field` both, on the side asked for
+     * first when the menu fits there, else on the roomier one, no taller than
+     * its room; and again whenever the panel under it moves, as a phone's
+     * does when the field gives up focus. `position` is the pane's own.
+     */
+    private keepClear(trigger: HTMLElement, field: HTMLElement, position: ConnectedPosition): void {
+        const menu = this.panel().nativeElement;
+        let last = '';
+        const place = () => {
+            this.frame = requestAnimationFrame(place);
+            const [button, row] = [trigger.getBoundingClientRect(), field.getBoundingClientRect()];
+            const now = [button.left, button.top, button.bottom, row.top, row.bottom, window.innerWidth, window.innerHeight].join();
+            if (now === last) return;
+            last = now;
+            const top = Math.min(button.top, row.top) - GAP_PX;
+            const bottom = Math.max(button.bottom, row.bottom) + GAP_PX;
+            const above = { room: top - EDGE_PX, position: { ...ABOVE_FIRST[0], offsetY: top - button.top } };
+            const below = { room: window.innerHeight - bottom - EDGE_PX, position: { ...ABOVE_FIRST[1], offsetY: bottom - button.bottom } };
+            const [first, second] = this.below() ? [below, above] : [above, below];
+            menu.style.maxHeight = '';
+            const side = menu.offsetHeight <= first.room || first.room >= second.room ? first : second;
+            menu.style.maxHeight = `${Math.max(0, side.room)}px`;
+            Object.assign(position, side.position);
+            this.overlay.updatePosition();
+        };
+        place();
+    }
+
+    /** Open against the channel button, clear of `field` where one is given, or close as Escape does. */
+    toggle(trigger: HTMLElement, field?: HTMLElement | null): void {
         if (this.open()) {
             this.overlay.close();
             return;
         }
         this.answered = false;
-        this.index.set(Math.max(0, this.current()));
+        const group: Group = this.rows().length > 0 ? 'channel' : 'filter';
+        this.cursor.set({ group, index: Math.max(0, group === 'channel' ? this.current() : this.currentFilter()) });
         this.open.set(true);
         // The rows are drawn first; the menu's own focus comes after both.
         afterNextRender(
             () => {
                 if (!this.open()) return;
                 const positions = this.below() ? BELOW_FIRST : ABOVE_FIRST;
-                this.overlay.open({ trigger, element: this.panel().nativeElement, positions });
+                const element = this.panel().nativeElement;
+                if (!field) return this.overlay.open({ trigger, element, positions });
+                const position = { ...positions[0] };
+                this.overlay.open({ trigger, element, positions: [position] });
+                this.keepClear(trigger, field, position);
             },
             { injector: this.injector },
         );
@@ -255,6 +422,13 @@ export class ChatChannelMenuComponent {
         this.picked.emit(channel);
     }
 
+    protected onFilterSelected(event: LibGameMenuSelectEvent<ChatLogFilter>): void {
+        const filter = event.option.value;
+        if (!filter) return;
+        this.close();
+        this.filterPicked.emit(filter);
+    }
+
     /** Focus gone to another control on purpose (HUD focus mode, a dialog): the menu goes too. */
     protected onFocusOut(event: FocusEvent): void {
         const to = event.relatedTarget;
@@ -263,6 +437,8 @@ export class ChatChannelMenuComponent {
 
     private afterClose(): void {
         this.open.set(false);
+        cancelAnimationFrame(this.frame);
+        this.panel().nativeElement.style.maxHeight = '';
         // Tab has already moved focus on; Escape, B and the button leave it nowhere.
         const active = this.document.activeElement;
         if (!this.answered && (active === null || active === this.document.body)) this.dismissed.emit();
