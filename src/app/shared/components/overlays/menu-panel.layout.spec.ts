@@ -264,7 +264,7 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
         expect(PANEL).toContain(`--pmd-item-box-text: calc(${ITEM_BOX_LINES} * var(--pmd-bag-line));`);
         expect(PANEL).toMatch(new RegExp(`clamp\\(\\s*calc\\(${ITEM_BOX_LINES - 1} \\* var\\(--pmd-bag-line\\)\\),[^;]*calc\\(${ITEM_BOX_LINES} \\* var\\(--pmd-bag-line\\)\\)`));
         expect(PANEL).toMatch(
-            new RegExp(`\\.ground-menu\\.sheet\\s*\\{[^}]*--sheet-item-box-h:\\s*calc\\(${ITEM_BOX_LINES} \\* 1\\.35 \\* 14px \\* var\\(--ui-font-scale, 1\\) \\+ 8px\\);`),
+            new RegExp(`--sheet-item-box-h:\\s*max\\(\\s*calc\\(5 \\* 1\\.35 \\* 14px \\* var\\(--ui-font-scale, 1\\) \\+ 8px\\),\\s*min\\(calc\\(${ITEM_BOX_LINES} \\* 1\\.35 \\* 14px \\* var\\(--ui-font-scale, 1\\) \\+ 8px\\), 26dvh\\)`),
         );
         expect(PANEL).toMatch(/\.ground-menu\.sheet \.menu-info\.item-box\s*\{[^}]*height:\s*var\(--sheet-item-box-h\);/);
         expect(ITEM_BOX_ART_PX).toBeLessThanOrEqual(ITEM_BOX_LINES * 1.35 * 11);

@@ -185,7 +185,12 @@
 
 /* The item box docked at the sheet's foot, at the sheet's 14px floor */
 .ground-menu.sheet {
-    --sheet-item-box-h: calc(7 * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
+    /* Seven lines, and about a quarter of the screen at a large text size
+       (five at the least), so the list over it keeps its rows. */
+    --sheet-item-box-h: max(
+        calc(5 * 1.35 * 14px * var(--ui-font-scale, 1) + 8px),
+        min(calc(7 * 1.35 * 14px * var(--ui-font-scale, 1) + 8px), 26dvh)
+    );
 }
 
 .ground-menu.sheet .menu-info.item-box {
