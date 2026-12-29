@@ -1258,7 +1258,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(moveRow('Bite').querySelector('.max-word')!.textContent!.trim()).toBe('Max');
         // A move the team never used: rank 1, an empty bar. A status move: no meter.
         expect(moveWords('Quick Attack')).toContain('Rank 1 of 5, 0 of 15 points');
-        expect(moveRow('Sand Attack').querySelector('app-move-rank-meter')).toBeNull();
+        expect(moveRow('Sand Attack').querySelector('app-move-rank-meter:not(.blank)')).toBeNull();
     });
 
     it('opens a move\'s "i" on focus, pad steps move it to the next move, and Escape or B closes only the bubble', async () => {

@@ -611,7 +611,7 @@ describe('each move is its row (doc 85 §3, §10)', () => {
         const ember = rows(ui).find(row => row.row?.getAttribute('data-move') === 'Ember')!;
         const price = enInstant('common_units.poke', { amount: BALANCE.relearnCost });
         expect(ember.row!.getAttribute('data-type')).toBe('Fire');
-        expect(ember.row!.querySelector('.price')!.textContent!.trim()).toBe(price);
+        expect(ember.row!.querySelector('.state')!.textContent!.trim()).toBe(price);
         expect(ember.row!.querySelector('.pp')!.textContent!.trim()).toBe(`${fullPp('Ember').now}/${fullPp('Ember').max}`);
         expect(ember.aria).toBe(
             moveRowAriaLabel({ name: 'Ember', ...moveRowFacts('Ember'), pp: fullPp('Ember'), states: [price] }, enInstant),

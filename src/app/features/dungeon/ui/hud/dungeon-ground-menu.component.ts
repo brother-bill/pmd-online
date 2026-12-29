@@ -109,6 +109,7 @@ import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 import { moveRankAria, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
 import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
+import { MoveColumnsDirective } from '../../../../shared/components/move-row/move-columns.directive';
 import { MoveRowComponent } from '../../../../shared/components/move-row/move-row.component';
 import { moveRowAriaLabel, moveRowFacts } from '../../../../shared/components/move-row/move-row-label';
 import type {
@@ -389,6 +390,7 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
         PokePurseComponent,
         BagSortButtonComponent,
         MoveRankMeterComponent,
+        MoveColumnsDirective,
         MoveRowComponent,
         BagRowComponent,
         ItemBoxComponent,
@@ -535,6 +537,8 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                 #rowList
                 class="ground-rows"
                 [options]="rows()"
+                [appMoveColumns]="moveColumns()"
+                #columns="appMoveColumns"
                 [ariaLabel]="listLabel()"
                 [activeDescribedBy]="boxItemKey() ? itemBoxId : boxMove() ? moveBoxId : null"
                 [activeIndex]="selectedIndex()"
@@ -558,8 +562,8 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                          as its trailing marks. The row's aria-label says
                          all of it in words (moveRowAriaLabel). -->
                     @if (row.value?.move; as move) {
-                    <span class="move-entry">@if (row.value?.mark; as mark) {<span
-                        class="link-mark" aria-hidden="true">{{ mark }}</span>}<app-move-row
+                    <span class="move-entry">@if (chained()) {<span
+                        class="link-col">@if (row.value?.mark; as mark) {<span class="link-mark" aria-hidden="true">{{ mark }}</span>}</span>}<app-move-row
                         [name]="move.name"
                         [type]="move.type"
                         [category]="move.category"
@@ -567,11 +571,9 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                         [pp]="move.pp"
                         [state]="move.state"
                         [stateAlert]="move.stateAlert">
-                        @if (row.value?.allyWarn; as warn) {
-                        <span class="ally-warn" [class.armed]="warn === 'armed'">{{ t('dungeon.hud.move.hits_allies') }}</span>
-                        }
-                        @if (row.value?.rank; as rank) {
-                        <app-move-rank-meter [progress]="rank" />
+                        <span class="ally-col pmd-col">@if (row.value?.allyWarn; as warn) {<span class="ally-warn" [class.armed]="warn === 'armed'">{{ t('dungeon.hud.move.hits_allies') }}</span>}</span>
+                        @if (columns.ranked()) {
+                        <app-move-rank-meter [progress]="row.value?.rank ?? null" />
                         }
                     </app-move-row></span>
                     } @else {
@@ -788,10 +790,14 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
 
             /* Room-wide moves hit teammates too (canon) — flag it in the
                list, and brighten it when someone is in the blast right now. */
-            .ally-warn {
-                color: var(--pmd-warn);
+            .ally-col {
                 font-size: 0.86em;
                 white-space: nowrap;
+                --pmd-col-widest: var(--move-col-mark, none);
+            }
+
+            .ally-warn {
+                color: var(--pmd-warn);
             }
 
             .ally-warn.armed {
@@ -803,6 +809,11 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                Gold like every other "this is arranged, not incidental" mark
                in the HUD, and fixed-width so the move names below it still
                line up with the unlinked ones above. */
+            .link-col {
+                flex: none;
+                width: calc(1em + 2px);
+            }
+
             .link-mark {
                 display: inline-block;
                 width: 1em;
@@ -815,13 +826,15 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                label's own (0.625 em is under the 24 CSS px floor's
                content box), so the badge and glyph center on it and
                overhang into the row's padding: a move row is the height
-               of every other row. */
+               of every other row. Where a state word and "Hits allies"
+               leave no room for one line, every row takes two. */
             .move-entry {
                 display: flex;
                 align-items: center;
                 flex: 1 1 auto;
                 min-width: 0;
-                --move-row-block-size: calc(var(--pmd-ground-row-line) * 1em);
+                --move-row-overhang: calc((var(--pmd-ground-row-line) * 1em - 0.8em) / 2);
+                --move-row-wrap: wrap;
             }
 
             /* A move row's PP and state word are 0.86 of its type, which has
@@ -830,8 +843,7 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                 font-size: calc(14px / 0.86 * var(--ui-font-scale, 1));
                 /* At a large text size the name, the marks and the columns do
                    not fit one line: they take two, and the row grows. */
-                --move-row-block-size: auto;
-                --move-row-wrap: wrap;
+                --move-row-overhang: 0;
             }
 
             /* The description keeps its height, so the rows never move under
@@ -1574,6 +1586,17 @@ export class DungeonGroundMenuComponent {
     }
 
     // ─── The list pages: one row model, one lib-game-menu ───
+
+    /** A move page's columns, one entry a move (no columns on the other pages). */
+    protected readonly moveColumns = computed(() =>
+        this.rows().map(({ value }) =>
+            value?.move
+                ? { ...value.move, rank: value.rank, mark: value.allyWarn ? this.t('dungeon.hud.move.hits_allies') : '' }
+                : null,
+        ),
+    );
+    /** Some move is in a chain: every row then keeps the bracket's room. */
+    protected readonly chained = computed(() => this.rows().some(({ value }) => !!value?.move && !!value.mark));
 
     /** The open list page's rows (empty on the bag's pages and when shut). */
     protected readonly rows = computed((): GroundOption[] => {

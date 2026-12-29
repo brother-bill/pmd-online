@@ -26,6 +26,7 @@ import {
 } from '../../../../dungeon/lib/progression';
 import { MoveDetailsComponent } from '../../../../../shared/components/move-details/move-details.component';
 import { WikiMoveButtonComponent } from '../../../../../shared/components/wiki-move-button/wiki-move-button.component';
+import { MoveColumnsDirective } from '../../../../../shared/components/move-row/move-columns.directive';
 import { MoveRowComponent } from '../../../../../shared/components/move-row/move-row.component';
 import {
     moveRowAriaLabel,
@@ -191,6 +192,7 @@ let nextDetailsId = 0;
         LibGameMenuComponent,
         LibGameMenuRowDirective,
         MoveDetailsComponent,
+        MoveColumnsDirective,
         MoveRowComponent,
         WikiMoveButtonComponent,
         ItemIconComponent,
@@ -201,11 +203,11 @@ let nextDetailsId = 0;
             <h2 class="title" pmdDialogHeader>{{ t('story.relearner.title') }}</h2>
             <p class="hint">{{ hint() }}</p>
 
-            <div class="counter" [class.with-details]="shownMove() !== null" [class.tm-stock]="onTmStock()">
+            <div class="counter" [class.with-details]="shownMove() !== null">
                 <!-- The list owns Up/Down (the dialog's walk stands down and
                      forwards the d-pad to it as arrow keys); Left/Right hand
                      focus back to the walk, so the pad reaches Back. -->
-                <div class="list" data-pmd-arrow-owner>
+                <div class="list" data-pmd-arrow-owner [appMoveColumns]="moveColumns()">
                     <lib-game-menu
                         [options]="options()"
                         [ariaLabel]="hint()"
@@ -226,11 +228,7 @@ let nextDetailsId = 0;
                                 [category]="move.category"
                                 [power]="move.power"
                                 [pp]="move.pp"
-                                [state]="move.state">
-                                @if (move.price && move.materials.length === 0) {
-                                <span class="price">{{ move.price }}</span>
-                                }
-                            </app-move-row>
+                                [state]="stateOrPrice(move)" />
                             <!-- The TM page's price is a line of its own: beside
                                  the name it left the name no room. A move
                                  already known keeps the line, empty, so the
@@ -312,7 +310,9 @@ let nextDetailsId = 0;
                 opacity: 0.8;
             }
 
-            /* The list and the move's details side by side, the details held
+            /* The list takes the room the details can spare: a move with its
+               word, or three materials, is one line (the two still sit side by
+               side at 1280x720). The list and the details side by side, the details held
                in view while a long stock scrolls; they stack when the pane is
                too narrow for both. */
             .counter.with-details {
@@ -323,12 +323,12 @@ let nextDetailsId = 0;
             }
 
             .counter.with-details .list {
-                flex: 1 1 260px;
+                flex: 4 1 270px;
                 min-width: 0;
             }
 
             .details {
-                flex: 1 1 280px;
+                flex: 1 1 230px;
                 min-width: 0;
                 position: sticky;
                 top: 0;
@@ -382,6 +382,8 @@ let nextDetailsId = 0;
             }
 
             .move-cell {
+                --move-row-wrap: wrap;
+                --move-row-name-space: normal;
                 display: flex;
                 flex-direction: column;
                 flex: 1 1 auto;
@@ -399,18 +401,8 @@ let nextDetailsId = 0;
                 line-height: 1.3;
             }
 
-            /* Three materials on one line: the list takes the room the
-               details can spare (the two still sit side by side at 1280x720,
-               and stack on a phone), and the menu gives up its own inset. */
-            .counter.with-details.tm-stock .list {
-                flex: 4 1 270px;
-            }
-
-            .tm-stock .details {
-                flex: 1 1 230px;
-            }
-
-            .tm-stock lib-game-menu {
+            /* A list of moves needs the menu's own inset for its columns. */
+            .counter.with-details lib-game-menu {
                 --lib-game-menu-border-width: 0;
                 --lib-game-menu-item-padding: 10px 8px 10px 26px;
             }
@@ -579,6 +571,20 @@ export class MoveRelearnerDialogComponent {
                 }));
         }
     });
+
+    /** The move page's columns, one entry a move. */
+    protected readonly moveColumns = computed(() =>
+        this.moveRows().map(row => row && { ...row, state: this.stateOrPrice(row) }),
+    );
+
+    /**
+     * What stands beside a move's name: "already knows it", or else its price
+     * in Poké (a price in materials has a line of its own). Never both, so the
+     * two share the row's one column.
+     */
+    protected stateOrPrice(row: RelearnerMoveRow): string {
+        return row.state || (row.materials.length === 0 ? row.price : '');
+    }
 
     /**
      * What `app-move-row` draws for each option, by index: a row on the

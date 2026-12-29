@@ -16,6 +16,7 @@ import {
     type PmdTab,
 } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { MoveDetailsComponent } from '../../../../../shared/components/move-details/move-details.component';
+import { MoveColumnsDirective } from '../../../../../shared/components/move-row/move-columns.directive';
 import { MoveRowComponent } from '../../../../../shared/components/move-row/move-row.component';
 import {
     moveRowAriaLabel,
@@ -97,6 +98,7 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
         PmdScrollShellComponent,
         PmdDialogScrollDirective,
         AutoScrollOverflowDirective,
+        MoveColumnsDirective,
         MoveRowComponent,
         MoveDetailsComponent,
         MoveWaitLineComponent,
@@ -136,6 +138,7 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
                         <ul
                             class="moves"
                             [appPmdCursorList]="rows()"
+                            [appMoveColumns]="rows()"
                             pageSize="auto"
                             #list="appPmdCursorList"
                             [ariaLabel]="listLabel()">
@@ -312,6 +315,7 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
 
             /* The padding clears the 5px inset focus ring. */
             .move {
+                --move-row-wrap: wrap;
                 display: flex;
                 align-items: center;
                 box-sizing: border-box;

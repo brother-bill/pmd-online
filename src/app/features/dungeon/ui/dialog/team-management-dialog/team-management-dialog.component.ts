@@ -112,6 +112,7 @@ import {
 import type { BattleForme, BattleFormeToggle, LookSource, MoveRankProgress } from '../../../../../shared/lib/pokemon-data';
 import { speciesFormVariant } from '../../../../../shared/lib/sprites/sprite-variant';
 import { MoveRankMeterComponent } from '../../../../../shared/components/move-rank/move-rank-meter.component';
+import { MoveColumnsDirective } from '../../../../../shared/components/move-row/move-columns.directive';
 import { MoveRowComponent } from '../../../../../shared/components/move-row/move-row.component';
 import { moveRowAriaLabel, moveRowFacts } from '../../../../../shared/components/move-row/move-row-label';
 import type { MoveRowFacts, MoveRowPp } from '../../../../../shared/components/move-row/move-row-label';
@@ -382,6 +383,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
         RecruitRegisterPaneComponent,
         TravellingPokemonPaneComponent,
         MoveRankMeterComponent,
+        MoveColumnsDirective,
         MoveRowComponent,
         MoveInfoTipComponent,
         WikiMoveButtonComponent,
@@ -623,7 +625,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                      its PP and its rank once (owner 2026-12-23), and the "i"
                      beside it holds the rest. What the row draws is said in
                      words by moveRowAriaLabel, so the row is aria-hidden. -->
-                <ul class="detail-moves" data-move-list>
+                <ul class="detail-moves" data-move-list [appMoveColumns]="d.moves" #columns="appMoveColumns">
                     @for (mv of d.moves; track mv.name) {
                     <li class="detail-move" [attr.data-move]="mv.name">
                         <span class="sr-only">{{ mv.aria }}</span>
@@ -637,8 +639,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                             [state]="mv.state"
                             [stateAlert]="mv.state !== ''">
                             <!-- A move's rank (doc 87 §7), in the row's marks. -->
-                            @if (mv.rank; as rank) {
-                            <app-move-rank-meter [progress]="rank" />
+                            @if (columns.ranked()) {
+                            <app-move-rank-meter [progress]="mv.rank" />
                             }
                         </app-move-row>
                         <app-move-info-tip [move]="mv.name" [points]="mv.points" />
@@ -1770,12 +1772,21 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
 
             /* The stat tiles' own ground, so the panel's two tables match. */
             .detail-move {
+                --move-row-wrap: wrap;
+                --move-row-name-space: normal;
                 display: flex;
+                /* The "i" and the wiki go under a row that has no room for
+                   them, in every row alike. */
+                flex-wrap: wrap;
                 align-items: center;
                 gap: var(--ui-space-2);
                 padding: var(--ui-space-1) var(--ui-space-2) var(--ui-space-1) var(--ui-space-3);
                 border-radius: 4px;
                 background: rgba(255, 255, 255, 0.06);
+            }
+
+            .detail-move app-move-info-tip {
+                margin-inline-start: auto;
             }
 
             /* A type badge beside its word on the Types, Weak to and

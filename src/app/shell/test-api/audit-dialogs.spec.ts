@@ -3,10 +3,13 @@ vi.mock('phaser', async () =>
     (await import('../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import { TestApiService } from './test-api.service';
-import { AUDIT_DIALOGS, SAMPLE_CREDITS_ROLL, SAMPLE_MOVE_REPLACE, SAMPLE_RUN_RESULTS, isAuditDialog, sampleCafeLobbyData } from './audit-dialogs';
+import { AUDIT_DIALOGS, SAMPLE_CREDITS_ROLL, SAMPLE_MOVE_REPLACE, SAMPLE_PIT_TUTOR, SAMPLE_RUN_RESULTS, isAuditDialog, sampleCafeLobbyData } from './audit-dialogs';
 import { CREDITS_ROLL_DIALOG } from '../../core/dialogs/credits-roll.dialog';
 import { MOVE_REPLACE_DIALOG } from '../../core/dialogs/move-replace.dialog';
 import { ExpeditionResultsDialogComponent } from '../../features/dungeon/ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
+import { PitMovesDialogComponent } from '../../features/dungeon/ui/dialog/pit-moves-dialog/pit-moves-dialog.component';
+import { PitTutorDialogComponent } from '../../features/dungeon/ui/dialog/pit-tutor-dialog/pit-tutor-dialog.component';
+import { MoveRelearnerDialogComponent } from '../../features/town/ui/dialog/move-relearner-dialog/move-relearner-dialog.component';
 import { RestaurantLobbyDialogComponent } from '../../features/restaurant/ui/restaurant-lobby/restaurant-lobby-dialog.component';
 import { STORY_DIALOG_BACKDROP } from '../../features/dungeon/scenes/story-dialog-backdrop';
 import { DEFAULT_BLUEPRINT_ID } from '../../features/restaurant/config/restaurant/blueprints';
@@ -87,6 +90,15 @@ describe('__pmdTestApi.openAuditDialog', () => {
         expect(api.openAuditDialog('move-replace')).toBe(true);
         expect(dialogs.openDialog).toHaveBeenCalledWith(MOVE_REPLACE_DIALOG, { data: SAMPLE_MOVE_REPLACE });
         expect(SAMPLE_MOVE_REPLACE.currentMoves).toHaveLength(4);
+    });
+
+    it('opens the three move lists no station opens, the tutor over a stock of short and long names', () => {
+        const { api, dialogs } = hooks();
+        for (const name of ['relearner', 'pit-tutor', 'pit-moves']) expect(api.openAuditDialog(name), name).toBe(true);
+        expect(dialogs.open).toHaveBeenCalledWith(MoveRelearnerDialogComponent);
+        expect(dialogs.open).toHaveBeenCalledWith(PitTutorDialogComponent, { data: SAMPLE_PIT_TUTOR });
+        expect(dialogs.open).toHaveBeenCalledWith(PitMovesDialogComponent);
+        expect(SAMPLE_PIT_TUTOR.members[0].moves).toHaveLength(4);
     });
 
     it('is false for a name it does not know, and opens nothing', () => {

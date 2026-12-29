@@ -307,6 +307,11 @@ const OUTCOME_KEYS: Readonly<Record<Exclude<RegisterOutcome, 'registered'>, stri
                 white-space: nowrap;
             }
 
+            /* Numbers end at the same place: Lv 5 over Lv 100. */
+            .level {
+                text-align: end;
+            }
+
             .pick .level,
             .pick .place,
             .pick .until {
