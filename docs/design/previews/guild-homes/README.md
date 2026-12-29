@@ -15,4 +15,4 @@ The cards are scrolled to the new part. Bo's home is open to friends only, so
 it is in the list for a friend and never takes a week.
 
 `node scripts/capture-guild-corner.cjs --homes` takes these again, over a
-built e2e app. The banner at that home's gate is in [guild-gate](../guild-gate/README.md).
+built e2e app.

@@ -342,7 +342,7 @@ emblem.
 - In your own week it says so, with nothing to visit.
 - "Changed since your last visit" is remembered on the device, from visits
   that set out from a guildmate's card or this list.
-- **The banner at the gate** (2026-12-29; [pictures](previews/guild-gate/README.md)).
+- **The banner at the gate** (2026-12-29; `node scripts/capture-guild-corner.cjs --gate` takes its pictures).
   A camp has no gate of its own, so it stands by the road in, near the road
   sign. It is the hall's banner on a wooden post, one picture in the 2D and the
   3D camp. Only members of that Guild see it: on a visit to the home of the
