@@ -3717,10 +3717,14 @@ export class TurnEngine implements TurnEngineContext {
             party.map(peer => peer.set),
         );
         const grants = exclusiveGrants(set, team);
-        // The bag's "Helps:" line (doc 88 §6, EX-1f) reads the same inputs.
+        // The bag's "Helps:" line (doc 88 §6, EX-1f) and the Status panel's
+        // list read the same inputs.
+        const mine = new Set(own.map(entry => entry.item));
+        const lent = set.map(entry => entry.item).filter(item => !mine.has(item));
         this.store.setExclusiveTeam({
             set,
             members: team.map(({ id, species, rosterId }) => ({ id, species, rosterId })),
+            ...(lent.length > 0 ? { lent } : {}),
         });
         // A body the set no longer reaches gives back what it was given.
         for (const body of bodies) {

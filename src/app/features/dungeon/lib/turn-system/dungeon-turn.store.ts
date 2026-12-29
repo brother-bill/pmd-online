@@ -41,6 +41,8 @@ import type { ExclusiveBagEntry } from '../../../../shared/lib/items/exclusive-b
 export interface ExclusiveTeamView {
     readonly set: readonly ExclusiveBagEntry[];
     readonly members: readonly ExclusiveTeamMember[];
+    /** The items of `set` that are in another player's bag and not in this one's. Absent when there are none. */
+    readonly lent?: readonly string[];
 }
 
 /** The hook is off (a dojo bout, a spar) or has not run yet: it reaches nobody. */

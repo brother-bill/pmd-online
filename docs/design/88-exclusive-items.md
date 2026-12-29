@@ -417,6 +417,19 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
   the effect alone, and the pane's and the Swap Shop's is "Works from bag"
   and the effect. Pictures:
   [`previews/exclusive-who/`](previews/exclusive-who/).
+- **The Status panel** (owner, 2026-12-29): "Items in the bag that help"
+  lists the exclusive items that work for that Pokémon, each with what it
+  does, right under the stats, in the dungeon and in town. It is absent
+  when none helps. In a party an item from somebody else's bag says so.
+  - In town the numbers count them too, by the dungeon's own bag hook
+    (`rosterStatusSubject` over `exclusiveGrants`), and so do Chansey's desk's.
+    A Pokémon in storage is read there as if it came along, so its numbers do
+    not change when it joins the party.
+  - On a floor the list is what the hook last worked from
+    (`floorBagItems`), so it and the numbers change together. An item that
+    makes Hidden Stairs or Kecleon Shops likelier is listed only when the run
+    started with it: one picked up on the way does nothing until the next run.
+  - Pictures: [`previews/status-bag-items/`](previews/status-bag-items/).
 
 ## §7 Tracking (built)
 

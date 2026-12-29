@@ -97,7 +97,7 @@ function render(
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: dialogs },
             { provide: PARTY_ROSTER, useValue: session },
-            { provide: DungeonRunService, useValue: { isActive: () => false, naturalRegenRule: () => NATURAL_REGEN } },
+            { provide: DungeonRunService, useValue: { isActive: () => false, naturalRegenRule: () => NATURAL_REGEN, floorBoosts: () => ({}) } },
             { provide: TranslationService, useValue: translations },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
         ],
@@ -227,6 +227,10 @@ describe('ground menu — Team → Tactics writes the order the AI reads', () =>
 describe('ground menu — Status lives in Team, for every member (owner 2026-11-03)', () => {
     it('Status on an ally opens the Status panel on THAT ally', () => {
         const view = render();
+        view.store.setExclusiveTeam({
+            set: [{ item: 'fiery_heart' }],
+            members: [{ id: PARTNER, species: 'Charmander', rosterId: null }],
+        });
         view.key('Escape');
         view.click('Team');
         view.click('Charmander');
@@ -235,6 +239,8 @@ describe('ground menu — Status lives in Team, for every member (owner 2026-11-
         const [component, config] = view.dialogs.open.mock.calls[0];
         expect(component).toBe(StatusPanelDialogComponent);
         expect((config as { data: { subject: { id: string } } }).data.subject.id).toBe(PARTNER);
+        // With the bag's items that help it, and not somebody else.
+        expect((config as { data: { bagItems: unknown } }).data.bagItems).toEqual([{ itemId: 'fiery_heart' }]);
     });
 
     it('Status on the leader opens the panel on the leader', () => {

@@ -86,6 +86,7 @@ import type { SharedSeed } from '../../lib/share-seed';
 import { openShareSeed } from '../dialog/share-seed-dialog/share-seed-dialog.component';
 import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
 import { openStatusPanel } from '../dialog/status-panel-dialog/status-panel-dialog.component';
+import { floorBagItems } from '../../lib/status/floor-bag-items';
 import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { FLOOR_CHAT } from '../../../multiplayer/services/floor-chat';
 import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
@@ -3585,7 +3586,14 @@ export class DungeonGroundMenuComponent {
             openPartyStatus(this.dialogService);
             return;
         }
-        if (member) openStatusPanel(this.dialogService, member, this.store.currentWeather(), this.runService.naturalRegenRule());
+        if (!member) return;
+        openStatusPanel(
+            this.dialogService,
+            member,
+            this.store.currentWeather(),
+            this.runService.naturalRegenRule(),
+            floorBagItems(this.store.exclusiveTeam(), this.runService.floorBoosts(), member.id),
+        );
     }
 
     /** Same screen and opener as the town Tab menu and the party rail. */
