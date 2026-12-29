@@ -16,6 +16,8 @@ import { PLAYER_NAME_LIMITS, checkPlayerName } from '@singularity/pmd-contracts'
 import type { PlayerNameProblem } from '@singularity/pmd-contracts';
 import { PlayerAliasService } from '../../../../../core/services/alias/player-alias.service';
 import type { PlayerNameOutcome } from '../../../../../core/services/alias/player-alias.service';
+import { DISPLAY_NAME_DIALOG } from '../../../../../core/dialogs/display-name.dialog';
+import type { DisplayNameDialogData, DisplayNameDialogResult } from '../../../../../core/dialogs/display-name.dialog';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -23,16 +25,6 @@ import { PmdDialogFootRowDirective } from '../../../../../shared/components/dial
 import { checkNameText } from '../../../../../shared/lib/team/team-name';
 import type { TeamNameCheck, TeamNameRefusal } from '../../../../../shared/lib/team/team-name';
 import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
-
-export interface DisplayNameDialogData {
-    /** The name other players see now: the card's `alias` (a chosen name, or the pseudonym). */
-    current: string;
-}
-
-/** What the dialog stored: the card's new byline. `closed` emits undefined when nothing was sent. */
-export interface DisplayNameDialogResult {
-    alias: string;
-}
 
 /** Literal keys, so `validate:story-keys` and `i18n-keys.spec.ts` see every reason. */
 export const DISPLAY_NAME_REFUSAL_KEYS: Readonly<Record<TeamNameRefusal, string>> = {
@@ -117,7 +109,7 @@ export function isChosenName(alias: string): boolean {
         <app-pmd-dialog-frame [label]="t('story.settings.account.name.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.settings.account.name.title') }}</h2>
             <form class="form" novalidate (submit)="onSubmit($event)">
-                <p class="body">{{ t('story.settings.account.name.body') }}</p>
+                <p class="body">{{ body }}</p>
                 <label class="label" for="pmd-display-name">{{ t('story.settings.account.name.label') }}</label>
                 <input
                     #field
@@ -265,6 +257,8 @@ export function isChosenName(alias: string): boolean {
     ],
 })
 export class DisplayNameDialogComponent {
+    static readonly dialogKey = DISPLAY_NAME_DIALOG;
+
     private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
@@ -276,10 +270,13 @@ export class DisplayNameDialogComponent {
     /** How many new names api-time accepts in any rolling `windowHours` (owner 2026-12-19: twice a day). */
     protected readonly changesPerWindow = PLAYER_NAME_LIMITS.changesPerWindow;
     protected readonly windowHours = PLAYER_NAME_LIMITS.changeWindowHours;
-    /** The chosen name shown now; null when other players see the pseudonym. */
-    protected readonly chosen = isChosenName(this.data.current) ? this.data.current : null;
+    /** The chosen name as stored; null when there is none. Other players see it, unless it is `data.unfit`. */
+    protected readonly chosen = this.data.unfit ?? (isChosenName(this.data.current) ? this.data.current : null);
+    protected readonly body = this.data.unfit
+        ? this.t('story.settings.account.name.bodyUnfit', { name: this.data.unfit, shown: this.data.current })
+        : this.t('story.settings.account.name.body');
 
-    protected readonly draft = signal(this.chosen ?? '');
+    protected readonly draft = signal(this.data.unfit ? '' : (this.chosen ?? ''));
     protected readonly keyboardOpen = signal(false);
     protected readonly saving = signal(false);
     /** The player has typed, or pressed Save: from here on a refusal is shown. */
@@ -360,8 +357,8 @@ export class DisplayNameDialogComponent {
             this.showErrorAtField();
             return;
         }
-        // Saving the name it already has is a Cancel, not a request.
-        if (check.name === this.chosen) {
+        // Saving the name it already has is a Cancel, not a request. An unfit one is api-time's to refuse.
+        if (check.name === this.chosen && !this.data.unfit) {
             this.dialogRef.close();
             return;
         }
@@ -440,7 +437,7 @@ export class DisplayNameDialogComponent {
     }
 }
 
-/** Open the dialog over Settings. `closed` emits the new byline, if one was stored. */
+/** Open the dialog over Settings (the square opens it by its key). `closed` emits the new byline, if one was stored. */
 export function openDisplayNameDialog(
     dialogService: DialogService,
     data: DisplayNameDialogData,

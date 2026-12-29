@@ -1307,6 +1307,17 @@ export class PartySessionService {
                 this.broadcastPresence();
             });
         });
+        // A team name other players are not to see is learned from the card
+        // too, some time after the join: the party is told the stand-in then.
+        let unfitTeamName: string | null = null;
+        effect(() => {
+            const unfit = this.aliases.unfitName('team');
+            untracked(() => {
+                if (unfit === unfitTeamName) return;
+                unfitTeamName = unfit;
+                void this.reannounceIdentity();
+            });
+        });
         // The run's party latch (`DungeonRunService.partyRun`, doc 51 §3 E)
         // hears every time a party with peers appears or empties; the run
         // service decides what a report means for the run in progress.
@@ -4992,7 +5003,7 @@ export class PartySessionService {
             this.presenceLooks = { dungeon: presenceLookOf(leader), town: presenceLookOf(look) };
             this.localStatus = {
                 ...this.localStatus,
-                name: profile.teamName,
+                name: this.aliases.teamNameForOthers(profile.teamName),
                 badge: rank.badge.glyph,
                 rankTier: rank.tier,
                 // The leader's own level. Only the dungeon pushes this on the

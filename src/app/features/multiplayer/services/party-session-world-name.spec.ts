@@ -100,7 +100,7 @@ function harness() {
                     notePartyPresence: () => undefined,
                 },
             },
-            { provide: PlayerAliasService, useValue: { nameChanged$: names.asObservable(), helper: () => false } },
+            { provide: PlayerAliasService, useValue: { nameChanged$: names.asObservable(), helper: () => false, unfitName: () => null, teamNameForOthers: (name: string) => name } },
             { provide: WORLD_ROOM, useValue: openWorld },
             { provide: JOIN_ROOM, useValue: fakeJoin },
         ],

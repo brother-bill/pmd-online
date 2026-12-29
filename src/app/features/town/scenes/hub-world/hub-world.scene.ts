@@ -289,7 +289,9 @@ import { LANTERN_WALL_SHEET, hungLanterns } from './square-lantern-wall-ring';
 import { loadStoryImage } from '../../../story/scenes/story-backdrops';
 import { LanternWallService } from '../../../story/services/lantern-wall.service';
 import { lanternWallRows, type LanternWallRow } from '../../../story/lib/lantern-wall';
+import { DISPLAY_NAME_DIALOG } from '../../../../core/dialogs/display-name.dialog';
 import { LANTERN_DIALOG } from '../../../../core/dialogs/lantern.dialog';
+import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import {
     JIRACHI,
     JIRACHI_ASLEEP_LINE_KEY,
@@ -600,6 +602,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly homeDeeds = inject(HomeDeedsService);
     private readonly chat = inject(ChatService);
     private readonly teamNames = inject(TeamNameService);
+    private readonly aliases = inject(PlayerAliasService);
+    /** The unfit display name asked about since the game started: a scene is one object across visits. */
+    private askedDisplayName: string | null = null;
     private readonly storyClock = inject(ServerClock);
     private readonly camps = inject(CampsService);
     private readonly worldMapArt = inject(WorldMapArtService);
@@ -4016,21 +4021,42 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * The one-time "name your rescue team" prompt (`needsTeamNamePrompt`).
      * However it closes, it is not asked again (`TeamNameDialogComponent`);
      * the Tab menu's Team name row is the way back to it.
+     *
+     * The same visit asks for a new name when other players are not shown the
+     * one the team or the player has (`PlayerAliasService.unfitName`), once
+     * each time the game is started.
      */
     private async maybeAskTeamName(): Promise<void> {
         try {
-            if (!(await this.teamNames.needsPrompt())) return;
+            const mode = await this.teamNames.promptDue();
+            if (mode === null) {
+                this.maybeAskDisplayName();
+                return;
+            }
             if (!this.scene.isActive() || this.cutsceneActive || this.dialogService.hasOpenDialogs()) {
                 return;
             }
             const current = await this.teamNames.current();
             this.dialogBusy = true;
-            openTeamNameDialog(this.dialogService, { mode: 'first', current }).closed.subscribe(
+            openTeamNameDialog(this.dialogService, { mode, current }).closed.subscribe(
                 () => (this.dialogBusy = false),
             );
         } catch (error) {
             this.crashReports.reportRejection('hub/team-name-prompt')(error);
         }
+    }
+
+    /** Ask for a new display name when other players are not shown the one the player chose. */
+    private maybeAskDisplayName(): void {
+        const unfit = this.aliases.unfitName('display');
+        const current = this.aliases.alias()?.name;
+        if (unfit === null || current === undefined || unfit === this.askedDisplayName) return;
+        if (!this.scene.isActive() || this.cutsceneActive || this.dialogService.hasOpenDialogs()) return;
+        this.askedDisplayName = unfit;
+        this.dialogBusy = true;
+        this.dialogService
+            .openDialog(DISPLAY_NAME_DIALOG, { data: { current, unfit } }, { prompt: true })
+            .closed.subscribe(() => (this.dialogBusy = false));
     }
 
     /**

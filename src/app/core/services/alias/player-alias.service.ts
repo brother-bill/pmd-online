@@ -3,13 +3,14 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import type { Observable } from 'rxjs';
 import {
+    DEFAULT_TEAM_NAME,
     MyPlayerCardSchema,
     PLAYER_NAME_ERROR_CODES,
     PlayerNameProblemSchema,
     PlayerNameResponseSchema,
     pmdHome,
 } from '@singularity/pmd-contracts';
-import type { MyPlayerCard, PlayerNameProblem } from '@singularity/pmd-contracts';
+import type { MyPlayerCard, PlayerNameProblem, UnfitNameKind } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
 import { keepCardBadges, keptCardBadges } from './card-badges-hint';
@@ -145,6 +146,26 @@ export class PlayerAliasService {
         if (card === null || card.userId !== this.auth.user()?.id) return [];
         return playerBadgesOf(cardBadges(card), this.helper());
     });
+
+    /**
+     * My name of this kind that other players are shown something else for,
+     * as api-time last read it; null when it shows mine. Under the same rule
+     * as `helper()`: a card for another account says nothing about this one.
+     */
+    unfitName(kind: UnfitNameKind): string | null {
+        const card = this._card();
+        if (card === null || card.userId !== this.auth.user()?.id) return null;
+        return card.unfitNames?.find(unfit => unfit.kind === kind)?.name ?? null;
+    }
+
+    /**
+     * The team name to send where api-time is not in between (the party's
+     * presence, a live home visit): mine, or the default one while mine is
+     * the name api-time will not show. A new name is sent as it is at once.
+     */
+    teamNameForOthers(teamName: string): string {
+        return this.unfitName('team') === teamName ? DEFAULT_TEAM_NAME : teamName;
+    }
 
     /**
      * The badge ids on the signed-in account's card: the card's own once it
