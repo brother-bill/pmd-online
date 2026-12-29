@@ -7838,7 +7838,7 @@
                 "label": "Chat and dungeon log",
                 "show": "Show",
                 "hide": "Hide",
-                "hint": "Hide removes the chat and the dungeon's battle log from every screen, and nobody's words float over their Pokémon. Emotes still play. Remembered on this device."
+                "hint": "Hide removes the chat and the dungeon's battle log from every screen, and nobody's words float over their Pokémon. Emotes still play. On a phone, the log button in a dungeon still opens it. Remembered on this device."
             },
             "layoutReset": {
                 "label": "Reset chat position and size",

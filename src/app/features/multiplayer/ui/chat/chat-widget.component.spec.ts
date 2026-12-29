@@ -5381,13 +5381,11 @@ describe('ChatWidgetComponent — a floor on a phone held upright (owner 2026-12
         expect([ui.chat.unread(), ui.log.unread()]).toEqual([0, 0]);
     });
 
-    it('is put away by the ground menu, a scene and Hide, and cannot open under them', async () => {
+    it('is put away by the ground menu and a scene, and cannot open under them', async () => {
         const ui = await floor();
-        const settings = TestBed.inject(UiSettingsService);
         const under: [string, () => void, () => void][] = [
             ['the menu', () => ui.store.setGroundMenuOpen(true), () => ui.store.setGroundMenuOpen(false)],
             ['a scene', () => ui.store.setCutsceneActive(true), () => ui.store.setCutsceneActive(false)],
-            ['Hide', () => settings.setChatUi('hide'), () => settings.setChatUi('show')],
         ];
         for (const [name, begin, end] of under) {
             ui.toggle();
@@ -5401,6 +5399,23 @@ describe('ChatWidgetComponent — a floor on a phone held upright (owner 2026-12
             ui.detect();
             expect(ui.strip(), `${name}: over`).not.toBeNull();
         }
+    });
+
+    it('on Hide rests nowhere, and the button still opens it and puts it away (owner 2026-12-29)', async () => {
+        const ui = await floor();
+        TestBed.inject(UiSettingsService).setChatUi('hide');
+        ui.detect();
+        ui.chat.sendTeamTalk('hello', true);
+        ui.detect();
+        expect([ui.sheet(), ui.strip(), ui.log.unread(), ui.log.live()]).toEqual([null, null, 0, true]);
+        ui.toggle();
+        expect(ui.sheet()!.querySelectorAll('.chat-log > .message').length).toBeGreaterThanOrEqual(3);
+        ui.toggle();
+        expect([ui.sheet(), ui.strip(), ui.log.open()]).toEqual([null, null, false]);
+        ui.store.setCutsceneActive(true);
+        ui.detect();
+        ui.toggle();
+        expect(ui.log.open(), 'a scene has the screen').toBe(false);
     });
 
     it('is not there while a run is entered or left, though chat has lines', async () => {

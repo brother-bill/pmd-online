@@ -2085,11 +2085,17 @@ export class ChatWidgetComponent {
      * WHOLE widget, the floor's combat and event log with it (the owner's
      * correction the same day: the player opted into that). Every key, pad
      * button and dock item here is gated on this one signal, so Hide also
-     * leaves T, Enter, SELECT and RB to the game.
+     * leaves T, Enter, SELECT and RB to the game. On a phone's floor the
+     * touch deck's log button still opens it, and then it is up until it is
+     * put away (`PictureLogService.onCall`, owner 2026-12-29).
      */
     protected readonly visible = computed(
+        () => this.available() && (this.uiSettings.chatUi() === 'show' || (this.pictureLog.onCall() && this.pictureLog.open())),
+    );
+
+    /** This place has a chat or a log at all, whatever Settings says. */
+    private readonly available = computed(
         () =>
-            this.uiSettings.chatUi() === 'show' &&
             (this.chat.chatEnabled() || this.store.dungeonActive()) &&
             WORLD_SCENES.includes(this.sceneKey() ?? '') &&
             !(this.store.dungeonActive() && this.store.cutsceneActive()),
@@ -2841,12 +2847,13 @@ export class ChatWidgetComponent {
         // waits unread on its button, and the composer going when it goes.
         effect(() => {
             const live =
-                this.visible() && this.onPicture() && this.store.dungeonActive() && !this.covered() && !this.store.groundMenuOpen();
+                (this.pictureLog.onCall() ? this.available() : this.visible()) &&
+                this.onPicture() && this.store.dungeonActive() && !this.covered() && !this.store.groundMenuOpen();
             this.pictureLog.live.set(live);
             // The menu, a dialog or a scene takes the screen: it comes back as two lines.
             if (!live) this.pictureLog.open.set(false);
         });
-        effect(() => this.pictureLog.unread.set(this.onPicture() ? this.chat.unread() : 0));
+        effect(() => this.pictureLog.unread.set(this.onPicture() && !this.pictureLog.onCall() ? this.chat.unread() : 0));
         effect(() => {
             if (this.pictureLog.open() && this.chat.unread() > 0) this.chat.markRead();
         });

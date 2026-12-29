@@ -5945,7 +5945,7 @@
                 "label": "Chat y registro de la mazmorra",
                 "show": "Mostrar",
                 "hide": "Ocultar",
-                "hint": "Ocultar quita el chat y el registro de combate de la mazmorra de todas las pantallas, y las palabras de nadie flotan sobre su Pokémon. Los gestos se siguen viendo. Se recuerda en este dispositivo."
+                "hint": "Ocultar quita el chat y el registro de combate de la mazmorra de todas las pantallas, y las palabras de nadie flotan sobre su Pokémon. Los gestos se siguen viendo. En un teléfono, el botón del registro lo sigue abriendo en las mazmorras. Se recuerda en este dispositivo."
             },
             "layoutReset": {
                 "label": "Restablecer posición y tamaño del chat",

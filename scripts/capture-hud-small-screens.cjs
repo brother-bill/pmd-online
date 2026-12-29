@@ -26,6 +26,7 @@
  * `PMD_PROBE_CHANNELS=2` gives chat a second channel (Town beside Team), and
  * `PMD_PROBE_DUNGEON=dark-crater` another floor than Frosty Forest's snow.
  * `PMD_PROBE_LANG=es` draws the HUD's words from that pack.
+ * `PMD_PROBE_HIDE_LOG=1` hides the chat and the log, as Settings does.
  * `PMD_PROBE_NOTCH=1` gives the screen an iPhone's safe area: 47px of notch
  * at the sides and 21px of home bar on its side, 47px and 34px upright.
  * `PMD_PROBE_CSS` is added to the page, to try a rule before it is written.
@@ -480,6 +481,7 @@ async function floor(browser) {
             name, species, hp, maxHp, floor: 1, rankTier: 2 + i, location: 'dungeon', level: 9 + i, x: (p.position.x + 2 + i) * 24, y: p.position.y * 24,
         }));
     }, PEERS.slice(0, FULL ? 6 : 2));
+    if (process.env.PMD_PROBE_HIDE_LOG) await page.evaluate(() => window.__pmdTestApi.chatUi('hide'));
     if (process.env.PMD_PROBE_CHANNELS === '2') await page.evaluate(() => window.__pmdTestApi.stageWorldPeer({ name: 'Brave Charizard #4821', species: 'Charizard', x: 24, y: 24 }));
     if (!process.env.PMD_PROBE_EMPTY) await fillSlots(page);
     for (let i = 0; i < Number(process.env.PMD_PROBE_TURNS || 1); i++) {

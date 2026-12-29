@@ -39,8 +39,13 @@ export class PictureLogService {
 
     /** The log rests on the picture: a floor, on a phone. */
     readonly placed = computed(() => this.onSide() || this.upright.plan()?.place === 'floor');
-    /** The deck has the log's button: always there, unless the log is hidden in Settings. */
-    readonly offered = computed(() => this.placed() && this.settings.chatUi() === 'show');
+    /**
+     * Hidden in Settings: nothing rests on the picture, and the button still
+     * opens the panel until it is put away again (owner 2026-12-29).
+     */
+    readonly onCall = computed(() => this.placed() && this.settings.chatUi() === 'hide');
+    /** The deck has the log's button: on every floor of a phone, whatever Settings says. */
+    readonly offered = this.placed;
 
     /** The panel is up. It stays up while the player walks. */
     readonly open = signal(false);

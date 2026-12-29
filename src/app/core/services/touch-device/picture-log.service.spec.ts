@@ -19,12 +19,13 @@ describe('PictureLogService', () => {
         TestBed.configureTestingModule({ providers: [{ provide: UprightLayoutService, useValue: { plan } }] });
     });
 
-    it('has a button on every floor of an upright phone, and only Settings takes it away', () => {
+    it('has a button on every floor of an upright phone, with the log hidden in Settings too', () => {
         const log = TestBed.inject(PictureLogService);
         expect(log.offered(), 'before the log can open, too').toBe(true);
         TestBed.inject(UiSettingsService).setChatUi('hide');
-        expect([log.placed(), log.offered()]).toEqual([true, false]);
+        expect([log.placed(), log.offered(), log.onCall()]).toEqual([true, true, true]);
         TestBed.inject(UiSettingsService).setChatUi('show');
+        expect(log.onCall()).toBe(false);
         plan.set({ place: 'town' });
         expect([log.placed(), log.offered()]).toEqual([false, false]);
         plan.set(null);
