@@ -19,7 +19,7 @@ import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-s
 import { DEFEAT_SOURCE, type DamageSource, type DamageSourceName, type FatalDamage } from './defeat-report';
 import { trapDef, trapDisplayName, trapIsHazard } from '../../../../shared/config/trap-table';
 import type { Scene } from 'phaser';
-import { emitMoveVfx, emitStrikeSfx, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
+import { emitMoveVfx, emitStrikeSfx, strikeSfxAtPace, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import type { MoveVfxHit, StrikeSfx } from './combat-vfx';
 import { rollConfusedDirection } from './confusion-roll';
 import { hitDoesAnything, replicatedHitsFromResults } from './replicated-hits';
@@ -279,6 +279,7 @@ import { wouldHitCalmShopkeeper } from './spare-shopkeeper';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
+import { PartnerPhasePace } from './partner-pace';
 import { RoundTrace } from './round-trace';
 import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
@@ -2869,10 +2870,7 @@ export class TurnEngine implements TurnEngineContext {
             if (allyAttackThunks.length > 0) {
                 this.store.setPhase('ally');
                 this.atStage('ally-attacks');
-                for (const runAttack of allyAttackThunks) {
-                    if (!this.running) break;
-                    await this.tracked('ally-attack', runAttack);
-                }
+                await this.runPartnerAttacks('ally-attack', allyAttackThunks);
                 this.store.setPhase('enemy');
             }
             // A partner's blow can fell the LEADER (the Aftermath of the foe
@@ -4936,10 +4934,7 @@ export class TurnEngine implements TurnEngineContext {
         }
         await this.drainTrapSteps();
 
-        for (const runAttack of allyAttacks) {
-            if (!this.running) break;
-            await this.tracked('speed-ally-attack', runAttack);
-        }
+        if (allyAttacks.length > 0) await this.runPartnerAttacks('speed-ally-attack', allyAttacks);
         // As the normal round: what the partners' blows and the walk's traps
         // felled goes down before the foes swing (`settleFaints`).
         if (this.running && !(await this.settleFaints())) return false;
@@ -4995,10 +4990,8 @@ export class TurnEngine implements TurnEngineContext {
     ): Promise<boolean> {
         if (allyAttacks.length > 0) {
             this.store.setPhase('ally');
-            for (const runAttack of allyAttacks) {
-                if (!this.running) return false;
-                await this.tracked('late-ally-attack', runAttack);
-            }
+            await this.runPartnerAttacks('late-ally-attack', allyAttacks);
+            if (!this.running) return false;
             this.store.setPhase('enemy');
             if (this.running && !(await this.settleFaints())) return false;
         }
@@ -6199,10 +6192,9 @@ export class TurnEngine implements TurnEngineContext {
             name: who(entity),
             ability: doubleStrike,
         });
-        const animDone = entity.executeAction(action, this);
-        const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
-        if (hitDelay > 0) {
-            await this.delayMs(hitDelay);
+        const { animation: animDone, hitDelayMs } = this.startSwing(entity, action);
+        if (hitDelayMs > 0) {
+            await this.delayMs(hitDelayMs);
         }
         await this.playCombatStrikes(
             entity,
@@ -6211,6 +6203,35 @@ export class TurnEngine implements TurnEngineContext {
             results => this.reportPeerFriendlyFire(entity, results, action.moveName),
             true,
         );
+    }
+
+    /**
+     * One partner phase: the queued attacks, one after another. Past
+     * `BALANCE.partnerPhasePace.fullSpeedMs` the rest of its hits play
+     * faster (`partner-pace.ts`), a foe's answer to one of them included.
+     */
+    private async runPartnerAttacks(label: string, attacks: readonly (() => Promise<void>)[]): Promise<void> {
+        this.partnerPace.begin();
+        try {
+            for (const runAttack of attacks) {
+                if (!this.running) break;
+                await this.tracked(label, runAttack);
+            }
+        } finally {
+            this.partnerPace.end();
+        }
+    }
+
+    /**
+     * Start one swing of a strike that may be a partner phase's: its
+     * animation, and how long until its hit frame, both at the phase's pace.
+     * The leader's own swing (a Dancer's copy) is driven by the player's
+     * body and keeps its usual speed.
+     */
+    private startSwing(attacker: DungeonEntity, action: EntityAction): { animation: Promise<void>; hitDelayMs: number } {
+        const pace = attacker === this.playerAdapter ? 1 : this.partnerPace.rate();
+        const animation = attacker.executeAction(pace === 1 ? action : { ...action, pace }, this);
+        return { animation, hitDelayMs: (attacker.getAttackHitDelayMs?.() ?? 0) / pace };
     }
 
     /**
@@ -6236,10 +6257,9 @@ export class TurnEngine implements TurnEngineContext {
         }
         const action = this.payEntityMovePp(entity, decided);
         // Start attack animation, resolve combat at hitFrame
-        const animDone = entity.executeAction(action, this);
-        const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
-        if (hitDelay > 0) {
-            await this.delayMs(hitDelay);
+        const { animation: animDone, hitDelayMs } = this.startSwing(entity, action);
+        if (hitDelayMs > 0) {
+            await this.delayMs(hitDelayMs);
         }
 
         await this.playCombatStrikes(entity, action, animDone, results => {
@@ -6286,10 +6306,9 @@ export class TurnEngine implements TurnEngineContext {
      */
     private async performPartnerStruggle(entity: DungeonEntity, action: EntityAction): Promise<void> {
         const swing: EntityAction = { ...action, moveName: undefined };
-        const animDone = entity.executeAction(swing, this);
-        const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
-        if (hitDelay > 0) {
-            await this.delayMs(hitDelay);
+        const { animation: animDone, hitDelayMs } = this.startSwing(entity, swing);
+        if (hitDelayMs > 0) {
+            await this.delayMs(hitDelayMs);
         }
         this.addMessage('dungeon.log.move.struggle', { name: who(entity) });
         const results = this.applyStruggleDamage(entity, action);
@@ -6362,14 +6381,17 @@ export class TurnEngine implements TurnEngineContext {
         for (const resolve of CombatResolver.strikes(attacker, action, this)) {
             let animation = firstAnimation;
             if (!first) {
-                animation = attacker.executeAction(action, this);
-                const hitDelay = attacker.getAttackHitDelayMs?.() ?? 0;
-                if (hitDelay > 0) await this.delayMs(hitDelay);
+                const swing = this.startSwing(attacker, action);
+                animation = swing.animation;
+                if (swing.hitDelayMs > 0) await this.delayMs(swing.hitDelayMs);
             }
+            // One pace for all this strike shows, so its shot, number, sound
+            // and flash still land together (1 outside a partner phase).
+            const pace = this.partnerPace.rate();
             // An area move's targets land one at a time (doc 07 §3.5): what
             // target i did is held and shown `aoeHitStaggerMs(i)` after the
             // first, and the strike's faints wait for the last of them.
-            this.areaHits.beginStrike();
+            this.areaHits.beginStrike(true, pace);
             let results: CombatResult[];
             try {
                 results = this.resolveMirrored(attacker, action, () => {
@@ -6389,6 +6411,7 @@ export class TurnEngine implements TurnEngineContext {
                 results,
                 action.moveName ?? REGULAR_ATTACK_MOVE,
                 action.direction ?? attacker.direction,
+                pace,
             );
             // Bounded, as a puppet's is: a dropped callback costs the flash, not
             // the round. The travel and stagger are waits, not a stall.
@@ -6396,7 +6419,7 @@ export class TurnEngine implements TurnEngineContext {
                 (most, result) => Math.max(most, resultImpactDelayMs(result) + aoeHitStaggerMs(result.hitIndex ?? 0)), 0,
             );
             await this.tracked('damage-flash', () => this.awaitAnimation(
-                this.playDamageFlashes(results, landed), 'damage-flash', leadMs + ANIMATION_BOUND_MS,
+                this.playDamageFlashes(results, landed, 0, pace), 'damage-flash', leadMs + ANIMATION_BOUND_MS,
             ));
             // After its lines and flashes, before anyone it felled leaves the
             // board: a story crew's tell follows the hit it is about.
@@ -6510,9 +6533,8 @@ export class TurnEngine implements TurnEngineContext {
                 holder.direction = direction;
                 this.payEntityMovePp(holder, blast);
             }
-            const animDone = holder.executeAction(blast, this);
-            const hitDelay = holder.getAttackHitDelayMs?.() ?? 0;
-            if (hitDelay > 0) await this.delayMs(hitDelay);
+            const { animation: animDone, hitDelayMs } = this.startSwing(holder, blast);
+            if (hitDelayMs > 0) await this.delayMs(hitDelayMs);
             await this.playCombatStrikes(holder, blast, animDone);
         }
     }
@@ -6546,9 +6568,8 @@ export class TurnEngine implements TurnEngineContext {
             this.dancedThisTurn.add(holder.id);
             holder.direction = direction;
             this.addMessage('dungeon.log.ability.dancer', { name: who(holder), ability, move: moveName });
-            const animDone = holder.executeAction(copy, this);
-            const hitDelay = holder.getAttackHitDelayMs?.() ?? 0;
-            if (hitDelay > 0) await this.delayMs(hitDelay);
+            const { animation: animDone, hitDelayMs } = this.startSwing(holder, copy);
+            if (hitDelayMs > 0) await this.delayMs(hitDelayMs);
             await this.playCombatStrikes(holder, copy, animDone);
         }
     }
@@ -7136,6 +7157,11 @@ export class TurnEngine implements TurnEngineContext {
     private stage: { label: string; since: number } = { label: 'not-started', since: performance.now() };
     private readonly awaiting: { label: string; since: number }[] = [];
     private readonly trace = new RoundTrace();
+    /** How fast the partner phase under way plays its hits; the player's own time is left out. */
+    private readonly partnerPace = new PartnerPhasePace(() => {
+        this.samplePlayerWait();
+        return this.trace.now();
+    });
 
     private atStage(label: string): void {
         this.stage = { label, since: performance.now() };
@@ -7496,6 +7522,10 @@ export class TurnEngine implements TurnEngineContext {
 
     hitStaggerMs(): number {
         return this.areaHits.staggerMs();
+    }
+
+    hitPace(): number {
+        return this.areaHits.hitPace();
     }
 
     isWalkable(pos: GridPosition): boolean {
@@ -12516,21 +12546,24 @@ export class TurnEngine implements TurnEngineContext {
         results: CombatResult[],
         moveName?: string,
         attackerDir?: Direction8,
+        pace = 1,
     ): void {
-        emitStrikeSfx(strikeSfxFromResults(results), moveName);
-        emitMoveVfx(vfxHitsFromResults(results), attackerDir);
+        emitStrikeSfx(strikeSfxAtPace(strikeSfxFromResults(results), pace), moveName);
+        emitMoveVfx(vfxHitsFromResults(results), attackerDir, pace);
     }
 
     /**
      * `areaHitsLanded` is set for a strike whose hits are held
      * (`AreaHitPlayback.endStrike`): each later target's flash then waits
      * its stagger too, after `leadMs` (`AreaHitPlayback.beginHit`'s), and the
-     * strike waits for the last hit.
+     * strike waits for the last hit. `pace` is the strike's
+     * (`partner-pace.ts`); `leadMs` is another screen's swing and never is.
      */
     private async playDamageFlashes(
         results: CombatResult[],
         areaHitsLanded?: Promise<void>,
         leadMs = 0,
+        pace = 1,
     ): Promise<void> {
         const flashPromises: Promise<void>[] = areaHitsLanded ? [areaHitsLanded] : [];
         for (const result of results) {
@@ -12543,16 +12576,16 @@ export class TurnEngine implements TurnEngineContext {
             // lands with the particle (shared impactDelayMs — the same
             // clock delays damage numbers and the hit sfx).
             const delayMs =
-                resultImpactDelayMs(result) +
-                (areaHitsLanded ? leadMs + aoeHitStaggerMs(result.hitIndex ?? 0) : 0);
+                resultImpactDelayMs(result) / pace +
+                (areaHitsLanded ? leadMs + aoeHitStaggerMs(result.hitIndex ?? 0, 1 / pace) : 0);
 
             const entity = target;
             flashPromises.push(
                 delayMs > 0
                     ? new Promise<void>(resolve => setTimeout(resolve, delayMs)).then(() =>
-                          entity.playDamageFlash!(),
+                          entity.playDamageFlash!(pace),
                       )
-                    : entity.playDamageFlash!(),
+                    : entity.playDamageFlash!(pace),
             );
         }
         if (flashPromises.length > 0) {
@@ -12757,7 +12790,9 @@ export class TurnEngine implements TurnEngineContext {
             // Bounded: the fade runs on the scene's clock, and one that never
             // ended held the round for good (Sentry PMD-ONLINE-HK, -HH). The
             // body is off the board below either way.
-            await this.tracked(`faint:${defeated.id}`, () => this.awaitAnimation(defeated.playFaint?.(), 'faint'));
+            await this.tracked(`faint:${defeated.id}`, () => this.awaitAnimation(
+                defeated.playFaint?.(this.partnerPace.rate()), 'faint',
+            ));
         }
         // What it held comes back down where it fell (`dropCarriedItem`).
         this.removeEntity(defeated);

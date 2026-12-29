@@ -48,7 +48,7 @@ function setup(opts: { boss?: boolean; visible?: boolean } = {}) {
     let faintedAt: number | null = null;
     const from = Date.now();
     // What `defeatEntity` does: wait for the faint, then take the body away.
-    const faint = () => void entity.playFaint().then(() => {
+    const faint = (pace?: number) => void entity.playFaint(pace).then(() => {
         faintedAt = Date.now() - from;
         entity.destroy();
     });
@@ -89,6 +89,18 @@ describe('EnemyEntity.playFaint', () => {
             expect(h.faintedAt()).toBe(TURN_WAIT_MS);
             expect(h.sprite.destroy).toHaveBeenCalledTimes(1);
         });
+
+    it('hands the turn back sooner late in a long partner phase, with the spin still whole', async () => {
+        const h = setup();
+        h.faint(2);
+        await vi.advanceTimersByTimeAsync(TURN_WAIT_MS / 2);
+        expect(h.faintedAt()).toBe(TURN_WAIT_MS / 2);
+        expect(h.driver.playEmote).toHaveBeenCalledExactlyOnceWith('Rotate', 'down', SPIN_MS);
+        const boss = setup({ boss: true });
+        boss.faint(2);
+        await vi.advanceTimersByTimeAsync(TURN_WAIT_MS / 2);
+        expect(boss.faintedAt()).toBe(TURN_WAIT_MS / 2);
+    });
 
     it('does not touch a body whose scene went away mid-spin', async () => {
         const h = setup();

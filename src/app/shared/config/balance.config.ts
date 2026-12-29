@@ -4001,6 +4001,12 @@ export const BALANCE = {
      */
     aoeHitStaggerMs: 80,
     /**
+     * A partner phase plays its hits at the usual speed for `fullSpeedMs`,
+     * then the rest `rate` times as fast (`partner-pace.ts`, owner
+     * 2026-12-29). The time the game waits on the player is not counted.
+     */
+    partnerPhasePace: { fullSpeedMs: 2000, rate: 2 },
+    /**
      * Every damaging hit a burned attacker lands, physical or special, is
      * multiplied by this (`burnWeakens` in landed-damage.ts), rounded down,
      * at least 1. Explorers of Sky's `BURN_DAMAGE_MULTIPLIER`, 0xCC = 204/256
