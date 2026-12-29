@@ -2,9 +2,11 @@ import { Injectable, inject } from '@angular/core';
 import type { BugReportConnection } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService } from '../../../core/services/build-version/build-version.service';
+import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import {
     buildBugReportConnection,
     buildIssueReportSummary,
+    type IssueReportChat,
     type IssueReportSummary,
     type IssueReportTurnClock,
 } from '../lib/issue-report';
@@ -13,6 +15,7 @@ import type {
     JoinAttemptDiagnostics,
     PartyConnectionDiagnostics,
 } from '../lib/connection-diagnostics';
+import { ChatService } from './chat.service';
 import { FloorSyncService } from './floor-sync.service';
 import { MpEventLogService } from './mp-event-log.service';
 import { PartySessionService } from './party-session.service';
@@ -33,6 +36,13 @@ export class IssueSummaryService {
     private readonly build = inject(BuildVersionService);
     private readonly floorSync = inject(FloorSyncService);
     private readonly worldAvailability = inject(WorldAvailabilityService);
+    private readonly chatService = inject(ChatService);
+    private readonly uiSettings = inject(UiSettingsService);
+
+    /** Whether chat is unlocked, and whether the chat and the log are set to Show or Hide. */
+    chat(): IssueReportChat {
+        return { unlocked: this.chatService.chatEnabled(), ui: this.uiSettings.chatUi() };
+    }
 
     /**
      * The summary now. The ICE routes are read from the party's links, so
@@ -57,6 +67,7 @@ export class IssueSummaryService {
             inWorld: this.session.inWorld(),
             location,
             floor,
+            chat: this.chat(),
             log: this.eventLog.summary(),
             diagnostics: links,
             alias: peerId => this.eventLog.alias(peerId),

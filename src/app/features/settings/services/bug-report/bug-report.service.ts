@@ -257,6 +257,7 @@ export class BugReportService {
             revision: revision?.app ?? revision?.singularity ?? null,
             sceneKey: this.scenes.getCurrentScene()?.scene.key ?? null,
             location: whereabouts.location,
+            chat: this.summaries.chat(),
             run: runActive
                 ? {
                     dungeonId: this.run.dungeon()?.id ?? '',

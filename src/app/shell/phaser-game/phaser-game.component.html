@@ -66,6 +66,11 @@
 @if (uiOverlayReady()) {
     <app-chat-widget></app-chat-widget>
 }
+<!-- Why the square has no chat before the guild induction (in-game report
+     8108): one line in the HUD dock, where the chat will rest. -->
+@if (uiOverlayReady()) {
+    <app-chat-unlock-notice></app-chat-unlock-notice>
+}
 <!-- The emote wheel (doc 23 §11.2). Screen space for the move wheel's
      reason: a radial menu clipped to a portrait phone's 390x180 canvas
      strip is not a radial menu. It is a listbox drawn in a circle — see
