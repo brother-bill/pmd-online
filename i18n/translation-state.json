@@ -1955,6 +1955,7 @@
         "dungeon_select.info.raid_rule.enrage": ["0e842cdb3d00f8eb","0e842cdb3d00f8eb"],
         "dungeon_select.info.raid_rule.hp": ["2841840c194fd0ad","2841840c194fd0ad"],
         "dungeon_select.info.rules_heading": ["4228aeb07c410ffc","4228aeb07c410ffc"],
+        "dungeon_select.info.seeded_rule.boosts": ["21ec5aa59153af46","21ec5aa59153af46"],
         "dungeon_select.info.seeded_rule.copies": ["7ac83cb238912167","7ac83cb238912167"],
         "dungeon_select.info.seeded_rule.keeps_nothing": ["197d97e4eb80f4b9","197d97e4eb80f4b9"],
         "dungeon_select.info.seeded_rule.keeps_nothing_weekly": ["6eb330a4b8f1e4c6","6eb330a4b8f1e4c6"],

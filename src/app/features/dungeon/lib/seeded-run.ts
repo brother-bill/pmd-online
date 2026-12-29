@@ -300,7 +300,9 @@ export function seededRunRefusal(
  * of your own, entered at a synced level"): the Pit's copy (`pitCopyOf`) at
  * `BALANCE.seededRunEntryLevel`, so every player's team starts at one level
  * with that level's learnset, and with no held item, because a seeded run's
- * items stay in town with the bag. Its roster id is the member's own (the
+ * items stay in town with the bag. Permanent stat boosts (vitamins, a Life
+ * Seed) stay home too, on a resumed attempt as on a fresh one, so one species
+ * at one IQ has one set of stats (owner 2026-12-29). IQ still counts. Its roster id is the member's own (the
  * scene's faint and escort bookkeeping keys on it), and nothing writes it
  * back.
  */
@@ -315,7 +317,7 @@ export async function seededCopyOf(
     parked?: PmdPitPartyMember,
 ): Promise<PmdRosterEntry> {
     const copy = await pitCopyOf(entry, parked, defaultMoveset, BALANCE.seededRunEntryLevel);
-    return { ...copy, heldItem: parked?.heldItem ?? null, heldItemSticky: false };
+    return { ...copy, statBoosts: undefined, heldItem: parked?.heldItem ?? null, heldItemSticky: false };
 }
 
 /** The roster id a weekly preset member goes by in the run: never a real roster row's. */

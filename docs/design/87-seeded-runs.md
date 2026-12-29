@@ -351,8 +351,12 @@ filed (§10.9).
 
 - **The synced level is the Pit's entry level** (`BALANCE.seededRunEntryLevel`,
   5), because the floors use the Pit's enemy ramp. The daily's team is copies of your
-  own at that level, with that level's moves and no held items. The weekly's
-  team is the preset as written.
+  own at that level, with that level's moves and no held items. Since
+  2026-12-29 (owner) their permanent stat boosts (`statBoosts`: vitamins, the
+  Life Seed) stay home too, on a resumed attempt as well, so one species at
+  one IQ has one set of stats. IQ still counts, and the Pit's copies keep
+  their boosts. The gate says so in the daily's About panel and under Rules.
+  The weekly's team is the preset as written.
 - **The daily's kit is the weekly's base kit** (`SEEDED_DAILY_KIT`: three Oran
   Berries, a Reviver Seed, two Big Apples). The weekly's kit is the preset's bag.
 - **No boss floors.** The last floor's stairs (the daily's 50th, the weekly's

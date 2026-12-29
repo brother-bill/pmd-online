@@ -391,6 +391,7 @@
             },
             "seeded_rule": {
                 "copies": "Your team goes in as copies at Lv {{level}}, with that level's moves and no held items. Your own Pokémon never change.",
+                "boosts": "Permanent stat boosts, like those from vitamins and Life Seeds, stay home. IQ still counts.",
                 "kit": "Your bag stays in town. Everyone starts with the same small kit.",
                 "rerolled": "The floors and Pokémon are the same for everyone. The items and shiny Pokémon are rolled again for each attempt.",
                 "one_attempt": "One attempt a day. Reaching the last floor, fainting or giving up ends it.",

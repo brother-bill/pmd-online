@@ -389,6 +389,7 @@
             },
             "seeded_rule": {
                 "copies": "Tu equipo entra como copias de Nv. {{level}}, con los movimientos de ese nivel y sin objetos equipados. Tus propios Pokémon nunca cambian.",
+                "boosts": "Las mejoras permanentes de características, como las de las vitaminas y las Semillas Vida, se quedan en casa. El CI sí cuenta.",
                 "kit": "Tu bolsa se queda en el pueblo. Todos empiezan con el mismo equipo inicial pequeño.",
                 "rerolled": "Los pisos y los Pokémon son los mismos para todos. Los objetos y los Pokémon variocolor se sortean de nuevo en cada intento.",
                 "one_attempt": "Un intento al día. Llegar al último piso, debilitarse o abandonar lo termina.",
