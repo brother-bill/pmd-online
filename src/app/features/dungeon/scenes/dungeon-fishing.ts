@@ -102,6 +102,8 @@ export interface FloorFishingHost {
     waterBeside(): boolean;
     say(key: string, params?: LogParams): void;
     report(where: string, error: unknown): void;
+    /** A catch landed on the roster: its nickname (`DungeonScene.nameRecruit`). */
+    name(rosterId: string): Promise<void>;
 }
 
 /** One floor's water. */
@@ -155,6 +157,7 @@ export class FloorFishing {
         const outcome = await this.roll(floor);
         if (outcome.kind === 'caught') floor.landed++;
         for (const line of castOutcomeLines(outcome)) host.say(line.key, line.params);
+        if (outcome.kind === 'caught') await host.name(outcome.rosterId);
         return 'spent';
     }
 

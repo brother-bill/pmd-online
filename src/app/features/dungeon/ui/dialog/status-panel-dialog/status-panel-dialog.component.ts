@@ -4,7 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { describeStatus } from '../../../lib/status/describe-status';
-import type { StatusSubject, StatusWeather } from '../../../lib/status/describe-status';
+import type { StatusBagItem, StatusSubject, StatusWeather } from '../../../lib/status/describe-status';
 import type { NaturalRegenRule } from '../../../lib/turn-system/natural-regen';
 import { StatusSheetComponent } from '../../status-sheet/status-sheet.component';
 
@@ -14,6 +14,8 @@ export interface StatusPanelData {
     weather?: StatusWeather | null;
     /** How this run heals the team (`DungeonRunService.naturalRegenRule`). */
     regen?: NaturalRegenRule;
+    /** The bag's exclusive items that help it on this floor (`floorBagItems`); a town subject carries its own. */
+    bagItems?: readonly StatusBagItem[];
 }
 
 /**
@@ -81,7 +83,7 @@ export class StatusPanelDialogComponent {
     private readonly data = inject<StatusPanelData>(DIALOG_DATA);
 
     protected readonly report = computed(() =>
-        describeStatus(this.data.subject, this.data.weather ?? null, this.data.regen),
+        describeStatus(this.data.subject, this.data.weather ?? null, this.data.regen, this.data.bagItems),
     );
 
     protected readonly subtitle = computed(() =>
@@ -107,8 +109,9 @@ export function openStatusPanel(
     subject: StatusSubject,
     weather: StatusWeather | null = null,
     regen?: NaturalRegenRule,
+    bagItems?: readonly StatusBagItem[],
 ): void {
     dialogService.open<StatusPanelDialogComponent, StatusPanelData>(StatusPanelDialogComponent, {
-        data: { subject, weather, regen },
+        data: { subject, weather, regen, bagItems },
     });
 }

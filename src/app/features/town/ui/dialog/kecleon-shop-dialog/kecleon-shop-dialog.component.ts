@@ -1712,8 +1712,9 @@ export class KecleonShopDialogComponent extends ShopCounter {
      * the purple counter shows 4 to 6 of the 258 discs a day, so a player
      * after one move would read its absence as "it does not exist". Only on
      * the stock tab (the line is about finding a move, not selling one), and
-     * only while his TM page is open. It rides on the description, above the
-     * learners' note (#7058), so the panel's two lines never share one.
+     * only while his TM page is open. It is the pane's last line, under what
+     * the disc's move does and the learners' note (owner 2026-12-29), so it
+     * never pushes either out of sight.
      */
     private pointsToTutor(key: string): boolean {
         return (

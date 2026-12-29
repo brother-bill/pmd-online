@@ -1,3 +1,5 @@
+import { currentFormeSpecies } from './battle-formes';
+import { HELD_FORMES, isPrimalForme } from './held-formes';
 import { pmdGenerations as gens } from './pmd-generations';
 
 /**
@@ -13,16 +15,21 @@ import { pmdGenerations as gens } from './pmd-generations';
  * party can be Mega at once, each one Mega Evolved while it led. A party
  * ally that never led stays in its base form whatever it holds.
  *
+ * Primal Kyogre and Primal Groudon change the same way (doc 109): the
+ * `action` rows of `HELD_FORMES` are read into the same lookups, their orb in
+ * the stone's place, under the forme suffix 'Primal'. `megaFormes()` lists
+ * the Megas alone, since a stone is sold and an orb is not.
+ *
  * Nothing here has a runtime cost beyond one dex sweep, on the first read
  * (not at module load: the dex is a chunk the front door awaits, PMD-04).
  */
 
 export interface MegaForme {
-    /** Dex species name, e.g. "Charizard-Mega-X". */
+    /** Dex species name, e.g. "Charizard-Mega-X", "Kyogre-Primal". */
     megaSpecies: string;
     /** Base species, e.g. "Charizard". */
     baseSpecies: string;
-    /** Forme suffix from the dex: "Mega" | "Mega-X" | "Mega-Y". */
+    /** Forme suffix from the dex: "Mega" | "Mega-X" | "Mega-Y", or "Primal". */
     forme: string;
     /** Human stone name, e.g. "Charizardite X". Empty for move-triggered megas. */
     stoneName: string;
@@ -83,8 +90,31 @@ function buildMegaFormes(): MegaForme[] {
     return out;
 }
 
+/** The Primals: the `action` rows of `HELD_FORMES`, with the dex's own stats, types and ability. */
+function buildPrimalFormes(): MegaForme[] {
+    const gen = gens.get(9);
+    return HELD_FORMES.filter(row => row.how === 'action').flatMap(row => {
+        const sp = gen.species.get(row.forme);
+        if (!sp) return [];
+        return [{
+            megaSpecies: sp.name,
+            baseSpecies: row.species,
+            forme: sp.forme ?? '',
+            stoneName: row.itemName,
+            stoneId: row.itemId,
+            displayName: `${sp.forme} ${row.species}`,
+            types: [...sp.types],
+            ability: Object.values(sp.abilities)[0] as string,
+            bst: Object.values(sp.baseStats).reduce((a, b) => a + (b as number), 0),
+        }];
+    });
+}
+
 interface MegaTables {
-    readonly all: readonly MegaForme[];
+    /** The Megas (`megaFormes`). */
+    readonly megas: readonly MegaForme[];
+    /** The Primals (`primalFormes`). */
+    readonly primals: readonly MegaForme[];
     readonly byStoneId: ReadonlyMap<string, MegaForme>;
     readonly byBase: ReadonlyMap<string, readonly MegaForme[]>;
 }
@@ -94,19 +124,35 @@ let tables: MegaTables | undefined;
 /** The sweep and its two indexes, built on the first read. */
 function megaTables(): MegaTables {
     if (tables) return tables;
-    const all = buildMegaFormes();
+    const megas = buildMegaFormes();
+    const primals = buildPrimalFormes();
+    const all = [...megas, ...primals];
     const byBase = new Map<string, MegaForme[]>();
     for (const m of all) {
         const key = normSpecies(m.baseSpecies);
         (byBase.get(key) ?? byBase.set(key, []).get(key)!).push(m);
     }
-    tables = { all, byStoneId: new Map(all.filter(m => m.stoneId).map(m => [m.stoneId, m])), byBase };
+    tables = { megas, primals, byStoneId: new Map(all.filter(m => m.stoneId).map(m => [m.stoneId, m])), byBase };
     return tables;
 }
 
-/** All mega formes, evaluated once (on the first call). */
+/** All mega formes, evaluated once (on the first call). The Primals are `primalFormes`. */
 export function megaFormes(): readonly MegaForme[] {
-    return megaTables().all;
+    return megaTables().megas;
+}
+
+/** Primal Kyogre and Primal Groudon (doc 109), in the shape the Mega path reads. */
+export function primalFormes(): readonly MegaForme[] {
+    return megaTables().primals;
+}
+
+/**
+ * The dex species of a body that is Primal ('Groudon-Primal'), or undefined:
+ * what the damage roll types it by (`strikeSpeciesOf`) and its face and
+ * sprite are drawn in.
+ */
+export function primalSpeciesOf(baseSpecies: string, forme: string | null | undefined): string | undefined {
+    return isPrimalForme(forme) ? megaFormeByName(baseSpecies, forme!)?.megaSpecies : undefined;
 }
 
 /**
@@ -175,6 +221,15 @@ export function megaFormeByName(baseSpecies: string, forme: string): MegaForme |
  */
 export function megaFormeByDisplayName(baseSpecies: string, displayName: string): MegaForme | undefined {
     return megaTables().byBase.get(normSpecies(baseSpecies))?.find(m => m.displayName === displayName);
+}
+
+/**
+ * The species a dungeon body's face is drawn as: its Primal's, else the forme
+ * a move or ability put it in (`currentFormeSpecies`), else its own. A Mega
+ * keeps its species' face, which SpriteCollab has no other for.
+ */
+export function bodyFaceSpecies(species: string, formeSpecies?: string | null, megaForme?: string | null): string {
+    return primalSpeciesOf(species, megaForme) ?? currentFormeSpecies(species, formeSpecies);
 }
 
 /** Loose species match — dex base names vs roster species (case/spacing). */

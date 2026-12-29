@@ -392,6 +392,8 @@ export class DungeonRunService implements RunInPlay {
      * records it, so its resume still walks at least half of the way.
      */
     private _shortcuts: PmdRunShortcuts | null = null;
+    /** Roster ids of the members sent home on this run (`PmdRunState.sentHome`). */
+    private _sentHome: readonly string[] = [];
 
     /**
      * What the run's shortcuts are worked out from beside its jobs
@@ -656,6 +658,7 @@ export class DungeonRunService implements RunInPlay {
         this._bossTakenFloor = null;
         this._shortcuts = null;
         this._shortcutWord = undefined;
+        this._sentHome = [];
         this._recruitAsks = [];
         this._unaskedRecruits = [];
         this._shiniesJoined = [];
@@ -1323,6 +1326,16 @@ export class DungeonRunService implements RunInPlay {
         this._cafeMeal.update(meal => meal && { ...meal, lastFloor: meal.lastFloor + skipped });
     }
 
+    /** A member went home for the rest of this run (`send-home.ts`). */
+    noteSentHome(rosterId: string): void {
+        if (!this._sentHome.includes(rosterId)) this._sentHome = [...this._sentHome, rosterId];
+    }
+
+    /** The members sent home on this run, by the roster ids they had then. */
+    sentHome(): readonly string[] {
+        return this._sentHome;
+    }
+
     /** What a park records of the run's shortcuts (`PmdRunState.shortcuts`): no field at all before the first. */
     shortcutRecord(): Pick<PmdRunState, 'shortcuts'> {
         return this._shortcuts ? { shortcuts: { ...this._shortcuts } } : {};
@@ -1503,6 +1516,7 @@ export class DungeonRunService implements RunInPlay {
         this._bossTakenFloor = null;
         this._shortcuts = null;
         this._shortcutWord = undefined;
+        this._sentHome = [];
         this._recruitAsks = [];
         this._unaskedRecruits = [];
         this._shiniesJoined = [];
@@ -1547,6 +1561,7 @@ export class DungeonRunService implements RunInPlay {
             : null;
         this._bossTakenFloor = resume.bossTakenFloor ?? null;
         this._shortcuts = resume.shortcuts ?? null;
+        this._sentHome = [...(resume.sentHome ?? [])];
         this._recruitAsks = [...(resume.recruitAsks ?? [])];
         this._unaskedRecruits = [...this._recruitAsks];
         // A row parked before the ledger says nothing, and so do we

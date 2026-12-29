@@ -46,6 +46,37 @@ const DOSED = describeStatus(
 );
 
 describe('the status sheet', () => {
+    it('lists the bag items that help, each with what it does, right under the stats (owner 2026-12-29)', () => {
+        const charmander = { species: 'Charmander', dexNo: 4, level: 10 };
+        const bag = { rows: ['fiery_heart', 'flame_bangle'].map(itemId => ({ itemId, qty: 1 })), bindings: [] };
+        const report = describeStatus(rosterStatusSubject(charmander, bag));
+        report.bagItems[1].lent = true;
+        const { fixture, el } = render(report);
+        try {
+            const section = el.querySelector('[data-testid="status-bag-items"]')!;
+            expect(words(section.querySelector('[role="heading"]'))).toBe('Items in the bag that help');
+            expect([...section.querySelectorAll('li')].map(words)).toEqual([
+                'Fiery Heart Attack +5 and Sp. Atk +5',
+                "Flame Bangle (in another player's bag) Water damage heals instead.",
+            ]);
+            // Item text is English in every language, and says so (WCAG 3.1.2).
+            expect([...section.querySelectorAll('.row-effect')].map(line => line.getAttribute('lang'))).toEqual([null, 'en']);
+            const headings = [...el.querySelectorAll('.block-title')].map(words);
+            expect(headings.slice(0, 2)).toEqual(['Stats', 'Items in the bag that help']);
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it('has no such section when no bag item helps', () => {
+        const { fixture, el } = render(DOSED);
+        try {
+            expect(el.querySelector('[data-testid="status-bag-items"]')).toBeNull();
+        } finally {
+            fixture.destroy();
+        }
+    });
+
     it('says how many vitamins of the most in words, inside each stat one can raise', () => {
         const { fixture, el } = render(DOSED);
         try {

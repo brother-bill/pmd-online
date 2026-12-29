@@ -254,7 +254,14 @@ the next target is hit.
   delayed: the resolver adds `hitStaggerMs()` to `ENTITY_DAMAGED.visualDelayMs`, and
   `playDamageFlashes` waits the same. The turn awaits the last target, so
   an n-target move costs at most (n-1) × 80 ms more, and its faints still
-  play after every hit, in `handleDefeatedEntities` order. Target 0 shows
+  play after every hit, in `handleDefeatedEntities` order. **The foes one
+  strike fells faint together (owner, 2026-12-29)**: each faint starts the
+  same 80 ms after the one before it (`StrikeFaints`, `strike-faints.ts`), so
+  eight take about 0.8 s and not 2 s. Only the pictures overlap. Each foe is
+  still settled in order, after its own faint: experience, Aftermath, removal,
+  recruit question, drops, so the seeded draws are the ones they always were.
+  A fallen partner still faints on its own, since a Reviver Seed may stand it
+  back up. `house-strike-length.spec.ts` pins the times. Target 0 shows
   exactly as a single-target strike, which is unchanged to the
   millisecond, and a multi-hit move keeps one swing per strike. The sim
   is untouched: state is applied when it resolves, there are no new RNG

@@ -170,7 +170,8 @@ export function carriedMega(
 /**
  * The forme a member STARTS a run in: the one chosen for it in town (the
  * roster's `forme`, through `entryFormeSpecies`, so a Meloetta that forgot
- * Relic Song enters as Aria), or undefined for its base forme. Read once,
+ * Relic Song enters as Aria), or the one its held item gives it (a Dialga
+ * with its Adamant Crystal, doc 109), or undefined for its base forme. Read once,
  * when a run begins (the leader's `leaderForme`, an ally spawned with no
  * carry). From then on the run's own forme (a carry, `leaderForme`) wins.
  */
@@ -178,6 +179,7 @@ export function townEntryForme(member: {
     readonly species: string;
     readonly moves: readonly string[];
     readonly forme?: string;
+    readonly heldItem?: string | null;
 }): string | undefined {
     return carriedForme(member, { formeSpecies: entryFormeSpecies(member) });
 }

@@ -72,6 +72,31 @@ function statsOf(effect: ExclusiveEffect): Partial<Record<ExclusiveGrantStat, nu
     }
 }
 
+/** The items of a set that do something, each once and in a fixed order: the same bag gives the same sums. */
+function workingItems(set: readonly ExclusiveBagEntry[]): { item: string; effect: ExclusiveEffect }[] {
+    return [...new Set(set.map(entry => entry.item))].sort().flatMap(item => {
+        const effect = ITEM_REGISTRY[item]?.exclusive?.effect;
+        return effect && EXCLUSIVE_ITEMS_BY_ID.has(item) && EXCLUSIVE_EFFECT_KINDS_WIRED.has(effect.kind)
+            ? [{ item, effect }]
+            : [];
+    });
+}
+
+/**
+ * The items of `set` that help `member`, by registry id in id order: what
+ * the Status panel lists. The same items `exclusiveGrants` gives it
+ * something from, and the ones that change the floor (`hiddenStairsUp`,
+ * `kecleonShopUp`), which are on no grant.
+ */
+export function exclusiveItemsHelping(
+    set: readonly ExclusiveBagEntry[],
+    member: Pick<ExclusiveTeamMember, 'species' | 'rosterId'>,
+): string[] {
+    return workingItems(set)
+        .map(({ item }) => item)
+        .filter(item => exclusiveItemHelpsMember(item, member, set));
+}
+
 /**
  * Each member's grant from the exclusive set `set` (one entry per item, or
  * per binding of an egg item), keyed by body id. Every member of `team` has
@@ -85,13 +110,9 @@ export function exclusiveGrants(
     const totals = new Map<string, Partial<Record<ExclusiveGrantStat, number>> & { mechanics?: string[] }>(
         team.map(member => [member.id, {}]),
     );
-    // Each item once, in a fixed order: the same bag gives the same sums.
-    const items = [...new Set(set.map(entry => entry.item))].sort();
-    for (const item of items) {
-        const facts = ITEM_REGISTRY[item]?.exclusive;
-        if (!facts || !EXCLUSIVE_ITEMS_BY_ID.has(item) || !EXCLUSIVE_EFFECT_KINDS_WIRED.has(facts.effect.kind)) continue;
-        const grant = statsOf(facts.effect);
-        const mechanic = EXCLUSIVE_MECHANIC_KINDS.has(facts.effect.kind);
+    for (const { item, effect } of workingItems(set)) {
+        const grant = statsOf(effect);
+        const mechanic = EXCLUSIVE_MECHANIC_KINDS.has(effect.kind);
         if (!grant && !mechanic) continue;
         for (const member of team) {
             if (!exclusiveItemHelpsMember(item, member, set)) continue;

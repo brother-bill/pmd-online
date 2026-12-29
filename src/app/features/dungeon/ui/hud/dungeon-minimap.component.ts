@@ -21,7 +21,7 @@ import {
     type MapBounds,
     type MapCursorThing,
 } from './minimap-cursor';
-import type { MinimapStair, MinimapTrap, StandingTeammate } from '../../lib/turn-system';
+import type { MinimapItem, MinimapStair, MinimapTrap, StandingTeammate } from '../../lib/turn-system';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MinimapReveal } from '../../../../shared/config/item-registry';
 import { minimapHidesFor, minimapRevealsFor } from '../../../../shared/config/item-registry';
@@ -38,6 +38,8 @@ const PIXELS_PER_TILE = 6;
 const XRAY_SPECS_NOTICE = 'story.dungeon.specs.xray-active';
 /** The notice under the map while the leader wears Goggle Specs (doc 06 §3.14). */
 const GOGGLE_SPECS_NOTICE = 'story.dungeon.specs.goggle-active';
+/** The notice under the map while a team member's Frisk shows items (doc 06 §3.7). */
+const FRISK_NOTICE = 'story.dungeon.specs.frisk-active';
 const MAX_WIDTH = 600;
 const MAX_HEIGHT = 400;
 /** Player-dot blink cadence. */
@@ -126,18 +128,22 @@ export const MARKER_COLOURS = {
  * The marker families a held item can reveal, as `shows` reads them.
  * `walkedTo` false is a marker walking past does not show: a buried item,
  * and a trap nobody has found. It defaults to true for every family but
- * `buried`.
+ * `buried`. `surprise` true is a marker Frisk leaves out
+ * (`MinimapItem.surprise`).
  */
-type ShowsMarker = (kind: MinimapReveal, x: number, y: number, walkedTo?: boolean) => boolean;
+type ShowsMarker = (kind: MinimapReveal, x: number, y: number, walkedTo?: boolean, surprise?: boolean) => boolean;
 
 /**
- * What the leader's held item does to the map, per marker family: X-Ray
- * Specs' `reveals` (`minimapRevealsFor`) and Y-Ray Specs' `hides`
- * (`minimapHidesFor`, doc 06 §3.12). One item is held at a time, so at most
- * one of the two is ever non-empty.
+ * What the team does to the map, per marker family: the leader's held item,
+ * X-Ray Specs' `reveals` (`minimapRevealsFor`) and Y-Ray Specs' `hides`
+ * (`minimapHidesFor`, doc 06 §3.12), and any member's ability, Frisk's
+ * `abilityReveals` (`abilityMapReveals`). One item is held at a time, so at
+ * most one of the first two is ever non-empty.
  */
 export interface MapSight {
     readonly reveals: readonly MinimapReveal[];
+    /** Shown as `reveals` are, less the surprises (`MinimapItem.surprise`). */
+    readonly abilityReveals: readonly MinimapReveal[];
     readonly hides: readonly MinimapReveal[];
 }
 
@@ -163,7 +169,9 @@ interface MapTraps {
  * (`walkedTo` false): walking past a wall does not show what is inside
  * it, nor does walking past a hidden trap, so those are on the map only
  * while the leader's reveals include their family (`buried`, X-Ray Specs;
- * `traps`, Goggle Specs, doc 06 §3.14), explored or not. A family the leader's
+ * `traps`, Goggle Specs, doc 06 §3.14), explored or not. A team member's
+ * ability widens it the same way (Frisk's `items`), except to a marker that
+ * would give a surprise away (`surprise`). A family the leader's
  * held item HIDES (Y-Ray Specs) is never on the map, explored ground or
  * not, and that goes first. Walls are
  * NOT routed through here on purpose — the drawn shape of the floor
@@ -176,11 +184,11 @@ function markerShows(
     leader: { x: number; y: number } | undefined,
 ): ShowsMarker {
     const radius = BALANCE.xrayRevealRadiusTiles;
-    const { reveals, hides } = sight;
-    return (kind, x, y, walkedTo = kind !== 'buried') => {
+    const { reveals, abilityReveals, hides } = sight;
+    return (kind, x, y, walkedTo = kind !== 'buried', surprise = false) => {
         if (hides.includes(kind)) return false;
         if (walkedTo && explored.has(x, y)) return true;
-        if (!reveals.includes(kind)) return false;
+        if (!reveals.includes(kind) && (surprise || !abilityReveals.includes(kind))) return false;
         if (radius === null) return true;
         return !!leader && chebyshev(leader, { x, y }) <= radius;
     };
@@ -368,7 +376,8 @@ interface WallLayer {
  * Specs widen that predicate — they do not add a second drawing pass, a
  * second colour, or an `if` per loop — so the answer to "what do the Specs
  * reveal" is `minimapRevealsFor()` in the registry and not an audit of this
- * file. A revealed marker is drawn IDENTICALLY to a walked-to one, which is
+ * file. Frisk goes through the same predicate, as an ability's reveal beside
+ * the held item's. A revealed marker is drawn IDENTICALLY to a walked-to one, which is
  * also why this is 1.4.1-clean: the Specs introduce no colour that encodes
  * anything, and the fact that they are ON is stated in TEXT beside the map
  * rather than left to be inferred from extra dots. The buried item is the
@@ -424,12 +433,17 @@ interface WallLayer {
              non-visual and non-colour signal that the map is showing more
              than you have walked (X-Ray Specs), or less (Y-Ray Specs), is
              this line. role="status": it appears
-             when the item is equipped, which is never mid-emergency. -->
+             when the item is equipped, which is never mid-emergency.
+             Frisk's line is its own, because the leader can wear Goggle
+             Specs while a partner has Frisk. -->
         @if (blinderNotice(); as notice) {
         <p class="xray-tag" role="status">{{ notice }}</p>
         } @else if (yRayNotice(); as notice) {
         <p class="xray-tag" role="status">{{ notice }}</p>
         } @else if (xrayNotice(); as notice) {
+        <p class="xray-tag" role="status">{{ notice }}</p>
+        }
+        @if (friskNotice(); as notice) {
         <p class="xray-tag" role="status">{{ notice }}</p>
         }
     `,
@@ -564,14 +578,22 @@ export class DungeonMinimapComponent implements OnDestroy {
     /**
      * What the LEADER's held item reveals (X-Ray Specs, doc 06 §3.7) and
      * hides (Y-Ray Specs, §3.12). The leader, not the
-     * party: PMD's Specs are worn by whoever is being driven, and the snapshot
-     * only carries `heldItem` for the player entity anyway. Recomputed from
-     * the entity snapshot, so a mid-floor give/take is live.
+     * party: PMD's Specs are worn by whoever is being driven. An ability
+     * works from anyone on this player's team (Frisk): the snapshot holds
+     * the leader and the partners on their feet, never another player's
+     * Pokémon. Recomputed from
+     * the entity snapshot, so a mid-floor give/take, a faint or a lost
+     * ability is live.
      */
     private readonly sight = computed<MapSight>(() => {
-        const leader = this.store.entities().find(e => e.isPlayer);
+        const entities = this.store.entities();
+        const leader = entities.find(e => e.isPlayer);
         const held = leader ? workingHeldItem(leader) : null;
-        return { reveals: minimapRevealsFor(held), hides: minimapHidesFor(held) };
+        return {
+            reveals: minimapRevealsFor(held),
+            abilityReveals: entities.flatMap(e => (e.isPlayer || e.isAlly ? (e.mapReveals ?? []) : [])),
+            hides: minimapHidesFor(held),
+        };
     });
 
     /**
@@ -621,6 +643,17 @@ export class DungeonMinimapComponent implements OnDestroy {
         const key = reveals.includes('traps') ? GOGGLE_SPECS_NOTICE : XRAY_SPECS_NOTICE;
         const value = this.trans.instant(key);
         return typeof value === 'string' ? value : key;
+    });
+
+    /**
+     * Frisk's line, while it adds to the map: null when the leader is
+     * blinded, and when the leader's held item already shows the items
+     * (X-Ray Specs, whose own line says so) or hides them (Y-Ray Specs).
+     */
+    protected readonly friskNotice = computed(() => {
+        const { reveals, abilityReveals, hides } = this.sight();
+        if (this.blinded() || !abilityReveals.some(kind => !reveals.includes(kind) && !hides.includes(kind))) return null;
+        return this.t(FRISK_NOTICE);
     });
 
     /** Small, large or hidden (`DungeonHudPrefs.minimap`), from the overlay. */
@@ -821,7 +854,7 @@ export class DungeonMinimapComponent implements OnDestroy {
             const stair = this.store.minimapStairs().find(st => st.x === x && st.y === y);
             if (stair) return stair.hidden ? 'hiddenStairs' : 'stairs';
         }
-        if (this.store.minimapItems().some(item => item.x === x && item.y === y) && shows('items', x, y)) return 'item';
+        if (this.store.minimapItems().some(item => item.x === x && item.y === y && shows('items', x, y, true, item.surprise))) return 'item';
         if (this.store.minimapBuried().some(item => item.x === x && item.y === y) && shows('buried', x, y)) return 'buried';
         if (!explored.has(x, y)) return 'unexplored';
         const terrain = this.store.terrainData()?.[x]?.[y] ?? 0;
@@ -840,7 +873,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         explored: ExploredGrid,
         terrainData: number[][] | null,
         stairs: MinimapStair[],
-        items: { x: number; y: number }[],
+        items: MinimapItem[],
         buried: { x: number; y: number }[],
         traps: MapTraps,
         mates: MapTeammates,
@@ -975,7 +1008,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         }[],
         explored: ExploredGrid,
         stairs: MinimapStair[],
-        items: { x: number; y: number }[],
+        items: MinimapItem[],
         buried: { x: number; y: number }[],
         traps: MapTraps,
         mates: MapTeammates,
@@ -1021,9 +1054,10 @@ export class DungeonMinimapComponent implements OnDestroy {
         }
 
         // Items: blue dots. Explored ground, or anywhere at all with X-Ray
-        // Specs on — which is the whole point of the item.
+        // Specs on — which is the whole point of the item — or, less the
+        // surprises, with Frisk on the team.
         for (const item of items) {
-            if (!shows('items', item.x, item.y)) continue;
+            if (!shows('items', item.x, item.y, true, item.surprise)) continue;
             dot(item.x, item.y, MARKER_COLOURS.item);
         }
 

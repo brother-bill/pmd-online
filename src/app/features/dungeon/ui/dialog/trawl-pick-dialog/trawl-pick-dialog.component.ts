@@ -120,9 +120,9 @@ let nextBoxId = 0;
                 --lib-game-menu-item-min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
-            /* ITEM_BOX_LINES (5) lines of its own text, the bag's box. */
+            /* ITEM_BOX_LINES (7) lines of its own text, the bag's box. */
             .box {
-                height: calc(5 * 1.35em);
+                height: calc(7 * 1.35em);
                 overflow: hidden;
             }
 

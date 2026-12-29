@@ -1,4 +1,4 @@
-import { getItemDef, POKE_MONEY_ITEM_ID, type ItemCategoryId } from '../../config/item-registry';
+import { getItemDef, isFormeItem, POKE_MONEY_ITEM_ID, type ItemCategoryId } from '../../config/item-registry';
 
 /**
  * What may be handed to a partied player (doc 54 §2). One table, one
@@ -51,13 +51,14 @@ export const TRADE_CATEGORY_RULES: Record<ItemCategoryId, TradeRule> = {
  * refused, and so is Poké: it is a currency pile filed under `throwable`,
  * and a P2P transfer of it is mintable (doc 54 §5, owner Q3). So is an old
  * piece of furniture (`ItemDef.replaced`): each is converted once, in the
- * save it is in.
+ * save it is in. And so is an item that gives a Pokémon another forme (doc
+ * 109): each comes from its own boss alone.
  *
  * Sticky copies are the picker's concern (it counts `qty - stickyQty`), not
  * this predicate's: stickiness belongs to a copy, not to an item.
  */
 export function isTradeable(itemId: string): boolean {
-    if (itemId === POKE_MONEY_ITEM_ID) return false;
+    if (itemId === POKE_MONEY_ITEM_ID || isFormeItem(itemId)) return false;
     const def = getItemDef(itemId);
     return def !== undefined && !def.replaced && TRADE_CATEGORY_RULES[def.category] === 'yes';
 }

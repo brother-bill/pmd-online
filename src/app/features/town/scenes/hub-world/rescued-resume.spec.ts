@@ -48,6 +48,7 @@ describe('resuming a run another team rescued', () => {
             signalCarriedRescues: vi.fn(),
             storyDirector: { bossBeatAt: async () => null },
             resumeWithParty: async () => false,
+            sentHomeLeads: async () => false,
             changeScene: vi.fn(),
         } as unknown as HubWorldScene;
         await (rescued === undefined
@@ -68,5 +69,23 @@ describe('resuming a run another team rescued', () => {
     it('a plain parked run is not marked', async () => {
         expect((await launch()).rescued).toBeUndefined();
         expect((await launch(false)).rescued).toBeUndefined();
+    });
+});
+
+describe('one sent home on the run stays home until it ends (owner, 2026-12-29)', () => {
+    const leads = async (leader: string, sentHome?: string[]) => {
+        const said: string[] = [];
+        const hub = {
+            save: { getLeader: async () => ({ id: leader, species: 'Pikachu', nickname: 'Sparky' }) },
+            storyText: (key: string, params: Record<string, string>) => `${key}:${params['name']}`,
+            sayStory: async (lines: string[]) => void said.push(...lines),
+        } as unknown as HubWorldScene;
+        return { refused: await HubWorldScene.prototype['sentHomeLeads'].call(hub, { ...sosState(), sentHome }), said };
+    };
+
+    it('leading it, the run is not resumed, and the player is told why', async () => {
+        expect(await leads('r1', ['r1'])).toEqual({ refused: true, said: ['story.hub.parked.sent-home:Sparky'] });
+        expect(await leads('r2', ['r1'])).toEqual({ refused: false, said: [] });
+        expect(await leads('r1')).toEqual({ refused: false, said: [] });
     });
 });
