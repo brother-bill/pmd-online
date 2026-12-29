@@ -454,10 +454,11 @@
     }
 }
 
-/* A phone held sideways: a finger's Sort and pager are taller. */
+/* A phone held sideways: the dungeon's button bar stands under the picture,
+   and the design box does not count it. */
 @media (max-height: 500px) {
     .ground-menu {
-        --pmd-bag-chrome: 157px;
+        --pmd-bag-chrome: 239px;
     }
 }
 
