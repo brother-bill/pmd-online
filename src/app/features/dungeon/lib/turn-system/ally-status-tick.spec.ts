@@ -308,7 +308,7 @@ describe('ally status ticks — a faint routes through the ally-defeat path', ()
         await tickTo(POISON.everyTurns, personalPhase);
 
         expect(asked).toEqual(['ally-1']);
-        expect(store.removeFromInventory).toHaveBeenCalledWith('reviver_seed');
+        expect(store.removeFromInventory).toHaveBeenCalledWith('reviver_seed', 1, { used: true });
         expect(ally.stats.hp).toBe(ally.stats.maxHp);
         // Revived, so it stays on the board — and the seed cleared the poison.
         expect(grid.getById('ally-1')).toBe(ally);

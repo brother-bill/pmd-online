@@ -21,7 +21,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const RUN: RunStart = {
     runId: 'run-1', mode: 'expedition', dungeon: 'mt-thunder', seed: 77,
-    floor: 1, boss: false, players: 1, team: 2, level: 9, first: true, resumed: false,
+    floor: 1, boss: false, players: 1, team: 2, level: 9, first: true, resumed: false, bag: [],
 };
 
 /** One page of the game: a new one over the same storage is a reload. */
@@ -213,6 +213,146 @@ describe('PlayNumbersService', () => {
             vi.advanceTimersByTime(60_001);
             await at.town(Scenes.Plot);
             expect(await received(at)).toMatchObject([{ end: 'left', floor: 5, ago: 60 }]);
+        });
+    });
+
+    describe('what dealt the last hit', () => {
+        const BLOW = { source: 'Zapdos', move: 'Thunder Shock' };
+
+        it('is said of a lost run only', async () => {
+            const at = page();
+            at.enter();
+            at.notes.closed('defeat', 6, BLOW);
+            at.enter({ runId: 'run-2' });
+            at.notes.closed('escape', 2, BLOW);
+            at.enter({ runId: 'run-3' });
+            at.notes.walkedOut();
+            at.notes.closed('defeat', 3, BLOW);
+            at.enter({ runId: 'run-4' });
+            at.notes.closed('defeat', 4, null);
+            await at.town();
+            const messages = await received(at);
+            expect(messages.map(({ end, hit }) => [end, hit])).toEqual([
+                ['lost', ['Zapdos', 'Thunder Shock']], ['gave-up', undefined], ['gave-up', undefined], ['lost', undefined],
+            ]);
+        });
+
+        it('is the blow said before the close when the close names none, for that close only', async () => {
+            const at = page();
+            at.enter();
+            at.notes.felledBy(BLOW);
+            at.notes.closed('defeat', 6, null);
+            at.enter({ runId: 'run-2' });
+            at.notes.closed('defeat', 6, null);
+            await at.town();
+            expect((await received(at)).map(({ hit }) => hit)).toEqual([['Zapdos', 'Thunder Shock'], undefined]);
+        });
+
+        it('is forgotten when a revive takes the loss back', async () => {
+            const at = page();
+            at.enter();
+            at.notes.closed('defeat', 6, BLOW);
+            at.notes.reopened();
+            at.notes.closed('defeat', 7, { source: 'wind' });
+            await at.town();
+            expect(await received(at)).toMatchObject([{ floor: 7, hit: ['wind'] }]);
+        });
+
+        it('a dex that cannot be read loses the number, and the run still closes', async () => {
+            const at = page();
+            at.enter();
+            const unreadable = { get source(): string { throw new Error('no dex'); } };
+            expect(() => at.notes.closed('defeat', 6, unreadable)).not.toThrow();
+        });
+    });
+
+    describe('common items', () => {
+        const items = async (at: Page) => (await received(at)).map(message => message.items);
+
+        it('carried in and used, the 24 only, and only those that were either', async () => {
+            const at = page();
+            at.enter({ bag: [{ itemKey: 'oran_berry', count: 5 }, { itemKey: 'oran_berry', count: 3 }, { itemKey: 'apple_red', count: 1 }, { itemKey: 'stick', count: 9 }] });
+            for (let use = 0; use < 6; use++) at.notes.itemUsed('oran_berry');
+            at.notes.itemUsed('stick');
+            at.notes.itemUsed('blast_seed');
+            at.notes.itemUsed('warp_seed');
+            at.notes.itemReturned('warp_seed');
+            at.notes.itemReturned('sleep_seed');
+            at.notes.closed('clear', 9);
+            await at.town();
+            expect(await items(at)).toEqual([{ oran_berry: [8, 6], apple_red: [1, 0], blast_seed: [0, 1] }]);
+        });
+
+        it('a run with none says nothing of them', async () => {
+            const at = page();
+            at.enter({ bag: [{ itemKey: 'stick', count: 9 }] });
+            at.notes.closed('clear', 9);
+            await at.town();
+            expect(await items(at)).toEqual([undefined]);
+        });
+
+        it('a use reads and writes no storage; the next floor keeps it', () => {
+            const at = page();
+            at.enter();
+            const write = vi.spyOn(Storage.prototype, 'setItem');
+            const read = vi.spyOn(Storage.prototype, 'getItem');
+            at.notes.itemUsed('oran_berry');
+            at.notes.itemUsed('oran_berry');
+            at.notes.itemReturned('oran_berry');
+            expect(write).not.toHaveBeenCalled();
+            expect(read).not.toHaveBeenCalled();
+            expect(readPlayNumbers().open).toMatchObject([{ used: {} }]);
+            at.notes.floorReached(2, false, 1);
+            expect(readPlayNumbers().open).toMatchObject([{ used: { oran_berry: 1 } }]);
+        });
+
+        it('a Rest keeps what was carried in at the start, and the uses go on', async () => {
+            const first = page();
+            first.enter({ bag: [{ itemKey: 'oran_berry', count: 4 }] });
+            first.notes.itemUsed('oran_berry');
+            first.notes.closed(null, 3);
+            await first.town();
+            const later = page();
+            later.enter({ runId: 'run-2', resumed: true, bag: [{ itemKey: 'oran_berry', count: 9 }] });
+            later.notes.itemUsed('oran_berry');
+            later.notes.closed('clear', 9);
+            await later.town();
+            expect(await items(later)).toEqual([{ oran_berry: [4, 2] }]);
+        });
+
+        it('counts nothing outside a run, and nothing after its end', async () => {
+            const at = page();
+            at.notes.itemUsed('oran_berry');
+            at.enter();
+            at.notes.closed('clear', 9);
+            at.notes.itemUsed('oran_berry');
+            await at.town();
+            expect(await items(at)).toEqual([undefined]);
+        });
+
+        it('a count past the message\'s limit is held to it', async () => {
+            const at = page();
+            at.enter({ bag: [{ itemKey: 'gravelerock', count: 5000 }] });
+            at.notes.closed('clear', 9);
+            await at.town();
+            expect(await items(at)).toEqual([{ gravelerock: [PLAY_NUMBERS_LIMITS.maxItemCount, 0] }]);
+        });
+
+        it('a note from before they were kept still goes', async () => {
+            const at = page();
+            at.enter();
+            at.notes.closed(null, 3);
+            const state = JSON.parse(localStorage.getItem(PLAY_NUMBERS_KEY)!) as { open: Record<string, unknown>[] };
+            for (const note of state.open) for (const added of ['carried', 'used', 'hit']) delete note[added];
+            localStorage.setItem(PLAY_NUMBERS_KEY, JSON.stringify(state));
+            const later = page();
+            later.enter({ runId: 'run-2', resumed: true });
+            later.notes.itemUsed('oran_berry');
+            later.notes.closed('clear', 9);
+            await later.town();
+            const messages = await received(later);
+            expect(messages).toMatchObject([{ end: 'cleared', items: { oran_berry: [0, 1] } }]);
+            expect(messages[0]).not.toHaveProperty('again');
         });
     });
 

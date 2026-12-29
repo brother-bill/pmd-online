@@ -1030,12 +1030,16 @@ export const DungeonTurnStore = signalStore(
          * throw the host refused, a swap that fell through). With bag limits
          * on they always fit: a bag from before the limits may need more
          * slots than it has (doc 104 §7), and would refuse its own item.
+         *
+         * `unused` is a use that never happened (the floor host refused
+         * it): the player numbers take back the one they counted.
          */
-        addToInventory(itemKey: string, count = 1, opts: { returned?: boolean } = {}): boolean {
+        addToInventory(itemKey: string, count = 1, opts: { returned?: boolean; unused?: boolean } = {}): boolean {
             const slotCap = opts.returned && BALANCE.bagLimits.enabled ? Infinity : store.bagCap();
             const result = addStacked(store.inventory(), itemKey, count, slotCap);
             if (result.added < count) return false;
             patchState(store, { inventory: result.stacks });
+            if (opts.unused) runNotes.itemReturned(itemKey);
             return true;
         },
         /**
@@ -1118,8 +1122,12 @@ export const DungeonTurnStore = signalStore(
          * Returns how many it actually removed, which is less than `count`
          * when the loose piles ran out. Most callers have already checked
          * and ignore it; the ones that can't afford to guess don't.
+         *
+         * `used` is for an item eaten, thrown or spent on a revive, not one
+         * sold, given or put down: the player numbers count it (`RunNotes`),
+         * in memory.
          */
-        removeFromInventory(itemKey: string, count = 1): number {
+        removeFromInventory(itemKey: string, count = 1, opts: { used?: boolean } = {}): number {
             const fromIndex = store.takeChosenStack(itemKey);
             let removed = 0;
             patchState(store, s => {
@@ -1127,6 +1135,7 @@ export const DungeonTurnStore = signalStore(
                 removed = spent.removed;
                 return { inventory: spent.stacks };
             });
+            if (opts.used && removed > 0) runNotes.itemUsed(itemKey);
             return removed;
         },
         /**
@@ -1666,7 +1675,8 @@ export const DungeonTurnStore = signalStore(
                     },
                     store.messages(),
                 );
-                runNotes.closed(store.endReason(), store.floorNumber());
+                const cause = store.endCause();
+                runNotes.closed(store.endReason(), store.floorNumber(), cause ? { source: cause } : store.fatalDamage());
             }
             // Combat messages are synchronous; capture only after the final faint line.
             patchState(store, {
