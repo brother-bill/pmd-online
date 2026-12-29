@@ -103,6 +103,8 @@ export interface PackRoomStageDeps {
     readonly onBox?: (box: ViewBox | null) => void;
     /** A group is asked to be put away by a key: `decorate('putAway')` once that is sure. */
     readonly onPutAway?: () => void;
+    /** A Crafting Table is used. */
+    readonly onCraft?: () => void;
     /** Which room of a home the Pokémon is in now. */
     readonly onRoom?: (room: number | null) => void;
     /** A room's kept arrangement, read back, and written (null forgets it). */
@@ -685,6 +687,7 @@ class LivePackRoomStage implements PackRoomStage {
     /** Tell of what is used in a set that has come on show. */
     private hear(set: PackSet): void {
         set.switched = (key, on) => this.sharing?.switched(key, on);
+        set.crafting = () => this.deps.onCraft?.();
         set.showNames(this.guests.names);
     }
 

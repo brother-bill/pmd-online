@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
 import { cardLight, cardLightOf } from '../../../../shared/lib/three/card-lighting';
 import { actorLight } from '../../../../shared/lib/three/pmd-actor-light';
+import { isCraftingTable } from '../../../../shared/config/crafting-table-piece';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
 import type { Home3dDressing, Home3dLights } from '../home/home-3d-scene';
@@ -201,6 +202,8 @@ export class PackSet implements Home3dDressing {
     names: THREE.Object3D | null = null;
     /** Hears of every door, drawer and lamp used here, by its key. */
     switched: ((key: string, on: boolean) => void) | null = null;
+    /** Hears of a Crafting Table used here. */
+    crafting: (() => void) | null = null;
     /** The rings' color, or null for the game's own. */
     outlineColor: string | null = null;
     /** Wide enough to tell what is chosen across a full room. */
@@ -1157,7 +1160,8 @@ export class PackSet implements Home3dDressing {
                 const seat = isFloor || isWall ? null : seatKind(piece.name);
                 const use = isLightSwitch(node.name) ? this.switchUse(piece.uuid, roomFixtures, room, at, uses)
                     : glowing.has(piece.uuid) ? uses.get(piece.uuid) ?? null
-                        : seat ? this.seatUse(piece.uuid, seat, room, pieceBoxes.get(piece.uuid)!, uses) : null;
+                        : seat ? this.seatUse(piece.uuid, seat, room, pieceBoxes.get(piece.uuid)!, uses)
+                            : isCraftingTable(piece.name) ? this.craftUse(piece.uuid, room, pieceBoxes.get(piece.uuid)!, uses) : null;
                 this.solids.push({ mesh: standIn(shape, this.group), box: at, piece: piece.uuid, id, shell, wall, material, use, hides: isWall });
             }
         }
@@ -1304,6 +1308,22 @@ export class PackSet implements Home3dDressing {
             act: at => {
                 top ??= this.seatTop(piece, box);
                 return top.spot(seat, at);
+            },
+        };
+        uses.set(piece, use);
+        return use;
+    }
+
+    private craftUse(piece: string, room: number, box: THREE.Box3, uses: Map<string, PackUse>): PackUse {
+        const known = uses.get(piece);
+        if (known) return known;
+        const use: PackUse = {
+            room, box, seat: null,
+            ringed: () => this.pieceShape(piece),
+            action: () => 'craft',
+            act: () => {
+                this.crafting?.();
+                return null;
             },
         };
         uses.set(piece, use);

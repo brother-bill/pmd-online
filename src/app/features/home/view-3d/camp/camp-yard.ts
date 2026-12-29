@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { isCraftingTable } from '../../../../shared/config/crafting-table-piece';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { furniturePointLight } from '../../lib/furniture-light-3d';
 import { emissionReader, givesLight, lightKind, type LightKind } from '../rooms/pack-room-bulb';
@@ -13,7 +14,7 @@ import type { YardPiece, YardScenery } from '../rooms/pack-yard-plot';
 import type { Camp3dLampSource } from './camp-3d-lights';
 import { BED_IDS } from './camp-3d-garden';
 import { camp3dYardOffset } from './camp-3d-props';
-import type { CampStage } from '../rooms/yard-camp-stage';
+import type { CampStage, YardTables } from '../rooms/yard-camp-stage';
 
 /**
  * The yard furnished with the packs' pieces, both ways round: the pieces as
@@ -86,6 +87,7 @@ export class CampYard {
         root.updateMatrixWorld(true);
         const byMaterial = new Map<THREE.Material, THREE.BufferGeometry[]>();
         const stood: YardPiece[] = [];
+        const boxes: { readonly box: THREE.Box3; readonly table: string | null }[] = [];
         const scratch = new THREE.Vector3();
         const lamps: Camp3dLampSource[] = [];
         const paint = emissionReader();
@@ -96,6 +98,8 @@ export class CampYard {
             const whole = new THREE.Box3().setFromObject(node, true);
             const size = whole.getSize(new THREE.Vector3());
             const kind = seatKind(node.name);
+            const table = isCraftingTable(node.name) ? mark.id : null;
+            boxes.push({ box: whole, table });
             const top = kind && new SeatTop(whole);
             const steppedOver = Math.max(size.x, size.y, size.z) < IN_THE_WAY.least;
             node.traverse(object => {
@@ -115,7 +119,7 @@ export class CampYard {
             });
             if (box.isEmpty()) continue;
             const { min, max } = box;
-            const ground = { minX: min.x, minZ: min.z, maxX: max.x, maxZ: max.z };
+            const ground = { minX: min.x, minZ: min.z, maxX: max.x, maxZ: max.z, ...(table && { table }) };
             stood.push(!top ? ground : { ...ground, seat: from => {
                 const spot = top.spot(kind, from);
                 return spot && { x: spot.x, z: spot.z, faceX: spot.faceX, faceZ: spot.faceZ, lift: spot.y * meter };
@@ -134,6 +138,7 @@ export class CampYard {
             this.drawn.push({ geometry, material });
         }
         this.group.updateMatrixWorld(true);
+        this.camp.yardTables = boxes.some(({ table }) => table) ? ray => tableOn(ray, boxes, at, meter) : null;
         free(pack, new Set(byMaterial.keys()));
         this.light(lamps);
         return stood;
@@ -141,6 +146,7 @@ export class CampYard {
 
     private clear(): void {
         this.group.clear();
+        this.camp.yardTables = null;
         this.light([]);
         for (const { geometry, material } of this.drawn.splice(0)) {
             geometry.dispose();
@@ -159,6 +165,19 @@ export class CampYard {
         this.camp.lamps.yard = lamps;
         this.camp.lamps.handOut();
     }
+}
+
+/** The nearest of the boxes, meters from the yard's middle, that the ray meets, when that is a table. */
+function tableOn({ origin, direction }: THREE.Ray, boxes: readonly { readonly box: THREE.Box3; readonly table: string | null }[], at: THREE.Vector3, meter: number): ReturnType<YardTables> {
+    const local = new THREE.Ray(origin.clone().sub(at).divideScalar(meter), direction);
+    const met = new THREE.Vector3();
+    let nearest: { readonly table: string | null; readonly far: number } | null = null;
+    for (const { box, table } of boxes) {
+        if (!local.intersectBox(box, met)) continue;
+        const far = met.distanceTo(local.origin);
+        if (!nearest || far < nearest.far) nearest = { table, far };
+    }
+    return nearest?.table ? { id: nearest.table, distance: nearest.far * meter } : null;
 }
 
 /** What of a shape's triangles is between the heights a walker bumps into. */

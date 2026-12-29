@@ -7543,6 +7543,7 @@
             },
             "notice": {
                 "bought": "¡Has comprado: {{item}}!",
+                "bought_home": "¡Has comprado: {{item}}! Está en tu casa, en la lista de muebles.",
                 "bought_bundle": "¡Has comprado: {{item}} ×{{count}}!",
                 "sold": "Has vendido: {{item}} por {{price}} Pokés.",
                 "bought_back": "{{keeper}}: «¿Te lo has pensado mejor? {{item}} vuelve a tus manos por {{price}} Pokés.»",
@@ -23669,7 +23670,8 @@
             "look": "Ver el precio: toca",
             "slide": "Deslízala: arrastra, o toca para un paso",
             "spin": "Gírala: arrastra, o toca para un paso",
-            "talk": "Hablar: toca"
+            "talk": "Hablar: toca",
+            "craft": "Fabricar: toca"
         },
         "pad": {
             "open": "Abrir: {{use}}",
@@ -23689,7 +23691,8 @@
             "look": "Ver el precio: {{use}}",
             "slide": "Deslízala: {{use}}",
             "spin": "Gírala: {{use}}",
-            "talk": "Hablar: {{use}}"
+            "talk": "Hablar: {{use}}",
+            "craft": "Fabricar: {{use}}"
         },
         "use": {
             "open": "Abrir: haz clic o pulsa Intro",
@@ -23709,7 +23712,8 @@
             "look": "Ver el precio: haz clic",
             "slide": "Deslízala: arrastra, o haz clic para un paso",
             "spin": "Gírala: arrastra, o haz clic para un paso",
-            "talk": "Hablar: haz clic o pulsa Intro"
+            "talk": "Hablar: haz clic o pulsa Intro",
+            "craft": "Fabricar: haz clic o pulsa Intro"
         },
         "decor": {
             "hand": "Recoger / dejar",
@@ -24020,7 +24024,8 @@
                 "rise": "Levantarse",
                 "seated": "Levantarse",
                 "face": "Mirar al otro lado",
-                "talk": "Hablar"
+                "talk": "Hablar",
+                "craft": "Fabricar"
             }
         },
         "about": "Acerca de: {{name}}",
@@ -24188,7 +24193,7 @@
             "unread": "No se pudo leer tu casa de la partida. Sal y vuelve a entrar.",
             "decorate": "Decorar",
             "finish": "Listo",
-            "keys": "Haz clic en el suelo para caminar hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: flechas o WASD caminan, Mayús corre, Intro o tu tecla de interactuar usa lo que hay delante, Z y X giran la vista, más y menos acercan o alejan. F abre el editor. Escape sale de la casa.",
+            "keys": "Haz clic en el suelo para caminar hasta allí, y en una puerta, una lámpara, un asiento o una Mesa de trabajo para usarlo. Teclas, con el botón de la esquina elegido: flechas o WASD caminan, Mayús corre, Intro o tu tecla de interactuar usa lo que hay delante, Z y X giran la vista, más y menos acercan o alejan. F abre el editor. Escape sale de la casa.",
             "out": "Salir"
         },
         "sets": {
@@ -24208,7 +24213,7 @@
         },
         "visit": {
             "title": "La casa de {{team}}",
-            "keys": "Estás de visita, así que aquí no se puede mover nada. Haz clic en el suelo para ir hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: las flechas o WASD caminan, Intro o tu tecla de interactuar usa lo que hay delante, Z y X giran la vista, más y menos acercan y alejan. Escape sale de la casa."
+            "keys": "Estás de visita, así que aquí no se puede mover nada. Haz clic en el suelo para ir hasta allí, y en una puerta, una lámpara, un asiento o una Mesa de trabajo para usarlo. Teclas, con el botón de la esquina elegido: las flechas o WASD caminan, Intro o tu tecla de interactuar usa lo que hay delante, Z y X giran la vista, más y menos acercan y alejan. Escape sale de la casa."
         },
         "titlePlace": "Decorando: {{name}}. Elegir otro lugar",
         "discard": {

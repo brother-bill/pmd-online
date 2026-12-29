@@ -1,5 +1,6 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { CRAFT_RECIPES } from '../../../shared/config/craft-recipes.config';
+import { CRAFTING_TABLE_ID } from '../../../shared/config/furniture-registry';
 import { isReplacedFurniture } from '../../../shared/config/furniture-old.config';
 import { FURNITURE_REFUNDS, FURNITURE_SWAPS } from '../../../shared/config/furniture-swaps.config';
 import { PACK_PRIZES } from '../../../shared/config/pack-prizes.config';
@@ -28,6 +29,9 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * The new pieces land in the same write as `done`. Poké and tickets live in
  * other records, so what is owed of them is written down there too (`due`),
  * paid through receipts that refuse a second time, and only then crossed off.
+ *
+ * The Crafting Table is the one piece that is the same thing afterwards: it
+ * is converted like the rest, and nobody is told of it.
  */
 
 export type Counts = Readonly<Record<string, number>>;
@@ -105,22 +109,33 @@ export function oldPieces(
     return have;
 }
 
+/**
+ * How many new pieces are due for `more` old ones. A build from before the
+ * table was converted forgets that it was (`readConverted`), and nobody is to
+ * have two for one: never more tables than old ones to have come from.
+ */
+function newOnes(id: string, ware: string, more: number, have: Counts, owned: Counts): number {
+    return id === CRAFTING_TABLE_ID ? Math.min(more, Math.max(0, have[id] - (owned[ware] ?? 0))) : more;
+}
+
 /** The home with every old piece in `have` converted; the same home when none is new. */
 export function convert<T extends { readonly owned: Counts; readonly converted: Converted }>(home: T, have: Counts, table: ReadonlyMap<string, OldPiece> = OWED): T {
     const { done, paid, due } = home.converted;
     const owned: Record<string, number> = { ...home.owned };
     const from: Record<string, number> = {};
+    const after: Record<string, number> = { ...done };
     let pay = NO_PAY;
     for (const [id, piece] of table) {
         const n = (have[id] ?? 0) - (done[id] ?? 0);
         if (n <= 0) continue;
-        from[id] = n;
+        after[id] = have[id];
+        if (id !== CRAFTING_TABLE_ID) from[id] = n;
         pay = plus(pay, piece.pay, n);
-        if (piece.ware) owned[piece.ware] = (owned[piece.ware] ?? 0) + n;
+        const due = piece.ware ? newOnes(id, piece.ware, n, have, owned) : 0;
+        if (piece.ware && due) owned[piece.ware] = (owned[piece.ware] ?? 0) + due;
     }
-    const ids = Object.keys(from);
-    if (!ids.length) return home;
-    const after = { ...done, ...Object.fromEntries(ids.map(id => [id, have[id]])) };
+    if (Object.keys(after).every(id => after[id] === done[id])) return home;
+    if (!Object.keys(from).length) return { ...home, owned, converted: { ...home.converted, done: after } };
     // `done` only grows, so no two conversions of a save share a total.
     const id = `furniture-${Object.entries(after).reduce((all, [old, n]) => all + (table.has(old) ? n : 0), 0)}`;
     return { ...home, owned, converted: { done: after, paid: plus(paid, pay), due: [...due, { id, from, ...pay }] } };

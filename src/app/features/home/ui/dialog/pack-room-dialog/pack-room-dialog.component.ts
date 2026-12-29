@@ -15,6 +15,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { CRAFTING_DIALOG } from '../../../../../core/dialogs/crafting.dialog';
 import { PLANTING_GUIDE_DIALOG } from '../../../../../core/dialogs/planting-guide.dialog';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -45,10 +46,11 @@ import { DECOR_IDLE, catalogEntry, pieceName, type CatalogPiece, type DecorPiece
 import type { PackRoomStageDeps } from '../../../view-3d/rooms/pack-room-stage';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { CRAFTING_TABLE_STATION } from '../../../../../shared/config/crafting-table-piece';
 import { isCraftOnly } from '../../../../../shared/config/craft-recipes.config';
 import { prizeWallOf } from '../../../../../shared/config/pack-prizes.config';
 import { wareId, warePrice, waresRoom } from '../../../view-3d/rooms/pack-room-wares';
-import { NATURE_FILE, YARD_ID, natureOf, piecePicture, yardSet } from '../../../view-3d/rooms/pack-yard';
+import { YARD_ID, natureOf, piecePicture, yardSet } from '../../../view-3d/rooms/pack-yard';
 import type { BedRow, YardBedsService } from '../../../services/yard-beds.service';
 import type { CampMovable } from '../../../lib/camp-spots';
 import { NOT_MOVING, type MoveState, type YardPlot } from '../../../view-3d/rooms/pack-yard-plot';
@@ -242,6 +244,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                             (movable)="takeUp($event)"
                             (bed)="pressBed($event)"
                             (rested)="canSleep.set($event)"
+                            (crafts)="craft()"
                             (pressed)="onPress($event)">
                             @if (beds?.inHand() && !compact()) {
                                 <div roomViewFloat class="float" data-testid="bed-float"><ng-container [ngTemplateOutlet]="bedTools" /></div>
@@ -655,15 +658,15 @@ export class PackRoomDialogComponent {
     protected readonly trouble = signal<string | null>(null);
     /** The pack's pieces: null until asked for, empty when its server did not answer. */
     private readonly catalog = signal<readonly CatalogPiece[] | null>(null);
-    /** A design room and the player's home have what the shop has; any other, also what is only on show. */
+    /** A design room has what the shop has, and the player's home whatever they own: the Crafting Table and some of what the old furniture became are of rooms the shop does not show. */
     protected readonly stock = computed(() => {
         const own = this.living();
-        const sold = (this.catalog() ?? []).filter(({ file }) => (own && file === NATURE_FILE) || !(own || this.plan()) || waresRoom(file));
-        if (!own) return sold;
+        const catalog = this.catalog() ?? [];
+        if (!own) return this.plan() ? catalog.filter(({ file }) => waresRoom(file)) : catalog;
         const outside = this.outside();
         // One of each ware with any left: several pieces of a room may be the same one.
         const seen = new Set<string>();
-        return sold.filter(piece => {
+        return catalog.filter(piece => {
             const ware = wareId(piece);
             return !(outside && piece.hangs) && !seen.has(ware) && this.leftOf(ware) > 0 && !!seen.add(ware);
         });
@@ -979,6 +982,20 @@ export class PackRoomDialogComponent {
         this.ready.set(true);
         if (this.stay && !this.destroyed) this.view()?.focusKeys();
     }
+
+    /** The Crafting window, over the room; what is made there for the home is in its list at once. */
+    protected async craft(): Promise<void> {
+        if (this.decorating() || this.night || this.going || this.crafting) return;
+        this.crafting = true;
+        try {
+            await firstValueFrom(this.dialogs.openDialog(CRAFTING_DIALOG, { data: { station: CRAFTING_TABLE_STATION } }).closed, { defaultValue: undefined });
+        } finally {
+            this.crafting = false;
+            if (!this.destroyed) this.view()?.focusKeys();
+        }
+    }
+
+    private crafting = false;
 
     protected async doAct({ run }: HomeAct): Promise<void> {
         const others = await run();

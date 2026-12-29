@@ -64,6 +64,11 @@ import { FriendAreasDialogComponent } from '../friend-areas-dialog/friend-areas-
 import type { FriendAreasData } from '../../../../../core/dialogs/friend-areas.dialog';
 import { TerrainPickerDialogComponent } from '../../../../home/ui/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
 import { View2dOnlyService } from '../../../../home/services/view-2d-only.service';
+import { PrizeHomeLoader } from '../../../../home/services/prize-home.lazy';
+import { PACK_HOME_MOST } from '../../../../home/view-3d/rooms/pack-home';
+import { CRAFTING_TABLE_WARE } from '../../../../../shared/config/crafting-table-piece';
+import { CRAFTING_TABLE_ID } from '../../../../../shared/config/furniture-registry';
+import { isConvertedFurniture } from '../../../../../shared/config/furniture-old.config';
 import type { TerrainPickerData } from '../../../../home/ui/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
@@ -1203,6 +1208,7 @@ export class KecleonShopDialogComponent {
     private readonly emotes = inject(EmoteService);
     private readonly wardrobe = inject(WardrobeOwnershipService);
     private readonly crafting = inject(CraftingService);
+    private readonly prizeHome = inject(PrizeHomeLoader);
     private readonly terrains = inject(HomeTerrainService);
     /** 2D-only mode (owner 2026-12-21): the camp is not customizable, so its ground is not for sale. */
     private readonly view2d = inject(View2dOnlyService);
@@ -2578,6 +2584,12 @@ export class KecleonShopDialogComponent {
             await this.buyScroll(entry);
             return;
         }
+        // Nor is the Crafting Table where homes are of the packs' pieces: it
+        // goes home, to the list the rooms and the yard are furnished from.
+        if (entry.itemKey === CRAFTING_TABLE_ID && isConvertedFurniture(entry.itemKey)) {
+            await this.buyTable(entry);
+            return;
+        }
         // Throwable ammo sells by the handful (3–5), matching floor drops —
         // one rock per purchase made ammo pointless to buy. A workshop bundle
         // is a fixed count, so it is the one the bag has to fit.
@@ -2635,6 +2647,22 @@ export class KecleonShopDialogComponent {
             : this.t('story.shop.notice.bought', { item });
         this.notice.set(sent ? `${bought} ${sent}` : bought);
         await this.refresh();
+    }
+
+    /** The Crafting Table, home at once. One that is owned already, in another tab say, is not sold again. */
+    private async buyTable(entry: ShopStockEntry): Promise<void> {
+        const item = this.rowName(entry.itemKey);
+        if (await this.prizeHome.hasTable()) {
+            await this.refresh();
+            return;
+        }
+        const done = await this.prizeHome.buyPiece(CRAFTING_TABLE_WARE, entry.buyPrice);
+        if (done === 'short') this.notice.set(this.say('story.shop.refresh.short'));
+        else if (done === 'full') this.notice.set(this.t('packRooms.wares.whyNot.full', { most: PACK_HOME_MOST.wares.toLocaleString(documentLocale(this.document)) }));
+        else {
+            this.notice.set(this.t('story.shop.notice.bought_home', { item }));
+            await this.refresh();
+        }
     }
 
     /**
@@ -3060,8 +3088,10 @@ export class KecleonShopDialogComponent {
         // is still the player's (doc 53 §2.3).
         const [home] = await Promise.all([this.save.getHome(), this.crafting.load()]);
         const owned = (itemId: string) => ownedCopies(itemId, [...bag, ...stored]) > 0;
+        // The table of the packs' homes is in none of these.
+        const hasTable = isConvertedFurniture(CRAFTING_TABLE_ID) && await this.prizeHome.hasTable();
         this.workshopOwned.set({
-            stations: new Set(WORKSHOP_STATIONS.filter(id => owned(id) || isFurniturePlaced(home.rooms, id))),
+            stations: new Set(WORKSHOP_STATIONS.filter(id => (isConvertedFurniture(id) ? hasTable : owned(id) || isFurniturePlaced(home.rooms, id)))),
             tools: new Set(WORKSHOP_TOOLS.filter(owned)),
         });
         this.ownedSetPieces.set(

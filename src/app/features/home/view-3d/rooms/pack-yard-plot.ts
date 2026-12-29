@@ -24,6 +24,8 @@ export interface YardSeat {
 /** A piece out there: the ground it takes up, and for one to sit on, the place on it nearest to a point. */
 export interface YardPiece extends YardBox {
     readonly seat?: (from: { readonly x: number; readonly z: number }) => YardSeat | null;
+    /** The Crafting Table it is, by its id. */
+    readonly table?: string;
 }
 
 export interface YardPlot {

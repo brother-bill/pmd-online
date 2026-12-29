@@ -9436,6 +9436,7 @@
             },
             "notice": {
                 "bought": "Bought {{item}}!",
+                "bought_home": "Bought {{item}}! It is at home, in your furniture list.",
                 "bought_bundle": "Bought {{item}} ×{{count}}!",
                 "sold": "Sold {{item}} for {{price}} Poké.",
                 "bought_back": "{{keeper}}: “Changed your mind? {{item}} is yours again, for {{price}} Poké.”",
@@ -24040,7 +24041,8 @@
             "look": "See its price: tap",
             "slide": "Slide it: drag, or tap for one step",
             "spin": "Turn it: drag, or tap for one step",
-            "talk": "Talk: tap"
+            "talk": "Talk: tap",
+            "craft": "Craft: tap"
         },
         "pad": {
             "open": "Open it: {{use}}",
@@ -24060,7 +24062,8 @@
             "look": "See its price: {{use}}",
             "slide": "Slide it: {{use}}",
             "spin": "Turn it: {{use}}",
-            "talk": "Talk: {{use}}"
+            "talk": "Talk: {{use}}",
+            "craft": "Craft: {{use}}"
         },
         "use": {
             "open": "Open it: click, or press Enter",
@@ -24080,7 +24083,8 @@
             "look": "See its price: click",
             "slide": "Slide it: drag, or click for one step",
             "spin": "Turn it: drag, or click for one step",
-            "talk": "Talk: click, or press Enter"
+            "talk": "Talk: click, or press Enter",
+            "craft": "Craft: click, or press Enter"
         },
         "decor": {
             "hand": "Pick up / put down",
@@ -24391,7 +24395,8 @@
                 "rise": "Get up",
                 "seated": "Get up",
                 "face": "Look the other way",
-                "talk": "Talk"
+                "talk": "Talk",
+                "craft": "Craft"
             }
         },
         "about": "About: {{name}}",
@@ -24559,7 +24564,7 @@
             "unread": "Your home could not be read from the save. Leave and come in again.",
             "decorate": "Decorate",
             "finish": "Done",
-            "keys": "Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Shift runs, Enter or your interact key uses what is in front, Z and X turn the view, plus and minus zoom. F opens the editor. Escape goes outside.",
+            "keys": "Click the floor to walk there, and a door, a lamp, a seat or a Crafting Table to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Shift runs, Enter or your interact key uses what is in front, Z and X turn the view, plus and minus zoom. F opens the editor. Escape goes outside.",
             "out": "Go outside"
         },
         "sets": {
@@ -24579,7 +24584,7 @@
         },
         "visit": {
             "title": "{{team}}'s home",
-            "keys": "You are visiting, so nothing here can be moved. Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Enter or your interact key uses what is in front, Z and X turn the view, plus and minus zoom. Escape goes outside."
+            "keys": "You are visiting, so nothing here can be moved. Click the floor to walk there, and a door, a lamp, a seat or a Crafting Table to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Enter or your interact key uses what is in front, Z and X turn the view, plus and minus zoom. Escape goes outside."
         },
         "titlePlace": "Decorating: {{name}}. Choose another place",
         "discard": {
