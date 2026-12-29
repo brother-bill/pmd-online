@@ -182,7 +182,7 @@ describe("KecleonShopDialogComponent — item names in the player's language", (
         const desc = el.querySelector('.panel-desc')!;
         expect(desc.querySelector('[lang="en"]')!.textContent).toBe(describeItem(itemKey));
         if (BALANCE.tmSupply.tutorEnabled) {
-            expect(desc.textContent!.endsWith(packText('es', 'story.shop.tm-tutor.info'))).toBe(true);
+            expect(el.querySelector('.panel-end')!.textContent).toBe(packText('es', 'story.shop.tm-tutor.info'));
         }
     });
 

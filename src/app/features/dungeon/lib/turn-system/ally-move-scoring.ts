@@ -86,7 +86,8 @@ import { floorConditionDamageScale } from './floor-conditions';
 import { iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from './iq-skills';
 import { burnWeakens, landedDamage } from './landed-damage';
 import { RangeResolver } from './range-resolver';
-import { castFails, targetSparedBy } from './move-conditions';
+import { castFails } from './cast-fails';
+import { targetSparedBy } from './move-conditions';
 import { floatsOverGround, hasStatus, screenScalarFor, wideOpenScalarFor } from './status-engine';
 import { exclusiveDamageDealtScalar, exclusiveDamageTakenScalar } from '../exclusive/exclusive-mechanics';
 import {
@@ -206,7 +207,7 @@ export function estimateStrike(
         if (floatsOverGround(target, effectType) && !conditions.includes('gravity')) return immune;
         if (abilityBlocksMoveFlag(target, pmdGenerations.get(9).moves.get(name)?.flags)) return immune;
         // Dream Eater on a foe that is awake.
-        if (targetSparedBy(name, target)) return immune;
+        if (targetSparedBy(name, attacker, target)) return immune;
     }
 
     // A one-hit KO's level and boss rule (doc 83 §4.5), read as the resolver reads it.

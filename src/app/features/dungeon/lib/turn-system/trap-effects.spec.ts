@@ -76,9 +76,9 @@ function entity(overrides: Partial<DungeonEntity> = {}): DungeonEntity {
 function fakeStore(inventory: { itemKey: string; count: number; sticky?: boolean }[] = []) {
     return {
         inventory: () => inventory,
-        dropRandomItem: () => {
-            const dropped = inventory.shift();
-            return dropped?.itemKey ?? null;
+        dropRandomItem: (canDrop: (itemKey: string) => boolean = () => true) => {
+            const at = inventory.findIndex(slot => canDrop(slot.itemKey));
+            return at < 0 ? null : inventory.splice(at, 1)[0].itemKey;
         },
         // One unit of the first eligible slot (the real store picks a random
         // one; `grimy-trap.spec.ts` covers it over the real bag).
@@ -460,6 +460,17 @@ describe('trap effects (doc 30 §1.2)', () => {
             expect(result.droppedItemKey).toBe('oran_berry');
             expect(store.inventory()).toHaveLength(0);
             expect(messages.join(' ')).toMatch(/tripped and dropped/i);
+        });
+
+        it('leaves an item that gives a form where it is, in the bag and in a hand (doc 109)', () => {
+            const { handler, context, store } = harness({ inventory: [{ itemKey: 'red_orb', count: 1 }] });
+            const trip = (body: ReturnType<typeof entity>) => handler.applyTrapEffect(TrapType.Trip, body, context).droppedItemKey;
+            expect(trip(entity({ isPlayer: true }))).toBeUndefined();
+            expect(store.inventory()).toEqual([{ itemKey: 'red_orb', count: 1 }]);
+            const ally = entity({ id: 'ally-1', isAlly: true, speciesName: 'Dialga' });
+            ally.heldItem = 'adamant_crystal';
+            expect(trip(ally)).toBeUndefined();
+            expect(ally.heldItem).toBe('adamant_crystal');
         });
 
         it('never touches the leader bag when something ELSE trips', () => {

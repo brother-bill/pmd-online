@@ -752,7 +752,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Sandslash | Sandy Torc | 1030 | 3 | Sandshrew, Sandslash | Grass damage heals instead | swap: any 5 exclusive items | built |
 | Nidoran♀ | Pointy Scarf | 1031 | 3 | Nidoran♀, Nidorina, Nidoqueen | +2 PP on every move | swap: any 5 exclusive items | built |
 | Nidorina | Return Scarf | 1032 | 3 | Nidoqueen, Nidoran♀, Nidorina | 5 Exp. Points when hit | swap: any 5 exclusive items | built |
-| Nidoqueen | Impact Torc | 1033 | 3 | Nidoqueen, Nidoran♀, Nidorino | Psychic damage heals instead | swap: any 5 exclusive items | built |
+| Nidoqueen | Impact Torc | 1033 | 3 | Nidoqueen, Nidoran♀, Nidorina | Psychic damage heals instead | swap: any 5 exclusive items | built |
 | Nidoran♂ | Halve Scarf | 1034 | 3 | Nidoking, Nidoran♂, Nidorino | max HP +10 | swap: any 5 exclusive items | built |
 | Nidorino | Thorny Scarf | 1035 | 3 | Nidoking, Nidoran♂, Nidorino | damage sometimes gives 1 PP back to one move | swap: any 5 exclusive items | built |
 | Nidoking | King Sash | 1036 | 3 | Nidoking, Nidoran♂, Nidorino | Psychic damage heals instead | swap: any 5 exclusive items | built |
@@ -1001,7 +1001,7 @@ the item's type, at the EoS floor number. An item lies in its chamber once the e
 | Chimecho | Chime-Scarf | 1279 | 3 | Chimecho, Chingling | Dark damage heals instead | swap: any 5 exclusive items | built |
 | Absol | Perish Torc | 1280 | 3 | Absol | an attacker sometimes gets Perish Song | swap: any 5 exclusive items | built |
 | Snorunt | Chilly Hat | 1281 | 3 | Froslass, Glalie, Snorunt | an attacker sometimes gets freeze | swap: any 5 exclusive items | built |
-| Glalie | Hail Scarf | 1282 | 3 | Froslass, Glalie, Snover | Fire damage heals instead | swap: any 5 exclusive items | built |
+| Glalie | Hail Scarf | 1282 | 3 | Froslass, Glalie, Snorunt | Fire damage heals instead | swap: any 5 exclusive items | built |
 | Spheal | Sleet Bow | 1283 | 3 | Sealeo, Spheal, Walrein | an attacker sometimes gets freeze | swap: any 5 exclusive items | built |
 | Sealeo | Safe Scarf | 1284 | 3 | Sealeo, Spheal, Walrein | speed +1 level in Hail | swap: any 5 exclusive items | built |
 | Walrein | Walrein Torc | 1285 | 3 | Sealeo, Spheal, Walrein | Electric damage heals instead | swap: any 5 exclusive items | built |

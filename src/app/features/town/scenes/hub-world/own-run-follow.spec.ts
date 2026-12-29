@@ -161,3 +161,34 @@ describe('following the party into our own parked run', () => {
         expect(h.run.setJoinFloor).toHaveBeenCalledWith(8);
     });
 });
+
+describe('a leader who was sent home on the run (owner, 2026-12-29)', () => {
+    const woods = (): PmdRunState => {
+        const { pitParty: _copies, mode: _mode, ...row } = parkedPit({ id: 'tiny-woods', dungeonId: 'tiny-woods', sentHome: ['spark'] });
+        return row;
+    };
+    const rejoin = async (leader: string) => {
+        const h = standIn([woods()]);
+        const said: string[] = [];
+        const startRun = vi.fn(() => { throw new Error('the run starts'); });
+        Object.assign(h.run, { startRun });
+        Object.assign(h.scene, { sayStory: async (lines: string[]) => void said.push(...lines) });
+        Object.assign(h.save, { getLeader: async () => ({ id: leader, species: 'Pikachu' }) });
+        const answer = await h.follow(pitStart({ dungeonId: 'tiny-woods' }), true).catch((error: Error) => error.message);
+        return { answer, said, startRun, cleared: h.db.clearRunState };
+    };
+
+    it('does not lead it back in through the party either: said, and the run stays parked', async () => {
+        const { answer, said, startRun, cleared } = await rejoin('spark');
+        expect(answer).toBe('stayed');
+        expect(said).toEqual(['story.hub.parked.sent-home']);
+        expect(startRun).not.toHaveBeenCalled();
+        expect(cleared).not.toHaveBeenCalled();
+    });
+
+    it('anybody else leads it on', async () => {
+        const { answer, said } = await rejoin('hero');
+        expect(answer).toBe('the run starts');
+        expect(said).toEqual([]);
+    });
+});

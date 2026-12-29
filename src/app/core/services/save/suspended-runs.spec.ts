@@ -317,6 +317,18 @@ describe('a suspended run on the wire', () => {
             }
         });
 
+        it('who was sent home rides both copies, also when the floor\'s own parts and the team are dropped', () => {
+            const row: PmdRunState = { ...SKY_TOWER, sentHome: ['r1', 'r2'] };
+            expect(parkedRunOf(record(row))?.sentHome).toEqual(['r1', 'r2']);
+            expect(carriedRunOf(row)).toEqual(row);
+            expect(parkedRunOf(record(SKY_TOWER))).not.toHaveProperty('sentHome');
+            const crowded = suspendedRunState({ ...row, lootedTiles: Array.from({ length: 4000 }, (_, i) => `${i},${i}`) })!;
+            expect((crowded.detail as Record<string, unknown>)['sentHome']).toEqual(['r1', 'r2']);
+            for (const bad of [null, 1, [], [7], ['']]) {
+                expect(carriedRunOf({ ...row, sentHome: bad }), JSON.stringify(bad)).not.toHaveProperty('sentHome');
+            }
+        });
+
         it('a beaten shiny still waiting for its answer rides both copies, also when the floor\'s own parts are dropped', () => {
             const recruitAsks = [{ species: 'Zubat', level: 7, moves: ['Absorb'], floor: 9, draw: 4, x: 5, y: 6 }];
             const row: PmdRunState = { ...SKY_TOWER, coatSalt: 77, coatsTaken: [4], recruitAsks };

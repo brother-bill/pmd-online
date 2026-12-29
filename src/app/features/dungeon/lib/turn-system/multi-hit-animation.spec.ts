@@ -15,13 +15,13 @@ import type { ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 
-function entity(id: string, isPlayer: boolean): DungeonEntity {
+function entity(id: string, isPlayer: boolean, speciesName = 'Spearow', moves = ['Fury Attack']): DungeonEntity {
     return {
-        id, isPlayer, isAlly: false, speciesName: 'Spearow', pokemonId: '0021',
+        id, isPlayer, isAlly: false, speciesName, pokemonId: '0021',
         position: { x: isPlayer ? 1 : 2, y: 1 },
         direction: isPlayer ? 'right' : 'left',
-        stats: { ...createEntityStats('Spearow', 10), hp: 1000, maxHp: 1000 },
-        moves: ['Fury Attack'],
+        stats: { ...createEntityStats(speciesName, 10), hp: 1000, maxHp: 1000 },
+        moves,
         waitForAction: async () => ({ type: 'wait' }),
         executeAction: vi.fn(() => new Promise<void>(resolve => setTimeout(resolve, 60))),
         getAttackHitDelayMs: () => 20,
@@ -30,8 +30,8 @@ function entity(id: string, isPlayer: boolean): DungeonEntity {
     };
 }
 
-function harness() {
-    const player = entity('player', true);
+function harness(speciesName?: string, moves?: string[]) {
+    const player = entity('player', true, speciesName, moves);
     const enemy = entity('enemy', false);
     const grid = new EntityGrid();
     grid.add(player);
@@ -107,6 +107,28 @@ describe('multi-hit animation and replication', () => {
         expect(strikes.map(({ at }) => at - started)).toEqual([20, 80, 140]);
         expect(strikes.every(({ strike }) => strike.action.moveName === 'Fury Attack')).toBe(true);
         expect(strikes.every(({ strike }) => strike.vfx.length === 1)).toBe(true);
+    });
+
+    // In-game report from build 2026.12.24: the text promised several hits and
+    // the move struck once. That build had no strike count for it (#3623 did).
+    it("plays a leader's Rollout as five hits in one turn, each its own swing, for one PP", async () => {
+        const { engine, internal, player, enemy } = harness('Phanpy', ['Rollout']);
+        const ppBefore = engine.getPpSnapshot(player.id)![0];
+        const hpAfterEach: number[] = [];
+        engine.onPlayerStrikeHit = () => void hpAfterEach.push(enemy.stats.hp);
+        const rollout: EntityAction = { type: 'attack', moveName: 'Rollout' };
+        internal.attackMirror = { action: rollout, sent: false };
+        const pending = internal.executeAttackStrike(rollout, true);
+        await vi.runAllTimersAsync();
+        await pending;
+        expect(player.executeAction).toHaveBeenCalledTimes(5);
+        expect(enemy.playDamageFlash).toHaveBeenCalledTimes(5);
+        expect(engine.getPpSnapshot(player.id)![0]).toBe(ppBefore - 1);
+        const damage = hpAfterEach.map((hp, strike) => (hpAfterEach[strike - 1] ?? 1000) - hp);
+        expect(damage).toHaveLength(5);
+        expect(damage.every(dealt => dealt > 0)).toBe(true);
+        expect(damage).toEqual([...damage].sort((a, b) => a - b));
+        expect(damage[4]).toBeGreaterThan(damage[0]);
     });
 
     it('does not start another animation after a KO and handles the defeat once', async () => {

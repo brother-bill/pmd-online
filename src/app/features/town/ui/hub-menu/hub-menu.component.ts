@@ -875,7 +875,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             .pane {
                 display: flex;
                 flex-direction: column;
-                height: calc(var(--ui-box-h, 1080px) * 0.4);
+                height: var(--pmd-bag-pane-h);
             }
 
             /* Moves are a bounded set of four, not a viewport-sized bag.
@@ -2014,8 +2014,8 @@ export class HubMenuComponent {
     /**
      * A party member's Status panel, fed from the roster (doc 30 §3.1).
      * Town has no stages, no travel speed and no weather, so `describeStatus`
-     * shows the base stats, the held item, the ability and the IQ — and no
-     * dungeon-only rows at all. Same dialog the dungeon opens.
+     * shows the base stats, the bag's exclusive items that help it, the held
+     * item, the ability and the IQ — and no dungeon-only rows at all. Same dialog the dungeon opens.
      */
     /** What the team calls this Pokémon: its nickname, else its species. */
     protected nameOf(member: PmdRosterEntry): string {
@@ -2024,7 +2024,10 @@ export class HubMenuComponent {
 
     protected openMemberStatus(member: PmdRosterEntry): void {
         this.closeMenu();
-        openStatusPanel(this.dialogService, rosterStatusSubject(member));
+        openStatusPanel(
+            this.dialogService,
+            rosterStatusSubject(member, { rows: this.bag(), bindings: this.eggBindings() }),
+        );
     }
 
     protected openWorldRoster(): void {

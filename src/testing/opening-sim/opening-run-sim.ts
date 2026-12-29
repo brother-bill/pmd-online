@@ -340,7 +340,7 @@ export class OpeningRunSim {
     /** The part of 1 HP each body has healed so far, as the engine keeps it. */
     private readonly owedHp = new WeakMap<DungeonEntity, number>();
     private readonly party: boolean;
-    private readonly context: TurnEngineContext;
+    protected readonly context: TurnEngineContext;
 
     constructor(protected readonly options: SimOptions) {
         const def = getDungeonById(options.dungeonId);
@@ -633,7 +633,7 @@ export class OpeningRunSim {
         this.grid.add(entity);
     }
 
-    private living(side?: Body['side']): DungeonEntity[] {
+    protected living(side?: Body['side']): DungeonEntity[] {
         return this.bodies.filter(b => b.entity.stats.hp > 0 && (!side || b.side === side)).map(b => b.entity);
     }
 
@@ -822,12 +822,18 @@ export class OpeningRunSim {
         return dungeonExpLadderScale(this.def);
     }
 
+    /** A member's stats at a level it has just reached. */
+    protected statsAt(member: DungeonEntity, level: number): DungeonEntity['stats'] {
+        const stats = createEntityStats(member.speciesName, level);
+        if (this.boosted.has(member.id)) applyPermanentBoosts(stats, fullBoosts(member.speciesName), member.speciesName);
+        return stats;
+    }
+
     private gainXp(member: DungeonEntity, gained: number): void {
         member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
         const level = levelForXp(member.stats.xp);
         if (level <= member.stats.level) return;
-        const fresh = createEntityStats(member.speciesName, level);
-        if (this.boosted.has(member.id)) applyPermanentBoosts(fresh, fullBoosts(member.speciesName), member.speciesName);
+        const fresh = this.statsAt(member, level);
         const hpGain = fresh.maxHp - member.stats.maxHp;
         const xp = member.stats.xp;
         member.stats = { ...fresh, xp, hp: Math.min(fresh.maxHp, member.stats.hp + Math.max(0, hpGain)), statStages: member.stats.statStages };

@@ -124,6 +124,7 @@ describe('DungeonFishingService (doc 27 §2.3)', () => {
         const rolled = rollDungeonCast(CATCH_SEED, ROLL)!;
         await expect(h.cast(CATCH_SEED)).resolves.toEqual({
             kind: 'caught',
+            rosterId: expect.any(String),
             species: rolled.entry.species,
             shiny: rolled.shiny,
             sizeCm: rolled.sizeCm,
