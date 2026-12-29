@@ -14,7 +14,8 @@ import { onTestFinished, vi } from 'vitest';
 import { DAILY_POOLS_FROM_DAY, dailyJobsFor, gameDayKey, generateDailyBoard } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { SEEDED_BUILD_GENERATOR, seededGeneratorStatus, seededRunForKey } from '../../../../dungeon/lib/seeded-entry';
-import type { GuildEmblem, Mission } from '@singularity/pmd-contracts';
+import type { GuildEmblem, Mission, SeededTodayResponse } from '@singularity/pmd-contracts';
+import { SeededReleaseStore } from '../../../../dungeon/services/seeded-release.store';
 import { LAMPKEEPERS_EMBLEM } from '../../../services/guild-roll/guild-roll.model';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import { rescueClaimLapsed } from '../../../../../shared/lib/mission-ledger/rescue-mission-ids';
@@ -1354,9 +1355,16 @@ describe('BulletinBoardDialogComponent', () => {
             useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => true },
         });
         TestBed.overrideProvider(SEEDED_BUILD_GENERATOR, { useFactory: () => todaysGenerator(inject(ServerClock).gameDay()) + 1 });
-        const el = await render();
         const day = TestBed.inject(ServerClock).gameDay();
-        const why = seededGeneratorStatus(boardInstant, 'daily', day, todaysGenerator(day) + 1);
+        const release = { key: day, generatorVersion: todaysGenerator(day), seed: 1, releasedAt: '2026-10-01T07:00:00.000Z' };
+        const released: SeededTodayResponse = {
+            daily: { ...release, mode: 'daily' },
+            weekly: { ...release, mode: 'weekly' },
+            nextDayAt: '2099-01-01T07:00:00.000Z',
+        };
+        TestBed.inject(SeededReleaseStore).today.set(released);
+        const el = await render();
+        const why = seededGeneratorStatus(boardInstant, 'daily', day, released, todaysGenerator(day) + 1);
         expect(why).not.toBeNull();
         const note = el.querySelector<HTMLElement>('[data-board-seeded]')!;
         expect(note.textContent).toContain(boardInstant('story.board.seeded.notice', { status: why! }));

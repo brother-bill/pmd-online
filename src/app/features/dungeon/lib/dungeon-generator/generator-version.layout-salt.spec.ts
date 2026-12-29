@@ -23,8 +23,8 @@ import { GENERATOR_VERSION } from './generator-version';
  *
  * If it goes red, the derivation changed: every public seed now names other
  * floors, and an outstanding code would walk them under its own name. Bump
- * `GENERATOR_VERSION` (its "When to bump"), with its history entry and a
- * `SEEDED_GENERATOR_PINS` row, and only then re-pin what is below.
+ * `GENERATOR_VERSION` (its "When to bump"), with its history entry and
+ * `public/generator.json`, and only then re-pin what is below.
  */
 describe('the layout salt is generator ' + String(GENERATOR_VERSION) + "'s", () => {
     it('keeps its v1 message formats and the expedition tag', () => {

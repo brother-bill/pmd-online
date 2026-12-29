@@ -63,7 +63,7 @@ import {
     getWorldMapNode,
 } from '../../../../../shared/config/town/world-map.config';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
-import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
+import { withoutEarlierFloors, type PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
 import { seededEventPanel, seededGateEntries, seededPresetInfo, weeklyAttemptAsk } from './seeded-gate';
 import { SeededAttemptsService } from '../../../services/seeded-attempts.service';
 import { SeededReleaseStore } from '../../../services/seeded-release.store';
@@ -1596,7 +1596,7 @@ export class SetOutDialogComponent {
     /** The seeded runs' input: the record, today's and this week's keys, the clock to the minute, the build's generator. */
     private readonly seededInput = computed(() => ({
         t: this.translate,
-        record: this.seededRecord(),
+        record: withoutEarlierFloors(this.seededRecord(), this.seededReleases.today(), this.seededGenerator),
         dayKey: this.serverClock.gameDay(),
         weekKey: this.serverClock.gameWeek(),
         clock: { now: new Date(this.nowMinute() * 60_000), lang: this.trans.getCurrentLang() },
@@ -2963,18 +2963,20 @@ export class SetOutDialogComponent {
                 ask = weeklyAttemptAsk(this.seededInput());
             }
             if (ask === 'none') return practice;
+            // A week that paid and then started again: the attempt is for the board alone (§12).
+            const ranked = ask === 'rank';
             const answer = await askSeededChoice(this.dialogs, {
-                title: this.t('set_out.seeded.reward.ask.title'),
-                body: this.t('set_out.seeded.reward.ask.body'),
+                title: this.t(ranked ? 'set_out.seeded.reward.ask.ranked_title' : 'set_out.seeded.reward.ask.title'),
+                body: this.t(ranked ? 'set_out.seeded.reward.ask.ranked_body' : 'set_out.seeded.reward.ask.body'),
                 choices: [
-                    { id: 'rewarded', label: this.t('set_out.seeded.reward.ask.rewarded') },
+                    { id: 'rewarded', label: this.t(ranked ? 'set_out.seeded.reward.ask.ranked' : 'set_out.seeded.reward.ask.rewarded') },
                     { id: 'practice', label: this.t('set_out.seeded.reward.ask.practice') },
                 ],
             });
             if (answer !== 'rewarded') return answer === 'practice' ? practice : null;
             const go = await this.dialogs.confirm({
-                title: this.t('set_out.seeded.reward.confirm.title'),
-                body: this.t('set_out.seeded.reward.confirm.body'),
+                title: this.t(ranked ? 'set_out.seeded.reward.confirm.ranked_title' : 'set_out.seeded.reward.confirm.title'),
+                body: this.t(ranked ? 'set_out.seeded.reward.confirm.ranked_body' : 'set_out.seeded.reward.confirm.body'),
                 confirmLabel: this.t('set_out.seeded.reward.confirm.go'),
                 cancelLabel: this.t('set_out.seeded.reward.confirm.back'),
                 defaultTo: 'cancel',

@@ -81,21 +81,12 @@
  * (its `v1` message formats, the `expedition` tag, the digest's first four
  * bytes) and goes red pointing here when it moves, which is a bump too.
  *
- * A bump also needs a new row in pmd-contracts' `SEEDED_GENERATOR_PINS`
- * (`seeded-gen.ts`, doc 87 §4.3), because the Daily Descent and the Weekly
- * Trial name the generator they are played on. Append
- * `{ fromDay: <the game day after the bump lands>, version: <the new one> }`
- * (append only) and point `libs/pmd-shared` at it. `generator-pin.spec.ts`
- * fails while the newest row is not this version, so a forgotten row goes
- * red, as v16's did (2026-12-12, its row added 2026-12-13).
- *
- * The row's date is held too: `pnpm run build`, the production build,
- * runs `scripts/check-seeded-pin.ts` after `ng build`, and it fails when
- * neither today's nor tomorrow's game day plays this version (#7345: a
- * generator-20 build shipped while its row said a day four days off, and
- * every live client refused the seeded runs). Its fix is to move the row's
- * `fromDay` to tomorrow's game day in pmd-shared, never onto a day api-time
- * has already released. The e2e build does not run it.
+ * A bump also writes its number in `public/generator.json`, because the
+ * Daily Descent and the Weekly Trial name the generator they are played on.
+ * api-time reads that file from the live site once the deploy is proved, and
+ * starts the running day and week again on the new floors (doc 87 §12).
+ * There is no date to choose and no pmd-contracts change, and any day will
+ * do. `generator-pin.spec.ts` fails while the file is not this version.
  *
  * Bumping invalidates every outstanding code, which is the point: a player
  * who types a stale one is told it is from an older version of the game

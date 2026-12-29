@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { seededRunFor, seededWeekFor, type SeededRun } from '@singularity/pmd-contracts';
+import { seededRunFor, seededWeekFor, type SeededRun, type SeededWeek } from '@singularity/pmd-contracts';
 import { DungeonRunService } from './dungeon-run.service';
 import { DungeonGenerator, floorHasHiddenStairs } from '../lib/dungeon-generator/dungeon-generator';
 import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
@@ -9,19 +9,10 @@ import { isPitBossFloor, pitDungeonLevel, pitEnemyLevel } from '../../../shared/
 /**
  * The seeded run mode (doc 87 §4.1 and §4.3, SR-2) as `DungeonRunService`
  * plays it: the day's floors on every attempt, the contents per the run's
- * rule, solo, nothing kept, and the generator pin's refusal.
+ * rule, solo, nothing kept, and the refusal of a run on another generator.
  */
 
-/**
- * A game day on this build's generator (`SEEDED_GENERATOR_PINS`), in a week
- * that is too: a week is played on its Monday's generator, so the week of
- * generator 17's first day (2026-W51, from Monday 2026-12-14) is still 16's.
- */
-// Generator 22 plays from 2026-12-27, a Sunday, so
-// its first whole week starts Monday 2026-12-28 (2026 has an ISO week 53).
 const DAY = '2026-12-28';
-/** A day pinned to the generator before this build's. */
-const OLD_DAY = '2026-12-12';
 /** The week `DAY` falls in. */
 const WEEK = '2026-W53';
 
@@ -49,11 +40,9 @@ function layoutOf(run: DungeonRunService, floor: number): string {
     return `${terrain}/${info.player_spawn_x},${info.player_spawn_y}/${info.stairs_spawn_x},${info.stairs_spawn_y}`;
 }
 
-function daily(day = DAY): SeededRun {
-    const run = seededRunFor(day);
-    if (!run) throw new Error(`no seeded run for ${day}`);
-    return run;
-}
+/** The day's and the week's run as this build plays them: released on its own generator (doc 87 §12). */
+const daily = (): SeededRun => ({ ...seededRunFor(DAY)!, generatorVersion: GENERATOR_VERSION });
+const weekly = (): SeededWeek => ({ ...seededWeekFor(WEEK)!, generatorVersion: GENERATOR_VERSION });
 
 describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
     let run: DungeonRunService;
@@ -61,14 +50,6 @@ describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
     beforeEach(() => {
         TestBed.configureTestingModule({});
         run = TestBed.inject(DungeonRunService);
-    });
-
-    it('is pinned to this build\'s generator on the test day', () => {
-        // The other specs lean on DAY being playable here; a bump that
-        // appends a pin row moves which day that is, and says so first.
-        expect(daily().generatorVersion).toBe(GENERATOR_VERSION);
-        expect(seededWeekFor(WEEK)?.generatorVersion).toBe(GENERATOR_VERSION);
-        expect(daily(OLD_DAY).generatorVersion).not.toBe(GENERATOR_VERSION);
     });
 
     it("pays the main games' EXP formula on every floor, whichever dungeon the floor copies (owner 2026-12-26)", () => {
@@ -130,7 +111,7 @@ describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
     });
 
     it('pins the weekly\'s contents with its layout (§7 Q6)', () => {
-        const week = seededWeekFor(WEEK)!;
+        const week = weekly();
         expect(week.contents).toBe('pinned');
 
         expect(run.startSeededRun(week)).toBeNull();
@@ -187,7 +168,7 @@ describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
     });
 
     it('stretches the daily over the weekly\'s ramp: its floor 50 is the weekly\'s floor 99 (#6962)', () => {
-        const week = seededWeekFor(WEEK)!;
+        const week = weekly();
         expect(run.startSeededRun(week)).toBeNull();
         run.seededAdvanceTo(99);
         const deep = { enemy: run.enemyLevelFor(99), dl: run.dl(), boss: run.bossLevel() };
@@ -209,7 +190,7 @@ describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
     });
 
     it('keeps the weekly at 99 floors on the Pit\'s own ramp, ended by its 99th floor\'s stairs', () => {
-        const week = seededWeekFor(WEEK)!;
+        const week = weekly();
         expect(week.floors).toBe(99);
         expect(week.segments).toHaveLength(20);
         expect(run.startSeededRun(week)).toBeNull();
@@ -230,16 +211,16 @@ describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
         expect(run.seededKit().map(item => item.itemId)).toEqual(['oran_berry', 'reviver_seed', 'big_apple']);
     });
 
-    it('refuses a day pinned to another generator, and starts nothing', () => {
+    it('refuses a day on another generator, and starts nothing', () => {
         run.startPitRun(1);
-        const old = daily(OLD_DAY);
+        const old = { ...daily(), generatorVersion: GENERATOR_VERSION - 1 };
         const refusal = run.startSeededRun(old);
 
-        // This build is newer than the day's pin, so it names the day its
-        // own floors start (#7345), not "reload for the update".
+        // This build is newer than the run, so its floors open soon (#7345),
+        // not "reload for the update".
         expect(refusal).toEqual({
-            key: SEEDED_REFUSAL_KEYS.dailyGeneratorNewer,
-            params: { build: GENERATOR_VERSION, run: old.generatorVersion, date: expect.any(String) },
+            key: SEEDED_REFUSAL_KEYS.generatorNewer,
+            params: { build: GENERATOR_VERSION, run: old.generatorVersion },
         });
         // The run that was going on is untouched.
         expect(run.isSeeded()).toBe(false);
@@ -247,7 +228,7 @@ describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
     });
 
     it('says which mode it refuses', () => {
-        const week = seededWeekFor(WEEK)!;
+        const week = weekly();
         // A build older than the run's pin (the "reload for the update" case).
         expect(run.startSeededRun(week, week.generatorVersion - 1)?.key).toBe(SEEDED_REFUSAL_KEYS.weeklyGenerator);
         expect(run.startSeededRun(daily(), daily().generatorVersion - 1)?.key).toBe(SEEDED_REFUSAL_KEYS.dailyGenerator);
@@ -263,7 +244,7 @@ describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
         run.endRun();
         expect(run.seededModifier()).toBeNull();
         // A week before the first omen week, and the daily, carry none.
-        expect(run.startSeededRun(seededWeekFor(WEEK)!)).toBeNull();
+        expect(run.startSeededRun(weekly())).toBeNull();
         expect(run.seededModifier()).toBeNull();
         run.endRun();
         expect(run.startSeededRun(daily())).toBeNull();
@@ -337,9 +318,12 @@ describe('a seeded attempt the save already holds (doc 87 §4.1, SR-3)', () => {
     });
 
     it('knows the week\'s rewarded attempt while it lasts, and never one the server did not open (doc 87 §10)', () => {
-        const week = seededWeekFor(WEEK)!;
+        const week = weekly();
+        // One the week had paid before ranks and pays nothing (§12).
+        expect(run.startSeededRun(week, GENERATOR_VERSION, { salt: null, attemptKey: 'k', rewarded: true, paidBefore: true })).toBeNull();
+        expect([run.seededRewarded(), run.seededPays()]).toEqual([true, false]);
         expect(run.startSeededRun(week, GENERATOR_VERSION, { salt: null, attemptKey: 'k', rewarded: true })).toBeNull();
-        expect(run.seededRewarded()).toBe(true);
+        expect([run.seededRewarded(), run.seededPays()]).toEqual([true, true]);
         run.endRun();
         expect(run.seededRewarded()).toBe(false);
         expect(run.startSeededRun(week, GENERATOR_VERSION, { salt: null, attemptKey: 'k' })).toBeNull();

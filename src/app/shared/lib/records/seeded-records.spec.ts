@@ -11,9 +11,11 @@ import {
     seededStatus,
     seededWeeklyBest,
     settleSeededEnd,
+    withoutEarlierFloors,
     type PmdSeededRecord,
     type SeededAttempt,
     type SeededCheckpoint,
+    type SeededFloorsNow,
     type SeededResult,
 } from './seeded-records';
 
@@ -40,6 +42,57 @@ const CHECKPOINT: SeededCheckpoint = {
     maxBellyRaise: 5,
     money: 120,
 };
+
+describe('a day or week that started again on new floors (doc 87 §12)', () => {
+    const RESTARTED = '2026-12-14T15:00:00.000Z';
+    const floors = (key: string, more: Partial<SeededFloorsNow> = {}): SeededFloorsNow => ({ key, generatorVersion: 23, seed: 500, restartedAt: RESTARTED, ...more });
+    const now = (more: Partial<SeededFloorsNow> = {}) => ({ daily: floors(DAY, more), weekly: floors(WEEK, more) });
+
+    it('lets go of an attempt, a result and a best from the earlier floors, whether or not they say which', () => {
+        const before: PmdSeededRecord = {
+            // Written by a build from before the generator was kept.
+            daily: { result: result(DAY) },
+            weekly: { attempt: attempt(WEEK, { seed: 1, generatorVersion: 22 }), result: result(WEEK), best: result(WEEK, { seed: 1, generatorVersion: 22 }) },
+        };
+        const after = withoutEarlierFloors(before, now(), 23);
+        expect(after).toEqual({ daily: {}, weekly: {} });
+        expect(seededStatus(after, 'daily', DAY)).toEqual({ kind: 'open' });
+        expect(beginSeededAttempt(after, 'daily', attempt()).began).toBe(true);
+    });
+
+    it('keeps what was played since, an offline attempt on the new floors too, and what is of another day or week', () => {
+        const since: PmdSeededRecord = {
+            daily: { attempt: attempt(DAY, { generatorVersion: 23 }), result: result('2026-12-13') },
+            weekly: { result: result(WEEK, { seed: 500, generatorVersion: 23 }), best: result('2026-W50') },
+        };
+        expect(withoutEarlierFloors(since, now(), 23)).toBe(since);
+    });
+
+    it('tells two rounds of one generator apart by their seed, and only then', () => {
+        const record: PmdSeededRecord = { weekly: { attempt: attempt(WEEK, { seed: 400, generatorVersion: 23 }) } };
+        expect(withoutEarlierFloors(record, now(), 23)).toEqual({ weekly: {} });
+        expect(withoutEarlierFloors(record, now({ restartedAt: undefined }), 23)).toBe(record);
+    });
+
+    it('changes nothing for a build that does not play the run, or with nothing released', () => {
+        const record: PmdSeededRecord = { daily: { result: result(DAY) } };
+        for (const build of [22, 24]) expect(withoutEarlierFloors(record, now(), build)).toBe(record);
+        expect(withoutEarlierFloors(record, null, 23)).toBe(record);
+    });
+
+    it('reads the floors and marks back from the save, a seed only with its generator', () => {
+        const stored: PmdSeededRecord = {
+            weekly: {
+                attempt: attempt(WEEK, { seed: 5, generatorVersion: 23, recording: { attemptKey: 'k' }, rewarded: true, paidBefore: true }),
+                result: result(WEEK, { seed: 5, generatorVersion: 23, recording: { attemptKey: 'k', state: 'pending' }, rewarded: true, paidBefore: true }),
+            },
+            daily: { attempt: attempt(DAY, { generatorVersion: 23 }) },
+        };
+        expect(seededRecordOf(JSON.parse(JSON.stringify(stored)))).toEqual(stored);
+        const odd = seededRecordOf({ daily: { attempt: { ...attempt(), seed: 5, paidBefore: true } } });
+        expect(odd.daily?.attempt).toEqual(attempt());
+    });
+});
 
 describe('seeded-records (doc 87 §4.4, SR-3)', () => {
     it('an empty record is open for the day and the week', () => {

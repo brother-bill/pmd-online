@@ -303,6 +303,8 @@ export interface SeededRunAttempt {
     readonly attemptKey?: string;
     /** The week's one rewarded attempt (doc 87 §10.3), as its ticket marked it. */
     readonly rewarded?: boolean;
+    /** A rewarded attempt opened after the week had paid (doc 87 §12): it ranks and pays nothing. */
+    readonly paidBefore?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -437,6 +439,8 @@ export class DungeonRunService implements RunInPlay {
     private _seededAttemptKey: string | null = null;
     /** The recorded attempt is the week's rewarded one (`seededRewarded`). */
     private _seededRewarded = false;
+    /** …and the week had paid before it opened (`seededPays`). */
+    private _seededPaidBefore = false;
     private readonly _tutorial = signal(false);
     /** Weekly-raid state (raid-config): the ISO week key, or null. */
     private readonly _raidWeekKey = signal<string | null>(null);
@@ -1055,6 +1059,7 @@ export class DungeonRunService implements RunInPlay {
         this._seededClock = { baseMs: Math.max(0, attempt?.elapsedMs ?? 0), from: null };
         this._seededAttemptKey = attempt?.attemptKey ?? null;
         this._seededRewarded = !!attempt?.attemptKey && attempt.rewarded === true;
+        this._seededPaidBefore = this._seededRewarded && attempt?.paidBefore === true;
         return null;
     }
 
@@ -1066,9 +1071,14 @@ export class DungeonRunService implements RunInPlay {
         return this._seeded() ? this._seededAttemptKey : null;
     }
 
-    /** Whether this seeded run is the week's one rewarded Weekly Trial attempt (doc 87 §10): its seals are paid. */
+    /** Whether this seeded run is the week's one rewarded Weekly Trial attempt (doc 87 §10), which the boards rank. */
     seededRewarded(): boolean {
         return this._seeded() !== null && this._seededRewarded;
+    }
+
+    /** Whether its seals are paid: the rewarded attempt's are, unless the week had paid before it started again (§12). */
+    seededPays(): boolean {
+        return this.seededRewarded() && !this._seededPaidBefore;
     }
 
     /**
@@ -1145,6 +1155,7 @@ export class DungeonRunService implements RunInPlay {
         this._seededClock = { baseMs: 0, from: null };
         this._seededAttemptKey = null;
         this._seededRewarded = false;
+        this._seededPaidBefore = false;
     }
 
     runSeed(): number {

@@ -19299,7 +19299,7 @@ export class DungeonScene extends BaseScene {
      */
     private reportSeededFloor(attemptKey: string, floor: number): void {
         const accepted = this.seededAttempts.checkpoint(attemptKey, floor);
-        if (!this.run.seededRewarded?.()) return;
+        if (!this.run.seededPays?.()) return;
         // A reload comes back with the seals above its floor already told.
         if (this.seededSeals?.attemptKey !== attemptKey) this.seededSeals = { attemptKey, banked: seededSealBefore(floor) };
         const seals = this.seededSeals;
@@ -19333,7 +19333,10 @@ export class DungeonScene extends BaseScene {
             // (SR-5): written as pending, so a reload before the answer
             // still sends it (`SeededAttemptsService.sendPendingEnds`).
             ...(attemptKey ? { recording: { attemptKey, state: 'pending' as const } } : {}),
-            ...(this.run.seededRewarded?.() ? { rewarded: true as const } : {}),
+            ...(this.run.seededRewarded?.() ? { rewarded: true as const, ...(this.run.seededPays?.() ? {} : { paidBefore: true as const }) } : {}),
+            // The floors it was played on, for a day or week that starts again on others (§12).
+            // The seed only where a server gave it: a public one is no round's.
+            ...(run ? { generatorVersion: run.generatorVersion, ...(attemptKey ? { seed: run.seed } : {}) } : {}),
         };
         // The whole input log (SR-6), kept before the end goes: the end, and
         // a resend of it after a reload, carry it (`SeededAttemptsService.end`).
@@ -19592,7 +19595,7 @@ export class DungeonScene extends BaseScene {
         return new EggWalk(this.carriedEgg, {
             carrying: () => eggWalkBag({
                 seeded: this.run.seededRun?.()?.mode ?? null,
-                rewarded: this.run.seededRewarded?.() === true,
+                rewarded: this.run.seededPays?.() === true,
                 eggInRunBag: this.dungeonTurnStore.inventory().some(slot => isEggItem(slot.itemKey) && slot.count > 0),
             }),
             moved: () => this.dungeonTurnStore.addMessage('dungeon.log.egg.moved'),

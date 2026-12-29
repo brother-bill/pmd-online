@@ -31,7 +31,7 @@ interface RestOpts {
     tutorial?: boolean;
     dojo?: boolean;
     /** A seeded run (doc 87 §4.1), and whether it is the week's rewarded attempt (§10). */
-    seeded?: 'practice' | 'rewarded';
+    seeded?: 'practice' | 'rewarded' | 'ranked';
     answer?: boolean;
     /** The wallet at home, which the team carries. */
     wallet?: number;
@@ -62,7 +62,8 @@ function render(opts: RestOpts = {}) {
                 isTutorial: () => opts.tutorial ?? false,
                 isDojo: () => opts.dojo ?? false,
                 isSeeded: () => opts.seeded !== undefined,
-                seededRewarded: () => opts.seeded === 'rewarded',
+                seededRewarded: () => opts.seeded === 'rewarded' || opts.seeded === 'ranked',
+                seededPays: () => opts.seeded === 'rewarded',
                 // No dungeon, so no Share seed row (`share-seed.ts`).
                 capRunKind: () => 'expedition',
                 dungeon: () => null,
@@ -154,6 +155,8 @@ describe('Save & leave asks first (floor gains stay behind)', () => {
         for (const [seeded, body] of [
             ['practice', 'dungeon.seeded.give-up.body'],
             ['rewarded', 'dungeon.seeded.give-up.body_rewarded'],
+            // The week had paid before it started again (§12): only the board is at stake.
+            ['ranked', 'dungeon.seeded.give-up.body_ranked'],
         ] as const) {
             const view = render({ seeded, answer: false });
             await view.rest();

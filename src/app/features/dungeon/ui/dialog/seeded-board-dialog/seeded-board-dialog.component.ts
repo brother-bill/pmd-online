@@ -33,7 +33,7 @@ export type SeededBoardScope = 'friends' | 'public';
 /** Where the board stands: asking, the rows, or why there are none to show. */
 type BoardState =
     | { readonly kind: 'loading' }
-    | { readonly kind: 'board'; readonly lines: readonly SeededBoardLine[] }
+    | { readonly kind: 'board'; readonly lines: readonly SeededBoardLine[]; readonly restarted: boolean }
     | {
           readonly kind: 'public';
           readonly lines: readonly SeededPublicBoardLine[];
@@ -43,6 +43,8 @@ type BoardState =
           readonly heldRows: number;
           /** The daily: the server's verdict on the player's own team, in words (`seededBoardTeamLine`). */
           readonly teamLine: string;
+          /** The day or week started again on new floors, so the board did too (doc 87 §12). */
+          readonly restarted: boolean;
       }
     | { readonly kind: 'signed-out' }
     | { readonly kind: 'unavailable' };
@@ -89,6 +91,9 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
  * column says which seal each one reached, on both boards: "Seal II" or "No
  * seal" in words, with an icon beside them, never a color. The column is
  * there when the server sent seals, so the daily has none.
+ *
+ * **A day or week that started again on new floors** (doc 87 §12) ranks the
+ * attempts since, and both boards say so in a line above the rows.
  *
  * ## The public board (doc 87 §5.3, SR-7)
  *
@@ -176,6 +181,9 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
             </div>
             <p class="run" data-testid="seeded-board-run">{{ runLine() }}</p>
             <p class="about" data-testid="seeded-board-about">{{ aboutLine() }}</p>
+            @if (restartedLine(); as restarted) {
+            <p class="about" data-testid="seeded-board-restarted">{{ restarted }}</p>
+            }
             @if (holdLine(); as hold) {
             <p class="about" data-testid="seeded-board-hold">{{ hold }}</p>
             }
@@ -573,6 +581,11 @@ export class SeededBoardDialogComponent {
         const board = this.publicBoard();
         return board && board.heldRows > 0 ? this.t('dungeon.seeded.board.public.hold', { count: board.heldRows }) : '';
     });
+    /** That the board started again with the run's new floors, once a board says it did. */
+    protected readonly restartedLine = computed(() => {
+        const state = this.state();
+        return (state.kind === 'board' || state.kind === 'public') && state.restarted ? this.t('dungeon.seeded.board.restarted') : '';
+    });
     protected readonly stateLine = computed(() => {
         const state = this.state();
         if (state.kind === 'loading') return this.t('dungeon.seeded.board.loading');
@@ -627,20 +640,21 @@ export class SeededBoardDialogComponent {
                 this.state.set(answer);
                 return;
             }
-            const { rows, own, heldRows } = answer.board;
+            const { rows, own, heldRows, restartedAt } = answer.board;
             this.state.set({
                 kind: 'public',
                 lines: seededPublicBoardLines(t, rows),
                 own: own ? seededPublicBoardLine(t, own) : null,
                 heldRows,
                 teamLine: answer.ownTeam ? seededBoardTeamLine(t, answer.ownTeam.verdict, answer.ownTeam.listed) : '',
+                restarted: restartedAt !== undefined,
             });
             return;
         }
         const answer = await this.attempts.board(mode, key);
         if (read !== this.reads) return;
         if (answer.kind === 'board') {
-            this.state.set({ kind: 'board', lines: seededBoardLines(t, answer.board.rows) });
+            this.state.set({ kind: 'board', lines: seededBoardLines(t, answer.board.rows), restarted: answer.board.restartedAt !== undefined });
         } else {
             this.state.set(answer);
         }
