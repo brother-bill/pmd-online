@@ -10,10 +10,13 @@ import {
     FACADE_STATUSES,
     chargeDefenseSteps,
     leavesOneHp,
+    needsOppositeGender,
     needsSleepingTarget,
 } from '../../../../shared/lib/pokemon-data';
 import type { MoveDamageRule, PMDDamageContext, PMDStatStages } from '../../../../shared/lib/pokemon-data';
+import { hasActiveAbility, withAbilitiesSuppressed } from './ability-engine';
 import type { DungeonEntity } from './entity-types';
+import { isOppositeGender } from './gender';
 import { countsAsAsleep, hasStatus } from './status-engine';
 
 /**
@@ -27,17 +30,26 @@ export function noteMoveUsed(body: DungeonEntity, moveName: string): void {
     if (!used.includes(moveName)) body.stats.movesUsed = [...used, moveName];
 }
 
-/** Does `moveName` do nothing at all to `target`: Dream Eater on one that is awake? */
-export function targetSparedBy(moveName: string, target: DungeonEntity): boolean {
-    return needsSleepingTarget(moveName) && !countsAsAsleep(target);
+/**
+ * Does `user`'s `moveName` do nothing at all to `target`: Dream Eater on one
+ * that is awake, Captivate on one that is not of the opposite gender or has
+ * Oblivious (which a Mold Breaker's Captivate walks past)?
+ */
+export function targetSparedBy(moveName: string, user: DungeonEntity, target: DungeonEntity): boolean {
+    if (needsSleepingTarget(moveName)) return !countsAsAsleep(target);
+    if (!needsOppositeGender(moveName)) return false;
+    return (
+        !isOppositeGender(user, target) ||
+        withAbilitiesSuppressed(user, target, () => hasActiveAbility(target, 'Oblivious'), moveName)
+    );
 }
 
 /**
- * Is `moveName` a wasted turn against `target`, for an AI that is choosing?
+ * Is `moveName` a wasted turn for `user` against `target`, for an AI that is choosing?
  * What spares it outright, and a False Swipe on a body already at 1 HP.
  */
-export function wastedOn(moveName: string, target: DungeonEntity): boolean {
-    return targetSparedBy(moveName, target) || (leavesOneHp(moveName) && target.stats.hp <= 1);
+export function wastedOn(moveName: string, user: DungeonEntity, target: DungeonEntity): boolean {
+    return targetSparedBy(moveName, user, target) || (leavesOneHp(moveName) && target.stats.hp <= 1);
 }
 
 type ConditionContext = Pick<

@@ -2192,10 +2192,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Oblivious: {
         name: 'Oblivious',
-        description: 'It cannot become infatuated.',
+        description: 'It cannot become infatuated, and Captivate does not work on it.',
         // 'none' until G4b, for the honest reason that there was no
         // infatuation to be immune to. Now there is, and the immunity rides
         // the same statusImmunity chokepoint every other one does.
+        // Captivate asks for the ability by name (`targetSparedBy`).
         mechanic: { kind: 'statusImmunity', statuses: ['infatuation'] },
     },
     Overgrow: {

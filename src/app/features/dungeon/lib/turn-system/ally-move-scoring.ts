@@ -207,7 +207,7 @@ export function estimateStrike(
         if (floatsOverGround(target, effectType) && !conditions.includes('gravity')) return immune;
         if (abilityBlocksMoveFlag(target, pmdGenerations.get(9).moves.get(name)?.flags)) return immune;
         // Dream Eater on a foe that is awake.
-        if (targetSparedBy(name, target)) return immune;
+        if (targetSparedBy(name, attacker, target)) return immune;
     }
 
     // A one-hit KO's level and boss rule (doc 83 §4.5), read as the resolver reads it.
