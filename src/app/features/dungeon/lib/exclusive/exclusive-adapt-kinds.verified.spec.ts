@@ -17,6 +17,7 @@ import type { DungeonEntity, EntityStatus, TurnEngineContext } from '../turn-sys
 import type { WeatherType } from '../turn-system/weather-type';
 import type { StatusType } from '../../../../shared/types/status';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { EXCLUSIVE_ITEMS_TABLE } from '../../../../shared/config/exclusive-items/exclusive-item-additions';
 import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { pushLog } from '../../../../../testing/log-text';
@@ -237,6 +238,41 @@ describe('the EX-6a exclusive kinds in a real strike, status or weather chip (do
             expect(strike(foe('Psyduck', 30), vulpix(['Glowing Bow']), 'Confusion').lost).toBe(Math.max(1, Math.floor(plain * 0.5)));
             const physical = strike(foe('Psyduck', 30), vulpix(), 'Tackle').lost;
             expect(strike(foe('Psyduck', 30), vulpix(['Glowing Bow']), 'Tackle').lost).toBe(physical);
+        });
+    });
+
+    describe('a halving item behind a screen (owner, 2026-12-29)', () => {
+        const HALVING = EXCLUSIVE_ITEMS_TABLE.flatMap(row =>
+            row.effect.kind === 'damageTakenScale' && 'species' in row.appliesTo
+                ? [{ item: row.name, species: row.appliesTo.species[0], category: row.effect.category }]
+                : [],
+        );
+        /** Aurora Veil lays both of these. */
+        const SCREENS: StatusType[] = ['reflect', 'lightScreen'];
+
+        /** What a foe's hit of the item's category takes off its holder. */
+        function lost(row: typeof HALVING[number], items: readonly string[], screens: readonly StatusType[]): number {
+            const { leader } = teamLeader({ species: row.species, ability: 'Run Away', items, level: 60 });
+            leader.statuses = screens.map(type => ({ type, turnsLeft: 10 }));
+            // Dragon Claw and Dragon Pulse: no holder is immune to either.
+            return strike(foe('Machop', 40), leader, row.category === 'physical' ? 'Dragon Claw' : 'Dragon Pulse').lost;
+        }
+
+        it('covers all eight items', () => {
+            expect(HALVING.map(row => row.item).sort()).toEqual([
+                'Aqua Mantle', 'Fluffy Scarf', 'Glowing Bow', 'Ice Sash', 'King Cap', 'Rock Sash', 'Steel Sash', 'Time Shield',
+            ]);
+        });
+
+        it.each(HALVING)('$item on $species: half a $category hit with a screen, without one, and with both', row => {
+            const half = Math.floor(lost(row, [], []) * 0.5);
+            // Enough that a quarter would read as a different number.
+            expect(half).toBeGreaterThan(2);
+            const own: StatusType = row.category === 'physical' ? 'reflect' : 'lightScreen';
+            expect(lost(row, [row.item], []), 'the item alone').toBe(half);
+            expect(lost(row, [], [own]), 'the screen alone').toBe(half);
+            expect(lost(row, [row.item], [own]), 'the item and its screen').toBe(half);
+            expect(lost(row, [row.item], SCREENS), 'the item and Aurora Veil').toBe(half);
         });
     });
 

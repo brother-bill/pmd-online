@@ -3,7 +3,8 @@ import { areHostile, isEnemy } from './entity-queries';
 import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import {
     exclusiveCounter,
-    exclusiveDamageScalar,
+    exclusiveDamageDealtScalar,
+    exclusiveDamageTakenScalar,
     exclusiveExplosionGuard,
     exclusiveItemOfKind,
     exclusiveXpOnDamage,
@@ -2824,8 +2825,10 @@ export class CombatResolver {
         const wideOpenScalar = flat ? 1 : wideOpenScalarFor(target);
         // The bag's exclusive items (doc 88 §8 EX-6a): the attacker's damage
         // dealt and the target's damage taken of this category. 1 without
-        // them; a flat hit is left alone, as by every layer here.
-        const bagScalar = flat ? 1 : exclusiveDamageScalar(attacker, target, move?.category);
+        // them; a flat hit is left alone, as by every layer here. The second
+        // and a screen never go under half together (`landedDamage`).
+        const bagDealtScalar = flat ? 1 : exclusiveDamageDealtScalar(attacker, target);
+        const bagTakenScalar = flat ? 1 : exclusiveDamageTakenScalar(target, move?.category);
 
         // The layers themselves are `landedDamage` (landed-damage.ts), the
         // arithmetic the wiki's damage calculator runs too.
@@ -2849,7 +2852,8 @@ export class CombatResolver {
             screenScalar,
             floorScalar,
             wideOpenScalar,
-            bagScalar,
+            bagDealtScalar,
+            bagTakenScalar,
         });
         return { ...landed, screenScalar };
     }

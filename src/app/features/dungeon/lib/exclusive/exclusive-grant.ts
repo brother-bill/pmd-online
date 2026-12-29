@@ -21,8 +21,8 @@
  *   `mechanicsOf` in `ability-engine.ts` reads them off the record
  *   (`exclusiveMechanicsOf`), `iqPpSaver` reads PP Saver
  *   (`exclusivePpSaver`), the screens, the damage layer and the counter
- *   read theirs (`exclusivePiercesScreens`, `exclusiveDamageScalar`,
- *   `exclusiveCounter`), and the status engine holds the speed
+ *   read theirs (`exclusivePiercesScreens`, `exclusiveDamageDealtScalar`,
+ *   `exclusiveDamageTakenScalar`, `exclusiveCounter`), and the status engine holds the speed
  *   (`exclusiveWeatherSpeeds`), so it comes off on the body's next speed
  *   tick. A type AI Brooch gave (EX-6g) goes with the item, here.
  */

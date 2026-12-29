@@ -4539,6 +4539,14 @@ export const BALANCE = {
      * screen would read as an immunity.
      */
     screenDamageScalar: 0.5,
+    /**
+     * The least a screen and a bag item that cuts the same category
+     * (`damageTakenScale`: Time Shield, the Regis' Sashes, Aqua Mantle and the
+     * rest) let through TOGETHER (owner, 2026-12-29). Each halves a hit alone;
+     * multiplied, they let a quarter through. Defense, abilities, stages and
+     * level are outside it (`screenAndItemScalar`, landed-damage.ts).
+     */
+    screenWithItemMinScalar: 0.5,
     /** Safeguard: no NEW major status may land while it is up. */
     safeguardTurns: 8,
     /**
