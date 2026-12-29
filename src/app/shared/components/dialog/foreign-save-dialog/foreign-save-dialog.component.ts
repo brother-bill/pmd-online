@@ -3,6 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogFootRowDirective } from '../pmd-dialog-frame/pmd-dialog-foot-row.directive';
 import { COMMUNITY_LINKS } from '../../../config/community-links.config';
 import { FACT_ROWS, summarise, type FactText } from '../save-conflict-dialog/save-conflict-dialog.component';
 import type { ForeignSaveOffer } from '../../../../core/services/sync/sync.service';
@@ -51,7 +52,7 @@ export type ForeignSaveChoice = 'adopt' | 'new';
     selector: 'app-foreign-save-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, TranslatePipe],
+    imports: [LibGameButtonDirective, PmdDialogFootRowDirective, PmdDialogFrameComponent, TranslatePipe],
     template: `
         <app-pmd-dialog-frame [label]="labelKey | translate">
             @if (data.guest) {
@@ -84,7 +85,7 @@ export type ForeignSaveChoice = 'adopt' | 'new';
                     </p>
                 }
 
-                <div class="choices">
+                <div class="choices" appPmdDialogFootRow>
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action"
@@ -105,7 +106,7 @@ export type ForeignSaveChoice = 'adopt' | 'new';
                     {{ 'save_recovery.foreign.not_kept' | translate }}
                 </p>
 
-                <div class="choices single">
+                <div class="choices single" appPmdDialogFootRow>
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action"
@@ -122,7 +123,7 @@ export type ForeignSaveChoice = 'adopt' | 'new';
                     }
                 </p>
 
-                <div class="choices single">
+                <div class="choices single" appPmdDialogFootRow>
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action"
@@ -160,7 +161,7 @@ export type ForeignSaveChoice = 'adopt' | 'new';
                     </p>
                 }
 
-                <div class="choices">
+                <div class="choices" appPmdDialogFootRow>
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action"

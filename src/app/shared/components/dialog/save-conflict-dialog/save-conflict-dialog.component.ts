@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogFootRowDirective } from '../pmd-dialog-frame/pmd-dialog-foot-row.directive';
 import type { SaveConflict } from '../../../../core/services/sync/sync.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -149,7 +150,7 @@ function suspendedRunLineKey(note: SuspendedRunNote): string {
     selector: 'app-save-conflict-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DeviceClockNoticeComponent, LibGameButtonDirective, PmdDialogFrameComponent, TranslatePipe],
+    imports: [DeviceClockNoticeComponent, LibGameButtonDirective, PmdDialogFootRowDirective, PmdDialogFrameComponent, TranslatePipe],
     template: `
         <app-pmd-dialog-frame [label]="'save_recovery.conflict.label' | translate">
             <h2 class="title">{{ 'save_recovery.conflict.title' | translate }}</h2>
@@ -210,7 +211,7 @@ function suspendedRunLineKey(note: SuspendedRunNote): string {
                  disagree with the player's own (doc 52 §8). -->
             <app-device-clock-notice />
 
-            <div class="choices">
+            <div class="choices" appPmdDialogFootRow>
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="action"

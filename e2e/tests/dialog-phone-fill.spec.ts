@@ -13,8 +13,8 @@ import { IPHONE_13_PRO_INSETS, setSafeAreaInsets, type SafeAreaInsets } from '..
  * shop, and many other places").
  *
  * On a screen `UI_DIALOG_FILL_QUERY` matches, `PmdDialogFrameComponent` is in
- * fill mode: the whole safe area, only the title and the X fixed, and the
- * header's extras, the body and the footer scrolling as one column. The
+ * fill mode: the whole safe area, the title, the X and the footer fixed, and
+ * the header's extras and the body scrolling as one column between them. The
  * rule's pieces are unit-tested (`pmd-dialog-frame-fill.spec.ts`: the class,
  * the column as the one scroll region, the story box keeping its own box);
  * what only a browser can say is whether the layout really does that, on a
@@ -25,7 +25,9 @@ import { IPHONE_13_PRO_INSETS, setSafeAreaInsets, type SafeAreaInsets } from '..
  *
  *  1. the frame is in fill mode and its box IS the safe area (inside it, and
  *     filling it), so nothing is under the notch or the home bar, and
- *     nothing of the game (the touch stick, the chat) shows round it;
+ *     nothing of the game (the touch stick, the chat) shows round it; the
+ *     title and the footer are its full width, and the footer is at its foot
+ *     (upright always; a short screen may let a tall one scroll);
  *  2. its LAST control, in DOM order, can be brought into view by a real
  *     touch drag on the column (CDP touch points, not a scrollTop write) and a real tap lands on it, the finger held
  *     over two drawn frames as a finger is (`fingerTap`), so a control that moves on the touch itself misses. The tap's
@@ -34,7 +36,7 @@ import { IPHONE_13_PRO_INSETS, setSafeAreaInsets, type SafeAreaInsets } from '..
  *  3. after that scroll the title and the X are still on screen, inside the
  *     safe area, and the X is what a tap at its center hits;
  *  4. a real Tab moves focus to a control in the dialog that shows the
- *     game's focus ring and is not under the pinned title.
+ *     game's focus ring and is not under the pinned title or footer.
  *
  * One more test on the same page, at the upright shape: a SIDEWAYS swipe on
  * a paged grid (Kecleon's mega counter, which always has a second page)
@@ -66,8 +68,8 @@ import { IPHONE_13_PRO_INSETS, setSafeAreaInsets, type SafeAreaInsets } from '..
 
 test.describe.configure({ mode: 'serial' });
 
-/** The audited dialogs `openHubStation` opens (the owner's two first). */
-const STATIONS = ['wareshop', 'shop', 'storage', 'bank', 'post', 'log', 'team', 'board', 'party'] as const;
+/** The audited dialogs `openHubStation` opens (the owner's two first; the last two are short, with a footer). */
+const STATIONS = ['wareshop', 'shop', 'storage', 'bank', 'post', 'log', 'team', 'board', 'party', 'rps', 'casino'] as const;
 
 /**
  * The audited dialogs no station opens, put up by `openAuditDialog`
@@ -132,6 +134,25 @@ const FRAME_FAULTS = ({ insets, where, filled }: { insets: SafeAreaInsets; where
         const t = el.getBoundingClientRect();
         if (t.width < 1 || t.height < 1 || !inside(t)) faults.push(`${where}: ${name} at ${box(t)} is not on screen in the safe area`);
     }
+    if (title) {
+        const t = title.getBoundingClientRect();
+        if (Math.abs(t.left - r.left) > SLACK || Math.abs(t.right - r.right) > SLACK) {
+            faults.push(`${where}: the title at ${box(t)} is not the full width of ${box(r)}`);
+        }
+    }
+    const foot = frame.querySelector<HTMLElement>(':scope > .frame-column-shell > .frame-column > .frame-foot');
+    const f = foot?.getBoundingClientRect();
+    if (f && f.height > 1) {
+        if (Math.abs(f.left - r.left) > SLACK || Math.abs(f.right - r.right) > SLACK) {
+            faults.push(`${where}: the footer at ${box(f)} is not the full width of ${box(r)}`);
+        }
+        const pinned = frame.classList.contains('pin-foot');
+        if (!pinned && innerHeight > innerWidth) faults.push(`${where}: the footer is not fixed on an upright screen`);
+        // Short content or pinned, it ends at the foot; only a scrolled one is further down.
+        if (pinned ? Math.abs(f.bottom - r.bottom) > SLACK : f.bottom < r.bottom - SLACK) {
+            faults.push(`${where}: the footer at ${box(f)} is not at the foot of ${box(r)}`);
+        }
+    }
     if (close) {
         const c = close.getBoundingClientRect();
         const hit = document.elementFromPoint((c.left + c.right) / 2, (c.top + c.bottom) / 2);
@@ -175,8 +196,8 @@ const MARK_LAST = (): string | null => {
 
 /**
  * Where the marked control is against what the player can see: 'in view'
- * (wholly on screen, below the pinned title, and what a tap at its center
- * hits), or how far the column has to move it (CSS px, positive: down).
+ * (wholly on screen, between the pinned title and the pinned footer or in
+ * that footer, and what a tap at its center hits), or how far the column has to move it (CSS px, positive: down).
  */
 const LAST_PLACE = (): { inView: boolean; move: number; column: { x: number; y: number; h: number } | null } => {
     const el = document.querySelector<HTMLElement>('[data-fill-last]');
@@ -188,7 +209,9 @@ const LAST_PLACE = (): { inView: boolean; move: number; column: { x: number; y: 
         node => getComputedStyle(node).position === 'sticky',
     );
     const top = Math.max(c.top, title?.getBoundingClientRect().bottom ?? c.top, 0);
-    const bottom = Math.min(c.bottom, innerHeight);
+    const foot = frame!.querySelector<HTMLElement>(':scope.pin-foot > .frame-column-shell > .frame-column > .frame-foot');
+    const covered = foot && !foot.contains(el) && foot.offsetHeight > 0 ? foot.getBoundingClientRect().top : Infinity;
+    const bottom = Math.min(c.bottom, innerHeight, covered);
     const r = el.getBoundingClientRect();
     const where = { x: (c.left + c.right) / 2, y: (top + bottom) / 2, h: bottom - top };
     if (r.top < top - 1) return { inView: false, move: r.top - top, column: where };
@@ -494,7 +517,7 @@ const SHELF_PAGE = (): { counter: string; first: string } => {
     };
 };
 
-/** After a real Tab: focus is in the dialog, ringed, and not under the pinned title. */
+/** After a real Tab: focus is in the dialog, ringed, and not under the pinned title or footer. */
 const FOCUS_FAULT = (where: string): string | null => {
     const pane = [...document.querySelectorAll<HTMLElement>('.cdk-overlay-pane:has(> cdk-dialog-container)')].pop();
     const el = document.activeElement as HTMLElement | null;
