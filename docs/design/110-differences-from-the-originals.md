@@ -201,6 +201,19 @@ The Pit of 104 Trials has rules of its own (docs 97, 103, 104 and 106): level-5
 copies, 500 turns a floor (`BALANCE.pitFloorTurnLimit`), its own experience
 (`BALANCE.pitExp.scale`), rest floors, a restock and only shiny recruits.
 
+## The wiki page
+
+What a player reads, on a computer, a phone, in Spanish and in Japanese. The
+headings and links are English, as on every wiki page.
+
+![The page on a computer](110-differences-from-the-originals/1-computer.png)
+
+![Fighting, on a phone](110-differences-from-the-originals/2-phone.png)
+
+![In Spanish](110-differences-from-the-originals/3-spanish.png)
+
+![In Japanese](110-differences-from-the-originals/4-japanese.png)
+
 ## Not compared yet
 
 The code has these rules, and nobody has read the original's. None is on the
