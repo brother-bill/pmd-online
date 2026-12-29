@@ -1689,6 +1689,16 @@ export interface FloorEvent {
     body: FloorEventBody;
 }
 
+/**
+ * Beside an intent, a floor event and a snapshot since 2026-12-29: the part
+ * of the floor number it was sent from (0 the floor, else a detour room,
+ * `PartyExit.from`'s numbers). Absent from an older build, which also
+ * ignores it.
+ */
+export interface FloorPlaceField {
+    place?: number;
+}
+
 /** Targeted history request; requestId survives floor changes on the requester. */
 export interface FloorHistoryRequest {
     floor: number;

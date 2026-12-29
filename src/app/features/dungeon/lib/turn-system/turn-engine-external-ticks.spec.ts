@@ -128,6 +128,67 @@ describe('completed multiplayer rounds', () => {
         expect(engine.getPacingReport().stalls).toBe(0);
     });
 
+    it.each([
+        ['the leader steps onto', false],
+        ['the leader is thrown onto', true],
+    ])('keeps playing the party\'s rounds after a Pitfall %s opens the stairs vote', async (_, thrown) => {
+        const { engine, store, release } = fixture(2, {
+            type: 'move', direction: 'right', targetPosition: { x: 2, y: 1 },
+        });
+        release();
+        // A step's trap springs in our own turn; a throw's at the next round's
+        // trap drain, so that round has to be under way for it to spring,
+        // on the floor host, whose engine runs the board.
+        engine.puppetEnemyPhase = () => !thrown;
+        const stepped = deferred<void>();
+        const fell = deferred<void>();
+        let waiting = false;
+        engine.mpFloorDone = () => waiting;
+        const internals = engine as unknown as {
+            tileHandler: { checkTile(): { type: string; trapType?: string } };
+            trapHandler: { applyTrapEffect(): unknown };
+            playerAdapter: unknown;
+            pendingTrapSteps: { entity: unknown; pos: { x: number; y: number }; trapType?: string }[];
+            applyPitfall(): boolean;
+        };
+        vi.spyOn(internals.tileHandler, 'checkTile').mockImplementation(() => {
+            stepped.resolve();
+            if (!thrown) return { type: 'trap', trapType: 'pitfall' };
+            internals.pendingTrapSteps.push({ entity: internals.playerAdapter, pos: { x: 2, y: 1 }, trapType: 'pitfall' });
+            return { type: 'none' };
+        });
+        vi.spyOn(internals.trapHandler, 'applyTrapEffect').mockReturnValue({ pitfall: true });
+        // The scene's synchronous FLOOR_ADVANCED listener: a teammate is on
+        // the floor, so the vote opens and we wait (`enterStairsWait`).
+        vi.spyOn(internals, 'applyPitfall').mockImplementation(() => {
+            waiting = true;
+            fell.resolve();
+            return true;
+        });
+        const run = engine.run();
+        await (thrown ? stepped : fell).promise;
+        // Before 2026-12-29 the engine had halted: each round was refused,
+        // and each refusal desynced the floor.
+        await Promise.all([engine.requestExternalTick(1, false), engine.requestExternalTick(2, false)]);
+        await run;
+        expect(waiting).toBe(true);
+        expect(store.turnNumber()).toBe(2);
+    });
+
+    it('a Pitfall with nobody else on the floor still ends its turn loop', async () => {
+        const { engine, release } = fixture(2, { type: 'move', direction: 'right', targetPosition: { x: 2, y: 1 } });
+        release();
+        engine.mpFloorDone = () => false;
+        const internals = engine as unknown as {
+            tileHandler: { checkTile(): unknown }; trapHandler: { applyTrapEffect(): unknown }; applyPitfall(): boolean;
+        };
+        vi.spyOn(internals.tileHandler, 'checkTile').mockReturnValue({ type: 'trap', trapType: 'pitfall' });
+        vi.spyOn(internals.trapHandler, 'applyTrapEffect').mockReturnValue({ pitfall: true });
+        vi.spyOn(internals, 'applyPitfall').mockReturnValue(true);
+        await engine.run();
+        expect(engine.isHalted()).toBe(true);
+    });
+
     it('processes all five notifications received while an action animation is busy', async () => {
         const { engine, store, personalUpkeep, busy, release } = fixture(5);
         const run = engine.run();
