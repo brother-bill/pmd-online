@@ -91,6 +91,7 @@ function setup() {
     vi.spyOn(homeRenderer, 'setRenderer');
     const campRenderer = new CampRendererPreferenceService();
     vi.spyOn(campRenderer, 'setRenderer');
+    const view2d = { choose: vi.fn() };
     const camp3dWalk = { close: vi.fn(async () => { order.push('camp 3d closed'); }), dismissInterruption: vi.fn() };
     const colosseumSpeedChoice = { clearChoice: vi.fn() };
     const service = Object.create(TestApiService.prototype) as TestApiService;
@@ -101,6 +102,7 @@ function setup() {
         run: { clearLastRunLog: vi.fn(), endRun: vi.fn() },
         homeRenderer,
         campRenderer,
+        view2d,
         camp3dWalk,
         colosseumGate: { useTestGate: vi.fn() },
         colosseumView: { setChoice: vi.fn(), close: vi.fn(async () => {}) },
@@ -137,7 +139,7 @@ function setup() {
             runStoryScene(this: HubWorldScene, script: StoryScript, portraits: number[], body: () => Promise<void>): Promise<void>;
         }).runStoryScene.call(hub, {} as StoryScript, [], script);
     const reads = (service as unknown as { reads: { invalidate: ReturnType<typeof vi.fn> } }).reads;
-    return { api, reset, hub, scene, loop, render, order, save, story, batch, afterOpened, homeRenderer, campRenderer, camp3dWalk, colosseumSpeedChoice, service, reads, setCurrent: (value: unknown) => { current = value; } };
+    return { api, reset, hub, scene, loop, render, order, save, story, batch, afterOpened, homeRenderer, campRenderer, view2d, camp3dWalk, colosseumSpeedChoice, service, reads, setCurrent: (value: unknown) => { current = value; } };
 }
 
 async function drain() { await vi.runAllTimersAsync(); }
@@ -183,6 +185,7 @@ describe('installed resetGame lifecycle', () => {
         const h = setup();
         await h.reset();
         expect(h.campRenderer.setRenderer).toHaveBeenCalledExactlyOnceWith('2d');
+        expect(h.view2d.choose, 'nor is the simple camp the next test\'s').toHaveBeenCalledExactlyOnceWith(false);
         expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBeNull();
         expect(h.camp3dWalk.close).toHaveBeenCalledOnce();
         expect(h.camp3dWalk.dismissInterruption).toHaveBeenCalledOnce();

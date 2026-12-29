@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { sunThrough } from './pack-room-light';
 import { sunAt } from './pack-room-sun';
@@ -42,6 +42,17 @@ describe('the room as the sun sees it', () => {
         expect(moved.distanceTo(at)).toBeLessThan(1e-6);
         expect(map.uniforms.uSunCount.value).toBe(0);
         expect(map.uniforms.uSunTo.value).toHaveLength(MOST_SUNS);
+        map.dispose();
+    });
+
+    it('is counted and never drawn where no surface asks it (`plainLight`)', () => {
+        const map = new SunMap(ROOM);
+        map.aim([pane('x', 0)]);
+        const things = vi.fn(() => []);
+        // The renderer is not touched: there is none here to touch.
+        map.step({} as THREE.WebGLRenderer, things, new THREE.Group(), true, true);
+        expect(things).not.toHaveBeenCalled();
+        expect(map.uniforms.uSunCount.value).toBe(1);
         map.dispose();
     });
 

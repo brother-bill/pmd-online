@@ -873,12 +873,12 @@ export class Camp3dScene {
     /** `width`/`height` in device pixels; the pixel ratio is the setting's (`graphicsPixelRatio`). */
     resize(width: number, height: number, dpr: number): void {
         if (this.disposed || width <= 0 || height <= 0) return;
-        const devicePixelRatio = Number.isFinite(dpr) ? Math.max(1, dpr) : 1;
+        const devicePixelRatio = Math.max(1, dpr || 1);
         this.lastSize = [width, height, devicePixelRatio];
         if (this.resting) return;
-        const pixelRatio = graphicsPixelRatio(this.graphics, devicePixelRatio, this.limits.devicePixelRatioCap);
         const cssWidth = Math.max(1, width / devicePixelRatio);
         const cssHeight = Math.max(1, height / devicePixelRatio);
+        const pixelRatio = graphicsPixelRatio(this.graphics, devicePixelRatio, this.limits.devicePixelRatioCap, cssWidth * cssHeight);
         this.renderer.setPixelRatio(pixelRatio);
         this.renderer.setSize(cssWidth, cssHeight, false);
         this.post?.setSize(cssWidth, cssHeight, pixelRatio);

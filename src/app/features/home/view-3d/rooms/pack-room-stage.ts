@@ -77,7 +77,11 @@ export interface PackRoomStageDeps {
     readonly resolveUrl: (relative: string) => string;
     readonly graphics: (gpu: string) => GraphicsSettings;
     readonly limits: GraphicsLimits;
+    /** Whether the preset lights plainly (`GraphicsSettings.plainLight`): asked before there is a context to tell the GPU. */
+    readonly plainLight?: boolean;
     readonly reducedMotion: boolean;
+    /** A frame is drawn. */
+    readonly onFrame?: () => void;
     readonly onFrameError: (error: unknown) => void;
     readonly onContextLost: () => void;
     /** What a press would do now, on what the pointer or the Pokémon is at; null with nothing there. */
@@ -508,7 +512,7 @@ class LivePackRoomStage implements PackRoomStage {
         const here = bare ? [] : wanted?.filter(({ file, name }) => pack.has(file, name)) ?? pack.first;
         // As its own rooms have the furniture, half the shop's doorways had something before them.
         const pieces = home && stock ? clearedShop(pack, home, stock, here) : here;
-        const next = new PackSet(pack.build(pieces));
+        const next = new PackSet(pack.build(pieces), null, this.deps.plainLight);
         const around = yard?.around?.() ?? null;
         next.surround(around);
         this.settle(next, set.id, set.parts[0].home ?? null);
@@ -716,6 +720,10 @@ class LivePackRoomStage implements PackRoomStage {
             const use = bound && (this.set.seatOf(bound) ?? this.set.useOf(bound));
             this.errand = use ? { use, at: errand!.at } : null;
         }
+    }
+
+    setGraphics(settings: GraphicsSettings): void {
+        this.scene?.setGraphics(settings);
     }
 
     setTime(time: StageTime): void {
@@ -989,7 +997,7 @@ class LivePackRoomStage implements PackRoomStage {
         const [part] = set.parts;
         const spent = pack.reshape({ part, root: kit.build(plan) });
         const same = before.width === part.size![0] && before.depth === part.size![1];
-        const next = new PackSet(pack.build(pieces), same ? before : null);
+        const next = new PackSet(pack.build(pieces), same ? before : null, this.deps.plainLight);
         next.keep(before);
         const [was, now] = [boundsOf(before.home), boundsOf(plan)];
         // The set's middle has moved: everyone and the view stay where they are in the home.
@@ -1390,7 +1398,7 @@ class LivePackRoomStage implements PackRoomStage {
         if (!pack || !set) return;
         if (this.browsing && !this.taking && this.sharing) this.tellTurned(pieces);
         this.built = pieces;
-        const next = new PackSet(pack.build(pieces), set);
+        const next = new PackSet(pack.build(pieces), set, this.deps.plainLight);
         next.keep(set);
         next.surround(this.around);
         next.stand(this.origin.x, this.origin.z);
@@ -1438,6 +1446,7 @@ class LivePackRoomStage implements PackRoomStage {
             resolveAssetUrl: deps.resolveUrl,
             camera: {
                 step: dt => {
+                    deps.onFrame?.();
                     this.live(Math.min(dt, 0.1));
                     this.walk(Math.min(dt, 0.1));
                     this.set?.step(dt, this.deps.reducedMotion);
@@ -1463,7 +1472,8 @@ class LivePackRoomStage implements PackRoomStage {
             reducedMotion: deps.reducedMotion,
             onFrameError: deps.onFrameError,
             onContextLost: deps.onContextLost,
-            smoothEdges: true,
+            // Four samples a pixel are half of a software rasteriser's frame.
+            smoothEdges: !deps.plainLight,
             loadOutline: () => import('../../../../shared/lib/three/object-outline-rings'),
             loadPost: () => import('../../../../shared/lib/three/stage-post'),
         });

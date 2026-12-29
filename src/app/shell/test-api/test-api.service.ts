@@ -134,6 +134,7 @@ import { HomeRendererPreferenceService } from '../../features/home/services/home
 import { Camp3dWalkService } from '../../features/home/services/camp-3d-walk.service';
 import { View3dHandoverService } from '../../features/home/services/view-3d-handover.service';
 import { SceneLoadingService } from '../../core/services/scene/scene-loading.service';
+import { View2dOnlyService } from '../../features/home/services/view-2d-only.service';
 import { CampRendererPreferenceService } from '../../features/home/services/camp-renderer-preference.service';
 import { FISHING_JUNK } from '../../shared/config/fishing/fishing.config';
 import { COLOSSEUM_RENDERER_STORAGE_KEY } from '../../features/colosseum/config/colosseum-3d.config';
@@ -436,6 +437,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly view3dHandover = inject(View3dHandoverService);
     private readonly sceneLoading = inject(SceneLoadingService);
     private readonly campRenderer = inject(CampRendererPreferenceService);
+    private readonly view2d = inject(View2dOnlyService);
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly worldMap = inject(WorldMapService);
     private readonly handbook = inject(HANDBOOK);
@@ -2963,6 +2965,8 @@ export class TestApiService implements TestApiHookSink {
                     // walked the Forest in 3D does not hand the next one a
                     // camp in 3D.
                     this.campRenderer.setRenderer('2d');
+                    // A player's choice of the simple camp is that test's too.
+                    this.view2d.choose(false);
                     // A test that opened the Colosseum's gate does not open it
                     // for the next one.
                     this.colosseumGate.useTestGate(false);

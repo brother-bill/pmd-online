@@ -1,7 +1,8 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
 import { PerformanceOverlayService } from '../../../../../core/services/performance-overlay/performance-overlay.service';
@@ -9,6 +10,7 @@ import { GRAPHICS } from '../../../../../shared/config/graphics.config';
 import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
 import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset } from '../../../../../shared/lib/graphics/graphics-settings';
 import { enTranslation } from '../../../../../../testing/fakes/translation';
+import { HOME_DEVICE_CANNOT_DRAW_3D, View2dOnlyService } from '../../../../home/services/view-2d-only.service';
 import { VideoSettingsSectionComponent } from './video-settings-section.component';
 
 /**
@@ -22,6 +24,7 @@ import { VideoSettingsSectionComponent } from './video-settings-section.componen
 let fixture: ComponentFixture<VideoSettingsSectionComponent>;
 let el: HTMLElement;
 let graphics: GraphicsSettingsService;
+let confirm: ReturnType<typeof vi.fn<DialogService['confirm']>>;
 
 function render(): void {
     fixture.detectChanges();
@@ -39,10 +42,15 @@ function pick(input: HTMLInputElement): void {
     render();
 }
 
-function setUp(): void {
+function setUp(cannotDraw = false): void {
+    confirm = vi.fn<DialogService['confirm']>(async () => true);
     TestBed.configureTestingModule({
         imports: [VideoSettingsSectionComponent],
-        providers: [{ provide: TranslationService, useValue: enTranslation() }],
+        providers: [
+            { provide: TranslationService, useValue: enTranslation() },
+            { provide: DialogService, useValue: { confirm } },
+            { provide: HOME_DEVICE_CANNOT_DRAW_3D, useValue: () => cannotDraw },
+        ],
     });
     graphics = TestBed.inject(GraphicsSettingsService);
     fixture = TestBed.createComponent(VideoSettingsSectionComponent);
@@ -51,11 +59,61 @@ function setUp(): void {
     render();
 }
 
-beforeEach(setUp);
+beforeEach(() => setUp());
 
 afterEach(() => {
     el.remove();
     TestBed.resetTestingModule();
+});
+
+describe('the simple camp (owner 2026-12-29)', () => {
+    const box = () => el.querySelector<HTMLInputElement>('#video-simple-camp');
+    const press = async (): Promise<void> => {
+        box()!.click();
+        await fixture.whenStable();
+        render();
+    };
+
+    it('says what it is before it is touched, and warns before it is on: no decorating, nothing lost, the way back', async () => {
+        const modes = TestBed.inject(View2dOnlyService);
+        expect(labelOf(box()!)).toBe('Simple camp (2D)');
+        expect(el.querySelector(`#${box()!.getAttribute('aria-describedby')}`)!.textContent).toContain("can't decorate");
+        let answer = (_: boolean): void => undefined;
+        confirm.mockImplementation(() => new Promise(done => { answer = done; }));
+        await press();
+        const asked = confirm.mock.lastCall![0];
+        expect(asked.title).toBe('Switch to the simple camp?');
+        for (const word of ["can't decorate", 'Nothing is lost', 'at any time']) expect(asked.body).toContain(word);
+        expect([box()!.checked, modes.simple()], 'not before the answer').toEqual([false, false]);
+        answer(true);
+        await fixture.whenStable();
+        render();
+        expect([box()!.checked, modes.simple()]).toEqual([true, true]);
+        expect(el.textContent).toContain('The simple camp is on.');
+    });
+
+    it('stays in 3D when the player thinks better of it', async () => {
+        confirm.mockResolvedValue(false);
+        await press();
+        expect([box()!.checked, TestBed.inject(View2dOnlyService).simple()]).toEqual([false, false]);
+    });
+
+    it('goes back to 3D at once, with nothing asked', async () => {
+        TestBed.inject(View2dOnlyService).choose(true);
+        render();
+        expect(box()!.checked).toBe(true);
+        await press();
+        expect([box()!.checked, TestBed.inject(View2dOnlyService).simple()]).toEqual([false, false]);
+        expect(confirm).not.toHaveBeenCalled();
+        expect(el.textContent).toContain('Your camp is in 3D again.');
+    });
+
+    it('is no choice on a device that cannot draw 3D', () => {
+        el.remove();
+        TestBed.resetTestingModule();
+        setUp(true);
+        expect(box()).toBeNull();
+    });
 });
 
 describe('VideoSettingsSectionComponent', () => {

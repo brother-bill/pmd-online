@@ -1,6 +1,7 @@
 import { HOME_PLAN_START, homePart, type HomePlan, type HomeSide } from './home-plan';
 import type { DecorPiece } from './pack-room-decor';
 import type { SharedRoomStage } from './pack-room-together';
+import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import type { StageTime } from '../../../../shared/lib/three/stage-time';
 import type { CampMovable } from '../../lib/camp-spots';
 import type { YardPlot } from './pack-yard-plot';
@@ -245,6 +246,8 @@ export type NudgeWay = 'left' | 'right' | 'up' | 'down';
 export interface PackRoomStage extends SharedRoomStage {
     show(set: PackRoomSet): Promise<PackRoomResult>;
     setTime(time: StageTime): void;
+    /** The video settings, changed under an open room. */
+    setGraphics(settings: GraphicsSettings): void;
     setSpecies(species: PackRoomSpecies): void;
     /** Who walks the room, and who else lives in it; `talk` when those can be talked to (`RoomSpot`'s `resident`). */
     setBodies(leader: RoomBody, others: readonly RoomBody[], talk?: boolean): void;

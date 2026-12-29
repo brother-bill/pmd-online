@@ -73,12 +73,12 @@ export class RoomLightGrid {
     readonly min: MeshBox['min'];
     /** Per cell: red, green, blue, unused. */
     readonly light: Float32Array;
-    /** Per cell: which way the light comes from, shorter the more it comes from all round. */
+    /** Per cell: which way the light comes from, shorter the more it comes from all round; the fourth is for whoever draws it. */
     readonly from: Float32Array;
     /** Per cell: how much of what is round it is open, 0 to 1: corners and the floor under a table are not. */
     readonly open: Float32Array;
     /** Per cell: how much of the sun gets there through a window, 0 to 1. */
-    private readonly sunny: Float32Array;
+    readonly sunny: Float32Array;
     private readonly solid: Uint8Array;
     private readonly reaches: Reach[] = [];
     /** The grid this one is a small change of, and the cells that changed. */

@@ -6651,6 +6651,18 @@
                     "qualityAuto": "Calidad: {{preset}} (Automática)",
                     "resolution": "{{width}} × {{height}} px",
                     "no3d": "Aquí no hay vista 3D"
+                },
+                "simpleCamp": {
+                    "label": "Campamento sencillo (2D)",
+                    "hint": "Un campamento y una casa planos en lugar de los de 3D. Va más rápido en un dispositivo lento, pero no puedes decorarlo.",
+                    "confirm": {
+                        "title": "¿Cambiar al campamento sencillo?",
+                        "body": "El campamento sencillo no se puede decorar, y lo que colocaste no se ve en él. No se pierde nada: todo vuelve cuando regreses al 3D. Puedes volver a cambiarlo aquí, en Ajustes → Vídeo, cuando quieras.",
+                        "yes": "Usar el campamento sencillo",
+                        "no": "Seguir en 3D"
+                    },
+                    "on": "El campamento sencillo está activado.",
+                    "off": "Tu campamento vuelve a estar en 3D."
                 }
             },
             "tabs": {

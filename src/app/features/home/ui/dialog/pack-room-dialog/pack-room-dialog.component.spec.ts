@@ -12,7 +12,6 @@ import { AssetService } from '../../../../../core/services/asset.service';
 import { CRAFTING_DIALOG } from '../../../../../core/dialogs/crafting.dialog';
 import { CRAFTING_TABLE_PIECE, CRAFTING_TABLE_WARE } from '../../../../../shared/config/crafting-table-piece';
 import { DialogService, type DialogInputClaim } from '../../../../../core/services/dialog/dialog.service';
-import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
 import { InputDeviceService, type InputDevice } from '../../../../../core/services/input/input-device.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { BIG_HOME, DESIGN_ROOMS, PACK_ROOM_SETS, planOf, type PackRoomResult, type PackRoomSet } from '../../../view-3d/rooms/pack-room';
@@ -99,7 +98,6 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: RoomSyncService, useValue: { attach } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
-            { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn(), cover: () => () => undefined } },
             { provide: UiSettingsService, useValue: { reduceMotion: () => false, touchButtonsHidden: () => false, scale: () => 1 } },
             { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => true, open, openDialog, claimInput, confirm } },
             { provide: DialogRef, useValue: { close } },

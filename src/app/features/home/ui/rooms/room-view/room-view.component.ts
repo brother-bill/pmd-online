@@ -5,16 +5,21 @@ import {
     ElementRef,
     InjectionToken,
     computed,
+    effect,
     inject,
     input,
     output,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibRovingToolbarDirective, LibSpinnerComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { AssetService } from '../../../../../core/services/asset.service';
+import { GraphicsAutoRun } from '../../../../../core/services/graphics/graphics-auto-run';
+import { graphicsStepDownNotice } from '../../../../../core/services/graphics/graphics-step-down-notice';
+import { ScreenNoticeService } from '../../../../../core/services/screen-notice/screen-notice.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { HeldInputService } from '../../../../../core/services/input/held-input.service';
@@ -160,7 +165,8 @@ const PAD_BACK = 1;
         `
             :host { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
             .stage { flex: 1 1 0; position: relative; overflow: hidden; min-width: 0; min-height: 0; background: #0a0c14; }
-            .canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+            /* Smooth where a video setting draws it smaller than it is shown: the frame round it is for pixel art. */
+            .canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: auto; touch-action: none; cursor: grab; }
             .loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: var(--ui-space-3); padding: 6px 12px; border-radius: var(--ui-radius-md); background: var(--pmd-place-panel); font-size: max(var(--ui-text-floor, 0px), calc(13px * var(--ui-font-scale, 1))); line-height: 1.35; pointer-events: none; }
             /* The next room comes up out of the last one, not in one cut. */
             .canvas.fresh { animation: fresh 260ms ease-out; }
@@ -272,6 +278,7 @@ export class RoomViewComponent {
 
     private readonly assets = inject(AssetService);
     private readonly graphics = inject(GraphicsSettingsService);
+    private readonly notices = inject(ScreenNoticeService);
     private readonly holds = inject(HeldInputService);
     private readonly ui = inject(UiSettingsService);
     protected readonly still = this.ui.reduceMotion();
@@ -301,11 +308,32 @@ export class RoomViewComponent {
         }
     }
 
+    /**
+     * Auto's watch, as the camp's (`GraphicsAutoRun`): a furnished room is
+     * more to draw than the camp, so a device the camp runs well on may be
+     * slow here (player report 2026-12-27). Only the watch: the verdict is
+     * made in the camp, whose cap (`campLimits`) is a covered view's while a
+     * room is up.
+     */
+    private readonly watch = new GraphicsAutoRun({
+        mode: this.graphics.mode, campLimits: this.graphics.limits, autoWanted: () => false,
+        device: gpu => this.graphics.device(gpu), noteSoftwareRenderer: device => this.graphics.noteSoftwareRenderer(device),
+        recordAutoGuess: device => this.graphics.recordAutoGuess(device), recordAutoProbe: (fps, device) => this.graphics.recordAutoProbe(fps, device),
+        autoStepDown: () => this.graphics.autoStepDown(),
+    }, ({ preset, tell }) => {
+        if (tell) this.notices.show(graphicsStepDownNotice((key, params) => this.t(key, params), preset));
+    });
+
     constructor() {
+        effect(() => {
+            const settings = this.graphics.settings();
+            untracked(() => this.stage?.setGraphics(settings));
+        });
         // Whatever 3D the game has behind this rests while it is up.
         const uncover = this.graphics.cover();
         inject(DestroyRef).onDestroy(() => {
             uncover();
+            this.watch.stop();
             this.destroyed = true;
             this.resizes?.disconnect();
             this.stage?.dispose();
@@ -402,11 +430,13 @@ export class RoomViewComponent {
             keys: this.keys().nativeElement,
             resolveUrl: relative => this.assets.getAssetUrl(relative),
             graphics: gpu => {
-                this.graphics.device(gpu);
+                this.watch.begin(gpu);
                 return this.graphics.settings();
             },
             limits: this.graphics.limits(),
+            plainLight: this.graphics.settings().plainLight,
             reducedMotion: this.ui.reduceMotion(),
+            onFrame: () => { if (this.shown()) this.watch.frame(performance.now()); },
             onFrameError: error => this.fail(error),
             onContextLost: () => this.status.set({ kind: 'lost' }),
             onHint: action => this.hint.set(action),
