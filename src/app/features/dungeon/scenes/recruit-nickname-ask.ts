@@ -35,6 +35,8 @@ export async function askRecruitNickname(host: RecruitNicknameHost, id: string):
             body: text(entry.partySlot > 0 ? 'dungeon.log.recruit.joined' : 'dungeon.log.recruit.stored'),
             confirmLabel: text('story.dungeon.recruit.nickname.yes'),
             cancelLabel: text('story.dungeon.recruit.nickname.no'),
+            // Several recruits in a row go by with one press each (owner, 2026-12-29)
+            defaultTo: 'cancel',
         },
         STORY_DIALOG_BACKDROP,
     );

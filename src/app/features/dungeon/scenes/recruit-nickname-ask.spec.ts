@@ -159,6 +159,7 @@ describe.each([
         const { name, asked, done, bodies } = await joined();
         expect(name.data.title).toBe(enInstant('story.dungeon.recruit.nickname.title'));
         expect(buttons(name)).toEqual(NAME);
+        expect(name.data.defaultTo).toBe('cancel');
         expect(name.data.body).toContain('joined the party');
         expect(name.data.body).toContain((await recruits())[0].species);
         expect(name.slots).toEqual([2]);

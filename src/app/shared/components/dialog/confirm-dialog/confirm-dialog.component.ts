@@ -41,14 +41,19 @@ export interface ConfirmData {
     notice?: boolean;
 }
 
-/** Small PMD-styled yes/no dialog; closes with true/false. */
+/**
+ * Small PMD-styled yes/no dialog; closes with true/false. A small window on
+ * a phone too (`phoneLayout="keep"`), where other dialogs fill the screen:
+ * a line and two buttons left it empty, over a dungeon the player still
+ * wants to see (owner, 2026-12-29).
+ */
 @Component({
     selector: 'app-confirm-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [HudIconComponent, LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame [label]="data.title">
+        <app-pmd-dialog-frame [label]="data.title" phoneLayout="keep">
             <h2 class="title" pmdDialogHeader>@if (data.icon; as icon) {<app-hud-icon class="title-icon" [name]="icon" />}{{ data.title }}</h2>
             <p class="body">{{ data.body }}</p>
             @if (data.note) {
