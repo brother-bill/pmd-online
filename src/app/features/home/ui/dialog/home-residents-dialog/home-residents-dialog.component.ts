@@ -824,6 +824,8 @@ export class HomeResidentsDialogComponent {
     }
 
     protected async moveIn(entry: PmdRosterEntry): Promise<void> {
+        // A repeat while the save is written would ask for the same move again.
+        this.dialog.ignoreHeldConfirm();
         const result = await this.service.assign(entry.id);
         this.notice.set(
             result.ok
@@ -838,6 +840,7 @@ export class HomeResidentsDialogComponent {
     }
 
     protected async moveOut(entry: PmdRosterEntry): Promise<void> {
+        this.dialog.ignoreHeldConfirm();
         await this.service.remove(entry.id);
         this.notice.set(this.t('story.home.residents.moved-out', { item: pokemonName(entry) }));
         if (this.panelEntry()) this.closePanel();

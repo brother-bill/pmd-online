@@ -112,15 +112,19 @@ describe('HomeResidentsDialogComponent — a held press', () => {
         here = side === 'in' ? [...here, moved] : here.filter(e => e.id !== id);
         waiting = side === 'in' ? waiting.filter(e => e.id !== id) : [...waiting, moved];
     };
+    /** Longer than a held key's repeat, as a real write can be. */
+    const written = () => new Promise(resolve => setTimeout(resolve, 300));
     const service = {
         residents: async () => here,
         candidates: async () => waiting,
         capacity: async () => 8,
         assign: vi.fn(async (id: string) => {
+            await written();
             move(id, 'in');
             return { ok: true as const };
         }),
         remove: vi.fn(async (id: string) => {
+            await written();
             move(id, 'out');
             return true;
         }),
