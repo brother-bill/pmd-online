@@ -289,8 +289,8 @@ not in them. Read the rows against each other, not as a promised clear rate.
 ## Open items
 
 - none (measured on 2026-12-29, under "Wild Pokémon damage, measured again";
-  waits for the owner's decision): raise `enemyDamageScalarByLevel` to ×1.4,
-  ×1.8 and ×1.8. No value has changed.
+  the owner decides first, then the change is filed): raise
+  `enemyDamageScalarByLevel` to ×1.4, ×1.8 and ×1.8. No value has changed.
 - none (proposed in the final message): an upper stop on stacked boosts. Ice
   Body wins back half its HP in one hailstorm at level 100. Explorers of Sky
   stops at max HP / 30 a turn.
