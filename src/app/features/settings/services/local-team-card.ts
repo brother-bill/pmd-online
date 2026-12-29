@@ -2,7 +2,7 @@ import { InjectionToken, inject } from '@angular/core';
 import type { Provider } from '@angular/core';
 
 import { SaveService } from '../../../core/services/save/save.service';
-import type { SpeciesPortraitOptions } from '../../../shared/lib/portraits/species-portrait';
+import type { PortraitPokemon } from '../../../shared/lib/portraits/species-portrait';
 
 /**
  * Who this device's save says the team is, for Settings → Account's player
@@ -18,8 +18,8 @@ export interface LocalTeamCard {
     teamName: string;
     /** The party leader's species, or null with no leader yet. */
     leaderSpecies: string | null;
-    /** The leader's coat and arrival form, for its portrait. */
-    leaderLook: Pick<SpeciesPortraitOptions, 'shiny' | 'arrivedAs'>;
+    /** The leader's coat, arrival form and gender, for its portrait. */
+    leaderLook: Pick<PortraitPokemon, 'shiny' | 'arrivedAs' | 'gender'>;
 }
 
 export interface LocalTeamCardSource {
@@ -56,7 +56,7 @@ export function provideLocalTeamCard(): Provider {
                     return {
                         teamName: profile.teamName,
                         leaderSpecies: leader?.species ?? null,
-                        leaderLook: { shiny: leader?.shiny === true, arrivedAs: leader?.arrivedAs ?? null },
+                        leaderLook: { shiny: leader?.shiny === true, arrivedAs: leader?.arrivedAs ?? null, gender: leader?.gender ?? null },
                     };
                 },
             };

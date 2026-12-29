@@ -119,6 +119,8 @@ import {
     spawnArtDeadline,
     spawnMovesetFor,
     wildSpotSeed,
+    wildFemale,
+    genderOf,
     DungeonTurnStore,
     EnemyEntity,
     RemotePeerEntity,
@@ -407,6 +409,7 @@ import { StoryScript } from '../../story/lib/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../story/services/progression.service';
+import { ACCOUNT_RESTRICTION } from '../../../core/services/online/account-restriction';
 import { PartyGoodsService } from '../../../core/services/party-goods/party-goods.service';
 import { runLootKey } from '../../../core/services/save/run-loot-round';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -438,6 +441,8 @@ import {
     teammateStillStanding,
 } from '../lib/coop-downed-exit';
 import { RequestLeaveOffer, type RequestLeaveKind } from '../lib/request-leave-offer';
+import { averageLevel, playRunOf } from '../lib/play-run';
+import { RUN_NOTES } from '../../../core/services/play-numbers/run-notes';
 import { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
 import type { FloorAdoption, ReplicatedTrap } from '../../multiplayer/services/floor-sync.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -595,7 +600,7 @@ import {
     spriteVariantFor,
     spriteVariantKey,
 } from '../../../shared/lib/sprites/sprite-variant';
-import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
+import type { SpriteVariant, SpriteVariantSource } from '../../../shared/lib/sprites/sprite-variant';
 import { portraitLooksOf } from '../../../shared/lib/portraits/species-portrait';
 import { leaderSpeciesName } from '../lib/dungeon-player/leader-species-name';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
@@ -890,6 +895,7 @@ export class DungeonScene extends BaseScene {
     private readonly dungeonFishing = inject(DUNGEON_FISHING);
     private readonly fishingSpot = inject(DungeonFishingSpotService);
     private readonly run = inject(DungeonRunService);
+    private readonly runNotes = inject(RUN_NOTES);
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
     private readonly saveService = inject(SaveService);
@@ -897,6 +903,7 @@ export class DungeonScene extends BaseScene {
     /** Stops hearing the register's new ids (`followRosterIds`). */
     private rosterIds?: Subscription;
     private readonly partyGoods = inject(PartyGoodsService);
+    private readonly restriction = inject(ACCOUNT_RESTRICTION);
     private readonly appearance = inject(AppearanceService);
     private releaseAppearance?: () => void;
     private readonly grants = inject(ItemGrantService);
@@ -1038,7 +1045,7 @@ export class DungeonScene extends BaseScene {
      */
     private requestLeaveOffer?: RequestLeaveOffer;
     private get requestLeave(): RequestLeaveOffer {
-        return (this.requestLeaveOffer ??= new RequestLeaveOffer());
+        return (this.requestLeaveOffer ??= new RequestLeaveOffer(() => this.runNotes?.requestFinished()));
     }
     /** The open question's own close, to take it away when the run ends under it. */
     private requestLeaveClose?: () => void;
@@ -3671,11 +3678,13 @@ export class DungeonScene extends BaseScene {
         if (data.fromBag) this.dungeonState.markPutDown(data.x, data.y);
         if (!this.session.isActive() || data.replicated || data.shopReturn) return;
         // What a trade refuses cannot change hands on the floor either (doc
-        // 100 §4.8): it stays on ours, and no other game hears of it.
-        if (!data.spawned && !isTradeable(data.itemKey)) {
+        // 100 §4.8): it stays on ours, and no other game hears of it. Nor
+        // does anything we put down while our account is restricted (§4.4).
+        const restricted = this.restriction?.restricted() === true;
+        if (!data.spawned && (restricted || !isTradeable(data.itemKey))) {
             this.dungeonState.markOwnItem(data.x, data.y);
             if (this.session.peersOnFloor(this.dungeonTurnStore.floorNumber()).length > 0) {
-                this.dungeonTurnStore.addMessage('dungeon.log.mp.own-floor', {
+                this.dungeonTurnStore.addMessage(restricted ? 'dungeon.log.mp.restricted-floor' : 'dungeon.log.mp.own-floor', {
                     item: getItemDef(data.itemKey)?.name ?? data.itemKey,
                 });
             }
@@ -4674,6 +4683,8 @@ export class DungeonScene extends BaseScene {
                 this.sayPitRegisters();
             }
         }
+        // A rebuild on the same floor is no arrival, and a run's first floor is noted once it stands.
+        if (!freshEntry && !sameFloor) this.runNotes?.floorReached(this.dungeonTurnStore.floorNumber(), this.run.onBossFloor(), this.playersInRun());
         // Each new floor sends the receipts that still wait (doc 28 §3.1.16).
         if (BALANCE.recruitReceipts) this.recruitReceipts.nudge();
 
@@ -4984,6 +4995,7 @@ export class DungeonScene extends BaseScene {
         // In-battle mega evolution (2026-07-16): the "Mega Evolve" ground-menu
         // action routes here; the transform costs the turn (engine handles it)
         this.turnEngine.onMegaEvolve = () => this.megaEvolveLeader();
+        this.turnEngine.goodsClosed = () => this.session.isActive() && this.restriction.restricted();
         // Absolute Mover (`breaksWalls`): the leader's step onto a breakable
         // wall. The engine has spent the belly and dug any buried item out
         // onto the tile; the wall becomes ground everywhere it lives, and the
@@ -6139,6 +6151,14 @@ export class DungeonScene extends BaseScene {
         // What a floor does as it begins (Pickup, Honey Gather) runs inside
         // this call, before it returns: its events need their listeners now.
         this.wireEventHandlers();
+        if (freshEntry) {
+            // A number is never worth the floor
+            try {
+                this.noteRunBegins(adapter);
+            } catch (error) {
+                this.crashReports.reportRejection('dungeon/run-note')(error);
+            }
+        }
         engine.run().catch(error => {
             this.crashReports.reportRejection('dungeon/turn-loop')(error);
             if (this.turnEngine === engine && this.session.isActive()) {
@@ -7987,6 +8007,7 @@ export class DungeonScene extends BaseScene {
         this.onBus(AppEvents.SUSPEND_RUN, async () => {
             if (!this.run.isActive()) return;
             if (this.run.isTutorial?.()) {
+                this.runNotes?.walkedOut();
                 this.leaveDebugRun();
                 return;
             }
@@ -8008,6 +8029,7 @@ export class DungeonScene extends BaseScene {
             }
             if (this.run.isDojo()) {
                 this.dojoWalkedOut = true;
+                this.runNotes?.walkedOut();
                 // Same order the engine's own defeat uses: set the reason,
                 // THEN stop — stopping first would leave the fight running
                 // under the defeat screen, so a forfeit could be un-forfeited
@@ -9605,6 +9627,7 @@ export class DungeonScene extends BaseScene {
                 // The captured engine and run cannot keep earning a second haul.
                 this.cleanupTurnSystem();
                 if (this.run.runInstanceId() === runId && this.run.isTutorial()) this.run.endRun();
+                this.runNotes?.walkedOut();
                 this.dungeonTurnStore.endDungeon();
             },
             routeHome: async () => {
@@ -11845,6 +11868,8 @@ export class DungeonScene extends BaseScene {
         shiny?: boolean;
         /** A wild Spinda's spot seed (`DungeonEntity.spotSeed`): the recruit keeps its spots. */
         spotSeed?: number;
+        /** The gender it was met in (`genderOf`), which the recruit keeps: null for no gender, absent = rolled as it joins. */
+        gender?: 'M' | 'F' | null;
         /** Which shiny of the run it is; absent for a plain wild, or a shiny no coat draw names. */
         coat?: ShinyCoat;
     }): Promise<'party' | 'storage' | null> {
@@ -11900,6 +11925,7 @@ export class DungeonScene extends BaseScene {
                   shiny: recruit.shiny === true,
                   ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
                   ...(inPit ? { toStorage: true } : {}),
+                  ...(recruit.gender !== undefined ? { gender: recruit.gender } : {}),
                   origin: 'wild',
               });
         if (!joined) return null;
@@ -11970,7 +11996,7 @@ export class DungeonScene extends BaseScene {
      */
     private async joinShiny(
         met: ShinyMet,
-        recruit: { species: string; level: number; moves: string[]; spotSeed?: number },
+        recruit: { species: string; level: number; moves: string[]; spotSeed?: number; gender?: 'M' | 'F' | null },
         toStorage: boolean,
     ): Promise<PmdRosterEntry | null> {
         const entry = await this.saveService.joinShiny(met, recruit, toStorage);
@@ -11985,10 +12011,10 @@ export class DungeonScene extends BaseScene {
      */
     private async joinKept(
         met: ShinyMet | null,
-        recruit: { species: string; level: number; moves: string[]; shiny?: boolean; spotSeed?: number; coat?: ShinyCoat },
+        recruit: { species: string; level: number; moves: string[]; shiny?: boolean; spotSeed?: number; gender?: 'M' | 'F' | null; coat?: ShinyCoat },
         toStorage: boolean,
     ): Promise<PmdRosterEntry | null> {
-        const { species, level, moves, spotSeed } = recruit;
+        const { species, level, moves, spotSeed, gender } = recruit;
         const joined = await this.recruitReceipts.join({
             id: met ? shinyRosterId(met, species) : newRecruitId(species),
             join: {
@@ -11997,6 +12023,7 @@ export class DungeonScene extends BaseScene {
                 moves,
                 ...(recruit.shiny === true ? { shiny: true } : {}),
                 ...(spotSeed !== undefined ? { spotSeed } : {}),
+                ...(gender !== undefined ? { gender } : {}),
                 ...(toStorage ? { toStorage } : {}),
                 origin: 'wild',
             },
@@ -12337,6 +12364,32 @@ export class DungeonScene extends BaseScene {
                 } else open.missed = answer;
             })
             .catch(this.crashReports.reportRejection('dungeon/acquisition-run'));
+    }
+
+    /** Everybody in the party this run is played in, this player included. */
+    private playersInRun(): number {
+        return this.run.partyRun() ? this.session.peers().length + 1 : 1;
+    }
+
+    /** The run's first floor here stands: the player numbers note it (`RunNotes.begin`), once the team is on it. */
+    private noteRunBegins(leader: PlayerEntityAdapter): void {
+        const rescuing = this.activeMissions.some(({ mission }) => rescueJobIdFrom(mission.id) !== null || rescueCodeFrom(mission.id) !== null);
+        const played = playRunOf(this.run, rescuing);
+        if (!played) return;
+        const team = [leader, ...(this.entityGrid?.getAllAllies() ?? []).filter(ally => this.allyRoster.has(ally.id))];
+        const def = this.run.dungeon();
+        this.runNotes?.begin({
+            ...played,
+            runId: this.run.runInstanceId(),
+            seed: this.run.runSeed(),
+            floor: this.dungeonTurnStore.floorNumber(),
+            boss: this.run.onBossFloor(),
+            players: this.playersInRun(),
+            team: team.length,
+            level: averageLevel(team.map(member => member.stats.level)),
+            first: this.run.capRunKind() === 'expedition' && !!def && !this.progress.isCleared(def.id),
+            resumed: this.runResumed,
+        });
     }
 
     /**
@@ -14225,6 +14278,7 @@ export class DungeonScene extends BaseScene {
             isBoss: !!enemy.isBoss,
             shiny: enemy.isShiny === true,
             ...(enemy.spotSeed !== undefined ? { spotSeed: enemy.spotSeed } : {}),
+            gender: genderOf(enemy),
             ...(enemy.isShiny && enemy.coatDraw !== undefined
                 ? { coat: { floor: this.dungeonTurnStore.floorNumber(), draw: enemy.coatDraw } }
                 : {}),
@@ -15227,7 +15281,13 @@ export class DungeonScene extends BaseScene {
                 this,
                 guise ? getPMDSpriteInfo(guise.species).spriteId : sprite.spriteId,
                 guise ? guise.species : spawn.species,
-                { shiny: spawn.shiny, spots: drawnSpotSeed(guise?.species ?? spawn.species, spotSeed), animations: animationsForMoves(moves) },
+                {
+                    shiny: spawn.shiny,
+                    // By its id too, as the host drew it (`wildFemale`)
+                    female: wildFemale(guise?.species ?? spawn.species, spawn.enemyId),
+                    spots: drawnSpotSeed(guise?.species ?? spawn.species, spotSeed),
+                    animations: animationsForMoves(moves),
+                },
             );
             if (!manager) {
                 this.enemyBodyRetryAt.set(spawn.enemyId, Date.now() + BALANCE.enemyBodyRetryMs);
@@ -16022,7 +16082,8 @@ export class DungeonScene extends BaseScene {
     /**
      * "Offer a thank-you?" before a board SOS goes up: one item from the
      * carried bag or from storage, or none. Skipped when there is nothing a
-     * rescue can carry.
+     * rescue can carry. A restricted account may post its SOS and offer
+     * nothing (the server refuses the whole post otherwise): the prompt says so.
      */
     private async pickRescueOffer(): Promise<RescueOfferResult> {
         // A client's box is not the player's to give away.
@@ -16032,7 +16093,7 @@ export class DungeonScene extends BaseScene {
         if (options.length === 0) return null;
         const ref = this.dialogService.open<RescueOfferDialogComponent, RescueOfferData, RescueOfferResult>(
             RescueOfferDialogComponent,
-            { data: { options }, disableClose: true },
+            { data: this.restriction?.restricted() ? { options: [], restricted: true } : { options }, disableClose: true },
         );
         return (await firstValueFrom(ref.closed)) ?? null;
     }
@@ -16260,6 +16321,7 @@ export class DungeonScene extends BaseScene {
         this.pokemonLoader
             .loadPokemon(this, enemy.pokemonId, enemy.speciesName, {
                 shiny: enemy.isShiny === true,
+                female: wildFemale(enemy.speciesName, enemy.id),
                 // A Spinda the Hallucination omen disguised shows its own spots.
                 spots: enemy.spotSeed,
                 animations: animationsForMoves(enemy.moves),
@@ -16288,7 +16350,7 @@ export class DungeonScene extends BaseScene {
         const forme = ally.formeSpecies;
         const mega = ally.megaForme;
         const entry = this.allyRoster.get(ally.id);
-        const source = entry ?? { species: ally.speciesName, shiny: ally.isShiny === true };
+        const source: SpriteVariantSource = entry ?? { species: ally.speciesName, shiny: ally.isShiny === true };
         let manager: PokemonSpriteManager | undefined;
         try {
             manager = await this.pokemonLoader.loadPokemon(this, drawnSpriteId(ally.pokemonId), ally.speciesName, {

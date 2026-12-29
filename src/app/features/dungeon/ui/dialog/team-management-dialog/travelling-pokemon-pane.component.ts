@@ -883,9 +883,9 @@ export class TravellingPokemonPaneComponent implements OnInit {
         return row.mon.species;
     }
 
-    /** A row's own face: its species, its coat and (a Minecraft traveller's) arrived form. */
+    /** A row's own face: its species, its coat, its gender and (a Minecraft traveller's) arrived form. */
     protected rowPortrait(row: TravellingRow): PortraitSubject {
-        return portraitOf({ species: row.mon.species, shiny: row.mon.shiny, arrivedAs: this.arrivedAsOf(row) });
+        return portraitOf({ species: row.mon.species, shiny: row.mon.shiny, gender: row.mon.gender, arrivedAs: this.arrivedAsOf(row) });
     }
 
     /** The form a Minecraft traveller arrived as, where PMD shows it as its species; brobot's never differ. */

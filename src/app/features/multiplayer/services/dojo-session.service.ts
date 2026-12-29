@@ -3,6 +3,7 @@ import { mirrorOf, toBase64 } from '@singularity/pmd-contracts';
 import { SparBettingService } from './spar-betting.service';
 import { PartySessionService } from './party-session.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
+import { ACCOUNT_RESTRICTION } from '../../../core/services/online/account-restriction';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { RegistryService } from '../../../core/services/registry/registry.service';
@@ -224,6 +225,7 @@ export class DojoSessionService {
     private readonly crashReports = inject(CrashReportService);
     private readonly registry = inject(RegistryService);
     private readonly save = inject(SaveService);
+    private readonly restriction = inject(ACCOUNT_RESTRICTION);
 
     private readonly _ruleset = signal<DojoRuleset>(DOJO_DEFAULT_RULESET);
     /** Seated peer ids in seat order — the lobby host's list. Seat 0 opens. */
@@ -434,9 +436,12 @@ export class DojoSessionService {
     /**
      * Ask for a seat. Only ever OUR seat: a seat is a promise to fight, and
      * nobody makes it for somebody else. The host answers with its list.
-     * Returns false when the request is refused before it leaves.
+     * Returns false when the request is refused before it leaves, as it is
+     * while our account is restricted: the server signs no fighter for one,
+     * and a signature from before lasts out its day.
      */
     takeSeat(): boolean {
+        if (this.restriction.restricted()) return false;
         if (this.betting.active() || this.isSeated(this.session.selfId)) return false;
         if (this._seatRequest() !== null) return false;
         return this.requestSeat(true);
@@ -461,6 +466,8 @@ export class DojoSessionService {
      * the seal drops the ready again, and a seal that failed gets another try.
      */
     setSelfReady(ready: boolean): void {
+        // A seat taken before the restriction does not fight under it.
+        if (ready && this.restriction.restricted()) return;
         if (ready && this.holdsSeat()) this.resealSelf();
         if (ready && !this.everySeatSealed()) return;
         this.applyReady(this.session.selfId, ready);

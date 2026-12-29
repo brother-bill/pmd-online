@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 
 import { SheetImageService } from '../../../shared/lib/sprites/sheet-image.service';
 import { SpriteManifestService } from '../../../shared/lib/sprites/sprite-manifest.service';
-import { drawnVariantId, peerSpriteVariant, spriteVariantFor, type SpriteVariant, type SpriteVariantSource } from '../../../shared/lib/sprites/sprite-variant';
+import { PRESENCE_GENDER, drawnVariantId, peerSpriteVariant, spriteVariantFor, type SpriteVariant, type SpriteVariantSource } from '../../../shared/lib/sprites/sprite-variant';
 import { AppEvents, EventBus, type EventMap } from '../../../shared/events';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getEmoteDef, type EmoteDef } from '../../../shared/config/emotes/emote-registry';
@@ -146,7 +146,16 @@ export class LakeSpeechService {
         if (id === CHAT_SELF) return this.self && { source: this.self, coat: spriteVariantFor(this.self, 'held-stone') };
         const peer = this.pier.anglers().find(angler => String(angler.arrival) === id)?.peer;
         return peer
-            ? { source: { species: peer.species, shiny: peer.shiny === 1, look: peer.lk ?? null, spotSeed: peer.sp ?? null }, coat: peerSpriteVariant(peer, 'town') }
+            ? {
+                  source: {
+                      species: peer.species,
+                      shiny: peer.shiny === 1,
+                      look: peer.lk ?? null,
+                      spotSeed: peer.sp ?? null,
+                      gender: peer.gd === PRESENCE_GENDER.F ? 'F' : null,
+                  },
+                  coat: peerSpriteVariant(peer, 'town'),
+              }
             : null;
     }
 

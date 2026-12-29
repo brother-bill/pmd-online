@@ -1,5 +1,9 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
+import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
+import { enInstant } from '../../../../testing/en-pack';
+import { FakeAccountRestriction } from '../../../../testing/fake-account-restriction';
 import { Subject } from 'rxjs';
 import { TradeDialogComponent, type TradeDialogData } from '../ui/dialog/trade-dialog/trade-dialog.component';
 import {
@@ -56,6 +60,7 @@ class FakeSession {
     readonly liveSig = signal<TradeView | null>(null);
     readonly live = this.liveSig.asReadonly();
     onIncoming?: (view: TradeView) => void;
+    onRestrictedAsk?: (name: string) => void;
     requestOutcome: TradeRequestOutcome = 'asked';
     readonly start = vi.fn(async () => undefined);
     readonly accept = vi.fn(async () => {
@@ -121,8 +126,11 @@ function setup(opts: { busy?: boolean; pending?: number } = {}) {
         ),
     );
     const reportRejection = vi.fn(() => () => undefined);
+    const restriction = new FakeAccountRestriction();
     TestBed.configureTestingModule({
         providers: [
+            restriction.provider(),
+            { provide: TranslationService, useValue: { instant: enInstant } },
             { provide: TradeSessionService, useValue: session },
             { provide: TradeLedgerService, useValue: { pending } },
             { provide: SaveService, useValue: save },
@@ -143,7 +151,7 @@ function setup(opts: { busy?: boolean; pending?: number } = {}) {
     TestBed.tick();
     const prompts = () => opened.filter(o => o.component === TradeRequestDialogComponent);
     const tables = () => opened.filter(o => o.component === TradeDialogComponent);
-    return { service, session, opened, prompts, tables, save, pending };
+    return { service, session, opened, prompts, tables, save, pending, restriction };
 }
 
 /** Let queued promise callbacks and effects run. */
@@ -332,5 +340,32 @@ describe('TradePromptService — why a Trade button is off (doc 54 §6.1)', () =
         const { service, session } = setup();
         await service.reclaim('t9');
         expect(session.reclaim).toHaveBeenCalledWith('t9');
+    });
+});
+
+describe('TradePromptService — a restricted account (doc 100 §4.4)', () => {
+    it('blocks every Trade button, whatever else is going on', () => {
+        const { service, restriction } = setup({ busy: true });
+        restriction.on.set(true);
+        expect(service.blocked()).toBe('restricted');
+    });
+
+    it('calls off a trade still on the table when the restriction lands', async () => {
+        const { session, restriction } = setup();
+        session.liveSig.set(view('t1', 'open'));
+        await settle();
+        expect(session.cancel).not.toHaveBeenCalled();
+        restriction.on.set(true);
+        await settle();
+        expect(session.cancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('says on screen who asked, and why the answer was no', () => {
+        const { session } = setup();
+        session.onRestrictedAsk?.('Teddi');
+        expect(TestBed.inject(ScreenNoticeService).current()).toMatchObject({
+            text: 'Teddi asked to trade. Trades are closed while your account is restricted.',
+            dismissLabel: 'OK',
+        });
     });
 });

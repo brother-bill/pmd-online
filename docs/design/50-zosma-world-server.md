@@ -513,7 +513,8 @@ on the nearest ghosts is needed for a full Square on a desktop.
     sits between them. That keeps the
     party-only fields (`floor`, `hp`, `st`/`stg`, `atk`…`spd`, `rc`,
     `homeOwner`, `homeRoom`) away from strangers. `shiny` (0/1, the
-    leader's coat) joined on 2026-09-30 so a stranger's avatar wears it; the
+    leader's coat) joined on 2026-09-30 so a stranger's avatar wears it, and
+    `gd` (the leader's gender) on 2026-12-29 so a female is drawn as one; the
     mega forme (`mega`) stays party-only, since town never shows one. `WorldRoom` fills the
     missing keys with `parsePresence`'s defaults before the receiver sees the
     record.

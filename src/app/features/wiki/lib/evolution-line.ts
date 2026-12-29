@@ -16,11 +16,14 @@
  * `evolutionHourOf`) names its window on the town clock:
  * `at level 25 at night on the town clock (9 PM to 5 AM, New York time)`.
  *
+ * A step only one gender can take says so (`evolutionGenderOf`):
+ * `at level 33 (female only)`.
+ *
  * A regional form (Raichu-Alola) is a step too, taken only at its region's
  * Spring (`regionalEvolutionTargets`), so its condition names that Spring:
  * `with a Thunder Stone at the Luminous Spring in The Sealed Coast`.
  */
-import { evolutionHourOf, evolutionTargets, regionalEvolutionTargets } from '../../dungeon/lib/progression/evolution';
+import { evolutionGenderOf, evolutionHourOf, evolutionTargets, regionalEvolutionTargets } from '../../dungeon/lib/progression/evolution';
 import { evolutionHourWindow, type EvolutionHour } from '../../dungeon/lib/progression/evolution-hours';
 import { REGION_NAMES } from './region-names';
 import { PMD_EVOLUTIONS, type EvoReq } from '../../dungeon/lib/progression/pmd-evolution.generated';
@@ -92,9 +95,14 @@ function withArticle(name: string): string {
     return `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
 }
 
+/** ` (female only)`, ` (male only)`, or nothing for a step open to both. */
+function genderText(gender: 'M' | 'F' | undefined): string {
+    return gender === 'F' ? ' (female only)' : gender === 'M' ? ' (male only)' : '';
+}
+
 /** The words for one Explorers of Sky requirement. */
 export function requirementText(req: EvoReq): string {
-    const gender = req.gender === 'F' ? ' (female only)' : req.gender === 'M' ? ' (male only)' : '';
+    const gender = genderText(req.gender);
     switch (req.method) {
         case 'level':
             return `at level ${req.level}`;
@@ -119,7 +127,9 @@ function stepCondition(from: string, to: string, regionId?: string): string {
     const usual = regionId ? (dex().species.get(to)?.baseSpecies ?? to) : to;
     const req = id ? PMD_EVOLUTIONS[id]?.find(entry => entry.to === usual) : undefined;
     const level = dex().species.get(to)?.evoLevel;
-    const base = req ? requirementText(req) : level ? `at level ${level}` : 'with a Luminous Ribbon';
+    const base = req
+        ? requirementText(req)
+        : `${level ? `at level ${level}` : 'with a Luminous Ribbon'}${genderText(evolutionGenderOf(from, to))}`;
     const hour = evolutionHourOf(from, to);
     const condition = hour ? `${base} ${hourWindowWords(hour)}` : base;
     return regionId ? `${condition} at the Luminous Spring in ${REGION_NAMES[regionId] ?? regionId}` : condition;

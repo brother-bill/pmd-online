@@ -136,6 +136,8 @@ export class PokemonLoaderService {
             form,
             ...(opts?.look ? { look: opts.look } : {}),
             ...(opts?.spots ? { spots: opts.spots } : {}),
+            // And `female`: a female may draw from sheets of her own.
+            ...(opts?.female ? { female: true } : {}),
         };
         const variantKey = `${paddedId}${spriteVariantKey(variant)}`;
         const cacheKey = opts?.animations

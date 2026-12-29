@@ -86,6 +86,7 @@ async function harness() {
         return (await db.getRunState(DUNGEON.id))!;
     };
     const confirm = vi.fn(async (_prompt: { note?: string }) => true);
+    const endedFromTown = vi.fn();
     const partyRun: RunStartPayload = { dungeonId: DUNGEON.id, runSeed: 4242, runId: 'party-run' };
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
         bagExtras: { moveOnSetOut: async () => undefined },
@@ -98,6 +99,7 @@ async function harness() {
         changeScene: vi.fn(async () => undefined),
         runDisplayName: (id: string) => id,
         storyText: (key: string) => key,
+        runNotes: { endedFromTown },
     });
     const reports: unknown[] = [];
     const dungeon = Object.assign(Object.create(DungeonScene.prototype) as object, {
@@ -139,6 +141,8 @@ async function harness() {
         /** Following the party's run in the same dungeon, over the row on disk. */
         follow: (_state?: PmdRunState) => call(HubWorldScene.prototype, hub, 'followPartyRun', partyRun),
         confirm,
+        /** What the player numbers hear of a run ended here (`RunNotes`). */
+        endedFromTown,
         /** A row that cannot be resumed. */
         returnUnresumable: (state: PmdRunState) =>
             call(HubWorldScene.prototype, hub, 'returnUnresumableRun', state, 'unknown-dungeon'),
@@ -170,6 +174,14 @@ describe("a parked run's Poké comes home once", () => {
         expect(profile.money).toBe(WALLET + FOUND);
         expect(profile.storyFlags).toEqual({ [parkedRunMoneyFlag(state)]: true });
         expect(await h.parked()).toBeNull();
+    });
+
+    it('a run its player ended is told to the player numbers, one that could not come back is not', async () => {
+        const h = await harness();
+        await h.retire(await h.park(11));
+        expect(h.endedFromTown.mock.calls).toEqual([[DUNGEON.id, 11]]);
+        await h.returnUnresumable(await h.park(12));
+        expect(h.endedFromTown).toHaveBeenCalledOnce();
     });
 
     it.each(ENDINGS)('a run %s whose delete failed credits nothing on the retry', async (_name, end) => {

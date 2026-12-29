@@ -373,7 +373,7 @@ export class ColosseumChampionComponent {
     }
 }
 
-/** A member's own face: its coat, and for the player's own Pokémon the look, form and spots its copy kept. */
+/** A member's own face: its coat, and for the player's own Pokémon the look, form, spots and gender its copy kept. */
 function memberPortrait({ species, shiny, own }: ArmyMember): PortraitSubject {
-    return portraitOf({ species, shiny, id: own?.id, look: own?.look, arrivedAs: own?.arrivedAs, spotSeed: own?.spotSeed });
+    return portraitOf({ species, shiny, id: own?.id, look: own?.look, arrivedAs: own?.arrivedAs, spotSeed: own?.spotSeed, gender: own?.gender });
 }
