@@ -732,14 +732,13 @@ export function mapReachOn(ground: ReachGround, spawn: MapPoint, extra: readonly
                     if (!open[gy * cols + gx]) continue;
                     const spriteX = gx * STEP + STEP / 2 - BODY_DX;
                     const spriteY = gy * STEP + STEP / 2 - BODY_DY;
-                    if (nearestWithin(spriteX, spriteY, STATION_RADIUS, targets)?.key !== key) {
+                    // Whether it is nearer than the best so far is the cheaper question.
+                    const dist = Math.hypot(spriteX - target.x, spriteY - target.y);
+                    if (dist >= bestDist || nearestWithin(spriteX, spriteY, STATION_RADIUS, targets)?.key !== key) {
                         continue;
                     }
-                    const dist = Math.hypot(spriteX - target.x, spriteY - target.y);
-                    if (dist < bestDist) {
-                        bestDist = dist;
-                        best = { x: spriteX, y: spriteY };
-                    }
+                    bestDist = dist;
+                    best = { x: spriteX, y: spriteY };
                 }
             }
             return best;
