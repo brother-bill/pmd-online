@@ -67,11 +67,11 @@ export interface ThreeStageOptions<Q extends string = ThreeQuality> {
     /**
      * The owner's own rule for the pixel ratio to draw at, given the
      * device's (a video preset's render scale under the player's cap,
-     * `graphicsPixelRatio`), and the size it is laid out at, CSS px. Read
-     * at every `resize`; `refit` re-reads it.
+     * `graphicsPixelRatio`), and the canvas's area, CSS px squared. Read at
+     * every `resize`; `refit` re-reads it.
      * Absent, the device's ratio under `maxDevicePixelRatio`'s cap.
      */
-    readonly pixelRatio?: (devicePixelRatio: number, quality: Q, size: { readonly width: number; readonly height: number }) => number;
+    readonly pixelRatio?: (devicePixelRatio: number, quality: Q, area: number) => number;
     readonly quality: Q;
     /**
      * The owner's own GPU boundary, when it keeps one for its headless specs;
@@ -167,7 +167,7 @@ export class ThreeStage<Q extends string = ThreeQuality> {
         const cssHeight = Math.max(1, height / devicePixelRatio);
         const size: ThreeStageSize = { width, height, dpr: devicePixelRatio, cssWidth, cssHeight };
         this.lastSize = size;
-        this.renderer.setPixelRatio(this.pixelRatioFor(devicePixelRatio, { width: cssWidth, height: cssHeight }));
+        this.renderer.setPixelRatio(this.pixelRatioFor(devicePixelRatio, cssWidth * cssHeight));
         this.renderer.setSize(cssWidth, cssHeight, false);
         this.renderer.getDrawingBufferSize(this.viewport);
         return size;
@@ -183,10 +183,10 @@ export class ThreeStage<Q extends string = ThreeQuality> {
         return size ? this.resize(size.width, size.height, size.dpr) : null;
     }
 
-    private pixelRatioFor(devicePixelRatio: number, size: { readonly width: number; readonly height: number }): number {
+    private pixelRatioFor(devicePixelRatio: number, area: number): number {
         const rule = this.options.pixelRatio;
         if (rule) {
-            const ratio = rule(devicePixelRatio, this._quality, size);
+            const ratio = rule(devicePixelRatio, this._quality, area);
             return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
         }
         const cap = this.options.maxDevicePixelRatio?.[this._quality];

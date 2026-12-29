@@ -390,6 +390,10 @@
             "count": 1,
             "reason": "dev-only: names in the Dev tools room preview"
         },
+        "src/app/features/home/view-3d/rooms/pack-room-set.ts": {
+            "count": 1,
+            "reason": "internal 1: GLSL shader source"
+        },
         "src/app/features/home/view-3d/rooms/pack-room-tags.ts": {
             "count": 1,
             "reason": "dev-only: set names in the Dev tools room preview"

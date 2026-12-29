@@ -104,18 +104,18 @@ export function ambienceQualityOfPreset(preset: GraphicsPreset | null): Graphics
 /**
  * The renderer's pixel ratio: the device's, clamped to the player's cap
  * (absent, `GRAPHICS.maxDevicePixelRatio`), times the render scale, and
- * no more than gives a canvas of `size` (CSS px) the row's `maxPixels`.
+ * no more than gives a canvas of `area` (CSS px, squared) the row's
+ * `maxPixels`.
  */
 export function graphicsPixelRatio(
     settings: Pick<GraphicsSettings, 'renderScale' | 'maxPixels'>,
     devicePixelRatio: number,
     devicePixelRatioCap: number = GRAPHICS.maxDevicePixelRatio,
-    size?: { readonly width: number; readonly height: number },
+    area = 0,
 ): number {
     const dpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
     const ratio = Math.min(dpr, devicePixelRatioCap) * settings.renderScale;
-    const area = size ? size.width * size.height : 0;
-    return settings.maxPixels > 0 && area > 0 ? Math.min(ratio, Math.sqrt(settings.maxPixels / area)) : ratio;
+    return settings.maxPixels && area ? Math.min(ratio, Math.sqrt(settings.maxPixels / area)) : ratio;
 }
 
 /**

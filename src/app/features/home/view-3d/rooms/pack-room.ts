@@ -1,6 +1,7 @@
 import { HOME_PLAN_START, homePart, type HomePlan, type HomeSide } from './home-plan';
 import type { DecorPiece } from './pack-room-decor';
 import type { SharedRoomStage } from './pack-room-together';
+import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import type { StageTime } from '../../../../shared/lib/three/stage-time';
 import type { CampMovable } from '../../lib/camp-spots';
 import type { YardPlot } from './pack-yard-plot';

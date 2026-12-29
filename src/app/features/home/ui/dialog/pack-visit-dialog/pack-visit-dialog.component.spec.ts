@@ -15,6 +15,8 @@ import { modelHomeRooms } from '../../../config/model-home-rooms';
 import { AssetService } from '../../../../../core/services/asset.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
+import { ScreenNoticeService } from '../../../../../core/services/screen-notice/screen-notice.service';
+import { graphicsPreset } from '../../../../../shared/lib/graphics/graphics-settings';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { HomeVisitStore } from '../../../services/home-visit.store';
@@ -40,7 +42,7 @@ async function mount(visit: { kind?: string; plotKey?: string } = {}) {
     const spokenKey = vi.fn((_who: { id: string; species: string }, _day: string) => 'story.home.resident.fond.1');
     const snapshot = signal<{ tier: number; pack?: HomePack; residents: readonly { species: string; shiny: boolean }[]; updatedAt?: string } | null>({ tier: 1, pack: PACK, residents: [{ species: 'Snorlax', shiny: true }] });
     const hostLeft = signal(false);
-    const stage = { show: vi.fn(async (_set: PackRoomSet) => ({ kind: 'shown' })), setTime: vi.fn(), setBodies: vi.fn(), talkWith: vi.fn(), setDecorating: vi.fn(), resize: vi.fn(), dispose: vi.fn() };
+    const stage = { show: vi.fn(async (_set: PackRoomSet) => ({ kind: 'shown' })), setTime: vi.fn(), setGraphics: vi.fn(), setBodies: vi.fn(), talkWith: vi.fn(), setDecorating: vi.fn(), resize: vi.fn(), dispose: vi.fn() };
     const create = vi.fn((_deps: PackRoomStageDeps) => stage);
     const [close, detach] = [vi.fn(), vi.fn()];
     const attach = vi.fn((_stage: unknown, _home: string) => detach);
@@ -55,7 +57,6 @@ async function mount(visit: { kind?: string; plotKey?: string } = {}) {
             { provide: CrashReportService, useValue: { reportRejection: () => (error: unknown) => { throw error; } } },
             { provide: PACK_ROOM_STAGE_LOADER, useValue: async () => create },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
-            { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn(), cover: () => () => undefined } },
             { provide: UiSettingsService, useValue: { reduceMotion: () => false, touchButtonsHidden: () => false, scale: () => 1 } },
             { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => true } },
             { provide: DIALOG_DATA, useValue: { leader: LEADER } },
@@ -92,6 +93,30 @@ describe('a visit to a home of the packs', () => {
         expect(stage.setDecorating).not.toHaveBeenCalled();
         fixture.destroy();
         expect(detach).toHaveBeenCalledOnce();
+    });
+
+    it('steps the video quality down while the rooms draw slowly, says so once, and draws what it is given', async () => {
+        const { create, stage, settle } = await mount();
+        const graphics = TestBed.inject(GraphicsSettingsService);
+        const said = vi.spyOn(TestBed.inject(ScreenNoticeService), 'show');
+        const deps = create.mock.lastCall![0];
+        const card = { gpu: 'NVIDIA GeForce GTX 1050', memoryGb: 8, mobile: false };
+        graphics.recordAutoGuess(card);
+        graphics.recordAutoProbe(50, card);
+        const before = graphics.settings();
+        expect(deps.graphics(card.gpu)).toBe(before);
+        const clock = vi.spyOn(performance, 'now');
+        // Eleven seconds at 20 frames each.
+        for (let i = 0; i < 220; i++) {
+            clock.mockReturnValue(1000 + i * 50);
+            deps.onFrame!();
+        }
+        clock.mockRestore();
+        expect(graphics.settings()).toEqual(graphicsPreset('low'));
+        expect(before).not.toEqual(graphicsPreset('low'));
+        expect(said).toHaveBeenCalledOnce();
+        await settle();
+        expect(stage.setGraphics).toHaveBeenLastCalledWith(graphicsPreset('low'));
     });
 
     it('shows the rooms anew when the host changed them, and not for the rest of the home', async () => {

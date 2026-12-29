@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enTranslation } from '../../../../../../testing/fakes/translation';
 import { AssetService } from '../../../../../core/services/asset.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { DECOR_IDLE, type CatalogPiece } from '../../../../home/view-3d/rooms/pack-room-decor';
 import type { PackRoomStageDeps } from '../../../../home/view-3d/rooms/pack-room-stage';
@@ -92,7 +91,6 @@ async function mount(allowed = true, save = homeSave(), show: Show = async () =>
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: RoomSyncService, useValue: { attach } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
-            { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn(), cover: () => () => undefined } },
             { provide: UiSettingsService, useValue: { reduceMotion: () => true, touchButtonsHidden: () => false, scale: () => 1 } },
             { provide: DialogService, useValue: { walkFocus: vi.fn(), claimInput: () => () => undefined, open } },
             { provide: StorySayService, useValue: { say } },

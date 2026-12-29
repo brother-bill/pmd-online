@@ -63,12 +63,6 @@ export function plainRoom(room: RoomLayout): RoomLayout {
 }
 
 /**
- * **The simple camp by choice** (owner 2026-12-29, player report "a bit
- * laggy … I personally miss the 2D option"): Settings → Video offers the
- * same mode to everyone (`choose`). It is both surfaces at once, it is no
- * failure (no notice, nothing to report), and going back is the same switch,
- * or the camp's "3D view".
- *
  * 2D-only mode, in one place (`view2dOnly`), for every reader: the plot
  * scene (the default camp, no pieces, no picker), the editor store (no
  * Decorate), the walk hosts (the notice) and the town's ground rows.
@@ -76,6 +70,12 @@ export function plainRoom(room: RoomLayout): RoomLayout {
  * A leaf on purpose: the walk services keep their failure holds HERE
  * (`campHeld`, `roomHeld`), so the editor store can read the mode without
  * importing the walk services, which import the store.
+ *
+ * **The simple camp by choice** (owner 2026-12-29, player report "a bit
+ * laggy … I personally miss the 2D option"): Settings → Video offers the
+ * same mode to everyone (`choose`). It is both surfaces at once, it is no
+ * failure (no notice, nothing to report), and going back is the same switch,
+ * or the camp's "3D view".
  *
  * Only what is drawn and offered changes. Nothing here writes the save.
  */

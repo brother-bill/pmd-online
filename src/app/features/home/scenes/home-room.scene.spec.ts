@@ -99,6 +99,7 @@ const WALK_HELPERS = {
     mapPreview: { active: () => false },
     // The docked editor's camp watcher is an Angular effect: its rules are plot.scene.spec's.
     watchYardCamp: () => undefined,
+    watchSimpleRoom: () => undefined,
 };
 
 const staging = PlotScene.prototype as unknown as {

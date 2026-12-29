@@ -107,7 +107,6 @@ const RANGES: readonly RangeControl[] = [
                 {{ t('story.settings.video.simpleCamp.label') }}
             </label>
             <p id="video-simple-camp-hint" class="hint">{{ t('story.settings.video.simpleCamp.hint') }}</p>
-            <p class="sr-only" role="status" aria-live="polite">{{ simpleAnnouncement() }}</p>
         }
 
         <label libGameChoice class="toggle-row">
@@ -394,10 +393,8 @@ export class VideoSettingsSectionComponent {
      * cannot draw 3D has it anyway.
      */
     protected readonly simpleOffered = this.home3d.enabled() && !this.view2d.cannotDraw();
-    /** What the switch did, for the live region. */
-    protected readonly simpleAnnouncement = signal('');
 
-    /** What the quality is now, in words, for the live region: empty until the player changes something. */
+    /** What the quality is now, or which camp, in words, for the live region: empty until the player changes something. */
     protected readonly qualityAnnouncement = signal('');
 
     protected t(key: string, params?: object): string {
@@ -446,7 +443,7 @@ export class VideoSettingsSectionComponent {
             box.checked = true;
         }
         this.view2d.choose(simple);
-        this.simpleAnnouncement.set(this.t(simple ? 'story.settings.video.simpleCamp.on' : 'story.settings.video.simpleCamp.off'));
+        this.qualityAnnouncement.set(this.t(simple ? 'story.settings.video.simpleCamp.on' : 'story.settings.video.simpleCamp.off'));
     }
 
     protected onToggle(control: 'ambientOcclusion' | 'bloom', event: Event): void {

@@ -169,6 +169,15 @@ context has been lost on this visit.
     picker, no ground ware) and a notice once per visit asking for a bug
     report (`View2dOnlyService`, `View3dFallbackNoticeComponent`). The 3D
     furniture has no 2D art. The save is never changed by it.
+  - **The simple camp by choice (owner 2026-12-29).** Settings → Video
+    offers the same 2D camp and plain house to everyone
+    (`View2dOnlyService.choose`, localStorage `pmd:simple-camp`, per device).
+    Switching asks first: it cannot be decorated, nothing placed is lost, and
+    3D is there again at any time. Going back asks nothing: the same switch,
+    or the camp's "3D view" (J / L3). It is no failure, so it shows no notice
+    and fetches no 3D file. Where the packs are, the simple house is not the
+    furnished one, so choosing 3D in there lets the player out onto the camp.
+    Stills: `previews/simple-camp/`.
   - The arrival's curtain lifts onto the camp's first 3D frame with its
     house and yard models standing (`Camp3dWalkService.holdFirstFrame`,
     within `HOME_3D_WALK.firstFrameSettleMs`): a placeholder card waits out
@@ -1082,8 +1091,10 @@ The camp draws at the row `GraphicsSettingsService.settings` holds
 | Ground spacing outside the camp (`groundStepScale`) | ×3 | ×1 | ×1 | ×1 | ×1 |
 | Cover drawn (`coverShare`) | 0.25 | 1 | 1 | 1 | 1 |
 | Trees past `thinTreesFrom` drawn (`farTreeShare`) | 0.3 past 16 | all | all | all | all |
+| Most pixels drawn (`maxPixels`) | 460,000 | no limit | no limit | no limit | no limit |
+| Dense shapes lit at their vertices, no multisampling (`plainLight`) | yes | no | no | no | no |
 
-The last three rows are the software row's levers; on the four player
+The last five rows are the software row's levers; on the four player
 presets they are "no change", so a GPU draws exactly what it drew before
 the row existed.
 
@@ -1283,6 +1294,49 @@ doc 58 §1.7's: at least 30 fps at Light on the software floor. The e2e test
 quality, and that is the only browser number the suite takes. Auto's probe
 and watch (§9.1) are the first numbers taken on real players' devices, and
 they are kept on the device only.
+
+### 9.3 The camp, the house and the shop with no graphics card (2026-12-29)
+
+A player at 1920×919 reported the home "a bit laggy". Measured with
+`e2e/perf/home-3d-frames.spec.ts` (its header has the switches): the e2e
+build with the packs on, headless Chromium on SwiftShader, the page's thread
+slowed four times, a top-tier Forest camp, the same box one after the other.
+A frame counts when it is finished, not when it is asked for.
+
+| Place | Before: fps, ms a frame (median) | After |
+|---|---|---|
+| Camp | 2.6, 393 | 5.1, 192 |
+| House | 1.4, 719 | 7.3, 133 |
+| Sudowoodo's shop | 0.4, 2,497 | 2.7, 370 |
+
+Drawing is nearly all of it: the page's own thread took 6 to 25 ms of those
+frames, with at most one task over 50 ms in five seconds. What cost most, and
+what the software row does about it:
+
+- **The window's size.** §9.2 was tuned at 960×540, and at 1920×919 the row
+  shaded 3.4 times the pixels. `maxPixels` bounds the picture whatever the
+  window; a player who moves the render scale gets what they asked for.
+- **The laid-out camps** (`camp-3d-layout.ts`) ignored `coverShare` and drew
+  every bush and flower. They now thin their cover evenly; trees, rocks and
+  bridges, which a walker bumps into, always stand.
+- **The rooms' light** (`pack-room-set.ts`) was worked out at every pixel of
+  every surface, hidden ones too, at four samples a pixel. With `plainLight`
+  a shape with many vertices for its size is lit at them, large plain walls
+  stay lit by the pixel, the sun comes from the light grid rather than its
+  own picture, and there is no multisampling.
+- **A room is drawn by itself**, one draw a material and a room, so one out
+  of sight is skipped. This is every preset's.
+
+A graphics card draws what it drew: at High the house's picture before and
+after differs only in what moves. Beside a card that is never the slow part
+(`PMD_FRAMES_GPU=free`, Medium, the thread still slowed four times) the
+page's thread takes 13 ms a frame in the camp, 3 in the house and 4 to 5 in
+the shop, before and after. The furnished rooms now run Auto's watch too
+(§9.1): until then a card that kept up in the camp and not in the shop was
+never stepped down there.
+
+Sentry cannot say how fast players' devices draw: it is errors only, with
+tracing at 0, and holds no frame rate or long task for any scene.
 
 ## §10 Accessibility parity
 
@@ -2496,6 +2550,12 @@ Nothing was repainted. The fixture was re-emitted
 
 ## §15 Open items
 
+- none (proposed as a fleet ticket by job 12366) Sudowoodo's shop with no
+  graphics card is still about 3 fps (§9.3): draw only the room the player
+  is in and the ones its doorways show.
+- none (proposed as a fleet ticket by job 12366) No frame rate reaches us
+  from players' devices (§9.3): put the scene's median fps, the video preset
+  and whether the renderer is software into the in-game report's data.
 - none (proposed as a fleet ticket by job 10667) `Camp3dScene` onto
   `ThreeStage` (B3D-1's camp half; §3.1, §12, §13 item 1): the camp still
   owns its renderer, RAF loop, bench and dispose. Compose `ThreeStage` as

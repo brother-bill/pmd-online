@@ -25,7 +25,7 @@ export const GRAPHICS = {
      * distance: the far forest thins, the ring round the camp stays.
      * `maxPixels` is the most pixels a view draws, whatever the window's
      * size (0 is no limit): a software rasteriser shades every pixel on the
-     * CPU, so at 1920×919 the row cost 3.4 times what it was tuned at
+     * CPU, and 1920×919 is 3.4 times the size it was tuned at
      * (doc 67 §9.3). `plainLight` lights what has a vertex every few
      * pixels at its vertices, and leaves out what only a graphics card
      * draws for next to nothing: multisampled edges and highlights.
