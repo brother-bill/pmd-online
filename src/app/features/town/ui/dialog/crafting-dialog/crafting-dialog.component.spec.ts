@@ -1,7 +1,7 @@
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { CraftingService } from '../../../../../core/services/craft-bench/crafting.service';
 import type { CraftResult } from '../../../../../core/services/craft-bench/crafting.service';
@@ -16,6 +16,7 @@ import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry'
 import { CraftingDialogComponent } from './crafting-dialog.component';
 import type { CraftingDialogData } from '../../../../../core/dialogs/crafting.dialog';
 import { enNode } from '../../../../../../testing/en-pack';
+import { HELD_CONFIRMS } from '../../../../../../testing/held-confirm';
 import { switchablePack } from '../../../../../../testing/switchable-pack';
 
 // The real English pack, so the spec reads the sentences a player hears.
@@ -110,7 +111,7 @@ describe('CraftingDialogComponent', () => {
                 { provide: TranslationService, useValue: { instant } },
                 {
                     provide: LibGamepadService,
-                    useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad },
+                    useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), armConfirmGrace: vi.fn(), buttonEvents: () => pad },
                 },
             ],
         });
@@ -148,6 +149,52 @@ describe('CraftingDialogComponent', () => {
         expect(rowNames()[0]).toBe('Plank');
         expect(needNames()).toEqual(['Wood', 'Saw']);
         expect(why()).toContain('Saw');
+    });
+
+    /** Craft spends the materials and asks nothing first. */
+    describe('a held press', () => {
+        beforeEach(() => {
+            // The real pad service: its repeat of a held button is the subject.
+            TestBed.overrideProvider(LibGamepadService, { useFactory: () => new LibGamepadService(), deps: [] });
+            TestBed.overrideProvider(LibSoundFxService, { useValue: { play: () => undefined } });
+            vi.useFakeTimers();
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        for (const press of HELD_CONFIRMS) {
+            it(`${press.name} on a recipe stops at Craft, and each craft takes a press of its own`, async () => {
+                bag = [{ itemId: 'wood', qty: 20 }, { itemId: 'saw', qty: 1 }];
+                await open();
+                rows()[0].focus();
+
+                await press.hold();
+                expect(document.activeElement).toBe(craftButton());
+                expect(craftRecipe).not.toHaveBeenCalled();
+                await press.letGo();
+
+                await press.hold();
+                expect(craftRecipe).toHaveBeenCalledTimes(1);
+                await press.letGo();
+
+                await press.hold();
+                expect(craftRecipe).toHaveBeenCalledTimes(2);
+                await press.letGo();
+            });
+
+            it(`${press.name} on "craft it under" stops at that recipe's row`, async () => {
+                bag = [{ itemId: 'wood', qty: 20 }];
+                await open();
+                document.querySelector<HTMLButtonElement>('button.to-recipe')!.focus();
+
+                await press.hold();
+                expect(rows()).toContain(document.activeElement);
+                expect(craftRecipe).not.toHaveBeenCalled();
+                await press.letGo();
+            });
+        }
     });
 
     describe('furniture of the art packs', () => {

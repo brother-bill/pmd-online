@@ -29,6 +29,7 @@ import { grantDestination, readGrantSpace } from '../../../../../core/services/g
 import type { GrantSpace } from '../../../../../core/services/grant/grant-space';
 import { CraftingService } from '../../../../../core/services/craft-bench/crafting.service';
 import type { CraftDelivery, CraftResult } from '../../../../../core/services/craft-bench/crafting.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective, LibGameChoiceDirective, LibGameRadioDirective, LibGameScrollStripComponent, LibGameStepperComponent } from '@singularity/ngx-ui';
@@ -120,8 +121,10 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
  * are not controls, and Craft is one control outside the list, so there is
  * no third roving model. Moving the cursor updates the detail pane; pressing
  * a row (Enter, pad A, tap) moves focus to Craft; pressing Craft crafts.
- * Two deliberate presses, so a mis-tap never spends materials. Left/Right
- * leave the list through the directive's hand-off to the dialog walk.
+ * Two deliberate presses, so a mis-tap never spends materials, and a held A,
+ * Enter or Space counts as one (`DialogService.ignoreHeldConfirm`): it neither
+ * runs on into Craft nor crafts twice. Left/Right leave the list through the
+ * directive's hand-off to the dialog walk.
  *
  * A recipe nobody has learned yet is still a row: focusable, selectable,
  * and saying in words what teaches it: a recipe scroll, a rank or the story.
@@ -955,6 +958,7 @@ export class CraftingDialogComponent {
     private readonly crafting = inject(CraftingService);
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly dialogs = inject(DialogService);
     private readonly injector = inject(Injector);
 
     private readonly list = viewChild<PmdCursorListDirective<RecipeRow>>(PmdCursorListDirective);
@@ -1204,6 +1208,7 @@ export class CraftingDialogComponent {
     protected pick(list: { pointTo(i: number): void }, index: number): void {
         list.pointTo(index);
         this.craftButton()?.nativeElement.focus();
+        this.dialogs.ignoreHeldConfirm();
     }
 
     /** An upgrade is never learned: its id joins the known set by being made. */
@@ -1337,6 +1342,7 @@ export class CraftingDialogComponent {
     protected goToRecipe(recipeId: string): void {
         const recipe = offeredCraftRecipes().find(row => row.id === recipeId);
         if (!recipe) return;
+        this.dialogs.ignoreHeldConfirm();
         this.station.set(recipe.station);
         this.category.set('all');
         // The pressed button goes with the recipe it was part of, so focus
@@ -1419,6 +1425,8 @@ export class CraftingDialogComponent {
             this.announcement.set(this.refusalReason());
             return;
         }
+        // Focus stays on Craft: each craft takes its own press.
+        this.dialogs.ignoreHeldConfirm();
         this.busy.set(true);
         // Cleared first, so the same sentence twice in a row is two
         // announcements: the craft's own awaits render the empty state.

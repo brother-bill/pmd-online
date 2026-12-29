@@ -12,6 +12,7 @@ import { tableLeaning } from '../../../scenes/personality-quiz/starter-gender';
 import { StarterChoiceDialogComponent } from './starter-choice-dialog.component';
 import type { StarterChoiceData, StarterChoiceResult } from './starter-choice-dialog.component';
 import { enText } from '../../../../../../testing/en-pack';
+import { HELD_CONFIRMS } from '../../../../../../testing/held-confirm';
 
 /**
  * The quiz's starter choice (owner 2026-12-02): both Pokémon of the nature
@@ -294,6 +295,73 @@ describe('StarterChoiceDialogComponent', () => {
         press('Escape');
         tap(LibGamepadButton.B);
         expect(closed).toBe('pending');
+    });
+
+    /** The pick is the player's body for the whole story: one long press must not be both steps. */
+    describe('a held press', () => {
+        beforeEach(() => {
+            vi.useFakeTimers();
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        const tiles = () => [...pane().querySelectorAll<HTMLButtonElement>('.tile')];
+
+        for (const press of HELD_CONFIRMS) {
+            it(`${press.name} on a card stops at Yes, and a press of its own confirms`, async () => {
+                open();
+                cards()[1].focus();
+
+                await press.hold();
+                expect(active()).toBe(yes());
+                expect(closed).toBe('pending');
+                await press.letGo();
+
+                await press.hold();
+                expect(closed).toMatchObject({ species: 'Skitty' });
+                await press.letGo();
+            });
+
+            it(`${press.name} on Choose again stops at the card`, async () => {
+                open();
+                cards()[1].click();
+                tick();
+                back()!.focus();
+
+                await press.hold();
+                expect(active()).toBe(cards()[1]);
+                expect(yes()).toBeNull();
+                await press.letGo();
+            });
+
+            it(`${press.name} in the full list: opening it, a tile, Choose again and Back each take a press`, async () => {
+                open();
+                neither()!.focus();
+                await press.hold();
+                expect(active()).toBe(tiles()[0]);
+                expect(yes()).toBeNull();
+                await press.letGo();
+
+                await press.hold();
+                expect(active()).toBe(yes());
+                expect(closed).toBe('pending');
+                await press.letGo();
+
+                back()!.focus();
+                await press.hold();
+                expect(active()).toBe(tiles()[0]);
+                expect(yes()).toBeNull();
+                await press.letGo();
+
+                gridBack()!.focus();
+                await press.hold();
+                expect(active()).toBe(cards()[0]);
+                expect(yes()).toBeNull();
+                await press.letGo();
+            });
+        }
     });
 
     describe('None of these, let me choose', () => {
