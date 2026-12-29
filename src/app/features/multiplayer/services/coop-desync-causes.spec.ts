@@ -309,6 +309,22 @@ describe('what an ordinary party used to lose its floor over', () => {
         await host.stop();
     });
 
+    it('the host we hand our floor to leaves before it answers: we keep the floor at once, with no desync', async () => {
+        const [host, guest] = await party([HOST, GUEST]);
+        net.cut(HOST, GUEST);
+        guest.sync['beginHandover'](HOST);
+        expect(guest.sync.isCatchingUp()).toBe(true);
+        guest.session.presence = [];
+        // The scene's presence tick asks nobody while the floor catches up
+        // (`syncPartyPresence`): only the floor's own sweep can see this.
+        await vi.advanceTimersByTimeAsync(3_000);
+        expect(guest.sync.isHosting()).toBe(true);
+        expect(guest.sync.isCatchingUp()).toBe(false);
+        expect(noted).toEqual([]);
+        clients = [guest];
+        await host.stop();
+    });
+
     it('a guest swept off the floor while its link was down takes its seat back, and is heard again', async () => {
         const [host, guest] = await party([HOST, GUEST]);
         // Only the host notices: the guest's tab was asleep.

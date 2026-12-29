@@ -2088,8 +2088,10 @@ export class FloorSyncService {
             // taking the rightful one's floor, so the sweep asks only while
             // we host; promotion stays the scene's (and the arrival
             // grace's) to time.
-            // So does a recovery or a resync whose host has left (`followRecoveryHost`).
-            else if (this.host || this.recovery || this.resyncing) this.reevaluateHost();
+            // So does a recovery or a resync whose host has left (`followRecoveryHost`),
+            // and a handover whose new host left before it answered
+            // (`retargetHandover`): input stayed shut for the whole wait.
+            else if (this.host || this.handover || this.recovery || this.resyncing) this.reevaluateHost();
             if (this.recovery?.waiting && Date.now() - this.recovery.askedAt >= INTENT_RESEND_INTERVAL_MS) this.askForHistory();
             this.sweepIntentOutbox();
             this.sweepDepartedPeers();
