@@ -192,8 +192,8 @@ a Substitute leader.
 ## Open items
 
 - api-time#1043: a registered Shedinja saves without its Nincada's gender; the
-  server goes live with it, and with the new `EVOLUTION_EDGES`, before the game
-  does (Gender, above).
+  server goes live with it, and with the new `EVOLUTION_EDGES` (pull request 235
+  of pmd-shared), before the game does (Gender, above).
 - none (nothing else left undone: all four Definition of done boxes shipped by
   2026-09-21, and the later rulings, the item bands of #5498 and the
   Lycanroc hour swap of #6651, are built as described above)
