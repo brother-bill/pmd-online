@@ -7773,9 +7773,10 @@ export class DungeonScene extends BaseScene {
 
         // Vitamins persist their permanent boost to the roster (doc 06 §4),
         // like held-item equips above — enemies/wilds resolve to nothing
-        // A seeded run keeps no boost (doc 87 §4.1): its team are copies.
+        // A seeded run keeps no boost (doc 87 §4.1): its team are copies. Nor
+        // does a bout, whose bag is one (`dojo-writes-nothing.spec.ts`).
         this.onBus(AppEvents.ITEM_STAT_BOOST, data => {
-            if (this.run.isSeeded?.()) return;
+            if (this.run.isDojo() || this.run.isSeeded?.()) return;
             const rosterId = this.rosterIdFor(data.entityId);
             if (!rosterId) return;
             void this.saveService.applyStatBoost(rosterId, data.stat, data.amount);
@@ -7784,10 +7785,10 @@ export class DungeonScene extends BaseScene {
         // Gummis eaten mid-run raise IQ too (doc 16): persist the
         // type-derived gain and reflect it on the live entity so IQ-skill
         // thresholds crossed mid-run take effect immediately
-        // Not in a seeded run, for the vitamins' reason above: the gain is
+        // Not in a seeded run or a bout, for the vitamins' reason above: the gain is
         // the save's answer, and a seeded run writes nothing to it.
         this.onBus(AppEvents.ITEM_IQ_GAIN, async data => {
-            if (this.run.isSeeded?.()) return;
+            if (this.run.isDojo() || this.run.isSeeded?.()) return;
             const rosterId = this.rosterIdFor(data.entityId);
             if (!rosterId) return;
             const gain = await this.saveService.applyGummiIq(rosterId, data.itemKey);
