@@ -2272,8 +2272,10 @@ describe('team & guild register — the party as the first cells of one box of i
     it.each([
         ['just after a rank-up', 4000, 'Super Rank', '· 4000 RP · 7500 RP for Ultra'],
         ['mid-tier', 5750, 'Super Rank', '· 5750 RP · 7500 RP for Ultra'],
-        ['at Guildmaster', 36000, 'Guildmaster Rank', null],
-    ])('shows the total rank points beside the total the next rank needs, %s', async (_when, points, rank, line) => {
+        // Points still add up at the top rank, so the total stays (owner 2026-12-29).
+        ['on reaching Guildmaster', 36000, 'Guildmaster Rank', '· 36000 RP'],
+        ['past Guildmaster', 41250, 'Guildmaster Rank', '· 41250 RP'],
+    ])('shows the total rank points, beside the total the next rank needs when there is one, %s', async (_when, points, rank, line) => {
         rankPoints = points;
         const ref = TestBed.inject(DialogService).open(TeamManagementDialogComponent);
         tick();
