@@ -196,6 +196,21 @@ The row's PP stops at the move's own max, as the hub menu's does. Types, Weak to
 The Move Relearner and the move replace dialog take the same rows in their
 own child (§10, BM-6).
 
+**The move replace dialog compares all five moves** (owner, 2026-12-29: a new
+player had to open the wiki to weigh the new move against the four known
+ones). Its rows gave way to `app-move-box` in its `compare` form, one box for
+the new move and one inside each Forget button.
+
+- **Behavior (decided):** a `compare` box starts with the move's name, wraps
+  every line and shows the effect whole, at the height it needs. The four
+  values stand beside the name where there is room.
+- **Behavior (decided):** the new move is beside the column of known ones,
+  and above it where the two do not fit (a phone held upright).
+- **Behavior (decided):** PP is the move's full PP. The dialog is handed move
+  names, not the PP a Pokémon has left.
+- **Behavior (decided):** a Forget button is named "Forget Ember and learn
+  Flamethrower" and described by its box, so its facts are said once.
+
 ![The Team box Info panel, proposed](85-bag-and-move-lists/04-team-info.svg)
 
 ## §4 The bag row and the item box
@@ -689,8 +704,9 @@ wiki's pictures in `public/wiki-media/` do:
   bag list does.
 - none (proposed as a fleet ticket by job 10667) BM-5, the Team box Info
   panel's move rows with `appMovePreview` and matchup badges (§10).
-- none (proposed as a fleet ticket by job 10667) BM-6, `app-move-row` in
-  the Move Relearner and move replace dialogs (§10).
+- none (built) BM-6, `app-move-row` in the Move Relearner and move replace
+  dialogs (§10). The move replace dialog draws `app-move-box` since
+  2026-12-29 (§3).
 - none (waits for the owner's answer to §9 Q5 and the operator's PixelLab
   upload) BM-8, the art strips: two sheet services on the
   `TypeIconSheetService` pattern (§6, §10).

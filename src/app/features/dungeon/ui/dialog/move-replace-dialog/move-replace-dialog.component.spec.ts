@@ -5,15 +5,14 @@ import { pressActivationKey } from '@singularity/ngx-ui';
 import { vi } from 'vitest';
 
 import { MoveReplaceDialogComponent, type MoveReplaceData } from './move-replace-dialog.component';
-import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
-import { moveRowAriaLabel, moveRowFacts } from '../../../../../shared/components/move-row/move-row-label';
+import { moveDetails, moveRangeShortKey } from '../../../../../shared/lib/pokemon-data';
 import { EN_PACK, enInstant } from '../../../../../../testing/en-pack';
 
 /**
- * The keep-4 prompt (doc 03 §5), with each Forget button drawn as
- * `app-move-row` (doc 85 §3, §10), over the REAL English pack: the button's
- * name is what a screen reader hears, and a stub pack would pass with it
- * deleted.
+ * The keep-4 prompt (doc 03 §5): the new move and the four known ones, each
+ * as the menus' move box, over the REAL English pack: the buttons' names and
+ * the boxes' words are what a player reads and hears, and a stub pack would
+ * pass with them deleted.
  */
 
 const DATA: MoveReplaceData = {
@@ -37,9 +36,27 @@ function open(data: MoveReplaceData = DATA) {
     const fixture = TestBed.createComponent(MoveReplaceDialogComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
+    /** One move's box as a player reads it, field by field. */
+    const box = (name: string) => {
+        const host = root.querySelector<HTMLElement>(`app-move-box[data-move="${name}"]`)!;
+        const text = (selector: string) => host.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
+        const stat = (id: string) => text(`[data-stat="${id}"] .value`);
+        return {
+            host,
+            name: text('.name'),
+            type: text('app-type-chip'),
+            category: text('.category'),
+            power: stat('power'),
+            accuracy: stat('accuracy'),
+            range: stat('range'),
+            pp: stat('pp'),
+            effect: text('.desc'),
+        };
+    };
     return {
         close,
         root,
+        box,
         forgetButtons: () => [...root.querySelectorAll<HTMLButtonElement>('button.forget')],
         skip: () => root.querySelector<HTMLButtonElement>('button.skip')!,
     };
@@ -52,7 +69,7 @@ describe('MoveReplaceDialogComponent', () => {
         const ui = open();
         const buttons = ui.forgetButtons();
         expect(buttons).toHaveLength(4);
-        expect(buttons.map(button => button.querySelector('app-move-row')?.getAttribute('data-move'))).toEqual(
+        expect(buttons.map(button => button.querySelector('app-move-box')?.getAttribute('data-move'))).toEqual(
             DATA.currentMoves,
         );
     });
@@ -61,32 +78,51 @@ describe('MoveReplaceDialogComponent', () => {
         expect(open().root.querySelector('app-move-wait-line [role="status"]')?.textContent).toBe('');
     });
 
-    it('draws each move as its row: type, name, category, power and full PP', () => {
+    it.each([DATA.newMove, ...DATA.currentMoves])(
+        'shows the type, power, accuracy, range, PP and effect of %s without a pick',
+        name => {
+            const { host: _host, ...shown } = open().box(name);
+            const m = moveDetails(name);
+            expect(shown).toEqual({
+                name,
+                type: m.type,
+                category: enInstant(`story.moveDetails.category.${m.category}`),
+                power: m.category === 'Status' ? enInstant('story.moveDetails.power.none') : String(m.basePower),
+                accuracy:
+                    m.accuracy === 0
+                        ? enInstant('story.moveDetails.accuracy.sure')
+                        : enInstant('story.moveDetails.accuracy.value', { value: String(m.accuracy) }),
+                range: enInstant(moveRangeShortKey(m.range)),
+                pp: String(m.maxPp),
+                effect: m.description,
+            });
+            expect(shown.effect).toBeTruthy();
+        },
+    );
+
+    it('heads the new move and the known ones, and only the known ones are buttons', () => {
         const ui = open();
-        const [ember, , growl] = ui.forgetButtons();
-
-        const emberRow = ember.querySelector('app-move-row')!;
-        expect(emberRow.getAttribute('data-type')).toBe(moveRowFacts('Ember').type);
-        expect(emberRow.querySelector('.name')!.textContent!.trim()).toBe('Ember');
-        expect(emberRow.querySelector('app-move-category-icon')!.getAttribute('data-category')).toBe('Special');
-        expect(emberRow.querySelector('.power')!.textContent!.trim()).toBe(String(moveRowFacts('Ember').power));
-        const emberPp = getPMDMove('Ember').pp;
-        expect(emberRow.querySelector('.pp')!.textContent!.trim()).toBe(`${emberPp}/${emberPp}`);
-
-        // A Status move has no power to compare: the column is a dash.
-        expect(growl.querySelector('app-move-row .power')!.textContent!.trim()).toBe('—');
+        expect([...ui.root.querySelectorAll('h3')].map(heading => heading.textContent!.trim())).toEqual([
+            'New move',
+            'Moves it knows',
+        ]);
+        expect(ui.box('Flamethrower').host.closest('button')).toBeNull();
     });
 
-    it('keeps the forget line as the button\'s name, then says the row in words', () => {
+    it('names each button by what it does, and describes it with its own box', () => {
         const ui = open();
-        const ember = ui.forgetButtons()[0];
-        const full = getPMDMove('Ember').pp;
-        const forget = enInstant('story.moves.replace.forget-aria', { move: 'Ember', newMove: 'Flamethrower' });
-        const row = moveRowAriaLabel({ name: 'Ember', ...moveRowFacts('Ember'), pp: { now: full, max: full } }, enInstant);
-        expect(ember.getAttribute('aria-label')).toBe(`${forget}, ${row}`);
-        expect(ember.getAttribute('aria-label')).toBe(
-            `Forget Ember and learn Flamethrower, Ember, Fire, Special, power 40, ${full} of ${full} PP`,
-        );
+        ui.forgetButtons().forEach((button, slot) => {
+            const move = DATA.currentMoves[slot];
+            expect(button.getAttribute('aria-label')).toBe(`Forget ${move} and learn Flamethrower`);
+            expect(ui.root.querySelector(`#${button.getAttribute('aria-describedby')}`)).toBe(ui.box(move).host);
+        });
+    });
+
+    it('describes the known moves’ group with the new move, so it is heard before the first Forget', () => {
+        const ui = open();
+        const group = ui.root.querySelector('[role="group"]')!;
+        expect(ui.root.querySelector(`#${group.getAttribute('aria-describedby')}`)).toBe(ui.box('Flamethrower').host);
+        expect(ui.root.querySelector(`#${group.getAttribute('aria-labelledby')}`)!.textContent!.trim()).toBe('Moves it knows');
     });
 
     it('closes with the move a Forget button names', () => {
@@ -97,7 +133,7 @@ describe('MoveReplaceDialogComponent', () => {
 
     it('closes with null on Skip, which stays a plain button', () => {
         const ui = open();
-        expect(ui.skip().querySelector('app-move-row')).toBeNull();
+        expect(ui.skip().querySelector('app-move-box')).toBeNull();
         expect(ui.skip().textContent!.trim()).toBe(enInstant('story.moves.replace.skip', { move: 'Flamethrower' }));
         ui.skip().click();
         expect(ui.close).toHaveBeenCalledExactlyOnceWith(null);
@@ -106,7 +142,7 @@ describe('MoveReplaceDialogComponent', () => {
     it.each([
         ['Enter', 'Enter'],
         ['Space', ' '],
-    ] as const)('presses a Forget row with %s', (_name, key) => {
+    ] as const)('presses a Forget button with %s', (_name, key) => {
         const ui = open();
         const growl = ui.forgetButtons()[2];
         growl.focus();

@@ -10372,7 +10372,9 @@
                 "body-home": "Outside the Pit, {{species}} already knows 4 moves. To keep {{move}} after the Pit, forget which one?",
                 "forget": "Forget {{move}}",
                 "forget-aria": "Forget {{move}} and learn {{newMove}}",
-                "skip": "Don't learn {{move}}"
+                "skip": "Don't learn {{move}}",
+                "new-heading": "New move",
+                "known-heading": "Moves it knows"
             }
         },
         "moveDetails": {
