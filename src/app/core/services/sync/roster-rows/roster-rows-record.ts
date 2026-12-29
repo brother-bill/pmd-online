@@ -19,8 +19,13 @@ export const ROSTER_ROWS_KEY = 'pmd.sync.rosterRows';
  * them. A build whose contract carries one more has it on the device and not
  * in the rows, and no Pokémon changed to say so: the push has to start over,
  * from a whole PUT or by weighing every Pokémon.
+ *
+ * `as-stored` starts every record from before 2026-12-28 over once: those
+ * took a PUT's roster for the server's as it was sent, so a Pokémon the
+ * server had left out (another save slot's) was counted as stored for good,
+ * and that slot could not join the town.
  */
-export const ROSTER_WIRE = hashString(Object.keys(PmdRosterEntrySchema.shape).sort().join());
+export const ROSTER_WIRE = hashString([...Object.keys(PmdRosterEntrySchema.shape).sort(), 'as-stored'].join());
 
 export interface RosterRowsRecord {
     readonly account: number;
