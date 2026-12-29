@@ -418,7 +418,13 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  one roving toolbar: the two handles take the arrows
                  themselves, to move and size the panel. -->
             <div class="log-head">
-                <span class="log-title" data-wheel-avoid aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
+                <!-- The chat keys, on hover (owner 2026-12-29: on the field,
+                     which is always hovered or focused, the bubble covered
+                     the log). No tab stop: it is a pointer's hint, the field
+                     has its words as its description, and its prompt at rest
+                     names the key. -->
+                <span class="log-title" data-wheel-avoid aria-hidden="true"
+                    [libTooltip]="logOnly() ? '' : pillTitle()" libTooltipPosition="above" libTooltipPassEscape>{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
                 @if (channelMenuShown()) {
                 <!-- The channel in use (doc 84 §3.1), only with two or more to
                      pick from. It opens the menu of them, each with who
@@ -647,11 +653,11 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 @if (!canTalk() && !chat.panelOpen()) {
                 <!-- No field to type into (below), so at rest the notice
                      that says why is the footer's way in: the same click,
-                     name and tooltip the field carries. -->
+                     name and description the field carries. -->
                 <button type="button" libGameBtn variant="secondary" class="talk-open"
                     [attr.aria-keyshortcuts]="shortcutLabel()"
                     [attr.aria-label]="pillLabel()"
-                    [libTooltip]="pillTitle()" libTooltipPosition="above" libTooltipPassEscape
+                    [attr.aria-describedby]="keyHintId"
                     (click)="openPanel()">
                     {{ t(quickOnly() ? 'story.chat.world' : 'story.chat.teamtalk.offNotice') }}
                 </button>
@@ -673,7 +679,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     [attr.aria-keyshortcuts]="chat.panelOpen() ? null : shortcutLabel()"
                     (focus)="onTalkFocus()"
                     (click)="onTalkFocus()"
-                    [libTooltip]="chat.panelOpen() ? '' : pillTitle()" libTooltipPosition="above" libTooltipPassEscape
                     [attr.placeholder]="chat.panelOpen() ? talkPlaceholder() : restingPlaceholder()"
                     [attr.aria-label]="chat.panelOpen() ? talkPlaceholder() : pillLabel()"
                     [attr.aria-describedby]="fieldDescribedBy()"
@@ -739,9 +744,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
 
             @if (!logOnly()) {
             <!-- The field's descriptions (fieldDescribedBy). Drawn, they are
-                 the resting field's tooltip (pillTitle) and its prompt. -->
+                 the title's tooltip (pillTitle) and the field's prompt. -->
             <p hidden [id]="noPartyReasonId">{{ t('story.chat.soloHint') }}</p>
-            <p hidden [id]="keyHintId">{{ hintText() }}</p>
+            <p hidden [id]="keyHintId">{{ chat.panelOpen() ? hintText() : pillTitle() }}</p>
             }
         </section>
         </ng-template>
@@ -1830,6 +1835,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
 
             .chat-panel.tabbed .log-title {
                 position: absolute;
+                /* Its tooltip: the head around it lets the pointer through. */
+                pointer-events: auto;
                 top: 0;
                 left: design-em(14px);
                 transform: translateY(-50%);
@@ -2082,17 +2089,16 @@ export class ChatWidgetComponent {
 
     /**
      * The field's descriptions, kept in the DOM unseen: solo, the one line
-     * saying a send is heard by nobody else, and while composing the key hint
-     * (at rest the field's own tooltip and prompt say it).
+     * saying a send is heard by nobody else, and the key hint.
      */
     protected readonly noPartyReasonId = CHAT_NO_PARTY_REASON_ID;
     protected readonly keyHintId = CHAT_KEY_HINT_ID;
     protected readonly fieldDescribedBy = computed(() => {
         const ids = [
             this.reach() === 'solo' ? CHAT_NO_PARTY_REASON_ID : '',
-            this.chat.panelOpen() ? CHAT_KEY_HINT_ID : '',
+            CHAT_KEY_HINT_ID,
         ];
-        return ids.filter(Boolean).join(' ') || null;
+        return ids.filter(Boolean).join(' ');
     });
 
     private readonly talkInput = viewChild<ElementRef<HTMLInputElement>>('talkInput');
@@ -2511,7 +2517,7 @@ export class ChatWidgetComponent {
     });
 
     /**
-     * Hover tooltip — sighted-mouse redundancy for the keyboard shortcut,
+     * The title's hover tooltip — sighted-mouse redundancy for the keyboard shortcut,
      * plus the solo one-liner, so the pill says what it needs before it is
      * clicked as well as after.
      */
