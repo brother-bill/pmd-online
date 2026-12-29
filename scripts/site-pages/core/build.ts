@@ -296,9 +296,14 @@ export function resolveOutDir(dist: string | undefined): string {
     return existsSync(browser) && statSync(browser).isDirectory() ? browser : dist;
 }
 
+/** The command line. `site` swaps what is built (a spec's own pages folder); the arguments still pick the rest. */
 export async function main(
     argv: readonly string[],
-    { out = process.stdout, err = process.stderr }: { out?: NodeJS.WritableStream; err?: NodeJS.WritableStream } = {},
+    {
+        out = process.stdout,
+        err = process.stderr,
+        site = {},
+    }: { out?: NodeJS.WritableStream; err?: NodeJS.WritableStream; site?: Pick<BuildOptions, 'pagesDir' | 'sitemapSeed' | 'spaTargets' | 'pageDates'> } = {},
 ): Promise<number> {
     let dist: string | undefined;
     let recordDates = false;
@@ -315,7 +320,7 @@ export async function main(
     const outDir = resolveOutDir(dist);
     let result: BuildResult;
     try {
-        result = await buildSite({ outDir, recordDates, log: line => out.write(`${line}\n`) });
+        result = await buildSite({ ...site, outDir, recordDates, log: line => out.write(`${line}\n`) });
     } catch (error) {
         err.write(`[site-pages] ${(error as Error).message}\n`);
         return 1;
