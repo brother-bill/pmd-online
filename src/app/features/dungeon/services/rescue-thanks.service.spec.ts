@@ -7,6 +7,7 @@ import { RESCUE_THANKS_KEEP_DAYS } from '@singularity/pmd-contracts';
 import type { RescueThanks, RescueThanksGift } from '@singularity/pmd-contracts';
 import { enInstant } from '../../../../testing/en-pack';
 import { esInstant } from '../../../../testing/es-pack';
+import { FakeAccountRestriction } from '../../../../testing/fake-account-restriction';
 import { FakePartyGoods } from '../../../../testing/fake-party-goods';
 import { servePmdApi, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
@@ -177,6 +178,7 @@ describe('RescueThanksService', () => {
     let grants: FakeGrants;
     let server: FakeServer;
     let goods: FakePartyGoods;
+    let restriction: FakeAccountRestriction;
     let service: RescueThanksService;
     let http: HttpTestingController;
     /** `work`, with the fake server answering every request it makes. */
@@ -193,6 +195,7 @@ describe('RescueThanksService', () => {
         grants = new FakeGrants(save);
         server = new FakeServer(save);
         goods = new FakePartyGoods();
+        restriction = new FakeAccountRestriction();
         signedIn = true;
         instant = enInstant;
         markDirty.mockReset();
@@ -207,6 +210,7 @@ describe('RescueThanksService', () => {
                 { provide: DatabaseService, useValue: { saveGeneration: 1 } },
                 { provide: SaveService, useValue: save },
                 goods.provider(),
+                restriction.provider(),
                 { provide: ItemGrantService, useValue: grants },
                 { provide: SyncService, useValue: { markDirty } },
                 { provide: DialogService, useValue: { open } },
@@ -340,6 +344,15 @@ describe('RescueThanksService', () => {
             open.mockClear();
             expect(await served(service.offer(7, null))).toBe('skipped');
             expect(open).not.toHaveBeenCalled();
+        });
+
+        it('offers a restricted account nothing to pick, and says so', async () => {
+            save.put('oran_berry', 2);
+            save.profile.money = 500;
+            restriction.on.set(true);
+            open.mockReturnValue({ closed: of('skipped') });
+            await served(service.offer(7, null));
+            expect(open.mock.calls[0][1].data).toMatchObject({ options: [], money: 0, bank: 0, restricted: true });
         });
 
         // Owner 2026-12-02: rescued, he had "nothing in your bag or purse".

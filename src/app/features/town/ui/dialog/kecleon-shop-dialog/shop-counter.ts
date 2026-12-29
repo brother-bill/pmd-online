@@ -1244,10 +1244,10 @@ export abstract class ShopCounter {
         // Haggler IQ (doc 16): the team leader's skill sets the counter's mood
         this.save.getTownLook().then(({ leader, look }) => {
             if (look) {
-                const { id, species, shiny, arrivedAs, forme, moves } = look;
+                const { id, species, shiny, arrivedAs, forme, moves, gender } = look;
                 const name = arrivedAs?.name ?? getPMDSpecies(species)?.name ?? species;
                 // A Spinda previews its own spots (`spotSeedOf`).
-                this.leader.set({ id, spotSeed: look.spotSeed ?? null, species, shiny, arrivedAs, forme, moves, look: look.look, name });
+                this.leader.set({ id, spotSeed: look.spotSeed ?? null, species, shiny, arrivedAs, forme, moves, gender, look: look.look, name });
             }
             this.leaderless.set(!look);
             if (!leader) return;

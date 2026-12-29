@@ -9,6 +9,7 @@ import {
     type WritableSignal,
 } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
 import {
     TradeDialogComponent,
     type TradeBagStack,
@@ -22,6 +23,8 @@ import {
 import { mayOpenTrade, type TradePhase, type TradeView } from '../lib/trade/trade-machine';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { ACCOUNT_RESTRICTION } from '../../../core/services/online/account-restriction';
+import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
 import { injectActivityBusy } from './activity-busy';
 import { SaveService } from '../../../core/services/save/save.service';
 import { TRADE_FURNITURE } from './trade-furniture';
@@ -31,9 +34,10 @@ import { TradeSessionService, type TradeRequestOutcome } from './trade-session.s
 /**
  * Why the Play Together dialog's Trade buttons are off, before anything is
  * sent: we are busy (`activity-busy.ts`, cutscenes included), we already
- * have a trade open, or `BALANCE.trade.maxPending` hand-overs are waiting.
+ * have a trade open, `BALANCE.trade.maxPending` hand-overs are waiting, or
+ * our account is restricted (`ACCOUNT_RESTRICTION`).
  */
-export type TradeBlock = 'busy' | 'trading' | 'pending-full';
+export type TradeBlock = 'busy' | 'trading' | 'pending-full' | 'restricted';
 
 /**
  * The trade's screens, wired to the session (doc 54 §6, TR-5).
@@ -55,6 +59,11 @@ export type TradeBlock = 'busy' | 'trading' | 'pending-full';
  *   The bag it shows is re-read on every phase change, since the bag is
  *   not a signal and a hand-over is what changes it.
  *
+ * A restriction closes trading: an ask is declined with a line on our own
+ * screen saying why, and one that lands with a table open calls that trade
+ * off while nothing has moved. A hand-over under way still finishes, since
+ * stopping it would lose one side's goods.
+ *
  * Built by `PhaserGameComponent`, not by whoever asks first: an `ask` can
  * land before this client has ever opened Play Together, and its
  * `start()` makes TR-4's boot call, `start()`, which rolls the ledger
@@ -70,6 +79,9 @@ export class TradePromptService {
     private readonly injector = inject(Injector);
     private readonly furniture = inject(TRADE_FURNITURE);
     private readonly isBusy = injectActivityBusy();
+    private readonly restriction = inject(ACCOUNT_RESTRICTION);
+    private readonly notices = inject(ScreenNoticeService);
+    private readonly trans = inject(TranslationService);
 
     /** The open request prompt and the trade it asks about. */
     private prompt: { id: string; ref: DialogRef<TradeRequestAnswer, TradeRequestDialogComponent> } | null = null;
@@ -89,6 +101,17 @@ export class TradePromptService {
         if (this.started) return;
         this.started = true;
         this.session.onIncoming = view => this.asked(view);
+        this.session.onRestrictedAsk = name => this.notices.show({
+            text: String(this.trans.instant('story.trade.restrictedAsk', { name })),
+            dismissLabel: String(this.trans.instant('player_notices.notice.close')),
+        });
+        // Restricted with a trade still on the table: called off before anything moves.
+        effect(() => {
+            if (!this.restriction.restricted()) return;
+            untracked(() => {
+                if (this.session.live() !== null) void this.session.cancel();
+            });
+        }, { injector: this.injector });
         // A prompt whose trade left `asked` without it has nothing to answer.
         effect(() => {
             const live = this.session.live();
@@ -102,6 +125,7 @@ export class TradePromptService {
 
     /** Why a Trade button is off right now, or null when a press would send. */
     blocked(): TradeBlock | null {
+        if (this.restriction.restricted()) return 'restricted';
         if (this.isBusy({ cutscene: true })) return 'busy';
         if (this.session.live() !== null) return 'trading';
         if (!mayOpenTrade(this.pending())) return 'pending-full';

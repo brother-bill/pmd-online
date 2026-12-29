@@ -80,6 +80,7 @@ function scene() {
         inWorld: true,
         location: 'dungeon',
         floor: 4,
+        chat: { unlocked: true, ui: 'show' },
         log: facts({
             rtt: [
                 { room: 'party', peer: bob, samples: 6, medianMs: 84, jitterMs: 12 },
@@ -191,6 +192,7 @@ describe('issue report', () => {
             location: 'dungeon',
             floor: 4,
             isHost: true,
+            chat: { unlocked: true, ui: 'show' },
             links: [
                 { room: 'party', peer: 'P1', samples: 6, medianMs: 84, jitterMs: 12, route: 'direct-nat', relayProtocol: null, session: null },
                 { room: 'world', peer: 'relay', samples: 3, medianMs: 40, jitterMs: 5, route: null, relayProtocol: null, session: null },
@@ -323,6 +325,14 @@ describe('issue report', () => {
         expect(summary.floor).toBeNull();
         expect(summary.isHost).toBeNull();
         expect(summary.links).toEqual([]);
+    });
+
+    it('says whether chat is unlocked, and whether the chat and the log are shown (report 8108)', () => {
+        const { input } = scene();
+        const summary = buildIssueReportSummary({ ...input, chat: { unlocked: false, ui: 'hide' } });
+        expect(summary.chat).toEqual({ unlocked: false, ui: 'hide' });
+        expect(issueReportTags(summary)).toMatchObject({ 'chat.unlocked': 'false', 'chat.ui': 'hide' });
+        expect(issueReportTags(buildIssueReportSummary(input))).toMatchObject({ 'chat.unlocked': 'true', 'chat.ui': 'show' });
     });
 
     it('on a floor a teammate referees, says so', () => {

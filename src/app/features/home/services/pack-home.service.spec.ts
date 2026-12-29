@@ -70,6 +70,16 @@ describe('PackHomeService', () => {
         expect(save.state.placed[1]).toEqual(HOME);
     });
 
+    it('leaves a house between two cells where it stands when something else of the home changes', async () => {
+        const { save, homes } = setup();
+        const spots = { camp: 'forest', house: { x: 2.3, y: -1.07 }, shop: { x: 0, y: 4 } };
+        save.state.placed[1] = { ...HOME, spots };
+        await homes.load();
+        await homes.update(home => ({ ...home, tracked: ['1/Chair'] }));
+        expect(save.state.placed[1]).toMatchObject({ tracked: ['1/Chair'], spots });
+        expect(homes.home().spots).toEqual(spots);
+    });
+
     it('gives visitors the home anew once a change to it is in the save, and not for a design room', async () => {
         const { save, homes, published } = setup();
         published.mockImplementation(() => expect(save.state.placed[1]).toMatchObject({ rooms: { 'home-1': { pieces: [] } } }));

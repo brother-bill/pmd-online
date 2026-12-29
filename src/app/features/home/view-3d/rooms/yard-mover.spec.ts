@@ -51,6 +51,17 @@ describe('moving the house and the shop about the yard', () => {
         expect(movable.house.position.toArray()).toEqual([-0.5, 0, 0.5]);
     });
 
+    it('goes on by whole cells from between two of them, and stands there still when it is let go of', () => {
+        const { mover, movable, keep } = yard({ kept: { house: { x: 0.25, y: -1.5 }, shop: HERE } });
+        mover.choose('house');
+        mover.choose(null);
+        expect(movable.house.position.toArray()).toEqual([0, 0, 0]);
+        mover.choose('house');
+        mover.step(1, 0);
+        expect(mover.setDown()).toBe(true);
+        expect(keep).toHaveBeenCalledExactlyOnceWith({ house: { x: 1.25, y: -1.5 }, shop: HERE });
+    });
+
     it('may be carried over where it cannot stay, but not be set down there', () => {
         const { mover, keep, last } = yard();
         mover.choose('house');

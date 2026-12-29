@@ -47,6 +47,8 @@ export interface RescueRewardData {
      * with the rescue; null when the SOS offered nothing.
      */
     offered?: string | null;
+    /** The account is restricted: with nothing to pick, the dialog says a gift cannot be sent. */
+    restricted?: boolean;
     /** The server's cap on a Poké thank-you (`RESCUE_THANKS_POKE_CAP`). */
     pokeCap: number;
     /** Send the gift; the dialog only shows what came back. */
@@ -76,6 +78,7 @@ const OUTCOME_KEYS = {
     'bad-gift': 'story.rescue.thanks.refused.bad-gift',
     'not-rescued': 'story.rescue.thanks.refused.not-rescued',
     'not-your-job': 'story.rescue.thanks.refused.not-your-job',
+    frozen: 'story.rescue.thanks.restricted',
     unavailable: 'story.rescue.thanks.unavailable',
     'not-owned': 'story.rescue.thanks.not-owned',
 } as const;
@@ -480,9 +483,11 @@ export class RescueRewardDialogComponent {
     ];
 
     /** What the dialog says when there is nothing anywhere to give. */
-    protected readonly nothingText = this.data.offered
-        ? this.t('story.rescue.thanks.nothing-offered', { item: this.data.offered })
-        : this.t('story.rescue.thanks.nothing');
+    protected readonly nothingText = this.data.restricted
+        ? this.t('story.rescue.thanks.restricted')
+        : this.data.offered
+          ? this.t('story.rescue.thanks.nothing-offered', { item: this.data.offered })
+          : this.t('story.rescue.thanks.nothing');
 
     protected readonly chosen = signal<string | null>(null);
     protected readonly amount = signal(Math.min(this.maxPoke, 100));

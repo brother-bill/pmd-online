@@ -14,6 +14,8 @@ import type { RescueOfferChoice, RescueOfferOption } from '../../../../../core/s
 export interface RescueOfferData {
     /** What the fallen player may offer: the run's bag first, then storage. */
     options: RescueOfferOption[];
+    /** The account is restricted, so nothing can be offered: the dialog says so, and "No item" is its one row. */
+    restricted?: boolean;
 }
 
 /** The pick, or null for "no item". Never undefined: the dialog cannot be dismissed without an answer. */
@@ -49,7 +51,7 @@ interface OfferRow {
     template: `
         <app-pmd-dialog-frame [label]="t('story.rescue.offer.title')" scroll="none">
             <h2 class="title" pmdDialogHeader>{{ t('story.rescue.offer.title') }}</h2>
-            <p class="intro" pmdDialogHeader role="note">{{ t('story.rescue.offer.intro') }}</p>
+            <p class="intro" pmdDialogHeader role="note">{{ t(intro) }}</p>
             <div class="pane">
                 <ul
                     class="rows"
@@ -168,6 +170,8 @@ export class RescueOfferDialogComponent {
     private readonly dialogRef = inject<DialogRef<RescueOfferResult>>(DialogRef);
     private readonly data = inject<RescueOfferData>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
+
+    protected readonly intro = this.data.restricted ? 'story.rescue.offer.restricted' : 'story.rescue.offer.intro';
 
     protected readonly rows = computed<OfferRow[]>(() => [
         { id: 'none', name: this.t('story.rescue.offer.none'), where: this.t('story.rescue.offer.none-detail'), icon: null, choice: null },

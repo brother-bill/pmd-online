@@ -202,6 +202,7 @@ export class EmotePreviewArtService implements OnDestroy {
             arrivedAs: speaker.arrivedAs ?? null,
             // The forme it is kept in, or its look: the coat its sprite wears.
             look: coat.form ?? coat.look ?? null,
+            female: coat.female,
         });
         if (!wanted) return null;
         try {

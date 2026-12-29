@@ -113,6 +113,10 @@ describe('the copy that joins (ownOffer)', () => {
         expect(ownOffer(mine('Spinda', { spotSeed: 77 })).own!.spotSeed).toBe(77);
         expect(ownOffer(mine('Spinda')).own!.spotSeed).toBeGreaterThan(0);
         expect(ownOffer(mine('Pikachu', { spotSeed: 77 })).own).not.toHaveProperty('spotSeed');
+        const female = ownOffer(mine('Pikachu', { gender: 'F' })).own!;
+        expect(female.gender).toBe('F');
+        expect(isOwnCopy(female)).toBe(true);
+        expect(isOwnCopy({ ...female, gender: 'X' })).toBe(false);
     });
 
     it('always writes a copy that reads back, whatever an edited save holds', () => {

@@ -59,6 +59,15 @@ describe('RescueOfferDialogComponent', () => {
         ]);
     });
 
+    it('says why nothing can be offered while the account is restricted, and posts without an offer', () => {
+        open({ options: [], restricted: true });
+        expect(pane().textContent).toContain(lookup('story.rescue.offer.restricted'));
+        expect(pane().textContent).not.toContain(lookup('story.rescue.offer.intro'));
+        expect(cards()).toHaveLength(1);
+        cards()[0].click();
+        expect(closed).toBeNull();
+    });
+
     it('answers with the pile picked', () => {
         open({ options });
         cards()[2].click();

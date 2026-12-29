@@ -247,9 +247,9 @@ cost to it at all.**
 ## §6 What is not in it
 
 **Basculin (White-Striped) is not in the 26 and not in this plan.** The scan put
-it beside them because it evolves into Basculegion. But a female one becomes
-Basculegion-F, and that step does not exist here yet: today she would turn into
-the male form. When the step is built, its place is Waterfall Pond (#33), on
+it beside them because it evolves into Basculegion. A female one becomes
+Basculegion-F, a step the game did not have when this was planned (doc 12,
+"Gender", has it now). Its place would be Waterfall Pond (#33), on
 every floor, at about 4%. Basculegion itself is already wild in Dark Hill
 Summit (#77).
 
@@ -275,7 +275,7 @@ catches up, and a save holding a new one is flagged for review.
   attack, hurt and sleep, and the shiny sprites of Galarian Meowth and Darumaka
   (§3.1).
 - none (proposed by fleet job 12374 as a ticket): Basculin (White-Striped) in
-  the wild, with the female step to Basculegion-F (§6).
+  the wild (§6). The female step to Basculegion-F is built (doc 12, "Gender").
 - none (the owner's call, not asked here): where the Galarian Articuno, Zapdos
   and Moltres could be met.
 - none (a ticket of its own, owner 2026-12-29): the Weekly Trial starting again

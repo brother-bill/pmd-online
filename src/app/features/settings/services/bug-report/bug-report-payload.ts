@@ -32,6 +32,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { browserLabel } from '../../../../core/services/app-update/app-update.service';
 import type { RecentClientError } from '../../../../core/services/crash-report/recent-errors';
+import type { IssueReportChat } from '../../../multiplayer/lib/issue-report';
 
 /** The contract's string bounds (`bug-report.ts`), each field's `max`. */
 const MAX = {
@@ -99,6 +100,8 @@ export interface BugReportInput {
     readonly sceneKey: string | null;
     /** Our own presence (`PartySessionService.localWhereabouts().location`). */
     readonly location: string;
+    /** `IssueSummaryService.chat()`. */
+    readonly chat: IssueReportChat;
     /** Null outside a dungeon run. */
     readonly run: BugReportRunInput | null;
     readonly signedIn: boolean;
@@ -186,6 +189,18 @@ function deviceDiagnostics(device: BugReportDeviceInput): BugReportDiagnostics['
     };
 }
 
+/**
+ * The scene's key, then what the player could see of the chat and the log:
+ * `HubWorldScene (chat locked, chat and log show)`. In the scene's string
+ * because api-time refuses a whole report over a key its contract does not
+ * name, and the connection section, which has the room, is null for a player
+ * alone. The key is what is cut when both do not fit.
+ */
+function sceneDiagnostics(sceneKey: string | null, chat: IssueReportChat): string {
+    const facts = ` (chat ${chat.unlocked ? 'unlocked' : 'locked'}, chat and log ${chat.ui})`;
+    return bounded(sceneKey ?? BUG_REPORT_NO_SCENE, MAX.scene - facts.length) + facts;
+}
+
 function runDiagnostics(run: BugReportRunInput | null): BugReportDiagnostics['run'] {
     if (!run) return null;
     return {
@@ -224,7 +239,7 @@ export function buildBugReportDiagnostics(input: BugReportInput): BugReportDiagn
             revision: input.revision === null ? null : bounded(input.revision, MAX.revision),
         },
         screen: {
-            scene: bounded(input.sceneKey ?? BUG_REPORT_NO_SCENE, MAX.scene),
+            scene: sceneDiagnostics(input.sceneKey, input.chat),
             location: bounded(input.location, MAX.location),
         },
         run: runDiagnostics(input.run),
