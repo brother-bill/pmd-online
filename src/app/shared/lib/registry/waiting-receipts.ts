@@ -169,6 +169,26 @@ export function withPicksSettled(rows: readonly WaitingRow[], receiptKeys: reado
     return rows.filter(row => row.kind !== 'pick' || !receiptKeys.includes(row.receipt.receiptKey));
 }
 
+/**
+ * The roster ids with a registration on its way: a mint or a wild recruit's
+ * redemption in the queue, a receipt still asked for, or one the player
+ * picked that the register has not answered for.
+ */
+export function idsWaitingToRegister(records: {
+    readonly pendingRegistrations: readonly { readonly body: { readonly localId: string } }[];
+    readonly pendingAcquisitions?: readonly { readonly body: { readonly acquisitionKey: string }; readonly replaces?: string }[];
+    readonly pendingReceipts?: unknown;
+}): ReadonlySet<string> {
+    return new Set([
+        ...records.pendingRegistrations.map(({ body }) => body.localId),
+        ...(records.pendingAcquisitions ?? []).flatMap(({ body, replaces }) => [body.acquisitionKey, ...(replaces ? [replaces] : [])]),
+        ...waitingRowsOf(records.pendingReceipts).flatMap(row => {
+            if (row.kind === 'pick') return [row.receipt.entryId];
+            return row.kind === 'recruit' && row.receipt ? [row.id] : [];
+        }),
+    ]);
+}
+
 function withoutHalf(rows: readonly WaitingRow[], ids: readonly string[], half: 'join' | 'receipt'): WaitingRow[] {
     return tidy(rows.map(row => {
         if (row.kind !== 'recruit' || !ids.includes(row.id)) return row;

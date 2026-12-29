@@ -169,6 +169,7 @@ The game adds one before it starts counting.
 | Exclusive items in chambers | In dungeons we do not have. **R** doc 88 §5.1 | Our deepest dungeon of that theme | The place is missing | Owner, 2026-12-12 |
 | Fairy exclusive items | None | A family of four | The type is here | Owner, 2026-12-12 |
 | Food and band prices | Apple 25, Big Apple 50. **R** food-supply.md | 40 and 120; the four +10 bands 1,900 | Our own economy | #7681, owner, 2026-12-23 |
+| A Pokémon's gender | Set when it joins, and nothing found that changes it. **R** doc 111 §2 | The Mirror Ribbon changes it in town, where the species has both (`BALANCE.genderItem`, still off) | The owner asked for the item | Owner, 2026-12-29 |
 | Missing | Tight Belt, Diet Ribbon, Heal Ribbon, Munch Belt, Pass Scarf, Mobile Scarf. **R** belly-costs.md | None of them | The Mobile Scarf is held: a Ghost walks through walls already | Owner, 2026-12-19 |
 
 ## 8. Floors, traps and fainting

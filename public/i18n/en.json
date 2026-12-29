@@ -19648,6 +19648,38 @@
             "origin": {
                 "fits": "{{name}} is in its Origin Forme for as long as it holds the {{stone}}.",
                 "other": "Only {{species}} changes with the {{stone}}."
+            },
+            "gender": {
+                "hint": "Who uses it? A Pokémon whose species can be male or female becomes the other. Nothing else about it changes.",
+                "male": "male",
+                "female": "female",
+                "fact": {
+                    "becomes": "{{now}}, becomes {{next}}",
+                    "unrecorded": "its gender was never recorded, so you choose"
+                },
+                "ask": {
+                    "title": "Make {{name}} {{gender}}?",
+                    "body": "It is {{now}} now. Nothing else about it changes. The {{item}} is used up.",
+                    "body-unrecorded": "Its gender was never recorded, so you choose: female first, then male. The {{item}} is used up once you say yes.",
+                    "yes": "Yes",
+                    "no": "No"
+                },
+                "done": "{{name}} is now {{gender}}. The {{item}} was used up.",
+                "unused": "The {{item}} wasn't used.",
+                "refused": {
+                    "no-gender": "its species has no gender",
+                    "male-only": "its species is always male",
+                    "female-only": "its species is always female",
+                    "away": "it's out on a saved run",
+                    "waiting": "its registration with the Guild is still waiting",
+                    "travelled": "it has been in Minecraft or came from Twitch, where its gender stays as it is",
+                    "can-register": "you can still register it with the Guild, so do that first at Chansey's desk",
+                    "signed-out": "sign in to your account first, because the Guild keeps a record of it",
+                    "offline": "the Guild can't be reached right now, so try again when you're online",
+                    "not-on-team": "the Guild Register doesn't have it on your team",
+                    "not-accepted": "the Guild Register didn't accept the change",
+                    "changed": "something changed while you were choosing, so try again"
+                }
             }
         },
         "boss-reward": {
@@ -25189,6 +25221,7 @@
             "scope_lens": "Scope Lens",
             "weather_band": "Weather Band",
             "luminous_ribbon": "Luminous Ribbon",
+            "mirror_ribbon": "Mirror Ribbon",
             "key": "Key",
             "link_box": "Link Box",
             "box_nifty": "Nifty Box",

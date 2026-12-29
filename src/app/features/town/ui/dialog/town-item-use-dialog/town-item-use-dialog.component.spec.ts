@@ -1,4 +1,5 @@
 import { boostLimit } from '../../../../../shared/lib/permanent-boosts/boost-limits';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -11,7 +12,8 @@ import { esInstant } from '../../../../../../testing/es-pack';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { TownItemUseService, type TownUseOutcome } from '../../../services/item-use/town-item-use.service';
-import { tmItemId } from '../../../../../shared/config/item-registry';
+import { MIRROR_RIBBON_ID, tmItemId } from '../../../../../shared/config/item-registry';
+import { GENDER_REFUSAL_LINES, type GenderBlocks, type GenderRefusal } from '../../../services/item-use/gender-use';
 import { enText } from '../../../../../../testing/en-pack';
 
 /**
@@ -50,17 +52,20 @@ interface Internals {
     qty: { (): number; set(value: number): void };
     options(): { label: string; value?: string; disabled?: boolean; refused?: boolean; description?: string }[];
     notice(): string;
+    onCursor(index: number): void;
     onSelected(event: { index: number; option: { label: string; value?: string; disabled?: boolean; refused?: boolean } }): void;
     useOn(memberId: string): Promise<TownUseOutcome | undefined>;
     loaded: Promise<void>;
 }
 
-function open(data: TownItemUseData, opts: { roster: PmdRosterEntry[]; left: number; outcome?: TownUseOutcome; learnable?: Record<string, boolean>; instant?: typeof esInstant }) {
+function open(data: TownItemUseData, opts: { roster: PmdRosterEntry[]; left: number; outcome?: TownUseOutcome; learnable?: Record<string, boolean>; blocks?: GenderBlocks; instant?: typeof esInstant }) {
     const state = { left: opts.left };
     const use = {
         gainFor: vi.fn((entry: PmdRosterEntry) => (entry.species === 'Bulbasaur' ? 5 : 2)),
         available: vi.fn(async () => state.left),
         learnability: vi.fn(async () => opts.learnable ?? {}),
+        genderBlocks: vi.fn(async () => opts.blocks ?? {}),
+        asking: signal(false),
         use: vi.fn(async (_item: string, _source: string, _member: string, _forget?: unknown, qty = 1) => {
             state.left -= qty;
             return opts.outcome ?? ({ kind: 'refused', reason: 'missing' } as const);
@@ -340,6 +345,77 @@ describe('town item use dialog — a TM', () => {
         await ui.ready();
         await ui.component.useOn('partner');
         expect(ui.component.notice()).toBe("It kept its moves. The TM Energy Ball wasn't used.");
+    });
+});
+
+describe('town item use dialog: a Mirror Ribbon (doc 111)', () => {
+    const roster = [
+        member('leader', 'Combee', 0, { gender: 'M' }),
+        member('stone', 'Magnemite', -1),
+        member('out', 'Eevee', -1, { gender: 'F' }),
+    ];
+    const data: TownItemUseData = { itemId: MIRROR_RIBBON_ID, source: 'bag' };
+
+    it('says what it does for each Pokémon, and why it does nothing for the rest', async () => {
+        const ui = open(data, { roster, left: 1, blocks: { out: 'waiting' } });
+        await ui.ready();
+        const options = ui.component.options();
+        expect(options.map(({ value, refused, description }) => [value, refused, description])).toEqual([
+            ['leader', false, 'male, becomes female'],
+            ['out', true, 'its registration with the Guild is still waiting'],
+            ['stone', true, 'its species has no gender'],
+        ]);
+        expect((ui.fixture.nativeElement as HTMLElement).textContent).toContain('Use the Mirror Ribbon on…');
+        ui.component.onSelected({ index: 2, option: options[2] });
+        expect(ui.component.notice()).toBe('Magnemite: its species has no gender.');
+        expect(ui.use.use).not.toHaveBeenCalled();
+    });
+
+    it('shows the reason of the row the cursor is on, and the answer to a press until it moves', async () => {
+        const ui = open(data, { roster, left: 1, blocks: { out: 'waiting' } });
+        await ui.ready();
+        const root = ui.fixture.nativeElement as HTMLElement;
+        const shown = () => { ui.fixture.detectChanges(); return root.querySelector('.fact, .notice')?.textContent; };
+        expect(shown()).toBe('male, becomes female');
+        ui.component.onCursor(2);
+        expect(shown()).toBe('its species has no gender');
+        ui.component.onSelected({ index: 2, option: ui.component.options()[2] });
+        expect(shown()).toBe('Magnemite: its species has no gender.');
+        ui.component.onCursor(2);
+        expect(root.querySelector('[role="status"]')).not.toBeNull();
+        ui.component.onCursor(1);
+        expect(shown()).toBe('its registration with the Guild is still waiting');
+    });
+
+    it('says what changed, and that it was the last one', async () => {
+        const ui = open(data, { roster, left: 1, outcome: { kind: 'gender-changed', name: 'Combee', gender: 'F' } });
+        await ui.ready();
+        await ui.component.useOn('leader');
+        expect(ui.component.notice()).toBe('Combee is now female. The Mirror Ribbon was used up. That was the last Mirror Ribbon.');
+    });
+
+    it.each(Object.keys(GENDER_REFUSAL_LINES) as GenderRefusal[])('says why not, and that the ribbon was not used: %s', async why => {
+        const ui = open(data, { roster, left: 1, outcome: { kind: 'gender-refused', name: 'Combee', why } });
+        await ui.ready();
+        await ui.component.useOn('leader');
+        expect(ui.component.notice()).toBe(`Combee: ${enText(GENDER_REFUSAL_LINES[why].key)}. The Mirror Ribbon wasn't used.`);
+    });
+
+    it('says nothing after a no', async () => {
+        const ui = open(data, { roster, left: 1, outcome: { kind: 'declined' } });
+        await ui.ready();
+        await ui.component.useOn('leader');
+        expect(ui.component.notice()).toBe('');
+    });
+
+    it('says so while the Guild is asked', async () => {
+        const ui = open(data, { roster, left: 1 });
+        await ui.ready();
+        const status = () => (ui.fixture.nativeElement as HTMLElement).querySelector('[role="status"]')?.textContent;
+        expect(status()).toBeUndefined();
+        ui.use.asking.set(true);
+        ui.fixture.detectChanges();
+        expect(status()).toBe('Asking the Guild…');
     });
 });
 
