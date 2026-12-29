@@ -9,7 +9,7 @@
  *
  * "Holds" is the game's own reading: BOTH of a species' abilities at once
  * (`eosAbilities`, which `createEntityStats` takes), over every species in
- * the dex, plus each Mega forme's one ability, which is the wiki's
+ * the dex, plus each Mega forme's and each Primal's one ability, which is the wiki's
  * `abilityHolders` too. Hidden abilities are never held, so they are not
  * counted.
  *
@@ -35,7 +35,7 @@ import { QUIZ_STARTER_SPECIES } from '../src/app/features/story/scenes/personali
 import { PMD_ABILITY_EFFECTS } from '../src/app/shared/lib/pokemon-data/pmd-ability-effects';
 import { calcAbilityOf, calculatePMDDamage, isCalcAbility } from '../src/app/shared/lib/pokemon-data/pmd-damage';
 import { pmdGenerations } from '../src/app/shared/lib/pokemon-data/pmd-generations';
-import { megaFormes } from '../src/app/shared/lib/pokemon-data/pmd-mega';
+import { megaFormes, primalFormes } from '../src/app/shared/lib/pokemon-data/pmd-mega';
 import { eosAbilities } from '../src/app/shared/lib/pokemon-data/pmd-species-adapter';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -71,7 +71,7 @@ export function holders(): Holder[] {
         if (abilities.length === 0) continue;
         out.push({ name: species.name, num: species.num, abilities, inGame: met.has(species.name) });
     }
-    for (const mega of megaFormes()) {
+    for (const mega of [...megaFormes(), ...primalFormes()]) {
         out.push({
             name: mega.megaSpecies,
             num: gen.species.get(mega.baseSpecies)?.num ?? 0,

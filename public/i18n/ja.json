@@ -11099,6 +11099,7 @@
             "rp-earned": "⭐ 救助ポイント{{amount}}獲得",
             "first-clear": "🎁 初クリアごほうび:{{item}} ×{{qty}}",
             "boss-drop": "👑 ボスのおとしもの:{{item}} ×{{qty}}",
+            "forme-item": "🔮 {{species}}が じぶんの たからものを のこしていった:{{item}}",
             "materials": "🪵 素材:",
             "money-lost": "💸 手持ちの{{amount}}ポケを失った",
             "items-lost": "📦 手持ちの道具を{{count}}個失った",

@@ -13028,6 +13028,7 @@
             "rp-earned": "⭐ Earned {{amount}} Rescue Points",
             "first-clear": "🎁 First-clear reward: {{item}} ×{{qty}}",
             "boss-drop": "👑 Boss drop: {{item}} ×{{qty}}",
+            "forme-item": "🔮 {{species}} left its own treasure: {{item}}",
             "materials": "🪵 Materials:",
             "money-lost": "💸 Lost {{amount}} carried Poké",
             "items-lost": "📦 Lost {{count}} carried item(s)",

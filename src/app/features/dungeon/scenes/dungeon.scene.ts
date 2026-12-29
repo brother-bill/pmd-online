@@ -595,6 +595,7 @@ import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import { portraitLooksOf } from '../../../shared/lib/portraits/species-portrait';
 import { leaderSpeciesName } from '../lib/dungeon-player/leader-species-name';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
+import { settleFormeItem } from '../lib/forme-item-drop';
 import { megaChangeKeys, megaFloorHint, type MegaHintKind, type MegaHintLeader } from '../lib/mega-floor-hint';
 import { PeerMegaWatch } from '../lib/peer-mega-watch';
 import { MegaGlows, playMegaBurst, type MegaGlowWant, type MegaLookBody } from '../lib/mega-look';
@@ -8525,6 +8526,18 @@ export class DungeonScene extends BaseScene {
                         qty: bossDrop.qty,
                         source: 'boss',
                     });
+                    // The boss's own forme item (doc 109 §3): a revisit's
+                    // alone, on a roll of its own off the run seed.
+                    if (revisit && !isRaid) {
+                        const formeItem = await settleFormeItem(
+                            { save: this.saveService, grants: this.grants },
+                            { dungeonId: def.id, species: def.boss.species, runSeed: this.run.runSeed(), carried: inventory },
+                        ).catch((error: unknown) => {
+                            this.crashReports.reportRejection('dungeon/forme-item')(error);
+                            return null;
+                        });
+                        if (formeItem) results.formeItem = { itemId: formeItem, species: def.boss.species };
+                    }
                 }
                 // The biome haul (doc 53 §2.1): crafting materials themed
                 // on where the run went. Its own stream off the run seed,

@@ -11099,6 +11099,7 @@
             "rp-earned": "⭐ Ganaste {{amount}} puntos de rescate",
             "first-clear": "🎁 Premio por primera superación: {{item}} ×{{qty}}",
             "boss-drop": "👑 Botín del jefe: {{item}} ×{{qty}}",
+            "forme-item": "🔮 {{species}} dejó su propio tesoro: {{item}}",
             "materials": "🪵 Materiales:",
             "money-lost": "💸 Perdiste {{amount}} Poké que llevabas",
             "items-lost": "📦 Perdiste {{count}} objeto(s) que llevabas",
