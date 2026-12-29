@@ -192,7 +192,8 @@ entries the server left out because another account holds their register row
 `transfer.sync.registeredElsewhereOne` / `registeredElsewhereMany` with a
 Contact support button that opens the issue report, once a session for each
 count. It never replaces another line on the banner; it waits for the next
-push that finds the banner free.
+push that finds the banner free. A push marked `rosterRows` has no such
+count, and the line then comes from the roster's rows (doc 96 §12).
 
 ## 7. Copy
 
