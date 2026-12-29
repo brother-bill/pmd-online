@@ -10894,6 +10894,30 @@
                 "unlock": "Dungeons grow longer along the main quest, so the more of them your team has reached, the deeper the jobs on its board. The deepest go down to {{deepest}}.",
                 "pay": "Deeper jobs pay more: each floor below the first adds {{percent}}% of the job’s base pay, in Poké and in rank points. Before the random change, a {{stars}}-star job pays {{nearMoney}} Poké and {{nearRp}} points on {{near}}, and {{farMoney}} Poké and {{farRp}} points on {{far}}."
             },
+            "ownRules": {
+                "pit": {
+                    "wind": "The wind comes after {{turns}} turns on a floor, not the usual {{usual}}. It ends the run, and your team collapses.",
+                    "boosts": "Everyone goes in at level {{level}}, but vitamins, Life Seeds and IQ still count in full.",
+                    "leader": "You can't switch leaders during a run.",
+                    "exp": "A Pokémon at a lower level than the foe you beat gets more EXP, and even more the further behind it is.",
+                    "keeps": "If you get out safely, you take home your bag and your Poké.",
+                    "lasts": "Vitamins, Life Seeds and Gummis eaten in the Pit count for good, and so do the points your moves earn toward their rank. A TM used there also teaches your Pokémon at home, if it can learn the move.",
+                    "leaves": "What stays in the Pit: levels, EXP, and every move learned by leveling up or from Electivire.",
+                    "joins": "A Pokémon that joins you in the Pit goes straight to storage. It can't come along on that run."
+                },
+                "dojo": {
+                    "exclusive": "Exclusive items do nothing on the mat.",
+                    "ranks": "Every move is at Rank 1, in solo bouts too.",
+                    "belly": "Nobody gets hungry, and the mat has no weather of its own.",
+                    "walkOut": "If you walk out of a bout or bow out of a spar, you get no tickets for it."
+                },
+                "boss": {
+                    "where": "This goes for every boss: at the end of a dungeon, in a trial of the Pit or the weekly raid, and for the Pit's mini bosses.",
+                    "thrown": "Roar, Whirlwind and Fling fail on a boss. Circle Throw and Dragon Tail hurt it but don't move it, and Vital Throw can't throw it.",
+                    "curse": "A Ghost's Curse takes no more than 1/{{share}} of a boss's max HP, and only once.",
+                    "payDay": "Pay Day drops no Poké from a boss."
+                }
+            },
             "floorGeneration": {
                 "intro": "Every floor is built fresh from its seed when you arrive. This table is read from the game's own floor generator, so it changes when the game does. A dungeon's level is its recommended level.",
                 "caption": "Floor settings by dungeon level (every count is per floor)",

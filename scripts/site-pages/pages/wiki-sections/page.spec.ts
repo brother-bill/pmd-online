@@ -156,7 +156,7 @@ test('a section with a list has it first, after links to every topic, whose head
     const list = main.querySelector('.site-move-list')!;
     const topics = WIKI_SECTIONS.find(section => section.id === 'moves')!.topics;
     // Old links end in these: a new part of the page may not take one, and a retitled topic breaks one.
-    const kept = ['withheld-moves', 'range', 'move-ranks', 'pp-and-sealed-moves', 'recoil-weather-heals-and-growth'];
+    const kept = ['withheld-moves', 'range', 'move-ranks', 'pp-and-sealed-moves', 'recoil-weather-heals-and-growth', 'moves-on-a-boss'];
     assert.deepEqual([...main.querySelectorAll('h2')].map(h2 => h2.id), [...kept, 'discussion-and-patch-notes']);
     const others = [...main.querySelectorAll('[id]')].filter(node => node.localName !== 'h2');
     assert.deepEqual(others.map(node => node.id), ['move-learner-names', 'move-filter-count'], 'nothing else on the page takes an id but the filters’ two');

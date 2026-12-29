@@ -162,7 +162,7 @@ describe('player wiki structure', () => {
             expect(s.sources.length, s.id).toBeGreaterThan(0);
             for (const topic of s.topics) {
                 const hasBody = !!(topic.paragraphs?.length || topic.bullets?.length || topic.table
-                    || topic.extraTable || topic.links?.length || topic.note || topic.difference || topic.finder);
+                    || topic.extraTable || topic.keyedBullets?.length || topic.links?.length || topic.note || topic.difference || topic.finder);
                 expect(hasBody, `${s.id} / ${topic.title}`).toBe(true);
                 for (const table of [topic.table, topic.extraTable]) {
                     if (!table) continue;
@@ -1037,23 +1037,17 @@ const CHECKED_AGAINST_EXPLORERS: Readonly<Record<string, string>> = {
     golden_seed: `Raises the eater's level by 5.${ATE_BELLY}`,
     warp_seed: `Warps the user to a random spot on the floor.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
     totter_seed: `Inflicts confusion on the target.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
-    blinker_seed: `Inflicts blinker on the target.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
     heal_seed: `Cures every status condition.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
     // Timed since 2026-10-06 (`travel-speed.ts`), as Explorers of Sky times
     // every item speed-up; the text said "the rest of the floor" until the
     // item effects audit (2026-12-03).
     quick_seed: `Gives the eater double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.${ATE_BELLY}`,
-    life_seed: `Permanently raises max HP by 5.${ATE_BELLY}`,
     escape_orb: 'Whisks the team out of the dungeon, ending the expedition safely.',
-    petrify_orb: 'Petrifies every foe in the room in place.',
     totter_orb: 'Confuses every foe in the room.',
     slumber_orb: 'Puts every foe in the room to sleep — until something wakes them.',
     luminous_orb: 'Reveals the whole floor layout.',
     all_mach_orb: `Gives the whole team double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.`,
     cleanse_orb: 'Frees every sticky item in the bag and on the team.',
-    invisify_orb: 'Hides the whole team — enemies stop picking you out to chase.',
-    gravelerock: 'Deals 10 damage. Thrown: deals 10 damage; lobbed in an arc over walls and teammates (range 5).',
-    geo_pebble: 'Deals 6 damage. Thrown: deals 6 damage; lobbed in an arc over walls and teammates (range 5).',
 };
 
 describe('items compared with Explorers of Sky', () => {
@@ -1074,6 +1068,28 @@ describe('items compared with Explorers of Sky', () => {
             expect(line.includes('Same as in Explorers of Sky.'), id).toBe(!!EXPLORERS_SAME[id]);
             if (EXPLORERS_DIFFERENT[id]) expect(line, id).toContain(EXPLORERS_DIFFERENT[id]);
         }
+    });
+
+    it('says how the six items doc 110 found different work, each by its own number', () => {
+        const rows = new Map([SEED_ORB_TABLE, THROWABLE_TM_TABLE].flatMap(t => t.rows).map(r => [r[0], r[1]]));
+        for (const [name, here, sky] of [
+            ['Life Seed', `max HP by ${BALANCE.lifeSeedMaxHp}`, 'gives +3'],
+            ['Blinker Seed', `lasts ${BALANCE.blinkerTurns} turns`, 'lasts 10'],
+            ['Petrify Orb', 'after 10 turns', 'only a hit ends it'],
+            ['Invisify Orb', `lasts ${BALANCE.invisibleTurns} turns`, '20 to 29'],
+            ['Gravelerock', 'deals 10 damage', 'Explorers of Sky deals 20'],
+            ['Geo Pebble', 'deals 6 damage', 'Explorers of Sky deals 10'],
+        ]) {
+            expect(rows.get(name), name).toContain(here);
+            expect(rows.get(name), name).toContain(sky);
+        }
+    });
+
+    it('prices recoil by the user’s own max HP, and says an item does show unfound traps', () => {
+        const recoil = section('moves').topics.find(t => t.title === 'Recoil, weather heals and Growth')!.bullets![0];
+        expect(recoil).toContain('costs its user 1/8 of its own max HP, and Head Smash 1/4');
+        expect(prose('gaps')).not.toContain('unfound traps');
+        expect(prose('statuses')).toContain('costs it half of the HP it has left');
     });
 
     it('links each compared group once, to Bulbapedia', () => {

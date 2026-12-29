@@ -454,13 +454,16 @@ describe('WikiComponent', () => {
         expect([...table.querySelectorAll('tbody tr')]).toHaveLength(FLOOR_GENERATION_ROWS.length);
         for (const row of table.querySelectorAll('tbody tr')) expect(row.children[0].getAttribute('scope')).toBe('row');
         expect([...block.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual([DUNGEON_MYSTERY_URL, '/wiki#credits']);
-        // The board's depth rule, the page's other text in the player's language.
+        // The keyed lines, the page's other text in the player's language: one list a topic, in page order.
         const lists = [...root.querySelectorAll<HTMLElement>('main > section > ul[lang]')];
-        expect(lists).toHaveLength(1);
-        expect(lists[0].getAttribute('lang')).toBe('en');
-        expect(lists[0].previousElementSibling?.tagName).toBe('UL');
+        expect(lists.every(list => list.getAttribute('lang') === 'en')).toBe(true);
         // An echoed key is followed by its params.
-        expect([...lists[0].children].map(li => li.textContent?.split(' ')[0])).toEqual(boardDepthLines().map(line => line.key));
+        const keysOf = (list: HTMLElement) => [...list.children].map(li => li.textContent?.split(' ')[0]);
+        const keyed = inWikiOrder(WIKI_SECTIONS).flatMap(({ topics }) => topics.flatMap(topic => topic.keyedBullets ? [topic.keyedBullets] : []));
+        expect(lists.map(keysOf)).toEqual(keyed.map(lines => lines.map(line => line.key)));
+        // The board's depth rule, after its English bullets.
+        const board = lists.find(list => keysOf(list)[0] === boardDepthLines()[0].key)!;
+        expect(board.previousElementSibling?.tagName).toBe('UL');
     }, RENDER_TIMEOUT_MS);
     it('leads the Moves section with a named row of links to the 18 type pages, in the player\'s language', () => {
         const row = page.querySelector<HTMLElement>('main > section[aria-labelledby="moves"] > .summary + .keyed-links')!;

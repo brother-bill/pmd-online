@@ -229,9 +229,10 @@ The first two were put right with this document. No rule or number changed.
 - **`balance.config.ts`** called three numbers the original's that are not:
   Leech Seed's 1 HP, the Life Seed's +5, and "around 8 turns" for the screens.
   It also called Scope Lens's figure unknown. It is 15 points, the same as ours.
-- **The wiki** still calls six items the same as in Explorers of Sky whose
-  numbers differ (`EXPLORERS_SAME`): the Life Seed, Blinker Seed, Gravelerock,
-  Geo Pebble, Petrify Orb and Invisify Orb.
+- **The wiki** called six items the same as in Explorers of Sky whose numbers
+  differ: the Life Seed, Blinker Seed, Gravelerock, Geo Pebble, Petrify Orb and
+  Invisify Orb. Each now says its difference (`EXPLORERS_DIFFERENT`, owner,
+  2026-12-28).
 
 ## Open items
 
@@ -242,7 +243,7 @@ The first two were put right with this document. No rule or number changed.
 - none (waiting for the owner): healing while walking, in
   [PR 3808](https://github.com/brother-bill/pmd-online/pull/3808). Its row
   changes with it.
-- none (owner, 2026-12-29: not now): a wiki page for players, and the six item
-  notes in "What this list found". Check the rows again first.
+- none (owner, 2026-12-29: not now): a wiki page for players. Check the rows
+  again first.
 - none (proposed in the pull request of this document): the rules under "Not
   compared yet".
