@@ -2137,9 +2137,15 @@ export class TurnEngine implements TurnEngineContext {
         this.settleNeutralizingGas();
     }
 
-    /** Remaining PP in move order for a tracked entity (quicksave, doc 09 §1). */
+    /**
+     * Remaining PP in move order for a tracked entity (quicksave, doc 09 §1).
+     * Before `run` sets the PP up, what it was handed to restore: a floor is
+     * saved as the team arrives, and read as untracked the row said every
+     * move was full (player report 2026-12-29).
+     */
     getPpSnapshot(entityId: string): number[] | undefined {
-        return this.ppTracker.snapshotPp(entityId);
+        const queued = this.pendingPpRestore.get(entityId);
+        return this.ppTracker.snapshotPp(entityId) ?? (queued && [...queued]);
     }
 
     /** Queue a saved PP snapshot to apply once PP tracking initializes. */

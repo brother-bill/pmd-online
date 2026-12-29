@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyResumedVitals, resumedFloorClock, thawedByAllClear } from './resumed-vitals';
+import { applyResumedVitals, resumedFloorClock, thawedByAllClear, vitalsStillWaiting } from './resumed-vitals';
 
 /**
  * A resumed run lays the quicksaved vitals over the fresh spawn. A run
@@ -66,5 +66,28 @@ describe('resumedFloorClock', () => {
 
     it('a rescued run starts the floor clock again, so the wind that felled it cannot blow it out at once', () => {
         expect(resumedFloorClock(1000, true)).toBeUndefined();
+    });
+});
+
+/** The resumed floor is saved before the vitals go on the bodies (player report 2026-12-29). */
+describe('vitalsStillWaiting', () => {
+    const party = [
+        { rosterId: 'lead', hp: 12, maxHp: 31, pp: [4, 0], guards: { lumGuard: 9 } },
+        { rosterId: 'mate', hp: 0, maxHp: 20, pp: [] },
+    ];
+
+    it('gives the row\'s HP, PP and berry guards back to be saved again', () => {
+        expect(vitalsStillWaiting({ party, rescued: false }, 'lead'))
+            .toEqual({ hp: 12, maxHp: 31, pp: [4, 0], guards: { lumGuard: 9 } });
+    });
+
+    it('stands a member saved at 0 HP up at 1, as the resume does', () => {
+        expect(vitalsStillWaiting({ party, rescued: false }, 'mate')).toEqual({ hp: 1, maxHp: 20, pp: [] });
+    });
+
+    it('is null when the body is right: nothing waits, a rescued run, a member the row does not name', () => {
+        expect(vitalsStillWaiting(null, 'lead')).toBeNull();
+        expect(vitalsStillWaiting({ party, rescued: true }, 'lead')).toBeNull();
+        expect(vitalsStillWaiting({ party, rescued: false }, 'new')).toBeNull();
     });
 });
