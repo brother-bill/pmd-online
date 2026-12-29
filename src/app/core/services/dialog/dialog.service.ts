@@ -272,6 +272,8 @@ export class DialogService {
     private padConfirmHeld = false;
     /** A direction key held since before `ignoreHeldDirections` was asked for: its repeats move nothing. */
     private ignoresHeldKey = false;
+    /** The same for a held Enter or Space (`ignoreHeldConfirm`): its repeats press nothing. */
+    private ignoresHeldConfirmKey = false;
 
     /** Full-screen surfaces that are not CDK panes — see `holdModal`. */
     private readonly modalHolds = signal(0);
@@ -1210,6 +1212,33 @@ export class DialogService {
         queueMicrotask(() => this.gamepad.armConfirmGrace([PAD_ACTIONS.CANCEL], { graceMs: 0 }));
     }
 
+    /**
+     * An A already held presses nothing more until it is let go, and nor do
+     * the repeats of a held Enter or Space. For focus that moves under the
+     * press that moved it: the A that opened an item's details in storage
+     * deposited the item on its next repeat (nightly 2026-12-28). Armed once
+     * the press's own dispatch is over, as `ignoreHeldCancel` is.
+     *
+     * The pad service keeps the release of a press it holds off to itself, so
+     * the prompts' gates are told here: a prompt that opens after it must not
+     * take the player's next A for the one held before it.
+     */
+    ignoreHeldConfirm(): void {
+        this.ignoresHeldConfirmKey = true;
+        queueMicrotask(() => {
+            this.gamepad.armConfirmGrace([PAD_ACTIONS.CONFIRM], { graceMs: 0 });
+            this.trackPadConfirm('up');
+        });
+    }
+
+    /** True for a repeat of an Enter or Space held from before; a fresh press ends the hold. */
+    private isHeldConfirm(event: KeyboardEvent): boolean {
+        if (!this.ignoresHeldConfirmKey || !ConfirmGrace.activates(event.key)) return false;
+        if (event.repeat) return this.inPanes(event.target as Node | null);
+        this.ignoresHeldConfirmKey = false;
+        return false;
+    }
+
     /** True for a repeat of a direction key held from before; any fresh key ends the hold. */
     private isHeldDirection(event: KeyboardEvent): boolean {
         if (!this.ignoresHeldKey) return false;
@@ -1236,7 +1265,7 @@ export class DialogService {
 
     private readonly onKeydown = (event: KeyboardEvent): void => {
         if (event.key === 'Escape') this.escapeTop = this.openRefs.at(-1);
-        if (this.isHeldDirection(event)) {
+        if (this.isHeldDirection(event) || this.isHeldConfirm(event)) {
             event.preventDefault();
             event.stopPropagation();
             return;
