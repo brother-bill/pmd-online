@@ -2581,18 +2581,18 @@ function megaStoneText(species: string): string {
     return `${species}’s Mega Stone. A ${species} leader holding it can Mega Evolve: open the dungeon menu and choose Mega Evolve. It costs a turn and lasts the rest of the expedition.`;
 }
 
-/** A Primal orb's whole rule (doc 109), in the stone's words. */
+/** A Primal orb's whole rule (doc 109). Short: the bag's Info box shows four lines. */
 function primalOrbText(species: string): string {
-    return `${species}’s own orb. A ${species} leader holding it can become Primal ${species}: open the dungeon menu and choose Primal Reversion. It costs a turn and lasts the rest of the expedition. ${FORME_ITEM_SAFE_TEXT}`;
+    return `Lets a ${species} leader holding it become Primal ${species}: choose Primal Reversion in the dungeon menu. It costs a turn and lasts the expedition. ${FORME_ITEM_SAFE_TEXT}`;
 }
 
 /** An Origin item's whole rule (doc 109): it works by itself, for whoever of its species holds it. */
 function originItemText(species: string, boosts: readonly string[]): string {
-    return `${species}’s own treasure. A ${species} holding it is in its Origin Forme, as leader or partner, for as long as it holds it, and its ${boosts.join('- and ')}-type moves are 20% stronger. ${FORME_ITEM_SAFE_TEXT}`;
+    return `A ${species} holding it is in its Origin Forme, and its ${boosts.join('- and ')}-type moves are 20% stronger. ${FORME_ITEM_SAFE_TEXT}`;
 }
 
 /** What every forme item is spared (`isFormeItem`). */
-const FORME_ITEM_SAFE_TEXT = 'Foes cannot take it, and it is not lost when the team falls.';
+const FORME_ITEM_SAFE_TEXT = 'Foes cannot take it, and a fallen team keeps it.';
 
 const formeItemText = (species: string, boosts: readonly string[] | undefined): string =>
     boosts ? originItemText(species, boosts) : primalOrbText(species);

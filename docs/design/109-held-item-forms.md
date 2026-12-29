@@ -57,6 +57,11 @@ come in the release after.
   It is stored as "Dialga-Origin", is always in that form and needs no item.
   That stays as it is.
 
+Pictures from the built game: [the menu row](109-held-item-forms/menu-row.png),
+[Primal Groudon](109-held-item-forms/primal-groudon.png),
+[Origin Dialga in town](109-held-item-forms/origin-dialga-town.png) and
+[the results line](109-held-item-forms/results.png) (its other rows are a sample).
+
 ## §3 Where the items come from
 
 Each item comes from its own Pokémon's boss, in the dungeon where that Pokémon
