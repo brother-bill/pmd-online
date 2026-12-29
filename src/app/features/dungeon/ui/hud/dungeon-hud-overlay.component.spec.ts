@@ -118,7 +118,9 @@ describe('DungeonHudOverlayComponent', () => {
         // The party panel (2026-11-04 round 2): the rail, the leader, the
         // team, in one panel with its collapse tab on the right edge.
         expect(piecesIn(host, '.party-region')).toEqual(['div']);
-        expect(piecesIn(host, '.party-region .side-wrap')).toEqual(['section', 'button']);
+        expect(piecesIn(host, '.party-region .side-wrap')).toEqual(['div', 'button']);
+        // A queued move's ring stands beside the panel, not in it: it moves no row.
+        expect(piecesIn(host, '.side-wrap .side-body')).toEqual(['section', 'app-buffered-action']);
         expect(host.querySelector('.side-wrap')!.getAttribute('data-hud-group')).toBe('party');
         // The rail and the leader are the head, which never scrolls.
         expect(piecesIn(host, '.side-panel')).toEqual(['div']);
@@ -181,6 +183,18 @@ describe('DungeonHudOverlayComponent', () => {
         expect([log.open(), fold.mock.calls.length]).toEqual([true, 1]);
         fixture.componentInstance.runAction(INPUT_ACTIONS.DUNGEON_FOLD_LOG);
         expect(log.open()).toBe(false);
+    });
+
+    it('lays the queued move’s ring over the floor beside the panel, and asks the panel’s own width which form shows', () => {
+        const { store, render } = setup();
+        store.startDungeon();
+        render();
+        const css = sheetsContaining('.hud-frame');
+        expect(css).toMatch(/\.side-body\[[^\]]+\]\s*\{[^}]*container:\s*dhud-side ?\/ ?inline-size/);
+        // Out of the flow, past the panel's right edge.
+        const ring = /\n\s*\.queued-ring\[[^\]]+\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+        expect(ring).toMatch(/position:\s*absolute/);
+        expect(ring).toMatch(/left:\s*calc\(100% \+ 2px\)/);
     });
 
     it('renders no region when no floor is up, only the loading title', () => {
@@ -261,7 +275,9 @@ describe('DungeonHudOverlayComponent', () => {
                       : /max-height:\s*100%/,
             );
             if (region.source.includes('party')) expect(body).toMatch(/grid-row:\s*1\s*\/\s*-1/);
-            expect(body, region.source).toMatch(/overflow:\s*hidden/);
+            // The party column alone lets a queued move's ring past its edge;
+            // the panel in it gives way inside the cap by itself.
+            expect(body, region.source).toMatch(region.source.includes('party') ? /overflow:\s*visible/ : /overflow:\s*hidden/);
         }
         // Held sideways on a touch screen the dock is top-right: the map starts under it.
         expect(css).toMatch(

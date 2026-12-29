@@ -72,6 +72,7 @@ import { DungeonMinimapComponent } from './dungeon-minimap.component';
 import { DungeonResultOverlayComponent } from './dungeon-result-overlay.component';
 import { DungeonDamageTraceComponent } from './dungeon-damage-trace.component';
 import { PartySidebarComponent } from './party-sidebar.component';
+import { BufferedActionIndicatorComponent } from './buffered-action-indicator.component';
 import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.component';
 import { DungeonFloorCardComponent } from './dungeon-floor-card.component';
 import { CutsceneLoadingCueComponent } from './cutscene-loading-cue.component';
@@ -158,6 +159,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
         DungeonResultOverlayComponent,
         DungeonDamageTraceComponent,
         PartySidebarComponent,
+        BufferedActionIndicatorComponent,
         DungeonMissionTrackerComponent,
         DungeonFloorCardComponent,
         CutsceneLoadingCueComponent,
@@ -242,27 +244,33 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     libRovingToolbar
                     orientation="vertical"
                     [attr.aria-label]="t('dungeon.hud.side.aria')">
-                    <section
-                        id="dhud-side-panel"
-                        class="side-panel"
-                        [class.compact]="sideCompact()"
-                        [class.head-line]="partyFit().head === 'line'">
-                        <!-- The head holds still; only the teammates' list
-                             under it scrolls (owner 2026-12-24, party-fit.ts). -->
-                        <div class="side-head">
-                            <app-party-sidebar part="rail" [fit]="partyFit()" />
+                    <!-- As wide as the panel, and what the queued move asks
+                         its width of: the chip in the panel where the words
+                         fit, else the ring beside it (never both). -->
+                    <div class="side-body" [class.compact]="sideCompact()">
+                        <section
+                            id="dhud-side-panel"
+                            class="side-panel"
+                            [class.compact]="sideCompact()"
+                            [class.head-line]="partyFit().head === 'line'">
+                            <!-- The head holds still; only the teammates' list
+                                 under it scrolls (owner 2026-12-24, party-fit.ts). -->
+                            <div class="side-head">
+                                <app-party-sidebar part="rail" [fit]="partyFit()" />
+                                <app-hud-divider />
+                                <app-dungeon-status-panel
+                                    [compact]="sideCompact()"
+                                    [line]="partyFit().head === 'line'"
+                                    [earnsExp]="earnsExp()"
+                                    (openMember)="onMemberRow($event)" />
+                            </div>
+                            @if (hasTeam()) {
                             <app-hud-divider />
-                            <app-dungeon-status-panel
-                                [compact]="sideCompact()"
-                                [line]="partyFit().head === 'line'"
-                                [earnsExp]="earnsExp()"
-                                (openMember)="onMemberRow($event)" />
-                        </div>
-                        @if (hasTeam()) {
-                        <app-hud-divider />
-                        <app-party-sidebar class="team-slot" part="team" [fit]="partyFit()" [earnsExp]="earnsExp()" (openMember)="onMemberRow($event)" />
-                        }
-                    </section>
+                            <app-party-sidebar class="team-slot" part="team" [fit]="partyFit()" [earnsExp]="earnsExp()" (openMember)="onMemberRow($event)" />
+                            }
+                        </section>
+                        <app-buffered-action class="queued-ring" form="ring" />
+                    </div>
                     <button
                         type="button"
                         libGameBtn
@@ -466,7 +474,10 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 min-height: 0;
                 max-height: calc(100% - max(0px, #{$log-block} - #{$gutter} + 8px, #{$bar-under-party}));
                 display: flex;
-                overflow: hidden;
+                /* No clip: the panel gives way inside its cap by itself, and
+                   the queued move's ring stands past its right side (and,
+                   on the shortest screens, its foot). */
+                overflow: visible;
                 /* Room for the panel's drop */
                 padding-bottom: chrome.$drop-y + 2px;
                 box-sizing: border-box;
@@ -480,13 +491,64 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 min-height: 0;
             }
 
+            /* The panel's width, as a size container: a queued move shows
+               its words or its ring by it (buffered-action-indicator, whose
+               title is this font size). */
+            .side-body {
+                position: relative;
+                display: flex;
+                flex: none;
+                flex-direction: column;
+                width: $side-width;
+                min-height: 0;
+                container: dhud-side / inline-size;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+            }
+
+            .side-body.compact {
+                width: chrome.$side-width-compact;
+            }
+
+            /* Under the fold tab, over the floor: on no row of the panel,
+               and in nothing's way there. */
+            .queued-ring {
+                $tab-w: max(var(--ui-target-min, 24px), 26px);
+                --under-tab: calc(14px + max(var(--ui-target-min, 24px), 52px) + 6px);
+                position: absolute;
+                top: var(--under-tab);
+                left: calc(100% + 2px);
+
+                /* On its side, past the log's button too */
+                .hud-frame.phone & {
+                    top: max(var(--under-tab), calc(56 * var(--ui-real-px, 1px)));
+                }
+
+                /* Upright, past HP and Belly (they end 128px down the
+                   panel), unless the panel itself starts under them */
+                .hud-frame.phone.portrait & {
+                    top: max(var(--under-tab), calc(56 * var(--ui-real-px, 1px)), calc(134px - var(--dhud-party-top, 0px)));
+                }
+
+                /* On its side at the largest text the folded panel starts
+                   under HP and Belly and ends right over L: beside the tab
+                   there. The * 1000 is a switch, as on .party-region. */
+                .hud-frame.phone.sideways .side-body.compact & {
+                    top: max(
+                        14px,
+                        max(var(--under-tab), calc(56 * var(--ui-real-px, 1px))) - var(--dhud-party-top, 0px) * 1000
+                    );
+                    left: calc(100% + 2px + clamp(0px, var(--dhud-party-top, 0px) * 1000, #{$tab-w}));
+                }
+            }
+
             .side-panel {
                 @include chrome.panel-frame;
                 display: flex;
                 flex-direction: column;
                 gap: 6px;
-                width: $side-width;
+                width: 100%;
                 min-height: 0;
+                font-size: 1rem;
                 box-sizing: border-box;
                 padding: 10px 14px 12px 12px;
                 overflow: hidden auto;
@@ -545,7 +607,6 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             }
 
             .side-panel.compact {
-                width: chrome.$side-width-compact;
                 padding: 10px 6px 12px;
                 align-items: stretch;
             }
@@ -761,7 +822,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                ($phone-vitals wide) and the map keep theirs. */
             $phone-vitals: 394px;
 
-            .hud-frame.phone .side-panel:not(.compact) {
+            .hud-frame.phone .side-body:not(.compact) {
                 width: clamp(
                     150px,
                     calc(var(--ui-box-w, 1000px) - var(--dhud-map-inline, 0px) - #{$phone-vitals} - 60px),
@@ -769,7 +830,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 );
             }
 
-            .hud-frame.phone.portrait .side-panel:not(.compact) {
+            .hud-frame.phone.portrait .side-body:not(.compact) {
                 width: clamp(150px, calc(var(--ui-box-w, 1000px) - 330px), $phone-side-width);
             }
 
