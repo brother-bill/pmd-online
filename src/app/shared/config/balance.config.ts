@@ -11566,6 +11566,12 @@ export const SAVE_SYNC = {
      */
     exportTimeoutMs: 20_000,
     /**
+     * `GET /pmd/save` for the other slot's roster: Settings → Load save file,
+     * before it asks (`SyncService.storedRosterIds`). Past this the check
+     * reads that slot on this device instead.
+     */
+    otherSlotTimeoutMs: 8_000,
+    /**
      * How long the title's Play waits for a signed-in session's cloud save
      * (`SyncService.readyForPlay`) before it says the server has not answered.
      * A device with a game of its own then plays it; a device with a new
