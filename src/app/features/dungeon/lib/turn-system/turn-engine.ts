@@ -272,6 +272,7 @@ import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
 import { PartnerPhasePace } from './partner-pace';
+import { StrikeFaints } from './strike-faints';
 import { RoundTrace } from './round-trace';
 import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
@@ -12698,12 +12699,33 @@ export class TurnEngine implements TurnEngineContext {
         killer?: DungeonEntity,
         killingMove?: string,
     ): Promise<void> {
+        const faints = this.strikeFaints(results);
         for (const result of results) {
             if (!result.targetDefeated || !result.targetId) continue;
             const defeated = this.getEntitiesById(result.targetId);
             if (!defeated) continue;
-            await this.defeatEntity(defeated, killer, killingMove, true);
+            await this.defeatEntity(defeated, killer, killingMove, true, false, faints);
         }
+    }
+
+    /**
+     * The foes `results` felled, to faint together (`strike-faints.ts`).
+     * Undefined for fewer than two, and for a replay far behind the host,
+     * which waits for no faint. Partners are not in it: a Reviver Seed may
+     * yet stand one back up.
+     */
+    private strikeFaints(results: readonly CombatResult[]): StrikeFaints<DungeonEntity> | undefined {
+        if (this.replayFarBehind?.()) return undefined;
+        const felled = new Set(results.filter(result => result.targetDefeated).map(result => result.targetId));
+        const foes = [...felled].flatMap(id => this.enemies.find(enemy => enemy.id === id) ?? [])
+            .filter(foe => foe.stats.hp <= 0 && !foe.isDecoy && !foe.isRemotePeer);
+        if (foes.length < 2) return undefined;
+        return new StrikeFaints(
+            foes,
+            { now: () => performance.now(), delay: ms => this.delayMs(ms) },
+            foe => this.enemies.includes(foe) ? foe.playFaint?.(this.partnerPace.rate()) : undefined,
+            () => aoeHitStaggerMs(1, 1 / this.partnerPace.rate()),
+        );
     }
 
     /**
@@ -12795,6 +12817,8 @@ export class TurnEngine implements TurnEngineContext {
         byStrike = false,
         /** A trap nobody could see felled it (`resolveTrap`). */
         hiddenTrap = false,
+        /** The faints of every foe the same strike felled, when it felled several. */
+        faints?: StrikeFaints<DungeonEntity>,
     ): Promise<void> {
         // Remote-peer mirrors never die locally — the owning client is
         // authoritative for its own faint (doc 10 §5)
@@ -12890,9 +12914,15 @@ export class TurnEngine implements TurnEngineContext {
             // Bounded: the fade runs on the scene's clock, and one that never
             // ended held the round for good (Sentry PMD-ONLINE-HK, -HH). The
             // body is off the board below either way.
-            await this.tracked(`faint:${defeated.id}`, () => this.awaitAnimation(
-                defeated.playFaint?.(this.partnerPace.rate()), 'faint',
-            ));
+            // Felled with others, it may be falling already; its bound runs
+            // from its own start, so faints that never end cost one bound.
+            await this.tracked(`faint:${defeated.id}`, () => {
+                const together = faints?.of(defeated);
+                if (!together) return this.awaitAnimation(defeated.playFaint?.(this.partnerPace.rate()), 'faint');
+                const since = together.startedAt();
+                const spent = since === null ? 0 : performance.now() - since;
+                return this.awaitAnimation(together.played, 'faint', Math.max(0, ANIMATION_BOUND_MS - spent));
+            });
         }
         // What it held comes back down where it fell (`dropCarriedItem`).
         this.removeEntity(defeated);
