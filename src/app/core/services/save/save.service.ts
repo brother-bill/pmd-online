@@ -1451,6 +1451,11 @@ export class SaveService {
         });
     }
 
+    /** One member, by its roster id or one it had before the Guild Register named it. */
+    async getRosterEntry(id: string): Promise<PmdRosterEntry | undefined> {
+        return (await this.getRoster()).find(entry => entry.id === this.rosterIdentity.currentId(id));
+    }
+
     /**
      * The leader and up to `MAX_PARTY_SLOT` more, ordered by slot. A member
      * in a slot past the cap (a save from the leader + 3 days) is demoted to
@@ -1581,16 +1586,6 @@ export class SaveService {
     /** Is there room for one more? False = the caller must refuse and say so. */
     async canAddToRoster(): Promise<boolean> {
         return (await this.getRosterCount()) < BALANCE.rosterCap;
-    }
-
-    /**
-     * Would this recruit get a place beside the leader: one is open, and it
-     * has a home (doc 65)? The rule `addToRoster` places by, asked first so
-     * the player can choose (`team-place-ask.ts`).
-     */
-    async hasPlaceFor(species: string, origin: RosterOrigin): Promise<boolean> {
-        const roster = await this.getRoster();
-        return nextPartySlot(roster.map(r => r.partySlot)) > 0 && (await this.isHoused({ id: '', species, origin }, roster));
     }
 
     private async isHoused(
@@ -2597,16 +2592,19 @@ export class SaveService {
     ): Promise<NicknameCheck | { ok: false; reason: 'missing' }> {
         const check = checkNickname(raw ?? '');
         if (!check.ok) return check;
-        const collections = await this.db.collections();
-        const doc = await collections.pmdRoster.findOne(id).exec();
-        if (!doc) return { ok: false, reason: 'missing' };
-        // A modify, not a patch: clearing has to DELETE the key, and a patch
-        // of `undefined` is not a deletion the schema validator accepts.
-        await doc.incrementalModify(current => {
-            const { nickname: _former, ...rest } = current;
-            return check.nickname === null ? rest : { ...rest, nickname: check.nickname };
+        // A recruit just met can be registered while its name is being typed.
+        return this.rosterIdentity.use(async () => {
+            const collections = await this.db.collections();
+            const doc = await collections.pmdRoster.findOne(this.rosterIdentity.currentId(id)).exec();
+            if (!doc) return { ok: false, reason: 'missing' };
+            // A modify, not a patch: clearing has to DELETE the key, and a patch
+            // of `undefined` is not a deletion the schema validator accepts.
+            await doc.incrementalModify(current => {
+                const { nickname: _former, ...rest } = current;
+                return check.nickname === null ? rest : { ...rest, nickname: check.nickname };
+            });
+            return check;
         });
-        return check;
     }
 
     /**
@@ -2983,6 +2981,21 @@ export class SaveService {
         const target = roster.find(r => r.id === id);
         if (!target || target.partySlot <= 0) return false;
         await this.updateRosterEntry(id, { partySlot: -1 });
+        return true;
+    }
+
+    /**
+     * A member leaves a run in play for storage with what it has now, in one
+     * write. False, having written nothing, for the leader or one that is not
+     * on the team.
+     */
+    async sendHome(
+        id: string,
+        now: Pick<PmdRosterEntry, 'level' | 'xp' | 'moves' | 'heldItem' | 'heldItemSticky'> & Pick<Partial<PmdRosterEntry>, 'pp' | 'moveLinks'>,
+    ): Promise<boolean> {
+        const target = await this.getRosterEntry(id);
+        if (!target || target.partySlot <= 0) return false;
+        await this.updateRosterEntry(target.id, { ...now, partySlot: -1 });
         return true;
     }
 

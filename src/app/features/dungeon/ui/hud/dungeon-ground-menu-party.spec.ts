@@ -21,6 +21,7 @@ import { StatusPanelDialogComponent } from '../dialog/status-panel-dialog/status
 import { PartyStatusDialogComponent } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { enNode } from '../../../../../testing/en-pack';
 import { AppEvents, EventBus } from '../../../../shared/events';
+import type { ConfirmData } from '../../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
 /**
@@ -81,10 +82,18 @@ function render(
         /** [current, max] per ally move; left out, the ally sends no move slots. */
         allyPp?: [number, number][];
         allyId?: string;
+        /** The ally is the player's own, off the roster (`EnemyEntity.isRosterMember`). */
+        own?: boolean;
+        /** What the ally holds. */
+        holds?: string;
+        /** What `canSendHome` asks of the run. */
+        run?: Partial<Record<'isPit' | 'isSeeded' | 'isDojo' | 'isTutorial', () => boolean>>;
+        /** What the player answers a yes/no question. */
+        answer?: boolean;
     } = {},
 ) {
     const pad = new Subject<{ type: string; action: string }>();
-    const dialogs = { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn() };
+    const dialogs = { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn(), confirm: vi.fn(async (_data: ConfirmData) => opts.answer === true) };
     const session = {
         isActive: signal((opts.peers?.length ?? 0) > 0),
         peers: signal(opts.peers ?? []),
@@ -97,7 +106,7 @@ function render(
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: dialogs },
             { provide: PARTY_ROSTER, useValue: session },
-            { provide: DungeonRunService, useValue: { isActive: () => false, naturalRegenRule: () => NATURAL_REGEN } },
+            { provide: DungeonRunService, useValue: { isActive: () => false, naturalRegenRule: () => NATURAL_REGEN, isPit: () => false, isDojo: () => false, ...opts.run } },
             { provide: TranslationService, useValue: translations },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
         ],
@@ -106,11 +115,15 @@ function render(
     store.startDungeon();
     store.syncEntities([
         snapshot('player', 'Squirtle', { x: 5, y: 5 }, { isPlayer: true }),
-        snapshot(opts.allyId ?? PARTNER, 'Charmander', { x: 6, y: 5 }, {
-            isAlly: true,
-            moves: opts.allyMoves,
-            pp: opts.allyPp,
-        }),
+        {
+            ...snapshot(opts.allyId ?? PARTNER, 'Charmander', { x: 6, y: 5 }, {
+                isAlly: true,
+                moves: opts.allyMoves,
+                pp: opts.allyPp,
+            }),
+            ...(opts.own ? { isRosterMember: true } : {}),
+            ...(opts.holds ? { heldItem: opts.holds } : {}),
+        },
     ]);
     const fixture = TestBed.createComponent(DungeonGroundMenuComponent);
     fixture.detectChanges();
@@ -181,6 +194,73 @@ describe('ground menu — Team rows after the leader joined the list (#3111)', (
             false,
         );
         emit.mockRestore();
+    });
+});
+
+describe('ground menu — Team → Send home (owner, 2026-12-29)', () => {
+    const toMember = (opts: Parameters<typeof render>[0]) => {
+        const view = render({ own: true, ...opts });
+        view.store.setPhase('player');
+        view.fixture.detectChanges();
+        view.key('Escape');
+        view.click('Team');
+        view.click('Charmander');
+        return view;
+    };
+    const sent = (emit: { mock: { calls: unknown[][] } }) => emit.mock.calls.filter(([event]) => event === AppEvents.SEND_MEMBER_HOME);
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is the last row of a member of your own, and not a row of the leader', () => {
+        const view = toMember({});
+        expect(view.rowLabels().at(-1)).toBe('Send home');
+        view.key('Backspace');
+        view.click('Squirtle (you)');
+        expect(view.rowLabels()).not.toContain('Send home');
+    });
+
+    it.each([
+        ['a story guest or a client', { own: false }],
+        ['the Pit', { run: { isPit: () => true } }],
+        ['the Daily and the Weekly', { run: { isSeeded: () => true } }],
+        ['a dojo bout', { run: { isDojo: () => true } }],
+        ['the tutorial', { run: { isTutorial: () => true } }],
+    ])('is not offered for %s', (_where, opts) => {
+        expect(toMember(opts).rowLabels()).not.toContain('Send home');
+    });
+
+    it('asks once, opened on the answer that keeps it, and names what it takes along', async () => {
+        const emit = vi.spyOn(EventBus, 'emit');
+        const view = toMember({ holds: 'zinc_band', answer: true });
+        // By keyboard: the last row, chosen with Enter
+        for (let i = 0; i < 5; i++) view.key('ArrowDown');
+        view.key('Enter');
+        await view.fixture.whenStable();
+        expect(view.dialogs.confirm).toHaveBeenCalledOnce();
+        expect(view.dialogs.confirm.mock.calls[0][0]).toMatchObject({
+            title: 'Send Charmander home?', confirmLabel: 'Send home', cancelLabel: 'Keep on the team', defaultTo: 'cancel',
+            note: expect.stringContaining('Zinc Band'),
+        });
+        expect(sent(emit)).toEqual([[AppEvents.SEND_MEMBER_HOME, { allyId: PARTNER }]]);
+    });
+
+    it('a no sends nobody', async () => {
+        const emit = vi.spyOn(EventBus, 'emit');
+        const view = toMember({ answer: false });
+        view.click('Send home');
+        await view.fixture.whenStable();
+        expect(view.dialogs.confirm).toHaveBeenCalledOnce();
+        expect(sent(emit)).toEqual([]);
+    });
+
+    it('off your turn the row says so, in words, and asks nothing', () => {
+        const view = toMember({});
+        view.store.setPhase('enemy');
+        view.fixture.detectChanges();
+        const row = view.option(/Send home/)!;
+        expect(row.getAttribute('aria-disabled')).toBe('true');
+        row.click();
+        expect(view.dialogs.confirm).not.toHaveBeenCalled();
+        expect(view.store.messages().at(-1)?.key).toBe('story.party.switch.refuse.not-your-turn');
     });
 });
 

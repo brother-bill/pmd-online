@@ -31,12 +31,14 @@ import {
     allyMoveSwitchKey,
     allyTacticHintKey,
     allyTacticLabelKey,
+    canSendHome,
     DungeonTurnStore,
     heldTakeRefusal,
     heldTakeRefusalLogLine,
     leaderSwitchRefusal,
     leaderSwitchRefusalKey,
     logLine,
+    SEND_HOME_REFUSAL_KEYS,
     takesMoveSwitches,
     translateLine,
 } from '../../lib/turn-system';
@@ -273,7 +275,7 @@ const PAD_ACTIONS = {
 } as const;
 
 /** A row of the party-member submenu (`memberActions`). */
-type MemberAction = 'status' | 'tactics' | 'moves' | 'switch' | 'take';
+type MemberAction = 'status' | 'tactics' | 'moves' | 'switch' | 'take' | 'home';
 
 /** What `memberActions` says about one of them. */
 interface MemberActionRow {
@@ -1365,6 +1367,7 @@ export class DungeonGroundMenuComponent {
             if (action === 'switch' && refusal) return this.t(leaderSwitchRefusalKey(refusal));
             if (action === 'take') return this.takeInfo();
             if (action === 'status') return this.t('dungeon.hud.party.status_hint');
+            if (action === 'home') return this.t(this.homeRefusalKey() ?? 'story.party.home.hint');
             return this.t('story.party.menu.hint');
         }
         if (state === 'party') {
@@ -1606,8 +1609,8 @@ export class DungeonGroundMenuComponent {
                 return this.mainRows();
             case 'party':
                 return this.teamRows();
-            // ONE row model (memberActions): Tactics / Switch / Take for an
-            // ally, Take alone for the leader. A refused row is aria-disabled,
+            // ONE row model (memberActions): Tactics / Switch / Take / Send
+            // home for an ally, Take alone for the leader. A refused row is aria-disabled,
             // never the disabled attribute: the reason (a foe is next to you,
             // the bag is full) is exactly what the player needs to read, and
             // a disabled button hides the row from the screen reader that
@@ -3226,7 +3229,7 @@ export class DungeonGroundMenuComponent {
     /**
      * The open member's rows, as ONE model the template walks: Take alone
      * for the leader (no orders, no lead to hand themselves), Tactics /
-     * Switch / Take for an ally. Index-based input (Enter, pad A, the row
+     * Switch / Take / Send home for an ally. Index-based input (Enter, pad A, the row
      * count) all read this list, so a row moving can't strand a handler.
      */
     protected readonly memberActions = computed(() => {
@@ -3284,6 +3287,17 @@ export class DungeonGroundMenuComponent {
                 ? `${takeLabel}, ${this.translate(this.takeRefusalLine(takeRefusal))}`
                 : null,
         });
+        // Last, away from the orders: it cannot be undone on this run.
+        if (canSendHome(member, this.runService)) {
+            const homeLabel = this.t('story.party.home.action');
+            const homeRefusal = this.homeRefusalKey();
+            rows.push({
+                id: 'home',
+                label: homeLabel,
+                refused: !!homeRefusal,
+                aria: homeRefusal ? `${homeLabel}, ${this.t(homeRefusal)}` : null,
+            });
+        }
         return rows;
     });
 
@@ -3489,7 +3503,44 @@ export class DungeonGroundMenuComponent {
             case 'moves': this.openAllyMoves(); break;
             case 'switch': this.doSwitchLeader(); break;
             case 'take': this.doTakeHeld(); break;
+            case 'home': this.doSendHome(); break;
         }
+    }
+
+    /** Why Send home is refused right now, as the line that says so, or null. */
+    private homeRefusalKey(): string | null {
+        return this.store.dungeonActive() && this.store.isPlayerTurn() ? null : SEND_HOME_REFUSAL_KEYS['not-your-turn'];
+    }
+
+    /**
+     * Send the open member home (owner, 2026-12-29), once the player has
+     * confirmed: it cannot come back on this run, so the question opens on
+     * the answer that keeps it. The scene owns the leaving and its refusals.
+     */
+    protected doSendHome(): void {
+        const member = this.selectedMember();
+        if (!member) return;
+        const refusal = this.homeRefusalKey();
+        if (refusal) {
+            this.store.addMessage(refusal);
+            this.playSound('menuCancel');
+            return;
+        }
+        const name = entityName(member);
+        this.closeMenu();
+        void this.dialogService
+            .confirm({
+                title: this.t('story.party.home.title', { name }),
+                body: this.t('story.party.home.body', { name }),
+                ...(member.heldItem ? { note: this.t('story.party.home.holds', { item: this.getItemName(member.heldItem) }) } : {}),
+                confirmLabel: this.t('story.party.home.action'),
+                cancelLabel: this.t('story.party.home.keep'),
+                defaultTo: 'cancel',
+            })
+            .then(go => {
+                if (go) EventBus.emit(AppEvents.SEND_MEMBER_HOME, { allyId: member.id });
+            })
+            .catch(this.crashReports.reportRejection('dungeon/send-home-confirm'));
     }
 
     /**

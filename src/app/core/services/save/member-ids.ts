@@ -4,6 +4,7 @@ type IdOf = (id: string) => string;
 interface NamesMembers {
     party?: { rosterId: string }[];
     pitParty?: { rosterId: string }[];
+    sentHome?: string[];
     tutorialSkipSettlement?: { members: { id: string }[] };
 }
 
@@ -28,11 +29,13 @@ export function withRunMemberIds<T extends NamesMembers>(row: T, idOf: IdOf): T 
     const party = row.party && withMemberIds(row.party, idOf);
     const pitParty = row.pitParty && withMemberIds(row.pitParty, idOf);
     const skip = row.tutorialSkipSettlement && withSkipMemberIds(row.tutorialSkipSettlement, idOf);
-    if (party === row.party && pitParty === row.pitParty && skip === row.tutorialSkipSettlement) return row;
+    const sentHome = row.sentHome?.some(id => idOf(id) !== id) ? row.sentHome.map(idOf) : row.sentHome;
+    if (party === row.party && pitParty === row.pitParty && skip === row.tutorialSkipSettlement && sentHome === row.sentHome) return row;
     return {
         ...row,
         ...(party ? { party } : {}),
         ...(pitParty ? { pitParty } : {}),
+        ...(sentHome ? { sentHome } : {}),
         ...(skip ? { tutorialSkipSettlement: skip } : {}),
     };
 }

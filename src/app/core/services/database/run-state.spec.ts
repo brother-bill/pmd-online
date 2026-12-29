@@ -1,3 +1,4 @@
+import { withRunMemberIds } from '../save/member-ids';
 import { signal } from '@angular/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -287,6 +288,17 @@ describe('run-state quicksave (doc 05 §4)', () => {
         expect((await db.getRunState('the-pit'))?.pitOrder).toEqual(pitOrder);
         expect(await db.getRunState('mt-blaze')).not.toHaveProperty('pitOrder');
         await expect(db.saveRunState({ ...park, dungeonId: 'the-pit', pitOrder: { pitRule: -1 } })).rejects.toThrow();
+    });
+
+    it('keeps who was sent home, under the id a member goes by after the register named it (v28)', async () => {
+        const h = harness();
+        let db = await h.boot();
+        await db.saveRunState({ dungeonId: 'mt-blaze', runSeed: 3, floorNumber: 1, belly: 100, inventory: [], status: 'active', rescueJobId: null, sentHome: ['r1', 'r2'] });
+        db = await h.reload();
+        const row = (await db.getRunState('mt-blaze'))!;
+        expect(row.sentHome).toEqual(['r1', 'r2']);
+        expect(withRunMemberIds(row, id => (id === 'r1' ? 'srv-1' : id)).sentHome).toEqual(['srv-1', 'r2']);
+        expect(withRunMemberIds(row, id => id)).toBe(row);
     });
 
     it('a beaten shiny\'s question goes down with its mark, survives a reload, and comes off once answered (v24)', async () => {

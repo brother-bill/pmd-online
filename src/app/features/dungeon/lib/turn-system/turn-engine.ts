@@ -10610,11 +10610,32 @@ export class TurnEngine implements TurnEngineContext {
      * holding the body reads before it lets it act. Returns the tile it left.
      */
     sendEscortHome(escortId: string): GridPosition | undefined {
-        const escort = this.entityGrid.getAllAllies().find(a => a.id === escortId);
-        if (!escort || !escortId.startsWith('escort-')) return undefined;
-        const at = { ...escort.position };
-        this.removeEntity(escort);
-        escort.stats.hp = 0;
+        return escortId.startsWith('escort-') ? this.walkOff(escortId) : undefined;
+    }
+
+    /**
+     * One of the player's own members goes home (`send-home.ts`): off the
+     * board on its feet, as a client is, and what the bag gave the team for it
+     * goes with it. Nothing is told to a party: a member of ours is on this
+     * screen alone (`coop-allies.ts`). Returns the tile it left.
+     */
+    sendAllyHome(allyId: string): GridPosition | undefined {
+        const at = this.entityGrid.getAllAllies().some(ally => ally.id === allyId && ally.isRosterMember === true)
+            ? this.walkOff(allyId)
+            : undefined;
+        if (at) {
+            this.syncExclusiveGrants();
+            this.store.syncEntities(this.snapshotEntities());
+        }
+        return at;
+    }
+
+    private walkOff(allyId: string): GridPosition | undefined {
+        const ally = this.entityGrid.getAllAllies().find(a => a.id === allyId);
+        if (!ally) return undefined;
+        const at = { ...ally.position };
+        this.removeEntity(ally);
+        ally.stats.hp = 0;
         this.store.syncEntities(this.snapshotEntities());
         return at;
     }

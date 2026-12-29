@@ -49,7 +49,8 @@ function offer({ pit = true, yes = true, now = FLOOR } = {}): Promise<string | n
             prompts.push(params);
             return key;
         } },
-        dialogService: { confirm: async () => yes },
+        // Yes or no to joining, and no nickname
+        dialogService: { confirm: async ({ title }: { title: string }) => yes && !title.includes('nickname') },
         crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
         battleSfx: { play: async () => undefined },
         session: { isActive: () => false, peers: () => [] },
