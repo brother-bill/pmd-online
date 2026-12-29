@@ -194,8 +194,11 @@ const NOTICE_LINES = 2;
                 color: white;
             }
 
+            /* In a box under its seven lines (a large text size) the effect
+               gives way, so the learners and the cue under it stay. */
             .move {
-                flex: none;
+                flex: 0 var(--item-box-shrink, 1) auto;
+                min-height: 0;
             }
 
             .helps,

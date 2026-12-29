@@ -62,12 +62,20 @@
     --pmd-menu-cursor-left: 12px;
     --pmd-menu-cursor-box: calc(9px * var(--ui-font-scale, 1));
     --pmd-menu-inset: calc(var(--pmd-menu-cursor-left) + var(--pmd-menu-cursor-box) + 8px);
-    /* The bag list's box: 40% of the design box, or what the title and the
-       item box under it leave of a short one (a large text size), and never
-       under two rows and the rail. */
+    /* The item box and the bag list over it share what the title and the
+       paddings leave of the design box (--pmd-bag-chrome). The box is seven
+       lines, six where a large text size leaves the list under two rows,
+       and always whole lines. The list is 40% of the design box, or the
+       rest of a short one. A browser with no round() keeps seven. */
+    --pmd-bag-chrome: 99px;
+    --pmd-bag-line: calc(1.35 * 11px * var(--ui-font-scale, 1));
+    --pmd-item-box-text: calc(7 * var(--pmd-bag-line));
     --pmd-bag-pane-h: max(
         120px,
-        min(calc(var(--ui-box-h, 1080px) * 0.4), calc(var(--ui-box-h, 1080px) - 408px))
+        min(
+            calc(var(--ui-box-h, 1080px) * 0.4),
+            calc(var(--ui-box-h, 1080px) - var(--pmd-bag-chrome) - var(--pmd-item-box-text) - 8px)
+        )
     );
     font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
     color: white;
@@ -187,6 +195,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     --item-box-overflow: visible;
+    --item-box-shrink: 0;
     --item-box-clamp: none;
     --item-box-desc-max: none;
     --move-box-white-space: normal;
@@ -432,20 +441,23 @@
    their lines. Fixed, like the info line: the cursor
    swaps what is in it, never its size. */
 .menu-info.item-box {
-    height: calc(7 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);
+    height: calc(var(--pmd-item-box-text) + 8px);
 }
 
-/* A phone held sideways at a large text size has no room for seven: the box
-   takes what the title and two rows leave, five lines at the least, and a
-   finger scrolls the rest. */
-@media (max-height: 500px) {
-    .ground-menu:not(.sheet) .menu-info.item-box {
-        height: min(
-            calc(7 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px),
-            max(calc(5 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px), calc(var(--ui-box-h, 1080px) - 204px))
+@supports (height: round(down, 10px, 3px)) {
+    .ground-menu {
+        --pmd-item-box-text: clamp(
+            calc(6 * var(--pmd-bag-line)),
+            #{'round(down, calc(var(--ui-box-h, 1080px) - var(--pmd-bag-chrome) - 168px), var(--pmd-bag-line))'},
+            calc(7 * var(--pmd-bag-line))
         );
-        overflow-y: auto;
-        overscroll-behavior: contain;
+    }
+}
+
+/* A phone held sideways: a finger's Sort and pager are taller. */
+@media (max-height: 500px) {
+    .ground-menu {
+        --pmd-bag-chrome: 157px;
     }
 }
 

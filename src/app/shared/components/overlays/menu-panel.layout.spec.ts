@@ -258,16 +258,18 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
     it('keeps the item box one fixed height for every item, with room for its sprite', () => {
         // The info line's own rule, three lines more, at its 11px type (and the
         // sheet's 14px), so the cursor swaps what is in the box, never its size.
-        expect(PANEL).toMatch(
-            new RegExp(`\\.menu-info\\.item-box\\s*\\{[^}]*height:\\s*calc\\(${ITEM_BOX_LINES} \\* 1\\.35 \\* 11px \\* var\\(--ui-font-scale, 1\\) \\+ 8px\\);`),
-        );
+        expect(PANEL).toMatch(/\n\.menu-info\.item-box\s*\{[^}]*height:\s*calc\(var\(--pmd-item-box-text\) \+ 8px\);/);
+        expect(PANEL).toMatch(/--pmd-bag-line:\s*calc\(1\.35 \* 11px \* var\(--ui-font-scale, 1\)\);/);
+        // Seven lines, and in whole lines down to six on a short design box.
+        expect(PANEL).toContain(`--pmd-item-box-text: calc(${ITEM_BOX_LINES} * var(--pmd-bag-line));`);
+        expect(PANEL).toMatch(new RegExp(`clamp\\(\\s*calc\\(${ITEM_BOX_LINES - 1} \\* var\\(--pmd-bag-line\\)\\),[^;]*calc\\(${ITEM_BOX_LINES} \\* var\\(--pmd-bag-line\\)\\)`));
         expect(PANEL).toMatch(
             new RegExp(`\\.ground-menu\\.sheet\\s*\\{[^}]*--sheet-item-box-h:\\s*calc\\(${ITEM_BOX_LINES} \\* 1\\.35 \\* 14px \\* var\\(--ui-font-scale, 1\\) \\+ 8px\\);`),
         );
         expect(PANEL).toMatch(/\.ground-menu\.sheet \.menu-info\.item-box\s*\{[^}]*height:\s*var\(--sheet-item-box-h\);/);
         expect(ITEM_BOX_ART_PX).toBeLessThanOrEqual(ITEM_BOX_LINES * 1.35 * 11);
         // The list above it gives way on a short design box, so the panel still fits.
-        expect(PANEL).toMatch(/--pmd-bag-pane-h:\s*max\(\s*120px,\s*min\(calc\(var\(--ui-box-h, 1080px\) \* 0\.4\), calc\(var\(--ui-box-h, 1080px\) - 408px\)\)/);
+        expect(PANEL).toMatch(/--pmd-bag-pane-h:\s*max\(\s*120px,\s*min\(\s*calc\(var\(--ui-box-h, 1080px\) \* 0\.4\),\s*calc\(var\(--ui-box-h, 1080px\) - var\(--pmd-bag-chrome\) - var\(--pmd-item-box-text\) - 8px\)/);
         for (const menu of [MENU, HUB]) expect(menu).toMatch(/\.pane\s*\{[^}]*height:\s*var\(--pmd-bag-pane-h\);/);
         // The sheet shows a TM's move whole, and scrolls what does not fit.
         const sheetBox = capture(PANEL, /\.ground-menu\.sheet \.menu-info\.item-box\s*\{([^}]*)\}/, 'the sheet’s item box');
