@@ -5,6 +5,7 @@ import { getItemDef } from '../../../shared/config/item-registry';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { enInstant } from '../../../../testing/en-pack';
 import { writePitMovePick } from './progression/pit-move-picks';
+import { pitCopyOf } from './progression/run-copy';
 import {
     SEEDED_DAILY_KIT,
     SEEDED_REFUSAL_KEYS,
@@ -20,6 +21,7 @@ import {
     seededSegmentDef,
     seededServerGeneratorLine,
 } from './seeded-run';
+import { createRosterStats } from './turn-system/entity-stats-factory';
 
 /** What a seeded run adds to the day's definition (`seeded-run.ts`, doc 87 §4.1, §4.3). */
 describe('seeded-run', () => {
@@ -148,6 +150,52 @@ describe('seeded-run', () => {
         expect(copy.heldItemSticky).toBe(false);
         // The real entry is not touched.
         expect(entry.level).toBe(42);
+    });
+
+    describe('permanent stat boosts (owner 2026-12-29)', () => {
+        const moveset = async (): Promise<string[]> => ['Thunder Shock'];
+        const plain: PmdRosterEntry = {
+            id: 'roster-1',
+            species: 'Pikachu',
+            dexNo: 25,
+            level: 42,
+            xp: 9000,
+            iq: 400,
+            moves: ['Thunderbolt'],
+            partySlot: 0,
+            isBossRecruit: false,
+            recruitedAt: '2026-01-01T00:00:00.000Z',
+        };
+        const boosts = { atk: 40, def: 3, spAtk: 999, spDef: 1, speed: 5, maxHp: 60 };
+        const boosted: PmdRosterEntry = { ...plain, id: 'roster-2', statBoosts: { ...boosts } };
+        const parked = { rosterId: 'roster-2', species: 'Pikachu', dexNo: 25, level: 12, xp: 30, moves: ['Thunder Shock'] };
+
+        it('stay home: two copies of one species at one IQ have equal stats', async () => {
+            const stats = createRosterStats(await seededCopyOf(boosted, moveset));
+            expect(stats).toEqual(createRosterStats(await seededCopyOf(plain, moveset)));
+            expect(stats.iq).toBe(400);
+        });
+
+        it('stay home on a resumed attempt too', async () => {
+            const copy = await seededCopyOf(boosted, moveset, parked);
+            expect(copy.level).toBe(12);
+            expect(createRosterStats(copy)).toEqual(
+                createRosterStats(await seededCopyOf(plain, moveset, { ...parked, rosterId: 'roster-1' })),
+            );
+        });
+
+        it('are untouched on the saved Pokémon', async () => {
+            await seededCopyOf(boosted, moveset);
+            await seededCopyOf(boosted, moveset, parked);
+            expect(boosted.statBoosts).toEqual(boosts);
+        });
+
+        it('still count in the Pit', async () => {
+            const pit = createRosterStats(await pitCopyOf(boosted, undefined, moveset));
+            const bare = createRosterStats(await pitCopyOf(plain, undefined, moveset));
+            expect(pit.maxHp - bare.maxHp).toBe(boosts.maxHp);
+            expect(pit.speed - bare.speed).toBe(boosts.speed);
+        });
     });
 
     it('ignores the moves picked for the Pit: everyone starts on the level learnset', async () => {

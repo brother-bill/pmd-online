@@ -284,6 +284,8 @@ export function seededEventPanel(input: SeededGateInput, mode: SeededRunMode): E
             t(daily ? 'set_out.seeded.panel.what_daily' : 'set_out.seeded.panel.what_weekly', {
                 floors: run?.floors ?? SEEDED_RUN_FLOORS_BY_MODE[mode],
             }),
+            // Said here as well as under Rules, which starts closed.
+            ...(daily ? [t('dungeon_select.info.seeded_rule.boosts')] : []),
             ...(daily || seededRewardStandFor(input.reward, input.weekKey).kind === 'off'
                 ? []
                 : [t('set_out.seeded.reward.panel.table', seededSealTableParams())]),
