@@ -351,7 +351,7 @@ import { missingBody, reportMissingPartner, type MissingPartnerHow } from '../li
 import { bodyIdOf, memberIdOf, renameHeldBack, renameKey, renameTeamMember, teamByMember } from '../lib/team-ids';
 import { bossCrowd, entrantPeers, spawnRankIds } from '../../multiplayer/lib/run-entrants';
 import type { EscortLiveState, FloorSimState, ShopDebtEntry } from '../../multiplayer/lib/floor-state';
-import { ownDefeat, participantsFor, regularOnlyKill } from '../../multiplayer/lib/floor-state';
+import { ownDefeat, participantsFor, regularOnlyKill, tilesOfOthers } from '../../multiplayer/lib/floor-state';
 import { isEmptyRepair, planEnemyRosterRepair } from '../../multiplayer/lib/enemy-roster';
 import type { SharedEnemyRoster } from '../../multiplayer/lib/enemy-roster';
 import { mplog, sid } from '../../multiplayer/lib/mp-debug';
@@ -3175,6 +3175,7 @@ export class DungeonScene extends BaseScene {
                 shared.y === this.playerAdapter.position.y)
         ) {
             this.selfDriftStrikes = 0;
+            if (shared) this.stepOffSharedTile();
             return;
         }
         this.selfDriftStrikes++;
@@ -3194,6 +3195,23 @@ export class DungeonScene extends BaseScene {
         const occupant = this.entityGrid?.getAt(shared);
         if (occupant && occupant !== this.playerAdapter) return;
         this.rollbackPlayerTo(shared);
+    }
+
+    /**
+     * The party's floor has a wild or an escort on the very tile it has us
+     * on: we were seated there on arrival (`FloorSyncService.sharesOwnTile`).
+     * Neither can reach the other, and it lasts for as long as neither walks,
+     * so we step aside as a late joiner does for a teammate, and say where.
+     * The host's own board cannot hold two bodies on a tile.
+     */
+    private stepOffSharedTile(): void {
+        const adapter = this.playerAdapter;
+        if (!adapter || adapter.stats.hp <= 0 || this.floorSync.isHosting() || !this.floorSync.sharesOwnTile()) return;
+        const from = { ...adapter.position };
+        this.stepOffTaken(this.floorSync.tilesOfOthers());
+        const at = adapter.position;
+        if (at.x === from.x && at.y === from.y) return;
+        this.floorSync.reportMove({ x: at.x, y: at.y }, this.roomIndexAt(at));
     }
 
     /** Broadcast our floor/HP/position and mirror same-floor peers as ghosts. */
@@ -12813,7 +12831,8 @@ export class DungeonScene extends BaseScene {
      * `assignSpawnTiles` is deterministic given the same party, and after a
      * reload it is NOT the same party: our peer id is new, so our rank in
      * the ring moved and the tile it gave us may be one a teammate has been
-     * standing on for ten rounds. Stepping aside here beats letting the host
+     * standing on for ten rounds. A wild Pokémon may have taken it as well.
+     * Stepping aside here beats letting the host
      * reject our first move — that rollback would snap us onto the tile we
      * were trying to leave.
      *
@@ -12821,13 +12840,14 @@ export class DungeonScene extends BaseScene {
      * arrived in instead of wandering.
      */
     private stepOffOccupiedSpawn(state: FloorSimState): void {
+        this.stepOffTaken(tilesOfOthers(state, this.session.selfId));
+    }
+
+    /** Move the leader to the nearest free ground when its tile is one of `others` or holds another body here. */
+    private stepOffTaken(others: readonly GridPosition[]): void {
         const adapter = this.playerAdapter;
         if (!adapter || !this.entityGrid) return;
-        const taken = new Set(
-            Object.values(state.peers)
-                .filter(p => p.peerId !== this.session.selfId)
-                .map(p => `${p.pos.x},${p.pos.y}`),
-        );
+        const taken = new Set(others.map(at => `${at.x},${at.y}`));
         const here = { ...adapter.position };
         const occupied = (x: number, y: number) => {
             if (taken.has(`${x},${y}`)) return true;
@@ -13260,6 +13280,13 @@ export class DungeonScene extends BaseScene {
      * The mirror a teammate's strike resolves from, on its ordered tile. One
      * presence has not built yet is built from the sheet, the way the
      * presence reconcile would (it adopts it on its next tick).
+     *
+     * Another body can hold that tile on our board: a wild takes the entry
+     * tile of a teammate who loads slowly, and they are seated on it when
+     * they arrive. The strike then resolves from a body off the board, as a
+     * throw does (`resolveThrow`). It used to be refused, so every move they
+     * made cost its PP and did nothing (in-game report 2026-12-28), or it
+     * was resolved from the last tile their mirror had stood on.
      */
     private strikeMirror(peerId: string, at: GridPosition, sheet: CombatSheet): RemotePeerEntity | undefined {
         const grid = this.entityGrid;
@@ -13267,14 +13294,15 @@ export class DungeonScene extends BaseScene {
         const mirror = this.peerMirrors.get(peerId);
         if (mirror && grid.isIndexed(mirror)) {
             this.reconcileCommittedPeerPosition(peerId, at);
-            return mirror;
-        }
-        if (mirror) {
+            if (mirror.position.x === at.x && mirror.position.y === at.y) return mirror;
+        } else if (mirror) {
             grid.remove(mirror);
             this.peerMirrors.delete(peerId);
         }
-        if (!isKnownSpecies(sheet.species) || grid.getAt(at)) return undefined;
-        const built = this.detachedPeerBody(peerId, sheet.species!, sheet, at);
+        const species = sheet.species ?? mirror?.speciesName;
+        if (!isKnownSpecies(species)) return undefined;
+        const built = this.detachedPeerBody(peerId, species!, sheet, at);
+        if (grid.getAt(at)) return built;
         grid.add(built);
         this.peerMirrors.set(peerId, built);
         return built;
