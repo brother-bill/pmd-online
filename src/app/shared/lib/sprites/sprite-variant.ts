@@ -1,10 +1,9 @@
 import {
     ALTCOLOR_LOOK_MAX,
     arrivedFormVariant,
-    battleFormeSpecies,
+    currentFormeSpecies,
     entryFormeSpecies,
     formeFormVariant,
-    isBattleFormeOf,
     isPrimalForme,
     lookForm,
     megaEligibility,
@@ -232,7 +231,7 @@ export interface PeerCoatSource {
     tf?: string;
     /** The forme a move put the peer in, dungeon only (`PeerPresence.fm`). */
     fm?: string;
-    /** The peer's species, when known: a `fm` that is not one of its formes is ignored. */
+    /** The peer's species: its own form, and what `fm` and `tf` are read on (one that is not its forme is ignored). */
     species?: string;
     /**
      * The peer's look (`PeerPresence.lk`, alt n, 0 = usual colors), read on
@@ -256,30 +255,25 @@ export interface PeerCoatSource {
  * `'held-stone'`), and `.tf`, the Primal or Origin forme its item shows, and
  * never `.mega` or `.fm`: presence keeps the last forme
  * a peer fought in after the run, and a move's forme is a battle state.
+ *
+ * In none of those formes, a peer draws in its species' own form
+ * (`speciesFormVariant`: a Marowak-Alola is form 0001), as `spriteVariantFor`
+ * answers for a roster entry. The 3D views and the kitchen load a sprite by
+ * dex number, which a form shares with its base species, so nothing after
+ * this can tell them apart.
  */
 export function peerSpriteVariant(peer: PeerCoatSource, where: 'dungeon' | 'town'): SpriteVariant {
     const mega = megaCoat(peer.species, where === 'dungeon' ? peer.mega : peer.tm);
-    const form = where === 'dungeon' ? peerFormeForm(peer) : peerTownForm(peer);
+    const species = peer.species ?? '';
+    const form = speciesFormVariant(
+        where === 'dungeon' ? currentFormeSpecies(species, peer.fm) : (townFormeSpecies(species, peer.tf) ?? species),
+    );
     const look =
         peer.species !== undefined && typeof peer.lk === 'number' && peer.lk > 0 && peer.lk <= ALTCOLOR_LOOK_MAX
             ? lookOf(peer.species, peer.shiny === 1, peer.lk)
             : null;
     const spots = hasSpotPattern(peer.species) && isSpotSeed(peer.sp) ? peer.sp : null;
     return { ...(peer.shiny === 1 ? { shiny: true } : {}), ...(form ? { form } : {}), ...mega, ...(look ? { look } : {}), ...(spots !== null ? { spots } : {}) };
-}
-
-/** The SpriteCollab form of what a peer's held item shows in town (`PeerCoatSource.tf`), or null. */
-function peerTownForm(peer: PeerCoatSource): string | null {
-    const forme = townFormeSpecies(peer.species, peer.tf);
-    return forme ? formeFormVariant(forme) : null;
-}
-
-/** The SpriteCollab form of a peer's move forme (`PeerCoatSource.fm`), or null for the base. */
-function peerFormeForm(peer: PeerCoatSource): string | null {
-    const forme = battleFormeSpecies(peer.fm);
-    if (!forme) return null;
-    if (peer.species !== undefined && !isBattleFormeOf(peer.species, forme)) return null;
-    return speciesFormVariant(forme);
 }
 
 /**
