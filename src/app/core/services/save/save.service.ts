@@ -2206,7 +2206,8 @@ export class SaveService {
                 id: grant.acquisitionKey,
                 acquisitionKey: grant.acquisitionKey,
                 ...(grant.shiny ? { shiny: true } : {}),
-                ...(grant.gender ? { gender: grant.gender } : {}),
+                // Evolved since into a species with no gender (Shedinja): it has none.
+                ...(grant.gender && speciesGenders(rest.species).length > 0 ? { gender: grant.gender } : {}),
             };
             await pmdRoster.insert(entry);
         }
@@ -2808,6 +2809,10 @@ export class SaveService {
      * else — id, slot, level, xp, moves, held item — is preserved. Stats
      * recompute from the new species at spawn time by construction.
      *
+     * A species with no gender has none on the roster either: a Nincada's
+     * does not outlive it in a Shedinja. For a registered one, api-time takes
+     * the save that drops it (`registerGender` there, api-time#1043).
+     *
      * A species with a lower limit on permanent boosts gives the extra ones
      * back as items (`boost-return.ts`), and the boost comes down in the write
      * that changes the species.
@@ -2840,20 +2845,27 @@ export class SaveService {
             `${id}:${target.name}`,
             await this.unlockLedger.snapshot(await this.getProfile()),
         );
-        // The form it arrived as belongs to the species it was: a
-        // Flabébé-Blue's "Blue" says nothing about the Floette it became,
-        // and the travel core clears it on any species change too.
-        const { arrivedAs: _formerForm, ...rest } = before;
+        const genderless = speciesGenders(target.name).length === 0;
         const returns = boostReturns(target.name, before.statBoosts, before.species);
         // No longer the save it was asked for: nothing is stored, so the boost stays up.
         const stored = returns.length > 0 && (await this.storageMutation(() => this.storeBoostReturns(before.id, returns)));
         const statBoosts = stored ? { statBoosts: withReturnsTaken(before.statBoosts, returns) } : {};
-        const after: PmdRosterEntry = { ...rest, species: target.name, dexNo: target.num, ...statBoosts };
-        if (before.arrivedAs) {
-            await doc.incrementalModify(stored => {
-                const { arrivedAs: _dropped, ...kept } = stored;
-                return { ...kept, species: after.species, dexNo: after.dexNo, ...statBoosts };
-            });
+        const evolved = (row: PmdRosterEntry): PmdRosterEntry => {
+            // The form it arrived as belongs to the species it was: a
+            // Flabébé-Blue's "Blue" says nothing about the Floette it became,
+            // and the travel core clears it on any species change too.
+            const { arrivedAs: _formerForm, gender, ...rest } = row;
+            return {
+                ...rest,
+                ...(gender && !genderless ? { gender } : {}),
+                species: target.name,
+                dexNo: target.num,
+                ...statBoosts,
+            };
+        };
+        const after = evolved(before);
+        if (before.arrivedAs || (genderless && before.gender)) {
+            await doc.incrementalModify(evolved);
         } else {
             await doc.incrementalPatch({ species: after.species, dexNo: after.dexNo, ...statBoosts });
         }

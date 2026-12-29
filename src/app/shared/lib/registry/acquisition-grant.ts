@@ -10,6 +10,7 @@ import {
     type RegisteredPokemon,
 } from '@singularity/pmd-contracts';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
+import { speciesGenders } from '../pokemon-data';
 import { evolutionLine } from './starter-mint';
 
 /**
@@ -129,7 +130,8 @@ export function grantAnswersAsk(grant: AcquisitionSlotGrant, ask: SlotAsk): bool
  *
  * `evolvedToo` takes one that has evolved since: the register files what
  * joined, and the next save moves its row forward, as for every registered
- * Pokémon.
+ * Pokémon. One that evolved into a species with no gender (Nincada into
+ * Shedinja) has lost the granted one, and is still that Pokémon.
  */
 export function grantMatchesEntry(grant: AcquisitionSlotGrant, entry: PmdRosterEntry, evolvedToo = false): boolean {
     return (
@@ -137,7 +139,8 @@ export function grantMatchesEntry(grant: AcquisitionSlotGrant, entry: PmdRosterE
         entry.acquisitionKey === grant.acquisitionKey &&
         (entry.species === grant.species || (evolvedToo && evolutionLine(entry.species).includes(grant.species))) &&
         (entry.shiny === true) === grant.shiny &&
-        (entry.gender ?? null) === grant.gender
+        ((entry.gender ?? null) === grant.gender ||
+            (entry.species !== grant.species && !entry.gender && speciesGenders(entry.species).length === 0))
     );
 }
 
