@@ -922,10 +922,6 @@
             "count": 1,
             "reason": "dev-only 1: F3 / test-API sprite load readout"
         },
-        "src/app/shared/lib/team/team-name.ts": {
-            "count": 1,
-            "reason": "stays-english 1: DEFAULT_TEAM_NAME is stamped into the save and broadcast to other players as the team's name (player data, …"
-        },
         "src/app/shared/lib/three/look-switches.ts": {
             "count": 3,
             "reason": "dev-only 3: 3D look-switch probe results (debug probes)"
