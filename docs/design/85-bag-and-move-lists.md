@@ -286,7 +286,9 @@ The choices made while building it:
   its move, always through the shared move box (`app-move-box`), never a
   sentence written for the disc. In the item box it takes the "Teaches …"
   sentence's place, and the box is seven lines tall for every item
-  (`ITEM_BOX_LINES`, which was five). In the item shelf's pane (the shops,
+  (`ITEM_BOX_LINES`, which was five). At a large text size it is six in the
+  panel, and about a quarter of the screen in the phone's sheet, where it
+  scrolls, so the list keeps its rows. In the item shelf's pane (the shops,
   storage, every Trade Post counter, a trade, the Pit's restock) it stands
   under that sentence, over who can learn it. The make-room panel, the
   rescue thank-you, the Info panel's held item and the full-bag prompt show
