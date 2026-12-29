@@ -49,8 +49,6 @@ export interface QuickWare {
     readonly closed: string | null;
     /** The packs' picture of it; null for a ware the counter draws. */
     readonly picture: string | null;
-    /** The packs' own piece, which can be seen in 3D; null for all else. */
-    readonly piece: { readonly file: number; readonly name: string } | null;
     /** Its size or its room, in a few words; '' for none. */
     readonly facts: string;
 }
@@ -96,21 +94,20 @@ export class QuickWares {
     private readonly taken = signal<Readonly<Record<QuickWay, Taken>>>({ buy: new Map(), sell: new Map(), buyback: new Map() });
 
     /** How many of a piece stand in its room, and how big it is: known once the packs' list is here. */
-    private readonly kinds = computed(() => new Map(this.today.rooms().flatMap(file => roomKinds(this.catalog(), file).map(({ piece, stands }) => [wareId(piece), { piece, stands }] as const))));
+    private readonly kinds = computed(() => new Map(this.today.rooms().flatMap(file => roomKinds(this.catalog(), file).map(({ piece, stands }) => [wareId(piece), stands] as const))));
 
     private readonly furniture = computed<ReadonlyMap<QuickRoomId, readonly QuickWare[]>>(() => {
         const owned = this.homes.owned();
         const kinds = this.kinds();
         const rooms = new Map<QuickRoomId, QuickWare[]>();
         for (const { id, name, price, file } of this.sale.onSale()) {
-            const known = kinds.get(id);
+            const stands = kinds.get(id);
             const has = owned[id] ?? 0;
             const picture = id.slice(id.indexOf('/') + 1);
             const ware: QuickWare = {
                 id, name, price, owned: has, most: ORDER_MOST, closed: null,
                 picture: piecePicture({ file, picture }),
-                piece: { file, name: known?.piece.name ?? picture },
-                facts: known ? this.text('packRooms.wares.whole.stands', { count: known.stands }) : '',
+                facts: stands ? this.text('packRooms.wares.whole.stands', { count: stands }) : '',
             };
             rooms.set(file, [...(rooms.get(file) ?? []), ware]);
         }
@@ -124,7 +121,7 @@ export class QuickWares {
                 id, name: this.text(`packRooms.home.nth.${word}`, { number: at + 1 }), price: BALANCE.wallpaperPrice, owned: has, most: 1,
                 // One roll papers every room.
                 closed: has ? this.text('packRooms.wares.whyNot.owned') : null,
-                picture: lookPicture(kind, file), piece: null, facts: '',
+                picture: lookPicture(kind, file), facts: '',
             };
         }));
         return rooms.set(LOOKS_ROOM, looks);
@@ -158,7 +155,7 @@ export class QuickWares {
                 owned: this.counter.carried().get(entry.itemKey) ?? 0,
                 most: window ? 0 : this.counter.isMany(entry) ? ORDER_MOST : 1,
                 closed: entry.qty > 0 ? null : this.text('story.shop.grid.soldOut'),
-                picture: null, piece: null, facts: '',
+                picture: null, facts: '',
             };
         });
     }
@@ -167,12 +164,12 @@ export class QuickWares {
         outfits: this.counted('outfits'), emotes: this.counted('emotes'), ground: this.counted('ground'), seeds: this.counted('seeds'),
         sell: this.counter.sellable().map(({ itemId, qty, stickyQty, sellPrice }) => ({
             id: itemId, name: this.counter.nameOf(itemId), price: sellPrice, owned: qty, most: qty - stickyQty,
-            closed: qty > stickyQty ? null : this.text('story.shop.grid.allStuck'), picture: null, piece: null, facts: '',
+            closed: qty > stickyQty ? null : this.text('story.shop.grid.allStuck'), picture: null, facts: '',
         })),
         // Each copy kept has a price of its own: one of a kind at a time.
         buyback: this.counter.returnable().map(({ itemId, qty, price }) => ({
             id: itemId, name: this.counter.nameOf(itemId), price, owned: this.counter.carried().get(itemId) ?? 0, most: 1,
-            closed: null, picture: null, piece: null, facts: this.text('story.shop.grid.buyback_qty', { count: qty }),
+            closed: null, picture: null, facts: this.text('story.shop.grid.buyback_qty', { count: qty }),
         })),
     }));
 
@@ -266,7 +263,7 @@ export class QuickWares {
     private toTake(): readonly Line[] {
         const kinds = this.kinds();
         const wares = this.shown().filter(({ closed }) => closed === null);
-        const room = wares.map(ware => ({ ware, count: kinds.get(ware.id)?.stands ?? 1 }));
+        const room = wares.map(ware => ({ ware, count: kinds.get(ware.id) ?? 1 }));
         const missing = room.map(({ ware, count }) => ({ ware, count: missingOf(count, ware.owned) })).filter(({ count }) => count);
         return missing.length ? missing : room;
     }

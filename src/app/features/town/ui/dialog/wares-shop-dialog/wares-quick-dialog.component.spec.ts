@@ -1,10 +1,9 @@
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ApplicationRef, Injector, createComponent, signal, type Type } from '@angular/core';
+import { DialogRef } from '@angular/cdk/dialog';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { wareRoomsForDayKey, type WaresPurchaseCheckRequest } from '@singularity/pmd-contracts';
 import { WARE_ROOM_TABLE } from '@singularity/pmd-contracts/ware-rooms';
-import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { homeSave } from '../../../../../../testing/fakes/home-save';
@@ -14,19 +13,18 @@ import { CrashReportService } from '../../../../../core/services/crash-report/cr
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
+import { ModelPictureService } from '../../../../../shared/components/item-icon/model-picture.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { isCraftOnly } from '../../../../../shared/config/craft-recipes.config';
 import { prizeWallOf } from '../../../../../shared/config/pack-prizes.config';
 import type { ShopStockEntry } from '../../../../../shared/config/shops/shop.config';
 import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER } from '../../../../home/services/pack-lists';
 import { HomeService } from '../../../../home/services/home.service';
-import { PIECE_PREVIEW_STAGE_LOADER } from '../../../../home/ui/rooms/piece-preview/piece-preview.component';
 import type { CatalogPiece } from '../../../../home/view-3d/rooms/pack-room-decor';
 import { ROLLED_ROOMS } from '../../../../home/view-3d/rooms/pack-room-wares';
 import { WaresStockService, type WaresCheckResult } from '../../../services/wares-stock.service';
-import { QuickWares, type QuickWare } from './quick-wares';
+import { QuickWares } from './quick-wares';
 import { WaresCounter, type CounterSale } from './wares-counter';
-import { WaresPreviewDialogComponent, type WaresPreviewData } from './wares-preview-dialog.component';
 import { WaresQuickDialogComponent } from './wares-quick-dialog.component';
 import { WaresSale } from './wares-sale';
 
@@ -59,8 +57,10 @@ function fakeCounter() {
         sellable: signal([{ itemId: 'bed', qty: 3, stickyQty: 1, sellPrice: 100 }]), returnable: signal([{ itemId: 'stool', qty: 2, price: 80 }]),
         shelves,
         on: (shelf: string) => shelves()[shelf], isMany: ({ itemKey }: ShopStockEntry) => itemKey === 'poppy',
-        nameOf: (id: string) => id[0].toUpperCase() + id.slice(1), wordsOn: (id: string) => `About ${id}`, empty: (key: string) => `No ${key}`,
-        artOf: () => 'glyph', glyph: () => '*', bloom: () => null, camps: (id: string) => (id === 'terrain' ? [{ name: 'Forest', picture: '/forest.webp' }, { name: 'Cliff', picture: '/cliff.webp' }] : []),
+        nameOf: (id: string) => id[0].toUpperCase() + id.slice(1), empty: (key: string) => `No ${key}`,
+        artOf: (id: string) => (id === 'poppy' ? 'icon' : 'glyph'), glyph: () => '*',
+        bloom: (id: string) => (id === 'poppy' ? { species: 'poppy', colour: 'red' } : null),
+        pictures: (id: string) => (id === 'terrain' ? ['/forest.webp', '/cliff.webp'] : id === 'can' ? ['/can.webp'] : []),
         buyOne: vi.fn(yes), sellOne: vi.fn(yes), returnOne: vi.fn(yes), openWindow: vi.fn(async () => 'Moved!'), settle: vi.fn(), retry: vi.fn(async () => undefined),
     };
 }
@@ -75,9 +75,8 @@ async function mount({ money = 100_000, catalog = CATALOG }: { money?: number; c
     const save = homeSave({ money });
     const day = signal(DAY);
     const counter = fakeCounter();
-    const over = new Subject<QuickWare | undefined>();
-    const dialogs = { open: vi.fn((_component: Type<unknown>, _config: { data: WaresPreviewData }) => ({ closed: over })), confirm: vi.fn(async (_data: { title: string; body: string }, _config?: object) => true), walkFocus: vi.fn(), drivesInput: () => true };
-    const loadStage = vi.fn(async (): Promise<never> => { throw new Error('no 3D here'); });
+    const dialogs = { confirm: vi.fn(async (_data: { title: string; body: string }, _config?: object) => true), walkFocus: vi.fn(), drivesInput: () => true };
+    const flower = vi.fn(async (): Promise<string | null> => '/poppy.webp');
     TestBed.configureTestingModule({
         providers: [
             { provide: DialogRef, useValue: { close: vi.fn(), config: {} } },
@@ -91,7 +90,7 @@ async function mount({ money = 100_000, catalog = CATALOG }: { money?: number; c
             { provide: TranslationService, useValue: enTranslation() },
             { provide: PACK_ROOM_CATALOG_LOADER, useValue: async () => catalog },
             { provide: HOME_LOOKS_LOADER, useValue: async () => ({ walls: [{ file: WARE_ROOM_TABLE.walls[0], kind: 'paint' }], floors: [{ file: WARE_ROOM_TABLE.floors[0], kind: 'wood' }], windows: [] }) },
-            { provide: PIECE_PREVIEW_STAGE_LOADER, useValue: loadStage },
+            { provide: ModelPictureService, useValue: { flower, picture: async () => null } },
         ],
     });
     TestBed.overrideComponent(WaresQuickDialogComponent, { set: { providers: [WaresSale, QuickWares, { provide: WaresCounter, useValue: counter }] } });
@@ -118,7 +117,7 @@ async function mount({ money = 100_000, catalog = CATALOG }: { money?: number; c
     const more = (id: string) => click(`[data-ware="${id}"] .lib-game-stepper__step--increase`);
     const text = (id: string): string => root.querySelector(`[data-testid="quick-${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
     const listed = (): string[] => [...root.querySelectorAll('[data-ware]')].map(each => each.getAttribute('data-ware')!).sort();
-    return { root, save, day, counter, dialogs, over, loadStage, settle, click, tab, row, tick, more, text, listed, pay: () => click('[data-testid="quick-pay"]') };
+    return { root, save, day, counter, dialogs, flower, settle, click, tab, row, tick, more, text, listed, pay: () => click('[data-testid="quick-pay"]') };
 }
 
 const sorted = (wares: readonly { id: string }[]) => wares.map(({ id }) => id).sort();
@@ -130,7 +129,7 @@ describe('the quick shop', () => {
     });
 
     it('has today\'s furniture a room at a time at the server\'s prices, then the walls and floors, with a picture of each and no 3D', async () => {
-        const { root, listed, click, row, loadStage, text } = await mount();
+        const { root, listed, click, row, flower, text } = await mount();
         expect([...root.querySelectorAll('[data-room]')]).toHaveLength(roomsOn(DAY).length + 1);
         expect(listed()).toEqual(sorted(FIRST.wares));
         expect(row(SOFA.id).textContent).toContain(SOFA.price.toLocaleString('en'));
@@ -141,7 +140,7 @@ describe('the quick shop', () => {
         await click('[data-room="looks"]');
         expect(listed()).toEqual([`Floor/${WARE_ROOM_TABLE.floors[0]}`, `Wall/${WARE_ROOM_TABLE.walls[0]}`]);
         expect(text('purse')).toBe('You have 100,000 Poké');
-        expect(loadStage).not.toHaveBeenCalled();
+        expect(flower).not.toHaveBeenCalled();
     });
 
     it('sells without the packs\' own list, which has only the numbers and sizes', async () => {
@@ -303,67 +302,30 @@ describe('the quick shop', () => {
         const key = (name: string) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
         root.querySelector<HTMLElement>('[data-ware="can"] input')!.focus();
         key('ArrowRight');
-        expect(document.activeElement).toBe(root.querySelector('[data-ware="can"] [data-control="look"]'));
-        key('ArrowRight');
         expect(document.activeElement).toBe(root.querySelector('[data-ware="poppy"] input'));
-        key('ArrowRight');
         key('ArrowRight');
         expect(dialogs.walkFocus).toHaveBeenLastCalledWith(1);
     });
-});
 
-describe('the preview panel', () => {
-    /** The panel over the shop, as `preview` opened it last. */
-    async function openPanel({ dialogs, settle }: Awaited<ReturnType<typeof mount>>) {
-        const [component, { data }] = dialogs.open.mock.lastCall!;
-        expect(component).toBe(WaresPreviewDialogComponent);
-        const close = vi.fn();
-        const app = TestBed.inject(ApplicationRef);
-        const elementInjector = Injector.create({ parent: app.injector, providers: [{ provide: DIALOG_DATA, useValue: data }, { provide: DialogRef, useValue: { close, config: {} } }] });
-        const { hostView, location } = createComponent(WaresPreviewDialogComponent, { environmentInjector: app.injector, elementInjector });
-        const panel = location.nativeElement as HTMLElement;
-        document.body.appendChild(panel);
-        app.attachView(hostView);
+    it('has a picture on every card: places side by side, a seed as its flower, and what is left of them when one does not come', async () => {
+        const { tab, row, settle, flower } = await mount();
+        const pictures = (id: string) => [...row(id).querySelectorAll('app-ware-art img')].map(img => img.getAttribute('src'));
+        await tab('Ground');
+        expect(pictures('terrain')).toEqual(['/forest.webp', '/cliff.webp']);
+        expect(row('terrain').querySelector('app-ware-art')!.classList).toContain('wide');
+        row('terrain').querySelector('img')!.dispatchEvent(new Event('error'));
         await settle();
-        return { data, panel, close };
-    }
-
-    it('shows the camps a change of ground can go to, and leaves the choosing to the ground\'s own window', async () => {
-        const shop = await mount();
-        await shop.tab('Ground');
-        await shop.click('[data-ware="terrain"] [data-control="look"]');
-        const { data, panel, close } = await openPanel(shop);
-        expect([...panel.querySelectorAll('.camps li')].map(camp => camp.textContent!.trim())).toEqual(['Forest', 'Cliff']);
-        panel.querySelector<HTMLElement>('[data-testid="preview-choose"]')!.click();
-        expect(close).toHaveBeenCalledExactlyOnceWith(data.wares[0]);
-        shop.over.next(data.wares[0]);
-        await shop.settle();
-        expect(shop.counter.openWindow).toHaveBeenCalledExactlyOnceWith('terrain');
-        expect(shop.text('notice')).toBe('Moved!');
+        expect(pictures('terrain')).toEqual(['/cliff.webp']);
+        await tab('Seeds');
+        expect(pictures('can')).toEqual(['/can.webp']);
+        expect(pictures('poppy')).toEqual(['/poppy.webp']);
+        expect(flower).toHaveBeenCalledExactlyOnceWith('poppy', 'red');
     });
 
-    it('shows a ware by itself, goes to the next and round again, and ticks it; without 3D it is a picture', async () => {
-        const shop = await mount();
-        const { click, loadStage, root, settle } = shop;
-        await click(`[data-ware="${SOFA.id}"] [data-control="look"]`);
-        // Nothing of 3D before the panel is there.
-        expect(loadStage).not.toHaveBeenCalled();
-        const { data, panel } = await openPanel(shop);
-        expect(data.wares[data.at].id).toBe(SOFA.id);
-        const name = () => panel.querySelector('h2')!.textContent;
-        const first = name();
-        expect(loadStage).toHaveBeenCalledOnce();
-        expect(panel.querySelector('[data-preview]')!.getAttribute('data-preview')).toBe('flat');
-        expect(panel.textContent).toContain('Shown as a picture.');
-        expect(panel.querySelector('[data-testid="preview-purse"]')!.textContent).toBe('You have 100,000 Poké');
-        panel.querySelector<HTMLElement>('[data-testid="preview-take"]')!.click();
-        await settle();
-        expect(root.querySelector<HTMLInputElement>(`[data-ware="${SOFA.id}"] input`)!.checked).toBe(true);
-        panel.querySelector<HTMLElement>('[data-testid="preview-next"]')!.click();
-        await settle();
-        expect(name()).not.toBe(first);
-        for (const _ of [0, 1]) panel.querySelector<HTMLElement>('[data-testid="preview-prev"]')!.click();
-        await settle();
-        expect(name()).toBe(data.wares.at(-1)!.name);
+    it('has the seed itself where no flower can be drawn', async () => {
+        const { tab, row, flower } = await mount();
+        flower.mockResolvedValue(null);
+        await tab('Seeds');
+        expect(row('poppy').querySelector('app-furniture-picture')).not.toBeNull();
     });
 });

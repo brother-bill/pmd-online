@@ -55,7 +55,7 @@ import EN from '../../public/i18n/en.json';
  *  7. Sudowoodo's menu (owner 2026-12-28) sells from the quick shop, two
  *     things of two shelves in one press,
  *     and opens the Workshop shelf without the 3D shop: no room view, and no
- *     request for a model before the preview panel is open. The suite's
+ *     request for a model of a room or a piece. The suite's
  *     build has the packs off, where his stall opens the counter itself, so
  *     the menu is opened by the test API; that the walk-up opens it where
  *     they are on is `plot-wares-stall.spec.ts`'s.
@@ -325,20 +325,6 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
             await quick.getByRole('tab', { name: EN.packRooms.wares.quick.furniture }).click();
             await expect(ware).toContainText('You own 1');
 
-            // 3D is asked for by the preview panel, and by nothing before it.
-            // This build has no packs to answer, so the panel keeps the picture.
-            expect(models).toEqual([]);
-            await ware.locator('[data-control="look"]').click();
-            const panel = page.locator('app-wares-preview-dialog');
-            await expect(panel.locator('[data-preview="flat"]')).toBeVisible();
-            expect(models.length).toBeGreaterThan(0);
-            const first = await panel.locator('h2').textContent();
-            await expect(panel.locator('[data-testid="preview-next"]')).toBeFocused();
-            await page.keyboard.press('Enter');
-            await expect(panel.locator('h2')).not.toHaveText(first!);
-            await closeDialog(panel);
-            await expect(ware.locator('[data-control="look"]')).toBeFocused();
-
             // Back to the menu, and on to the Workshop.
             await page.keyboard.press('Escape');
             await expect(quick).toHaveCount(0);
@@ -355,6 +341,7 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
             await expect(choice('workshop')).toBeFocused();
 
             await expect(page.locator('app-room-view, app-wares-shop-dialog')).toHaveCount(0);
+            expect(models).toEqual([]);
             await choice('leave').click();
             await expect(menu).toHaveCount(0);
         } finally {

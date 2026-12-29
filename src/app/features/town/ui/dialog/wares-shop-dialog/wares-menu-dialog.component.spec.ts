@@ -43,7 +43,7 @@ describe('Sudowoodo\'s menu', () => {
         expect(said).toEqual([
             ['Quick shop', 'Today\'s furniture, outfits, emotes, ground, seeds, and selling.'],
             ['Workshop', 'Crafting Table, tools, materials and recipe scrolls.'],
-            ['Browse', 'Walk around the 3D shop and look into every showroom.'],
+            ['Browse', 'Walk around the shop and its showrooms.'],
             ['Leave'],
         ]);
     });

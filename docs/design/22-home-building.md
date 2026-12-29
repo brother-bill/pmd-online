@@ -718,10 +718,13 @@ once, as before.
   not stays ticked. Never write a second way to sell.
 - The furniture's names and prices come from `WARE_ROOM_TABLE`, the list the
   server sells by; the packs' own lists only add pictures, sizes and numbers.
-- The eye on a thing opens the preview panel (`WaresPreviewDialogComponent`),
-  with the next and the one before it in reach. Furniture is in 3D there from
-  its own small file (`PiecePreviewComponent`), and that is the first 3D the
-  quick shop loads. Where it cannot be drawn, the picture stays.
+- Every card's picture says by itself what is sold (`WareArtComponent`; there
+  was a larger preview panel until the owner took it out on 2026-12-29):
+  furniture by the packs' own pictures, an outfit on the player's own Pokémon,
+  an emote as it plays, a seed as its flower, and the ground and the Friend
+  Areas as pictures of the places. The flowers, and old furniture on Sell, are
+  drawn from their models by `ModelPictureService` once their tab is open,
+  with an icon where 3D cannot be drawn. No room of the shop is ever loaded.
 - The Workshop is the counter's own dialog on that shelf alone
   (`ShopDialogData.only`). In the shop it has its own button in the top row.
 - The quick shop and the Workshop open over the menu, and closing them comes

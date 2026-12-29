@@ -14,7 +14,6 @@ import { RoomIconComponent } from '../../../../home/ui/rooms/room-icon/room-icon
 import { LOOKS_ROOM, QUICK_TABS, QuickWares, type QuickOutcome, type QuickTab, type QuickWare } from './quick-wares';
 import { WareArtComponent } from './ware-art.component';
 import { WaresCounter } from './wares-counter';
-import { WaresPreviewDialogComponent, type WaresPreviewData } from './wares-preview-dialog.component';
 import { WaresSale } from './wares-sale';
 
 const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
@@ -32,8 +31,7 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
  * (owner 2026-12-29: "like a real shop, not a plain table"). Things are
  * ticked, one by one or a room at a time, and one press at the foot pays for
  * all of it; the foot always says what the player has. What is for sale and
- * how it is paid for is `QuickWares`. No 3D is here: only the preview panel
- * fetches any.
+ * how it is paid for is `QuickWares`; each card's picture is `WareArtComponent`.
  */
 @Component({
     selector: 'app-wares-quick-dialog',
@@ -42,7 +40,7 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
     providers: [WaresSale, WaresCounter, QuickWares],
     imports: [...LIB_GAME_CHOICE, LibGameButtonDirective, LibGameScrollStripComponent, LibGameStepperComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective, NgTemplateOutlet, OnlineUnavailableComponent, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent, PmdTabStripComponent, RoomIconComponent, WareArtComponent],
     template: `
-        <app-pmd-dialog-frame [label]="t('packRooms.wares.menu.quick')" [size]="phone() ? 'screen' : 'full'" scroll="child" [class.covered]="covered()">
+        <app-pmd-dialog-frame [label]="t('packRooms.wares.menu.quick')" [size]="phone() ? 'screen' : 'full'" scroll="child">
             <div class="head" pmdDialogHeader data-pmd-frame-split>
                 <h2 class="title">{{ t('packRooms.wares.menu.quick') }}</h2>
                 <app-pmd-tab-strip #strip="pmdTabStrip" class="tabs" overflow="scroll" [tabs]="tabs()" [selected]="shop.tab()" [ariaLabel]="t('packRooms.wares.menu.quick')" (selectedChange)="open($event)" />
@@ -79,18 +77,15 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
                     <ul class="wares" data-pmd-arrow-owner (keydown)="onArrow($event)">
                         @for (ware of shop.shown(); track ware.id) {
                             @let count = shop.countOf(ware);
-                            <li class="ware" [class.on]="count > 0" [attr.data-ware]="ware.id">
-                                <div class="line">
-                                    @if (ware.most > 0 && ware.closed === null) {
-                                        <label libGameChoice class="pick">
-                                            <input type="checkbox" libGameCheckbox [checked]="count > 0" (change)="shop.toggle(ware)" />
-                                            <ng-container [ngTemplateOutlet]="about" [ngTemplateOutletContext]="{ $implicit: ware }" />
-                                        </label>
-                                    } @else {
-                                        <div class="pick still"><ng-container [ngTemplateOutlet]="about" [ngTemplateOutletContext]="{ $implicit: ware }" /></div>
-                                    }
-                                    <button type="button" libGameBtn variant="ghost" class="look" data-control="look" [attr.aria-label]="t('packRooms.wares.quick.look', { name: ware.name })" (click)="preview(ware)"><app-room-icon name="view" /></button>
-                                </div>
+                            <li class="ware" [class.on]="count > 0" [class.place]="shop.tab() === 'ground'" [attr.data-ware]="ware.id">
+                                @if (ware.most > 0 && ware.closed === null) {
+                                    <label libGameChoice class="pick">
+                                        <input type="checkbox" libGameCheckbox [checked]="count > 0" (change)="shop.toggle(ware)" />
+                                        <ng-container [ngTemplateOutlet]="about" [ngTemplateOutletContext]="{ $implicit: ware }" />
+                                    </label>
+                                } @else {
+                                    <div class="pick still"><ng-container [ngTemplateOutlet]="about" [ngTemplateOutletContext]="{ $implicit: ware }" /></div>
+                                }
                                 @if (ware.most === 0 && ware.closed === null) {
                                     <button type="button" libGameBtn variant="secondary" class="choose" data-control="choose" (click)="choose(ware)">{{ t('story.camp.ware.browse') }}<span class="sr-only">{{ ware.name }}</span></button>
                                 }
@@ -141,8 +136,6 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
         `
             :host { display: block; }
             app-pmd-dialog-frame { font-size: max(var(--ui-text-floor, 0px), 12px); line-height: 1.3; }
-            /* Not read through the panel over it, which lets a little through; still there to have the focus back. */
-            .covered { opacity: 0; }
             p, ul { margin: 0; padding: 0; }
             button { font-size: inherit; line-height: 1.2; --lib-game-btn-min-height: var(--ui-target-min); }
             .head { display: flex; align-items: center; gap: var(--ui-space-4); }
@@ -161,14 +154,13 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
             .wares { align-self: stretch; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 178px), 1fr)); gap: var(--ui-space-2); }
             .ware { display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; padding: 3px; border: 1px solid rgb(168 192 255 / 0.28); border-radius: var(--ui-radius-md); background: linear-gradient(160deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.03)); list-style: none; }
             .on { border-color: var(--pmd-gold); background: linear-gradient(160deg, rgb(255 215 106 / 0.2), rgb(255 215 106 / 0.05)); }
-            .line { display: flex; align-items: center; gap: 2px; }
-            .pick { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: var(--ui-space-3); --lib-game-choice-padding: 2px 4px; }
+            .pick { min-width: 0; display: flex; align-items: center; gap: var(--ui-space-3); --lib-game-choice-padding: 2px 4px; }
             .still { min-height: 44px; padding: 2px 4px; }
+            .place .pick { flex-direction: column; align-items: stretch; }
             .words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
             .price, .purse, .total { color: var(--pmd-gold); }
             .facts { display: flex; flex-wrap: wrap; column-gap: var(--ui-space-3); color: rgb(255 255 255 / 0.8); font-size: max(var(--ui-text-floor, 0px), 11px); }
             .why { color: var(--pmd-warn); font-size: max(var(--ui-text-floor, 0px), 11px); }
-            .look { flex: none; min-width: max(var(--ui-target-min), 28px); --room-icon-size: 18px; --lib-game-btn-padding: 4px; }
             .choose { align-self: stretch; --lib-game-btn-padding: 4px 8px; }
             .many { align-self: flex-end; }
             .till { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-space-2) var(--ui-space-4); }
@@ -193,8 +185,6 @@ export class WaresQuickDialogComponent {
     /** The dialog walk leaves Up and Down to the number (`DialogService`'s arrow owners). */
     protected readonly spinbuttonAttrs = { 'data-pmd-arrow-owner': true } as const;
     protected readonly noSpaceText = this.t('packRooms.wares.quick.noSpace');
-    /** The preview panel is over it. */
-    protected readonly covered = signal(false);
     /** The last word of a window that was opened from here. */
     private readonly windowSaid = signal('');
 
@@ -262,16 +252,6 @@ export class WaresQuickDialogComponent {
     protected retry(): void {
         if (this.shop.missing()) void this.shop.read();
         else void this.shop.counter.retry();
-    }
-
-    protected preview(ware: QuickWare): void {
-        const wares = this.shop.shown();
-        this.covered.set(true);
-        this.dialogs.open<WaresPreviewDialogComponent, WaresPreviewData, QuickWare>(WaresPreviewDialogComponent, { data: { shop: this.shop, wares, at: wares.indexOf(ware) } })
-            .closed.subscribe(chosen => {
-                this.covered.set(false);
-                if (chosen) void this.choose(chosen);
-            });
     }
 
     protected async choose({ id }: QuickWare): Promise<void> {

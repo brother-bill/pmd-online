@@ -1,12 +1,22 @@
 import { Injectable, inject } from '@angular/core';
 
 import type { ShopDialogData } from '../../../../../core/dialogs/shop.dialog';
+import { AssetService } from '../../../../../core/services/asset.service';
 import { GAME_CLOCK } from '../../../../../core/services/clock/game-clock';
+import { WATERING_CAN_ID } from '../../../../../shared/config/item-registry';
+import { warePicture } from '../../../../../shared/config/pack-assets';
 import { campPicture } from '../../../../../shared/config/pack-seasons.config';
 import { CAMP_WARE_ID, TERRAIN_WARE_ID, waresCategory, type ShopStockEntry, type WaresCategory } from '../../../../../shared/config/shops/shop.config';
+import type { FriendAreaSlug } from '../../../../../shared/lib/camp-housing/camps.config';
+import { ZONE_REGISTRY } from '../../../../../shared/config/zones/zone-registry';
 import { isFlowerRow } from '../../../../../shared/config/flower-genetics';
 import { cropOf } from '../../../../../shared/config/crops.config';
 import { ShopCounter } from '../kecleon-shop-dialog/shop-counter';
+
+/** Four Friend Areas as unlike each other as there are, for the card that sells all of them. */
+const AREAS_SHOWN: readonly FriendAreaSlug[] = ['beau-plains', 'mushroom-forest', 'waterfall-lake', 'crater'];
+/** The packs' watering can. */
+const CAN_WARE = '10/R10_Watering_Can_1';
 
 /** One copy bought, or what stopped it, in the counter's own words. */
 export type CounterSale = { readonly ok: true } | { readonly ok: false; readonly why: string };
@@ -26,6 +36,7 @@ export class WaresCounter extends ShopCounter {
     readonly returnable = this.buyback.asReadonly();
     readonly isOnline = this.online;
     private readonly clock = inject(GAME_CLOCK);
+    private readonly assets = inject(AssetService);
 
     constructor() {
         super();
@@ -51,23 +62,19 @@ export class WaresCounter extends ShopCounter {
         return this.rowName(itemKey);
     }
 
-    /** What it does or is, where a picture does not say it; '' for nothing to add. */
-    wordsOn(itemKey: string): string {
-        return this.describeOwn(itemKey) ?? '';
-    }
-
     readonly artOf = (itemKey: string): 'emote' | 'icon' | 'worn' | 'glyph' =>
         this.isEmote(itemKey) ? 'emote' : this.previewFor(itemKey) ? 'worn' : this.hasIcon(itemKey) ? 'icon' : 'glyph';
 
     drawing = (itemKey: string) => this.previewFor(itemKey);
     worn = (itemKey: string) => this.pieceFor(itemKey);
     bloom = (itemKey: string) => this.flowerOf(itemKey);
-    /** The camps a change of ground can go to, as they look this week; none for any other ware. */
-    camps = (itemKey: string): readonly { readonly name: string; readonly picture: string }[] =>
-        itemKey !== TERRAIN_WARE_ID ? [] : this.terrains.options().flatMap(({ id, nameKey }) => {
-            const picture = campPicture(id, this.clock.gameDay());
-            return picture ? [{ name: this.t(nameKey), picture }] : [];
-        });
+    /** The pictures there are of a ware that is no item's: the camps as they look this week, some of the Friend Areas, the plain can. */
+    pictures = (itemKey: string): readonly string[] => {
+        if (itemKey === TERRAIN_WARE_ID) return this.terrains.options().flatMap(({ id }) => campPicture(id, this.clock.gameDay()) ?? []);
+        if (itemKey === CAMP_WARE_ID) return AREAS_SHOWN.map(slug => this.assets.getAssetUrl(ZONE_REGISTRY.find(zone => zone.slug === slug)!.image));
+        // Its icon is a bottle; the copper and the gold one have their own.
+        return itemKey === WATERING_CAN_ID ? [warePicture(CAN_WARE)!] : [];
+    };
     glyph = (itemKey: string): string => this.glyphFor(itemKey);
     noIcon = (itemKey: string): void => this.iconFailed(itemKey);
     empty = (key: 'wardrobe' | 'emotes' | 'buyback' | 'sell'): string =>
