@@ -502,17 +502,23 @@ describe('ChatWidgetComponent — finding chat without being told', () => {
         expect(ui.buttonLabels()).not.toContain('story.chat.teamtalk.enable');
     });
 
-    it('teaches the shortcut in the field itself: its tooltip at rest, its description while composing', async () => {
+    it('teaches the shortcut on the title\'s tooltip and in the field\'s description, never in a bubble over the log', async () => {
         // Owner playtest 2026-11-14: the "Press T or Enter to chat" line
         // "is not helpful and just wastes space", so it is not a line; and
-        // the info button that held it is gone (owner 2026-12-26).
+        // the info button that held it is gone (owner 2026-12-26). On the
+        // field its tooltip covered the log all the time (owner 2026-12-29).
         const ui = await setup();
-        expect(tooltipText(ui.pill())).toContain('story.chat.hintToggleEnter');
+        const title = () => ui.root.querySelector<HTMLElement>('.log-title')!;
+        expect(tooltipText(title())).toContain('story.chat.hintToggleEnter');
+        expect(title().tabIndex, 'no tab stop before the field').toBe(-1);
+        expect(ui.fieldSays().join(' ')).toContain('story.chat.hintToggleEnter');
+        expect(tooltipText(ui.input())).toBeNull();
         ui.pill()?.click();
         ui.detect();
         expect(ui.fieldSays()).toContain('story.chat.hintToggleEnter');
         ui.press('Escape');
-        expect(tooltipText(ui.pill()), 'and at rest again').toContain('story.chat.hintToggleEnter');
+        expect(ui.fieldSays().join(' '), 'and at rest again').toContain('story.chat.hintToggleEnter');
+        expect(tooltipText(ui.input())).toBeNull();
         expect(ui.root.querySelector('.help-btn')).toBeNull();
     });
 });
@@ -564,7 +570,7 @@ describe('ChatWidgetComponent — solo talks to itself', () => {
     it('carries the one-liner on the pill, before it is opened at all', async () => {
         const ui = await setup();
         expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.openNoParty');
-        expect(tooltipText(ui.pill())).toContain('story.chat.solo');
+        expect(tooltipText(ui.root.querySelector('.log-title'))).toContain('story.chat.solo');
     });
 
     it('sends `/` straight to the field, solo included', async () => {
@@ -621,7 +627,9 @@ describe('ChatWidgetComponent — the input matches who can hear it', () => {
         worldTalk(false);
         const ui = await openIn('world');
         expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.openWorld');
-        expect(tooltipText(ui.pill())).toContain('story.chat.world');
+        expect(tooltipText(ui.root.querySelector('.log-title'))).toContain('story.chat.world');
+        expect(tooltipText(ui.pill())).toBeNull();
+        expect(document.getElementById(ui.pill()!.getAttribute('aria-describedby')!)?.textContent).toContain('story.chat.world');
         ui.pill()?.click();
         ui.detect();
 
@@ -672,7 +680,7 @@ describe('ChatWidgetComponent — the input matches who can hear it', () => {
         worldTalk(true);
         const ui = await openIn('world');
         expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.openWorldTalk');
-        expect(tooltipText(ui.pill())).toContain('story.chat.worldTalk');
+        expect(tooltipText(ui.root.querySelector('.log-title'))).toContain('story.chat.worldTalk');
         ui.pill()?.click();
         ui.detect();
         expect(ui.input()?.getAttribute('placeholder')).toBe('story.chat.teamtalk.placeholderWorld');
