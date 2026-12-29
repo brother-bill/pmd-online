@@ -1340,7 +1340,8 @@
                     "spent": "Tu expedición en {{dungeon}} ha terminado: su historia ya se ha contado.",
                     "items": "Los objetos que llevaba ({{count}}) han vuelto a tu bolsa, y lo que no cabía ha ido al almacén.",
                     "money": "Los {{money}} Poké que llevaba están en tu cartera."
-                }
+                },
+                "sent-home": "Enviaste a {{name}} a casa en esta expedición, así que no puede liderarla. Elige otro líder para seguir."
             },
             "rescue": {
                 "reward-gone": {
@@ -6305,6 +6306,15 @@
                 "action-held": "El piso se está poniendo al día con el anfitrión. No se ha gastado nada: inténtalo de nuevo en un momento.",
                 "revive-unanswered": "La reanimación de {{name}} nunca llegó al anfitrión. La {{item}} vuelve a estar en tu bolsa.",
                 "revive-unanswered-full": "La reanimación de {{name}} nunca llegó al anfitrión, ¡pero tu bolsa está demasiado llena para recuperar la {{item}}!"
+            },
+            "home": {
+                "action": "Enviar a casa",
+                "hint": "Al almacén de Kangaskhan, por el resto de esta expedición.",
+                "title": "¿Enviar a {{name}} a casa?",
+                "body": "{{name}} irá al almacén de Kangaskhan y no podrá volver en esta expedición.",
+                "holds": "Se queda con el objeto que lleva: {{item}}.",
+                "keep": "Seguir en el equipo",
+                "not-stored": "No se pudo enviar a {{name}} a casa. Sigue en tu equipo."
             }
         },
         "settings": {
@@ -7688,13 +7698,10 @@
                 "body-shiny": "¡Un {{name}} VARIOCOLOR ✨ (Nv {{level}}) quiere unirse a tu equipo! ¿Aceptas?",
                 "accept": "Bienvenido",
                 "decline": "Rechazarlo",
-                "place": {
-                    "title": "¿{{name}} viene contigo?",
-                    "body": "Hay un puesto libre en tu equipo. ¿{{name}} viene contigo o se va a casa, al almacén de Kangaskhan?",
-                    "along": "Viene conmigo",
-                    "home": "Se va a casa",
-                    "note-next": "{{name}} vendría contigo a partir de tu próxima expedición.",
-                    "note-party": "En grupo, cada jugador lleva solo a su líder. {{name}} vendría contigo en tu próxima expedición en solitario."
+                "nickname": {
+                    "title": "¿Quieres ponerle un mote?",
+                    "yes": "Sí",
+                    "no": "No"
                 }
             },
             "leaveMission": {
@@ -21419,7 +21426,8 @@
                 "restock-wait-left": "Aún esperando a que {{name}} termine de reabastecerse. Si sigue sin responder, su reabastecimiento se cerrará en {{seconds}} s.",
                 "restock-wait-left-self": "Tu grupo está esperando a que termines de reabastecerte. Si no haces nada, el reabastecimiento se cerrará en {{seconds}} s. Pulsa o toca cualquier cosa para mantenerlo abierto.",
                 "restock-wait-closed": "{{name}} estuvo ausente demasiado tiempo y su reabastecimiento se cerró solo. No se movió nada.",
-                "restock-wait-closed-self": "Estuviste ausente demasiado tiempo y tu reabastecimiento se cerró solo. No se movió nada."
+                "restock-wait-closed-self": "Estuviste ausente demasiado tiempo y tu reabastecimiento se cerró solo. No se movió nada.",
+                "stays-home": "Enviaste a {{name}} a casa en esta expedición, así que se queda en el pueblo."
             },
             "exp": {
                 "gained": "¡{{name}} ganó {{amount}} puntos de Exp.!",

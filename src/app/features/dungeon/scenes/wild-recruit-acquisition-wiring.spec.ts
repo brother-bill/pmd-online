@@ -382,8 +382,8 @@ function scene(
         },
         dialogService: {
             confirm: async (data: ConfirmData) => {
-                // Takes it along: the second question is `team-place-ask.spec.ts`'s
-                if (data.title === 'story.dungeon.recruit.place.title') return true;
+                // No nickname: the second question is `recruit-nickname-ask.spec.ts`'s
+                if (data.title === 'story.dungeon.recruit.nickname.title') return false;
                 prompts.push(data);
                 return answers.shift() ?? answer;
             },

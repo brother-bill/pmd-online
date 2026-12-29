@@ -350,13 +350,19 @@ export class NicknameDialogComponent {
     }
 }
 
-/** Open the dialog over one Pokémon. `closed` emits what was saved, if anything. */
+/**
+ * Open the dialog over one Pokémon. `closed` emits what was saved, if anything.
+ * `asked`: it follows a question of the game's own (a recruit's nickname), so
+ * the press that said yes there must not reach Save here (`ConfirmGrace`).
+ */
 export function openNicknameDialog(
     dialogService: DialogService,
     data: NicknameDialogData,
+    { asked = false }: { asked?: boolean } = {},
 ): DialogRef<NicknameDialogResult, NicknameDialogComponent> {
     return dialogService.open<NicknameDialogComponent, NicknameDialogData, NicknameDialogResult>(
         NicknameDialogComponent,
         { data },
+        ...(asked ? [{ prompt: true }] : []),
     );
 }

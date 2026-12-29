@@ -2653,7 +2653,8 @@
                     "spent": "Your expedition in {{dungeon}} is over: its story has already played.",
                     "items": "The items it carried ({{count}}) are back in your bag, and anything that did not fit went to storage.",
                     "money": "The {{money}} Poké it carried is in your wallet."
-                }
+                },
+                "sent-home": "{{name}} was sent home on this expedition, so it can't lead it. Choose another leader to go on."
             },
             "rescue": {
                 "reward-gone": {
@@ -8197,6 +8198,15 @@
                 "cancel": "Cancel",
                 "try-again": "Try again",
                 "dismiss": "Dismiss"
+            },
+            "home": {
+                "action": "Send home",
+                "hint": "To Kangaskhan Storage, for the rest of this expedition.",
+                "title": "Send {{name}} home?",
+                "body": "{{name}} goes to Kangaskhan Storage and can't come back on this expedition.",
+                "holds": "It keeps the {{item}} it holds.",
+                "keep": "Keep on the team",
+                "not-stored": "{{name}} could not be sent home. It stays on your team."
             }
         },
         "settings": {
@@ -9580,13 +9590,10 @@
                 "body-shiny": "A SHINY ✨ {{name}} (Lv {{level}}) is asking to join your team. Accept?",
                 "accept": "Welcome aboard",
                 "decline": "Turn them away",
-                "place": {
-                    "title": "Does {{name}} come along?",
-                    "body": "Your team has an open place. Take {{name}} along, or send it home to Kangaskhan Storage?",
-                    "along": "Come along",
-                    "home": "Go home",
-                    "note-next": "{{name}} would come along from your next expedition.",
-                    "note-party": "In a party, each player brings only their leader. {{name}} would come along on your next solo expedition."
+                "nickname": {
+                    "title": "Give it a nickname?",
+                    "yes": "Yes",
+                    "no": "No"
                 }
             },
             "leaveMission": {
@@ -22029,7 +22036,8 @@
                 "restock-wait-left": "Still waiting for {{name}} to finish restocking. If they stay away, their restock closes in {{seconds}}s.",
                 "restock-wait-left-self": "Your party is waiting for you to finish restocking. With no input, the restock closes in {{seconds}}s. Press or tap anything to keep it open.",
                 "restock-wait-closed": "{{name}} was away too long, so their restock closed by itself. Nothing was moved.",
-                "restock-wait-closed-self": "You were away too long, so your restock closed by itself. Nothing was moved."
+                "restock-wait-closed-self": "You were away too long, so your restock closed by itself. Nothing was moved.",
+                "stays-home": "{{name}} was sent home on this expedition, so it stays in town."
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",

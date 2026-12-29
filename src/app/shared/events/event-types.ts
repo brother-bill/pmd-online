@@ -79,6 +79,8 @@ export const AppEvents = {
     SUSPEND_RUN: 'suspend-run',
     /** Ground menu → Party → Switch: hand the input to a party ally (doc 30 §1.5). */
     SWITCH_DUNGEON_LEADER: 'switch-dungeon-leader',
+    /** Ground menu → Party → Send home, confirmed: a member leaves for storage (owner 2026-12-29). */
+    SEND_MEMBER_HOME: 'send-member-home',
     /** Ground menu → Moves → Link: chain a move slot into the next (doc 30 §1.6). */
     TOGGLE_MOVE_LINK: 'toggle-move-link',
     /** Ground menu → Moves → Reorder: step a leader move up or down (owner 2026-12-04). */
@@ -393,6 +395,8 @@ export interface EventMap {
      * takes the player to press the button.
      */
     [AppEvents.SWITCH_DUNGEON_LEADER]: { allyId: string };
+    /** `allyId` is the member's body, as above; the scene asks its guard again. */
+    [AppEvents.SEND_MEMBER_HOME]: { allyId: string };
     /**
      * Flip the link between move slot `index` and the one after it
      * (doc 30 §1.6). The engine owns the flags and re-validates the toggle —

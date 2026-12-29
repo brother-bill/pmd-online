@@ -159,6 +159,7 @@ import type {
     WeatherType,
 } from '../lib/turn-system';
 import {
+    canSendHome,
     captureBoard,
     carriedForme,
     carriedMega,
@@ -173,12 +174,14 @@ import {
     drawnSpotSeed,
     wildIllusionGuise,
     impostorGuise,
+    SEND_HOME_REFUSAL_KEYS,
 } from '../lib/turn-system';
 import type {
     BoardCarry,
     LeaderSwitchHost,
     LeaderSwitchRefusal,
     PartyCarry,
+    SendHomeRefusal,
     SwitchCandidate,
 } from '../lib/turn-system';
 import type {
@@ -507,6 +510,7 @@ import {
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { createDamageNumber, floatDamageNumber } from '../lib/damage-number';
 import { entityRef, translateLine } from '../../../shared/lib/log-line/log-line';
+import { pokemonName } from '../../../shared/lib/team/pokemon-nickname';
 import { PIT_BOSS_SHOUT_KEY, shoutShake } from '../lib/boss/pit-boss-shout';
 import { ChatBubbleManager, resolveBubbleAnchor } from '../../multiplayer/lib/chat/chat-bubbles';
 import { renderScaleOf } from '../../../shared/lib/canvas-text/device-pixel-canvas';
@@ -666,7 +670,7 @@ import { BossFloor, type BossFloorHost, type BossGroupMember } from './boss-floo
 import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
 import { FloorWeather, teamWeatherAbilities, type FloorWeatherHost } from './floor-weather';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
-import { askTeamPlace } from './team-place-ask';
+import { askRecruitNickname } from './recruit-nickname-ask';
 import { DungeonPointerWalk, pickupTally, pinchingOnCanvas, type PointerWalkHost } from './dungeon-pointer-walk';
 import { BufferedActionCancel, bufferedCancelLine } from '../lib/turn-system/buffered-action-cancel';
 
@@ -1532,6 +1536,7 @@ export class DungeonScene extends BaseScene {
             waterBeside: () => scene.turnEngine?.fishWaterBeside() === true,
             say: (key, params) => scene.dungeonTurnStore.addMessage(key, params),
             report: (where, error) => scene.crashReports.reportRejection(where)(error),
+            name: rosterId => scene.nameRecruit(rosterId),
         };
     }
 
@@ -1794,7 +1799,6 @@ export class DungeonScene extends BaseScene {
             seedFloorSyncEnemies: () => scene.seedFloorSyncEnemies(),
             noteBossTaken: (taken, member) => scene.noteBossTaken(taken, member),
             joinBossOnce: (recruit, member, id) => scene.joinBossOnce(recruit, member, id),
-            bossComesAlongFrom: () => (scene.mayFieldLocalAllies() ? 'next-run' : 'next-solo-run'),
             bossReceipt: (boss, member) => scene.bossReceiptWanted(boss, member)?.ask,
             bossTaken: slot => scene.bossTaken(slot),
             sayNoAccount: async () => { if (BALANCE.recruitReceipts) await scene.registerList.sayNoAccount(); },
@@ -8081,6 +8085,16 @@ export class DungeonScene extends BaseScene {
             }
         });
 
+        // Send home (owner 2026-12-29), confirmed in the ground menu. The
+        // guard is asked again here, for the reason above.
+        this.onBus(AppEvents.SEND_MEMBER_HOME, async ({ allyId }) => {
+            const name = this.allyRoster.get(allyId);
+            const refusal = await this.sendMemberHome(allyId);
+            if (refusal) {
+                this.dungeonTurnStore.addMessage(SEND_HOME_REFUSAL_KEYS[refusal], name ? { name: pokemonName(name) } : undefined);
+            }
+        });
+
         // Move linking (doc 30 §1.6): the ground menu asks, the engine owns
         // the flags and re-validates the ask. Arranging a chain costs no
         // turn, so nothing is submitted to the action service here.
@@ -11679,7 +11693,7 @@ export class DungeonScene extends BaseScene {
         // for the run (doc 51 §3 E): a floor built during a link blip, with
         // `peers()` briefly empty, is still a party floor.
         if (!this.mayFieldLocalAllies()) return;
-        let party = (await this.saveService.getParty()).filter(m => m.partySlot > 0);
+        let party = this.withoutSentHome((await this.saveService.getParty()).filter(m => m.partySlot > 0), freshEntry);
         if (this.run.isSeeded?.()) {
             // A seeded team (doc 87 §4.1): the week's preset partners, or
             // copies of your own at the synced level.
@@ -11790,8 +11804,8 @@ export class DungeonScene extends BaseScene {
      * the parked run from its knockout until it is answered here
      * (`recruitAsks`), and it joins this save once (`SaveService.joinShiny`).
      *
-     * A second question follows a yes while the team has an open place: does
-     * it come along, or go home to storage (`askTeamPlace`)?
+     * With an open place on the team it joins at once, else it goes to
+     * storage; then the second question, its nickname (`nameRecruit`).
      *
      * In the Pit only a shiny gets here (`TurnEngine.onlyShiniesJoin`). It
      * joins at its dungeon's level (`pitShinyRecruit`), which the question
@@ -11850,33 +11864,22 @@ export class DungeonScene extends BaseScene {
             });
             return null;
         }
-        // Accepted: on the roster before anything else. With an open place on
-        // the team it waits in storage while the player picks (below), so
-        // no answer, and no page that closes on the question, loses it.
-        const picksPlace = !inPit && (await this.saveService.hasPlaceFor(recruit.species, 'wild'));
-        const toStorage = inPit || picksPlace;
+        // Accepted: on the roster before anything else.
         const joined = BALANCE.recruitReceipts
-            ? await this.joinKept(met, recruit, toStorage)
+            ? await this.joinKept(met, recruit, inPit)
             : met
-            ? await this.joinShiny(met, recruit, toStorage)
+            ? await this.joinShiny(met, recruit, inPit)
             : await this.saveService.addToRoster(recruit.species, recruit.level, {
                   moves: recruit.moves,
                   shiny: recruit.shiny === true,
                   ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
-                  ...(toStorage ? { toStorage } : {}),
+                  ...(inPit ? { toStorage: true } : {}),
                   origin: 'wild',
               });
         if (!joined) return null;
         // Only now is the slot asked (§3.1.9 step 4).
         const grant = BALANCE.recruitReceipts ? null : await this.askRecruitSlot(recruit);
-        const written = grant ? await this.joinGrantedRecruit(grant, recruit, joined.id) : joined;
-        const entry = written && picksPlace
-            ? await askTeamPlace(
-                  { saveService: this.saveService, dialogService: this.dialogService, trans: this.trans },
-                  written.id,
-                  this.mayFieldLocalAllies() ? 'now' : 'next-solo-run',
-              )
-            : written;
+        const entry = grant ? await this.joinGrantedRecruit(grant, recruit, joined.id) : joined;
         if (!entry) return null;
         const placement = await this.placeWildRecruit(entry, recruit.position);
         // A rare coat the register granted to a wild that was plain on the
@@ -11892,8 +11895,39 @@ export class DungeonScene extends BaseScene {
         // sound either way. The coat is the entry's: the floor coat, or a
         // rare coat the grant brought.
         if (entry.shiny === true) this.cueShinyRecruit(placement === 'party' ? recruit.position : null);
+        await this.nameRecruit(entry.id);
         if (BALANCE.recruitReceipts) await this.registerList.sayNoAccount();
         return placement;
+    }
+
+    /** The nickname questions still open; the next question of a catch-up waits for them. */
+    private naming: Promise<void> = Promise.resolve();
+
+    /**
+     * Ask what to call a Pokémon that has just joined, and call its body that.
+     * Solo the turn waits for the answer, as it does for the join question.
+     * On a party floor it never does: the join was the last thing the turn
+     * waited for, and the name is typed while the party plays on, under the
+     * same turn clock as any open dialog. One that fails is reported.
+     */
+    private nameRecruit(rosterId: string): Promise<void> {
+        const named = this.askNickname(rosterId).catch(this.crashReports.reportRejection('dungeon/recruit-nickname'));
+        this.naming = named;
+        return this.mayFieldLocalAllies() ? named : Promise.resolve();
+    }
+
+    private async askNickname(rosterId: string): Promise<void> {
+        const nickname = await askRecruitNickname(
+            { saveService: this.saveService, dialogService: this.dialogService, trans: this.trans },
+            rosterId,
+        );
+        if (nickname === null) return;
+        const bodyId = bodyIdOf(this.allyRoster, DungeonScene.presentId(this, rosterId));
+        const entry = this.allyRoster.get(bodyId);
+        const body = this.entityGrid?.getAllAllies().find(ally => ally.id === bodyId) as EnemyEntity | undefined;
+        if (!entry || !body) return;
+        this.allyRoster.set(bodyId, { ...entry, nickname });
+        body.nickname = nickname;
     }
 
     /** A shiny of the Pit as it joins: at its dungeon's level (`pitShinyJoinLevel`), with that level's moves. */
@@ -12007,6 +12041,7 @@ export class DungeonScene extends BaseScene {
     private async askOpenRecruits(): Promise<void> {
         try {
             for (const ask of this.run.takeUnaskedRecruits()) {
+                await this.naming;
                 const { species, level, moves, spotSeed, floor, draw } = ask;
                 const met = this.shinyMet(ask);
                 if (met && (await this.saveService.hasShinyJoined(met, species))) {
@@ -12053,6 +12088,7 @@ export class DungeonScene extends BaseScene {
             },
             sayNoAccount: async () => { if (BALANCE.recruitReceipts) await this.registerList.sayNoAccount(); },
             settle: () => this.settleJoinedShiny(met),
+            name: id => this.nameRecruit(id),
         }, met, ask);
     }
 
@@ -12519,6 +12555,90 @@ export class DungeonScene extends BaseScene {
         } finally {
             this.leaderSwitching = false;
         }
+    }
+
+    /**
+     * Party → Send home (`send-home.ts`; owner, 2026-12-29): one of our own
+     * members leaves the floor and the team, for the rest of the run, with
+     * its level, EXP, moves, PP, links and held item as they stand.
+     *
+     * The roster is written first, in one write: until that lands nothing has
+     * changed, and a member the save could not take stays. Then the body goes,
+     * and the parked row is written over, bag and hands together, so a reload
+     * finds what it held in storage and nowhere else. A page that closes
+     * between the two resumes the older row, whose bag and hands still agree
+     * (`parked-hands.ts`). Input waits meanwhile, as under a dialog.
+     *
+     * Nothing goes out to a party: a member of ours stands on this screen
+     * alone (`coop-allies.ts`), so no teammate has a body to take away.
+     */
+    private async sendMemberHome(bodyId: string): Promise<SendHomeRefusal | null> {
+        const { turnEngine: engine, entityGrid: grid, dungeonTurnStore: store } = this;
+        const body = grid?.getAllAllies().find(ally => ally.id === bodyId) as EnemyEntity | undefined;
+        const entry = this.allyRoster.get(bodyId);
+        const between = store.dungeonActive() && store.isPlayerTurn() && engine?.playerPromptOpen() === true
+            && !this.leaderSwitching && !this.sendingHome && !this.cutsceneActive && !this.bossIntroActive;
+        if (!between || !engine || !body || !entry || !canSendHome(body, this.run)) return 'not-your-turn';
+        const memberId = DungeonScene.presentId(this, entry.id);
+        this.sendingHome = true;
+        const letGo = this.dialogService.holdModal();
+        try {
+            const pp = engine.getPpSnapshot(body.id);
+            const stored = await this.saveService.sendHome(memberId, {
+                level: bankedLevel(body.stats),
+                xp: body.stats.xp ?? 0,
+                moves: [...body.moves],
+                moveLinks: engine.getMoveLinks(body.id),
+                ...(pp ? { pp } : {}),
+                heldItem: body.heldItem ?? null,
+                heldItemSticky: body.heldItemSticky === true,
+            }).catch((error: unknown) => {
+                this.crashReports.reportRejection('dungeon/send-home')(error);
+                return false;
+            });
+            if (!stored) return 'not-stored';
+            this.run.noteSentHome(memberId);
+            this.allyCarry.delete(memberId);
+            this.heldBack?.delete(memberId);
+            // The floor went while the save was written: no body is left to take off it.
+            if (this.entityGrid !== grid) return null;
+            this.countOutOfArrival(memberId, body.heldItem ?? null);
+            const at = engine.sendAllyHome(body.id);
+            this.allyRoster.delete(bodyId);
+            if (at) emitColumn('warp-departure', { at });
+            store.addMessage('dungeon.log.recruit.stored', { name: entityRef('ally', pokemonName(entry)) });
+            if (this.run.isActive()) await this.quicksaveRun().catch(this.crashReports.reportRejection('dungeon/send-home-park'));
+            return null;
+        } finally {
+            letGo();
+            this.sendingHome = false;
+        }
+    }
+
+    private sendingHome = false;
+
+    /**
+     * What a member brought to this floor and takes home is no longer the
+     * team's to count (`floor-gains.ts`): left in the baseline, another of the
+     * same item found here would pass for it. One that is this floor's own
+     * find was never in it.
+     */
+    private countOutOfArrival(rosterId: string, held: string | null): void {
+        const store = this.dungeonTurnStore;
+        const arrival = store.floorArrivalItems();
+        if (!held || !arrival?.[held]) return;
+        const gains = dropFloorGains(arrival, store.inventory(), DungeonScene.teamItemHolders(this));
+        if (!gains.emptyHeldOf.includes(rosterId)) store.markFloorArrival({ ...arrival, [held]: arrival[held] - 1 });
+    }
+
+    /** The team without whoever was sent home on this run, also when town put it back; the entry says who stays. */
+    private withoutSentHome(party: PmdRosterEntry[], freshEntry: boolean): PmdRosterEntry[] {
+        const home = new Set((this.run.sentHome?.() ?? []).map(id => DungeonScene.presentId(this, id)));
+        if (home.size === 0) return party;
+        for (const member of freshEntry ? party.filter(({ id }) => home.has(id)) : []) {
+            this.dungeonTurnStore.addMessage('dungeon.log.party.stays-home', { name: pokemonName(member) });
+        }
+        return party.filter(({ id }) => !home.has(id));
     }
 
     /**
@@ -15469,6 +15589,8 @@ export class DungeonScene extends BaseScene {
             ...run.coatRecord?.(resumesOn),
             // The floors its shortcuts skipped (doc 105 §8), so a resume goes on counting them
             ...run.shortcutRecord?.(),
+            // Who went home for the rest of it (`send-home.ts`)
+            ...(run.sentHome?.().length ? { sentHome: run.sentHome().map(id => DungeonScene.presentId(scene, id)) } : {}),
             // Resume rebuilds this floor from the seed: without the looted
             // ledger every park and resume respawned the items already taken,
             // and without the trap uses a spent Summon Trap was armed again.

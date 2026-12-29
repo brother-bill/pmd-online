@@ -116,6 +116,8 @@ export {
 } from './ally-tactics';
 export type { AllyTactic, AllyTacticRules } from './ally-tactics';
 export { allyMoveSwitchKey, takesMoveSwitches } from './ally-move-switch';
+export { SEND_HOME_REFUSAL_KEYS, canSendHome } from './send-home';
+export type { SendHomeRefusal } from './send-home';
 export type { MoveSwitchSubject } from './ally-move-switch';
 export {
     captureBoard,
