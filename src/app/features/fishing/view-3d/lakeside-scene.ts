@@ -510,7 +510,7 @@ export class LakesideScene {
             onContextLost: () => options.onContextLost?.(),
             // The camp's rule: the preset's render scale over the device's
             // ratio under the player's cap (Settings → Video).
-            pixelRatio: dpr => graphicsPixelRatio(this.settings, dpr, this.limits.devicePixelRatioCap),
+            pixelRatio: (dpr, _quality, size) => graphicsPixelRatio(this.settings, dpr, this.limits.devicePixelRatioCap, size),
             quality: 'full',
             createRenderer: options.createRenderer,
         });

@@ -2606,7 +2606,7 @@ const NEW_HOME_TOPICS: readonly WikiTopic[] = packsOn() ? [
         'Every furnished room at Sudowoodo Wares is a set. Put enough different pieces of one in the same room at home to finish it, and the room takes on its mood. Sets are only for looks. Your home’s list shows how far along you are.',
     ] },
     { title: '3D', paragraphs: [
-        'Your camp and your home are in 3D. A device that cannot draw them shows a simple camp instead, which cannot be decorated.',
+        'Your camp and your home are in 3D. On a slow device, Settings → Video has a simple camp instead. It runs faster but cannot be decorated. Nothing you placed is lost, and you can switch back to 3D there at any time. A device that cannot draw 3D shows the simple camp by itself.',
     ] },
 ] : [];
 

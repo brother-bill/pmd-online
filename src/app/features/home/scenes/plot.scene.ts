@@ -5529,6 +5529,7 @@ export class PlotScene extends DistrictScene {
                 face: point => this.walk3dFace(roomTileToWorld(this.houseOrigin, point)),
             });
             this.watchYardCamp();
+            this.watchSimpleRoom();
             this.applyRoomEffects();
             // The editor's door (`roomDoor`): my own house, never a visit's.
             this.editor.setHouseDoor(this.roomDoor(), this);
@@ -7190,11 +7191,29 @@ export class PlotScene extends DistrictScene {
 
     /**
      * A host's plain room has no 3D to walk or to try again, where only the
-     * camp's failed: that view is the old rooms'. A device that draws none
-     * at all goes in as ever, and is told so by the room's own notice.
+     * camp's failed: that view is the old rooms'. Nor has the plain room of
+     * the simple camp a player chose, whose home in 3D is another one
+     * (`watchSimpleRoom`). A device that draws none at all goes in as ever,
+     * and is told so by the room's own notice.
      */
     private staysPlain2d(): boolean {
-        return this.visitsPlainRoom() && !this.view2d.cannotDraw();
+        return (this.visitsPlainRoom() || (packsOn() && this.view2d.simple())) && !this.view2d.cannotDraw();
+    }
+
+    /**
+     * Inside the simple camp's plain room, 3D was chosen again (Settings →
+     * Video, or J): the home drawn in 3D is not this room, so the player is
+     * let out onto their camp, as by the door.
+     */
+    private watchSimpleRoom(): void {
+        let simple = this.view2d.simple();
+        this.onFrame('update', () => {
+            const now = this.view2d.simple();
+            // Settings closes first: the way out would take it off the screen under the player's hand.
+            if (now === simple || this.departing || this.isUiCaptured() || this.dialogService.hasOpenDialogs()) return;
+            simple = now;
+            if (!now && this.livesInPacks()) void this.leaveInterior().catch(this.crashReports.reportRejection('PlotScene.watchSimpleRoom'));
+        });
     }
 
     /**
@@ -7205,10 +7224,11 @@ export class PlotScene extends DistrictScene {
         return this.viewRoom() ?? (this.interiorOpen ? this.tentLayout : undefined);
     }
 
-    /** J / L3, after 3D failed: try it again, the room's inside and the camp's outside; neither while UI owns input. */
+    /** J / L3, after 3D failed or from the simple camp: 3D again, the room's inside and the camp's outside; neither while UI owns input. */
     private try3dView(): void {
         if (this.isUiCaptured()) return;
-        if (this.roomScene && !this.detachCamp3d) this.home3dWalk.to3d();
+        if (this.roomScene && this.staysPlain2d() && this.view2d.simple()) this.view2d.choose(false);
+        else if (this.roomScene && !this.detachCamp3d) this.home3dWalk.to3d();
         else this.camp3dWalk.to3d();
     }
 

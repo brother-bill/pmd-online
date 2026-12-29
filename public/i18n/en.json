@@ -8351,6 +8351,18 @@
                     "qualityAuto": "Quality: {{preset}} (Auto)",
                     "resolution": "{{width}} × {{height}} px",
                     "no3d": "No 3D view here"
+                },
+                "simpleCamp": {
+                    "label": "Simple camp (2D)",
+                    "hint": "A flat camp and home in place of the 3D ones. It runs faster on a slow device, but you can't decorate it.",
+                    "confirm": {
+                        "title": "Switch to the simple camp?",
+                        "body": "You can't decorate the simple camp, and what you placed doesn't show there. Nothing is lost: it is all back when you return to 3D. You can switch back here, in Settings → Video, at any time.",
+                        "yes": "Use the simple camp",
+                        "no": "Keep 3D"
+                    },
+                    "on": "The simple camp is on.",
+                    "off": "Your camp is in 3D again."
                 }
             },
             "controls": {

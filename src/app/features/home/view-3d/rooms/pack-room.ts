@@ -239,6 +239,8 @@ export type NudgeWay = 'left' | 'right' | 'up' | 'down';
 export interface PackRoomStage extends SharedRoomStage {
     show(set: PackRoomSet): Promise<PackRoomResult>;
     setTime(time: StageTime): void;
+    /** The video settings, changed under an open room. */
+    setGraphics(settings: GraphicsSettings): void;
     setSpecies(species: PackRoomSpecies): void;
     /** Who walks the room, and who else lives in it; `talk` when those can be talked to (`RoomSpot`'s `resident`). */
     setBodies(leader: RoomBody, others: readonly RoomBody[], talk?: boolean): void;

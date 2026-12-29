@@ -29,6 +29,18 @@ export function provideHome2dOnlyDevice(): Provider {
     };
 }
 
+/** Where a player's choice of the simple camp is kept: per device, as the video settings are, and never in the save. */
+export const SIMPLE_CAMP_STORAGE_KEY = 'pmd:simple-camp';
+
+function storedSimple(): boolean {
+    try {
+        return localStorage.getItem(SIMPLE_CAMP_STORAGE_KEY) === '1';
+    } catch {
+        /* Storage blocked: 3D, until the player says otherwise this session. */
+        return false;
+    }
+}
+
 /**
  * THE rule of 2D-only mode (owner 2026-12-21: "if a person's device can't
  * handle the 3D part of our game, we just have a single default 2D base
@@ -51,6 +63,12 @@ export function plainRoom(room: RoomLayout): RoomLayout {
 }
 
 /**
+ * **The simple camp by choice** (owner 2026-12-29, player report "a bit
+ * laggy … I personally miss the 2D option"): Settings → Video offers the
+ * same mode to everyone (`choose`). It is both surfaces at once, it is no
+ * failure (no notice, nothing to report), and going back is the same switch,
+ * or the camp's "3D view".
+ *
  * 2D-only mode, in one place (`view2dOnly`), for every reader: the plot
  * scene (the default camp, no pieces, no picker), the editor store (no
  * Decorate), the walk hosts (the notice) and the town's ground rows.
@@ -68,12 +86,34 @@ export class View2dOnlyService {
     readonly campHeld = signal(false);
     /** The room's 3D failed this session (`Home3dWalkService.held`). */
     readonly roomHeld = signal(false);
+    private readonly _simple = signal(storedSimple());
+    /** The player chose the simple camp on this device. */
+    readonly simple = this._simple.asReadonly();
+    /** The camp's 3D cannot be had now, whatever the player chose: what the notice is about. */
+    readonly campForced = computed(() => view2dOnly(this.cannot(), this.campHeld()));
+    /** The same of the room's. */
+    readonly roomForced = computed(() => view2dOnly(this.cannot(), this.roomHeld()));
     /** The camp (the outdoor plot, its yard, a visited camp) is drawn as the one default camp. */
-    readonly camp = computed(() => view2dOnly(this.cannot(), this.campHeld()));
+    readonly camp = computed(() => this._simple() || this.campForced());
     /** The room (a tent, a cabin) is drawn as the default room. */
-    readonly room = computed(() => view2dOnly(this.cannot(), this.roomHeld()));
+    readonly room = computed(() => this._simple() || this.roomForced());
     /** Nothing is customizable: either surface is 2D-only. */
     readonly locked = computed(() => this.camp() || this.room());
+
+    /** Settings → Video: the simple camp, or 3D again. A failure of this session is forgiven with it: the player asks for 3D anew. */
+    choose(simple: boolean): void {
+        this._simple.set(simple);
+        if (!simple) {
+            this.campHeld.set(false);
+            this.roomHeld.set(false);
+        }
+        try {
+            if (simple) localStorage.setItem(SIMPLE_CAMP_STORAGE_KEY, '1');
+            else localStorage.removeItem(SIMPLE_CAMP_STORAGE_KEY);
+        } catch {
+            /* Storage full or blocked: the choice lasts for this session. */
+        }
+    }
 
     /** The device cannot draw 3D at all (no retry to offer). */
     cannotDraw(): boolean {

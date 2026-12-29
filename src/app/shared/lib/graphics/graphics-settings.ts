@@ -64,6 +64,10 @@ export interface GraphicsSettings {
     readonly thinTreesFrom: number;
     /** The share of the trees past `thinTreesFrom` drawn; 1 on every player preset. */
     readonly farTreeShare: number;
+    /** The most pixels a view's picture has, however large its canvas; 0, on every player preset, is no limit. */
+    readonly maxPixels: number;
+    /** Light dense shapes at their vertices, with no multisampled edges: the software row's alone. */
+    readonly plainLight: boolean;
 }
 
 export function graphicsPreset(preset: GraphicsPreset): GraphicsSettings {
@@ -99,15 +103,19 @@ export function ambienceQualityOfPreset(preset: GraphicsPreset | null): Graphics
 
 /**
  * The renderer's pixel ratio: the device's, clamped to the player's cap
- * (absent, `GRAPHICS.maxDevicePixelRatio`), times the render scale.
+ * (absent, `GRAPHICS.maxDevicePixelRatio`), times the render scale, and
+ * no more than gives a canvas of `size` (CSS px) the row's `maxPixels`.
  */
 export function graphicsPixelRatio(
-    settings: Pick<GraphicsSettings, 'renderScale'>,
+    settings: Pick<GraphicsSettings, 'renderScale' | 'maxPixels'>,
     devicePixelRatio: number,
     devicePixelRatioCap: number = GRAPHICS.maxDevicePixelRatio,
+    size?: { readonly width: number; readonly height: number },
 ): number {
     const dpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
-    return Math.min(dpr, devicePixelRatioCap) * settings.renderScale;
+    const ratio = Math.min(dpr, devicePixelRatioCap) * settings.renderScale;
+    const area = size ? size.width * size.height : 0;
+    return settings.maxPixels > 0 && area > 0 ? Math.min(ratio, Math.sqrt(settings.maxPixels / area)) : ratio;
 }
 
 /**
@@ -200,7 +208,8 @@ export function withGraphicsControl<K extends GraphicsControl>(base: GraphicsSet
             return { ...base, drawDistance, impostorFrom: Math.min(base.impostorFrom, drawDistance) };
         }
         case 'renderScale':
-            return { ...base, renderScale: onRange(Number(value), controls.renderScale, base.renderScale) };
+            // The player says how sharp: the software row's limit would leave the control doing nothing.
+            return { ...base, renderScale: onRange(Number(value), controls.renderScale, base.renderScale), maxPixels: 0 };
         default:
             return base;
     }
@@ -223,7 +232,7 @@ export function parseGraphicsSettings(value: unknown, fallback: GraphicsSettings
         const v = value[key];
         return typeof v === 'number' && Number.isFinite(v) ? v : (fallback[key] as number);
     };
-    const bool = (key: 'ambientOcclusion' | 'bloom'): boolean => (typeof value[key] === 'boolean' ? (value[key] as boolean) : fallback[key]);
+    const bool = (key: 'ambientOcclusion' | 'bloom' | 'plainLight'): boolean => (typeof value[key] === 'boolean' ? (value[key] as boolean) : fallback[key]);
     let settings: GraphicsSettings = {
         ...fallback,
         impostorFrom: Math.max(0, num('impostorFrom')),
@@ -231,6 +240,7 @@ export function parseGraphicsSettings(value: unknown, fallback: GraphicsSettings
         coverShare: share(num('coverShare'), fallback.coverShare),
         thinTreesFrom: Math.max(0, num('thinTreesFrom')),
         farTreeShare: share(num('farTreeShare'), fallback.farTreeShare),
+        plainLight: bool('plainLight'),
     };
     settings = withGraphicsControl(settings, 'textureSize', num('textureSize'));
     settings = withGraphicsControl(settings, 'shadowMapSize', num('shadowMapSize'));
@@ -239,7 +249,7 @@ export function parseGraphicsSettings(value: unknown, fallback: GraphicsSettings
     settings = withGraphicsControl(settings, 'foliageDensity', num('foliageDensity'));
     settings = withGraphicsControl(settings, 'drawDistance', num('drawDistance'));
     settings = withGraphicsControl(settings, 'renderScale', num('renderScale'));
-    return settings;
+    return { ...settings, maxPixels: Math.max(0, num('maxPixels')) };
 }
 
 /** Stored limits, read back: each one of its control's choices, else the default. */

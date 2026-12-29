@@ -14,7 +14,7 @@
  */
 export const GRAPHICS = {
     /**
-     * The last four columns are the software row's levers and change
+     * The last six columns are the software row's levers and change
      * nothing on the four player presets: `groundStepScale` multiplies the
      * ground's vertex spacing outside the camp (`CAMP_3D.world.coarseStep`;
      * the camp's own heightfield grid never changes), `coverShare` is the
@@ -23,32 +23,38 @@ export const GRAPHICS = {
      * and `farTreeShare` the share of the trees past `thinTreesFrom`
      * (world units from the camp's centre) drawn, spread evenly over every
      * distance: the far forest thins, the ring round the camp stays.
+     * `maxPixels` is the most pixels a view draws, whatever the window's
+     * size (0 is no limit): a software rasteriser shades every pixel on the
+     * CPU, so at 1920×919 the row cost 3.4 times what it was tuned at
+     * (doc 67 §9.3). `plainLight` lights what has a vertex every few
+     * pixels at its vertices, and leaves out what only a graphics card
+     * draws for next to nothing: multisampled edges and highlights.
      */
     presets: {
         software: {
             modelTier: 'phone', textureSize: 512, shadowMapSize: 0, ambientOcclusion: false, bloom: false,
             foliageDensity: 0.35, drawDistance: 45, renderScale: 0.75, impostorFrom: 0,
-            groundStepScale: 3, coverShare: 0.25, thinTreesFrom: 16, farTreeShare: 0.3,
+            groundStepScale: 3, coverShare: 0.25, thinTreesFrom: 16, farTreeShare: 0.3, maxPixels: 460_000, plainLight: true,
         },
         low: {
             modelTier: 'phone', textureSize: 512, shadowMapSize: 0, ambientOcclusion: false, bloom: false,
             foliageDensity: 0.35, drawDistance: 45, renderScale: 0.75, impostorFrom: 22,
-            groundStepScale: 1, coverShare: 1, thinTreesFrom: 0, farTreeShare: 1,
+            groundStepScale: 1, coverShare: 1, thinTreesFrom: 0, farTreeShare: 1, maxPixels: 0, plainLight: false,
         },
         medium: {
             modelTier: 'phone', textureSize: 512, shadowMapSize: 1024, ambientOcclusion: false, bloom: true,
             foliageDensity: 0.6, drawDistance: 65, renderScale: 1, impostorFrom: 30,
-            groundStepScale: 1, coverShare: 1, thinTreesFrom: 0, farTreeShare: 1,
+            groundStepScale: 1, coverShare: 1, thinTreesFrom: 0, farTreeShare: 1, maxPixels: 0, plainLight: false,
         },
         high: {
             modelTier: 'desktop', textureSize: 1024, shadowMapSize: 2048, ambientOcclusion: true, bloom: true,
             foliageDensity: 0.85, drawDistance: 90, renderScale: 1, impostorFrom: 40,
-            groundStepScale: 1, coverShare: 1, thinTreesFrom: 0, farTreeShare: 1,
+            groundStepScale: 1, coverShare: 1, thinTreesFrom: 0, farTreeShare: 1, maxPixels: 0, plainLight: false,
         },
         ultra: {
             modelTier: 'high', textureSize: 2048, shadowMapSize: 4096, ambientOcclusion: true, bloom: true,
             foliageDensity: 1, drawDistance: 130, renderScale: 1.5, impostorFrom: 70,
-            groundStepScale: 1, coverShare: 1, thinTreesFrom: 0, farTreeShare: 1,
+            groundStepScale: 1, coverShare: 1, thinTreesFrom: 0, farTreeShare: 1, maxPixels: 0, plainLight: false,
         },
     },
     /** The most a stored Custom row may coarsen the ground by (`groundStepScale`). */

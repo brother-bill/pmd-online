@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import type { CampSeason } from '../../../../shared/config/week-season';
+import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { hiddenIn, layoutFoot, layoutKind, type CampLayout, type CampLayoutPiece, type CampLayoutStream, type LayoutKind } from '../../config/camp-layout';
 import { stylize, type FoliageUniforms } from './camp-3d-materials';
@@ -33,6 +34,15 @@ const MOVES: Readonly<Record<LayoutKind, { readonly leaf: number; readonly wood:
     grass: { leaf: CAMP_3D.wind.field.plants, wood: CAMP_3D.wind.field.plants, wind: 'field', top: 0.4 },
     rock: null, wood: null, glow: null,
 };
+
+/** What fills the ground between the trees, and no walker bumps into: a setting may leave some of it out. */
+const COVER: ReadonlySet<LayoutKind> = new Set(['bush', 'plant', 'bloom', 'grass']);
+
+/** `pieces` so that any first part of them is spread evenly over them all. */
+function spread<T>(pieces: readonly T[]): T[] {
+    const golden = (Math.sqrt(5) - 1) / 2;
+    return pieces.map((piece, i) => ({ piece, at: (i * golden) % 1 })).sort((a, b) => a.at - b.at).map(({ piece }) => piece);
+}
 
 /** The tint and the snow, after the picture is read; `snowUp` is the world's up in the fragment. */
 const SEASON_VERTEX = /* glsl */ `
@@ -88,6 +98,8 @@ export class CampLayoutLayer {
     private readonly geometries: THREE.BufferGeometry[] = [];
     private readonly clock = { value: 0 };
     private readonly look: SeasonLook;
+    /** The share of the ground's cover drawn (`GraphicsSettings.coverShare`). */
+    private coverShare = 1;
     private disposed = false;
 
     constructor(
@@ -126,8 +138,19 @@ export class CampLayoutLayer {
         }
         await Promise.all([...by].map(async ([model, pieces]) => {
             const root = await this.models.load(this.modelId(model), NONE).catch(() => NONE);
-            if (root !== NONE && !this.disposed) this.standModel(model, root, pieces);
+            if (root !== NONE && !this.disposed) this.standModel(model, root, COVER.has(layoutKind(model)) ? spread(pieces) : pieces);
         }));
+    }
+
+    /** Draw at a setting: the software row's share of the cover. What is solid always stands. */
+    applyGraphics({ coverShare }: Pick<GraphicsSettings, 'coverShare'>): void {
+        this.coverShare = coverShare;
+        for (const mesh of this.meshes) this.thin(mesh);
+    }
+
+    private thin(mesh: THREE.InstancedMesh): void {
+        const { pieces, cover } = mesh.userData as { pieces: readonly CampLayoutPiece[]; cover: boolean };
+        mesh.count = cover ? Math.ceil(pieces.length * this.coverShare) : pieces.length;
     }
 
     /** A piece's place in the world. */
@@ -162,6 +185,8 @@ export class CampLayoutLayer {
             drawn.receiveShadow = true;
             drawn.name = `camp-layout:${model}`;
             drawn.userData['pieces'] = pieces;
+            drawn.userData['cover'] = COVER.has(kind);
+            this.thin(drawn);
             this.meshes.push(drawn);
             this.group.add(drawn);
         });
