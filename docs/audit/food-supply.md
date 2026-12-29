@@ -345,8 +345,10 @@ mechanics as they are, so these are for the record, not proposals.
    pmd-sky before anyone relies on it. The `belly` field sits on every
    monster's struct in `dungeon_mode.h`, which proves only that a partner
    has one.
-4. **A collapse costs every item in EoS** (from memory, unverified). Ours
-   takes half of each row (`collapseItemLossPct: 0.5`).
+4. **A collapse costs each item with a 50% chance in EoS**, and half the
+   Poké carried (`MainGame`, read 2026-12-29, doc 110 §8; this line said
+   "every item" from memory before). Ours takes half of each row
+   (`collapseItemLossPct: 0.5`).
 
 Checked and already built: warnings and the held-walk stop, starvation
 damage, max raise at full, the Huge and Golden Apples, Gluttony, Energy
