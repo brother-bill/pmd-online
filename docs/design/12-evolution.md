@@ -60,7 +60,8 @@ Mothim, Vespiquen, Gallade, Froslass). For the newer ones the target decides
   three still take the male form, as they always could. A Salandit does not
   evolve, as a Combee does not.
 - **What already evolved stays.** A male Salazzle or a female Meowstic keeps
-  its species and gender, and its save is accepted.
+  its species and gender, and its save is accepted: the Guild Register checks
+  the step by species alone, so the gender rule is the game's to keep.
 - **Shedinja has no gender.** `SaveService.applyEvolution` clears it whenever
   the new species has none. A Shedinja from before keeps the one it has until
   the server's copy is cleared too.
