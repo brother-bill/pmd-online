@@ -5570,6 +5570,25 @@
                 "shallows": "Bajíos del Estanque Cascada",
                 "crystalglow": "Brillo de la Cueva Cristal",
                 "steam": "Fumarolas de la Cueva Vapor"
+            },
+            "song": {
+                "title": "Música en casa",
+                "button": "Canción: {{song}}",
+                "playing": "Suena ahora: {{song}}",
+                "playing-other": "Ahora suena otra canción. Después vuelve la que elegiste.",
+                "playing-none": "No suena ninguna canción.",
+                "auto": "Según la hora del día",
+                "kept": "Este dispositivo recuerda tu elección.",
+                "name": {
+                    "camp": "Wayfarer's Rest",
+                    "base": "Base del equipo de rescate",
+                    "night": "Realm of Sovereign Grimoire"
+                },
+                "note": {
+                    "auto": "La canción del campamento de día y la canción nocturna al anochecer.",
+                    "camp": "La canción del campamento, de día y de noche.",
+                    "base": "El antiguo tema de la base, de día y de noche."
+                }
             }
         },
         "fishing": {
@@ -10439,6 +10458,7 @@
                 "homeDone": "Terminar de decorar",
                 "homeEditor": "Abrir o cerrar el editor",
                 "homeResidents": "Residentes",
+                "homeSong": "Elegir la canción en casa",
                 "homeInteract": "Hablar o usar una puerta",
                 "dialogTabPrev": "Pestaña anterior",
                 "dialogTabNext": "Pestaña siguiente",
@@ -10533,6 +10553,7 @@
                 "rightStickLeft": "Stick derecho a la izquierda",
                 "rightStickRight": "Stick derecho a la derecha",
                 "rightStickUp": "Stick derecho arriba",
+                "rightStickDown": "Stick derecho abajo",
                 "nintendo": {
                     "l": "Botón L",
                     "minus": "Botón Menos (−)",

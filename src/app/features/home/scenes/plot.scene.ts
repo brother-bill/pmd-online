@@ -272,7 +272,10 @@ import { districtArtVisit } from '../../../core/scenes/district-kit/district-lig
 import { PLOT_LIGHTING, litPlotDescriptor, plotStructureTarget } from './plot-lighting';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { PlotRefundsService } from '../services/plot-refunds.service';
+import { padRoutesHeld } from '../lib/camp-hud-focus';
 import { houseDoor, type HouseDoor } from '../lib/decorate-entry';
+import { HomeSongService, homeSongChange } from '../services/home-song.service';
+import { HomeSongDialogComponent } from '../ui/dialog/home-song-dialog/home-song-dialog.component';
 import { parseYardSpot, readDecorateWalkIn, type YardSpot } from '../lib/decorate-return';
 import { makeWorldTextReadable } from '../../../shared/lib/canvas-text/screen-text-size';
 import { PLOT_SIGN_ART } from '../config/road-sign';
@@ -588,6 +591,7 @@ export class PlotScene extends DistrictScene {
     private readonly prizeHome = inject(PrizeHomeLoader);
     private readonly yardBeds = inject(YardBedsService);
     private readonly packHomes = inject(PackHomeService);
+    private readonly homeSong = inject(HomeSongService);
     /** 2D-only mode (owner 2026-12-21): the one default camp and room, nothing customizable. */
     private readonly view2d = inject(View2dOnlyService);
     private readonly waresShop = inject(WARES_SHOP);
@@ -720,6 +724,10 @@ export class PlotScene extends DistrictScene {
     private yardWatcher?: EffectRef;
     /** Publishes the yard's Decorate door (`publishYardDoor`) as the visit and the tier change. */
     private yardDoorWatcher?: EffectRef;
+    /** Plays the song at home as it is chosen (`watchHomeSong`). */
+    private songWatcher?: EffectRef;
+    /** Takes the song button's way in off this scene. */
+    private releaseSongMenu?: () => void;
     /** The packs' pieces out here as they come to stand (`YardPiecesService`). */
     private yardPiecesWatcher?: EffectRef;
     /**
@@ -1725,6 +1733,7 @@ export class PlotScene extends DistrictScene {
                 .catch(this.crashReports.reportRejection('PlotScene.beginOwedVisit'));
         }
 
+        this.watchHomeSong();
         // HubWorldPlayer owns movement. The placement overlay owns its
         // cursor; these listeners handle only the remappable home verbs.
         //
@@ -1759,11 +1768,18 @@ export class PlotScene extends DistrictScene {
                 case INPUT_ACTIONS.HOME_RESIDENTS:
                     this.openResidents();
                     break;
+                case INPUT_ACTIONS.HOME_SONG:
+                    if (!event.repeat) this.openHomeSongs();
+                    break;
             }
         });
         let prevPadView = false;
         let prevPadInteract = false;
+        // Held as the room comes up: a flick made before it is not a press here.
+        let prevPadSong = true;
         const updatePadInteract = () => {
+            const songWas = prevPadSong;
+            prevPadSong = padRoutesHeld(activeGamepad(), this.bindings.buttonsFor(INPUT_ACTIONS.HOME_SONG), songWas);
             // The overlay owns the pad while the editor is open
             if (this.editor.open()) {
                 prevPadView = this.bindings.buttonsFor(INPUT_ACTIONS.HOME_VIEW_3D)
@@ -1792,6 +1808,7 @@ export class PlotScene extends DistrictScene {
                     return;
                 }
             }
+            if (prevPadSong && !songWas) this.openHomeSongs();
             if (pressed && !prevPadInteract) this.interact();
             prevPadInteract = pressed;
         };
@@ -1921,6 +1938,47 @@ export class PlotScene extends DistrictScene {
         this.returnSpotUnchecked = this.returnSpot !== null;
         // The scene is reused across visits: an arrival is this visit's.
         this.innerDoorArrival = null;
+    }
+
+    // ─── the song at home (HomeSongService) ───
+
+    /** The player's own base: not somebody else's, and not a dev map preview. */
+    private atOwnHome(): boolean {
+        return !this.visits.readOnly() && !this.mapPreview.active();
+    }
+
+    /** At the player's own home, the song they chose, at every hour; else what the place plays by itself. */
+    protected override hourMusic(): string {
+        return (this.atOwnHome() ? this.homeSong.track() : null) ?? super.hourMusic();
+    }
+
+    /**
+     * Play the song as it is chosen, and go back to the place's own for a
+     * visit begun from here. A room's own track is left alone, and gives
+     * back the chosen song when it ends (`applyRoomBgm`).
+     */
+    private watchHomeSong(): void {
+        this.releaseSongMenu?.();
+        this.releaseSongMenu = this.homeSong.setOpener(() => this.openHomeSongs());
+        this.songWatcher?.destroy();
+        this.songWatcher = this.sceneEffect(() => {
+            this.homeSong.choice();
+            this.atOwnHome();
+            untracked(() => {
+                if (this.departing || this.roomBgmPlaying) return;
+                const next = homeSongChange(this.mapMusic(), this.musicService.current());
+                if (next === null) return;
+                const ms = BALANCE.homeSong.crossfadeMs;
+                void this.musicService.play(next, { crossfadeMs: ms, fadeInMs: ms });
+            });
+        });
+    }
+
+    /** The song button, M, or the right stick pulled down. */
+    private openHomeSongs(): void {
+        if (!this.atOwnHome() || this.departing || this.cutsceneActive || this.editor.open()) return;
+        if (this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
+        this.busyUntilClosed(this.dialogService.open(HomeSongDialogComponent, HOME_DIALOG));
     }
 
     // ─── the Decorate entry (decorate-entry.ts) ───
@@ -5055,7 +5113,12 @@ export class PlotScene extends DistrictScene {
                 },
             },
             acts: [
-                { key: 'residents', label: this.storyText('packRooms.stay.residents'), icon: 'talk', run: async () => { await over(this.dialogService.open(HomeResidentsDialogComponent)); return others(); } },
+                { key: 'residents', label: () => this.storyText('packRooms.stay.residents'), icon: 'talk', run: async () => { await over(this.dialogService.open(HomeResidentsDialogComponent)); return others(); } },
+                {
+                    key: 'song', icon: 'song', action: INPUT_ACTIONS.HOME_SONG, tucks: true,
+                    label: () => this.homeSong.buttonLabel(),
+                    run: async () => { await over(this.dialogService.open(HomeSongDialogComponent)); },
+                },
             ],
         };
         return over(this.dialogService.open(PackRoomDialogComponent, {
@@ -7482,6 +7545,10 @@ export class PlotScene extends DistrictScene {
             this.yardWatcher = undefined;
             this.yardDoorWatcher?.destroy();
             this.yardDoorWatcher = undefined;
+            this.songWatcher?.destroy();
+            this.songWatcher = undefined;
+            this.releaseSongMenu?.();
+            this.releaseSongMenu = undefined;
             this.yardPiecesWatcher?.destroy();
             this.yardPiecesWatcher = undefined;
             this.spotsWatcher?.destroy();

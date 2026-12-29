@@ -132,7 +132,8 @@ export const HUB_BGM = 'rescue_team_dx/1-13-pokemon-square';
  *
  * Still the track for the interior overlay and for a terrain that somehow has
  * none; W5a gives each CAMP its own (below), because the ground the base
- * stands on changed and the music is part of the ground.
+ * stands on changed and the music is part of the ground. A player may choose
+ * it for the whole home, day and night (`HomeSongService`, owner 2026-12-29).
  */
 export const PLOT_BGM = 'rescue_team_dx/1-10-rescue-team-base';
 

@@ -4247,7 +4247,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * at dusk, `placeTrackAt`).
      */
     protected mapMusic(): string {
-        return this.placeSound.placeMusic() ?? placeTrackAt(this.descriptor, this.lightingClock);
+        return this.placeSound.placeMusic() ?? this.hourMusic();
+    }
+
+    /** The map's own track for the hour. The player's home may play a chosen song instead. */
+    protected hourMusic(): string {
+        return placeTrackAt(this.descriptor, this.lightingClock);
     }
 
     /**
@@ -4257,7 +4262,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     private followHourMusic(): void {
         if (this.placeSound.placeMusic() !== null) return;
-        const next = placeTrackChange(this.descriptor, placeTrackAt(this.descriptor, this.lightingClock), this.musicService.current());
+        const next = placeTrackChange(this.descriptor, this.hourMusic(), this.musicService.current());
         if (next === null) return;
         const ms = BALANCE.nightMusic.crossfadeMs;
         void this.musicService.play(next, { crossfadeMs: ms, fadeInMs: ms });

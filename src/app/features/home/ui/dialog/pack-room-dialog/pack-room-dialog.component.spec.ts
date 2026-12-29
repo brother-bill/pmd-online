@@ -29,6 +29,7 @@ import { HomeService } from '../../../services/home.service';
 import { PackHomeService } from '../../../services/pack-home.service';
 import type { BedHeld, BedRow } from '../../../services/yard-beds.service';
 import { RoomSyncService } from '../../../services/room-sync.service';
+import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
 import { UI_PHONE_LAYOUT_QUERY } from '../../../../../shared/config/ui-scale.config';
 import { usePacks } from '../../../../../shared/config/pack-assets';
 // Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
@@ -883,10 +884,47 @@ describe('the player\'s own home', () => {
 
     it('does what is done at home over the room', async () => {
         const run = vi.fn(async () => [HOUSEMATE, HOUSEMATE]);
-        const { click, close, stage } = await mount(true, SHOWN, stay({ acts: [{ key: 'residents', label: 'Who', icon: 'talk', run }] }), saved());
+        const { click, close, stage } = await mount(true, SHOWN, stay({ acts: [{ key: 'residents', label: () => 'Who', icon: 'talk', run }] }), saved());
         await click('[data-stay="residents"]');
         expect(stage.setBodies).toHaveBeenLastCalledWith(LEADER, [HOUSEMATE, HOUSEMATE]);
         expect(close).not.toHaveBeenCalled();
+    });
+
+    it('has the song at home along the top, by its key too, and in the picture\'s scrolling row on a phone', async () => {
+        const run = vi.fn(async () => undefined);
+        const label = signal('Song: One');
+        const acts = [
+            { key: 'residents', label: () => 'Who', icon: 'talk' as const, run: async () => undefined },
+            { key: 'song', label, icon: 'song' as const, action: INPUT_ACTIONS.HOME_SONG, tucks: true, run },
+        ];
+        const { root, click, settle } = await mount(true, SHOWN, stay({ acts }), saved());
+        const song = () => root.querySelector<HTMLElement>('[data-stay="song"]');
+        expect(song()!.closest('[data-testid="home-acts"]')).not.toBeNull();
+        expect(song()!.textContent?.trim()).toBe('Song: One');
+        expect(song()!.getAttribute('aria-keyshortcuts')).toBe('M');
+        label.set('Song: Two');
+        await settle();
+        expect(song()!.textContent?.trim()).toBe('Song: Two');
+        await click('[data-stay="song"]');
+        const press = () => root.querySelector('[data-testid="pack-room-walk"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true }));
+        press();
+        expect(run).toHaveBeenCalledTimes(2);
+        await click('[data-stay="decorate"]');
+        press();
+        expect(run).toHaveBeenCalledTimes(2);
+        TestBed.resetTestingModule();
+        document.body.innerHTML = '';
+        onPhone = true;
+        const phone = await mount(true, SHOWN, stay({ acts }), saved());
+        const icon = phone.root.querySelector<HTMLElement>('[data-testid="room-tools"] [data-stay="song"]')!;
+        expect(icon.getAttribute('aria-label')).toBe('Song: Two');
+        expect(icon.textContent?.trim()).toBe('');
+        expect(phone.root.querySelectorAll('[data-stay="song"]')).toHaveLength(1);
+        expect(phone.root.querySelector('[data-testid="home-acts"] [data-stay="residents"]')).not.toBeNull();
+        await phone.click('[data-stay="song"]');
+        expect(run).toHaveBeenCalledTimes(3);
+        await phone.click('[data-stay="decorate"]');
+        expect(phone.root.querySelector('[data-stay="song"]')).toBeNull();
     });
 
     it('goes outside by a button, once it is black in here', async () => {
