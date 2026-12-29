@@ -179,8 +179,7 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
         fixture.componentInstance.scroll.set('child');
         fixture.detectChanges();
         expect(isRegion(column)).toBe(false);
-        expect(FRAME_SOURCE).toMatch(/:host\(\.pmd-frame-fill\.size-screen\.scroll-child\) \.frame-column \{\s*overflow-y: hidden;/);
-        expect(FRAME_SOURCE).toMatch(/:host\(\.pmd-frame-fill\.size-screen\.scroll-none\) \.frame-column \{\s*overflow-y: hidden;/);
+        expect(FRAME_SOURCE).toMatch(/:host\(\.pmd-frame-fill\.size-screen:is\(\.scroll-child, \.scroll-none\)\) \.frame-column \{\s*overflow-y: hidden;/);
     });
 
     it('size="screen" outside a dialog is its host\'s to lay out', () => {
@@ -436,7 +435,7 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
         });
 
         it('a workspace that scrolls itself takes what is left, so the column has nothing to scroll', () => {
-            const shell = fillRule(':host(.pmd-frame-fill.size-full.scroll-child) .frame-body-shell');
+            const shell = fillRule(':host(.pmd-frame-fill:is(.size-full.scroll-child, .size-screen.scroll-none)) .frame-body-shell');
             expect(shell).toMatch(/flex:\s*1 1 0;/);
             expect(shell).toMatch(/height:\s*auto;/);
             expect(shell).toMatch(/min-height:\s*0;/);

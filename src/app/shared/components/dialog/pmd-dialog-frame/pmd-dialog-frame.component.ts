@@ -754,8 +754,9 @@ export const PINNED_MAX_SHARE = 0.5;
 
             /* quietFooter: a footer with nothing to show draws no band and
                gives the body its height; what it projects stays in place
-               (a live region must be in the DOM before its text arrives). */
-            :host(.quiet-foot) .frame-foot:not(:empty) {
+               (a live region must be in the DOM before its text arrives). The
+               classic frame has no footer band either. */
+            :host(:is(.quiet-foot, .classic)) .frame-foot:not(:empty) {
                 margin: 0;
                 padding: 0;
                 border: 0;
@@ -765,13 +766,6 @@ export const PINNED_MAX_SHARE = 0.5;
             /* The classic frame keeps its old flat chrome: no bands. */
             :host(.classic) .frame-head-band {
                 display: none;
-            }
-
-            :host(.classic) .frame-foot:not(:empty) {
-                margin: 0;
-                padding: 0;
-                border: 0;
-                background: none;
             }
 
             /* The X (see "The X: the one Close"): in the header row's own
@@ -1134,15 +1128,13 @@ export const PINNED_MAX_SHARE = 0.5;
                window themselves to a DEFINITE box, so their body is exactly
                the screen under the title: scroll down to it and it is all
                in view, the footer below it. */
-            :host(.pmd-frame-fill.scroll-none) .frame-body-shell,
-            :host(.pmd-frame-fill.size-full) .frame-body-shell {
+            :host(.pmd-frame-fill:is(.scroll-none, .size-full)) .frame-body-shell {
                 height: calc(
                     100% - var(--pmd-frame-pin-h) - var(--ui-space-4, 8px) - var(--pmd-frame-foot-h, 0px)
                 );
             }
 
-            :host(.pmd-frame-fill.scroll-none) .frame-body,
-            :host(.pmd-frame-fill.size-full) .frame-body {
+            :host(.pmd-frame-fill:is(.scroll-none, .size-full)) .frame-body {
                 height: 100%;
             }
 
@@ -1173,16 +1165,10 @@ export const PINNED_MAX_SHARE = 0.5;
                under the title and the header's extras, so the column has
                nothing to scroll and there is one scroller and one bar: two
                bars side by side at the frame's edge put the reader's under
-               the column's 24px hit column, where no finger could reach it. */
-            :host(.pmd-frame-fill.size-full.scroll-child) .frame-body-shell {
-                flex: 1 1 0;
-                height: auto;
-                min-height: 0;
-            }
-
-            /* ...and a view that fills its screen and scrolls nothing (a home to walk
-               through): the same, so no bar shows beside it. */
-            :host(.pmd-frame-fill.size-screen.scroll-none) .frame-body-shell {
+               the column's 24px hit column, where no finger could reach it.
+               A view that fills its screen and scrolls nothing (a home to walk
+               through) is the same, so no bar shows beside it. */
+            :host(.pmd-frame-fill:is(.size-full.scroll-child, .size-screen.scroll-none)) .frame-body-shell {
                 flex: 1 1 0;
                 height: auto;
                 min-height: 0;
@@ -1257,11 +1243,7 @@ export const PINNED_MAX_SHARE = 0.5;
 
             /* An editor (size="screen") windows itself to the box it is
                given, so the column has no bar to leave room for. */
-            :host(.pmd-frame-fill.size-screen.scroll-child) .frame-column {
-                overflow-y: hidden;
-            }
-
-            :host(.pmd-frame-fill.size-screen.scroll-none) .frame-column {
+            :host(.pmd-frame-fill.size-screen:is(.scroll-child, .scroll-none)) .frame-column {
                 overflow-y: hidden;
             }
 
