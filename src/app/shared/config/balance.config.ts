@@ -10140,6 +10140,14 @@ export const BALANCE = {
     vileSeedStages: 3,
     /** Life Seed: permanent max-HP gain (PMD's own +5). */
     lifeSeedMaxHp: 5,
+    /**
+     * How far permanent boosts can take a Pokémon (owner, 2026-12-29), read
+     * by `shared/lib/permanent-boosts/boost-limits.ts`. The first two are the
+     * most one stat comes to at level 100, its own and its vitamins together:
+     * the same number for every species, so a weak one can catch up.
+     * `maxHp` is the most HP a player's Pokémon has from everything together.
+     */
+    boostLimits: { attack: 450, defense: 550, maxHp: 999 },
     /** Golden Seed: levels gained at once (PMD's own +5). */
     goldenSeedLevels: 5,
     /**

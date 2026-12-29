@@ -75,7 +75,7 @@ import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-
 import { CombatResolver } from '../../app/features/dungeon/lib/turn-system/combat-resolver';
 import { EnemyAI } from '../../app/features/dungeon/lib/turn-system/enemy-ai';
 import { EntityGrid } from '../../app/features/dungeon/lib/turn-system/entity-grid';
-import { createEntityStats, getDefaultMoveset, getWildMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import { applyPermanentBoosts, createEntityStats, getDefaultMoveset, getWildMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import { wildMovesetRng } from '../../app/features/dungeon/lib/wild-moveset';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from '../../app/features/dungeon/lib/turn-system/entity-types';
 import { PPTracker } from '../../app/features/dungeon/lib/turn-system/pp-tracker';
@@ -85,6 +85,7 @@ import { DEFAULT_PMD_STAT_STAGES, getPMDMove, pmdGenerations } from '../../app/s
 import { calcPMDTypeEffectiveness } from '../../app/shared/lib/pokemon-data/pmd-type-effectiveness';
 import { levelForXp, xpForLevel, xpYield } from '../../app/shared/lib/xp-engine/xp-engine';
 import { chebyshev } from '../../app/shared/lib/grid/grid-util';
+import { PERMANENT_STATS, boostLimit, type PermanentBoosts } from '../../app/shared/lib/permanent-boosts/boost-limits';
 import { floorSeedFrom, withGameplayRng } from '../../app/shared/lib/util/rng';
 import type { Direction8, GridPosition } from '../../app/shared/types/grid';
 import type { StatusType } from '../../app/shared/types/status';
@@ -134,6 +135,8 @@ export interface SimPlayer {
     partnerXp?: number;
     level: number;
     partnerLevel?: number;
+    /** Every permanent boost its Pokémon can take, leader and partner alike (`sim:boosts`). */
+    boosted?: boolean;
     /** Bag at the door, by item id. */
     bag?: Readonly<Record<string, number>>;
 }
@@ -233,6 +236,11 @@ export interface Team {
     leaderDown: boolean;
 }
 
+/** Every permanent boost `species` takes. */
+function fullBoosts(species: string): PermanentBoosts {
+    return Object.fromEntries(PERMANENT_STATS.map(stat => [stat, boostLimit(species, stat)]));
+}
+
 /** A body built the way a roster entry or a floor spawn is. */
 export async function makeBody(
     id: string,
@@ -302,6 +310,8 @@ export class OpeningRunSim {
     protected floor = 0;
     private spawned = 0;
     protected readonly teams: Team[] = [];
+    /** The bodies with every permanent boost they can take. */
+    private readonly boosted = new Set<string>();
     private readonly useItems: boolean;
     protected readonly result: SimRun = {
         cleared: false,
@@ -407,6 +417,13 @@ export class OpeningRunSim {
             const partner = !this.party && player.partner
                 ? await makeBody(`ally-${i}`, player.partner, player.partnerLevel ?? player.level, 'team', false, player.partnerXp)
                 : undefined;
+            if (player.boosted) {
+                for (const member of [leader, partner]) {
+                    if (!member) continue;
+                    this.boosted.add(member.id);
+                    applyPermanentBoosts(member.stats, fullBoosts(member.speciesName), member.speciesName);
+                }
+            }
             this.teams.push({ bag: { ...(player.bag ?? {}) }, leader, partner, leaderDown: false });
             this.pp.initEntity(leader.id, leader.moves);
             if (partner) this.pp.initEntity(partner.id, partner.moves);
@@ -779,6 +796,7 @@ export class OpeningRunSim {
         const level = levelForXp(member.stats.xp);
         if (level <= member.stats.level) return;
         const fresh = createEntityStats(member.speciesName, level);
+        if (this.boosted.has(member.id)) applyPermanentBoosts(fresh, fullBoosts(member.speciesName), member.speciesName);
         const hpGain = fresh.maxHp - member.stats.maxHp;
         const xp = member.stats.xp;
         member.stats = { ...fresh, xp, hp: Math.min(fresh.maxHp, member.stats.hp + Math.max(0, hpGain)), statStages: member.stats.statStages };

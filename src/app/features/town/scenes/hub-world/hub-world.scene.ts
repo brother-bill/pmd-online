@@ -3746,6 +3746,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.crashReports.reportRejection('hub/bag-extras')(error);
         }
         if (!alive()) return;
+        // Vitamins and Life Seeds above the limit come back (owner,
+        // 2026-12-29). After the session's reconcile and the gifts, so a save
+        // another device mended already has nothing left here.
+        try {
+            await this.bagExtras.returnBoosts(alive);
+        } catch (error) {
+            this.crashReports.reportRejection('hub/boost-returns')(error);
+        }
+        if (!alive()) return;
         // Owed grants land HERE (2026-09-12). Everything a run-end teardown,
         // a rank-up or an interrupted reload left in `pmdPendingGrants` is
         // placed silently if it fits, and only stops to ask for room if it

@@ -3,6 +3,7 @@ import type { DungeonEntity, EntityAction, EntityStats, EntityStatus } from './e
 import type { GridPosition } from '../../../../shared/types/grid';
 import { createEntityStats, reformStats } from './entity-stats-factory';
 import { applyIqStatTrades } from './iq-skills';
+import { boundTeammateStats, boundedBonuses, type TeammateBody } from './boost-ceiling';
 import { carriedForme } from './leader-switch';
 import {
     battleFormeSpecies,
@@ -224,6 +225,9 @@ export function peerPresenceStatStages(stg: string | undefined): Record<string, 
  * Absent fields (an older peer build) leave the level-derived estimate alone,
  * so a mixed-version party degrades to the old behaviour instead of zeroing
  * someone's defence.
+ *
+ * The numbers are held to the limit on permanent boosts (`boost-ceiling.ts`),
+ * so what an older game still counts past it does not count here.
  */
 export function applyPeerPresenceToMirror(
     mirror: RemotePeerEntity,
@@ -274,6 +278,7 @@ export function applyPeerPresenceToMirror(
     // Specs). Absent (an older peer) keeps the mirror's, as every field here
     // does.
     if (peer.hi !== undefined) mirror.heldItem = peer.hi || null;
+    boundTeammateStats(teammateBody(mirror));
     // Mid-step makes the mirror solid for the leader's step (see the flag on
     // DungeonEntity). Absent (an older peer build) reads as standing, which
     // is the old swap-always behaviour, not a teammate nobody can pass.
@@ -391,6 +396,16 @@ function mirrorForme(mirror: RemotePeerEntity, claimed: string | undefined): str
     return carriedForme({ species: mirror.speciesName }, { formeSpecies: battleFormeSpecies(claimed) });
 }
 
+/** The mirror as the limit on permanent boosts reads it. */
+function teammateBody(mirror: RemotePeerEntity): TeammateBody {
+    return {
+        species: mirror.speciesName,
+        standsAs: mirrorStatsSpecies(mirror),
+        heldItem: mirror.heldItem ?? null,
+        stats: mirror.stats,
+    };
+}
+
 /** The species the mirror's numbers and types are built from: its Mega's, its move forme's, or its own. */
 function mirrorStatsSpecies(mirror: RemotePeerEntity): string {
     const mega = mirror.megaForme ? megaFormeByName(mirror.speciesName, mirror.megaForme) : undefined;
@@ -495,6 +510,9 @@ export interface CombatSheetFold {
  * fraction) rather than trusted, because they were the uncapped body's: the
  * species at the cap, plus the body's flat bonuses and its stat trade, and
  * the bag's max HP from the mirror's record (`recordMirrorExclusiveGrant`).
+ *
+ * Capped or not, the body ends inside the limit on permanent boosts
+ * (`boost-ceiling.ts`), whatever numbers and flat bonuses the sheet claims.
  */
 export function applyCombatSheet(
     mirror: RemotePeerEntity,
@@ -525,6 +543,11 @@ export function applyCombatSheet(
     shiftBodyType(stats, pokemonType(sheet.typeShift));
     stats.traversal = rebuilt.traversal;
 
+    const sentBonuses = sheet.combatBonuses && boundedBonuses(
+        { ...teammateBody(mirror), heldItem: sheet.heldItem ?? mirror.heldItem ?? null },
+        sheet.combatBonuses,
+    );
+
     if (clamped) {
         const maxHp = sheet.maxHp ?? stats.maxHp;
         const fraction = maxHp > 0 ? (sheet.hp ?? stats.hp) / maxHp : 1;
@@ -533,7 +556,7 @@ export function applyCombatSheet(
         // its Aggressor / Defender trade, as the owner's own capped build
         // has them (to a point of rounding: that build trades before its
         // held item, the record does not say which bonus was which).
-        const bonuses = sheet.combatBonuses ?? stats.combatBonuses ?? {};
+        const bonuses = sentBonuses ?? stats.combatBonuses ?? {};
         for (const key of ['atk', 'def', 'spAtk', 'spDef'] as const) {
             rebuilt[key] = Math.max(1, rebuilt[key] + (bonuses[key] ?? 0));
         }
@@ -581,7 +604,8 @@ export function applyCombatSheet(
         }
         stats.statStages = stages as unknown as typeof stats.statStages;
     }
-    if (sheet.combatBonuses !== undefined) stats.combatBonuses = { ...sheet.combatBonuses };
+    if (sentBonuses !== undefined) stats.combatBonuses = sentBonuses;
+    boundTeammateStats(teammateBody(mirror));
     if (sheet.gender !== undefined) stats.gender = sheet.gender;
     if (sheet.belly !== undefined) mirror.belly = sheet.belly;
     // The owner runs the speed counters (`travel-speed.ts`) and the sheet

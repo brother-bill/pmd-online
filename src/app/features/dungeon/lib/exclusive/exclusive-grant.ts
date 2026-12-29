@@ -26,6 +26,7 @@
  *   (`exclusiveWeatherSpeeds`), so it comes off on the body's next speed
  *   tick. A type AI Brooch gave (EX-6g) goes with the item, here.
  */
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { addCombatBonus } from '../turn-system/combat-bonus';
 import type { EntityStats } from '../turn-system/entity-types';
 import { EXCLUSIVE_GRANT_STATS, type ExclusiveGrant } from './exclusive-bag-hook';
@@ -40,7 +41,12 @@ export function applyExclusiveGrant(stats: EntityStats, grant: ExclusiveGrant): 
     let changed = false;
     const kept: NonNullable<EntityStats['exclusiveGrant']> = {};
     for (const stat of EXCLUSIVE_GRANT_STATS) {
-        const amount = grant[stat] ?? 0;
+        // Max HP stops at the most a Pokémon has, so the body notes what it
+        // was really given, and that much comes off again.
+        const amount =
+            stat === 'maxHp'
+                ? Math.min(grant.maxHp ?? 0, Math.max(0, BALANCE.boostLimits.maxHp - stats.maxHp + (had.maxHp ?? 0)))
+                : (grant[stat] ?? 0);
         if (amount) kept[stat] = amount;
         const delta = amount - (had[stat] ?? 0);
         if (!delta) continue;

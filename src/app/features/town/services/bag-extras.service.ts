@@ -14,6 +14,8 @@ import { BagExtrasDialogComponent, type BagExtrasData } from '../ui/dialog/bag-e
  *
  * - On every visit to the square: the stacks a bag has no slots for.
  * - As a team sets out: everything past one stack of each item.
+ *
+ * The same message lists what permanent boosts above their limit came back as.
  */
 @Injectable({ providedIn: 'root' })
 export class BagExtrasService {
@@ -34,6 +36,25 @@ export class BagExtrasService {
     async moveOnSetOut(parked: PmdRunState | null, alive: () => boolean): Promise<void> {
         if (!BALANCE.bagLimits.enabled || parked?.dungeonId === PIT_ID) return;
         await this.tell(await this.save.moveSetOutExtrasToStorage(parked?.inventory ?? []), 'set-out', alive);
+    }
+
+    /**
+     * Permanent boosts above the limit come back as items (`boost-return.ts`),
+     * and the player is told what came, once. On every visit, since any save
+     * or arrival can bring one. A visit that ended first leaves the message
+     * for the next.
+     */
+    async returnBoosts(alive: () => boolean): Promise<void> {
+        if (await this.save.returnExtraBoosts()) this.sync.markDirty();
+        await this.tellBoosts(alive);
+    }
+
+    /** What came back from boosts since the player was last told, an evolution's included. */
+    async tellBoosts(alive: () => boolean): Promise<void> {
+        const moved = await this.save.untoldBoostReturns();
+        if (moved.length === 0 || !alive()) return;
+        await this.tell(moved, 'boost-limit', alive);
+        await this.save.boostReturnsTold();
     }
 
     private async tell(moved: readonly MovedExtra[], why: BagExtrasData['why'], alive: () => boolean): Promise<void> {

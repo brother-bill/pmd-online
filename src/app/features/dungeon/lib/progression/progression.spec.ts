@@ -391,7 +391,7 @@ describe('applyPermanentBoosts (vitamin persistence, doc 06 §4)', () => {
         const baseAtk = stats.atk;
         const baseMax = stats.maxHp;
         const baseHp = stats.hp;
-        applyPermanentBoosts(stats, { atk: 2, maxHp: 5 });
+        applyPermanentBoosts(stats, { atk: 2, maxHp: 5 }, 'Charmander');
         expect(stats.atk).toBe(baseAtk + 2);
         expect(stats.maxHp).toBe(baseMax + 5);
         expect(stats.hp).toBe(baseHp + 5);
@@ -400,8 +400,8 @@ describe('applyPermanentBoosts (vitamin persistence, doc 06 §4)', () => {
     it('is a no-op for undefined or empty boosts', () => {
         const stats = createEntityStats('Charmander', 5);
         const snapshot = { ...stats };
-        applyPermanentBoosts(stats, undefined);
-        applyPermanentBoosts(stats, {});
+        applyPermanentBoosts(stats, undefined, 'Charmander');
+        applyPermanentBoosts(stats, {}, 'Charmander');
         expect(stats.atk).toBe(snapshot.atk);
         expect(stats.maxHp).toBe(snapshot.maxHp);
     });

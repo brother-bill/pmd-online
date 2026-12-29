@@ -1,4 +1,5 @@
 import { getItemDef } from '../../../../shared/config/item-registry';
+import { countedBoost } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { heldBonuses } from './held-item-gate';
 import { speciesHoldsIllusion } from './illusion';
 import {
@@ -84,15 +85,15 @@ function sealedMoveForme(decl: SealDeclaration, claimed: string | undefined): st
     return forme && isBattleFormeOf(decl.species, forme) ? forme : '';
 }
 
-/** Each flat bonus's ceiling: the declared vitamins plus the declared held item's. */
+/** Each flat bonus's ceiling: the declared vitamins that count (`countedBoost`) plus the declared held item's. */
 export function sealedBonusCeiling(decl: SealDeclaration): Record<FlatBonusKey, number> {
     const held = getItemDef(decl.mirror.heldItem ?? '')?.held;
     const boosts = decl.mirror.statBoosts;
     return {
-        atk: boosts.atk + (held?.atk ?? 0),
-        def: boosts.def + (held?.def ?? 0),
-        spAtk: boosts.spAtk + (held?.spAtk ?? 0),
-        spDef: boosts.spDef + (held?.spDef ?? 0),
+        atk: countedBoost(decl.species, 'atk', boosts.atk) + (held?.atk ?? 0),
+        def: countedBoost(decl.species, 'def', boosts.def) + (held?.def ?? 0),
+        spAtk: countedBoost(decl.species, 'spAtk', boosts.spAtk) + (held?.spAtk ?? 0),
+        spDef: countedBoost(decl.species, 'spDef', boosts.spDef) + (held?.spDef ?? 0),
     };
 }
 

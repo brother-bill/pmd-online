@@ -12,13 +12,24 @@ import { itemNameLang, itemNameText } from '../../../../../shared/lib/items/item
 /** What left the bag for storage, a row an item. */
 export interface BagExtrasData {
     readonly moved: readonly MovedExtra[];
-    /** The bag had more stacks than `slots`, or the team is setting out with one stack of each item. */
-    readonly why: 'slots' | 'set-out';
+    /**
+     * The bag had more stacks than `slots`, the team is setting out with one
+     * stack of each item, or permanent boosts above their limit came back.
+     */
+    readonly why: 'slots' | 'set-out' | 'boost-limit';
 }
+
+/** Each reason's heading and first line. Static keys so `validate:story-keys` can see them. */
+const WORDS: Readonly<Record<BagExtrasData['why'], { title: string; intro: string }>> = {
+    slots: { title: 'story.bag.limit.moved.title', intro: 'story.bag.limit.moved.intro' },
+    'set-out': { title: 'story.bag.limit.moved.title', intro: 'story.bag.limit.moved.set-out' },
+    'boost-limit': { title: 'story.boost_limit.returned.title', intro: 'story.boost_limit.returned.intro' },
+};
 
 /**
  * "Extra items moved to storage" (doc 104 §7): the ONE message for everything
- * the square moved out of the bag, and why. A row says how many copies went,
+ * the square moved out of the bag, and why, and for what permanent boosts
+ * above their limit came back as. A row says how many copies went,
  * and how many of them are locked because storage is full.
  *
  * It asks nothing, so Continue, Escape, the pad's B and the frame's X all
@@ -31,9 +42,9 @@ export interface BagExtrasData {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [ItemIconComponent, LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.bag.limit.moved.title')">
+        <app-pmd-dialog-frame [label]="title">
             <h2 class="title" pmdDialogHeader tabindex="-1" data-lib-focus-target cdkFocusInitial [id]="headingId">
-                {{ t('story.bag.limit.moved.title') }}
+                {{ title }}
             </h2>
             <p class="intro">{{ intro }}</p>
             <ul class="extras" [attr.aria-labelledby]="headingId">
@@ -120,7 +131,8 @@ export class BagExtrasDialogComponent {
     protected readonly headingId = 'bag-extras-heading';
 
     private readonly data = inject<BagExtrasData>(DIALOG_DATA);
-    protected readonly intro = this.t(this.data.why === 'set-out' ? 'story.bag.limit.moved.set-out' : 'story.bag.limit.moved.intro');
+    protected readonly title = this.t(WORDS[this.data.why].title);
+    protected readonly intro = this.t(WORDS[this.data.why].intro);
     protected readonly rows = this.data.moved.map(({ itemId, qty, locked }) => ({
         itemId,
         text: this.t('story.bag.limit.moved.row', {

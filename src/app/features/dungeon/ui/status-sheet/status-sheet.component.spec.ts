@@ -46,16 +46,19 @@ const DOSED = describeStatus(
 );
 
 describe('the status sheet', () => {
-    it('says a vitamin in words inside the stat it raised, and nowhere else', () => {
+    it('says how many vitamins of the most in words, inside each stat one can raise', () => {
         const { fixture, el } = render(DOSED);
         try {
             const def = DOSED.baseStats.find(row => row.stat === 'def')!;
             expect(words(el.querySelector('[data-stat="def"]'))).toBe(
-                `Defense ${def.value} +1 from vitamins`,
+                `Defense ${def.value} Vitamins: 1 of ${def.vitaminMost}`,
             );
-            expect(words(el.querySelector('[data-stat="atk"]'))).not.toContain('vitamins');
+            // None drunk: the most it takes all the same. Speed takes none.
+            const atk = DOSED.baseStats.find(row => row.stat === 'atk')!;
+            expect(words(el.querySelector('[data-stat="atk"]'))).toBe(`Attack ${atk.value} Vitamins: 0 of ${atk.vitaminMost}`);
+            expect(words(el.querySelector('[data-stat="speed"]'))).not.toContain('Vitamins');
             expect(words(el.querySelector('[data-testid="status-hp"]'))).toBe(
-                `${DOSED.hp} / ${DOSED.maxHp} HP +4 from vitamins`,
+                `${DOSED.hp} / ${DOSED.maxHp} HP Vitamins: 4 of ${DOSED.maxHpVitaminMost}`,
             );
         } finally {
             fixture.destroy();
@@ -73,8 +76,8 @@ describe('the status sheet', () => {
                 `${DOSED.hp} / ${DOSED.maxHp}`,
                 ...DOSED.baseStats.map(row => String(row.value)),
             ]);
-            // Only the raised ones carry the vitamin line.
-            expect(tiles.map(tile => !!tile.querySelector('.vitamin'))).toEqual([true, false, true, false, false, false]);
+            // Every one a vitamin can raise says how many of the most.
+            expect(tiles.map(tile => !!tile.querySelector('.vitamin'))).toEqual([true, true, true, true, true, false]);
         } finally {
             fixture.destroy();
         }
@@ -94,7 +97,7 @@ describe('the status sheet', () => {
         try {
             const tile = el.querySelector('[data-testid="status-hp"]')!;
             expect(words(tile)).toBe(
-                `${sentence.replace('{{hp}}', String(DOSED.hp)).replace('{{max}}', String(DOSED.maxHp))} +4 from vitamins`,
+                `${sentence.replace('{{hp}}', String(DOSED.hp)).replace('{{max}}', String(DOSED.maxHp))} Vitamins: 4 of ${DOSED.maxHpVitaminMost}`,
             );
             expect(words(tile.querySelector('.tile-name'))).toBe(name);
         } finally {
