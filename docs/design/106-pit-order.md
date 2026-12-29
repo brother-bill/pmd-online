@@ -183,8 +183,8 @@ them. Neither moved a figure by more than a point.
 - **It stops at floor 520.** Below that the last row holds.
 - **Whole runs lose under a floor on average.** `PIT_ORDER_ARMS=past,daily pnpm
   sim:pit-order` plays the same teams on the same days and seeds with the old rows and
-  the new ones, here with the new walking heal, which takes a hoarder's team some 34
-  floors deeper than before it. With a packed bag both reach floor 57.2 (240 runs each,
+  the new ones, here on the release of 2026-12-29 with its new walking heal. On it a
+  hoarder's team gets some 34 floors deeper than the day before. With a packed bag both reach floor 57.2 (240 runs each,
   10 days): none of those runs gets as far as floor 130. With a hoarder's they reach
   130.6 with the old rows and 129.9 with the new (720 runs each, 12 days). Of those, 113
   got past floor 175 with the old and 104 with the new, and 36 and 25 past floor 200.
