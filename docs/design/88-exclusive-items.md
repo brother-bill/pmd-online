@@ -216,6 +216,12 @@ on its row (`sourceRarity`) and in the audit's "Gaps in the source".
   Normal ones.
 - **Species item:** the listed species, EoS's spelling (formes in
   parentheses). A species EoS never had has no items.
+  - Two wiki pages named a wrong Pokémon, so one member of the line got
+    nothing (player report, corrected 2026-12-29): Impact Torc listed
+    Nidorino for Nidorina, and Hail Scarf listed Snover for Snorunt. The
+    lines' other items and Serebii's Swap Shop table give the whole line.
+    The generator puts both right (`COMPATIBLE_CORRECTIONS`), and
+    `exclusive-item-helps.spec.ts` holds every item to its whole line.
 - **Egg item:** the one Pokémon that hatched with it, not its species.
 - **Escort clients** count as team members while they travel with the team
   (rule 3).
