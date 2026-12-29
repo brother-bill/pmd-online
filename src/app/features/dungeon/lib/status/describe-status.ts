@@ -1,4 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { boostLimit, countedBoost, type PermanentBoosts } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { validNickname } from '../../../../shared/lib/team/pokemon-nickname';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import type { MinimapReveal } from '../../../../shared/config/item-registry';
@@ -101,6 +102,8 @@ export interface BaseStatRow {
      * this is the mark beside it, never a second number to add.
      */
     vitaminBoost: number;
+    /** The most vitamins can give this species in this stat; 0 when none can, or the boosts are not known. */
+    vitaminMost: number;
 }
 
 /** The stats a vitamin (or a Life Seed) can raise for good, doc 06 §4. */
@@ -172,6 +175,8 @@ export interface StatusReport {
     maxHp: number;
     /** What Life Seeds added to `maxHp` (already in it), 0 for none. */
     maxHpVitaminBoost: number;
+    /** The most max HP Life Seeds can give this species; 0 when the boosts are not known. */
+    maxHpVitaminMost: number;
     /** Always present — the stats this Pokémon fights with right now. */
     baseStats: BaseStatRow[];
     /** Empty when the subject carries no stage table (a town leader). */
@@ -221,6 +226,8 @@ export interface StatusSubjectStats {
     secondAbility?: string;
     types?: readonly string[];
     travelSpeed?: number;
+    /** `EntityStats.permanentBoosts`: what a live body has been given for good. */
+    permanentBoosts?: PermanentBoosts;
     statStages?: Readonly<Partial<Record<StageStat, number>>> | null;
 }
 
@@ -241,7 +248,9 @@ export interface StatusSubject {
      * The saved vitamin boosts, when the caller knows them (a roster member:
      * `PmdRosterEntry.statBoosts`). The stats above already include them;
      * this only says which part of each number came from a vitamin, so the
-     * panel can mark it. Absent = no marks, never "no vitamins".
+     * panel can mark it. Absent, the body's own record is read
+     * (`permanentBoosts`); with neither there are no marks, which is never
+     * "no vitamins".
      */
     statBoosts?: Readonly<Partial<Record<VitaminStat, number>>> | null;
 }
@@ -669,12 +678,18 @@ function iqSkillRows(stats: StatusSubjectStats): StatusIqSkillRow[] | null {
 
 // ─── vitamins ───
 
-/** A saved boost as a whole, positive number; anything else is no mark. */
+/** The boosts the subject is known to have; undefined when nobody said. */
+function knownBoosts(subject: StatusSubject): Readonly<PermanentBoosts> | undefined {
+    return subject.statBoosts ?? subject.stats.permanentBoosts;
+}
+
+/** How much of a boost counts (`countedBoost`); anything that is no boost is no mark. */
 function vitaminBoost(subject: StatusSubject, stat: VitaminStat): number {
-    const amount = subject.statBoosts?.[stat];
-    return typeof amount === 'number' && Number.isFinite(amount) && amount > 0
-        ? Math.floor(amount)
-        : 0;
+    return countedBoost(subject.speciesName, stat, knownBoosts(subject)?.[stat]);
+}
+
+function vitaminMost(subject: StatusSubject, stat: VitaminStat): number {
+    return knownBoosts(subject) ? boostLimit(subject.speciesName, stat) : 0;
 }
 
 // ─── the report ───
@@ -698,11 +713,13 @@ export function describeStatus(
         hp: stats.hp,
         maxHp: stats.maxHp,
         maxHpVitaminBoost: vitaminBoost(subject, 'maxHp'),
+        maxHpVitaminMost: vitaminMost(subject, 'maxHp'),
         baseStats: BASE_STATS.map(stat => ({
             stat,
             label: statLabel(stat),
             value: stats[stat],
             vitaminBoost: vitaminBoost(subject, stat),
+            vitaminMost: vitaminMost(subject, stat),
         })),
         stages,
         stagesChanged: stages.some(row => !row.neutral),
@@ -766,6 +783,6 @@ export function rosterStatusSubject(entry: RosterStatusEntry): StatusSubject {
         stats: roster,
         heldItem: entry.heldItem,
         heldItemSticky: entry.heldItemSticky,
-        statBoosts: entry.statBoosts ?? null,
+        statBoosts: entry.statBoosts ?? {},
     };
 }

@@ -1,3 +1,4 @@
+import { boostLimit } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { vi } from 'vitest';
 
 // EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
@@ -274,6 +275,37 @@ describe('ItemUseHandler — registry effect verification', () => {
         expect(hp.messages.at(-1)).toMatch(
             new RegExp(`Its Max HP rose by ${BALANCE.lifeSeedMaxHp}!$`),
         );
+    });
+
+    it('refuses a vitamin and a Life Seed for a stat at its limit, nothing spent and nothing said to the save', async () => {
+        const { EventBus, AppEvents } = await import('../../../../shared/events');
+        for (const [itemId, stat] of [['protein', 'atk'], ['zinc', 'spDef'], ['life_seed', 'maxHp']] as const) {
+            const entity = makeEntity();
+            entity.stats.permanentBoosts = { [stat]: boostLimit(entity.speciesName, stat) };
+            const before = { ...entity.stats };
+            const { handler, context, store, logged } = makeHandler([itemId], entity);
+            const spent = vi.spyOn(store, 'removeFromInventory');
+            const emit = vi.spyOn(EventBus, 'emit');
+            expect(await handler.useItem(itemId, entity, context), itemId).toBe(false);
+            expect(entity.stats).toEqual(before);
+            expect(spent).not.toHaveBeenCalled();
+            expect(emit).not.toHaveBeenCalledWith(AppEvents.ITEM_STAT_BOOST, expect.anything());
+            expect(logged.map(line => line.key)).toEqual(['dungeon.log.item.boost-max']);
+            emit.mockRestore();
+        }
+    });
+
+    it('a Life Seed with less than its whole HP to add adds that much, and the save keeps the whole seed', async () => {
+        const { EventBus, AppEvents } = await import('../../../../shared/events');
+        const entity = makeEntity();
+        entity.stats.permanentBoosts = { maxHp: boostLimit(entity.speciesName, 'maxHp') - 2 };
+        const before = entity.stats.maxHp;
+        const { handler, context } = makeHandler(['life_seed'], entity);
+        const emit = vi.spyOn(EventBus, 'emit');
+        expect(await handler.useItem('life_seed', entity, context)).toBe(true);
+        expect(entity.stats.maxHp).toBe(before + 2);
+        expect(emit).toHaveBeenCalledWith(AppEvents.ITEM_STAT_BOOST, { entityId: entity.id, stat: 'maxHp', amount: BALANCE.lifeSeedMaxHp });
+        emit.mockRestore();
     });
 
     it('gummis restore belly and announce the IQ gain for roster persistence', async () => {

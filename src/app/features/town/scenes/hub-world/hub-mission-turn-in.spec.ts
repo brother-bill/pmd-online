@@ -112,6 +112,7 @@ describe('the square entry: where the turn-in step sits', () => {
                     order.push('bag-extras');
                     if (options.bagExtrasThrow) throw new Error('bag extras broke');
                 },
+                returnBoosts: async () => undefined,
             },
             grants: { drain: vi.fn(async () => { order.push('drain'); }) },
             furnitureConversion: { run: async () => undefined },

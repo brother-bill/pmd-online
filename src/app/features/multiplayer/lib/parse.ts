@@ -3263,12 +3263,14 @@ export function parsePresence(raw: unknown): PresenceBody | null {
     const badge = text(raw['badge'], MAX_BADGE_CHARS);
     const floor = int(raw['floor'], 0, MAX_FLOOR);
     const hp = stat(raw['hp']);
-    const maxHp = stat(raw['maxHp']);
+    const sentMaxHp = stat(raw['maxHp']);
     const x = coord(raw['x']);
     const y = coord(raw['y']);
     if (name === null || !species || badge === null || floor === null) return null;
-    if (hp === null || maxHp === null || x === null || y === null) return null;
-    const out: PresenceBody = { name: presenceName(name), species, badge, floor, hp, maxHp, x, y };
+    if (hp === null || sentMaxHp === null || x === null || y === null) return null;
+    // No Pokémon has more, whatever a game from before the limit says.
+    const maxHp = Math.min(sentMaxHp, BALANCE.boostLimits.maxHp);
+    const out: PresenceBody = { name: presenceName(name), species, badge, floor, hp: Math.min(hp, maxHp), maxHp, x, y };
     for (const key of Object.keys(PRESENCE_OPTIONAL) as OptionalPresenceKey[]) {
         const parse: (raw: unknown) => unknown = PRESENCE_OPTIONAL[key];
         const value = optional(raw[key], parse);

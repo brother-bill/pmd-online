@@ -9199,7 +9199,8 @@
                 "tm-knows": "already knows {{move}}",
                 "tm-cannot": "can't learn {{move}}",
                 "tm-checking": "checking {{move}}…",
-                "refused": "{{name}}: {{reason}}."
+                "refused": "{{name}}: {{reason}}.",
+                "stat-max": "{{stat}} is at its limit"
             },
             "restore": {
                 "title": "Restore which move?"
@@ -10527,7 +10528,7 @@
             },
             "turns": "{{turns}} turns left",
             "turns-one": "1 turn left",
-            "vitamin": "+{{amount}} from vitamins",
+            "vitamin": "Vitamins: {{amount}} of {{most}}",
             "source": {
                 "item": "Held item",
                 "status": "Statuses",
@@ -12042,11 +12043,12 @@
                 "you": "(you)",
                 "party": "(party)",
                 "fact": {
-                    "stat": "{{stat}} +{{boost}} so far",
+                    "stat": "{{stat}} boost: {{boost}} of {{most}}",
                     "level": "Lv. {{level}} → {{after}}",
                     "levelMax": "already at Lv. {{max}}",
                     "unusable": "can't drink this",
-                    "iq": "IQ {{iq}} → {{after}} (+{{gain}} each)"
+                    "iq": "IQ {{iq}} → {{after}} (+{{gain}} each)",
+                    "statMax": "{{stat}} is at its limit ({{boost}} of {{most}})"
                 },
                 "other": "Other items",
                 "done": {
@@ -12057,7 +12059,8 @@
                     "learned": "{{name}} learned {{move}}!",
                     "replaced": "{{name}} forgot {{forgot}} and learned {{move}}!",
                     "kept": "{{name}} didn't learn {{move}}.",
-                    "iq": "IQ +{{gain}} (now {{iq}})!"
+                    "iq": "IQ +{{gain}} (now {{iq}})!",
+                    "statStopped": "It stopped after {{count}}: {{stat}} can't go any higher."
                 },
                 "lastOne": "That was the last {{item}} {{source}}.",
                 "refused": {
@@ -12066,12 +12069,13 @@
                     "missing": "There's no {{item}} left there. Nothing was used.",
                     "levelMax": "{{name}} is already at Lv. {{max}}, so the {{item}} would do nothing. Nothing was used.",
                     "stale": "{{name}}'s level or moves changed meanwhile. The {{item}} wasn't used. Try again.",
-                    "noIq": "The {{item}} does nothing for {{name}}. Nothing was used."
+                    "noIq": "The {{item}} does nothing for {{name}}. Nothing was used.",
+                    "statMax": "{{name}} is at its limit for {{stat}}, so the {{item}} would do nothing. Nothing was used."
                 },
                 "chip": {
                     "stat": "▲ {{stat}} +{{amount}}",
                     "level": "▲ Lv. +{{delta}}",
-                    "boost": "{{stat}} +{{boost}}",
+                    "boost": "{{stat}} {{boost}}/{{most}}",
                     "iqItem": "▲ IQ",
                     "iqFlat": "▲ IQ +{{amount}}",
                     "iq": "IQ {{iq}} ▲{{gain}}"
@@ -12093,7 +12097,8 @@
                         "leader": "Your team's leader",
                         "party": "In your party"
                     },
-                    "refusedIq": "The {{item}} does nothing for {{name}}."
+                    "refusedIq": "The {{item}} does nothing for {{name}}.",
+                    "refusedStat": "{{name}} is at its limit for {{stat}}, so the {{item}} would do nothing."
                 },
                 "berry": {
                     "name": "Berry juice",
@@ -20899,6 +20904,12 @@
                 "unknown": "Croagunk does not swap for that."
             },
             "error": "The swap did not go through. Please try again."
+        },
+        "boost_limit": {
+            "returned": {
+                "title": "Extra vitamins and Life Seeds came back",
+                "intro": "Each stat now has a limit. What went over it is back in storage:"
+            }
         }
     },
     "species": {
@@ -21457,7 +21468,8 @@
                 "exclusive-absorb-poison": "{{name}}'s {{item}} drew the poison out of {{target}}!",
                 "exclusive-poke": "{{name}}'s {{item}} turned up {{amount}} Poké!",
                 "exclusive-type-shift": "{{name}}'s {{item}} changed its type to {{type}}!",
-                "pay-day-dropped": "{{name}} dropped {{amount}} Poké!"
+                "pay-day-dropped": "{{name}} dropped {{amount}} Poké!",
+                "boost-max": "{{name}} is at its limit for {{stat}}, so the {{item}} would do nothing. It wasn't used."
             },
             "status": {
                 "poison": {

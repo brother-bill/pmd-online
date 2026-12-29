@@ -7295,7 +7295,8 @@
                 "tm-knows": "ya conoce {{move}}",
                 "tm-cannot": "no puede aprender {{move}}",
                 "tm-checking": "comprobando {{move}}…",
-                "refused": "{{name}}: {{reason}}."
+                "refused": "{{name}}: {{reason}}.",
+                "stat-max": "{{stat}} ya está al límite"
             },
             "restore": {
                 "title": "¿Qué movimiento recargar?"
@@ -8745,7 +8746,7 @@
                 "freezeGuard": "No puede quedar congelado.",
                 "lumGuard": "No puede dormirse ni quedar envenenado, quemado, paralizado, congelado o confuso."
             },
-            "vitamin": "+{{amount}} por vitaminas",
+            "vitamin": "Vitaminas: {{amount}} de {{most}}",
             "iq-skills": {
                 "none": "Aún no tiene otras habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI.",
                 "off": "(desactivada)"
@@ -10128,11 +10129,12 @@
                 "you": "(tú)",
                 "party": "(grupo)",
                 "fact": {
-                    "stat": "{{stat}} +{{boost}} hasta ahora",
+                    "stat": "Mejora de {{stat}}: {{boost}} de {{most}}",
                     "level": "Nv. {{level}} → {{after}}",
                     "levelMax": "ya está en Nv. {{max}}",
                     "unusable": "no puede tomarlo",
-                    "iq": "CI {{iq}} → {{after}} (+{{gain}} cada uno)"
+                    "iq": "CI {{iq}} → {{after}} (+{{gain}} cada uno)",
+                    "statMax": "{{stat}} ya está al límite ({{boost}} de {{most}})"
                 },
                 "other": "Otros objetos",
                 "done": {
@@ -10143,7 +10145,8 @@
                     "learned": "¡{{name}} aprendió {{move}}!",
                     "replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}}!",
                     "kept": "{{name}} no aprendió {{move}}.",
-                    "iq": "¡CI +{{gain}} (ahora {{iq}})!"
+                    "iq": "¡CI +{{gain}} (ahora {{iq}})!",
+                    "statStopped": "Paró después de {{count}}: {{stat}} no puede subir más."
                 },
                 "lastOne": "Ya no queda {{item}} {{source}}.",
                 "refused": {
@@ -10152,12 +10155,13 @@
                     "missing": "Ya no queda {{item}} ahí. No se ha usado nada.",
                     "levelMax": "{{name}} ya está en Nv. {{max}}, así que {{item}} no haría nada. No se ha usado nada.",
                     "stale": "El nivel o los movimientos de {{name}} cambiaron mientras tanto. No se usó {{item}}. Inténtalo de nuevo.",
-                    "noIq": "{{item}} no le hace nada a {{name}}. No se ha usado nada."
+                    "noIq": "{{item}} no le hace nada a {{name}}. No se ha usado nada.",
+                    "statMax": "{{name}} ya está al límite en {{stat}}, así que {{item}} no haría nada. No se ha usado nada."
                 },
                 "chip": {
                     "stat": "▲ {{stat}} +{{amount}}",
                     "level": "▲ Nv. +{{delta}}",
-                    "boost": "{{stat}} +{{boost}}",
+                    "boost": "{{stat}} {{boost}}/{{most}}",
                     "iqItem": "▲ CI",
                     "iqFlat": "▲ CI +{{amount}}",
                     "iq": "CI {{iq}} ▲{{gain}}"
@@ -10179,7 +10183,8 @@
                         "leader": "Líder de tu equipo",
                         "party": "En tu grupo"
                     },
-                    "refusedIq": "{{item}} no le hace nada a {{name}}."
+                    "refusedIq": "{{item}} no le hace nada a {{name}}.",
+                    "refusedStat": "{{name}} ya está al límite en {{stat}}, así que {{item}} no le haría nada."
                 },
                 "berry": {
                     "name": "Zumo de bayas",
@@ -19480,6 +19485,12 @@
                 "unknown": "Croagunk no hace ese trueque."
             },
             "error": "El trueque no se hizo. Inténtalo de nuevo."
+        },
+        "boost_limit": {
+            "returned": {
+                "title": "Han vuelto vitaminas y Semillas Vida de sobra",
+                "intro": "Cada característica tiene ahora un límite. Lo que lo superaba vuelve a estar en el almacén:"
+            }
         }
     },
     "species": {
@@ -20835,7 +20846,8 @@
                 "exclusive-absorb-poison": "¡{{item}} de {{name}} absorbió el veneno de {{target}}!",
                 "exclusive-poke": "¡{{item}} de {{name}} hizo caer {{amount}} Poké!",
                 "exclusive-type-shift": "¡{{item}} de {{name}} cambió su tipo a {{type}}!",
-                "pay-day-dropped": "¡A {{name}} se le cayeron {{amount}} Poké!"
+                "pay-day-dropped": "¡A {{name}} se le cayeron {{amount}} Poké!",
+                "boost-max": "{{name}} ya está al límite en {{stat}}, así que {{item}} no haría nada. No se ha usado."
             },
             "status": {
                 "poison": {

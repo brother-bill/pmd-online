@@ -31,6 +31,8 @@ export type TownUseRefusal =
     | 'missing'
     /** The Pokémon's moves changed while the keep-4 prompt was up. */
     | 'stale'
+    /** A vitamin for a stat at its limit. */
+    | 'stat-max'
     /** A give: its own held item is stuck fast (doc 30 §1.4). */
     | 'stuck'
     /** A give: no bag slot for the item it was holding. */
@@ -46,7 +48,7 @@ export type TownUseOutcome =
     | {
           kind: 'refused';
           reason: TownUseRefusal;
-          /** A give's refusal: who, and what it holds (the stuck and no-room lines). */
+          /** A give's or a vitamin's refusal: who, and what it holds (the stuck and no-room lines). */
           name?: string;
           held?: string | null;
       };
@@ -171,6 +173,7 @@ export class TownItemUseService {
         if (outcome.kind === 'boosted') return outcome;
         // `leveled` and `level-max` are a seed's answers, never a vitamin's.
         if (outcome.kind !== 'refused' || outcome.reason === 'level-max') return refused('unusable');
+        if (outcome.reason === 'stat-max') return { kind: 'refused', reason: 'stat-max', name: pokemonName(member) };
         return refused(outcome.reason);
     }
 

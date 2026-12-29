@@ -5,6 +5,7 @@ import type { ExclusiveType } from '../../../../shared/config/exclusive-items/ex
 import type { PMDStatStages } from '../../../../shared/lib/pokemon-data';
 import type { MoveHeldItemEffect } from '../../../../shared/lib/pokemon-data/move-rules/mechanics-types';
 import type { PMDTerrain } from '../../../../shared/lib/pokemon-data/pmd-types';
+import type { PermanentBoosts } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import type { TerrainTraversal } from './terrain-traversal';
 import type { AllyTactic } from './ally-tactics';
 import type { AddMessage, LogLine, LogParams } from '../../../../shared/lib/log-line/log-line';
@@ -419,6 +420,13 @@ export interface EntityStats {
      * and held.
      */
     combatBonuses?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef', number>>;
+    /**
+     * The permanent boosts that count on this body, already IN its stats:
+     * the saved ones it was built with and what it ate since
+     * (`raisePermanently`, the one writer). What a vitamin or a Life Seed
+     * reads to know whether it would still do something. Absent when none.
+     */
+    permanentBoosts?: PermanentBoosts;
     /**
      * What the bag's exclusive items give this body now (doc 88 §3, EX-1b),
      * already IN the stats it names (`atk`…`spDef` and `combatBonuses`,

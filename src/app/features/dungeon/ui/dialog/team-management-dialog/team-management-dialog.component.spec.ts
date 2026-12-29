@@ -1,3 +1,4 @@
+import { boostLimit } from '../../../../../shared/lib/permanent-boosts/boost-limits';
 import { FRIEND_AREA_SLUGS, friendAreaNameKey } from '../../../../../shared/lib/camp-housing/camps.config';
 import { habitatOf } from '../../../../../shared/lib/camp-housing/camp-housing';
 import { ApplicationRef, signal } from '@angular/core';
@@ -1029,8 +1030,9 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(spAtk.value).toBe(roster_.spAtk);
         expect(spAtk.value).toBe(plain.spAtk + 2);
         // Said in words, inside the stat's own line (its accessible name).
-        expect(spAtk.text).toBe(`Sp. Atk ${roster_.spAtk} +2 from vitamins`);
-        expect(cardStat('atk').text).not.toContain('vitamins');
+        expect(spAtk.text).toBe(`Sp. Atk ${roster_.spAtk} Vitamins: 2 of ${boostLimit(eevee.species, 'spAtk')}`);
+        expect(cardStat('atk').text).toContain(`Vitamins: 0 of ${boostLimit(eevee.species, 'atk')}`);
+        expect(cardStat('speed').text).not.toContain('Vitamins');
         for (const stat of ['atk', 'def', 'spDef', 'speed'] as const) {
             expect(cardStat(stat).value, stat).toBe(roster_[stat]);
         }
@@ -1058,7 +1060,7 @@ describe('team & guild register — the party as the first cells of one box of i
         const text = sheet.textContent!.replace(/\s+/g, ' ');
         expect(text).toContain(enText('story.status.section.modifiers'));
         expect(text).toContain('Brick Tough');
-        expect(text).toContain('+2 from vitamins');
+        expect(text).toContain(`Vitamins: 2 of ${boostLimit('Eevee', 'spAtk')}`);
         // Under the panel's own h3, so its sections are level 4.
         expect(sheet.querySelector('[role="heading"]')!.getAttribute('aria-level')).toBe('4');
     });

@@ -57,6 +57,7 @@ import {
     feedLines,
     feedsByTheHandful,
     gummiFeedLines,
+    statParam,
     isGummi,
     juiceBarPiles,
     juiceBarRows,
@@ -852,18 +853,23 @@ export class JuiceBarDialogComponent {
             };
         }
         const gummi = isGummi(pile.itemId);
-        const withLevel = gummi || juiceBarEffect(pile.itemId)?.kind === 'permanent-stat';
+        const boosted = juiceBarEffect(pile.itemId)?.kind === 'permanent-stat';
         return {
             label: this.t('story.restaurant.juice_bar.pane.memberLabel', { name: row.name, item }),
             kind: this.roleWords(row),
             title: row.name,
-            sub: withLevel ? this.t('story.restaurant.juice_bar.pane.statSub', { level: row.level, fact }) : fact,
+            sub: gummi || boosted ? this.t('story.restaurant.juice_bar.pane.statSub', { level: row.level, fact }) : fact,
             description: row.refused
-                ? this.t(gummi ? 'story.restaurant.juice_bar.pane.refusedIq' : 'story.restaurant.juice_bar.pane.refused', {
-                      name: row.name,
-                      item,
-                      max: MAX_LEVEL,
-                  })
+                ? this.line(
+                      logLine(
+                          gummi
+                              ? 'story.restaurant.juice_bar.pane.refusedIq'
+                              : boosted
+                                ? 'story.restaurant.juice_bar.pane.refusedStat'
+                                : 'story.restaurant.juice_bar.pane.refused',
+                          { name: row.name, item, max: MAX_LEVEL, ...statParam(pile.itemId) },
+                      ),
+                  )
                 : this.memberHint(),
         };
     });
@@ -1064,7 +1070,7 @@ export class JuiceBarDialogComponent {
                     feedsByTheHandful(pile.itemId) ? { qty } : {},
                 );
                 outcome = fed;
-                lines = feedLines(fed, item, who);
+                lines = feedLines(fed, item, who, pile.itemId);
             }
             await this.reload();
             const left = this.pile()?.count ?? 0;

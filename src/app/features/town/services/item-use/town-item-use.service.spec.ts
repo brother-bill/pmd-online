@@ -1,3 +1,4 @@
+import { boostLimit } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
@@ -197,6 +198,7 @@ describe('TownItemUseService — vitamins', () => {
             name: 'Bulbasaur',
             itemId: 'zinc',
             stat: 'spDef',
+            asked: 1,
             eaten: 1,
             amount: 1,
         });
@@ -213,6 +215,15 @@ describe('TownItemUseService — vitamins', () => {
         expect(h.rosterRow('boxed').statBoosts).toEqual({ atk: 4 });
         expect(h.qty('pmdStorage', 'protein')).toBe(1);
         expect(h.markDirty).toHaveBeenCalledTimes(1);
+    });
+
+    it('at the limit it is refused by name, nothing spent', async () => {
+        const h = setup({
+            roster: [member('partner', 'Bulbasaur', 1, { statBoosts: { spDef: boostLimit('Bulbasaur', 'spDef') } })],
+            bag: [{ itemId: 'zinc', qty: 2 }],
+        });
+        expect(await h.use.use('zinc', 'bag', 'partner')).toEqual({ kind: 'refused', reason: 'stat-max', name: 'Bulbasaur' });
+        expect(h.qty('pmdBag', 'zinc')).toBe(2);
     });
 
     it('a stuck copy, too few copies or a Pokémon gone spends nothing', async () => {

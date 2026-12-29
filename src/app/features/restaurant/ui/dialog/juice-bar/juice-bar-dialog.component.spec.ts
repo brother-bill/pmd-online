@@ -1,3 +1,4 @@
+import { boostLimit } from '../../../../../shared/lib/permanent-boosts/boost-limits';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
@@ -202,6 +203,8 @@ const roster = [
     member('leader', 'Charmander', 0, { level: 100 }),
 ];
 
+const most = (species: string) => boostLimit(species, 'atk');
+
 const text = (node: Element | null | undefined) => node?.textContent?.trim() ?? '';
 
 describe('juice bar dialog — the item shelf', () => {
@@ -329,8 +332,12 @@ describe('juice bar dialog — who drinks it', () => {
         const tiles = ui.memberTiles();
         expect(tiles.map(tile => tile.dataset['memberId'])).toEqual(['leader', 'partner', 'boxed']);
         expect(tiles.map(tile => text(tile.querySelector('.name')))).toEqual(['Charmander', 'Bulbasaur', 'Abra']);
-        expect(tiles.map(tile => text(tile.querySelector('.detail')))).toEqual(['Attack +0', 'Attack +3', 'Attack +0']);
-        expect(tiles[1].getAttribute('aria-label')).toBe('Bulbasaur  Lv. 12 (party), Attack +3 so far');
+        expect(tiles.map(tile => text(tile.querySelector('.detail')))).toEqual([
+            `Attack 0/${most('Charmander')}`,
+            `Attack 3/${most('Bulbasaur')}`,
+            `Attack 0/${most('Abra')}`,
+        ]);
+        expect(tiles[1].getAttribute('aria-label')).toBe(`Bulbasaur  Lv. 12 (party), Attack boost: 3 of ${most('Bulbasaur')}`);
         // The register's face: a portrait with the level badge, and the star of a favorite.
         const face = tiles[1].querySelector('app-pokemon-icon')!;
         expect(text(face.querySelector('.level'))).toBe('Lv12');
@@ -357,7 +364,7 @@ describe('juice bar dialog — who drinks it', () => {
             label: 'Bulbasaur and the Protein juice',
             kind: 'In your party',
             title: 'Bulbasaur',
-            sub: 'Lv. 12 · Attack +3 so far',
+            sub: `Lv. 12 · Attack boost: 3 of ${most('Bulbasaur')}`,
             description: 'It raises Attack for good, just as it would in a dungeon.',
         });
         expect(text(ui.give())).toBe('Give Bulbasaur the juice');
@@ -445,7 +452,7 @@ describe('juice bar dialog — who drinks it', () => {
     it('a vitamin pile over one gets the stepper, Give names the count, and a press feeds that many in one go', async () => {
         const ui = open(
             { bag: [{ itemId: 'calcium', qty: 5, stickyQty: 0 }], storage: [], roster },
-            qty => ({ kind: 'boosted', name: 'Bulbasaur', itemId: 'calcium', stat: 'spAtk', eaten: qty, amount: qty }),
+            qty => ({ kind: 'boosted', name: 'Bulbasaur', itemId: 'calcium', stat: 'spAtk', asked: qty, eaten: qty, amount: qty }),
         );
         await ui.ready();
         ui.pickItem('Calcium');
@@ -474,7 +481,7 @@ describe('juice bar dialog — who drinks it', () => {
         await ui.ready();
         ui.pickItem('Life Seed');
         expect(ui.el.querySelector('app-gummi-qty')).toBeNull();
-        expect(text(ui.memberTiles()[0].querySelector('.detail'))).toBe('Max HP +0');
+        expect(text(ui.memberTiles()[0].querySelector('.detail'))).toBe(`Max HP 0/${boostLimit('Charmander', 'maxHp')}`);
         ui.component.choose({ itemId: 'life_seed', source: 'storage', count: 3 });
         ui.fixture.detectChanges();
         expect(ui.el.querySelector('app-gummi-qty')).not.toBeNull();

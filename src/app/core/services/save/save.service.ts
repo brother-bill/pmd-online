@@ -27,7 +27,7 @@ import type {
 } from '../database/database.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { landedAt, readGrantSpace, splitGrant, type GrantSpace, type GrantSplit } from '../grant/grant-space';
-import { copiesReceived, hasReceipt, leftBagMoves, leftBagReceipt, refillMoves, refillReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
+import { boostReturnReceipt, boostReturnsMarked, copiesReceived, hasReceipt, leftBagMoves, leftBagReceipt, refillMoves, refillReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
 import {
     pitRestockHolds,
     pitRestockIncoming,
@@ -108,7 +108,9 @@ import {
     addMoveRankPoints,
     moveRankPointsOf,
 } from '../../../shared/lib/pokemon-data';
-import { getItemDef, isEggItem } from '../../../shared/config/item-registry';
+import { getItemDef, isEggItem, type PermanentStat } from '../../../shared/config/item-registry';
+import { boostRoom } from '../../../shared/lib/permanent-boosts/boost-limits';
+import { boostReturns, withReturnsTaken, type BoostReturn } from '../../../shared/lib/permanent-boosts/boost-return';
 import { isConvertedFurniture } from '../../../shared/config/furniture-old.config';
 import { bagOverflow, rowsFit, setOutExtras, type ItemStack } from '../../../shared/lib/items/item-stacking';
 import {
@@ -1755,6 +1757,12 @@ export class SaveService {
                 }),
             );
         }
+        // One that comes with a boost above the limit (a gift, a Pokémon home
+        // from Minecraft) gives the extra back here.
+        if (boostReturns(entry.species, entry.statBoosts).length > 0) {
+            await this.returnExtraBoosts();
+            return (await this.getRoster()).find(member => member.id === entry.id) ?? entry;
+        }
         return entry;
     }
 
@@ -2731,6 +2739,7 @@ export class SaveService {
     /**
      * Persist a vitamin's permanent stat boost (doc 06 §4) to the member's
      * roster entry — applied on top of computed stats at every dungeon entry.
+     * A stat already at its limit (`boost-limits.ts`) takes no more.
      */
     async applyStatBoost(
         memberId: string,
@@ -2740,6 +2749,7 @@ export class SaveService {
         const roster = await this.getRoster();
         const member = roster.find(r => r.id === this.rosterIdentity.currentId(memberId));
         if (!member || amount === 0) return;
+        if (boostRoom(member.species, stat, member.statBoosts?.[stat]) <= 0) return;
         const boosts = { ...(member.statBoosts ?? {}) };
         boosts[stat] = (boosts[stat] ?? 0) + amount;
         await this.updateRosterEntry(memberId, { statBoosts: boosts });
@@ -2785,6 +2795,10 @@ export class SaveService {
      * Evolve a roster member (doc 12): species/dexNo change, everything
      * else — id, slot, level, xp, moves, held item — is preserved. Stats
      * recompute from the new species at spawn time by construction.
+     *
+     * A species with a lower limit on permanent boosts gives the extra ones
+     * back as items (`boost-return.ts`), and the boost comes down in the write
+     * that changes the species.
      */
     async applyEvolution(
         id: string,
@@ -2818,14 +2832,18 @@ export class SaveService {
         // Flabébé-Blue's "Blue" says nothing about the Floette it became,
         // and the travel core clears it on any species change too.
         const { arrivedAs: _formerForm, ...rest } = before;
-        const after: PmdRosterEntry = { ...rest, species: target.name, dexNo: target.num };
+        const returns = boostReturns(target.name, before.statBoosts, before.species);
+        // No longer the save it was asked for: nothing is stored, so the boost stays up.
+        const stored = returns.length > 0 && (await this.storageMutation(() => this.storeBoostReturns(before.id, returns)));
+        const statBoosts = stored ? { statBoosts: withReturnsTaken(before.statBoosts, returns) } : {};
+        const after: PmdRosterEntry = { ...rest, species: target.name, dexNo: target.num, ...statBoosts };
         if (before.arrivedAs) {
             await doc.incrementalModify(stored => {
                 const { arrivedAs: _dropped, ...kept } = stored;
-                return { ...kept, species: after.species, dexNo: after.dexNo };
+                return { ...kept, species: after.species, dexNo: after.dexNo, ...statBoosts };
             });
         } else {
-            await doc.incrementalPatch({ species: after.species, dexNo: after.dexNo });
+            await doc.incrementalPatch({ species: after.species, dexNo: after.dexNo, ...statBoosts });
         }
         this.rosterIdentity.publish({ before, after });
         return after;
@@ -3139,6 +3157,110 @@ export class SaveService {
         }
         await this.dropItemReceipts([itemId], receipt);
         return locked;
+    }
+
+    /**
+     * Every Pokémon with a permanent boost above its limit
+     * (`boost-return.ts`): the items it came from go to storage, or to its
+     * locked bin when storage is full, and the boost comes down. Run on every
+     * visit to town and as a Pokémon joins, because any save, another device
+     * or another game can bring one that is above it. A boost inside its limit
+     * is not touched, so a second run finds nothing. Answers whether any came
+     * down.
+     *
+     * The items and the boost are two documents. The items go first, with a
+     * mark of which boost they are for in the same write, so a tab that dies
+     * in between leaves a boost the next run brings down for no more items.
+     */
+    async returnExtraBoosts(): Promise<boolean> {
+        const over = async () => (await this.getRoster()).filter(({ species, statBoosts }) => boostReturns(species, statBoosts).length > 0);
+        if ((await over()).length === 0) return false;
+        await this.storageMutation(async () => {
+            for (const { id } of await over()) await this.returnExtraBoostsOf(id);
+        });
+        return true;
+    }
+
+    /** One Pokémon's part of `returnExtraBoosts`; the caller holds the save queue. */
+    private async returnExtraBoostsOf(id: string): Promise<void> {
+        await this.rosterIdentity.use(async () => {
+            const { pmdRoster } = await this.db.collections();
+            const doc = await pmdRoster.findOne(this.rosterIdentity.currentId(id)).exec();
+            if (!doc) return;
+            const returns = boostReturns(doc.species, doc.statBoosts);
+            if (returns.length === 0) return;
+            await this.storeBoostReturns(doc.id, returns);
+            await doc.incrementalModify(current => ({ ...current, statBoosts: withReturnsTaken(current.statBoosts, returns) }));
+        });
+    }
+
+    /** The storage half of a boost's return, once each; the caller holds the save queue. */
+    private async storeBoostReturns(rosterId: string, returns: readonly BoostReturn[]): Promise<true> {
+        const { pmdStorage } = await this.db.collections();
+        for (const { stat, from, item } of returns) {
+            if (!item) continue;
+            const { itemId, qty: copies } = item;
+            const receipt = boostReturnReceipt(rosterId, stat, from);
+            const qty = Math.min(copies, await this.storageRoom(itemId));
+            const lockedQty = copies - qty;
+            const tutorialSkipReceipts = withCopiesReceived(undefined, receipt, copies, Infinity);
+            let doc = await pmdStorage.findOne(itemId).exec();
+            if (!doc) {
+                try {
+                    await pmdStorage.insert({ itemId, qty, ...(lockedQty > 0 ? { lockedQty } : {}), tutorialSkipReceipts });
+                    continue;
+                } catch (error) {
+                    // Another tab made the row since the read above
+                    doc = await pmdStorage.findOne(itemId).exec();
+                    if (!doc) throw error;
+                }
+            }
+            await doc.incrementalModify(current => hasReceipt(current.tutorialSkipReceipts, receipt) ? current : {
+                ...current,
+                qty: current.qty + qty,
+                ...(lockedQty > 0 ? { lockedQty: (current.lockedQty ?? 0) + lockedQty } : {}),
+                tutorialSkipReceipts: { ...current.tutorialSkipReceipts, ...tutorialSkipReceipts },
+            });
+        }
+        return true;
+    }
+
+    /** Every mark a boost's return left in storage, and whether its boost is still up. */
+    private async boostReturnMarks() {
+        const { pmdStorage } = await this.db.collections();
+        const marked = (await pmdStorage.find().exec()).flatMap(doc =>
+            boostReturnsMarked(doc.tutorialSkipReceipts).map(mark => ({ ...mark, itemId: doc.itemId, locked: doc.lockedQty ?? 0 })));
+        if (marked.length === 0) return [];
+        const roster = new Map((await this.getRoster()).map(entry => [entry.id, entry]));
+        return marked.map(mark => ({
+            ...mark,
+            up: roster.get(mark.rosterId)?.statBoosts?.[mark.stat as PermanentStat] === mark.from,
+        }));
+    }
+
+    /** Bring down the boosts whose items a closed tab had stored already: a save sent before that would hold both. */
+    private async finishBoostReturns(): Promise<void> {
+        if ((await this.boostReturnMarks()).some(mark => mark.up)) await this.returnExtraBoosts();
+    }
+
+    /** What came back from boosts above the limit and the player has not been told of, a row an item. */
+    async untoldBoostReturns(): Promise<MovedExtra[]> {
+        const back = new Map<string, MovedExtra>();
+        for (const { itemId, copies, locked, up } of await this.boostReturnMarks()) {
+            if (up) continue;
+            const qty = (back.get(itemId)?.qty ?? 0) + copies;
+            back.set(itemId, { itemId, qty, locked: Math.min(qty, locked) });
+        }
+        return [...back.values()];
+    }
+
+    /** The player has been told of every return so far. */
+    async boostReturnsTold(): Promise<void> {
+        await this.storageMutation(async () => {
+            for (const { itemId, receipt, up } of await this.boostReturnMarks()) {
+                if (!up) await this.dropItemReceipts([itemId], receipt);
+            }
+        });
     }
 
     /** Add copies to an item's bag row, creating it if absent. No cap or limit is read here. */
@@ -4287,6 +4409,7 @@ export class SaveService {
      * one could not be finished, which leaves it for the next call.
      */
     async finishBagReturns(dungeonId?: string): Promise<boolean> {
+        if (dungeonId === undefined) await this.finishBoostReturns();
         if ((await this.homewardRuns(dungeonId)).length === 0) return false;
         // One still being settled in this tab has finished by the time this has the queue
         await this.storageMutation(async () => {

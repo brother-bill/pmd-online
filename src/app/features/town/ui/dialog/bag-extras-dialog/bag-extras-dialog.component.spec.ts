@@ -40,6 +40,13 @@ describe('BagExtrasDialogComponent', () => {
         expect(words(root.querySelector('.intro'))).toBe(says);
     });
 
+    it('says what permanent boosts above the limit came back as, under its own heading', () => {
+        const { root } = render([{ itemId: 'protein', qty: 7, locked: 0 }, { itemId: 'life_seed', qty: 2, locked: 2 }], 'boost-limit');
+        expect(words(root.querySelector('h2'))).toBe('Extra vitamins and Life Seeds came back');
+        expect(words(root.querySelector('.intro'))).toBe('Each stat now has a limit. What went over it is back in storage:');
+        expect([...root.querySelectorAll('li')].map(words)).toEqual(['Protein ×7', 'Life Seed ×2 2 locked: storage is full.']);
+    });
+
     it('opens with focus parked on the heading, and Continue closes it', () => {
         const { root, close } = render([{ itemId: 'reviver_seed', qty: 1, locked: 0 }]);
         const heading = root.querySelector('h2')!;

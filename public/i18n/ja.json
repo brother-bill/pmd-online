@@ -7295,7 +7295,8 @@
                 "tm-knows": "{{move}}は もう おぼえている",
                 "tm-cannot": "{{move}}は おぼえられない",
                 "tm-checking": "{{move}}を かくにんちゅう…",
-                "refused": "{{name}}：{{reason}}。"
+                "refused": "{{name}}：{{reason}}。",
+                "stat-max": "{{stat}}は もう げんかい"
             },
             "restore": {
                 "title": "どの わざを かいふくする？"
@@ -8745,7 +8746,7 @@
                 "freezeGuard": "こおりに ならない。",
                 "lumGuard": "ねむり どく やけど まひ こおり こんらんに ならない。"
             },
-            "vitamin": "ドーピングで +{{amount}}",
+            "vitamin": "ドーピング：{{amount}}／{{most}}",
             "iq-skills": {
                 "none": "ほかの IQスキルは まだありません。パッチールの カフェの ジュースバーで グミを ジュースに してもらうと IQが あがります。",
                 "off": "(オフ)"
@@ -10128,11 +10129,12 @@
                 "you": "(じぶん)",
                 "party": "(パーティ)",
                 "fact": {
-                    "stat": "{{stat}} いままで +{{boost}}",
+                    "stat": "{{stat}}の ドーピング {{boost}}／{{most}}",
                     "level": "Lv.{{level}} → {{after}}",
                     "levelMax": "すでに Lv.{{max}}",
                     "unusable": "のめない",
-                    "iq": "IQ {{iq}} → {{after}}（1こ +{{gain}}）"
+                    "iq": "IQ {{iq}} → {{after}}（1こ +{{gain}}）",
+                    "statMax": "{{stat}}は もう げんかい（{{boost}}／{{most}}）"
                 },
                 "other": "ほかの どうぐ",
                 "done": {
@@ -10143,7 +10145,8 @@
                     "learned": "{{name}}は {{move}}を おぼえた！",
                     "replaced": "{{name}}は {{forgot}}を わすれて {{move}}を おぼえた！",
                     "kept": "{{name}}は {{move}}を おぼえなかった。",
-                    "iq": "IQが {{gain}} あがった！（いま {{iq}}）"
+                    "iq": "IQが {{gain}} あがった！（いま {{iq}}）",
+                    "statStopped": "{{count}}こで やめた。{{stat}}は これいじょう あがらない。"
                 },
                 "lastOne": "{{source}}の {{item}}は これで さいごだった。",
                 "refused": {
@@ -10152,12 +10155,13 @@
                     "missing": "そこには もう {{item}}が ない。なにも つかわなかった。",
                     "levelMax": "{{name}}は すでに Lv.{{max}}。{{item}}を のんでも なにも おきない。なにも つかわなかった。",
                     "stale": "そのあいだに {{name}}の レベルか わざが かわった。{{item}}は つかわなかった。もういちど ためそう。",
-                    "noIq": "{{item}}は {{name}}には こうかが ない。なにも つかわなかった。"
+                    "noIq": "{{item}}は {{name}}には こうかが ない。なにも つかわなかった。",
+                    "statMax": "{{name}}の {{stat}}は もう げんかい。{{item}}を のんでも なにも おきない。なにも つかわなかった。"
                 },
                 "chip": {
                     "stat": "▲ {{stat}} +{{amount}}",
                     "level": "▲ Lv. +{{delta}}",
-                    "boost": "{{stat}} +{{boost}}",
+                    "boost": "{{stat}} {{boost}}/{{most}}",
                     "iqItem": "▲ IQ",
                     "iqFlat": "▲ IQ +{{amount}}",
                     "iq": "IQ {{iq}} ▲{{gain}}"
@@ -10179,7 +10183,8 @@
                         "leader": "チームの リーダー",
                         "party": "パーティ"
                     },
-                    "refusedIq": "{{item}}は {{name}}には こうかが ない。"
+                    "refusedIq": "{{item}}は {{name}}には こうかが ない。",
+                    "refusedStat": "{{name}}の {{stat}}は もう げんかいなので、{{item}}は こうかが ない。"
                 },
                 "berry": {
                     "name": "きのみジュース",
@@ -19480,6 +19485,12 @@
                 "unknown": "それは こうかんできないぜ。"
             },
             "error": "こうかんできなかった。もういちど ためしてね。"
+        },
+        "boost_limit": {
+            "returned": {
+                "title": "あまった ドーピングアイテムが もどってきた",
+                "intro": "のうりょくに じょうげんが できた。こえていた ぶんは そうこに もどっている："
+            }
         }
     },
     "species": {
@@ -20835,7 +20846,8 @@
                 "exclusive-absorb-poison": "{{name}}の {{item}}が {{target}}の どくを すいとった！",
                 "exclusive-poke": "{{name}}の {{item}}で {{amount}}ポケが おちた！",
                 "exclusive-type-shift": "{{name}}の {{item}}で タイプが {{type}}に かわった！",
-                "pay-day-dropped": "{{name}}は {{amount}}ポケを おとした！"
+                "pay-day-dropped": "{{name}}は {{amount}}ポケを おとした！",
+                "boost-max": "{{name}}の {{stat}}は もう げんかい。{{item}}は こうかが ないので つかわなかった。"
             },
             "status": {
                 "poison": {
