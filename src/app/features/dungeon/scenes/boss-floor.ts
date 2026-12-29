@@ -165,6 +165,7 @@ import type {
     WitnessedSceneSkip,
 } from './boss-cutscene';
 import { offerBossRecruit, type BossAnswer } from './boss-recruit-offer';
+import type { ComesAlongFrom } from './team-place-ask';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
 import { loadStoryProp, storyPropTextureKey } from '../../story/scenes/story-backdrops';
 
@@ -300,9 +301,12 @@ export interface BossFloorHost {
     /**
      * With receipts on (doc 28 §3.1.16), this floor's boss or trial prize
      * joins through the kept yes, its mark in the same write, and this
-     * answers true. False, having done nothing, everywhere else.
+     * answers true. False, having done nothing, everywhere else. `id` is the
+     * roster id it joins under, made up when absent.
      */
-    joinBossOnce(recruit: RecruitJoin, member?: BossGroupMember): Promise<boolean>;
+    joinBossOnce(recruit: RecruitJoin, member?: BossGroupMember, id?: string): Promise<boolean>;
+    /** When a boss that takes an open place on the team first comes along (`askTeamPlace`). */
+    bossComesAlongFrom?(): ComesAlongFrom;
     /** The receipt this floor's boss gets if it joins, or undefined where the Guild Register files none. */
     bossReceipt(boss: Pick<RecruitJoin, 'species' | 'shiny'>, member?: BossGroupMember): ReceiptAsk | undefined;
     /** Did this floor's boss (or, of a group boss, the member in `slot`) already join on this run, or its Pit trial already pay? */
@@ -3845,7 +3849,7 @@ export class BossFloor {
             level: this.host.run.bossLevel(),
             shiny,
             receipt: this.host.bossReceipt({ species: def.boss.species, shiny }, member),
-            once: (handOver, recruit) => this.payBossOnce(handOver, recruit, member),
+            once: (handOver, recruit, id) => this.payBossOnce(handOver, recruit, member, id),
         });
         if (answer !== 'joined') return answer;
         const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
@@ -3876,8 +3880,8 @@ export class BossFloor {
      * (`joinBossOnce`), so a page that closes between the two loses neither,
      * and with what the Guild Register is asked for it (`bossReceiptAsk`).
      */
-    private async payBossOnce(handOver: () => Promise<unknown>, recruit: RecruitJoin, member?: BossGroupMember): Promise<void> {
-        if (await this.host.joinBossOnce(recruit, member)) return;
+    private async payBossOnce(handOver: () => Promise<unknown>, recruit: RecruitJoin, member?: BossGroupMember, id?: string): Promise<void> {
+        if (await this.host.joinBossOnce(recruit, member, id)) return;
         try {
             await this.host.noteBossTaken(true, member);
             await handOver();

@@ -661,6 +661,7 @@ import { BossFloor, type BossFloorHost, type BossGroupMember } from './boss-floo
 import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
 import { FloorWeather, teamWeatherAbilities, type FloorWeatherHost } from './floor-weather';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
+import { askTeamPlace } from './team-place-ask';
 import { DungeonPointerWalk, pickupTally, pinchingOnCanvas, type PointerWalkHost } from './dungeon-pointer-walk';
 import { BufferedActionCancel, bufferedCancelLine } from '../lib/turn-system/buffered-action-cancel';
 
@@ -1787,7 +1788,8 @@ export class DungeonScene extends BaseScene {
             advanceFloor: () => scene.advanceFloor(),
             seedFloorSyncEnemies: () => scene.seedFloorSyncEnemies(),
             noteBossTaken: (taken, member) => scene.noteBossTaken(taken, member),
-            joinBossOnce: (recruit, member) => scene.joinBossOnce(recruit, member),
+            joinBossOnce: (recruit, member, id) => scene.joinBossOnce(recruit, member, id),
+            bossComesAlongFrom: () => (scene.mayFieldLocalAllies() ? 'next-run' : 'next-solo-run'),
             bossReceipt: (boss, member) => scene.bossReceiptWanted(boss, member)?.ask,
             bossTaken: slot => scene.bossTaken(slot),
             sayNoAccount: async () => { if (BALANCE.recruitReceipts) await scene.registerList.sayNoAccount(); },
@@ -11744,6 +11746,9 @@ export class DungeonScene extends BaseScene {
      * the parked run from its knockout until it is answered here
      * (`recruitAsks`), and it joins this save once (`SaveService.joinShiny`).
      *
+     * A second question follows a yes while the team has an open place: does
+     * it come along, or go home to storage (`askTeamPlace`)?
+     *
      * In the Pit only a shiny gets here (`TurnEngine.onlyShiniesJoin`). It
      * joins at its dungeon's level (`pitShinyRecruit`), which the question
      * names, and goes to storage: the team down there is level-5 copies.
@@ -11801,22 +11806,33 @@ export class DungeonScene extends BaseScene {
             });
             return null;
         }
-        // Accepted: on the roster before anything else.
+        // Accepted: on the roster before anything else. With an open place on
+        // the team it waits in storage while the player picks (below), so
+        // no answer, and no page that closes on the question, loses it.
+        const picksPlace = !inPit && (await this.saveService.hasPlaceFor(recruit.species, 'wild'));
+        const toStorage = inPit || picksPlace;
         const joined = BALANCE.recruitReceipts
-            ? await this.joinKept(met, recruit, inPit)
+            ? await this.joinKept(met, recruit, toStorage)
             : met
-            ? await this.joinShiny(met, recruit, inPit)
+            ? await this.joinShiny(met, recruit, toStorage)
             : await this.saveService.addToRoster(recruit.species, recruit.level, {
                   moves: recruit.moves,
                   shiny: recruit.shiny === true,
                   ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
-                  ...(inPit ? { toStorage: true } : {}),
+                  ...(toStorage ? { toStorage } : {}),
                   origin: 'wild',
               });
         if (!joined) return null;
         // Only now is the slot asked (§3.1.9 step 4).
         const grant = BALANCE.recruitReceipts ? null : await this.askRecruitSlot(recruit);
-        const entry = grant ? await this.joinGrantedRecruit(grant, recruit, joined.id) : joined;
+        const written = grant ? await this.joinGrantedRecruit(grant, recruit, joined.id) : joined;
+        const entry = written && picksPlace
+            ? await askTeamPlace(
+                  { saveService: this.saveService, dialogService: this.dialogService, trans: this.trans },
+                  written.id,
+                  this.mayFieldLocalAllies() ? 'now' : 'next-solo-run',
+              )
+            : written;
         if (!entry) return null;
         const placement = await this.placeWildRecruit(entry, recruit.position);
         // A rare coat the register granted to a wild that was plain on the
@@ -15254,10 +15270,10 @@ export class DungeonScene extends BaseScene {
      * and its parked row as `noteBossTaken` does. False where the switch is
      * off, or the save has no name for this boss.
      */
-    private async joinBossOnce(recruit: RecruitJoin, member?: BossGroupMember): Promise<boolean> {
+    private async joinBossOnce(recruit: RecruitJoin, member?: BossGroupMember, id = newRecruitId(recruit.species)): Promise<boolean> {
         const boss = BALANCE.recruitReceipts ? this.bossMet(member?.slot) : null;
         if (!boss) return false;
-        await this.recruitReceipts.join({ id: newRecruitId(recruit.species), join: recruit, boss }, this.bossReceiptWanted(recruit, member));
+        await this.recruitReceipts.join({ id, join: recruit, boss }, this.bossReceiptWanted(recruit, member));
         // The save's mark already says it: a row that cannot is only behind.
         await this.noteBossTaken(true, member).catch(this.crashReports.reportRejection('dungeon/boss-taken'));
         return true;

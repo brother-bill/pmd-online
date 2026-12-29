@@ -7632,7 +7632,15 @@
                 "body": "{{name}} (Nv {{level}}) quiere unirse a tu equipo. ¿Aceptas?",
                 "body-shiny": "¡Un {{name}} VARIOCOLOR ✨ (Nv {{level}}) quiere unirse a tu equipo! ¿Aceptas?",
                 "accept": "Bienvenido",
-                "decline": "Rechazarlo"
+                "decline": "Rechazarlo",
+                "place": {
+                    "title": "¿{{name}} viene contigo?",
+                    "body": "Hay un puesto libre en tu equipo. ¿{{name}} viene contigo o se va a casa, al almacén de Kangaskhan?",
+                    "along": "Viene conmigo",
+                    "home": "Se va a casa",
+                    "note-next": "{{name}} vendría contigo a partir de tu próxima expedición.",
+                    "note-party": "En grupo, cada jugador lleva solo a su líder. {{name}} vendría contigo en tu próxima expedición en solitario."
+                }
             },
             "leaveMission": {
                 "title": "Tu misión aquí no ha terminado",

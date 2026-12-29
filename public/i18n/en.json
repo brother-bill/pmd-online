@@ -9525,7 +9525,15 @@
                 "body": "{{name}} (Lv {{level}}) is asking to join your team. Accept?",
                 "body-shiny": "A SHINY ✨ {{name}} (Lv {{level}}) is asking to join your team. Accept?",
                 "accept": "Welcome aboard",
-                "decline": "Turn them away"
+                "decline": "Turn them away",
+                "place": {
+                    "title": "Does {{name}} come along?",
+                    "body": "Your team has an open place. Take {{name}} along, or send it home to Kangaskhan Storage?",
+                    "along": "Come along",
+                    "home": "Go home",
+                    "note-next": "{{name}} would come along from your next expedition.",
+                    "note-party": "In a party, each player brings only their leader. {{name}} would come along on your next solo expedition."
+                }
             },
             "leaveMission": {
                 "title": "Your mission here isn't done",

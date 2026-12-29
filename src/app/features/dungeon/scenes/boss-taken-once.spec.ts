@@ -80,6 +80,7 @@ function device() {
                 getProfile: async () => ({ rankPoints: 0 }),
                 getLeader: async () => ({ heldItem: '' }),
                 canAddToRoster: async () => options.full !== true,
+                hasPlaceFor: async () => false,
                 addToRoster: async (species: string, _level: number, o: { shiny?: boolean }) => {
                     if (options.addFails) throw new Error('the roster refused the row');
                     roster.push({ species, shiny: o.shiny === true, markedFirst: await mark() });
