@@ -1004,7 +1004,7 @@ export const RUN_COATS_TAKEN_MAX = 256;
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 27,
+    version: 28,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1251,6 +1251,13 @@ export const pmdRunStateSchema = {
                 pitRule: { type: 'integer', minimum: 0, maximum: 1000 },
             },
             required: ['pitRule'],
+        },
+        /** Roster ids of the members sent home on this run (v28): a resume
+         *  leaves them in town, whoever is on the team by then. Absent = none. */
+        sentHome: {
+            type: 'array',
+            maxItems: 256,
+            items: { type: 'string', minLength: 1, maxLength: 64 },
         },
         /** Beaten shinies whose question to join has no answer yet (v24): a
          *  resume asks again. Absent = none is open. The bounds are

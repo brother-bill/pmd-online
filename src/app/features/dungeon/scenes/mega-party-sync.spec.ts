@@ -8,6 +8,7 @@ import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { createEntityStats, createRosterStats } from '../lib/turn-system/entity-stats-factory';
 import type { EntityStats } from '../lib/turn-system/entity-types';
 import type { RemotePeerEntity } from '../lib/turn-system/remote-peer-entity';
+import { strikeSpeciesOf } from '../lib/turn-system/strike-inputs';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { parsePresence } from '../../multiplayer/lib/parse';
 import { presenceMegaName } from '../../multiplayer/lib/party-status';
@@ -76,6 +77,13 @@ function blaziken(): PmdRosterEntry {
     return {
         id: 'r-blaziken', species: 'Blaziken', dexNo: 257, level: 36, xp: 900, iq: 20,
         moves: ['Ember', 'Double Kick'], heldItem: 'blazikenite', partySlot: 0,
+    } as PmdRosterEntry;
+}
+
+function groudon(): PmdRosterEntry {
+    return {
+        id: 'r-groudon', species: 'Groudon', dexNo: 383, level: 50, xp: 900, iq: 20,
+        moves: ['Earthquake', 'Fire Blast'], heldItem: 'red_orb', partySlot: 0,
     } as PmdRosterEntry;
 }
 
@@ -241,9 +249,9 @@ function hold(who: Client, itemKey: string | null): void {
 }
 
 /** Two players standing on floor 1, each with the other's ghost and mirror. */
-function party() {
+function party(hosts: PmdRosterEntry = charizard()) {
     const net = new FakeNet();
-    const host = client(net, HOST, 'Ash', charizard(), { x: 5, y: 5 });
+    const host = client(net, HOST, 'Ash', hosts, { x: 5, y: 5 });
     const guest = client(net, GUEST, 'Misty', blaziken(), { x: 6, y: 5 });
     publish(host, guest);
     publish(guest, host);
@@ -437,5 +445,66 @@ describe('the Mega ends for everyone at once', () => {
         expect(host.mirror(GUEST)?.megaForme).toBeUndefined();
         expect(guest.mirror(HOST)?.megaForme).toBe('Mega-X');
         expect(ghostMega(guest, HOST)).toBe('Mega-X');
+    });
+});
+
+describe('Primal Groudon in a party of two (doc 109 §8)', () => {
+    const primalLines = (on: Client) => on.lines().filter(([key]) => key.startsWith('dungeon.log.combat.primal'));
+    const ghostForm = (on: Client, peerId: string) =>
+        peerSpriteVariant(ghostLook(on.ghosts().find(p => p.peerId === peerId)!), 'dungeon').form;
+
+    /** The same types, ability and HP on both screens. */
+    function sameBody(guest: Client, host: Client): void {
+        const mirror = guest.mirror(HOST)!;
+        const own = host.leader.stats;
+        expect(mirror.stats).toMatchObject({ hp: own.hp, maxHp: own.maxHp, types: own.types, ability: own.ability });
+        expect(mirror.megaForme).toBe(host.leader.megaForme);
+    }
+
+    it('the cue, then presence: Ground and Fire, its art by form number, its name and its own line', async () => {
+        const { net, host, guest } = party(groudon());
+        await megaEvolve(host, net);
+        expect(guest.mirror(HOST)!.stats.types).toEqual(['Ground', 'Fire']);
+        expect(guest.mirror(HOST)!.stats.ability).toBe('Desolate Land');
+        sameBody(guest, host);
+        expect(strikeSpeciesOf(guest.mirror(HOST)!)).toBe('Groudon-Primal');
+
+        publish(host, guest);
+        tick(guest);
+        sameBody(guest, host);
+        expect(ghostForm(guest, HOST)).toBe('0001');
+        expect(cardName(guest, HOST)).toBe('Primal Groudon');
+        expect(primalLines(host)).toEqual([['dungeon.log.combat.primal-reverted', { name: 'Groudon', forme: 'Primal Groudon' }]]);
+        expect(primalLines(guest)).toEqual([['dungeon.log.combat.primal-reverted', { name: 'Ash', forme: 'Primal Groudon' }]]);
+        expect(megaLines(guest)).toEqual([]);
+    });
+
+    it('a reload (a fresh client) sees it from the first sample', async () => {
+        const { net, host } = party(groudon());
+        await megaEvolve(host, net);
+        const late = client(net, LATE, 'Brock', blaziken(), { x: 7, y: 5 });
+        publish(host, late);
+        tick(late);
+        sameBody(late, host);
+        expect(ghostForm(late, HOST)).toBe('0001');
+    });
+
+    it('the orb coming off ends it on both screens', async () => {
+        const { net, host, guest } = party(groudon());
+        await megaEvolve(host, net);
+        publish(host, guest);
+        tick(guest);
+        hold(host, null);
+        expect(host.leader.megaForme).toBeUndefined();
+        expect(host.leader.stats.types).toEqual(['Ground']);
+        publish(host, guest);
+        tick(guest);
+        sameBody(guest, host);
+        expect(ghostForm(guest, HOST)).toBeUndefined();
+        expect(strikeSpeciesOf(guest.mirror(HOST)!)).toBe('Groudon');
+        expect(primalLines(guest).at(-1)).toEqual(['dungeon.log.combat.primal-ended', { name: 'Ash', forme: 'Primal Groudon' }]);
+        // The press after it says why nothing happens, in the orb's words.
+        await megaEvolve(host, net);
+        expect(primalLines(host).at(-1)?.[0]).toBe('dungeon.log.combat.primal-failed');
     });
 });

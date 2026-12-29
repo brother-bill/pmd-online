@@ -182,6 +182,31 @@ the strongest possible answer can be walked back without new code.
 and changes only what this client paints; nothing is rolled, sent or shared,
 so there is nothing for a peer to disagree with.
 
+### Frisk, the same rule from an ability (owner, 2026-12-29)
+
+A player's idea: while a team member with Frisk stands on the floor, its
+player's minimap shows the items lying there, and nothing else. The ability
+carries the reveal as data (`revealsOnMap`, `['items']`), the turn engine puts
+it on the body's snapshot (`mapReveals`), and the minimap reads it in the same
+`shows()` as the Specs (`MapSight.abilityReveals`). The two compared:
+
+| | X-Ray Specs | Frisk |
+|---|---|---|
+| Where it comes from | the leader's held item | the ability of the leader or any partner on its feet |
+| Items on the floor | shown | shown |
+| Pokémon, buried items | shown | not shown |
+| Stairs, traps, rooms, halls | not shown | not shown |
+| An item in a Monster House nobody has set off, or in a room cut off from the stairs | shown | not shown until walked to, or the house is set off |
+| Kecleon's wares | shown | shown |
+| Turned off by | Klutz, Blinker | Gastro Acid, Neutralizing Gas, an ability swap, Blinker |
+| With Y-Ray Specs on the leader | cannot be held together | the Y-Ray Specs win: no items |
+| Text under the map | `specs.xray-active` | `specs.frisk-active`, left out while the X-Ray Specs are on |
+
+The Monster House row is why the engine marks such an item
+(`MinimapItem.surprise`). A closed-off room is one outside the flood a warp
+lands by (`stairsGroundRegion`), read off the live floor. Nothing is rolled or
+sent: a teammate's Frisk shows its own player's map.
+
 ## §3.8 Farsight Specs — and the removal of free zoom
 
 `farsight_specs`, `Specs_Yellow.None`, 12,000 / 1,200, `shopWeight: 0.35`,

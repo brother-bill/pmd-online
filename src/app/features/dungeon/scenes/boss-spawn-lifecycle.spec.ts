@@ -116,3 +116,24 @@ describe('the members of a group boss that may ask to join are the ones that spa
         expect(floor.shinySlots).toEqual([]);
     });
 });
+
+describe('the crowd a boss is scaled to (`bossCrowd`)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('the wall is the team\'s it began with: a member gone since does not lower it on a rebuild', async () => {
+        const { scene, grid } = harness(1);
+        scene.pokemonLoader.loadPokemon.mockResolvedValue({});
+        const { bossFloor: floor } = scene as unknown as { bossFloor: BossFloor };
+        const partner = { id: 'mate', isAlly: true, position: { x: 8, y: 8 }, stats: { hp: 9 } };
+        grid.add(partner as never);
+        const [first] = await floor.spawnBosses();
+        for (const body of grid.getAllEnemies()) grid.remove(body);
+        grid.remove(partner as never);
+        const carry = [{ id: 'boss-0', position: { x: 1, y: 1 }, hp: first.stats.hp }];
+        const [again] = await floor.spawnBosses(carry);
+        expect(again.stats).toMatchObject({ hp: first.stats.hp, maxHp: first.stats.maxHp });
+        // Gone before the fight, it is not counted: a lower wall
+        for (const body of grid.getAllEnemies()) grid.remove(body);
+        expect((await floor.spawnBosses())[0].stats.maxHp).toBeLessThan(first.stats.maxHp);
+    });
+});

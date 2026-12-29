@@ -711,6 +711,19 @@ build says more than §6, or something else:
   drop it. A PUT that meets the same Pokémon leaves it and tells the player
   how to reach support (owner, 2026-12-19), and until R-7 both run side by
   side. It is kept with no row, as one over the cap is.
+- **The rows tell the player about a `foreign` Pokémon** (2026-12-29). A
+  marked PUT's roster is not reconciled, so its answer never carries
+  `registeredToAnotherAccount`, and the line about it went away once the
+  rows ran. The record now keeps which unbacked ids are `foreign`, and
+  `SyncService.tellForeignRows` raises the same line from them, after a
+  marked PUT and whenever a row answer or a pulled tombstone changes them.
+  `roster.foreign` also names a Pokémon the account's other save slot holds,
+  which a PUT's count leaves out, so that slot's save is read once
+  (`GET /pmd/save?slot=`) and those are left out here too. With no answer
+  about it, nothing is said until the next push. The rows cannot tell a
+  Pokémon this account released, listed or put in the Post Vault and an old
+  save brought back: it is `foreign` too, and is counted. A record from
+  before the reason was kept, with an unbacked id in it, starts over once.
 - **A marked PUT leaves out what has no row** (2026-12-28). A roster that is
   not the rows' is not stored as sent (the server logs a disagreement and
   stores the rows, in their order), so the hash the client named its save by

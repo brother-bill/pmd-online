@@ -238,6 +238,8 @@ describe('ownRunResume', () => {
         const recruitAsks = [{ species: 'Zubat', level: 7, moves: ['Absorb'], floor: 2, draw: 4, x: 5, y: 6 }];
         for (const floor of [2, 4]) expect(ownRunResume(parked({ recruitAsks }), floor).recruitAsks).toEqual(recruitAsks);
         expect(ownRunResume(parked(), 2)).not.toHaveProperty('recruitAsks');
+        // …and whoever was sent home on the run stays home
+        expect(ownRunResume(parked({ sentHome: ['r1'] }), 4).sentHome).toEqual(['r1']);
     });
 
     it('in the boss arena, brings the record of the floor behind it, parked there or in the arena', () => {

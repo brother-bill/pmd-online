@@ -72,18 +72,18 @@ describe('party sidebar i18n', () => {
 });
 
 /**
- * The Specs' two HUD lines (doc 06 §3.7–§3.8), held to the same bar as the
+ * The Specs' two HUD lines and Frisk's (doc 06 §3.7–§3.8), held to the same bar as the
  * rail above.
  *
- * Both are the only signal a player gets for a state they cannot otherwise
- * perceive: one says the map is showing more than you have walked, the other
+ * Each is the only signal a player gets for a state they cannot otherwise
+ * perceive: two say the map is showing more than you have walked, the third
  * says why the zoom you just asked for did nothing. An English-only string in
  * either place is a player in another language being told nothing at all —
  * and `validate:story-keys` only WARNS on an es/ja gap, so it has to be an
  * assertion here.
  */
 describe('the Specs HUD lines (doc 06 §3.7–§3.8)', () => {
-    const KEYS = ['story.dungeon.specs.xray-active', 'story.dungeon.specs.zoom-locked'];
+    const KEYS = ['story.dungeon.specs.xray-active', 'story.dungeon.specs.frisk-active', 'story.dungeon.specs.zoom-locked'];
 
     it('the minimap reads its notice from i18n, not from an inline string', () => {
         const source = readFileSync(
@@ -105,7 +105,7 @@ describe('the Specs HUD lines (doc 06 §3.7–§3.8)', () => {
     });
 
     for (const lang of ['en', 'es', 'ja']) {
-        it(`${lang}.json carries both`, () => {
+        it(`${lang}.json carries them all`, () => {
             const tree = pack(lang);
             const missing = KEYS.filter(key => typeof resolve(tree, key) !== 'string');
             expect(missing).toEqual([]);

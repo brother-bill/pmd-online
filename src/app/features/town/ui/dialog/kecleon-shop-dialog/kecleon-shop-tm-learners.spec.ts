@@ -162,12 +162,15 @@ describe('KecleonShopDialogComponent — who can learn a TM', () => {
 
         const desc = (el: HTMLElement): string => el.querySelector('.panel-desc')?.textContent?.trim() ?? '';
 
-        it('ends a stocked disc\'s description, apart from the learners\' note', async () => {
+        it('ends a stocked disc\'s pane, under what its move does and the learners\' note', async () => {
             supply.tutorEnabled = true;
             save.roster = [mon('mew', 'Mew')];
             const el = await open();
-            expect(desc(el).endsWith(' story.shop.tm-tutor.info')).toBe(true);
-            expect(desc(el).length).toBeGreaterThan(' story.shop.tm-tutor.info'.length);
+            const end = el.querySelector('.panel-end')!;
+            expect(end.textContent!.trim()).toBe('story.shop.tm-tutor.info');
+            expect(end.previousElementSibling!.classList).toContain('panel-note');
+            expect(end.previousElementSibling!.previousElementSibling!.tagName).toBe('APP-MOVE-BOX');
+            expect(desc(el)).not.toBe('');
             expect(el.querySelector('.panel-note')!.textContent).not.toContain('story.shop.tm-tutor.info');
             expect(el.textContent!.split('story.shop.tm-tutor.info').length - 1).toBe(1);
         });

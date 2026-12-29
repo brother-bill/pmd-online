@@ -28,6 +28,10 @@ export class RosterCapNoticeService {
      * when it did. One screen notice is up at a time, so while another is (a
      * rescued Pokémon that just joined), this one keeps for the next entry
      * and records nothing.
+     *
+     * The save is a write, long on a busy computer, and another notice can
+     * come up during it. That one stays, since it may be said only once, and
+     * the step just recorded is taken back, so the next entry tells it.
      */
     async noticeIfNear(): Promise<boolean> {
         const used = await this.save.getRosterCount();
@@ -38,14 +42,18 @@ export class RosterCapNoticeService {
                 const { [ROSTER_CAP_WARNED_SETTING]: stored, ...others } = current.settings ?? {};
                 const warned = typeof stored === 'number' ? stored : null;
                 const climbed = step !== null && (warned === null || step > warned);
-                if (step === warned || (climbed && busy)) return { patch: {}, result: false };
+                if (step === warned || (climbed && busy)) return { patch: {}, result: null };
                 const settings = step === null ? others : { ...others, [ROSTER_CAP_WARNED_SETTING]: step };
-                return { patch: { settings }, result: climbed };
+                return { patch: { settings }, result: climbed ? { step, warned } : null };
             },
             // The game's own note: entering the square is not playing the save.
             { housekeeping: true },
         );
         if (!tell) return false;
+        if (this.notices.shown()) {
+            await this.takeBack(tell.step, tell.warned);
+            return false;
+        }
         this.notices.show({
             text: this.t('story.register.cap.notice.near', {
                 used: used.toLocaleString(),
@@ -54,6 +62,19 @@ export class RosterCapNoticeService {
             dismissLabel: this.t('story.register.cap.notice.dismiss'),
         });
         return true;
+    }
+
+    /** Puts back the step told before (`warned`), unless something has recorded another than `step` since. */
+    private async takeBack(step: number, warned: number | null): Promise<void> {
+        await this.save.mutateProfile(
+            current => {
+                const { [ROSTER_CAP_WARNED_SETTING]: stored, ...others } = current.settings ?? {};
+                if (stored !== step) return { patch: {}, result: null };
+                const settings = warned === null ? others : { ...others, [ROSTER_CAP_WARNED_SETTING]: warned };
+                return { patch: { settings }, result: null };
+            },
+            { housekeeping: true },
+        );
     }
 
     private t(key: string, params?: Record<string, string | number>): string {

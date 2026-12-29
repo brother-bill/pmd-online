@@ -37,7 +37,7 @@ import {
 } from '../config/secret-bazaar.config';
 import type { BazaarServiceKind } from '../config/secret-bazaar.config';
 import { isConvertedFurniture } from '../../../shared/config/furniture-old.config';
-import { getItemDef, isExclusiveItem } from '../../../shared/config/item-registry';
+import { getItemDef, isExclusiveItem, isFormeItem } from '../../../shared/config/item-registry';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
 import { logLine, type LogLine } from '../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
@@ -126,9 +126,9 @@ function needsKirlia(member: BazaarMember, pp: BazaarPartyPp): boolean {
     return member.stats.hp < member.stats.maxHp || pp.missing(member.id);
 }
 
-/** Swalot never gets it: the Egg, a client's box (`staysInBag`) or an exclusive item (doc 88 §3). */
+/** Swalot never gets it: the Egg, a client's box (`staysInBag`), an exclusive item (doc 88 §3) or one that gives a form (doc 109). */
 function keptFromTrade(store: DungeonTurnStore, itemKey: string): boolean {
-    return staysInBag(itemKey, store.inventory(), store.clientBoxes?.()) || isExclusiveItem(itemKey)
+    return staysInBag(itemKey, store.inventory(), store.clientBoxes?.()) || isExclusiveItem(itemKey) || isFormeItem(itemKey)
         // An old piece of furniture is a new one at home, and worth nothing here
         || isConvertedFurniture(itemKey);
 }

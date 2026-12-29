@@ -216,6 +216,12 @@ on its row (`sourceRarity`) and in the audit's "Gaps in the source".
   Normal ones.
 - **Species item:** the listed species, EoS's spelling (formes in
   parentheses). A species EoS never had has no items.
+  - Two wiki pages named a wrong Pokémon, so one member of the line got
+    nothing (player report, corrected 2026-12-29): Impact Torc listed
+    Nidorino for Nidorina, and Hail Scarf listed Snover for Snorunt. The
+    lines' other items and Serebii's Swap Shop table give the whole line.
+    The generator puts both right (`COMPATIBLE_CORRECTIONS`), and
+    `exclusive-item-helps.spec.ts` holds every item to its whole line.
 - **Egg item:** the one Pokémon that hatched with it, not its species.
 - **Escort clients** count as team members while they travel with the team
   (rule 3).
@@ -417,6 +423,18 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
   the effect alone, and the pane's and the Swap Shop's is "Works from bag"
   and the effect. Pictures:
   [`previews/exclusive-who/`](previews/exclusive-who/).
+- **The Status panel** (owner, 2026-12-29): "Items in the bag that help"
+  lists the exclusive items that work for that Pokémon, each with what it
+  does, right under the stats, in the dungeon and in town. It is absent
+  when none helps. In a party an item from somebody else's bag says so.
+  - In town the numbers count them too, by the dungeon's own bag hook
+    (`rosterStatusSubject` over `exclusiveGrants`), and so do Chansey's desk's.
+    A Pokémon in storage is read there as if it came along, so its numbers do
+    not change when it joins the party.
+  - On a floor the list is what the hook last worked from
+    (`floorBagItems`), so it and the numbers change together. An item that
+    makes Hidden Stairs or Kecleon Shops likelier is listed only when the run
+    started with it: one picked up on the way does nothing until the next run.
 
 ## §7 Tracking (built)
 
@@ -428,6 +446,7 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
 | `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (1), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`, EX-6b's `counterStatus`, EX-6c's eleven, EX-4c's `boxDropUp`, EX-6d's four, EX-6e's six, EX-6f's seven and EX-6g's three, §8), `EXCLUSIVE_ITEMS_VERIFIED` (eighty-two: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a, nine EX-6b, thirteen EX-6c, one EX-4c, five EX-6d, seven EX-6e, ten EX-6f, three EX-6g) |
 | `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a, EX-4c, EX-6e), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageDealtScalar`, `exclusiveDamageTakenScalar`, `exclusiveCounter`), a weather's speed (EX-3a, `exclusiveWeatherSpeeds`) or a better Treasure Box chance (EX-4c, `exclusiveBoxDropScalar`), an item's own amount (EX-6e, `exclusiveAmountOfKind`), an explosion's guard (EX-6f, `exclusiveExplosionGuard`), an Exp. award's share (EX-6g, `exclusiveXpScalar`), and `weatherHolds`, the weather rows' test with Clear in it; `exclusive-counter-status.ts` (EX-6b), the statuses laid on an attacker; `exclusive-on-hit.ts` (EX-6c), the other reactions to a hit; `exclusive-throw-guard.ts` (EX-6c), the throws turned away; `exclusive-type-shift.ts` (EX-6g), the type a hit gives its holder |
+| `features/dungeon/lib/status/floor-bag-items.ts` | the bag items a body's Status panel lists on a floor (§6); in town `rosterStatusSubject` (`describe-status.ts`, beside it) works out the list and the numbers |
 | `features/dungeon/lib/secret-room/exclusive-chamber.ts` | which exclusive items a floor's sealed chamber holds, and on which tiles (§8, EX-3b and EX-5) |
 | `features/town/lib/missions/board-dust.ts` | which daily notices pay a type Dust, and which Dust (§8, EX-3c) |
 | `features/town/lib/swap-shop/swap-shop.ts` | the Swap Shop's recipes, which are offered and what a swap spends (§8, EX-2a) |

@@ -530,6 +530,9 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
         case 'moveAnchor':
             out.push(/Another Pokémon's Roar, Whirlwind, Dragon Tail, Circle Throw or Fling cannot move it from its tile/, /warp trap/);
             break;
+        case 'revealsOnMap':
+            out.push(/on a player's team, as the leader or a partner/, /that player's map shows the items lying on the floor/, /not show items buried in walls, in a Monster House nobody has set off, or in a room cut off from the stairs/);
+            break;
         case 'floorEntryFind':
             out.push(
                 /^When a floor begins, if it is on a player's team, is not the leader and holds nothing,/,
@@ -611,6 +614,9 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             break;
         case 'strongWinds':
             out.push(/While it is on the floor, no move is super effective on a Pokémon for being Flying-type/, /Electric-, Ice- and Rock-type moves/);
+            break;
+        case 'skySmothersType':
+            out.push(`damaging ${mechanic.type}-type moves fail, whoever uses them`, WEATHER_WORDS[mechanic.weather], /foes, itself and its own team alike/);
             break;
         case 'formeChange':
             // Every forme ability says who changes and, but for Hunger
