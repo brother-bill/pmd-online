@@ -253,7 +253,7 @@ import type { KitchenMessage } from '../../restaurant/services/kitchen-transport
 import { parseKitchenMessage } from '../../restaurant/services/kitchen-transport';
 import { KITCHEN_ACTIONS } from '../../restaurant/lib/kitchen/kitchen-protocol';
 import { rankForRp } from '../../../shared/lib/rank/rank-engine';
-import { megaFormeFor } from '../../../shared/lib/sprites/sprite-variant';
+import { megaFormeFor, presenceGenderOf } from '../../../shared/lib/sprites/sprite-variant';
 import { spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
 import { dir8ToHeading, headingToDir8, isDirection8, quantizeHeading } from '../../../shared/lib/grid/heading';
 import { createRosterStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
@@ -564,6 +564,16 @@ export interface PeerPresence {
      */
     sp?: number;
     /**
+     * The leader's gender (`presenceGenderOf`): 1 male, 2 female, 0 / absent
+     * = none, or not known. IDENTITY, like `shiny`: read off the roster by
+     * `loadLocalIdentity`, never patched by a scene. Every ghost reads it
+     * through `peerSpriteVariant`, which draws a female from her own sheets
+     * where her species has any. A `WORLD_PRESENCE_KEYS` entry too
+     * (pmd-contracts), so Zosma strangers see it once pmd-world runs that
+     * contract (until then the relay drops the key).
+     */
+    gd?: number;
+    /**
      * The leader's moveset, comma-joined move names ('' = none/unknown).
      * Party-only (never a `WORLD_PRESENCE_KEYS` entry): teammates preload
      * its particle sheets when the ghost spawns, so the first cast of a move
@@ -804,6 +814,8 @@ interface PresencePayload {
     lk: number;
     /** The leader's Spinda spot seed (0 = none; identity — see PeerPresence.sp). */
     sp: number;
+    /** The leader's gender (0 = none; identity — see PeerPresence.gd). */
+    gd: number;
     /** The leader's held-stone forme in town ('' = base; see PeerPresence.tm). */
     tm: string;
     /** The leader's moves, comma-joined ('' = none) — see PeerPresence.mvs. */
@@ -1237,6 +1249,7 @@ export class PartySessionService {
         shiny: 0,
         lk: 0,
         sp: 0,
+        gd: 0,
         tm: '',
         mvs: '',
         wab: '',
@@ -5031,7 +5044,7 @@ export class PartySessionService {
 }
 
 /** The presence fields that draw a body: who, and in which coat. */
-type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'lk' | 'sp' | 'tm'>;
+type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'lk' | 'sp' | 'gd' | 'tm'>;
 
 /** Does this member's game lay the Pit's orders as ours does (`PeerPresence.pov`)? */
 function laysOurPitOrder(peer: PeerPresence | undefined): boolean {
@@ -5064,6 +5077,7 @@ function presenceLookOf(entry: PmdRosterEntry | undefined): PresenceLook {
         shiny: entry?.shiny === true ? 1 : 0,
         lk: entry?.look ?? 0,
         sp: (entry ? spotSeedOf(entry) : null) ?? 0,
+        gd: presenceGenderOf(entry?.gender),
         tm: megaFormeFor(entry, 'held-stone')?.forme ?? '',
     };
 }

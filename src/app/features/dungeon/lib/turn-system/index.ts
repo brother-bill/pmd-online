@@ -21,7 +21,7 @@ export {
     statusTraversal,
 } from './status-engine';
 export type { StatusTickEnv } from './status-engine';
-export { genderOf, isOppositeGender } from './gender';
+export { genderOf, isOppositeGender, wildFemale } from './gender';
 export { DecoyEntity } from './decoy-entity';
 export {
     abilityBlocksStatus,

@@ -69,6 +69,7 @@ import { PRESENCE_LOCATIONS } from '../../../shared/config/scene-registry';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data/pmd-types';
 import { battleFormeSpecies } from '../../../shared/lib/pokemon-data/battle-formes';
 import { ALTCOLOR_LOOK_MAX } from '../../../shared/lib/pokemon-data/altcolor-look';
+import { PRESENCE_GENDER } from '../../../shared/lib/sprites/sprite-variant';
 import { SPOT_SEED_MAX } from '../../../shared/lib/sprites/spot-seed';
 import { getPMDSpecies } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { PMD_VARIABLE_DAMAGE } from '../../../shared/lib/pokemon-data/pmd-move-overrides';
@@ -3160,6 +3161,8 @@ const PRESENCE_OPTIONAL: {
     // word, 0 = none. Whether the body is a Spinda is the drawing's call
     // (`peerSpriteVariant`).
     sp: v => int(v, 0, SPOT_SEED_MAX),
+    // The leader's gender (`PeerPresence.gd`): 0 none, 1 male, 2 female.
+    gd: v => int(v, 0, PRESENCE_GENDER.F),
     // The town mega forme (`PeerPresence.tm`): the contract's closed set.
     tm: v => (typeof v === 'string' && WORLD_TOWN_MEGA_RE.test(v) ? v : null),
     mvs: v => text(v, MAX_PRESENCE_LIST_CHARS),

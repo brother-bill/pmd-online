@@ -662,6 +662,19 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             }
         });
 
+        // Skipped until the pinned contract carries `gd` (pmd-shared, then the relay, before Zosma strangers see it).
+        it.skipIf(!(WORLD_PRESENCE_KEYS as readonly string[]).includes('gd'))('carries the gender (gd) on exactly the values parsePresence reads', () => {
+            const town = { name: 'Team', species: 'Eevee', badge: '', floor: 0, hp: 0, maxHp: 0, x: 0, y: 0 };
+            for (const gd of [0, 1, 2]) {
+                expect(isWorldPresenceValue('gd', gd), String(gd)).toBe(true);
+                expect(parsePresence({ ...town, gd })?.gd, String(gd)).toBe(gd);
+            }
+            for (const gd of [-1, 3, 1.5, Number.NaN, '1', null]) {
+                expect(isWorldPresenceValue('gd', gd), String(gd)).toBe(false);
+                expect(parsePresence({ ...town, gd }), String(gd)).toBeNull();
+            }
+        });
+
         // Skipped until the pinned contract carries the lake's keys (doc 108 §5).
         it.skipIf(!(WORLD_PRESENCE_KEYS as readonly string[]).includes('fl'))('carries the lake (fl, fc, fcs) on exactly the values parsePresence reads', () => {
             const town = { name: 'Team', species: 'Eevee', badge: '', floor: 0, hp: 0, maxHp: 0, x: 0, y: 0 };

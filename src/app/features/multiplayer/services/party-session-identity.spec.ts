@@ -85,6 +85,7 @@ describe('party presence — a leader change re-announces the identity', () => {
         level: number;
         registered?: boolean;
         shiny?: boolean;
+        gender?: 'M' | 'F';
         heldItem?: string | null;
         id?: string;
         spotSeed?: number;
@@ -245,6 +246,27 @@ describe('party presence — a leader change re-announces the identity', () => {
         await sender.reannounceIdentity();
         await settle();
         expect(seen()?.tm).toBe('');
+    });
+
+    it("carries the leader's gender, so teammates draw a female as one", async () => {
+        const rooms = partyBus();
+        const sender = await connect();
+        const receiver = await connect();
+        await settle();
+
+        const seen = () => receiver.peers().find(p => p.peerId === rooms[0].peerId);
+        // No gender on the row (a save from before it was kept) says nothing.
+        expect(seen()?.gd).toBe(0);
+
+        leader = { species: 'Pikachu', level: 12, gender: 'F' };
+        await sender.reannounceIdentity();
+        await settle();
+        expect(seen()).toMatchObject({ species: 'Pikachu', gd: 2 });
+
+        leader = { species: 'Pikachu', level: 12, gender: 'M' };
+        await sender.reannounceIdentity();
+        await settle();
+        expect(seen()).toMatchObject({ species: 'Pikachu', gd: 1 });
     });
 
     it("carries a Spinda leader's spot seed, so teammates see its own pattern; any other leader sends 0", async () => {

@@ -119,6 +119,8 @@ import {
     spawnArtDeadline,
     spawnMovesetFor,
     wildSpotSeed,
+    wildFemale,
+    genderOf,
     DungeonTurnStore,
     EnemyEntity,
     RemotePeerEntity,
@@ -587,7 +589,7 @@ import {
     spriteVariantFor,
     spriteVariantKey,
 } from '../../../shared/lib/sprites/sprite-variant';
-import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
+import type { SpriteVariant, SpriteVariantSource } from '../../../shared/lib/sprites/sprite-variant';
 import { portraitLooksOf } from '../../../shared/lib/portraits/species-portrait';
 import { leaderSpeciesName } from '../lib/dungeon-player/leader-species-name';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
@@ -11757,6 +11759,8 @@ export class DungeonScene extends BaseScene {
         shiny?: boolean;
         /** A wild Spinda's spot seed (`DungeonEntity.spotSeed`): the recruit keeps its spots. */
         spotSeed?: number;
+        /** The gender it was met in (`genderOf`), which the recruit keeps: null for no gender, absent = rolled as it joins. */
+        gender?: 'M' | 'F' | null;
         /** Which shiny of the run it is; absent for a plain wild, or a shiny no coat draw names. */
         coat?: ShinyCoat;
     }): Promise<'party' | 'storage' | null> {
@@ -11815,6 +11819,7 @@ export class DungeonScene extends BaseScene {
                   moves: recruit.moves,
                   shiny: recruit.shiny === true,
                   ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
+                  ...(recruit.gender !== undefined ? { gender: recruit.gender } : {}),
                   ...(toStorage ? { toStorage } : {}),
                   origin: 'wild',
               });
@@ -11862,7 +11867,7 @@ export class DungeonScene extends BaseScene {
      */
     private async joinShiny(
         met: ShinyMet,
-        recruit: { species: string; level: number; moves: string[]; spotSeed?: number },
+        recruit: { species: string; level: number; moves: string[]; spotSeed?: number; gender?: 'M' | 'F' | null },
         toStorage: boolean,
     ): Promise<PmdRosterEntry | null> {
         const entry = await this.saveService.joinShiny(met, recruit, toStorage);
@@ -11877,10 +11882,10 @@ export class DungeonScene extends BaseScene {
      */
     private async joinKept(
         met: ShinyMet | null,
-        recruit: { species: string; level: number; moves: string[]; shiny?: boolean; spotSeed?: number; coat?: ShinyCoat },
+        recruit: { species: string; level: number; moves: string[]; shiny?: boolean; spotSeed?: number; gender?: 'M' | 'F' | null; coat?: ShinyCoat },
         toStorage: boolean,
     ): Promise<PmdRosterEntry | null> {
-        const { species, level, moves, spotSeed } = recruit;
+        const { species, level, moves, spotSeed, gender } = recruit;
         const joined = await this.recruitReceipts.join({
             id: met ? shinyRosterId(met, species) : newRecruitId(species),
             join: {
@@ -11889,6 +11894,7 @@ export class DungeonScene extends BaseScene {
                 moves,
                 ...(recruit.shiny === true ? { shiny: true } : {}),
                 ...(spotSeed !== undefined ? { spotSeed } : {}),
+                ...(gender !== undefined ? { gender } : {}),
                 ...(toStorage ? { toStorage } : {}),
                 origin: 'wild',
             },
@@ -14020,6 +14026,7 @@ export class DungeonScene extends BaseScene {
             isBoss: !!enemy.isBoss,
             shiny: enemy.isShiny === true,
             ...(enemy.spotSeed !== undefined ? { spotSeed: enemy.spotSeed } : {}),
+            gender: genderOf(enemy),
             ...(enemy.isShiny && enemy.coatDraw !== undefined
                 ? { coat: { floor: this.dungeonTurnStore.floorNumber(), draw: enemy.coatDraw } }
                 : {}),
@@ -15020,7 +15027,13 @@ export class DungeonScene extends BaseScene {
                 this,
                 guise ? getPMDSpriteInfo(guise.species).spriteId : sprite.spriteId,
                 guise ? guise.species : spawn.species,
-                { shiny: spawn.shiny, spots: drawnSpotSeed(guise?.species ?? spawn.species, spotSeed), animations: animationsForMoves(moves) },
+                {
+                    shiny: spawn.shiny,
+                    // By its id too, as the host drew it (`wildFemale`)
+                    female: wildFemale(guise?.species ?? spawn.species, spawn.enemyId),
+                    spots: drawnSpotSeed(guise?.species ?? spawn.species, spotSeed),
+                    animations: animationsForMoves(moves),
+                },
             );
             if (!manager) {
                 this.enemyBodyRetryAt.set(spawn.enemyId, Date.now() + BALANCE.enemyBodyRetryMs);
@@ -16051,6 +16064,7 @@ export class DungeonScene extends BaseScene {
         this.pokemonLoader
             .loadPokemon(this, enemy.pokemonId, enemy.speciesName, {
                 shiny: enemy.isShiny === true,
+                female: wildFemale(enemy.speciesName, enemy.id),
                 // A Spinda the Hallucination omen disguised shows its own spots.
                 spots: enemy.spotSeed,
                 animations: animationsForMoves(enemy.moves),
@@ -16079,7 +16093,7 @@ export class DungeonScene extends BaseScene {
         const forme = ally.formeSpecies;
         const mega = ally.megaForme;
         const entry = this.allyRoster.get(ally.id);
-        const source = entry ?? { species: ally.speciesName, shiny: ally.isShiny === true };
+        const source: SpriteVariantSource = entry ?? { species: ally.speciesName, shiny: ally.isShiny === true };
         let manager: PokemonSpriteManager | undefined;
         try {
             manager = await this.pokemonLoader.loadPokemon(this, drawnSpriteId(ally.pokemonId), ally.speciesName, {

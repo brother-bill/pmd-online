@@ -82,7 +82,7 @@ export class DungeonHudPortraitComponent {
     /** The forme the body is in (`DungeonEntity.formeSpecies`, presence `fm`); absent = its base. */
     readonly forme = input<string | undefined>(undefined);
     readonly shiny = input(false);
-    /** The body's `DungeonEntity.looks`, or a teammate's presence row (`lk`, `sp`); absent = none. */
+    /** The body's `DungeonEntity.looks`, or a teammate's presence row (`lk`, `sp`, `gd`); absent = none. */
     readonly looks = input<PortraitLooks | undefined>(undefined);
     readonly down = input(false);
 
@@ -93,8 +93,8 @@ export class DungeonHudPortraitComponent {
         () => {
             if (!this.species()) return null;
             const species = currentFormeSpecies(this.species(), this.forme());
-            const { arrivedAs, look, lk, spotSeed, sp } = this.looks() ?? {};
-            return portraitOf({ arrivedAs, look, lk, spotSeed, sp, species, shiny: this.shiny() });
+            const { arrivedAs, look, lk, spotSeed, sp, gender, gd } = this.looks() ?? {};
+            return portraitOf({ arrivedAs, look, lk, spotSeed, sp, gender, gd, species, shiny: this.shiny() });
         },
         { equal: (a, b) => a === b || (!!a && !!b && portraitSubjectKey(a) === portraitSubjectKey(b)) },
     );

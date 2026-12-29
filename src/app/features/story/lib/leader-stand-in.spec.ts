@@ -20,6 +20,7 @@ describe('leaderStandIn', () => {
         ['a kept forme', { species: 'Meloetta', dexNo: 648, forme: 'Pirouette', moves: ['Relic Song'] }, { variantId: '0001' }],
         // Spots are painted on the body; the portrait has no say in them.
         ['a seeded Spinda', { species: 'Spinda', dexNo: 327, spotSeed: 0x2c5e91a7 }, undefined],
+        ['a female', { species: 'Combusken', dexNo: 256, gender: 'F' }, { female: true }],
         ['a Spinda saved before seeds', { species: 'Spinda', dexNo: 327 }, undefined],
     ])('%s keeps its body and its face', (_name, look, face) => {
         const leader = { ...LEADER, ...look };

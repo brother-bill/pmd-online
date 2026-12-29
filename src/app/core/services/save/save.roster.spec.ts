@@ -318,7 +318,7 @@ describe('SaveService — a shiny stays shiny when it evolves (owner 2026-11-04)
         expect(changes).toHaveLength(1);
         expect(changes[0].before).toMatchObject({ species: 'Charmander', shiny: true });
         expect(changes[0].after).toMatchObject({ species: 'Charmeleon', dexNo: 5, ...kept });
-        expect(spriteVariantFor(changes[0].after)).toEqual({ shiny: true });
+        expect(spriteVariantFor(changes[0].after)).toEqual({ shiny: true, female: true });
 
         // And it is the persisted row, not just the returned copy.
         const reloaded = TestBed.runInInjectionContext(() => new SaveService());

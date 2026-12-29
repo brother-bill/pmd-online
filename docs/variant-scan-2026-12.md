@@ -81,7 +81,8 @@ cross-cutting, and get their own [section](#defects-a-player-can-already-meet).
     -   93 are portrait only.
     -   229 have a shiny sprite.
 -   **57 species have a female sprite** of the base form (`0000/0000/0002`).
-    The game never draws any of them.
+    The game drew none of them at the time of the scan; it draws them by
+    gender since 2026-12-29 ([defect B](#b-female-sprites-were-never-drawn-fixed-2026-12-29)).
 -   **373 @pkmn formes** are drawn with one of the canon forms:
     -   83 are reachable in play, 48 of them Megas.
     -   227 are mode only.
@@ -171,21 +172,37 @@ already deliver. They are independent of each other and small.
     `levelUpLearnset` (`pmd-learnset.ts`) already does for the Colosseum.
     **S.**
 
-### B. Female sprites are never drawn
+### B. Female sprites were never drawn (fixed 2026-12-29)
 
--   **The cause.** `pickSpriteVariant` (`sprite-variant.ts`) filters female
-    variants out, and `SpriteVariantSource` carries no gender.
--   **The result.** The 57 female base sprites on the CDN (Pikachu, Eevee,
-    Wooper, Hippowdon, Unfezant...) never show.
+-   **The cause.** `pickSpriteVariant` (`sprite-variant.ts`) filtered female
+    variants out, and `SpriteVariantSource` carried no gender.
+-   **The result.** The female base sprites on the CDN (57 at the scan, 61
+    on 2026-12-29: Pikachu, Eevee, Wooper, Hippowdon, Unfezant...) never
+    showed.
 -   **The three female formes are fixed (2026-12-24).** Meowstic-F,
     Indeedee-F and Basculegion-F have their own stats and moves, and were
     drawn with the male body under a female portrait. `formeFormVariant` now
     names their variant (`'0000/0000/0002'`), so they draw and speak as
     female. Oinkologne-F speaks as female and keeps the male sprite until
-    SpriteCollab draws one. The other 54 are as described above.
--   **The fix.** Main-series faithful since Gen 4: carry `gender` into the
-    variant source for roster entries, wild bodies and peer presence. **S–M**
-    (presence is a wire field).
+    SpriteCollab draws one.
+-   **The fix.** `SpriteVariant.female`, for sprites and portraits alike:
+    -   A roster Pokémon is drawn by its stored `gender`.
+    -   A wild one is drawn by the gender its id already gave it in battle
+        (`wildFemale`), and joins with that gender. A shiny whose question
+        is asked again after a reload is the exception: the parked run keeps
+        no gender, so it is rolled as it joins.
+    -   Another player's leader is drawn by presence `gd` (0 none, 1 male,
+        2 female). In a party it needs only the new game. In Zosma the relay
+        drops the key until it runs the pmd-contracts version that lists it,
+        and the usual art shows until then.
+    -   Bosses, outlaws, escorts and townsfolk keep the one drawing they had.
+-   **The fallback.** No female art: the usual art. The coat comes before the
+    gender, so a shiny with no shiny female sheet (Rhyhorn) wears the usual
+    shiny. A species can have one and not the other: Pikachu has a female
+    sprite and no female portrait.
+-   **Not drawn.** SpriteCollab draws the male apart for a few species
+    instead (sprites: Xatu and Camerupt; portraits: Seaking, Quagsire and
+    Pachirisu). Those males still wear the usual art.
 
 ### C. Two base formes are drawn with another form's art
 
@@ -280,8 +297,8 @@ there is nothing to draw.
 **57 female sprites.**
 
 -   **54 are pure visual differences** (Pikachu's tail, Hippowdon's color)
-    with no forme. They are reachable today and only drawn wrong. That is
-    defect B.
+    with no forme. They were reachable and only drawn wrong. That was
+    defect B, fixed on 2026-12-29.
 -   **Three are female formes with their own stats and moves:** Meowstic-F,
     Indeedee-F and Basculegion-F. All three are mode only (admin gift,
     Minecraft).
@@ -548,7 +565,7 @@ The owner picks. None is filed by this change. Sizes as above.
 | #   | ticket                                                                                                | groups              | size   | depends on               |
 | --- | ----------------------------------------------------------------------------------------------------- | ------------------- | ------ | ------------------------ |
 | P1  | Formes with no own learnset read their base species' (`getDefaultMoveset`, `movesLearnedAtLevel`)     | defect A            | S      | —                        |
-| P2  | Draw female sprites by gender (roster, wild, peers), and the female formes' bodies                    | defect B, section 3 | S–M    | —                        |
+| P2  | Draw female sprites by gender (roster, wild, peers), and the female formes' bodies                    | defect B, section 3 | built  | —                        |
 | P3  | Base-forme art overrides in the shared matcher (Maushold; a Minior decision)                          | defect C            | S      | —                        |
 | P4  | Regional forms wave 2: Galar, Hisui and Paldea first stages in the wild (+ Basculin-White-Striped)    | section 1           | M      | —                        |
 | P5  | Galarian Articuno, Zapdos and Moltres as legendary encounters                                         | section 1           | M      | owner's call on where    |
@@ -579,4 +596,7 @@ wanted.
 
 ## Open items
 
--   none (proposed tickets P1–P18 above; the owner picks which to file)
+-   none (proposed tickets P1 and P3–P18 above; the owner picks which to file. P2
+    was built on 2026-12-29)
+-   none (proposed by fleet job 12474 as a ticket): males SpriteCollab draws
+    apart (defect B, "Not drawn")

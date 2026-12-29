@@ -62,7 +62,7 @@ export { isLegendarySpecies, LEGENDARY_TAGS } from './legendary';
 
 // Portraits: the forme's SpriteCollab variant, by dex number
 export type { ArrivedFormName, PortraitVariantOptions, PortraitVariants } from './pmd-portrait';
-export { arrivedFormVariant, formeFormVariant, portraitShinyOf, portraitVariantsFor } from './pmd-portrait';
+export { arrivedFormVariant, femaleVariantOf, formeFormVariant, portraitShinyOf, portraitVariantsFor, withFemale } from './pmd-portrait';
 export type { AltcolorLook, LookKind, LookSource } from './altcolor-look';
 export { ALTCOLOR_LOOK_MAX, altcolorLooksOf, lookChoices, lookForm, lookKind, nextLook } from './altcolor-look';
 

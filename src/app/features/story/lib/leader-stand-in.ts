@@ -5,7 +5,7 @@ import type { StorySpeakerInfo } from './story-script';
 /** The roster fields a stand-in is read from (`PmdRosterEntry` fits). */
 export type StandInSource = Pick<
     PmdRosterEntry,
-    'id' | 'species' | 'dexNo' | 'shiny' | 'arrivedAs' | 'forme' | 'moves' | 'look' | 'spotSeed'
+    'id' | 'species' | 'dexNo' | 'shiny' | 'arrivedAs' | 'forme' | 'moves' | 'look' | 'spotSeed' | 'gender'
 >;
 
 /**
@@ -28,5 +28,6 @@ export function leaderStandIn(leader: StandInSource, name: string): StorySpeaker
         ...(leader.forme ? { forme: leader.forme, moves: leader.moves } : {}),
         ...(leader.look ? { look: leader.look } : {}),
         ...(spotSeed !== null ? { spotSeed } : {}),
+        ...(leader.gender ? { gender: leader.gender } : {}),
     };
 }

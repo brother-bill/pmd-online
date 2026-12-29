@@ -61,6 +61,7 @@ export interface OwnCopy {
     arrivedAs?: ArrivedAs;
     look?: number;
     spotSeed?: number;
+    gender?: 'M' | 'F';
 }
 
 /** One Pokémon on the army: one species, one body. */
@@ -151,12 +152,13 @@ export function armyMoves(bank: ColosseumBank, species: string, bout: number): s
 }
 
 /** What the arena draws an own Pokémon's copy from, sharing nothing with the receipt. */
-function looksOf({ id, arrivedAs, look, spotSeed }: OwnCopy): ColosseumLooks {
+function looksOf({ id, arrivedAs, look, spotSeed, gender }: OwnCopy): ColosseumLooks {
     return {
         id,
         ...(arrivedAs ? { arrivedAs: { ...arrivedAs } } : {}),
         ...(look !== undefined ? { look } : {}),
         ...(spotSeed !== undefined ? { spotSeed } : {}),
+        ...(gender !== undefined ? { gender } : {}),
     };
 }
 
