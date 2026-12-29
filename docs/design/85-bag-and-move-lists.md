@@ -196,6 +196,27 @@ The row's PP stops at the move's own max, as the hub menu's does. Types, Weak to
 The Move Relearner and the move replace dialog take the same rows in their
 own child (§10, BM-6).
 
+**Every fact is a column down the whole list** (owner, 2026-12-29: "Fire/Normal
+status types are still all out of alignment horizontally with each other in
+each row"). The list's element carries `[appMoveColumns]` with all of its moves,
+those on other pages too, and every `app-move-row` and `compare` box in it makes
+each part as wide as the widest of its kind (`widestEntry`, the `.pmd-col` cells
+of `styles.scss`): the browser measures, so the font, the language and the
+interface size need no number of their own.
+
+- **Behavior (decided):** numbers end at the same place and words start there; a
+  dash, a missing rank, state word or chain bracket keeps its column.
+- **Behavior (decided):** where a row needs two lines, every row of the list
+  breaks at the same place.
+- **Behavior (decided):** Electivire's price and "already knows it" share one
+  column, since a move never has both.
+- **Behavior (decided):** a Moves page of the Tab menus is 740 wide, not 600, so
+  a long name and a rank at "Max" stand on one line.
+
+The Register's Traveling Pokémon rows use the same cells.
+`scripts/measure-move-columns.cjs` compares the columns' edges in a browser;
+pictures: `docs/reference/row-alignment/`.
+
 **The move replace dialog compares all five moves** (owner, 2026-12-29: a new
 player had to open the wiki to weigh the new move against the four known
 ones). Its rows gave way to `app-move-box` in its `compare` form, one box for
@@ -206,8 +227,8 @@ the new move and one inside each Forget button.
   values stand beside the name where there is room. The name, the
   type chip and the category are one text size on one baseline, so the chip is
   centered on the name (owner, 2026-12-29); the values share that baseline.
-- **Behavior (decided):** the new move is beside the column of known ones,
-  and above it where the two do not fit (a phone held upright).
+- **Behavior (decided):** the new move is above the known ones at every
+  screen size, and the five are rows of one table (owner, 2026-12-29).
 - **Behavior (decided):** PP is the move's full PP. The dialog is handed move
   names, not the PP a Pokémon has left.
 - **Behavior (decided):** a Forget button is named "Forget Ember and learn

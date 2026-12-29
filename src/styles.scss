@@ -1397,6 +1397,33 @@ body {
     box-sizing: border-box;
 }
 
+// One cell of a list's column (owner, 2026-12-29). It draws the whole list's
+// entries (`--pmd-col-widest`, a `widestEntry()` string, one entry a line)
+// invisibly under its own text, so every cell of the column is as wide as the
+// widest of them and the rows line up, whichever rows a paged list shows and
+// however deep in its row the cell is. Numbers take `end`: 5, 40 and 120 end
+// at the same place. Hidden from assistive technology with the rest of what
+// `visibility: hidden` hides.
+.pmd-col {
+    display: inline-grid;
+    min-width: 0;
+
+    &::after {
+        content: var(--pmd-col-widest, none);
+        visibility: hidden;
+        height: 0;
+        min-width: 0;
+        overflow: hidden;
+        white-space: pre;
+        pointer-events: none;
+    }
+
+    &.end {
+        justify-items: end;
+        text-align: end;
+    }
+}
+
 p,
 h1,
 h2,

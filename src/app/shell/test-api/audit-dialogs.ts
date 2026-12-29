@@ -1,5 +1,6 @@
 import type { CreditsRollData } from '../../core/dialogs/credits-roll.dialog';
 import type { MoveReplaceData } from '../../core/dialogs/move-replace.dialog';
+import type { PitTutorSheet } from '../../features/dungeon/lib/progression/pit-tutor';
 import type { ExpeditionResultsData } from '../../features/dungeon/ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { RestaurantLobbyDialogData } from '../../features/restaurant/ui/restaurant-lobby/restaurant-lobby-dialog.component';
 import { DEFAULT_BLUEPRINT_ID } from '../../features/restaurant/config/restaurant/blueprints';
@@ -24,8 +25,13 @@ import { DEFAULT_PALETTE_DUNGEON } from '../../features/restaurant/scenes/restau
  *   with `SAMPLE_CREDITS_ROLL` (two finished acts, three vows, three lines).
  * - `move-replace`: the keep-4 prompt a level-up or a TM opens
  *   (`MOVE_REPLACE_DIALOG`), with `SAMPLE_MOVE_REPLACE`.
+ * - `relearner`: Electivire's counter on the Guild Grounds, over the save's own team.
+ * - `pit-tutor`: his counter in the Pit, with `SAMPLE_PIT_TUTOR`.
+ * - `pit-moves`: the Pit's move picker on Set Out, over the save's own team.
  */
-export const AUDIT_DIALOGS = ['setout', 'results', 'cafe', 'wiki', 'credits', 'move-replace'] as const;
+export const AUDIT_DIALOGS = [
+    'setout', 'results', 'cafe', 'wiki', 'credits', 'move-replace', 'relearner', 'pit-tutor', 'pit-moves',
+] as const;
 export type AuditDialog = (typeof AUDIT_DIALOGS)[number];
 
 export function isAuditDialog(name: unknown): name is AuditDialog {
@@ -69,11 +75,34 @@ export function sampleCafeLobbyData(selfSpecies: string): RestaurantLobbyDialogD
     return { selfSpecies, blueprintId: DEFAULT_BLUEPRINT_ID, palette: DEFAULT_PALETTE_DUNGEON };
 }
 
-/** A full set of four: two attacks and two Status moves to weigh against the new one. */
+/** A full set of four: short and long names, with and without a power, to weigh against the new one. */
 export const SAMPLE_MOVE_REPLACE: MoveReplaceData = {
     speciesName: 'Charmander',
-    newMove: 'Flamethrower',
-    currentMoves: ['Ember', 'Scratch', 'Growl', 'Smokescreen'],
+    newMove: 'Thunder Wave',
+    currentMoves: ['Ember', 'Scratch', 'Double-Edge', 'Swords Dance'],
+};
+
+/** The Pit tutor's counter: one member with short and long names on sale, one dear, one known, and four moves to forget. */
+export const SAMPLE_PIT_TUTOR: PitTutorSheet = {
+    members: [
+        {
+            id: 'player',
+            name: 'Charmander',
+            level: 18,
+            moves: ['Ember', 'Scratch', 'Double-Edge', 'Swords Dance'],
+            stock: [
+                { move: 'Bite', known: false, tooStrong: false },
+                { move: 'Double-Edge', known: true, tooStrong: false },
+                { move: 'Dragon Dance', known: false, tooStrong: false },
+                { move: 'Flamethrower', known: false, tooStrong: true },
+                { move: 'Thunder Wave', known: false, tooStrong: false },
+            ],
+        },
+    ],
+    money: 740,
+    price: 500,
+    movesLeft: 1,
+    maxPower: 50,
 };
 
 /** A save that finished Acts 2 and 3 and answered all three vows: the roll at its fullest. */

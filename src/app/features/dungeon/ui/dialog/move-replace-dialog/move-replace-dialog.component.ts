@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import type { Provider } from '@angular/core';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { MoveBoxComponent } from '../../../../../shared/components/move-box/move-box.component';
+import { MoveColumnsDirective } from '../../../../../shared/components/move-row/move-columns.directive';
 import { MoveWaitLineComponent } from '../../../../multiplayer/ui/move-wait-line.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -26,9 +27,9 @@ let nextPromptId = 0;
  * PP and the effect. PP is the move's full PP: the dialog is handed names,
  * not the body's spent PP.
  *
- * The new move stands beside the column of known ones, and above it where
- * the pane is too narrow for both (a phone held upright). The known ones
- * are one column at every size, so Up and Down walk them in order.
+ * The new move stands above the known ones, and the five are rows of one
+ * table (owner, 2026-12-29): each fact is a column down all of them
+ * (`appMoveColumns`). Up and Down walk the known ones in order.
  *
  * Each known move IS its Forget button: named "Forget Ember and learn
  * Flamethrower" and described by the box inside it. The group they are in is
@@ -39,7 +40,7 @@ let nextPromptId = 0;
     selector: 'app-move-replace-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, MoveBoxComponent, MoveWaitLineComponent, PmdDialogFrameComponent, TranslatePipe],
+    imports: [LibGameButtonDirective, MoveBoxComponent, MoveColumnsDirective, MoveWaitLineComponent, PmdDialogFrameComponent, TranslatePipe],
     template: `
         <app-pmd-dialog-frame [label]="'story.moves.replace.label' | translate">
             <h2 class="title" pmdDialogHeader>{{ 'story.moves.replace.title' | translate: { move: data.newMove } }}</h2>
@@ -47,7 +48,7 @@ let nextPromptId = 0;
             <p class="body">
                 {{ (data.home ? 'story.moves.replace.body-home' : 'story.moves.replace.body') | translate: { species: data.speciesName, move: data.newMove } }}
             </p>
-            <div class="moves">
+            <div class="moves" [appMoveColumns]="columns">
                 <div class="new">
                     <h3 class="heading">{{ 'story.moves.replace.new-heading' | translate }}</h3>
                     <app-move-box class="offer" [id]="newId" [move]="data.newMove" [compare]="true" size="compact" />
@@ -89,43 +90,29 @@ let nextPromptId = 0;
             }
 
             .body {
-                margin: 0 0 6px;
+                margin: 0 0 4px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
-                line-height: 1.3;
+                line-height: 1.15;
             }
 
-            /* Side by side, stacked where the pane is too narrow for both. */
+            /* The new move over the four, one table of five rows. */
             .moves {
+                --move-edge: var(--lib-game-btn-card-border-width, var(--lib-game-btn-border-width, 2px));
+
                 display: flex;
-                flex-wrap: wrap;
-                align-items: flex-start;
-                gap: 8px 12px;
-            }
-
-            .new {
-                flex: 1 1 160px;
-                min-width: 0;
-            }
-
-            /* Held in view while a long four scroll, only beside them: where
-               they stack it would lie over them. */
-            @media (orientation: landscape) {
-                .new {
-                    position: sticky;
-                    top: 0;
-                }
+                flex-direction: column;
+                gap: 4px;
             }
 
             .known {
                 display: flex;
-                flex: 3 1 340px;
                 flex-direction: column;
-                gap: 4px;
+                gap: 3px;
                 min-width: 0;
             }
 
             .heading {
-                margin: 0 0 4px;
+                margin: 0 0 2px;
                 font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
                 font-weight: normal;
                 line-height: 1.2;
@@ -138,17 +125,19 @@ let nextPromptId = 0;
 
             app-move-box {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.25;
+                line-height: 1.15;
             }
 
-            /* The offer is read, never pressed: an edge and no button fill. */
+            /* The offer is read, never pressed: an edge and no button fill.
+               The same inset as a button's, so its columns are theirs. */
             .offer {
-                padding: 5px 8px;
-                border-left: 3px solid var(--pmd-info);
+                padding: 3px 8px;
+                border: var(--move-edge) solid transparent;
+                box-shadow: inset 3px 0 0 var(--pmd-info);
             }
 
             .forget {
-                padding: 5px 8px;
+                padding: 3px 8px;
             }
 
             .skip {
@@ -164,6 +153,9 @@ export class MoveReplaceDialogComponent {
 
     protected readonly dialogRef = injectDialogRef(MOVE_REPLACE_DIALOG);
     protected readonly data = injectDialogData(MOVE_REPLACE_DIALOG);
+
+    /** The five rows the columns are cut for: the new move and the known ones. */
+    protected readonly columns = [this.data.newMove, ...this.data.currentMoves].map(name => ({ name }));
 
     private readonly id = `move-replace-${nextPromptId++}`;
     protected readonly newId = `${this.id}-new`;

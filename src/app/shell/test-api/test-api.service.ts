@@ -89,6 +89,9 @@ import { DialogService } from '../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../core/services/town-menu/hub-menu.service';
 import { KecleonShopDialogComponent } from '../../features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { StorageDialogComponent } from '../../features/town/ui/dialog/storage-dialog/storage-dialog.component';
+import { PitMovesDialogComponent } from '../../features/dungeon/ui/dialog/pit-moves-dialog/pit-moves-dialog.component';
+import { PitTutorDialogComponent } from '../../features/dungeon/ui/dialog/pit-tutor-dialog/pit-tutor-dialog.component';
+import { MoveRelearnerDialogComponent } from '../../features/town/ui/dialog/move-relearner-dialog/move-relearner-dialog.component';
 import { TeamManagementDialogComponent } from '../../features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
 import { BulletinBoardDialogComponent } from '../../features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PersianBankDialogComponent } from '../../features/town/ui/dialog/persian-bank-dialog/persian-bank-dialog.component';
@@ -141,7 +144,7 @@ import { ExpeditionResultsDialogComponent } from '../../features/dungeon/ui/dial
 import { RestaurantLobbyDialogComponent } from '../../features/restaurant/ui/restaurant-lobby/restaurant-lobby-dialog.component';
 import { STORY_DIALOG_BACKDROP } from '../../features/dungeon/scenes/story-dialog-backdrop';
 import { HANDBOOK } from '../../core/services/handbook/handbook';
-import { SAMPLE_CREDITS_ROLL, SAMPLE_MOVE_REPLACE, SAMPLE_RUN_RESULTS, isAuditDialog, sampleCafeLobbyData } from './audit-dialogs';
+import { SAMPLE_CREDITS_ROLL, SAMPLE_MOVE_REPLACE, SAMPLE_PIT_TUTOR, SAMPLE_RUN_RESULTS, isAuditDialog, sampleCafeLobbyData } from './audit-dialogs';
 import { FloorSyncService } from '../../features/multiplayer/services/floor-sync.service';
 import { DungeonActionService } from '../../features/dungeon/services/dungeon-action.service';
 import { ChatService } from '../../features/multiplayer/services/chat.service';
@@ -3230,6 +3233,15 @@ export class TestApiService implements TestApiHookSink {
                         break;
                     case 'move-replace':
                         this.dialogs.openDialog(MOVE_REPLACE_DIALOG, { data: SAMPLE_MOVE_REPLACE });
+                        break;
+                    case 'relearner':
+                        this.dialogs.open(MoveRelearnerDialogComponent);
+                        break;
+                    case 'pit-tutor':
+                        this.dialogs.open(PitTutorDialogComponent, { data: SAMPLE_PIT_TUTOR });
+                        break;
+                    case 'pit-moves':
+                        this.dialogs.open(PitMovesDialogComponent);
                         break;
                 }
                 return true;
