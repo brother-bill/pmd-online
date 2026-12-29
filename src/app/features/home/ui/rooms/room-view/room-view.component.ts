@@ -42,33 +42,12 @@ export const PACK_ROOM_STAGE_LOADER = new InjectionToken<() => Promise<PackRoomS
     factory: () => async () => (await import('../../../view-3d/rooms/pack-room-stage')).createPackRoomStage,
 });
 
-/** Reads the pack's list of pieces. A token so a spec needs no server. */
-export const PACK_ROOM_CATALOG_LOADER = new InjectionToken<() => Promise<CatalogPiece[]>>('PACK_ROOM_CATALOG_LOADER', {
-    providedIn: 'root',
-    factory: () => async () => {
-        const lists = await Promise.all(PACK_ROOM_CATALOGS.map(async name => {
-            const response = await fetch(`${PACK_ROOM_CATALOG_URL}${name}`);
-            return response.ok ? readCatalog(await response.json()) : [];
-        }));
-        return lists.flat();
-    },
-});
-
 /** Lists the nature models, which only their owners are shown. A token for the same reason. */
 export const NATURE_CATALOG_LOADER = new InjectionToken<() => Promise<CatalogPiece[]>>('NATURE_CATALOG_LOADER', {
     providedIn: 'root',
     factory: () => async () => {
         const response = await fetch(NATURE_CATALOG_URL);
         return response.ok ? readNature(await response.json()) : [];
-    },
-});
-
-/** Reads what a home's walls and floors may be. A token so a spec needs no server. */
-export const HOME_LOOKS_LOADER = new InjectionToken<() => Promise<HomeLooks>>('HOME_LOOKS_LOADER', {
-    providedIn: 'root',
-    factory: () => async () => {
-        const response = await fetch(`${HOME_KIT_URL}shell.json`);
-        return response.ok ? readLooks(await response.json()) : NO_LOOKS;
     },
 });
 
@@ -83,12 +62,8 @@ const EDGE = 4;
 /** The words over a thing need this much of the view to each side of it, and above it. */
 const PROMPT_ROOM = { x: 60, y: 24 } as const;
 
+export { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, roomPicture } from '../../../services/pack-lists';
 export { roomLabel } from '../../../view-3d/rooms/pack-room';
-
-/** The picture taken of a room, or '' for one that is built to a plan. */
-export function roomPicture({ id, parts, picture }: PackRoomSet): string {
-    return (parts[0].home || parts[0].yard) && !picture ? '' : `${PACK_ROOM_CATALOG_URL}pictures/${picture ?? id}.webp`;
-}
 
 /** Something of the room was pressed, and where over the view, CSS px. */
 export interface RoomPress {

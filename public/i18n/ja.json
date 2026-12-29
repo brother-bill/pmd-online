@@ -23868,13 +23868,36 @@
                 "failed": "何も買っていません。お金も減っていません。"
             },
             "menu": {
-                "walkIn": "お店に入る",
-                "walkInHint": "部屋に並んだ家具、エモート、衣装、じめん、タネ、売却。",
                 "quick": "クイックショップ",
-                "quickHint": "今日の家具をリストで買えます。",
+                "quickHint": "今日の家具、衣装、エモート、じめん、タネ、売却。",
                 "workshop": "工房",
                 "workshopHint": "さぎょうだい、道具、材料、レシピのまきもの。",
+                "browse": "見てまわる",
+                "browseHint": "3Dのお店を歩いて、すべてのショールームを見られます。",
                 "leave": "やめる"
+            },
+            "quick": {
+                "furniture": "家具",
+                "seeds": "タネ",
+                "room": "この部屋をまるごと選ぶ",
+                "look": "{{name}}を見る",
+                "take": "選ぶ",
+                "taken": "選択中",
+                "prev": "前へ",
+                "next": "次へ",
+                "place": "{{at}} / {{all}}",
+                "ticked": "選択中：{{count}}",
+                "untick": "すべて外す",
+                "get": "受け取り {{price}} ポケ",
+                "noSpace": "家に置き場所がありません。",
+                "flat": "画像で表示しています。",
+                "error": "問題が起きました。",
+                "bought": "{{count}}個買いました。",
+                "sold": "{{count}}個を{{price}}ポケで売りました。",
+                "boughtPart": "買ったもの：{{done}}。買えなかったもの：{{left}}。{{why}}",
+                "soldPart": "売ったもの：{{done}}。売れなかったもの：{{left}}。{{why}}",
+                "boughtPartTitle": "一部は買えませんでした",
+                "soldPartTitle": "一部は売れませんでした"
             }
         },
         "panel": {

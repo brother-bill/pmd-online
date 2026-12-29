@@ -23868,13 +23868,36 @@
                 "failed": "No se ha comprado nada ni se ha cobrado nada."
             },
             "menu": {
-                "walkIn": "Entrar en la tienda",
-                "walkInHint": "Muebles en sus salas, gestos, atuendos, tierra, semillas y venta.",
                 "quick": "Compra rápida",
-                "quickHint": "Los muebles de hoy, en una lista.",
+                "quickHint": "Muebles de hoy, atuendos, gestos, tierra, semillas y venta.",
                 "workshop": "Taller",
                 "workshopHint": "Mesa de trabajo, herramientas, materiales y recetas.",
+                "browse": "Curiosear",
+                "browseHint": "Pasea por la tienda en 3D y mira todas las salas de exposición.",
                 "leave": "Salir"
+            },
+            "quick": {
+                "furniture": "Muebles",
+                "seeds": "Semillas",
+                "room": "Llevarse toda la sala",
+                "look": "Ver {{name}}",
+                "take": "Llevar",
+                "taken": "Elegido",
+                "prev": "Anterior",
+                "next": "Siguiente",
+                "place": "{{at}} de {{all}}",
+                "ticked": "Elegidos: {{count}}",
+                "untick": "Quitar todo",
+                "get": "Recibes: {{price}} Poké",
+                "noSpace": "No cabe en casa.",
+                "flat": "Se muestra como imagen.",
+                "error": "Algo ha fallado.",
+                "bought": "Comprado: {{count}}.",
+                "sold": "Vendido: {{count}}, por {{price}} Poké.",
+                "boughtPart": "Comprado: {{done}}. Sin comprar: {{left}}. {{why}}",
+                "soldPart": "Vendido: {{done}}. Sin vender: {{left}}. {{why}}",
+                "boughtPartTitle": "No se ha comprado todo",
+                "soldPartTitle": "No se ha vendido todo"
             }
         },
         "panel": {

@@ -1,13 +1,14 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { WareBand } from '@singularity/pmd-contracts';
+import { wareRoomVerdict, type WareBand, type WaresPurchaseCheckRequest } from '@singularity/pmd-contracts';
 import { map } from 'rxjs';
 
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
+import type { OrderLine } from '../../../../home/lib/room-order';
 import { PackHomeService } from '../../../../home/services/pack-home.service';
 import { WaresTodayService } from '../../../../home/services/wares-today.service';
 import { PACK_HOME_MOST } from '../../../../home/view-3d/rooms/pack-home';
@@ -47,9 +48,9 @@ export class WaresSale {
     private readonly till = inject(WaresStockService);
     private readonly crashes = inject(CrashReportService);
     private readonly translations = inject(TranslationService);
-    private readonly money = toSignal(inject(SaveService).profileChanges().pipe(map(({ money }) => money)));
+    readonly money = toSignal(inject(SaveService).profileChanges().pipe(map(({ money }) => money)));
 
-    private readonly buying = signal(false);
+    readonly buying = signal(false);
     /** How the last purchase went. */
     readonly notice = signal('');
     /** What was not bought is not said in the color of what was. */
@@ -60,8 +61,10 @@ export class WaresSale {
     });
 
     private readonly names = signal<readonly ListedWare[]>([]);
-    /** Today's furniture by the names the server knows it by, which needs no file of the packs; empty until `readNames`. */
-    readonly named = computed<readonly PlainWare[]>(() => this.listed(this.names().filter(({ file, id }) => this.today.rooms().includes(file) && !this.today.neverSold(id))));
+    /** Today's furniture as the server's list has it, which needs no file of the packs; empty until `readNames`. */
+    readonly onSale = computed<readonly ListedWare[]>(() => this.names().filter(({ file, id }) => this.today.rooms().includes(file) && !this.today.neverSold(id)));
+    /** The same in words, by the names the server knows it by. */
+    readonly named = computed<readonly PlainWare[]>(() => this.listed(this.onSale()));
 
     /** What day it is, and what the player owns: before anything is sold. */
     start(): void {
@@ -140,6 +143,31 @@ export class WaresSale {
         } finally {
             this.buying.set(false);
         }
+    }
+
+    /**
+     * A whole list in one press: all of it, or nothing (`PackHomeService.buyAll`).
+     *
+     * The server says which day it is, and by the list it and the game share
+     * (`WARE_ROOM_TABLE`) that settles every line: its own check is the same
+     * rule over the same list, one ware a request, and a room has seventy.
+     * `unsold`: what that list does not have for sale.
+     */
+    async sellAll(order: readonly OrderLine[]): Promise<{ readonly done: 'bought' | 'changed' | 'failed'; readonly unsold: readonly string[] }> {
+        const dayKey = this.today.day();
+        const asked = order.map(({ ware, count, price }): WaresPurchaseCheckRequest => ({ dayKey, itemKey: ware, qty: count, buyPrice: price }));
+        const { WARE_ROOM_TABLE } = await import('@singularity/pmd-contracts/ware-rooms');
+        const unsold = asked.filter(request => !wareRoomVerdict(WARE_ROOM_TABLE, dayKey, request).ok).map(({ itemKey }) => itemKey);
+        if (unsold.length) return { done: 'changed', unsold };
+        const verdict = await this.till.check(asked[0]);
+        if (verdict === 'stale-day') {
+            // Another day there: have the shop follow it.
+            this.today.start();
+            return { done: 'changed', unsold };
+        }
+        if (verdict !== 'ok') return { done: 'failed', unsold };
+        const done = await this.homes.buyAll(order, () => this.today.day() === dayKey);
+        return { done: done === 'bought' || done === 'changed' ? done : 'failed', unsold };
     }
 
     private text(key: string, params?: Record<string, unknown>): string {

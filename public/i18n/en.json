@@ -24239,13 +24239,36 @@
                 "failed": "Nothing was bought, and nothing was paid."
             },
             "menu": {
-                "walkIn": "Walk into the shop",
-                "walkInHint": "Furniture in its rooms, emotes, outfits, ground, seeds and selling.",
                 "quick": "Quick shop",
-                "quickHint": "Today's furniture as a list.",
+                "quickHint": "Today's furniture, outfits, emotes, ground, seeds, and selling.",
                 "workshop": "Workshop",
                 "workshopHint": "Crafting Table, tools, materials and recipe scrolls.",
+                "browse": "Browse",
+                "browseHint": "Walk round the 3D shop and look into every showroom.",
                 "leave": "Leave"
+            },
+            "quick": {
+                "furniture": "Furniture",
+                "seeds": "Seeds",
+                "room": "Take the whole room",
+                "look": "Look at {{name}}",
+                "take": "Take",
+                "taken": "Taken",
+                "prev": "Previous",
+                "next": "Next",
+                "place": "{{at}} of {{all}}",
+                "ticked": "Ticked: {{count}}",
+                "untick": "Untick all",
+                "get": "You get: {{price}} Poké",
+                "noSpace": "No space for it at home.",
+                "flat": "Shown as a picture.",
+                "error": "Something went wrong.",
+                "bought": "Bought: {{count}}.",
+                "sold": "Sold: {{count}}, for {{price}} Poké.",
+                "boughtPart": "Bought: {{done}}. Not bought: {{left}}. {{why}}",
+                "soldPart": "Sold: {{done}}. Not sold: {{left}}. {{why}}",
+                "boughtPartTitle": "Not everything was bought",
+                "soldPartTitle": "Not everything was sold"
             }
         },
         "panel": {

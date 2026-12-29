@@ -370,6 +370,9 @@ export abstract class ShopCounter {
      */
     protected readonly garden = signal<ShopStockEntry[]>([]);
 
+    /** How many of each item are in the bag and the storeroom; read at the Wares only. */
+    protected readonly held = signal<ReadonlyMap<string, number>>(new Map());
+
     /** What the workshop's one-time rows ask of the save; null until first read. */
     protected readonly workshopOwned = signal<{ stations: ReadonlySet<string>; tools: ReadonlySet<string> } | null>(null);
 
@@ -1160,6 +1163,9 @@ export abstract class ShopCounter {
         // is still the player's (doc 53 §2.3).
         const [home] = await Promise.all([this.save.getHome(), this.crafting.load()]);
         const owned = (itemId: string) => ownedCopies(itemId, [...bag, ...stored]) > 0;
+        const held = new Map<string, number>();
+        for (const { itemId, qty } of [...bag, ...stored]) held.set(itemId, (held.get(itemId) ?? 0) + qty);
+        this.held.set(held);
         this.workshopOwned.set({
             stations: new Set(WORKSHOP_STATIONS.filter(id => owned(id) || isFurniturePlaced(home.rooms, id))),
             tools: new Set(WORKSHOP_TOOLS.filter(owned)),
