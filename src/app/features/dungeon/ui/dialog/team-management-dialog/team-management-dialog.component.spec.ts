@@ -1053,6 +1053,21 @@ describe('team & guild register — the party as the first cells of one box of i
         );
     });
 
+    it("counts the bag's exclusive items on the card and lists them on the Info panel, in storage too", async () => {
+        await bagHolds('eevee_card', 1);
+        const eevee = roster().find(e => e.id === 'mon-0004')!;
+        const helped = rosterStatusSubject(eevee, { rows: [{ itemId: 'eevee_card', qty: 1 }], bindings: [] });
+        cell('mon-0004').focus();
+        await settle();
+        for (const stat of ['atk', 'def', 'spAtk', 'spDef'] as const) expect(cardStat(stat).value, stat).toBe(helped.stats[stat]);
+        const plain = createRosterStats({ ...eevee, xp: 0 });
+        expect(helped.stats).not.toMatchObject({ atk: plain.atk, def: plain.def, spAtk: plain.spAtk, spDef: plain.spDef });
+
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        const list = pane().querySelector('.panel [data-testid="status-bag-items"]')!;
+        expect(list.textContent).toContain('Eevee Card');
+    });
+
     it('gives the Info panel the whole Status sheet: held item and IQ rows with their numbers', async () => {
         await chooseFromMenu(cell('mon-0004'), 'Info');
         const sheet = pane().querySelector<HTMLElement>('.panel app-status-sheet')!;

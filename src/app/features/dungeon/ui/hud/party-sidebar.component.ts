@@ -26,6 +26,7 @@ import { TurnClockAnnouncer, visibleTurnClocks } from '../../../multiplayer/lib/
 import { teamLetter, teamShape } from '../../../multiplayer/lib/dojo-ruleset';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { openStatusPanel } from '../dialog/status-panel-dialog/status-panel-dialog.component';
+import { floorBagItems } from '../../lib/status/floor-bag-items';
 import {
     CONNECTION_CHIP_KEY,
     CONNECTION_TEXT,
@@ -1924,7 +1925,13 @@ export class PartySidebarComponent implements OnDestroy {
     protected openStatus(): void {
         const leader = this.store.playerEntity();
         if (!leader) return;
-        openStatusPanel(this.dialogService, leader, this.store.currentWeather(), this.run.naturalRegenRule());
+        openStatusPanel(
+            this.dialogService,
+            leader,
+            this.store.currentWeather(),
+            this.run.naturalRegenRule(),
+            floorBagItems(this.store.exclusiveTeam(), this.run.floorBoosts(), leader.id),
+        );
     }
 
     protected openPartyStatus(): void {

@@ -10526,8 +10526,12 @@
                 "stats": "Stats",
                 "stages": "Stat stages",
                 "speed": "Action speed",
+                "bag-items": "Items in the bag that help",
                 "modifiers": "Active modifiers",
                 "iq-skills": "IQ skills"
+            },
+            "bag-items": {
+                "lent": "(in another player's bag)"
             },
             "stages": {
                 "none": "Every stat is at its normal level."

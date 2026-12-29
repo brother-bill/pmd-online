@@ -8624,8 +8624,12 @@
                 "stats": "Características",
                 "stages": "Niveles de características",
                 "speed": "Velocidad de acción",
+                "bag-items": "Objetos de la bolsa que ayudan",
                 "modifiers": "Modificadores activos",
                 "iq-skills": "Habilidades de CI"
+            },
+            "bag-items": {
+                "lent": "(en la bolsa de otro jugador)"
             },
             "stages": {
                 "none": "Todas las características están en su nivel normal."

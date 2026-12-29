@@ -83,7 +83,8 @@ import {
 } from '../../../../../shared/lib/roster/roster-query';
 import type { RosterSort } from '../../../../../shared/lib/roster/roster-query';
 import { filterableTypes } from '../../../../../shared/lib/roster/species-filter';
-import { describeStatus, rosterStatusSubject } from '../../../lib/status/describe-status';
+import { describeStatus, rosterStatusSubject, type RosterStatusBag } from '../../../lib/status/describe-status';
+import { CARRIED_EGG } from '../../../../../core/services/town-ledger/carried-egg';
 import { StatusSheetComponent } from '../../status-sheet/status-sheet.component';
 import {
     eosAbilities,
@@ -1963,6 +1964,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
 export class TeamManagementDialogComponent {
     private readonly save = inject(SaveService);
     private readonly heldItems = inject(HeldItemService);
+    private readonly carriedEgg = inject(CARRIED_EGG);
     private readonly grants = inject(ItemGrantService);
     private readonly clock = inject(ServerClock);
     private readonly sync = inject(SyncService);
@@ -2249,10 +2251,17 @@ export class TeamManagementDialogComponent {
         () => this.onScreen().find(m => m.id === this.panelMemberId()) ?? null,
     );
 
+    /**
+     * The bag, whose exclusive items are in every number here as they are in
+     * the Status panel's. A Pokémon in storage is read as if it came along,
+     * so its numbers do not change when it joins the party.
+     */
+    private readonly statusBag = signal<RosterStatusBag>({ rows: [], bindings: [] });
+
     /** The Info panel's member, described as the Status panel does. */
     protected readonly panelReport = computed(() => {
         const member = this.panelMember();
-        return member ? describeStatus(rosterStatusSubject(member)) : null;
+        return member ? describeStatus(rosterStatusSubject(member, this.statusBag())) : null;
     });
 
     /**
@@ -2285,12 +2294,13 @@ export class TeamManagementDialogComponent {
 
     /**
      * The cursor's Pokémon as the Status panel describes it: the stats it
-     * would walk into a dungeon with (species + level, vitamins, IQ skills),
+     * would walk into a dungeon with (species + level, vitamins, IQ skills,
+     * the bag's exclusive items),
      * from the one roster source, never a sum of our own.
      */
     protected readonly cursorReport = computed(() => {
         const member = this.cursorMember();
-        return member ? describeStatus(rosterStatusSubject(member)) : null;
+        return member ? describeStatus(rosterStatusSubject(member, this.statusBag())) : null;
     });
 
     /**
@@ -4101,17 +4111,21 @@ export class TeamManagementDialogComponent {
         this.townLook.set(look && look.id === lookId ? look : null);
         this.capUsed.set(await this.save.getRosterCount());
         this.housing.set(await this.save.campHousing());
-        const [party] = await Promise.all([
+        const [party, bag, bindings] = await Promise.all([
             this.save.queryRoster({
                 page: 0,
                 pageSize: MAX_PARTY_SLOT + 1,
                 sort: 'recruited-desc',
                 filters: { ...defaultRosterFilters(), shelf: 'party' },
             }),
+            this.save.getBag(),
+            // As the town menu reads them: a save that cannot answer binds nothing.
+            this.carriedEgg.itemBindings().catch((): RosterStatusBag['bindings'] => []),
             this.store.reload(),
             this.store.filters().duplicates ? this.countRosterCopies() : undefined,
             this.selectMode() && this.store.filters().duplicates ? this.countSpares() : undefined,
         ]);
+        this.statusBag.set({ rows: bag, bindings });
         this.party.set([...party.rows].sort((a, b) => a.partySlot - b.partySlot));
         const rows = this.onScreen();
         // Keep an open sub-panel in sync with give/take/level changes — and
@@ -4132,7 +4146,6 @@ export class TeamManagementDialogComponent {
         // The queue may have been filled by a previous session, so the notice
         // cannot wait for this one to write something.
         await this.registry.refreshSyncStatus();
-        const bag = await this.save.getBag();
         this.bagHeldItems.set(
             bag
                 .filter(e => e.qty > 0 && getItemDef(e.itemId)?.category === 'held')
