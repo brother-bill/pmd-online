@@ -238,6 +238,59 @@ describe('HomePieceToolbarComponent (#4474)', () => {
         expect(document.activeElement).toBe(ui.button('move'));
     });
 
+    describe('asked for focus before the view\'s next frame has placed it (a slow computer)', () => {
+        /** The piece menu opens and asks for focus; the frame with its anchor is `renders` renders away. */
+        async function askedEarly(renders = 20) {
+            const ui = setup();
+            await ui.render();
+            ui.store.itemUnderCursor.set({ furnitureId: 'bench', instanceId: 'bench-1' });
+            ui.store.pieceMenu.set('bench-1');
+            ui.toolbar.requestFocus();
+            for (let i = 0; i < renders; i++) await ui.render();
+            expect(ui.bar()).toBeNull();
+            return ui;
+        }
+        const place = async (ui: ReturnType<typeof setup>) => {
+            ui.toolbar.setAnchor(BENCH_BOX);
+            await ui.render();
+            await ui.render();
+        };
+
+        it('takes focus when it is drawn, however many renders that took', async () => {
+            const ui = await askedEarly();
+            await place(ui);
+            expect(document.activeElement).toBe(ui.button('move'));
+        });
+
+        it('leaves focus on a control the player has moved to since', async () => {
+            const ui = await askedEarly();
+            const other = document.body.appendChild(document.createElement('button'));
+            other.focus();
+            await place(ui);
+            expect(ui.bar()).not.toBeNull();
+            expect(document.activeElement).toBe(other);
+        });
+
+        it('still takes it from the room, which takes focus back as the Bag shuts', async () => {
+            const ui = await askedEarly();
+            const room = document.body.appendChild(document.createElement('canvas'));
+            room.tabIndex = 0;
+            room.focus();
+            await place(ui);
+            expect(document.activeElement).toBe(ui.button('move'));
+        });
+
+        it('drops the request with the menu: a bar opened later without one takes nothing', async () => {
+            const ui = await askedEarly();
+            ui.store.pieceMenu.set(null);
+            await ui.render();
+            ui.store.pieceMenu.set('bench-1');
+            await place(ui);
+            expect(ui.bar()).not.toBeNull();
+            expect(ui.el.contains(document.activeElement)).toBe(false);
+        });
+    });
+
     it('hands its host to the service while drawn, so the editor\'s pad steps and presses it; nothing once it goes', async () => {
         const ui = setup();
         expect(ui.toolbar.step(1), 'no bar drawn').toBe(false);
