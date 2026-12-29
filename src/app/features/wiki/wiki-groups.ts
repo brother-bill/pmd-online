@@ -92,6 +92,7 @@ export const WIKI_SHORT_GROUPS: readonly WikiGroup[] = [
             { page: '/wiki/story/' },
             { page: '/wiki/story-script/' },
             { page: '/wiki/patch-notes/' },
+            { section: 'differences' },
             { section: 'gaps' },
             { page: '/wiki/open-moves/' },
             { section: 'credits' },

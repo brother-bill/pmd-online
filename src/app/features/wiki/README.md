@@ -284,6 +284,18 @@ checking our effect against that page; the spec pins its current text, so a
 later change fails until somebody checks again. An item that works
 differently goes in `EXPLORERS_DIFFERENT` with the difference in words.
 
+## Differences from the original games
+
+`wiki-differences.content.ts` writes the `differences` section (owner
+2026-12-29), the short player's half of
+[doc 110](../../../../docs/design/110-differences-from-the-originals.md), which
+lists every rule with its source and who decided it. A line goes in only when
+the original's rule was read in the decompiled game and ours in the code. The
+original's numbers are the one table `EXPLORERS_OF_SKY`, ours are read from
+where the game uses them, and the lines are `story.wiki.differences.*` in all
+three packs. `wiki-differences.content.spec.ts` holds the lines to the code and
+doc 110 to real `BALANCE` rows.
+
 ## The damage calculator
 
 The `damage-calculator` section carries a form instead of a picture

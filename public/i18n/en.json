@@ -10973,6 +10973,57 @@
             "readMore": {
                 "button": "Read more in the Wiki",
                 "about": "Wiki: read more about {{move}}"
+            },
+            "differences": {
+                "team": {
+                    "size": "A dungeon team has up to {{ours}} Pokémon here, and up to {{sky}} in Explorers of Sky.",
+                    "reach": "A Pokémon your leader knocks out from far away can ask to join. In Explorers of Sky, it has to be right next to your leader.",
+                    "again": "A species you already have joins as easily as a new one. In Explorers of Sky, its chance is halved.",
+                    "bow": "A Friend Bow adds {{ours}} percentage points to the chance that a Pokémon joins, not {{sky}}. A higher team rank also helps a little here, but not in Explorers of Sky.",
+                    "species": "Pokémon from every generation are here, and so is the Fairy type. Explorers of Sky stops at the fourth generation.",
+                    "mega": "Your leader can Mega Evolve. Explorers of Sky has no Mega Evolution."
+                },
+                "growth": {
+                    "exp": "From dungeon {{dungeon}} on, a knockout pays more to a Pokémon below the foe’s level, and less to one above it. In Explorers of Sky, your own level makes no difference.",
+                    "learnset": "Pokémon learn the level-up moves of the newest main games, so many species learn moves they never had in Explorers of Sky.",
+                    "ranks": "Your team’s moves get a little stronger the more you use them, as in Rescue Team DX. In Explorers of Sky, using a move does not improve it.",
+                    "gummi": "A Gummi never raises a stat. In Explorers of Sky, it does {{sky}}% of the time.",
+                    "vitamins": "Protein, Iron, Calcium and Zinc raise a stat by {{ours}}, not {{sky}}. A Life Seed raises max HP by {{oursLife}}, not {{skyLife}}."
+                },
+                "fight": {
+                    "damage": "Damage uses the formula and the move power of the main games. At the same level, a hit takes a smaller share of HP than in Explorers of Sky, so fights last longer.",
+                    "oneCondition": "A Pokémon can have only one of sleep, poison, a burn, paralysis and freezing at a time. In Explorers of Sky, it can be asleep and poisoned at once.",
+                    "paralysis": "A paralyzed Pokémon loses about half of its turns, for {{min}} to {{max}} turns. In Explorers of Sky, it cannot attack at all, but only for a turn or two.",
+                    "infatuation": "An infatuated Pokémon still acts about half of the time. In Explorers of Sky, it cannot attack until the infatuation wears off.",
+                    "petrify": "A petrified foe can move again after {{turns}} turns. In Explorers of Sky, it stays petrified until something hits it.",
+                    "leechSeed": "Leech Seed takes {{hp}} HP every {{turns}} turns, and does not wear off by itself. In Explorers of Sky, it takes {{skyHp}} HP every {{skyTurns}} turns, but wears off after about {{skyLasts}} turns.",
+                    "screens": "Reflect, Light Screen, Safeguard and Mist last {{ours}} turns. In Explorers of Sky, they last {{min}} to {{max}}.",
+                    "squeeze": "Bind, Wrap and moves like them take a share of max HP every turn. In Explorers of Sky, they take {{bind}} or {{wrap}} HP every other turn.",
+                    "weather": "A sandstorm or hail takes {{hp}} HP every {{turns}} turns. In Explorers of Sky, it takes {{skyHp}} HP every {{skyTurns}} turns.",
+                    "strength": "Strength and Knock Off deal damage, as in the main games. In Explorers of Sky, Strength throws the foe, and Knock Off only knocks its item away.",
+                    "weatherHeals": "Synthesis, Moonlight and Morning Sun heal a share of max HP. In Explorers of Sky, they heal a fixed amount, such as {{sky}} HP on a clear floor."
+                },
+                "bag": {
+                    "heal": "Walking heals 1 HP every {{turns}} turns, whatever your max HP is. In Explorers of Sky, more max HP heals faster, so a full heal always takes about {{sky}} turns.",
+                    "healPause": "Your leader does not heal on a turn it attacks, and nobody heals while burned. In Explorers of Sky, neither stops the healing.",
+                    "belly": "The whole team shares one Belly. In Explorers of Sky, each Pokémon has its own, and only the leader’s empties as you walk.",
+                    "slots": "Your bag grows with your team rank, from {{first}} slots to {{last}}. In Explorers of Sky, it grows with the story, from {{skyFirst}} to {{skyLast}}.",
+                    "stacks": "Several Apples, berries or seeds of one kind share a slot. In Explorers of Sky, each one takes a slot of its own.",
+                    "sitrus": "A Sitrus Berry heals {{ours}} HP, not {{sky}}.",
+                    "guard": "A berry that cures a condition also stops it from coming back for {{turns}} turns, or until the next floor. In Explorers of Sky, a Pecha, Cheri or Rawst Berry only cures.",
+                    "reviver": "A Reviver Seed gives back half of your PP. In Explorers of Sky, it gives back all of it.",
+                    "rocks": "A Gravelerock deals {{big}} damage, not {{skyBig}}, and a Geo Pebble {{small}}, not {{skySmall}}."
+                },
+                "floor": {
+                    "money": "When your team faints, you lose all the Poké you carried. In Explorers of Sky, you lose half.",
+                    "items": "You also lose half of every stack in the bag, and a lone item is lost. In Explorers of Sky, each item has a {{sky}}% chance to be lost.",
+                    "spawns": "A new wild Pokémon arrives every {{ours}} turns, not every {{sky}}."
+                },
+                "only": {
+                    "party": "You can explore a dungeon together with other players. In Explorers of Sky, you explore alone.",
+                    "places": "Crafting, your own home, Marowak’s Colosseum, weekly raids and the Pit of 104 Trials were made for this game.",
+                    "codes": "Rescue codes are this game’s own. Wonder Mail from the original games does not work here."
+                }
             }
         },
         "restaurant": {

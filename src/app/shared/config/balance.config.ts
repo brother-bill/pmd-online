@@ -3903,8 +3903,8 @@ export const BALANCE = {
     /**
      * Scope Lens (doc 06 §3.14, owner 2026-12-19): added to the holder's crit
      * chance on its own attacks, beside the IQ and ability bonuses, so the
-     * one crit draw stays one draw. Our pick, the same +0.15 as Sharp Shooter
-     * and Super Luck: Sky's own figure is not in this repo's data.
+     * one crit draw stays one draw. The same +0.15 as Sharp Shooter and Super
+     * Luck, and Explorers of Sky's own (`SCOPE_LENS_CRIT_RATE_BOOST`, 15).
      */
     scopeLensCritBonus: 0.15,
     /**
@@ -4530,7 +4530,8 @@ export const BALANCE = {
     protectStreakResetTurns: 2,
     /**
      * Reflect (physical) / Light Screen (special) duration. EoS runs these
-     * around 8 turns; both are PER-ENTITY states in PMD, not side conditions.
+     * 10 or 11 turns (doc 110 §2); both are PER-ENTITY states in PMD, not
+     * side conditions.
      */
     screenTurns: 8,
     /**
@@ -4578,9 +4579,10 @@ export const BALANCE = {
     /**
      * Leech Seed: `leechSeedDamage` HP moves from the seeded to the seeder
      * every `leechSeedEveryTurns` world ticks, and ONLY while the seeder is
-     * close enough to be draining it — adjacent, or sharing the room. EoS
-     * runs the seed at a slow, relentless 1 HP; the seed itself never expires
-     * on its own (`-1`), it ends with the floor or with the seeder.
+     * close enough to be draining it — adjacent, or sharing the room. The
+     * seed never expires on its own (`-1`), it ends with the floor or with
+     * the seeder. All of this is this game's: Explorers of Sky takes 10 HP
+     * every 2 turns, at any distance, for 10 or 11 turns (doc 110 §2).
      */
     leechSeedDamage: 1,
     leechSeedEveryTurns: 4,
@@ -10138,7 +10140,7 @@ export const BALANCE = {
      * that removes a boss's defences entirely is a boss that stops being one.
      */
     vileSeedStages: 3,
-    /** Life Seed: permanent max-HP gain (PMD's own +5). */
+    /** Life Seed: permanent max-HP gain. Explorers of Sky's is +3 (doc 110 §7). */
     lifeSeedMaxHp: 5,
     /** Golden Seed: levels gained at once (PMD's own +5). */
     goldenSeedLevels: 5,
