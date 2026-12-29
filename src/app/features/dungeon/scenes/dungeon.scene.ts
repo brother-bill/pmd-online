@@ -1992,6 +1992,14 @@ export class DungeonScene extends BaseScene {
      * threw "Tileset not found" on every entry (player report 2026-11-10).
      */
     private visitTileset?: Promise<string>;
+    /**
+     * This visit's leader read off the save (`readVisitLeader`), started by
+     * `onPreload` and awaited by `onCreate` before anything reads the leader,
+     * for `visitTileset`'s reason. When `onCreate` did not wait, a dungeon
+     * entered again after a leader change drew the LAST run's leader over the
+     * new one's body (Charizard for a Gengar, 2026-12-29).
+     */
+    private visitLeader?: Promise<void>;
     private dungeonState!: DungeonStateManager;
 
     // Turn system
@@ -2054,10 +2062,79 @@ export class DungeonScene extends BaseScene {
         const parkedTeam = this.run.isPit() || this.run.isSeeded?.() ? this.run.peekPitParty() : null;
         this.pitResumeParty = parkedTeam ? withMemberIds(parkedTeam, id => DungeonScene.presentId(this, id)) : null;
 
+        // Started before any await too, and after the snapshot above, which a
+        // Pit or seeded leader is read from: `onCreate` awaits the same read.
+        const leader = (this.visitLeader = this.readVisitLeader(visit));
+
         const mapName = await tileset;
         if (this.sceneVisit !== visit) return;
         this.currentMapName = mapName;
 
+        await leader;
+        if (this.sceneVisit !== visit) return;
+
+        // 1) queue items/objects first (the manager itself is made above,
+        // before the first await: `beginItemManagerVisit`)
+        this.itemManager.preloadItemTextures();
+        this.particleLoader.preloadManifest(this);
+        // icon/objects/bg/beam registries (doc 30 §3) — the seam every other
+        // asset ticket loads from; 404-tolerant, so an un-uploaded category
+        // just stays empty.
+        this.sheetLoader.preloadManifests(this);
+        this.load.image(
+            'Stairs_Down.None',
+            this.assetService.getAssetUrl('objects/Stairs_Down.None.png'),
+        );
+
+        // Kecleon's carpet marker (doc 30 §1.3). 404-tolerant like every
+        // other object texture: the tinted wash under it is what guarantees
+        // the room reads as a shop even if the tile never resolves.
+        this.load.image(
+            SHOP_CARPET_TEXTURE,
+            this.assetService.getAssetUrl(`objects/${SHOP_CARPET_TEXTURE}.png`),
+        );
+
+        // The sealed staircase (doc 30 §1.3.3), 404-tolerant the same way —
+        // `placeStairSprites` falls back to a tinted Stairs_Down.
+        this.load.image(
+            SEALED_STAIRS_TEXTURE,
+            this.assetService.getAssetUrl(`objects/${SEALED_STAIRS_TEXTURE}.png`),
+        );
+
+        // Trap/tile textures, derived from the trap table (doc 30 §1.2) —
+        // never a literal list again: the five hand-written names here were
+        // exactly why a sixth trap could not be laid.
+        for (const load of TRAP_TEXTURE_LOADS) {
+            const url = this.assetService.getAssetUrl(load.file);
+            if (load.sheet) {
+                this.load.spritesheet(load.key, url, {
+                    frameWidth: load.sheet.frameWidth,
+                    frameHeight: load.sheet.frameHeight,
+                });
+            } else {
+                this.load.image(load.key, url);
+            }
+        }
+
+        // 2) the scene's base-coat manager cache (prefetched under ?debug only)
+        this.resetSpriteCache();
+
+        // Dungeon-only fanfares. The UI blips (textSpeak/menu*) used to be
+        // re-loaded here too, which made them audible ONLY in the dungeon —
+        // they now come from the preloader's game-global queueUiSfx().
+        this.load.audio('fanfareItem', this.assetService.getAssetUrl(FANFARE_PATHS.item));
+        this.load.audio('fanfareFloor', this.assetService.getAssetUrl(FANFARE_PATHS.newArea));
+
+        // 3) finally queue + START tileset load (this starts the single loader pass)
+        await this.loadVisitTilesets();
+    }
+
+    /**
+     * Who leads this visit, off the save: `leaderEntry`, `currentPokemonId`
+     * and `leaderForme`, with the first-clear cap the entry is held to.
+     * Writes nothing once `visit` is no longer the scene's.
+     */
+    private async readVisitLeader(visit: object): Promise<void> {
         // Latched before the roster read, so a failed read never leaves the
         // previous visit's cap standing.
         const firstClearCap = await this.resolveFirstClearCap();
@@ -2122,61 +2199,6 @@ export class DungeonScene extends BaseScene {
         } catch {
             /* fresh install without a roster — keep the debug default */
         }
-
-        // 1) queue items/objects first (the manager itself is made above,
-        // before the first await: `beginItemManagerVisit`)
-        this.itemManager.preloadItemTextures();
-        this.particleLoader.preloadManifest(this);
-        // icon/objects/bg/beam registries (doc 30 §3) — the seam every other
-        // asset ticket loads from; 404-tolerant, so an un-uploaded category
-        // just stays empty.
-        this.sheetLoader.preloadManifests(this);
-        this.load.image(
-            'Stairs_Down.None',
-            this.assetService.getAssetUrl('objects/Stairs_Down.None.png'),
-        );
-
-        // Kecleon's carpet marker (doc 30 §1.3). 404-tolerant like every
-        // other object texture: the tinted wash under it is what guarantees
-        // the room reads as a shop even if the tile never resolves.
-        this.load.image(
-            SHOP_CARPET_TEXTURE,
-            this.assetService.getAssetUrl(`objects/${SHOP_CARPET_TEXTURE}.png`),
-        );
-
-        // The sealed staircase (doc 30 §1.3.3), 404-tolerant the same way —
-        // `placeStairSprites` falls back to a tinted Stairs_Down.
-        this.load.image(
-            SEALED_STAIRS_TEXTURE,
-            this.assetService.getAssetUrl(`objects/${SEALED_STAIRS_TEXTURE}.png`),
-        );
-
-        // Trap/tile textures, derived from the trap table (doc 30 §1.2) —
-        // never a literal list again: the five hand-written names here were
-        // exactly why a sixth trap could not be laid.
-        for (const load of TRAP_TEXTURE_LOADS) {
-            const url = this.assetService.getAssetUrl(load.file);
-            if (load.sheet) {
-                this.load.spritesheet(load.key, url, {
-                    frameWidth: load.sheet.frameWidth,
-                    frameHeight: load.sheet.frameHeight,
-                });
-            } else {
-                this.load.image(load.key, url);
-            }
-        }
-
-        // 2) the scene's base-coat manager cache (prefetched under ?debug only)
-        this.resetSpriteCache();
-
-        // Dungeon-only fanfares. The UI blips (textSpeak/menu*) used to be
-        // re-loaded here too, which made them audible ONLY in the dungeon —
-        // they now come from the preloader's game-global queueUiSfx().
-        this.load.audio('fanfareItem', this.assetService.getAssetUrl(FANFARE_PATHS.item));
-        this.load.audio('fanfareFloor', this.assetService.getAssetUrl(FANFARE_PATHS.newArea));
-
-        // 3) finally queue + START tileset load (this starts the single loader pass)
-        await this.loadVisitTilesets();
     }
 
     /**
@@ -2318,6 +2340,10 @@ export class DungeonScene extends BaseScene {
             this.currentMapName = mapName;
         }
         await this.buildDungeon(this.currentMapName, this.run.peekResumeFloor(), true);
+        stillThisVisit();
+        // The floor needs no leader; everything from here on reads this
+        // visit's (`visitLeader`).
+        await this.visitLeader;
         stillThisVisit();
 
         // The leader's coat (shiny, and mega once evolved this run) has its
