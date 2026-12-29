@@ -179,10 +179,10 @@ strong teams of two at level 100, at full HP and with an empty bag, in all 104 d
 - **It stops at floor 520.** Below that the last row holds.
 - **Whole runs hardly notice,** because few get there. `PIT_ORDER_ARMS=past,daily pnpm
   sim:pit-order` plays the same teams on the same days and seeds with the old rows and
-  the new ones. With a packed bag both reach floor 49.2 (240 runs each, 10 days). With a
-  hoarder's they reach 96.2 before and 95.8 now (720 runs each, 12 days). Of those, 33
-  got past floor 150 before and 25 now, and every run that ended by floor 130 ended on
-  the same floor.
+  the new ones. With a packed bag both reach floor 49.2 (240 runs each, 10 days): none
+  of those runs gets as far as floor 130. With a hoarder's they reach 96.2 before and
+  96.0 now (720 runs each, 12 days). Of those, 33 got past floor 150 before and 27 now,
+  and every run that ended by floor 130 ended on the same floor.
 - **EXP stays what it was.** The Pit's Pokémon reach level 100 at floor 123 and a team is
   there soon after, so more EXP would change nothing. A straggler still has the catch-up.
 
