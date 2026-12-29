@@ -73,10 +73,19 @@ Pure lockstep across WebRTC flakiness is miserable; instead:
 - Host migration on disconnect: next peerId takes over from the last synced
   event sequence number; new arrivals request a floor-state snapshot. The
   intent watermark migrates as **shared state**, so the new host inherits
-  dedupe from its own reduced state with no handshake — and when the
-  `hostChanged` re-anchor discards events the new host never received, the
-  watermark regresses with them on purpose, so senders re-send exactly the
-  intents whose effects were lost (doc 39 §2.6).
+  dedupe from its own reduced state with no handshake — and a survivor who
+  is AHEAD of the new host (the old one's last events reached only them)
+  takes the new host's floor whole, as in a handover, and renumbers the
+  intents whose effects were lost (doc 39 §2.6; 2026-12-29).
+- **A desync that need not stop the floor does not** (2026-12-29). A history
+  the host cannot serve, or a snapshot at our own seq with another round,
+  is healed by taking the host's floor while the floor stands; only a host
+  that does not answer closes it. Either way the cause (a closed word,
+  `lib/floor-desync.ts`), the floor and round, and how its resync ended go on
+  the breadcrumb, the event log and the co-op report.
+- **A detour room shares its floor's number.** Intents, events and snapshots
+  say which part of the number they come from (`FloorPlaceField`), so the
+  floor being left never lands in the room. An older build ignores the field.
 
 ### §2.1 Authority buckets — the checklist for EVERY new mechanic
 

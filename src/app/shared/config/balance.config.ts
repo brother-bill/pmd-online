@@ -420,6 +420,12 @@ export const BALANCE = {
      */
     floorResyncTimeoutMs: 10_000,
     /**
+     * How far past its time a wait on the host may fire before it counts as
+     * slept through (`AwakeTimeout`). Above the 1s a hidden tab's timers are
+     * rounded to, so only a page that was really suspended waits again.
+     */
+    floorWaitLateMs: 2_000,
+    /**
      * A party's story scene on a dungeon floor, ordered by the floor host
      * (`scene-sync.ts`, owner report 2026-11-28). Every wait on another
      * player shows a notice from its first poll; these bound it.
@@ -820,6 +826,8 @@ export const BALANCE = {
      * is left.
      */
     mpEventLogCap: 512,
+    /** The last floor desyncs a co-op report names, kept across floor changes (`FloorDesyncRecord`). */
+    mpDesyncHistoryCap: 5,
     mpDiagnosticConnectionCap: 64,
     mpDiagnosticTransitionCap: 24,
     mpDiagnosticSocketPollMs: 1000,

@@ -1211,6 +1211,14 @@ export function parseIntentEnvelope(raw: unknown): IntentEnvelope | null {
     return { from, intent, sentAt, seq: seq ?? undefined, floor: floor ?? undefined };
 }
 
+/**
+ * The part of the floor number a message was sent from (`FloorPlaceField`).
+ * Undefined from a build that does not say, or for anything that is not one.
+ */
+export function parseFloorPlace(raw: unknown): number | undefined {
+    return isRecord(raw) ? int(raw['place'], 0, 0xff) ?? undefined : undefined;
+}
+
 // ─── floor: events (host → everyone) ───
 
 /**

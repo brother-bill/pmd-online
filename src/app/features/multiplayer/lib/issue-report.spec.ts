@@ -199,6 +199,7 @@ describe('issue report', () => {
             ],
             hostChanges: 1,
             desyncs: 2,
+            recentDesyncs: [],
             recoveries: 1,
             // Nothing known: the log was handed no connectivity line.
             connectivity: { routes: [], relayProtocols: [], localCandidates: [], turn: null, rejoin: null },

@@ -504,15 +504,20 @@ cannot see (a *rejected* move, a warp, a knockback).
 - Senders do not renumber. Their outboxes carry the same entries with the
   same seqs to the new host, which deduplicates exactly the ones it already
   applied.
-- The truncation case is *self-consistent*, and this is the best property
-  of the design. When the new host's `hostChanged` re-anchors a surviving
-  peer's seq backwards (`:1370-1381`) because the old host's last broadcast
-  reached one client and not another, the discarded events include their
-  `intentsSeen` advances. So the watermark regresses with the effects, and
-  each sender re-sends exactly the intents whose effects were lost — no
-  more, no less. The comment at `:1357-1362` names "a lost `defeatEnemy`
-  the hash structurally cannot notice" as the shape the project has already
-  hit; this is the mechanism that closes it.
+- The truncation case is a **handover** (2026-12-29). The old host's last
+  broadcast can reach one client and not another, so a survivor may be ahead
+  of the new host. This section used to say that rewinding the survivor's
+  seq was self-consistent, because the discarded events carried their own
+  `intentsSeen` advances. It was not: an intent the old host had
+  acknowledged was already retired from the sender's outbox, so its number
+  was a hole the new host waited on for ever, and the round the survivor had
+  already played came round again as a round gap. The survivor now takes the
+  new host's floor whole (`beginHandover`) and renumbers what that host never
+  saw (`rebaseOutbox`).
+- A peer the host's presence sweep removed while it was still on the floor
+  has had its watermark pruned. On its own `peerLeftFloor` it renumbers its
+  outbox from 1 and takes its seat back (`rejoinAfterSweep`), and until then
+  the host drops, rather than buffers, anything on the old count.
 - `FloorHost.resumeFrom` (`floor-host.ts:75-77`) is unchanged. The
   event-seq space and the intent-seq space are independent by design; only
   the former is host-owned.

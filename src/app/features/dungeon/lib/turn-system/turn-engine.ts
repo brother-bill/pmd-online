@@ -2611,7 +2611,7 @@ export class TurnEngine implements TurnEngineContext {
                     // The scene parked this player on stairs, but teammates
                     // still need this engine to replay shared world rounds.
                     // Only the eventual floor rebuild tears the engine down.
-                    if (this.mpRoundMode?.() && this.mpFloorDone?.()) continue;
+                    if (this.waitsOffTheBoard()) continue;
                     this.running = false;
                     break;
                 }
@@ -2641,8 +2641,12 @@ export class TurnEngine implements TurnEngineContext {
                         tileResult.hiddenTrap,
                     );
                     if (halt) {
-                        this.running = false;
                         this.store.syncEntities(this.snapshotEntities());
+                        // A Pitfall with teammates on the floor opens the
+                        // stairs vote, and this floor's rounds go on under it
+                        // as they do for a leader waiting on the stairs.
+                        if (this.waitsOffTheBoard()) continue;
+                        this.running = false;
                         break;
                     }
                 }
@@ -7996,6 +8000,17 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Party floors: the leader is done with this floor but the party is not
+     * (the stairs vote is open), so this engine still has shared rounds to
+     * play. Stopping here refused every round until the vote closed, up to
+     * ten seconds of them, and each refusal was a desync: a host who fell
+     * down a Pitfall left the whole floor with nobody to order it.
+     */
+    private waitsOffTheBoard(): boolean {
+        return !this.halted && this.mpRoundMode?.() === true && this.mpFloorDone?.() === true;
+    }
+
+    /**
      * Pitfall trap: the leader (and the party with them) drops to the next
      * floor. A plain mob falls out of this floor entirely; anything with a
      * story job on it — a boss, an outlaw, an escort, an ally — scrambles
@@ -8081,7 +8096,7 @@ export class TurnEngine implements TurnEngineContext {
             }
             if (step.trapType) {
                 const halt = await this.resolveTrap(step.entity, step.trapType, step.pos);
-                if (halt) this.running = false;
+                if (halt && !this.waitsOffTheBoard()) this.running = false;
                 continue;
             }
             await this.checkEntityTrap(step.entity, step.pos);
