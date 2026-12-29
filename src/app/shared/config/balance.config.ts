@@ -3219,6 +3219,9 @@ export const BALANCE = {
         crossfadeMs: 2_000,
     },
 
+    /** The song at home (`HomeSongService`): the crossfade to one just chosen. Short, so a press is heard. */
+    homeSong: { crossfadeMs: 600 },
+
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
     casino: {
         // Lost starts/results cannot strand a wager indefinitely (also used on reload).

@@ -212,7 +212,7 @@ const PAD_BACK = 1;
             .framed .keys { position: absolute; inset: 0 0 calc(max(var(--ui-target-min), 25px) + 8px); max-width: none; color: transparent; --lib-game-btn-secondary-bg: transparent; background: transparent; border-color: transparent; box-shadow: none; pointer-events: none; }
             .over .keys { inset: 0; }
             /* As wide as its buttons and no wider: a press beside them is on the room. */
-            .over .tools { flex: 0 1 calc(6 * (max(var(--ui-target-min), var(--ui-icon-md) + 10px) + 3px) + 6px); box-sizing: border-box; margin: var(--ui-space-2); padding: 3px; border-radius: var(--ui-radius-md); background: var(--pmd-place-panel); pointer-events: auto; }
+            .over .tools { flex: 0 1 calc(var(--room-view-tools, 6) * (max(var(--ui-target-min), var(--ui-icon-md) + 10px) + 3px) + 6px); box-sizing: border-box; margin: var(--ui-space-2); padding: 3px; border-radius: var(--ui-radius-md); background: var(--pmd-place-panel); pointer-events: auto; }
             .tools { flex: 1 1 0; min-width: 0; --hud-icon-size: var(--ui-icon-md); --room-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); --lib-game-scroll-strip-gap: 3px; --lib-game-scroll-strip-arrow-width: 14px; }
             .keys { flex: 0 1 auto; max-width: 45%; --lib-game-btn-padding: 4px 10px; --lib-game-btn-min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .status, .hint { margin: 0; padding: 2px 6px; border-radius: var(--ui-radius-sm); background: var(--pmd-place-panel); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }

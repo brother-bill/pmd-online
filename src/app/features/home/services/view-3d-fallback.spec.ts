@@ -510,7 +510,7 @@ async function campRig(options: CampRigOptions = {}) {
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path, getBaseOverride: () => null } },
             { provide: CrashReportService, useValue: { reportRejection: (where: string) => (error: unknown) => reported(where, error) } },
             { provide: DialogService, useValue: fakeDialogService() },
-            { provide: HomeEditorStore, useValue: { open: signal(false), room: signal(undefined), entry: signal({ kind: 'hidden' }) } },
+            { provide: HomeEditorStore, useValue: { open: signal(false), room: signal(undefined), entry: signal({ kind: 'hidden' }), door: signal(null) } },
             { provide: HOME_3D_DEVICE, useValue: () => options.device ?? null },
             { provide: VIEW_3D_MOUNT_DEADLINE_MS, useValue: options.deadlineMs ?? DEADLINE_MS },
             { provide: VIEW_3D_DEADLINE_TIMER, useValue: timer },

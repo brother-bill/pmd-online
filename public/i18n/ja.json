@@ -5568,6 +5568,25 @@
                 "shallows": "たきつぼのいけの あさせ",
                 "crystalglow": "水晶の洞窟の かがやき",
                 "steam": "熱水の洞窟の ゆげ"
+            },
+            "song": {
+                "title": "家の音楽",
+                "button": "曲: {{song}}",
+                "playing": "再生中: {{song}}",
+                "playing-other": "今は別の曲が流れています。終わると、選んだ曲に戻ります。",
+                "playing-none": "曲は流れていません。",
+                "auto": "時間帯に合わせる",
+                "kept": "選んだ曲はこの端末に保存されます。",
+                "name": {
+                    "camp": "Wayfarer's Rest",
+                    "base": "救助隊の基地",
+                    "night": "Realm of Sovereign Grimoire"
+                },
+                "note": {
+                    "auto": "昼はキャンプの曲、暗くなると夜の曲が流れます。",
+                    "camp": "キャンプの曲が昼も夜も流れます。",
+                    "base": "昔の基地の曲が昼も夜も流れます。"
+                }
             }
         },
         "fishing": {
@@ -10421,6 +10440,7 @@
                 "homeDone": "もようがえ完了",
                 "homeEditor": "エディターを開く・閉じる",
                 "homeResidents": "住人",
+                "homeSong": "家で流れる曲を選ぶ",
                 "homeInteract": "話す・ドアを使う",
                 "dialogTabPrev": "前のタブ",
                 "dialogTabNext": "次のタブ",
@@ -10515,6 +10535,7 @@
                 "rightStickLeft": "右スティック左",
                 "rightStickRight": "右スティック右",
                 "rightStickUp": "右スティック上",
+                "rightStickDown": "右スティック下",
                 "nintendo": {
                     "l": "Lボタン",
                     "minus": "マイナスボタン（−）",

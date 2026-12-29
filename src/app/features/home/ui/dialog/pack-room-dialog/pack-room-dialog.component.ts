@@ -17,6 +17,7 @@ import { firstValueFrom } from 'rxjs';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { PLANTING_GUIDE_DIALOG } from '../../../../../core/dialogs/planting-guide.dialog';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
@@ -43,6 +44,7 @@ import {
 import { PACK_ROOM_EXTRAS } from '../../../view-3d/rooms/pack-room-extras';
 import { DECOR_IDLE, catalogEntry, pieceName, type CatalogPiece, type DecorPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
 import type { PackRoomStageDeps } from '../../../view-3d/rooms/pack-room-stage';
+import type { InputAction } from '../../../../../shared/config/input-bindings.config';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { isCraftOnly } from '../../../../../shared/config/craft-recipes.config';
@@ -74,6 +76,7 @@ import { LightButtonsComponent } from '../../rooms/light-buttons/light-buttons.c
 import { ViewButtonsComponent } from '../../rooms/view-buttons/view-buttons.component';
 import { WareAislesComponent } from '../../rooms/ware-aisles/ware-aisles.component';
 import { YardBedsComponent, type BedAct } from '../../rooms/yard-beds/yard-beds.component';
+import { keyShortcuts } from '../../home-editor/home-editor.component';
 import { LeaveDecoratingDialogComponent, type LeaveDecorating, type LeaveDecoratingData } from '../leave-decorating-dialog/leave-decorating-dialog.component';
 
 /** Each room's arrangement, kept in this browser. */
@@ -105,8 +108,13 @@ type Tab = 'home' | 'garden' | 'plan' | 'pieces' | 'options';
 /** Something to do at home besides furnishing, done over the room. */
 export interface HomeAct {
     readonly key: string;
-    readonly label: string;
+    /** Read as it is drawn, so it may change while the room is up. */
+    readonly label: () => string;
     readonly icon: RoomIconName;
+    /** The binding whose keys do it too. */
+    readonly action?: InputAction;
+    /** On a phone it is an icon in the picture's scrolling row, not one more button along the top. */
+    readonly tucks?: boolean;
     /** Answers who is home afterwards, when that may have changed. */
     readonly run: () => Promise<readonly RoomBody[] | void>;
 }
@@ -180,7 +188,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
     selector: 'app-pack-room-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { '(keydown.escape)': 'escape($event)', '(keydown.f)': 'onDecorateKey($event)' },
+    host: { '(keydown.escape)': 'escape($event)', '(keydown.f)': 'onDecorateKey($event)', '(keydown)': 'onActKey($event)' },
     imports: [
         HomePlanComponent,
         HudIconComponent,
@@ -228,6 +236,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                 <app-panel-split place="home" [shut]="!decorating()" [under]="compact() ? 0.55 : 0.66">
                     <div splitStage class="middle">
                         <app-room-view
+                            [style.--room-view-tools]="tucked() ? 7 : null"
                             [name]="label(selected())"
                             [keysLabel]="t(carrying() ? 'packRooms.yard.move.down' : decor().several && !decor().following ? 'packRooms.decor.several.key' : decor().chosen || grouped() ? 'packRooms.decor.hand' : decorating() ? 'packRooms.decor.view' : 'packRooms.walk')"
                             [framed]="decorating() ? (compact() ? null : 'under') : stay ? 'over' : null"
@@ -282,6 +291,9 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                     </div>
                                 </div>
                             }
+                            @if (tucked(); as act) {
+                                <button roomViewTools type="button" libGameBtn variant="secondary" libRovingToolbarItem [attr.data-stay]="act.key" [attr.aria-label]="act.label()" [attr.aria-keyshortcuts]="actKeys(act)" [libTooltip]="act.label()" libTooltipPosition="above" (click)="doAct(act)"><app-room-icon [name]="act.icon" /></button>
+                            }
                             @if (decorating() && !compact()) {
                                 <button roomViewTools type="button" libGameBtn variant="secondary" libRovingToolbarItem class="several" data-testid="select-several" [attr.aria-pressed]="decor().several" [attr.aria-disabled]="!filled() || null" [libTooltip]="t('packRooms.decor.several.how')" libTooltipPosition="above" (click)="flipSeveral()"><app-room-icon name="several" />{{ t('packRooms.decor.several.label') }}</button>
                             }
@@ -312,8 +324,8 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                 <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-stay="out" aria-keyshortcuts="Escape" (click)="goOut()"><app-room-icon name="out" />{{ t('packRooms.stay.out') }}</button>
                                 <button type="button" libGameBtn libRovingToolbarItem data-stay="decorate" aria-keyshortcuts="F" [attr.aria-disabled]="!filled() || null" (click)="decorate()"><app-room-icon name="sofa" />{{ t('packRooms.stay.decorate') }}</button>
                                 <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-stay="template" [attr.aria-disabled]="!filled() || null" (click)="decorate(templateHouse)"><app-room-icon name="plan" />{{ t(templateHouse.labelKey) }}</button>
-                                @for (act of stay.acts; track act.key) {
-                                    <button type="button" libGameBtn variant="secondary" libRovingToolbarItem [attr.data-stay]="act.key" (click)="doAct(act)"><app-room-icon [name]="act.icon" />{{ act.label }}</button>
+                                @for (act of topActs(); track act.key) {
+                                    <button type="button" libGameBtn variant="secondary" libRovingToolbarItem [attr.data-stay]="act.key" [attr.aria-keyshortcuts]="actKeys(act)" (click)="doAct(act)"><app-room-icon [name]="act.icon" />{{ act.label() }}</button>
                                 }
                             </div>
                         }
@@ -613,6 +625,7 @@ export class PackRoomDialogComponent {
     private readonly together = inject(RoomSyncService);
     private readonly leaving = inject(DestroyRef);
     private readonly media = inject(PmdPointerMediaService);
+    private readonly bindings = inject(InputBindingsService);
 
     /** The gate, read once: a closed one renders the notice and builds nothing. */
     protected readonly allowed = packsOn();
@@ -980,6 +993,24 @@ export class PackRoomDialogComponent {
         if (this.stay && !this.destroyed) this.view()?.focusKeys();
     }
 
+    /** An act's own key, while there is nothing to decorate and nothing over the room. */
+    protected onActKey(event: KeyboardEvent): void {
+        if (!this.stay || this.decorating() || event.repeat || event.defaultPrevented) return;
+        const acts = this.stay.acts.filter(({ action }) => action);
+        const action = this.bindings.actionFor(event, acts.map(act => act.action!));
+        const act = action && acts.find(each => each.action === action);
+        if (!act) return;
+        event.preventDefault();
+        event.stopPropagation();
+        void this.doAct(act);
+    }
+
+    /** `aria-keyshortcuts` for an act with a binding. */
+    protected actKeys({ action }: HomeAct): string | null {
+        this.bindings.bindings();
+        return action ? keyShortcuts(this.bindings.keysFor(action)) : null;
+    }
+
     protected async doAct({ run }: HomeAct): Promise<void> {
         const others = await run();
         if (others && this.stay && !this.destroyed) this.view()?.stage?.setBodies(this.stay.leader, others);
@@ -1069,6 +1100,9 @@ export class PackRoomDialogComponent {
 
     /** On a phone (owner 2026-12-23): what is done with changes stands over the view as icons, and only while there are any. */
     protected readonly compact = computed(() => this.media.phone());
+    /** What stands in the picture's scrolling row on a phone, and what is left along the top. */
+    protected readonly tucked = computed(() => (this.compact() && !this.decorating() ? this.stay?.acts.find(act => act.tucks) : undefined));
+    protected readonly topActs = computed(() => this.stay?.acts.filter(act => act !== this.tucked()) ?? []);
     protected readonly barred = computed(() => this.allowed && this.compact() && this.decorating());
     protected readonly pending = computed(() => this.compact() && this.unsaved() && !this.decor().trying);
     protected readonly changeActs = CHANGE_ACTS;

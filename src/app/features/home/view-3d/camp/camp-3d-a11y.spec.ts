@@ -121,6 +121,7 @@ describe('Camp 3D view accessibility (ticket #3303, B3D-10)', () => {
             ['Zoom out', '-'],
             ['Recenter camera', 'C'],
             ['[F] Decorate', 'F'],
+            ['[M] Home music', 'M'],
         ]);
         for (const button of buttons) {
             expect(button.type).toBe('button');

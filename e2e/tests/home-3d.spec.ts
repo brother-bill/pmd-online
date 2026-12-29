@@ -604,9 +604,9 @@ test('a phone held upright: the 3D toolbar is one row of icons and the decorate 
         await expect(walkRow.getByRole('button', { name: 'Residents', exact: true })).toBeVisible();
         const walking = await toolbar('app-home-3d-walk-host');
         oneRow(walking, 'walking');
-        expect(walking.buttons.map(button => button.command)).toEqual(['zoomIn', 'zoomOut', 'recentre', 'residents', 'decorate']);
+        expect(walking.buttons.map(button => button.command)).toEqual(['zoomIn', 'zoomOut', 'recentre', 'residents', 'decorate', 'song']);
         const dock = page.locator('app-hud-dock');
-        for (const name of [/Residents/, /Decorate/]) await expect(dock.getByRole('button', { name })).toHaveCount(0);
+        for (const name of [/Residents/, /Decorate/, /Song:|Home music/]) await expect(dock.getByRole('button', { name })).toHaveCount(0);
         await testInfo.attach('phone-portrait-walking', { body: await page.screenshot(), contentType: 'image/png' });
         // The row's Residents opens the dialog over everything, as the dock's did.
         await walkRow.getByRole('button', { name: 'Residents', exact: true }).click();

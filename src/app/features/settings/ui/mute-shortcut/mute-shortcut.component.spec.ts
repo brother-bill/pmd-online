@@ -69,13 +69,12 @@ describe('the quick mute (owner 2026-12-06)', () => {
         expect(ACTION_LABEL_KEYS[INPUT_ACTIONS.AUDIO_MUTE]).toBe('story.controls.action.audioMute');
     });
 
-    it('leaves M to the dungeon minimap: neither takes the other route', () => {
+    it('leaves M to the dungeon minimap and the song at home: neither takes the other route', () => {
         const map = DEFAULT_INPUT_BINDINGS;
         expect(findBindingConflict(map, INPUT_ACTIONS.AUDIO_MUTE, { key: 'ctrl+m' })).toBeNull();
-        expect(findBindingConflict(map, INPUT_ACTIONS.AUDIO_MUTE, { key: 'm' })).toEqual({
-            action: INPUT_ACTIONS.DUNGEON_MINIMAP,
-            group: 'dungeon',
-        });
+        expect(findBindingConflict(map, INPUT_ACTIONS.AUDIO_MUTE, { key: 'm' })).toEqual({ action: INPUT_ACTIONS.HOME_SONG, group: 'plot' });
+        expect(findBindingConflict(map, INPUT_ACTIONS.DUNGEON_MINIMAP, { key: 'm' })).toBeNull();
+        expect(findBindingConflict(map, INPUT_ACTIONS.HOME_SONG, { key: 'm' })).toBeNull();
     });
 
     it('mutes on Ctrl+M and on Cmd+M, and turns sound back on with the next press', () => {

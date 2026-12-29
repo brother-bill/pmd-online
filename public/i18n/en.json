@@ -7461,6 +7461,25 @@
                 "shallows": "Waterfall Pond Shallows",
                 "crystalglow": "Crystal Cave Glow",
                 "steam": "Steam Cave Vents"
+            },
+            "song": {
+                "title": "Home music",
+                "button": "Song: {{song}}",
+                "playing": "Playing now: {{song}}",
+                "playing-other": "Another song is playing. Your choice comes back after it.",
+                "playing-none": "No song is playing.",
+                "auto": "By the time of day",
+                "kept": "This device remembers your choice.",
+                "name": {
+                    "camp": "Wayfarer's Rest",
+                    "base": "Rescue Team Base",
+                    "night": "Realm of Sovereign Grimoire"
+                },
+                "note": {
+                    "auto": "The camp song by day, the night song after dark.",
+                    "camp": "The camp song, day and night.",
+                    "base": "The old base theme, day and night."
+                }
             }
         },
         "fishing": {
@@ -12348,6 +12367,7 @@
                 "homeDone": "Done decorating",
                 "homeEditor": "Open or close the editor",
                 "homeResidents": "Residents",
+                "homeSong": "Choose the song at home",
                 "homeInteract": "Talk or use a door",
                 "dialogTabPrev": "Previous tab",
                 "dialogTabNext": "Next tab",
@@ -12445,7 +12465,8 @@
                 "other": "Button {{n}}",
                 "rightStickLeft": "Right stick left",
                 "rightStickRight": "Right stick right",
-                "rightStickUp": "Right stick up"
+                "rightStickUp": "Right stick up",
+                "rightStickDown": "Right stick down"
             },
             "intro": {
                 "homeTouch": "On a touch screen, tap a square to move the cursor there, then use the editor's named buttons.",
