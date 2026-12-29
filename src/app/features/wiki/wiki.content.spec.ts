@@ -2055,7 +2055,7 @@ describe('rescues spelled out (#6139 audit)', () => {
         const [order, ...more] = pitOrderBullets(true);
         expect(more).toEqual([]);
         expect(order).toMatch(/^Every day the Pit has a new order of dungeons, the same for everybody\. .* keeps the order of the day it began on\./);
-        expect(order).toMatch(/ From floor 130 down to floor 520 the wild Pokémon get much stronger\. Below that they stay the same\.$/);
+        expect(order).toMatch(/ From floor 130 down to floor 520 the wild Pokémon get stronger\. Below that they stay the same\.$/);
         expect(pitTopic().bullets?.includes(order)).toBe(enabled);
 
         expect(pitShinyLevelWords(false)).toBe('at the level of the dungeon that floor copies');

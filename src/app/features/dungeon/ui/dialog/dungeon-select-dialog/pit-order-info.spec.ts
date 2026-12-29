@@ -13,7 +13,7 @@ const TODAY = '2027-01-06';
 const OLD_WORDS = "Every 5 floors the pit takes on the next dungeon's ground and Pokémon.";
 const DAILY = "Every 5 floors the pit takes on another dungeon's ground and Pokémon. The order changes every day.";
 const STRENGTH = 'Wild Pokémon are as strong as the floor, whichever dungeon they come from.';
-const DEEP = 'Wild Pokémon get much stronger from floor 130 down to floor 520. Below that they stay the same.';
+const DEEP = 'Wild Pokémon get stronger from floor 130 down to floor 520. Below that they stay the same.';
 
 const guardianOn = (floor: number) => pitFloorDef(floor, { pitDay: TODAY, pitRule: PIT_ORDER_DAILY }).boss.species;
 const MINI_BOSSES = 'Every 10 floors a mini boss guards the stairs, on a floor of its own. Each player gets 500 Poké and an item for beating it.';

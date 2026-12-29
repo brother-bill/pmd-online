@@ -359,7 +359,7 @@
                 "segments": "Cada {{floors}} pisos el pozo adopta el terreno y los Pokémon de la siguiente mazmorra.",
                 "segments_daily": "Cada {{floors}} pisos el pozo adopta el terreno y los Pokémon de otra mazmorra. El orden cambia cada día.",
                 "strength": "Los Pokémon salvajes son tan fuertes como el piso, vengan de la mazmorra que vengan.",
-                "deep": "Los Pokémon salvajes se vuelven mucho más fuertes del piso {{from}} al {{to}}. Más abajo se quedan igual.",
+                "deep": "Los Pokémon salvajes se vuelven más fuertes del piso {{from}} al {{to}}. Más abajo se quedan igual.",
                 "guardians": "Guardianes de hoy: {{first}} en el piso {{firstFloor}} y {{second}} en el piso {{secondFloor}}.",
                 "parked_day": "Tu expedición conserva el orden del {{date}}.",
                 "items": "Los objetos son reales: tu bolsa entra y sale como en cualquier expedición.",

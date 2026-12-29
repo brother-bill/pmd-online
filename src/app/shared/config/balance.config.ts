@@ -1615,9 +1615,11 @@ export const BALANCE = {
      *   guardian has a measured number of its own
      *   (`pit-guardian-strength.config.ts`). A change to either table raises
      *   `PIT_ORDER_VERSION` (`protocol.ts`), or a mixed party's floors differ.
-     *   From floor 130 down `wild` climbs away from the main quest's order
-     *   (owner 2026-12-29): teams are at the level cap there, so nothing else
-     *   gets harder. `exp` did not follow, for the same reason.
+     *   From floor 130 down `wild` climbs away from the main quest's order, to
+     *   600 at floor 520 (owner 2026-12-29, who found 750 and 900 too high;
+     *   doc 106 §3.5 has all three measured): teams are at the level cap
+     *   there, so nothing else gets harder. `exp` did not follow, for the
+     *   same reason.
      * - `pastFloorStrengths`: the tables before it, oldest first, for the runs
      *   that set out on them (`PitRunRules.pitStrength`). To change
      *   `floorStrength`, add the table it was to the end of this list, and
@@ -1638,9 +1640,9 @@ export const BALANCE = {
             { floor: 75, wild: 322, exp: 58 },
             { floor: 100, wild: 342, exp: 65 },
             { floor: 130, wild: 400, exp: 74 },
-            { floor: 175, wild: 520, exp: 82 },
-            { floor: 300, wild: 680, exp: 86 },
-            { floor: 520, wild: 900, exp: 93 },
+            { floor: 175, wild: 460, exp: 82 },
+            { floor: 300, wild: 530, exp: 86 },
+            { floor: 520, wild: 600, exp: 93 },
         ],
         pastFloorStrengths: [
             // 1: until 2026-12-29

@@ -1646,7 +1646,7 @@ export function pitMiniBossSealWords(): string {
 export function pitOrderBullets(enabled: boolean = BALANCE.pitOrder.enabled): readonly string[] {
     const deep = pitDeepClimb({ pitStrength: PIT_STRENGTH });
     return enabled
-        ? [`Every day the Pit has a new order of dungeons, the same for everybody. A run keeps the order of the day it began on. The floor sets how strong the Pokémon are: a Dragonite near the top is a mild one, and a Magikarp far down is tougher than usual.${deep ? ` From floor ${deep.from} down to floor ${deep.to} the wild Pokémon get much stronger. Below that they stay the same.` : ''}`]
+        ? [`Every day the Pit has a new order of dungeons, the same for everybody. A run keeps the order of the day it began on. The floor sets how strong the Pokémon are: a Dragonite near the top is a mild one, and a Magikarp far down is tougher than usual.${deep ? ` From floor ${deep.from} down to floor ${deep.to} the wild Pokémon get stronger. Below that they stay the same.` : ''}`]
         : [];
 }
 

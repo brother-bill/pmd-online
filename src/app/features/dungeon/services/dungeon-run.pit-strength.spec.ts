@@ -41,7 +41,7 @@ describe("a run's word on how strong its foes are", () => {
                 run.pitAdvanceTo(floor);
                 const strength = run.foeStrengthOn(floor, await run.buildEnemyPool(floor))!;
                 expect(strength.stats, `floor ${floor}`).toBeGreaterThan(0.4);
-                expect(strength.stats, `floor ${floor}`).toBeLessThan(2.6);
+                expect(strength.stats, `floor ${floor}`).toBeLessThan(2);
                 if (isPitBossFloor(floor)) expect(run.guardianStrength(), `floor ${floor}`).toBeDefined();
             }
         });
@@ -62,7 +62,7 @@ describe("a run's word on how strong its foes are", () => {
             };
             expect(on(DAY)).toBeCloseTo(460);
             expect(run.describeForParty(300)).not.toHaveProperty('pitStrength');
-            expect(on(NOW)).toBeCloseTo(680);
+            expect(on(NOW)).toBeCloseTo(530);
             expect(run.describeForParty(300)).toMatchObject(NOW);
             expect(run.pitRules()).toEqual(NOW);
             // What a prize and a run's grant tell the server

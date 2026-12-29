@@ -99,7 +99,7 @@ What the factor does:
 
 | Floor | 1 | 15 | 40 | 50 | 75 | 100 | 130 | 175 | 300 | 520 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Average base stats | 295 | 316 | 318 | 322 | 322 | 342 | 400 | 520 | 680 | 900 |
+| Average base stats | 295 | 316 | 318 | 322 | 322 | 342 | 400 | 460 | 530 | 600 |
 | The same until 2026-12-29 | 295 | 316 | 318 | 322 | 322 | 342 | 400 | 440 | 460 | 490 |
 
 **From floor 130 down it leaves today's Pit behind** (owner, 2026-12-29). Every
@@ -154,28 +154,28 @@ the eight comes before floor 100 (Buried Relic, 26 to 30).
 
 The owner asked for wild Pokémon that keep getting stronger (2026-12-29), and for the
 new rows to be checked against one thing: does a single hit become a knockout nobody
-can avoid? Measured on that day with twelve strong teams of two at level 100, at full
-HP and with an empty bag, in all 104 dungeons:
+can avoid? The first rows went up to 900 at floor 520. The owner found 900 and 750 too
+high and chose 600 the same day, before any of them was released. Measured with twelve
+strong teams of two at level 100, at full HP and with an empty bag, in all 104 dungeons:
 
 | Floor | Strength, before and now | One fight costs the team | The leader falls in | A hit on a healthy Pokémon knocks it out |
 |---|---|---|---|---|
 | 130 | 400, no change | 9% of its HP | 1% of fights | 1 in 200 |
-| 175 | 440 → 520 | 9% → 12% | 1% → 2% | 1 in 250 → 1 in 100 |
-| 300 | 460 → 680 | 10% → 19% | 2% → 8% | 1 in 80 → 1 in 25 |
-| 520 and below | 490 → 900 | 11% → 33% | 2% → 25% | 1 in 65 → 1 in 14 |
-| 520, had the last row been 750 | 490 → 750 | 11% → 24% | 2% → 12% | 1 in 65 → 1 in 22 |
+| 175 | 440 → 460 | 9% → 10% | 1%, no change | 1 in 250, no change |
+| 300 | 460 → 530 | 10% → 12% | 2% → 3% | 1 in 80 → 1 in 50 |
+| 520 and below | 490 → 600 | 11% → 16% | 2% → 5% | 1 in 65 → 1 in 40 |
+| 520, not taken | 490 → 750 | 11% → 24% | 2% → 12% | 1 in 65 → 1 in 22 |
+| 520, not taken | 490 → 900 | 11% → 33% | 2% → 25% | 1 in 65 → 1 in 14 |
 
-- **A single hit is not a sure knockout,** so 900 stands. The average hit takes a third
-  of a Pokémon's HP, where it took a quarter. In the worst dungeon about 1 hit in 4
-  on a healthy Pokémon knocks it out.
-- **It is steep all the same:** at floor 520 a team without items loses its leader in
-  every fourth fight. 750 is the gentler last row, should 900 prove too much.
+- **A single hit is not a sure knockout.** The average hit takes 29% of a Pokémon's HP,
+  where it took 26%. In the worst dungeon about 1 hit in 7 on a healthy Pokémon knocks
+  it out, where it was 1 in 8.
 - **Mini bosses go with the wild Pokémon,** and their stairs stay shut until they fall.
-  Without items the leader falls to one on floor 290 in 43% of fights (12% before), and
-  on floor 510 in 77% (16% before; 58% with 750).
+  Without items the leader falls to one on floor 290 in 20% of fights (12% before), and
+  on floor 510 in 32% (16% before; 58% with 750 and 77% with 900).
 - **Guardians do not go with them.** Their list has one number for every trial from
   floor 150 down (§3.2). On floor 500 the leader falls to one in 69% of fights without
-  items, so deep mini bosses are now a little harder than the trials.
+  items, so a trial is still much harder than the mini bosses around it.
 - **It stops at floor 520.** Below that the last row holds.
 - **Whole runs hardly notice,** because few get there. `PIT_ORDER_ARMS=past,daily pnpm
   sim:pit-order` plays the same teams on the same days and seeds with the old rows and
@@ -418,10 +418,10 @@ New lines, in English (es and ja come with the build):
 |---|---|---|
 | The Pit's panel | "Every {{floors}} floors the pit takes on the next dungeon's ground and Pokémon." | "Every {{floors}} floors the pit takes on another dungeon's ground and Pokémon. The order changes every day." |
 | The Pit's panel | Nothing | "Wild Pokémon are as strong as the floor, whichever dungeon they come from." |
-| The Pit's panel (2026-12-29), but not with a run parked that set out before | Nothing | "Wild Pokémon get much stronger from floor {{from}} down to floor {{to}}. Below that they stay the same." |
+| The Pit's panel (2026-12-29), but not with a run parked that set out before | Nothing | "Wild Pokémon get stronger from floor {{from}} down to floor {{to}}. Below that they stay the same." |
 | The Pit's panel | Nothing | "Today's guardians: {{first}} on floor 50, {{second}} on floor 100." |
 | The Pit's panel, with a run parked | Nothing | "Your run keeps the order of {{date}}." |
-| The wiki's Pit section | Nothing | "Every day the Pit has a new order of dungeons, the same for everybody. A run keeps the order of the day it began on. The floor sets how strong the Pokémon are: a Dragonite near the top is a mild one, and a Magikarp far down is tougher than usual. From floor 130 down to floor 520 the wild Pokémon get much stronger. Below that they stay the same." |
+| The wiki's Pit section | Nothing | "Every day the Pit has a new order of dungeons, the same for everybody. A run keeps the order of the day it began on. The floor sets how strong the Pokémon are: a Dragonite near the top is a mild one, and a Magikarp far down is tougher than usual. From floor 130 down to floor 520 the wild Pokémon get stronger. Below that they stay the same." |
 | The wiki, on a legendary | On which floor its trial is | "Guards a trial of the Pit on some days." |
 | The wiki, on a shiny of the Pit (two places) | "at the level of the dungeon that floor copies" | "at a low level that goes up as you go deeper" |
 

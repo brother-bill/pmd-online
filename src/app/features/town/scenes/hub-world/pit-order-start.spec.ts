@@ -264,7 +264,7 @@ describe('whatever the switch says', () => {
     };
 
     it('a run under way keeps the strengths it set out with, alone and for whoever follows it, and a new one has today\'s', async () => {
-        for (const [pitOrder, deep] of [[EARLIER, 460], [{ ...EARLIER, ...NEW }, 680]] as const) {
+        for (const [pitOrder, deep] of [[EARLIER, 460], [{ ...EARLIER, ...NEW }, 530]] as const) {
             const m = member({ rows: [parked({ pitOrder })], party: true });
             await m.launch();
             const guest = member();

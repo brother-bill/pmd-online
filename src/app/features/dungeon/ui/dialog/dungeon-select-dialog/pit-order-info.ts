@@ -16,7 +16,7 @@ export interface PitOrderInfo {
     readonly guardians: readonly [TrialGuardian, TrialGuardian];
     /** The day whose order the parked run keeps, in the player's words; null with none parked. */
     readonly parkedDay: string | null;
-    /** Between which floors the run's wild Pokémon get much stronger; null for a parked run that keeps the strengths from before. */
+    /** Between which floors the run's wild Pokémon get stronger; null for a parked run that keeps the strengths from before. */
     readonly deep: { readonly from: number; readonly to: number } | null;
 }
 

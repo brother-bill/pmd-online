@@ -361,7 +361,7 @@
                 "segments": "Every {{floors}} floors the pit takes on the next dungeon's ground and Pokémon.",
                 "segments_daily": "Every {{floors}} floors the pit takes on another dungeon's ground and Pokémon. The order changes every day.",
                 "strength": "Wild Pokémon are as strong as the floor, whichever dungeon they come from.",
-                "deep": "Wild Pokémon get much stronger from floor {{from}} down to floor {{to}}. Below that they stay the same.",
+                "deep": "Wild Pokémon get stronger from floor {{from}} down to floor {{to}}. Below that they stay the same.",
                 "guardians": "Today's guardians: {{first}} on floor {{firstFloor}}, {{second}} on floor {{secondFloor}}.",
                 "parked_day": "Your run keeps the order of {{date}}.",
                 "items": "Items are real: your bag goes in and comes out like any other run.",

@@ -23,7 +23,7 @@ const FIRST = {};
 
 describe('the strength of a floor', () => {
     it('is the table of doc 106 §3.1, with straight lines between its rows', () => {
-        const table = [[1, 295], [15, 316], [40, 318], [50, 322], [75, 322], [100, 342], [130, 400], [175, 520], [300, 680], [520, 900]];
+        const table = [[1, 295], [15, 316], [40, 318], [50, 322], [75, 322], [100, 342], [130, 400], [175, 460], [300, 530], [520, 600]];
         for (const [floor, wild] of table) expect(pitFloorStrength(floor, NOW).wild).toBeCloseTo(wild);
         expect(pitFloorStrength(115, NOW).wild).toBeCloseTo(371);
         expect(pitFloorStrength(115, NOW).exp).toBeCloseTo(69.5);
