@@ -520,7 +520,8 @@ export class AccountSettingsSectionComponent {
 
     /** Change: the display name form, over Settings; its answer updates the card here. */
     protected changeName(current: string): void {
-        openDisplayNameDialog(this.dialogs, { current });
+        const unfit = this.aliases.unfitName('display');
+        openDisplayNameDialog(this.dialogs, { current, ...(unfit === null ? {} : { unfit }) });
     }
 
     /** The existing sign-in dialog, over Settings, so closing it lands back here. */

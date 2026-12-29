@@ -48,6 +48,7 @@ function render(
                 }),
         ),
         keepDefault: vi.fn(async () => undefined),
+        askLater: vi.fn(),
     };
     const reported: string[] = [];
     TestBed.resetTestingModule();
@@ -208,6 +209,39 @@ describe('TeamNameDialogComponent', () => {
         });
     });
 
+    describe('when other players are not shown the name', () => {
+        const unfit = { mode: 'unfit', current: 'Team Example' } as const;
+
+        it('says what they see instead, starts empty, and "Not now" puts the question off without a write', () => {
+            const { el, field, fixture, close, teamNames } = render(unfit);
+            expect(el.querySelector('h2.title')!.textContent!.trim()).toBe(enText('story.team_name.title_unfit'));
+            expect(el.querySelector('.body')!.textContent).toContain('"Team Example"');
+            expect(el.querySelector('.body')!.textContent).toContain('"Rescue Team"');
+            expect(field().value).toBe('');
+            const later = el.querySelector<HTMLButtonElement>('button.dismiss')!;
+            expect(later.textContent!.trim()).toBe('Not now');
+            later.click();
+            expect(close).toHaveBeenCalledWith();
+            fixture.destroy();
+            expect(teamNames.askLater).toHaveBeenCalledExactlyOnceWith('Team Example');
+            expect(teamNames.keepDefault).not.toHaveBeenCalled();
+            expect(teamNames.rename).not.toHaveBeenCalled();
+        });
+
+        it('refuses the same name again, and saves another', async () => {
+            const { fixture, type, submit, error, close, teamNames } = render(unfit);
+            type('Team Example');
+            await submit();
+            expect(error().textContent).toContain(enText('story.team_name.refusal.filtered'));
+            expect(teamNames.rename).not.toHaveBeenCalled();
+            type('Team Charm');
+            await submit();
+            expect(close).toHaveBeenCalledWith('Team Charm');
+            fixture.destroy();
+            expect(teamNames.askLater).not.toHaveBeenCalled();
+        });
+    });
+
     it('the pad’s A on the field brings up Team Talk’s keys under a claim; B puts them away', async () => {
         const { el, field, fixture, claims } = render({ mode: 'first', current: 'Rescue Team' }, { device: 'gamepad' });
         field().click();
@@ -229,11 +263,12 @@ describe('TeamNameDialogComponent', () => {
         expect(claims).toHaveLength(0);
     });
 
-    it('opens as a prompt only when it is the unasked one-time question', () => {
+    it('opens as a prompt only when nobody asked for it', () => {
         const open = vi.fn();
         const dialogs = { open } as unknown as DialogService;
         openTeamNameDialog(dialogs, { mode: 'first', current: 'Rescue Team' });
+        openTeamNameDialog(dialogs, { mode: 'unfit', current: 'Team Example' });
         openTeamNameDialog(dialogs, { mode: 'rename', current: 'Team Charm' });
-        expect(open.mock.calls.map(call => call[2])).toEqual([{ prompt: true }, { prompt: false }]);
+        expect(open.mock.calls.map(call => call[2])).toEqual([{ prompt: true }, { prompt: true }, { prompt: false }]);
     });
 });

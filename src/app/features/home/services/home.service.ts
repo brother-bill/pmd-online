@@ -34,6 +34,7 @@ import type { VisitorSettingNote } from '../lib/visitor-setting';
 import { activeSaveSlot } from '../../../core/services/save-slots/save-slot-pointer';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { PlayerAliasService } from '../../../core/services/alias/player-alias.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
 import { StoryStateService } from '../../story/services/story-state.service';
@@ -160,6 +161,7 @@ export async function heroStarterTheme(story: Pick<StoryStateService, 'cast'>): 
 @Injectable({ providedIn: 'root' })
 export class HomeService {
     private readonly auth = inject(PmdAuthService);
+    private readonly aliases = inject(PlayerAliasService);
     private readonly save = inject(SaveService);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly appearance = inject(AppearanceService);
@@ -240,7 +242,7 @@ export class HomeService {
             house: homeStructureFor(sanitizeHouseId(home.house), tier, heroTheme).id,
             rooms,
             residents: residents.map((entry, index) => homeResidentSnap(entry, looks[index].ids, looks[index].fit)),
-            teamName: profile.teamName,
+            teamName: this.aliases.teamNameForOthers(profile.teamName),
             leaderSpecies: leader?.species ?? 'Unknown',
             badge: rank.badge.glyph,
             rankTier: rank.tier,

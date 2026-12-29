@@ -7,6 +7,7 @@ import { HomeService } from '../services/home.service';
 import { HttpClient } from '@angular/common/http';
 import { HomeResidentsService } from '../services/home-residents.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
+import { PlayerAliasService } from '../../../core/services/alias/player-alias.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
@@ -38,6 +39,7 @@ async function hostCampsite(hero: string | null = 'Pikachu'): Promise<unknown> {
     const injector = Injector.create({
         providers: [
             { provide: PmdAuthService, useValue: { accountVersion: 0, isSignedIn: () => false, renewSession: async () => false } },
+            { provide: PlayerAliasService, useValue: { teamNameForOthers: (name: string) => name } },
             {
                 provide: SaveService,
                 useValue: {

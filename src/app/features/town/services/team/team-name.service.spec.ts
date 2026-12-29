@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { TeamNameService } from './team-name.service';
+import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { HomeService } from '../../../home/services/home.service';
@@ -13,7 +14,7 @@ import { DEFAULT_TEAM_NAME, TEAM_NAMED_FLAG } from '../../../../shared/lib/team/
  * Presence and chat follow the profile document themselves
  * (`SaveService.profileChanges`; chat.service.spec, party-session-identity.spec).
  */
-function harness(profile: Partial<PmdProfile> = {}) {
+function harness(profile: Partial<PmdProfile> = {}, unfit: string | null = null) {
     let saved: PmdProfile = {
         id: 'main',
         teamName: DEFAULT_TEAM_NAME,
@@ -45,6 +46,7 @@ function harness(profile: Partial<PmdProfile> = {}) {
             { provide: SaveService, useValue: save },
             { provide: SyncService, useValue: sync },
             { provide: HomeService, useValue: homes },
+            { provide: PlayerAliasService, useValue: { unfitName: () => unfit } },
         ],
     });
     return {
@@ -59,13 +61,13 @@ function harness(profile: Partial<PmdProfile> = {}) {
 describe('TeamNameService', () => {
     it('saves the cleaned name and answers the prompt in ONE write, keeping the other flags', async () => {
         const h = harness();
-        expect(await h.service.needsPrompt()).toBe(true);
+        expect(await h.service.promptDue()).toBe('first');
         expect(await h.service.rename('  Team   Charm ')).toEqual({ ok: true, name: 'Team Charm' });
         expect(h.writes).toEqual([
             { teamName: 'Team Charm', storyFlags: { 'act1-awakening': true, [TEAM_NAMED_FLAG]: true } },
         ]);
         expect(await h.service.current()).toBe('Team Charm');
-        expect(await h.service.needsPrompt()).toBe(false);
+        expect(await h.service.promptDue()).toBeNull();
     });
 
     it('tells the sync checkpoint and the published home', async () => {
@@ -89,12 +91,25 @@ describe('TeamNameService', () => {
         const h = harness();
         await h.service.keepDefault();
         expect(h.saved().teamName).toBe(DEFAULT_TEAM_NAME);
-        expect(await h.service.needsPrompt()).toBe(false);
+        expect(await h.service.promptDue()).toBeNull();
         expect(h.sync.markDirty).not.toHaveBeenCalled();
+    });
+
+    it('asks again about a name other players are not shown, until it is put off or changed', async () => {
+        const named = { teamName: 'Team Example', storyFlags: { [TEAM_NAMED_FLAG]: true } };
+        const h = harness(named, 'Team Example');
+        expect(await h.service.promptDue()).toBe('unfit');
+        h.service.askLater('Team Example');
+        expect(await h.service.promptDue()).toBeNull();
+
+        const renamed = harness(named, 'Team Example');
+        await renamed.service.rename('Team Charm');
+        // The card still speaks of the old name until it is read again.
+        expect(await renamed.service.promptDue()).toBeNull();
     });
 
     it('does not prompt a team that already has a name of its own', async () => {
         const h = harness({ teamName: 'Team Charm', storyFlags: {} });
-        expect(await h.service.needsPrompt()).toBe(false);
+        expect(await h.service.promptDue()).toBeNull();
     });
 });
