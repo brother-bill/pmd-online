@@ -1,0 +1,302 @@
+/*
+ * The measurement behind docs/audit/walking-heal.md (2026-12-29).
+ * Not a test and not part of any suite: it lives in docs/audit as text.
+ *
+ * To re-run it, from apps/pmd-online:
+ *
+ *   cp docs/audit/walking-heal-measure.run.ts.txt src/testing/pit-sim/zz-walk-heal.run.ts
+ *   WH_PART=engine pnpm exec vitest run --config vitest.pit-sim.config.ts zz-walk-heal
+ *   WH_PART=dungeons WH_SHARD=1/4 (the same command, and 2/4 to 4/4 beside it)
+ *   WH_PART=pit WH_TAG=a- WH_SHARD=1/4
+ *   WH_PART=pit WH_TAG=b- WH_SETS=2 WH_STYLES=usual WH_FROM=100 WH_SHARD=1/4
+ *   WH_PART=pit WH_TAG=h- WH_SETS=3 WH_STYLES=usual WH_SEEDS=3 \
+ *     WH_ARMS="today,share 1/200,middle 300" WH_SHARD=1/4
+ *   WH_PART=report
+ *   rm src/testing/pit-sim/zz-walk-heal.run.ts
+ *
+ * WH_PART=engine plays the real `TurnEngine`, personal turn by personal turn,
+ * with `applyNaturalRegen` replaced for the proposed rules. The other two play
+ * the shipped sims (`OpeningRunSim`, `PitRunSim`) with the walk's healing
+ * replaced on their prototypes; no game file is touched. Each shard writes its
+ * runs to WH_OUT (default /tmp/walk-heal) and WH_PART=report prints the tables
+ * over all of them.
+ */
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, it, vi } from 'vitest';
+vi.mock('phaser', async () => (await import('../phaser.mock')).phaserModuleMock());
+import { BALANCE } from '../../app/shared/config/balance.config';
+import { dungeonLevel, getDungeonById } from '../../app/shared/config/dungeon-registry';
+import { abilityBlocksWeatherChip, abilityRegenIntervalScalar } from '../../app/features/dungeon/lib/turn-system/ability-engine';
+import { EntityGrid } from '../../app/features/dungeon/lib/turn-system/entity-grid';
+import { createEntityStats } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import { floorRegenScale } from '../../app/features/dungeon/lib/turn-system/floor-conditions';
+import { hasStatus, isHealBlocked, wishRegenPerTurn } from '../../app/features/dungeon/lib/turn-system/status-engine';
+import { TurnEngine } from '../../app/features/dungeon/lib/turn-system/turn-engine';
+import { isDamagingWeather, weatherChipImmune } from '../../app/features/dungeon/lib/turn-system/weather-rules';
+import { OpeningRunSim } from '../opening-sim/opening-run-sim';
+import { PitRunSim } from './pit-run-sim';
+import { HOARD, PACKED, STARTER_TEAMS, STRONG } from './pit-sim-teams';
+
+const env = (globalThis as any).process.env as Record<string, string | undefined>;
+const PART = env['WH_PART'] ?? 'engine';
+const OUT = env['WH_OUT'] ?? '/tmp/walk-heal';
+const [SHARD, SHARDS] = (env['WH_SHARD'] ?? '1/1').split('/').map(Number) as [number, number];
+const SEEDS = Number(env['WH_SEEDS'] ?? 4);
+/** The first seed of a batch: a second batch adds to the first. */
+const FROM = Number(env['WH_FROM'] ?? 0);
+
+interface Rule {
+    /** Turns to full of the share, unboosted; null: no share (today). */
+    share: number | null;
+    /** Never slower than today. */
+    floor: boolean;
+    /** The fastest the share may get under any boost: this many turns to full. */
+    cap: number;
+    /** In sandstorm or hail, whoever the weather hurts keeps today's rate. */
+    held: boolean;
+}
+const RULES: Record<string, Rule> = {
+    today: { share: null, floor: true, cap: 1, held: false },
+    'share 1/200': { share: 200, floor: false, cap: 30, held: false },
+    'middle 200': { share: 200, floor: true, cap: 100, held: true },
+    'middle 300': { share: 300, floor: true, cap: 100, held: true },
+    'middle 400': { share: 400, floor: true, cap: 100, held: true },
+};
+const every = BALANCE.naturalRegenEveryTurns;
+/** HP a turn. `boost` is how many times as often (Quick Healer 2, Rain Dish 2, ...). */
+function rate(rule: Rule, maxHp: number, boost: number, hurtByWeather: boolean): number {
+    const now = 1 / Math.max(1, Math.ceil(every / boost));
+    if (rule.share === null || (rule.held && hurtByWeather)) return now;
+    const share = Math.min(maxHp / rule.cap, (maxHp * boost) / rule.share);
+    return rule.floor ? Math.max(now, share) : share;
+}
+
+// ─── the engine ───
+interface Case { boost?: string; weather?: string | null; statuses?: string[]; belly?: number; attacks?: boolean; types?: string[]; ability?: string; conditions?: string[]; quick?: boolean; fed?: boolean }
+function engineFor(rule: Rule, maxHp: number, hp: number, c: Case) {
+    let belly = c.belly ?? 100;
+    const store = {
+        belly: () => belly, depleteBelly: (n: number) => { if (!c.fed) belly = Math.max(0, belly - n); },
+        tickWeather: () => c.weather ?? null, currentWeather: () => c.weather ?? null, floorConditions: () => (c.conditions ?? []).map(type => ({ type })),
+        turnNumber: () => 1, inventory: () => [], allyTactic: () => 'normal', allyTacticFor: () => 'together',
+        addMessage: () => undefined, syncEntities: () => undefined, setPhase: () => undefined, setEndReason: () => undefined, setGameOver: () => undefined, endDungeon: () => undefined, hasReviverSeed: () => false,
+    };
+    const stats: any = createEntityStats('Charizard', 50);
+    Object.assign(stats, { maxHp, hp, types: c.types ?? ['Normal'], ability: c.ability ?? 'Blaze', secondAbility: undefined });
+    if (c.quick) stats.iqSkills = ['Quick Healer'];
+    const leader: any = {
+        id: 'player', speciesName: 'Charizard', pokemonId: '0006', position: { x: 1, y: 1 }, direction: 'down', stats, moves: ['Tackle'], isPlayer: true, isAlly: false, lockInput: () => undefined,
+        statuses: (c.statuses ?? []).map(type => ({ type, turnsLeft: type === 'wish' ? 1000 : null })),
+    };
+    const engine: any = new TurnEngine(store as never, new EntityGrid(), { getTileAt: () => null } as never, leader as never, {} as never);
+    if (rule.share !== null) {
+        let owed = 0;
+        engine.applyNaturalRegen = () => {
+            const s = leader.stats;
+            if (s.hp <= 0 || s.hp >= s.maxHp) { owed = 0; return; }
+            if (store.belly() <= 0 || ['poison', 'badPoison', 'burn'].some(x => hasStatus(leader, x as never)) || engine.playerAttackedThisTurn || isHealBlocked(leader)) return;
+            const terrain = floorRegenScale(leader, (c.conditions ?? []) as never);
+            const wished = wishRegenPerTurn(leader);
+            if (wished > 0) { s.hp = Math.min(s.maxHp, s.hp + wished * terrain); return; }
+            const boost = (c.quick ? 2 : 1) * terrain / abilityRegenIntervalScalar(leader, c.weather);
+            const hurt = isDamagingWeather(c.weather) && !weatherChipImmune(s.types, c.weather) && !abilityBlocksWeatherChip(leader);
+            owed += rate(rule, s.maxHp, boost, hurt);
+            const whole = Math.floor(owed + 1e-9);
+            owed -= whole;
+            s.hp = Math.min(s.maxHp, s.hp + whole);
+        };
+    }
+    return { leader, turn: () => engine.processWorldPhase('personal') as Promise<void> };
+}
+const HP_AT = { 5: 23, 20: 64, 50: 145, 100: 281 } as const; // Charizard
+async function toFull(rule: Rule, maxHp: number, c: Case): Promise<string> {
+    const { leader, turn } = engineFor(rule, maxHp, 1, { ...c, fed: true });
+    for (let t = 1; t <= 4000; t++) {
+        await turn();
+        if (leader.stats.hp >= maxHp) return `${t}`;
+        if (leader.stats.hp <= 0) return `faints at ${t}`;
+    }
+    return 'never';
+}
+async function net(rule: Rule, maxHp: number, turns: number, c: Case): Promise<string> {
+    const from = Math.floor(maxHp / 2);
+    const { leader, turn } = engineFor(rule, maxHp, from, c);
+    for (let t = 1; t <= turns; t++) { await turn(); if (leader.stats.hp <= 0) break; }
+    const d = leader.stats.hp - from;
+    return `${d > 0 ? '+' : ''}${d}`;
+}
+async function engineTables(): Promise<string> {
+    const lines: string[] = [];
+    const table = async (title: string, measure: typeof toFull | ((r: Rule, hp: number, c: Case) => Promise<string>), cases: Record<string, Case>) => {
+        lines.push(`### ${title}`, '', '| case | rule | Lv 5 (23 HP) | Lv 20 (64) | Lv 50 (145) | Lv 100 (281) |', '|---|---|---|---|---|---|');
+        for (const [name, c] of Object.entries(cases)) for (const [r, rule] of Object.entries(RULES)) {
+            const cells = [];
+            for (const hp of Object.values(HP_AT)) cells.push(await measure(rule, hp, c));
+            lines.push(`| ${name} | ${r} | ${cells.join(' | ')} |`);
+        }
+        lines.push('');
+    };
+    await table('Turns from 1 HP to full', toFull, {
+        plain: {}, 'Quick Healer': { quick: true }, 'Rain Dish, rain': { ability: 'Rain Dish', weather: 'rain' }, 'Dry Skin, rain': { ability: 'Dry Skin', weather: 'rain' },
+        'Ice Body (Ice), hail': { ability: 'Ice Body', weather: 'hail', types: ['Ice'] }, 'Quick Healer and Rain Dish': { quick: true, ability: 'Rain Dish', weather: 'rain' },
+        'Grassy Terrain': { conditions: ['grassyTerrain'] }, 'Grassy, Quick Healer': { conditions: ['grassyTerrain'], quick: true }, Wish: { statuses: ['wish'] },
+    });
+    await table('HP over 30 turns of weather, from half', (r, hp, c) => net(r, hp, 30, c), {
+        'clear floor': {}, 'sandstorm, hurt': { weather: 'sandstorm' }, 'hail, hurt': { weather: 'hail' }, 'sandstorm, Rock type': { weather: 'sandstorm', types: ['Rock'] },
+        'hail, Ice Body (Ice)': { weather: 'hail', types: ['Ice'], ability: 'Ice Body' }, 'sandstorm, Quick Healer': { weather: 'sandstorm', quick: true },
+    });
+    await table('HP over 60 turns, from half', (r, hp, c) => net(r, hp, 60, c), {
+        clean: {}, poison: { statuses: ['poison'] }, 'bad poison': { statuses: ['badPoison'] }, burn: { statuses: ['burn'] }, 'empty belly': { belly: 0 },
+    });
+    await table('HP after waiting out one full Belly (1,000 turns) from 1 HP', async (r, hp, c) => {
+        const { leader, turn } = engineFor(r, hp, 1, c);
+        for (let t = 1; t < 1000 && leader.stats.hp < hp; t++) await turn();
+        return `${leader.stats.hp} of ${hp}`;
+    }, { plain: {} });
+    return lines.join('\n');
+}
+
+// ─── the sims ───
+let RULE: Rule = RULES['today']!;
+let PATIENT = false;
+/** The most turns a patient player waits on one floor: the floor's clock less the walk and the fights. */
+let WAIT_MOST = 0;
+const owed = new WeakMap<object, number>();
+const proto = OpeningRunSim.prototype as any;
+const shippedWalk = proto.walk;
+const shippedFight = proto.fightFloor;
+proto.walk = function (this: any, turns: number) {
+    this.walked = (this.walked ?? 0) + turns;
+    if (RULE.share === null) return shippedWalk.call(this, turns);
+    const sky = this.weather();
+    const stormy = isDamagingWeather(sky) ? Math.min(turns, this.skyTurns ?? 0) : 0;
+    for (const e of this.teamBodies()) {
+        const hurt = stormy > 0 && !weatherChipImmune(e.stats.types, sky);
+        let hp = (owed.get(e) ?? 0) + (turns - stormy) * rate(RULE, e.stats.maxHp, 1, false) + stormy * rate(RULE, e.stats.maxHp, 1, hurt);
+        const whole = Math.floor(hp + 1e-9);
+        hp -= whole;
+        e.stats.hp = Math.min(e.stats.maxHp, e.stats.hp + whole);
+        owed.set(e, e.stats.hp >= e.stats.maxHp ? 0 : hp);
+    }
+};
+const bellyLeft = (sim: any) => 100 + sim.result.loot.belly - ((sim.walked ?? 0) + sim.turn) * (BALANCE.bellyDrainPerTurnThousandths / 1000);
+proto.fightFloor = async function (this: any, floor: number) {
+    if (!PATIENT) return shippedFight.call(this, floor);
+    // The shipped loop with another habit: rest to full before every fight and
+    // before the stairs, as long as the floor's clock and the food allow it.
+    const queue = await this.floorGroups(floor, this.metOn(floor), true);
+    let rested = 0;
+    for (let i = 0; i <= queue.length; i++) {
+        this.walk(30);
+        while (this.weakestLeaderShare() < 1 && rested < WAIT_MOST && bellyLeft(this) > 20) {
+            this.walk(6);
+            const before = Math.floor(rested / BALANCE.reinforcementIntervalTurns);
+            rested += 6;
+            if (Math.floor(rested / BALANCE.reinforcementIntervalTurns) > before) {
+                queue.splice(i, 0, ...(await this.floorGroups(floor, 1)));
+                break; // the newcomer finds the team
+            }
+        }
+        const group = queue[i];
+        if (!group) break;
+        if (!this.encounter(group)) return false;
+    }
+    return true;
+};
+// `restFloor` and the arena wait `missingHp() * naturalRegenEveryTurns` turns.
+const pitProto = PitRunSim.prototype as any;
+const shippedMissing = pitProto.missingHp;
+pitProto.missingHp = function (this: any) {
+    if (RULE.share === null) return shippedMissing.call(this);
+    return Math.max(0, ...this.teamBodies().map((e: any) => Math.ceil((e.stats.maxHp - e.stats.hp) / rate(RULE, e.stats.maxHp, 1, false)))) / every;
+};
+
+interface Row { arm: string; style: string; set: string; reached: number; cleared: boolean; seeds: number; berries: number; turns: number; found: number; floors: number; level: number; restTurns: number; restFloors: number }
+const STYLES = (env['WH_STYLES'] ?? 'usual,patient').split(',');
+const ARMS = (env['WH_ARMS'] ?? Object.keys(RULES).join(',')).split(',');
+/** Dungeon, the team's level over the dungeon's, and the bag. */
+const DUNGEONS = (env['WH_DUNGEONS'] ?? 'mt-thunder:0,magma-cavern:0,treeshroud-forest:4,crystal-cave-depths:0').split(',').map(x => x.split(':') as [string, string]);
+
+async function play(rows: Row[]) {
+    const each = async (set: string, make: (seed: number) => { sim: any; run: () => Promise<{ reached: number; cleared: boolean; level: number; restTurns: number; restFloors: number }> }, seed: number) => {
+        for (const style of STYLES) for (const arm of ARMS) {
+            RULE = RULES[arm]!;
+            PATIENT = style === 'patient';
+            const { sim, run } = make(seed);
+            const r = await run();
+            rows.push({ arm, style, set, ...r, seeds: sim.result.seedsUsed, berries: sim.result.berriesUsed, turns: (sim.walked ?? 0) + sim.turn, found: sim.result.loot.belly, floors: sim.result.loot.floors });
+        }
+    };
+    if (PART === 'pit') {
+        WAIT_MOST = BALANCE.pitFloorTurnLimit - 150;
+        const sets = [['quiz starters', STARTER_TEAMS, PACKED], ['strong teams', STRONG, PACKED], ["strong teams, a hoarder's bag", STRONG, HOARD]] as const;
+        const wanted = (env['WH_SETS'] ?? '1,2').split(',').map(Number);
+        for (const [set, teams, bag] of sets.filter((_, i) => wanted.includes(i + 1))) for (const [t, [starter, partner]] of teams.entries()) {
+            if (t % SHARDS !== SHARD - 1) continue;
+            for (let i = FROM; i < FROM + (set === 'quiz starters' ? Math.ceil(SEEDS / 4) : SEEDS); i++) await each(set, seed => {
+                const sim = new PitRunSim({
+                    seed, players: [{ starter, partner, bag }], rest: { rule: { ...BALANCE.pitRest, enabled: true }, use: 'heal' },
+                    miniBoss: { rule: { ...BALANCE.pitMiniBoss, enabled: true }, hpMultiplier: BALANCE.pitMiniBoss.hpMultiplier, hpPerExtraMember: BALANCE.pitMiniBoss.hpPerExtraMember, items: BALANCE.pitMiniBoss.items, floor: 'arena' },
+                    bagLimits: true, surroundings: true, lastFloor: 300,
+                });
+                return { sim, run: async () => { const r = await sim.descend(); return { reached: r.reached, cleared: r.reached > 300, level: r.level, restTurns: r.turnsRested, restFloors: r.restFloors }; } };
+            }, 1 + t * 1000 + i);
+        }
+        return;
+    }
+    WAIT_MOST = BALANCE.floorTurnLimit - 250;
+    for (const [id, over] of DUNGEONS) {
+        const def = getDungeonById(id)!;
+        const level = Math.min(100, dungeonLevel(def.index) + Number(over));
+        for (const [t, [starter, partner]] of STRONG.entries()) {
+            if (t % SHARDS !== SHARD - 1) continue;
+            for (let i = FROM; i < FROM + SEEDS; i++) await each(`${id} DL ${dungeonLevel(def.index)}, ${def.floors}F, team Lv ${level}`, seed => {
+                const sim = new OpeningRunSim({ dungeonId: id, seed, players: [{ starter, partner, level, bag: PACKED }] });
+                return { sim, run: async () => { const r = await sim.run(); return { reached: r.diedOn ?? def.floors + 2, cleared: r.cleared, level: r.endLevels[0]!, restTurns: 0, restFloors: 0 }; } };
+            }, 1 + t * 1000 + i);
+        }
+    }
+}
+
+const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+const margin = (xs: number[]) => 1.96 * Math.sqrt(mean(xs.map(x => (x - mean(xs)) ** 2)) / Math.max(1, xs.length));
+function report(rows: Row[]): string {
+    const out: string[] = [];
+    for (const set of [...new Set(rows.map(r => r.set))]) for (const style of [...new Set(rows.map(r => r.style))]) {
+        const of = (arm: string) => rows.filter(r => r.set === set && r.style === style && r.arm === arm);
+        const base = of('today');
+        if (!base.length) continue;
+        out.push(`### ${set}, ${style} (${base.length} runs a row)`, '', '| rule | cleared | mean floor | vs today | seeds used | berries | turns a floor | belly used a floor | belly found a floor | rest floor wait |', '|---|---|---|---|---|---|---|---|---|---|');
+        for (const arm of [...new Set(rows.map(r => r.arm))]) {
+            const it = of(arm);
+            const gain = it.map((r, i) => r.reached - base[i]!.reached);
+            const perFloor = (f: (r: Row) => number) => it.reduce((a, r) => a + f(r), 0) / it.reduce((a, r) => a + r.floors, 0);
+            const rests = it.reduce((a, r) => a + r.restFloors, 0);
+            out.push(`| ${[arm, `${Math.round(100 * mean(it.map(r => +r.cleared)))}%`, mean(it.map(r => r.reached)).toFixed(1), arm === 'today' ? '' : `${mean(gain) >= 0 ? '+' : ''}${mean(gain).toFixed(1)} ± ${margin(gain).toFixed(1)}`, mean(it.map(r => r.seeds)).toFixed(2), mean(it.map(r => r.berries)).toFixed(1), perFloor(r => r.turns).toFixed(0), (perFloor(r => r.turns) / 10).toFixed(1), perFloor(r => r.found).toFixed(1), rests ? (it.reduce((a, r) => a + r.restTurns, 0) / rests).toFixed(0) : ''].join(' | ')} |`);
+        }
+        out.push('');
+    }
+    return out.join('\n');
+}
+
+describe('walking heal', () => {
+    it(PART, { timeout: 0 }, async () => {
+        mkdirSync(OUT, { recursive: true });
+        const log = console.log.bind(console);
+        for (const name of ['log', 'debug', 'info'] as const) vi.spyOn(console, name).mockImplementation(() => undefined);
+        let text = '';
+        if (PART === 'engine') text = await engineTables();
+        else if (PART === 'report') {
+            for (const kind of ['dungeons', 'pit']) text += report(readdirSync(OUT).filter(f => f.startsWith(kind) && f.endsWith('.json')).sort().flatMap(f => JSON.parse(readFileSync(join(OUT, f), 'utf8')) as Row[]));
+        } else {
+            const rows: Row[] = [];
+            const t = Date.now();
+            await play(rows);
+            writeFileSync(join(OUT, `${PART}-${env['WH_TAG'] ?? ''}${SHARD}of${SHARDS}.json`), JSON.stringify(rows));
+            text = `${rows.length} runs in ${Math.round((Date.now() - t) / 1000)}s`;
+        }
+        if (PART === 'engine' || PART === 'report') writeFileSync(join(OUT, `${PART}.md`), text);
+        log(text);
+    });
+});
