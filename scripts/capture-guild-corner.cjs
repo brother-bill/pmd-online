@@ -15,8 +15,8 @@
  *   node scripts/capture-guild-corner.cjs
  *
  * `--homes` takes idea 6 instead: the banner's walk-up naming the home of the
- * week, and the Guild's card it opens, with the open homes. api-time has no
- * route for those yet, so the stub is the only thing that answers it.
+ * week, and the Guild's card it opens, with the open homes, from a stub of the
+ * contract's `pmdListGuildHomes`.
  *
  * `--sos` takes idea 4 instead: the rescue board, with two guildmates' calls
  * for help above two other teams'.
@@ -151,13 +151,13 @@ function answer(method, pathname, state, body) {
         return mine;
     }
     if (pathname === `/pmd/guilds/${GUILD.id}`) return { ...C.GuildCardSchema.parse(GUILD), ...(LAMPS ? { pennants: lampParts().pennants } : {}) };
-    // The shape of `GuildHomesResponseSchema`. Bo's door is open to friends only.
+    // Bo's door is open to friends only.
     if (HOMES && pathname === '/pmd/guilds/mine/homes') {
-        return {
+        return C.GuildHomesResponseSchema.parse({
             homes: PLAYERS.filter(player => player.userId !== ME).map(owner => ({
-                ...C.HomeDirectoryEntrySchema.parse({ owner, tier: 1, updatedAt: HOME_CHANGED }), visibility: owner.alias === 'Bo' ? 'friends' : 'public',
+                owner, tier: 1, updatedAt: HOME_CHANGED, visibility: owner.alias === 'Bo' ? 'friends' : 'public',
             })),
-        };
+        });
     }
     if (SOS && pathname === '/pmd/rescues') return C.RescueJobsListResponseSchema.parse({ jobs: CALLS });
     if (SOS && pathname === '/pmd/rescues/mine') return C.RescueJobsListResponseSchema.parse({ jobs: [] });
