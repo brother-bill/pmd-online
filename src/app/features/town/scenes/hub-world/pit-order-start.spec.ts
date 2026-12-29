@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pitDungeonOn, type PitRunOrder } from '@singularity/pmd-contracts';
+import { pitDungeonOn } from '@singularity/pmd-contracts';
 
 import { HubWorldScene } from './hub-world.scene';
 import { classifyRejoinFollow } from './rejoin-follow';
@@ -8,7 +8,7 @@ import { usePitOrder } from '../../../../../testing/pit-order-switch';
 import type { PmdPitPartyMember, PmdRunState } from '../../../../core/services/database/database.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { PIT_ID, isPitRestFloor, isPitRestockFloor, pitFoeScale, pitSegmentDef } from '../../../../shared/config/pit-config';
-import { pitOrderToPark } from '../../../../shared/lib/pit-order/pit-order';
+import { PIT_STRENGTH, pitOrderToPark, type PitRunRules } from '../../../../shared/lib/pit-order/pit-order';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import { parseRunStart } from '../../../multiplayer/lib/parse';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
@@ -25,6 +25,8 @@ import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
  */
 const TODAY = { pitDay: '2027-01-05', pitRule: 1 };
 const EARLIER = { pitDay: '2027-01-04', pitRule: 1 };
+/** The strengths a run that sets out now has; a run without the word has the first. */
+const NEW = { pitStrength: PIT_STRENGTH };
 const NUMBER = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
 const COATS = 987654;
 
@@ -36,12 +38,12 @@ const parked = (over: Partial<PmdRunState> = {}): PmdRunState => ({
 
 /** The row `run` saves on its way in, before it has a team (`entry-save.spec.ts` holds the scene to it). */
 const savedOnTheWayIn = (run: DungeonRunService): PmdRunState =>
-    parked({ runSeed: run.runSeed(), floorNumber: 1, pitParty: undefined, ...run.coatRecord(1), pitOrder: pitOrderToPark(run.pitOrder()) });
+    parked({ runSeed: run.runSeed(), floorNumber: 1, pitParty: undefined, ...run.coatRecord(1), pitOrder: pitOrderToPark(run.pitRules()) });
 
 function member(opts: { rows?: PmdRunState[]; party?: boolean; alike?: boolean; older?: string[]; day?: string; packing?: () => void } = {}) {
     let day = opts.day ?? TODAY.pitDay;
     /** What the run's order was as its number was asked for. */
-    const numbered: PitRunOrder[] = [];
+    const numbered: PitRunRules[] = [];
     const run = TestBed.runInInjectionContext(() => new DungeonRunService());
     const sent: RunStartPayload[] = [];
     const said: string[] = [];
@@ -67,7 +69,7 @@ function member(opts: { rows?: PmdRunState[]; party?: boolean; alike?: boolean; 
         rejoin: { partyInRun: async () => null },
         settleFloorBoosts: async () => undefined,
         takeRunNumber: async () => {
-            numbered.push(run.pitOrder());
+            numbered.push(run.pitRules());
             run.setCoatSalt(COATS, NUMBER);
         },
         settleTrialPaid: async () => undefined,
@@ -97,7 +99,7 @@ describe('with the order of the day on', () => {
         await host.launch();
         expect(host.run.pitOrder()).toEqual(TODAY);
         expect(host.sent).toHaveLength(1);
-        expect(host.sent[0]).toMatchObject(TODAY);
+        expect(host.sent[0]).toMatchObject({ ...TODAY, ...NEW });
         // A member whose own clock is a day behind
         const guest = member({ day: EARLIER.pitDay });
         expect(await guest.follow(host.sent[0])).toBeNull();
@@ -115,7 +117,7 @@ describe('with the order of the day on', () => {
         const host = member({ party: true, alike: false });
         await host.launch();
         expect(host.run.pitOrder()).toEqual({});
-        for (const field of ['pitDay', 'pitRule']) expect(host.sent[0]).not.toHaveProperty(field);
+        for (const field of ['pitDay', 'pitRule', 'pitStrength']) expect(host.sent[0]).not.toHaveProperty(field);
         expect(host.wears(50)).toBe(pitSegmentDef(50).id);
     });
 
@@ -143,7 +145,7 @@ describe('with the order of the day on', () => {
         expect(m.sent).toHaveLength(party ? 1 : 0);
         if (party) expect(m.sent[0]).toMatchObject({ ...EARLIER, numberKey: NUMBER });
         // Saved on its way in once more, it says the same
-        expect(savedOnTheWayIn(m.run).pitOrder).toEqual(EARLIER);
+        expect(savedOnTheWayIn(m.run).pitOrder).toEqual({ ...EARLIER, ...NEW });
     });
 
     it('a member saved on its way in goes on alone in the order its host set out in, not its own day\'s', async () => {
@@ -168,7 +170,7 @@ describe('with the order of the day on', () => {
     it('a message left open past the change of day: the number, the run and the party all have the new one', async () => {
         const m = member({ party: true, day: EARLIER.pitDay, packing: () => m.turnDay(TODAY.pitDay) });
         await m.launch();
-        expect(m.numbered).toEqual([TODAY]);
+        expect(m.numbered).toEqual([{ ...TODAY, ...NEW }]);
         expect(m.run.pitOrder()).toEqual(TODAY);
         expect(m.run.dungeon()!.id).toBe(pitDungeonOn(TODAY, 1));
         expect(m.sent[0]).toMatchObject(TODAY);
@@ -255,6 +257,33 @@ describe('with both switches as they ship', () => {
 
 describe('whatever the switch says', () => {
     const rows = [parked({ pitParty: [{ ...copy, ...EARLIER }] })];
+    /** An average wild Pokémon's base stats on `floor` of `run`. */
+    const wildOn = (run: DungeonRunService, floor: number) => {
+        run.pitAdvanceTo(floor);
+        return run.foeStrengthOn(floor, [{ id: '0129', name: 'Magikarp' }])!.stats * 200;
+    };
+
+    it('a run under way keeps the strengths it set out with, alone and for whoever follows it, and a new one has today\'s', async () => {
+        for (const [pitOrder, deep] of [[EARLIER, 460], [{ ...EARLIER, ...NEW }, 680]] as const) {
+            const m = member({ rows: [parked({ pitOrder })], party: true });
+            await m.launch();
+            const guest = member();
+            expect(await guest.follow(m.sent[0])).toBeNull();
+            for (const { run } of [m, guest]) {
+                expect(wildOn(run, 300)).toBeCloseTo(deep);
+                expect(wildOn(run, 130)).toBeCloseTo(400);
+                // Parked again, it says the same
+                expect(pitOrderToPark(run.pitRules())).toEqual(pitOrder);
+            }
+        }
+    });
+
+    it('a parked run with strengths this build does not have waits for one that does', async () => {
+        const m = member({ rows: [parked({ pitOrder: { ...EARLIER, pitStrength: PIT_STRENGTH + 1 } })] });
+        await m.launch();
+        expect(m.said).toEqual(['story.hub.pit.newer']);
+        expect(m.run.isActive()).toBe(false);
+    });
 
     it.each([true, false])('a parked run goes on in the order of the day it began on (alike: %s)', async alike => {
         const m = member({ rows, party: true, alike });

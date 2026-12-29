@@ -15409,7 +15409,7 @@ export class DungeonScene extends BaseScene {
             status: 'active',
             rescueJobId: null,
             ...(isPit
-                ? { mode: 'pit' as const, pitOrder: pitOrderToPark(this.run.pitOrder?.() ?? {}), ...this.pitPartyToSave(entry !== undefined) }
+                ? { mode: 'pit' as const, pitOrder: pitOrderToPark(this.run.pitRules?.() ?? {}), ...this.pitPartyToSave(entry !== undefined) }
                 : {}),
             // Stamped so a resume can tell a stale raid from a live one — the
             // schedule rotates weekly and the parked boss may no longer exist.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PIT_ORDER_VECTORS, type PitRunOrder } from '@singularity/pmd-contracts';
-import { parkedPitOrder, pitOrderKnown, pitOrderToPark, pitRunOrderOf, withPitOrder } from './pit-order';
+import { BALANCE } from '../../config/balance.config';
+import { PIT_STRENGTH, parkedPitOrder, pitDeepClimb, pitFloorStrengths, pitOrderKnown, pitOrderToPark, pitRunOrderOf, withPitOrder } from './pit-order';
 
 /** The order a Pit run keeps to its end, as a save row and a party's message name it (doc 106 §5.3). */
 const DAY = { pitDay: '2027-01-04', pitRule: 1 };
@@ -15,6 +16,7 @@ describe("a Pit run's order", () => {
         for (const bad of [
             { pitRule: 1 }, { pitRule: 1, pitDay: '2027-02-29' }, { pitRule: 1, pitDay: 'today' }, { pitRule: 1, pitDay: 20270104 }, { pitRule: 1, pitDay: null },
             { ...DAY, pitRule: -1 }, { ...DAY, pitRule: 1.5 }, { ...DAY, pitRule: '1' }, { ...DAY, pitRule: null }, { ...DAY, pitRule: 1001 }, { pitDay: 'x' },
+            { ...DAY, pitStrength: 0 }, { ...DAY, pitStrength: 1.5 }, { ...DAY, pitStrength: '2' }, { ...DAY, pitStrength: null }, { ...DAY, pitStrength: 1001 },
         ]) expect(pitRunOrderOf(bad), JSON.stringify(bad)).toBeNull();
     });
 
@@ -56,5 +58,24 @@ describe("a Pit run's order", () => {
         expect(back).toEqual([a, b]);
         expect(back[0]).not.toHaveProperty('pitDay');
         expect(withPitOrder([], DAY)).toEqual([]);
+    });
+
+    it('names the strengths its floors have, and one that names none has the first', () => {
+        const now = { ...DAY, pitStrength: PIT_STRENGTH };
+        expect(pitRunOrderOf(now)).toEqual(now);
+        expect(parkedPitOrder({ pitOrder: pitOrderToPark(now) })).toEqual(now);
+        // Parked before there were others
+        expect(parkedPitOrder({ pitOrder: pitOrderToPark(DAY) })).toEqual(DAY);
+        expect(pitFloorStrengths(DAY)).toBe(BALANCE.pitOrder.pastFloorStrengths[0]);
+        expect(pitFloorStrengths(now)).toBe(BALANCE.pitOrder.floorStrength);
+        // The main quest's order has none, and the leader's row for older games does not say it
+        expect(pitRunOrderOf({ pitRule: 0, pitStrength: 2 })).toEqual({});
+        // Strengths newer than this build: it knows it cannot lay them
+        expect([PIT_STRENGTH, PIT_STRENGTH + 1].map(pitStrength => pitOrderKnown({ ...DAY, pitStrength }))).toEqual([true, false]);
+    });
+
+    it('says between which floors its wild Pokémon climb past the first strengths', () => {
+        expect(pitDeepClimb({ ...DAY, pitStrength: PIT_STRENGTH })).toEqual({ from: 130, to: 520 });
+        expect(pitDeepClimb(DAY)).toBeNull();
     });
 });

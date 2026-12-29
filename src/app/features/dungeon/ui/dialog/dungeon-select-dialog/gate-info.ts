@@ -292,6 +292,7 @@ function pitOrderRules(t: GateTranslate, order: PitOrderInfo | null | undefined)
     return [
         t('dungeon_select.info.pit_rule.segments_daily', { floors: PIT_SEGMENT_FLOORS }),
         t('dungeon_select.info.pit_rule.strength'),
+        ...(order.deep ? [t('dungeon_select.info.pit_rule.deep', order.deep)] : []),
         t('dungeon_select.info.pit_rule.guardians', {
             first: first.species,
             firstFloor: first.floor,

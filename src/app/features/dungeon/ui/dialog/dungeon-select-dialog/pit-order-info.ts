@@ -1,7 +1,7 @@
 import { PIT_ORDER_DAILY, PIT_ORDER_FIXED } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PIT_BOSS_INTERVAL, pitFloorDef } from '../../../../../shared/config/pit-config';
-import { parkedPitOrder } from '../../../../../shared/lib/pit-order/pit-order';
+import { PIT_STRENGTH, parkedPitOrder, pitDeepClimb } from '../../../../../shared/lib/pit-order/pit-order';
 import { dayKeyText } from '../../../../../shared/lib/time/day-key';
 
 /** Who holds one trial of the Pit. */
@@ -16,6 +16,8 @@ export interface PitOrderInfo {
     readonly guardians: readonly [TrialGuardian, TrialGuardian];
     /** The day whose order the parked run keeps, in the player's words; null with none parked. */
     readonly parkedDay: string | null;
+    /** Between which floors the run's wild Pokémon get much stronger; null for a parked run that keeps the strengths from before. */
+    readonly deep: { readonly from: number; readonly to: number } | null;
 }
 
 export interface PitOrderAsk {
@@ -45,5 +47,6 @@ export function pitOrderInfo({ parked, alike, today, locale }: PitOrderAsk): Pit
     return {
         guardians: [guardian(PIT_BOSS_INTERVAL), guardian(2 * PIT_BOSS_INTERVAL)],
         parkedDay: kept?.pitDay ? dayKeyText(kept.pitDay, today, locale) : null,
+        deep: pitDeepClimb(kept ?? { pitStrength: PIT_STRENGTH }),
     };
 }

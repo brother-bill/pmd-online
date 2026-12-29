@@ -9,6 +9,7 @@ import {
     type ExperienceCatchUp,
 } from '../../../../shared/lib/xp-engine/xp-engine';
 import { pitMiniBossSpecies } from '../pit-mini-boss';
+import { PIT_STRENGTH } from '../../../../shared/lib/pit-order/pit-order';
 import { pitWildStrength } from '../pit-strength';
 import { DUNGEON_SPAWN_TABLES } from '../../config/dungeon-spawn-tables.generated';
 
@@ -53,7 +54,7 @@ function pitLevels(
         const fought = rest ? kills * pitFoeScale(rest.seed, floor, rest.rule, rest.mini) : kills;
         const weight = table.reduce((sum, entry) => sum + entry.weight, 0);
         const foeLevel = pitEnemyLevel(floor);
-        const worth = order.pitRule === PIT_ORDER_DAILY ? pitWildStrength(floor, table)!.exp : 1;
+        const worth = order.pitRule === PIT_ORDER_DAILY ? pitWildStrength(floor, table, { pitStrength: PIT_STRENGTH })!.exp : 1;
         for (let kill = 0; kill < fought; kill++) {
             const multiplier = catchUp ? experienceCatchUp(foeLevel, levelForXp(xp), catchUp) : 1;
             const gain = table.reduce(

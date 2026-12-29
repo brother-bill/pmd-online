@@ -1,4 +1,5 @@
 import { PIT_ORDER_DAILY, PIT_ORDER_FIXED, parseDayKey, pitDungeonOn, type PitRunOrder } from '@singularity/pmd-contracts';
+import { BALANCE } from '../../config/balance.config';
 
 /**
  * The order a Pit run keeps to its end (doc 106 §5.3): its rule, and the game
@@ -11,37 +12,81 @@ import { PIT_ORDER_DAILY, PIT_ORDER_FIXED, parseDayKey, pitDungeonOn, type PitRu
 const PIT_RULE_MAX = 1_000;
 
 /**
+ * What a Pit run keeps to its end: its order, and how strong its floors are.
+ * Its party and its parked row say all of it. The server hears of the order
+ * alone (`DungeonRunService.pitOrder`): it judges nothing by the strength.
+ */
+export interface PitRunRules extends PitRunOrder {
+    /**
+     * Which strengths its floors have (`pitFloorStrengths`), counted from 1 as
+     * they were released. Absent: the first, as every run in the order of a
+     * day had before there were others.
+     */
+    pitStrength?: number;
+}
+
+/** The strengths a run that sets out now has. */
+export const PIT_STRENGTH = BALANCE.pitOrder.pastFloorStrengths.length + 1;
+
+/** A row of a strength table: what an average wild Pokémon of `floor` has in base stats and is worth in base EXP. */
+interface FloorStrengthRow {
+    readonly floor: number;
+    readonly wild: number;
+    readonly exp: number;
+}
+
+/** The strength table a run on `rules` has. */
+export function pitFloorStrengths({ pitStrength = 1 }: PitRunRules): readonly FloorStrengthRow[] {
+    const past: readonly (readonly FloorStrengthRow[])[] = BALANCE.pitOrder.pastFloorStrengths;
+    return past[pitStrength - 1] ?? BALANCE.pitOrder.floorStrength;
+}
+
+/**
+ * The floors between which the wild Pokémon of a run on `rules` get stronger
+ * than the first strengths had them, or null on a run that has the first.
+ * From the last of them down they stay as they are.
+ */
+export function pitDeepClimb(rules: PitRunRules): { readonly from: number; readonly to: number } | null {
+    const [rows, first] = [pitFloorStrengths(rules), pitFloorStrengths({})];
+    const parts = rows.findIndex((row, i) => row.wild !== first[i]?.wild);
+    return parts < 1 ? null : { from: rows[parts - 1].floor, to: rows[rows.length - 1].floor };
+}
+
+/**
  * The order a save row or a teammate's message names, or null when it names
  * none a run can have: a rule that is no whole number, a day that is no date,
- * the order of the day without its day. A rule newer than this build is kept
- * as it came: whether we can lay it is `pitOrderKnown`'s to say.
+ * the order of the day without its day, a strength that is no whole number. A
+ * rule or a strength newer than this build is kept as it came: whether we can
+ * lay it is `pitOrderKnown`'s to say.
  */
-export function pitRunOrderOf(raw: { readonly pitDay?: unknown; readonly pitRule?: unknown }): PitRunOrder | null {
-    const { pitDay, pitRule = PIT_ORDER_FIXED } = raw;
+export function pitRunOrderOf(raw: { readonly pitDay?: unknown; readonly pitRule?: unknown; readonly pitStrength?: unknown }): PitRunRules | null {
+    const { pitDay, pitRule = PIT_ORDER_FIXED, pitStrength } = raw;
     if (typeof pitRule !== 'number' || !Number.isInteger(pitRule) || pitRule < 0 || pitRule > PIT_RULE_MAX) return null;
     if (pitDay !== undefined && (typeof pitDay !== 'string' || !parseDayKey(pitDay))) return null;
+    if (pitStrength !== undefined && (typeof pitStrength !== 'number' || !Number.isInteger(pitStrength) || pitStrength < 1 || pitStrength > PIT_RULE_MAX)) return null;
     if (pitRule === PIT_ORDER_FIXED) return {};
     if (pitRule === PIT_ORDER_DAILY && pitDay === undefined) return null;
-    return { ...(pitDay === undefined ? {} : { pitDay }), pitRule };
+    return { ...(pitDay === undefined ? {} : { pitDay }), pitRule, ...(pitStrength === undefined ? {} : { pitStrength }) };
 }
 
-/** Can this build lay the floors of a run on `order`? Not on a rule newer than it. */
-export function pitOrderKnown(order: PitRunOrder): boolean {
-    return pitDungeonOn(order, 1) !== null;
+/** Can this build lay the floors of a run on `rules`? Not on a rule or a strength newer than it. */
+export function pitOrderKnown(rules: PitRunRules): boolean {
+    return pitDungeonOn(rules, 1) !== null && (rules.pitStrength ?? 1) <= PIT_STRENGTH;
 }
 
-/** A run's order as its parked row says it (`PmdRunState.pitOrder`), the main quest's by its rule. */
+/** A run's rules as its parked row says them (`PmdRunState.pitOrder`), the main quest's order by its rule. */
 export interface ParkedPitOrder {
     pitDay?: string;
     pitRule: number;
+    pitStrength?: number;
 }
 
 /**
  * What a park writes of the run's order. The main quest's is named too: a row
  * that says nothing was written before the field.
  */
-export function pitOrderToPark(order: PitRunOrder): ParkedPitOrder {
-    return { ...(order.pitDay === undefined ? {} : { pitDay: order.pitDay }), pitRule: order.pitRule ?? PIT_ORDER_FIXED };
+export function pitOrderToPark({ pitDay, pitRule = PIT_ORDER_FIXED, pitStrength }: PitRunRules): ParkedPitOrder {
+    return { ...(pitDay === undefined ? {} : { pitDay }), pitRule, ...(pitStrength === undefined ? {} : { pitStrength }) };
 }
 
 /**
@@ -51,9 +96,9 @@ export function pitOrderToPark(order: PitRunOrder): ParkedPitOrder {
  * only on its way in): the run began before there was another.
  */
 export function parkedPitOrder(row: {
-    readonly pitOrder?: { readonly pitDay?: unknown; readonly pitRule?: unknown };
+    readonly pitOrder?: { readonly pitDay?: unknown; readonly pitRule?: unknown; readonly pitStrength?: unknown };
     readonly pitParty?: readonly { readonly pitDay?: unknown; readonly pitRule?: unknown }[];
-}): PitRunOrder {
+}): PitRunRules {
     const own = row.pitOrder && pitRunOrderOf(row.pitOrder);
     if (own) return own;
     return pitRunOrderOf(row.pitParty?.[0] ?? {}) ?? {};

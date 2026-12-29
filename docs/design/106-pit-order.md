@@ -99,7 +99,12 @@ What the factor does:
 
 | Floor | 1 | 15 | 40 | 50 | 75 | 100 | 130 | 175 | 300 | 520 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Average base stats | 295 | 316 | 318 | 322 | 322 | 342 | 400 | 440 | 460 | 490 |
+| Average base stats | 295 | 316 | 318 | 322 | 322 | 342 | 400 | 520 | 680 | 900 |
+| The same until 2026-12-29 | 295 | 316 | 318 | 322 | 322 | 342 | 400 | 440 | 460 | 490 |
+
+**From floor 130 down it leaves today's Pit behind** (owner, 2026-12-29). Every
+Pokémon is at level 100 from about floor 124 on, so the first table made the Pit
+hardly any harder below that. §3.5 has what the new rows do.
 
 ### §3.2 Guardians
 
@@ -144,6 +149,35 @@ So these eight stand on floor 101 or deeper, in any order: Dark Wasteland,
 Spacial Cliffs, Buried Relic, Temporal Tower, Dusk Forest, Dark Hill, Barren
 Valley and Concealed Ruins. The other 96 can be on any floor from 1. Today one of
 the eight comes before floor 100 (Buried Relic, 26 to 30).
+
+### §3.5 Stronger from floor 130 down
+
+The owner asked for wild Pokémon that keep getting stronger (2026-12-29), and for the
+new rows to be checked against one thing: does a single hit become a knockout nobody
+can avoid? Measured on that day with twelve strong teams of two at level 100, at full
+HP and with an empty bag, in all 104 dungeons:
+
+| Floor | Strength, before and now | One fight costs the team | The leader falls in | A hit on a healthy Pokémon knocks it out |
+|---|---|---|---|---|
+| 130 | 400, no change | 9% of its HP | 1% of fights | 1 in 200 |
+| 175 | 440 → 520 | 9% → 12% | 1% → 2% | 1 in 250 → 1 in 100 |
+| 300 | 460 → 680 | 10% → 19% | 2% → 8% | 1 in 80 → 1 in 25 |
+| 520 and below | 490 → 900 | 11% → 33% | 2% → 25% | 1 in 65 → 1 in 14 |
+| 520, had the last row been 750 | 490 → 750 | 11% → 24% | 2% → 12% | 1 in 65 → 1 in 22 |
+
+- **A single hit is not a sure knockout,** so 900 stands. The average hit takes a third
+  of a Pokémon's HP, where it took a quarter. In the worst dungeon about 1 hit in 4
+  on a healthy Pokémon knocks it out.
+- **It is steep all the same:** at floor 520 a team without items loses its leader in
+  every fourth fight. 750 is the gentler last row, should 900 prove too much.
+- **Mini bosses go with the wild Pokémon,** and their stairs stay shut until they fall.
+  Without items the leader falls to one on floor 290 in 43% of fights (12% before), and
+  on floor 510 in 77% (16% before; 58% with 750).
+- **Guardians do not go with them.** Their list has one number for every trial from
+  floor 150 down (§3.2).
+- **It stops at floor 520.** Below that the last row holds.
+- **EXP stays what it was.** The Pit's Pokémon reach level 100 at floor 123 and a team is
+  there soon after, so more EXP would change nothing. A straggler still has the catch-up.
 
 ## §4 How hard, measured
 
@@ -333,7 +367,7 @@ on, never an edit. An old rule stays in the code, for runs begun on it.
 | Somebody in the party has an older game | Each player's presence says which rule their game knows. If one does not know this one, or has no mini bosses, a new run is on the main quest's order for the whole party, without mini bosses |
 | The party resumes a run in the order of a day, and somebody has an older game | The run keeps its order. That player is not told of it and stays in town, and the one who resumes reads who it is and that a reload lets them join |
 | An older game opens a run of this kind from the cloud | It would lose the day and lay other dungeons on the floors. So games learned to read the day a release before it was switched on |
-| The strength numbers are tuned later | A parked run comes back with the new ones, in its old order. A party needs one version of them, so a change of numbers counts as a new version in the presence too |
+| The strength numbers are tuned later | A run under way keeps the ones it set out with, parked or not, and says which to its party (`pitStrength`, built 2026-12-29; until then a parked run would have come back with the new ones). The guardians' numbers have one version only: a change to them reaches parked runs too. A party needs one version of both, so either change counts as a new version in the presence |
 | The switch is turned off | New runs get today's order. Runs under way keep theirs |
 
 **Records and leaderboards.** The Pit has neither today: it keeps no best floor
@@ -377,9 +411,10 @@ New lines, in English (es and ja come with the build):
 |---|---|---|
 | The Pit's panel | "Every {{floors}} floors the pit takes on the next dungeon's ground and Pokémon." | "Every {{floors}} floors the pit takes on another dungeon's ground and Pokémon. The order changes every day." |
 | The Pit's panel | Nothing | "Wild Pokémon are as strong as the floor, whichever dungeon they come from." |
+| The Pit's panel (2026-12-29), but not with a run parked that set out before | Nothing | "Wild Pokémon get much stronger from floor {{from}} down to floor {{to}}. Below that they stay the same." |
 | The Pit's panel | Nothing | "Today's guardians: {{first}} on floor 50, {{second}} on floor 100." |
 | The Pit's panel, with a run parked | Nothing | "Your run keeps the order of {{date}}." |
-| The wiki's Pit section | Nothing | "Every day the Pit has a new order of dungeons, the same for everybody. A run keeps the order of the day it began on. The floor sets how strong the Pokémon are: a Dragonite near the top is a mild one, and a Magikarp far down is tougher than usual." |
+| The wiki's Pit section | Nothing | "Every day the Pit has a new order of dungeons, the same for everybody. A run keeps the order of the day it began on. The floor sets how strong the Pokémon are: a Dragonite near the top is a mild one, and a Magikarp far down is tougher than usual. From floor 130 down to floor 520 the wild Pokémon get much stronger. Below that they stay the same." |
 | The wiki, on a legendary | On which floor its trial is | "Guards a trial of the Pit on some days." |
 | The wiki, on a shiny of the Pit (two places) | "at the level of the dungeon that floor copies" | "at a low level that goes up as you go deeper" |
 
@@ -432,6 +467,11 @@ S touches one part of the game and its tests, M several.
     past the change of day.
   - The day and the rule also go into a prize's run record and the run the server
     is asked to open (§5.4), as PD-1 made room for.
+  - A run says how strong its floors are beside its order (`PitRunRules.pitStrength`,
+    2026-12-29): in its parked row (run state v28, an identity migration), its start
+    message and the answer to a rejoiner, but never to the server. Without the word it
+    has the first table, which every run before had. `BALANCE.pitOrder` keeps the
+    old tables, because a parked run has no last day.
 - **PD-5 is built.** The panel's lines are `pitOrderInfo` and `pitOrderRules`, the
   wiki's `pitOrderBullets` and `pitShinyLevelWords`, and doc 103's tables say what
   each order makes of them. All of it reads the switch: off, the game and the wiki

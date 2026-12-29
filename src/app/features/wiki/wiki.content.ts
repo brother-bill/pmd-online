@@ -25,6 +25,7 @@ import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WA
 import { RANK_TIERS, RP_AWARDS, type RankTier } from '../../shared/config/rank.config';
 import { firstClearRp } from '../../shared/lib/rank/rank-engine';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_NAME } from '../../shared/config/pit-config';
+import { PIT_STRENGTH, pitDeepClimb } from '../../shared/lib/pit-order/pit-order';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
 import { RESCUE_REWARD_ITEMS, rescueRewardRp } from '../dungeon/lib/rescue-reward/rescue-reward';
 import { SHARE_CODE_LENGTH } from '../../shared/lib/net/share-code';
@@ -1643,8 +1644,9 @@ export function pitMiniBossSealWords(): string {
 
 /** The Pit's order of the day (doc 106 §7), or none while its dungeons come in the main quest's order. */
 export function pitOrderBullets(enabled: boolean = BALANCE.pitOrder.enabled): readonly string[] {
+    const deep = pitDeepClimb({ pitStrength: PIT_STRENGTH });
     return enabled
-        ? ['Every day the Pit has a new order of dungeons, the same for everybody. A run keeps the order of the day it began on. The floor sets how strong the Pokémon are: a Dragonite near the top is a mild one, and a Magikarp far down is tougher than usual.']
+        ? [`Every day the Pit has a new order of dungeons, the same for everybody. A run keeps the order of the day it began on. The floor sets how strong the Pokémon are: a Dragonite near the top is a mild one, and a Magikarp far down is tougher than usual.${deep ? ` From floor ${deep.from} down to floor ${deep.to} the wild Pokémon get much stronger. Below that they stay the same.` : ''}`]
         : [];
 }
 

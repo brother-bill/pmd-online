@@ -4,10 +4,13 @@ import { seededRunFor } from '@singularity/pmd-contracts';
 import { usePitOrder } from '../../../../testing/pit-order-switch';
 import { DUNGEON_REGISTRY, getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_SEGMENT_FLOORS, isPitBossFloor } from '../../../shared/config/pit-config';
+import { PIT_STRENGTH } from '../../../shared/lib/pit-order/pit-order';
 import { pitFloorStrength } from '../lib/pit-strength';
 import { DungeonRunService } from './dungeon-run.service';
 
 const DAY = { pitDay: '2027-01-04', pitRule: 1 };
+/** A run that sets out now; one on `DAY` alone set out before there were other strengths. */
+const NOW = { ...DAY, pitStrength: PIT_STRENGTH };
 
 /** Which runs' foes are as strong as their floor (doc 106 §2 and §8, PD-3 and PD-4). */
 describe("a run's word on how strong its foes are", () => {
@@ -33,21 +36,37 @@ describe("a run's word on how strong its foes are", () => {
 
     describe('on a run in the order of a day, the switch off or on', () => {
         it('brings every Pit floor to its strength, and gives each trial its guardian\'s number', async () => {
-            run.startPitRun(7, DAY);
+            run.startPitRun(7, NOW);
             for (let floor = 1; floor <= 300; floor++) {
                 run.pitAdvanceTo(floor);
                 const strength = run.foeStrengthOn(floor, await run.buildEnemyPool(floor))!;
                 expect(strength.stats, `floor ${floor}`).toBeGreaterThan(0.4);
-                expect(strength.stats, `floor ${floor}`).toBeLessThan(2);
+                expect(strength.stats, `floor ${floor}`).toBeLessThan(2.6);
                 if (isPitBossFloor(floor)) expect(run.guardianStrength(), `floor ${floor}`).toBeDefined();
             }
         });
 
         it('reads the floor it is asked about and the pool it is given', () => {
-            run.startPitRun(7, DAY);
+            run.startPitRun(7, NOW);
             const pool = [{ id: '0129', name: 'Magikarp' }];
-            expect(run.foeStrengthOn(1, pool)!.stats).toBeCloseTo(pitFloorStrength(1).wild / 200);
-            expect(run.foeStrengthOn(520, pool)!.stats).toBeCloseTo(pitFloorStrength(520).wild / 200);
+            expect(run.foeStrengthOn(1, pool)!.stats).toBeCloseTo(pitFloorStrength(1, NOW).wild / 200);
+            expect(run.foeStrengthOn(520, pool)!.stats).toBeCloseTo(pitFloorStrength(520, NOW).wild / 200);
+        });
+
+        it('keeps the strengths it set out with, and tells its party and nobody else which they are', () => {
+            const pool = [{ id: '0129', name: 'Magikarp' }];
+            const on = (rules: object) => {
+                run.startPitRun(7, rules);
+                run.pitAdvanceTo(300);
+                return run.foeStrengthOn(300, pool)!.stats * 200;
+            };
+            expect(on(DAY)).toBeCloseTo(460);
+            expect(run.describeForParty(300)).not.toHaveProperty('pitStrength');
+            expect(on(NOW)).toBeCloseTo(680);
+            expect(run.describeForParty(300)).toMatchObject(NOW);
+            expect(run.pitRules()).toEqual(NOW);
+            // What a prize and a run's grant tell the server
+            expect(run.pitOrder()).toEqual(DAY);
         });
 
         it('changes no other run: not an expedition, a raid or a Daily Descent', async () => {

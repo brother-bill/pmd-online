@@ -179,8 +179,8 @@ describe('PartyVoteService broadcast mesh', () => {
         const { bus } = await mesh(3);
         const alike = () => [sessions[0].supportsPitOrder(), sessions[0].peerLaysPitOrder('peer-2')];
         expect(alike(), 'this build says so, the switch off or on').toEqual([true, true]);
-        // 1 is the releases with the order and no mini bosses
-        for (const pov of [undefined, 0, 1, PIT_ORDER_VERSION + 1]) {
+        // 1 is the releases with the order and no mini bosses, 2 the ones with the first floor strengths
+        for (const pov of [undefined, 0, 1, 2, PIT_ORDER_VERSION + 1]) {
             announce(bus, 2, { pov });
             expect(alike(), String(pov)).toEqual([false, false]);
             expect(sessions[0].namesOnOtherPitFloors(), String(pov)).toEqual([sessions[0].peers().find(peer => peer.peerId === 'peer-2')!.name]);

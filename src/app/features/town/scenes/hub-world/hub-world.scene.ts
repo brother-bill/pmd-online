@@ -406,8 +406,8 @@ import type { GhostNameplate } from '../district/ghost-nameplate';
 import { ghostGuildWords, townPeerLabelMark } from '../../../multiplayer/lib/town-peers';
 import type { GhostLabelView } from '../../../multiplayer/lib/town-peers';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
-import { PIT_ORDER_DAILY, type PitRunOrder, type SeededRunMode } from '@singularity/pmd-contracts';
-import { parkedPitOrder, pitOrderKnown, pitRunOrderOf } from '../../../../shared/lib/pit-order/pit-order';
+import { PIT_ORDER_DAILY, type SeededRunMode } from '@singularity/pmd-contracts';
+import { PIT_STRENGTH, parkedPitOrder, pitOrderKnown, pitRunOrderOf, type PitRunRules } from '../../../../shared/lib/pit-order/pit-order';
 import { seededStatus, type PmdSeededRecord } from '../../../../shared/lib/records/seeded-records';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 import {
@@ -5690,7 +5690,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 floor: state.floorNumber,
                 ...this.floorExtras(),
                 ...floorTakenExtra(this.run, state.floorNumber),
-                ...this.run.pitOrder(),
+                ...this.run.pitRules(),
                 // The trial it is still owed: everybody builds its arena
                 ...(this.run.arrivesInArena() ? { arena: true as const } : {}),
             });
@@ -6461,12 +6461,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /**
      * The order a Pit run that begins now takes its dungeons in (doc 106
-     * §5.3): the game day's, while it is on and the whole party's games lay
-     * it alike, else the main quest's.
+     * §5.3), and the strengths its floors have: the game day's and today's,
+     * while it is on and the whole party's games lay it alike, else the main
+     * quest's.
      */
-    private newPitOrder(): PitRunOrder {
+    private newPitOrder(): PitRunRules {
         if (!BALANCE.pitOrder.enabled || !this.session.supportsPitOrder()) return {};
-        return { pitDay: this.storyClock.gameDay(), pitRule: PIT_ORDER_DAILY };
+        return { pitDay: this.storyClock.gameDay(), pitRule: PIT_ORDER_DAILY, pitStrength: PIT_STRENGTH };
     }
 
     /** Setting out for a place with a saved run goes back into that run, and says so (owner 2026-12-27). */
@@ -6507,7 +6508,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 ...this.floorExtras(),
-                ...this.run.pitOrder(),
+                ...this.run.pitRules(),
             });
         }
         void this.changeScene();

@@ -1615,6 +1615,13 @@ export const BALANCE = {
      *   guardian has a measured number of its own
      *   (`pit-guardian-strength.config.ts`). A change to either table raises
      *   `PIT_ORDER_VERSION` (`protocol.ts`), or a mixed party's floors differ.
+     *   From floor 130 down `wild` climbs away from the main quest's order
+     *   (owner 2026-12-29): teams are at the level cap there, so nothing else
+     *   gets harder. `exp` did not follow, for the same reason.
+     * - `pastFloorStrengths`: the tables before it, oldest first, for the runs
+     *   that set out on them (`PitRunRules.pitStrength`). To change
+     *   `floorStrength`, add the table it was to the end of this list, and
+     *   never edit or remove one: a parked run has no last day.
      *
      * `pitExp` still sets what a kill pays. `exp` only says how much of a
      * kill's worth is the floor's: without it, strong dungeons that come early
@@ -1631,9 +1638,24 @@ export const BALANCE = {
             { floor: 75, wild: 322, exp: 58 },
             { floor: 100, wild: 342, exp: 65 },
             { floor: 130, wild: 400, exp: 74 },
-            { floor: 175, wild: 440, exp: 82 },
-            { floor: 300, wild: 460, exp: 86 },
-            { floor: 520, wild: 490, exp: 93 },
+            { floor: 175, wild: 520, exp: 82 },
+            { floor: 300, wild: 680, exp: 86 },
+            { floor: 520, wild: 900, exp: 93 },
+        ],
+        pastFloorStrengths: [
+            // 1: until 2026-12-29
+            [
+                { floor: 1, wild: 295, exp: 42 },
+                { floor: 15, wild: 316, exp: 45 },
+                { floor: 40, wild: 318, exp: 50 },
+                { floor: 50, wild: 322, exp: 54 },
+                { floor: 75, wild: 322, exp: 58 },
+                { floor: 100, wild: 342, exp: 65 },
+                { floor: 130, wild: 400, exp: 74 },
+                { floor: 175, wild: 440, exp: 82 },
+                { floor: 300, wild: 460, exp: 86 },
+                { floor: 520, wild: 490, exp: 93 },
+            ],
         ],
     },
     /**

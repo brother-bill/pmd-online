@@ -1012,14 +1012,14 @@ describe('parse gate — runStart', () => {
     it('passes the order the Pit\'s dungeons come in, and refuses one no run can have (doc 106 §5.3)', () => {
         const start = { dungeonId: 'the-pit', runSeed: 1, floor: 12 };
         const day = { pitDay: '2027-01-04', pitRule: 1 };
-        // A newer build's rule goes through: the follow says it cannot go
-        for (const order of [day, { ...day, pitRule: 2 }]) {
+        // A newer build's rule or strength goes through: the follow says it cannot go
+        for (const order of [day, { ...day, pitStrength: 2 }, { ...day, pitRule: 2 }, { ...day, pitStrength: 900 }]) {
             expect(parseRunStart({ ...start, ...order })).toEqual({ ...start, ...order });
             expect(parseWhereabouts({ location: 'dungeon', run: { ...start, ...order } })?.run).toEqual({ ...start, ...order });
         }
         // The main quest's order reads as an older build's silence
         for (const old of [{}, { pitRule: 0 }]) expect(parseRunStart({ ...start, ...old })).toEqual(start);
-        for (const bad of [{ pitRule: 1 }, { ...day, pitDay: '2027-02-29' }, { ...day, pitDay: 5 }, { ...day, pitRule: '1' }, { ...day, pitRule: null }, { ...day, pitRule: -1 }]) {
+        for (const bad of [{ pitRule: 1 }, { ...day, pitDay: '2027-02-29' }, { ...day, pitDay: 5 }, { ...day, pitRule: '1' }, { ...day, pitRule: null }, { ...day, pitRule: -1 }, { ...day, pitStrength: 0 }, { ...day, pitStrength: '2' }]) {
             expect(parseRunStart({ ...start, ...bad }), JSON.stringify(bad)).toBeNull();
         }
     });

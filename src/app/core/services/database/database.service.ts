@@ -729,6 +729,7 @@ export interface PmdRunState {
      * day it set out on and its rule, from its first save on, which comes
      * before it has a team to say it on. The main quest's is named by its
      * rule. Absent = a row parked before v27 (`parkedPitOrder`), or no Pit run.
+     * Its `pitStrength` (v28) says how strong its floors are (`PitRunRules`).
      */
     pitOrder?: ParkedPitOrder;
     /**
@@ -1147,6 +1148,8 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // v27 added optional pitOrder (the order a Pit run set out in, doc
             // 106 §5.3: absent means parked before it, whose order its leader's
             // row says, `parkedPitOrder`)
+            // v28 added optional pitOrder.pitStrength (which floor strengths a
+            // Pit run set out with: absent means the first, which it did)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1175,6 +1178,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 25: (d: unknown) => d,
                 26: (d: unknown) => d,
                 27: (d: unknown) => d,
+                28: (d: unknown) => d,
             },
         },
     };

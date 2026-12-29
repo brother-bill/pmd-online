@@ -12,6 +12,7 @@ import { PIT_RESHUFFLED_DAYS, pitLapOrder } from '@singularity/pmd-contracts';
 import { DUNGEON_REGISTRY, getDungeonById, type DungeonDef, type SpawnEntry } from '../../app/shared/config/dungeon-registry';
 import { PIT_SEGMENT_FLOORS, pitSegmentDef } from '../../app/shared/config/pit-config';
 import { pitGuardianStrength, pitWildStrength } from '../../app/features/dungeon/lib/pit-strength';
+import { PIT_STRENGTH } from '../../app/shared/lib/pit-order/pit-order';
 import type { FoeStrength } from '../../app/features/dungeon/lib/turn-system/entity-types';
 
 /** The dungeon a floor of the Pit wears. */
@@ -50,6 +51,8 @@ export type PitLeveling = 'level' | 'floor';
 export interface PitOrderOptions {
     order: PitOrder;
     leveling: PitLeveling;
+    /** The strengths the floors have (`PitRunRules.pitStrength`). Absent: a new run's. */
+    pitStrength?: number;
     /** Times the strength of a floor's wild Pokémon, for a what-if. */
     wildScale?: (floor: number) => number;
     /** Times the strength of a trial's guardian. On `level` it is the guardian's number itself (`PIT_GUARDIAN_STRENGTH`). */
@@ -60,7 +63,7 @@ export interface PitOrderOptions {
 const AS_IT_IS: FoeStrength = { stats: 1, exp: 1 };
 
 export function wildFit(options: PitOrderOptions, floor: number, pool: readonly SpawnEntry[]): FoeStrength {
-    const { stats, exp } = (options.leveling === 'floor' && pitWildStrength(floor, pool)) || AS_IT_IS;
+    const { stats, exp } = (options.leveling === 'floor' && pitWildStrength(floor, pool, { pitStrength: options.pitStrength ?? PIT_STRENGTH })) || AS_IT_IS;
     return { stats: stats * (options.wildScale?.(floor) ?? 1), exp };
 }
 

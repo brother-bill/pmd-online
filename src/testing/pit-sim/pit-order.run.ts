@@ -40,6 +40,7 @@ import { describe, it } from 'vitest';
 import { BALANCE } from '../../app/shared/config/balance.config';
 import { DUNGEON_REGISTRY } from '../../app/shared/config/dungeon-registry';
 import { PIT_BOSS_INTERVAL } from '../../app/shared/config/pit-config';
+import { PIT_STRENGTH } from '../../app/shared/lib/pit-order/pit-order';
 import { TODAY, dayOrder, type PitLeveling, type PitOrderOptions } from './pit-order';
 import { PitRunSim, type PitSimMiniBoss } from './pit-run-sim';
 import { HOARD, PACKED, STARTER_TEAMS, STRONG, type Bag, type Team } from './pit-sim-teams';
@@ -61,11 +62,15 @@ interface Arm {
     leveling: PitLeveling;
     /** The day as first dealt, or shuffled again, whatever the shared list says. */
     again?: boolean;
+    /** Other strengths than a new run's (`PitRunRules.pitStrength`). */
+    pitStrength?: number;
 }
 const BASE = 'today';
 const ARMS: Readonly<Record<string, Arm>> = {
     /** The order of the day as a run of the game has it. */
     daily: { leveling: 'floor' },
+    /** The same with the floor strengths before the last change to them. */
+    past: { leveling: 'floor', pitStrength: Math.max(1, PIT_STRENGTH - 1) },
     /** The same order with its Pokémon at the floor's level and nothing more. */
     level: { leveling: 'level' },
     dealt: { leveling: 'floor', again: false },
@@ -238,7 +243,7 @@ describe('Pit order sim', () => {
                     const arm = ARMS[name];
                     for (const [d, day] of (arm ? DAYS : ['']).entries()) {
                         const options: PitOrderOptions = arm
-                            ? { leveling: arm.leveling, order: dayOrder(day, arm.again) }
+                            ? { leveling: arm.leveling, pitStrength: arm.pitStrength, order: dayOrder(day, arm.again) }
                             : { leveling: 'level', order: TODAY };
                         for (const t of PARTIES[party]!.teams.keys()) {
                             if ((d + t) % SHARDS !== SHARD - 1) continue;
@@ -318,7 +323,7 @@ describe('Pit order sim', () => {
                     for (const [t, [starter, partner]] of STRONG.entries()) {
                         const one = await new PitRunSim({
                             seed: 77 + t, players: [{ starter, partner, bag: on === 'boss' ? { reviver_seed: 99 } : {} }], rest: null, lastFloor: 1,
-                            order: { leveling: ARMS[arm!]!.leveling, order: () => def, wildScale: () => Number(scale), bossScale: Number(scale) },
+                            order: { ...ARMS[arm!]!, order: () => def, wildScale: () => Number(scale), bossScale: Number(scale) },
                         }).toll(Number(floor), Number(level), SEEDS, on);
                         toll += one.lost;
                         fell += one.fell;

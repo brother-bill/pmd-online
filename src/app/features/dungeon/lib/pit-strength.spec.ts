@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PIT_ORDER_DAILY, PIT_PACK_DUNGEONS, pitDungeonOn } from '@singularity/pmd-contracts';
-import { BALANCE } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY, getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_SEGMENT_FLOORS, isPitBossFloor, pitEnemyLevel, pitFloorInBand } from '../../../shared/config/pit-config';
+import { PIT_STRENGTH, pitFloorStrengths } from '../../../shared/lib/pit-order/pit-order';
 import { baseExpOf } from '../../../shared/lib/xp-engine/xp-engine';
 import { DUNGEON_SPAWN_TABLES } from '../config/dungeon-spawn-tables.generated';
 import { PIT_GUARDIAN_STRENGTH } from '../config/pit-guardian-strength.config';
@@ -17,23 +17,39 @@ const poolOn = (dungeonId: string, floor: number) => {
     return DUNGEON_SPAWN_TABLES[dungeonId].filter(entry => pitFloorInBand(floor, entry.floors, def.floors));
 };
 
+/** What a run that sets out now has, and one from before 2026-12-30. */
+const NOW = { pitStrength: PIT_STRENGTH };
+const FIRST = {};
+
 describe('the strength of a floor', () => {
     it('is the table of doc 106 §3.1, with straight lines between its rows', () => {
-        const table = [[1, 295], [15, 316], [40, 318], [50, 322], [75, 322], [100, 342], [130, 400], [175, 440], [300, 460], [520, 490]];
-        for (const [floor, wild] of table) expect(pitFloorStrength(floor).wild).toBeCloseTo(wild);
-        expect(pitFloorStrength(115).wild).toBeCloseTo(371);
-        expect(pitFloorStrength(115).exp).toBeCloseTo(69.5);
+        const table = [[1, 295], [15, 316], [40, 318], [50, 322], [75, 322], [100, 342], [130, 400], [175, 520], [300, 680], [520, 900]];
+        for (const [floor, wild] of table) expect(pitFloorStrength(floor, NOW).wild).toBeCloseTo(wild);
+        expect(pitFloorStrength(115, NOW).wild).toBeCloseTo(371);
+        expect(pitFloorStrength(115, NOW).exp).toBeCloseTo(69.5);
         // Flat above the first row and below the last
-        expect(pitFloorStrength(0)).toEqual(pitFloorStrength(1));
-        expect(pitFloorStrength(5000)).toEqual(pitFloorStrength(520));
+        expect(pitFloorStrength(0, NOW)).toEqual(pitFloorStrength(1, NOW));
+        expect(pitFloorStrength(5000, NOW)).toEqual(pitFloorStrength(520, NOW));
+    });
+
+    it('is what it was for a run that set out before 2026-12-30: the same to floor 130, weaker below, for the same EXP', () => {
+        for (const [floor, wild] of [[175, 440], [300, 460], [520, 490], [5000, 490]]) expect(pitFloorStrength(floor, FIRST).wild).toBeCloseTo(wild);
+        for (let floor = 1; floor <= 600; floor++) {
+            const [first, now] = [pitFloorStrength(floor, FIRST), pitFloorStrength(floor, NOW)];
+            if (floor <= 130) expect(now, `floor ${floor}`).toEqual(first);
+            else expect(now.wild, `floor ${floor}`).toBeGreaterThan(first.wild);
+            expect(now.exp, `floor ${floor}`).toBe(first.exp);
+        }
     });
 
     it('never gets weaker on the way down', () => {
-        const rows = BALANCE.pitOrder.floorStrength;
-        for (let i = 1; i < rows.length; i++) {
-            expect(rows[i].floor).toBeGreaterThan(rows[i - 1].floor);
-            expect(rows[i].wild).toBeGreaterThanOrEqual(rows[i - 1].wild);
-            expect(rows[i].exp).toBeGreaterThanOrEqual(rows[i - 1].exp);
+        for (const rules of [FIRST, NOW]) {
+            const rows = pitFloorStrengths(rules);
+            for (let i = 1; i < rows.length; i++) {
+                expect(rows[i].floor).toBeGreaterThan(rows[i - 1].floor);
+                expect(rows[i].wild).toBeGreaterThanOrEqual(rows[i - 1].wild);
+                expect(rows[i].exp).toBeGreaterThanOrEqual(rows[i - 1].exp);
+            }
         }
     });
 });
@@ -43,8 +59,8 @@ describe("a floor's wild Pokémon", () => {
         for (const day of ['2027-01-04', '2027-06-30', '2027-11-11']) {
             for (let floor = 1; floor <= 2 * DUNGEON_REGISTRY.length * PIT_SEGMENT_FLOORS; floor += 3) {
                 const pool = poolOn(pitDungeonOn({ pitRule: PIT_ORDER_DAILY, pitDay: day }, floor)!, floor);
-                const { stats, exp } = pitWildStrength(floor, pool)!;
-                const { wild, exp: worth } = pitFloorStrength(floor);
+                const { stats, exp } = pitWildStrength(floor, pool, NOW)!;
+                const { wild, exp: worth } = pitFloorStrength(floor, NOW);
                 expect(poolMean(pool, baseStatTotal) * stats, `${day} F${floor}`).toBeCloseTo(wild);
                 expect(poolMean(pool, baseExpOf) * exp, `${day} F${floor}`).toBeCloseTo(worth);
             }
@@ -53,7 +69,7 @@ describe("a floor's wild Pokémon", () => {
 
     it('are toned down or toughened as far as doc 106 §3.1 says', () => {
         const range = (floor: number) => {
-            const factors = DUNGEON_REGISTRY.map(def => pitWildStrength(floor, poolOn(def.id, floor))!.stats);
+            const factors = DUNGEON_REGISTRY.map(def => pitWildStrength(floor, poolOn(def.id, floor), NOW)!.stats);
             return [Math.min(...factors), Math.max(...factors)].map(factor => Number(factor.toFixed(2)));
         };
         expect(range(3)).toEqual([0.57, 1.22]);
@@ -65,7 +81,7 @@ describe("a floor's wild Pokémon", () => {
             const level = pitEnemyLevel(floor);
             const pool = poolOn(dungeonId, floor);
             expect(pool.map(entry => entry.species)).toContain(species);
-            const [now, then] = [createEntityStats(species, level), createFoeStats(species, level, pitWildStrength(floor, pool))];
+            const [now, then] = [createEntityStats(species, level), createFoeStats(species, level, pitWildStrength(floor, pool, NOW))];
             return { level, hp: [now.maxHp, then.maxHp], atk: [now.atk, then.atk] };
         };
         expect(on('desert-region', 3, 'Tyranitar')).toEqual({ level: 4, hp: [22, 19], atk: [16, 12] });
@@ -78,7 +94,7 @@ describe("a floor's wild Pokémon", () => {
     });
 
     it('is nothing on a floor with nobody on it', () => {
-        expect(pitWildStrength(50, [])).toBeUndefined();
+        expect(pitWildStrength(50, [], NOW)).toBeUndefined();
     });
 });
 

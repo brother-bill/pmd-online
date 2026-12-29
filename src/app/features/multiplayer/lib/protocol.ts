@@ -95,8 +95,11 @@ export interface GridPos {
  * 2: mini bosses on the runs in the order of the day. The releases that say 1
  * know the order and have none, so a party with one of them plays the main
  * quest's order, where nobody has any (`DungeonRunService.miniBosses`).
+ *
+ * 3: stronger wild Pokémon from floor 130 down, and a run's own word on which
+ * strengths it has (`RunStartPayload.pitStrength`), which 2 would not hear.
  */
-export const PIT_ORDER_VERSION = 2;
+export const PIT_ORDER_VERSION = 3;
 
 /**
  * Shared-seed run start (doc 10 §2): the starter broadcasts it, every
@@ -241,6 +244,11 @@ export interface RunStartPayload {
      */
     pitDay?: string;
     pitRule?: number;
+    /**
+     * The Pit only: which floor strengths the run set out with
+     * (`PitRunRules.pitStrength`). Absent means the first.
+     */
+    pitStrength?: number;
     /**
      * What every member works the run's shortcuts out from (doc 105 §7).
      * Absent means a starter on an older build, and then the run has no

@@ -7,7 +7,7 @@ vi.mock('phaser', async () =>
 );
 
 import { signal } from '@angular/core';
-import type { PitRunOrder } from '@singularity/pmd-contracts';
+import type { PitRunRules } from '../../../shared/lib/pit-order/pit-order';
 import { TestBed } from '@angular/core/testing';
 import { addRxPlugin, createRxDatabase, randomToken, type RxDatabase } from 'rxdb';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
@@ -75,7 +75,7 @@ function standIn(own: Record<string, unknown>): DungeonScene {
 const method = (name: string) =>
     (DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>)[name];
 
-async function harness(opts: { pit?: boolean; pitOrder?: PitRunOrder; resume?: RunResume | null } = {}) {
+async function harness(opts: { pit?: boolean; pitOrder?: PitRunRules; resume?: RunResume | null } = {}) {
     opened = await createRxDatabase({
         name: `entry_save_${randomToken(10)}`,
         storage: validatedSaveStorage(getRxStorageMemory()),
@@ -114,6 +114,7 @@ async function harness(opts: { pit?: boolean; pitOrder?: PitRunOrder; resume?: R
         isActive: () => true,
         isPit: () => opts.pit === true,
         pitOrder: () => opts.pitOrder ?? {},
+        pitRules: () => opts.pitOrder ?? {},
         isDojo: () => false,
         isTutorial: () => false,
         isRaid: () => false,
@@ -426,6 +427,7 @@ describe('the entry save: a carried bag is in the home bag or a saved run', () =
 
     it.each([
         ['the order of the day', { pitDay: '2027-01-04', pitRule: 1 }, { pitDay: '2027-01-04', pitRule: 1 }],
+        ['the order of the day and later strengths', { pitDay: '2027-01-04', pitRule: 1, pitStrength: 2 }, { pitDay: '2027-01-04', pitRule: 1, pitStrength: 2 }],
         ['the main quest\'s', {}, { pitRule: 0 }],
     ])('(d) a Pit run saved at entry says which order it set out in, before it has a team: %s', async (_name, pitOrder, says) => {
         const h = await harness({ pit: true, pitOrder });

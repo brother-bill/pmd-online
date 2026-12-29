@@ -94,12 +94,13 @@ describe('pmdRunStateSchema', () => {
         expect(pmdRunStateSchema.required).not.toContain('shortcuts');
     });
 
-    it('records the order a Pit run set out in at v27, required of no row (doc 106 §5.3)', () => {
-        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(27);
+    it('records the order a Pit run set out in at v27 and how strong its floors are at v28, required of no row (doc 106 §5.3)', () => {
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(28);
         const { pitOrder } = pmdRunStateSchema.properties;
         expect(pitOrder.properties).toEqual({
             pitDay: { type: 'string', minLength: 10, maxLength: 10 },
             pitRule: { type: 'integer', minimum: 0, maximum: 1000 },
+            pitStrength: { type: 'integer', minimum: 1, maximum: 1000 },
         });
         expect(pitOrder.required).toEqual(['pitRule']);
         expect(pitOrder.additionalProperties).toBe(false);

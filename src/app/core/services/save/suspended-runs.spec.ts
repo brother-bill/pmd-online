@@ -300,7 +300,7 @@ describe('a suspended run on the wire', () => {
         });
 
         it('the order a Pit run set out in rides both copies, also when the floor\'s own parts and the team are dropped (doc 106 §5.3)', () => {
-            const pitOrder = { pitDay: '2027-01-04', pitRule: 1 };
+            const pitOrder = { pitDay: '2027-01-04', pitRule: 1, pitStrength: 2 };
             const row: PmdRunState = { ...SKY_TOWER, id: 'the-pit', dungeonId: 'the-pit', mode: 'pit', pitOrder };
             expect(parkedRunOf(record(row))?.pitOrder).toEqual(pitOrder);
             expect(carriedRunOf(row)).toEqual(row);
@@ -311,7 +311,7 @@ describe('a suspended run on the wire', () => {
             const bare = suspendedRunState({ ...row, pitParty: [copy] })!.detail as Record<string, unknown>;
             expect(bare).not.toHaveProperty('pitParty');
             expect(bare['pitOrder']).toEqual(pitOrder);
-            for (const bad of [null, 1, {}, { pitRule: 1 }, { pitDay: '2027-01-04' }, { pitDay: 'today', pitRule: 1 }, { ...pitOrder, pitRule: 1.5 }]) {
+            for (const bad of [null, 1, {}, { pitRule: 1 }, { pitDay: '2027-01-04' }, { pitDay: 'today', pitRule: 1 }, { ...pitOrder, pitRule: 1.5 }, { ...pitOrder, pitStrength: 0 }]) {
                 expect(parkedRunOf({ ...base, detail: { runSeed: 5, pitOrder: bad } }), JSON.stringify(bad)).not.toHaveProperty('pitOrder');
                 expect(carriedRunOf({ ...row, pitOrder: bad }), JSON.stringify(bad)).not.toHaveProperty('pitOrder');
             }

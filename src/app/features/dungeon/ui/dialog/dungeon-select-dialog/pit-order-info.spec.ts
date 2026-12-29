@@ -3,6 +3,7 @@ import { PIT_ORDER_DAILY } from '@singularity/pmd-contracts';
 import { enInstant } from '../../../../../../testing/en-pack';
 import { usePitOrder } from '../../../../../../testing/pit-order-switch';
 import { pitFloorDef } from '../../../../../shared/config/pit-config';
+import { PIT_STRENGTH } from '../../../../../shared/lib/pit-order/pit-order';
 import { pitEntryInfo } from './gate-info';
 import { pitOrderInfo, type PitOrderAsk } from './pit-order-info';
 
@@ -12,6 +13,7 @@ const TODAY = '2027-01-06';
 const OLD_WORDS = "Every 5 floors the pit takes on the next dungeon's ground and Pokémon.";
 const DAILY = "Every 5 floors the pit takes on another dungeon's ground and Pokémon. The order changes every day.";
 const STRENGTH = 'Wild Pokémon are as strong as the floor, whichever dungeon they come from.';
+const DEEP = 'Wild Pokémon get much stronger from floor 130 down to floor 520. Below that they stay the same.';
 
 const guardianOn = (floor: number) => pitFloorDef(floor, { pitDay: TODAY, pitRule: PIT_ORDER_DAILY }).boss.species;
 const MINI_BOSSES = 'Every 10 floors a mini boss guards the stairs, on a floor of its own. Each player gets 500 Poké and an item for beating it.';
@@ -31,12 +33,18 @@ describe('the Pit’s panel with the order of the day on', () => {
     usePitOrder(true);
 
     it('says the order changes, what sets the strength and who guards today', () => {
-        expect(orderWords()).toEqual([DAILY, STRENGTH, GUARDIANS, MINI_BOSSES]);
+        expect(orderWords()).toEqual([DAILY, STRENGTH, DEEP, GUARDIANS, MINI_BOSSES]);
     });
 
     it('says which day’s order a parked run keeps, beside today’s guardians', () => {
         expect(orderWords({ parked: daily('2027-01-04') })).toEqual([DAILY, STRENGTH, GUARDIANS, 'Your run keeps the order of January 4.', MINI_BOSSES]);
         expect(orderWords({ parked: daily('2026-12-30') })).toContain('Your run keeps the order of December 30, 2026.');
+    });
+
+    it('does not promise the deep floors\' strength to a parked run that set out before it', () => {
+        const parked = (pitStrength?: number) => ({ pitOrder: { pitDay: '2027-01-04', pitRule: PIT_ORDER_DAILY, ...(pitStrength ? { pitStrength } : {}) } });
+        expect(orderWords({ parked: parked() })).not.toContain(DEEP);
+        expect(orderWords({ parked: parked(PIT_STRENGTH) })).toContain(DEEP);
     });
 
     it('keeps the old words for a run parked before there was an order of the day', () => {

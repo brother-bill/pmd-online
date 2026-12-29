@@ -1,5 +1,5 @@
-import { BALANCE } from '../../../shared/config/balance.config';
 import { PIT_BOSS_INTERVAL } from '../../../shared/config/pit-config';
+import { pitFloorStrengths, type PitRunRules } from '../../../shared/lib/pit-order/pit-order';
 import { getPMDSpecies } from '../../../shared/lib/pokemon-data';
 import { baseExpOf } from '../../../shared/lib/xp-engine/xp-engine';
 import { PIT_GUARDIAN_STRENGTH } from '../config/pit-guardian-strength.config';
@@ -40,9 +40,9 @@ export interface PitFloorStrength {
     exp: number;
 }
 
-/** `BALANCE.pitOrder.floorStrength` on `floor`: straight lines between its rows, and the last row below them. */
-export function pitFloorStrength(floor: number): PitFloorStrength {
-    const rows = BALANCE.pitOrder.floorStrength;
+/** The strength table of a run on `rules` (`pitFloorStrengths`) on `floor`: straight lines between its rows, and the last row below them. */
+export function pitFloorStrength(floor: number, rules: PitRunRules): PitFloorStrength {
+    const rows = pitFloorStrengths(rules);
     const at = Math.min(Math.max(rows[0].floor, floor), rows[rows.length - 1].floor);
     const next = Math.max(1, rows.findIndex(row => row.floor >= at));
     const [above, below] = [rows[next - 1], rows[next]];
@@ -54,14 +54,14 @@ export function pitFloorStrength(floor: number): PitFloorStrength {
 }
 
 /**
- * What every wild Pokémon of `floor` is multiplied by, so that the average of
- * its `pool` is the floor's. Undefined for a floor with nobody on it.
+ * What every wild Pokémon of `floor` is multiplied by on a run on `rules`, so
+ * that the average of its `pool` is the floor's. Undefined for a floor with nobody on it.
  */
-export function pitWildStrength(floor: number, pool: readonly StrengthPoolEntry[]): FoeStrength | undefined {
+export function pitWildStrength(floor: number, pool: readonly StrengthPoolEntry[], rules: PitRunRules): FoeStrength | undefined {
     const stats = poolMean(pool, baseStatTotal);
     const exp = poolMean(pool, baseExpOf);
     if (!(stats > 0) || !(exp > 0)) return undefined;
-    const floorStrength = pitFloorStrength(floor);
+    const floorStrength = pitFloorStrength(floor, rules);
     return { stats: floorStrength.wild / stats, exp: floorStrength.exp / exp };
 }
 

@@ -1004,7 +1004,7 @@ export const RUN_COATS_TAKEN_MAX = 256;
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 27,
+    version: 28,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1242,13 +1242,15 @@ export const pmdRunStateSchema = {
         },
         /** The order a Pit run's dungeons come in (v27, doc 106 §5.3): the
          *  game day it set out on and its rule. Absent = parked before it, or
-         *  no Pit run. */
+         *  no Pit run. `pitStrength` (v28): which floor strengths it set out
+         *  with. Absent = the first. */
         pitOrder: {
             type: 'object',
             additionalProperties: false,
             properties: {
                 pitDay: { type: 'string', minLength: 10, maxLength: 10 },
                 pitRule: { type: 'integer', minimum: 0, maximum: 1000 },
+                pitStrength: { type: 'integer', minimum: 1, maximum: 1000 },
             },
             required: ['pitRule'],
         },

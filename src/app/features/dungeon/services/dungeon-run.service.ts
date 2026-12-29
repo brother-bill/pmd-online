@@ -46,6 +46,7 @@ import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
 import { NO_FLOOR_BOOSTS, hasFloorBoosts, type FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
 import { hasLiveHands } from '../../../core/services/save/parked-hands';
 import { pitGuardianStrength, pitWildStrength } from '../lib/pit-strength';
+import type { PitRunRules } from '../../../shared/lib/pit-order/pit-order';
 import type { FoeStrength } from '../lib/turn-system/entity-types';
 import { doughSeedWorksIn } from '../lib/floor-dressing';
 import {
@@ -425,8 +426,8 @@ export class DungeonRunService implements RunInPlay {
     private _floorTaken: { floor: number; taken: FloorTaken } | null = null;
     /** Endless-mode state (pit-config): 0 = not a pit run. */
     private readonly _pitFloor = signal(0);
-    /** The order this Pit run's dungeons come in, kept to its end (`pitOrder`). */
-    private _pitOrder: PitRunOrder = {};
+    /** The order this Pit run's dungeons come in and how strong its floors are, kept to its end (`pitRules`). */
+    private _pitRules: PitRunRules = {};
     /** Seeded-run state (doc 87 §4.1, `startSeededRun`): the day's or the week's run, or null. */
     private readonly _seeded = signal<SeededRun | null>(null);
     /** The seeded run's floor, for its skin and its ramp (`seededAdvanceTo`); 0 outside one. */
@@ -913,8 +914,8 @@ export class DungeonRunService implements RunInPlay {
         const taken = this.floorTakenOn(inArena ? this.floorBehindArena(floor) : floor);
         if (taken) payload.floorTaken = taken;
         if (!inArena && this.miniBossDown(floor)) payload.miniBossDown = true;
-        // …and lays the Pit's floors in the order the run began on (doc 106 §5.3).
-        Object.assign(payload, this.pitOrder());
+        // …and lays the Pit's floors by the rules the run began on (doc 106 §5.3).
+        Object.assign(payload, this.pitRules());
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
         // A run set out on solo agreed no plan: its jobs, in its own order.
         else if (this._runMissions) payload.missions = [...this._runMissions];
@@ -947,8 +948,8 @@ export class DungeonRunService implements RunInPlay {
      * the town's to say (`HubWorldScene`): a new run's, a parked one's own, or
      * the party's. Without one it is the main quest's.
      */
-    startPitRun(runSeed?: number, order: PitRunOrder = {}): void {
-        this._pitOrder = order;
+    startPitRun(runSeed?: number, order: PitRunRules = {}): void {
+        this._pitRules = order;
         this._dungeon.set(pitFloorDef(1, order));
         this._onBossFloor.set(false);
         this._tutorial.set(false);
@@ -969,9 +970,9 @@ export class DungeonRunService implements RunInPlay {
      * The order of a run that has not left town yet, taken again: the day may
      * have changed since it started, behind a message its player had open.
      */
-    retakePitOrder(order: PitRunOrder): void {
+    retakePitOrder(order: PitRunRules): void {
         if (!this.isPit()) return;
-        this._pitOrder = order;
+        this._pitRules = order;
         this.pitAdvanceTo(this._pitFloor());
     }
 
@@ -984,17 +985,22 @@ export class DungeonRunService implements RunInPlay {
     pitAdvanceTo(floor: number): void {
         if (!this.isPit()) return;
         this._pitFloor.set(Math.max(1, floor));
-        this._dungeon.set(pitFloorDef(floor, this._pitOrder));
+        this._dungeon.set(pitFloorDef(floor, this._pitRules));
         this._onBossFloor.set(false);
     }
 
     /**
-     * The order this Pit run's dungeons come in, as its parked team, its party
-     * and its prizes name it: nothing on the main quest's order, or outside
+     * The order this Pit run's dungeons come in, as its prizes name it: nothing on the main quest's order, or outside
      * the Pit.
      */
     pitOrder(): PitRunOrder {
-        return this.isPit() ? this._pitOrder : {};
+        const { pitDay, pitRule } = this.pitRules();
+        return { ...(pitDay === undefined ? {} : { pitDay }), ...(pitRule === undefined ? {} : { pitRule }) };
+    }
+
+    /** That and how strong its floors are, as its party and its parked row are told them. Never the server, which knows no strength. */
+    pitRules(): PitRunRules {
+        return this.isPit() ? this._pitRules : {};
     }
 
     /**
@@ -1469,7 +1475,7 @@ export class DungeonRunService implements RunInPlay {
         this._onBossFloor.set(false);
         this._tutorial.set(false);
         this._pitFloor.set(0);
-        this._pitOrder = {};
+        this._pitRules = {};
         this.clearSeeded();
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(null);
@@ -2050,7 +2056,7 @@ export class DungeonRunService implements RunInPlay {
     /** What `floorNumber` makes of the wild Pokémon of its own `pool` (`buildEnemyPool`), or undefined to leave them as they are. */
     foeStrengthOn(floorNumber: number, pool: readonly (PokemonConfig & { weight?: number })[]): FoeStrength | undefined {
         if (!this.inOrderOfTheDay()) return undefined;
-        return pitWildStrength(floorNumber, pool.map(({ name, weight }) => ({ species: name, weight: weight ?? 1 })));
+        return pitWildStrength(floorNumber, pool.map(({ name, weight }) => ({ species: name, weight: weight ?? 1 })), this._pitRules);
     }
 
     /** What this trial makes of its guardian, whichever forme it is in, or undefined to leave it as it is. */
