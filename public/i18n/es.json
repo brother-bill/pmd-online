@@ -3648,7 +3648,8 @@
             },
             "rank": {
                 "card": "Rango {{rank}}",
-                "progress": "· {{total}} PR · {{needed}} PR para {{next}}"
+                "progress": "· {{total}} PR · {{needed}} PR para {{next}}",
+                "total": "· {{total}} PR"
             },
             "notice": {
                 "leader": "{{name}} es ahora el líder.",

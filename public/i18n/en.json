@@ -5541,7 +5541,8 @@
             },
             "rank": {
                 "card": "{{rank}} Rank",
-                "progress": "· {{total}} RP · {{needed}} RP for {{next}}"
+                "progress": "· {{total}} RP · {{needed}} RP for {{next}}",
+                "total": "· {{total}} RP"
             },
             "notice": {
                 "leader": "{{name}} is now the leader.",

@@ -90,6 +90,13 @@ Open for the owner: 10 icons or 6. The ladder is ten tiers (Normal →
 Guildmaster) and the spec covers all ten; Explorers of Sky's own badge art
 stops earlier, so a 6-icon set would need a rule for the top four.
 
+## The Register's rank line
+
+The Team & Guild Register shows the total rank points beside the total the next
+rank needs ("· 5750 RP · 7500 RP for Ultra"). At Guildmaster there is no next
+rank, so it shows the total alone ("· 41250 RP"): points are still added there
+(owner, 2026-12-29). Pictures: `docs/reference/register-rank-total/`.
+
 ## Rank-up moment
 
 Rank-ups are evaluated when RP is awarded **in the hub** (mission turn-in,

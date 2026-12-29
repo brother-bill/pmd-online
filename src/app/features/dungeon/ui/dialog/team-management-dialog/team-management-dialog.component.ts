@@ -419,8 +419,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         <!-- Decorative: the tier is in the text beside it -->
                         <app-rank-badge [rank]="rankBadge(r.tier.tier)" [decorative]="true" />
                         {{ t('story.register.rank.card', { rank: r.tier.name }) }}
-                        @if (r.nextTier) {
                         <span class="rank-progress">
+                            @if (r.nextTier) {
                             {{
                                 t('story.register.rank.progress', {
                                     total: r.rpTotal,
@@ -428,8 +428,11 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                                     next: r.nextTier.name,
                                 })
                             }}
+                            } @else {
+                            <!-- The top rank: points still add up (owner 2026-12-29) -->
+                            {{ t('story.register.rank.total', { total: r.rpTotal }) }}
+                            }
                         </span>
-                        }
                     </p>
                     }
                     <!-- Cap meter (doc 28 §4): the number, always, under every registration filter -->

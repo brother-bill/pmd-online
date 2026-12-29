@@ -3648,7 +3648,8 @@
             },
             "rank": {
                 "card": "{{rank}}ランク",
-                "progress": "· {{total}} RP · {{next}}まで{{needed}} RP"
+                "progress": "· {{total}} RP · {{next}}まで{{needed}} RP",
+                "total": "· {{total}} RP"
             },
             "notice": {
                 "leader": "{{name}}が リーダーに なった。",
