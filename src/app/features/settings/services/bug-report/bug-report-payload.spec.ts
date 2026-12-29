@@ -26,6 +26,7 @@ function input(overrides: Partial<BugReportInput> = {}): BugReportInput {
         revision: '7fcec1f009c8f37b7ddb653403e64a0bb688bbd6',
         sceneKey: 'HubWorldScene',
         location: 'hub',
+        chat: { unlocked: true, ui: 'show' },
         run: null,
         signedIn: false,
         lastSyncedAt: null,
@@ -112,6 +113,17 @@ describe('bug report payload (#6342)', () => {
         expect(extreme.text?.length).toBe(BUG_REPORT_LIMITS.textMaxChars - 1);
     });
 
+    it('says beside the scene whether chat is unlocked and shown, whole even after a long key (report 8108)', () => {
+        const chat = { unlocked: false, ui: 'hide' } as const;
+        expect(buildBugReportDiagnostics(input({ chat })).screen).toEqual({
+            scene: 'HubWorldScene (chat locked, chat and log hide)',
+            location: 'hub',
+        });
+        const long = buildBugReportDiagnostics(input({ sceneKey: 'x'.repeat(500) }));
+        expect(long.screen.scene).toMatch(/^x+ \(chat unlocked, chat and log show\)$/);
+        expect(BugReportDiagnosticsSchema.safeParse(long).success).toBe(true);
+    });
+
     it('a blank text is no text at all', () => {
         const request = buildBugReportRequest('bug', '   \n ', buildBugReportDiagnostics(input()));
         expect('text' in request).toBe(false);
@@ -125,7 +137,7 @@ describe('bug report payload (#6342)', () => {
 
     it('with no scene up the screen says so, and a time that is not one is null', () => {
         const diagnostics = buildBugReportDiagnostics(input({ sceneKey: null, lastSyncedAt: 'yesterday' }));
-        expect(diagnostics.screen.scene).toBe(BUG_REPORT_NO_SCENE);
+        expect(diagnostics.screen.scene).toBe(`${BUG_REPORT_NO_SCENE} (chat unlocked, chat and log show)`);
         expect(diagnostics.sync.lastUploadAt).toBeNull();
         expect(BugReportDiagnosticsSchema.safeParse(diagnostics).success).toBe(true);
     });

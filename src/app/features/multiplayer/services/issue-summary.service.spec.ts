@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { BugReportConnectionSchema } from '@singularity/pmd-contracts';
 import { BuildVersionService } from '../../../core/services/build-version/build-version.service';
+import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import type { MpLogEntry } from '../../../shared/lib/net/mp-event-log';
 import type { FloorRoundDiagnostics, PartyConnectionDiagnostics } from '../lib/connection-diagnostics';
+import { ChatService } from './chat.service';
 import { FloorSyncService } from './floor-sync.service';
 import { IssueSummaryService } from './issue-summary.service';
 import { MpEventLogService } from './mp-event-log.service';
@@ -51,6 +53,7 @@ describe('IssueSummaryService: the bug report connection section (#6942)', () =>
     let round: FloorRoundDiagnostics | null;
     let events: MpLogEntry[];
     let partyTraffic: number;
+    let chatUnlocked: boolean;
 
     function setup(): IssueSummaryService {
         TestBed.configureTestingModule({
@@ -102,6 +105,8 @@ describe('IssueSummaryService: the bug report connection section (#6942)', () =>
                         turnClocks: () => new Map(),
                     },
                 },
+                { provide: ChatService, useValue: { chatEnabled: () => chatUnlocked } },
+                { provide: UiSettingsService, useValue: { chatUi: () => 'hide' } },
                 { provide: WorldAvailabilityService, useValue: { cause: () => null } },
             ],
         });
@@ -113,6 +118,7 @@ describe('IssueSummaryService: the bug report connection section (#6942)', () =>
         round = null;
         events = [];
         partyTraffic = 0;
+        chatUnlocked = false;
     });
     afterEach(() => TestBed.resetTestingModule());
 
@@ -122,6 +128,13 @@ describe('IssueSummaryService: the bug report connection section (#6942)', () =>
         expect(aliased?.hostId).toBe('P1');
         expect(aliased?.turn.waitingOn).toEqual(['P2']);
         expect(JSON.stringify(aliased)).not.toMatch(/p-bob|p-cy/);
+    });
+
+    it('reads the chat unlock and the Show or Hide setting, in the summary too (report 8108)', async () => {
+        const service = setup();
+        expect(service.chat()).toEqual({ unlocked: false, ui: 'hide' });
+        chatUnlocked = true;
+        expect((await service.summary()).chat).toEqual({ unlocked: true, ui: 'hide' });
     });
 
     it('has no round state off a floor', () => {
