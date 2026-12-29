@@ -438,6 +438,8 @@ import {
     teammateStillStanding,
 } from '../lib/coop-downed-exit';
 import { RequestLeaveOffer, type RequestLeaveKind } from '../lib/request-leave-offer';
+import { averageLevel, playRunOf } from '../lib/play-run';
+import { RUN_NOTES } from '../../../core/services/play-numbers/run-notes';
 import { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
 import type { FloorAdoption, ReplicatedTrap } from '../../multiplayer/services/floor-sync.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -890,6 +892,7 @@ export class DungeonScene extends BaseScene {
     private readonly dungeonFishing = inject(DUNGEON_FISHING);
     private readonly fishingSpot = inject(DungeonFishingSpotService);
     private readonly run = inject(DungeonRunService);
+    private readonly runNotes = inject(RUN_NOTES);
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
     private readonly saveService = inject(SaveService);
@@ -1038,7 +1041,7 @@ export class DungeonScene extends BaseScene {
      */
     private requestLeaveOffer?: RequestLeaveOffer;
     private get requestLeave(): RequestLeaveOffer {
-        return (this.requestLeaveOffer ??= new RequestLeaveOffer());
+        return (this.requestLeaveOffer ??= new RequestLeaveOffer(() => this.runNotes?.requestFinished()));
     }
     /** The open question's own close, to take it away when the run ends under it. */
     private requestLeaveClose?: () => void;
@@ -4674,6 +4677,8 @@ export class DungeonScene extends BaseScene {
                 this.sayPitRegisters();
             }
         }
+        // A rebuild on the same floor is no arrival, and a run's first floor is noted once it stands.
+        if (!freshEntry && !sameFloor) this.runNotes?.floorReached(this.dungeonTurnStore.floorNumber(), this.run.onBossFloor(), this.playersInRun());
         // Each new floor sends the receipts that still wait (doc 28 §3.1.16).
         if (BALANCE.recruitReceipts) this.recruitReceipts.nudge();
 
@@ -6139,6 +6144,14 @@ export class DungeonScene extends BaseScene {
         // What a floor does as it begins (Pickup, Honey Gather) runs inside
         // this call, before it returns: its events need their listeners now.
         this.wireEventHandlers();
+        if (freshEntry) {
+            // A number is never worth the floor
+            try {
+                this.noteRunBegins(adapter);
+            } catch (error) {
+                this.crashReports.reportRejection('dungeon/run-note')(error);
+            }
+        }
         engine.run().catch(error => {
             this.crashReports.reportRejection('dungeon/turn-loop')(error);
             if (this.turnEngine === engine && this.session.isActive()) {
@@ -7987,6 +8000,7 @@ export class DungeonScene extends BaseScene {
         this.onBus(AppEvents.SUSPEND_RUN, async () => {
             if (!this.run.isActive()) return;
             if (this.run.isTutorial?.()) {
+                this.runNotes?.walkedOut();
                 this.leaveDebugRun();
                 return;
             }
@@ -8008,6 +8022,7 @@ export class DungeonScene extends BaseScene {
             }
             if (this.run.isDojo()) {
                 this.dojoWalkedOut = true;
+                this.runNotes?.walkedOut();
                 // Same order the engine's own defeat uses: set the reason,
                 // THEN stop — stopping first would leave the fight running
                 // under the defeat screen, so a forfeit could be un-forfeited
@@ -9605,6 +9620,7 @@ export class DungeonScene extends BaseScene {
                 // The captured engine and run cannot keep earning a second haul.
                 this.cleanupTurnSystem();
                 if (this.run.runInstanceId() === runId && this.run.isTutorial()) this.run.endRun();
+                this.runNotes?.walkedOut();
                 this.dungeonTurnStore.endDungeon();
             },
             routeHome: async () => {
@@ -12337,6 +12353,32 @@ export class DungeonScene extends BaseScene {
                 } else open.missed = answer;
             })
             .catch(this.crashReports.reportRejection('dungeon/acquisition-run'));
+    }
+
+    /** Everybody in the party this run is played in, this player included. */
+    private playersInRun(): number {
+        return this.run.partyRun() ? this.session.peers().length + 1 : 1;
+    }
+
+    /** The run's first floor here stands: the player numbers note it (`RunNotes.begin`), once the team is on it. */
+    private noteRunBegins(leader: PlayerEntityAdapter): void {
+        const rescuing = this.activeMissions.some(({ mission }) => rescueJobIdFrom(mission.id) !== null || rescueCodeFrom(mission.id) !== null);
+        const played = playRunOf(this.run, rescuing);
+        if (!played) return;
+        const team = [leader, ...(this.entityGrid?.getAllAllies() ?? []).filter(ally => this.allyRoster.has(ally.id))];
+        const def = this.run.dungeon();
+        this.runNotes?.begin({
+            ...played,
+            runId: this.run.runInstanceId(),
+            seed: this.run.runSeed(),
+            floor: this.dungeonTurnStore.floorNumber(),
+            boss: this.run.onBossFloor(),
+            players: this.playersInRun(),
+            team: team.length,
+            level: averageLevel(team.map(member => member.stats.level)),
+            first: this.run.capRunKind() === 'expedition' && !!def && !this.progress.isCleared(def.id),
+            resumed: this.runResumed,
+        });
     }
 
     /**

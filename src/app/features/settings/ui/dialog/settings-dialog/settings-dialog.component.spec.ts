@@ -31,6 +31,8 @@ import { CreditsDialogComponent } from '../../../../../shared/components/dialog/
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { PAGE_RELOAD } from '../../../../../shared/lib/page/page-reload';
 import { SettingsDialogComponent } from './settings-dialog.component';
+import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
+import { PlayDataSharingService } from '../../../../../core/services/play-numbers/play-data-sharing.service';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { SaveSlotsService } from '../../../services/save-slots.service';
 import { saveFileStub, saveSlotsStub } from '../../../services/save-slots.testing';
@@ -69,7 +71,7 @@ const touchPadStrings = en.story.settings.controls.touchPad;
 class MinecraftLinkRowStubComponent {}
 
 /** The Audio and Controls rows read as the English that ships (a dropped key fails here). */
-const SHIPPED_ENGLISH = /^story\.settings\.(audio\.(title|master|music|sfx|background(Label|Hint|On|Off))|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.|warnFriendlyFire\.|mouseWalk\.))/;
+const SHIPPED_ENGLISH = /^story\.settings\.(playData\.|audio\.(title|master|music|sfx|background(Label|Hint|On|Off))|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.|warnFriendlyFire\.|mouseWalk\.))/;
 
 /** The pack the stubbed TranslationService reports as running. */
 let activeLanguage = 'en';
@@ -1229,6 +1231,69 @@ describe('Settings Mute when the tab is in the background', () => {
         expect(setMuteInBackground).toHaveBeenLastCalledWith(false);
         pad(LibGamepadButton.DPAD_UP);
         expect(document.activeElement).toBe(sfx);
+    });
+});
+
+/**
+ * Settings → Account, "Share play data" (owner 2026-12-29). Its words are the
+ * owner's, exactly: the game never lists what is counted.
+ */
+describe('Settings Share play data', () => {
+    let dialogs: DialogService;
+    let signedIn: ReturnType<typeof signal<boolean>>;
+    const box = () => document.querySelector<HTMLInputElement>('#share-play-data-toggle');
+    const hint = () => document.getElementById(box()!.getAttribute('aria-describedby')!)?.textContent?.trim();
+    const open = async (online = true) => {
+        localStorage.clear();
+        configureSettings(vi.fn(), new Subject());
+        signedIn = signal(false);
+        TestBed.overrideProvider(PmdAuthService, { useValue: {
+            isSignedIn: signedIn, user: signal(null), resolving: signal(false), identities: signal(null), twitchLink: signal(null),
+            logoutState: signal('idle'), googleLinkAvailable: signal(false), flowResult: signal(null), discordAvailable: signal(false),
+            loadAuthProviders: vi.fn(async () => undefined),
+        } });
+        TestBed.overrideProvider(ONLINE_FEATURES, { useValue: online });
+        dialogs = TestBed.inject(DialogService);
+        onTab('account');
+        dialogs.open(SettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+    };
+
+    afterEach(() => {
+        dialogs.closeAll();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('is on, and says the owner\'s words: for a guest, and once signed in', async () => {
+        await open();
+        expect(box()?.checked).toBe(true);
+        expect(box()?.classList).toContain('lib-game-checkbox');
+        expect(nameFromLabel(box()!)).toBe('Share play data');
+        expect(hint()).toBe('Helps us find what is too hard or broken. Not linked to you.');
+        signedIn.set(true);
+        TestBed.tick();
+        expect(hint()).toBe('Helps us find what is too hard or broken. Linked to your account for 90 days.');
+    });
+
+    it('turns off and on, and the row says which', async () => {
+        await open();
+        const sharing = TestBed.inject(PlayDataSharingService).sharing;
+        const state = () => box()!.closest('label')?.querySelector('[aria-hidden="true"]')?.textContent?.trim();
+        expect(state()).toBe('On');
+        box()!.click();
+        TestBed.tick();
+        expect(sharing()).toBe(false);
+        expect(state()).toBe('Off');
+        box()!.click();
+        TestBed.tick();
+        expect(sharing()).toBe(true);
+    });
+
+    it('is not offered by the community build, which sends nothing', async () => {
+        await open(false);
+        expect(box()).toBeNull();
     });
 });
 

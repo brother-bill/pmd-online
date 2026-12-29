@@ -53,6 +53,9 @@ export class RequestLeaveOffer {
     private readonly rewardGone = new Set<string>();
     private open: RequestLeaveKind | null = null;
 
+    /** `onFinished` hears every finished request, whatever the player answers. */
+    constructor(private readonly onFinished: () => void = () => undefined) {}
+
     /**
      * A request finished (`done`, `found`): ask at the next moment the
      * player is free. `missionId` names the request, which a `done` uses to
@@ -66,6 +69,7 @@ export class RequestLeaveOffer {
             if (missionId !== undefined) this.rewardGone.add(missionId);
             return;
         }
+        this.onFinished();
         if (kind === 'done' && missionId !== undefined) this.rewardGone.delete(missionId);
         if (this.open === 'done' || this.open === 'found') return;
         if (this.waiting === 'found') return;
