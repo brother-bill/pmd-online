@@ -2958,9 +2958,9 @@ describe('Camp3dScene — no straight-edged quad on the ground outside the edito
         expect(ground && inPath(ground.point)).toBe(false);
         // A table of the packs before that ground is what was clicked; without one it is what it was.
         const table: PlotTap = { point: { x: 1, y: 2 }, piece: null, table: 'table' };
-        scene.yardPick = () => table;
+        scene.yardPick = { walkHit: () => table };
         expect(scene.walkPick(rect, away.x, away.y)).toBe(table);
-        scene.yardPick = (_ray, camp) => camp();
+        scene.yardPick = undefined;
         expect(scene.walkPick(rect, away.x, away.y)).toEqual(ground);
         // The pointing hand: over the shaft on the next drawn frame, and off it over the ground.
         const hover = (at: { x: number; y: number }) => {

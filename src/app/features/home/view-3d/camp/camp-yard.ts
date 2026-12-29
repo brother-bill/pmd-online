@@ -138,7 +138,7 @@ export class CampYard {
             this.drawn.push({ geometry, material });
         }
         this.group.updateMatrixWorld(true);
-        this.camp.yardPick = boxes.some(({ table }) => table) ? pickOf(this.camp.field.worldPerPx, ray => tableOn(ray, boxes, at, meter)) : NO_TABLE;
+        this.camp.yardPick = boxes.some(({ table }) => table) ? pickOf(this.camp, ray => tableOn(ray, boxes, at, meter)) : undefined;
         free(pack, new Set(byMaterial.keys()));
         this.light(lamps);
         return stood;
@@ -146,7 +146,7 @@ export class CampYard {
 
     private clear(): void {
         this.group.clear();
-        this.camp.yardPick = NO_TABLE;
+        this.camp.yardPick = undefined;
         this.light([]);
         for (const { geometry, material } of this.drawn.splice(0)) {
             geometry.dispose();
@@ -173,20 +173,18 @@ interface Met {
     readonly distance: number;
 }
 
-const NO_TABLE: YardPick = (_ray, camp) => camp();
-
-function pickOf(worldPerPx: number, tableAt: (ray: THREE.Ray) => Met | null): YardPick {
-    return (ray, camp) => {
+function pickOf({ props: camp, field: { worldPerPx } }: CampStage, tableAt: (ray: THREE.Ray) => Met | null): YardPick {
+    return { walkHit: ray => {
         const table = tableAt(ray.ray);
-        if (!table) return camp();
+        if (!table) return camp.walkHit(ray);
         const { far } = ray;
         ray.far = table.distance;
-        const before = camp();
+        const before = camp.walkHit(ray);
         ray.far = far;
         if (before) return before;
         const { x, z } = ray.ray.at(table.distance, new THREE.Vector3());
         return { point: { x: x / worldPerPx, y: z / worldPerPx }, piece: null, table: table.id };
-    };
+    } };
 }
 
 /** The nearest of the boxes, meters from the yard's middle, that the ray meets, when that is a table. */

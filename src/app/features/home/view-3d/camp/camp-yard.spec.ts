@@ -42,7 +42,7 @@ function camp() {
         // 32 pixels a unit, the yard's ground a little up.
         field: { worldPerPx: 1 / 32, heightAt: () => 0.25 },
         lamps: { yard: [], handOut: vi.fn() },
-        props: { editorYard: () => ({ layout: { w: 7, h: 7, placed: [] }, origin: { x: 100, y: 60 } }) },
+        props: { walkHit: vi.fn(() => null), editorYard: () => ({ layout: { w: 7, h: 7, placed: [] }, origin: { x: 100, y: 60 } }) },
     } as unknown as CampStage;
     const request = vi.fn(async (url: string) => (url.includes('missing') ? new Response('', { status: 404 }) : new Response(model(url.includes('mat') ? 0.05 : url.includes('Stool') ? 0.45 : 1, url.includes('lantern') ? 'Emission' : 'wood'))));
     return { scene, stage, request: request as unknown as typeof fetch };
@@ -92,14 +92,17 @@ describe('the packs’ pieces in the camp', () => {
         expect(table).toMatchObject({ table: bench, minZ: expect.closeTo(-1.25), maxZ: expect.closeTo(-0.75) });
         // The yard's middle, and half a unit of the camp to a meter.
         const at = (x: number, y: number, z: number) => new THREE.Vector3(156 / 32 + x / 2, 0.25 + y / 2, 116 / 32 + z / 2);
-        const camps = vi.fn((): PlotTap | null => null);
-        const look = (from: THREE.Vector3, to: THREE.Vector3) => stage.yardPick(new THREE.Raycaster(from, to.clone().sub(from).normalize()), camps);
+        const walkHit = vi.mocked(stage.props.walkHit);
+        const pick = (ray: THREE.Raycaster) => (stage.yardPick ?? stage.props).walkHit(ray);
+        const look = (from: THREE.Vector3, to: THREE.Vector3) => pick(new THREE.Raycaster(from, to.clone().sub(from).normalize()));
         // In the camp's own pixels, 16 to a cell.
         expect(look(at(0, 5, -1), at(0, 0, -1))).toEqual({ point: { x: expect.closeTo(156), y: expect.closeTo(100) }, piece: null, table: bench });
         // The camp is asked for what stands nearer than that, and that is what was meant.
         const ray = new THREE.Raycaster(at(0, 5, -1), new THREE.Vector3(0, -1, 0));
         const sign: PlotTap = { point: { x: 1, y: 2 }, piece: null };
-        expect(stage.yardPick(ray, () => (ray.far < 2.01 ? sign : null))).toBe(sign);
+        walkHit.mockImplementation(asked => (asked.far < 2.01 ? sign : null));
+        expect(pick(ray)).toBe(sign);
+        walkHit.mockReturnValue(null);
         expect(ray.far).toBe(Number.POSITIVE_INFINITY);
         expect(look(at(0, 0.5, 6), at(0, 0.5, -1))).toBeNull();
         expect(look(at(3, 5, -1), at(3, 0, -1))).toBeNull();
