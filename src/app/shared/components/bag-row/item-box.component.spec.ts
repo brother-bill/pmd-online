@@ -11,7 +11,7 @@ import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { enInstant } from '../../../../testing/en-pack';
 import { switchablePack } from '../../../../testing/switchable-pack';
 import { TypeIconSheetService } from '../type-icon/type-icon-sheet.service';
-import { ITEM_BOX_ART_PX, ITEM_BOX_LINES, ItemBoxComponent } from './item-box.component';
+import { ITEM_BOX_ART_PX, ITEM_BOX_LINES, ITEM_BOX_TM_ART_PX, ItemBoxComponent } from './item-box.component';
 
 const WORDS: Record<string, string> = {
     'story.bag.category.berry': 'Berry',
@@ -143,8 +143,9 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
         expect(text('.learners')).toBe('Can learn it: Charmander.');
         expect(text('.category')).toBe('TM');
         // The move box stands in the item's own sentence's place.
-        const order = [...box.querySelector('.body')!.children].map(child => child.classList[1] ?? child.classList[0]);
+        const order = [...box.querySelector('.body')!.children].map(child => ['head', 'move', 'learners'].find(part => child.classList.contains(part)));
         expect(order).toEqual(['head', 'move', 'learners']);
+        expect(box.style.getPropertyValue('--item-box-art')).toBe(`${ITEM_BOX_TM_ART_PX}px`);
     });
 
     it('says a Status TM has no power', () => {

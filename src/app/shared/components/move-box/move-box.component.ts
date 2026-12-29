@@ -229,12 +229,14 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
             }
 
             /* Two lines for the chip, the category and the values together:
-               each is one unbroken piece, and the text starts a line. */
+               each is one unbroken piece, and the text starts a line. The
+               short PP goes before the range, which is what makes them fit
+               (tm-item-box.fit.spec.ts). */
             :host(.shared) {
                 flex-flow: row wrap;
                 align-content: flex-start;
                 align-items: baseline;
-                column-gap: 0.7em;
+                column-gap: 0.5em;
             }
 
             :host(.shared) .head,
@@ -247,7 +249,13 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
                 white-space: nowrap;
             }
 
+            :host(.shared) [data-stat='range'],
+            :host(.shared) [data-stat='accuracy'] {
+                order: 1;
+            }
+
             :host(.shared) .text {
+                order: 2;
                 width: 100%;
             }
 

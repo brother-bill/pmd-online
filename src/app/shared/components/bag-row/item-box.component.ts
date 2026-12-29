@@ -16,6 +16,8 @@ import { bagTmFacts, itemCategoryWordKey } from './bag-row-label';
  * and a half lines of the box's text at the default size.
  */
 export const ITEM_BOX_ART_PX = 48;
+/** A TM's sprite: smaller, so its move's numbers fit their two lines in every language. */
+export const ITEM_BOX_TM_ART_PX = 32;
 
 /**
  * The box's height in lines of its own text (the panel's `.item-box` rule
@@ -71,7 +73,7 @@ const NOTICE_LINES = 2;
     imports: [ItemIconComponent, MoveBoxComponent],
     host: {
         '[attr.data-item]': 'itemId()',
-        '[style.--item-box-art]': 'artSize',
+        '[style.--item-box-art]': 'artSize()',
     },
     template: `
         <span class="art" aria-hidden="true"><app-item-icon [itemId]="itemId()" /></span>
@@ -233,10 +235,10 @@ export class ItemBoxComponent {
     private readonly language = inject(PAGE_LANGUAGE);
     /** `en` on a name shown in English on a page that is not (WCAG 3.1.2). */
     protected readonly nameLang = computed(() => itemNameLang(this.itemId(), this.language()));
-    protected readonly artSize = `${ITEM_BOX_ART_PX}px`;
     protected readonly categoryKey = computed(() => itemCategoryWordKey(this.itemId()));
     protected readonly limit = computed(() => (this.inBag() ? bagLimitNote(this.itemId()) : null));
     protected readonly tm = computed(() => bagTmFacts(this.itemId()));
+    protected readonly artSize = computed(() => `${this.tm() ? ITEM_BOX_TM_ART_PX : ITEM_BOX_ART_PX}px`);
 
     /** An exclusive item's facts, or undefined for any other. */
     private readonly exclusive = computed(() => getItemDef(this.itemId())?.exclusive);

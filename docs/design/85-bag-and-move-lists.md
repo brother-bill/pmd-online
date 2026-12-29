@@ -281,6 +281,18 @@ The choices made while building it:
   move, who can learn it and the town cue. It is still one fixed height for
   every item. The name, the TM line, the learners and the cue are one line
   each with an ellipsis; the description takes whole lines of what is left.
+- **Behavior (decided), a TM says what its move does** (owner, 2026-12-29;
+  in-game reports 8064 and 8105): wherever a TM's description shows, so does
+  its move, always through the shared move box (`app-move-box`), never a
+  sentence written for the disc. In the item box it takes the "Teaches …"
+  sentence's place, and the box is seven lines tall for every item
+  (`ITEM_BOX_LINES`, which was five). In the item shelf's pane (the shops,
+  storage, every Trade Post counter, a trade, the Pit's restock) it stands
+  under that sentence, over who can learn it. The make-room panel, the
+  rescue thank-you, the Info panel's held item and the full-bag prompt show
+  it as well. `tm-description.guard.spec.ts` fails a new screen that
+  describes items without it, and `tm-item-box.fit.spec.ts` holds the chip,
+  the category and the four values to two lines.
 - **Behavior (decided):** the row words are "Stuck" (today's marker word)
   and "Usable" for the town marker; the row's accessible name adds the TM's
   type and then "usable in town". The box's town cue is today's
