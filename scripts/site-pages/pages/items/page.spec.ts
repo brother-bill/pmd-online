@@ -7,7 +7,7 @@ import { isVaultEligible } from '@singularity/pmd-contracts';
 
 import { EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME } from '../../../../src/app/features/wiki/wiki.content.ts';
 import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
-import { describeItem, isLookalike, ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../src/app/shared/config/item-registry.ts';
+import { describeItem, isFormeItem, isLookalike, ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../src/app/shared/config/item-registry.ts';
 import { itemIconChain } from '../../../../src/app/shared/lib/items/item-icon.ts';
 import { TRADE_CATEGORY_RULES } from '../../../../src/app/shared/lib/items/item-trade.ts';
 import { PENDING_UPLOAD } from '../../../assets/asset-refs.ts';
@@ -183,10 +183,11 @@ test('a strip icon is cropped to its first frame; a still one is contained', () 
 
 test('the trade cell follows TRADE_CATEGORY_RULES for a party, and the Post’s own rule for the Trade Post', () => {
     for (const item of nonFurniture) {
-        const party = TRADE_CATEGORY_RULES[item.category] === 'yes' && item.id !== POKE_MONEY_ITEM_ID;
+        const party = TRADE_CATEGORY_RULES[item.category] === 'yes' && item.id !== POKE_MONEY_ITEM_ID && !isFormeItem(item.id);
         assert.equal(text(rowOf(item.id).children[3]), `In a party: ${party ? 'Yes' : 'No'}. At the Trade Post: ${isVaultEligible(item.id) ? 'Yes' : 'No'}.`, item.id);
     }
     assert.match(text(rowOf(POKE_MONEY_ITEM_ID).children[3]), /^In a party: No\./, 'Poké is never traded');
+    assert.match(text(rowOf('blue_orb').children[3]), /^In a party: No\./, 'a form item comes from its own boss alone');
     for (const category of PAGE_CATEGORIES) {
         const lede = text(docs.get(categoryPath(category))!.querySelector('main .site-lede + p'));
         assert.ok(lede.includes(TRADE_CATEGORY_RULES[category] === 'yes' ? 'You can hand these' : 'You cannot hand these'), category);
