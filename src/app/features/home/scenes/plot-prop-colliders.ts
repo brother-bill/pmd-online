@@ -313,19 +313,24 @@ export class PropFlood {
     private readonly rows: number;
     /** 1 where the body fits on the bare camp. */
     private readonly ground: Uint8Array;
+    /** `from`'s own, one for every flood: a sample is queued once at most. */
+    private readonly queue: Int32Array;
 
     constructor(private readonly input: PlotPropColliderInput) {
         const { widthPx, heightPx } = input.map;
         this.cols = Math.floor(widthPx / this.step);
         this.rows = Math.floor(heightPx / this.step);
         this.ground = new Uint8Array(this.cols * this.rows);
+        this.queue = new Int32Array(this.ground.length);
         for (let gy = 0; gy < this.rows; gy++) {
             for (let gx = 0; gx < this.cols; gx++) {
                 const left = gx * this.step + this.step / 2 - this.body.halfWidth;
                 const top = gy * this.step + this.step / 2 - this.body.halfHeight;
-                this.ground[gy * this.cols + gx] = this.mapBlocks(left, top) ? 0 : 1;
+                this.ground[gy * this.cols + gx] = this.leavesMap(left, top) ? 0 : 1;
             }
         }
+        // A wall closes the samples around it, rather than every sample asking every wall.
+        for (const collider of input.map.colliders) this.clear(this.ground, collider);
     }
 
     /**
@@ -368,23 +373,22 @@ export class PropFlood {
         const start = this.cellAt(point);
         const startOpen = start >= 0 && !!walkable[start] && !this.blocksExactly(point, boxes);
         if (startOpen) {
+            const { queue, cols } = this;
+            let tail = 0;
             open[start] = 1;
-            const queue = [start];
-            for (let head = 0; head < queue.length; head++) {
+            queue[tail++] = start;
+            // No sample at the map's edge is ever open, the body there reaching
+            // past it, so an open one has all four beside it.
+            for (let head = 0; head < tail; head++) {
                 const cell = queue[head];
-                const gx = cell % this.cols;
-                const next = [
-                    gx > 0 ? cell - 1 : -1,
-                    gx < this.cols - 1 ? cell + 1 : -1,
-                    cell - this.cols,
-                    cell + this.cols < walkable.length ? cell + this.cols : -1,
-                ];
-                for (const n of next) {
-                    if (n >= 0 && walkable[n] && !open[n]) {
-                        open[n] = 1;
-                        queue.push(n);
-                    }
-                }
+                const left = cell - 1;
+                const right = cell + 1;
+                const up = cell - cols;
+                const down = cell + cols;
+                if (walkable[left] && !open[left]) { open[left] = 1; queue[tail++] = left; }
+                if (walkable[right] && !open[right]) { open[right] = 1; queue[tail++] = right; }
+                if (walkable[up] && !open[up]) { open[up] = 1; queue[tail++] = up; }
+                if (walkable[down] && !open[down]) { open[down] = 1; queue[tail++] = down; }
             }
         }
         return { open, startOpen };
@@ -429,8 +433,10 @@ export class PropFlood {
         return false;
     }
 
-    /** Close every sample whose body would overlap `box`. */
-    private clear(walkable: Uint8Array, box: MapRect): void {
+    /** Close every sample whose body would overlap a box, or a wall of the map's. */
+    private clear(walkable: Uint8Array, solid: MapRect | ColliderSpec): void {
+        const circle = 'r' in solid ? solid : null;
+        const box = 'r' in solid ? { x: solid.cx - solid.r, y: solid.cy - solid.r, w: solid.r * 2, h: solid.r * 2 } : solid;
         const half = this.step / 2;
         const { halfWidth, halfHeight } = this.body;
         // Centre cx overlaps when box.x - halfWidth < cx < box.x + box.w + halfWidth.
@@ -443,7 +449,8 @@ export class PropFlood {
             if (!(cy + halfHeight > box.y && cy - halfHeight < box.y + box.h)) continue;
             for (let gx = gx0; gx <= gx1; gx++) {
                 const cx = gx * this.step + half;
-                if (cx + halfWidth > box.x && cx - halfWidth < box.x + box.w) walkable[gy * this.cols + gx] = 0;
+                if (!(cx + halfWidth > box.x && cx - halfWidth < box.x + box.w)) continue;
+                if (!circle || this.touches(circle, cx - halfWidth, cy - halfHeight)) walkable[gy * this.cols + gx] = 0;
             }
         }
     }
@@ -468,20 +475,22 @@ export class PropFlood {
 
     /** The body's box at (left, top) against the map's edge and its colliders. */
     private mapBlocks(left: number, top: number): boolean {
+        return this.leavesMap(left, top) || this.input.map.colliders.some(collider => this.touches(collider, left, top));
+    }
+
+    private leavesMap(left: number, top: number): boolean {
+        const { widthPx, heightPx } = this.input.map;
+        return left < 0 || top < 0 || left + this.body.halfWidth * 2 > widthPx || top + this.body.halfHeight * 2 > heightPx;
+    }
+
+    /** The body's box at (left, top) against one of the map's walls. */
+    private touches(c: ColliderSpec, left: number, top: number): boolean {
         const right = left + this.body.halfWidth * 2;
         const bottom = top + this.body.halfHeight * 2;
-        const { widthPx, heightPx, colliders } = this.input.map;
-        if (left < 0 || top < 0 || right > widthPx || bottom > heightPx) return true;
-        for (const c of colliders) {
-            if (c.kind === 'rect') {
-                if (right > c.x && left < c.x + c.w && bottom > c.y && top < c.y + c.h) return true;
-            } else {
-                // Arcade's own circle test, as `station-reach.ts` models it.
-                const nx = Math.min(Math.max(c.cx, left), right);
-                const ny = Math.min(Math.max(c.cy, top), bottom);
-                if ((c.cx - nx) ** 2 + (c.cy - ny) ** 2 < c.r * c.r) return true;
-            }
-        }
-        return false;
+        if (c.kind === 'rect') return right > c.x && left < c.x + c.w && bottom > c.y && top < c.y + c.h;
+        // Arcade's own circle test, as `station-reach.ts` models it.
+        const nx = Math.min(Math.max(c.cx, left), right);
+        const ny = Math.min(Math.max(c.cy, top), bottom);
+        return (c.cx - nx) ** 2 + (c.cy - ny) ** 2 < c.r * c.r;
     }
 }
