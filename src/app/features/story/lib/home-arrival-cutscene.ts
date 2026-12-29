@@ -19,7 +19,7 @@ export interface HomeArrivalContext {
     say(lines: (string | StoryLine)[]): Promise<StoryTextResult>;
 }
 
-/** The recorded partner shows the road; the live hero stays beside their tent. */
+/** The Partner walking with the player now shows the road; the live leader stays beside their tent. */
 export async function playHomeArrival(ctx: HomeArrivalContext): Promise<void> {
     const { script } = ctx;
     const partner = await bounded(ctx.stage.spawn(

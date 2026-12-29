@@ -59,7 +59,7 @@ import { emotePortraitIcon } from '../../../multiplayer/lib/emote/emote-portrait
 import { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { spriteVariantFor, spriteVariantKey } from '../../../../shared/lib/sprites/sprite-variant';
-import { StoryStateService, type StoryCast } from '../../../story/services/story-state.service';
+import { StoryStateService } from '../../../story/services/story-state.service';
 import { StoryDirectorService } from '../../../story/services/story-director.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import type { HeldKeyItem } from '../../../../shared/config/story-key-items.config';
@@ -4026,17 +4026,16 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     /**
-     * The keyed say-pipeline bound to the story cast; null pre-cast. Casts
-     * the party as it stands (`current`) unless the scene is genuinely about
-     * the recorded pair — the awakening passes `original` (see `StoryCast`).
+     * The keyed say-pipeline bound to the story cast; null pre-cast. Always
+     * the party as it stands (`current`): a district scene plays around the
+     * live leader, and the recorded pair beside it can be the same Pokémon
+     * twice (in-game report 2026-12-27; see `StoryCast`).
      */
-    protected async buildStoryScript(
-        pair: keyof StoryCast = 'current',
-    ): Promise<StoryScript | null> {
+    protected async buildStoryScript(): Promise<StoryScript | null> {
         const cast = await this.storyState.cast();
         if (!cast) return null;
         // `{{nib}}` and the other story-wide params (doc 70 §14 item 9).
-        return new StoryScript(this.trans, cast[pair], await this.storyState.storyParams());
+        return new StoryScript(this.trans, cast.current, await this.storyState.storyParams());
     }
 
     /**
