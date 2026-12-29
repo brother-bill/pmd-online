@@ -15,8 +15,8 @@ let nextDetailsId = 0;
  * `.menu-info.move-box` rule in `pmd-menu-panel.scss` reads it as
  * `--move-box-lines`, which `move-box.component.spec.ts` holds to this).
  *
- * The compact box is five, the item box's height (`ITEM_BOX_LINES`), one
- * more than the four-line info line it replaces: a line for the type chip
+ * The compact box is five, one more than the four-line info line it
+ * replaces: a line for the type chip
  * and category, one for the four values, and three for the rank line and
  * the effect, which the info line ran together into four. The full panel
  * (owner question Q3's alternative) needs the taller slot the Q3 preview
@@ -68,6 +68,16 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
  * box, and the numbers end at the same place. The four values stand beside
  * the name where the box is wide enough and under it where it is not, in
  * every box alike.
+ *
+ * ## Under an item's description
+ *
+ * A TM's text says what its move does (owner 2026-12-29), through this box
+ * and never a sentence of its own. `whole` is the box in a pane that scrolls
+ * or grows (the item shelf, a dialog's footer): the height it needs, every
+ * line wrapped and the effect whole. Inside the item box, whose height is
+ * fixed, the host says how many lines are its share (`share`): the chip, the
+ * category and the four values then fill two lines together, so a long range
+ * or "Never misses" takes the room a short type leaves and nothing is cut.
  */
 @Component({
     selector: 'app-move-box',
@@ -78,6 +88,8 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
         '[attr.data-move]': 'details().name',
         '[attr.data-size]': 'size()',
         '[class.compare]': 'compare()',
+        '[class.whole]': 'whole()',
+        '[class.shared]': 'share() !== null',
         '[style.--move-box-lines]': 'lines()',
     },
     template: `
@@ -208,11 +220,38 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
                 flex: none;
             }
 
+            :host(.whole),
             :host(.compare) {
                 --move-box-white-space: normal;
                 --move-box-stats-wrap: wrap;
                 --move-box-clamp: none;
                 --move-box-text-max: none;
+            }
+
+            /* Two lines for the chip, the category and the values together:
+               each is one unbroken piece, and the text starts a line. */
+            :host(.shared) {
+                flex-flow: row wrap;
+                align-content: flex-start;
+                align-items: baseline;
+                column-gap: 0.7em;
+            }
+
+            :host(.shared) .head,
+            :host(.shared) .stats {
+                display: contents;
+            }
+
+            :host(.shared) .category {
+                margin-left: 0;
+                white-space: nowrap;
+            }
+
+            :host(.shared) .text {
+                width: 100%;
+            }
+
+            :host(.compare) {
                 flex-flow: row wrap;
                 align-items: baseline;
                 column-gap: 0.8em;
@@ -300,12 +339,16 @@ export class MoveBoxComponent {
     readonly hint = input('');
     /** One of several boxes to weigh against each other: see "Boxes to compare". */
     readonly compare = input(false);
+    /** The height it needs, nothing cut: see "Under an item's description". */
+    readonly whole = input(false);
+    /** The lines a host's own fixed box gives it, or null for its size's own (`MOVE_BOX_LINES`). */
+    readonly share = input<number | null>(null);
     /** Owner question Q3: the compact box, or the full details panel. */
     readonly size = input<MoveBoxSize>(MOVE_BOX_SIZE);
     private readonly trans = inject(TranslationService);
 
     protected readonly details = computed(() => moveDetails(this.move()));
-    protected readonly lines = computed(() => MOVE_BOX_LINES[this.size()]);
+    protected readonly lines = computed(() => this.share() ?? MOVE_BOX_LINES[this.size()]);
     /** The inner details panel's own id (it requires one); nothing points at it, the box is what a list names. */
     protected readonly detailsId = `move-box-details-${nextDetailsId++}`;
     /** The words and figures of the first two lines, in the player's language. */

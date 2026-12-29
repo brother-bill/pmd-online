@@ -763,7 +763,7 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
             .pane {
                 display: flex;
                 flex-direction: column;
-                height: calc(var(--ui-box-h, 1080px) * 0.4);
+                height: var(--pmd-bag-pane-h);
             }
 
             .menu-scroll {
@@ -848,13 +848,11 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
 
             /* The description keeps its height, so the rows never move under
                a thumb, and scrolls what it has no room for: the move box
-               and the item box show their lines whole there. */
+               and the item box show their lines whole there
+               (pmd-menu-panel.scss). */
             .ground-menu.sheet .menu-info {
                 overflow-y: auto;
                 overscroll-behavior: contain;
-                --item-box-overflow: visible;
-                --item-box-clamp: none;
-                --item-box-desc-max: none;
             }
 
             /* A title too long for its line at a large text size: the purse,

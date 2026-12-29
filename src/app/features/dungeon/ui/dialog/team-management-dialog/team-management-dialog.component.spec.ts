@@ -1097,6 +1097,8 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(english[0].textContent).toBe(describeItem('oran_berry'));
         expect(line.textContent).toContain(`Baya Aranja — ${describeItem('oran_berry')}`);
         expect(line.querySelectorAll('app-item-icon')).toHaveLength(1);
+        // Not a TM: no move under it.
+        expect(line.querySelector('app-move-box')).toBeNull();
         pane().querySelector<HTMLElement>('.panel .back')!.click();
         await settle();
 

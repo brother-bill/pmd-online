@@ -62,6 +62,13 @@
     --pmd-menu-cursor-left: 12px;
     --pmd-menu-cursor-box: calc(9px * var(--ui-font-scale, 1));
     --pmd-menu-inset: calc(var(--pmd-menu-cursor-left) + var(--pmd-menu-cursor-box) + 8px);
+    /* The bag list's box: 40% of the design box, or what the title and the
+       item box under it leave of a short one (a large text size), and never
+       under two rows and the rail. */
+    --pmd-bag-pane-h: max(
+        120px,
+        min(calc(var(--ui-box-h, 1080px) * 0.4), calc(var(--ui-box-h, 1080px) - 408px))
+    );
     font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
     color: white;
     text-shadow: var(--hud-text-shadow);
@@ -170,11 +177,22 @@
 
 /* The item box docked at the sheet's foot, at the sheet's 14px floor */
 .ground-menu.sheet {
-    --sheet-item-box-h: calc(5 * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
+    --sheet-item-box-h: calc(7 * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
 }
 
 .ground-menu.sheet .menu-info.item-box {
     height: var(--sheet-item-box-h);
+    /* It shows what the item does whole, a TM's move with it, and scrolls
+       what it has no room for at a large text size. */
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    --item-box-overflow: visible;
+    --item-box-clamp: none;
+    --item-box-desc-max: none;
+    --move-box-white-space: normal;
+    --move-box-stats-wrap: wrap;
+    --move-box-clamp: none;
+    --move-box-text-max: none;
 }
 
 /* The move box at the sheet's 14px floor, its size's lines. It shows every
@@ -409,18 +427,32 @@
 }
 
 /* The item box (doc 85 §4, app-item-box) in the info line's place on the
-   bag pages: the info line's inset, rule and colors, ITEM_BOX_LINES (5)
-   lines tall, one more than the info line, so a TM's move and learners and
-   the town cue each have their line. Fixed, like the info line: the cursor
+   bag pages: the info line's inset, rule and colors, ITEM_BOX_LINES (7)
+   lines tall, so a TM's move box, its learners and the town cue each have
+   their lines. Fixed, like the info line: the cursor
    swaps what is in it, never its size. */
 .menu-info.item-box {
-    height: calc(5 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);
+    height: calc(7 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);
+}
+
+/* A phone held sideways at a large text size has no room for seven: the box
+   takes what the title and two rows leave, five lines at the least, and a
+   finger scrolls the rest. */
+@media (max-height: 500px) {
+    .ground-menu:not(.sheet) .menu-info.item-box {
+        height: min(
+            calc(7 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px),
+            max(calc(5 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px), calc(var(--ui-box-h, 1080px) - 204px))
+        );
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
 }
 
 /* The move box (doc 85 §3, app-move-box) in the info line's place on every
    move page: the info line's inset, rule and colors, and the lines of its
    size (MOVE_BOX_LINES, which the box sets as --move-box-lines: 5 for the
-   compact box, the item box's height, one more than the info line). Fixed,
+   compact box, one more than the info line). Fixed,
    like the info line: the cursor swaps the move, never the box's size. */
 .menu-info.move-box {
     height: calc(var(--move-box-lines, 5) * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);
