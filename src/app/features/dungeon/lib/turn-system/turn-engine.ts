@@ -600,6 +600,15 @@ export class TurnEngine implements TurnEngineContext {
 
     private itemOnWire = false;
 
+    /**
+     * Our goods may not reach another player (`ACCOUNT_RESTRICTION`, doc 100
+     * §4.4): a throw that would hand a teammate player an item is refused,
+     * and nothing of ours is laid on another floor. Set by the scene.
+     */
+    set goodsClosed(closed: () => boolean) {
+        this.itemHandler.goodsClosed = closed;
+    }
+
     configurePartyItems(
         send: ItemUseHandler['sendUse'],
         enabled: () => boolean,
@@ -2480,6 +2489,17 @@ export class TurnEngine implements TurnEngineContext {
                 }
             }
 
+            // A throw a restricted account may not make is refused the same way.
+            if (this.throwGivesToTeammate(playerAction)) {
+                this.addMessage('dungeon.log.mp.restricted-throw', {
+                    item: getItemDef(playerAction.itemKey ?? '')?.name ?? '',
+                });
+                if (pickedStack) this.store.clearChosenStack();
+                this.holdLeaderSlot = true;
+                if (!this.roundSpannedFrame(roundFrame)) await this.yieldFrame();
+                continue;
+            }
+
             // Handle useItem action
             if (playerAction.type === 'useItem' && playerAction.itemKey) {
                 // The bag's one target picker answers WHO, in two flavours the
@@ -3396,11 +3416,12 @@ export class TurnEngine implements TurnEngineContext {
      * Lay what a wild held on the host's board for a teammate player's
      * strike, to be ordered behind that strike (`HostStrikeOutcome.drops`).
      * False, with nothing moved, when no tile is free, or for goods a trade
-     * refuses, which cannot change hands on the floor either.
+     * refuses, which cannot change hands on the floor either, as none of ours
+     * can while our account is restricted.
      */
     private layForPeer(loser: DungeonEntity, itemKey: string, from: GridPosition, catcher?: string): boolean {
         const goods = this.carriesGoods.has(loser);
-        if (goods && !isTradeable(itemKey)) return false;
+        if (goods && (!isTradeable(itemKey) || this.itemHandler.goodsClosed?.())) return false;
         const at = this.layHostedItem(itemKey, from);
         if (!at) return false;
         this.hostedItems.drops.push({
@@ -8834,6 +8855,23 @@ export class TurnEngine implements TurnEngineContext {
         return this.canEntityUseMove(entity.id, locked) ? locked : null;
     }
 
+    /** `ask` with the leader facing the way `action` aims, then facing as before. */
+    private aimedAs(action: EntityAction, ask: () => boolean): boolean {
+        const leader = this.playerAdapter;
+        const facing = leader.direction;
+        if (action.direction) leader.direction = action.direction;
+        const answer = ask();
+        leader.direction = facing;
+        return answer;
+    }
+
+    /** Would this throw hand an item to a teammate player while our goods are closed (`goodsClosed`)? */
+    private throwGivesToTeammate(action: EntityAction): boolean {
+        const { itemKey } = action;
+        if (action.type !== 'throwItem' || !itemKey || action.synthetic) return false;
+        return this.aimedAs(action, () => this.itemHandler.throwGivesToTeammate(itemKey, this.playerAdapter, this));
+    }
+
     /**
      * Does the leader's attack or throw reach the calm shopkeeper and nobody
      * else (owner 2026-12-29)? Asked of the move it will really use: an
@@ -8846,11 +8884,7 @@ export class TurnEngine implements TurnEngineContext {
         if (action.synthetic || action.deferredSwing) return false;
         if (!this.enemies.some(enemy => enemy.stats.hp > 0 && isCalmShopkeeper(enemy))) return false;
         if (action.type === 'throwItem' && action.itemKey) {
-            const facing = leader.direction;
-            if (action.direction) leader.direction = action.direction;
-            const stops = this.itemHandler.throwStopsAtShopkeeper(action.itemKey, leader, this);
-            leader.direction = facing;
-            return stops;
+            return this.aimedAs(action, () => this.itemHandler.throwStopsAtShopkeeper(action.itemKey ?? '', leader, this));
         }
         if (action.type !== 'attack') return false;
         const move = action.moveName && !this.mustStruggle(leader, action)

@@ -2,13 +2,14 @@ import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import type Phaser from 'phaser';
-import type { OnlineStanding, PlayerNotice } from '@singularity/pmd-contracts';
+import type { PlayerNotice } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import type { SaveCorrection } from '../../../core/services/sync/save-correction';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { Scenes } from '../../../shared/enums/scenes';
+import type { PlayerStanding } from '../lib/restriction';
 import { PlayerNoticeDialogComponent, type PlayerNoticeDialogData } from '../ui/dialog/player-notice-dialog/player-notice-dialog.component';
 import { SaveCorrectionDialogComponent } from '../ui/dialog/save-correction-dialog/save-correction-dialog.component';
 import { PlayerNoticesHostService } from './player-notices-host.service';
@@ -41,9 +42,10 @@ interface Opened {
 
 describe('PlayerNoticesHostService', () => {
     let opened: Opened[];
-    const standing = signal<OnlineStanding | null>(null);
+    const standing = signal<PlayerStanding | null>(null);
     const putOff = signal<ReadonlySet<string>>(new Set());
     const explainAsked = signal(0);
+    const restrictionAsked = signal(0);
     const correction = signal<SaveCorrection | null>(null);
     const acknowledge = vi.fn(async () => true);
     const putOffNotice = vi.fn((id: string) => putOff.update(ids => new Set([...ids, id])));
@@ -70,6 +72,7 @@ describe('PlayerNoticesHostService', () => {
                         pending: computed(() => (standing()?.notices ?? []).filter(n => n.acknowledgedAt === null)),
                         putOff,
                         explainAsked,
+                        restrictionAsked,
                         acknowledge,
                         putOffNotice,
                     },
@@ -103,6 +106,7 @@ describe('PlayerNoticesHostService', () => {
         standing.set(null);
         putOff.set(new Set());
         explainAsked.set(0);
+        restrictionAsked.set(0);
         correction.set(null);
         acknowledge.mockClear();
         putOffNotice.mockClear();
@@ -211,5 +215,52 @@ describe('PlayerNoticesHostService', () => {
 
         close(0);
         expect(acknowledge).not.toHaveBeenCalled();
+    });
+
+    describe('a restriction', () => {
+        const dataOf = (index: number) => opened[index].config.data as PlayerNoticeDialogData;
+        const restrict = (noticeId: string | null, ...notices: PlayerNotice[]) => {
+            withNotices(...notices);
+            standing.update(now => now && { ...now, restriction: { since: null, noticeId } });
+        };
+        const askWhy = () => {
+            restrictionAsked.update(count => count + 1);
+            TestBed.tick();
+        };
+
+        it('marks its own notice as one, and no other', () => {
+            restrict(WARNING_ID, WARNING, playerNotice());
+            host();
+            enter(Scenes.HubWorld);
+            expect(dataOf(0)).toMatchObject({ notice: { id: WARNING_ID }, restricted: true });
+            expect(opened[0].config).toMatchObject({ role: 'alertdialog', disableClose: true });
+            close(0, 'later');
+            expect(dataOf(1)).toMatchObject({ notice: { id: NOTE_ID }, restricted: false });
+        });
+
+        it('shows the notice again when asked why, to read and close', () => {
+            restrict(WARNING_ID, { ...WARNING, acknowledgedAt: '2026-12-29T13:00:00.000Z' });
+            host();
+            enter(Scenes.HubWorld);
+            expect(opened).toHaveLength(0);
+            askWhy();
+            expect(dataOf(0)).toMatchObject({ notice: { id: WARNING_ID }, restricted: true, acknowledge: null });
+            expect(opened[0].config.disableClose).toBe(false);
+            close(0, 'closed');
+            expect(acknowledge).not.toHaveBeenCalled();
+        });
+
+        it('set without a notice, is told once a visit, and again only when asked', () => {
+            restrict(null);
+            host();
+            enter(Scenes.HubWorld);
+            expect(dataOf(0)).toMatchObject({ notice: null, restricted: true });
+            close(0, 'closed');
+            restrict(null);
+            TestBed.tick();
+            expect(opened).toHaveLength(1);
+            askWhy();
+            expect(opened).toHaveLength(2);
+        });
     });
 });

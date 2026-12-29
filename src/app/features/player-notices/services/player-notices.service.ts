@@ -1,18 +1,20 @@
 import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, Injector, computed, effect, inject, signal, untracked, type Provider } from '@angular/core';
-import { OnlineStandingSchema, orderPlayerNotices, pmdOnline, type OnlineStanding } from '@singularity/pmd-contracts';
+import { orderPlayerNotices, pmdOnline } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { ACCOUNT_RESTRICTION, type AccountRestriction } from '../../../core/services/online/account-restriction';
 import { ONLINE_PLAY_GATE, type OnlinePlayGate } from '../../../core/services/online/online-play-gate';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
 import { pmdRoute } from '../../../shared/lib/http/pmd-route';
 import { HeartbeatScheduler } from '../../multiplayer/lib/presence/heartbeat-scheduler';
+import { PlayerStandingSchema, restrictionNotice, type PlayerStanding } from '../lib/restriction';
 
 /**
  * The player's online standing (the anti-cheat system's player-facing wire,
  * `online-standing.ts` in `@singularity/pmd-contracts`): what admins told
- * them, and whether a ban is in force. The state and the requests;
+ * them, and whether a ban or a restriction is in force. The state and the requests;
  * `PlayerNoticesHostService` puts it on screen.
  *
  * - **Reading it.** `GET /pmd/online/standing` at every account session's
@@ -28,6 +30,9 @@ import { HeartbeatScheduler } from '../../multiplayer/lib/presence/heartbeat-sch
  *   must be acknowledged (`mustAcknowledge`) and has not been, or a ban in
  *   force, closes it. A join the gate refuses calls `explain`, which the
  *   host answers by showing the notice (or the ban).
+ * - **Saying what a restriction closes.** This is the `ACCOUNT_RESTRICTION`
+ *   too: online play stays open under one, and the doors that give goods to
+ *   others or seat a player at Spar ask `restricted`.
  *
  * Depends on the session and HttpClient alone, on purpose: the party
  * session injects it as the gate, so nothing here may reach back to the
@@ -43,7 +48,7 @@ export class PlayerNoticesService implements OnlinePlayGate {
     /** The standing and the acknowledgment, through their route definitions (`pmdRoute`). */
     private readonly http = inject(HttpClient);
 
-    private readonly _standing = signal<OnlineStanding | null>(null);
+    private readonly _standing = signal<PlayerStanding | null>(null);
     /** The last standing api-time answered for the account signed in; null for a guest or before the first answer. */
     readonly standing = this._standing.asReadonly();
 
@@ -57,6 +62,9 @@ export class PlayerNoticesService implements OnlinePlayGate {
         return standing.ban !== null || this.pending().some(notice => notice.mustAcknowledge);
     });
 
+    /** Is the account restricted? A failed read keeps the last answer, as the standing does. */
+    readonly restricted = computed(() => this.auth.isSignedIn() && this._standing()?.restriction !== undefined);
+
     private readonly _putOff = signal<ReadonlySet<string>>(new Set());
     /**
      * Notices closed on this page without an acknowledgment api-time
@@ -69,6 +77,10 @@ export class PlayerNoticesService implements OnlinePlayGate {
     private readonly _explainAsked = signal(0);
     /** Counts `explain` calls the gate was closed for; the host shows why on each. */
     readonly explainAsked = this._explainAsked.asReadonly();
+
+    private readonly _restrictionAsked = signal(0);
+    /** Counts `explainRestriction` calls made while restricted; the host shows the notice on each. */
+    readonly restrictionAsked = this._restrictionAsked.asReadonly();
 
     private started = false;
     private reading = false;
@@ -87,6 +99,15 @@ export class PlayerNoticesService implements OnlinePlayGate {
         const owed = this.pending().find(notice => notice.mustAcknowledge);
         if (owed) this.bringBack(owed.id);
         this._explainAsked.update(count => count + 1);
+    }
+
+    /** Show the restriction's notice: a door it closes was tried, or the player asked why. */
+    explainRestriction(): void {
+        const standing = this._standing();
+        if (!this.restricted() || standing === null) return;
+        const notice = restrictionNotice(standing);
+        if (notice) this.bringBack(notice.id);
+        this._restrictionAsked.update(count => count + 1);
     }
 
     /** Hold `id` back until the next read (`putOff`). */
@@ -147,7 +168,7 @@ export class PlayerNoticesService implements OnlinePlayGate {
         try {
             const answer = await pmdRoute(pmdOnline.pmdGetOnlineStanding, {}, {
                 http: this.http,
-                schema: OnlineStandingSchema,
+                schema: PlayerStandingSchema,
                 timeoutMs: BALANCE.playerNotices.requestTimeoutMs,
                 session: this.auth,
             });
@@ -165,7 +186,7 @@ export class PlayerNoticesService implements OnlinePlayGate {
         const asked = this.account();
         const answer = await pmdRoute(pmdOnline.pmdAcknowledgeOnlineNotice, { params: { id } }, {
             http: this.http,
-            schema: OnlineStandingSchema,
+            schema: PlayerStandingSchema,
             timeoutMs: BALANCE.playerNotices.requestTimeoutMs,
             session: this.auth,
         });
@@ -182,7 +203,7 @@ export class PlayerNoticesService implements OnlinePlayGate {
         return this.auth.isSignedIn() && this.account() === asked;
     }
 
-    private adopt(standing: OnlineStanding): void {
+    private adopt(standing: PlayerStanding): void {
         this._standing.set({ ...standing, notices: orderPlayerNotices(standing.notices) });
     }
 
@@ -192,7 +213,16 @@ export class PlayerNoticesService implements OnlinePlayGate {
     }
 }
 
-/** Makes `PlayerNoticesService` the `ONLINE_PLAY_GATE` (called in `app.config.ts`). */
-export function providePlayerNotices(): Provider {
-    return { provide: ONLINE_PLAY_GATE, useExisting: PlayerNoticesService };
+/** Makes `PlayerNoticesService` the `ONLINE_PLAY_GATE` and the `ACCOUNT_RESTRICTION` (called in `app.config.ts`). */
+export function providePlayerNotices(): Provider[] {
+    return [
+        { provide: ONLINE_PLAY_GATE, useExisting: PlayerNoticesService },
+        {
+            provide: ACCOUNT_RESTRICTION,
+            useFactory: (): AccountRestriction => {
+                const notices = inject(PlayerNoticesService);
+                return { restricted: notices.restricted, explain: () => notices.explainRestriction() };
+            },
+        },
+    ];
 }

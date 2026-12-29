@@ -409,6 +409,7 @@ import { StoryScript } from '../../story/lib/story-script';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../story/services/progression.service';
+import { ACCOUNT_RESTRICTION } from '../../../core/services/online/account-restriction';
 import { PartyGoodsService } from '../../../core/services/party-goods/party-goods.service';
 import { runLootKey } from '../../../core/services/save/run-loot-round';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -902,6 +903,7 @@ export class DungeonScene extends BaseScene {
     /** Stops hearing the register's new ids (`followRosterIds`). */
     private rosterIds?: Subscription;
     private readonly partyGoods = inject(PartyGoodsService);
+    private readonly restriction = inject(ACCOUNT_RESTRICTION);
     private readonly appearance = inject(AppearanceService);
     private releaseAppearance?: () => void;
     private readonly grants = inject(ItemGrantService);
@@ -3676,11 +3678,13 @@ export class DungeonScene extends BaseScene {
         if (data.fromBag) this.dungeonState.markPutDown(data.x, data.y);
         if (!this.session.isActive() || data.replicated || data.shopReturn) return;
         // What a trade refuses cannot change hands on the floor either (doc
-        // 100 §4.8): it stays on ours, and no other game hears of it.
-        if (!data.spawned && !isTradeable(data.itemKey)) {
+        // 100 §4.8): it stays on ours, and no other game hears of it. Nor
+        // does anything we put down while our account is restricted (§4.4).
+        const restricted = this.restriction?.restricted() === true;
+        if (!data.spawned && (restricted || !isTradeable(data.itemKey))) {
             this.dungeonState.markOwnItem(data.x, data.y);
             if (this.session.peersOnFloor(this.dungeonTurnStore.floorNumber()).length > 0) {
-                this.dungeonTurnStore.addMessage('dungeon.log.mp.own-floor', {
+                this.dungeonTurnStore.addMessage(restricted ? 'dungeon.log.mp.restricted-floor' : 'dungeon.log.mp.own-floor', {
                     item: getItemDef(data.itemKey)?.name ?? data.itemKey,
                 });
             }
@@ -4991,6 +4995,7 @@ export class DungeonScene extends BaseScene {
         // In-battle mega evolution (2026-07-16): the "Mega Evolve" ground-menu
         // action routes here; the transform costs the turn (engine handles it)
         this.turnEngine.onMegaEvolve = () => this.megaEvolveLeader();
+        this.turnEngine.goodsClosed = () => this.session.isActive() && this.restriction.restricted();
         // Absolute Mover (`breaksWalls`): the leader's step onto a breakable
         // wall. The engine has spent the belly and dug any buried item out
         // onto the tile; the wall becomes ground everywhere it lives, and the
@@ -16077,7 +16082,8 @@ export class DungeonScene extends BaseScene {
     /**
      * "Offer a thank-you?" before a board SOS goes up: one item from the
      * carried bag or from storage, or none. Skipped when there is nothing a
-     * rescue can carry.
+     * rescue can carry. A restricted account may post its SOS and offer
+     * nothing (the server refuses the whole post otherwise): the prompt says so.
      */
     private async pickRescueOffer(): Promise<RescueOfferResult> {
         // A client's box is not the player's to give away.
@@ -16087,7 +16093,7 @@ export class DungeonScene extends BaseScene {
         if (options.length === 0) return null;
         const ref = this.dialogService.open<RescueOfferDialogComponent, RescueOfferData, RescueOfferResult>(
             RescueOfferDialogComponent,
-            { data: { options }, disableClose: true },
+            { data: this.restriction?.restricted() ? { options: [], restricted: true } : { options }, disableClose: true },
         );
         return (await firstValueFrom(ref.closed)) ?? null;
     }

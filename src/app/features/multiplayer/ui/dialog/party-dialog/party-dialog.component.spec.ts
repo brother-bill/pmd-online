@@ -21,6 +21,7 @@ import { TradePromptService, type TradeBlock } from '../../../services/trade-pro
 import type { TradeRequestOutcome } from '../../../services/trade-session.service';
 import type { RequesterLedgerRow } from '../../../lib/trade-protocol';
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import { FakeAccountRestriction } from '../../../../../../testing/fake-account-restriction';
 import { GAME_CLOCK } from '../../../../../core/services/clock/game-clock';
 
 /**
@@ -111,6 +112,7 @@ async function setup(opts: { confirm?: boolean; deviceOffsetMs?: number; signedI
     const signedIn = signal(opts.signedIn ?? false);
     const openSignIn = vi.fn(async () => undefined);
     const trades = new FakeTrades();
+    const restriction = new FakeAccountRestriction();
     const confirm = vi.fn(async () => opts.confirm ?? false);
     const close = vi.fn();
     const prefetch = vi.fn();
@@ -120,6 +122,7 @@ async function setup(opts: { confirm?: boolean; deviceOffsetMs?: number; signedI
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: TradePromptService, useValue: trades },
+            restriction.provider(),
             { provide: DojoSessionService, useValue: { listen: vi.fn(), refreshTickets: vi.fn() } },
             { provide: TurnCredentialsService, useValue: { prefetch } },
             // The Zosma row's services; with no world configured it renders nothing.
@@ -163,7 +166,7 @@ async function setup(opts: { confirm?: boolean; deviceOffsetMs?: number; signedI
         Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(
             b => (b.textContent ?? '').trim() === name,
         );
-    return { fixture, root, session, trades, confirm, close, prefetch, button, signedIn, openSignIn, consent };
+    return { fixture, root, session, trades, restriction, confirm, close, prefetch, button, signedIn, openSignIn, consent };
 }
 
 afterEach(() => TestBed.resetTestingModule());
@@ -623,6 +626,7 @@ describe('PartyDialogComponent — trading (doc 54 §6.1)', () => {
         ['busy', 'story.trade.blocked.busy'],
         ['trading', 'story.trade.blocked.trading'],
         ['pending-full', 'story.trade.blocked.pendingFull'],
+        ['restricted', 'story.trade.blocked.restricted'],
     ] as const) {
         it(`is aria-disabled while ${block}, described by the reason shown under the list`, async () => {
             const ui = await inParty();
@@ -641,6 +645,17 @@ describe('PartyDialogComponent — trading (doc 54 §6.1)', () => {
             expect(ui.trades.request).not.toHaveBeenCalled();
         });
     }
+
+    it('offers the notice beside the reason while the account is restricted, and only then', async () => {
+        const ui = await inParty();
+        const why = () => ui.root.querySelector<HTMLButtonElement>('button.why-closed');
+        expect(why()).toBeNull();
+        ui.restriction.on.set(true);
+        ui.trades.block.set('restricted');
+        ui.fixture.detectChanges();
+        why()!.click();
+        expect(ui.restriction.explained).toBe(1);
+    });
 
     it('comes back on, and the reason goes, when the block lifts', async () => {
         const ui = await inParty();

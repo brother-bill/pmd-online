@@ -454,6 +454,10 @@
             "count": 1,
             "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
         },
+        "src/app/features/player-notices/lib/restriction.ts": {
+            "count": 3,
+            "reason": "internal 3: the text api-time appends to a restriction notice, matched to cut it off; the player reads player_notices.restriction"
+        },
         "src/app/features/player-stories/lib/keeper-to-pack.ts": {
             "count": 4,
             "reason": "internal 4: a converted Keeper scene's premise wording, a working description nothing shows a player yet; PS-9 keys it before a template ships, since no template may hold inline text (doc 90 §1.6, as built by PS-2)"

@@ -2,11 +2,13 @@ import type { HttpRequest } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import type { OnlineStanding, PlayerNotice } from '@singularity/pmd-contracts';
+import type { PlayerNotice } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { ACCOUNT_RESTRICTION } from '../../../core/services/online/account-restriction';
 import { ONLINE_PLAY_GATE } from '../../../core/services/online/online-play-gate';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-api-testing';
+import type { PlayerStanding } from '../lib/restriction';
 import { PlayerNoticesService, providePlayerNotices } from './player-notices.service';
 
 const NOTE_ID = '11111111-1111-4111-8111-111111111111';
@@ -25,7 +27,7 @@ function playerNotice(over: Partial<PlayerNotice> = {}): PlayerNotice {
     };
 }
 
-function standingWith(over: Partial<OnlineStanding> = {}): OnlineStanding {
+function standingWith(over: Partial<PlayerStanding> = {}): PlayerStanding {
     return {
         consent: null,
         currentConsentVersion: 1,
@@ -46,7 +48,7 @@ const WARNING = playerNotice({
 });
 
 describe('PlayerNoticesService (the online standing)', () => {
-    let standing: OnlineStanding;
+    let standing: PlayerStanding;
     let reply: (request: HttpRequest<unknown>) => PmdApiReply;
     let requests: string[];
     const signedIn = signal(true);
@@ -240,6 +242,52 @@ describe('PlayerNoticesService (the online standing)', () => {
             await vi.advanceTimersByTimeAsync(0);
             expect(requests).toHaveLength(2);
             expect(notices.pending().map(n => n.id)).toEqual([WARNING_ID]);
+        });
+    });
+
+    describe('a restriction', () => {
+        const READ = { ...WARNING, acknowledgedAt: '2026-12-12T10:00:00.000Z' };
+
+        it('is the account-restriction seam, and leaves online play open once its notice is read', async () => {
+            const notices = service();
+            const restriction = TestBed.inject(ACCOUNT_RESTRICTION);
+            await read(notices);
+            expect(restriction.restricted()).toBe(false);
+
+            standing = standingWith({ notices: [READ], restriction: { since: null, noticeId: WARNING_ID } });
+            await read(notices);
+            expect(restriction.restricted()).toBe(true);
+            expect(notices.blocked()).toBe(false);
+
+            standing = standingWith({ notices: [READ] });
+            await read(notices);
+            expect(restriction.restricted()).toBe(false);
+        });
+
+        it('stands through a failed read, and is never a signed-out player’s', async () => {
+            standing = standingWith({ restriction: { since: null, noticeId: null } });
+            const notices = service();
+            await read(notices);
+            reply = () => ({ status: 503, body: null }) as PmdApiReply;
+            await read(notices);
+            expect(notices.restricted()).toBe(true);
+            signedIn.set(false);
+            expect(notices.restricted()).toBe(false);
+        });
+
+        it('is explained only while in force, bringing back a notice that was put off', async () => {
+            const notices = service();
+            const restriction = TestBed.inject(ACCOUNT_RESTRICTION);
+            await read(notices);
+            restriction.explain();
+            expect(notices.restrictionAsked()).toBe(0);
+
+            standing = standingWith({ notices: [WARNING], restriction: { since: null, noticeId: WARNING_ID } });
+            await read(notices);
+            notices.putOffNotice(WARNING_ID);
+            restriction.explain();
+            expect(notices.restrictionAsked()).toBe(1);
+            expect(notices.putOff().has(WARNING_ID)).toBe(false);
         });
     });
 });
