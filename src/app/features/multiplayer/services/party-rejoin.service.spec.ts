@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import type { PartyWhereabouts, RunStartPayload } from '../lib/protocol';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { PartyRejoinService } from './party-rejoin.service';
@@ -90,6 +91,9 @@ class FakeSession {
     /** The members whose game lays the Pit's orders as ours does. */
     readonly pitAlike = new Set<string>();
     peerLaysPitOrder = (peerId: string) => this.pitAlike.has(peerId);
+    /** The members whose game reads a run's `wildStrength`. */
+    readonly wildAlike = new Set<string>();
+    peerReadsWildStrength = (peerId: string) => this.wildAlike.has(peerId);
     /** The run whose start this member has told the party. */
     announced: string | null = null;
     announcedRun = (runId: string | undefined) => runId !== undefined && runId === this.announced;
@@ -704,6 +708,24 @@ describe('PartyRejoinService', () => {
             run.startPitRun(7);
             session.onWhereRequest?.(FRIEND);
             expect(session.answers[2].payload.run).toMatchObject({ dungeonId: 'the-pit' });
+        });
+
+        it('offers an expedition with toned-down wild Pokémon only to a game that reads by how much', () => {
+            session.location = 'dungeon';
+            session.floor = 3;
+            const ask = () => {
+                session.onWhereRequest?.(FRIEND);
+                return session.answers[session.answers.length - 1].payload.run;
+            };
+            run.startRun(getDungeonById('surrounded-sea')!, 7);
+            run.setWildStrength(0.7);
+            expect(ask(), 'an older game').toBeUndefined();
+            session.wildAlike.add(FRIEND);
+            expect(ask()).toMatchObject({ dungeonId: 'surrounded-sea', wildStrength: 0.7 });
+            // As their species make them is every game's
+            session.wildAlike.clear();
+            run.setWildStrength(1);
+            expect(ask()).toMatchObject({ dungeonId: 'surrounded-sea' });
         });
     });
 

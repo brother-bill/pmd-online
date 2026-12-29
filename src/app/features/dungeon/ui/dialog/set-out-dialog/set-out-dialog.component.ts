@@ -98,6 +98,7 @@ import { SyncService } from '../../../../../core/services/sync/sync.service';
 import type { PmdRosterEntry, PmdRunState } from '../../../../../core/services/database/database.service';
 import { RaidScheduleService } from '../../../services/raid-schedule.service';
 import { DungeonSpawnTablesService } from '../../../services/dungeon-spawn-tables.service';
+import { mainQuestStrength } from '../../../lib/main-quest-strength';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
 import { PartyInviteService } from '../../../../multiplayer/services/party-invite.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -2192,7 +2193,20 @@ export class SetOutDialogComponent {
         }),
         storyQuestsFor: id => this.storyQuests().filter(quest => quest.mission.dungeonId === id),
         storyDescentFloors: id => this.storyDescents().get(id)?.floors ?? null,
+        wildsTonedDown: id => this.wildsTonedDown(id),
     }));
+
+    /**
+     * Would a run that sets out for `id` now meet clearly toned-down wild
+     * Pokémon (`DungeonRunService.wildStrength`)? A story descent's never
+     * are, nor a party's while a member's game does not read the number.
+     */
+    private wildsTonedDown(id: string): boolean {
+        const def = getDungeonById(id);
+        const table = this.spawnTables.tables()?.[id];
+        if (!def || !table || this.storyDescents().has(id) || !this.session.supportsWildStrength()) return false;
+        return mainQuestStrength(def, table) <= BALANCE.mainQuestStrength.sayUpTo;
+    }
 
     private readonly target = computed<EntryTarget | null>(() => {
         const row = this.selected();
@@ -2435,6 +2449,8 @@ export class SetOutDialogComponent {
     /** The first rule of the chosen place, or the online cap note. */
     protected readonly ruleLine = computed(() => {
         const info = this.info();
+        // A dungeon's is its level cap, first of its rules; one with no cap has nothing to say here.
+        if (info?.kind === 'dungeon' && info.possibleCap === null) return '';
         return info?.partyCapNote ?? info?.rules[0] ?? '';
     });
 

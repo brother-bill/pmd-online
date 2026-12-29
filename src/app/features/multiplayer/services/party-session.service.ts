@@ -644,6 +644,13 @@ export interface PeerPresence {
      */
     pov?: number;
     /**
+     * 1 = this build plays the wild Pokémon as strong as the run's starter
+     * says (`RunStartPayload.wildStrength`). A CAPABILITY, sent whatever we
+     * are doing. One member without it and a new run tones nobody down
+     * (`supportsWildStrength`). Party-only.
+     */
+    wsv?: number;
+    /**
      * The Pit's move picker at the gate (doc 97 §5.4): 0 nothing, 1 "I have
      * the picker open", 2 "I set out for the Pit and am waiting for the ones
      * who do". Sent whatever we are doing, so its PRESENCE is also the
@@ -822,6 +829,8 @@ interface PresencePayload {
     scv: number;
     /** The Pit orders this build lays (see PeerPresence.pov). */
     pov: number;
+    /** 1 = this build reads a run start's `wildStrength` (see PeerPresence.wsv). */
+    wsv: number;
     /** The Pit gate's picker: 0 none, 1 open, 2 waiting to set out (see PeerPresence.md). */
     md: number;
     /** The number of the picker's latest note, and the note (see PeerPresence.mn). */
@@ -1245,6 +1254,7 @@ export class PartySessionService {
         hsv: 1,
         scv: 1,
         pov: PIT_ORDER_VERSION,
+        wsv: 1,
         md: 0,
         mn: 0,
         ml: 0,
@@ -4191,6 +4201,16 @@ export class PartySessionService {
         return laysOurPitOrder(this._peers().get(peerId));
     }
 
+    /** Does every member's game play the wild Pokémon as strong as the starter says (`PeerPresence.wsv`)? */
+    supportsWildStrength(): boolean {
+        return this.everyLivePeer(readsWildStrength);
+    }
+
+    /** The same of one member, who may be told of a run whose wild Pokémon are toned down. */
+    peerReadsWildStrength(peerId: string): boolean {
+        return readsWildStrength(this._peers().get(peerId));
+    }
+
     /**
      * The members here whose game would lay other floors for a run that names
      * an order, by name. One whose presence has not come yet has no name.
@@ -5015,6 +5035,11 @@ type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'lk' | 'sp' | 't
 /** Does this member's game lay the Pit's orders as ours does (`PeerPresence.pov`)? */
 function laysOurPitOrder(peer: PeerPresence | undefined): boolean {
     return peer?.pov === PIT_ORDER_VERSION;
+}
+
+/** Does this member's game read a run start's `wildStrength` (`PeerPresence.wsv`)? A later version still does. */
+function readsWildStrength(peer: PeerPresence | undefined): boolean {
+    return (peer?.wsv ?? 0) >= 1;
 }
 
 /** The body for each side of the dungeon door. */

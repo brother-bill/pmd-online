@@ -214,6 +214,15 @@ export interface RunStartPayload {
      */
     floorBoosts?: FloorBoosts;
     /**
+     * Expeditions only: what every wild Pokémon's stats are multiplied by on
+     * this run (doc 01, "The main quest's line"), under 1. The starter works
+     * it out and everybody plays its number, whatever their own game says.
+     * Absent means they are as their species make them, as from a starter on
+     * an older build. A starter leaves it out, and tones nobody down, while
+     * a member's game does not read it (`PeerPresence.wsv`).
+     */
+    wildStrength?: number;
+    /**
      * Resumes only: what the run took on `floor` before it was parked, the
      * rooms off its stairs included (`floor-taken.ts`). The starter's parked
      * record is THE record: every member builds the floor from it, whoever

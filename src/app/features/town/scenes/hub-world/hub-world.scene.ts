@@ -5900,7 +5900,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // descent is not: it is the parked run's, and the starter's word
         // carries it so every member walks the same floors (doc 71 §16.1).
         if (this.session.isActive()) await this.startPartyRun(def.id, { floor: resumeFloor, descentBeat }, { parked: state });
-        else await this.settleFloorBoosts({ parked: state });
+        else {
+            await this.settleFloorBoosts({ parked: state });
+            await this.run.settleWildStrength(() => true);
+        }
         if (await this.resumeWithParty('announced', rescued)) return;
         this.signalCarriedRescues(def.id);
         void this.changeScene();
@@ -6420,6 +6423,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.run.followShortcuts(payload);
         // …and what the party's bags raise on its floors (doc 88 §8, EX-6d).
         this.run.setFloorBoosts(payload.floorBoosts ?? NO_FLOOR_BOOSTS);
+        // …and how strong the wild Pokémon are, as the starter says (doc 01,
+        // "The main quest's line"): no word is as their species make them.
+        this.run.setWildStrength(payload.wildStrength ?? 1);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         this.run.setPartyVotesEnabled(!!payload.runId && payload.partyVoteVersion === 1);
@@ -6627,7 +6633,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // raises nothing on them (doc 88 §8, EX-6d).
         const runNumber = this.takeRunNumber(def.id);
         if (this.session.isActive()) await this.startPartyRun(def.id, undefined, rescueSeed === null ? {} : null, runNumber);
-        else if (rescueSeed === null) await this.settleFloorBoosts();
+        else {
+            if (rescueSeed === null) await this.settleFloorBoosts();
+            await this.run.settleWildStrength(() => true);
+        }
         await runNumber;
         void this.changeScene();
     }

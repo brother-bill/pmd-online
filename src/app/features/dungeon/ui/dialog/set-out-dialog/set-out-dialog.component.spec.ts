@@ -149,6 +149,8 @@ describe('SetOutDialogComponent', () => {
     });
     /** The dungeons this save has starred; none unless a test says so. */
     let starred = new Set<string>();
+    /** Does every member's game read a run's `wildStrength`? */
+    let wildStrengthRead = true;
     /** Every star write waits for this: a test can fail it. */
     let starWrite: () => Promise<void> = async () => undefined;
     const markDirty = vi.fn();
@@ -187,6 +189,7 @@ describe('SetOutDialogComponent', () => {
         readWeeklyReward.mockClear();
         starred = new Set();
         starWrite = async () => undefined;
+        wildStrengthRead = true;
         markDirty.mockClear();
         openJournal.mockClear();
         parkedRun.mockReset().mockResolvedValue(null);
@@ -302,6 +305,7 @@ describe('SetOutDialogComponent', () => {
                         worldRoster: () => [{ id: 'w1', alias: 'Ann' }],
                         worldSelfId: () => 'me',
                         supportsPitOrder: () => true,
+                        supportsWildStrength: () => wildStrengthRead,
                     },
                 },
                 { provide: PartyInviteService, useValue: { outcomes } },
@@ -1057,6 +1061,27 @@ describe('SetOutDialogComponent', () => {
             localStorage.setItem('pmd:gate-region', 'the-renamed-region');
             await openFree();
             expect(pickedRegion()).toBe('the-hometown-wilds');
+        });
+
+        it("a dungeon over the main quest's line says its wild Pokémon are weaker than usual, and one near it does not (doc 01)", async () => {
+            unlockAll = true;
+            arrivedRegions = new Set(REGIONS.map(region => region.id));
+            const line = enText('dungeon_select.info.dungeon_rule.toned_down');
+            const says = async (focus: string) => {
+                const ref = service.open<SetOutDialogComponent, SetOutDialogData, SetOutResult>(SetOutDialogComponent, { data: { focus } });
+                await settle();
+                const text = detailSection('rules') ? (await openSection('rules')).textContent : '';
+                expect(pane().querySelector('app-set-out-footer')!.textContent, 'the footer has the level cap alone').not.toContain(line);
+                ref.close();
+                await settle();
+                return text!.includes(line);
+            };
+            expect(await says('surrounded-sea')).toBe(true);
+            expect(await says('mt-faraway'), 'under the line').toBe(false);
+            expect(await says('mt-blaze'), 'a hair over it').toBe(false);
+            // A teammate on an older game: nobody's are toned down
+            wildStrengthRead = false;
+            expect(await says('surrounded-sea')).toBe(false);
         });
 
         describe('opened on a region or a place (a region map\'s gate, doc 68 §5)', () => {

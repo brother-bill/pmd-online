@@ -1568,6 +1568,21 @@ describe('parse gate — presence', () => {
         for (const pov of [-1, 256, 1.5, '1', null]) expect(parsePresence({ ...minimal, pov }), String(pov)).toBeNull();
     });
 
+    it("reads whether a peer's game takes the starter's wild strength, and assumes not (doc 01, \"The main quest's line\")", () => {
+        for (const wsv of [0, 1, 2]) expect(parsePresence({ ...minimal, wsv })?.wsv).toBe(wsv);
+        expect(parsePresence(minimal)).not.toHaveProperty('wsv');
+        for (const wsv of [-1, 256, 1.5, '1', null]) expect(parsePresence({ ...minimal, wsv }), String(wsv)).toBeNull();
+    });
+
+    it('a run start that names a wild strength no dungeon has is refused, and none is none', () => {
+        const start = { dungeonId: 'surrounded-sea', runSeed: 42 };
+        expect(parseRunStart({ ...start, wildStrength: 0.7063 })?.wildStrength).toBe(0.7063);
+        expect(parseRunStart(start)).not.toHaveProperty('wildStrength');
+        for (const wildStrength of [0, 0.1, 1, 1.2, -0.7, Number.NaN, '0.7', null]) {
+            expect(parseRunStart({ ...start, wildStrength }), String(wildStrength)).toBeNull();
+        }
+    });
+
     it('lets an older peer leave out every optional field', () => {
         expect(parsePresence(minimal)).toEqual(minimal);
     });

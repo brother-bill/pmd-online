@@ -1916,6 +1916,7 @@
         "dungeon_select.group_open": ["bb530b16a8f3b0fc","bb530b16a8f3b0fc"],
         "dungeon_select.info.bag_summary": ["74eaf5b75411459c","74eaf5b75411459c"],
         "dungeon_select.info.band": ["f723e1efb005627a","f723e1efb005627a"],
+        "dungeon_select.info.dungeon_rule.toned_down": ["19be1ce38e517895","19be1ce38e517895"],
         "dungeon_select.info.first_clear.affects": ["55002e0b49fd560d","55002e0b49fd560d"],
         "dungeon_select.info.first_clear.affects_none": ["d08867ba716fd551","d08867ba716fd551"],
         "dungeon_select.info.first_clear.affects_party": ["5a7540090ba22a27","5a7540090ba22a27"],

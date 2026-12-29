@@ -13,10 +13,11 @@ import type { GatheringLineService } from '../../services/gathering-line.service
 import { storyRun } from '../../../story/config/story-runs.config';
 
 export interface PartyRunStartDeps {
-    session: Pick<PartySessionService, 'collectMissionOffers' | 'broadcastRunStart' | 'supportsPartyVotes'>;
+    session: Pick<PartySessionService, 'collectMissionOffers' | 'broadcastRunStart' | 'supportsPartyVotes'> &
+        Partial<Pick<PartySessionService, 'supportsWildStrength'>>;
     answer: Pick<MissionPlanAnswerService, 'acceptedMissions' | 'isCleared'>;
     run: Pick<DungeonRunService, 'runSeed' | 'runInstanceId' | 'setMissionPlan' | 'setHostFirstClear' | 'setPartyVotesEnabled'> &
-        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'coatSalt' | 'numberKey' | 'starterSignedOut' | 'seedRecord' | 'floorBoosts' | 'floorTakenOn' | 'miniBossDown' | 'setShortcutWord' | 'shortcutsTold'>>;
+        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'coatSalt' | 'numberKey' | 'starterSignedOut' | 'seedRecord' | 'floorBoosts' | 'floorTakenOn' | 'miniBossDown' | 'setShortcutWord' | 'shortcutsTold' | 'settleWildStrength' | 'wildStrength'>>;
     /**
      * Story in a party (doc 68 §3.8): the boss beat this save plays on the
      * dungeon's boss floor, which the run start carries so every follower
@@ -143,6 +144,11 @@ export async function startPartyRun(
         deps.run.setShortcutWord?.({ rankTier, storyBeats: extras.storyFloors ?? [] });
         Object.assign(extras, deps.run.shortcutsTold?.());
     }
+    // Last, so the party it asks is the party that is told. After the story's
+    // word too: a story descent's Pokémon are never toned down.
+    await deps.run.settleWildStrength?.(() => deps.session.supportsWildStrength?.() ?? false);
+    const wildStrength = deps.run.wildStrength?.() ?? 1;
+    if (wildStrength < 1) extras.wildStrength = wildStrength;
     if (deps.overtaken?.()) return;
     deps.session.broadcastRunStart(dungeonId, deps.run.runSeed(), extras);
 }

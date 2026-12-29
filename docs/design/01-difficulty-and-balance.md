@@ -461,6 +461,78 @@ In a party each game works out its own team's EXP from the foe's species and
 level, so a member on an older build is paid by the older rule for its own
 team and nothing between the two games disagrees.
 
+### The main quest's line (owner 2026-12-29)
+
+Players noticed "Surrounded Sea being full of fully evolved mons out of
+nowhere". Dungeon 10 averaged 467 base stats between neighbors at 299 and 330.
+So each main quest dungeon now has a line its wild Pokémon may not be over on
+average (`BALANCE.mainQuestStrength`, straight lines between the rows):
+
+| dungeon | 1 | 10 | 20 | 40 | 104 |
+|---|---|---|---|---|---|
+| average base stats | 300 | 330 | 390 | 440 | 510 |
+
+- **It only tones down.** A dungeon over its line has every wild Pokémon's
+  stats multiplied by one number, line over average. 42 of the 104 are over it,
+  26 of them by 5% or less. A dungeon under it is as it was. Who lives where does not
+  change, and neither does any level.
+- **The scaling is the Pit's** (`applyFoeStrength`, doc 106 §3.1): the share a
+  stat has from the species is multiplied, the share every body gets for its
+  level is not.
+- **One number for the dungeon, not one a floor.** The Pit's is a floor's. Here
+  that would flatten a dungeon that gets harder on its way down: Temporal Tower
+  goes from 381 to 540.
+- **The average** is that of the regular floors, each as its table spawns.
+- **EXP is what it was** (`FoeStrength.exp` stays 1), so a toned-down Pokémon
+  pays what the same species at the same level always paid.
+- **A recruit has its species' own stats.** The factor is the wild body's, and
+  one that joins gets a body of its own from its species and level.
+- **Expeditions only**, with their jobs and rescues
+  (`DungeonRunService.wildStrength`). Not the Pit, a raid, the Daily Descent, the
+  Weekly Trial or a story run, so no generator version moves. Not an Act 4 story
+  descent either: it has a level of its own, off the dungeon's place. Bosses,
+  outlaws and story encounters are not wild and keep their stats.
+
+**In a party the number of the player who set out counts.** The run start
+carries it (`RunStartPayload.wildStrength`), and so does the answer to a
+rejoiner. Two games with different tables therefore still agree. An older game
+does not read the field, and says so by not advertising `wsv` in its presence:
+
+| who is on an older game | what happens |
+|---|---|
+| a member, as the run sets out or is resumed | nobody's wild Pokémon are toned down, for that run |
+| the player who sets out | the same: no word means no toning down |
+| somebody who joins a toned-down run later | they are not offered the run and stay in town until they reload, as with the Pit's order of the day (doc 106 §5.3) |
+
+The gate says it, under Rules, where the number is 0.95 or less
+(`sayUpTo`, 16 dungeons).
+
+**The ten most toned down**, by `pnpm sim:main-quest` (the opening simulator,
+the same teams and seeds before and after). Every quiz starter with every tenth
+partner, two runs a pair, at the dungeon's recommended level, with 10 Oran
+Berries, 5 Sitrus Berries and 5 Reviver Seeds:
+
+| # | dungeon | Lv | average base stats | stats × | reach the boss | clear | floors survived |
+|---|---|---|---|---|---|---|---|
+| 10 | Surrounded Sea | 12 | 467 → 330 | 0.71 | 5% → 32% | 3% → 5% | 5.0 → 7.9 of 10 |
+| 36 | Hidden Land | 36 | 506 → 430 | 0.85 | 0% → 1% | 0% → 0% | 8.0 → 10.8 of 23 |
+| 27 | Spacial Rift | 28 | 475 → 408 | 0.86 | 0% → 1% | 0% → 0% | 7.6 → 10.6 of 23 |
+| 32 | Miracle Sea | 32 | 465 → 420 | 0.90 | 15% → 31% | 13% → 23% | 7.6 → 8.9 of 12 |
+| 26 | Temporal Tower | 27 | 445 → 405 | 0.91 | 0% → 0% | 0% → 0% | 9.3 → 10.8 of 23 |
+| 49 | Darknight Relic | 49 | 492 → 450 | 0.91 | 0% → 0% | 0% → 0% | 6.5 → 8.1 of 28 |
+| 30 | World Abyss | 31 | 449 → 415 | 0.92 | 1% → 1% | 0% → 0% | 10.1 → 12.1 of 24 |
+| 54 | Deep Sealed Ruin | 53 | 492 → 455 | 0.93 | 0% → 0% | 0% → 0% | 5.8 → 6.7 of 27 |
+| 29 | Concealed Ruins | 30 | 446 → 413 | 0.93 | 0% → 1% | 0% → 0% | 9.5 → 11.3 of 22 |
+| 57 | Joyous Tower | 56 | 492 → 459 | 0.93 | 0% → 0% | 0% → 0% | 7.6 → 9.3 of 34 |
+| | *for comparison* | | | | | | |
+| 9 | Northwind Field | 11 | 299 | 1 | 83% | 3% | 8.8 of 9 |
+| 11 | Mt. Faraway | 13 | 330 | 1 | 68% | 3% | 10.4 of 11 |
+
+Read the floors, not the clears. The simulated team fights whatever it meets to
+the end and never goes home to rest, so past the opening it seldom reaches a
+boss either way. Surrounded Sea goes from half its floors to
+four in five and is still a little harder than its neighbors.
+
 ### What stays hard in the opening
 
 What stays hard: a solo team that skipped the tutorial (no bag) clears Mt.

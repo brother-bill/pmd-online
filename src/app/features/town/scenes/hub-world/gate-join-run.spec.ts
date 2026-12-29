@@ -80,6 +80,7 @@ function standIn(options: StandInOptions = {}) {
         setCoatSalt: vi.fn(),
         followShortcuts: vi.fn(),
         setFloorBoosts: vi.fn(),
+        setWildStrength: vi.fn(),
         setRunInstanceId: vi.fn(),
         setPartyVotesEnabled: vi.fn(),
         markFollowingParty: vi.fn(),
