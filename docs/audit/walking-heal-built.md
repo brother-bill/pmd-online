@@ -9,8 +9,7 @@ A member heals the larger of 1 HP every 6 turns (the rate until now) and
 max HP / 200 a turn, which is Explorers of Sky's rate. The second is the larger
 from 34 max HP up, so nobody heals slower than before.
 
-- **The Pit of 104 Trials and dojo bouts, spars included,** keep 1 HP every 6
-  turns.
+- **Every kind of run,** the Pit of 104 Trials, dojo bouts and spars included.
 - **Quick Healer, Rain Dish, Dry Skin, Ice Body, Grassy Terrain and the
   exclusive items** multiply it. There is no upper stop.
 - **Wish** is as it was, and so is everything that pauses healing: an empty
@@ -23,8 +22,8 @@ from 34 max HP up, so nobody heals slower than before.
 
 | Setting | Effect |
 |---|---|
-| `'slow'` (now) | 1 HP every 6 turns, boosts included: today's rule |
-| `'none'` | No natural healing. A Wish still heals |
+| `'slow'` | 1 HP every 6 turns, boosts included: the rule before this |
+| `'none'` (now, owner 2026-12-29) | No natural healing. A Wish still heals |
 
 The rule is `natural-regen.ts`. The engine, the Status panel, the wiki and the
 simulators all read it.
@@ -123,14 +122,15 @@ than one hit.
 
 ### The Pit
 
-Not changed. These rows only show what it is spared, 24 runs each.
+It follows the same rule as every other run (owner 2026-12-29: "it should be
+consistent"), and so do dojo bouts and spars. 24 runs each.
 
 | Rule, if the Pit had it | Mean floor |
 |---|---|
-| Now, 1 HP every 6 turns | 45.1 |
+| Before, 1 HP every 6 turns | 45.1 |
 | The new rule, `'slow'` | +7.0 ± 5.0 |
 | The new rule, `'none'` | +6.9 ± 5.0 |
-| Now, with no healing in a storm | 0.0 ± 0.5 |
+| Before, with no healing in a storm | 0.0 ± 0.5 |
 
 ### What the sims leave out
 
@@ -140,7 +140,6 @@ not in them. Read the rows against each other, not as a promised clear rate.
 
 ## Open items
 
-- none (waiting for the owner): `'slow'` or `'none'` for storms.
 - none (proposed in the final message): measure wild Pokémon damage from level
   51 again, now that late dungeons are easier.
 - none (proposed in the final message): an upper stop on stacked boosts. Ice

@@ -5211,8 +5211,7 @@ export class DungeonScene extends BaseScene {
         // The Pit of 104 Trials only: a fainting wild very rarely sings
         // Perish Song (owner 2026-12-10, `faint-song.ts`).
         this.turnEngine.setFaintSongChance(this.run.isPit() ? BALANCE.pitFaintPerishSongChance : 0);
-        // Healing while walking: a share of max HP, or the flat rate alone
-        // in the Pit and in a dojo bout (owner 2026-12-29).
+        // Healing while walking: one rule in every run (owner 2026-12-29).
         this.turnEngine.setNaturalRegenRule(this.run.naturalRegenRule());
         // A foe may leave a Treasure Box (doc 88 §5, EX-4b) on an expedition
         // only, the test `chamberExclusives` uses.

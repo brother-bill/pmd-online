@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { EXPEDITION_REGEN, FLAT_REGEN, naturalRegenPerTurn, stormHealingEffect, takeWholeHp } from './natural-regen';
+import { NATURAL_REGEN, FLAT_REGEN, naturalRegenPerTurn, stormHealingEffect, takeWholeHp } from './natural-regen';
 
 const FLAT = 1 / BALANCE.naturalRegenEveryTurns;
 
 describe('naturalRegenPerTurn', () => {
     it('is the larger of the flat rate and 1/200 of max HP', () => {
         expect(BALANCE.naturalRegenShare).toBe(1 / 200);
-        expect(naturalRegenPerTurn(EXPEDITION_REGEN, { maxHp: 33 })).toBe(FLAT);
-        expect(naturalRegenPerTurn(EXPEDITION_REGEN, { maxHp: 34 })).toBeCloseTo(0.17);
-        expect(naturalRegenPerTurn(EXPEDITION_REGEN, { maxHp: 300 })).toBeCloseTo(1.5);
+        expect(naturalRegenPerTurn(NATURAL_REGEN, { maxHp: 33 })).toBe(FLAT);
+        expect(naturalRegenPerTurn(NATURAL_REGEN, { maxHp: 34 })).toBeCloseTo(0.17);
+        expect(naturalRegenPerTurn(NATURAL_REGEN, { maxHp: 300 })).toBeCloseTo(1.5);
     });
 
     it('is never slower than the flat rate, whatever multiplies it', () => {
@@ -17,16 +17,16 @@ describe('naturalRegenPerTurn', () => {
             for (const intervalScalar of [1, 0.5, 0.25, 0.125]) {
                 for (const terrainScale of [1, BALANCE.grassyTerrainRegenScale]) {
                     const body = { maxHp, intervalScalar, terrainScale };
-                    expect(naturalRegenPerTurn(EXPEDITION_REGEN, body)).toBeGreaterThanOrEqual(naturalRegenPerTurn(FLAT_REGEN, body));
+                    expect(naturalRegenPerTurn(NATURAL_REGEN, body)).toBeGreaterThanOrEqual(naturalRegenPerTurn(FLAT_REGEN, body));
                 }
             }
         }
     });
 
     it('every boost multiplies the share', () => {
-        const plain = naturalRegenPerTurn(EXPEDITION_REGEN, { maxHp: 300 });
-        expect(naturalRegenPerTurn(EXPEDITION_REGEN, { maxHp: 300, intervalScalar: 0.5 })).toBeCloseTo(plain * 2);
-        expect(naturalRegenPerTurn(EXPEDITION_REGEN, { maxHp: 300, intervalScalar: 0.25, terrainScale: 3 })).toBeCloseTo(plain * 12);
+        const plain = naturalRegenPerTurn(NATURAL_REGEN, { maxHp: 300 });
+        expect(naturalRegenPerTurn(NATURAL_REGEN, { maxHp: 300, intervalScalar: 0.5 })).toBeCloseTo(plain * 2);
+        expect(naturalRegenPerTurn(NATURAL_REGEN, { maxHp: 300, intervalScalar: 0.25, terrainScale: 3 })).toBeCloseTo(plain * 12);
     });
 
     it('the flat rule reads no max HP at all, and no storm changes it', () => {
@@ -50,9 +50,9 @@ describe('takeWholeHp', () => {
 
 describe('stormHealingEffect', () => {
     it('names what a storm changes, and nothing when it changes nothing', () => {
-        expect(stormHealingEffect({ ...EXPEDITION_REGEN, storm: 'slow' }, 281)).toBe('slow');
-        expect(stormHealingEffect({ ...EXPEDITION_REGEN, storm: 'slow' }, 23)).toBeNull();
-        expect(stormHealingEffect({ ...EXPEDITION_REGEN, storm: 'none' }, 23)).toBe('none');
+        expect(stormHealingEffect({ ...NATURAL_REGEN, storm: 'slow' }, 281)).toBe('slow');
+        expect(stormHealingEffect({ ...NATURAL_REGEN, storm: 'slow' }, 23)).toBeNull();
+        expect(stormHealingEffect({ ...NATURAL_REGEN, storm: 'none' }, 23)).toBe('none');
         expect(stormHealingEffect(FLAT_REGEN, 281)).toBeNull();
     });
 });

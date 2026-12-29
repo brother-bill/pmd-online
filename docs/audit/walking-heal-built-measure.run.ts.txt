@@ -25,7 +25,7 @@ import { BALANCE } from '../../app/shared/config/balance.config';
 import { dungeonLevel, getDungeonById } from '../../app/shared/config/dungeon-registry';
 import { EntityGrid } from '../../app/features/dungeon/lib/turn-system/entity-grid';
 import { createEntityStats } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
-import { EXPEDITION_REGEN, FLAT_REGEN, type NaturalRegenRule } from '../../app/features/dungeon/lib/turn-system/natural-regen';
+import { NATURAL_REGEN, FLAT_REGEN, type NaturalRegenRule } from '../../app/features/dungeon/lib/turn-system/natural-regen';
 import { TurnEngine } from '../../app/features/dungeon/lib/turn-system/turn-engine';
 import { OpeningRunSim } from '../opening-sim/opening-run-sim';
 import { PitRunSim } from './pit-run-sim';
@@ -41,8 +41,8 @@ const FROM = Number(env['WH_FROM'] ?? 0);
 
 const RULES: Record<string, NaturalRegenRule> = {
     before: FLAT_REGEN,
-    'after, storms slow it': { ...EXPEDITION_REGEN, storm: 'slow' },
-    'after, storms stop it': { ...EXPEDITION_REGEN, storm: 'none' },
+    'after, storms slow it': { ...NATURAL_REGEN, storm: 'slow' },
+    'after, storms stop it': { ...NATURAL_REGEN, storm: 'none' },
 };
 
 // ─── the engine ───

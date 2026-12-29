@@ -54,13 +54,13 @@ export const BALANCE = {
   bossHpPerExtraMember: 1.5,        // added per ally/peer beyond the leader at spawn
   bossDamageScalar: 0.8,            // no ranged penalty; 1.0 two-shot on-curve players (raid bosses: raidBossDamageScalar 0.85)
   bossMoveBpCap: 60,                // bosses read their own BP cap (never below the mob tier)
-  damagingWeatherTickEvery: 7,      // sandstorm/hail chip every Nth turn, just under regen's 6 (#5509)
+  damagingWeatherTickEvery: 7,      // sandstorm/hail chip every Nth turn, (#5509)
   // Healing while walking, owner 2026-12-29 (docs/audit/walking-heal-built.md):
-  // the larger of 1 HP every 6 turns and max HP / 200 a turn. The Pit and dojo
-  // bouts keep the first alone, and so does whoever a storm hurts.
+  // the larger of 1 HP every 6 turns and max HP / 200 a turn, in every
+  // kind of run. Whoever a storm hurts does not heal by itself.
   naturalRegenEveryTurns: 6,
   naturalRegenShare: 1 / 200,
-  stormHealing: 'slow',             // 'none': whoever a storm hurts does not heal
+  stormHealing: 'none',             // whoever a storm hurts does not heal
   // Player-side safety valves
   minPlayerHpAfterFullHit: 0,       // set to 1 to enable a "endure first lethal hit per floor" mercy rule; off by default
 } as const;

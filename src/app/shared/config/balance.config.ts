@@ -3656,15 +3656,9 @@ export const BALANCE = {
      * Damaging weather hurts every Nth turn, not every step — a dungeon
      * turn is one tile, so per-turn chip drains a whole HP bar per floor.
      *
-     * The rate sits JUST UNDER base natural regen (owner, #5509: "you should
-     * just barely out-regen it"): 1 HP every 7 turns against regen's 1 every
-     * `naturalRegenEveryTurns` (6), a 6:7 ratio. A walking party that is not
-     * immune nets +1 HP every 42 turns (+5 regen, -4 chip over the 30 turns
-     * a sandstorm lasts), so the weather is a drag on recovery and never a
-     * drain on its own; fighting (which pauses the leader's regen) or an
-     * empty belly is what turns it into a loss. Keep this above
-     * `naturalRegenEveryTurns`, or the weather bleeds the party again
-     * (`weather-regen-balance.spec.ts`).
+     * 1 HP every 7 turns, so 4 HP over the 30 turns a sandstorm lasts, and
+     * whoever it hurts does not heal by itself meanwhile (`stormHealing`,
+     * owner 2026-12-29; `weather-regen-balance.spec.ts`).
      *
      * Explorers of Sky for comparison (pmdsky-debug): `BAD_WEATHER_DAMAGE`
      * is 3 HP, dealt when the floor's `weather_damage_counter` comes round
@@ -3672,8 +3666,8 @@ export const BALANCE = {
      * keeps running through it (`TickStatusAndHealthRegen` only adds the
      * weather abilities' bonuses). EoS regen scales with level and max HP,
      * so whether its party out-heals that is a function of level; the
-     * owner's fixed target wins here: whoever the weather hurts heals at the
-     * flat rate alone, never by the share of max HP (`stormHealing`).
+     * owner's rule is simpler (2026-12-29): whoever the weather hurts does
+     * not heal by itself (`stormHealing`).
      *
      * The party is chipped on each player's PERSONAL clock beside regen;
      * enemies on the floor's shared round clock (doc 10 §3). One rate for
@@ -3786,8 +3780,8 @@ export const BALANCE = {
      * turns while walking. Paused by an empty belly, damaging statuses
      * (poison/burn), and attack turns. Damaging weather does NOT pause it
      * (EoS, #5509): its chip runs on the same personal clock at a slightly
-     * slower rate (`damagingWeatherTickEvery`). The Pit of 104 Trials and
-     * dojo bouts heal by this alone (`FLAT_REGEN`, `natural-regen.ts`).
+     * slower rate (`damagingWeatherTickEvery`), and `stormHealing` says how
+     * whoever it hurts heals.
      */
     naturalRegenEveryTurns: 6,
     /**
@@ -3804,12 +3798,12 @@ export const BALANCE = {
      * `StormHealing`). A share of max HP against a flat chip would turn a
      * storm into free healing, so the share never counts for it:
      *  - 'slow': the flat half only, "you should just barely out-regen it".
-     *  - 'none': no natural regen at all, as in the newer games.
+     *  - 'none': no natural regen at all, as in the newer games (the owner's pick).
      * Whoever the weather spares heals as usual under both. This one word is
      * the whole switch: the engine, the Status panel, the wiki and the
      * simulators read it.
      */
-    stormHealing: 'slow' as 'slow' | 'none',
+    stormHealing: 'none' as 'slow' | 'none',
     /**
      * Wait (Sprint + attack held, `rest-hold.ts`): how long the chord must
      * be held after its press before a second wait follows the first. It

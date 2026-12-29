@@ -14,7 +14,7 @@ import type { WorldPhaseScope } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { EXPEDITION_REGEN, FLAT_REGEN, type NaturalRegenRule } from './natural-regen';
+import { NATURAL_REGEN, FLAT_REGEN, type NaturalRegenRule } from './natural-regen';
 
 /**
  * Damaging weather against natural regen (#5509). Owner: "you should just
@@ -157,8 +157,8 @@ describe('damaging weather vs natural regen, over personal turns at base regen',
 describe('a storm against the share of max HP, a level 100 team over a whole storm', () => {
     const STORM = BALANCE.damagingWeatherTurns;
     const CHIPS = Math.floor(STORM / BALANCE.damagingWeatherTickEvery) * BALANCE.damagingWeatherDamage;
-    const slow: NaturalRegenRule = { ...EXPEDITION_REGEN, storm: 'slow' };
-    const none: NaturalRegenRule = { ...EXPEDITION_REGEN, storm: 'none' };
+    const slow: NaturalRegenRule = { ...NATURAL_REGEN, storm: 'slow' };
+    const none: NaturalRegenRule = { ...NATURAL_REGEN, storm: 'none' };
 
     async function net(weather: string | null, leader: string, rule: NaturalRegenRule, heldItem?: string) {
         const team = makeEngine({ weather, leader, ally: leader, level: 100, rule, heldItem });

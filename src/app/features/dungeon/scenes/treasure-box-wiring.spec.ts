@@ -10,7 +10,7 @@ import { DungeonScene } from './dungeon.scene';
 import { EnemySpawner } from '../lib/turn-system';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { TurnEngine } from '../lib/turn-system/turn-engine';
-import { EXPEDITION_REGEN, FLAT_REGEN } from '../lib/turn-system/natural-regen';
+import { NATURAL_REGEN } from '../lib/turn-system/natural-regen';
 import { DungeonRunService } from '../services/dungeon-run.service';
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -123,9 +123,9 @@ describe('which runs let a foe leave a Treasure Box', () => {
 describe('how each run heals the team (owner 2026-12-29)', () => {
     afterEach(() => vi.restoreAllMocks());
 
-    it.each(['expedition', ...OTHER_KINDS] as const)('a %s run hands its engine the right rule', async kind => {
+    it.each(['expedition', ...OTHER_KINDS] as const)('a %s run hands its engine the one rule', async kind => {
         const set = vi.spyOn(TurnEngine.prototype, 'setNaturalRegenRule');
         await chancesSet({ kind });
-        expect(set.mock.calls).toEqual([[kind === 'pit' || kind === 'dojo' ? FLAT_REGEN : EXPEDITION_REGEN]]);
+        expect(set.mock.calls).toEqual([[NATURAL_REGEN]]);
     });
 });

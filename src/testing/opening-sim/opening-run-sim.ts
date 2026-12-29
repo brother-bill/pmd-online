@@ -75,7 +75,7 @@ import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrant
 import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-spawn-tables.generated';
 import { CombatResolver } from '../../app/features/dungeon/lib/turn-system/combat-resolver';
 import { EnemyAI } from '../../app/features/dungeon/lib/turn-system/enemy-ai';
-import { EXPEDITION_REGEN, naturalRegenPerTurn, takeWholeHp, type NaturalRegenRule } from '../../app/features/dungeon/lib/turn-system/natural-regen';
+import { NATURAL_REGEN, naturalRegenPerTurn, takeWholeHp, type NaturalRegenRule } from '../../app/features/dungeon/lib/turn-system/natural-regen';
 import { chipImmune } from '../../app/features/dungeon/lib/turn-system/weather-chip';
 import { isDamagingWeather } from '../../app/features/dungeon/lib/turn-system/weather-rules';
 import { EntityGrid } from '../../app/features/dungeon/lib/turn-system/entity-grid';
@@ -197,7 +197,7 @@ export interface SimOptions {
      * the rows read as the most sleepers can give a team that fights them.
      */
     sleepPercent?: (dungeonLevel: number) => number;
-    /** A what-if for how the team heals as it walks. Absent is the shipped rule outside the Pit (`EXPEDITION_REGEN`). */
+    /** A what-if for how the team heals as it walks. Absent is the shipped rule outside the Pit (`NATURAL_REGEN`). */
     regen?: NaturalRegenRule;
     /** Rolls each floor's weather as the scene does (its chip while the team walks, its part in every strike). Absent: clear skies. */
     floorWeather?: boolean;
@@ -528,7 +528,7 @@ export class OpeningRunSim {
     }
 
     protected regenRule(): NaturalRegenRule {
-        return this.options.regen ?? EXPEDITION_REGEN;
+        return this.options.regen ?? NATURAL_REGEN;
     }
 
     /** `opening`: here since the floor began, so some are asleep; a newcomer never is. */

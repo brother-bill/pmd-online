@@ -4269,11 +4269,10 @@ export class TurnEngine implements TurnEngineContext {
      * it was) a free-roamer standing still bled on a teammate's rounds while
      * its regen, which counts its own turns, never moved.
      *
-     * `damagingWeatherDamage` every `damagingWeatherTickEvery` turns, just
-     * under the flat regen, which is all a body it hurts heals at
-     * (`BALANCE.stormHealing`), so a walking party that is not immune nets a
-     * little HP rather than losing it (owner: "you should just barely
-     * out-regen it"). `chipImmune` says who is spared. Owner-authoritative in MP like the regen:
+     * `damagingWeatherDamage` every `damagingWeatherTickEvery` turns. A body
+     * it hurts does not heal by itself meanwhile (`BALANCE.stormHealing`,
+     * owner 2026-12-29), so a walking party that is not immune slowly loses
+     * HP. `chipImmune` says who is spared. Owner-authoritative in MP like the regen:
      * remote-peer mirrors are never chipped here. Returns false when the run
      * ended under it.
      */
@@ -5760,7 +5759,7 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * How fast the team heals by itself (`DungeonRunService.naturalRegenRule`,
      * set on every floor's engine). The flat rate by default, which is what
-     * the Pit, dojo bouts and the combat goldens run.
+     * the combat goldens run.
      */
     setNaturalRegenRule(rule: NaturalRegenRule): void {
         this.naturalRegenRule = rule;

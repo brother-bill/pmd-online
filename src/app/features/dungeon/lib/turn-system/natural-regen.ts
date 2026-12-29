@@ -28,11 +28,11 @@ export interface NaturalRegenRule {
     readonly storm: StormHealing;
 }
 
-/** The flat rate everywhere, storms included: the Pit of 104 Trials and dojo bouts. */
+/** The flat rate alone, storms included: an engine nothing told its rule, which is what the combat goldens replay. */
 export const FLAT_REGEN: NaturalRegenRule = { share: 0, storm: 'slow' };
 
-/** Every other run's rule. */
-export const EXPEDITION_REGEN: NaturalRegenRule = {
+/** Every run's rule (owner 2026-12-29). */
+export const NATURAL_REGEN: NaturalRegenRule = {
     share: BALANCE.naturalRegenShare,
     storm: BALANCE.stormHealing,
 };

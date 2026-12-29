@@ -81,7 +81,7 @@ The game adds one before it starts counting.
 | Speed up, slow down | `[8, 10)` and `[6, 8)`. **D** | 10 each (`BALANCE.travelSpeedBoostTurns`, `BALANCE.travelSpeedSlowTurns`) | "A guess" in the code; a fixed count draws no random number | Owner's playtest, 2026-10-06 |
 | Curse on a boss | A quarter of max HP. **D** same file as Leech Seed | 1/16 (`BALANCE.curseBossMaxHpFraction`) | One move would take a quarter of a raid | 2026-12-20 |
 | Just cured | Nothing stops it from landing again. **R** doc 83 §5.1 | Not before the Pokémon has had a turn | Nobody should be held for good | Doc 83, 2026-12-05 |
-| Sandstorm and hail | 3 HP every 10 turns. **D** `BAD_WEATHER_DAMAGE`, `weather_damage_counter` | 1 HP every 7 (`BALANCE.damagingWeatherTickEvery`); snow does it too | "You should just barely out-regen it" | Owner, #5509 |
+| Sandstorm and hail | 3 HP every 10 turns. **D** `BAD_WEATHER_DAMAGE`, `weather_damage_counter` | 1 HP every 7 (`BALANCE.damagingWeatherTickEvery`); snow does it too | It stops the natural healing of whoever it hurts (`BALANCE.stormHealing`) | Owner, 2026-12-29 |
 
 ## 3. Moves
 
@@ -135,7 +135,7 @@ The game adds one before it starts counting.
 
 | Rule | Explorers of Sky | Here | Why | Decided |
 |---|---|---|---|---|
-| Healing while walking | Max HP ÷ 200 a turn, so 200 turns for anyone. **D** `TickStatusAndHealthRegen`, `overlay_29_02311088.s` | 1 HP every 6 turns (`BALANCE.naturalRegenEveryTurns`): slower at a high level, faster under 34 HP | Set by playtest | Doc 01, 2026-07-15. A middle way is with the owner ([PR 3808](https://github.com/brother-bill/pmd-online/pull/3808)) |
+| Healing while walking | Max HP ÷ 200 a turn, so 200 turns for anyone. **D** `TickStatusAndHealthRegen`, `overlay_29_02311088.s` | The same, and never less than 1 HP every 6 turns (`BALANCE.naturalRegenShare`, `naturalRegenEveryTurns`): faster under 34 HP | Beginners keep the rate they had | Owner, 2026-12-29 |
 | What stops it | Poison, bad poison, Heal Block. **D** same function | Those, a burn, an empty Belly, and the leader's own attack | None written down | No decision found |
 | Rain Dish | Four times as fast. **D** `RAIN_ABILITY_BONUS_REGEN`, −150 | Twice (`BALANCE.abilities.rainDishRegenScalar`) | "Our pick" in the code | No decision found |
 | Ice Body | Twice as fast. **D** `ICE_BODY_BONUS_REGEN`, −100 | Four times (`BALANCE.abilities.iceBodyRegenScalar`) | Bulbapedia says four | No decision found |

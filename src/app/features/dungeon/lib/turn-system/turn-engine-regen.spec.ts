@@ -11,7 +11,7 @@ vi.mock('phaser', async () =>
 import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
-import { EXPEDITION_REGEN } from './natural-regen';
+import { NATURAL_REGEN } from './natural-regen';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DEFAULT_ALLY_TACTIC } from './ally-tactics';
 import type { AllyTactic } from './ally-tactics';
@@ -160,7 +160,7 @@ describe('natural walking regen, a share of max HP (owner 2026-12-29)', () => {
     /** Turns from 1 HP to full. */
     function turnsToFull(maxHp: number, arrange?: (made: ReturnType<typeof makeEngine>) => void): number {
         const made = makeEngine();
-        made.engine.setNaturalRegenRule(EXPEDITION_REGEN);
+        made.engine.setNaturalRegenRule(NATURAL_REGEN);
         Object.assign(made.playerAdapter.stats, { maxHp, hp: 1 });
         arrange?.(made);
         for (let turn = 1; turn <= 5000; turn++) {
@@ -187,7 +187,7 @@ describe('natural walking regen, a share of max HP (owner 2026-12-29)', () => {
 
     it('a pause keeps the part of an HP already healed', () => {
         const { engine, playerAdapter, tick } = makeEngine();
-        engine.setNaturalRegenRule(EXPEDITION_REGEN);
+        engine.setNaturalRegenRule(NATURAL_REGEN);
         Object.assign(playerAdapter.stats, { maxHp: 100, hp: 50 });
         const priv = engine as never as { playerAttackedThisTurn: boolean };
         tick();

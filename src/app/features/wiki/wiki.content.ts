@@ -39,7 +39,7 @@ import { RECRUIT_KNOCKOUTS, bossRecruitChance, recruitLevelBand, type RecruitKno
 import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.generated';
 import { evolutionTargets } from '../dungeon/lib/progression/evolution';
 import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
-import { EXPEDITION_REGEN } from '../dungeon/lib/turn-system/natural-regen';
+import { NATURAL_REGEN } from '../dungeon/lib/turn-system/natural-regen';
 import { bellyDrainScale, linkedChainBellyCost } from '../dungeon/lib/turn-system/max-belly';
 import { buildsMonsterHouses } from '../dungeon/lib/dungeon-generator/floor-generation-profile';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
@@ -2175,7 +2175,7 @@ export const FLOOR_NUMBERS_TABLE: WikiTable = {
         [
             'Natural healing',
             `1 HP every ${BALANCE.naturalRegenEveryTurns} turns, or 1/${Math.round(1 / BALANCE.naturalRegenShare)} of max HP a turn, whichever is more`,
-            `The whole team. An empty Belly or a damaging condition stops it. In the ${PIT_NAME} and in dojo bouts it is always 1 HP every ${BALANCE.naturalRegenEveryTurns} turns.`,
+            'The whole team. An empty Belly or a damaging condition stops it.',
         ],
     ],
 };
@@ -2193,7 +2193,7 @@ export const TERRAIN_TABLE: WikiTable = {
 };
 
 /** What a storm does to natural healing (`BALANCE.stormHealing`). */
-const STORM_HEALING_LINE = `${EXPEDITION_REGEN.storm === 'none'
+const STORM_HEALING_LINE = `${NATURAL_REGEN.storm === 'none'
     ? 'Whoever it hurts does not heal naturally'
     : `Whoever it hurts heals only 1 HP every ${BALANCE.naturalRegenEveryTurns} turns, a little more than it loses`}. Everyone else heals as usual.`;
 

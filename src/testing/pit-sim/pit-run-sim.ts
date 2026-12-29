@@ -68,7 +68,7 @@ import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrant
 import { getPMDMove } from '../../app/shared/lib/pokemon-data';
 import { floorSeedFrom, mixSeed } from '../../app/shared/lib/util/rng';
 import { experienceCatchUp } from '../../app/shared/lib/xp-engine/xp-engine';
-import { FLAT_REGEN, naturalRegenPerTurn, type NaturalRegenRule } from '../../app/features/dungeon/lib/turn-system/natural-regen';
+import { NATURAL_REGEN, naturalRegenPerTurn, type NaturalRegenRule } from '../../app/features/dungeon/lib/turn-system/natural-regen';
 import { makeBody, OpeningRunSim, type SimPlayer, type Team } from '../opening-sim/opening-run-sim';
 import { TODAY, bossFit, wildFit, type PitOrder, type PitOrderOptions } from './pit-order';
 
@@ -193,8 +193,7 @@ export class PitRunSim extends OpeningRunSim {
             seed: pit.seed,
             players: pit.players.map(player => ({ ...player, level: PIT_ENTRY_LEVEL })),
             sleepPercent: pit.sleepPercent,
-            // The Pit keeps the flat rate (`DungeonRunService.naturalRegenRule`)
-            regen: pit.regen ?? FLAT_REGEN,
+            regen: pit.regen ?? NATURAL_REGEN,
         });
     }
 
