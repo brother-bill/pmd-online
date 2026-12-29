@@ -2454,7 +2454,7 @@ export class PartySessionService {
         };
         // Home visiting (doc 22 §6.1): the owner sends their layout to the
         // ONE peer who walked onto their plot. Targeted like `snap`, and for
-        // the same reason — a house is 12 KB and only the visitor wants it.
+        // the same reason — a full house is tens of KB and only the visitor wants it.
         const homeSnap = makeAction<HomeSnapshot>('homeSnap');
         this.sendHomeSnapAction = (payload, to) =>
             void homeSnap.send(payload, { target: to });

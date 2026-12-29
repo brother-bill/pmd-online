@@ -322,7 +322,7 @@ registered Pokémon in the roster.
 
 Nothing else carries a roster-sized list. Presence carries the leader and
 the town look; a home snapshot carries residents by species, capped by tier
-(12 KB); trades carry items and money; Zosma frames are capped at 4 KB; and
+(the whole snapshot at 240 KiB); trades carry items and money; Zosma frames are capped at 4 KB; and
 the market, gift, rescue, brobot and Minecraft calls carry one Pokémon.
 
 On the device, the whole roster is also read far more often than it is

@@ -2663,9 +2663,7 @@ export class PlotScene extends DistrictScene {
      * The twin of `viewRoom()`, and for the same reason — the picture, the
      * walk-up verbs and the presence of the set itself must never disagree
      * about whose yard they are standing in. A visitor sees the owner's yard
-     * because the yard has always ridden the snapshot (`boundHomeSnapshot`
-     * drops it FIRST under pressure, which only makes sense for something
-     * that was meant to be drawn).
+     * because the yard has always ridden the snapshot.
      */
     private yardRoom(): RoomLayout | undefined {
         const room = this.savedYardRoom();

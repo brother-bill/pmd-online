@@ -332,22 +332,13 @@ describe('the fullest home at the largest yard (#4606)', () => {
     });
 
     it('fits homeSnapshotMaxBytes through boundHomeSnapshot with nothing trimmed', () => {
-        const home = fullestHome(catalog);
-        const bytes = homeSnapshotBytes(home);
-        expect(bytes, `${bytes} bytes`).toBeLessThanOrEqual(BALANCE.homeSnapshotMaxBytes);
-        expect(boundHomeSnapshot(home)).toEqual(home);
-    });
-
-    it('keeps the whole house and the 19×19 yard when every piece has the longest id', () => {
-        // The bound's own worst case: it drops the residents, then the yard's
-        // last pieces, and never a room or an indoor piece, so a visitor still
-        // walks the full house and the full yard.
-        const home = fullestHome(heaviest);
-        const bounded = boundHomeSnapshot(home);
-        expect(homeSnapshotBytes(bounded)).toBeLessThanOrEqual(BALANCE.homeSnapshotMaxBytes);
-        expect(bounded.rooms.map(room => [room.id, room.w, room.h])).toEqual(home.rooms.map(room => [room.id, room.w, room.h]));
-        expect(bounded.rooms.slice(0, 2)).toEqual(home.rooms.slice(0, 2));
-        expect(bounded.rooms[2].placed.length).toBeGreaterThan(slotCap(tier, true) / 2);
+        // The second has the longest id on every piece.
+        for (const ids of [catalog, heaviest]) {
+            const home = fullestHome(ids);
+            const bytes = homeSnapshotBytes(home);
+            expect(bytes, `${bytes} bytes`).toBeLessThanOrEqual(BALANCE.homeSnapshotMaxBytes);
+            expect(boundHomeSnapshot(home)).toBe(home);
+        }
     });
 
     it('survives the visitor sanitiser and api-time\'s PUT schema at 19×19', () => {

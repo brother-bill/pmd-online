@@ -392,10 +392,10 @@ interface PlacedItem {
 Everything beyond `id` is optional, so the migration strategy is the identity
 passthrough every other collection uses (`database.service.ts:208-252`); no
 existing player has a home doc, so there is nothing to migrate. Bounds,
-enforced by the Zod schema on both sides: ≤ 2 rooms, ≤ 60 placed items per
-room, ≤ 12 exterior, ≤ 8 residents, tileset names ≤ 32 chars, coordinates
-within the room. A full home serializes under 12 KB, which is what makes §6's
-snapshot channel a plain JSON send.
+enforced by the Zod schema on both sides: ≤ 2 rooms and the yard, ≤ 400 placed items
+in the whole home (`HOME_LIMITS.maxPlaced`; the slots of a tier are far
+fewer), ≤ 8 residents, tileset names ≤ 32 chars, coordinates within the room.
+§6's snapshot channel is a plain JSON send.
 
 **Save blob.** `PmdSaveBlobSchema` (`libs/pmd-shared/pmd-contracts/src/save-schema.ts:89`)
 gains `home?: PmdHomeSchema` as an optional field **after doc 21's M-A**
@@ -679,8 +679,14 @@ A party peer standing on the west road can pick a teammate's plot from the
 road sign ("Visit — <team name>"). Protocol, following the `emote` action
 pattern (`party-session.service.ts:258-261`):
 
-- New Trystero action `homeSnap`: `{ owner: peerId, home: PmdHome }` (≤ 12 KB,
-  §4 — no compression needed; Trystero chunks large payloads itself).
+- New Trystero action `homeSnap`: the home snapshot, whole
+  (`BALANCE.homeSnapshotMaxBytes`, 240 KiB, for the upload too; no
+  compression needed, Trystero chunks large payloads itself). It was 12 KB
+  until 2026-12-29: garden beds in the old rooms, which nobody is shown, then
+  cost a visitor the residents and the yard's beds. A live visitor is not
+  sent to the server's copy instead, because a guest's or a private home has
+  none there. The largest home the game writes fits; one that did not would
+  be trimmed and reported (`HomeService.buildMine`).
 - A visitor's presence gains `homeOwner: <peerId>`; on seeing a peer arrive
   at `location: 'plot'` with `homeOwner === selfId`, the owner sends
   `homeSnap` to that peer (targeted send, as `snap` is today at `:265`), and

@@ -11,9 +11,9 @@ import {
 } from '../../config/swatch-registry';
 import {
     MAX_NAME_LENGTH,
-    MAX_PLACED_PER_ROOM,
     MAX_RESIDENT_ACCESSORIES,
     MAX_RESIDENT_FIT_TOKENS,
+    MAX_SNAPSHOT_PLACED,
     MAX_SNAPSHOT_RESIDENTS,
     MAX_SNAPSHOT_ROOMS,
     MAX_TILESET_LENGTH,
@@ -319,7 +319,7 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
             id: 'main',
             w: 8,
             h: 6,
-            placed: Array.from({ length: MAX_PLACED_PER_ROOM + 40 }, (_, i) => ({
+            placed: Array.from({ length: MAX_SNAPSHOT_PLACED - 100 }, (_, i) => ({
                 instanceId: `c-${i}`,
                 furnitureId: 'chest',
                 x: i % 8,
@@ -335,9 +335,8 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
 
         const out = sanitizeHomeSnapshot(flood)!;
         expect(out.rooms).toHaveLength(MAX_SNAPSHOT_ROOMS);
-        for (const room of out.rooms) {
-            expect(room.placed.length).toBeLessThanOrEqual(MAX_PLACED_PER_ROOM);
-        }
+        // Over the whole home, not room by room, as the contract counts them.
+        expect(out.rooms.map(room => room.placed.length)).toEqual([MAX_SNAPSHOT_PLACED - 100, 100, 0]);
         expect(out.residents).toHaveLength(MAX_SNAPSHOT_RESIDENTS);
     });
 
@@ -614,13 +613,56 @@ describe('normalizeVisibility', () => {
     });
 });
 
-describe('boundHomeSnapshot (doc 22 §6.1: the 12 KB party budget)', () => {
+describe('boundHomeSnapshot (doc 22 §6.1)', () => {
     it('leaves a normal home alone', () => {
         const snapshot = validSnapshot();
-        expect(boundHomeSnapshot(snapshot)).toEqual(snapshot);
+        // The same object, which is how `HomeService` knows nothing was left out.
+        expect(boundHomeSnapshot(snapshot)).toBe(snapshot);
     });
 
-    it('trims an over-budget home until it fits, keeping the rooms', () => {
+    it('sends the largest home the game writes whole, every list at its cap', () => {
+        const x = (n: number) => 'x'.repeat(n);
+        const swatch = { sheet: x(MAX_TILESET_LENGTH), fps: 12, tileset: x(MAX_TILESET_LENGTH), variant: '0' };
+        const room = (id: string, count: number) => ({
+            id, w: 24, h: 24, wallpaper: swatch, floor: swatch,
+            placed: Array.from({ length: count }, () => ({
+                instanceId: x(64), furnitureId: 'flowers_windflower_wild', x: 15, y: 15, rot: 0, heading: 0, layer: 'floor',
+                state: { genes: '111', stage: 'bloom', wateredDay: '2026-12-29', birthDay: '2026-12-01', plantedAt: 1_798_070_400_000, boostMs: 3_600_000 },
+            })),
+        });
+        /** Pieces under heavy names, cut to the most bytes the contract takes. */
+        const full = <T extends { pieces: object[] }>(of: T, most: number): T => {
+            const bytes = () => new TextEncoder().encode(JSON.stringify(of)).length;
+            while (bytes() > most) of.pieces.pop();
+            return of;
+        };
+        const pieces = (count: number) => Array.from({ length: count }, (_, i) => ({ f: 360, n: x(48), c: i + 1, x: -11.12, y: 1.12, z: -8.12, t: 187 }));
+        const pack = full({
+            rooms: [{ id: 1, x: 0, z: 0, w: 6, d: 5, kind: 'livingRoom', floor: 164, looks: { left: 1, back: 1, right: 1, front: 1 } }],
+            ways: {}, pieces: pieces(HOME_LIMITS.packPieces),
+        }, HOME_LIMITS.packBytes);
+        const yard = full({ pieces: pieces(HOME_LIMITS.yardPieces) }, HOME_LIMITS.yardBytes);
+        const home = sanitizeHomeSnapshot({
+            ...validSnapshot(), tier: HOME_TIER_COUNT - 1, teamName: 'あ'.repeat(MAX_NAME_LENGTH),
+            rooms: [room('main', 150), room('ext', 150), room('yard', MAX_SNAPSHOT_PLACED - 300)],
+            residents: Array.from({ length: MAX_SNAPSHOT_RESIDENTS }, () => homeResidentSnap({ species: 'Crabominable', shiny: true }, ['straw-hat'])),
+            pack, yard,
+        })!;
+        expect(home.rooms.map(({ placed }) => placed.length)).toEqual([150, 150, MAX_SNAPSHOT_PLACED - 300]);
+        expect(home.rooms[0].placed[0].state).toMatchObject({ stage: 'bloom', plantedAt: 1_798_070_400_000 });
+        expect(home).toMatchObject({ pack, yard });
+        expect(homeSnapshotBytes(home)).toBeGreaterThan(150 * 1024);
+        expect(boundHomeSnapshot(home)).toBe(home);
+        expect(PmdHomeSchema.safeParse(publishableHomeSnapshot(home)).error?.issues ?? []).toEqual([]);
+    });
+
+    it('stays under what api-time reads of an upload, and a teammate of a message', () => {
+        // api-time's PMD_HOME_MAX_BODY_BYTES (home-body-limit.ts).
+        expect(BALANCE.homeSnapshotMaxBytes).toBeLessThan(256 * 1024);
+        expect(BALANCE.homeSnapshotMaxBytes).toBeLessThan(BALANCE.partyMaxInboundBytes);
+    });
+
+    it('trims a home no game wrote until it fits, keeping the rooms', () => {
         const huge: HomeSnapshot = {
             ...validSnapshot(),
             rooms: [
@@ -628,8 +670,8 @@ describe('boundHomeSnapshot (doc 22 §6.1: the 12 KB party budget)', () => {
                     id: 'main',
                     w: 12,
                     h: 8,
-                    placed: Array.from({ length: MAX_PLACED_PER_ROOM }, (_, i) => ({
-                        instanceId: `instance-with-a-long-name-${i}`.repeat(6),
+                    placed: Array.from({ length: 60 }, (_, i) => ({
+                        instanceId: `instance-with-a-long-name-${i}`.repeat(200),
                         furnitureId: 'chest',
                         x: i % 12,
                         y: 1 + (i % 7),
@@ -691,10 +733,9 @@ describe('the home of the furniture packs in the snapshot', () => {
         }
     });
 
-    it('takes nothing from the old rooms\' budget, and is what the upload carries', () => {
+    it('is never cut, and is what the upload carries', () => {
         const full = { ...pack, pieces: Array.from({ length: HOME_LIMITS.packPieces }, (_, i) => ({ f: 1, n: 'R1_Sofa_1', c: i + 1, x: 1, z: 1 })) };
         const snapshot = { ...validSnapshot(), pack: full };
-        expect(homeSnapshotBytes(snapshot)).toBeGreaterThan(BALANCE.homeSnapshotMaxBytes);
         expect(boundHomeSnapshot(snapshot)).toEqual(snapshot);
         expect(PmdHomeSchema.parse(publishableHomeSnapshot(snapshot))).toMatchObject({ pack: full });
     });
@@ -724,7 +765,7 @@ describe('model homes (doc 22 §3.1, §6.3 — the offline face)', () => {
         }
     });
 
-    it('fits the party budget, so a model home can also be sent over P2P', () => {
+    it('fits the budget, so a model home can also be sent over P2P', () => {
         for (const home of MODEL_HOMES) {
             expect(homeSnapshotBytes(home.snapshot), home.id)
                 .toBeLessThanOrEqual(BALANCE.homeSnapshotMaxBytes);
