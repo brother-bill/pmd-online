@@ -1,15 +1,17 @@
 # 109. Held-item forms: Primal Kyogre and Groudon, Origin Dialga, Palkia and Giratina
 
-_Provenance: **a plan, nothing built. The places and odds in §3 wait for the
-owner** (§9). The owner approved the five forms and how each one changes on
-2026-12-26, and asked on 2026-12-29 for this plan, with a plain answer on
-whether they fit the next release. Everything else here is the proposal of an
-automated job (fleet job 12376). The code was read at pmd-online `99c56f872`.
-The numbers in §6 were measured on it with the wiki's damage calculator. The
-forms and their art come from
-[the variant scan](../variant-scan-2026-12.md), sections 7 and 10._
+_Provenance: planned by fleet job 12376 and built whole by fleet job 12441 on
+2026-12-29, the day the owner answered §9: all five forms at once, each item
+from its own Pokémon's boss, the odds of §3, the main series' stats, types and
+abilities, and the 20% bonus. **The drops are behind a switch that is off**
+(`BALANCE.formeItems.dropsEnabled`), so nobody can get an item yet. The plan's
+numbers in §6 were measured at pmd-online `99c56f872` with the wiki's damage
+calculator, the Pit's with `pnpm sim:pit-formes`. The forms and their art come
+from [the variant scan](../variant-scan-2026-12.md), sections 7 and 10._
 
 ## §1 The answer
+
+_The plan's answer. The owner took all five together (§9)._
 
 **Yes for Primal Kyogre and Primal Groudon: they are small enough for the next
 release, and they should go first.** Origin Dialga, Palkia and Giratina should
@@ -48,12 +50,14 @@ come in the release after.
   ends when the orb comes off. Those are the Mega's rules.
 - **An Origin form** needs no menu and no turn. It works for the leader and for
   partners, and ends when the item is taken away.
+- **In town too.** A leader holding its item walks the town in the form, the
+  Primal as well as the Origin one, as a Mega does.
 - **The bosses do not change.** Kyogre in Stormy Sea stays the Kyogre it is.
 - **Some players already have an Origin Pokémon,** from Minecraft or as a gift.
   It is stored as "Dialga-Origin", is always in that form and needs no item.
   That stays as it is.
 
-## §3 Where the items come from (for the owner)
+## §3 Where the items come from
 
 Each item comes from its own Pokémon's boss, in the dungeon where that Pokémon
 can also be recruited.
@@ -95,6 +99,9 @@ can also be recruited.
 - **It cannot be lost by accident.** A lone item in the bag is lost today when
   the team falls. These five would be spared, and foes could not steal them or
   knock them off. The main series protects them from that too.
+- **How it is counted.** The wins without a drop are story flags named by the
+  run, so a reload never counts a win twice, and they go when the item comes
+  (`forme-item-drop.ts`).
 - **Nowhere else.** Not in shops, on floors, in boxes, on the board, in the
   weekly raid or as a Pit prize. Not tradeable, on the market or between players.
 
@@ -120,6 +127,12 @@ One table, `HELD_FORMES`, with one row for each form:
   all `held`. One lookup has to grow for them: `pairForSpecies` returns one pair
   for a species, and Arceus needs 17.
 
+**As built:** `HELD_FORMES` in `held-formes.ts`. The registry row of an item
+carries `formeFor`, which is what keeps it off every shelf, floor, box, market
+and trade, and off a foe's hands. The `held` rule sits in `entryFormeSpecies`,
+the one answer to "which forme is this Pokémon in", so the dungeon, the town and
+every menu agree; `TurnEngine.applyHeldForme` follows the hand in between.
+
 **Three traps found in the code:**
 
 1. **The orbs must not be marked as Mega Stones** (`megaStone`). Everything with
@@ -133,27 +146,34 @@ One table, `HELD_FORMES`, with one row for each form:
    Sky's boss and not one of these forms. The art must be picked by form number,
    never by the word.
 
+**A fourth, found while building:** the damage roll types a Mega by its own
+species, not by the Mega. Mega Charizard X still attacks and takes hits as a
+Fire/Flying Charizard. Primal Groudon would have missed its Fire half the same
+way, so the roll now reads a Primal's own types (`strikeSpeciesOf`). The Megas
+are left as they are, because the fix changes the strength of every Mega whose
+types change (Open items).
+
 ## §5 What each one needs
 
 | | Primal Kyogre | Primal Groudon | Origin Dialga | Origin Palkia | Origin Giratina |
 |---|---|---|---|---|---|
 | **Sprite and portrait, plain and shiny** | On our server, complete | The same | On our server. Two attack poses missing | Three attack poses missing | One attack pose missing |
-| **Item icon** | To be drawn | To be drawn | To be drawn | To be drawn | To be drawn |
-| **Ability** | Primordial Sea: **new** | Desolate Land: **new** | Pressure: built | Pressure: built | Levitate: built |
+| **Item icon** | Stand-in (§10) | Stand-in (§10) | Stand-in (§10) | Stand-in (§10) | Stand-in (§10) |
+| **Ability** | Primordial Sea: new, built | Desolate Land: new, built | Pressure: built | Pressure: built | Levitate: built |
 | **Rule** | Mega path | Mega path | **New** | **New** | **New** |
 | **Item's own bonus** | None | None | Steel and Dragon moves 20% stronger: **new** | Water and Dragon, the same | Ghost and Dragon, the same |
 | **Size** | with Groudon: M | | all three: M | | |
 
 - **Missing poses.** Dialga lacks Scratch and Shoot, Palkia those and RearUp,
   and Giratina SpAttack. A move that asks for one plays another pose.
-- **Icons.** I found no art for the five items on our server. Plain red and blue
-  orb icons exist, but the Wonder, Cleanse and All-Mach Orbs already use them.
+- **Icons.** There is no art for the five items on our server. §10 says what is
+  needed and what stands in until then.
 - **The two abilities.** Kyogre already brings rain to a floor and Groudon sun.
   New is only that damaging Fire moves fail in Primal Kyogre's rain, and Water
   moves in Primal Groudon's sun. That holds for **both sides**, so a Fire-type
   partner beside Primal Kyogre cannot attack with its own type. The ability's
-  text has to say so. It can follow Delta Stream, which needs no new party
-  message.
+  text says so. Unlike the main series, another weather can still replace the
+  rain or sun, and those moves work again under it.
 - **Generator version: stays 22.** Nothing on a floor moves. The drop uses its
   own roll from the run's seed, as the boss's offer to join does.
 - **Save: no new version.** The Pokémon stays "Kyogre" in the save and holds an
@@ -162,9 +182,10 @@ One table, `HELD_FORMES`, with one row for each form:
 - **Server.** Its list of known items comes from the game. Without the update it
   accepts the save, but flags it for review as having an unknown item. So the
   lists go live first, then the game. No migration and no new route.
-- **Town server.** Nothing for the first release. It only passes on the town
-  looks it knows (Mega, Mega-X, Mega-Y), so strangers in Zosma would see plain
-  Kyogre. Showing the forms in town is a small step of its own (§8).
+- **Town server.** The forms travel in a presence key of their own, `tf`. The
+  Megas' key (`tm`) may never widen: an older game drops the whole player over a
+  word it does not know there, and only drops a key it does not know. Until the
+  town server has the new library, strangers in Zosma see the plain form.
 - **Teammates on an old version** see the plain form until they reload.
 
 ## §6 Balance
@@ -202,9 +223,42 @@ At levels 30 and 100 the changes are within about one point of these.
   33% more. I recommend the bonus (Q4).
 - **Mind the held slot.** Whoever holds an orb holds no band, scarf or Specs.
 
-**Not measured:** whole runs, bosses, and how deep a team gets in the Pit. The
-Pit takes a team's own held items along, so Primal Groudon will help there. That
-should be measured before the switch is turned on.
+### The Pit, before and after
+
+`PIT_SIM_SEEDS=9 pnpm sim:pit-formes` (2026-12-29): each leader with three
+partners on nine seeds, 27 runs a row, the same floors in every row of a leader,
+rest floors healed to full, and the leader's own sun or rain in the plain rows
+too.
+
+| Leader | Mean floor | Half get to | Best tenth from | Past floor 50 | Against the plain leader |
+|---|---|---|---|---|---|
+| Groudon | 55.5 | 50 | 66 | 48% | |
+| Groudon with a Power Band | 62.3 | 63 | 71 | 81% | +6.8 ± 2.7 |
+| **Primal Groudon** | **79.0** | **78** | **92** | **100%** | **+23.5 ± 5.1** |
+| Kyogre | 68.3 | 69 | 87 | 78% | |
+| Kyogre with a Special Band | 69.0 | 70 | 87 | 81% | +0.7 ± 3.3 |
+| Primal Kyogre | 73.9 | 70 | 89 | 89% | +5.6 ± 3.0 |
+| Dialga | 53.7 | 50 | 86 | 26% | |
+| Origin Dialga | 47.6 | 48 | 56 | 19% | -6.1 ± 5.7 |
+| Palkia | 55.7 | 50 | 77 | 41% | |
+| Origin Palkia | 52.8 | 49 | 71 | 33% | -2.9 ± 5.4 |
+| Giratina | 56.5 | 50 | 71 | 44% | |
+| Origin Giratina | 65.4 | 66 | 77 | 85% | +8.9 ± 4.8 |
+| _Rayquaza_ | 72.3 | 72 | 79 | 100% | |
+| _Mega Rayquaza_ | 78.7 | 78 | 85 | 100% | +6.4 ± 2.0 |
+| _Mewtwo_ | 57.1 | 55 | 69 | 81% | |
+| _Mega Mewtwo Y_ | 66.3 | 68 | 73 | 100% | +9.2 ± 3.0 |
+
+- **Primal Groudon gains about 24 floors,** two and a half times what any Mega
+  measured here gains. It ends where Mega Rayquaza already does (79), so it
+  sets no new depth. No run of any row got past floor 100.
+- **Origin Dialga and Palkia do not go deeper.** They trade 20 Attack for
+  Special Defense or Speed, and the 20% does not win that back here. Dialga's
+  row is just outside the margin and Palkia's inside it.
+- The sim plays the leader by the game's own AI and models no belly, traps or
+  corridors, so read the rows against each other and not as a promise of a depth.
+
+**Not measured:** whole ordinary dungeons and bosses.
 
 ## §7 Daily and weekly dungeons
 
@@ -228,6 +282,10 @@ rule (doc 87 §4.3). This work never needs one.
 
 ## §8 Build steps
 
+All six are built. `forme-item-lists` and the library half of `forms-in-town`
+are one pmd-shared pull request, which has to be live on the server and the town
+server before the switch goes on.
+
 S is one small pull request with its tests, M is one of ordinary size.
 
 | Step | What | Size | Needs |
@@ -240,9 +298,10 @@ S is one small pull request with its tests, M is one of ordinary size.
 | `origin-forms` | The `held` rule, three items with icons, their lists and drops, the 20% bonus | M | `forme-item-drop` |
 | `forms-in-town` | Primal and Origin looks in town, town server first | S | `origin-forms` |
 
-**What could still push it out of the next release:** the two icons, and the
-server update, which has to be live first. If the release cannot wait, the first
-two steps can ship alone. Nobody can get an orb until the drop is on.
+**The order to go live:** the pmd-shared pull request, then the server and the
+town server, then the game, then `BALANCE.formeItems.dropsEnabled`. The game can
+ship before the switch: nobody can get an item until it is on, and the wiki says
+nothing of them.
 
 **Tests that matter most:**
 
@@ -256,6 +315,10 @@ two steps can ship alone. Nobody can get an orb until the drop is on.
 
 ## §9 Questions for the owner
 
+Answered on 2026-12-29: yes to Q1 and Q4, 10% and the tenth win for Q2, the main
+series' own numbers for Q3 with the Pit measured (§6), and all five at once in
+place of Q5's two releases.
+
 | # | Question | Recommendation | The other way |
 |---|---|---|---|
 | Q1 | Are the places right: each item from its own Pokémon's boss, and nowhere else? | **Yes.** It is easy to explain, and the hunt for the Pokémon and its item is one hunt | Also from the weekly raid in the weeks it has that boss |
@@ -264,10 +327,25 @@ two steps can ship alone. Nobody can get an orb until the drop is on.
 | Q4 | Do the three Origin items also make two types of moves 20% stronger? | **Yes,** as in the main series. Without it, Dialga and Palkia gain nothing worth holding | Only the change of form |
 | Q5 | Primals in the next release, Origin forms in the one after? | **Yes** | All five together, in the later one |
 
-Only Q1 and Q2 hold up the first release. Q3 can be answered after the Pit
-measurement.
+## §10 The icons still to be drawn
+
+Nothing was generated. Each item shows an existing icon from our server until its
+own is drawn: a 16×16 PNG in `item/`, named as below, on a transparent ground in
+the style of the other items. Then the row's `texture` in `item-registry.ts`
+changes to the new name.
+
+| Item | File needed | What it is in the main series | Stand-in now |
+|---|---|---|---|
+| Blue Orb | `Blue_Orb.None.png` | A deep blue sphere with the α sign, glowing | `Orb_Blue`, also the Wonder and Cleanse Orbs' |
+| Red Orb | `Red_Orb.None.png` | A deep red sphere with the ω sign, glowing | `Orb_Red`, also the All-Mach Orb's |
+| Adamant Crystal | `Adamant_Crystal.None.png` | A large, pale blue cut diamond | `Crystal_Blue` |
+| Lustrous Globe | `Lustrous_Globe.None.png` | A large, pale pink pearl | `Crystal_Pink`, also an exclusive item's |
+| Griseous Core | `Griseous_Core.None.png` | A large, rough golden crystal | `Stone_Gold` |
 
 ## Open items
 
-- none (the six steps of §8 are proposed as tickets by the run that wrote this
-  plan; `forme-item-drop` and `origin-forms` wait for the answers to §9)
+- none (the owner's to turn on: `BALANCE.formeItems.dropsEnabled`, once the
+  pmd-shared lists are live on the server)
+- none (proposed by fleet job 12441, no ticket yet: the five icons of §10)
+- none (proposed by fleet job 12441, no ticket yet: a Mega's own types in the
+  damage roll, §4's fourth trap)
