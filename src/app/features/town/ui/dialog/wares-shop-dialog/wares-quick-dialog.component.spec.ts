@@ -1,5 +1,5 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ApplicationRef, signal, type Type } from '@angular/core';
+import { ApplicationRef, Injector, createComponent, signal, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { wareRoomsForDayKey, type WaresPurchaseCheckRequest } from '@singularity/pmd-contracts';
@@ -24,6 +24,7 @@ import { PIECE_PREVIEW_STAGE_LOADER } from '../../../../home/ui/rooms/piece-prev
 import type { CatalogPiece } from '../../../../home/view-3d/rooms/pack-room-decor';
 import { ROLLED_ROOMS } from '../../../../home/view-3d/rooms/pack-room-wares';
 import { WaresStockService, type WaresCheckResult } from '../../../services/wares-stock.service';
+import { QuickWares } from './quick-wares';
 import { WaresCounter, type CounterSale } from './wares-counter';
 import { WaresPreviewDialogComponent, type WaresPreviewData } from './wares-preview-dialog.component';
 import { WaresQuickDialogComponent } from './wares-quick-dialog.component';
@@ -93,7 +94,7 @@ async function mount({ money = 100_000, catalog = CATALOG }: { money?: number; c
             { provide: PIECE_PREVIEW_STAGE_LOADER, useValue: loadStage },
         ],
     });
-    TestBed.overrideProvider(WaresCounter, { useValue: counter });
+    TestBed.overrideComponent(WaresQuickDialogComponent, { set: { providers: [WaresSale, QuickWares, { provide: WaresCounter, useValue: counter }] } });
     const root = TestBed.createComponent(WaresQuickDialogComponent).nativeElement as HTMLElement;
     document.body.appendChild(root);
     const settle = async (): Promise<void> => {
@@ -288,7 +289,8 @@ describe('the quick shop', () => {
         const { text, click, listed } = await mount();
         expect(text('note')).toBe('This did not load.');
         await click('[data-testid="quick-retry"]');
-        await vi.waitFor(() => { TestBed.tick(); expect(listed().length).toBeGreaterThan(0); });
+        await vi.waitFor(() => { TestBed.tick(); expect(listed()).toEqual(sorted(FIRST.wares)); });
+        expect(text('note')).toBe('');
         expect(read).toHaveBeenCalledTimes(2);
         read.mockRestore();
     });
@@ -318,9 +320,12 @@ describe('the preview panel', () => {
         // Nothing of 3D before the panel is there.
         expect(loadStage).not.toHaveBeenCalled();
 
-        TestBed.overrideProvider(DIALOG_DATA, { useValue: data });
-        const panel = TestBed.createComponent(WaresPreviewDialogComponent).nativeElement as HTMLElement;
+        const app = TestBed.inject(ApplicationRef);
+        const elementInjector = Injector.create({ parent: app.injector, providers: [{ provide: DIALOG_DATA, useValue: data }] });
+        const { hostView, location } = createComponent(WaresPreviewDialogComponent, { environmentInjector: app.injector, elementInjector });
+        const panel = location.nativeElement as HTMLElement;
         document.body.appendChild(panel);
+        app.attachView(hostView);
         await settle();
         const name = () => panel.querySelector('h2')!.textContent;
         const first = name();

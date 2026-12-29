@@ -196,9 +196,10 @@ export class WaresQuickDialogComponent {
     /** What is said in place of an empty shelf; '' while there is something on it. */
     protected readonly note = computed(() => {
         const tab = this.shop.tab();
+        if (tab === 'furniture' && this.shop.missing()) return this.t('packRooms.wares.counterFailed');
         if (this.shop.shown().length) return '';
         if (this.closed()) return this.t('story.shop.wares.closed');
-        if (tab === 'furniture') return this.t(this.shop.missing() ? 'packRooms.wares.counterFailed' : 'packRooms.wares.counterComing');
+        if (tab === 'furniture') return this.t('packRooms.wares.counterComing');
         if (this.shop.counter.state() === 'loading') return this.t('packRooms.wares.counterComing');
         return tab === 'outfits' || tab === 'ground' ? this.shop.counter.empty('wardrobe') : tab === 'seeds' ? '' : this.shop.counter.empty(tab);
     });

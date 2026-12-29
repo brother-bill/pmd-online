@@ -303,6 +303,7 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
                 'restaurant-lobby-dialog.component.ts',
                 'restaurant-planning.component.ts',
                 'team-management-dialog.component.ts',
+                'wares-quick-dialog.component.ts',
             ]);
         });
 

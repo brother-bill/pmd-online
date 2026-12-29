@@ -134,6 +134,8 @@ export class QuickWares {
 
     /** Today's rooms, then the walls and floors. */
     readonly rooms = computed<readonly QuickRoom[]>(() => {
+        // The walls are there first, and would be gone from again.
+        if (!this.sale.onSale().length && !this.missing()) return [];
         const furniture = this.furniture();
         const rooms = this.today.rooms().flatMap((file): QuickRoom[] => {
             const set = waresRoom(file);
@@ -179,7 +181,9 @@ export class QuickWares {
     /** What is on show. */
     readonly shown = computed<readonly QuickWare[]>(() => {
         const tab = this.tab();
-        return tab === 'furniture' ? this.furniture().get(this.room()?.id ?? LOOKS_ROOM) ?? [] : this.shelves()[tab];
+        if (tab !== 'furniture') return this.shelves()[tab];
+        const room = this.room();
+        return room ? this.furniture().get(room.id) ?? [] : [];
     });
 
     /** All that can be bought, by its id. */
