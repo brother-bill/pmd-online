@@ -4,6 +4,7 @@ import { loadPmdDex } from '../pokemon-data/pmd-generations';
 import type { PortraitLoaderService } from './portrait-loader.service';
 import { pickStaticPortrait } from './portrait-pick';
 import { spotSeedOf } from '../sprites/spot-seed';
+import { PRESENCE_GENDER } from '../sprites/sprite-variant';
 import { browserSpotPortraitRaster, paintedSpotPortraitUrl, spotPortraitCoat } from './spot-portrait';
 import type { SpotPortraitRaster } from './spot-portrait';
 
@@ -52,6 +53,8 @@ export interface PortraitSubject {
      * for a Spinda nobody has (`speciesPortrait`), which wears the stock art.
      */
     readonly spotSeed: number | null;
+    /** A female: shown with the female face where SpriteCollab draws one. */
+    readonly female: boolean;
     readonly [PORTRAIT_SUBJECT]: true;
 }
 
@@ -73,30 +76,40 @@ export interface PortraitPokemon {
     readonly id?: string;
     /** The spot seed a peer's presence carries (presence `sp`, doc 94 §7). */
     readonly sp?: number | null;
+    /** Its gender (`PmdRosterEntry.gender`, a register or market row's). */
+    readonly gender?: string | null;
+    /** The gender a peer's presence carries (`PeerPresence.gd`). */
+    readonly gd?: number | null;
 }
 
 /**
  * What a face shows beyond its species, coat and forme: the form it arrived
- * as, its look and its spots. For a view that carries those beside a species
+ * as, its look, its spots and a female's own drawing. For a view that carries those beside a species
  * it works out itself (a dungeon body in a forme, a peer's row): spread it
- * into `portraitOf`. A peer's presence row fits as it is (`lk`, `sp`).
+ * into `portraitOf`. A peer's presence row fits as it is (`lk`, `sp`, `gd`).
  */
-export type PortraitLooks = Pick<PortraitPokemon, 'arrivedAs' | 'look' | 'lk' | 'spotSeed' | 'sp'>;
+export type PortraitLooks = Pick<PortraitPokemon, 'arrivedAs' | 'look' | 'lk' | 'spotSeed' | 'sp' | 'gender' | 'gd'>;
+
+function isFemale({ gender, gd }: Pick<PortraitPokemon, 'gender' | 'gd'>): boolean {
+    return gender === 'F' || gd === PRESENCE_GENDER.F;
+}
 
 /** A Pokémon's `PortraitLooks` (an unseeded Spinda's spots worked out from its id), or undefined when it has none. */
 export function portraitLooksOf(pokemon: PortraitPokemon): PortraitLooks | undefined {
     const arrivedAs = pokemon.arrivedAs;
     const look = pokemon.look ?? pokemon.lk;
     const spotSeed = spotSeedOf({ species: pokemon.species, id: pokemon.id, spotSeed: pokemon.spotSeed ?? pokemon.sp });
-    if (!arrivedAs && !look && spotSeed === null) return undefined;
+    const female = isFemale(pokemon);
+    if (!arrivedAs && !look && spotSeed === null && !female) return undefined;
     return {
         ...(arrivedAs ? { arrivedAs } : {}),
         ...(look ? { look } : {}),
         ...(spotSeed !== null ? { spotSeed } : {}),
+        ...(female ? { gender: 'F' } : {}),
     };
 }
 
-/** A Pokémon's own portrait: its species, its coat, the form it arrived as, its look and its spots. */
+/** A Pokémon's own portrait: its species, its coat, the form it arrived as, its look, its spots and its gender. */
 export function portraitOf(pokemon: PortraitPokemon): PortraitSubject {
     const shiny = pokemon.shiny === true || pokemon.shiny === 1;
     return {
@@ -105,6 +118,7 @@ export function portraitOf(pokemon: PortraitPokemon): PortraitSubject {
         arrivedAs: pokemon.arrivedAs ?? null,
         look: lookForm({ species: pokemon.species, shiny, look: pokemon.look ?? pokemon.lk }),
         spotSeed: spotSeedOf({ species: pokemon.species, id: pokemon.id, spotSeed: pokemon.spotSeed ?? pokemon.sp }),
+        female: isFemale(pokemon),
     } as PortraitSubject;
 }
 
@@ -115,15 +129,15 @@ export function portraitOf(pokemon: PortraitPokemon): PortraitSubject {
  * `portraitOf`, or its coat is lost.
  */
 export function speciesPortrait(species: string): PortraitSubject {
-    return { species, shiny: false, arrivedAs: null, look: null, spotSeed: null } as PortraitSubject;
+    return { species, shiny: false, arrivedAs: null, look: null, spotSeed: null, female: false } as PortraitSubject;
 }
 
-/** A stable key for a subject: species, coat, the form it is drawn in, its look and its spots. */
+/** A stable key for a subject: species, coat, the form it is drawn in, its look, its spots and a female's own drawing. */
 export function portraitSubjectKey(subject: PortraitSubject): string {
     const form = arrivedFormVariant(subject.species, subject.arrivedAs);
     const look = !form && subject.look ? `:look:${subject.look}` : '';
     const spots = subject.spotSeed !== null ? `:spots:${subject.spotSeed}` : '';
-    return `${subject.species}${subject.shiny ? ':shiny' : ''}${form ? `:form:${form}` : ''}${look}${spots}`;
+    return `${subject.species}${subject.shiny ? ':shiny' : ''}${form ? `:form:${form}` : ''}${look}${subject.female ? ':female' : ''}${spots}`;
 }
 
 /**
@@ -223,6 +237,7 @@ async function portraitUrl(
         shiny: subject.shiny,
         arrivedAs: subject.arrivedAs,
         look: subject.look,
+        female: subject.female,
     });
     if (!wanted) return null;
     try {

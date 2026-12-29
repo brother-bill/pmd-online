@@ -115,7 +115,9 @@ import {
     getMoveMechanics,
     moveRankKey,
     moveRankStep,
+    speciesGenders,
 } from '../../../../shared/lib/pokemon-data';
+import { drawsFemaleArt } from '../../../../shared/lib/sprites/sprite-variant';
 import {
     abilityBellyDrainSteps,
     abilityCommandedPartner,
@@ -222,6 +224,7 @@ import type { AllyTactic } from './ally-tactics';
 import { takesMoveSwitches } from './ally-move-switch';
 import { extendLeaderRoute } from './leader-route';
 import { EnemyAI } from './enemy-ai';
+import { genderOf } from './gender';
 import { shieldedBlast } from './explosion-blast';
 import { EscortFollowTargets } from './escort-follow-target';
 import { alliesFrontToBack } from './ally-order';
@@ -755,6 +758,8 @@ export class TurnEngine implements TurnEngineContext {
         shiny?: boolean;
         /** The fallen wild Spinda's spot seed (`DungeonEntity.spotSeed`) — the recruit keeps it. */
         spotSeed?: number;
+        /** The gender it was drawn and fought in (`genderOf`; null = none), so the recruit is the one the player saw. */
+        gender?: 'M' | 'F' | null;
         /** Which shiny of the run this is, so its question is answered once and a resume can ask it again. */
         coat?: ShinyCoat;
     }) => Promise<'party' | 'storage' | null>;
@@ -2112,13 +2117,15 @@ export class TurnEngine implements TurnEngineContext {
             .loadPokemon(scene, DecoyEntity.SPRITE_ID, DecoyEntity.SPECIES, { animations: DECOY_ANIMATIONS })
             .catch(() => undefined);
         const ahead = isPhoneDevice() ? likeliestSpawns(pool, BALANCE.phoneSpawnPrewarm) : pool;
-        for (const species of ahead) {
-            void loader
-                .loadPokemon(scene, species.id, species.name, {
-                    animations: DUNGEON_ACTOR_ANIMATIONS,
-                })
-                .catch(() => undefined);
-        }
+        const warm = async ({ id, name }: PokemonConfig): Promise<void> => {
+            const manager = await loader.loadPokemon(scene, id, name, { animations: DUNGEON_ACTOR_ANIMATIONS });
+            // Its females' sheets too, where they are drawn apart: half of its
+            // reinforcements wear those, and ask against a deadline.
+            const manifest = manager?.getManifest();
+            if (!manifest || !drawsFemaleArt(manifest) || !speciesGenders(name).includes('F')) return;
+            await loader.loadPokemon(scene, id, name, { female: true, animations: DUNGEON_ACTOR_ANIMATIONS });
+        };
+        for (const species of ahead) void warm(species).catch(() => undefined);
     }
 
     setEnemies(enemies: DungeonEntity[]): void {
@@ -12957,6 +12964,7 @@ export class TurnEngine implements TurnEngineContext {
             isEnemy: wasEnemy,
             shiny: defeated.isShiny === true,
             ...(defeated.spotSeed !== undefined ? { spotSeed: defeated.spotSeed } : {}),
+            gender: genderOf(defeated),
             ...(defeated.isShiny && defeated.coatDraw !== undefined
                 ? { coat: { floor: this.store.floorNumber(), draw: defeated.coatDraw } }
                 : {}),
@@ -13036,6 +13044,8 @@ export class TurnEngine implements TurnEngineContext {
         shiny: boolean;
         /** The fallen wild Spinda's spot seed: the recruit keeps it. */
         spotSeed?: number;
+        /** The gender it was drawn in: the recruit keeps it. */
+        gender?: 'M' | 'F' | null;
         coat?: ShinyCoat;
     }): Promise<void> {
         if (candidate.isBoss) return;

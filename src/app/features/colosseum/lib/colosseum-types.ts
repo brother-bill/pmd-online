@@ -26,6 +26,7 @@ export interface ColosseumLooks {
     readonly arrivedAs?: Readonly<ArrivedAs>;
     readonly look?: number;
     readonly spotSeed?: number;
+    readonly gender?: 'M' | 'F';
 }
 
 /** One fighter as a matchup names it. Moves are frozen into the row (§2.3). */

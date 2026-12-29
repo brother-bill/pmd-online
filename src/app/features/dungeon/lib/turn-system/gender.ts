@@ -3,8 +3,9 @@ import { rollGender } from '../../../../shared/lib/pokemon-data';
 import type { DungeonEntity } from './entity-types';
 
 /**
- * Gender, for the rules that ask it: Infatuation (doc 30 §1.1, G4b),
- * Captivate (`targetSparedBy`), Rivalry and the exclusive items' charm.
+ * Gender in a dungeon: for the rules that ask it (Infatuation, doc 30 §1.1,
+ * G4b; Captivate, `targetSparedBy`; Rivalry; the exclusive items' charm),
+ * and for drawing a wild female (`wildFemale`).
  *
  * Party members carry a REAL gender — the roster rolled it once, at
  * recruitment, and persisted it (`PmdRosterEntry.gender`, doc 16) because
@@ -64,10 +65,32 @@ function hashUnit(id: string): number {
  */
 export function genderOf(entity: DungeonEntity): 'M' | 'F' | null {
     if (entity.stats.gender) return entity.stats.gender;
-    const rolled = rollGender(entity.speciesName, () => hashUnit(entity.id));
+    const rolled = derivedGender(entity.speciesName, entity.id);
     if (!rolled) return null;
     entity.stats.gender = rolled;
     return rolled;
+}
+
+/** The gender a body with no roster row has, off its species and its id. */
+function derivedGender(species: string, id: string): 'M' | 'F' | undefined {
+    return rollGender(species, () => hashUnit(id));
+}
+
+/** The ids `EnemySpawner` gives: floor spawns, monster houses, reinforcements and summons. */
+const WILD_ID_PREFIX = 'enemy-';
+
+/**
+ * Whether the body `id` is a wild one drawn as a female `species`
+ * (`SpriteVariant.female`), by the gender `genderOf` gives it. Asked before
+ * the body stands, since its sprite loads first, and off the id alone, so
+ * every client of a party draws the same one and nothing is on the wire.
+ *
+ * `species` is the one DRAWN: a body in an Illusion's guise passes the
+ * guise's. Undefined for everybody else on a floor (a boss, an outlaw, a
+ * Kecleon, an escort): they are characters with one drawing each.
+ */
+export function wildFemale(species: string, id: string): true | undefined {
+    return id.startsWith(WILD_ID_PREFIX) && derivedGender(species, id) === 'F' ? true : undefined;
 }
 
 /**

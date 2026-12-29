@@ -83,9 +83,10 @@ export interface PartyStatusPresence {
     species: string;
     /** 1 for a shiny leader (`PeerPresence.shiny`): the row's portrait is its recolor. */
     shiny?: number;
-    /** The leader's look and a Spinda's spot seed (`PeerPresence.lk`, `sp`), for the portrait. */
+    /** The leader's look, a Spinda's spot seed and its gender (`PeerPresence.lk`, `sp`, `gd`), for the portrait. */
     lk?: number;
     sp?: number;
+    gd?: number;
     badge: string;
     rankTier?: number;
     location?: PresenceLocation;
@@ -245,7 +246,7 @@ function toRow(
         (connection?.state === 'disconnected' ||
             now - presence.lastSeen >= BALANCE.partyPresenceStaleMs);
     const level = finite(presence.level);
-    const looks = portraitLooksOf({ species: presence.species, lk: presence.lk, sp: presence.sp });
+    const looks = portraitLooksOf({ species: presence.species, lk: presence.lk, sp: presence.sp, gd: presence.gd });
     return {
         peerId: presence.peerId,
         isSelf,

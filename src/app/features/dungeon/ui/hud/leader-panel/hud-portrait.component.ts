@@ -84,7 +84,7 @@ export class DungeonHudPortraitComponent {
     /** The body's `megaForme` or a peer's presence `mega`: a Primal has a face of its own (doc 109). */
     readonly mega = input<string | undefined>(undefined);
     readonly shiny = input(false);
-    /** The body's `DungeonEntity.looks`, or a teammate's presence row (`lk`, `sp`); absent = none. */
+    /** The body's `DungeonEntity.looks`, or a teammate's presence row (`lk`, `sp`, `gd`); absent = none. */
     readonly looks = input<PortraitLooks | undefined>(undefined);
     readonly down = input(false);
 
@@ -95,8 +95,8 @@ export class DungeonHudPortraitComponent {
         () => {
             if (!this.species()) return null;
             const species = bodyFaceSpecies(this.species(), this.forme(), this.mega());
-            const { arrivedAs, look, lk, spotSeed, sp } = this.looks() ?? {};
-            return portraitOf({ arrivedAs, look, lk, spotSeed, sp, species, shiny: this.shiny() });
+            const { arrivedAs, look, lk, spotSeed, sp, gender, gd } = this.looks() ?? {};
+            return portraitOf({ arrivedAs, look, lk, spotSeed, sp, gender, gd, species, shiny: this.shiny() });
         },
         { equal: (a, b) => a === b || (!!a && !!b && portraitSubjectKey(a) === portraitSubjectKey(b)) },
     );

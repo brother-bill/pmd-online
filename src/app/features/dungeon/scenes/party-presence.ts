@@ -68,6 +68,7 @@ export type GhostPresence = Pick<
     | 'shiny'
     | 'lk'
     | 'sp'
+    | 'gd'
     | 'mvs'
     | 'accessories'
     | 'inCutscene'
@@ -187,11 +188,11 @@ export function dungeonPresenceStatus(
  * Illusion (#6486, part 19): the presence a teammate's ghost is drawn
  * from. While its leader wears a guise (`PeerPresence.il`, a species the
  * dex knows) the ghost is that species in its plain form, its shiny flag
- * kept and the leader's own look and spots left off; otherwise the presence
+ * kept and the leader's own look, spots and gender left off; otherwise the presence
  * as it came.
  */
 export function ghostLook<T extends GhostPresence>(peer: T): T {
-    return peer.il && isKnownSpecies(peer.il) ? { ...peer, species: peer.il, fm: '', mega: '', lk: 0, sp: 0 } : peer;
+    return peer.il && isKnownSpecies(peer.il) ? { ...peer, species: peer.il, fm: '', mega: '', lk: 0, sp: 0, gd: 0 } : peer;
 }
 
 export class PartyPresence {

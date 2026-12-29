@@ -499,7 +499,7 @@ export class RecruitRegisterPaneComponent implements OnInit {
     }
 
     protected portrait({ receipt, entry }: OpenReceipt): PortraitSubject {
-        return portraitOf(entry ?? { species: receipt.species, shiny: receipt.shiny });
+        return portraitOf(entry ?? { species: receipt.species, shiny: receipt.shiny, gender: receipt.gender });
     }
 
     protected levelOf({ entry }: OpenReceipt): string {
