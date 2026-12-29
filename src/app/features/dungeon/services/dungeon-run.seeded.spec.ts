@@ -238,7 +238,7 @@ describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
     it('hands the week\'s omen on as one value, and none outside a Weekly Trial (doc 95 §1.3, RM-2)', () => {
         expect(run.seededModifier()).toBeNull();
         // 2027-W02 is the first omen week: Trawl. Played on its own generator.
-        const omenWeek = seededWeekFor('2027-W02')!;
+        const omenWeek = { ...seededWeekFor('2027-W02')!, generatorVersion: GENERATOR_VERSION };
         expect(run.startSeededRun(omenWeek, omenWeek.generatorVersion)).toBeNull();
         expect(run.seededModifier()).toBe('trawl');
         run.endRun();
@@ -282,7 +282,7 @@ describe('a seeded attempt the save already holds (doc 87 §4.1, SR-3)', () => {
     });
 
     it('keeps the weekly\'s contents pinned whatever salt is handed over', () => {
-        expect(run.startSeededRun(seededWeekFor(WEEK)!, GENERATOR_VERSION, { salt: 424242 })).toBeNull();
+        expect(run.startSeededRun(weekly(), GENERATOR_VERSION, { salt: 424242 })).toBeNull();
         expect(run.contentsSalt()).toBeNull();
     });
 

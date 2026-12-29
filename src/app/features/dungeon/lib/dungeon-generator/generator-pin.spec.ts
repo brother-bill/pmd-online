@@ -27,11 +27,4 @@ describe('the generator the live game says it carries', () => {
         for (const never of [18, 20]) expect(SEEDED_GENERATOR_PINS.map(pin => pin.version)).not.toContain(never);
         expect(seededGeneratorVersionFor('2026-12-26')).toBe(21);
     });
-
-    it('plays generator 23 from 2026-12-31, the game day after its deploy (doc 109)', () => {
-        const v23 = SEEDED_GENERATOR_PINS.find(pin => pin.version === 23);
-        expect(v23?.fromDay).toBe('2026-12-31');
-        expect(seededGeneratorVersionFor('2026-12-30')).toBe(22);
-        expect(seededGeneratorVersionFor('2026-12-31')).toBe(23);
-    });
 });

@@ -486,8 +486,8 @@
  *     A v21 code's floor may hold a shop, a house or an item a v22 floor
  *     lacks, so it is refused by name.
  * 23 — the Galarian, Hisuian and Paldean Pokémon in the wild (doc 109, owner
- *     2026-12-29; the seeded runs play 23 from 2026-12-31, pmd-contracts'
- *     `SEEDED_GENERATOR_PINS`: that day moves with the deploy).
+ *     2026-12-29; the seeded runs start again on it once the game carrying
+ *     it is live, doc 87 §12).
  *     26 dungeons' spawn tables gained one row each
  *     (`dungeon-spawn-overrides.ts`, wave 2). The species draw is one
  *     weighted pick over the floor's rows, so on a floor where the new row

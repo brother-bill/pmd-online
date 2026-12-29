@@ -211,13 +211,9 @@ that, and it works like this:
 | Wednesday evening | The same | Closed until Monday, 4 days |
 | Monday evening | The same | Closed until Monday, 6 days |
 
-**The owner's call (2026-12-29): do not wait for a Sunday.** The pin reads
-2026-12-31, for a deploy on the evening of Wednesday, December 30. If the
-deploy moves, that day moves with it, always to the day after the deploy, and
-`pnpm run build` refuses a build whose version plays neither today nor
-tomorrow. Until the ticket that restarts the week lands, updated players have
-no Weekly Trial from the deploy to the next Monday. Runs that were already
-played keep their results.
+**The owner's call (2026-12-29): do not wait for a Sunday.** No day is named
+ahead of the deploy. Both runs start again on 23 once the game carrying it is
+live (doc 87 §12), so the table above is what that restart avoids.
 
 The other costs come with every new version, so they are paid once however many
 changes share it:
