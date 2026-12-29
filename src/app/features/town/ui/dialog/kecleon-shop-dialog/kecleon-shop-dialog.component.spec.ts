@@ -1288,6 +1288,23 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
     const shelfKeys = (): string[] =>
         (fixture.componentInstance as unknown as { rows(): { key: string }[] }).rows().map(row => row.key);
 
+    it('opens on this shelf alone from Sudowoodo\'s menu: a window by its name, with nothing to switch to', async () => {
+        TestBed.overrideProvider(DIALOG_DATA, { useValue: { kind: 'wares', only: ['workshop'] } });
+        fixture = TestBed.createComponent(KecleonShopDialogComponent);
+        const el = fixture.nativeElement as HTMLElement;
+        document.body.appendChild(el);
+        fixture.detectChanges();
+        await settle();
+        expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('story.shop.tab.workshop');
+        expect([...el.querySelectorAll('.tab')].map(tab => tab.textContent!.trim())).toEqual(['story.shop.tab.workshop']);
+        expect(el.querySelector('app-pmd-tab-strip')!.classList).toContain('single');
+        // With no tab on show, the keys start on the first ware.
+        expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Crafting Table, /);
+        // A window of its own, not the panel of the walk-in shop.
+        expect(el.classList).not.toContain('beside');
+        expect(shelfKeys()).toEqual(shelf().map(entry => entry.itemKey));
+    });
+
     it('leads with the Crafting Table and sells none of the stations it took over', async () => {
         const today = labels(await openWorkshop());
         expect(today[0]).toMatch(/^Crafting Table, /);

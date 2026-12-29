@@ -23860,10 +23860,11 @@
                 "today": "今日の家具",
                 "rooms": "ショールーム",
                 "tracked": "チェック",
+                "workshop": "工房",
                 "emotes": "エモート",
                 "outfits": "衣装",
                 "ground": "じめん",
-                "more": "タネ・工作・売却"
+                "more": "タネ・売却"
             },
             "choose": "家具を選ぶと値段が見られます。",
             "price": "{{price}} ポケ",
@@ -23938,6 +23939,31 @@
                 "tooMany": "置けない家具を外してください：{{count}}種類",
                 "bought": "{{count}}個買いました。すべて家に届いています。",
                 "failed": "何も買っていません。お金も減っていません。"
+            },
+            "menu": {
+                "quick": "クイックショップ",
+                "quickHint": "今日の家具、衣装、エモート、じめん、タネ、売却。",
+                "workshop": "工房",
+                "workshopHint": "さぎょうだい、道具、材料、レシピのまきもの。",
+                "browse": "見てまわる",
+                "browseHint": "お店とショールームを歩いて見てまわれます。",
+                "leave": "やめる"
+            },
+            "quick": {
+                "furniture": "家具",
+                "seeds": "タネ",
+                "room": "この部屋をまるごと選ぶ",
+                "ticked": "選択中：{{count}}",
+                "untick": "すべて外す",
+                "get": "受け取り {{price}} ポケ",
+                "noSpace": "家に置き場所がありません。",
+                "error": "問題が起きました。",
+                "bought": "{{count}}個買いました。",
+                "sold": "{{count}}個を{{price}}ポケで売りました。",
+                "boughtPart": "買ったもの：{{done}}。買えなかったもの：{{left}}。{{why}}",
+                "soldPart": "売ったもの：{{done}}。売れなかったもの：{{left}}。{{why}}",
+                "boughtPartTitle": "一部は買えませんでした",
+                "soldPartTitle": "一部は売れませんでした"
             }
         },
         "panel": {

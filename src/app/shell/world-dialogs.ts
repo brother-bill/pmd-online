@@ -25,12 +25,14 @@ import { GuildRollDialogComponent } from '../features/town/ui/dialog/guild-roll-
 import { KecleonShopDialogComponent } from '../features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { StorageDialogComponent } from '../features/town/ui/dialog/storage-dialog/storage-dialog.component';
 import { TableDialogComponent } from '../features/town/ui/dialog/table-dialog/table-dialog.component';
+import { WaresMenuDialogComponent } from '../features/town/ui/dialog/wares-shop-dialog/wares-menu-dialog.component';
 
 registerDialog(StorageDialogComponent);
 registerDialog(TableDialogComponent);
 registerDialog(CraftingDialogComponent);
 registerDialog(FriendAreasDialogComponent);
 registerDialog(KecleonShopDialogComponent);
+registerDialog(WaresMenuDialogComponent);
 registerDialog(BulletinBoardDialogComponent);
 registerDialog(CreditsRollDialogComponent);
 registerDialog(GuildRollDialogComponent);

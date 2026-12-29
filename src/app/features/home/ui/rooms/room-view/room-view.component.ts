@@ -25,9 +25,8 @@ import { PageOwnerService } from '../../../../../core/services/input/page-owner.
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import type { StageTime } from '../../../../../shared/lib/three/stage-time';
 import { activeGamepad, padButtonPressed } from '../../../../../shared/lib/input/gamepad-poll';
-import { HOME_KIT_URL, NO_LOOKS, readLooks, type HomeLooks } from '../../../view-3d/rooms/home-looks';
 import { PACK_ROOM_LOCAL_GAME, type PackRoomAction, type PackRoomSet, type PackRoomStage, type RoomSpot } from '../../../view-3d/rooms/pack-room';
-import { PACK_ROOM_CATALOGS, PACK_ROOM_CATALOG_URL, readCatalog, type CatalogPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
+import { PACK_ROOM_CATALOG_URL, type CatalogPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
 import { NATURE_CATALOG_URL, readNature } from '../../../view-3d/rooms/pack-yard';
 import type { CampMovable } from '../../../lib/camp-spots';
 import type { MoveState } from '../../../view-3d/rooms/pack-yard-plot';
@@ -42,33 +41,12 @@ export const PACK_ROOM_STAGE_LOADER = new InjectionToken<() => Promise<PackRoomS
     factory: () => async () => (await import('../../../view-3d/rooms/pack-room-stage')).createPackRoomStage,
 });
 
-/** Reads the pack's list of pieces. A token so a spec needs no server. */
-export const PACK_ROOM_CATALOG_LOADER = new InjectionToken<() => Promise<CatalogPiece[]>>('PACK_ROOM_CATALOG_LOADER', {
-    providedIn: 'root',
-    factory: () => async () => {
-        const lists = await Promise.all(PACK_ROOM_CATALOGS.map(async name => {
-            const response = await fetch(`${PACK_ROOM_CATALOG_URL}${name}`);
-            return response.ok ? readCatalog(await response.json()) : [];
-        }));
-        return lists.flat();
-    },
-});
-
 /** Lists the nature models, which only their owners are shown. A token for the same reason. */
 export const NATURE_CATALOG_LOADER = new InjectionToken<() => Promise<CatalogPiece[]>>('NATURE_CATALOG_LOADER', {
     providedIn: 'root',
     factory: () => async () => {
         const response = await fetch(NATURE_CATALOG_URL);
         return response.ok ? readNature(await response.json()) : [];
-    },
-});
-
-/** Reads what a home's walls and floors may be. A token so a spec needs no server. */
-export const HOME_LOOKS_LOADER = new InjectionToken<() => Promise<HomeLooks>>('HOME_LOOKS_LOADER', {
-    providedIn: 'root',
-    factory: () => async () => {
-        const response = await fetch(`${HOME_KIT_URL}shell.json`);
-        return response.ok ? readLooks(await response.json()) : NO_LOOKS;
     },
 });
 
@@ -83,11 +61,8 @@ const EDGE = 4;
 /** The words over a thing need this much of the view to each side of it, and above it. */
 const PROMPT_ROOM = { x: 60, y: 24 } as const;
 
-/** A room's name for people. */
-export function roomLabel(t: (key: string, params?: Record<string, unknown>) => string, set: PackRoomSet): string {
-    const name = t(set.labelKey);
-    return set.number ? t('packRooms.numbered', { name, number: set.number }) : name;
-}
+export { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER } from '../../../services/pack-lists';
+export { roomLabel } from '../../../view-3d/rooms/pack-room';
 
 /** The picture taken of a room, or '' for one that is built to a plan. */
 export function roomPicture({ id, parts, picture }: PackRoomSet): string {

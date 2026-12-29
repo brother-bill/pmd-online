@@ -23860,10 +23860,11 @@
                 "today": "Muebles de hoy",
                 "rooms": "Exposición",
                 "tracked": "Marcadas",
+                "workshop": "Taller",
                 "emotes": "Gestos",
                 "outfits": "Atuendos",
                 "ground": "Tierra",
-                "more": "Semillas, taller y venta"
+                "more": "Semillas y venta"
             },
             "choose": "Elige un mueble para ver su precio.",
             "price": "{{price}} Poké",
@@ -23938,6 +23939,31 @@
                 "tooMany": "Quita lo que no cabe: {{count}}",
                 "bought": "Comprado: {{count}}. Todo te espera en casa.",
                 "failed": "No se ha comprado nada ni se ha cobrado nada."
+            },
+            "menu": {
+                "quick": "Compra rápida",
+                "quickHint": "Muebles de hoy, atuendos, gestos, tierra, semillas y venta.",
+                "workshop": "Taller",
+                "workshopHint": "Mesa de trabajo, herramientas, materiales y recetas.",
+                "browse": "Curiosear",
+                "browseHint": "Pasea por la tienda y sus salas de exposición.",
+                "leave": "Salir"
+            },
+            "quick": {
+                "furniture": "Muebles",
+                "seeds": "Semillas",
+                "room": "Elegir toda la sala",
+                "ticked": "Elegidos: {{count}}",
+                "untick": "Quitar selección",
+                "get": "Recibes: {{price}} Poké",
+                "noSpace": "No cabe en casa.",
+                "error": "Algo ha fallado.",
+                "bought": "Comprado: {{count}}.",
+                "sold": "Vendido: {{count}}, por {{price}} Poké.",
+                "boughtPart": "Comprado: {{done}}. Sin comprar: {{left}}. {{why}}",
+                "soldPart": "Vendido: {{done}}. Sin vender: {{left}}. {{why}}",
+                "boughtPartTitle": "No se ha comprado todo",
+                "soldPartTitle": "No se ha vendido todo"
             }
         },
         "panel": {

@@ -21,7 +21,12 @@ const OPENERS: Readonly<Record<string, readonly string[]>> = {
         'features/home/ui/dialog/pack-visit-dialog/pack-visit-dialog.component.ts',
     ],
     FRIEND_AREAS_DIALOG: ['features/home/scenes/plot.scene.ts'],
-    SHOP_DIALOG: ['features/home/scenes/plot.scene.ts'],
+    SHOP_DIALOG: [
+        'features/home/scenes/plot.scene.ts',
+        // Sudowoodo's menu, itself opened only by the plot (the row below).
+        'features/town/ui/dialog/wares-shop-dialog/wares-menu-dialog.component.ts',
+    ],
+    WARES_MENU_DIALOG: ['features/home/scenes/plot.scene.ts'],
     BULLETIN_BOARD_DIALOG: [
         // Set Out Exploring: raised by the square and the regions (`WorldMapService`).
         'features/dungeon/ui/dialog/set-out-dialog/set-out-dialog.component.ts',
