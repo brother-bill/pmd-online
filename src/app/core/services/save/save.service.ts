@@ -108,7 +108,7 @@ import {
     addMoveRankPoints,
     moveRankPointsOf,
 } from '../../../shared/lib/pokemon-data';
-import { getItemDef, isEggItem, type PermanentStat } from '../../../shared/config/item-registry';
+import { getItemDef, isEggItem, isFormeItem, type PermanentStat } from '../../../shared/config/item-registry';
 import { boostRoom } from '../../../shared/lib/permanent-boosts/boost-limits';
 import { boostReturns, withReturnsTaken, type BoostReturn } from '../../../shared/lib/permanent-boosts/boost-return';
 import { isConvertedFurniture } from '../../../shared/config/furniture-old.config';
@@ -4099,7 +4099,7 @@ export class SaveService {
         // limits a stack holds few copies, and each would round down alone.
         for (const item of frozen.inventory) goods.set(item.itemKey, (goods.get(item.itemKey) ?? 0) + item.count);
         for (const [itemId, held] of goods) {
-            const kept = Math.floor(held * (1 - BALANCE.collapseItemLossPct));
+            const kept = isFormeItem(itemId) ? held : Math.floor(held * (1 - BALANCE.collapseItemLossPct));
             if (kept > 0) goods.set(itemId, kept);
             else goods.delete(itemId);
         }

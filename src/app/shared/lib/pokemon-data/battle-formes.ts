@@ -7,6 +7,10 @@
  * main series Meloetta changes forme each time it uses Relic Song, hit or
  * miss, and goes back to Aria when the battle ends.
  *
+ * A third kind changes with what the Pokémon holds (doc 109: Origin Dialga,
+ * Palkia and Giratina): the `held` rows of `HELD_FORMES`, listed among the
+ * pairs here, so everything that reads, draws or validates a forme knows them.
+ *
  * TWO tables of the same shape, a pair of formes each: the species it
  * applies to, its base forme (the roster's identity, and the body's
  * `speciesName`) and the other forme it switches to. The move table is keyed
@@ -14,7 +18,7 @@
  * ability table is keyed by the ability's id; WHEN an ability switches its
  * holder is the ability's mechanic (`formeChange` in pmd-ability-effects.ts,
  * read by ability-engine.ts), and this table only says between which two.
- * Everything that reads a forme off the wire or draws one reads BOTH tables
+ * Everything that reads a forme off the wire or draws one reads ALL of them
  * (`battleFormeSpecies`, `isBattleFormeOf`, `currentFormeSpecies`,
  * `battleFormeDisplayName`), so a new row is allowed on the wire by itself.
  * A forme a player picks in town is a move's only (`townFormeChoices`,
@@ -26,6 +30,7 @@
  * English display names, like a Mega's `displayName`.
  */
 import type { TypeName } from '@pkmn/data';
+import { HELD_FORMES, heldFormeSpecies } from './held-formes';
 
 /** One forme a toggle switches between. */
 export interface BattleForme {
@@ -136,10 +141,21 @@ const ABILITY_FORMES: Readonly<Record<string, AbilityFormePair>> = {
     },
 };
 
-/** Every pair of formes, the moves' and the abilities'. */
+/** The pairs a held item switches between: its species' own forme and the item's. */
+const HELD_PAIRS: readonly BattleFormePair[] = HELD_FORMES.flatMap(row =>
+    row.names
+        ? [{
+              base: { species: row.species, displayName: row.names.base },
+              alternate: { species: row.forme, displayName: row.names.forme },
+          }]
+        : [],
+);
+
+/** Every pair of formes, the moves', the abilities' and the held items'. */
 const ALL_PAIRS: readonly BattleFormePair[] = [
     ...Object.values(BATTLE_FORME_TOGGLES),
     ...Object.values(ABILITY_FORMES),
+    ...HELD_PAIRS,
 ];
 
 /** Every forme of a pair: its base, its alternate, and an ability's `also`. */
@@ -165,7 +181,7 @@ function toggleForSpecies(species: string): BattleFormeToggle | undefined {
     return Object.values(BATTLE_FORME_TOGGLES).find(toggle => toId(toggle.base.species) === id);
 }
 
-/** The pair, a move's or an ability's, whose base forme is `species`. */
+/** The pair, a move's, an ability's or a held item's, whose base forme is `species`. */
 function pairForSpecies(species: string): BattleFormePair | undefined {
     const id = toId(species);
     if (!id) return undefined;
@@ -312,12 +328,19 @@ export function townFormeChoices(entry: {
  * the move that switches it, else the base (`entry.species`, unchanged).
  * The roster keeps the dex suffix ('Pirouette', `storedFormeValue`); the
  * whole forme species ('Meloetta-Pirouette') is read the same way.
+ *
+ * An item it holds that gives it a forme (`heldFormeSpecies`, doc 109) comes
+ * first: a Dialga holding its Adamant Crystal is Origin Dialga, in a dungeon,
+ * in town and on every page about it.
  */
 export function entryFormeSpecies(entry: {
     readonly species: string;
     readonly moves: readonly string[];
     readonly forme?: string;
+    readonly heldItem?: string | null;
 }): string {
+    const held = heldFormeSpecies(entry.species, entry.heldItem);
+    if (held) return held;
     const forme = entry.forme;
     if (!forme) return entry.species;
     const toggle = toggleForSpecies(entry.species);
@@ -403,4 +426,22 @@ export function formeMoveType(species: string, formeSpecies: string | undefined,
     if (!pair || !types) return undefined;
     const alternate = formeSpecies !== undefined && toId(formeSpecies) === toId(pair.alternate.species);
     return alternate ? types.alternate : types.base;
+}
+
+/**
+ * The forme species the item in `body`'s hands puts it in now, `alternate` or
+ * base, or null when nothing changes (doc 109): it holds its item and is not
+ * in the forme, or it is in the forme and holds something else. `species` is
+ * the body's identity, `formeSpecies` its forme now (absent = the base).
+ */
+export function heldFormeTarget(body: {
+    readonly species: string;
+    readonly formeSpecies?: string;
+    readonly heldItem?: string | null;
+}): string | null {
+    const wanted = heldFormeSpecies(body.species, body.heldItem);
+    const now = body.formeSpecies ?? body.species;
+    if (wanted) return toId(now) === toId(wanted) ? null : wanted;
+    const from = HELD_PAIRS.find(pair => toId(pair.base.species) === toId(body.species));
+    return from && toId(now) === toId(from.alternate.species) ? from.base.species : null;
 }

@@ -8955,7 +8955,9 @@
                     "none": {
                         "no-effect": "{{move}}は {{defender}}に こうかが ないので、なにも おこらない。",
                         "absorbed": "{{defender}}の {{ability}}が {{move}}を すいとるので、なにも おこらない。",
-                        "wonder-guard": "{{defender}}の ふしぎなまもりは こうかばつぐんで ない こうげきを すべて ふせぐので、なにも おこらない。"
+                        "wonder-guard": "{{defender}}の ふしぎなまもりは こうかばつぐんで ない こうげきを すべて ふせぐので、なにも おこらない。",
+                        "smothered-rain": "フロアに「はじまりのうみ」が あるとき、あめの なかでは ほのおタイプの こうげきわざは しっぱいするので、この わざは ダメージを あたえない。",
+                        "smothered-sunny": "フロアに「おわりのだいち」が あるとき、ひざしの なかでは みずタイプの こうげきわざは しっぱいするので、この わざは ダメージを あたえない。"
                     },
                     "wide-open": "{{defender}}の むぼうび：×{{factor}}、きりすて：{{min}}〜{{max}}。"
                 },
@@ -11172,6 +11174,7 @@
             "rp-earned": "⭐ 救助ポイント{{amount}}獲得",
             "first-clear": "🎁 初クリアごほうび:{{item}} ×{{qty}}",
             "boss-drop": "👑 ボスのおとしもの:{{item}} ×{{qty}}",
+            "forme-item": "🔮 {{species}}が じぶんの たからものを のこしていった:{{item}}",
             "materials": "🪵 素材:",
             "money-lost": "💸 手持ちの{{amount}}ポケを失った",
             "items-lost": "📦 手持ちの道具を{{count}}個失った",
@@ -18203,6 +18206,14 @@
             "mega": {
                 "fits": "もっているだけでは なにも おきない。 ダンジョンで {{name}}を リーダーにして、 メニューから 「メガシンカ」を えらぼう。",
                 "other": "{{stone}}で メガシンカ できるのは {{species}}だけ。 ダンジョンの メニューから つかうよ。"
+            },
+            "primal": {
+                "fits": "もっているだけでは なにも おこらない。 ダンジョンで {{name}}を リーダーにして メニューから 「ゲンシカイキ」を えらぼう。",
+                "other": "{{stone}}を つかえるのは {{species}}だけだ。 ダンジョンの メニューから つかう。"
+            },
+            "origin": {
+                "fits": "{{stone}}を もっている あいだ {{name}}は オリジンフォルムの すがたに なる。",
+                "other": "{{stone}}で すがたが かわるのは {{species}}だけだ。"
             }
         },
         "boss-reward": {
@@ -20709,6 +20720,8 @@
                 "recovered": "{{name}}の HPが {{amount}} かいふくした！",
                 "hp-full": "{{name}}の HPは もう まんタンだ！",
                 "failed": "…しかし うまく きまらなかった！",
+                "smothered-rain": "つよい あめの えいきょうで ほのおタイプの こうげきが きえてしまった！",
+                "smothered-sun": "つよい ひざしの えいきょうで みずタイプの こうげきが じょうはつした！",
                 "magnitude": "マグニチュード {{level}}！",
                 "stockpiled": "{{name}}は {{count}}つ たくわえた！",
                 "curse-cost": "{{name}}は じぶんの HPを けずって のろいを かけた！（−{{amount}} HP）",
@@ -20736,7 +20749,9 @@
                 "speed-boost-faded": "{{name}}の すばやさの こうかが きれた！",
                 "speed-slow-faded": "{{name}}の おそくなった こうかが きれた！",
                 "mega-ended": "メガストーンを 外したので {{name}}の {{forme}}が 解けた！",
+                "primal-ended": "たまを 外したので {{name}}の {{forme}}が 解けた！",
                 "mega-evolved": "{{name}}は {{forme}}に メガシンカした！",
+                "primal-reverted": "{{name}}の ゲンシカイキ！ {{forme}}に もどった！",
                 "forme-changed": "{{name}}の すがたが {{forme}}に かわった！",
                 "bide-storing": "{{name}}は がまんしている！",
                 "beat-up": "{{name}}は なかまを よんだ！ {{count}}ひきが かけつけた！",
@@ -20764,6 +20779,7 @@
                 "stats-reset": "{{name}}の のうりょくへんかが もとに もどった！",
                 "teleported": "{{name}}は ワープした！",
                 "mega-failed": "{{name}}は いま メガシンカ できない。 じぶんの メガストーンを もっていない。",
+                "primal-failed": "{{name}}は いま ゲンシカイキ できない。 じぶんの たまを もっていない。",
                 "guard-hurt": "{{name}}は {{source}}の {{move}}で ダメージを うけた！",
                 "wall-smashed": "{{name}}は かべを こなごなに くだいた！",
                 "mega-no-art": "{{forme}}の スプライトは まだ ないので {{name}}は {{species}}の すがたの ままだ。",
@@ -20854,6 +20870,8 @@
                 "tunnel-many": "かべを {{count}}つ ほりぬいた！",
                 "tunnel-nothing": "まえに {{item}}で ほれる かべが ない。",
                 "mega-not-leader": "メガシンカ できるのは リーダーだけだ。 {{stone}}を つかうには {{name}}を リーダーにしよう。",
+                "primal-not-leader": "ゲンシカイキ できるのは リーダーだけだ。 {{stone}}を つかうには {{name}}を リーダーにしよう。",
+                "forme-other": "{{stone}}は {{name}}には こうかが ない。 すがたが かわるのは {{species}}だけだ。",
                 "egg": "{{item}}は つかえない。 バッグに いれて ダンジョンを あるけば かえるのを てつだえる。",
                 "dropped-carried": "{{name}}は {{item}}を おとした！",
                 "wild-picked-up": "{{name}}は {{item}}を ひろった！",
@@ -21306,6 +21324,8 @@
                 "pit-shift": "たてあなが かわった… ここは {{dungeon}}の ようだ。",
                 "mega-ready": "{{name}}は メガシンカ できる！ メニュー（Escキー・STARTボタン・Ⓧ）を ひらいて 「メガシンカ」を えらぼう。",
                 "mega-wrong-stone": "{{name}}は {{stone}}を もっているが、 それで メガシンカ できるのは {{species}}だけだ。",
+                "primal-ready": "{{name}}は ゲンシカイキ できる！ メニュー（Escキー・STARTボタン・Ⓧ）を ひらいて 「ゲンシカイキ」を えらぼう。",
+                "primal-wrong-orb": "{{name}}は {{stone}}を もっているが、 それが つかえるのは {{species}}だけだ。",
                 "parked-returned": "ここに とちゅうの 探検が あった。その どうぐ（{{count}}こ）は バッグに もどった。",
                 "tm-shop-here": "この フロアには カクレオンの わざマシンの みせが ある！",
                 "reinforcement-april-fools": "じかん かけすぎだよ",
@@ -21605,6 +21625,7 @@
                 "max_aria": "けいけんち：さいだいレベル"
             },
             "mega": "メガ",
+            "primal": "ゲンシ",
             "hp": "HP",
             "belly": "おなか",
             "hp_aria": "HP {{hp}}／{{max}}",
@@ -21626,6 +21647,7 @@
             },
             "level_capped": "制限",
             "mega_evolved": "メガシンカ中",
+            "primal_reverted": "ゲンシカイキ中",
             "shiny": "色違い",
             "tracker": {
                 "done": "達成：",
@@ -21707,6 +21729,7 @@
                     "sell": "{{item}}を うる",
                     "wait": "その場で まつ",
                     "mega": "メガシンカ",
+                    "primal": "ゲンシカイキ",
                     "other": "こうどう",
                     "place": "{{item}}を おく",
                     "fish": "つりを する"

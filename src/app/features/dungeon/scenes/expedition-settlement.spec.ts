@@ -75,6 +75,16 @@ describe('expedition settlement', () => {
             expect(lostQty).toBe(5);
         });
 
+        it('never cuts an item that gives a Pokémon another forme (doc 109): a lone one would always go', () => {
+            const { inventory, lostQty } = applyCollapseItemLoss([
+                { itemId: 'red_orb', qty: 1, stickyQty: 0 },
+                { itemId: 'griseous_core', qty: 1, stickyQty: 0 },
+                { itemId: 'oran_berry', qty: 1, stickyQty: 0 },
+            ]);
+            expect(inventory.map(row => row.itemId)).toEqual(['red_orb', 'griseous_core']);
+            expect(lostQty).toBe(1);
+        });
+
         it('drops a row cut to nothing', () => {
             const { inventory, lostQty } = applyCollapseItemLoss([
                 { itemId: 'oran_berry', qty: 1, stickyQty: 0 },

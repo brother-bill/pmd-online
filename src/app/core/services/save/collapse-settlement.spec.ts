@@ -70,6 +70,13 @@ describe('durable frozen collapse settlement', () => {
         expect((await next.save.getProfile()).money).toBe(50);
     });
 
+    it('keeps a lone item that gives a Pokémon another form (doc 109)', async () => {
+        const h = await harness({ ...snapshot, inventory: [{ itemKey: 'red_orb', count: 1 }, { itemKey: 'oran_berry', count: 1 }] });
+        expect(await h.save.settleFrozenCollapse(h.frozen, () => true)).toBe(true);
+        const kept = (await h.save.getStorage()).map(row => row.itemId).sort();
+        expect(kept).toEqual(['joy_seed', 'red_orb']);
+    });
+
     // Doc 91 §2.4, §12 Q1, the owner's answer B (2026-12-14): an SOS that
     // expired or was given up is the collapse it put off, and it takes a
     // carried Egg like any other item. Its one row is cut to nothing, so it

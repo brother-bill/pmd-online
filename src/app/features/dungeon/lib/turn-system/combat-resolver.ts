@@ -238,7 +238,8 @@ import { smashFacedWall } from './wall-dig';
 import { blastFloor, blastShieldLine, explosionStopped } from './explosion-blast';
 import { noteStageRaises } from './stats-rose';
 import { hasLiveType, liveTypes, typeStateChangesNothing } from './live-types';
-import { castFails, noteMoveUsed, targetSparedBy } from './move-conditions';
+import { castFails, smotheredBySky } from './cast-fails';
+import { noteMoveUsed, targetSparedBy } from './move-conditions';
 
 
 /**
@@ -400,6 +401,12 @@ const usedMoveOn = (attacker: DungeonEntity, move: string, target: DungeonEntity
         targetLevel: target.stats.level,
         target: who(target),
     });
+
+/** Why a move failed in the sky Primordial Sea or Desolate Land holds (`smotheredBySky`), by that sky. */
+const SMOTHERED_LOG = {
+    rain: 'dungeon.log.combat.smothered-rain',
+    sunny: 'dungeon.log.combat.smothered-sun',
+} as const;
 
 const wallSmashed = (attacker: DungeonEntity): LogLine =>
     logLine('dungeon.log.combat.wall-smashed', { name: who(attacker) });
@@ -921,10 +928,12 @@ export class CombatResolver {
         // A move whose user does not meet its condition fails outright, before
         // it aims (`castFails`): Double Shock with no Electric to pay with
         // (doc 98), Last Resort with another move still unused, a Snore
-        // from a user that is awake (doc 83 §3.18).
+        // from a user that is awake (doc 83 §3.18), a Fire move in Primordial
+        // Sea's rain, which says so.
         if (!isRegularAttack && castFails(attacker, moveName, context)) {
             context.addMessage(usedMove(attacker, moveName));
-            return [this.failedOnUser(attacker, moveData, context)];
+            const sky = smotheredBySky(attacker, moveName, context);
+            return [this.failedOnUser(attacker, moveData, context, sky && SMOTHERED_LOG[sky.weather])];
         }
 
         // Dungeon moves 1/2's by-name self moves whose effect is not a state
@@ -1810,13 +1819,17 @@ export class CombatResolver {
         return paid;
     }
 
-    /** A move on the user that failed before it did anything (an unaffordable price). */
+    /**
+     * A move on the user that failed before it did anything (an unaffordable
+     * price). `why` is the line that says so, when the reason has one.
+     */
     private static failedOnUser(
         attacker: DungeonEntity,
         moveData: PMDMove | null,
         context: TurnEngineContext,
+        why = 'dungeon.log.combat.failed',
     ): CombatResult {
-        const failed = logLine('dungeon.log.combat.failed');
+        const failed = logLine(why);
         context.addMessage(failed);
         return {
             hit: false,

@@ -44,7 +44,8 @@ import { bellyDrainScale, linkedChainBellyCost } from '../dungeon/lib/turn-syste
 import { buildsMonsterHouses } from '../dungeon/lib/dungeon-generator/floor-generation-profile';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
-import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
+import { HELD_FORMES } from '../../shared/lib/pokemon-data/held-formes';
+import { megaFormes, primalFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { MAX_IQ } from '../../shared/lib/pokemon-data/pmd-gummi';
 import { MAX_LEVEL, MAX_MOVES } from '../../shared/types/pokemon';
@@ -564,10 +565,17 @@ function abilityDetail(effect: PMDAbilityEffect): string {
     return effect.description;
 }
 
+/** The abilities only a Primal has (doc 109): left out while nobody can become one. */
+const PRIMAL_ABILITIES: ReadonlySet<string> = new Set(primalFormes().map(primal => primal.ability));
+
+/** Every ability the pages describe. */
+const WIKI_ABILITIES: readonly PMDAbilityEffect[] = Object.values(PMD_ABILITY_EFFECTS)
+    .filter(effect => BALANCE.formeItems.dropsEnabled || !PRIMAL_ABILITIES.has(effect.name));
+
 export const ABILITY_TABLE: WikiTable = {
     caption: 'Abilities',
     headings: ['Ability', 'State', 'Effect'],
-    rows: Object.values(PMD_ABILITY_EFFECTS)
+    rows: WIKI_ABILITIES
         .slice()
         .sort((a, b) => a.name.localeCompare(b.name))
         .map(effect => [effect.name, abilityState(effect.name, effect.mechanic.kind), abilityDetail(effect)]),
@@ -579,7 +587,7 @@ export const ABILITY_TABLE: WikiTable = {
  * a Pokémon both at once, and the pair is slots 0 and 1 of today's dex for
  * every species, never a hidden ability), over every species in the dex,
  * and every Mega forme (`megaFormes`, whose one ability a Mega Evolved
- * leader takes). Names in dex order.
+ * leader takes), with the Primals once they can be had. Names in dex order.
  */
 function abilityHolders(): Map<string, string[]> {
     const holders: { ability: string; name: string; num: number }[] = [];
@@ -589,7 +597,7 @@ function abilityHolders(): Map<string, string[]> {
             holders.push({ ability, name: species.name, num: species.num });
         }
     }
-    for (const mega of megaFormes()) {
+    for (const mega of [...megaFormes(), ...(BALANCE.formeItems.dropsEnabled ? primalFormes() : [])]) {
         holders.push({ ability: mega.ability, name: mega.displayName, num: gen.species.get(mega.baseSpecies)?.num ?? 0 });
     }
     holders.sort((a, b) => a.num - b.num || a.name.localeCompare(b.name));
@@ -627,7 +635,7 @@ export const ABILITY_UNBUILT_EOS: readonly string[] = ABILITY_UNBUILT.rows
     .filter(name => gens4Abilities.has(name));
 
 export const ABILITY_COUNTS = {
-    total: Object.keys(PMD_ABILITY_EFFECTS).length,
+    total: WIKI_ABILITIES.length,
     /** A Pokémon has it, and the table does not describe it. */
     unbuilt: ABILITY_UNBUILT.rows.length,
     /** Described and not built yet. */
@@ -1139,11 +1147,51 @@ export const MEGA_EVOLUTION_TEXT: readonly string[] = [
     'In a co-op party every player leads their own Pokémon, so each can Mega Evolve, and the others see it happen.',
 ];
 
+/**
+ * The items that give a Pokémon another form (doc 109), once a boss drops them
+ * (`BALANCE.formeItems.dropsEnabled`, off: nothing here is on the page). The
+ * rows are `HELD_FORMES`, the odds `BALANCE.formeItems`.
+ */
+export const PRIMAL_REVERSION_ROW = 'Primal Reversion';
+const { dropChance: FORME_DROP_CHANCE, certainByWin: FORME_CERTAIN_WIN } = BALANCE.formeItems;
+export const FORME_ITEM_TEXT: readonly string[] = [
+    `Kyogre and Groudon each have an orb of their own, and it works like a Mega Stone. Give it to your leader, then in a dungeon open the dungeon menu (Esc, START or Ⓧ) and choose ${PRIMAL_REVERSION_ROW}. It costs the turn, and the Pokémon stays Primal for the rest of the expedition, also as a partner after you switch leaders. Take the orb off and it ends at once.`,
+    'Primal Groudon is Ground- and Fire-type. While it is on the floor and the sun shines, damaging Water-type moves fail, and with Primal Kyogre there damaging Fire-type moves fail in the rain. That goes for both sides, so mind who you bring along.',
+    'The Adamant Crystal, the Lustrous Globe and the Griseous Core work by themselves. Dialga, Palkia or Giratina is in its Origin Forme for as long as it holds its own item, as leader or partner, and two types of its moves are 20% stronger. It needs no turn and no menu, and it ends when the item leaves its hands.',
+    `Each of these items comes from its own Pokémon’s boss and nowhere else. Not on your first clear: every win after it has a ${percent(FORME_DROP_CHANCE)} chance, and win number ${FORME_CERTAIN_WIN} without the item always gives it. You get one, and another only if it is gone.`,
+    'In a party everyone shares the roll: when the item drops, each player who has cleared the dungeon before and does not have it gets one. The count to the certain win is each player’s own.',
+    'Foes cannot steal it or knock it off, and it is not lost when the team falls. It cannot be sold, traded or listed on the market.',
+];
+export const FORME_ITEM_TABLE: WikiTable = {
+    caption: 'Items that change a Pokémon’s form',
+    headings: ['Item', 'Pokémon', 'Its form', 'Moves 20% stronger', 'Boss of'],
+    rows: HELD_FORMES.map(row => {
+        const dungeon = DUNGEON_REGISTRY.find(def => def.boss.species === row.species);
+        return [
+            row.itemName,
+            row.species,
+            `${row.how === 'action' ? 'Primal' : 'Origin'} ${row.species}`,
+            row.boosts?.join(', ') ?? '',
+            dungeon?.displayName ?? '',
+        ];
+    }),
+};
+export function formeItemTopics(enabled: boolean = BALANCE.formeItems.dropsEnabled): readonly WikiTopic[] {
+    return enabled
+        ? [{
+            title: 'Items that change a Pokémon’s form',
+            paragraphs: FORME_ITEM_TEXT,
+            table: FORME_ITEM_TABLE,
+            difference: 'In the main series Primal Reversion happens by itself as the battle starts. Here the leader chooses it, and it lasts the rest of the expedition. An Origin Forme works as it does there.',
+        }]
+        : [];
+}
+
 export const FOOD_TABLE = itemTable('Food, berries and drinks',
     i => i.category === 'food' || i.category === 'berry' || i.category === 'drink');
 export const SEED_ORB_TABLE = itemTable('Seeds and orbs', i => i.category === 'seed' || i.category === 'orb');
 export const HELD_TABLE = itemTable('Held items',
-    i => i.category === 'held' && !i.megaStone && !i.evolutionItem);
+    i => i.category === 'held' && !i.megaStone && !i.evolutionItem && !i.formeFor);
 export const STONE_TABLE = itemTable('Mega stones and evolution items', i => !!i.megaStone || !!i.evolutionItem);
 export const THROWABLE_TM_TABLE = itemTable('Throwing items and TMs', i => i.category === 'throwable' || i.category === 'tm');
 export const KEY_BOX_TABLE = itemTable('Keys, boxes and the Link Box', i => i.category === 'key' || i.category === 'box');
@@ -3186,6 +3234,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Mega stones and evolution items', paragraphs: MEGA_EVOLUTION_TEXT, table: STONE_TABLE,
             difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')] },
+            ...formeItemTopics(),
             { title: 'Lookalike items', paragraphs: [
                 'A lookalike wears the icon of a real item and has a name one letter or so away from it: an Oren Berry beside an Oran Berry. Its Info text is the real item’s, with “...?” after it, and nothing in the game says what it really does. This table does.',
                 `A lookalike lies among the other items on the floors of the dungeons named after the Explorers of Sky dungeons that hold it. On those floors each one is about one floor item in ${Math.round(100 / Math.max(...LOOKALIKE_PERCENTS))} to one in ${Math.round(100 / Math.min(...LOOKALIKE_PERCENTS))}: Explorers of Sky’s own odds where they are known, and a guess under its rarest where they are not.`,

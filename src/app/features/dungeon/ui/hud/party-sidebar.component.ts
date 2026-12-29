@@ -36,7 +36,7 @@ import { RankBadgeComponent } from '../../../../shared/components/rank-badge/ran
 import { rankBadgeView } from '../../../../shared/config/rank.config';
 import { REGISTERED_LABEL_KEY, UNREGISTERED_LABEL_KEY } from '../../../../shared/config/registry.config';
 import { locationLabelFor } from '../../../multiplayer/lib/location-label';
-import { parsePresenceStatuses, presenceBattleForme, presenceMegaName } from '../../../multiplayer/lib/party-status';
+import { parsePresenceStatuses, presenceBattleForme, presenceMegaForme, presenceMegaName } from '../../../multiplayer/lib/party-status';
 import { statusNameKey } from '../../lib/status/status-name';
 import type { StatusType } from '../../lib/turn-system';
 import { clamp } from '../../../../shared/lib/util/clamp';
@@ -392,6 +392,7 @@ import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/p
                                 class="mini-portrait"
                                 [species]="ally.speciesName"
                                 [forme]="ally.formeSpecies"
+                                [mega]="ally.megaForme"
                                 [shiny]="!!ally.isShiny"
                                 [looks]="ally.looks"
                                 [down]="ally.stats.hp <= 0" />
@@ -426,6 +427,7 @@ import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/p
                             class="mini-portrait"
                             [species]="peer.species"
                             [forme]="peerForme(peer)"
+                            [mega]="peerMega(peer)"
                             [shiny]="peer.shiny === 1"
                             [looks]="peer"
                             [down]="isDown(peer.peerId)" />
@@ -463,6 +465,7 @@ import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/p
                                 class="portrait"
                                 [species]="ally.speciesName"
                                 [forme]="ally.formeSpecies"
+                                [mega]="ally.megaForme"
                                 [shiny]="!!ally.isShiny"
                                 [looks]="ally.looks"
                                 [down]="ally.stats.hp <= 0" />
@@ -491,7 +494,7 @@ import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/p
                                 [name]="nameOf(ally)"
                                 [level]="ally.stats.level"
                                 [shiny]="!!ally.isShiny"
-                                [mega]="!!ally.megaForme"
+                                [mega]="ally.megaForme"
                                 [capped]="ally.stats.levelCap !== undefined" />
                             <app-dungeon-hud-meter
                                 layout="inline"
@@ -541,6 +544,7 @@ import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/p
                     class="portrait"
                     [species]="peer.species"
                     [forme]="peerForme(peer)"
+                    [mega]="peerMega(peer)"
                     [shiny]="peer.shiny === 1"
                     [looks]="peer"
                     [down]="isDown(peer.peerId)" />
@@ -1867,6 +1871,11 @@ export class PartySidebarComponent implements OnDestroy {
     /** The forme a teammate's face is drawn in: their presence `fm` on a floor (`presenceBattleForme`). */
     protected peerForme(peer: PeerPresence): string | undefined {
         return presenceBattleForme(peer);
+    }
+
+    /** The Mega or Primal suffix a teammate's leader is in on a floor (`presenceMegaForme`). */
+    protected peerMega(peer: PeerPresence): string | undefined {
+        return presenceMegaForme(peer);
     }
 
     /** Does this peer fight against us? (opponent card styling) */

@@ -1384,6 +1384,23 @@ export function abilityStrongWindsOnFloor(bodies: readonly (DungeonEntity | unde
     return bodies.some(body => !!body && (body.stats?.hp ?? 1) > 0 && !!held(body, 'strongWinds'));
 }
 
+/**
+ * Primordial Sea and Desolate Land (doc 109 §5): the move type a living holder
+ * among `bodies` puts out under `weather`, the floor's sky now, or undefined.
+ * Reads no RNG.
+ */
+export function abilitySmotheredType(
+    bodies: readonly (DungeonEntity | undefined)[],
+    weather: string | null | undefined,
+): { type: 'Fire' | 'Water'; weather: 'rain' | 'sunny' } | undefined {
+    for (const body of bodies) {
+        if (!body || (body.stats?.hp ?? 1) <= 0) continue;
+        const sky = mechanicOf(body, 'skySmothersType');
+        if (sky && sky.weather === weather) return { type: sky.type, weather: sky.weather };
+    }
+    return undefined;
+}
+
 /*
  * Stat changes when hit (#6486, part 8): Weak Armor, Stamina, Wind Rider,
  * Rattled, Thermal Exchange, Water Compaction, Cotton Down, Gooey,

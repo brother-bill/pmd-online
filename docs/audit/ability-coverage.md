@@ -17,8 +17,8 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 
 ## Summary
 
-- **271** abilities are held by **1121** species and Mega formes.
-- Works: **212** abilities, held by 1268 bodies (1117 in game).
+- **273** abilities are held by **1123** species and Mega formes.
+- Works: **214** abilities, held by 1270 bodies (1118 in game).
 - Works (damage roll): **49** abilities, held by 363 bodies (342 in game).
 - Damage half only, undocumented: **0** abilities, held by 0 bodies (0 in game).
 - Does nothing: **2** abilities, held by 2 bodies (2 in game).
@@ -280,6 +280,7 @@ Every ability they hold does nothing or is declined.
 | Cud Chew | Works | 1 | 1 |
 | Dancer | Works | 1 | 1 |
 | Dazzling | Works | 1 | 1 |
+| Desolate Land | Works | 1 | 1 |
 | Disguise | Works | 1 | 1 |
 | Earth Eater | Works | 1 | 1 |
 | Electromorphosis | Works | 1 | 1 |
@@ -347,6 +348,7 @@ Every ability they hold does nothing or is declined.
 | Orichalcum Pulse | Works | 0 | 1 |
 | Pickpocket | Works | 0 | 1 |
 | Poison Puppeteer | Works | 0 | 1 |
+| Primordial Sea | Works | 0 | 1 |
 | Prism Armor | Works (damage roll) | 0 | 1 |
 | Psychic Surge | Works | 0 | 1 |
 | Screen Cleaner | Works | 0 | 1 |

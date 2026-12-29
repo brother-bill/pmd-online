@@ -253,6 +253,7 @@ import type { KitchenMessage } from '../../restaurant/services/kitchen-transport
 import { parseKitchenMessage } from '../../restaurant/services/kitchen-transport';
 import { KITCHEN_ACTIONS } from '../../restaurant/lib/kitchen/kitchen-protocol';
 import { rankForRp } from '../../../shared/lib/rank/rank-engine';
+import { townFormeOf } from '../../../shared/lib/pokemon-data/held-formes';
 import { megaFormeFor } from '../../../shared/lib/sprites/sprite-variant';
 import { spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
 import { dir8ToHeading, headingToDir8, isDirection8, quantizeHeading } from '../../../shared/lib/grid/heading';
@@ -533,6 +534,15 @@ export interface PeerPresence {
      */
     tm?: string;
     /**
+     * The Primal or Origin forme the leader's held item shows in town
+     * ('Primal', 'Origin'; '' / absent = none; doc 109). A key of its own
+     * beside `tm`, whose closed set never widens: a game from before this one
+     * refuses a whole record with a `tm` it does not know, and drops a key it
+     * does not know. IDENTITY and purely visual, as `tm` is. In Zosma it
+     * travels once `WORLD_PRESENCE_KEYS` lists it.
+     */
+    tf?: string;
+    /**
      * 1 while the leader is shiny (owner report 2026-09-30). IDENTITY, like
      * `vf`: read off the roster by `loadLocalIdentity`, never patched by a
      * scene. Every ghost — dungeon, town, Zosma — reads the coat through
@@ -806,6 +816,8 @@ interface PresencePayload {
     sp: number;
     /** The leader's held-stone forme in town ('' = base; see PeerPresence.tm). */
     tm: string;
+    /** The leader's Primal or Origin forme in town ('' = none; see PeerPresence.tf). */
+    tf: string;
     /** The leader's moves, comma-joined ('' = none) — see PeerPresence.mvs. */
     mvs: string;
     /** The team's weather abilities ('' = none) — see PeerPresence.wab. */
@@ -1238,6 +1250,7 @@ export class PartySessionService {
         lk: 0,
         sp: 0,
         tm: '',
+        tf: '',
         mvs: '',
         wab: '',
         rc: 0,
@@ -5031,7 +5044,7 @@ export class PartySessionService {
 }
 
 /** The presence fields that draw a body: who, and in which coat. */
-type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'lk' | 'sp' | 'tm'>;
+type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'lk' | 'sp' | 'tm' | 'tf'>;
 
 /** Does this member's game lay the Pit's orders as ours does (`PeerPresence.pov`)? */
 function laysOurPitOrder(peer: PeerPresence | undefined): boolean {
@@ -5059,12 +5072,15 @@ function applyPresenceLook(
 }
 
 function presenceLookOf(entry: PmdRosterEntry | undefined): PresenceLook {
+    const tf = entry ? townFormeOf(entry.species, entry.heldItem) : '';
     return {
         species: entry?.species ?? 'Unknown',
         shiny: entry?.shiny === true ? 1 : 0,
         lk: entry?.look ?? 0,
         sp: (entry ? spotSeedOf(entry) : null) ?? 0,
-        tm: megaFormeFor(entry, 'held-stone')?.forme ?? '',
+        // A Primal goes in `tf`: `tm` holds the Megas alone.
+        tm: tf ? '' : (megaFormeFor(entry, 'held-stone')?.forme ?? ''),
+        tf,
     };
 }
 

@@ -66,10 +66,27 @@ export { arrivedFormVariant, formeFormVariant, portraitShinyOf, portraitVariants
 export type { AltcolorLook, LookKind, LookSource } from './altcolor-look';
 export { ALTCOLOR_LOOK_MAX, altcolorLooksOf, lookChoices, lookForm, lookKind, nextLook } from './altcolor-look';
 
+// Formes a held item gives (doc 109)
+export type { HeldFormeChange, HeldFormeRow } from './held-formes';
+export {
+    HELD_FORMES,
+    PRIMAL_FORME,
+    TOWN_FORMES,
+    formeItemBoosting,
+    heldFormeByItem,
+    heldFormeSpecies,
+    isPrimalForme,
+    townFormeOf,
+    townFormeSpecies,
+} from './held-formes';
+
 // Mega evolution (held-stone mode switch)
 export type { MegaForme } from './pmd-mega';
 export {
+    bodyFaceSpecies,
     megaFormes,
+    primalFormes,
+    primalSpeciesOf,
     megaStoneId,
     resolveMega,
     megaEligibility,
@@ -92,6 +109,7 @@ export {
     battleFormeSpecies,
     currentFormeSpecies,
     entryFormeSpecies,
+    heldFormeTarget,
     formeAfterMove,
     isBattleFormeOf,
     speciesFormeToggle,

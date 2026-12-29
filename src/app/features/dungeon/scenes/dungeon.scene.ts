@@ -577,12 +577,16 @@ import {
     getPMDSpecies,
     iqGroupFor,
     clampIq,
+    megaFormeByDisplayName,
     megaFormeByName,
     battleFormeDisplayName,
+    PRIMAL_FORME,
+    primalSpeciesOf,
 } from '../../../shared/lib/pokemon-data';
 import {
     drawsMegaArt,
     inBodyForme,
+    megaCoat,
     megaFormeFor,
     spriteVariantFor,
     spriteVariantKey,
@@ -591,7 +595,8 @@ import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import { portraitLooksOf } from '../../../shared/lib/portraits/species-portrait';
 import { leaderSpeciesName } from '../lib/dungeon-player/leader-species-name';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
-import { megaFloorHint, type MegaHintKind, type MegaHintLeader } from '../lib/mega-floor-hint';
+import { settleFormeItem } from '../lib/forme-item-drop';
+import { megaChangeKeys, megaFloorHint, type MegaHintKind, type MegaHintLeader } from '../lib/mega-floor-hint';
 import { PeerMegaWatch } from '../lib/peer-mega-watch';
 import { MegaGlows, playMegaBurst, type MegaGlowWant, type MegaLookBody } from '../lib/mega-look';
 import { GraphicsSettingsService } from '../../../core/services/graphics/graphics-settings.service';
@@ -3926,7 +3931,7 @@ export class DungeonScene extends BaseScene {
      */
     private tellEndedPeerMegas(onFloor: readonly { peerId: string; species: string; mega?: string }[]): void {
         for (const end of this.peerMegaWatch.observe(onFloor)) {
-            this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-ended', {
+            this.dungeonTurnStore.addMessage(megaChangeKeys(end.suffix).ended, {
                 name: this.peerName(end.peerId),
                 forme: end.forme,
             });
@@ -7700,12 +7705,12 @@ export class DungeonScene extends BaseScene {
                     };
                     if (persist) this.saveHeldSlot(this.leaderEntry.id, data.itemKey);
                 }
-                this.endMegaIfStoneGone(data.targetId);
+                this.followHeldItem(data.targetId);
                 return;
             }
             if (this.allyRoster.has(data.targetId)) {
                 if (persist) this.saveHeldSlot(memberIdOf(this.allyRoster, data.targetId), data.itemKey);
-                this.endMegaIfStoneGone(data.targetId);
+                this.followHeldItem(data.targetId);
             }
         });
 
@@ -7731,12 +7736,12 @@ export class DungeonScene extends BaseScene {
                     this.leaderEntry = { ...this.leaderEntry, heldItem: null, heldItemSticky: false };
                     if (persist) this.saveHeldSlot(this.leaderEntry.id, null);
                 }
-                this.endMegaIfStoneGone(data.targetId);
+                this.followHeldItem(data.targetId);
                 return;
             }
             if (this.allyRoster.has(data.targetId)) {
                 if (persist) this.saveHeldSlot(memberIdOf(this.allyRoster, data.targetId), null);
-                this.endMegaIfStoneGone(data.targetId);
+                this.followHeldItem(data.targetId);
             }
         });
 
@@ -8513,6 +8518,18 @@ export class DungeonScene extends BaseScene {
                         qty: bossDrop.qty,
                         source: 'boss',
                     });
+                    // The boss's own forme item (doc 109 §3): a revisit's
+                    // alone, on a roll of its own off the run seed.
+                    if (revisit && !isRaid) {
+                        const formeItem = await settleFormeItem(
+                            { save: this.saveService, grants: this.grants },
+                            { dungeonId: def.id, species: def.boss.species, runSeed: this.run.runSeed(), carried: inventory },
+                        ).catch((error: unknown) => {
+                            this.crashReports.reportRejection('dungeon/forme-item')(error);
+                            return null;
+                        });
+                        if (formeItem) results.formeItem = { itemId: formeItem, species: def.boss.species };
+                    }
                 }
                 // The biome haul (doc 53 §2.1): crafting materials themed
                 // on where the run went. Its own stream off the run seed,
@@ -12363,7 +12380,7 @@ export class DungeonScene extends BaseScene {
         const mega = carry ? carriedMega(entry, carry) : undefined;
         const manager = await this.pokemonLoader.loadPokemon(this, drawnSpriteId(pokemonId), entry.species, {
             ...spriteVariantFor(inBodyForme(entry, forme)),
-            ...(mega ? { mega: mega.forme } : {}),
+            ...megaCoat(entry.species, mega?.forme),
             animations: animationsForMoves(moves),
         });
         if (!manager) return false;
@@ -14278,7 +14295,9 @@ export class DungeonScene extends BaseScene {
                 const sprite = this.partyPresence.ghosts.get(cue.peerId)?.sprite;
                 return sprite?.scene ? sprite : null;
             });
-            this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-evolved', { name, forme: cue.forme ?? '' });
+            const species = this.peerMirrors.get(cue.peerId)?.speciesName ?? '';
+            const suffix = megaFormeByDisplayName(species, cue.forme ?? '')?.forme;
+            this.dungeonTurnStore.addMessage(megaChangeKeys(suffix).started, { name, forme: cue.forme ?? '' });
             EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
         } else if (cue.cue === 'formeChange') {
             // A teammate's Relic Song: the line their own screen printed
@@ -15983,7 +16002,7 @@ export class DungeonScene extends BaseScene {
         // form 0001 (`speciesFormVariant`).
         const forme = this.resolveLeaderForme();
         const coat = spriteVariantFor(inBodyForme(entry, forme), 'never');
-        return { ...coat, ...(mega ? { mega: mega.forme } : {}) };
+        return { ...coat, ...megaCoat(entry.species, mega?.forme) };
     }
 
     /**
@@ -16084,7 +16103,7 @@ export class DungeonScene extends BaseScene {
         try {
             manager = await this.pokemonLoader.loadPokemon(this, drawnSpriteId(ally.pokemonId), ally.speciesName, {
                 ...spriteVariantFor(inBodyForme(source, forme)),
-                ...(mega ? { mega } : {}),
+                ...megaCoat(ally.speciesName, mega),
                 animations: animationsForMoves(ally.moves),
             });
         } catch {
@@ -16249,7 +16268,10 @@ export class DungeonScene extends BaseScene {
         if (!forme) {
             // The turn is already spent (a buffered press whose stone came
             // off meanwhile): say why nothing happened.
-            this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-failed', { name: entityName(adapter) });
+            const key = primalSpeciesOf(adapter.speciesName, PRIMAL_FORME)
+                ? 'dungeon.log.combat.primal-failed'
+                : 'dungeon.log.combat.mega-failed';
+            this.dungeonTurnStore.addMessage(key, { name: entityName(adapter) });
             return;
         }
 
@@ -16308,7 +16330,7 @@ export class DungeonScene extends BaseScene {
             this.partyPresence.publishSoon();
         }
         EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
-        this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-evolved', {
+        this.dungeonTurnStore.addMessage(megaChangeKeys(forme.forme).started, {
             name: entityName(adapter),
             forme: forme.displayName,
         });
@@ -16340,6 +16362,12 @@ export class DungeonScene extends BaseScene {
             forme: forme.displayName,
             species: getPMDSpecies(forme.baseSpecies)?.name ?? forme.baseSpecies,
         });
+    }
+
+    /** A team member's hand changed: a Mega or Primal without its item ends, and an Origin forme follows its item. */
+    private followHeldItem(targetId: string): void {
+        this.endMegaIfStoneGone(targetId);
+        this.turnEngine?.applyHeldForme(targetId);
     }
 
     /**
@@ -16400,7 +16428,7 @@ export class DungeonScene extends BaseScene {
         body.megaForme = undefined;
         if (forme) body.stats = reformStats(body.stats, forme.megaSpecies, baseSpecies);
         body.updateStatusIndicator?.(body.statuses ?? []);
-        this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-ended', {
+        this.dungeonTurnStore.addMessage(megaChangeKeys(forme?.forme).ended, {
             name: entityName(body),
             forme: forme?.displayName ?? baseSpecies,
         });

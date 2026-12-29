@@ -107,6 +107,7 @@ import type { ShinyCoat } from '../../../../shared/lib/recruit-ask/recruit-ask';
 import {
     answersAsleep,
     battleFormeDisplayName,
+    heldFormeTarget,
     isBattleFormeOf,
     DEFAULT_PMD_STAT_STAGES,
     getPMDSpecies,
@@ -240,7 +241,7 @@ import {
 } from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { isConvertedFurniture } from '../../../../shared/config/furniture-old.config';
-import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isExclusiveItem } from '../../../../shared/config/item-registry';
+import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isFormeItem, isExclusiveItem } from '../../../../shared/config/item-registry';
 import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
 import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
 import type { CombatResult } from './combat-resolver';
@@ -1787,7 +1788,8 @@ export class TurnEngine implements TurnEngineContext {
         // exclusive item (doc 88 §3): it stays in the bag, asked about before the offer so no price
         // is ever named for it.
         // Nor an old piece of furniture, worth nothing here and a new piece at home.
-        if (this.staysInBag(itemKey) || isExclusiveItem(itemKey) || isConvertedFurniture(itemKey)) {
+        // Nor an item that gives a Pokémon another forme (doc 109), which he would pay nothing for.
+        if (this.staysInBag(itemKey) || isExclusiveItem(itemKey) || isFormeItem(itemKey) || isConvertedFurniture(itemKey)) {
             this.addMessage('dungeon.log.shop.wont-buy', { item: name });
             return;
         }
@@ -3182,9 +3184,8 @@ export class TurnEngine implements TurnEngineContext {
         // A Mega Stone held does nothing by itself: say where Mega
         // Evolution is, or whose stone it is (Discord, 2026-12-04/06).
         const mega = megaHoldHint(target, itemKey);
-        if (mega) {
-            this.addMessage(megaHoldLogLine(mega, { name: who(target), isLeader: target.id === this.playerAdapter.id }));
-        }
+        const megaLine = mega && megaHoldLogLine(mega, { name: who(target), isLeader: target.id === this.playerAdapter.id });
+        if (megaLine) this.addMessage(megaLine);
         // The scene persists the change to the roster doc
         EventBus.emit(AppEvents.ITEM_GIVEN, {
             targetId,
@@ -10271,6 +10272,19 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
         this.onFormeChanged?.(body, quiet);
         return true;
+    }
+
+    /**
+     * What a team member holds has just changed (a give, a take, a drop): the
+     * forme its item gives it comes or goes with it (`heldFormeTarget`, doc
+     * 109: Origin Dialga while it holds its Adamant Crystal). The scene asks
+     * from its `ITEM_GIVEN` and `ITEM_TAKEN` handlers, which every way a hand
+     * changes raises. No turn, no draws. True when it changed.
+     */
+    applyHeldForme(memberId: string): boolean {
+        const body = this.partyMember(memberId);
+        const forme = body && heldFormeTarget({ species: body.speciesName, formeSpecies: body.formeSpecies, heldItem: body.heldItem });
+        return !!forme && this.changeForme(body, forme);
     }
 
     /**

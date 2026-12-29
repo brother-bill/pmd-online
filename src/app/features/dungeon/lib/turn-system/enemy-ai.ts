@@ -18,7 +18,7 @@ import { chance, pick, shuffleInPlace, weightedIndex } from '../../../../shared/
 import { ALL_OFFSETS, chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import { areHostile, isEnemy, isNeutralToAi, swapsPastShopkeeper } from './entity-queries';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
-import { bagMatchupsOf, battleStatsOf, strikeMoveAccuracy, strikeSpeciesOf, strongWindsOf, terrainOf } from './strike-inputs';
+import { bagMatchupsOf, battleStatsOf, formeItemOf, strikeMoveAccuracy, strikeSpeciesOf, strongWindsOf, terrainOf } from './strike-inputs';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { DungeonPathfinder } from './dungeon-pathfinder';
@@ -104,7 +104,8 @@ import {
 } from './ability-engine';
 import { explosionFizzles } from './explosion-blast';
 import { heldBonuses } from './held-item-gate';
-import { castFails, chargingStages, conditionContext, targetSparedBy, wastedOn } from './move-conditions';
+import { castFails } from './cast-fails';
+import { chargingStages, conditionContext, targetSparedBy, wastedOn } from './move-conditions';
 import { hasLiveType, liveTypes, retypedContext, typeStateChangesNothing, typesUnder } from './live-types';
 
 /**
@@ -1037,6 +1038,7 @@ function sureDamage(
             weather: context.getWeather?.() ?? undefined,
             ...terrainOf(context.getFloorConditions?.() ?? []),
             ...strongWindsOf(context, attacker, foe),
+            ...formeItemOf(attacker),
             attackerStats: battleStatsOf(attacker),
             defenderStats: battleStatsOf(foe),
             ...retypedContext(attacker, foe),

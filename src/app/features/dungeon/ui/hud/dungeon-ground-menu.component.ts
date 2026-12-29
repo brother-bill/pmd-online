@@ -61,7 +61,7 @@ import type {
     PartyTargetMember,
     PartyTargetRow,
 } from '../../../../shared/lib/items/item-target';
-import { megaEligibility } from '../../../../shared/lib/pokemon-data';
+import { isPrimalForme, megaEligibility } from '../../../../shared/lib/pokemon-data';
 import { canLearnMove, chainBlockAt, joinMoves, joinRefusal, linkBoxRequiredAt } from '../../lib/progression';
 import { dropFloorGains } from '../../lib/floor-gains';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -954,15 +954,16 @@ export class DungeonGroundMenuComponent {
      * not flicker back while a requested skip is working.
      */
     protected readonly canRest = computed(() => this.runService.isActive() && !this.tutorialSkip.visible());
-    /** Leader can mega-evolve now (holds a stone / knows Dragon Ascent, not yet mega). */
-    protected readonly canMega = computed(() => {
+    /**
+     * The forme the leader can change into now (it holds a stone, knows
+     * Dragon Ascent, or holds its Primal orb, doc 109), or null: none, or it
+     * is in one already.
+     */
+    private readonly megaOffer = computed(() => {
         const p = this.store.playerEntity();
-        return (
-            !!p &&
-            !p.megaForme &&
-            !!megaEligibility(p.speciesName, p.heldItem, p.moves)
-        );
+        return (p && !p.megaForme && megaEligibility(p.speciesName, p.heldItem, p.moves)) || null;
     });
+    protected readonly canMega = computed(() => this.megaOffer() !== null);
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
     private readonly pageInput = inject(DialogPageInputService);
@@ -1779,7 +1780,11 @@ export class DungeonGroundMenuComponent {
             rows.push(groundRow(this.t('dungeon.hud.menu.fish'), () => this.doFish()));
         }
         if (this.canRest()) rows.push(groundRow(this.t('dungeon.hud.menu.rest'), () => this.doRest()));
-        if (this.canMega()) rows.push(groundRow(this.t('dungeon.hud.buffer.kind.mega'), () => this.doMegaEvolve()));
+        const mega = this.megaOffer();
+        if (mega) {
+            const label = isPrimalForme(mega.forme) ? 'dungeon.hud.buffer.kind.primal' : 'dungeon.hud.buffer.kind.mega';
+            rows.push(groundRow(this.t(label), () => this.doMegaEvolve()));
+        }
         // Face in place, stay-on (doc 69 §7): on a touch phone on its side
         // the bar that holds the toggle is put away, and holding Y is the
         // only other way to turn on the spot.
@@ -4189,8 +4194,10 @@ export class DungeonGroundMenuComponent {
 
     /** In-battle mega evolution (2026-07-16): costs the turn, transforms live. */
     protected doMegaEvolve(): void {
-        if (!this.canMega()) return;
-        this.actionService.submitAction({ type: 'megaEvolve' });
+        const mega = this.megaOffer();
+        if (!mega) return;
+        // A Primal's orb rides along for the queued-action chip's words.
+        this.actionService.submitAction({ type: 'megaEvolve', ...(isPrimalForme(mega.forme) ? { itemKey: mega.stoneId } : {}) });
         this.closeMenu();
     }
 

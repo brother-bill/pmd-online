@@ -1,22 +1,20 @@
 /**
  * What the Explorers of Sky moves with a condition ask of the two bodies
- * (doc 83 §3.18; which move asks what is `move-rules/conditional.ts`). The
+ * (doc 83 §3.18; which move asks what is `move-rules/conditional.ts`; what
+ * fails before it aims is `cast-fails.ts`). The
  * resolver refuses a use with these, and the AIs ask the same questions
  * before they choose one, so nobody spends a turn on a move that would fail.
  * No draws; only `noteMoveUsed` writes.
  */
 import {
     FACADE_STATUSES,
-    answersAsleep,
     chargeDefenseSteps,
     leavesOneHp,
-    needsOthersUsed,
     needsSleepingTarget,
 } from '../../../../shared/lib/pokemon-data';
 import type { MoveDamageRule, PMDDamageContext, PMDStatStages } from '../../../../shared/lib/pokemon-data';
-import type { DungeonEntity, TurnEngineContext } from './entity-types';
-import { lacksTypeCost } from './live-types';
-import { countsAsAsleep, hasStatus, isAsleep } from './status-engine';
+import type { DungeonEntity } from './entity-types';
+import { countsAsAsleep, hasStatus } from './status-engine';
 
 /**
  * Note that `body` cast `moveName` on this floor (`EntityStats.movesUsed`,
@@ -27,31 +25,6 @@ import { countsAsAsleep, hasStatus, isAsleep } from './status-engine';
 export function noteMoveUsed(body: DungeonEntity, moveName: string): void {
     const used = body.stats.movesUsed ?? [];
     if (!used.includes(moveName)) body.stats.movesUsed = [...used, moveName];
-}
-
-/**
- * Has `user` cast each of its other moves on this floor (the main series'
- * Last Resort)? It must know `moveName` and at least one other, so a called
- * Last Resort fails on a user without it.
- */
-function othersUsed(user: DungeonEntity, moveName: string): boolean {
-    const others = user.moves.filter(name => name !== moveName);
-    if (others.length === 0 || others.length === user.moves.length) return false;
-    return others.every(name => user.stats.movesUsed?.includes(name) === true);
-}
-
-/**
- * Does `moveName` fail on its user before it aims, whoever stands in front?
- * Double Shock with no Electric type to spend, Last Resort before each of the
- * other moves has been used on this floor, and Snore on a user that is awake. Snore strikes
- * out of turn (`TurnEngine.answerTraps`), so where nothing can (a party
- * floor, the Colosseum: `trapsSpring`) it stays the plain strike on its own
- * turn, as Shell Trap does there (doc 83 §3.15).
- */
-export function castFails(user: DungeonEntity, moveName: string, context: TurnEngineContext | undefined): boolean {
-    if (lacksTypeCost(user, moveName)) return true;
-    if (needsOthersUsed(moveName)) return !othersUsed(user, moveName);
-    return answersAsleep(moveName) && context?.trapsSpring?.() === true && !isAsleep(user);
 }
 
 /** Does `moveName` do nothing at all to `target`: Dream Eater on one that is awake? */

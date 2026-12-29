@@ -503,7 +503,10 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * (`strongWinds`) keeps its clear sky's strong winds while a living holder
  * is on the floor: pmd-damage rolls a Flying slot that a move would hit
  * super effectively as neutral, both in the calc's roll and on the PMD
- * chart, off `PMDDamageContext.strongWinds`.
+ * chart, off `PMDDamageContext.strongWinds`. Primordial Sea and Desolate
+ * Land (`skySmothersType`, doc 109) are Kyogre's rain and Groudon's sun, with
+ * a type that fails in them while the holder is there. The main series also
+ * keeps other weather out while they last; here a weather move still ends it.
  *
  * The terrain setters (`terrainSetter`: the four Surges and Hadron Engine)
  * lay their terrain for the rest of the floor as it begins, beside the
@@ -1406,6 +1409,14 @@ export type PMDAbilityMechanic =
      * the bodies on the floor (`abilityStrongWindsOnFloor`). Reads no RNG.
      */
     | { kind: 'strongWinds' }
+    /**
+     * While a living holder is on the floor and its sky is `weather` (the
+     * store's token), a damaging move of `type` fails, whoever uses it, on
+     * both sides (Primordial Sea, Desolate Land). Read before a move aims
+     * (`smotheredBySky`), by the resolver and by every AI that chooses one.
+     * Reads no RNG.
+     */
+    | { kind: 'skySmothersType'; weather: 'rain' | 'sunny'; type: 'Fire' | 'Water' }
     /*
      * Charge, copying and partners (#6486, part 21): see that section of the
      * header.
@@ -1820,6 +1831,10 @@ const WEATHER_SETTER_LINE = (sky: string): string =>
 
 /** Air Lock, Cloud Nine and Delta Stream's sky: clear, over any other weather ability (`resolveWeatherVerdicts`). */
 const CLEAR_SKY = 'the floor starts with clear skies instead of rolling its weather, whatever other weather ability is there.';
+
+/** What Primordial Sea and Desolate Land do to one type (`skySmothersType`). */
+const SMOTHERS_LINE = (type: string, sky: string): string =>
+    `While it is on the floor and it ${sky}, damaging ${type}-type moves fail, whoever uses them: foes, itself and its own team alike.`;
 
 /**
  * Why a terrain an ability lays stays off a party floor: a floor's terrain
@@ -3419,6 +3434,18 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description: `${WEATHER_SETTER_LINE(CLEAR_SKY)} While it is on the floor, no move is super effective on a Pokémon for being Flying-type: Electric-, Ice- and Rock-type moves hit the Flying type as a neutral hit, and a second type still counts as usual.`,
         mechanic: { kind: 'weatherSetter', weather: 'clear' },
         also: [{ kind: 'strongWinds' }],
+    },
+    'Primordial Sea': {
+        name: 'Primordial Sea',
+        description: `${WEATHER_SETTER_LINE('rain falls for the whole floor.')} ${SMOTHERS_LINE('Fire', 'rains')}`,
+        mechanic: { kind: 'weatherSetter', weather: 'rain' },
+        also: [{ kind: 'skySmothersType', weather: 'rain', type: 'Fire' }],
+    },
+    'Desolate Land': {
+        name: 'Desolate Land',
+        description: `${WEATHER_SETTER_LINE('the sun shines for the whole floor.')} ${SMOTHERS_LINE('Water', 'is sunny')}`,
+        mechanic: { kind: 'weatherSetter', weather: 'sun' },
+        also: [{ kind: 'skySmothersType', weather: 'sunny', type: 'Water' }],
     },
     'Sand Spit': {
         name: 'Sand Spit',
