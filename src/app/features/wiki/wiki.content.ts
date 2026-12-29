@@ -1229,6 +1229,9 @@ const SPECS_SHOW: Readonly<Record<MinimapReveal, string>> = {
 /** The Specs, found by the flags the engine reads, never by id. */
 export const XRAY_ITEMS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
     .filter(item => (item.held?.revealsOnMap?.length ?? 0) > 0);
+/** The abilities that show things on the map as the Specs do (Frisk), found by their mechanic. */
+export const MAP_ABILITIES: readonly { name: string; families: readonly MinimapReveal[] }[] = Object.values(PMD_ABILITY_EFFECTS)
+    .flatMap(({ name, mechanic }) => (mechanic.kind === 'revealsOnMap' ? [{ name, families: mechanic.families }] : []));
 export const ZOOM_ITEMS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
     .filter(item => item.held?.dungeonZoom === true);
 
@@ -3182,6 +3185,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 BALANCE.dungeonZoomRequiresSpecs
                     ? `Without them the dungeon camera stays at ×${BALANCE.dungeonZoom.base}. Town is not affected.`
                     : 'The dungeon camera zooms for everyone right now.',
+                ...MAP_ABILITIES.map(({ name, families }) =>
+                    `The ability ${name} shows ${listAnd(families.map(kind => SPECS_SHOW[kind]))} too, and it works from any Pokémon on your team, not only the leader. Unlike the X-Ray Specs, it leaves out the ones in a Monster House nobody has set off or in a room cut off from the stairs. See Abilities.`),
             ], difference: 'No item shows the stairs on the map. The zoom glasses are PMD Online’s own.' },
             { title: 'Mega stones and evolution items', paragraphs: MEGA_EVOLUTION_TEXT, table: STONE_TABLE,
             difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.',

@@ -146,6 +146,7 @@ import {
     abilityActsLast,
     abilityQuickDraw,
     abilityQuickensMove,
+    abilityMapReveals,
     hasAbilityMechanic,
     abilityFaintStages,
     abilityInheritedOnFaint,
@@ -214,7 +215,7 @@ import type { HostStrikeDrop } from '../../../multiplayer/lib/host-strike-drop';
 import { isTradeable } from '../../../../shared/lib/items/item-trade';
 import type { MoveHeldItemEffect } from '../../../../shared/lib/pokemon-data/move-rules/mechanics-types';
 import type { SecondaryTerrainKind } from './terrain-traversal';
-import type { DungeonTurnStore, InventoryItem, UnpaidItem } from './dungeon-turn.store';
+import type { DungeonTurnStore, InventoryItem, MinimapItem, UnpaidItem } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
 import { takesMoveSwitches } from './ally-move-switch';
@@ -7137,6 +7138,7 @@ export class TurnEngine implements TurnEngineContext {
             statuses: player.statuses.map(s => ({ ...s })),
             heldItem: this.playerAdapter.heldItem ?? null,
             heldItemSticky: this.playerAdapter.heldItemSticky === true,
+            ...this.mapRevealsOf(this.playerAdapter),
         });
 
         // Enemies
@@ -7187,10 +7189,17 @@ export class TurnEngine implements TurnEngineContext {
                 statuses: shown.statuses.map(s => ({ ...s })),
                 heldItem: ally.heldItem ?? null,
                 heldItemSticky: ally.heldItemSticky === true,
+                ...this.mapRevealsOf(ally),
             });
         }
 
         return snapshots;
+    }
+
+    /** Frisk, for a team body's snapshot: nothing at all when its ability shows nothing. */
+    private mapRevealsOf(entity: DungeonEntity): Pick<DungeonEntitySnapshot, 'mapReveals'> {
+        const mapReveals = abilityMapReveals(entity);
+        return mapReveals.length > 0 ? { mapReveals } : {};
     }
 
     /**
@@ -12012,7 +12021,7 @@ export class TurnEngine implements TurnEngineContext {
                 .getStairLocations()
                 .filter(s => !s.hidden || s.seen)
                 .map(s => ({ x: s.x, y: s.y, hidden: s.hidden })),
-            this.dungeonState.getItemLocations(),
+            this.minimapItems(),
             hazards.filter(t => t.revealed).map(t => ({ x: t.x, y: t.y, trapType: t.trapType })),
             // Every buried item, unfiltered: whether the map may SHOW one is
             // the minimap's `shows('buried', …)`, which only X-Ray Specs
@@ -12021,6 +12030,25 @@ export class TurnEngine implements TurnEngineContext {
             // Every hazard nobody has found, the same way: only the Goggle
             // Specs' `traps` reveal draws one (doc 06 §3.14).
             hazards.filter(t => !t.revealed).map(t => ({ x: t.x, y: t.y })),
+        );
+    }
+
+    /**
+     * Every item lying on the floor, for the minimap, unfiltered like the
+     * rest: whether the map may SHOW one is its `shows('items', …)`. The
+     * ones that would give a surprise away are marked, and Frisk leaves
+     * those out (owner 2026-12-29): an item in a Monster House nobody has
+     * set off, in a room no walker reaches the stairs from (the flood a
+     * warp lands by, read off the live floor, so a wall broken open lets it
+     * out), or in a detour room (a sealed chamber).
+     */
+    private minimapItems(): MinimapItem[] {
+        const items = this.dungeonState.getItemLocations();
+        if (items.length === 0) return [];
+        const detour = this.dungeonState.isDetourRoom();
+        const open = this.warpLandingRegion(FLOOR_WIDTH);
+        return items.map(({ x, y }) =>
+            detour || this.isArmedMonsterHouseAt({ x, y }) || (open && !open.has(x, y)) ? { x, y, surprise: true } : { x, y },
         );
     }
 

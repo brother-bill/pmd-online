@@ -1,6 +1,7 @@
 import type { DamageSource } from './defeat-report';
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { TypeName } from '@pkmn/data';
+import type { MinimapReveal } from '../../../../shared/config/item-registry';
 import type { ExclusiveType } from '../../../../shared/config/exclusive-items/exclusive-effects';
 import type { PMDStatStages } from '../../../../shared/lib/pokemon-data';
 import type { MoveHeldItemEffect } from '../../../../shared/lib/pokemon-data/move-rules/mechanics-types';
@@ -1582,5 +1583,12 @@ export interface DungeonEntitySnapshot {
     heldItem?: string | null;
     /** The held item is stuck (doc 30 §1.4) — the menus mark it and refuse. */
     heldItemSticky?: boolean;
+    /**
+     * What this body's ability shows on its own player's minimap
+     * (`abilityMapReveals`, Frisk), absent for none. Worked out here and not
+     * by the minimap, because only the live body knows whether a
+     * Neutralizing Gas has its abilities off.
+     */
+    mapReveals?: readonly MinimapReveal[];
 }
 

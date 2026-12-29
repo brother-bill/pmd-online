@@ -3,6 +3,7 @@ import type { TypeName } from '@pkmn/data';
 import type { PMDTerrain } from './pmd-types';
 import { BALANCE } from '../../config/balance.config';
 import { pmdGenerations } from './pmd-generations';
+import type { MinimapReveal } from '../../config/item-registry';
 
 const ABILITY_TUNING = BALANCE.abilities;
 
@@ -135,12 +136,12 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  *
  * `none` means "some OTHER system owns this" and is down to Levitate alone
  * (terrain traversal). Everything this engine will not model carries
- * `kind: 'declined'` WITH a reason, which the wiki prints: eight abilities,
+ * `kind: 'declined'` WITH a reason, which the wiki prints: seven abilities,
  * for five kinds of reason — no live per-entity typing in the damage path
  * (Color Change, Forecast), no synchronous spawn path
- * (Illuminate), the three that only reveal information in the main
- * series, which a dungeon has nothing to act on (Anticipation, Forewarn,
- * Frisk), one Explorers of Sky never made work (Multitype), and one with
+ * (Illuminate), the two that only reveal a foe's moves in the main
+ * series, which a dungeon has nothing to act on (Anticipation,
+ * Forewarn), one Explorers of Sky never made work (Multitype), and one with
  * no item to read (RKS System: no Memory exists here, and its retype would
  * meet Color Change's wall besides). A reader can tell "not built yet"
  * from "will not be built, here is why" without leaving the table. A declined ability's description says
@@ -152,7 +153,9 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * is the shape this list is meant to have: a declined reason names a missing
  * PIECE, and building the piece is what takes the row off the list. Trace
  * made one more until a body's ability could change mid-floor and reach
- * the other players (#6486, part 17: "Ability swaps" below).
+ * the other players (#6486, part 17: "Ability swaps" below). Frisk made
+ * one more until the owner gave it a use of our own (2026-12-29, "Items on
+ * the map" below).
  *
  * A Pokémon has BOTH of its abilities at once (Explorers of Sky's rule,
  * `eosAbilities`), so every row here can be a body's first or its second.
@@ -396,6 +399,18 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * offered for the same reason, `move-support.ts`). A wild Pokémon spawns
  * holding nothing, so what one holds it took, and it drops it where it
  * faints (`TurnEngine.dropCarriedItem`).
+ *
+ * ## Items on the map
+ *
+ * Frisk (`revealsOnMap`) is the X-Ray Specs' reveal, items only, given by an
+ * ability (owner 2026-12-29, a player's idea). The turn engine puts it on
+ * the holder's snapshot (`abilityMapReveals`), and the minimap's one
+ * visibility rule reads it beside the leader's held item (`markerShows`,
+ * dungeon-minimap.component.ts). It differs from the Specs in two ways: any
+ * member of the local team brings it, not the leader alone, and it never
+ * gives a surprise away (`MinimapItem.surprise`: an armed Monster House, a
+ * closed-off room). Display only: no draw, no log line and no wire field,
+ * and a teammate's Frisk shows its own player's map.
  *
  * ## Move type, weight and an extra hit
  *
@@ -743,7 +758,7 @@ export type PMDAbilityMechanic =
      *  - the engine has no system the effect could act on (no live per-entity
      *    typing in the damage path);
      *  - the effect is meaningless here, such as the abilities that only
-     *    reveal a foe's moves or item in the main series.
+     *    reveal a foe's moves in the main series.
      */
     | { kind: 'declined'; reason: string }
     /** Damage effect already applied by @smogon/calc — documented, not re-applied. */
@@ -1265,6 +1280,13 @@ export type PMDAbilityMechanic =
      * hand.
      */
     | { kind: 'floorEntryFind'; item: string; chance: number }
+    /**
+     * While the holder stands on the floor, its own player's minimap shows
+     * these marker families on unwalked ground, less the surprises (Frisk's
+     * items; "Items on the map" in the header). Read by the turn engine's
+     * snapshot (`abilityMapReveals`). Reads no RNG.
+     */
+    | { kind: 'revealsOnMap'; families: readonly MinimapReveal[] }
     /**
      * A thrown item of the team's that reached no body comes back to the
      * empty-handed holder instead of landing, once a floor (Ball Fetch). Read
@@ -2023,11 +2045,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Frisk: {
         name: 'Frisk',
-        description: 'It has no effect in this game. In the main series it reveals the item a foe is holding.',
-        mechanic: {
-            kind: 'declined',
-            reason: "All it does is reveal a foe's held item, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either.",
-        },
+        description:
+            "While it is on a player's team, as the leader or a partner, that player's map shows the items lying on the floor, even where the team has not been. It does not show items buried in walls, in a Monster House nobody has set off, or in a room cut off from the stairs.",
+        // Ours (owner 2026-12-29). In Explorers of Sky its regular attack
+        // names the item a foe holds (doc 110 §1).
+        mechanic: { kind: 'revealsOnMap', families: ['items'] },
     },
     Guts: {
         name: 'Guts',

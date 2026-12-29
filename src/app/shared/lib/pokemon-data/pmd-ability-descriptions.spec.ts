@@ -530,6 +530,9 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
         case 'moveAnchor':
             out.push(/Another Pokémon's Roar, Whirlwind, Dragon Tail, Circle Throw or Fling cannot move it from its tile/, /warp trap/);
             break;
+        case 'revealsOnMap':
+            out.push(/on a player's team, as the leader or a partner/, /that player's map shows the items lying on the floor/, /not show items buried in walls, in a Monster House nobody has set off, or in a room cut off from the stairs/);
+            break;
         case 'floorEntryFind':
             out.push(
                 /^When a floor begins, if it is on a player's team, is not the leader and holds nothing,/,

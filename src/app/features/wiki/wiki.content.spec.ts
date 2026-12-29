@@ -18,7 +18,7 @@ import {
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_TYPE_LINKS, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     RANK_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
-    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
+    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, MAP_ABILITIES, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_EOS_SOURCE, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT, RECRUIT_KNOCKOUT_LINE,
     REGIONAL_EVOLVING, REGIONAL_FORM_DUNGEONS, REGIONAL_FORM_TABLE, REGIONAL_HOMES_LINE, REGIONAL_REGISTER_PENDING, REGIONAL_STUCK, REGIONAL_TRAVEL_ONLY,
     REGIONAL_WILD_COUNT, REGISTER_SECTION_ID, SEAL_TABLE,
@@ -875,6 +875,13 @@ describe('player wiki derived tables', () => {
         const row = HELD_TABLE.rows.find(([name]) => name === 'Goggle Specs');
         expect(row?.[1]).toContain('the minimap shows every trap');
         expect(row?.[1]).toContain('an unfound trap is still hidden on the floor');
+    });
+
+    it('says beside the Specs that Frisk shows items, and lists it as working', () => {
+        expect(MAP_ABILITIES).toEqual([{ name: 'Frisk', families: ['items'] }]);
+        expect(prose('items')).toContain('The ability Frisk shows items too, and it works from any Pokémon on your team');
+        expect(ABILITY_TABLE.rows.find(row => row[0] === 'Frisk')?.[1]).toBe('Works');
+        expect(ABILITY_DECLINED.rows.map(row => row[0])).not.toContain('Frisk');
     });
 
     it('says the X-Ray Specs mark buried items in the held table', () => {
