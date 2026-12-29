@@ -228,6 +228,8 @@ function configure(
                     // The Market's icon grid hands an arrow past its edge
                     // to the dialog's walk.
                     walkFocus: () => undefined,
+                    // The item shelf drops a held A as focus moves to its pane.
+                    ignoreHeldConfirm: () => undefined,
                 },
             },
             // The Market's Pokémon tiles look their portraits up; no CDN
@@ -277,6 +279,7 @@ export async function openInDialogPane(
             useValue: {
                 registerAction: () => undefined,
                 unregisterAction: () => undefined,
+                armConfirmGrace: () => undefined,
                 buttonEvents: () => pad.asObservable(),
             },
         },

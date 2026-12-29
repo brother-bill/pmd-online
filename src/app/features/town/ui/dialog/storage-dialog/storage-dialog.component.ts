@@ -2318,6 +2318,7 @@ export class StorageDialogComponent {
             await this.refresh();
         } finally {
             this.moving = false;
+            if (!this.destroyRef.destroyed) this.recoverFocus();
         }
     }
 
@@ -2389,6 +2390,24 @@ export class StorageDialogComponent {
                 if (this.focusLeftPane()) return;
                 if (toShelf) this.grid()?.restoreCursor(index);
                 else if (!this.paneHoldsFocus()) this.focusMoves();
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /**
+     * An emptied bag disables the button that emptied it, and a disabled
+     * button drops the focus it holds: the next key or d-pad press would
+     * start from nowhere, with no ring on screen. The shelf takes it, on its
+     * first tile or its "empty" line. Focus anywhere else stays there.
+     */
+    private recoverFocus(): void {
+        afterNextRender(
+            () => {
+                const doc = this.host.nativeElement.ownerDocument;
+                const active = doc.activeElement;
+                const held = active && active !== doc.body && !active.matches(':disabled');
+                if (!held) this.grid()?.restoreCursor(this.cursor());
             },
             { injector: this.injector },
         );

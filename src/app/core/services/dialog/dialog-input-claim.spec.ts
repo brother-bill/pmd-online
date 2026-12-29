@@ -312,3 +312,96 @@ describe('DialogService.ignoreHeldCancel — one B, one step back', () => {
         pad.setVirtualButton(LibGamepadButton.B, false);
     });
 });
+
+describe('DialogService.ignoreHeldConfirm — one press, one step in', () => {
+    let service: DialogService;
+    let pad: LibGamepadService;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        // The real pad service: its repeat of a held button is the subject.
+        TestBed.configureTestingModule({
+            providers: [{ provide: LibSoundFxService, useValue: { play: () => undefined } }],
+        });
+        service = TestBed.inject(DialogService);
+        pad = TestBed.inject(LibGamepadService);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        service.closeAll();
+        TestBed.resetTestingModule();
+    });
+
+    /** A claimed panel of two buttons; a press on the first puts focus on the second. */
+    function panel() {
+        const element = document.createElement('div');
+        const item = element.appendChild(document.createElement('button'));
+        const move = element.appendChild(document.createElement('button'));
+        document.body.append(element);
+        onTestFinished(() => element.remove());
+        const moved = vi.fn();
+        item.addEventListener('click', () => {
+            move.focus();
+            service.ignoreHeldConfirm();
+        });
+        move.addEventListener('click', moved);
+        onTestFinished(service.claimInput({ element, cancel: () => undefined }));
+        item.focus();
+        return { item, move, moved };
+    }
+
+    it('an A held past the press that moved focus presses nothing until it is let go', async () => {
+        const { moved } = panel();
+        pad.setVirtualButton(LibGamepadButton.A, true);
+        await vi.advanceTimersByTimeAsync(5_000);
+        expect(moved).not.toHaveBeenCalled();
+
+        pad.setVirtualButton(LibGamepadButton.A, false);
+        pad.setVirtualButton(LibGamepadButton.A, true);
+        expect(moved).toHaveBeenCalledTimes(1);
+        // A fresh press repeats as it always did.
+        await vi.advanceTimersByTimeAsync(600);
+        expect(moved).toHaveBeenCalledTimes(3);
+        pad.setVirtualButton(LibGamepadButton.A, false);
+    });
+
+    for (const key of ['Enter', ' ']) {
+        it(`the repeats of a held ${key === ' ' ? 'Space' : key} are dropped until it is pressed again`, () => {
+            const { item, move } = panel();
+            const reached = vi.fn();
+            move.addEventListener('keydown', reached);
+            const down = (target: HTMLElement, repeat: boolean) => {
+                const event = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+                target.dispatchEvent(event);
+                return event;
+            };
+            down(item, false);
+            item.click();
+            expect(down(move, true).defaultPrevented).toBe(true);
+            expect(reached).not.toHaveBeenCalled();
+            expect(down(move, false).defaultPrevented).toBe(false);
+            expect(down(move, true).defaultPrevented).toBe(false);
+            expect(reached).toHaveBeenCalledTimes(2);
+        });
+    }
+
+    it('a question asked afterwards takes the player’s first A', async () => {
+        const { moved } = panel();
+        pad.setVirtualButton(LibGamepadButton.A, true);
+        await vi.advanceTimersByTimeAsync(300);
+        pad.setVirtualButton(LibGamepadButton.A, false);
+
+        const answer = service.confirm({ title: 'Sure?', body: '', confirmLabel: 'Yes', cancelLabel: 'No' });
+        TestBed.tick();
+        await vi.advanceTimersByTimeAsync(1_000);
+        const yes = [...document.querySelectorAll<HTMLButtonElement>('cdk-dialog-container button')].find(
+            button => button.textContent!.trim() === 'Yes',
+        )!;
+        yes.focus();
+        pad.setVirtualButton(LibGamepadButton.A, true);
+        pad.setVirtualButton(LibGamepadButton.A, false);
+        await expect(answer).resolves.toBe(true);
+        expect(moved).not.toHaveBeenCalled();
+    });
+});

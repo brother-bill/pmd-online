@@ -66,6 +66,13 @@ export interface TradePostDialogData {
     readonly tab?: PostTab;
 }
 
+/**
+ * Where focus opens: on the open counter's tab, as at the Kecleon shop and
+ * Kangaskhan Storage. The first control in this header is How the Post works,
+ * an aside and not where a visit starts. For the opener's `autoFocus`.
+ */
+export const TRADE_POST_AUTO_FOCUS = '[role="tab"][aria-selected="true"]';
+
 /** The counter a `TradePostDialogData` opens on: its own when it names one of the five, else the Market. */
 export function openingPostTab(data: TradePostDialogData | null | undefined): PostTab {
     const tab = data?.tab;

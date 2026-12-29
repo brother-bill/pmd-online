@@ -160,3 +160,30 @@ rests the composer and hands them back, with the draft kept.
 
 A new HUD control goes in this order where its DOM position puts it, and in
 the walk spec's `STOP_NAMES`; a new list or toolbar in the HUD is one stop.
+
+## Item windows: focus and a held button
+
+_Since 2026-12-29 (owner: "A must be released and pressed again before it
+does anything in details it just opened")._
+
+The windows on the shared item shelf (`app-pmd-item-shelf`: Kangaskhan
+Storage and the home chest, the Kecleon shops and Sudowoodo's Wares, the five
+Trade Post counters, the trade table, the juice bar and the Pit's restock)
+follow one set of rules:
+
+- **They open on a control that starts the visit**: the open tab, or the
+  first item where there are no tabs.
+- **A press on an item moves focus into its details**, on the main action or
+  on How many. Escape or B goes back to that item.
+- **The press that moved focus does nothing where it lands.** A held A, Enter
+  or Space repeats, so it is dropped until it is let go
+  (`DialogService.ignoreHeldConfirm`). The shelf calls it whenever focus
+  crosses between the items and the details, either way, so a window on the
+  shelf adds nothing. A fresh press held on Deposit goes on depositing.
+- **Focus never stays on a control that went or was disabled.** A window
+  whose action can do that puts focus on the item, or on the "empty" line.
+- **Tab goes tabs, filters, items, details, footer, X.** The X is last in
+  every dialog.
+
+`item-shelf.component.spec.ts` and `dialog-input-claim.spec.ts` hold the held
+press, with the real pad service.
