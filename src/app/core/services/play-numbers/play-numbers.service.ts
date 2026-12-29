@@ -15,8 +15,18 @@ import { activeSaveSlot } from '../save-slots/save-slot-pointer';
 import { SceneService } from '../scene/scene.service';
 import { RUN_IN_PLAY } from '../sync/run-in-play';
 import { PlayDataSharingService } from './play-data-sharing.service';
-import { readPlayNumbers, settlePlayNumbers, writePlayNumbers, type PlayNumbersState, type RunNote, type WaitingMessage } from './play-numbers-state';
-import { RUN_NOTES, type RunCloseReason, type RunNotes, type RunStart } from './run-notes';
+import { playHit } from './play-hit';
+import {
+    isCommonItem,
+    readPlayNumbers,
+    settlePlayNumbers,
+    writePlayNumbers,
+    type ItemCounts,
+    type PlayNumbersState,
+    type RunNote,
+    type WaitingMessage,
+} from './play-numbers-state';
+import { RUN_NOTES, type RunBlow, type RunCloseReason, type RunNotes, type RunStart } from './run-notes';
 
 /** Scenes nothing is sent from: a dungeon, and the loading before the title. */
 const NOT_IN_TOWN: ReadonlySet<string> = new Set([Scenes.Boot, Scenes.Preloader, Scenes.Dungeon]);
@@ -31,7 +41,8 @@ const NOT_IN_TOWN: ReadonlySet<string> = new Set([Scenes.Boot, Scenes.Preloader,
  * the next time the player is in town or at the title.
  *
  * - **Never in a turn.** The note is written as the run begins, on each new
- *   floor and as the run closes. A turn changes memory at most.
+ *   floor and as the run closes. A turn changes memory at most: a common
+ *   item used is one count.
  * - **Nothing waits for it.** Every call from the game returns at once and
  *   never throws; an error in here loses the number and nothing else.
  * - **A Rest ends nothing.** The note stays open and a resume on this device
@@ -68,6 +79,7 @@ export class PlayNumbersService implements RunNotes {
     private current: RunNote | null = null;
     private currentRunId: string | null = null;
     private leaving = false;
+    private felled: RunBlow | null = null;
     /** `PlaytimeService.sessionSeconds` when the note's `sec` was last brought up to date, and when that was. */
     private countedTo = 0;
     private countedAt = 0;
@@ -124,6 +136,8 @@ export class PlayNumbersService implements RunNotes {
                 level: start.level,
                 first: start.first,
                 again: start.resumed,
+                carried: commonItems(start.bag),
+                used: {},
                 floor: start.floor,
                 boss: start.boss,
                 players: start.players,
@@ -131,11 +145,13 @@ export class PlayNumbersService implements RunNotes {
                 requestDone: false,
                 at: now,
                 end: null,
+                hit: null,
             };
             this.place(note, start.floor, start.boss, start.players);
             this.current = note;
             this.currentRunId = start.runId;
             this.leaving = false;
+            this.felled = null;
             this.countFromHere();
             if (!parked) state.open.push(note);
             note.at = now;
@@ -160,14 +176,29 @@ export class PlayNumbersService implements RunNotes {
         this.leaving = true;
     }
 
-    closed(reason: RunCloseReason, floor: number): void {
+    itemUsed(itemKey: string): void {
+        this.countUse(itemKey, 1);
+    }
+
+    itemReturned(itemKey: string): void {
+        this.countUse(itemKey, -1);
+    }
+
+    felledBy(blow: RunBlow | null): void {
+        this.felled = blow;
+    }
+
+    closed(reason: RunCloseReason, floor: number, blow?: RunBlow | null): void {
         this.quietly(() => {
             const note = this.current;
             const leaving = this.leaving;
+            const felled = blow ?? this.felled;
             this.leaving = false;
+            this.felled = null;
             if (!note || note.end !== null) return;
             this.place(note, floor, note.boss && note.floor === floor, note.players);
             note.end = leaving ? 'gave-up' : endOf(reason, note.requestDone);
+            note.hit = note.end === 'lost' && felled ? playHit(felled) : null;
             this.keep(note);
             // Not over: whoever picks it up begins again from the note.
             if (note.end === null) this.current = null;
@@ -179,6 +210,7 @@ export class PlayNumbersService implements RunNotes {
             const note = this.current;
             if (!note || note.end === null) return;
             note.end = null;
+            note.hit = null;
             this.countFromHere();
             this.keep(note);
         });
@@ -198,6 +230,12 @@ export class PlayNumbersService implements RunNotes {
             writePlayNumbers(state);
             this.send();
         });
+    }
+
+    private countUse(itemKey: string, by: 1 | -1): void {
+        const note = this.current;
+        if (note?.end !== null || !isCommonItem(itemKey)) return;
+        note.used[itemKey] = Math.max(0, (note.used[itemKey] ?? 0) + by);
     }
 
     private on(): boolean {
@@ -310,6 +348,14 @@ export class PlayNumbersService implements RunNotes {
         if (state.waiting.length === 0) return;
         writePlayNumbers({ ...state, waiting: state.waiting.filter(({ message }) => !this.forgotten.has(message.id)) });
     }
+}
+
+function commonItems(bag: RunStart['bag']): ItemCounts {
+    const counts: ItemCounts = {};
+    for (const { itemKey, count } of bag) {
+        if (isCommonItem(itemKey)) counts[itemKey] = (counts[itemKey] ?? 0) + count;
+    }
+    return counts;
 }
 
 function endOf(reason: RunCloseReason, requestDone: boolean): PlayRunEnd | null {

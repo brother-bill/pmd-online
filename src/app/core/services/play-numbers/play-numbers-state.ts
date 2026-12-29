@@ -1,4 +1,5 @@
 import {
+    PLAY_ITEMS,
     PLAY_NUMBERS_LIMITS,
     PLAY_RUN_ENDS,
     PLAY_RUN_MODES,
@@ -25,6 +26,13 @@ export const PLAY_NUMBERS_KEEP_MS = L.maxAgeSeconds * 1000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Counts of the common items (`PLAY_ITEMS`), by item id. No other item is in one. */
+export type ItemCounts = Record<string, number>;
+
+const COMMON_ITEMS: ReadonlySet<string> = new Set(PLAY_ITEMS);
+
+export const isCommonItem = (itemKey: string): boolean => COMMON_ITEMS.has(itemKey);
+
 /** One run on this device, from its first floor until it is over. */
 export interface RunNote {
     /** The message's id once the run is over. */
@@ -41,6 +49,10 @@ export interface RunNote {
     readonly first: boolean;
     /** It was counted once already. */
     readonly again: boolean;
+    /** Common items in the bag as it began. */
+    readonly carried: ItemCounts;
+    /** Common items the bag gave up to be used. Counted in memory; written when the note is. */
+    readonly used: ItemCounts;
     floor: number;
     boss: boolean;
     players: number;
@@ -52,6 +64,8 @@ export interface RunNote {
     at: number;
     /** How it ended, null while it goes on or waits to be picked up. */
     end: PlayRunEnd | null;
+    /** What dealt the last hit of a lost run (`playHit`). */
+    hit: string[] | null;
 }
 
 /** A finished run waiting to be sent. `ago` is worked out as it goes. */
@@ -73,6 +87,17 @@ const emptyState = (): PlayNumbersState => ({ open: [], waiting: [], counts: {} 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const isAccount = (value: unknown): value is number | null => value === null || Number.isSafeInteger(value);
 
+function parseItems(value: unknown): ItemCounts {
+    if (!isRecord(value)) return {};
+    return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, number] => isCommonItem(entry[0]) && isCount(entry[1])));
+}
+
+/** A hit of another shape is left out: it would cost the run its whole message. */
+function parseHit(value: unknown): string[] | null {
+    if (!Array.isArray(value) || value.length < 1 || value.length > 2) return null;
+    return value.every((name): name is string => typeof name === 'string') ? value : null;
+}
+
 function parseNote(value: unknown): RunNote | null {
     if (!isRecord(value)) return null;
     const { id, slot, dungeon, seed, account, mode, team, level, first, again, floor, boss, players, sec, requestDone, at, end } = value;
@@ -89,6 +114,9 @@ function parseNote(value: unknown): RunNote | null {
         level: level as number,
         first: first === true,
         again: again === true,
+        // A note from before these were kept has neither.
+        carried: parseItems(value['carried']),
+        used: parseItems(value['used']),
         floor: floor as number,
         boss: boss === true,
         players: players as number,
@@ -96,6 +124,7 @@ function parseNote(value: unknown): RunNote | null {
         requestDone: requestDone === true,
         at: at as number,
         end: end as PlayRunEnd | null,
+        hit: parseHit(value['hit']),
     };
 }
 
@@ -153,7 +182,17 @@ export function clearPlayNumbers(): void {
 
 const within = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, Math.round(value)));
 
+/** Carried in and used, of each common item that was either. */
+function itemsOf({ carried, used }: RunNote): PlayRunMessage['items'] {
+    const count = (counts: ItemCounts, item: string) => within(counts[item] ?? 0, 0, L.maxItemCount);
+    const items = PLAY_ITEMS
+        .map((item): [string, [number, number]] => [item, [count(carried, item), count(used, item)]])
+        .filter(([, [brought, spent]]) => brought > 0 || spent > 0);
+    return items.length > 0 ? Object.fromEntries(items) : undefined;
+}
+
 function messageOf(note: RunNote, end: PlayRunEnd, nth: number): WaitingMessage['message'] {
+    const items = itemsOf(note);
     return {
         id: note.id,
         mode: note.mode,
@@ -169,6 +208,8 @@ function messageOf(note: RunNote, end: PlayRunEnd, nth: number): WaitingMessage[
         ...(note.first ? { first: true as const } : {}),
         ...(note.again ? { again: true as const } : {}),
         ...(note.account === null ? { guest: true as const } : {}),
+        ...(end === 'lost' && note.hit ? { hit: note.hit } : {}),
+        ...(items ? { items } : {}),
     };
 }
 

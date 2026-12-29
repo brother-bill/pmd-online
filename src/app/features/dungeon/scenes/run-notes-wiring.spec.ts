@@ -39,7 +39,8 @@ describe('the dungeon notes its runs', () => {
         const hear = (name: string) => (...args: unknown[]) => void calls.push([name, ...args]);
         const notes = {
             begin: hear('begin'), floorReached: hear('floorReached'), requestFinished: hear('requestFinished'),
-            walkedOut: hear('walkedOut'), closed: hear('closed'), reopened: hear('reopened'), endedFromTown: hear('endedFromTown'),
+            walkedOut: hear('walkedOut'),
+            itemUsed: hear('itemUsed'), itemReturned: hear('itemReturned'), felledBy: hear('felledBy'), closed: hear('closed'), reopened: hear('reopened'), endedFromTown: hear('endedFromTown'),
         } satisfies RunNotes;
         TestBed.configureTestingModule({ providers: [{ provide: RUN_NOTES, useValue: notes }] });
         return { notes, calls };
@@ -52,7 +53,7 @@ describe('the dungeon notes its runs', () => {
         const { run } = await enter('Bulbasaur', false, { runNotes: notes, progress, allyRoster: new Map([['partner', {}]]) });
         expect(calls).toEqual([['begin', {
             runId: run.runInstanceId(), mode: 'expedition', dungeon: DEF.id, seed: SEED,
-            floor: 1, boss: false, players: 1, team: 2, level: 8, first: true, resumed: false,
+            floor: 1, boss: false, players: 1, team: 2, level: 8, first: true, resumed: false, bag: [],
         }]]);
     });
 
@@ -103,7 +104,7 @@ describe('the dungeon notes its runs', () => {
         store.resumeDungeon();
         store.setEndReason('clear');
         store.endDungeon();
-        expect(calls).toEqual([['closed', 'defeat', 1], ['reopened'], ['closed', 'clear', 1]]);
+        expect(calls).toEqual([['closed', 'defeat', 1, null], ['reopened'], ['closed', 'clear', 1, null]]);
     });
 
     /** The scene's `SUSPEND_RUN` handler, over a run of the given kind. */

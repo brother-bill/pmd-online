@@ -3578,7 +3578,7 @@ export class DungeonScene extends BaseScene {
             }
             return;
         }
-        this.dungeonTurnStore.removeFromInventory(seedKey, 1);
+        this.dungeonTurnStore.removeFromInventory(seedKey, 1, { used: true });
         this.dungeonTurnStore.addMessage('dungeon.log.party.peer-revive-sent', {
             item: indefiniteItem(seedKey),
             name: fallen.name,
@@ -3654,7 +3654,7 @@ export class DungeonScene extends BaseScene {
         const item = itemConfigOf(seedKey)?.name ?? seedKey;
         // A bag that filled up while the seed was in flight can refuse it
         // back. Say so rather than dropping it into nothing.
-        const back = this.dungeonTurnStore.addToInventory(seedKey, 1, { returned: true });
+        const back = this.dungeonTurnStore.addToInventory(seedKey, 1, { returned: true, unused: true });
         const key = why === 'unanswered'
             ? back ? 'story.party.log.revive-unanswered' : 'story.party.log.revive-unanswered-full'
             : back ? 'dungeon.log.party.revive-refunded' : 'dungeon.log.party.revive-refund-full';
@@ -3767,7 +3767,7 @@ export class DungeonScene extends BaseScene {
         const peerId = data.peerEntityId.replace(/^peer-/, '');
         const owed = data.fromBag === true;
         if (!this.floorSync.reportItemHitPeer(peerId, data.itemKey, owed) && owed) {
-            this.refundOwedItem(data.itemKey, 1);
+            this.refundOwedItem(data.itemKey, 1, true);
         }
     }
 
@@ -3779,10 +3779,13 @@ export class DungeonScene extends BaseScene {
      * still in the outbox when the floor ended. Never at the outbox's
      * give-up or on a strike outcome timeout: a given-up intent is resent,
      * and one that arrives late would make this refund a duplicate.
+     *
+     * `unused`: it was thrown at a teammate it never reached. A drop is not:
+     * it may have been put down, and a throw that missed was still a throw.
      */
-    private refundOwedItem(itemKey: string, count: number): boolean {
+    private refundOwedItem(itemKey: string, count: number, unused = false): boolean {
         const item = itemConfigOf(itemKey)?.name ?? itemKey;
-        const back = this.dungeonTurnStore.addToInventory(itemKey, count, { returned: true });
+        const back = this.dungeonTurnStore.addToInventory(itemKey, count, { returned: true, unused });
         this.dungeonTurnStore.addMessage(back ? 'dungeon.log.mp.refunded' : 'dungeon.log.mp.refund-full', { item });
         return back;
     }
@@ -3838,7 +3841,7 @@ export class DungeonScene extends BaseScene {
                     this.takeOwedDropOffFloor(owed.at);
                 }
             }
-            this.refundOwedItem(owed.itemKey, owed.count);
+            this.refundOwedItem(owed.itemKey, owed.count, !owed.at);
         }
     }
 
@@ -12389,6 +12392,7 @@ export class DungeonScene extends BaseScene {
             level: averageLevel(team.map(member => member.stats.level)),
             first: this.run.capRunKind() === 'expedition' && !!def && !this.progress.isCleared(def.id),
             resumed: this.runResumed,
+            bag: this.dungeonTurnStore.inventory(),
         });
     }
 
@@ -13378,6 +13382,9 @@ export class DungeonScene extends BaseScene {
         }
         if (!this.strandedWatch.observe(now, downed, downed ? footing : 'standing')) return;
         this.dungeonTurnStore.addMessage('dungeon.log.party.stranded');
+        // For the player numbers only. The defeat dialog names no blow here:
+        // ours landed some turns ago, and its spin has played.
+        this.runNotes?.felledBy(this.turnEngine?.leaderBlow ?? null);
         this.dungeonTurnStore.setEndReason('defeat');
         this.turnEngine?.stop();
     }

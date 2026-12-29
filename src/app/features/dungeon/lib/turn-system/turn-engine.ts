@@ -9330,6 +9330,11 @@ export class TurnEngine implements TurnEngineContext {
 
     private fatalDamage: FatalDamage | null = null;
 
+    /** The blow that put the leader down, for a run that ends some turns after it (a party that fell together). */
+    get leaderBlow(): FatalDamage | null {
+        return this.fatalDamage;
+    }
+
     recordFatalDamage(target: DungeonEntity, hit: DamageSource): void {
         if (!target.isPlayer || target.stats.hp <= 0 || hit.damage < target.stats.hp) return;
         this.fatalDamage = {
@@ -11745,7 +11750,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!target.isPlayer) return false;
         const seed = this.nextReviverSeed();
         if (!seed) return false;
-        this.store.removeFromInventory(seed.itemKey);
+        this.store.removeFromInventory(seed.itemKey, 1, { used: true });
         this.applyRevive(target, seed.full);
         this.refillBellyOnRevive();
         this.addMessage(REVIVED, { item: seed.name, name: who(target) });
@@ -12956,7 +12961,7 @@ export class TurnEngine implements TurnEngineContext {
             this.onPlayerInput?.({ kind: 'choice', prompt: 'ally-revive', answer: useIt });
             const seed = useIt ? this.nextReviverSeed() : null;
             if (seed) {
-                this.store.removeFromInventory(seed.itemKey);
+                this.store.removeFromInventory(seed.itemKey, 1, { used: true });
                 this.applyRevive(defeated, seed.full);
                 this.addMessage(REVIVED, { item: seed.name, name: who(defeated) });
                 this.store.syncEntities(this.snapshotEntities());

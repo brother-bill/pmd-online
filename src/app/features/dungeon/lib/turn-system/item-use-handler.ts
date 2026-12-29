@@ -523,7 +523,7 @@ export class ItemUseHandler {
 
         const sendUse = this.partyItemsEnabled?.() ? this.sendUse : undefined;
         if (sendUse && target === entity && hostResolvesItem(def)) {
-            this.store.removeFromInventory(itemKey);
+            this.store.removeFromInventory(itemKey, 1, { used: true });
             // Belly is owner-local: the host resolves the berry's HP or the
             // seed's status, never this team's belly, so it fills here.
             this.fillBellyFromEating(def, context);
@@ -540,7 +540,7 @@ export class ItemUseHandler {
         // take a party target, so for them this is still `entity, entity`.
         const used = await this.execute(def.effect, def, target, target, context, chosenMove);
         if (used) {
-            this.store.removeFromInventory(itemKey);
+            this.store.removeFromInventory(itemKey, 1, { used: true });
             // A taught move is the roster's the moment its disc is gone, not
             // at the next checkpoint (player report 2026-12-04, Calm Mind).
             if (def.effect.kind === 'teach-move') context.moveTaught?.(target);
@@ -887,7 +887,7 @@ export class ItemUseHandler {
             // The seed breaks on the body rather than landing as loot: it is
             // spent here and the SCENE turns it into the host-ordered revive
             // (and refunds it if the host says they are already up).
-            this.store.removeFromInventory(itemKey);
+            this.store.removeFromInventory(itemKey, 1, { used: true });
             context.addMessage('dungeon.log.party.peer-revive-sent', {
                 item: indefiniteItem(itemKey),
                 name: body.name,
@@ -908,7 +908,7 @@ export class ItemUseHandler {
             // party a drop the floor host can never receive is refunded by
             // the ITEM_DROPPED listener (#6482), which needs the bag to have
             // let go of it already and its line to follow the landing's.
-            this.store.removeFromInventory(itemKey);
+            this.store.removeFromInventory(itemKey, 1, { used: true });
             // Ball Fetch (#6486, part 13): a team's miss comes back to an
             // empty-handed holder instead of landing or being lost. Never
             // announced as a drop, so nothing is refunded or replicated.
@@ -932,7 +932,7 @@ export class ItemUseHandler {
         // second teammate down a piercing line is reached by the same item.
         // Out of the bag first, so such a refund (the scene's PEER_ITEM_HIT
         // listener) finds the bag without it.
-        this.store.removeFromInventory(itemKey);
+        this.store.removeFromInventory(itemKey, 1, { used: true });
         let carried = false;
         for (const target of targets) {
             // A remote teammate mirror is cosmetic — presence re-clamps it
@@ -1030,7 +1030,7 @@ export class ItemUseHandler {
         context: TurnEngineContext,
         send: NonNullable<ItemUseHandler['sendThrow']>,
     ): Promise<boolean> {
-        this.store.removeFromInventory(itemKey);
+        this.store.removeFromInventory(itemKey, 1, { used: true });
         // The throw's own intent carries the item, so no teammate hit does.
         for (const target of targets) {
             if (target.isRemotePeer) this.throwAtTeammate(def, itemKey, target, context, false);
@@ -1046,7 +1046,7 @@ export class ItemUseHandler {
         // still lands, and the floor's end refunds what never reached the
         // host (the scene's `refundUnsentItems`).
         if (settled === 'refused') {
-            const back = this.store.addToInventory(itemKey, 1, { returned: true });
+            const back = this.store.addToInventory(itemKey, 1, { returned: true, unused: true });
             context.addMessage(back ? 'dungeon.log.mp.refunded' : 'dungeon.log.mp.refund-full', { item: def.name });
         }
         return true;
@@ -1218,6 +1218,7 @@ export class ItemUseHandler {
         );
         const flight = reach < 0 ? path : path.slice(0, reach + 1);
         const rest = this.restOn(flight, thrower, context);
+        // Handed on, not used: whoever has it now counts the use.
         this.store.removeFromInventory(itemKey);
         if (!rest) {
             context.addMessage('dungeon.log.item.throw-vanished');
@@ -1279,7 +1280,7 @@ export class ItemUseHandler {
         if (user && this.itemsShut(user, def.name, context)) return false;
         const body = this.store.downedTeammates().find(p => p.peerId === peerId);
         if (!body) return false;
-        this.store.removeFromInventory(itemKey);
+        this.store.removeFromInventory(itemKey, 1, { used: true });
         context.addMessage('dungeon.log.party.peer-revive-sent', {
             item: indefiniteItem(itemKey),
             name: body.name,

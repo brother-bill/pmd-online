@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
+import { RUN_NOTES } from '../../../core/services/play-numbers/run-notes';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { TurnEngine } from '../lib/turn-system/turn-engine';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
@@ -257,6 +258,20 @@ describe('co-op revive — spending and refunding the seed', () => {
 
         expect(revives).toEqual([FRIEND]);
         expect(ledger(scene).get(FRIEND)).toBe('reviver_seed');
+    });
+
+    it('counts the seed as used, and takes that back when the host refuses', () => {
+        const counted: string[] = [];
+        const notes = TestBed.inject(RUN_NOTES);
+        vi.spyOn(notes, 'itemUsed').mockImplementation(item => void counted.push(`used ${item}`));
+        vi.spyOn(notes, 'itemReturned').mockImplementation(item => void counted.push(`back ${item}`));
+        store.addToInventory('reviver_seed');
+        const { scene, revives } = makeScene();
+        call(scene, 'tryReviveFallenTeammate', { x: 8, y: 5 });
+        expect(revives).toEqual([FRIEND]);
+        expect(counted).toEqual(['used reviver_seed']);
+        call(scene, 'refundRevive', FRIEND);
+        expect(counted).toEqual(['used reviver_seed', 'back reviver_seed']);
     });
 
     it('refunds the seed when the host refuses, and says so', () => {
