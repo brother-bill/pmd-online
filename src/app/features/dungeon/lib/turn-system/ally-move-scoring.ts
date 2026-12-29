@@ -88,7 +88,7 @@ import { burnWeakens, landedDamage } from './landed-damage';
 import { RangeResolver } from './range-resolver';
 import { castFails, targetSparedBy } from './move-conditions';
 import { floatsOverGround, hasStatus, screenScalarFor, wideOpenScalarFor } from './status-engine';
-import { exclusiveDamageScalar } from '../exclusive/exclusive-mechanics';
+import { exclusiveDamageDealtScalar, exclusiveDamageTakenScalar } from '../exclusive/exclusive-mechanics';
 import {
     strikeDamageContext,
     strikeHitChance,
@@ -223,7 +223,8 @@ export function estimateStrike(
     // Wide Open (Glaive Rush): the resolver's double on a strike at the holder.
     const open = wideOpenScalarFor(target);
     // The bag's exclusive items on either side (doc 88 §8 EX-6a).
-    const bag = exclusiveDamageScalar(attacker, target, move.category);
+    const bagDealt = exclusiveDamageDealtScalar(attacker, target);
+    const bagTaken = exclusiveDamageTakenScalar(target, move.category);
 
     let total = 0;
     let weights = 0;
@@ -256,7 +257,8 @@ export function estimateStrike(
                 screenScalar: screen,
                 floorScalar: floor,
                 wideOpenScalar: open,
-                bagScalar: bag,
+                bagDealtScalar: bagDealt,
+                bagTakenScalar: bagTaken,
             }).landed;
         }
         total += (sum / rolls.length) * weight;

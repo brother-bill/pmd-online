@@ -34,12 +34,17 @@ export interface LandedDamageLayers {
      */
     wideOpenScalar: number;
     /**
-     * What the bag's exclusive items do to this hit (doc 88 §8 EX-6a,
-     * `exclusiveDamageScalar`): the attacker's damage dealt times the
-     * target's damage taken. Absent or 1 without them, so the wiki's damage
-     * calculator, which has no bag, leaves it out.
+     * What the attacker's exclusive items do to this hit (doc 88 §8 EX-6a,
+     * `exclusiveDamageDealtScalar`). Absent or 1 without them, so the wiki's
+     * damage calculator, which has no bag, leaves it out, as the next one.
      */
-    bagScalar?: number;
+    bagDealtScalar?: number;
+    /**
+     * What the target's exclusive items let through
+     * (`exclusiveDamageTakenScalar`). With a screen up, the two share one
+     * limit (`screenAndItemScalar`).
+     */
+    bagTakenScalar?: number;
 }
 
 /** One roll through each layer: the number after each, the last one landing. */
@@ -66,13 +71,24 @@ export function landedDamage(roll: number, layers: LandedDamageLayers): LandedDa
     // tuning layer, so a screen halves what would really have landed. One
     // product, floored, with a 1-damage minimum — halving is a halving,
     // never an immunity.
-    const screen = layers.flat ? 1 : layers.screenScalar;
+    const guard = layers.flat ? 1 : screenAndItemScalar(layers.screenScalar, layers.bagTakenScalar ?? 1);
     const floor = layers.flat ? 1 : layers.floorScalar;
     const open = layers.flat ? 1 : layers.wideOpenScalar;
-    const bag = layers.flat ? 1 : (layers.bagScalar ?? 1);
-    const factor = screen * floor * open * bag;
+    const dealt = layers.flat ? 1 : (layers.bagDealtScalar ?? 1);
+    const factor = guard * floor * open * dealt;
     const landed = factor === 1 ? afterTuning : Math.max(1, Math.floor(afterTuning * factor));
     return { roll: rolled, afterBurn, afterTuning, landed };
+}
+
+/**
+ * What a screen and the target's halving item let through together: never
+ * under `BALANCE.screenWithItemMinScalar` (owner, 2026-12-29), so Time Shield
+ * behind Reflect takes half a physical hit and not a quarter. Either one
+ * alone keeps its own number.
+ */
+function screenAndItemScalar(screen: number, item: number): number {
+    if (screen === 1 || item === 1) return screen * item;
+    return Math.max(BALANCE.screenWithItemMinScalar, screen * item);
 }
 
 /**

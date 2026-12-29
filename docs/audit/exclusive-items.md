@@ -63,7 +63,7 @@ What stays open is in doc 88 §11.
 | `physicalCounter` | 10 | adapt | the `counter` status (Counter) as a permanent share: `exclusiveCounter` (`exclusive-mechanics.ts`), answered in `CombatResolver.reflectDamage` when no reactive state answers | yes |
 | `ppOnDamage` | 9 | new | 1 PP to one move that is missing some, on a chance, when damage leaves the holder standing: `TurnEngine.restorePpFromDamage` | yes |
 | `regenScale` | 9 | adapt | a scalar on the natural recovery interval, as Rain Dish's: `exclusiveRegenIntervalScalar` (`exclusive-mechanics.ts`), read by `TurnEngine.applyNaturalRegen` | yes |
-| `damageTakenScale` | 8 | adapt | the `reflect` / `lightScreen` halving, as a permanent source: `exclusiveDamageScalar` (`exclusive-mechanics.ts`), the `bagScalar` layer of `landedDamage`, which Brick Break and a pierce do not pass | yes |
+| `damageTakenScale` | 8 | adapt | the `reflect` / `lightScreen` halving, as a permanent source: `exclusiveDamageTakenScalar` (`exclusive-mechanics.ts`), the `bagTakenScalar` layer of `landedDamage`, which Brick Break and a pierce do not pass; it and a screen never let less than half through together | yes |
 | `typeMatchupUp` | 8 | adapt | Scrappy's and Miracle Eye's neutral slot (EoS gives no multiplier): `exclusiveTypeMatchups` (`exclusive-mechanics.ts`), handed to `pmd-damage.ts` as `attackerMatchups` by `bagMatchupsOf` in `strike-inputs.ts` | yes |
 | `xpScale` | 7 | new | the item's share added to an Exp. award beside Exp. Elite's: `exclusiveXpScalar` (`exclusive-mechanics.ts`), read by `TurnEngine.grantPartyExperience` | yes |
 | `berryHeal` | 6 | new | a flat heal beside Cheek Pouch's, on everything eaten or drunk: `eatingHeals` in `item-use-handler.ts` | yes |
@@ -88,7 +88,7 @@ What stays open is in doc 88 §11.
 | `pickupUp` | 2 | adapt | Pickup (`floorEntryPickup`) with full hands, on a chance, into the Treasure Bag: `TurnEngine.applyFullHandsPickup` | yes |
 | `waterRegen` | 2 | new | HP at the end of each turn on a water tile: `TurnEngine.applyWaterItems` | yes |
 | `absorbTeamPoison` | 1 | new | the team's poison off and the holder's HP back at the end of a turn: `TurnEngine.absorbTeamPoison` | yes |
-| `damageDealtScale` | 1 | adapt | a damage multiplier: `exclusiveDamageScalar` (`exclusive-mechanics.ts`), the `bagScalar` layer of `landedDamage` | yes |
+| `damageDealtScale` | 1 | adapt | a damage multiplier: `exclusiveDamageDealtScalar` (`exclusive-mechanics.ts`), the `bagDealtScalar` layer of `landedDamage` | yes |
 | `floorPpRestore` | 1 | new | PP to each move as a floor begins, after Deep Breather: `TurnEngine.applyFloorEntryItems` | yes |
 | `invisibleWhenHit` | 1 | adapt | the `invisible` status, on a chance when hit: `answerStruckHolder` (`exclusive-on-hit.ts`) | yes |
 | `moveReflect` | 1 | adapt | EoS's Mirror Move state, on a chance: `CombatResolver.itemTurnsMove`; the move lands on its user | yes |
