@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, input, output } from '@angular/core';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameCountComponent } from '@singularity/ngx-ui';
 
 /**
  * The dungeon's log at rest on a phone (owner 2026-12-27): its newest two
@@ -20,7 +20,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
-    imports: [LibGameButtonDirective],
+    imports: [LibGameButtonDirective, LibGameCountComponent],
     host: { class: 'log-strip', 'data-hud-group': 'log', 'data-screen-notice-avoid': '' },
     template: `
         <div class="log-strip-lines" id="pmd-log-strip-lines"><ng-content /></div>
@@ -34,6 +34,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             aria-describedby="pmd-log-strip-lines"
             [attr.aria-label]="label()"
             (click)="opened.emit(from(button))"></button>
+        @if (unread() > 0) {
+        <lib-game-count class="log-strip-unread" [count]="unread()" />
+        }
     `,
     styles: [
         `
@@ -70,6 +73,13 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 --lib-game-btn-bg-active: rgba(255, 255, 255, 0.12);
             }
 
+            .log-strip-unread {
+                position: absolute;
+                top: -0.5em;
+                right: 4px;
+                pointer-events: none;
+            }
+
             @media (orientation: landscape) {
                 .log-strip {
                     position: fixed;
@@ -92,6 +102,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 })
 export class ChatLogStripComponent {
     readonly label = input.required<string>();
+    /** Chat lines the strip leaves out, with no button in the touch row to count them. */
+    readonly unread = input(0);
     /** Pressed: true when focus was on the strip (a key or a pad), so it goes on into the open log. */
     readonly opened = output<boolean>();
 

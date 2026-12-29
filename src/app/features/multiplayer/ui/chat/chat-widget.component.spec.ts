@@ -5491,3 +5491,158 @@ describe('ChatWidgetComponent — a floor on a phone held upright (owner 2026-12
     });
 });
 
+describe('ChatWidgetComponent — All, Chat or Dungeon on a floor\'s log (owner 2026-12-29)', () => {
+    /** A party's floor with one chat line under a flood of combat. */
+    async function floor(phone = false) {
+        if (phone) {
+            vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390);
+            vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(844);
+            onTestFinished(() => void vi.restoreAllMocks());
+        }
+        const ui = await setup(Scenes.Dungeon, phone ? { touch: true, portrait: true } : {});
+        if (phone) TestBed.inject(UprightLayoutService).start();
+        ui.session.join('QK7PW3');
+        ui.session.peers.set([{ peerId: 'p1', name: 'Mika', badge: '' }]);
+        ui.store.startDungeon();
+        ui.detect();
+        let seq = 0;
+        const hear = (text: string) => {
+            ui.session.onChat?.({ k: 't', p: '', t: text, ts: 1000 + ++seq, seq }, 'p1');
+            ui.detect();
+        };
+        hear('wait for me');
+        for (const line of ['One.', 'Two.', 'Three.']) ui.store.addMessage(line);
+        ui.detect();
+        const filter = () => ui.root.querySelector<HTMLButtonElement>('.log-filter');
+        return {
+            ...ui,
+            hear,
+            filter,
+            log: TestBed.inject(PictureLogService),
+            next: () => { filter()!.click(); ui.detect(); },
+            lines: () => [...ui.root.querySelectorAll('.chat-log > .line .text, .chat-log > .message')].map(el => el.textContent?.trim()),
+            strip: () => [...ui.root.querySelectorAll('.log-strip-lines > *')].map(el => el.textContent?.replace(/\s+/g, ' ').trim()),
+            badge: () => ui.root.querySelector('.log-filter-count')?.textContent?.trim() ?? null,
+        };
+    }
+
+    it('goes All, Chat, Dungeon and round, in the open panel and at rest, and is remembered', async () => {
+        const ui = await floor();
+        const settings = TestBed.inject(UiSettingsService);
+        for (const open of [false, true]) {
+            ui.chat.panelOpen.set(open);
+            ui.detect();
+            const seen = [0, 1, 2, 3].map(() => {
+                const now = [ui.filter()!.dataset['filter'], settings.chatLogFilter(), ui.lines()];
+                ui.next();
+                return now;
+            });
+            expect(seen).toEqual([
+                ['all', 'all', ['wait for me', 'One.', 'Two.', 'Three.']],
+                ['chat', 'chat', ['wait for me']],
+                ['dungeon', 'dungeon', ['One.', 'Two.', 'Three.']],
+                ['all', 'all', ['wait for me', 'One.', 'Two.', 'Three.']],
+            ]);
+            settings.setChatLogFilter('all');
+        }
+    });
+
+    it('is a named button that says what it shows, and takes no focus from the field by a press', async () => {
+        const ui = await floor();
+        const button = ui.filter()!;
+        expect(button.tabIndex).toBe(0);
+        expect(button.getAttribute('aria-label')).toBe('story.chat.filter.label');
+        expect(button.textContent?.trim()).toBe('story.chat.filter.all');
+        const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+        button.dispatchEvent(press);
+        expect(press.defaultPrevented).toBe(true);
+        for (const key of ['Enter', ' ']) {
+            button.focus();
+            const down = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+            button.dispatchEvent(down);
+            expect([down.defaultPrevented, ui.chat.panelOpen()], `${key} is the button's`).toEqual([false, false]);
+        }
+        expect(enText('story.chat.filter.label')).toContain('{{shown}}');
+    });
+
+    it('on Dungeon an open log leaves a new chat line unread and counts it, until the chat is shown', async () => {
+        const ui = await floor();
+        ui.chat.markRead();
+        TestBed.inject(UiSettingsService).setChatLogFilter('dungeon');
+        ui.pill()!.click();
+        ui.detect();
+        expect([ui.chat.panelOpen(), ui.badge()]).toEqual([true, null]);
+        ui.hear('help!');
+        expect([ui.chat.unread(), ui.badge(), ui.filter()!.getAttribute('aria-label')]).toEqual([1, '1', 'story.chat.filter.unread']);
+        expect(ui.chat.sendTeamTalk('coming')).toBe(true);
+        ui.detect();
+        expect(ui.chat.unread(), 'our own line is no news').toBe(1);
+        ui.next();
+        expect([ui.chat.unread(), ui.badge(), ui.lines()]).toEqual([0, null, ['wait for me', 'One.', 'Two.', 'Three.', 'help!', 'coming']]);
+    });
+
+    it('on Dungeon at rest the footer has the count, and opening the log does not read it', async () => {
+        const ui = await floor();
+        TestBed.inject(UiSettingsService).setChatLogFilter('dungeon');
+        ui.detect();
+        const unread = ui.chat.unread();
+        expect(unread).toBeGreaterThan(0);
+        expect([ui.root.querySelector('.input-row .unread') !== null, ui.badge()]).toEqual([true, null]);
+        ui.pill()!.click();
+        ui.detect();
+        expect([ui.chat.unread(), ui.badge()]).toEqual([unread, String(unread)]);
+    });
+
+    it('a phone\'s two resting lines follow it, and with no chat yet there is no strip', async () => {
+        const ui = await floor(true);
+        const settings = TestBed.inject(UiSettingsService);
+        expect(ui.strip()).toEqual(['Two.', 'Three.']);
+        settings.setChatLogFilter('chat');
+        ui.detect();
+        expect(ui.strip()).toEqual([expect.stringContaining('wait for me')]);
+        ui.hear('behind you');
+        ui.hear('run');
+        expect(ui.strip()).toEqual([expect.stringContaining('behind you'), expect.stringContaining('run')]);
+        ui.chat.resetSession();
+        ui.detect();
+        expect(ui.root.querySelector('.log-strip')).toBeNull();
+        ui.log.toggle();
+        ui.detect();
+        expect(ui.root.querySelector('.chat-log .empty')?.textContent, 'says chat is empty, not the floor').toContain('story.chat.empty');
+    });
+
+    it('a phone on Dungeon: the touch row counts at rest, the filter while open, the strip with no touch row', async () => {
+        const ui = await floor(true);
+        ui.chat.markRead();
+        TestBed.inject(UiSettingsService).setChatLogFilter('dungeon');
+        ui.hear('help!');
+        expect([ui.log.unread(), ui.root.querySelector('.log-strip-unread')]).toEqual([1, null]);
+        ui.log.toggle();
+        ui.detect();
+        expect([ui.chat.unread(), ui.log.unread(), ui.badge()]).toEqual([1, 0, '1']);
+        expect(ui.root.querySelector('.input-row .unread'), 'said once').toBeNull();
+        ui.log.toggle();
+        TestBed.inject(UiSettingsService).setTouchButtonsHidden(true);
+        ui.detect();
+        expect(ui.root.querySelector('.log-strip-unread')?.textContent?.trim()).toBe('1');
+    });
+
+    it('is not there in town, where the choice hides nothing, nor before chat unlocks', async () => {
+        const town = await setup();
+        TestBed.inject(UiSettingsService).setChatLogFilter('dungeon');
+        town.chat.sendTeamTalk('hello');
+        town.detect();
+        expect(town.root.querySelector('.log-filter')).toBeNull();
+        expect(town.root.querySelector('.chat-log')?.textContent).toContain('hello');
+        TestBed.resetTestingModule();
+
+        const locked = await setup(Scenes.Dungeon, { chatRemembered: false });
+        TestBed.inject(UiSettingsService).setChatLogFilter('chat');
+        locked.store.startDungeon();
+        locked.store.addMessage('One.');
+        locked.detect();
+        expect(locked.root.querySelector('.log-filter')).toBeNull();
+        expect(locked.root.querySelector('.log-title')).not.toBeNull();
+        expect(locked.root.querySelector('.chat-log')?.textContent).toContain('One.');
+    });
+});

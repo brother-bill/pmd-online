@@ -89,7 +89,12 @@ import { TouchDeckYieldService } from '../../../../core/services/touch-device/to
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { PICTURE_LOG_ID, PictureLogService } from '../../../../core/services/touch-device/picture-log.service';
-import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import {
+    CHAT_LOG_FILTER_CHOICES,
+    CHAT_LOG_FILTER_DEFAULT,
+    type ChatLogFilter,
+    UiSettingsService,
+} from '../../../../core/services/ui-settings/ui-settings.service';
 import { PhoneLayoutService } from '../../../dungeon/services/phone-layout/phone-layout.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
@@ -185,6 +190,13 @@ const CHAT_OPEN_KEY = 'Enter';
  * slack is the honest tolerance: anything inside it is visually the bottom.
  */
 const LOG_STICK_EPSILON_PX = 24;
+
+/** The filter's word and icon, by what the log shows. */
+const LOG_FILTER_LOOK = {
+    all: { key: 'story.chat.filter.all', icon: 'log' },
+    chat: { key: 'story.chat.title', icon: 'chat' },
+    dungeon: { key: 'story.chat.filter.dungeon', icon: 'combat' },
+} as const satisfies Record<ChatLogFilter, { key: string; icon: string }>;
 
 /** The keys that walk the transcript's rows (`onLogKeydown`). */
 const LOG_ROW_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End']);
@@ -406,7 +418,28 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  one roving toolbar: the two handles take the arrows
                  themselves, to move and size the panel. -->
             <div class="log-head">
+                @if (filterShown()) {
+                <!-- What a floor's log shows: All, Chat or Dungeon (owner
+                     2026-12-29). Each press is the next one. It stands where
+                     the log's name does, and counts the chat lines it leaves
+                     out while nothing else does. -->
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="log-filter" data-wheel-avoid
+                    [attr.data-filter]="logShows()"
+                    [attr.aria-label]="filterLabel()"
+                    [libTooltip]="filterLabel()" libTooltipPosition="above" libTooltipPassEscape
+                    (mousedown)="$event.preventDefault()"
+                    (click)="nextFilter()">
+                    <span>{{ t(filterLook().key) }}</span>
+                    <app-hud-icon [name]="filterLook().icon" />
+                </button>
+                @if (filterUnread() > 0) {
+                <span class="log-filter-count"><lib-game-count [count]="filterUnread()" /></span>
+                }
+                } @else {
                 <span class="log-title" data-wheel-avoid aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
+                }
                 @if (chat.channelChoice() && !logOnly()) {
                 <!-- The channel in use (doc 84 §3.1), only with two or more to
                      pick from. It opens the menu of them, each with who
@@ -506,6 +539,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     [libTooltip]="pillTitle()" libTooltipPosition="above" libTooltipPassEscape
                     (click)="openPanel()">
                     <app-hud-icon name="chat" />
+                    @if (chat.linesHidden() && chat.unread() > 0) {
+                    <lib-game-count [count]="chat.unread()" />
+                    }
                 </button>
                 }
             </div>
@@ -682,7 +718,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 <!-- The count is decorative: it is already in the resting
                      field's accessible name (pillLabel), the one place a
                      player who cannot see it gets it. -->
-                @if (!chat.panelOpen() && chat.unread() > 0) {
+                @if (!chat.panelOpen() && !onPicture() && chat.unread() > 0) {
                 <lib-game-count class="unread" data-screen-notice-avoid [count]="chat.unread()" />
                 }
             </div>
@@ -734,7 +770,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             } @else if (pictureLog.open()) {
             <ng-container [ngTemplateOutlet]="surface" [ngTemplateOutletContext]="{ $implicit: false }" />
             } @else if (transcript().length > 0) {
-            <app-chat-log-strip #strip [class.under-wheel]="underWheel()" [label]="t('dungeon.hud.log.open')" (opened)="openPictureLog($event)">
+            <app-chat-log-strip #strip [class.under-wheel]="underWheel()" [label]="t('dungeon.hud.log.open')"
+                [unread]="chat.linesHidden() && !deck.shown() ? chat.unread() : 0" (opened)="openPictureLog($event)">
                 @for (line of transcript().slice(-phoneLayout.logRestLines()); track line.id) { @if (line.kind === 'dungeon') {
                 <p appDungeonLogLine [view]="logView(line.message, line.times)"></p>
                 } @else {
@@ -2030,6 +2067,24 @@ export class ChatWidgetComponent {
     protected readonly maxChars = BALANCE.chatMaxChars;
     private readonly history = new ChatTranscript();
     protected readonly transcript = signal<TranscriptLine[]>([]);
+    /** A floor's log holds chat too, so it can be sorted. Not over a friend's conversation, which is chat alone. */
+    protected readonly filterShown = computed(
+        () => this.store.dungeonActive() && !this.chatLocked() && !this.conversationShown(),
+    );
+    /** What the transcript shows now, at rest and open: the player's choice on a floor, everything elsewhere. */
+    protected readonly logShows = computed<ChatLogFilter>(() =>
+        this.filterShown() ? this.uiSettings.chatLogFilter() : CHAT_LOG_FILTER_DEFAULT,
+    );
+    protected readonly filterLook = computed(() => LOG_FILTER_LOOK[this.logShows()]);
+    /** The count the filter carries: at rest the footer's badge, or the touch row's, says it. */
+    protected readonly filterUnread = computed(() =>
+        this.chat.linesHidden() && (this.onPicture() || this.chat.panelOpen() || this.soloLog()) ? this.chat.unread() : 0,
+    );
+    protected readonly filterLabel = computed(() => {
+        const label = this.t('story.chat.filter.label', { shown: this.t(this.filterLook().key) });
+        const unread = this.filterUnread();
+        return unread > 0 ? this.t('story.chat.filter.unread', { label, unread }) : label;
+    });
     protected readonly panelTitle = computed(() => {
         if (this.logOnly()) return this.t('dungeon.hud.log.panel_title');
         return this.t(this.store.dungeonActive() ? 'story.chat.dungeonTitle' : 'story.chat.title');
@@ -2265,7 +2320,7 @@ export class ChatWidgetComponent {
 
     /** The empty log's line: what a first line would reach. */
     protected readonly emptyKey = computed(() =>
-        this.logOnly()
+        this.logShows() === 'dungeon' || (this.logOnly() && this.logShows() !== 'chat')
             ? 'dungeon.hud.log.empty'
             : this.guildChannel()
               ? 'story.chat.guild.empty'
@@ -2626,6 +2681,7 @@ export class ChatWidgetComponent {
                 this.chatLocked() ? [] : this.chat.entries(),
                 // In town, the party's own lines at the Pit's gate (doc 97 §5.4).
                 this.store.dungeonActive() ? this.store.messages() : this.pitGate.lines(),
+                this.logShows(),
             );
             this.transcript.set(lines);
             // Ids are monotonic, so "the last id moved" is "a line arrived" —
@@ -2853,9 +2909,16 @@ export class ChatWidgetComponent {
             // The menu, a dialog or a scene takes the screen: it comes back as two lines.
             if (!live) this.pictureLog.open.set(false);
         });
-        effect(() => this.pictureLog.unread.set(this.onPicture() && !this.pictureLog.onCall() ? this.chat.unread() : 0));
+        effect(() =>
+            this.pictureLog.unread.set(
+                this.onPicture() && !this.pictureLog.onCall() && !this.pictureLog.open() ? this.chat.unread() : 0,
+            ),
+        );
+        // An open log reads what it shows: on Dungeon the chat lines wait, counted.
+        effect(() => this.chat.linesHidden.set(this.logShows() === 'dungeon'));
         effect(() => {
-            if (this.pictureLog.open() && this.chat.unread() > 0) this.chat.markRead();
+            const open = this.pictureLog.open() || this.chat.panelOpen();
+            if (open && this.logShows() !== 'dungeon' && this.chat.unread() > 0) this.chat.markRead();
         });
         effect(() => {
             // It opens at the newest line, and from there the player's
@@ -2934,6 +2997,7 @@ export class ChatWidgetComponent {
             clearTimeout(this.idleTimer);
             this.chat.selectToggleLive.set(false);
             this.chat.menuOffered.set(false);
+            this.chat.linesHidden.set(false);
             this.chat.panelOpen.set(false);
             this.chat.wheelOpen.set(false);
             this.chat.setInputFocused(false);
@@ -3035,7 +3099,7 @@ export class ChatWidgetComponent {
         // Writing in the log already open leaves it where it is being read.
         if (!this.pictureLog.open()) this.followLatest = true;
         if (this.onPicture()) this.pictureLog.open.set(true);
-        this.chat.markRead();
+        if (this.logShows() !== 'dungeon') this.chat.markRead();
         this.focusTalkInput();
     }
 
@@ -3107,6 +3171,14 @@ export class ChatWidgetComponent {
             this.quickOpen.set(false);
             this.focusTalkInput();
         }
+    }
+
+    /** All, Chat, Dungeon, and round again; the log goes to its newest line. */
+    protected nextFilter(): void {
+        const at = CHAT_LOG_FILTER_CHOICES.indexOf(this.logShows());
+        this.followLatest = true;
+        this.uiSettings.setChatLogFilter(CHAT_LOG_FILTER_CHOICES[(at + 1) % CHAT_LOG_FILTER_CHOICES.length]);
+        this.say(this.filterLabel());
     }
 
     protected onLogScroll(event: Event): void {

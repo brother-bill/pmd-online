@@ -26,6 +26,8 @@
  * `PMD_PROBE_CHANNELS=2` gives chat a second channel (Town beside Team), and
  * `PMD_PROBE_DUNGEON=dark-crater` another floor than Frosty Forest's snow.
  * `PMD_PROBE_LANG=es` draws the HUD's words from that pack.
+ * `PMD_PROBE_CHAT=1` says a few chat lines among the turns, and
+ * `PMD_PROBE_FILTER=chat` (or `dungeon`) presses the open log's filter to it.
  * `PMD_PROBE_HIDE_LOG=1` hides the chat and the log, as Settings does.
  * `PMD_PROBE_NOTCH=1` gives the screen an iPhone's safe area: 47px of notch
  * at the sides and 21px of home bar on its side, 47px and 34px upright.
@@ -486,6 +488,10 @@ async function floor(browser) {
     if (!process.env.PMD_PROBE_EMPTY) await fillSlots(page);
     for (let i = 0; i < Number(process.env.PMD_PROBE_TURNS || 1); i++) {
         await takeTurn(page, () => page.keyboard.press(i % 2 ? '2' : 'Space')).catch(e => console.warn('[turn]', e.message));
+        const line = process.env.PMD_PROBE_CHAT && ['Wait for me at the stairs!', null, 'I have a Reviver Seed if you need it', 'Snover is behind you'][i];
+        if (!line) continue;
+        await page.waitForFunction(() => window.__pmdTestApi.chatReady());
+        await page.evaluate(text => window.__pmdTestApi.sendChat(text), line);
     }
     // Off every control, so no tooltip is in the pictures; by touch, so a phone draws its buttons.
     if (PHONE || TABLET) await page.touchscreen.tap(PHONE ? 200 : 700, PHONE ? 100 : 400);
@@ -524,6 +530,13 @@ async function floor(browser) {
                 await page.evaluate(() => {
                     for (const fold of document.querySelectorAll('.side-collapse[aria-expanded="false"], .tracker .fold[aria-expanded="false"], .chat-panel .log-fold[aria-expanded="false"]')) fold.click();
                 });
+                await settled(page);
+            }
+            const filter = page.locator('.log-filter');
+            for (let i = 0; i < 3 && process.env.PMD_PROBE_FILTER && (await filter.count()); i++) {
+                if ((await filter.getAttribute('data-filter')) === process.env.PMD_PROBE_FILTER) break;
+                await (PHONE || TABLET ? filter.tap() : filter.click());
+                await page.mouse.move(385, 3);
                 await settled(page);
             }
             await cameraAtRest(page);

@@ -6017,6 +6017,12 @@
                 "empty": "Aún no hay mensajes. En el chat del Gremio, tus compañeros en cualquier lugar de Zosma ven lo que dices.",
                 "unheard": "No había ningún compañero de Gremio cerca para oír esto.",
                 "lost": "El canal del Gremio no está disponible ahora. Tu línea se queda aquí y no se envía."
+            },
+            "filter": {
+                "all": "Todo",
+                "dungeon": "Mazmorra",
+                "label": "El registro muestra: {{shown}}",
+                "unread": "{{label}}, {{unread}} sin leer"
             }
         },
         "party": {

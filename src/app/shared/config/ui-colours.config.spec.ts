@@ -334,8 +334,8 @@ describe('game button text contrast', () => {
         // no fill of the widget's own, so the shared one is what is drawn.
         const head = /<div class="log-head">([\s\S]*?)\n {12}<\/div>/.exec(CHAT)?.[1] ?? '';
         const buttons = [...head.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
-        // The channel, Move, the fold arrow, Resize, and a sideways phone's way into chat.
-        expect(buttons).toHaveLength(5);
+        // The floor log's filter, the channel, Move, the fold arrow, Resize, and a sideways phone's way into chat.
+        expect(buttons).toHaveLength(6);
         for (const tag of buttons) expect(tag).toMatch(/\blibGameBtn variant="secondary"/);
         expect(buttons.filter(tag => /\blibGameDragHandle\b/.test(tag))).toHaveLength(2);
         const css = withoutComments(/styles: \[([\s\S]*?)\n {4}\],/.exec(CHAT)?.[1] ?? '');

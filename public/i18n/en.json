@@ -7910,6 +7910,12 @@
                 "empty": "No messages yet. In Guild chat, guildmates anywhere in Zosma see what you say.",
                 "unheard": "No guildmate was around to hear this.",
                 "lost": "The Guild channel is not available right now. Your line stays here and is not sent."
+            },
+            "filter": {
+                "all": "All",
+                "dungeon": "Dungeon",
+                "label": "Log shows: {{shown}}",
+                "unread": "{{label}}, {{unread}} unread"
             }
         },
         "party": {

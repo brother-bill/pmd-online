@@ -269,6 +269,8 @@ export class ChatService {
     private readonly _unread = signal(0);
     readonly unread = this._unread.asReadonly();
     readonly panelOpen = signal(false);
+    /** The log is on Dungeon (widget-mirrored): an open one shows no chat, so what others say still counts as unread. */
+    readonly linesHidden = signal(false);
     /** Quick Chat wheel open (widget-mirrored) — arrows navigate phrases,
      *  so movement must be captured exactly like the dungeon move wheel. */
     readonly wheelOpen = signal(false);
@@ -988,7 +990,7 @@ export class ChatService {
         const open = this.panelOpen() && this.channel() === 'friends' && this.friend()?.userId === friend;
         if (!open) this._waiting.update(map => new Map(map).set(friend, (map.get(friend) ?? 0) + 1));
         this._entries.set([...this.log.list()]);
-        if (!this.panelOpen()) this._unread.update(n => n + 1);
+        this.countUnread();
         this._directReceived.next(entry);
     }
 
@@ -1029,7 +1031,7 @@ export class ChatService {
         if (!entry) return;
         entry.guild = { from: from.userId, unheard: false };
         this._entries.set([...this.log.list()]);
-        if (!this.panelOpen()) this._unread.update(n => n + 1);
+        this.countUnread();
         this._directReceived.next(entry);
     }
 
@@ -1178,7 +1180,7 @@ export class ChatService {
 
     private onEntryAdded(entry: ChatEntry, speakerId: string): void {
         this._entries.set([...this.log.list()]);
-        if (!this.panelOpen()) this._unread.update(n => n + 1);
+        this.countUnread(speakerId === CHAT_SELF);
         // Settings → Chat on Hide: no chat UI anywhere, so no line floats
         // over its speaker either (emotes below are not chat lines and play).
         if (this.uiSettings.chatUi() === 'hide') return;
@@ -1206,6 +1208,10 @@ export class ChatService {
             emoteId: entry.phraseId,
             announce: chatLineSpeech(entry),
         });
+    }
+
+    private countUnread(own = false): void {
+        if (!this.panelOpen() || (this.linesHidden() && !own)) this._unread.update(n => n + 1);
     }
 
     markRead(): void {
