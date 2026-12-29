@@ -5619,7 +5619,8 @@
                 "no-number": "No connection to the Guild. You can still register Pokémon from this run later, but not a shiny.",
                 "host-signed-out": "Your host is not signed in. You can still register Pokémon from this run later, but not a shiny.",
                 "pit-no-number": "No connection to the Guild. Shinies you win in the Pit on this run can't be registered.",
-                "pit-host-signed-out": "Your host is not signed in. Shinies you win in the Pit on this run can't be registered."
+                "pit-host-signed-out": "Your host is not signed in. Shinies you win in the Pit on this run can't be registered.",
+                "pit-registers": "Of the Pit's shiny legendaries, only the ones on every {{interval}}th floor can be registered with the Guild. The next is {{name}}, on floor {{floor}}."
             },
             "list": {
                 "tab": "To register",
@@ -21867,7 +21868,7 @@
                 "raid-already-yours": "{{name}} bows to the team. You already have this week's.",
                 "boss-owned-party": "{{name}} wanted to join, but you already have one. In a party, a boss joins only those who don't.",
                 "trial-registers": "You can register {{name}} with the Guild after this run.",
-                "trial-unregistered": "{{name}} can't be registered. The one on floor {{floor}} can."
+                "trial-unregistered": "{{name}} is yours to keep, but it can't be registered with the Guild. The shiny {{next}} on floor {{floor}} can."
             },
             "party": {
                 "leader-down": "You fainted! A teammate's Reviver Seed, or the team reaching the next floor, will bring you back.",

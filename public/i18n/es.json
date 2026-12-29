@@ -3726,7 +3726,8 @@
                 "no-number": "Sin conexión con el gremio. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
                 "host-signed-out": "Tu anfitrión no ha iniciado sesión. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
                 "pit-no-number": "Sin conexión con el gremio. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar.",
-                "pit-host-signed-out": "Tu anfitrión no ha iniciado sesión. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar."
+                "pit-host-signed-out": "Tu anfitrión no ha iniciado sesión. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar.",
+                "pit-registers": "De los legendarios variocolor de la Sima, solo los de cada {{interval}} pisos se pueden registrar en el gremio. El próximo es {{name}}, en el piso {{floor}}."
             },
             "list": {
                 "tab": "Por registrar",
@@ -21256,7 +21257,7 @@
                 "raid-already-yours": "{{name}} hace una reverencia al equipo. Ya tienes el de esta semana.",
                 "boss-owned-party": "{{name}} quería unirse, pero ya tienes uno. En un grupo, un jefe solo se une a quienes no lo tienen.",
                 "trial-registers": "Podrás registrar a {{name}} en el gremio después de esta expedición.",
-                "trial-unregistered": "{{name}} no se puede registrar. El del piso {{floor}}, sí."
+                "trial-unregistered": "{{name}} se queda contigo, pero no se puede registrar en el gremio. El {{next}} variocolor del piso {{floor}}, sí."
             },
             "party": {
                 "leader-down": "¡Te has debilitado! La Semilla Revivir de un compañero, o que el equipo llegue al siguiente piso, te reanimará.",
