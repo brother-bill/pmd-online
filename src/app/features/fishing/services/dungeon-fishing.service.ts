@@ -55,6 +55,7 @@ export class DungeonFishingService implements DungeonFishing {
         }
         return {
             kind: 'caught',
+            rosterId: landed.entry.id,
             species,
             shiny: caught.shiny,
             sizeCm: caught.sizeCm,

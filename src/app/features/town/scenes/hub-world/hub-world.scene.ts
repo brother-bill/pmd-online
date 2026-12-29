@@ -222,6 +222,7 @@ import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-lo
 import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { emitColumn, fadeSpriteForColumn } from '../../../dungeon/lib/sheets/column-vfx';
+import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 import { mayFieldLocalAllies } from '../../../dungeon/scenes/coop-allies';
 import { NO_FLOOR_BOOSTS, type FloorBoostOffer } from '../../../../shared/lib/items/exclusive-floor-boosts';
 import { thawedByAllClear } from '../../../dungeon/lib/run-resume/resumed-vitals';
@@ -4822,6 +4823,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      */
     private async launchStoryRun(id: string, parked?: PmdRunState): Promise<void> {
         const state = parked ?? (await this.db.listRunStates()).find(candidate => candidate.dungeonId === id);
+        if (state && (await this.sentHomeLeads(state))) return;
         if (!this.run.startStoryRun(id, state?.runSeed)) return;
         if (state && (await this.resumeWithParty('start'))) return;
         const resumeFloor = state ? Math.min(state.floorNumber, this.run.totalFloors()) : null;
@@ -5487,6 +5489,20 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
     }
 
+    /**
+     * One sent home on a run stays home until it ends (owner, 2026-12-29), so
+     * it cannot lead it either: said here, and the run stays parked until
+     * another leader is chosen. As an ally the dungeon leaves it in town
+     * (`DungeonScene.withoutSentHome`).
+     */
+    private async sentHomeLeads(state: PmdRunState): Promise<boolean> {
+        if (!state.sentHome?.length) return false;
+        const leader = await this.save.getLeader();
+        if (!leader || !state.sentHome.includes(leader.id)) return false;
+        await this.sayStory([this.storyText('story.hub.parked.sent-home', { name: pokemonName(leader) })]);
+        return true;
+    }
+
     /** Why a parked run cannot come back (`unresumableReason`), or null when it can. */
     private async parkedRunUnresumable(state: PmdRunState): Promise<UnresumableReason | null> {
         const story = storyRun(state.dungeonId);
@@ -5759,6 +5775,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * waiting at floor 20 is no longer the one the save was made against.
      */
     private async launchFrozenRaid(state: PmdRunState): Promise<void> {
+        if (await this.sentHomeLeads(state)) return;
         const week = await this.raidSchedule.resolve();
         const outcome = await resumeFrozenRaid(this.run, week, state, stale =>
             this.retireParkedRun(stale),
@@ -5900,6 +5917,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
     private async launchFrozenRun(def: DungeonDef, state: PmdRunState, rescued = false): Promise<void> {
+        if (await this.sentHomeLeads(state)) return;
         if (state.walletAtCollapse && !(await this.sosWallet.handBack(state))) return;
         // An all-clear code thaws the run back to `active` rather than
         // leaving a job row to say so, wherever it is resumed from (this
@@ -6377,6 +6395,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (!isSpecialRun && !def) {
             console.warn('[Party] unknown dungeon in runStart payload', payload.dungeonId);
             return 'unknown-dungeon';
+        }
+        // Our own run, led by one who was sent home on it: refused as the
+        // board's Resume refuses it, and the run stays parked.
+        if (ownRun?.parked.sentHome?.length) {
+            this.closeGateUi();
+            if (await this.sentHomeLeads(ownRun.parked)) return 'stayed';
         }
         // Our own run, rescued by a code and rejoined through the party: the
         // same way back in as the board's Resume.

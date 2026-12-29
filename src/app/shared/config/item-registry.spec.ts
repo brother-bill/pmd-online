@@ -67,8 +67,9 @@ describe('item registry (doc 06)', () => {
                 continue;
             }
             // An exclusive item has no price either way (doc 88 §3): no shop
-            // sells it and no counter buys it, so both are 0.
-            if (item.category === 'exclusive') {
+            // sells it and no counter buys it, so both are 0. So has an item
+            // that gives a Pokémon another forme (doc 109).
+            if (item.category === 'exclusive' || item.formeFor) {
                 expect([item.buyPrice, item.sellPrice, item.shopWeight], key).toEqual([0, 0, 0]);
                 expect(item.texture.endsWith('.None')).toBe(true);
                 continue;

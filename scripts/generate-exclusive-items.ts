@@ -224,6 +224,31 @@ export function classifyEffect(raw: string): ExclusiveEffect {
     return { kind: 'unclassified', text: raw };
 }
 
+// ─── The wiki's slips ───────────────────────────────────────────────────────
+
+/**
+ * Pages whose compatible Pokémon name a wrong one: the Pokémon the page
+ * lists, and the one the item is really for. Both are slips between two
+ * alike names, and each left one Pokémon out of its own line's item. The
+ * line's other items on the same wiki and Serebii's Swap Shop table
+ * (https://www.serebii.net/dungeonsky/croagunk.shtml, read 2026-12-29) both
+ * give the whole line (doc 88 §2.4).
+ */
+export const COMPATIBLE_CORRECTIONS: Readonly<Record<string, { readonly listed: string; readonly meant: string }>> = {
+    'Impact Torc': { listed: 'Nidorino', meant: 'Nidorina' },
+    'Hail Scarf': { listed: 'Snover', meant: 'Snorunt' },
+};
+
+/** The page's compatible Pokémon, its slip put right. Throws once the wiki has fixed the page, so the row above goes. */
+export function correctedCompatible(name: string, compatible: readonly string[]): string[] {
+    const slip = COMPATIBLE_CORRECTIONS[name];
+    if (!slip) return [...compatible];
+    if (!compatible.includes(slip.listed) || compatible.includes(slip.meant)) {
+        throw new Error(`${name}: the page no longer lists ${slip.listed} for ${slip.meant}; drop its COMPATIBLE_CORRECTIONS row`);
+    }
+    return compatible.map(species => (species === slip.listed ? slip.meant : species));
+}
+
 // ─── One page → one row ────────────────────────────────────────────────────
 
 /** The sentence that says what the item does: the first line naming the bag. */
@@ -298,7 +323,7 @@ export function parsePage(title: string, text: string): EosExclusiveItem | null 
         ...(rarity !== stars ? { sourceRarity: Number.isFinite(rarity) && rarity > 0 ? rarity : 0 } : {}),
         group,
         family: typeMatch ? `type:${typeMatch[1]}` : itemFor,
-        appliesTo: typeMatch ? { type: eosType(typeMatch[1]!) } : { species: compatible },
+        appliesTo: typeMatch ? { type: eosType(typeMatch[1]!) } : { species: correctedCompatible(name, compatible) },
         effect: classifyEffect(sentence),
         sources,
     };

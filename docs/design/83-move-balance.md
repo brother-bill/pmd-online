@@ -1702,6 +1702,8 @@ each was a plain hit whatever its description said. The damage half of each
 is a `damageRule`, the rest is `move-rules/conditional.ts`, and the turn
 system asks both through `turn-system/move-conditions.ts`. The facts are the
 ROM's own handlers (pret/pmd-sky, pmdsky-debug's names).
+Captivate joined them on 2026-12-29: a status move, so it has no damage half,
+and its gender test is `needsOppositeGender`.
 
 | Move | Rule (EoS) | Source |
 |---|---|---|
@@ -1713,6 +1715,7 @@ ROM's own handlers (pret/pmd-sky, pmdsky-debug's names).
 | Last Resort | the main series': fails until each other move has been used on this floor; its own 140 power | owner 2026-12-25 |
 | Snore | used by a sleeper, by itself, on the foe that strikes it; fails awake | `DoMoveSnore` |
 | Skull Bash | one Defense step on the charge turn | §3.8 |
+| Captivate (2026-12-29) | Sp. Atk down two steps, only on the opposite gender: no effect on the same gender, with a genderless Pokémon on either side, or on a target with Oblivious | `DoMoveCaptivate` |
 
 - **Asleep** is any of the three sleeps, and Comatose, which this game treats
   as a sleeper wherever something is done to one.
@@ -1737,6 +1740,9 @@ ROM's own handlers (pret/pmd-sky, pmdsky-debug's names).
     tells the host what was used before that strike (`CombatSheet.movesUsed`).
 - **Behavior (decided): a refusal comes before the accuracy roll**, like a
   one-hit KO's, so it draws nothing. Explorers asks after the roll.
+- **Behavior (decided): no AI picks Captivate where it would fail.** Explorers'
+  AI skips only the same gender (`src/move_checks.c`), and wastes the turn on a
+  genderless target.
 - **The cure rides the hit** (`ReplicatedHit.cured`), so a teammate's own
   game wakes it too. A nap ended by a Wake-Up Slap pays no heal.
 - **Snore strikes out of turn**, on Shell Trap's path

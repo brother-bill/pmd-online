@@ -1,3 +1,4 @@
+import { TOWN_FORMES } from '../../../shared/lib/pokemon-data/held-formes';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
@@ -660,6 +661,20 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
                 expect(isWorldPresenceValue('lk', lk), String(lk)).toBe(false);
                 expect(parsePresence({ ...town, lk }), String(lk)).toBeNull();
             }
+        });
+
+        it("reads the town form of a held item (tf) without ever dropping the record, and keeps tm to the Megas (doc 109)", () => {
+            const town = { name: 'Team', species: 'Dialga', badge: '', floor: 0, hp: 0, maxHp: 0, x: 0, y: 0 };
+            for (const tf of ['', ...TOWN_FORMES]) expect(parsePresence({ ...town, tf })?.tf).toBe(tf);
+            expect(parsePresence({ ...town, tf: 'Eternamax' })?.tf).toBe('');
+            expect(TOWN_FORMES).toEqual(['Primal', 'Origin']);
+            for (const suffix of TOWN_FORMES) expect(isWorldPresenceValue('tm', suffix)).toBe(false);
+        });
+
+        // Skipped until the pinned contract carries the key (doc 109 §8, `forms-in-town`).
+        it.skipIf(!(WORLD_PRESENCE_KEYS as readonly string[]).includes('tf'))('carries tf to Zosma on every value a leader sends', () => {
+            for (const tf of ['', ...TOWN_FORMES]) expect(isWorldPresenceValue('tf', tf), tf).toBe(true);
+            expect(isWorldPresenceValue('tf', 'join my discord')).toBe(false);
         });
 
         // Skipped until the pinned contract carries the lake's keys (doc 108 §5).

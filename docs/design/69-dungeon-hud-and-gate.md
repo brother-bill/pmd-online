@@ -1189,6 +1189,13 @@ segments: an entity segment is `<b>` + its side class, a number segment is
 `aria-hidden`, since the sentence already says what happened) and a
 `data-tone` for its color. Older lines dim, but only to the floor in §6.3.
 
+**A Pokémon that wants to join (owner, 2026-12-29, report 8121).** Its line
+(`dungeon.log.recruit.offer`, `-shiny`) has a HUD icon in place of the tone
+glyph, as tall as the words: two heads (`RECRUIT_ASK_ICON`), so it is not
+missed. The question's title has the same one. Both are `aria-hidden`. A line
+gets one through `LOG_LINE_ICONS` (`dungeon-log-view.ts`), and only a line
+that asks the player something should.
+
 | Element | Weight | Color token (new where marked) |
 |---|---|---|
 | Your leader's name | bold | `--pmd-gold` |
