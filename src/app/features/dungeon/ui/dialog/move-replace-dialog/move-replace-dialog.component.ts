@@ -131,13 +131,13 @@ let nextPromptId = 0;
             /* The offer is read, never pressed: an edge and no button fill.
                The same inset as a button's, so its columns are theirs. */
             .offer {
-                padding: 3px 8px;
+                padding: 5px 8px;
                 border: var(--move-edge) solid transparent;
                 box-shadow: inset 3px 0 0 var(--pmd-info);
             }
 
             .forget {
-                padding: 3px 8px;
+                padding: 5px 8px;
             }
 
             .skip {

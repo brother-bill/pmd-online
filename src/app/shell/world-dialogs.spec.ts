@@ -52,7 +52,7 @@ describe('the dialogs opened by key', () => {
 
     it('finds them (the audit is not scanning a stub)', () => {
         expect(keyed.length).toBeGreaterThanOrEqual(15);
-        expect(world.length).toBe(9);
+        expect(world.length).toBe(10);
     });
 
     it('each is registered once: provided at start-up, or with the world', () => {

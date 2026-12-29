@@ -194,7 +194,9 @@ describe('seeded-run', () => {
             const pit = createRosterStats(await pitCopyOf(boosted, undefined, moveset));
             const bare = createRosterStats(await pitCopyOf(plain, undefined, moveset));
             expect(pit.maxHp - bare.maxHp).toBe(boosts.maxHp);
-            expect(pit.speed - bare.speed).toBe(boosts.speed);
+            expect(pit.atk - bare.atk).toBe(boosts.atk);
+            // Speed has no vitamin, so none of it counts (`boost-limits.ts`).
+            expect(pit.speed - bare.speed).toBe(0);
         });
     });
 
