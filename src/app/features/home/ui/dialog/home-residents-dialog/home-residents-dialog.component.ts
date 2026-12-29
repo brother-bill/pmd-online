@@ -773,6 +773,7 @@ export class HomeResidentsDialogComponent {
         this.panelIndex = index;
         this.cursor.set(index);
         this.panelEntry.set(entry);
+        this.dialog.ignoreHeldConfirm();
         this.focusPanel();
     }
 
@@ -810,10 +811,15 @@ export class HomeResidentsDialogComponent {
      * The grid never went away, so this is a focus move and not a restore —
      * `restoreCursor` still runs because the cell it names is the one that
      * has to take the roving tabindex back.
+     *
+     * The press that closed the menu does nothing on that cell while it is
+     * held, nor does the one that opened the menu do anything in it: a held
+     * A or Enter went round and moved the whole list in or out.
      */
     protected closePanel(): void {
         const index = this.panelIndex;
         this.panelEntry.set(null);
+        this.dialog.ignoreHeldConfirm();
         afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
     }
 
