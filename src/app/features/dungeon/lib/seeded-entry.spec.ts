@@ -7,6 +7,8 @@ import {
     seededEndOf,
     seededGeneratorStatus,
     seededKeyFor,
+    seededNewFloors,
+    seededNewFloorsKey,
     seededPresetName,
     seededRecordingLine,
     seededResumeOf,
@@ -157,14 +159,20 @@ describe('seeded-entry (doc 87 §4.4, SR-3)', () => {
         expect(seededGeneratorStatus(t, 'daily', 'not-a-day', released(run), run + 1)).toBeNull();
     });
 
-    it('says a day or week started again on new floors, while no attempt since says more (doc 87 §12)', () => {
-        const base = { t, dayKey: '2026-12-11', weekKey: '2026-W50', record: {}, generatorVersion: 30, released: released(30, '2026-12-11T15:00:00.000Z') };
-        expect(seededStatusLine(base, 'daily')).toBe(enText('set_out.seeded.status.restarted_daily'));
-        expect(seededStatusLine(base, 'weekly')).toBe(enText('set_out.seeded.status.restarted_weekly'));
+    it('says of a day or week on new floors only what it always says, and marks it for the icon (doc 87 §12)', () => {
+        const again = released(30, '2026-12-11T15:00:00.000Z');
+        const base = { t, dayKey: '2026-12-11', weekKey: '2026-W50', record: {}, generatorVersion: 30, released: again };
+        expect(seededStatusLine(base, 'daily')).toBe(enText('set_out.seeded.status.open'));
+        expect(seededStatusLine(base, 'weekly')).toBe(enText('set_out.seeded.status.weekly_none'));
         expect(seededStatusLine({ ...base, generatorVersion: 29 }, 'daily')).toBe(enText('set_out.seeded.status.older'));
-        expect(seededStatusLine({ ...base, record: { daily: { result: RESULT } } }, 'daily')).toBe(
-            enInstant('set_out.seeded.status.played', { floor: 47, time: '38:12' }),
-        );
+        expect(seededNewFloors(again, 'daily', '2026-12-11')).toBe(true);
+        expect(seededNewFloors(again, 'weekly', '2026-W50')).toBe(true);
+        // The next week, a run that never changed, and nothing read yet have none.
+        expect(seededNewFloors(again, 'weekly', '2026-W51')).toBe(false);
+        expect(seededNewFloors(released(30), 'daily', '2026-12-11')).toBe(false);
+        expect(seededNewFloors(null, 'daily', '2026-12-11')).toBe(false);
+        expect(enText(seededNewFloorsKey('weekly'))).toBe('New floors since this week began, after an update. It still resets on Monday.');
+        expect(enText(seededNewFloorsKey('daily'))).toBe('New floors since today began, after an update.');
     });
 
     describe('phase 2: where an attempt takes its seed (doc 87 §5.2, SR-5)', () => {
@@ -225,12 +233,11 @@ describe('seeded-entry (doc 87 §4.4, SR-3)', () => {
             expect(seededRecordingLine(t, 'daily', { ...RESULT, recording: { attemptKey: ATTEMPT_KEY, state: 'refused', code: 'seeded.pace' } })).toBe(
                 enText('dungeon.seeded.record.refused'),
             );
-            // Its day or week started again while it was played: it cost nothing (doc 87 §12).
+            // Its day or week started again while it was played (doc 87 §12): one line, whatever the attempt was.
             expect(SEEDED_RESTARTED_CODE).toBe(SEEDED_ATTEMPT_ERRORS.attemptRestarted);
             const restarted = { ...RESULT, recording: { attemptKey: ATTEMPT_KEY, state: 'refused' as const, code: SEEDED_RESTARTED_CODE } };
             expect(seededRecordingLine(t, 'daily', restarted)).toBe(enText('dungeon.seeded.record.restarted'));
-            expect(seededRecordingLine(t, 'weekly', { ...restarted, rewarded: true })).toBe(enText('dungeon.seeded.record.restarted_rewarded'));
-            expect(seededRecordingLine(t, 'weekly', { ...restarted, rewarded: true, paidBefore: true })).toBe(enText('dungeon.seeded.record.restarted'));
+            expect(seededRecordingLine(t, 'weekly', { ...restarted, rewarded: true })).toBe(enText('dungeon.seeded.record.restarted'));
             expect(
                 seededRecordingLine(t, 'daily', { ...RESULT, recording: { attemptKey: ATTEMPT_KEY, state: 'recorded', timeMs: (38 * 60 + 40) * 1000 } }),
             ).toBe('Recorded: B47F in 38:40 by the server\'s clock. Your friends see it on the friends board.');

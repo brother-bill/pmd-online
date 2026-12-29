@@ -91,19 +91,26 @@ async function render(data: SeededBoardData, answers: SeededBoardAnswer[], optio
 afterEach(() => TestBed.resetTestingModule());
 
 describe('SeededBoardDialogComponent', () => {
-    it('says on both boards that a run which moved to new floors started its board again, and nothing otherwise (doc 87 §12)', async () => {
-        const again = <T extends { kind: 'board'; board: object }>(answer: T): T => ({ ...answer, board: { ...answer.board, restartedAt: '2026-12-15T15:00:00.000Z' } });
-        const { byId, settle } = await render({ mode: 'weekly' }, [again(BOARD as typeof BOARD & { kind: 'board'; board: object }), BOARD], {
-            publicAnswers: [again(PUBLIC as typeof PUBLIC & { kind: 'board'; board: object })],
-        });
-        const line = () => byId('seeded-board-restarted')?.textContent!.trim();
-        expect(line()).toBe(enText('dungeon.seeded.board.restarted'));
-        byId<HTMLButtonElement>('seeded-board-public')!.click();
-        await settle();
-        expect(line()).toBe(enText('dungeon.seeded.board.restarted'));
-        byId<HTMLButtonElement>('seeded-board-friends')!.click();
-        await settle();
-        expect(line()).toBeUndefined();
+    it('puts the new-floors icon beside the title on both boards, each run with its own words, and none otherwise (doc 87 §12)', async () => {
+        const again = <T extends SeededBoardAnswer | SeededPublicBoardAnswer>(answer: T): T =>
+            answer.kind === 'board' ? { ...answer, board: { ...answer.board, restartedAt: '2026-12-15T15:00:00.000Z' } } : answer;
+        const { host, byId, settle } = await render({ mode: 'weekly' }, [again(BOARD), again(BOARD), BOARD], { publicAnswers: [again(PUBLIC)] });
+        const tip = () => byId('seeded-board-new-floors');
+        const trigger = () => tip()!.querySelector<HTMLButtonElement>('button')!;
+        const says = () => document.getElementById(trigger().getAttribute('aria-describedby')!)!.textContent!.trim();
+        const press = async (id: string) => {
+            byId<HTMLButtonElement>(id)!.click();
+            await settle();
+        };
+        expect(tip()!.parentElement!.querySelector('h2')).not.toBeNull();
+        expect(trigger().getAttribute('aria-label')).toBe('About: Weekly Trial');
+        expect(says()).toBe(enText('dungeon.seeded.new_floors.weekly'));
+        await press('seeded-board-public');
+        expect(says()).toBe(enText('dungeon.seeded.new_floors.weekly'));
+        await press('seeded-board-friends');
+        await press('seeded-board-daily');
+        expect(tip()).toBeNull();
+        expect(host.querySelectorAll('h2')).toHaveLength(1);
     });
 
     it('sends owed ends, then lists the board deepest first, the caller\'s row marked in words', async () => {

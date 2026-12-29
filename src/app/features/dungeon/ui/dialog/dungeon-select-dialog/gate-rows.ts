@@ -118,6 +118,8 @@ export interface SpecialRow {
     level: string;
     /** The header caption's half of this row ("Pit open"). */
     status: string;
+    /** A seeded run whose floors changed since its day or week began (doc 87 §12): an icon beside the row says so. */
+    newFloors?: true;
 }
 
 /** Every row of the gate's cursor list, in list order. */
@@ -132,6 +134,8 @@ export interface SeededGateEntry {
     readonly status: string;
     /** "5 h 12 min left". */
     readonly timeLeft: string;
+    /** Whether its floors changed since the day or week began (doc 87 §12). The time left is the same either way. */
+    readonly newFloors?: boolean;
     /** The weekly's preset team by name ("Kanto Starters"); absent for the daily. */
     readonly preset?: string;
     /** The week's omen by name ("Trawl", doc 95 §1.4); absent for the daily and a week with none. */
@@ -243,6 +247,7 @@ export function specialRows(ctx: Pick<GateRowContext, 't'>, specials: GateSpecia
             band: t('set_out.seeded.band'),
             level: '',
             status: daily.status,
+            ...(daily.newFloors ? { newFloors: true as const } : {}),
         });
         out.push({
             kind: 'weekly',
@@ -262,6 +267,7 @@ export function specialRows(ctx: Pick<GateRowContext, 't'>, specials: GateSpecia
             band: t('set_out.seeded.band'),
             level: '',
             status: weekly.status,
+            ...(weekly.newFloors ? { newFloors: true as const } : {}),
         });
     }
     return out;

@@ -3599,12 +3599,6 @@ export class DungeonGroundMenuComponent {
         this.actionService.submitAction({ type: 'fish' });
     }
 
-    /** What giving this seeded attempt up costs, in words. */
-    private seededGiveUpKey(): string {
-        if (!this.runService.seededRewarded?.()) return 'dungeon.seeded.give-up.body';
-        return this.runService.seededPays?.() ? 'dungeon.seeded.give-up.body_rewarded' : 'dungeon.seeded.give-up.body_ranked';
-    }
-
     /**
      * Park the run on the expedition board and head home (doc 05 §4), after
      * saying what a park keeps (owner ruling 2026-12-09/10): nothing gained
@@ -3622,13 +3616,12 @@ export class DungeonGroundMenuComponent {
         }
         // A seeded run never parks (doc 87 §4.1): the row gives the attempt
         // up, so it asks first, and opens on the answer that keeps playing.
-        // The week's rewarded attempt keeps the seals it banked (§10.2), and
-        // one that only ranks (§12) goes to the board as it stands.
+        // The week's rewarded attempt keeps the seals it banked (§10.2).
         if (this.runService.isSeeded?.()) {
             void this.dialogService
                 .confirm({
                     title: this.t('dungeon.seeded.give-up.title'),
-                    body: this.t(this.seededGiveUpKey()),
+                    body: this.t(this.runService.seededPays?.() ? 'dungeon.seeded.give-up.body_rewarded' : 'dungeon.seeded.give-up.body'),
                     confirmLabel: this.t('dungeon.seeded.give-up.yes'),
                     cancelLabel: this.t('dungeon.seeded.give-up.no'),
                     defaultTo: 'cancel',

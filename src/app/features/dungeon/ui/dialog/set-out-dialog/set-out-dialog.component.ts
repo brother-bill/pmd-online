@@ -21,6 +21,7 @@ import { hasModifierKey } from '@angular/cdk/keycodes';
 import {
     LibGameButtonDirective,
     LibGameScrollStripComponent,
+    LibInfoTipComponent,
     LibGamepadButton,
     LibGamepadService,
     LibRovingToolbarDirective,
@@ -69,7 +70,7 @@ import { SeededAttemptsService } from '../../../services/seeded-attempts.service
 import { SeededReleaseStore } from '../../../services/seeded-release.store';
 import { askSeededChoice } from '../seeded-choice-dialog/seeded-choice-dialog.component';
 import type { SeededBoardData } from '../seeded-board-dialog/seeded-board-dialog.component';
-import { SEEDED_BUILD_GENERATOR, seededStatusLine } from '../../../lib/seeded-entry';
+import { SEEDED_BUILD_GENERATOR, seededNewFloorsKey, seededStatusLine } from '../../../lib/seeded-entry';
 import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID, SEEDED_WEEKLY_REWARDED_ID, seededPresetEntry } from '../../../lib/seeded-run';
 import { seededPresetForWeekKey } from '@singularity/pmd-contracts';
 import { activeGateEvents, type ActiveGateEvent } from '../../../config/gate-events';
@@ -351,7 +352,8 @@ function specialRowIdOfNode(nodeId: string): string | null {
  *
  * Rail: Up/Down along it, Right on to the list. Region strip: Left/Right
  * along it, Home/End, Down on to the list. List: Up/Down, Home/End,
- * the triggers page it, Left back to the rail, Right to the row's star. LB/RB (Q/E) cycle the rail
+ * the triggers page it, Left back to the rail, Right to the row's star, or to a
+ * seeded run's new-floors icon. LB/RB (Q/E) cycle the rail
  * from anywhere. X on a pad is Play Together, Start is Enter!. Every
  * control is a `libGameBtn` or a cursor row, so a finger reaches all of it.
  */
@@ -362,6 +364,7 @@ function specialRowIdOfNode(nodeId: string): string | null {
     imports: [
         LibGameButtonDirective,
         LibGameScrollStripComponent,
+        LibInfoTipComponent,
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         PmdCursorListDirective,
@@ -707,6 +710,16 @@ function specialRowIdOfNode(nodeId: string): string | null {
                                 (click)="toggleFavorite(star.id, slot.index)">
                                 <span aria-hidden="true">{{ star.on ? '★' : '☆' }}</span>
                             </button>
+                            }
+                            @if (newFloorsOf(row); as floors) {
+                            <!-- New floors since the run's day or week began
+                                 (doc 87 §12), where a dungeon has its star:
+                                 one Right (or Tab) from the row. -->
+                            <lib-info-tip
+                                class="new-floors"
+                                [attr.data-set-out-new-floors]="row.kind"
+                                [label]="floors.label"
+                                (focusin)="list.pointTo(slot.index)">{{ floors.text }}</lib-info-tip>
                             }
                             }
                         </li>
@@ -1217,6 +1230,13 @@ function specialRowIdOfNode(nodeId: string): string | null {
                 --gate-thumb-h: var(--ui-icon-md);
                 --gate-thumb-icon-scale: 0.7;
                 --gate-thumb-glyph: 11px;
+            }
+
+            /* The new-floors icon, in the star's place and centered on the row. */
+            .new-floors {
+                flex: none;
+                height: 36px;
+                align-items: center;
             }
 
             /* The favorite star: the row's height, so the finger's target is
@@ -2115,6 +2135,12 @@ export class SetOutDialogComponent {
         return { id: row.def.id, on, label: this.t('set_out.row.favorite', { place }) };
     }
 
+    /** The new-floors icon of a seeded run's row (doc 87 §12): its button's name and what the tooltip says; null on any other row. */
+    protected newFloorsOf(row: SetOutRow): { label: string; text: string } | null {
+        if ((row.kind !== 'daily' && row.kind !== 'weekly') || !row.newFloors) return null;
+        return { label: this.t('packRooms.about', { name: row.label }), text: this.t(seededNewFloorsKey(row.kind)) };
+    }
+
     /** A special row's line: its type word, then its blurb (once, when the blurb opens with it). */
     protected specialLine(item: SetOutItem): string {
         const row = item.row;
@@ -2964,19 +2990,20 @@ export class SetOutDialogComponent {
             }
             if (ask === 'none') return practice;
             // A week that paid and then started again: the attempt is for the board alone (§12).
+            // The row and the panel have said so, and the confirm says it once more.
             const ranked = ask === 'rank';
             const answer = await askSeededChoice(this.dialogs, {
-                title: this.t(ranked ? 'set_out.seeded.reward.ask.ranked_title' : 'set_out.seeded.reward.ask.title'),
-                body: this.t(ranked ? 'set_out.seeded.reward.ask.ranked_body' : 'set_out.seeded.reward.ask.body'),
+                title: this.t(ranked ? 'dungeon.seeded.name.weekly' : 'set_out.seeded.reward.ask.title'),
+                ...(ranked ? {} : { body: this.t('set_out.seeded.reward.ask.body') }),
                 choices: [
-                    { id: 'rewarded', label: this.t(ranked ? 'set_out.seeded.reward.ask.ranked' : 'set_out.seeded.reward.ask.rewarded') },
+                    { id: 'rewarded', label: this.t(ranked ? 'set_out.seeded.reward.confirm.go' : 'set_out.seeded.reward.ask.rewarded') },
                     { id: 'practice', label: this.t('set_out.seeded.reward.ask.practice') },
                 ],
             });
             if (answer !== 'rewarded') return answer === 'practice' ? practice : null;
             const go = await this.dialogs.confirm({
-                title: this.t(ranked ? 'set_out.seeded.reward.confirm.ranked_title' : 'set_out.seeded.reward.confirm.title'),
-                body: this.t(ranked ? 'set_out.seeded.reward.confirm.ranked_body' : 'set_out.seeded.reward.confirm.body'),
+                title: this.t(ranked ? 'dungeon.seeded.name.weekly' : 'set_out.seeded.reward.confirm.title'),
+                body: this.t(ranked ? 'set_out.seeded.reward.again' : 'set_out.seeded.reward.confirm.body'),
                 confirmLabel: this.t('set_out.seeded.reward.confirm.go'),
                 cancelLabel: this.t('set_out.seeded.reward.confirm.back'),
                 defaultTo: 'cancel',

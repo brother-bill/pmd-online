@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRend
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective, LibIconComponent } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibIconComponent, LibInfoTipComponent } from '@singularity/ngx-ui';
 import type { SeededRunMode } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -19,7 +19,7 @@ import {
     type SeededBoardLine,
     type SeededPublicBoardLine,
 } from '../../../lib/seeded-board';
-import { seededKeyFor } from '../../../lib/seeded-entry';
+import { seededKeyFor, seededNewFloorsKey } from '../../../lib/seeded-entry';
 import { SeededAttemptsService, type SeededReportOutcome } from '../../../services/seeded-attempts.service';
 
 /** Which board opens first. */
@@ -93,7 +93,8 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
  * there when the server sent seals, so the daily has none.
  *
  * **A day or week that started again on new floors** (doc 87 §12) ranks the
- * attempts since, and both boards say so in a line above the rows.
+ * attempts since, and an icon beside the title says so (`lib-info-tip`), on
+ * both boards.
  *
  * ## The public board (doc 87 §5.3, SR-7)
  *
@@ -129,10 +130,15 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
     selector: 'app-seeded-board-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LibIconComponent, NgTemplateOutlet, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
+    imports: [LibGameButtonDirective, LibIconComponent, LibInfoTipComponent, NgTemplateOutlet, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()" scroll="child">
-            <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
+            <div class="head" pmdDialogHeader>
+                <h2 class="title">{{ title() }}</h2>
+                @if (newFloors(); as floors) {
+                <lib-info-tip position="below" data-testid="seeded-board-new-floors" [label]="floors.label">{{ floors.text }}</lib-info-tip>
+                }
+            </div>
             <div class="modes" role="group" [attr.aria-label]="t('dungeon.seeded.board.modes_label')">
                 <button
                     type="button"
@@ -181,9 +187,6 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
             </div>
             <p class="run" data-testid="seeded-board-run">{{ runLine() }}</p>
             <p class="about" data-testid="seeded-board-about">{{ aboutLine() }}</p>
-            @if (restartedLine(); as restarted) {
-            <p class="about" data-testid="seeded-board-restarted">{{ restarted }}</p>
-            }
             @if (holdLine(); as hold) {
             <p class="about" data-testid="seeded-board-hold">{{ hold }}</p>
             }
@@ -365,6 +368,12 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
         `
             app-pmd-dialog-frame {
                 width: 600px;
+            }
+
+            .head {
+                display: flex;
+                align-items: center;
+                gap: var(--ui-space-2);
             }
 
             .title {
@@ -581,10 +590,13 @@ export class SeededBoardDialogComponent {
         const board = this.publicBoard();
         return board && board.heldRows > 0 ? this.t('dungeon.seeded.board.public.hold', { count: board.heldRows }) : '';
     });
-    /** That the board started again with the run's new floors, once a board says it did. */
-    protected readonly restartedLine = computed(() => {
+    /** The header's new-floors icon, once a board says its run's floors changed (doc 87 §12): the button's name and its tooltip. */
+    protected readonly newFloors = computed(() => {
         const state = this.state();
-        return (state.kind === 'board' || state.kind === 'public') && state.restarted ? this.t('dungeon.seeded.board.restarted') : '';
+        if ((state.kind !== 'board' && state.kind !== 'public') || !state.restarted) return null;
+        const mode = this.mode();
+        const name = this.t(mode === 'weekly' ? 'dungeon.seeded.name.weekly' : 'dungeon.seeded.name.daily');
+        return { label: this.t('packRooms.about', { name }), text: this.t(seededNewFloorsKey(mode)) };
     });
     protected readonly stateLine = computed(() => {
         const state = this.state();

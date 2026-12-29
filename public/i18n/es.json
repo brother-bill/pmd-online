@@ -22059,16 +22059,14 @@
             "refuse": {
                 "daily-generator": "Esta versión juega otra edición del Descenso diario de hoy (gen {{build}}; la de hoy es gen {{run}}), así que sus pisos saldrían distintos. Recarga para actualizar.",
                 "weekly-generator": "Esta versión juega otra edición de la Prueba semanal de esta semana (gen {{build}}; la de esta semana es gen {{run}}), así que sus pisos saldrían distintos. Recarga para actualizar.",
-                "unknown-dungeon": "Esta versión no conoce una de las mazmorras de la partida ({{dungeon}}), así que no puede crear sus pisos. Recarga para actualizar.",
-                "generator-newer": "El servidor sigue con los pisos de antes de esta actualización (gen {{run}}; esta versión es gen {{build}}). Pronto pasará a los pisos nuevos, y esta partida empezará de nuevo con ellos. Inténtalo de nuevo en unos minutos."
+                "unknown-dungeon": "Esta versión no conoce una de las mazmorras de la partida ({{dungeon}}), así que no puede crear sus pisos. Recarga para actualizar."
             },
             "give-up": {
                 "title": "¿Abandonar este intento?",
                 "body": "Una partida con semilla no se puede guardar para luego. Si sales, el intento termina aquí y no te llevas nada.",
                 "body_rewarded": "Una partida con semilla no se puede guardar para luego. Si sales, el intento con premio de esta semana termina aquí. Conservas los sellos conseguidos.",
                 "yes": "Abandonar",
-                "no": "Seguir",
-                "body_ranked": "Una partida con semilla no se puede guardar para luego. Si sales, tu único intento para la tabla termina aquí, y su resultado va a la tabla."
+                "no": "Seguir"
             },
             "end": {
                 "cleared": "Llegó al último piso",
@@ -22093,9 +22091,7 @@
                 "would_poke": "{{poke}} Pokés en la Oficina de trueque",
                 "would_items": "Objetos del Cofre de la Prueba: {{count}}",
                 "would_badge": "Insignia, la primera vez: {{badge}}",
-                "waiting": "El servidor paga según el piso más hondo que registró. Abre la salida a explorar con conexión para ver qué ganó este intento.",
-                "ranked": "Esta semana ya te había pagado antes de que la prueba empezara de nuevo con pisos nuevos. Este intento solo cuenta para la tabla.",
-                "earlier": "Pagado por el sello que alcanzaste antes de que la prueba empezara de nuevo con pisos nuevos."
+                "waiting": "El servidor paga según el piso más hondo que registró. Abre la salida a explorar con conexión para ver qué ganó este intento."
             },
             "result": {
                 "share_label": "Resultado para compartir",
@@ -22139,8 +22135,7 @@
                 "refused": "El servidor no registró este intento, así que no aparece en ninguna tabla.",
                 "recorded": "Registrado: S{{floor}} en {{time}} según el reloj del servidor. Tus amigos lo ven en la tabla de amigos.",
                 "recorded_practice": "Registrado: S{{floor}} en {{time}} según el reloj del servidor. Un intento de práctica no aparece en ninguna tabla.",
-                "restarted": "La partida empezó de nuevo con pisos nuevos mientras jugabas, así que este intento no aparece en ninguna tabla. No te costó nada: recarga para actualizar y tendrás un intento nuevo.",
-                "restarted_rewarded": "La prueba empezó de nuevo con pisos nuevos mientras jugabas, así que este intento no aparece en ninguna tabla. No te costó nada: recarga para actualizar y tendrás un nuevo intento con premio. Los pisos que registró el servidor siguen contando para el premio de esta semana."
+                "restarted": "Los pisos cambiaron mientras jugabas, así que esta partida no aparece en la tabla. Tienes un intento nuevo."
             },
             "team": {
                 "held": "Tu equipo pasó la comprobación del servidor, así que este resultado puede aparecer en la tabla pública.",
@@ -22219,8 +22214,7 @@
                         "offline": "No se pudo conectar con el servidor. Comprueba tu conexión y vuelve a intentarlo.",
                         "unavailable": "Ahora no se pudo enviar la denuncia. Vuelve a intentarlo."
                     }
-                },
-                "restarted": "Esta tabla empezó de nuevo cuando la partida pasó a pisos nuevos. Los resultados anteriores se conservan, pero no se clasifican aquí."
+                }
             },
             "modifier": {
                 "name": {
@@ -22239,6 +22233,10 @@
                 "with_preset": "{{preset}} · Presagio: {{omen}}",
                 "run_info": "{{run}} · Presagio: {{omen}}",
                 "menu_label": "{{title}}. {{info}}"
+            },
+            "new_floors": {
+                "weekly": "Pisos nuevos desde que empezó esta semana, tras una actualización. Se sigue reiniciando el lunes.",
+                "daily": "Pisos nuevos desde que empezó el día de hoy, tras una actualización."
             }
         },
         "trawl": {
@@ -23051,9 +23049,7 @@
                 "weekly_best": "Mejor de la semana: S{{floor}} · {{time}}",
                 "weekly_none": "Ningún intento terminado esta semana",
                 "older": "Esta versión está desactualizada para esta partida. Recarga para actualizar",
-                "newer": "Los pisos nuevos abren pronto. Inténtalo de nuevo en unos minutos",
-                "restarted_daily": "Empezó de nuevo con pisos nuevos. El intento de hoy está disponible",
-                "restarted_weekly": "Empezó de nuevo con pisos nuevos. Aún no hay ningún intento terminado"
+                "newer": "Los pisos nuevos abren pronto. Inténtalo de nuevo en unos minutos."
             },
             "panel": {
                 "heading_daily": "Sobre el Descenso diario",
@@ -23069,9 +23065,7 @@
                 "what_weekly": "{{floors}} pisos con la forma del Pozo, con el equipo y la bolsa fijados para la semana. Inténtalo cuantas veces quieras: se guarda tu mejor intento.",
                 "share": "Al final, Copiar resultado te da una línea para compartir.",
                 "recorded": "Con sesión iniciada y en línea, el servidor registra tu intento y lo clasifica en la tabla de amigos: primero el piso más hondo, luego el tiempo que midió el servidor. Un intento empezado sin conexión nunca se registra.",
-                "recorded_weekly": "Con sesión iniciada y en línea, el servidor registra tus intentos. La tabla de amigos solo clasifica el intento con premio de la semana de cada jugador: primero el piso más hondo, luego el tiempo que midió el servidor. Un intento empezado sin conexión nunca se registra.",
-                "restarted_daily": "El Descenso diario de hoy empezó de nuevo con pisos nuevos, para todos. El intento que estuviera en curso terminó sin coste, y todos tienen uno nuevo.",
-                "restarted_weekly": "La Prueba semanal de esta semana empezó de nuevo con pisos nuevos, para todos. El intento que estuviera en curso terminó sin coste, todos tienen uno nuevo, y los premios ya pagados siguen siendo tuyos."
+                "recorded_weekly": "Con sesión iniciada y en línea, el servidor registra tus intentos. La tabla de amigos solo clasifica el intento con premio de la semana de cada jugador: primero el piso más hondo, luego el tiempo que midió el servidor. Un intento empezado sin conexión nunca se registra."
             },
             "reward": {
                 "status": {
@@ -23079,9 +23073,7 @@
                     "in_play": "Intento con premio en curso",
                     "spent": "Solo práctica: {{seal}}",
                     "spent_open": "Solo práctica",
-                    "guest": "Inicia sesión para ganar los sellos de esta semana",
-                    "again": "Intento para la tabla disponible",
-                    "ranked_in_play": "Intento para la tabla en curso"
+                    "guest": "Inicia sesión para ganar los sellos de esta semana"
                 },
                 "panel": {
                     "unspent": "El único intento con premio de esta semana sigue siendo tuyo. Entrar te pregunta cuál es este: el intento con premio o práctica.",
@@ -23092,9 +23084,7 @@
                     "guest": "Inicia sesión para ganar los sellos de esta semana. Hasta entonces, todos los intentos son de práctica.",
                     "asking": "Comprobando si aún tienes el intento con premio de esta semana…",
                     "unanswered": "El servidor no dijo si aún tienes el intento con premio de esta semana. Entrar te ofrece volver a preguntar.",
-                    "table": "Los sellos del intento con premio: I en S{{first}}, II en S{{second}}, III en S{{third}}, IV en S{{fourth}}, y V por tomar las escaleras del último piso. Los cinco pagan {{poke}} Pokés y {{items}} objetos del Cofre de la Prueba en la Oficina de trueque, e insignias para tu tarjeta de jugador.",
-                    "again": "El premio de esta semana ya está pagado: {{poke}} Pokés. Desde entonces la prueba empezó de nuevo con pisos nuevos, así que tienes un intento más para la tabla. No paga nada.",
-                    "ranked_in_play": "El intento en curso es tu único intento en la nueva tabla de esta semana. El premio de esta semana ya está pagado, así que no paga nada."
+                    "table": "Los sellos del intento con premio: I en S{{first}}, II en S{{second}}, III en S{{third}}, IV en S{{fourth}}, y V por tomar las escaleras del último piso. Los cinco pagan {{poke}} Pokés y {{items}} objetos del Cofre de la Prueba en la Oficina de trueque, e insignias para tu tarjeta de jugador."
                 },
                 "ask": {
                     "title": "¿Intento con premio o práctica?",
@@ -23103,19 +23093,15 @@
                     "practice": "Práctica",
                     "retry": "Reintentar",
                     "unreachable_title": "No se puede contactar con el servidor",
-                    "unreachable_body": "Así que no puede decir si aún tienes el intento con premio de esta semana. Reinténtalo, o practica: la práctica no paga nada y no gasta el intento con premio.",
-                    "ranked_title": "¿Intento para la tabla o práctica?",
-                    "ranked_body": "Tienes un intento para la nueva tabla de esta semana. El premio de esta semana ya está pagado, así que no paga nada. La práctica son los mismos pisos, las veces que quieras, y no aparece en ninguna tabla.",
-                    "ranked": "Intento para la tabla"
+                    "unreachable_body": "Así que no puede decir si aún tienes el intento con premio de esta semana. Reinténtalo, o practica: la práctica no paga nada y no gasta el intento con premio."
                 },
                 "confirm": {
                     "title": "¿Empezar el intento con premio?",
                     "body": "Este es tu único intento con premio de esta semana. Cuenta, termine como termine.",
                     "go": "Empezar",
-                    "back": "Todavía no",
-                    "ranked_title": "¿Empezar el intento para la tabla?",
-                    "ranked_body": "Este es tu único intento en la nueva tabla de esta semana. Cuenta, termine como termine, y no paga nada."
-                }
+                    "back": "Todavía no"
+                },
+                "again": "El premio de esta semana ya está pagado. Puedes jugar una vez más para la tabla."
             }
         },
         "pit_moves": {

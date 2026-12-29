@@ -155,8 +155,8 @@ describe('Save & leave asks first (floor gains stay behind)', () => {
         for (const [seeded, body] of [
             ['practice', 'dungeon.seeded.give-up.body'],
             ['rewarded', 'dungeon.seeded.give-up.body_rewarded'],
-            // The week had paid before it started again (§12): only the board is at stake.
-            ['ranked', 'dungeon.seeded.give-up.body_ranked'],
+            // The week had paid before it started again (§12): no seals to keep.
+            ['ranked', 'dungeon.seeded.give-up.body'],
         ] as const) {
             const view = render({ seeded, answer: false });
             await view.rest();
