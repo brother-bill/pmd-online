@@ -1627,7 +1627,7 @@ export const BALANCE = {
     /**
      * The Mirror Ribbon, which changes a Pokémon's gender (doc 111).
      *
-     * - `dropsEnabled`: the switch, off until the operator turns it on. Off,
+     * - `dropsEnabled`: the switch, on since 2026-12-29. Off,
      *   no evolution stall sells one, no deposit box holds one, and the wiki
      *   says nothing of it. Two things come first: a released api-time that
      *   has `POST /pmd/registry/{id}/gender` and knows the item
@@ -1636,7 +1636,7 @@ export const BALANCE = {
      *   `GENERATOR_VERSION`.
      */
     genderItem: {
-        dropsEnabled: false as boolean,
+        dropsEnabled: true as boolean,
     },
     /**
      * The Pit's dungeons in another order every day (doc 106).

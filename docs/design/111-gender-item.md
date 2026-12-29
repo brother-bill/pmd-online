@@ -203,7 +203,8 @@ Basculegion.
   One that went to Minecraft and came back is known to the server alone, which
   refuses it.
 
-**Turning it on, in this order:**
+**Turned on in the joined release of 2026-12-29**, under `GENERATOR_VERSION` 23,
+which had not been live yet. The order of the release stays:
 
 1. api-time with the gender request is released (api-time#1051, pmd-shared#236).
 2. pmd-shared's item lists are made anew from this code, so the server knows the
