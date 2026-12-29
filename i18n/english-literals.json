@@ -611,7 +611,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/evolution-line.ts": {
-            "count": 8,
+            "count": 7,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/friend-area-words.ts": {

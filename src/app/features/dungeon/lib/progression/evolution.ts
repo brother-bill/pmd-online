@@ -11,7 +11,10 @@ import { evolutionHourAt, type EvolutionHour } from './evolution-hours';
  * (PMD_EVOLUTIONS) is a BRANCHING list of EoS requirements per species —
  * level / gender / item / IQ / move — and wins over @pkmn for its targets.
  * Species not in the table (gen 5+) fall back to @pkmn: level → level, anything
- * else → the generic Luminous Ribbon.
+ * else → the generic Luminous Ribbon. A fallback target only one gender can
+ * be is that gender's alone (`fallbackGender`): Salazzle is a female
+ * Salandit's, and an Espurr, a Lechonk and a Basculin-White-Striped each
+ * become the form of their gender (Meowstic, or Meowstic-F).
  *
  * A regional form evolves into the next regional form of its own region at
  * any Spring, like any other Pokémon (owner, 2026-12-10, #6340): Vulpix-Alola
@@ -89,8 +92,8 @@ export interface EvolutionSite {
  * The evolutions the game clock's hour decides, by the @pkmn id of the
  * species that evolves, then target: Rockruff's three Lycanroc forms (owner,
  * 2026-12-14; main series: Midday by day, Midnight at night, Dusk in the
- * evening). Only these targets pass the base-formes-only filter in
- * `evolutionEdges` as alt formes; @pkmn files Lycanroc-Dusk under
+ * evening). These, a regional line's own and a female's own form
+ * (`isFemaleForme`) are the alt formes `evolutionEdges` lets through; @pkmn files Lycanroc-Dusk under
  * Rockruff-Dusk (an Own Tempo Rockruff, which this game has no way to tell
  * apart), so it is added here rather than read from `evos`.
  */
@@ -210,6 +213,8 @@ interface EvolutionEdge {
     regionId?: string;
     /** An evolution tied to the game clock: the stretch of it the edge is open in (`HOUR_EVOLUTIONS`). */
     hour?: EvolutionHour;
+    /** The @pkmn fallback's gender rule (`fallbackGender`); the PMD table's is in `req`. */
+    gender?: 'M' | 'F';
 }
 
 /**
@@ -247,11 +252,52 @@ function evolutionEdges(species: string): EvolutionEdge[] {
     for (const evoName of current.evos ?? []) {
         const evolved = gen.species.get(evoName);
         if (!evolved) continue;
-        if (evolved.name !== evolved.baseSpecies && !sameRegionStep(current, evolved)) continue;
+        const usual = evolved.name === evolved.baseSpecies || sameRegionStep(current, evolved) || isFemaleForme(evolved);
+        if (!usual) continue;
         if (handled.has(evolved.name)) continue;
-        edges.push({ evolved, req: null });
+        const gender = fallbackGender(current, evolved);
+        edges.push({ evolved, req: null, ...(gender ? { gender } : {}) });
     }
     return edges;
+}
+
+/** A species' female form, a species of its own in the dex: Meowstic-F, Oinkologne-F, Basculegion-F. */
+function isFemaleForme(species: Specie): boolean {
+    return species.forme === 'F' && species.gender === 'F';
+}
+
+/**
+ * The one gender that may take a fallback edge: the target's, when the
+ * target has only one and `from` can be either. Undefined when the edge is
+ * open to both, or `from` has no other gender to be.
+ */
+function fallbackGender(from: Specie, evolved: Specie): 'M' | 'F' | undefined {
+    if (from.gender) return undefined;
+    return evolved.gender === 'M' || evolved.gender === 'F' ? evolved.gender : undefined;
+}
+
+/**
+ * The one gender the fallback edge `from` → `to` is open to, or undefined
+ * (`fallbackGender`; the PMD table's own are in `PMD_EVOLUTIONS`). For the
+ * wiki's words, as `evolutionHourOf` is.
+ */
+export function evolutionGenderOf(from: string, to: string): 'M' | 'F' | undefined {
+    return springEdges(from).find(edge => edge.evolved.name === to)?.gender;
+}
+
+/**
+ * This member's gender can never take the edge, so it is neither offered
+ * nor listed as a need.
+ *
+ * A Pokémon with no gender on record (a save from before genders were kept)
+ * still takes a fallback edge into a male form, as it always could: an
+ * Espurr would otherwise have no evolution left. A female's edge asks for a
+ * female, as Combee's does.
+ */
+function wrongGender(edge: EvolutionEdge, gender: 'M' | 'F' | undefined): boolean {
+    if (edge.req) return edge.req.method === 'item' && !!edge.req.gender && gender !== edge.req.gender;
+    if (edge.gender === 'F') return gender !== 'F';
+    return edge.gender === 'M' && gender === 'F';
 }
 
 /**
@@ -306,11 +352,12 @@ function fallbackMeta(evolved: Specie, level: number, ribbonsInBag: number): Evo
 
 /**
  * The one test of an edge against a member, for `evolutionOptionsFor` and
- * `evolutionNeedsFor` alike: its requirement (the PMD one, else the
- * fallback's), and for an edge tied to the hour, the game clock in its
+ * `evolutionNeedsFor` alike: the member's gender, its requirement (the PMD
+ * one, else the fallback's), and for an edge tied to the hour, the game clock in its
  * window too. Undefined when it is not satisfied.
  */
 function edgeMeta(edge: EvolutionEdge, ctx: EvoContext, site: EvolutionSite): EvoMeta | undefined {
+    if (wrongGender(edge, ctx.gender)) return undefined;
     const meta = edge.req ? evalReq(edge.req, ctx) : fallbackMeta(edge.evolved, ctx.level, ctx.ribbonsInBag);
     if (!edge.hour || !meta) return meta;
     if (!site.at || evolutionHourAt(site.at) !== edge.hour) return undefined;
@@ -415,13 +462,12 @@ export interface EvolutionNeed {
 }
 
 /** The requirement behind one edge this member cannot take yet, or undefined. */
-function needOf(req: EvoReq, gender: 'M' | 'F' | undefined): Omit<EvolutionNeed, 'toSpecies' | 'toDexNo'> | undefined {
+function needOf(req: EvoReq): Omit<EvolutionNeed, 'toSpecies' | 'toDexNo'> | undefined {
     switch (req.method) {
         case 'level':
         case 'gender':
             return undefined;
         case 'item':
-            if (req.gender && gender !== req.gender) return undefined;
             return req.item ? { need: 'item', item: req.item } : undefined;
         case 'iq':
             return { need: 'iq', iqReq: req.iqReq, ...(req.needsRibbon ? { needsRibbon: true } : {}) };
@@ -455,7 +501,7 @@ export function evolutionNeedsFor(
         const ready = edgeMeta(edge, ctx, site);
         const here = edgeHere(edge, site);
         // A wrong gender is never anything to work toward, here or elsewhere.
-        if (req?.method === 'item' && req.gender && gender !== req.gender) continue;
+        if (wrongGender(edge, gender)) continue;
         if (!edgeAccepted(edge, site)) {
             if (here || ready) needs.push({ ...target, need: 'register' });
             continue;
@@ -469,7 +515,7 @@ export function evolutionNeedsFor(
             needs.push({ ...target, need: 'time', hour: edge.hour, ...(evolved.evoLevel ? { level: evolved.evoLevel } : {}) });
             continue;
         }
-        const need = req ? needOf(req, gender) : evolved.evoLevel ? undefined : { need: 'ribbon' as const };
+        const need = req ? needOf(req) : evolved.evoLevel ? undefined : { need: 'ribbon' as const };
         if (need) needs.push({ ...target, ...need });
     }
     return needs;

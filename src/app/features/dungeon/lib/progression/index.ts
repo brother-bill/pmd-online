@@ -59,6 +59,7 @@ export {
 export type { RankProgress } from '../../../../shared/lib/rank/rank-engine';
 export {
     evolutionFitFor,
+    evolutionGenderOf,
     evolutionHourOf,
     evolutionNeedsFor,
     evolutionOptionsFor,
