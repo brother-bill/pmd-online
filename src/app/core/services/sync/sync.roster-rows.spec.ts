@@ -45,12 +45,19 @@ describe('SyncService: the roster as rows', () => {
     let putStatus: number;
     /** Marked PUTs whose roster was not the rows'. */
     let disagreements: number;
+    /** How often the other slot's save was asked for, and what to answer instead of it. */
+    let otherSlotAsks: number;
+    let otherSlotAnswer: PmdApiAnswer | null;
 
     const said = () => (keepsRows ? { rosterRows: api.said, slotRevision: api.generation } : {});
 
     function serve({ method, url, body }: SaveApiRequest): PmdApiAnswer | 'offline' | Promise<PmdApiAnswer | 'offline'> {
         if (url.includes('/pmd/roster')) return keepsRows ? api.respond({ method, url, body }) : { status: 404, body: {} };
         if (!url.includes('/pmd/save')) return { body: {} };
+        if (method === 'GET' && new URL(url, 'https://api.test').searchParams.get('slot') === '2') {
+            otherSlotAsks++;
+            return otherSlotAnswer ?? { body: { blob: otherSlotBlob(), slot: 2, accountId: auth.user?.id } };
+        }
         if (method === 'GET') {
             gets.push(url);
             const asRows = new URL(url, 'https://api.test').searchParams.has('rows');
@@ -61,11 +68,19 @@ describe('SyncService: the roster as rows', () => {
         if (putStatus !== 200) return { status: putStatus, body: {} };
         const { rosterRows, basedOnRevision: _base, expectedAccountId: _account, ...blob } = body as Put & Record<string, unknown>;
         // Left out of what is stored, whoever sends it: another slot of the account holds it.
-        const roster = blob.roster.filter(entry => !api.otherSlot.has(entry.id));
+        const roster = blob.roster.filter(entry => !api.otherSlot.has(entry.id) && !api.anotherAccount.has(entry.id));
+        // Only a roster the server reads is counted, and only another account's (`notReconciled`).
+        const elsewhere = rosterRows === undefined ? blob.roster.filter(entry => api.anotherAccount.has(entry.id)).length : 0;
         const stripped = rosterRows === undefined && roster.length < blob.roster.length;
         cloud = (rosterRows === undefined ? { ...blob, roster } : { ...blob, roster: rowsAtPut(blob.roster) }) as PmdSaveBlob;
         if (keepsRows && rosterRows === undefined) api.storeWhole(roster);
-        return { body: { savedAt: blob.savedAt, accountId: auth.user?.id, blob: stripped ? cloud : null, ...said() } };
+        return { body: { savedAt: blob.savedAt, accountId: auth.user?.id, blob: stripped ? cloud : null, ...(elsewhere ? { registeredToAnotherAccount: elsewhere } : {}), ...said() } };
+    }
+
+    /** The account's other save slot: the Pokémon it holds, or no save at all. */
+    function otherSlotBlob(): PmdSaveBlob | null {
+        if (api.otherSlot.size === 0) return null;
+        return { ...cloud!, slot: 2, roster: [...api.otherSlot].map(id => ({ ...cloud!.roster[0]!, id })) } as PmdSaveBlob;
     }
 
     /** What a marked PUT stores (`RosterRowsService.rosterAtPut`): the save's own list when it is the rows', else the rows in theirs. */
@@ -79,6 +94,8 @@ describe('SyncService: the roster as rows', () => {
     beforeEach(async () => {
         localStorage.clear();
         disagreements = 0;
+        otherSlotAsks = 0;
+        otherSlotAnswer = null;
         restore = fastRosterRows();
         auth = { user: A, refreshStatus: 401 };
         api = new FakeRosterServer();
@@ -334,6 +351,140 @@ describe('SyncService: the roster as rows', () => {
         expect(await namesStored(await sync.worldTicketSave())).toBe(true);
         expect(puts.at(-1)!.roster).toHaveLength(2);
         expect(readRosterRows()?.unbacked).toEqual([]);
+    });
+
+    // ─── a Pokémon registered to another account: said, and never touched ───
+
+    const notice = () => TestBed.inject(TransferNoticeService).notice();
+    const elsewhereLine = (count: number) => ({
+        key: count === 1 ? 'transfer.sync.registeredElsewhereOne' : 'transfer.sync.registeredElsewhereMany',
+        params: { count },
+        action: 'contact-support',
+    });
+
+    /** `count` registered Pokémon on this device's roster. */
+    async function registered(count: number): Promise<string[]> {
+        const added: string[] = [];
+        for (let index = 1; index <= count; index++) {
+            const id = `11111111-2222-4333-8444-${String(index).padStart(12, '0')}`;
+            await save().addToRoster('Vulpix', 7, { id, registeredAt: '2026-12-01T00:00:00.000Z' });
+            added.push(id);
+        }
+        return added;
+    }
+
+    /** Whatever a push or a row answer set off about the line is over. */
+    const told = () => new Promise(resolve => setTimeout(resolve, 60));
+
+    it('keeps saying how many another account holds once the roster goes up as rows, and names the save as stored', async () => {
+        const theirs = await registered(2);
+        for (const id of theirs) api.anotherAccount.add(id);
+        const sync = await boot();
+        // The first PUT is whole, and its answer counts them.
+        expect(notice()).toEqual(elsewhereLine(2));
+        await started();
+        await vi.waitFor(() => expect([...(readRosterRows()?.foreign ?? [])].sort()).toEqual(theirs));
+
+        await save().addToRoster('Eevee', 5);
+        expect(await namesStored(await sync.worldTicketSave())).toBe(true);
+        expect(puts.at(-1)!.rosterRows).toBe('push');
+        expect(puts.at(-1)!.roster.map(entry => entry.species).sort()).toEqual(['Eevee', 'Pikachu']);
+        expect(disagreements).toBe(0);
+        await told();
+        expect(notice()).toEqual(elsewhereLine(2));
+        expect(await save().getRoster()).toHaveLength(4);
+    });
+
+    it('says it when a row answer is the first to know, once for each count, until none is left', async () => {
+        const [first, second] = await registered(2);
+        const sync = await boot();
+        await started();
+        expect(notice()).toBeNull();
+
+        api.anotherAccount.add(first!);
+        await save().updateRosterEntry(first!, { level: 8 });
+        expect(await sync.pushSnapshot()).toBe(true);
+        expect(puts.at(-1)!.rosterRows).toBe('push');
+        await vi.waitFor(() => expect(notice()).toEqual(elsewhereLine(1)));
+        TestBed.inject(TransferNoticeService).dismiss();
+
+        await save().addToRoster('Eevee', 5);
+        expect(await sync.pushSnapshot()).toBe(true);
+        await told();
+        expect(notice()).toBeNull();
+
+        // Another device pushed the second one, and was refused: this one reads the tombstone.
+        api.anotherAccount.add(second!);
+        api.put(null, second!, 'foreign');
+        await save().addToRoster('Eevee', 5);
+        expect(await sync.pushSnapshot()).toBe(true);
+        await vi.waitFor(() => expect(notice()).toEqual(elsewhereLine(2)));
+        // Each Pokémon was looked for in the other slot once.
+        expect(otherSlotAsks).toBe(2);
+
+        await save().removeFromRoster([first!]);
+        expect(await sync.pushSnapshot()).toBe(true);
+        await vi.waitFor(() => expect(notice()).toEqual(elsewhereLine(1)));
+        await save().removeFromRoster([second!]);
+        expect(await sync.pushSnapshot()).toBe(true);
+        await vi.waitFor(() => expect(notice()).toBeNull());
+    });
+
+    it('counts none the account\'s own other slot holds, as a PUT does', async () => {
+        const [mine, theirs] = await registered(2);
+        api.otherSlot.add(mine!);
+        const sync = await boot();
+        await started();
+        await vi.waitFor(() => expect(readRosterRows()?.foreign).toEqual([mine]));
+        expect(await sync.pushSnapshot()).toBe(true);
+        await vi.waitFor(() => expect(otherSlotAsks).toBe(1));
+        await told();
+        expect(notice()).toBeNull();
+
+        api.anotherAccount.add(theirs!);
+        await save().updateRosterEntry(theirs!, { level: 8 });
+        expect(await sync.pushSnapshot()).toBe(true);
+        await vi.waitFor(() => expect(notice()).toEqual(elsewhereLine(1)));
+        expect(readRosterRows()?.foreign).toHaveLength(2);
+    });
+
+    it('says nothing until it knows what the other slot holds, and then with the next push', async () => {
+        const [id] = await registered(1);
+        const sync = await boot();
+        await started();
+        otherSlotAnswer = { status: 503, body: {} };
+        api.anotherAccount.add(id!);
+        await save().updateRosterEntry(id!, { level: 8 });
+        expect(await sync.pushSnapshot()).toBe(true);
+        await vi.waitFor(() => expect(otherSlotAsks).toBeGreaterThan(0));
+        await told();
+        expect(notice()).toBeNull();
+
+        otherSlotAnswer = null;
+        expect(await sync.pushSnapshot()).toBe(true);
+        await vi.waitFor(() => expect(notice()).toEqual(elsewhereLine(1)));
+    });
+
+    it('tells a player whose device left them out before the reason was kept', async () => {
+        const [id] = await registered(1);
+        const sync = await boot();
+        await started();
+        api.anotherAccount.add(id!);
+        await save().updateRosterEntry(id!, { level: 8 });
+        expect(await sync.pushSnapshot()).toBe(true);
+        await vi.waitFor(() => expect(notice()).toEqual(elsewhereLine(1)));
+        TestBed.inject(TransferNoticeService).dismiss();
+        TestBed.inject(RosterRowsService).pause();
+        const { foreign: _reason, ...older } = readRosterRows()!;
+        localStorage.setItem(rosterRowsKey(), JSON.stringify(older));
+
+        // Started over from a whole PUT, and the rows say it again.
+        expect(await sync.pushSnapshot()).toBe(true);
+        expect(puts.at(-1)).not.toHaveProperty('rosterRows');
+        await started();
+        expect(readRosterRows()).toMatchObject({ unbacked: [id], foreign: [id] });
+        expect(await namesStored(await sync.worldTicketSave())).toBe(true);
+        expect(await save().getRoster()).toHaveLength(2);
     });
 
     // ─── the pull (doc 96 §13) ───
