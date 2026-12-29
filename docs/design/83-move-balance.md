@@ -1702,6 +1702,8 @@ each was a plain hit whatever its description said. The damage half of each
 is a `damageRule`, the rest is `move-rules/conditional.ts`, and the turn
 system asks both through `turn-system/move-conditions.ts`. The facts are the
 ROM's own handlers (pret/pmd-sky, pmdsky-debug's names).
+Captivate joined them on 2026-12-29: a status move, so it has no damage half,
+and its gender test is `needsOppositeGender`.
 
 | Move | Rule (EoS) | Source |
 |---|---|---|
