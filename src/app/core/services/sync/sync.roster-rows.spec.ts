@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { IQ_SKILLS_OFF_LIMIT, PmdSaveBlobSchema, SAVE_LIMITS, type PmdSaveBlob } from '@singularity/pmd-contracts';
+import { IQ_SKILLS_OFF_LIMIT, PmdRosterEntrySchema, PmdSaveBlobSchema, SAVE_LIMITS, hashString, saveBlobHash, type PmdSaveBlob } from '@singularity/pmd-contracts';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
 import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fake-pmd-save';
@@ -43,6 +43,8 @@ describe('SyncService: the roster as rows', () => {
     let gets: string[];
     let restore: () => void;
     let putStatus: number;
+    /** Marked PUTs whose roster was not the rows'. */
+    let disagreements: number;
 
     const said = () => (keepsRows ? { rosterRows: api.said, slotRevision: api.generation } : {});
 
@@ -57,14 +59,26 @@ describe('SyncService: the roster as rows', () => {
         }
         puts.push(body as Put);
         if (putStatus !== 200) return { status: putStatus, body: {} };
-        const { rosterRows, ...blob } = body as Put;
-        cloud = blob;
-        if (keepsRows && rosterRows === undefined) api.storeWhole(blob.roster);
-        return { body: { savedAt: blob.savedAt, accountId: auth.user?.id, ...said() } };
+        const { rosterRows, basedOnRevision: _base, expectedAccountId: _account, ...blob } = body as Put & Record<string, unknown>;
+        // Left out of what is stored, whoever sends it: another slot of the account holds it.
+        const roster = blob.roster.filter(entry => !api.otherSlot.has(entry.id));
+        const stripped = rosterRows === undefined && roster.length < blob.roster.length;
+        cloud = (rosterRows === undefined ? { ...blob, roster } : { ...blob, roster: rowsAtPut(blob.roster) }) as PmdSaveBlob;
+        if (keepsRows && rosterRows === undefined) api.storeWhole(roster);
+        return { body: { savedAt: blob.savedAt, accountId: auth.user?.id, blob: stripped ? cloud : null, ...said() } };
+    }
+
+    /** What a marked PUT stores (`RosterRowsService.rosterAtPut`): the save's own list when it is the rows', else the rows in theirs. */
+    function rowsAtPut(sent: PmdSaveBlob['roster']): PmdSaveBlob['roster'] {
+        const live = [...api.rows.values()].flatMap(row => (row.entry ? [row.entry] : []));
+        const same = sent.length === live.length && sent.every(entry => api.entry(entry.id));
+        if (!same) disagreements++;
+        return same ? sent : live;
     }
 
     beforeEach(async () => {
         localStorage.clear();
+        disagreements = 0;
         restore = fastRosterRows();
         auth = { user: A, refreshStatus: 401 };
         api = new FakeRosterServer();
@@ -270,6 +284,56 @@ describe('SyncService: the roster as rows', () => {
         const incoming = PmdSaveBlobSchema.parse({ ...blob, roster: [{ ...blob.roster[0]!, iqSkillsOff: [...iqSkillsOff, 'Item Catcher'] }] });
         await save().importBlob(incoming);
         expect((await save().getRoster())[0]).toMatchObject({ iqSkillsOff: ['Item Catcher'] });
+    });
+
+    // ─── a Pokémon another save slot holds: never stored here (2026-12-27, one account's 57) ───
+
+    /** Would api-time mint a world ticket, or hold a daily's team, for `named`: is it the save as stored? */
+    const namesStored = async (named: { blobHash: string } | null) => named !== null && named.blobHash === (await saveBlobHash(cloud));
+
+    it('names the save as stored when the server leaves out a Pokémon another slot holds, from the first PUT on', async () => {
+        const { id } = await save().addToRoster('Vulpix', 7, { id: '11111111-2222-4333-8444-555555555555', registeredAt: '2026-12-01T00:00:00.000Z' });
+        api.otherSlot.add(id);
+        const sync = await boot();
+        expect(await namesStored(await sync.worldTicketSave())).toBe(true);
+        await started();
+        await vi.waitFor(() => expect(readRosterRows()?.unbacked).toEqual([id]));
+
+        await save().addToRoster('Eevee', 5);
+        expect(await namesStored(await sync.worldTicketSave())).toBe(true);
+        expect(puts.at(-1)!.rosterRows).toBe('push');
+        expect(puts.at(-1)!.roster.map(entry => entry.species).sort()).toEqual(['Eevee', 'Pikachu']);
+        expect(disagreements).toBe(0);
+        // Nothing on this device is taken away for it.
+        expect((await save().getRoster()).map(entry => entry.species).sort()).toEqual(['Eevee', 'Pikachu', 'Vulpix']);
+    });
+
+    it('mends a device that took such a Pokémon for stored before this build', async () => {
+        const { id } = await save().addToRoster('Vulpix', 7, { id: '11111111-2222-4333-8444-555555555555', registeredAt: '2026-12-01T00:00:00.000Z' });
+        const sync = await boot();
+        await started();
+        TestBed.inject(RosterRowsService).pause();
+        // The record of a build that never read what the server left out.
+        const older = hashString(Object.keys(PmdRosterEntrySchema.shape).sort().join());
+        localStorage.setItem(rosterRowsKey(), JSON.stringify({ ...readRosterRows()!, wire: older }));
+        api.otherSlot.add(id);
+        api.put(null, id, 'foreign');
+        cloud = { ...cloud!, roster: cloud!.roster.filter(entry => entry.id !== id) };
+
+        expect(await namesStored(await sync.worldTicketSave())).toBe(true);
+        await started();
+        expect(await namesStored(await sync.worldTicketSave())).toBe(true);
+        expect(disagreements).toBe(0);
+        expect(await save().getRoster()).toHaveLength(2);
+    });
+
+    it('sends every Pokémon of an ordinary slot, and names the save as sent', async () => {
+        const sync = await boot();
+        await started();
+        await save().addToRoster('Eevee', 5);
+        expect(await namesStored(await sync.worldTicketSave())).toBe(true);
+        expect(puts.at(-1)!.roster).toHaveLength(2);
+        expect(readRosterRows()?.unbacked).toEqual([]);
     });
 
     // ─── the pull (doc 96 §13) ───
