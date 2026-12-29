@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { terrainObstacles } from '../../../../testing/home-zone-maps';
-import { mapReach } from '../../../../testing/station-reach';
+import { mapReachOn, reachGround, type ReachGround } from '../../../../testing/station-reach';
 import type { DistrictMapData } from '../../../core/scenes/district-kit/district-map';
 import { CAMP_IDS, terrainFor, type CampId } from '../../../shared/config/terrain-registry';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
@@ -23,8 +23,28 @@ const EVERY_HOUSE: readonly HouseDefAt[] = [...new Map(HOUSES.flatMap(def => [ho
     .map(house => [JSON.stringify(houseColliderBoxes({ x: 0, y: 0 }, house)), house])).values()];
 const LARGEST: PlotHouse = { ...HOUSES[0], model: houseModelFootprintPx(packHouseFor(4)!) };
 
+type Camp = ReturnType<typeof buildCamp>;
+const camps = new Map<string, Camp>();
+
+/** One of each camp and house for the whole file: its check remembers what it has answered, and the tests ask about the same places. */
+function camp(id: CampId, full = LARGEST): Camp {
+    const key = `${id} ${JSON.stringify(full)}`;
+    const built = camps.get(key) ?? buildCamp(id, full);
+    camps.set(key, built);
+    return built;
+}
+
+const grounds = new Map<CampId, ReachGround>();
+
+/** The camp's own walls are the same for every place and house: sampled once, not once a place. */
+function groundOf(id: CampId, { fixture, walls }: Camp): ReachGround {
+    const ground = grounds.get(id) ?? reachGround({ ...fixture, colliders: walls });
+    grounds.set(id, ground);
+    return ground;
+}
+
 /** The camp as it ships, with the largest house a home grows into, or another. */
-function camp(id: CampId, full = LARGEST) {
+function buildCamp(id: CampId, full: PlotHouse) {
     const fixture = terrainObstacles(id);
     const stations = fixture.stations!;
     const home = stations.find(({ name }) => name === 'house')!;
@@ -50,13 +70,14 @@ interface Cells {
 const put = ({ x, y }: Cells, by: Cells): Cells => ({ x: x + by.x * CELL_PX, y: y + by.y * CELL_PX });
 
 /** What a walker from the road does not get to with the two there, on a map of samples 2 px apart that the check does not use. */
-function shutOff({ fixture, map, home, house, walls }: ReturnType<typeof camp>, id: CampId, by: Cells, stallBy: Cells): string[] {
+function shutOff(at: Camp, id: CampId, by: Cells, stallBy: Cells): string[] {
+    const { map, home, house } = at;
     const spawn = map.anchors.get('spawn')!;
     const exit = map.exits.get('hub')!;
     const door = put(home, by);
     const stall = put(WARES_STALLS[id], stallBy);
     const boxes = [...houseColliderBoxes(door, house), waresStallCollider(stall)];
-    const reach = mapReach({ ...fixture, colliders: [...walls, ...boxes.map(box => ({ kind: 'rect' as const, x: box.x, y: box.y, w: box.w, h: box.h }))] } as typeof fixture, spawn);
+    const reach = mapReachOn(groundOf(id, at), spawn, boxes);
     const targets = [{ key: 'door', ...door }, { key: 'wares', ...stall }, { key: 'sign', ...map.anchors.get('sign')! }];
     const across = Math.ceil(exit.w / 4);
     const out = Array.from({ length: across * Math.ceil(exit.h / 4) }, (_, i) => ({ x: exit.x + (i % across) * 4, y: exit.y + Math.floor(i / across) * 4 }));

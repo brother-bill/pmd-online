@@ -397,6 +397,13 @@ export interface ReachGrid {
     cellAt(point: MapPoint): number;
 }
 
+/** A map's own collision, sampled once, to flood as often as a caller likes (`reachGround`). */
+export interface ReachGround {
+    readonly body: WalkerBodyBox;
+    /** `reachGrid` from this spawn, with these boxes standing on the map besides its own. */
+    flood(spawn: MapPoint, extra?: readonly MapRect[]): ReachGrid;
+}
+
 /**
  * Flood a map's real collision from a spawn point.
  *
@@ -411,15 +418,22 @@ export function reachGrid(
     body: WalkerBodyBox = DEFAULT_BODY,
     extra: readonly MapRect[] = [],
 ): ReachGrid {
+    return reachGround(fixture, body).flood(spawn, extra);
+}
+
+/**
+ * The half of `reachGrid` that does not depend on what else stands on the
+ * map: every cell against every one of the map's own colliders, which is
+ * nearly all of a flood's time. A spec that asks about one map with a box
+ * in many places (`camp-spots-check.spec.ts`) takes this once and floods it
+ * per place, where a box costs only the cells it covers.
+ */
+export function reachGround(fixture: ObstacleFixture, body: WalkerBodyBox = DEFAULT_BODY): ReachGround {
     const { mapWidth: mapW, mapHeight: mapH } = fixture;
-    const colliders: ColliderSpec[] = [
-        ...fixture.colliders,
-        ...extra.map(rect => ({ kind: 'rect' as const, ...rect })),
-    ];
     const { dx: BODY_DX, dy: BODY_DY, halfWidth, halfHeight } = body;
 
-    /** Does the body centred here overlap a collider or leave the map? */
-    const blocked = (cx: number, cy: number): boolean => {
+    /** Does the body centred here overlap one of these, or leave the map? */
+    const hits = (cx: number, cy: number, colliders: readonly ColliderSpec[]): boolean => {
         const left = cx - halfWidth;
         const right = cx + halfWidth;
         const top = cy - halfHeight;
@@ -443,12 +457,10 @@ export function reachGrid(
 
     const cols = Math.floor(mapW / STEP);
     const rows = Math.floor(mapH / STEP);
-    const walkable = new Uint8Array(cols * rows);
+    const ground = new Uint8Array(cols * rows);
     for (let gy = 0; gy < rows; gy++) {
         for (let gx = 0; gx < cols; gx++) {
-            const cx = gx * STEP + STEP / 2;
-            const cy = gy * STEP + STEP / 2;
-            walkable[gy * cols + gx] = blocked(cx, cy) ? 0 : 1;
+            ground[gy * cols + gx] = hits(gx * STEP + STEP / 2, gy * STEP + STEP / 2, fixture.colliders) ? 0 : 1;
         }
     }
 
@@ -459,36 +471,66 @@ export function reachGrid(
         return gy * cols + gx;
     };
 
-    const open = new Uint8Array(cols * rows);
-    const startCell = cellAt(spawn);
-    if (!walkable[startCell]) {
-        throw new Error(
-            `spawn point (${spawn.x},${spawn.y}) is inside a collider on ${fixture.source ?? 'this map'}`,
-        );
-    }
-    open[startCell] = 1;
-    const queue = [startCell];
-    for (let head = 0; head < queue.length; head++) {
+    return {
+        body,
+        flood(spawn, extra = []) {
+            const boxes = extra.map(rect => ({ kind: 'rect' as const, ...rect }));
+            const colliders: readonly ColliderSpec[] = [...fixture.colliders, ...boxes];
+            const walkable = ground.slice();
+            for (const box of boxes) {
+                // The cells whose body could touch the box; `hits` decides.
+                const gx0 = Math.max(0, Math.floor((box.x - halfWidth) / STEP) - 1);
+                const gy0 = Math.max(0, Math.floor((box.y - halfHeight) / STEP) - 1);
+                const gx1 = Math.min(cols - 1, Math.ceil((box.x + box.w + halfWidth) / STEP));
+                const gy1 = Math.min(rows - 1, Math.ceil((box.y + box.h + halfHeight) / STEP));
+                for (let gy = gy0; gy <= gy1; gy++) {
+                    for (let gx = gx0; gx <= gx1; gx++) {
+                        if (hits(gx * STEP + STEP / 2, gy * STEP + STEP / 2, [box])) walkable[gy * cols + gx] = 0;
+                    }
+                }
+            }
+            const startCell = cellAt(spawn);
+            if (!walkable[startCell]) {
+                throw new Error(
+                    `spawn point (${spawn.x},${spawn.y}) is inside a collider on ${fixture.source ?? 'this map'}`,
+                );
+            }
+            return {
+                cols,
+                rows,
+                step: STEP,
+                walkable,
+                open: spread(walkable, cols, startCell),
+                blocked: (cx, cy) => hits(cx, cy, colliders),
+                cellAt,
+            };
+        },
+    };
+}
+
+/** Every walkable cell joined to `start`: 1 where it is. */
+function spread(walkable: Uint8Array, cols: number, start: number): Uint8Array {
+    const open = new Uint8Array(walkable.length);
+    // Each cell is queued once at most.
+    const queue = new Int32Array(walkable.length);
+    let tail = 0;
+    const visit = (cell: number): void => {
+        if (!walkable[cell] || open[cell]) return;
+        open[cell] = 1;
+        queue[tail++] = cell;
+    };
+    visit(start);
+    for (let head = 0; head < tail; head++) {
         const cell = queue[head];
         const gx = cell % cols;
-        const gy = (cell - gx) / cols;
         // 4-way: a diagonal that only fits cornerwise is not a route Arcade
         // would actually slide the body through.
-        const around = [
-            gx > 0 ? cell - 1 : -1,
-            gx < cols - 1 ? cell + 1 : -1,
-            gy > 0 ? cell - cols : -1,
-            gy < rows - 1 ? cell + cols : -1,
-        ];
-        for (const next of around) {
-            if (next >= 0 && walkable[next] && !open[next]) {
-                open[next] = 1;
-                queue.push(next);
-            }
-        }
+        if (gx > 0) visit(cell - 1);
+        if (gx < cols - 1) visit(cell + 1);
+        if (cell >= cols) visit(cell - cols);
+        if (cell + cols < walkable.length) visit(cell + cols);
     }
-
-    return { cols, rows, step: STEP, walkable, open, blocked, cellAt };
+    return open;
 }
 
 /**
@@ -512,9 +554,13 @@ export function mapReach(
     body: WalkerBodyBox = DEFAULT_BODY,
     extra: readonly MapRect[] = [],
 ): MapReach {
-    const grid = reachGrid(fixture, spawn, body, extra);
-    const { blocked, cellAt, open, cols, rows } = grid;
-    const { dx: BODY_DX, dy: BODY_DY, halfWidth, halfHeight } = body;
+    return mapReachOn(reachGround(fixture, body), spawn, extra);
+}
+
+/** `mapReach` on ground already sampled, for a spec that asks it many times over one map. */
+export function mapReachOn(ground: ReachGround, spawn: MapPoint, extra: readonly MapRect[] = []): MapReach {
+    const { blocked, cellAt, open, cols, rows } = ground.flood(spawn, extra);
+    const { dx: BODY_DX, dy: BODY_DY, halfWidth, halfHeight } = ground.body;
 
     /** Is this SPRITE position flood-reachable from the spawn? */
     const reached = (point: MapPoint): boolean => {
