@@ -382,6 +382,8 @@ function scene(
         },
         dialogService: {
             confirm: async (data: ConfirmData) => {
+                // Takes it along: the second question is `team-place-ask.spec.ts`'s
+                if (data.title === 'story.dungeon.recruit.place.title') return true;
                 prompts.push(data);
                 return answers.shift() ?? answer;
             },

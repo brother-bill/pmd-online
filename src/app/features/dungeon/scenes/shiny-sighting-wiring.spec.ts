@@ -401,7 +401,7 @@ describe('DungeonScene — a shiny that joins', () => {
         const f = floor([]);
         const body = { ...enemy('ally-1', { isAlly: true }) };
         Object.assign(f.scene, {
-            saveService: { canAddToRoster: async () => true, addToRoster: async () => ({ id: 'r1', ...entry }) },
+            saveService: { canAddToRoster: async () => true, hasPlaceFor: async () => false, addToRoster: async () => ({ id: 'r1', ...entry }) },
             run: { isPit: () => false },
             askRecruitSlot: async () => null,
             wildRecruitPrompt: () => ({}),

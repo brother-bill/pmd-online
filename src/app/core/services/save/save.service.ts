@@ -1568,6 +1568,23 @@ export class SaveService {
         return (await this.getRosterCount()) < BALANCE.rosterCap;
     }
 
+    /**
+     * Would this recruit get a place beside the leader: one is open, and it
+     * has a home (doc 65)? The rule `addToRoster` places by, asked first so
+     * the player can choose (`team-place-ask.ts`).
+     */
+    async hasPlaceFor(species: string, origin: RosterOrigin): Promise<boolean> {
+        const roster = await this.getRoster();
+        return nextPartySlot(roster.map(r => r.partySlot)) > 0 && (await this.isHoused({ id: '', species, origin }, roster));
+    }
+
+    private async isHoused(
+        recruit: { id: string; species: string; origin: RosterOrigin },
+        roster: readonly PmdRosterEntry[],
+    ): Promise<boolean> {
+        return housingFor(recruit, await this.campHousing(roster)).housed;
+    }
+
     /** Whether a roster entry already stands under this id (a replay takes no room). */
     private async rosterHolds(id: string): Promise<boolean> {
         return (await this.getRoster()).some(entry => entry.id === id);
@@ -1676,10 +1693,7 @@ export class SaveService {
         // never refused (a save is never left without a leader), and the
         // story anchors arrive housed. A caller that names no origin is a
         // legacy or test path and keeps its old placement.
-        if (slot > 0 && opts.origin) {
-            const context = await this.campHousing(roster);
-            if (!housingFor({ id: opts.id ?? '', species, origin: opts.origin }, context).housed) slot = -1;
-        }
+        if (slot > 0 && opts.origin && !(await this.isHoused({ id: opts.id ?? '', species, origin: opts.origin }, roster))) slot = -1;
         const gender = opts.gender === undefined ? rollGender(species) : opts.gender;
         const spotSeed = hasSpotPattern(species) ? (isSpotSeed(opts.spotSeed) ? opts.spotSeed : rollSpotSeed()) : null;
         const entry: PmdRosterEntry = {

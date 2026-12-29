@@ -150,7 +150,11 @@ async function page({ from = 'fresh', where = 'wild', numbered = true, salt = NU
             addMessage: (key: string, params?: { name?: string; floor?: number }) => log.push(params?.floor ? `${key}:${params.floor}` : key), floorNumber: () => floor, inventory: () => [], resumeDungeon: vi.fn(),
         },
         dialogService: {
-            confirm: () => new Promise<boolean>(answer => questions.push(answer)),
+            confirm: ({ title }: { title: string }) => {
+                // Takes it along: the second question is `team-place-ask.spec.ts`'s
+                if (title === 'story.dungeon.recruit.place.title') return Promise.resolve(true);
+                return new Promise<boolean>(answer => questions.push(answer));
+            },
             open: () => ({ closed: boxStaysUp ? NEVER : of(undefined) }),
         },
         battleSfx: { play: async () => undefined },
