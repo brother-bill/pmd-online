@@ -371,6 +371,9 @@
                 "mini_boss": "Every {{interval}} floors a mini boss guards the stairs, on a floor of its own. Each player gets {{poke}} Poké and an item for beating it.",
                 "registered": "The shiny legendary on every {{interval}}th floor can be registered with the Guild. The others can't."
             },
+            "dungeon_rule": {
+                "toned_down": "Wild Pokémon here have lower stats than usual for their species. If one joins your team, it has its usual stats."
+            },
             "first_clear": {
                 "rule": "First clear: party capped to Lv {{level}}",
                 "affects": "Entering at Lv {{level}}: {{names}}",

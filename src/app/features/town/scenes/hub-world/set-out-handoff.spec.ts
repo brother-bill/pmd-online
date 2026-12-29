@@ -66,6 +66,7 @@ function square(states: PmdRunState[] = []) {
             startPitRun: vi.fn(() => { running = true; }),
             retakePitOrder: vi.fn(),
             applyStoryDescent: vi.fn(async () => undefined),
+            settleWildStrength: vi.fn(async () => undefined),
             hasPinnedSeed: () => false,
             runSeed: () => 1,
             runInstanceId: () => 'run-1',

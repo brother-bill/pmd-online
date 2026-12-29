@@ -105,6 +105,8 @@ export interface GateInfoContext {
      * callers have no story.
      */
     storyDescentFloors?(dungeonId: string): number | null;
+    /** Would a run of this dungeon meet wild Pokémon clearly weaker than their species (doc 01, "The main quest's line")? */
+    wildsTonedDown?(dungeonId: string): boolean;
 }
 
 /** The peer slice the entrant list reads. */
@@ -280,7 +282,10 @@ export function dungeonEntryInfo(ctx: GateInfoContext, row: DungeonRow): EntryIn
             ...(row.cleared && (boss.count ?? 1) <= 1 ? variantFacts(t, fact, boss.species, false) : []),
             ...(row.cleared ? matchupFacts(fact, boss.species) : []),
         ],
-        rules: cap ? firstClearRules(t, cap) : [],
+        rules: [
+            ...(cap ? firstClearRules(t, cap) : []),
+            ...(ctx.wildsTonedDown?.(row.def.id) ? [t('dungeon_select.info.dungeon_rule.toned_down')] : []),
+        ],
         storyQuests: ctx.storyQuestsFor(row.def.id),
     };
 }

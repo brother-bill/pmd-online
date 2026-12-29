@@ -257,7 +257,7 @@ describe('setting out on a claimed rescue (pmdStartRescue)', () => {
             claimedRescueSeed: async () => claim,
             guildRegistry: { requestRunNumber: async () => null },
             gatheringLine: new GatheringLineService(),
-            run: { startRun, runSeed: () => 1, runInstanceId: () => 'run', rerollFloorContents: vi.fn(), applyStoryDescent: vi.fn(), hasPinnedSeed: () => false },
+            run: { startRun, runSeed: () => 1, runInstanceId: () => 'run', rerollFloorContents: vi.fn(), applyStoryDescent: vi.fn(), settleWildStrength: vi.fn(), hasPinnedSeed: () => false },
             layoutSeeds: { takeFresh },
             storyDirector: { bossBeatAt: async () => null },
             session: { isActive: () => false },

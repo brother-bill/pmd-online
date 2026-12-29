@@ -1637,6 +1637,30 @@ export const BALANCE = {
         ],
     },
     /**
+     * How strong a main quest dungeon's wild Pokémon may be on average, in
+     * base stats, by its place on the main quest (`dungeon`, the registry's
+     * `index`): straight lines between the rows (owner 2026-12-29, doc 01
+     * "The main quest's line"). A dungeon over its line has every wild
+     * Pokémon's stats multiplied by one number that brings its average down
+     * to it (`mainQuestStrength`); one under it is left alone. EXP does not
+     * change. The gate says so in a dungeon whose number is `sayUpTo` or less.
+     *
+     * A party plays the number of the player who set out
+     * (`RunStartPayload.wildStrength`), so a change here needs no version.
+     * `pnpm sim:main-quest` plays the most affected dungeons with it and
+     * without it: run it before changing a row.
+     */
+    mainQuestStrength: {
+        line: [
+            { dungeon: 1, wild: 300 },
+            { dungeon: 10, wild: 330 },
+            { dungeon: 20, wild: 390 },
+            { dungeon: 40, wild: 440 },
+            { dungeon: 104, wild: 510 },
+        ],
+        sayUpTo: 0.95,
+    },
+    /**
      * What every boss of the Pit shouts as the party arrives, a mini boss and
      * a trial's alike (doc 103 §2.4, `pit-boss-shout.ts`), while
      * `pitMiniBoss.enabled` is on.

@@ -40,16 +40,20 @@ export interface PitFloorStrength {
     exp: number;
 }
 
+/** Straight lines through `points` (`[x, y]`, x going up), read at `x`: flat before the first and past the last. */
+export function lineThrough(points: readonly (readonly [number, number])[], x: number): number {
+    const at = Math.min(Math.max(points[0][0], x), points[points.length - 1][0]);
+    const next = Math.max(1, points.findIndex(([px]) => px >= at));
+    const [[x0, y0], [x1, y1]] = [points[next - 1], points[next]];
+    return y0 + ((at - x0) / (x1 - x0)) * (y1 - y0);
+}
+
 /** `BALANCE.pitOrder.floorStrength` on `floor`: straight lines between its rows, and the last row below them. */
 export function pitFloorStrength(floor: number): PitFloorStrength {
     const rows = BALANCE.pitOrder.floorStrength;
-    const at = Math.min(Math.max(rows[0].floor, floor), rows[rows.length - 1].floor);
-    const next = Math.max(1, rows.findIndex(row => row.floor >= at));
-    const [above, below] = [rows[next - 1], rows[next]];
-    const share = (at - above.floor) / (below.floor - above.floor);
     return {
-        wild: above.wild + share * (below.wild - above.wild),
-        exp: above.exp + share * (below.exp - above.exp),
+        wild: lineThrough(rows.map(row => [row.floor, row.wild]), floor),
+        exp: lineThrough(rows.map(row => [row.floor, row.exp]), floor),
     };
 }
 

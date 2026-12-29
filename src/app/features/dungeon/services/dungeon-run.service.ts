@@ -46,6 +46,7 @@ import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
 import { NO_FLOOR_BOOSTS, hasFloorBoosts, type FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
 import { hasLiveHands } from '../../../core/services/save/parked-hands';
 import { pitGuardianStrength, pitWildStrength } from '../lib/pit-strength';
+import { mainQuestStrength } from '../lib/main-quest-strength';
 import type { FoeStrength } from '../lib/turn-system/entity-types';
 import { doughSeedWorksIn } from '../lib/floor-dressing';
 import {
@@ -369,6 +370,12 @@ export class DungeonRunService implements RunInPlay {
      */
     private _floorBoosts: FloorBoosts = NO_FLOOR_BOOSTS;
     /**
+     * What this expedition's wild Pokémon are multiplied by, as the party
+     * agreed it (`settleWildStrength`, `setWildStrength`). Null: nobody said,
+     * and it is this build's own number for the dungeon (`wildStrength`).
+     */
+    private _wildStrength: number | null = null;
+    /**
      * The coat draws on one floor whose shiny was knocked out
      * (`noteCoatTaken`), so a park can record them and its resume rolls them
      * plain (`coatsTakenOn`). Only the latest floor's: a later floor is
@@ -638,6 +645,7 @@ export class DungeonRunService implements RunInPlay {
         this._contentsSalt = contents === 'salted' ? freshContentsSalt() : null;
         this.setCoatSalt(null);
         this._floorBoosts = NO_FLOOR_BOOSTS;
+        this._wildStrength = null;
         this._coatsTaken = null;
         this._bossTakenFloor = null;
         this._shortcuts = null;
@@ -908,6 +916,9 @@ export class DungeonRunService implements RunInPlay {
         if (this._starterSignedOut) payload.noAccount = true;
         // …and builds its floors with the same boosts (doc 88 §8, EX-6d).
         if (hasFloorBoosts(this._floorBoosts)) payload.floorBoosts = this._floorBoosts;
+        // …and meets wild Pokémon as strong as the party's (doc 01, "The main quest's line").
+        const wildStrength = this.wildStrength();
+        if (wildStrength < 1) payload.wildStrength = wildStrength;
         // …and finds the resumed floor as short as the party did; what was
         // taken since is in the host's floor snapshot.
         const taken = this.floorTakenOn(inArena ? this.floorBehindArena(floor) : floor);
@@ -1478,6 +1489,7 @@ export class DungeonRunService implements RunInPlay {
         this._contentsSalt = null;
         this.setCoatSalt(null);
         this._floorBoosts = NO_FLOOR_BOOSTS;
+        this._wildStrength = null;
         this._coatsTaken = null;
         this._bossTakenFloor = null;
         this._shortcuts = null;
@@ -2047,10 +2059,56 @@ export class DungeonRunService implements RunInPlay {
         return (this.pitOrder().pitRule ?? PIT_ORDER_FIXED) !== PIT_ORDER_FIXED;
     }
 
-    /** What `floorNumber` makes of the wild Pokémon of its own `pool` (`buildEnemyPool`), or undefined to leave them as they are. */
+    /**
+     * What `floorNumber` makes of the wild Pokémon of its own `pool`
+     * (`buildEnemyPool`), or undefined to leave them as they are: the Pit
+     * floor's strength, or on an expedition the dungeon's (`wildStrength`),
+     * which pays the EXP its Pokémon always did.
+     */
     foeStrengthOn(floorNumber: number, pool: readonly (PokemonConfig & { weight?: number })[]): FoeStrength | undefined {
-        if (!this.inOrderOfTheDay()) return undefined;
+        if (!this.inOrderOfTheDay()) {
+            const stats = this.wildStrength();
+            return stats < 1 ? { stats, exp: 1 } : undefined;
+        }
         return pitWildStrength(floorNumber, pool.map(({ name, weight }) => ({ species: name, weight: weight ?? 1 })));
+    }
+
+    /**
+     * What this run's wild Pokémon have their stats multiplied by so that the
+     * dungeon keeps to the main quest's line (`mainQuestStrength`), 1 for a
+     * dungeon under it. An expedition's alone, its jobs and rescues there
+     * included: a story descent has a level of its own, off the dungeon's
+     * place, and every other mode its own foes. In a party it is the number
+     * of the player who set out. This build's own needs the spawn tables,
+     * which `buildEnemyPool` has loaded before any floor asks.
+     */
+    wildStrength(): number {
+        const def = this._dungeon();
+        if (!def || this.capRunKind() !== 'expedition' || this._descent()) return 1;
+        if (this._wildStrength !== null) return this._wildStrength;
+        return mainQuestStrength(def, this.spawnTables.tables()?.[def.id] ?? []);
+    }
+
+    /**
+     * Settle that number as the run sets out, before the party hears of it.
+     * `alike`: does every member's game read it (`supportsWildStrength`)? One
+     * that does not would meet other Pokémon, so then nobody's are toned
+     * down. Nor are they when the tables did not load: the word the party
+     * gets has to be the one this client plays.
+     */
+    async settleWildStrength(alike: () => boolean): Promise<void> {
+        this._wildStrength = null;
+        try {
+            await this.spawnTables.load();
+            this._wildStrength = alike() ? this.wildStrength() : 1;
+        } catch {
+            this._wildStrength = 1;
+        }
+    }
+
+    /** The word of the player who set out (`RunStartPayload.wildStrength`; absent is 1). */
+    setWildStrength(strength: number): void {
+        this._wildStrength = strength;
     }
 
     /** What this trial makes of its guardian, whichever forme it is in, or undefined to leave it as it is. */

@@ -599,6 +599,7 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
                 'hsv',
                 'scv',
                 'pov',
+                'wsv',
                 'md',
                 'mn',
                 'ml',

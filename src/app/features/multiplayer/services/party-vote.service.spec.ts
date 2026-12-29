@@ -134,7 +134,7 @@ describe('PartyVoteService broadcast mesh', () => {
         announce(bus, peer, { partyVoteVersion: undefined });
     }
     /** `peer` announces itself as another build does; an undefined field is one it does not send. */
-    function announce(bus: ReturnType<typeof partyBus>, peer: number, build: { partyVoteVersion?: number; scv?: number; pov?: number }): void {
+    function announce(bus: ReturnType<typeof partyBus>, peer: number, build: { partyVoteVersion?: number; scv?: number; pov?: number; wsv?: number }): void {
         const raw = JSON.parse(JSON.stringify({ ...sessions[peer].localPresence(), ...build })) as unknown;
         for (const room of bus.rooms) if (room.peerId !== sessions[peer].selfId) {
             room.actions.get('presence')?.onMessage?.(raw, { peerId: sessions[peer].selfId });
@@ -192,6 +192,20 @@ describe('PartyVoteService broadcast mesh', () => {
         bus.rooms[0].connected.add('peer-new');
         expect(sessions[0].supportsPitOrder(), 'one whose presence has not come').toBe(false);
         expect(sessions[0].peerLaysPitOrder('peer-new')).toBe(false);
+    });
+    it('a party tones its wild Pokémon down only while every game in it reads by how much', async () => {
+        const { bus } = await mesh(3);
+        const reads = () => [sessions[0].supportsWildStrength(), sessions[0].peerReadsWildStrength('peer-2')];
+        expect(reads(), 'this build says so').toEqual([true, true]);
+        for (const wsv of [undefined, 0]) {
+            announce(bus, 2, { wsv });
+            expect(reads(), String(wsv)).toEqual([false, false]);
+        }
+        expect(sessions[0].peerReadsWildStrength('peer-1')).toBe(true);
+        announce(bus, 2, { wsv: 2 });
+        expect(reads(), 'a later version still reads it').toEqual([true, true]);
+        bus.rooms[0].connected.add('peer-new');
+        expect(sessions[0].supportsWildStrength(), 'one whose presence has not come').toBe(false);
     });
     it('a run in the order of a day is told to the members who lay it alike, every other run to all', async () => {
         const { bus } = await mesh(3);

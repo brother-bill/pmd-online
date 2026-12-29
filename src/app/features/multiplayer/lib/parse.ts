@@ -2550,7 +2550,8 @@ function runShortcuts(raw: unknown): RunShortcuts | null {
  * number it is (`numberKey`, a uuid when present) or the word that there is
  * none for want of an account (`noAccount`), and `floorBoosts`
  * (doc 88 §8, EX-6d), which decide which floors have a shop or a hidden
- * staircase, `floorTaken`, which decides what still lies on the first,
+ * staircase, `wildStrength`, which decides how strong the wild Pokémon are,
+ * `floorTaken`, which decides what still lies on the first,
  * `shortcuts` (doc 105 §7), which decides where the party is offered one, and
  * `pitDay` with `pitRule` (doc 106 §5.3), which decide the Pit's dungeons. A
  * rule newer than this build is passed on: the follow says it cannot go.
@@ -2573,6 +2574,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const numberKey = optional(raw['numberKey'], v => runNumberKeyOf(v) ?? null);
     const noAccount = optional(raw['noAccount'], flag);
     const boosts = optional(raw['floorBoosts'], floorBoosts);
+    const wildStrength = optional(raw['wildStrength'], v => (typeof v === 'number' && v >= MIN_WILD_STRENGTH && v < 1 ? v : null));
     const taken = optional(raw['floorTaken'], floorTaken);
     const miniBossDown = optional(raw['miniBossDown'], flag);
     const shortcuts = optional(raw['shortcuts'], runShortcuts);
@@ -2588,7 +2590,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (dungeonId === null || runSeed === null) return null;
     if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
     if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(numberKey) || bad(noAccount) || bad(boosts) || bad(taken) || bad(miniBossDown) || bad(shortcuts) || pitOrder === null || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(numberKey) || bad(noAccount) || bad(boosts) || bad(wildStrength) || bad(taken) || bad(miniBossDown) || bad(shortcuts) || pitOrder === null || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
@@ -2600,6 +2602,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (numberKey !== undefined) payload.numberKey = numberKey;
     if (noAccount === true) payload.noAccount = true;
     if (boosts !== undefined) payload.floorBoosts = boosts;
+    if (wildStrength !== undefined) payload.wildStrength = wildStrength;
     if (taken !== undefined) payload.floorTaken = taken;
     if (miniBossDown === true) payload.miniBossDown = true;
     if (shortcuts !== undefined) payload.shortcuts = shortcuts;
@@ -2618,6 +2621,9 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (storyFloors !== undefined) payload.storyFloors = storyFloors;
     return payload;
 }
+
+/** The least a run start may multiply its wild Pokémon by: well under any dungeon's own (0.71 is the lowest). */
+const MIN_WILD_STRENGTH = 0.25;
 
 /** A run start's mid-run story encounters: one dungeon holds a handful at most. */
 const MAX_STORY_FLOORS = 16;
@@ -3176,6 +3182,8 @@ const PRESENCE_OPTIONAL: {
     scv: v => int(v, 0, 255),
     // The Pit's orders (`PeerPresence.pov`), a range for the same reason.
     pov: v => int(v, 0, 255),
+    // The starter's `wildStrength` (`PeerPresence.wsv`), a range for the same reason.
+    wsv: v => int(v, 0, 255),
     // The Pit gate's move picker (`PeerPresence.md`, doc 97 §5.4).
     md: v => int(v, 0, 2),
     mn: v => int(v, 0, 0xffff),

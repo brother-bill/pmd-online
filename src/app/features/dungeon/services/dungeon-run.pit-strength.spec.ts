@@ -50,8 +50,9 @@ describe("a run's word on how strong its foes are", () => {
             expect(run.foeStrengthOn(520, pool)!.stats).toBeCloseTo(pitFloorStrength(520).wild / 200);
         });
 
-        it('changes no other run: not an expedition, a raid or a Daily Descent', async () => {
-            run.startRun(getDungeonById('surrounded-sea')!, 7);
+        it('changes no other run: not an expedition or a Daily Descent', async () => {
+            // One under the main quest's line, which has a word of its own (`dungeon-run.wild-strength.spec.ts`)
+            run.startRun(getDungeonById('northwind-field')!, 7);
             expect([run.foeStrengthOn(3, await run.buildEnemyPool(3)), run.guardianStrength()]).toEqual([undefined, undefined]);
             // After a Pit run, so anything left standing would show
             run.startPitRun(7, DAY);

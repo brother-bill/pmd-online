@@ -18,7 +18,7 @@ import type { LeaderStep } from '../grid-walk';
 import type { WallBreakOptions } from '../wall-break/wall-break';
 import type { NeutralizingGasCloud } from './held-abilities';
 
-/** What a floor makes of a foe of its own (doc 106 §3): 1 leaves it as its species is. */
+/** What a floor makes of a foe of its own (doc 106 §3, doc 01 "The main quest's line"): 1 leaves it as its species is. */
 export interface FoeStrength {
     /** The factor on what its species gives each stat; its level's share stays (`applyFoeStrength`). */
     readonly stats: number;
@@ -448,7 +448,8 @@ export interface EntityStats {
      * The strength its floor gave this foe (`applyFoeStrength`), already IN the
      * stats above. It sits on them so that a change of forme scales the new
      * forme's share as it did the old one's (`reformStats`), and so that its
-     * defeat pays by it. Absent on every body but a Pit floor's own.
+     * defeat pays by it. Absent on every body but a Pit floor's own and the
+     * wild Pokémon of a dungeon over the main quest's line (`mainQuestStrength`).
      */
     strength?: FoeStrength;
     /** Terrain rules derived from types/ability (terrain-traversal.ts);

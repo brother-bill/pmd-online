@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HubWorldScene } from './hub-world.scene';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
-import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { PIT_ID } from '../../../../shared/config/pit-config';
 import { offlineSeeds } from '../../../../shared/lib/run-seeds/run-seeds';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
@@ -45,7 +45,7 @@ describe('a run\'s number, from the square', () => {
         vi.restoreAllMocks();
     });
 
-    function square(opts: { party?: boolean; states?: PmdRunState[]; number?: () => Promise<RunNumber | 'signed-out' | null> } = {}) {
+    function square(opts: { party?: boolean; alike?: boolean; states?: PmdRunState[]; number?: () => Promise<RunNumber | 'signed-out' | null> } = {}) {
         const requestRunNumber = vi.fn(async (ask: { dungeonId: string }) => (opts.number ? opts.number() : answerFor(ask.dungeonId)));
         const told: Partial<RunStartPayload>[] = [];
         /** What the run stood at as the square was left: the first floor builds from it. */
@@ -65,6 +65,7 @@ describe('a run\'s number, from the square', () => {
                 isActive: () => opts.party ?? false,
                 supportsPartyVotes: () => true,
                 supportsPitOrder: () => true,
+                supportsWildStrength: () => opts.alike ?? true,
                 collectMissionOffers: async () => ({ offers: [], membersCleared: true }),
                 broadcastRunStart: (_id: string, _seed: number, extras: Partial<RunStartPayload>) => told.push(extras),
             },
@@ -166,6 +167,40 @@ describe('a run\'s number, from the square', () => {
         await s.call('launchFrozenRun', DUNGEON, parked(DUNGEON.id, { numberKey: undefined }));
         expect(s.requestRunNumber).not.toHaveBeenCalled();
         expect(s.left).toEqual([{ coats: COATS, key: null }]);
+    });
+
+    describe("how strong the wild Pokémon are (doc 01, \"The main quest's line\")", () => {
+        const SEA = getDungeonById('surrounded-sea')!;
+
+        it('goes out with the start, fresh or resumed, and a follower plays it', async () => {
+            for (const [launch, args] of [['launchRun', [SEA]], ['launchFrozenRun', [SEA, parked(SEA.id)]]] as const) {
+                const s = square({ party: true });
+                await s.call(launch, ...args);
+                const own = run.wildStrength();
+                expect(own, launch).toBeLessThan(0.75);
+                expect(s.told[0], launch).toMatchObject({ wildStrength: own });
+                run.endRun();
+            }
+            const start: RunStartPayload = { dungeonId: SEA.id, runSeed: 7, runId: 'r' };
+            await square().call('followPartyRun', { ...start, wildStrength: 0.8 });
+            expect(run.wildStrength()).toBe(0.8);
+            run.endRun();
+            // A starter on an older build says nothing, and tones nobody down
+            await square().call('followPartyRun', start);
+            expect(run.wildStrength()).toBe(1);
+        });
+
+        it('is left out, and nobody is toned down, while a member\'s game does not read it', async () => {
+            const s = square({ party: true, alike: false });
+            await s.call('launchRun', SEA);
+            expect(s.told[0]).not.toHaveProperty('wildStrength');
+            expect(run.wildStrength()).toBe(1);
+        });
+
+        it('is the dungeon\'s own for a player alone', async () => {
+            await square().call('launchRun', SEA);
+            expect(run.wildStrength()).toBeLessThan(0.75);
+        });
     });
 
     it('a follower takes the starter\'s, and a starter with none gives none', async () => {

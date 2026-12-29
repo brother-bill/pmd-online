@@ -75,7 +75,8 @@ import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-
 import { CombatResolver } from '../../app/features/dungeon/lib/turn-system/combat-resolver';
 import { EnemyAI } from '../../app/features/dungeon/lib/turn-system/enemy-ai';
 import { EntityGrid } from '../../app/features/dungeon/lib/turn-system/entity-grid';
-import { createEntityStats, getDefaultMoveset, getWildMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import { applyFoeStrength, createEntityStats, getDefaultMoveset, getWildMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import { mainQuestStrength } from '../../app/features/dungeon/lib/main-quest-strength';
 import { wildMovesetRng } from '../../app/features/dungeon/lib/wild-moveset';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from '../../app/features/dungeon/lib/turn-system/entity-types';
 import { PPTracker } from '../../app/features/dungeon/lib/turn-system/pp-tracker';
@@ -188,6 +189,8 @@ export interface SimOptions {
      * the rows read as the most sleepers can give a team that fights them.
      */
     sleepPercent?: (dungeonLevel: number) => number;
+    /** What the wild Pokémon's stats are multiplied by. Absent is the shipped number (`mainQuestStrength`); 1 is without it. */
+    wildStrength?: number;
 }
 
 export interface SimRun {
@@ -303,6 +306,7 @@ export class OpeningRunSim {
     private spawned = 0;
     protected readonly teams: Team[] = [];
     private readonly useItems: boolean;
+    private readonly wildStrength: number;
     protected readonly result: SimRun = {
         cleared: false,
         diedOn: null,
@@ -325,6 +329,7 @@ export class OpeningRunSim {
         this.stream = mulberry32(options.seed | 0);
         this.status = new StatusEngine(() => this.stream());
         this.useItems = options.useItems ?? true;
+        this.wildStrength = options.wildStrength ?? mainQuestStrength(def, DUNGEON_SPAWN_TABLES[def.id] ?? []);
         this.party = options.players.length > 1;
         this.context = this.buildContext();
     }
@@ -475,8 +480,10 @@ export class OpeningRunSim {
         return spawnLevelFor(this.def, entry, floor, floorLevel);
     }
 
-    /** A floor's wild Pokémon as it is built, before it is met: here it stays as its species and level make it. */
-    protected fitWild(_enemy: DungeonEntity, _floor: number): void {}
+    /** A floor's wild Pokémon as it is built, before it is met: here at the main quest's line, as `DungeonRunService.foeStrengthOn` has it. */
+    protected fitWild(enemy: DungeonEntity, _floor: number): void {
+        if (this.wildStrength < 1) applyFoeStrength(enemy.stats, { stats: this.wildStrength, exp: 1 });
+    }
 
     /** The sky the fight is under: none here (this sim has no weather). */
     protected weather(): string | null {

@@ -369,6 +369,9 @@
                 "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras en un piso propio. Cada jugador recibe {{poke}} Poké y un objeto por vencerlo.",
                 "registered": "El legendario variocolor de cada {{interval}} pisos se puede registrar en el gremio. Los demás, no."
             },
+            "dungeon_rule": {
+                "toned_down": "Los Pokémon salvajes de aquí tienen características más bajas de lo normal en su especie. Si uno se une a tu equipo, tendrá las normales."
+            },
             "first_clear": {
                 "rule": "Primera superación: equipo limitado a Nv {{level}}",
                 "affects": "Entran con Nv {{level}}: {{names}}",
