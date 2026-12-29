@@ -401,7 +401,7 @@ the decompiled games: pret/pmd-red (`dungeon_kecleon_shop.c`,
 | Escape Orb while holding goods | Not a theft. His goods are taken out of the bag | A theft | He takes them back, no penalty. Goods already used are still stolen |
 | Escape Orb after a theft | "can't escape!" | Worked | Does nothing, says so, and stays in the bag |
 | Kecleon after a theft | Speed up one stage, hostile | Double speed, hostile | Same |
-| More Kecleon | One every 3 turns, up to the floor's 16 enemies | 3 to 6 at once, then none | 3 to 6 at once, then one every 3 turns up to 8 on the floor (`BALANCE.kecleonPursuit`) |
+| More Kecleon | One every 3 turns, up to the floor's 16 enemies | 3 to 6 at once, then none | 2 at once, then one every 3 turns up to 8 on the floor (`BALANCE.kecleonPursuit`) |
 | Wild Pokémon after a theft | No new ones | One every 55 turns, as ever | No new ones. Those already there stay, and a Summon Trap still calls wild ones, as in the originals |
 
 - **Stairs** always work, and leaving by them with goods is still a theft.

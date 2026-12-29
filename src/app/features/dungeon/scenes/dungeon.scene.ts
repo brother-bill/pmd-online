@@ -11359,7 +11359,7 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Theft (doc 30 §1.3): every Kecleon on the floor turns, 3–6 more arrive
+     * Theft (doc 30 §1.3): every Kecleon on the floor turns, two more arrive
      * with the same high-level stats and double speed as the keeper, the BGM
      * switches to the boss track, and the log has already said "Thief!".
      *

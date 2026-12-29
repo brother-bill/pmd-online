@@ -126,7 +126,7 @@ from new keys beside `dungeon.hud.moves.*`. The badge and the glyphs are
 **The move box** replaces the four-line `menu-info` slot on every move page
 and keeps its fixed height (the slot is fixed so hover cannot resize the
 menu, and that stays true). It shows the type chip and the category, then
-Power, Accuracy, Range and PP as four labeled numbers, then the effect
+Power, Range, PP and Accuracy as four labeled numbers, then the effect
 text. The labels and the range word come from `story.moveDetails.*`, so
 the `front-1` leak goes away; the effect stays registry English, marked
 `lang="en"`. It follows the cursor, as the info line does, so a keyboard,

@@ -6001,8 +6001,8 @@ export const BALANCE = {
     kecleonTravelSpeed: 2,
     /** Calm keepers are neutral to AI. Only a theft turns them (owner 2026-12-29). */
     kecleonAggro: { ignorePassiveTargets: true },
-    /** Thievery brings these additional brothers onto the current floor. */
-    kecleonTheftWave: { min: 3, max: 6 },
+    /** Thievery brings two more brothers onto the current floor at once (owner 2026-12-29). */
+    kecleonTheftWave: { min: 2, max: 2 },
     /**
      * After the wave, one more every `intervalTurns` turns while the thief is
      * on the floor, in place of the ordinary reinforcements. 3 is Explorers of

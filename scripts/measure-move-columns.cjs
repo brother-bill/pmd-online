@@ -29,9 +29,9 @@ const RANKS = { ember: 20, doubleedge: 250 };
 /** A row's columns, `>` for one whose text ends at its edge. */
 const BOX = {
     name: '.name', type: 'app-type-chip', category: '.category',
-    ...Object.fromEntries(['power', 'accuracy', 'range', 'pp'].flatMap(stat => [
+    ...Object.fromEntries(['power', 'range', 'pp', 'accuracy'].flatMap(stat => [
         [`${stat} label`, `[data-stat=${stat}] .label`],
-        [`${stat}${stat === 'range' ? '' : '>'}`, `[data-stat=${stat}] .value`],
+        [`${stat}${stat === 'range' || stat === 'accuracy' ? '' : '>'}`, `[data-stat=${stat}] .value`],
     ])),
 };
 const ROW = {

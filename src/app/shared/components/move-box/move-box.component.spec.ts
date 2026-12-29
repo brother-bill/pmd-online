@@ -82,9 +82,9 @@ describe('MoveBoxComponent (doc 85 §3)', () => {
         expect(text('.category')).toBe('Special');
         expect([...box.querySelectorAll('.stat .label')].map(label => label.textContent!.trim())).toEqual([
             'Power',
-            'Accuracy',
             'Range',
             'PP',
+            'Accuracy',
         ]);
         expect(stat('power')).toBe('40');
         expect(stat('accuracy')).toBe('100%');
@@ -94,7 +94,7 @@ describe('MoveBoxComponent (doc 85 §3)', () => {
         // row's description runs them together ("Power40").
         const range = instant(MOVE_RANGE_SHORT_KEYS[moveDetails('Ember').range]);
         expect(box.querySelector('.head')!.textContent).toBe('Fire Special');
-        expect(box.querySelector('.stats')!.textContent).toBe(`Power 40 Accuracy 100% Range ${range} PP 22/25`);
+        expect(box.querySelector('.stats')!.textContent).toBe(`Power 40 Range ${range} PP 22/25 Accuracy 100%`);
         // The rank line first, then the effect, registry English said as English.
         expect(text('.rank')).toMatch(/^Rank 2 \(32 \/ 50\): /);
         expect(text('.desc')).toBe(moveDetails('Ember').description!);

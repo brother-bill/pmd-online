@@ -31,7 +31,7 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
  *
  * 1. the type chip and the category word (`story.moveDetails.category.*`),
  *    after the move's name in a `compare` box;
- * 2. Power, Accuracy, Range and PP as four labeled values, the labels
+ * 2. Power, Range, PP and Accuracy as four labeled values, the labels
  *    `story.moveDetails.label.*` and the range the move card's own short
  *    word (`moveRangeShortKey`, "Line 10 tiles"), so no raw range id such as
  *    `front-1` ever reaches the screen;
@@ -96,10 +96,6 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
                 ><span class="label">{{ t('story.moveDetails.label.power') }}</span>&ngsp;<span class="value" [class.pmd-col]="compare()" [class.end]="compare()">{{
                     values().power
                 }}</span></span
-            >&ngsp;<span class="stat" data-stat="accuracy"
-                ><span class="label">{{ t('story.moveDetails.label.accuracy') }}</span>&ngsp;<span class="value" [class.pmd-col]="compare()" [class.end]="compare()">{{
-                    values().accuracy
-                }}</span></span
             >&ngsp;<span class="stat range" data-stat="range"
                 ><span class="label">{{ t('story.moveDetails.label.range') }}</span>&ngsp;<span class="value" [class.pmd-col]="compare()">{{
                     values().range
@@ -107,6 +103,10 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
             >&ngsp;<span class="stat" data-stat="pp"
                 ><span class="label">{{ t('story.moveDetails.label.pp') }}</span>&ngsp;<span class="value" [class.pmd-col]="compare()" [class.end]="compare()">{{
                     values().pp
+                }}</span></span
+            >&ngsp;<span class="stat" data-stat="accuracy"
+                ><span class="label">{{ t('story.moveDetails.label.accuracy') }}</span>&ngsp;<span class="value" [class.pmd-col]="compare()">{{
+                    values().accuracy
                 }}</span></span
             ></span
         >
