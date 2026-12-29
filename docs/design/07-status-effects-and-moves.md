@@ -283,8 +283,7 @@ the next target is hit.
     not read it, and nothing of it is on the wire, so each screen of a party
     times its own partners. `partner-pace.spec.ts` plays one phase paced and
     unpaced and compares HP, PP, draws, order and log.
-    [Before and after](previews/partner-phase-pace/before-after.gif), one
-    fight filmed twice: 4.8 s and 3.7 s.
+    One fight filmed before and after took 4.8 s and 3.7 s.
 - **Specs.** `aoe-sequential.spec.ts` pins the order (around-1, around-2,
   room and front-area from all eight facings), the per-target unit, both
   faint rules, the log's shape and Magnitude's single roll.

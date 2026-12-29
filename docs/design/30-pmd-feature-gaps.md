@@ -422,11 +422,9 @@ Questions for the owner, asked in the pull request:
    set it off. Built as the owner wrote it (only theft turns him).
 2. Warped off the carpet with goods: a theft at once in the originals, the
    ordinary price sheet on the next step here. Left as it was.
-3. "Put them back" on the price sheet, and the first wave of 3 to 6, are not in
-   the originals. Both kept.
-
-![The refused attack](30-pmd-feature-gaps/kecleon-1-cannot-attack.png)
-![The Escape Orb after a theft](30-pmd-feature-gaps/kecleon-2-no-escape.png)
+3. "Put them back" on the price sheet, and the two who come at once, are not in
+   the originals. Both kept (the wave was 3 to 6 until the owner made it 2 on
+   2026-12-29).
 
 Specs: `kecleon-originals.spec.ts`, `spare-shopkeeper.spec.ts`,
 `kecleon-trap-blast.spec.ts`, `floor-kecleon-shop.spec.ts`.

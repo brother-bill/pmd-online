@@ -89,14 +89,6 @@ body (a form's Save, answers under a table's columns) go in one last row with
 `appPmdDialogFootRow`: on a phone it is drawn as the footer, elsewhere it
 changes nothing, and Tab order is the same everywhere.
 
-| Upright, short | Upright, short | Upright, a form's own buttons |
-| --- | --- | --- |
-| ![Rock-Paper-Scissors, 390x844](design/previews/dialog-phone-footer/upright-short-rps.png) | ![The run results, 390x844](design/previews/dialog-phone-footer/upright-short-results.png) | ![Reset Slot 1, 390x844](design/previews/dialog-phone-footer/upright-short-form.png) |
-
-| Upright, long | On its side | On a computer (unchanged) |
-| --- | --- | --- |
-| ![The Team Log, 390x844](design/previews/dialog-phone-footer/upright-long-log.png) | ![The casino, 844x390](design/previews/dialog-phone-footer/sideways-casino.png) | ![The casino, 1920x1080](design/previews/dialog-phone-footer/computer-casino.png) |
-
 **What holds it:**
 
 - `pmd-dialog-frame-fill.spec.ts`: when the footer is fixed, the foot row, and

@@ -126,11 +126,6 @@ The eight in bold are already wild in late dungeons (Perrserker in #80,
 Sirfetch'd in #79, Obstagoon in #49 and #95). What is new is that a player can
 raise one from its first stage.
 
-Pictures: [all 26](previews/regional-forms/1-all-26.png),
-[Galarian Stunfisk in the quarry](previews/regional-forms/2-galarian-stunfisk.png),
-[Sirfetch'd](previews/regional-forms/3-sirfetchd.png) and
-[Gorilla Tactics](previews/regional-forms/4-gorilla-tactics.png).
-
 ## §3 What each one needs
 
 ### §3.1 Art

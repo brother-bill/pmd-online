@@ -757,8 +757,7 @@ either place, for a visitor too, and never while decorating. An old
 owner is told nothing and one that stood in the yard keeps its place
 (`features/home/lib/crafting-table.ts`). The Workshop shelf sells it straight
 to the home's list, at the same price, until the player has one. A build
-without the packs keeps the station row above. Pictures:
-[`previews/crafting-table/`](previews/crafting-table/).
+without the packs keeps the station row above.
 
 ### 4.2 Station → recipe map
 

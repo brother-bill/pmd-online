@@ -177,7 +177,6 @@ context has been lost on this visit.
     or the camp's "3D view" (J / L3). It is no failure, so it shows no notice
     and fetches no 3D file. Where the packs are, the simple house is not the
     furnished one, so choosing 3D in there lets the player out onto the camp.
-    Stills: `previews/simple-camp/`.
   - The arrival's curtain lifts onto the camp's first 3D frame with its
     house and yard models standing (`Camp3dWalkService.holdFirstFrame`,
     within `HOME_3D_WALK.firstFrameSettleMs`): a placeholder card waits out
