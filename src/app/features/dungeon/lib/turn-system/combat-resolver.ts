@@ -3348,13 +3348,14 @@ export class CombatResolver {
         }
 
         // A one-hit KO has no effect on a boss or on a higher level (doc 83
-        // §4.5), nor a Dream Eater on a target that is awake (§3.18): said
+        // §4.5), nor a Dream Eater on a target that is awake, nor a Captivate
+        // on one that is not of the opposite gender (§3.18): said
         // before the accuracy roll, so the refusal draws nothing and reads as
         // what it is, not as a miss.
         const weather = context.getWeather?.();
         const ownAccuracy = typeless
             ? (move?.accuracy ?? 100)
-            : targetSparedBy(moveName, target)
+            : targetSparedBy(moveName, attacker, target)
               ? null
               : strikeMoveAccuracy(move, attacker, target, weather, use);
         if (ownAccuracy === null) {

@@ -197,6 +197,58 @@ describe('Dream Eater: a sleeping target only', () => {
     });
 });
 
+describe('Captivate: the opposite gender only', () => {
+    /** One Captivate from `user` on `foe`: the hit and the Sp. Atk stage it leaves (10 is neutral). */
+    function captivate(user: string, foe: string, ready: (d: ReturnType<typeof duel>) => void = () => undefined) {
+        const d = duel(user, foe);
+        ready(d);
+        const [hit] = use(d.user, 'Captivate', d.context);
+        return { hit, keys: d.keys, spAtk: d.foe.stats.statStages.spAtk };
+    }
+
+    it.each([
+        ['Nidoran-M', 'Nidoran-F'],
+        ['Nidoran-F', 'Nidoran-M'],
+    ])('lowers Sp. Atk two steps: %s on %s', (user, foe) => {
+        const { hit, keys, spAtk } = captivate(user, foe);
+        expect(spAtk).toBe(8);
+        expect(hit).toMatchObject({ hit: true, boostDeltas: { spAtk: -2 } });
+        expect(keys).not.toContain('dungeon.log.combat.no-effect');
+    });
+
+    it.each([
+        ['the same gender, male', 'Nidoran-M', 'Nidorino'],
+        ['the same gender, female', 'Nidoran-F', 'Nidorina'],
+        ['a genderless target', 'Nidoran-M', 'Magnemite'],
+        ['a genderless user', 'Magnemite', 'Nidoran-F'],
+        ['genderless on both sides', 'Magnemite', 'Magnemite'],
+    ])('has no effect, and says so: %s', (_case, user, foe) => {
+        const { hit, keys, spAtk } = captivate(user, foe);
+        expect(spAtk).toBe(10);
+        expect(hit).toMatchObject({ hit: false, damage: 0 });
+        expect(keys).toContain('dungeon.log.combat.no-effect');
+    });
+
+    it('reads the gender a body carries, not only its species', () => {
+        const genders = (user: 'M' | 'F', foe: 'M' | 'F') =>
+            captivate('Sandshrew', 'Sandshrew', d => {
+                d.user.stats.gender = user;
+                d.foe.stats.gender = foe;
+            }).spAtk;
+        expect([genders('M', 'F'), genders('F', 'M')]).toEqual([8, 8]);
+        expect([genders('M', 'M'), genders('F', 'F')]).toEqual([10, 10]);
+    });
+
+    it('does nothing to Oblivious, unless a Mold Breaker uses it', () => {
+        const oblivious = (d: ReturnType<typeof duel>) => void (d.foe.stats.ability = 'Oblivious');
+        expect(captivate('Nidoran-M', 'Nidoran-F', oblivious).spAtk).toBe(10);
+        expect(captivate('Nidoran-M', 'Nidoran-F', d => {
+            oblivious(d);
+            d.user.stats.ability = 'Mold Breaker';
+        }).spAtk).toBe(8);
+    });
+});
+
 describe.each(['Rollout', 'Ice Ball'])('%s: until a miss, five at most, harder each time', name => {
     it('strikes five times in one use, the fifth at about 1.4 times the first', () => {
         const d = duel();
@@ -566,5 +618,32 @@ describe('the enemy AI leaves a move that would fail alone', () => {
         expect(decide(['Last Resort', 'Growl'], d => void (d.foe.stats.movesUsed = ['Growl']))).toContain('Last Resort');
         expect(decide(['Snore'], undefined, { trapsSpring: () => true })).not.toContain('Snore');
         expect(decide(['Snore'])).toContain('Snore');
+    });
+
+    it('Captivate waits for a foe of the opposite gender', () => {
+        const facing = (user: 'M' | 'F', foe: 'M' | 'F') =>
+            decide(['Captivate', 'Tackle'], d => {
+                d.user.stats.gender = user;
+                d.foe.stats.gender = foe;
+            });
+        expect(facing('F', 'M')).toContain('Captivate');
+        expect(facing('M', 'M')).not.toContain('Captivate');
+    });
+
+    it('a partner does not offer it either', () => {
+        const offered = (foe: 'M' | 'F') => {
+            const ally = makeEntity({ id: 'ally-1', speciesName: 'Sandshrew', isAlly: true, position: { x: 1, y: 2 }, moves: ['Captivate', 'Tackle'] });
+            const d = duel('Sandshrew', 'Sandshrew', ally);
+            ally.stats.gender = 'M';
+            d.foe.stats.gender = foe;
+            const chosen = new Set<string | undefined>();
+            for (let i = 0; i < 40; i++) {
+                setGameplayRng(() => (i + 0.5) / 40);
+                chosen.add(EnemyAI.decide(ally, { ...d.context, getDungeonLevel: () => 99 }).moveName);
+            }
+            return chosen;
+        };
+        expect(offered('F')).toContain('Captivate');
+        expect(offered('M')).not.toContain('Captivate');
     });
 });

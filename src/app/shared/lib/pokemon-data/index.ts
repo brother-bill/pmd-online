@@ -200,6 +200,7 @@ export {
     chargeDefenseSteps,
     leavesOneHp,
     liftedFromTarget,
+    needsOppositeGender,
     needsOthersUsed,
     needsSleepingTarget,
 } from './move-rules/conditional';

@@ -2767,7 +2767,7 @@ export class EnemyAI {
             // whose own condition is not met (`castFails`), nor one that
             // would do nothing to this foe.
             if (explosionFizzles(entity, moveName, context) || castFails(entity, moveName, context)) continue;
-            if (wastedOn(moveName, player)) continue;
+            if (wastedOn(moveName, entity, player)) continue;
 
             const origDir = entity.direction;
             entity.direction = faceDir;
@@ -3030,7 +3030,7 @@ export class EnemyAI {
         // So is a move whose own condition is not met (`castFails`: Double
         // Shock, Last Resort, Snore), and one that would do nothing to this
         // target (a Dream Eater on one that is awake, as EoS's AI asks).
-        if (castFails(entity, moveName, context) || wastedOn(moveName, target)) return null;
+        if (castFails(entity, moveName, context) || wastedOn(moveName, entity, target)) return null;
         if (!selfCast && !this.eosReaches(entity, moveName, move, target, direction, context, isWalkable)) return null;
         return { type: 'attack', direction, moveName };
     }
@@ -3133,7 +3133,7 @@ export class EnemyAI {
             // Nor does a move whose own condition is not met (`castFails`), or
             // one wasted on every target (`wastedOn`).
             if (castFails(entity, moveName, context)) continue;
-            if (targets.length > 0 && targets.every(target => wastedOn(moveName, target))) continue;
+            if (targets.length > 0 && targets.every(target => wastedOn(moveName, entity, target))) continue;
             if (this.sortNonDamage(entity, moveName, move, statusMoves, supportMoves, context)) continue;
             if (
                 !entity.isAlly &&
@@ -3326,7 +3326,9 @@ export class EnemyAI {
                 // Magic Bounce, Soundproof's Sing, Overcoat's Spore) is no
                 // target for it, for an enemy and a partner alike: with no
                 // other foe left in reach the move is no candidate at all.
-                const unturned = reach.filter(t => !statusMoveTurnedAway(entity, name, t));
+                // Nor is one the move does nothing to (Captivate on the same
+                // gender, `targetSparedBy`).
+                const unturned = reach.filter(t => !statusMoveTurnedAway(entity, name, t) && !targetSparedBy(name, entity, t));
                 if (unturned.length === 0 && reach.length > 0) continue;
                 reach = unturned;
                 if (partner) {
@@ -3691,7 +3693,7 @@ export class EnemyAI {
             // finisher included.
             if (isSelfKoMove(moveName)) continue;
             // Nor one that fails, or that cannot knock this foe out.
-            if (castFails(entity, moveName, context) || targetSparedBy(moveName, foe) || leavesOneHp(moveName)) continue;
+            if (castFails(entity, moveName, context) || targetSparedBy(moveName, entity, foe) || leavesOneHp(moveName)) continue;
             if (cornerBlocked && !passesWallCorner(move, 'ai')) continue;
             if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
             if (!this.reachFacing(entity, moveName, faceDir, context).some(t => t.id === foe.id)) continue;
