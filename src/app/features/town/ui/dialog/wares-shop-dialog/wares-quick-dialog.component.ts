@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { LIB_GAME_CHOICE, LibGameButtonDirective, LibGameScrollStripComponent, LibGameStepperComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
@@ -42,7 +42,7 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
     providers: [WaresSale, WaresCounter, QuickWares],
     imports: [...LIB_GAME_CHOICE, LibGameButtonDirective, LibGameScrollStripComponent, LibGameStepperComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective, NgTemplateOutlet, OnlineUnavailableComponent, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent, PmdTabStripComponent, RoomIconComponent, WareArtComponent],
     template: `
-        <app-pmd-dialog-frame [label]="t('packRooms.wares.menu.quick')" [size]="phone() ? 'screen' : 'full'" scroll="child">
+        <app-pmd-dialog-frame [label]="t('packRooms.wares.menu.quick')" [size]="phone() ? 'screen' : 'full'" scroll="child" [class.covered]="covered()">
             <div class="head" pmdDialogHeader data-pmd-frame-split>
                 <h2 class="title">{{ t('packRooms.wares.menu.quick') }}</h2>
                 <app-pmd-tab-strip #strip="pmdTabStrip" class="tabs" overflow="scroll" [tabs]="tabs()" [selected]="shop.tab()" [ariaLabel]="t('packRooms.wares.menu.quick')" (selectedChange)="open($event)" />
@@ -53,8 +53,8 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
                         <div class="rooms" libRovingToolbar [attr.aria-label]="t('packRooms.wares.shelf.today')">
                             <lib-game-scroll-strip [prevLabel]="t('packRooms.decor.actsBack')" [nextLabel]="t('packRooms.decor.actsOn')">
                                 @for (room of shop.rooms(); track room.id) {
-                                    <button type="button" libGameBtn variant="card" libRovingToolbarItem class="room" [attr.data-room]="room.id" [attr.aria-pressed]="shop.room()?.id === room.id" (click)="shop.goTo(room.id)">
-                                        <img alt="" width="48" height="32" decoding="async" [src]="room.picture" (error)="hide($event)" />{{ room.name }}
+                                    <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="room" [attr.data-room]="room.id" [attr.aria-pressed]="shop.room()?.id === room.id" (click)="shop.goTo(room.id)">
+                                        <img alt="" width="32" height="32" decoding="async" [src]="room.picture" (error)="hide($event)" />{{ room.name }}
                                     </button>
                                 }
                             </lib-game-scroll-strip>
@@ -136,6 +136,8 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
         `
             :host { display: block; }
             app-pmd-dialog-frame { font-size: max(var(--ui-text-floor, 0px), 12px); line-height: 1.3; }
+            /* Not read through the panel over it, which lets a little through; still there to have the focus back. */
+            .covered { opacity: 0; }
             p, ul { margin: 0; padding: 0; }
             button { font-size: inherit; line-height: 1.2; --lib-game-btn-min-height: var(--ui-target-min); }
             .head { display: flex; align-items: center; gap: var(--ui-space-4); }
@@ -143,9 +145,9 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
             .shell { flex: 1 1 0; min-height: 0; }
             .shelf { height: 100%; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ui-space-3); }
             .shelf > * { flex: none; max-width: 100%; }
-            .rooms { align-self: stretch; --lib-game-btn-card-padding: 4px 8px 4px 4px; }
+            .rooms { align-self: stretch; --lib-game-btn-padding: 3px 8px 3px 3px; }
             .room { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-            .room img { width: 48px; height: 32px; border-radius: 3px; object-fit: cover; }
+            .room img { width: 28px; height: 28px; border-radius: 3px; object-fit: contain; background: rgb(255 255 255 / 0.1); }
             .whole { display: inline-flex; align-items: center; gap: 6px; --room-icon-size: var(--ui-icon-sm); --lib-game-btn-padding: 4px 12px; }
             .note { color: var(--pmd-info); }
             .wares { align-self: stretch; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 178px), 1fr)); gap: var(--ui-space-2); }
@@ -183,8 +185,10 @@ export class WaresQuickDialogComponent {
     /** The dialog walk leaves Up and Down to the number (`DialogService`'s arrow owners). */
     protected readonly spinbuttonAttrs = { 'data-pmd-arrow-owner': true } as const;
     protected readonly noSpaceText = this.t('packRooms.wares.quick.noSpace');
+    /** The preview panel is over it. */
+    protected readonly covered = signal(false);
     /** The last word of a window that was opened from here. */
-    private windowSaid = '';
+    private readonly windowSaid = signal('');
 
     protected readonly tabs = computed<readonly PmdTab<QuickTab>[]>(() => QUICK_TABS.map(key => ({ key, label: this.t(TAB_LABELS[key]), badge: this.shop.ticked(key) || undefined })));
     /** The shelf that is open needs the day's stock, which cannot be had. */
@@ -208,7 +212,7 @@ export class WaresQuickDialogComponent {
     /** How the last press went, in a line. */
     protected readonly said = computed(() => {
         const outcome = this.shop.outcome();
-        if (!outcome) return this.windowSaid;
+        if (!outcome) return this.windowSaid();
         const { way, done, left } = outcome;
         if (!done.length) return left[0]?.why ?? '';
         if (left.length) return this.partOf(outcome);
@@ -236,7 +240,7 @@ export class WaresQuickDialogComponent {
     }
 
     protected open(tab: QuickTab): void {
-        this.windowSaid = '';
+        this.windowSaid.set('');
         this.shop.outcome.set(null);
         this.shop.tab.set(tab);
         this.shelf().nativeElement.scrollTop = 0;
@@ -253,11 +257,13 @@ export class WaresQuickDialogComponent {
 
     protected preview(ware: QuickWare): void {
         const wares = this.shop.shown();
-        this.dialogs.open<WaresPreviewDialogComponent, WaresPreviewData>(WaresPreviewDialogComponent, { data: { shop: this.shop, wares, at: wares.indexOf(ware) } });
+        this.covered.set(true);
+        this.dialogs.open<WaresPreviewDialogComponent, WaresPreviewData>(WaresPreviewDialogComponent, { data: { shop: this.shop, wares, at: wares.indexOf(ware) } })
+            .closed.subscribe(() => this.covered.set(false));
     }
 
     protected async choose({ id }: QuickWare): Promise<void> {
-        this.windowSaid = await this.shop.counter.openWindow(id);
+        this.windowSaid.set(await this.shop.counter.openWindow(id));
         this.shop.outcome.set(null);
     }
 

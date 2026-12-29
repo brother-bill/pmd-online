@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+import type { ThreeQuality } from '../../../../shared/lib/three/three-quality.service';
 import { ThreeStage } from '../../../../shared/lib/three/three-stage';
 import { PackFiles } from './pack-files';
 import { PACK_LOOK, tonePack } from './pack-room-look';
@@ -25,7 +26,7 @@ class PieceStage implements PiecePreviewStage {
     private radius = 1;
 
     constructor(private readonly deps: PiecePreviewDeps) {
-        this.stage = new ThreeStage(deps.canvas, {
+        this.stage = new ThreeStage<ThreeQuality>(deps.canvas, {
             camera: this.camera,
             draw: dt => this.draw(dt),
             onFrameError: deps.onLost,

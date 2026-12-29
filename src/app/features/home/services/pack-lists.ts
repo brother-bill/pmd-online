@@ -1,7 +1,6 @@
 import { InjectionToken } from '@angular/core';
 
 import { HOME_KIT_URL, NO_LOOKS, readLooks, type HomeLooks } from '../view-3d/rooms/home-looks';
-import type { PackRoomSet } from '../view-3d/rooms/pack-room';
 import { PACK_ROOM_CATALOGS, PACK_ROOM_CATALOG_URL, readCatalog, type CatalogPiece } from '../view-3d/rooms/pack-room-decor';
 
 /** What the packs have, as lists and pictures: for whoever names or sells their pieces and draws no room. Free of three.js. */
@@ -26,8 +25,3 @@ export const HOME_LOOKS_LOADER = new InjectionToken<() => Promise<HomeLooks>>('H
         return response.ok ? readLooks(await response.json()) : NO_LOOKS;
     },
 });
-
-/** The picture taken of a room, or '' for one that is built to a plan. */
-export function roomPicture({ id, parts, picture }: PackRoomSet): string {
-    return (parts[0].home || parts[0].yard) && !picture ? '' : `${PACK_ROOM_CATALOG_URL}pictures/${picture ?? id}.webp`;
-}

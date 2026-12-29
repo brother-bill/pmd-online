@@ -62,8 +62,13 @@ const EDGE = 4;
 /** The words over a thing need this much of the view to each side of it, and above it. */
 const PROMPT_ROOM = { x: 60, y: 24 } as const;
 
-export { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, roomPicture } from '../../../services/pack-lists';
+export { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER } from '../../../services/pack-lists';
 export { roomLabel } from '../../../view-3d/rooms/pack-room';
+
+/** The picture taken of a room, or '' for one that is built to a plan. */
+export function roomPicture({ id, parts, picture }: PackRoomSet): string {
+    return (parts[0].home || parts[0].yard) && !picture ? '' : `${PACK_ROOM_CATALOG_URL}pictures/${picture ?? id}.webp`;
+}
 
 /** Something of the room was pressed, and where over the view, CSS px. */
 export interface RoomPress {

@@ -6,7 +6,7 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { ORDER_MOST, costOf, missingOf, putOn, withoutSpace } from '../../../../home/lib/room-order';
 import { PackHomeService } from '../../../../home/services/pack-home.service';
-import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, roomPicture } from '../../../../home/services/pack-lists';
+import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER } from '../../../../home/services/pack-lists';
 import { WaresTodayService } from '../../../../home/services/wares-today.service';
 import { NO_LOOKS, lookPicture, type HomeLooks } from '../../../../home/view-3d/rooms/home-looks';
 import { lookWare } from '../../../../home/view-3d/rooms/pack-home';
@@ -32,7 +32,7 @@ export type QuickRoomId = number | typeof LOOKS_ROOM;
 export interface QuickRoom {
     readonly id: QuickRoomId;
     readonly name: string;
-    /** '' where there is none. */
+    /** The first thing in it. */
     readonly picture: string;
 }
 
@@ -97,23 +97,6 @@ export class QuickWares {
     private readonly looks = signal<HomeLooks>(NO_LOOKS);
     private readonly taken = signal<Readonly<Record<QuickWay, Taken>>>({ buy: new Map(), sell: new Map(), buyback: new Map() });
 
-    /** Today's rooms, then the walls and floors. */
-    readonly rooms = computed<readonly QuickRoom[]>(() => {
-        const files = new Set(this.sale.onSale().map(({ file }) => file));
-        const rooms = this.today.rooms().filter(file => files.has(file)).flatMap((file): QuickRoom[] => {
-            const set = waresRoom(file);
-            return set ? [{ id: file, name: roomLabel((key, params) => this.text(key, params), set), picture: roomPicture(set) }] : [];
-        });
-        const [wall] = this.looks().walls;
-        return wall ? [...rooms, { id: LOOKS_ROOM, name: this.text('packRooms.wares.looks'), picture: lookPicture('Wall', wall.file) }] : rooms;
-    });
-    private readonly chosenRoom = signal<QuickRoomId | null>(null);
-    /** The room on show: the one chosen while the shop has it, else the first. */
-    readonly room = computed<QuickRoom | null>(() => {
-        const rooms = this.rooms();
-        return rooms.find(({ id }) => id === this.chosenRoom()) ?? rooms[0] ?? null;
-    });
-
     /** How many of a piece stand in its room, and how big it is: known once the packs' list is here. */
     private readonly kinds = computed(() => new Map(this.today.rooms().flatMap(file => roomKinds(this.catalog(), file).map(({ piece, stands }) => [wareId(piece), { piece, stands }] as const))));
 
@@ -147,6 +130,24 @@ export class QuickWares {
             };
         }));
         return rooms.set(LOOKS_ROOM, looks);
+    });
+
+    /** Today's rooms, then the walls and floors. */
+    readonly rooms = computed<readonly QuickRoom[]>(() => {
+        const furniture = this.furniture();
+        const rooms = this.today.rooms().flatMap((file): QuickRoom[] => {
+            const set = waresRoom(file);
+            const [first] = furniture.get(file) ?? [];
+            return set && first ? [{ id: file, name: roomLabel((key, params) => this.text(key, params), set), picture: first.picture ?? '' }] : [];
+        });
+        const [wall] = this.looks().walls;
+        return wall ? [...rooms, { id: LOOKS_ROOM, name: this.text('packRooms.wares.looks'), picture: lookPicture('Wall', wall.file) }] : rooms;
+    });
+    private readonly chosenRoom = signal<QuickRoomId | null>(null);
+    /** The room on show: the one chosen while the shop has it, else the first. */
+    readonly room = computed<QuickRoom | null>(() => {
+        const rooms = this.rooms();
+        return rooms.find(({ id }) => id === this.chosenRoom()) ?? rooms[0] ?? null;
     });
 
     private counted(shelf: Exclude<QuickTab, 'furniture' | 'sell' | 'buyback'>): readonly QuickWare[] {

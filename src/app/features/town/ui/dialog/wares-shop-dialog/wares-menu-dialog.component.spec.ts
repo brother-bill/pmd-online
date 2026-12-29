@@ -35,20 +35,20 @@ function mount() {
 }
 
 describe('Sudowoodo\'s menu', () => {
-    it('has the shop, the quick shop, the Workshop and the way out, each a button that says what it has', () => {
+    it('has the quick shop first, then the Workshop, the shop to walk round and the way out, each a button that says what it has', () => {
         const { root } = mount();
         const said = [...root.querySelectorAll('button[data-choice]')].map(button => [...(button.children.length ? button.children : [button])].map(part => part.textContent!.trim()));
         expect(said).toEqual([
-            ['Walk into the shop', 'Furniture in its rooms, emotes, outfits, ground, seeds and selling.'],
-            ['Quick shop', 'Today\'s furniture as a list.'],
+            ['Quick shop', 'Today\'s furniture, outfits, emotes, ground, seeds, and selling.'],
             ['Workshop', 'Crafting Table, tools, materials and recipe scrolls.'],
+            ['Browse', 'Walk round the 3D shop and look into every showroom.'],
             ['Leave'],
         ]);
     });
 
     it('leaves the walk into the shop to the camp', () => {
         const { close, dialogs, press } = mount();
-        press('walkIn');
+        press('browse');
         expect(close).toHaveBeenCalledExactlyOnceWith('walk-in');
         expect(dialogs.open).not.toHaveBeenCalled();
         expect(dialogs.openDialog).not.toHaveBeenCalled();

@@ -5,6 +5,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 
 import { HudIconComponent } from '../../../../../shared/components/hud-icon/hud-icon.component';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { WareArtComponent } from './ware-art.component';
 import type { QuickWare, QuickWares } from './quick-wares';
@@ -21,13 +22,13 @@ export interface WaresPreviewData {
     selector: 'app-wares-preview-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [HudIconComponent, LibGameButtonDirective, LibGameStepperComponent, PmdDialogFrameComponent, WareArtComponent],
+    imports: [HudIconComponent, LibGameButtonDirective, LibGameStepperComponent, PmdDialogFrameComponent, PmdDialogScrollDirective, WareArtComponent],
     template: `
-        <app-pmd-dialog-frame [label]="ware().name" [size]="phone() ? 'screen' : 'full'" scroll="none">
+        <app-pmd-dialog-frame [label]="ware().name" [size]="phone() ? 'screen' : 'full'" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ ware().name }}</h2>
             <div class="body">
                 <app-ware-art class="art" [large]="true" [ware]="ware()" [counter]="data.shop.counter" />
-                <div class="facts">
+                <div class="facts" appPmdDialogScroll>
                     <p class="price">{{ t('packRooms.wares.price', { price: number(ware().price) }) }}</p>
                     @if (ware().facts) {
                         <p>{{ ware().facts }}</p>
@@ -47,9 +48,9 @@ export interface WaresPreviewData {
                 </div>
             </div>
             <div class="ways" pmdDialogFooter>
-                <button type="button" libGameBtn variant="secondary" cdkFocusInitial data-testid="preview-prev" (click)="go(-1)"><app-hud-icon name="chevron-left" />{{ t('packRooms.wares.quick.prev') }}</button>
+                <button type="button" libGameBtn variant="secondary" data-testid="preview-prev" (click)="go(-1)"><app-hud-icon name="chevron-left" />{{ t('packRooms.wares.quick.prev') }}</button>
                 <span class="count" role="status">{{ t('packRooms.wares.quick.place', { at: at() + 1, all: data.wares.length }) }}<span class="sr-only">{{ ware().name }}</span></span>
-                <button type="button" libGameBtn variant="secondary" data-testid="preview-next" (click)="go(1)">{{ t('packRooms.wares.quick.next') }}<app-hud-icon name="chevron-right" /></button>
+                <button type="button" libGameBtn variant="secondary" cdkFocusInitial data-testid="preview-next" (click)="go(1)">{{ t('packRooms.wares.quick.next') }}<app-hud-icon name="chevron-right" /></button>
             </div>
         </app-pmd-dialog-frame>
     `,
@@ -60,10 +61,10 @@ export interface WaresPreviewData {
             p { margin: 0; }
             .body { flex: 1 1 auto; min-height: 0; display: flex; gap: var(--ui-space-4); }
             .art { flex: 1 1 60%; min-width: 0; min-height: 0; }
-            .facts { flex: 1 1 30%; min-width: 120px; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ui-space-2); }
-            @media (max-aspect-ratio: 1/1) { .body { flex-direction: column; } .art { flex: 1 1 auto; } .facts { flex: none; flex-flow: row wrap; align-items: center; column-gap: var(--ui-space-4); } }
+            .facts > * { flex: none; }
+            .facts { flex: 1 1 30%; min-width: 120px; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ui-space-2); }
+            @media (max-aspect-ratio: 1/1) { .body { flex-direction: column; } .art { flex: 1 1 auto; } .facts { flex: 0 1 auto; max-height: 45%; flex-flow: row wrap; align-items: center; column-gap: var(--ui-space-4); } }
             .price { color: var(--pmd-gold); font-size: max(var(--ui-text-floor, 0px), 14px); }
-            .words { flex: 0 1 auto; min-height: 0; }
             .closed { color: var(--pmd-info); }
             button { font-size: inherit; line-height: 1.2; --lib-game-btn-min-height: var(--ui-target-min); --lib-game-btn-padding: 4px 12px; }
             .ways { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-3); --hud-icon-size: 10px; }
