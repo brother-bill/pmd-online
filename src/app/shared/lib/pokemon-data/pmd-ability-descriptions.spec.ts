@@ -58,7 +58,7 @@ const SCALAR_WORDS: Record<string, Record<number, string>> = {
     sleepDurationScalar: { 0.5: 'half as many turns' },
     statChangeScalar: { 2: 'counts double', [-1]: 'goes the other way' },
     secondaryChanceScalar: { 2: 'twice as likely' },
-    weatherRegen: { 0.5: 'twice as often', 0.25: 'four times as often' },
+    weatherRegen: { 0.5: 'twice as fast', 0.25: 'four times as fast' },
     pinchTerrify: { 0.5: 'under half its maximum HP' },
     contactRecoil: { 0.5: 'half the damage' },
     statusBleed: { 0.5: 'half as much' },

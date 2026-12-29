@@ -47,6 +47,7 @@ import { NO_FLOOR_BOOSTS, hasFloorBoosts, type FloorBoosts } from '../../../shar
 import { hasLiveHands } from '../../../core/services/save/parked-hands';
 import { pitGuardianStrength, pitWildStrength } from '../lib/pit-strength';
 import type { FoeStrength } from '../lib/turn-system/entity-types';
+import { EXPEDITION_REGEN, FLAT_REGEN, type NaturalRegenRule } from '../lib/turn-system/natural-regen';
 import { doughSeedWorksIn } from '../lib/floor-dressing';
 import {
     SEEDED_REFUSAL_KEYS,
@@ -583,6 +584,15 @@ export class DungeonRunService implements RunInPlay {
         if (this.isRaid()) return 'raid';
         if (this.isDojo()) return 'dojo';
         return 'expedition';
+    }
+
+    /**
+     * How fast the team heals by itself in this run (owner 2026-12-29): a
+     * share of max HP, but the flat rate alone in the Pit, whose floors are
+     * balanced on it (doc 97 §6), and in a dojo bout or a spar.
+     */
+    naturalRegenRule(): NaturalRegenRule {
+        return this.isPit() || this.isDojo() ? FLAT_REGEN : EXPEDITION_REGEN;
     }
 
     /**

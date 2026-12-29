@@ -190,7 +190,7 @@ Details worth keeping:
 |---|---|---|
 | sunny | Fire up / Water down (mainline field) | `pmd-damage.ts` → `@smogon/calc` |
 | rain | Water up / Fire down (mainline field) | same |
-| sandstorm | 1 HP chip every 7th turn, just under base regen, which keeps running (#5509); Rock/Ground/Steel immune | `weather-rules.ts` + `turn-engine` |
+| sandstorm | 1 HP chip every 7th turn, just under the flat regen, which is all whoever it hurts heals at (#5509, `BALANCE.stormHealing`); Rock/Ground/Steel immune | `weather-rules.ts` + `turn-engine` |
 | hail | same chip; Ice immune | same |
 | snow | same chip as hail, Ice immune (see the header note) | same |
 | cloudy | every non-Normal move ×0.75 | `pmdWeatherScalar` |

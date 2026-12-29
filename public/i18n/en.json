@@ -10576,7 +10576,9 @@
                 "snow": "{{damage}} HP every {{turns}} turns, unless Ice.",
                 "cloudy": "Every move that is not Normal deals x{{scalar}}.",
                 "fog": "Electric moves deal x{{scalar}}, and foes see half as far.",
-                "immune": "This type line shrugs off the chip damage."
+                "immune": "This type line shrugs off the chip damage.",
+                "slowHealing": "Natural healing is slower while this weather hurts it.",
+                "noHealing": "No natural healing while this weather hurts it."
             },
             "ability": {
                 "desc": "{{desc}}",

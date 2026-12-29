@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EXPEDITION_REGEN, FLAT_REGEN, type NaturalRegenRule } from '../turn-system/natural-regen';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { STATUS_META } from '../turn-system/status-engine';
@@ -340,6 +341,25 @@ describe('describeStatus — weather', () => {
                 .modifiers.filter(row => row.source === 'weather')
                 .map(row => row.effect.key),
         ).toEqual(['story.status.weather.cloudy']);
+    });
+
+    it('says what a storm does to the healing of whoever it hurts, and of nobody else', () => {
+        const strong = (over: Partial<StatusSubject> = {}, types = ['Fire']) =>
+            subject({ stats: { ...subject().stats, maxHp: 281, types }, heldItem: null, ...over });
+        const healing = (who: StatusSubject, rule: NaturalRegenRule) =>
+            describeStatus(who, 'sandstorm', rule)
+                .modifiers.filter(row => row.id === 'weather.sandstorm.healing')
+                .map(row => row.effect.key);
+        const slow = { ...EXPEDITION_REGEN, storm: 'slow' } as const;
+        const none = { ...EXPEDITION_REGEN, storm: 'none' } as const;
+        expect(healing(strong(), slow)).toEqual(['story.status.weather.slowHealing']);
+        expect(healing(strong(), none)).toEqual(['story.status.weather.noHealing']);
+        for (const rule of [slow, none]) {
+            expect(healing(strong({}, ['Rock']), rule)).toEqual([]);
+            expect(healing(strong({ heldItem: 'weather_band' }), rule)).toEqual([]);
+        }
+        // The Pit and dojo bouts heal at the flat rate in and out of a storm.
+        expect(healing(strong(), FLAT_REGEN)).toEqual([]);
     });
 
     it('carries the EoS-only scalars the damage calc applies', () => {

@@ -2200,7 +2200,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Rain Dish': {
         name: 'Rain Dish',
-        description: 'In rain, its natural HP recovery comes twice as often.',
+        description: 'In rain, its natural HP recovery is twice as fast.',
         mechanic: {
             kind: 'weatherRegen',
             weather: 'rain',
@@ -2464,7 +2464,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Dry Skin': {
         name: 'Dry Skin',
-        description: 'A Water-type attack aimed at it deals no damage and heals it by that much instead. Fire-type moves deal it 1.5 times their damage. In rain, its natural HP recovery comes four times as often. It does not lose HP in sunny weather here, as it does in Explorers of Sky.',
+        description: 'A Water-type attack aimed at it deals no damage and heals it by that much instead. Fire-type moves deal it 1.5 times their damage. In rain, its natural HP recovery is four times as fast. It does not lose HP in sunny weather here, as it does in Explorers of Sky.',
         // The Fire half is an explicit modifier in pmd-damage.ts (EoS's ×1.5,
         // not the calc's ×1.25), so the calc is never handed Dry Skin.
         mechanic: { kind: 'typeAbsorb', moveType: 'Water', heal: true },
@@ -2481,7 +2481,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Ice Body': {
         name: 'Ice Body',
-        description: 'In hail, its natural HP recovery comes four times as often.',
+        description: 'In hail, its natural HP recovery is four times as fast.',
         mechanic: { kind: 'weatherRegen', weather: 'hail', intervalScalar: ABILITY_TUNING.iceBodyRegenScalar },
     },
     'Iron Fist': {

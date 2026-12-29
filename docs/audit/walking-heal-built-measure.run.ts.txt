@@ -1,0 +1,228 @@
+/*
+ * The measurement behind docs/audit/walking-heal-built.md (2026-12-29).
+ * Not a test and not part of any suite: it lives in docs/audit as text.
+ *
+ * To re-run it, from apps/pmd-online:
+ *
+ *   cp docs/audit/walking-heal-built-measure.run.ts.txt src/testing/pit-sim/zz-walk-heal.run.ts
+ *   WH_PART=engine pnpm exec vitest run --config vitest.pit-sim.config.ts zz-walk-heal
+ *   WH_PART=dungeons WH_SHARD=1/3 (the same command, and 2/3 and 3/3 beside it)
+ *   WH_PART=storms WH_STYLES=usual WH_DUNGEONS=northern-desert:4,barren-valley:4,snow-path:4 WH_SHARD=1/3
+ *   WH_PART=pit WH_SHARD=1/3
+ *   WH_PART=report
+ *   rm src/testing/pit-sim/zz-walk-heal.run.ts
+ *
+ * `engine` plays the shipped `TurnEngine`, personal turn by personal turn. The
+ * others play the shipped sims, the same seeds under every rule. Each shard
+ * writes its runs to WH_OUT (default /tmp/walk-heal-built) and `report` prints
+ * the tables over all of them.
+ */
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, it, vi } from 'vitest';
+vi.mock('phaser', async () => (await import('../phaser.mock')).phaserModuleMock());
+import { BALANCE } from '../../app/shared/config/balance.config';
+import { dungeonLevel, getDungeonById } from '../../app/shared/config/dungeon-registry';
+import { EntityGrid } from '../../app/features/dungeon/lib/turn-system/entity-grid';
+import { createEntityStats } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import { EXPEDITION_REGEN, FLAT_REGEN, type NaturalRegenRule } from '../../app/features/dungeon/lib/turn-system/natural-regen';
+import { TurnEngine } from '../../app/features/dungeon/lib/turn-system/turn-engine';
+import { OpeningRunSim } from '../opening-sim/opening-run-sim';
+import { PitRunSim } from './pit-run-sim';
+import { PACKED, STRONG } from './pit-sim-teams';
+
+const env = (globalThis as any).process.env as Record<string, string | undefined>;
+const PART = env['WH_PART'] ?? 'engine';
+const OUT = env['WH_OUT'] ?? '/tmp/walk-heal-built';
+const [SHARD, SHARDS] = (env['WH_SHARD'] ?? '1/1').split('/').map(Number) as [number, number];
+const SEEDS = Number(env['WH_SEEDS'] ?? 4);
+/** The first seed of a batch: a second batch, under another WH_TAG, adds to the first. */
+const FROM = Number(env['WH_FROM'] ?? 0);
+
+const RULES: Record<string, NaturalRegenRule> = {
+    before: FLAT_REGEN,
+    'after, storms slow it': { ...EXPEDITION_REGEN, storm: 'slow' },
+    'after, storms stop it': { ...EXPEDITION_REGEN, storm: 'none' },
+};
+
+// ─── the engine ───
+interface Case { weather?: string; types?: string[]; ability?: string; conditions?: string[]; quick?: boolean; wish?: boolean }
+function engineFor(rule: NaturalRegenRule, maxHp: number, hp: number, c: Case) {
+    let left = c.weather === 'rain' ? Infinity : BALANCE.damagingWeatherTurns;
+    const sky = () => (left > 0 ? (c.weather ?? null) : null);
+    const store = {
+        belly: () => 100, depleteBelly: () => undefined, tickWeather: sky, currentWeather: sky, floorConditions: () => (c.conditions ?? []).map(type => ({ type })),
+        turnNumber: () => 1, inventory: () => [], allyTactic: () => 'normal', allyTacticFor: () => 'together',
+        addMessage: () => undefined, syncEntities: () => undefined, setPhase: () => undefined,
+    };
+    const stats: any = createEntityStats('Charizard', 50);
+    Object.assign(stats, { maxHp, hp, types: c.types ?? ['Normal'], ability: c.ability ?? 'Blaze', secondAbility: undefined });
+    if (c.quick) stats.iqSkills = ['Quick Healer'];
+    const leader: any = {
+        id: 'player', speciesName: 'Charizard', pokemonId: '0006', position: { x: 1, y: 1 }, direction: 'down', stats, moves: ['Tackle'], isPlayer: true, isAlly: false, lockInput: () => undefined,
+        statuses: c.wish ? [{ type: 'wish', turnsLeft: 1000 }] : [],
+    };
+    const engine: any = new TurnEngine(store as never, new EntityGrid(), { getTileAt: () => null } as never, leader as never, {} as never);
+    engine.setNaturalRegenRule(rule);
+    return { leader, turn: async () => { await engine.processWorldPhase('personal'); left--; } };
+}
+/** Charizard's max HP. */
+const HP_AT = [5, 20, 50, 100].map(level => createEntityStats('Charizard', level).maxHp);
+async function toFull(rule: NaturalRegenRule, maxHp: number, c: Case, from = 1): Promise<string> {
+    const { leader, turn } = engineFor(rule, maxHp, from, c);
+    for (let t = 1; t <= 4000; t++) {
+        await turn();
+        if (leader.stats.hp >= maxHp) return `${t}`;
+        if (leader.stats.hp <= 0) return `faints at ${t}`;
+    }
+    return 'never';
+}
+async function net(rule: NaturalRegenRule, maxHp: number, c: Case): Promise<string> {
+    const from = Math.floor(maxHp / 2);
+    const { leader, turn } = engineFor(rule, maxHp, from, c);
+    for (let t = 1; t <= BALANCE.damagingWeatherTurns && leader.stats.hp > 0; t++) await turn();
+    const d = leader.stats.hp - from;
+    return `${d > 0 ? '+' : ''}${d}`;
+}
+async function engineTables(): Promise<string> {
+    const lines: string[] = [];
+    const table = async (title: string, measure: (r: NaturalRegenRule, hp: number, c: Case) => Promise<string>, cases: Record<string, Case>) => {
+        lines.push(`### ${title}`, '', `| | Rule | ${HP_AT.map((hp, i) => `Lv ${[5, 20, 50, 100][i]} (${hp} HP)`).join(' | ')} |`, '|---|---|---|---|---|---|');
+        for (const [name, c] of Object.entries(cases)) for (const [r, rule] of Object.entries(RULES)) {
+            const cells = [];
+            for (const hp of HP_AT) cells.push(await measure(rule, hp, c));
+            lines.push(`| ${name} | ${r} | ${cells.join(' | ')} |`);
+        }
+        lines.push('');
+    };
+    await table('Turns from 1 HP to full, clear floor or rain', toFull, {
+        plain: {}, 'Quick Healer': { quick: true }, 'Rain Dish, rain': { ability: 'Rain Dish', weather: 'rain' }, 'Dry Skin, rain': { ability: 'Dry Skin', weather: 'rain' },
+        'Quick Healer and Rain Dish': { quick: true, ability: 'Rain Dish', weather: 'rain' }, 'Grassy Terrain': { conditions: ['grassyTerrain'] },
+        'Grassy, Quick Healer': { conditions: ['grassyTerrain'], quick: true }, Wish: { wish: true },
+    });
+    const storms: Record<string, Case> = {
+        'sandstorm, hurt': { weather: 'sandstorm' }, 'hail, hurt': { weather: 'hail' }, 'sandstorm, hurt, Quick Healer': { weather: 'sandstorm', quick: true }, 'sandstorm, hurt, Wish': { weather: 'sandstorm', wish: true },
+        'sandstorm, Rock type': { weather: 'sandstorm', types: ['Rock'] }, 'sandstorm, Overcoat': { weather: 'sandstorm', ability: 'Overcoat' }, 'hail, Ice type with Ice Body': { weather: 'hail', types: ['Ice'], ability: 'Ice Body' },
+    };
+    await table('HP over the 30 turns of a storm, from half', net, storms);
+    await table('Turns from half to full when a 30-turn storm starts on turn 1', (r, hp, c) => toFull(r, hp, c, Math.floor(hp / 2)), storms);
+    return lines.join('\n');
+}
+
+// ─── the sims ───
+/** The most turns a patient player waits on one floor: its clock less the walk and the fights. */
+const WAIT_MOST = BALANCE.floorTurnLimit - 250;
+class WalkSim extends OpeningRunSim {
+    walked = 0;
+    constructor(options: ConstructorParameters<typeof OpeningRunSim>[0], private readonly patient: boolean, private readonly storm: string | null) { super(options); }
+    protected override walk(turns: number): void { this.walked += turns; super.walk(turns); }
+    protected override rollWeather(seed: number, floor: number, rolls: boolean): void {
+        super.rollWeather(seed, floor, rolls);
+        if (this.storm && rolls) { this.sky = this.storm; this.skyTurns = BALANCE.damagingWeatherTurns; }
+    }
+    private bellyLeft(): number { return 100 + this.result.loot.belly - (this.walked + (this as any).turn) * (BALANCE.bellyDrainPerTurnThousandths / 1000); }
+    protected override async fightFloor(floor: number): Promise<boolean> {
+        if (!this.patient) return super.fightFloor(floor);
+        // The shipped loop with another habit: rest to full before every fight and
+        // before the stairs, as long as the floor's clock and the food allow it.
+        const sim = this as any;
+        const queue = await this.floorGroups(floor, this.metOn(floor), true);
+        let rested = 0;
+        for (let i = 0; i <= queue.length; i++) {
+            this.walk(30);
+            while (sim.weakestLeaderShare() < 1 && rested < WAIT_MOST && this.bellyLeft() > 20) {
+                this.walk(6);
+                const before = Math.floor(rested / BALANCE.reinforcementIntervalTurns);
+                rested += 6;
+                if (Math.floor(rested / BALANCE.reinforcementIntervalTurns) > before) {
+                    queue.splice(i, 0, ...(await this.floorGroups(floor, 1)));
+                    break; // the newcomer finds the team
+                }
+            }
+            const group = queue[i];
+            if (!group) break;
+            if (!this.encounter(group)) return false;
+        }
+        return true;
+    }
+}
+
+interface Row { arm: string; style: string; set: string; reached: number; cleared: boolean; seeds: number }
+const STYLES = (env['WH_STYLES'] ?? 'usual,patient').split(',');
+/** Dungeon, and the team's level over the dungeon's. */
+const DUNGEONS = (env['WH_DUNGEONS'] ?? 'mt-thunder:0,magma-cavern:0,northern-desert:4,treeshroud-forest:4,barren-valley:4,snow-path:4,desert-region:4,crystal-cave-depths:0').split(',').map(x => x.split(':') as [string, string]);
+const STORM = env['WH_STORM'] ?? 'sandstorm';
+
+async function play(rows: Row[]) {
+    if (PART === 'pit') {
+        const pitRules = { ...RULES, 'flat, storms stop it': { share: 0, storm: 'none' as const } };
+        for (const [t, [starter, partner]] of STRONG.entries()) {
+            if (t % SHARDS !== SHARD - 1) continue;
+            for (let i = FROM; i < FROM + SEEDS; i++) for (const [arm, regen] of Object.entries(pitRules)) {
+                const sim = new PitRunSim({
+                    seed: 1 + t * 1000 + i, players: [{ starter, partner, bag: PACKED }], rest: { rule: { ...BALANCE.pitRest, enabled: true }, use: 'heal' }, regen,
+                    miniBoss: { rule: { ...BALANCE.pitMiniBoss, enabled: true }, hpMultiplier: BALANCE.pitMiniBoss.hpMultiplier, hpPerExtraMember: BALANCE.pitMiniBoss.hpPerExtraMember, items: BALANCE.pitMiniBoss.items, floor: 'arena' },
+                    bagLimits: true, surroundings: true, lastFloor: 300,
+                });
+                const r = await sim.descend();
+                rows.push({ arm, style: 'usual', set: 'The Pit, strong teams, packed bag', reached: r.reached, cleared: r.reached > 300, seeds: (sim as any).result.seedsUsed });
+            }
+        }
+        return;
+    }
+    for (const [id, over] of DUNGEONS) {
+        const def = getDungeonById(id)!;
+        const level = Math.min(100, dungeonLevel(def.index) + Number(over));
+        for (const [t, [starter, partner]] of STRONG.entries()) {
+            if (t % SHARDS !== SHARD - 1) continue;
+            for (let i = FROM; i < FROM + SEEDS; i++) for (const style of STYLES) for (const [arm, regen] of Object.entries(RULES)) {
+                const sim = new WalkSim({ dungeonId: id, seed: 1 + t * 1000 + i, regen, floorWeather: true, players: [{ starter, partner, level, bag: PACKED }] }, style === 'patient', PART === 'storms' ? STORM : null);
+                const r = await sim.run();
+                rows.push({
+                    arm, style, set: `${sentence(id)}${PART === 'storms' ? `, a ${STORM} on every floor` : ''} (dungeon level ${dungeonLevel(def.index)}, ${def.floors} floors), team Lv ${level}`,
+                    reached: r.diedOn ?? def.floors + 2, cleared: r.cleared, seeds: r.seedsUsed,
+                });
+            }
+        }
+    }
+}
+
+const sentence = (id: string) => id.split('-').map(w => w[0]!.toUpperCase() + w.slice(1)).join(' ');
+const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+const margin = (xs: number[]) => 1.96 * Math.sqrt(mean(xs.map(x => (x - mean(xs)) ** 2)) / Math.max(1, xs.length));
+const signed = (xs: number[]) => `${mean(xs) >= 0 ? '+' : ''}${mean(xs).toFixed(1)} ± ${margin(xs).toFixed(1)}`;
+function report(rows: Row[]): string {
+    const out = ['| Where | Player | Rule | Runs | Cleared | Mean floor | Against before | Reviver Seeds used |', '|---|---|---|---|---|---|---|---|'];
+    for (const set of [...new Set(rows.map(r => r.set))]) for (const style of [...new Set(rows.map(r => r.style))]) {
+        const of = (arm: string) => rows.filter(r => r.set === set && r.style === style && r.arm === arm);
+        const base = of('before');
+        if (!base.length) continue;
+        for (const arm of [...new Set(rows.map(r => r.arm))]) {
+            const it = of(arm);
+            if (!it.length) continue;
+            out.push(`| ${[set, style, arm, it.length, `${Math.round(100 * mean(it.map(r => +r.cleared)))}%`, mean(it.map(r => r.reached)).toFixed(1), arm === 'before' ? '' : signed(it.map((r, i) => r.reached - base[i]!.reached)), mean(it.map(r => r.seeds)).toFixed(1)].join(' | ')} |`);
+        }
+    }
+    return out.join('\n');
+}
+
+describe('walking heal', () => {
+    it(PART, { timeout: 0 }, async () => {
+        mkdirSync(OUT, { recursive: true });
+        const log = console.log.bind(console);
+        for (const name of ['log', 'debug', 'info'] as const) vi.spyOn(console, name).mockImplementation(() => undefined);
+        let text = '';
+        if (PART === 'engine') text = await engineTables();
+        else if (PART === 'report') {
+            for (const kind of ['dungeons', 'storms', 'pit']) text += `${report(readdirSync(OUT).filter(f => f.startsWith(kind) && f.endsWith('.json')).sort().flatMap(f => JSON.parse(readFileSync(join(OUT, f), 'utf8')) as Row[]))}\n\n`;
+        } else {
+            const rows: Row[] = [];
+            const t = Date.now();
+            await play(rows);
+            writeFileSync(join(OUT, `${PART}-${env['WH_TAG'] ?? ''}${SHARD}of${SHARDS}.json`), JSON.stringify(rows));
+            text = `${rows.length} runs in ${Math.round((Date.now() - t) / 1000)}s`;
+        }
+        if (PART === 'engine' || PART === 'report') writeFileSync(join(OUT, `${PART}.md`), text);
+        log(text);
+    });
+});

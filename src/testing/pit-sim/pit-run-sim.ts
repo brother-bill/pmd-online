@@ -37,7 +37,7 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { bagLimitFor } from '../../app/shared/config/bag-limits.config';
 import { BALANCE, getEnemyBpCap, getMonsterHouseChance } from '../../app/shared/config/balance.config';
-import { bossAttackKit, weatherPoolFor, type SpawnEntry } from '../../app/shared/config/dungeon-registry';
+import { bossAttackKit, type SpawnEntry } from '../../app/shared/config/dungeon-registry';
 import {
     PIT_ENTRY_LEVEL,
     PIT_SEGMENT_FLOORS,
@@ -68,7 +68,7 @@ import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrant
 import { getPMDMove } from '../../app/shared/lib/pokemon-data';
 import { floorSeedFrom, mixSeed } from '../../app/shared/lib/util/rng';
 import { experienceCatchUp } from '../../app/shared/lib/xp-engine/xp-engine';
-import { isDamagingWeather, weatherChipImmune } from '../../app/features/dungeon/lib/turn-system/weather-rules';
+import { FLAT_REGEN, naturalRegenPerTurn, type NaturalRegenRule } from '../../app/features/dungeon/lib/turn-system/natural-regen';
 import { makeBody, OpeningRunSim, type SimPlayer, type Team } from '../opening-sim/opening-run-sim';
 import { TODAY, bossFit, wildFit, type PitOrder, type PitOrderOptions } from './pit-order';
 
@@ -133,6 +133,8 @@ export interface PitSimOptions {
     surroundings?: boolean;
     /** As `SimOptions.sleepPercent`: a what-if for the sleeping wild Pokémon. */
     sleepPercent?: (dungeonLevel: number) => number;
+    /** A what-if for how the team heals as it walks. Absent is the Pit's own flat rate. */
+    regen?: NaturalRegenRule;
 }
 
 export interface PitSimRun {
@@ -168,8 +170,7 @@ const BAG_SLOTS = Math.max(...RANK_TIERS.map(tier => tier.bagSlots));
 const CROSSING = BALANCE.pitRest.roomWidth - 3;
 /** Turns a team can wait in an arena before the wind: the Pit's clock, less a fight and the walk to the stairs. */
 const ARENA_REST = BALANCE.pitFloorTurnLimit - 50;
-/** Streams of their own for what `surroundings` adds. */
-const WEATHER_SALT = 0x5c1e5;
+/** A stream of its own for the Monster House `surroundings` adds. */
 const HOUSE_SALT = 0x40a5e;
 /** Turns the team walks on after a Monster House. */
 const WALK_AFTER_HOUSE = 30;
@@ -183,9 +184,6 @@ export class PitRunSim extends OpeningRunSim {
     private fellToMiniBoss = false;
     private houses = 0;
     private fellToHouse = false;
-    private sky: string | null = null;
-    /** Turns the floor's damaging weather still has. */
-    private skyTurns = 0;
     private measuring = false;
     private readonly expFit = new WeakMap<DungeonEntity, number>();
 
@@ -195,6 +193,8 @@ export class PitRunSim extends OpeningRunSim {
             seed: pit.seed,
             players: pit.players.map(player => ({ ...player, level: PIT_ENTRY_LEVEL })),
             sleepPercent: pit.sleepPercent,
+            // The Pit keeps the flat rate (`DungeonRunService.naturalRegenRule`)
+            regen: pit.regen ?? FLAT_REGEN,
         });
     }
 
@@ -239,28 +239,7 @@ export class PitRunSim extends OpeningRunSim {
         this.def = this.order(floor);
         this.dl = pitDungeonLevel(floor);
         this.stream = mulberry32(floorSeedFrom(this.pit.seed, floor));
-        this.sky = null;
-        if (!this.pit.surroundings || isPitBossFloor(floor)) return;
-        // A stream of its own, so the floor's foes are the same with and without
-        const draw = mulberry32(mixSeed(floorSeedFrom(this.pit.seed, floor), WEATHER_SALT));
-        const pool = weatherPoolFor(this.def);
-        if (pool.length > 0 && draw() < BALANCE.floorWeatherChance) this.sky = pool[Math.floor(draw() * pool.length)]!;
-        this.skyTurns = isDamagingWeather(this.sky) ? BALANCE.damagingWeatherTurns : 0;
-    }
-
-    protected override weather(): string | null {
-        return this.sky;
-    }
-
-    protected override walk(turns: number): void {
-        super.walk(turns);
-        const under = Math.min(turns, this.skyTurns);
-        this.skyTurns -= under;
-        if (isDamagingWeather(this.sky)) {
-            const chip = Math.floor(under / BALANCE.damagingWeatherTickEvery) * BALANCE.damagingWeatherDamage;
-            for (const e of this.teamBodies()) if (!weatherChipImmune(e.stats.types, this.sky)) e.stats.hp = Math.max(1, e.stats.hp - chip);
-            if (this.skyTurns <= 0) this.sky = null;
-        }
+        this.rollWeather(this.pit.seed, floor, this.pit.surroundings === true && !isPitBossFloor(floor));
     }
 
     /** The floor, and its Monster House when it has one. */
@@ -353,7 +332,7 @@ export class PitRunSim extends OpeningRunSim {
         for (const { itemId, qty } of pitMiniBossItems({ runSeed: this.pit.seed, coatSalt: 0 }, floor, this.dl, what.items)) {
             this.pickUp(this.teams[0]!, itemId, qty);
         }
-        if (what.floor === 'arena') this.walk(Math.min(ARENA_REST, this.missingHp() * BALANCE.naturalRegenEveryTurns));
+        if (what.floor === 'arena') this.walk(Math.min(ARENA_REST, this.turnsToFull()));
         return true;
     }
 
@@ -385,15 +364,16 @@ export class PitRunSim extends OpeningRunSim {
         }
     }
 
-    private missingHp(): number {
-        return Math.max(0, ...this.teamBodies().map(e => e.stats.maxHp - e.stats.hp));
+    /** Turns until everyone standing is at full HP. */
+    private turnsToFull(): number {
+        return Math.max(0, ...this.teamBodies().map(({ stats: { hp, maxHp } }) => Math.ceil((maxHp - hp) / naturalRegenPerTurn(this.regenRule(), { maxHp }) - 1e-9)));
     }
 
     private async restFloor(use: RestFloorUse): Promise<void> {
         this.restFloors++;
         this.walk(CROSSING);
         if (use === 'cross') return;
-        const turns = this.missingHp() * BALANCE.naturalRegenEveryTurns;
+        const turns = this.turnsToFull();
         this.walk(turns);
         this.turnsRested += turns;
         if (use === 'heal') return;
