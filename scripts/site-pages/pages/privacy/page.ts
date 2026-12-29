@@ -32,11 +32,10 @@ export const SESSION_COOKIES = { shortMinutes: 15, renewDays: 7, longestDays: 30
 export const SIGN_IN_COOKIE_MINUTES = 10;
 
 /**
- * What the note about a finished run says, field by field. The contract also
- * takes a run's last hit and its items; the game sends neither, so neither is
- * here, and `page.spec.ts` fails the day it does.
+ * What the note about a finished run says, field by field. `page.spec.ts`
+ * fails when the game sends a field that is not here.
  */
-export const RUN_NOTE_LINES: Readonly<Record<Exclude<keyof PlayRunMessage, 'hit' | 'items'>, string>> = {
+export const RUN_NOTE_LINES: Readonly<Record<keyof PlayRunMessage, string>> = {
     mode: 'What kind of run it was, such as a story run, a rescue or a raid.',
     dungeon: 'Which dungeon.',
     end: 'How it ended: cleared, finished a request or a rescue, lost, gave up, or left and not picked up again.',
@@ -47,6 +46,8 @@ export const RUN_NOTE_LINES: Readonly<Record<Exclude<keyof PlayRunMessage, 'hit'
     level: 'Their average level.',
     sec: 'How many seconds you played.',
     first: 'Whether you had cleared that dungeon before.',
+    hit: 'If you lost: what dealt the last hit, such as a kind of Pokémon and its move, a trap or hunger.',
+    items: 'How many of 24 common items, such as Oran Berries, you took along and how many you used.',
     again: 'Whether the same run was counted before, for example when a rescue brought it back.',
     nth: 'Whether it was your first, second or later run there that day, on that device.',
     ago: 'How long ago the run ended.',

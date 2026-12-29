@@ -37,6 +37,7 @@ test('the run note’s list is every field the game sends, and no other', () => 
     const note: RunNote = {
         id: '5b6f1c2a-8d3e-4a9b-b7c4-2e1f0a9d8c7b', slot: 1, dungeon: 'tiny-woods', seed: 7, account: null, mode: 'expedition',
         team: 2, level: 6, first: true, again: true, floor: 3, boss: false, players: 1, sec: 60, requestDone: false, at: 1_000, end: 'lost',
+        hit: ['starvation'], carried: { oran_berry: 3 }, used: { oran_berry: 1 },
     };
     // A guest's, first and counted before: every optional field is on it.
     const [waiting] = settlePlayNumbers({ open: [note], waiting: [], counts: {} }, 1_000).waiting;
