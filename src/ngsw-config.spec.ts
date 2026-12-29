@@ -73,6 +73,7 @@ const segmentsOf = (url: string) => url.replace(/[?#].*$/, '').split('/').filter
 /** The static pages beside the game (#5123): nginx serves these as files, never the app. */
 const STATIC_PATHS = [
     '/about', '/about/', '/about/team/', '/about/?ref=search',
+    '/privacy', '/privacy/',
     '/guide', '/guide/', '/guide/first-dungeon/', '/guide/a/b/c',
     '/wiki/contents', '/wiki/contents/', '/wiki/moves/', '/wiki/moves/tackle/', '/wiki/x', '/wiki/contents/#top',
     '/es', '/es/', '/es/guide/', '/es/wiki/contents/',
@@ -84,7 +85,7 @@ const SPA_PATHS = [
     '/', '/?dev', '/?title=0&twitchLink=linked', '/#x',
     '/wiki', '/wiki/', '/wiki#x', '/wiki#flowers', '/wiki?auth=signed_in&keep=yes#part', '/wiki/#gaps',
     // Neighbors of the static prefixes that are not them.
-    '/aboutus', '/guides', '/wikis', '/espresso', '/japan', '/wiki-old',
+    '/aboutus', '/privacy-policy', '/guides', '/wikis', '/espresso', '/japan', '/wiki-old',
 ];
 
 describe('ngsw-config.json', () => {
@@ -190,7 +191,7 @@ describe('ngsw-config.json', () => {
                 '/**', '!/**/*.*', '!/**/*__*', '!/**/*__*/**', '!/api/**',
                 ...staticPageNavigationExclusions(),
             ]);
-            expect(STATIC_PAGE_SECTIONS).toEqual(['about', 'guide', 'es', 'ja']);
+            expect(STATIC_PAGE_SECTIONS).toEqual(['about', 'privacy', 'guide', 'es', 'ja']);
             expect(STATIC_PAGE_SUBTREES).toEqual(['wiki']);
         });
 

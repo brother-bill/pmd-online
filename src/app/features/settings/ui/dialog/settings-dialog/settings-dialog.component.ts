@@ -180,6 +180,12 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                         <p id="share-play-data-hint" class="chat-hint account-hint">
                             {{ auth.isSignedIn() ? t('story.settings.playData.hint') : t('story.settings.playData.hintGuest') }}
                         </p>
+                        <p class="chat-hint account-hint">
+                            <a class="privacy-link" href="/privacy/" hreflang="en" target="_blank" rel="noopener"
+                                data-testid="settings-privacy-link"
+                                >{{ t('story.settings.playData.privacy') }}<span class="sr-only"> {{ t('story.settings.credits.newTab') }}</span></a
+                            >
+                        </p>
                         }
 
                         <!-- Sign-in methods, Twitch and Minecraft all need the server: the
@@ -1144,6 +1150,16 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
 
             .chat-hint.account-hint {
                 line-height: 1.5;
+            }
+
+            /* The static page beside the game: a plain link, with a tap floor and room for the inset focus ring. */
+            .privacy-link {
+                display: inline-flex;
+                align-items: center;
+                min-height: 24px;
+                padding: 0 calc(8px * var(--ui-chrome, 1));
+                color: var(--pmd-info);
+                text-decoration: underline;
             }
 
             .identity-list {
