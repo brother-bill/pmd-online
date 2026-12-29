@@ -153,6 +153,21 @@ describe('the defensive exclusive kinds in a real strike or status (doc 88 §4, 
     beforeEach(() => setGameplayRng(() => PINNED_RANDOM));
     afterEach(() => resetGameplayRng());
 
+    describe('the two lines whose items had a wrong Pokémon in the source table', () => {
+        it.each([
+            { item: 'Impact Torc', helped: 'Nidorina', stranger: 'Nidorino', ability: 'Poison Point', attacker: 'Abra', move: 'Confusion' },
+            { item: 'Hail Scarf', helped: 'Snorunt', stranger: 'Snover', ability: 'Inner Focus', attacker: 'Charmander', move: 'Ember' },
+        ])('$item heals $helped, whose line it is for, and not $stranger', ({ item, helped, stranger, ability, attacker, move }) => {
+            const own = teamBody(helped, ability, [item]);
+            own.stats.hp = own.stats.maxHp - 40;
+            const hit = struck(own, foe(attacker), move);
+            expect(hit.lost).toBeLessThan(0);
+            expect(hit.log).toContain(`${item} absorbed the attack`);
+
+            expect(struck(teamBody(stranger, ability, [item]), foe(attacker), move).lost).toBeGreaterThan(0);
+        });
+    });
+
     describe('Red Armlet (typeAbsorb: Flying)', () => {
         it('turns a Flying move on Scizor into healing, named by the item, and leaves other types alone', () => {
             const plain = teamBody('Scizor', 'Swarm', []);

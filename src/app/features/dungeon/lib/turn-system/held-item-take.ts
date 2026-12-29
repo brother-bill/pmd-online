@@ -1,4 +1,4 @@
-import { getItemDef, type ItemCategoryId, type ItemDef } from '../../../../shared/config/item-registry';
+import { getItemDef, isFormeItem, type ItemCategoryId, type ItemDef } from '../../../../shared/config/item-registry';
 import { logLine, type LogEntityRef, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import { isEnemy } from './entity-queries';
 import type { DungeonEntity } from './entity-types';
@@ -80,8 +80,10 @@ export function heldTakeRefusalLogLine(refusal: HeldTakeRefusal, ctx: HeldTakeLi
  * - `not-ours`: one of the two is a party member's body (`isRemotePeer`),
  *   whose held item is its owner's save, or this game is not the floor's
  *   authority (a party floor's puppet).
+ * - `its-own`: it gives a Pokémon another forme (`isFormeItem`, doc 109),
+ *   which no foe takes, as in the main series.
  */
-export type AbilityTheftRefusal = 'taker-down' | 'taker-holds' | 'nothing-held' | 'stuck' | 'anchored' | 'same-side' | 'not-ours';
+export type AbilityTheftRefusal = 'taker-down' | 'taker-holds' | 'nothing-held' | 'stuck' | 'its-own' | 'anchored' | 'same-side' | 'not-ours';
 
 export interface AbilityTheftRequest {
     taker: Pick<DungeonEntity, 'heldItem' | 'isPlayer' | 'isAlly' | 'isRemotePeer' | 'isDecoy' | 'stats'>;
@@ -106,6 +108,7 @@ export function abilityTheftRefusal(req: AbilityTheftRequest): AbilityTheftRefus
     if (taker.heldItem) return 'taker-holds';
     if (!loser.heldItem) return 'nothing-held';
     if (loser.heldItemSticky) return 'stuck';
+    if (isFormeItem(loser.heldItem)) return 'its-own';
     if (req.anchored) return 'anchored';
     return null;
 }
@@ -114,10 +117,10 @@ export function abilityTheftRefusal(req: AbilityTheftRequest): AbilityTheftRefus
  * Why Knock Off cannot knock `holder`'s item to the floor, or null when it
  * can (Explorers of Sky's `DoMoveKnockOff`: Sticky Hold keeps it). The hit
  * has dealt its damage either way. A stuck item stays, as it does for every other way
- * off a hand. `theirs`: the holder is a teammate player, whose own game
+ * off a hand, and so does one that gives a forme (`its-own`, doc 109). `theirs`: the holder is a teammate player, whose own game
  * lets the item go when the hit reaches it.
  */
-export type KnockOffRefusal = 'theirs' | 'not-ours' | 'same-side' | 'nothing-held' | 'stuck' | 'anchored';
+export type KnockOffRefusal = 'theirs' | 'not-ours' | 'same-side' | 'nothing-held' | 'stuck' | 'its-own' | 'anchored';
 
 export function knockOffRefusal(req: {
     user: AbilityTheftRequest['taker'];
@@ -134,6 +137,7 @@ export function knockOffRefusal(req: {
     if (req.puppet && !req.ownLeader) return 'not-ours';
     if (!holder.heldItem) return 'nothing-held';
     if (holder.heldItemSticky) return 'stuck';
+    if (isFormeItem(holder.heldItem)) return 'its-own';
     if (req.anchored) return 'anchored';
     return null;
 }

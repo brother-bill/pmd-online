@@ -511,6 +511,25 @@ export interface ItemDef {
      * the rule; `pmd-mega.spec.ts` holds the two equal).
      */
     megaFor?: string;
+    /**
+     * An item that gives its one species another forme (doc 109): whose it is
+     * ('Kyogre' for the Blue Orb). Not a mega stone, on purpose: `megaStone`
+     * puts a row on the Mega counter and in the best deposit boxes, and this
+     * one comes from its own Pokémon's boss and nowhere else
+     * (`forme-item-drop.ts`). So the row has no weight anywhere, is worth
+     * nothing to a counter, is never tradeable (`isTradeable`) and is left
+     * out of the market table (`generate-market-items.ts`); no foe takes it
+     * and a collapse does not lose it (`isFormeItem`). What it changes is
+     * `HELD_FORMES`; `held-formes.spec.ts` holds the two to each other.
+     */
+    formeFor?: string;
+    /**
+     * The two move types a `formeFor` item that works by itself makes 20%
+     * stronger in its forme's hands (Origin Dialga's Steel and Dragon), for
+     * the item's words. The rule is `HELD_FORMES`' `boosts`, held equal by
+     * `held-formes.spec.ts`: this leaf imports no dex. A Primal orb has none.
+     */
+    formeBoosts?: readonly string[];
     /** An evolution item (doc 16): consumed at the Luminous Spring, not equippable. */
     evolutionItem?: boolean;
     /**
@@ -602,6 +621,26 @@ export const VAULT_KEY_ITEM_IDS: readonly string[] = [
 
 function def(item: ItemDef): ItemDef {
     return item;
+}
+
+/** A forme item's row: held, one a player, and on no shelf, floor or counter (`ItemDef.formeFor`). */
+function formeItem(id: string, name: string, texture: string, formeFor: string, formeBoosts?: readonly string[]): ItemDef {
+    return def({
+        id,
+        name,
+        category: 'held',
+        texture,
+        buyPrice: 0,
+        sellPrice: 0,
+        effect: { kind: 'held' },
+        shopWeight: 0,
+        stallWeight: 0,
+        maxPerStock: 1,
+        stackable: false,
+        vaultEligible: false,
+        formeFor,
+        ...(formeBoosts && { formeBoosts }),
+    });
 }
 
 // ─── gummis (IQ, doc 16) ───
@@ -2020,6 +2059,16 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'corsola_twig', name: 'Corsola Twig', category: 'throwable', texture: 'Corsola_Twig.None', buyPrice: 30, sellPrice: 6, effect: { kind: 'damage', amount: 8 }, throwable: { damage: 8, range: 10 }, shopWeight: 3, stackable: true }),
         def({ id: 'cacnea_spike', name: 'Cacnea Spike', category: 'throwable', texture: 'Cacnea_Spike.None', buyPrice: 40, sellPrice: 8, effect: { kind: 'damage', amount: 12 }, throwable: { damage: 12, range: 10 }, shopWeight: 3, stackable: true }),
 
+        // ─── forme items (doc 109) ───
+        // Each is from its own Pokémon's boss and nowhere else (`formeFor`).
+        // The textures are stand-ins from the CDN until the items' own icons
+        // are drawn (doc 109 §10 lists them).
+        formeItem('blue_orb', 'Blue Orb', 'Orb_Blue.None', 'Kyogre'),
+        formeItem('red_orb', 'Red Orb', 'Orb_Red.None', 'Groudon'),
+        formeItem('adamant_crystal', 'Adamant Crystal', 'Crystal_Blue.None', 'Dialga', ['Steel', 'Dragon']),
+        formeItem('lustrous_globe', 'Lustrous Globe', 'Crystal_Pink.None', 'Palkia', ['Water', 'Dragon']),
+        formeItem('griseous_core', 'Griseous Core', 'Stone_Gold.None', 'Giratina', ['Ghost', 'Dragon']),
+
         // ─── TMs (single-use, learnset-checked) ───
         // Generated from TM_LIST above — the disc colour is the move's
         // damage class. Add a TM by adding a row there, not here.
@@ -2177,6 +2226,15 @@ export function isEggItem(itemId: string): boolean {
  */
 export function isExclusiveItem(itemId: string): boolean {
     return ITEM_REGISTRY[itemId]?.category === 'exclusive';
+}
+
+/**
+ * Whether `itemId` gives a Pokémon another forme (doc 109, `ItemDef.formeFor`).
+ * What everything that could lose or sell one asks: a foe's theft, Knock Off,
+ * a Trip Trap, a collapse, a trade and Kecleon's stall all leave it alone.
+ */
+export function isFormeItem(itemId: string | null | undefined): boolean {
+    return !!itemId && ITEM_REGISTRY[itemId]?.formeFor !== undefined;
 }
 
 // ─── The Specs: two rules, two predicates, read nowhere else (doc 06 §3.7–§3.8) ───
@@ -2523,6 +2581,22 @@ function megaStoneText(species: string): string {
     return `${species}’s Mega Stone. A ${species} leader holding it can Mega Evolve: open the dungeon menu and choose Mega Evolve. It costs a turn and lasts the rest of the expedition.`;
 }
 
+/** A Primal orb's whole rule (doc 109). Short: the bag's Info box shows four lines. */
+function primalOrbText(species: string): string {
+    return `Lets a ${species} leader holding it become Primal ${species}: choose Primal Reversion in the dungeon menu. It costs a turn and lasts the expedition. ${FORME_ITEM_SAFE_TEXT}`;
+}
+
+/** An Origin item's whole rule (doc 109): it works by itself, for whoever of its species holds it. */
+function originItemText(species: string, boosts: readonly string[]): string {
+    return `A ${species} holding it is in its Origin Forme, and its ${boosts.join('- and ')}-type moves are 20% stronger. ${FORME_ITEM_SAFE_TEXT}`;
+}
+
+/** What every forme item is spared (`isFormeItem`). */
+const FORME_ITEM_SAFE_TEXT = 'Foes cannot take it, and a fallen team keeps it.';
+
+const formeItemText = (species: string, boosts: readonly string[] | undefined): string =>
+    boosts ? originItemText(species, boosts) : primalOrbText(species);
+
 /**
  * The Luminous Ribbon's whole rule (`evolution.ts`): it stands in for an
  * evolution that needs no item of its own, never for a stone.
@@ -2556,7 +2630,7 @@ export function describeItem(itemId: string): string {
     if (def.exclusive) return describeExclusiveItem(def.exclusive);
     // A stone's whole use is the Mega Evolve row, which nothing else in the
     // game points at (player report 2026-12-03).
-    const parts: string[] = [def.megaFor ? megaStoneText(def.megaFor) : describeItemEffect(def.effect)];
+    const parts: string[] = [def.megaFor ? megaStoneText(def.megaFor) : def.formeFor ? formeItemText(def.formeFor, def.formeBoosts) : describeItemEffect(def.effect)];
     // Second, because the bag's Info box shows four lines and cuts the rest.
     const craft = def.category === 'berry' ? berryCraftText(def.id) : undefined;
     if (craft) parts.push(craft);

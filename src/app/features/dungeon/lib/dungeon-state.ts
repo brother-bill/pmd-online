@@ -1242,6 +1242,11 @@ export class DungeonStateManager {
         this.detourRoom = true;
     }
 
+    /** Is this floor a one-floor detour (`markDetourRoom`)? */
+    isDetourRoom(): boolean {
+        return this.detourRoom;
+    }
+
     /**
      * What Trawl gathers (doc 95 §4.1): every item lying on a floor tile that
      * nobody has picked up, the treasure row's Key included, in scan order,

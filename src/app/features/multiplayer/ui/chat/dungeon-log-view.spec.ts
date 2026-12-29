@@ -36,6 +36,18 @@ describe('dungeonLogView (doc 69 §5.2, H8)', () => {
         expect(dungeonLogView(line, translate, 1)).toEqual(once);
     });
 
+    it.each(['dungeon.log.recruit.offer', 'dungeon.log.recruit.offer-shiny'])('%s has its own icon', key => {
+        const view = dungeonLogView(logLine(key, { name: entityRef('neutral', 'Oddish') }), translate);
+        expect(view.icon).toBe('coop');
+        expect(view.text).toContain('Oddish');
+    });
+
+    it('no other recruit line has one', () => {
+        for (const key of ['joined', 'stored', 'declined'].map(id => `dungeon.log.recruit.${id}`)) {
+            expect(dungeonLogView(logLine(key, { name: 'Oddish' }), translate).icon, key).toBeNull();
+        }
+    });
+
     it('has a glyph of its own shape for every tone (colour is never the only cue, SC 1.4.1)', () => {
         const tones = Object.keys(LOG_TONE_GLYPHS);
         expect(new Set(tones)).toEqual(new Set(['hit', 'hurt', 'danger', 'heal', 'levelUp', 'reward', 'status', 'info']));

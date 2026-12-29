@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import SETS from '../testing/fixtures/sprite-sets.json';
 import type { SpriteSetEntry, SpriteSets } from '../testing/sprite-sets';
-import { getPMDSpriteInfo, megaFormes } from './shared/lib/pokemon-data';
-import { drawnVariantId, drawsMegaArt, manifestVariants, pickSpriteVariant, variantTraits } from './shared/lib/sprites/sprite-variant';
+import { HELD_FORMES, formeFormVariant, getPMDSpriteInfo, megaFormes } from './shared/lib/pokemon-data';
+import { drawnVariantId, drawsMegaArt, manifestVariants, megaCoat, pickSpriteVariant, spriteVariantFor, variantTraits } from './shared/lib/sprites/sprite-variant';
 import type { SpriteVariantManifest } from './shared/lib/sprites/sprite-variant';
 
 /**
@@ -175,5 +175,38 @@ describe('Mega Scizor (player report 2026-12-18, #6994)', () => {
         const manifest = asManifest(sets.sprites['0212']);
         expect(drawnVariantId(manifest, { mega: 'Mega' })).toBe('0000');
         expect(drawnVariantId(manifest, { mega: 'Mega', shiny: true })).toBe('0000/0001');
+    });
+});
+
+describe('the formes a held item gives draw their own art, by form number (doc 109 §4, §5)', () => {
+    /** Core poses SpriteCollab has not drawn: the driver plays Idle. None for any of them. */
+    it.each(HELD_FORMES.map(row => [row.forme, row] as const))('%s, plain and shiny', (_forme, row) => {
+        const entry = sets.sprites[getPMDSpriteInfo(row.species).spriteId];
+        const variants = manifestVariants(asManifest(entry));
+        const form = formeFormVariant(row.forme)!;
+        expect(form).toBe('0001');
+        for (const [shiny, id] of [[false, '0001'], [true, '0001/0001']] as const) {
+            const coat = { form, ...(shiny ? { shiny: true } : {}) };
+            expect(pickSpriteVariant(variants, coat)?.id).toBe(id);
+            expect(pickSpriteVariant(variants, coat)?.name).toMatch(new RegExp(`^${row.forme.split('-')[1]}`));
+            expect(entry.gaps?.[id] ?? []).toEqual([]);
+        }
+    });
+
+    it('a leader holding its orb wears it in town and after Primal Reversion, over its shiny and its look', () => {
+        const kyogre = { species: 'Kyogre', heldItem: 'blue_orb', moves: [], shiny: true, look: 1 };
+        for (const rule of ['held-stone', 'evolved'] as const) {
+            expect(spriteVariantFor(kyogre, rule)).toMatchObject({ shiny: true, form: '0001' });
+            expect(spriteVariantFor(kyogre, rule).mega).toBeUndefined();
+        }
+        expect(spriteVariantFor(kyogre).form).toBeUndefined();
+        expect(spriteVariantFor({ ...kyogre, heldItem: 'red_orb' }, 'held-stone').form).toBeUndefined();
+    });
+
+    it("never reads Dialga's sheet named Primal, which is Explorers of Sky's boss", () => {
+        expect(sets.sprites['0483'].variants['0002']).toBe('Primal');
+        expect(megaCoat('Dialga', 'Primal')).toEqual({});
+        expect(megaCoat('Charizard', 'Mega-X')).toEqual({ mega: 'Mega-X' });
+        expect(megaCoat('Groudon', 'Primal')).toEqual({ form: '0001' });
     });
 });

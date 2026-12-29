@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { isPrimalForme } from '../../../../../shared/lib/pokemon-data';
 
 /**
  * Who a leader-panel body is: the shiny mark, the species name, the MEGA
- * and Capped tags and the level, on one line. The leader's segment of the
+ * (or PRIMAL, doc 109) and Capped tags and the level, on one line. The leader's segment of the
  * strip and each AI ally's pill are this, so the two read the same.
  *
  * Every fact is a word or a named mark (WCAG 1.4.1): Capped says it in
@@ -22,7 +23,7 @@ import { TranslationService } from '@singularity/ngx-utils';
         }
         <span class="name" [class.foldable]="foldName()">{{ name() }}</span>
         @if (mega()) {
-        <span class="tag mega-tag" [libTooltip]="t('dungeon.hud.mega_evolved')" libTooltipPassEscape>{{ t('dungeon.hud.mega') }}</span>
+        <span class="tag mega-tag" [libTooltip]="t(primal() ? 'dungeon.hud.primal_reverted' : 'dungeon.hud.mega_evolved')" libTooltipPassEscape>{{ t(primal() ? 'dungeon.hud.primal' : 'dungeon.hud.mega') }}</span>
         } @if (capped()) {
         <span class="tag cap-tag">{{ t('dungeon.hud.level_capped') }}</span>
         } @if (level() !== undefined) {
@@ -100,7 +101,9 @@ export class DungeonHudNameRowComponent {
     readonly name = input<string>('');
     readonly level = input<number | undefined>(undefined);
     readonly shiny = input(false);
-    readonly mega = input(false);
+    /** The body's `megaForme`: 'Mega', 'Mega-X', 'Primal'; absent or '' = neither. */
+    readonly mega = input<string | undefined>(undefined);
+    protected readonly primal = computed(() => isPrimalForme(this.mega()));
     readonly capped = input(false);
     /** The leader's row drops its name on a phone; an ally's never does. */
     readonly foldName = input(false);

@@ -55,6 +55,18 @@ describe('TaughtRecipesNoticeService', () => {
         expect(notices.current()?.text).toBe('📜 Learned: Lugia Statue');
     });
 
+    it("leaves a notice that came up while it was learning, and names the recipes on the next call", async () => {
+        unlearned = ['statue_manaphy'];
+        const asked = service.noticeIfTaught();
+        notices.show({ text: 'Someone on an older version', dismissLabel: 'OK' });
+        expect(await asked).toBe(false);
+        expect(notices.current()?.text).toBe('Someone on an older version');
+        expect(unlearned).toEqual([]);
+        notices.dismiss();
+        expect(await service.noticeIfTaught()).toBe(true);
+        expect(notices.current()?.text).toBe('📜 Learned: Manaphy Statue');
+    });
+
     it('adds a recipe a beat teaches to its own notice still up, and starts over once that has gone', async () => {
         unlearned = ['trophy_bronze'];
         await service.noticeIfTaught();

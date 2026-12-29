@@ -47,6 +47,7 @@ export const SAMPLE_RUN_RESULTS: ExpeditionResultsData = {
     rpEarned: 30,
     clearItem: { itemId: 'oran_berry', qty: 2 },
     bossDrop: { itemId: 'apple_red', qty: 1 },
+    formeItem: { itemId: 'red_orb', species: 'Groudon' },
     haul: [{ itemId: 'wood', qty: 3 }],
     moneyLost: 0,
     lootBanked: [

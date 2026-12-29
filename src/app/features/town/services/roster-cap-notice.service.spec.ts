@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enInstant } from '../../../../testing/en-pack';
@@ -41,6 +41,9 @@ function setup(count: number) {
     return {
         session,
         notices,
+        count: (next: number) => {
+            used = next;
+        },
         /** Enter the square with `next` on the roster, the last notice long gone: the line shown, or null. */
         enter: async (next: number) => {
             used = next;
@@ -49,6 +52,16 @@ function setup(count: number) {
             const text = notices().current()?.text ?? null;
             expect(text !== null).toBe(shown);
             return text;
+        },
+        /** Another service's notice comes up while the next profile write is under way. */
+        noticeDuringSave: (text: string) => {
+            const profiles = fake.collections.pmdProfile;
+            const upsert = profiles.upsert.bind(profiles);
+            vi.spyOn(profiles, 'upsert').mockImplementationOnce(async doc => {
+                const written = await upsert(doc);
+                notices().show({ text, dismissLabel: 'OK' });
+                return written;
+            });
         },
         profile: () => fake.collections.pmdProfile.rows[0] as unknown as PmdProfile,
     };
@@ -107,6 +120,29 @@ describe('RosterCapNoticeService', () => {
         expect(h.notices().current()?.text).toBe('Togepi joined your team!');
         expect(h.profile().settings).toEqual({ townLook: 'mon-1' });
         expect(await h.enter(FIRST)).toBe(line(FIRST));
+    });
+
+    it('leaves a notice that came up while it saved, and warns at the next entry, a new session included', async () => {
+        const h = setup(FIRST);
+        h.noticeDuringSave('Someone on an older version');
+        expect(await TestBed.inject(RosterCapNoticeService).noticeIfNear()).toBe(false);
+        expect(h.notices().current()?.text).toBe('Someone on an older version');
+        expect(h.profile().settings).toEqual({ townLook: 'mon-1' });
+        h.session();
+        expect(await h.enter(FIRST)).toBe(line(FIRST));
+        expect(await h.enter(FIRST)).toBeNull();
+    });
+
+    it('goes back to the step told before, not to none, when a later step met another notice', async () => {
+        const h = setup(FIRST);
+        await h.enter(FIRST);
+        h.notices().dismiss();
+        h.noticeDuringSave('Someone on an older version');
+        h.count(FIRST + step);
+        expect(await TestBed.inject(RosterCapNoticeService).noticeIfNear()).toBe(false);
+        expect(h.profile().settings?.[ROSTER_CAP_WARNED_SETTING]).toBe(FIRST);
+        expect(await h.enter(FIRST)).toBeNull();
+        expect(await h.enter(FIRST + step)).toBe(line(FIRST + step));
     });
 
     it('keeps the other settings, and does not stamp the save as played', async () => {

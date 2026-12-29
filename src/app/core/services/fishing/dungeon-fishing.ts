@@ -23,6 +23,8 @@ export type DungeonCastOutcome =
     /** A Pokémon landed in storage. */
     | {
           kind: 'caught';
+          /** The roster id it landed under. */
+          rosterId: string;
           species: string;
           shiny: boolean;
           sizeCm: number;

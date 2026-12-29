@@ -75,6 +75,7 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
                     class="face"
                     [species]="leader.speciesName"
                     [forme]="leader.formeSpecies"
+                    [mega]="leader.megaForme"
                     [shiny]="!!leader.isShiny"
                     [looks]="leader.looks"
                     [down]="hp() <= 0" />
@@ -91,7 +92,7 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
                     [name]="name()"
                     [level]="player()?.stats?.level"
                     [shiny]="!!player()?.isShiny"
-                    [mega]="!!player()?.megaForme"
+                    [mega]="player()?.megaForme"
                     [capped]="player()?.stats?.levelCap !== undefined" />
                 @if (player() && earnsExp()) {
                 <!-- The ring's name says it to a screen reader, folded too -->

@@ -117,7 +117,7 @@ function device(cleared: readonly string[] = []) {
                 getProfile: async () => ({ rankPoints: 0 }),
                 getLeader: async () => ({ heldItem: '' }),
                 canAddToRoster: async () => options.full !== true && roster.length < (options.room ?? Infinity),
-                hasPlaceFor: async () => false,
+                getRosterEntry: async () => undefined,
                 addToRoster: async (species: string, _level: number, o: { shiny?: boolean }) => {
                     roster.push({ species, shiny: o.shiny === true });
                     return {};

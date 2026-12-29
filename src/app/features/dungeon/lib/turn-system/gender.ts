@@ -3,8 +3,8 @@ import { rollGender } from '../../../../shared/lib/pokemon-data';
 import type { DungeonEntity } from './entity-types';
 
 /**
- * Gender, for the one mechanic that has a gender rule: Infatuation (doc 30
- * §1.1, G4b). Nothing else in the dungeon engine asks.
+ * Gender, for the rules that ask it: Infatuation (doc 30 §1.1, G4b),
+ * Captivate (`targetSparedBy`), Rivalry and the exclusive items' charm.
  *
  * Party members carry a REAL gender — the roster rolled it once, at
  * recruitment, and persisted it (`PmdRosterEntry.gender`, doc 16) because
@@ -71,7 +71,7 @@ export function genderOf(entity: DungeonEntity): 'M' | 'F' | null {
 }
 
 /**
- * Can `source` infatuate `target`? Opposite genders only, both sides
+ * Can `source` infatuate `target`, or Captivate it? Opposite genders only, both sides
  * gendered. Genderless on EITHER side is a flat no — an Attract from a
  * Magnemite has nobody to charm, and nobody can charm one.
  */

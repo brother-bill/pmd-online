@@ -1209,7 +1209,11 @@ describe('hub menu — Team page', () => {
 
     it('lists the leader and the party, and opens a member\'s Status', async () => {
         const openDialog = vi.fn();
-        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), openDialog });
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            openDialog,
+            bag: [{ itemId: 'fiery_heart', qty: 1 }],
+        });
         const root = fixture.nativeElement as HTMLElement;
         const key = (value: string) => {
             fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
@@ -1228,7 +1232,11 @@ describe('hub menu — Team page', () => {
             key('ArrowDown');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(StatusPanelDialogComponent, {
-                data: { subject: expect.objectContaining({ speciesName: 'Charmander' }), weather: null },
+                data: {
+                    // Its bag item is on the panel, and not on the leader's below.
+                    subject: expect.objectContaining({ speciesName: 'Charmander', bagItems: [{ itemId: 'fiery_heart' }] }),
+                    weather: null,
+                },
             });
             expect(root.querySelector('.ground-menu')).toBeNull();
 
@@ -1236,7 +1244,7 @@ describe('hub menu — Team page', () => {
             await openTeamPage(fixture, key);
             (root.querySelectorAll<HTMLButtonElement>('.item-entry')[0]).click();
             expect(openDialog).toHaveBeenLastCalledWith(StatusPanelDialogComponent, {
-                data: { subject: expect.objectContaining({ speciesName: 'Bulbasaur' }), weather: null },
+                data: { subject: expect.objectContaining({ speciesName: 'Bulbasaur', bagItems: [] }), weather: null },
             });
 
             // Back from the page lands on the Team row, not on Bag.

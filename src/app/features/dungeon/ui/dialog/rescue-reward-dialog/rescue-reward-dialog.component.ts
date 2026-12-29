@@ -19,6 +19,8 @@ import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { describeItem } from '../../../../../shared/config/item-registry';
+import { bagTmFacts } from '../../../../../shared/components/bag-row/bag-row-label';
+import { MoveBoxComponent } from '../../../../../shared/components/move-box/move-box.component';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
@@ -119,7 +121,7 @@ const OUTCOME_KEYS = {
     selector: 'app-rescue-reward-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, 
+    imports: [LibGameButtonDirective, MoveBoxComponent, 
         PmdDialogFrameComponent,
         PmdCursorRailComponent,
         PmdIconGridDirective,
@@ -188,7 +190,12 @@ const OUTCOME_KEYS = {
             <!-- ONE footer element, outside every control-flow block: content
                  inside an if block cannot reach the frame's footer slot. -->
             <div class="footer" pmdDialogFooter>
-                <p class="info">{{ infoText() }}</p>
+                <div class="info" [class.moves]="offersTm">
+                    <p>{{ infoText() }}</p>
+                    @if (cursorMove(); as move) {
+                    <app-move-box size="compact" [move]="move" [whole]="true" />
+                    }
+                </div>
 
                 @if (chosen() === poke && phase() === 'choosing') {
                 <label class="amount">
@@ -386,6 +393,16 @@ const OUTCOME_KEYS = {
                 opacity: 0.85;
             }
 
+            .info > p {
+                margin: 0;
+            }
+
+            /* With a TM among the gifts, the lines its description and its
+               move take, so the grid never moves under the pointer. */
+            .info.moves {
+                min-height: calc(6 * 1.35em);
+            }
+
             .status {
                 color: var(--pmd-info);
             }
@@ -494,11 +511,21 @@ export class RescueRewardDialogComponent {
             : this.t('story.rescue.thanks.send-item', { item: cell.name });
     });
 
-    /** What the CURSOR is on, so arrowing through the gifts reads them out. */
+    /** The gift the CURSOR is on, or null with nothing to give. */
+    private readonly cursorCell = computed<GiftCell | null>(
+        () => this.cells[Math.min(this.grid()?.cursor() ?? 0, this.cells.length - 1)] ?? null,
+    );
+
+    /** Whether any gift is a TM: the info then keeps the height of one. */
+    protected readonly offersTm = this.cells.some(cell => bagTmFacts(cell.itemId) !== null);
+
+    /** The move a TM under the cursor teaches, or null for anything else. */
+    protected readonly cursorMove = computed(() => bagTmFacts(this.cursorCell()?.itemId ?? '')?.move ?? null);
+
+    /** What the cursor is on, so arrowing through the gifts reads them out. */
     protected readonly infoText = computed(() => {
-        if (this.cells.length === 0) return '';
-        const index = Math.min(this.grid()?.cursor() ?? 0, this.cells.length - 1);
-        const cell = this.cells[index];
+        const cell = this.cursorCell();
+        if (!cell) return '';
         return cell.key === POKE
             ? this.t('story.rescue.thanks.poke-info', { max: String(this.maxPoke) })
             : describeItem(cell.itemId);
