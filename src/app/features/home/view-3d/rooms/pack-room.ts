@@ -194,7 +194,7 @@ export type PackRoomResult =
     | { readonly kind: 'stale' };
 
 /** What using a thing would do now, for the hint. */
-export const PACK_ROOM_ACTIONS = ['open', 'close', 'turn', 'sit', 'lie', 'rise', 'seated', 'face', 'lightOn', 'lightOff', 'pick', 'drag', 'look', 'place', 'blocked', 'slide', 'spin', 'talk'] as const;
+export const PACK_ROOM_ACTIONS = ['open', 'close', 'turn', 'sit', 'lie', 'rise', 'seated', 'face', 'lightOn', 'lightOff', 'pick', 'drag', 'look', 'place', 'blocked', 'slide', 'spin', 'talk', 'craft'] as const;
 export type PackRoomAction = (typeof PACK_ROOM_ACTIONS)[number];
 
 /** What can be done to the chosen piece: the buttons over it, in their order. */

@@ -247,6 +247,8 @@ export class RoomViewComponent {
     readonly filled = signal(false);
     /** Which room of a home the Pokémon is in now. */
     readonly entered = output<number | null>();
+    /** A Crafting Table is used. */
+    readonly crafts = output<void>();
 
     protected readonly status = signal<Status>({ kind: 'loading' });
     protected readonly hint = signal<PackRoomAction | null>(null);
@@ -449,6 +451,7 @@ export class RoomViewComponent {
                 this.pressed.emit({ spot, menu, x: (at.x - rect.left) * scale, y: (at.y - rect.top) * scale });
             },
             onRoom: room => this.entered.emit(room),
+            onCraft: () => this.crafts.emit(),
             kept: this.kept(),
             running: pad => this.holds.isHeld(INPUT_ACTIONS.SPRINT, pad),
             // A presses whatever has the focus, so it is left to do that.

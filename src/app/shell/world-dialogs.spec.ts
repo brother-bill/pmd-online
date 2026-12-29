@@ -14,7 +14,12 @@ const read = (file: string): string => readFileSync(join(appRoot, file), 'utf8')
 const OPENERS: Readonly<Record<string, readonly string[]>> = {
     STORAGE_DIALOG: ['features/home/scenes/plot.scene.ts'],
     TABLE_DIALOG: ['features/home/scenes/plot.scene.ts'],
-    CRAFTING_DIALOG: ['features/home/scenes/plot.scene.ts'],
+    CRAFTING_DIALOG: [
+        'features/home/scenes/plot.scene.ts',
+        // The rooms of a home, and of one that is visited: the plot opens both, and nothing else with a home in it.
+        'features/home/ui/dialog/pack-room-dialog/pack-room-dialog.component.ts',
+        'features/home/ui/dialog/pack-visit-dialog/pack-visit-dialog.component.ts',
+    ],
     FRIEND_AREAS_DIALOG: ['features/home/scenes/plot.scene.ts'],
     SHOP_DIALOG: ['features/home/scenes/plot.scene.ts'],
     BULLETIN_BOARD_DIALOG: [
