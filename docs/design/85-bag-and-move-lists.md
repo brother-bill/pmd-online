@@ -203,7 +203,9 @@ the new move and one inside each Forget button.
 
 - **Behavior (decided):** a `compare` box starts with the move's name, wraps
   every line and shows the effect whole, at the height it needs. The four
-  values stand beside the name where there is room.
+  values stand beside the name where there is room. The name, the
+  type chip and the category are one text size on one baseline, so the chip is
+  centered on the name (owner, 2026-12-29); the values share that baseline.
 - **Behavior (decided):** the new move is beside the column of known ones,
   and above it where the two do not fit (a phone held upright).
 - **Behavior (decided):** PP is the move's full PP. The dialog is handed move

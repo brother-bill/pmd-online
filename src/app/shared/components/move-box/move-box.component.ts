@@ -209,7 +209,7 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
                 --move-box-clamp: none;
                 --move-box-text-max: none;
                 flex-flow: row wrap;
-                align-items: center;
+                align-items: baseline;
                 column-gap: 0.8em;
             }
 
@@ -217,7 +217,15 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
                up from box to box; a longer one pushes them along or down. */
             :host(.compare) .head {
                 flex: 0 1 auto;
-                min-width: min(13.5em, 100%);
+                min-width: min(12.3em, 100%);
+                font-size: 1.1em;
+            }
+
+            /* One size for the three, so they share a baseline and a middle:
+               at three sizes the chip and the category hung below the name. */
+            :host(.compare) .name,
+            :host(.compare) app-type-chip {
+                font-size: 1em;
             }
 
             :host(.compare) .stats {
