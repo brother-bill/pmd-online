@@ -141,10 +141,13 @@ export class PostOfficeScene extends DistrictScene {
                 await this.sayStory(this.nextTurn(bird, visit).map(line => this.birdLine(line, names)));
             }
             if (!alive()) return;
-            const { TradePostDialogComponent } = await counter;
+            const { TradePostDialogComponent, TRADE_POST_AUTO_FOCUS } = await counter;
             if (!alive()) return;
             open = true;
-            const ref = this.dialogService.open(TradePostDialogComponent, { data: { tab: POST_OFFICE_OPENING_TAB[bird] } });
+            const ref = this.dialogService.open(TradePostDialogComponent, {
+                data: { tab: POST_OFFICE_OPENING_TAB[bird] },
+                autoFocus: TRADE_POST_AUTO_FOCUS,
+            });
             void firstValueFrom(ref.closed).then(() => {
                 if (this.debugLifecycleVisit === visit) this.dialogBusy = false;
             });

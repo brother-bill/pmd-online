@@ -460,6 +460,39 @@ describe('Trade Post: the Market counter', () => {
     });
 
     describe('buying', () => {
+        /** The Post refuses, and the page it sends back shows why. */
+        async function refused(after: Listing[]): Promise<void> {
+            const browse = vi.fn().mockResolvedValue(page([listing(), listing({ id: 3, itemId: 'oran_berry' })]));
+            const buy = vi.fn(async () => {
+                browse.mockResolvedValue(page(after));
+                return null;
+            });
+            await openSignedIn([], 1000, { browse, buy }, true);
+            await settle();
+            cells()[0].click();
+            await settle();
+            expect(document.activeElement).toBe(buyButton());
+            buyButton()!.click();
+            await settle();
+            expect(buy).toHaveBeenCalledTimes(1);
+        }
+
+        it('puts focus on the tile when somebody else bought the listing first, whose Buy is disabled', async () => {
+            await refused([listing({ status: 'sold' }), listing({ id: 3, itemId: 'oran_berry' })]);
+            expect(buyButton()!.disabled).toBe(true);
+            expect(document.activeElement).toBe(cells()[0]);
+        });
+
+        it('puts focus on the tile when the listing went and the pane shows the next one', async () => {
+            await refused([listing({ id: 3, itemId: 'oran_berry' })]);
+            expect(document.activeElement).toBe(cells()[0]);
+        });
+
+        it('keeps focus on Buy when the same listing can still be bought', async () => {
+            await refused([listing()]);
+            expect(document.activeElement).toBe(buyButton());
+        });
+
         it('restates the trade in the step header while the player reviews it', async () => {
             await openSignedIn([listing()], 1000);
             await settle();

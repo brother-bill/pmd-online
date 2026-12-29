@@ -695,6 +695,25 @@ describe('StorageDialogComponent', () => {
         expect(el.querySelector('.deposit-bag')).toBeNull();
     });
 
+    it('puts focus on the shelf when unpacking the bag disables the button that had it', async () => {
+        const save = TestBed.inject(SaveService);
+        const bag = vi.spyOn(save, 'getBag');
+        vi.spyOn(save, 'depositBagToStorage').mockImplementation(async () => {
+            bag.mockResolvedValue([]);
+            return { moves: [{ itemId: 'oran-berry', qty: 12 }], leftover: { kangaskhan: 0, home: 0, materials: 0 }, sticky: 0 };
+        });
+        vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
+        const el = await render();
+        document.body.append(el);
+        onTestFinished(() => el.remove());
+        const button = el.querySelector<HTMLButtonElement>('.deposit-bag')!;
+        button.focus();
+        button.click();
+        await settle();
+        expect(button.disabled).toBe(true);
+        expect(document.activeElement).toBe(el.querySelector('.cell.empty'));
+    });
+
     it('warns up front when the bag will not all fit, and says how many did not', async () => {
         const save = TestBed.inject(SaveService);
         // 12 loose berries, 5 free places in the vault (47 stored)

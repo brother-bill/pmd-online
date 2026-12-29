@@ -95,7 +95,7 @@ import { PersianBankDialogComponent } from '../../features/town/ui/dialog/persia
 import { AppraisalDialogComponent } from '../../features/town/ui/dialog/appraisal-dialog/appraisal-dialog.component';
 import { SwapShopDialogComponent } from '../../features/town/ui/dialog/swap-shop-dialog/swap-shop-dialog.component';
 import { PartyDialogComponent } from '../../features/multiplayer/ui/dialog/party-dialog/party-dialog.component';
-import { TradePostDialogComponent } from '../../features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component';
+import { TRADE_POST_AUTO_FOCUS, TradePostDialogComponent } from '../../features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component';
 import { DojoDialogComponent } from '../../features/town/ui/dialog/dojo-dialog/dojo-dialog.component';
 import { TableDialogComponent } from '../../features/town/ui/dialog/table-dialog/table-dialog.component';
 import { RpsDialogComponent } from '../../features/town/ui/dialog/rps-dialog/rps-dialog.component';
@@ -328,7 +328,7 @@ function sceneObjectKeys(object: unknown): string[] {
 const HUB_STATION_DIALOGS: Record<
     | 'appraisal' | 'bank' | 'board' | 'casino' | 'dojo' | 'log' | 'megashop' | 'party'
     | 'post' | 'rps' | 'shop' | 'storage' | 'swapshop' | 'team' | 'tmshop' | 'wareshop' | 'yard',
-    { component: Parameters<DialogService['open']>[0]; data?: unknown }
+    { component: Parameters<DialogService['open']>[0]; data?: unknown; autoFocus?: string }
 > = {
     shop: { component: KecleonShopDialogComponent },
     tmshop: { component: KecleonShopDialogComponent, data: { kind: 'tms' } },
@@ -348,7 +348,7 @@ const HUB_STATION_DIALOGS: Record<
     /** Croagunk's Swap Shop (doc 88 §5, EX-2): exclusive items swapped for rarer ones. */
     swapshop: { component: SwapShopDialogComponent },
     party: { component: PartyDialogComponent },
-    post: { component: TradePostDialogComponent },
+    post: { component: TradePostDialogComponent, autoFocus: TRADE_POST_AUTO_FOCUS },
     dojo: { component: DojoDialogComponent },
     // Play Yard (doc 26): no `data`, so it opens on the table picker — the
     // same surface the yard's notice board opens.
@@ -3188,10 +3188,8 @@ export class TestApiService implements TestApiHookSink {
                 }
                 const entry = HUB_STATION_DIALOGS[station];
                 if (!entry) return false;
-                this.dialogs.open(
-                    entry.component,
-                    entry.data === undefined ? undefined : { data: entry.data },
-                );
+                const { component, ...config } = entry;
+                this.dialogs.open(component, config);
                 return true;
             },
             /**
