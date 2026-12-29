@@ -430,7 +430,7 @@ export interface DungeonTurnState {
      * teammate-down notice names the teammate, and resolving that name here
      * would freeze it in whatever language was loaded at the time.
      */
-    floorBanner: { key: string; params?: Record<string, string | number>; seq: number } | null;
+    floorBanner: { key: string; params?: Record<string, string | number>; holdMs?: number; seq: number } | null;
     /** Teammates lying down on this floor (doc 10 §5) — MP only. */
     downedTeammates: DownedTeammate[];
     /** Teammates on their feet on this floor, for the minimap. MP only. */
@@ -1491,11 +1491,12 @@ export const DungeonTurnStore = signalStore(
         /**
          * Flash an i18n-keyed line across the HUD (doc 30 §1.3 wind
          * warnings, doc 10 §5 teammate-down notice). The overlay translates
-         * it — with `params`, if the line names somebody — and clears itself.
+         * it — with `params`, if the line names somebody — and clears itself,
+         * after `holdMs` for a line too long for the usual hold.
          */
-        showFloorBanner(key: string, params?: Record<string, string | number>) {
+        showFloorBanner(key: string, params?: Record<string, string | number>, holdMs?: number) {
             patchState(store, s => ({
-                floorBanner: { key, params, seq: (s.floorBanner?.seq ?? 0) + 1 },
+                floorBanner: { key, params, ...(holdMs !== undefined ? { holdMs } : {}), seq: (s.floorBanner?.seq ?? 0) + 1 },
             }));
         },
         /**

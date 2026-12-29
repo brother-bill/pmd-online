@@ -47,7 +47,7 @@ import { cutsceneActorBody, facingMemory, heroBody, liveEntityBody } from './flo
 import type { FloorStage } from './floor-staging';
 import Phaser from 'phaser';
 import type { GameObjects } from 'phaser';
-import { ACQUISITION_CATALOG_VERSION, acquisitionDungeon, acquisitionEligibility, type AcquisitionRunGrant, type AcquisitionSlotGrant, type RunLoadout } from '@singularity/pmd-contracts';
+import { ACQUISITION_CATALOG_VERSION, REGISTRATION_CONFIG, acquisitionDungeon, acquisitionEligibility, type AcquisitionRunGrant, type AcquisitionSlotGrant, type RunLoadout } from '@singularity/pmd-contracts';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
 import { storyRun } from '../../story/config/story-runs.config';
@@ -529,7 +529,7 @@ import { deltaToDir, dirToDelta, rotateStepQuarterTurns } from '../../../shared/
 import { dungeonTalkReach, facedTarget, isStairsSpot, stairsSpot, talkMove, talkSpot } from './dungeon-talk-prompt';
 import type { DungeonTalkTarget } from './dungeon-talk-prompt';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
-import { bossReceiptAsk, isPitReceiptFloor, nextPitReceiptFloor, pitMiniReceiptAsk } from '../lib/boss/boss-receipt';
+import { bossReceiptAsk, isPitReceiptFloor, nextPitReceiptPrize, pitMiniReceiptAsk } from '../lib/boss/boss-receipt';
 import { BALANCE, getSecondaryTerrainDensity } from '../../../shared/config/balance.config';
 import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/cafe-meal/cafe-meal';
 import { parkedBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
@@ -4615,7 +4615,11 @@ export class DungeonScene extends BaseScene {
             // Fresh run, resume or join alike: one run grant per run
             // instance, never awaited here — the floor builds either way.
             this.openAcquisitionRun();
-            if (!resume) this.sayNoRunNumber();
+            this.arrivalBanner = null;
+            if (!resume) {
+                this.sayNoRunNumber();
+                this.sayPitRegisters();
+            }
         }
         // Each new floor sends the receipts that still wait (doc 28 §3.1.16).
         if (BALANCE.recruitReceipts) this.recruitReceipts.nudge();
@@ -12254,16 +12258,51 @@ export class DungeonScene extends BaseScene {
         }
     }
 
+    /** A line for the field as the next floor is announced (`announceFloorEntry`), or null. */
+    private arrivalBanner: { key: string; params: Record<string, string | number> } | null = null;
+
+    /**
+     * Say it in the log, and over the field on the floor the player arrives
+     * on next: the folded log shows one line, and that floor's own is it.
+     */
+    private sayOnArrival(key: string, params: Record<string, string | number>): void {
+        this.dungeonTurnStore.addMessage(key, params);
+        this.arrivalBanner = { key, params };
+    }
+
+    /** Can this run's Pit prizes be registered: a player with an account, on a run with a number. */
+    private pitPrizesRegister(): boolean {
+        return BALANCE.recruitReceipts && this.auth.isSignedIn() && this.run.numberKey() !== null;
+    }
+
+    /**
+     * A Pit run says at its start which of its shiny legendaries can be
+     * registered, and names the first (doc 103 §7). A teammate who joins
+     * further down hears the next one from there, the floor they stand on
+     * included. Nothing where none can: `sayNoRunNumber` says that.
+     */
+    private sayPitRegisters(): void {
+        if (!this.run.isActive() || this.run.capRunKind() !== 'pit' || !this.pitPrizesRegister()) return;
+        const next = nextPitReceiptPrize(this.dungeonTurnStore.floorNumber() - 1, this.run.pitOrder());
+        this.sayOnArrival('story.register.run.pit-registers', {
+            interval: REGISTRATION_CONFIG.pitFloorInterval, name: next.species, floor: next.floor,
+        });
+    }
+
     /**
      * A Pit trial's prize says whether it can be registered, and if not, the
      * next one that can (doc 103 §7). Nothing where none of the run's can:
      * its start said why (`sayNoRunNumber`).
      */
     private sayPrizeRegisters(name: string): void {
-        if (!BALANCE.recruitReceipts || !this.auth.isSignedIn() || this.run.numberKey() === null) return;
+        if (!this.pitPrizesRegister()) return;
         const floor = this.dungeonTurnStore.floorNumber();
-        if (isPitReceiptFloor(floor)) this.dungeonTurnStore.addMessage('dungeon.log.recruit.trial-registers', { name });
-        else this.dungeonTurnStore.addMessage('dungeon.log.recruit.trial-unregistered', { name, floor: nextPitReceiptFloor(floor) });
+        if (isPitReceiptFloor(floor)) {
+            this.dungeonTurnStore.addMessage('dungeon.log.recruit.trial-registers', { name });
+            return;
+        }
+        const next = nextPitReceiptPrize(floor, this.run.pitOrder());
+        this.sayOnArrival('dungeon.log.recruit.trial-unregistered', { name, next: next.species, floor: next.floor });
     }
 
     /**
@@ -18622,7 +18661,13 @@ export class DungeonScene extends BaseScene {
         if (this.playerAdapter && !this.run.isTutorial?.()) this.giveMegaHint(this.playerAdapter);
         // A rest floor says so over the field too (doc 97 §2.1): the log's
         // line is a strip a player walking in may not read.
-        if (this.onRestFloor()) this.dungeonTurnStore.showFloorBanner('story.dungeon.rest-floor.banner');
+        // A line held for the arrival waits one floor more for it.
+        if (this.onRestFloor()) {
+            this.dungeonTurnStore.showFloorBanner('story.dungeon.rest-floor.banner');
+        } else if (this.arrivalBanner) {
+            this.dungeonTurnStore.showFloorBanner(this.arrivalBanner.key, this.arrivalBanner.params, BALANCE.floorLongBannerMs);
+            this.arrivalBanner = null;
+        }
     }
 
     /**

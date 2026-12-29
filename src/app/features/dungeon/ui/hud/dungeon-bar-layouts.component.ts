@@ -68,9 +68,25 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
                 row-gap: 2px;
             }
 
+            /* On the center line too, and a long line wraps between the sides.
+               Contained: a line of two sentences widened the frame, and the
+               map and the bar left the screen (2026-12-29). */
             .hud-frame.hud-frame.centered:not(.sideways) .banner-slot.banner-slot {
+                --banner-side: calc(var(--dhud-map-inline, 0px) + 8px);
                 grid-column: 1 / -1;
-                justify-self: center;
+                justify-self: stretch;
+                contain: inline-size;
+                display: grid;
+                grid-template-columns: minmax(var(--banner-start, var(--banner-side)), 1fr) minmax(0, auto) minmax(var(--banner-side), 1fr);
+            }
+
+            /* Upright, the folded party panel takes less than the map */
+            .hud-frame.hud-frame.centered.portrait:not(.sideways) .banner-slot.banner-slot {
+                --banner-start: 150px;
+            }
+
+            .hud-frame.hud-frame.centered:not(.sideways) .banner-slot.banner-slot app-dungeon-floor-banner {
+                grid-column: 2;
             }
 
             .hud-frame.hud-frame.centered:not(.sideways) .party-region.party-region {

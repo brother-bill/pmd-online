@@ -6726,6 +6726,11 @@ export const BALANCE = {
     ],
     /** How long a wind warning holds the HUD banner, in ms. */
     floorWindBannerMs: 2600,
+    /**
+     * The same for a line of two sentences, as the Pit's about registering
+     * (doc 103 §7): about 140 characters at 17 a second. A press still puts it away.
+     */
+    floorLongBannerMs: 8000,
 
     // ─── The dungeon camera is a privilege, not a given (doc 06 §3.8) ───
     /**

@@ -94,6 +94,19 @@ describe('the floor banner (doc 30 §1.3)', () => {
         expect(banner()).toBeNull();
     });
 
+    it('holds a long line for as long as it asks', () => {
+        vi.useFakeTimers();
+        const { store, fixture, banner } = render();
+        store.showFloorBanner('story.register.run.pit-registers', { interval: 100, name: 'Nihilego', floor: 100 }, BALANCE.floorLongBannerMs);
+        fixture.detectChanges();
+        vi.advanceTimersByTime(BALANCE.floorLongBannerMs - 1);
+        fixture.detectChanges();
+        expect(banner()!.textContent).toContain('The next is Nihilego, on floor 100.');
+        vi.advanceTimersByTime(1);
+        fixture.detectChanges();
+        expect(banner()).toBeNull();
+    });
+
     it('closes on the next press anywhere, and never takes the press itself (owner, dec7 review)', () => {
         const { store, fixture, banner } = render();
         store.showFloorBanner('story.dungeon.specs.zoom-locked');

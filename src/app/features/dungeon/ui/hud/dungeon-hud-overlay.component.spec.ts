@@ -9,6 +9,7 @@ import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config
 import { DungeonTurnStore, type DungeonEntitySnapshot } from '../../lib/turn-system';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { By } from '@angular/platform-browser';
+import { DungeonBarLayoutsComponent } from './dungeon-bar-layouts.component';
 import { DungeonHudOverlayComponent, hudKeysLive } from './dungeon-hud-overlay.component';
 import { PORTRAIT_QUERY, PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
@@ -245,6 +246,13 @@ describe('DungeonHudOverlayComponent', () => {
         media.set(UI_PHONE_LAYOUT_QUERY, false);
         render();
         expect(frame().classList.contains('phone')).toBe(false);
+    });
+
+    it('wraps a long banner between the sides, so it never widens the frame', () => {
+        const css = (DungeonBarLayoutsComponent as unknown as { ɵcmp: { styles: string[] } }).ɵcmp.styles.join('\n');
+        const slot = /\.centered:not\(\.sideways\) \.banner-slot\.banner-slot\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+        expect(slot).toMatch(/contain:\s*inline-size/);
+        expect(slot).toMatch(/grid-template-columns:\s*minmax\([^;]*1fr\) minmax\(0, auto\) minmax\([^;]*1fr\)/);
     });
 
     it('keeps the frame above the HUD dock and bounds the side columns to it', () => {
