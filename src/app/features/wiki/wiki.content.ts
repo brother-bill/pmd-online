@@ -1129,19 +1129,21 @@ const { dropChance: FORME_DROP_CHANCE, certainByWin: FORME_CERTAIN_WIN } = BALAN
 export const FORME_ITEM_TEXT: readonly string[] = [
     `Kyogre and Groudon each have an orb of their own, and it works like a Mega Stone. Give it to your leader, then in a dungeon open the dungeon menu (Esc, START or Ⓧ) and choose ${PRIMAL_REVERSION_ROW}. It costs the turn, and the Pokémon stays Primal for the rest of the expedition, also as a partner after you switch leaders. Take the orb off and it ends at once.`,
     'Primal Groudon is Ground- and Fire-type. While it is on the floor and the sun shines, damaging Water-type moves fail, and with Primal Kyogre there damaging Fire-type moves fail in the rain. That goes for both sides, so mind who you bring along.',
+    'The Adamant Crystal, the Lustrous Globe and the Griseous Core work by themselves. Dialga, Palkia or Giratina is in its Origin Forme for as long as it holds its own item, as leader or partner, and two types of its moves are 20% stronger. It needs no turn and no menu, and it ends when the item leaves its hands.',
     `Each of these items comes from its own Pokémon’s boss and nowhere else. Not on your first clear: every win after it has a ${percent(FORME_DROP_CHANCE)} chance, and win number ${FORME_CERTAIN_WIN} without the item always gives it. You get one, and another only if it is gone.`,
     'In a party everyone shares the roll: when the item drops, each player who has cleared the dungeon before and does not have it gets one. The count to the certain win is each player’s own.',
     'Foes cannot steal it or knock it off, and it is not lost when the team falls. It cannot be sold, traded or listed on the market.',
 ];
 export const FORME_ITEM_TABLE: WikiTable = {
     caption: 'Items that change a Pokémon’s form',
-    headings: ['Item', 'Pokémon', 'Its form', 'Boss of'],
+    headings: ['Item', 'Pokémon', 'Its form', 'Moves 20% stronger', 'Boss of'],
     rows: HELD_FORMES.map(row => {
         const dungeon = DUNGEON_REGISTRY.find(def => def.boss.species === row.species);
         return [
             row.itemName,
             row.species,
-            `Primal ${row.species}`,
+            `${row.how === 'action' ? 'Primal' : 'Origin'} ${row.species}`,
+            row.boosts?.join(', ') ?? '',
             dungeon?.displayName ?? '',
         ];
     }),
@@ -1152,7 +1154,7 @@ export function formeItemTopics(enabled: boolean = BALANCE.formeItems.dropsEnabl
             title: 'Items that change a Pokémon’s form',
             paragraphs: FORME_ITEM_TEXT,
             table: FORME_ITEM_TABLE,
-            difference: 'In the main series Primal Reversion happens by itself as the battle starts. Here the leader chooses it, and it lasts the rest of the expedition.',
+            difference: 'In the main series Primal Reversion happens by itself as the battle starts. Here the leader chooses it, and it lasts the rest of the expedition. An Origin Forme works as it does there.',
         }]
         : [];
 }

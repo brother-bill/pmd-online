@@ -105,6 +105,7 @@ import type { ShinyCoat } from '../../../../shared/lib/recruit-ask/recruit-ask';
 import {
     answersAsleep,
     battleFormeDisplayName,
+    heldFormeTarget,
     isBattleFormeOf,
     DEFAULT_PMD_STAT_STAGES,
     getPMDSpecies,
@@ -3160,9 +3161,8 @@ export class TurnEngine implements TurnEngineContext {
         // A Mega Stone held does nothing by itself: say where Mega
         // Evolution is, or whose stone it is (Discord, 2026-12-04/06).
         const mega = megaHoldHint(target, itemKey);
-        if (mega) {
-            this.addMessage(megaHoldLogLine(mega, { name: who(target), isLeader: target.id === this.playerAdapter.id }));
-        }
+        const megaLine = mega && megaHoldLogLine(mega, { name: who(target), isLeader: target.id === this.playerAdapter.id });
+        if (megaLine) this.addMessage(megaLine);
         // The scene persists the change to the roster doc
         EventBus.emit(AppEvents.ITEM_GIVEN, {
             targetId,
@@ -10141,6 +10141,19 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
         this.onFormeChanged?.(body, quiet);
         return true;
+    }
+
+    /**
+     * What a team member holds has just changed (a give, a take, a drop): the
+     * forme its item gives it comes or goes with it (`heldFormeTarget`, doc
+     * 109: Origin Dialga while it holds its Adamant Crystal). The scene asks
+     * from its `ITEM_GIVEN` and `ITEM_TAKEN` handlers, which every way a hand
+     * changes raises. No turn, no draws. True when it changed.
+     */
+    applyHeldForme(memberId: string): boolean {
+        const body = this.partyMember(memberId);
+        const forme = body && heldFormeTarget({ species: body.speciesName, formeSpecies: body.formeSpecies, heldItem: body.heldItem });
+        return !!forme && this.changeForme(body, forme);
     }
 
     /**

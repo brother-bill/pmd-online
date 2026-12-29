@@ -7695,12 +7695,12 @@ export class DungeonScene extends BaseScene {
                     };
                     if (persist) this.saveHeldSlot(this.leaderEntry.id, data.itemKey);
                 }
-                this.endMegaIfStoneGone(data.targetId);
+                this.followHeldItem(data.targetId);
                 return;
             }
             if (this.allyRoster.has(data.targetId)) {
                 if (persist) this.saveHeldSlot(memberIdOf(this.allyRoster, data.targetId), data.itemKey);
-                this.endMegaIfStoneGone(data.targetId);
+                this.followHeldItem(data.targetId);
             }
         });
 
@@ -7726,12 +7726,12 @@ export class DungeonScene extends BaseScene {
                     this.leaderEntry = { ...this.leaderEntry, heldItem: null, heldItemSticky: false };
                     if (persist) this.saveHeldSlot(this.leaderEntry.id, null);
                 }
-                this.endMegaIfStoneGone(data.targetId);
+                this.followHeldItem(data.targetId);
                 return;
             }
             if (this.allyRoster.has(data.targetId)) {
                 if (persist) this.saveHeldSlot(memberIdOf(this.allyRoster, data.targetId), null);
-                this.endMegaIfStoneGone(data.targetId);
+                this.followHeldItem(data.targetId);
             }
         });
 
@@ -16311,6 +16311,12 @@ export class DungeonScene extends BaseScene {
             forme: forme.displayName,
             species: getPMDSpecies(forme.baseSpecies)?.name ?? forme.baseSpecies,
         });
+    }
+
+    /** A team member's hand changed: a Mega or Primal without its item ends, and an Origin forme follows its item. */
+    private followHeldItem(targetId: string): void {
+        this.endMegaIfStoneGone(targetId);
+        this.turnEngine?.applyHeldForme(targetId);
     }
 
     /**

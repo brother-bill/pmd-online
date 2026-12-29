@@ -252,7 +252,7 @@ describe('Primal Kyogre and Primal Groudon have their own words (doc 109)', () =
 
     it('a give says the same, sends a teammate to lead, and has a town line', () => {
         const fits = megaHoldHint({ speciesName: 'Groudon' }, 'red_orb')!;
-        expect(megaHoldLogLine(fits, { name: 'Groudon', isLeader: true }).key).toBe(PRIMAL_HINT_KEYS.ready);
+        expect(megaHoldLogLine(fits, { name: 'Groudon', isLeader: true })?.key).toBe(PRIMAL_HINT_KEYS.ready);
         expect(megaHoldLogLine(fits, { name: 'Groudon', isLeader: false })).toEqual({
             key: 'dungeon.log.item.primal-not-leader',
             params: { name: 'Groudon', stone: 'Red Orb' },
@@ -260,6 +260,20 @@ describe('Primal Kyogre and Primal Groudon have their own words (doc 109)', () =
         expect(megaHoldTownLine(fits, 'Groudon').key).toBe('story.town_use.primal.fits');
         const other = megaHoldHint({ speciesName: 'Mew' }, 'red_orb')!;
         expect(megaHoldTownLine(other, 'Mew').key).toBe('story.town_use.primal.other');
+    });
+
+    it('an item that changes its holder by itself says whose it is, and leaves the change to its own line', () => {
+        const fits = megaHoldHint({ speciesName: 'Dialga' }, 'adamant_crystal')!;
+        expect(fits).toEqual({ kind: 'fits', stone: 'Adamant Crystal', species: 'Dialga', words: 'origin' });
+        expect(megaHoldLogLine(fits, { name: 'Dialga', isLeader: false })).toBeNull();
+        expect(megaHoldTownLine(fits, 'Dialga').key).toBe('story.town_use.origin.fits');
+        const other = megaHoldHint({ speciesName: 'Palkia' }, 'adamant_crystal')!;
+        expect(megaHoldLogLine(other, { name: 'Palkia', isLeader: true })).toEqual({
+            key: 'dungeon.log.item.forme-other',
+            params: { name: 'Palkia', stone: 'Adamant Crystal', species: 'Dialga' },
+        });
+        // Holding it is no change the leader makes from the menu.
+        expect(megaFloorHint({ speciesName: 'Dialga', heldItem: 'adamant_crystal', moves: [] }, new Set())).toBeNull();
     });
 
     it('the change and its end, by the forme that changed', () => {

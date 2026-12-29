@@ -10,6 +10,7 @@
  * the resolver, in the order they always had.
  */
 import {
+    formeItemBoosting,
     formeMoveType,
     getMoveMechanics,
     getPMDMove,
@@ -286,6 +287,18 @@ export function strikeSpeciesOf(entity: DungeonEntity): string {
 }
 
 /**
+ * The held item that makes some of an Origin forme's moves stronger (doc 109:
+ * the Adamant Crystal's Steel and Dragon), by the name the damage calculator
+ * applies its own 20% rule under. Klutz silences it (`workingHeldItem`), as it
+ * does every held bonus. Written only for such a holder, so every other
+ * strike's context is what it always was. The enemy AI's estimate reads it too.
+ */
+export function formeItemOf(attacker: DungeonEntity): Pick<PMDDamageContext, 'attackerItem'> {
+    const attackerItem = formeItemBoosting(strikeSpeciesOf(attacker), workingHeldItem(attacker));
+    return attackerItem ? { attackerItem } : {};
+}
+
+/**
  * The type `attacker`'s `move` has on this floor. Hidden Power, Natural
  * Gift and Weather Ball take theirs from the dungeon, the held item and the
  * floor's weather; Ion Deluge then
@@ -559,6 +572,7 @@ export function strikeDamageContext(
         attackerHitsTaken: attacker.stats.hitsTaken ?? 0,
         // Acrobatics doubles only for an empty hand.
         attackerHoldsItem: !!attacker.heldItem,
+        ...formeItemOf(attacker),
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.
         attackerIq: attacker.stats.iq ?? 0,
         movePpFraction: rule === 'pp' ? context.movePpFraction?.(attacker, moveName) : undefined,

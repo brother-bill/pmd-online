@@ -18135,6 +18135,10 @@
             "primal": {
                 "fits": "Llevarlo no hace nada por sí solo: en una mazmorra, con {{name}} como líder, abre el menú y elige Regresión Primigenia.",
                 "other": "Solo {{species}} puede usar {{stone}}, desde el menú de la mazmorra."
+            },
+            "origin": {
+                "fits": "{{name}} está en su Forma Origen mientras lleve {{stone}}.",
+                "other": "Solo {{species}} cambia con {{stone}}."
             }
         },
         "boss-reward": {
@@ -20784,6 +20788,7 @@
                 "tunnel-nothing": "No hay ningún muro delante que {{item}} pueda atravesar.",
                 "mega-not-leader": "Solo el líder puede megaevolucionar. Haz líder a {{name}} para usar {{stone}}.",
                 "primal-not-leader": "Solo el líder puede usar la Regresión Primigenia. Haz líder a {{name}} para usar {{stone}}.",
+                "forme-other": "{{stone}} no le hace nada a {{name}}: solo {{species}} cambia con ese objeto.",
                 "egg": "{{item}} no se puede usar. Llévalo en la bolsa por las mazmorras para ayudarlo a eclosionar.",
                 "dropped-carried": "¡A {{name}} se le cayó {{item}}!",
                 "wild-picked-up": "¡{{name}} recogió {{item}}!",
@@ -24947,6 +24952,9 @@
             "yray_specs": "Gafas de Rayos Y",
             "blue_orb": "Prisma Azul",
             "red_orb": "Prisma Rojo",
+            "adamant_crystal": "Gran Diamansfera",
+            "lustrous_globe": "Gran Lustresfera",
+            "griseous_core": "Gran Griseosfera",
             "plain_seed": "Semilla Común",
             "gravelerock": "Gravelerroca",
             "iron_thorn": "Espina Acero",

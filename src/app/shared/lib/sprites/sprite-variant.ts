@@ -11,6 +11,7 @@ import {
     portraitShinyOf,
     primalSpeciesOf,
     resolveMega,
+    townFormeSpecies,
 } from '../pokemon-data';
 import type { ArrivedFormName, MegaForme } from '../pokemon-data';
 import type { PokemonManifest, PokemonVariant } from '../../types/sprite-manifest';
@@ -198,10 +199,10 @@ function lookOf(species: string, shiny: boolean, look: number | null | undefined
     return lookForm({ species, shiny, look });
 }
 
-/** The species a roster Pokémon is drawn as outside a dungeon: its kept forme's, else its own. */
+/** The species a roster Pokémon is drawn as outside a dungeon: its held item's or its kept forme's, else its own. */
 function keptFormeSpecies(entry: SpriteVariantSource): string {
-    if (!entry.forme) return entry.species;
-    return entryFormeSpecies({ species: entry.species, moves: entry.moves ?? [], forme: entry.forme });
+    if (!entry.forme && !entry.heldItem) return entry.species;
+    return entryFormeSpecies({ species: entry.species, moves: entry.moves ?? [], forme: entry.forme, heldItem: entry.heldItem });
 }
 
 /**
@@ -209,13 +210,14 @@ function keptFormeSpecies(entry: SpriteVariantSource): string {
  * (`DungeonEntity.formeSpecies`, absent = its base forme), never the one it
  * is kept in in town, which only decides the forme a run starts in. A
  * Meloetta kept in Pirouette that sings Relic Song back to Aria draws as
- * Aria. Hand the result to `spriteVariantFor`.
+ * Aria. Nor the one its roster entry's item gives it (doc 109), which the
+ * body's own hand decides. Hand the result to `spriteVariantFor`.
  */
 export function inBodyForme<T extends SpriteVariantSource>(
     entry: T,
     formeSpecies: string | undefined,
-): Omit<T, 'forme'> {
-    const { forme: _kept, ...body } = entry;
+): Omit<T, 'forme' | 'heldItem'> {
+    const { forme: _kept, heldItem: _held, ...body } = entry;
     return formeSpecies ? { ...body, species: formeSpecies } : body;
 }
 
@@ -226,6 +228,8 @@ export interface PeerCoatSource {
     mega?: string;
     /** The forme the peer's held stone shows in town (`PeerPresence.tm`). */
     tm?: string;
+    /** The Primal or Origin forme the peer's held item shows in town (`PeerPresence.tf`, doc 109). */
+    tf?: string;
     /** The forme a move put the peer in, dungeon only (`PeerPresence.fm`). */
     fm?: string;
     /** The peer's species, when known: a `fm` that is not one of its formes is ignored. */
@@ -249,18 +253,25 @@ export interface PeerCoatSource {
  * forme they fight in, and `.fm`, the forme a move put them in (Relic Song's
  * Pirouette draws as its form, `speciesFormVariant`). `'town'` reads `.tm`,
  * the forme their leader's held stone shows in town (`MegaRule`
- * `'held-stone'`), and never `.mega` or `.fm`: presence keeps the last forme
+ * `'held-stone'`), and `.tf`, the Primal or Origin forme its item shows, and
+ * never `.mega` or `.fm`: presence keeps the last forme
  * a peer fought in after the run, and a move's forme is a battle state.
  */
 export function peerSpriteVariant(peer: PeerCoatSource, where: 'dungeon' | 'town'): SpriteVariant {
     const mega = megaCoat(peer.species, where === 'dungeon' ? peer.mega : peer.tm);
-    const form = where === 'dungeon' ? peerFormeForm(peer) : null;
+    const form = where === 'dungeon' ? peerFormeForm(peer) : peerTownForm(peer);
     const look =
         peer.species !== undefined && typeof peer.lk === 'number' && peer.lk > 0 && peer.lk <= ALTCOLOR_LOOK_MAX
             ? lookOf(peer.species, peer.shiny === 1, peer.lk)
             : null;
     const spots = hasSpotPattern(peer.species) && isSpotSeed(peer.sp) ? peer.sp : null;
     return { ...(peer.shiny === 1 ? { shiny: true } : {}), ...(form ? { form } : {}), ...mega, ...(look ? { look } : {}), ...(spots !== null ? { spots } : {}) };
+}
+
+/** The SpriteCollab form of what a peer's held item shows in town (`PeerCoatSource.tf`), or null. */
+function peerTownForm(peer: PeerCoatSource): string | null {
+    const forme = townFormeSpecies(peer.species, peer.tf);
+    return forme ? formeFormVariant(forme) : null;
 }
 
 /** The SpriteCollab form of a peer's move forme (`PeerCoatSource.fm`), or null for the base. */

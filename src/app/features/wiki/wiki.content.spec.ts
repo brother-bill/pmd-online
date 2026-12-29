@@ -1676,7 +1676,7 @@ describe('wiki: the items that change a form (doc 109)', () => {
         expect(PRIMAL_REVERSION_ROW).toBe(enText('dungeon.hud.buffer.kind.primal'));
         expect(text).toContain(`choose ${PRIMAL_REVERSION_ROW}`);
         expect(text).toContain('a 10% chance, and win number 10');
-        expect(page().table!.rows.map(row => [row[0], row[1], row[3]])).toEqual(HELD_FORMES.map(row => [
+        expect(page().table!.rows.map(row => [row[0], row[1], row[4]])).toEqual(HELD_FORMES.map(row => [
             row.itemName, row.species, DUNGEON_REGISTRY.find(def => def.boss.species === row.species)!.displayName,
         ]));
     });

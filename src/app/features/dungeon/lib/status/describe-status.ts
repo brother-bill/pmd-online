@@ -747,7 +747,8 @@ export interface RosterStatusEntry {
  * (`dungeon.scene`: species + level, then the vitamins, then the IQ skills, in
  * that order, because the IQ trades are multiplicative and must land last).
  * A Pokémon kept in a forme (a Meloetta in Pirouette) shows that forme's
- * stats, types and ability, the forme it enters in (`entryFormeSpecies`).
+ * stats, types and ability, the forme it enters in (`entryFormeSpecies`), and
+ * so does one its held item puts in a forme (Origin Dialga, doc 109).
  *
  * The two floor-state fields are deliberately dropped rather than defaulted:
  * `statStages` and `travelSpeed` describe what happened to you on a FLOOR —
@@ -757,7 +758,7 @@ export interface RosterStatusEntry {
  * speed rule, which is the whole of "no dungeon-only rows".
  */
 export function rosterStatusSubject(entry: RosterStatusEntry): StatusSubject {
-    const forme = entryFormeSpecies({ species: entry.species, moves: entry.moves ?? [], forme: entry.forme });
+    const forme = entryFormeSpecies({ species: entry.species, moves: entry.moves ?? [], forme: entry.forme, heldItem: entry.heldItem });
     const stats = createRosterStats({ ...entry, xp: 0 }, forme);
     const { statStages: _stages, travelSpeed: _speed, ...roster } = stats;
     return {

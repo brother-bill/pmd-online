@@ -1,4 +1,4 @@
-import { isPrimalForme, megaEligibility, megaFormeByStone, type MegaForme } from '../../../shared/lib/pokemon-data';
+import { heldFormeByItem, heldFormeSpecies, isPrimalForme, megaEligibility, megaFormeByStone, type MegaForme } from '../../../shared/lib/pokemon-data';
 import { logLine, type LogLine, type LogParamValue } from '../../../shared/lib/log-line/log-line';
 import { entityName } from './turn-system/log-ref';
 
@@ -94,7 +94,10 @@ export function megaFloorHint(
  * - `other-species`: the stone is another species' (a Grovyle with a
  *   Sceptilite), named so the player knows whose it is.
  *
- * Null when the item is not a Mega Stone.
+ * An item that changes its holder by itself (Origin Dialga's Adamant Crystal,
+ * doc 109) has the same two, and `fits` says it already has.
+ *
+ * Null when the item is none of these.
  */
 export type MegaHoldKind = 'fits' | 'other-species';
 
@@ -103,8 +106,8 @@ export interface MegaHoldHint {
     /** The stone's name and the species it is for (`megaFormeByStone`). */
     readonly stone: string;
     readonly species: string;
-    /** The forme the stone or orb gives, for its words. */
-    readonly forme: MegaForme;
+    /** Whose words it is told in: a stone's, an orb's, or an item's that changes its holder by itself (doc 109). */
+    readonly words: 'mega' | 'primal' | 'origin';
 }
 
 /** The holder as the hold hint reads it: a roster entry or a `DungeonEntity` after the give. */
@@ -114,31 +117,42 @@ export interface MegaHoldHolder {
 }
 
 export function megaHoldHint(holder: MegaHoldHolder, stoneId: string | null | undefined): MegaHoldHint | null {
+    const row = heldFormeByItem(stoneId);
+    if (row?.how === 'held') {
+        const fits = heldFormeSpecies(holder.speciesName, stoneId) !== undefined;
+        return { kind: fits ? 'fits' : 'other-species', stone: row.itemName, species: row.species, words: 'origin' };
+    }
     const forme = megaFormeByStone(stoneId);
     if (!forme) return null;
     const fits = !!megaEligibility(holder.speciesName, stoneId, holder.moves ?? []);
-    return { kind: fits ? 'fits' : 'other-species', stone: forme.stoneName, species: forme.baseSpecies, forme };
+    return { kind: fits ? 'fits' : 'other-species', stone: forme.stoneName, species: forme.baseSpecies, words: isPrimalForme(forme.forme) ? 'primal' : 'mega' };
 }
 
 /**
  * The dungeon log's line for a stone just given (`TurnEngine.giveHeldItem`).
  * Only the leader Mega Evolves (owner ruling), so a teammate that fits is
  * told to lead; the leader is told where the row is, in the floor hint's
- * own words.
+ * own words. Null for an item that changes its holder by itself: the change
+ * has a line of its own (`TurnEngine.changeForme`).
  */
 export function megaHoldLogLine(
     hint: MegaHoldHint,
     holder: { readonly name: LogParamValue; readonly isLeader: boolean },
-): LogLine {
+): LogLine | null {
     const { name } = holder;
-    const keys = hintKeys(hint.forme);
+    if (hint.words === 'origin') {
+        return hint.kind === 'fits'
+            ? null
+            : logLine('dungeon.log.item.forme-other', { name, stone: hint.stone, species: hint.species });
+    }
+    const keys = hint.words === 'primal' ? PRIMAL_HINT_KEYS : MEGA_HINT_KEYS;
     if (hint.kind === 'other-species') {
         return logLine(keys['wrong-stone'], { name, stone: hint.stone, species: hint.species });
     }
     return holder.isLeader
         ? logLine(keys.ready, { name })
         : logLine(
-              isPrimalForme(hint.forme.forme) ? 'dungeon.log.item.primal-not-leader' : 'dungeon.log.item.mega-not-leader',
+              hint.words === 'primal' ? 'dungeon.log.item.primal-not-leader' : 'dungeon.log.item.mega-not-leader',
               { name, stone: hint.stone },
           );
 }
@@ -159,9 +173,16 @@ export const PRIMAL_HOLD_TOWN_KEYS: Readonly<Record<MegaHoldKind, string>> = {
     'other-species': 'story.town_use.primal.other',
 };
 
+/** An item's that changes its holder by itself, in town. */
+export const ORIGIN_HOLD_TOWN_KEYS: Readonly<Record<MegaHoldKind, string>> = {
+    fits: 'story.town_use.origin.fits',
+    'other-species': 'story.town_use.origin.other',
+};
+
+const HOLD_TOWN_KEYS = { mega: MEGA_HOLD_TOWN_KEYS, primal: PRIMAL_HOLD_TOWN_KEYS, origin: ORIGIN_HOLD_TOWN_KEYS } as const;
+
 export function megaHoldTownLine(hint: MegaHoldHint, name: string): LogLine {
-    const keys = isPrimalForme(hint.forme.forme) ? PRIMAL_HOLD_TOWN_KEYS : MEGA_HOLD_TOWN_KEYS;
-    return logLine(keys[hint.kind], { name, stone: hint.stone, species: hint.species });
+    return logLine(HOLD_TOWN_KEYS[hint.words][hint.kind], { name, stone: hint.stone, species: hint.species });
 }
 
 /** A roster entry as the hold hint reads it (`species`, not `speciesName`). */

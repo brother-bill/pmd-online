@@ -68,6 +68,7 @@ import { floorMakes } from './party-goods';
 import { PRESENCE_LOCATIONS } from '../../../shared/config/scene-registry';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data/pmd-types';
 import { battleFormeSpecies } from '../../../shared/lib/pokemon-data/battle-formes';
+import { TOWN_FORMES } from '../../../shared/lib/pokemon-data/held-formes';
 import { ALTCOLOR_LOOK_MAX } from '../../../shared/lib/pokemon-data/altcolor-look';
 import { SPOT_SEED_MAX } from '../../../shared/lib/sprites/spot-seed';
 import { getPMDSpecies } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
@@ -3154,6 +3155,12 @@ const PRESENCE_OPTIONAL: {
     sp: v => int(v, 0, SPOT_SEED_MAX),
     // The town mega forme (`PeerPresence.tm`): the contract's closed set.
     tm: v => (typeof v === 'string' && WORLD_TOWN_MEGA_RE.test(v) ? v : null),
+    // The town form of a held item (`PeerPresence.tf`, doc 109): one this
+    // build knows, or ''. A later build's costs that word, never the heartbeat.
+    tf: v => {
+        const raw = text(v);
+        return raw === null ? null : TOWN_FORMES.includes(raw) ? raw : '';
+    },
     mvs: v => text(v, MAX_PRESENCE_LIST_CHARS),
     // The team's weather abilities (`PeerPresence.wab`): only the verdicts
     // this build knows are kept, so a later build's new one costs that one

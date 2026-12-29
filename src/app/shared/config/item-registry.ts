@@ -523,6 +523,13 @@ export interface ItemDef {
      * `HELD_FORMES`; `held-formes.spec.ts` holds the two to each other.
      */
     formeFor?: string;
+    /**
+     * The two move types a `formeFor` item that works by itself makes 20%
+     * stronger in its forme's hands (Origin Dialga's Steel and Dragon), for
+     * the item's words. The rule is `HELD_FORMES`' `boosts`, held equal by
+     * `held-formes.spec.ts`: this leaf imports no dex. A Primal orb has none.
+     */
+    formeBoosts?: readonly string[];
     /** An evolution item (doc 16): consumed at the Luminous Spring, not equippable. */
     evolutionItem?: boolean;
     /**
@@ -617,7 +624,7 @@ function def(item: ItemDef): ItemDef {
 }
 
 /** A forme item's row: held, one a player, and on no shelf, floor or counter (`ItemDef.formeFor`). */
-function formeItem(id: string, name: string, texture: string, formeFor: string, held?: HeldBonuses): ItemDef {
+function formeItem(id: string, name: string, texture: string, formeFor: string, formeBoosts?: readonly string[]): ItemDef {
     return def({
         id,
         name,
@@ -626,13 +633,13 @@ function formeItem(id: string, name: string, texture: string, formeFor: string, 
         buyPrice: 0,
         sellPrice: 0,
         effect: { kind: 'held' },
-        ...(held && { held }),
         shopWeight: 0,
         stallWeight: 0,
         maxPerStock: 1,
         stackable: false,
         vaultEligible: false,
         formeFor,
+        ...(formeBoosts && { formeBoosts }),
     });
 }
 
@@ -2058,6 +2065,9 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // are drawn (doc 109 §10 lists them).
         formeItem('blue_orb', 'Blue Orb', 'Orb_Blue.None', 'Kyogre'),
         formeItem('red_orb', 'Red Orb', 'Orb_Red.None', 'Groudon'),
+        formeItem('adamant_crystal', 'Adamant Crystal', 'Crystal_Blue.None', 'Dialga', ['Steel', 'Dragon']),
+        formeItem('lustrous_globe', 'Lustrous Globe', 'Crystal_Pink.None', 'Palkia', ['Water', 'Dragon']),
+        formeItem('griseous_core', 'Griseous Core', 'Stone_Gold.None', 'Giratina', ['Ghost', 'Dragon']),
 
         // ─── TMs (single-use, learnset-checked) ───
         // Generated from TM_LIST above — the disc colour is the move's
@@ -2576,8 +2586,16 @@ function primalOrbText(species: string): string {
     return `${species}’s own orb. A ${species} leader holding it can become Primal ${species}: open the dungeon menu and choose Primal Reversion. It costs a turn and lasts the rest of the expedition. ${FORME_ITEM_SAFE_TEXT}`;
 }
 
+/** An Origin item's whole rule (doc 109): it works by itself, for whoever of its species holds it. */
+function originItemText(species: string, boosts: readonly string[]): string {
+    return `${species}’s own treasure. A ${species} holding it is in its Origin Forme, as leader or partner, for as long as it holds it, and its ${boosts.join('- and ')}-type moves are 20% stronger. ${FORME_ITEM_SAFE_TEXT}`;
+}
+
 /** What every forme item is spared (`isFormeItem`). */
 const FORME_ITEM_SAFE_TEXT = 'Foes cannot take it, and it is not lost when the team falls.';
+
+const formeItemText = (species: string, boosts: readonly string[] | undefined): string =>
+    boosts ? originItemText(species, boosts) : primalOrbText(species);
 
 /**
  * The Luminous Ribbon's whole rule (`evolution.ts`): it stands in for an
@@ -2612,7 +2630,7 @@ export function describeItem(itemId: string): string {
     if (def.exclusive) return describeExclusiveItem(def.exclusive);
     // A stone's whole use is the Mega Evolve row, which nothing else in the
     // game points at (player report 2026-12-03).
-    const parts: string[] = [def.megaFor ? megaStoneText(def.megaFor) : def.formeFor ? primalOrbText(def.formeFor) : describeItemEffect(def.effect)];
+    const parts: string[] = [def.megaFor ? megaStoneText(def.megaFor) : def.formeFor ? formeItemText(def.formeFor, def.formeBoosts) : describeItemEffect(def.effect)];
     // Second, because the bag's Info box shows four lines and cuts the rest.
     const craft = def.category === 'berry' ? berryCraftText(def.id) : undefined;
     if (craft) parts.push(craft);

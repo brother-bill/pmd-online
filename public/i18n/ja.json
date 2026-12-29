@@ -18135,6 +18135,10 @@
             "primal": {
                 "fits": "もっているだけでは なにも おこらない。 ダンジョンで {{name}}を リーダーにして メニューから 「ゲンシカイキ」を えらぼう。",
                 "other": "{{stone}}を つかえるのは {{species}}だけだ。 ダンジョンの メニューから つかう。"
+            },
+            "origin": {
+                "fits": "{{stone}}を もっている あいだ {{name}}は オリジンフォルムの すがたに なる。",
+                "other": "{{stone}}で すがたが かわるのは {{species}}だけだ。"
             }
         },
         "boss-reward": {
@@ -20784,6 +20788,7 @@
                 "tunnel-nothing": "まえに {{item}}で ほれる かべが ない。",
                 "mega-not-leader": "メガシンカ できるのは リーダーだけだ。 {{stone}}を つかうには {{name}}を リーダーにしよう。",
                 "primal-not-leader": "ゲンシカイキ できるのは リーダーだけだ。 {{stone}}を つかうには {{name}}を リーダーにしよう。",
+                "forme-other": "{{stone}}は {{name}}には こうかが ない。 すがたが かわるのは {{species}}だけだ。",
                 "egg": "{{item}}は つかえない。 バッグに いれて ダンジョンを あるけば かえるのを てつだえる。",
                 "dropped-carried": "{{name}}は {{item}}を おとした！",
                 "wild-picked-up": "{{name}}は {{item}}を ひろった！",
