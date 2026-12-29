@@ -1,4 +1,4 @@
-import { megaEligibility, megaFormeByStone } from '../../../shared/lib/pokemon-data';
+import { isPrimalForme, megaEligibility, megaFormeByStone, type MegaForme } from '../../../shared/lib/pokemon-data';
 import { logLine, type LogLine, type LogParamValue } from '../../../shared/lib/log-line/log-line';
 import { entityName } from './turn-system/log-ref';
 
@@ -39,6 +39,24 @@ export const MEGA_HINT_KEYS: Readonly<Record<MegaHintKind, string>> = {
     'wrong-stone': 'dungeon.log.floor.mega-wrong-stone',
 };
 
+/** The same two hints for Primal Kyogre's and Primal Groudon's orb (doc 109). */
+export const PRIMAL_HINT_KEYS: Readonly<Record<MegaHintKind, string>> = {
+    ready: 'dungeon.log.floor.primal-ready',
+    'wrong-stone': 'dungeon.log.floor.primal-wrong-orb',
+};
+
+const hintKeys = (forme: MegaForme) => (isPrimalForme(forme.forme) ? PRIMAL_HINT_KEYS : MEGA_HINT_KEYS);
+
+/**
+ * The lines of a change itself: Mega Evolution's, or Primal Reversion's.
+ * `forme` is the suffix (`MegaForme.forme`, presence `mega`).
+ */
+export function megaChangeKeys(forme: string | undefined): { readonly started: string; readonly ended: string } {
+    return isPrimalForme(forme)
+        ? { started: 'dungeon.log.combat.primal-reverted', ended: 'dungeon.log.combat.primal-ended' }
+        : { started: 'dungeon.log.combat.mega-evolved', ended: 'dungeon.log.combat.mega-ended' };
+}
+
 /**
  * The hint this floor start owes, if any. `shown` is what this run already
  * said; a kind said once is not said again (the ready hint goes quiet for
@@ -50,14 +68,15 @@ export function megaFloorHint(
 ): MegaHint | null {
     if (!leader || leader.megaForme) return null;
     const name = entityName(leader);
-    if (megaEligibility(leader.speciesName, leader.heldItem, leader.moves)) {
-        return shown.has('ready') ? null : { kind: 'ready', line: logLine(MEGA_HINT_KEYS.ready, { name }) };
+    const forme = megaEligibility(leader.speciesName, leader.heldItem, leader.moves);
+    if (forme) {
+        return shown.has('ready') ? null : { kind: 'ready', line: logLine(hintKeys(forme).ready, { name }) };
     }
     const stoneFor = megaFormeByStone(leader.heldItem);
     if (!stoneFor || shown.has('wrong-stone')) return null;
     return {
         kind: 'wrong-stone',
-        line: logLine(MEGA_HINT_KEYS['wrong-stone'], {
+        line: logLine(hintKeys(stoneFor)['wrong-stone'], {
             name,
             stone: stoneFor.stoneName,
             species: stoneFor.baseSpecies,
@@ -84,6 +103,8 @@ export interface MegaHoldHint {
     /** The stone's name and the species it is for (`megaFormeByStone`). */
     readonly stone: string;
     readonly species: string;
+    /** The forme the stone or orb gives, for its words. */
+    readonly forme: MegaForme;
 }
 
 /** The holder as the hold hint reads it: a roster entry or a `DungeonEntity` after the give. */
@@ -96,7 +117,7 @@ export function megaHoldHint(holder: MegaHoldHolder, stoneId: string | null | un
     const forme = megaFormeByStone(stoneId);
     if (!forme) return null;
     const fits = !!megaEligibility(holder.speciesName, stoneId, holder.moves ?? []);
-    return { kind: fits ? 'fits' : 'other-species', stone: forme.stoneName, species: forme.baseSpecies };
+    return { kind: fits ? 'fits' : 'other-species', stone: forme.stoneName, species: forme.baseSpecies, forme };
 }
 
 /**
@@ -110,12 +131,16 @@ export function megaHoldLogLine(
     holder: { readonly name: LogParamValue; readonly isLeader: boolean },
 ): LogLine {
     const { name } = holder;
+    const keys = hintKeys(hint.forme);
     if (hint.kind === 'other-species') {
-        return logLine(MEGA_HINT_KEYS['wrong-stone'], { name, stone: hint.stone, species: hint.species });
+        return logLine(keys['wrong-stone'], { name, stone: hint.stone, species: hint.species });
     }
     return holder.isLeader
-        ? logLine(MEGA_HINT_KEYS.ready, { name })
-        : logLine('dungeon.log.item.mega-not-leader', { name, stone: hint.stone });
+        ? logLine(keys.ready, { name })
+        : logLine(
+              isPrimalForme(hint.forme.forme) ? 'dungeon.log.item.primal-not-leader' : 'dungeon.log.item.mega-not-leader',
+              { name, stone: hint.stone },
+          );
 }
 
 /**
@@ -128,8 +153,15 @@ export const MEGA_HOLD_TOWN_KEYS: Readonly<Record<MegaHoldKind, string>> = {
     'other-species': 'story.town_use.mega.other',
 };
 
+/** An orb's, in town. */
+export const PRIMAL_HOLD_TOWN_KEYS: Readonly<Record<MegaHoldKind, string>> = {
+    fits: 'story.town_use.primal.fits',
+    'other-species': 'story.town_use.primal.other',
+};
+
 export function megaHoldTownLine(hint: MegaHoldHint, name: string): LogLine {
-    return logLine(MEGA_HOLD_TOWN_KEYS[hint.kind], { name, stone: hint.stone, species: hint.species });
+    const keys = isPrimalForme(hint.forme.forme) ? PRIMAL_HOLD_TOWN_KEYS : MEGA_HOLD_TOWN_KEYS;
+    return logLine(keys[hint.kind], { name, stone: hint.stone, species: hint.species });
 }
 
 /** A roster entry as the hold hint reads it (`species`, not `speciesName`). */

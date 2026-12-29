@@ -46,7 +46,8 @@ export function bufferedActionLabel(action: EntityAction): LogLine {
         case 'wait':
             return logLine('dungeon.hud.buffer.kind.wait');
         case 'megaEvolve':
-            return logLine('dungeon.hud.buffer.kind.mega');
+            // The menu names the orb of a Primal here (doc 109); a Mega names nothing.
+            return logLine(action.itemKey ? 'dungeon.hud.buffer.kind.primal' : 'dungeon.hud.buffer.kind.mega');
         case 'fish':
             return logLine('dungeon.hud.buffer.kind.fish');
         default:

@@ -19517,6 +19517,10 @@
             "mega": {
                 "fits": "Holding it does nothing by itself: in a dungeon, with {{name}} as leader, open the menu and choose Mega Evolve.",
                 "other": "Only {{species}} can Mega Evolve with the {{stone}}, from the dungeon menu."
+            },
+            "primal": {
+                "fits": "Holding it does nothing by itself: in a dungeon, with {{name}} as leader, open the menu and choose Primal Reversion.",
+                "other": "Only {{species}} can use the {{stone}}, from the dungeon menu."
             }
         },
         "boss-reward": {
@@ -21268,7 +21272,9 @@
                 "speed-boost-faded": "{{name}}'s extra speed wore off!",
                 "speed-slow-faded": "{{name}} is no longer slowed down!",
                 "mega-ended": "{{name}} is no longer {{forme}}: its Mega Stone came off.",
+                "primal-ended": "{{name}} is no longer {{forme}}: its orb came off.",
                 "mega-evolved": "{{name}} mega-evolved into {{forme}}!",
+                "primal-reverted": "{{name}}'s Primal Reversion! It became {{forme}}!",
                 "forme-changed": "{{name}} changed into its {{forme}}!",
                 "bide-storing": "{{name}} is storing energy!",
                 "beat-up": "{{name}} called its team! {{count}} came running!",
@@ -21296,6 +21302,7 @@
                 "pain-split": "{{name}} and {{target}} shared their pain!",
                 "spite": "{{name}}'s {{move}} lost all its PP!",
                 "mega-failed": "{{name}} can’t Mega Evolve now: it isn’t holding its own Mega Stone.",
+                "primal-failed": "{{name}} can’t use Primal Reversion now: it isn’t holding its own orb.",
                 "guard-hurt": "{{name}} was hurt by {{source}}'s {{move}}!",
                 "wall-smashed": "{{name}} smashed the wall to rubble!",
                 "mega-no-art": "{{forme}} has no sprite yet, so {{name}} keeps {{species}}'s look.",
@@ -21386,6 +21393,7 @@
                 "tunnel-many": "A tunnel opened through {{count}} walls!",
                 "tunnel-nothing": "There is no wall ahead that the {{item}} can dig through.",
                 "mega-not-leader": "Only the leader can Mega Evolve. Make {{name}} the leader to use the {{stone}}.",
+                "primal-not-leader": "Only the leader can use Primal Reversion. Make {{name}} the leader to use the {{stone}}.",
                 "egg": "The {{item}} can't be used. Carry it in your bag through dungeons to help it hatch.",
                 "dropped-carried": "{{name}} dropped {{item}}!",
                 "wild-picked-up": "{{name}} picked up {{item}}!",
@@ -21836,6 +21844,8 @@
                 "pit-shift": "The pit shifts... it feels like {{dungeon}} here.",
                 "mega-ready": "{{name}} can Mega Evolve! Open the menu (Esc, START or Ⓧ) and choose Mega Evolve.",
                 "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it.",
+                "primal-ready": "{{name}} can use Primal Reversion! Open the menu (Esc, START or Ⓧ) and choose Primal Reversion.",
+                "primal-wrong-orb": "{{name}} is holding the {{stone}}, but it only works for {{species}}.",
                 "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag.",
                 "tm-shop-here": "There is a Kecleon TM shop on this floor!",
                 "reinforcement-april-fools": "your taking too long",
@@ -22135,6 +22145,7 @@
                 "max_aria": "EXP: full, at the max level"
             },
             "mega": "MEGA",
+            "primal": "PRIMAL",
             "hp": "HP",
             "belly": "Belly",
             "hp_aria": "HP {{hp}} of {{max}}",
@@ -22156,6 +22167,7 @@
             },
             "level_capped": "Capped",
             "mega_evolved": "Mega evolved",
+            "primal_reverted": "In its Primal form",
             "shiny": "Shiny",
             "tracker": {
                 "done": "Completed:",
@@ -22237,6 +22249,7 @@
                     "sell": "Sell {{item}}",
                     "wait": "Wait",
                     "mega": "Mega Evolve",
+                    "primal": "Primal Reversion",
                     "other": "Action",
                     "place": "Place {{item}}",
                     "fish": "Fish"
@@ -25027,6 +25040,8 @@
             "via_seed": "Via Seed",
             "wander_gummi": "Wander Gummi",
             "yray_specs": "Y-Ray Specs",
+            "blue_orb": "Blue Orb",
+            "red_orb": "Red Orb",
             "plain_seed": "Plain Seed",
             "gravelerock": "Gravelerock",
             "iron_thorn": "Iron Thorn",

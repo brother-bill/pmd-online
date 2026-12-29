@@ -2,7 +2,7 @@ import type { Mission } from '@singularity/pmd-contracts';
 import { missionResultLabel } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { isEggItem } from '../../../shared/config/item-registry';
+import { isEggItem, isFormeItem } from '../../../shared/config/item-registry';
 import { dungeonName, type DungeonDef, type DungeonNameTranslate } from '../../../shared/config/dungeon-registry';
 import { pitName } from '../../../shared/config/pit-config';
 import type { PmdMissionDoc } from '../../../core/services/database/database.service';
@@ -104,6 +104,9 @@ export function unstickReturnedRows(inventory: readonly ReturnedItemRow[]): Retu
  * it, and `eggRecordOf` then reads its waiting record, still `bag`, as lost.
  * `eggLost` says so, for the results' own line. A rescue never reaches here:
  * a frozen run keeps its whole bag, the Egg with it.
+ *
+ * An item that gives a Pokémon another forme is never cut (`isFormeItem`, doc
+ * 109): it is one of a kind, and a lone one would always go.
  */
 export function applyCollapseItemLoss(
     inventory: readonly ReturnedItemRow[],
@@ -112,6 +115,7 @@ export function applyCollapseItemLoss(
     const carriedQty = inventory.reduce((sum, e) => sum + e.qty, 0);
     const kept = inventory
         .map(entry => {
+            if (isFormeItem(entry.itemId)) return entry;
             const qty = Math.floor(entry.qty * (1 - lossPct));
             return {
                 ...entry,

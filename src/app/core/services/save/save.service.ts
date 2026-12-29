@@ -108,7 +108,7 @@ import {
     addMoveRankPoints,
     moveRankPointsOf,
 } from '../../../shared/lib/pokemon-data';
-import { getItemDef, isEggItem } from '../../../shared/config/item-registry';
+import { getItemDef, isEggItem, isFormeItem } from '../../../shared/config/item-registry';
 import { isConvertedFurniture } from '../../../shared/config/furniture-old.config';
 import { bagOverflow, rowsFit, setOutExtras, type ItemStack } from '../../../shared/lib/items/item-stacking';
 import {
@@ -3939,7 +3939,7 @@ export class SaveService {
         // limits a stack holds few copies, and each would round down alone.
         for (const item of frozen.inventory) goods.set(item.itemKey, (goods.get(item.itemKey) ?? 0) + item.count);
         for (const [itemId, held] of goods) {
-            const kept = Math.floor(held * (1 - BALANCE.collapseItemLossPct));
+            const kept = isFormeItem(itemId) ? held : Math.floor(held * (1 - BALANCE.collapseItemLossPct));
             if (kept > 0) goods.set(itemId, kept);
             else goods.delete(itemId);
         }

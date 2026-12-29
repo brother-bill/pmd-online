@@ -18130,6 +18130,10 @@
             "mega": {
                 "fits": "Llevarla no hace nada por sí solo: en una mazmorra, con {{name}} como líder, abre el menú y elige Megaevolucionar.",
                 "other": "Solo {{species}} puede megaevolucionar con {{stone}}, desde el menú de la mazmorra."
+            },
+            "primal": {
+                "fits": "Llevarlo no hace nada por sí solo: en una mazmorra, con {{name}} como líder, abre el menú y elige Regresión Primigenia.",
+                "other": "Solo {{species}} puede usar {{stone}}, desde el menú de la mazmorra."
             }
         },
         "boss-reward": {
@@ -20657,7 +20661,9 @@
                 "speed-boost-faded": "¡La velocidad extra de {{name}} se desvaneció!",
                 "speed-slow-faded": "¡{{name}} ya no se mueve tan lento!",
                 "mega-ended": "{{name}} ya no es {{forme}}: se le quitó la megapiedra.",
+                "primal-ended": "{{name}} ya no es {{forme}}: se le quitó el prisma.",
                 "mega-evolved": "¡{{name}} megaevolucionó en {{forme}}!",
+                "primal-reverted": "¡Regresión Primigenia de {{name}}! ¡Se convirtió en {{forme}}!",
                 "forme-changed": "¡{{name}} cambió a su {{forme}}!",
                 "bide-storing": "¡{{name}} está acumulando energía!",
                 "beat-up": "¡{{name}} llamó a su equipo! ¡Acudieron {{count}}!",
@@ -20685,6 +20691,7 @@
                 "stats-reset": "¡Se eliminaron los cambios de características de {{name}}!",
                 "teleported": "¡{{name}} se teletransportó!",
                 "mega-failed": "{{name}} no puede megaevolucionar ahora: no lleva su propia megapiedra.",
+                "primal-failed": "{{name}} no puede usar la Regresión Primigenia ahora: no lleva su propio prisma.",
                 "guard-hurt": "¡{{name}} resultó herido por {{move}} de {{source}}!",
                 "wall-smashed": "¡{{name}} hizo pedazos el muro!",
                 "mega-no-art": "{{forme}} aún no tiene sprite, así que {{name}} conserva el aspecto de {{species}}.",
@@ -20775,6 +20782,7 @@
                 "tunnel-many": "¡Se abrió un túnel a través de {{count}} muros!",
                 "tunnel-nothing": "No hay ningún muro delante que {{item}} pueda atravesar.",
                 "mega-not-leader": "Solo el líder puede megaevolucionar. Haz líder a {{name}} para usar {{stone}}.",
+                "primal-not-leader": "Solo el líder puede usar la Regresión Primigenia. Haz líder a {{name}} para usar {{stone}}.",
                 "egg": "{{item}} no se puede usar. Llévalo en la bolsa por las mazmorras para ayudarlo a eclosionar.",
                 "dropped-carried": "¡A {{name}} se le cayó {{item}}!",
                 "wild-picked-up": "¡{{name}} recogió {{item}}!",
@@ -21225,6 +21233,8 @@
                 "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}.",
                 "mega-ready": "¡{{name}} puede megaevolucionar! Abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
                 "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella.",
+                "primal-ready": "¡{{name}} puede usar la Regresión Primigenia! Abre el menú (Esc, START o Ⓧ) y elige Regresión Primigenia.",
+                "primal-wrong-orb": "{{name}} lleva {{stone}}, pero solo le sirve a {{species}}.",
                 "parked-returned": "Aquí había una expedición sin terminar. Sus objetos ({{count}}) han vuelto a tu bolsa.",
                 "tm-shop-here": "¡Hay una tienda de MT Kecleon en este piso!",
                 "reinforcement-april-fools": "estas tardando demasiado",
@@ -21524,6 +21534,7 @@
                 "max_aria": "Exp.: completa, en el nivel máximo"
             },
             "mega": "MEGA",
+            "primal": "PRIMIGENIO",
             "hp": "PS",
             "belly": "Barriga",
             "hp_aria": "PS {{hp}} de {{max}}",
@@ -21545,6 +21556,7 @@
             },
             "level_capped": "Limitado",
             "mega_evolved": "Megaevolucionado",
+            "primal_reverted": "En su forma Primigenia",
             "shiny": "Variocolor",
             "tracker": {
                 "done": "Completada:",
@@ -21626,6 +21638,7 @@
                     "sell": "Vender {{item}}",
                     "wait": "Esperar",
                     "mega": "Megaevolucionar",
+                    "primal": "Regresión Primigenia",
                     "other": "Acción",
                     "place": "Dejar {{item}}",
                     "fish": "Pescar"
@@ -24931,6 +24944,8 @@
             "via_seed": "Semilla Vía",
             "wander_gummi": "Gominola Invídeo",
             "yray_specs": "Gafas de Rayos Y",
+            "blue_orb": "Prisma Azul",
+            "red_orb": "Prisma Rojo",
             "plain_seed": "Semilla Común",
             "gravelerock": "Gravelerroca",
             "iron_thorn": "Espina Acero",

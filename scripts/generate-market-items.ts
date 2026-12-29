@@ -23,6 +23,7 @@
  *                     && !retired        (sold and found nowhere, 2026-12-12)
  *                     && !replaced       (old furniture, converted in the save it
  *                                         is in: it never changes hands)
+ *                     && !forme item    (doc 109: from its own boss alone)
  *                     && !lookalike      (doc 06 §3.12: the lookalikes and the
  *                                         Plain Seed, #6643)
  *                     && !treasure box   (doc 88 §9 Q5: it holds nothing but
@@ -74,7 +75,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID, isLookalikeFamily } from '../src/app/shared/config/item-registry.ts';
+import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID, isFormeItem, isLookalikeFamily } from '../src/app/shared/config/item-registry.ts';
 import type { ItemDef } from '../src/app/shared/config/item-registry.ts';
 import { isTreasureBox } from '../src/app/shared/config/treasure-box.config.ts';
 import { getFurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
@@ -126,6 +127,8 @@ const isVaultEligible = (item: ItemDef): boolean =>
     // A lookalike, or the Plain Seed only a Reviser Seed leaves behind
     // (doc 06 §3.12, #6643): never minted, never a board reward.
     !isLookalikeFamily(item) &&
+    // An item that gives a Pokémon another forme (doc 109): its boss's alone.
+    !isFormeItem(item.id) &&
     // The Treasure Box (doc 88 §9 Q5): the exclusive items' own box.
     !isTreasureBox(item.id);
 
@@ -172,6 +175,10 @@ const isCraftedOnly = (item: ItemDef): boolean => getFurnitureDef(item.id)?.sour
  * So is the Treasure Box (doc 88 §9 Q5, EX-4a), by its id: it holds nothing
  * but exclusive items, which are off the market, and its category `box` is
  * on it (the eight deposit boxes).
+ *
+ * And so are the items that give a Pokémon another forme (doc 109 §4, the
+ * second trap): a held row is on the market by default, market items are what
+ * the board pays, and a new row would move every notice's reward.
  */
 const rows = Object.values(ITEM_REGISTRY)
     .filter(
@@ -179,6 +186,7 @@ const rows = Object.values(ITEM_REGISTRY)
             !OFF_MARKET_CATEGORIES.has(item.category) &&
             !isCraftedOnly(item) &&
             !isLookalikeFamily(item) &&
+            !isFormeItem(item.id) &&
             !isTreasureBox(item.id),
     )
     .sort((a, b) => a.id.localeCompare(b.id));

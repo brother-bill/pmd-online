@@ -237,7 +237,7 @@ import {
 } from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { isConvertedFurniture } from '../../../../shared/config/furniture-old.config';
-import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isExclusiveItem } from '../../../../shared/config/item-registry';
+import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isFormeItem, isExclusiveItem } from '../../../../shared/config/item-registry';
 import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
 import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
 import type { CombatResult } from './combat-resolver';
@@ -1785,7 +1785,8 @@ export class TurnEngine implements TurnEngineContext {
         // exclusive item (doc 88 §3): it stays in the bag, asked about before the offer so no price
         // is ever named for it.
         // Nor an old piece of furniture, worth nothing here and a new piece at home.
-        if (this.staysInBag(itemKey) || isExclusiveItem(itemKey) || isConvertedFurniture(itemKey)) {
+        // Nor an item that gives a Pokémon another forme (doc 109), which he would pay nothing for.
+        if (this.staysInBag(itemKey) || isExclusiveItem(itemKey) || isFormeItem(itemKey) || isConvertedFurniture(itemKey)) {
             this.addMessage('dungeon.log.shop.wont-buy', { item: name });
             return;
         }

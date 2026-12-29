@@ -5,9 +5,11 @@ import {
     entryFormeSpecies,
     formeFormVariant,
     isBattleFormeOf,
+    isPrimalForme,
     lookForm,
     megaEligibility,
     portraitShinyOf,
+    primalSpeciesOf,
     resolveMega,
 } from '../pokemon-data';
 import type { ArrivedFormName, MegaForme } from '../pokemon-data';
@@ -32,7 +34,7 @@ import { substituteVariantOf } from './substitute-doll';
  */
 export interface SpriteVariant {
     shiny?: boolean;
-    /** Dex forme suffix — `MegaForme.forme`: 'Mega', 'Mega-X', 'Mega-Y'. */
+    /** Dex forme suffix — `MegaForme.forme`: 'Mega', 'Mega-X', 'Mega-Y'. A Primal is a `form` (`megaCoat`). */
     mega?: string;
     /**
      * An explicit manifest variant id ('0001' — the purple TM Kecleon,
@@ -136,6 +138,20 @@ export function megaFormeFor(
 }
 
 /**
+ * How a body of `species` wears the forme `mega` ('Mega-X', 'Primal'), for
+ * spreading over its coat. A Mega is matched by its variant's name. A Primal
+ * (doc 109) is SpriteCollab's form of that number, never matched by the word:
+ * Dialga has a sheet named "Primal" too, which is Explorers of Sky's boss.
+ */
+export function megaCoat(species: string | undefined, mega: string | null | undefined): Pick<SpriteVariant, 'mega' | 'form'> {
+    if (!mega) return {};
+    if (!isPrimalForme(mega)) return { mega };
+    const primal = species === undefined ? undefined : primalSpeciesOf(species, mega);
+    const form = primal ? formeFormVariant(primal) : null;
+    return form ? { form } : {};
+}
+
+/**
  * The SpriteCollab form a species draws in: the form it arrived as
  * (`arrivedFormVariant`), else its own forme's (`formeFormVariant`: a
  * Deoxys-Attack is form 0001, a Wormadam-Sandy 0001, a Gimmighoul-Roaming
@@ -166,8 +182,9 @@ export function spriteVariantFor(
     const look = entry ? lookOf(keptFormeSpecies(entry), entry.shiny === true, entry.look) : null;
     const spots = entry ? spotSeedOf({ ...entry, species: keptFormeSpecies(entry) }) : null;
     return {
-        ...spriteVariant(entry?.shiny === true, megaFormeFor(entry, rule)?.forme),
+        ...(entry?.shiny === true ? { shiny: true } : {}),
         ...(form ? { form } : {}),
+        ...megaCoat(entry?.species, megaFormeFor(entry, rule)?.forme),
         ...(look ? { look } : {}),
         ...(spots !== null ? { spots } : {}),
     };
@@ -236,14 +253,14 @@ export interface PeerCoatSource {
  * a peer fought in after the run, and a move's forme is a battle state.
  */
 export function peerSpriteVariant(peer: PeerCoatSource, where: 'dungeon' | 'town'): SpriteVariant {
-    const coat = spriteVariant(peer.shiny === 1, where === 'dungeon' ? peer.mega : peer.tm);
+    const mega = megaCoat(peer.species, where === 'dungeon' ? peer.mega : peer.tm);
     const form = where === 'dungeon' ? peerFormeForm(peer) : null;
     const look =
         peer.species !== undefined && typeof peer.lk === 'number' && peer.lk > 0 && peer.lk <= ALTCOLOR_LOOK_MAX
             ? lookOf(peer.species, peer.shiny === 1, peer.lk)
             : null;
     const spots = hasSpotPattern(peer.species) && isSpotSeed(peer.sp) ? peer.sp : null;
-    return { ...coat, ...(form ? { form } : {}), ...(look ? { look } : {}), ...(spots !== null ? { spots } : {}) };
+    return { ...(peer.shiny === 1 ? { shiny: true } : {}), ...(form ? { form } : {}), ...mega, ...(look ? { look } : {}), ...(spots !== null ? { spots } : {}) };
 }
 
 /** The SpriteCollab form of a peer's move forme (`PeerCoatSource.fm`), or null for the base. */
@@ -264,10 +281,6 @@ export function peerSpriteIdentity(
     where: 'dungeon' | 'town',
 ): string {
     return `${peer.species}${spriteVariantKey(peerSpriteVariant(peer, where))}`;
-}
-
-function spriteVariant(shiny: boolean, mega: string | undefined): SpriteVariant {
-    return { ...(shiny ? { shiny: true } : {}), ...(mega ? { mega } : {}) };
 }
 
 /**

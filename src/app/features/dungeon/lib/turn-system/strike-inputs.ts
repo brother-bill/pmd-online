@@ -19,6 +19,7 @@ import {
     ohkoAccuracy,
     ohkoRefusal,
     pmdGenerations,
+    primalSpeciesOf,
     stageToMultiplier,
     variableMoveType,
 } from '../../../../shared/lib/pokemon-data';
@@ -275,9 +276,13 @@ export interface StrikeMoveType {
  * Form, Stance Change's Blade Forme), else its own. The roll takes the
  * same-type bonus and a weight-keyed move's weight off it, and the body's
  * live stats beside it are already the forme's (`reformStats`).
+ *
+ * A Primal rolls as its Primal (doc 109), so Primal Groudon is Ground and Fire
+ * in the roll too. A Mega's species is not read here yet: Mega Charizard X
+ * still rolls as a Fire/Flying Charizard.
  */
 export function strikeSpeciesOf(entity: DungeonEntity): string {
-    return entity.formeSpecies ?? entity.speciesName;
+    return entity.formeSpecies ?? primalSpeciesOf(entity.speciesName, entity.megaForme) ?? entity.speciesName;
 }
 
 /**
