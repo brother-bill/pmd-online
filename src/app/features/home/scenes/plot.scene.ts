@@ -122,6 +122,9 @@ import type { HomeStay } from '../ui/dialog/pack-room-dialog/pack-room-dialog.co
 import { PackHomeService } from '../services/pack-home.service';
 import { PrizeHomeLoader } from '../services/prize-home.lazy';
 import { YardPiecesService } from '../services/yard-pieces.service';
+import type { GateBanner } from '../services/gate-banner';
+import { GateBannerService } from '../services/gate-banner.service';
+import { GATE_BANNER_SPOTS } from '../config/gate-banner.config';
 import { YardBedsService } from '../services/yard-beds.service';
 import { readSpots, type CellsAway } from '../lib/camp-spots';
 import { coveredCells, inTheWay, takenGround } from '../view-3d/rooms/pack-yard';
@@ -589,6 +592,7 @@ export class PlotScene extends DistrictScene {
     private readonly camp3dWalk = inject(Camp3dWalkService);
     private readonly roomCurtain = inject(RoomCurtain);
     private readonly yardPieces = inject(YardPiecesService);
+    private readonly gateBanner = inject(GateBannerService);
     private readonly prizeHome = inject(PrizeHomeLoader);
     private readonly yardBeds = inject(YardBedsService);
     private readonly packHomes = inject(PackHomeService);
@@ -773,6 +777,9 @@ export class PlotScene extends DistrictScene {
     private dressingStanding: PlacedItem[] = [];
     /** Sudowoodo's stall as drawn on the owner's base (`createWaresStall`); undefined anywhere else. */
     private waresStall?: WaresStallDrawn;
+    /** The Guild's banner at the gate, on its home of the week; undefined elsewhere. */
+    private gateBannerImage?: Phaser.GameObjects.Image;
+    private gateBannerWatcher?: EffectRef;
     private dressingObjects: Phaser.GameObjects.GameObject[] = [];
 
     // ─── the garden (doc 31 §2.1, D4) ───
@@ -1232,6 +1239,7 @@ export class PlotScene extends DistrictScene {
         this.walkEffectLog = undefined;
         // The stall went with the last staging's display list too.
         this.waresStall = undefined;
+        this.gateBannerImage = undefined;
         // The last staging's sprites went with its display list.
         this.pickupSprites = new Map();
         this.pickupBusy = false;
@@ -1708,6 +1716,7 @@ export class PlotScene extends DistrictScene {
             if (!this.stillStaging(stage)) return;
             this.watchYard();
             this.watchYardPieces();
+            this.watchGateBanner();
             this.watchSpots();
             // The yard's Decorate, now that the walker is the player's.
             this.watchYardDoor();
@@ -2286,6 +2295,36 @@ export class PlotScene extends DistrictScene {
         this.registerLightingArt({ sprite: sign, kind: 'surface' });
     }
 
+    /** The Guild's banner at the gate while this is its home of the week (doc 102 §4 idea 6): asked on arrival, up or down as the answer lands. */
+    private watchGateBanner(): void {
+        this.gateBannerWatcher?.destroy();
+        // A dev map preview is nobody's home.
+        if (this.mapPreview.active()) return;
+        // In and out of the house is no arrival.
+        if (this.arrivedFrom !== 'room') this.gateBanner.load();
+        this.gateBannerWatcher = this.sceneEffect(() => {
+            const banner = this.gateBanner.shown();
+            untracked(() => this.hangGateBanner(banner));
+        });
+    }
+
+    private hangGateBanner(banner: GateBanner | null): void {
+        this.gateBannerImage?.destroy();
+        this.gateBannerImage = undefined;
+        // A visit to another camp restarts the scene there, and hangs it then.
+        if (!banner || this.viewTerrain().id !== this.terrain.id) return;
+        if (!this.textures.exists(banner.key)) this.textures.addCanvas(banner.key, banner.picture);
+        const { x, y } = GATE_BANNER_SPOTS[this.terrain.id];
+        this.gateBannerImage = this.add.image(x, y, banner.key).setOrigin(0.5, 1);
+        this.registerLightingArt({ sprite: this.gateBannerImage, kind: 'surface' });
+        this.layGateBanner();
+    }
+
+    /** A walker below its foot stands in front of it, one above behind it (`layWaresStall`'s rule). */
+    private layGateBanner(): void {
+        this.gateBannerImage?.setDepth(yardWalkerDepth(this.yardOrigin.y, this.gateBannerImage.y) - WARES_STALL_UNDER_WALKER);
+    }
+
     /**
      * Sudowoodo's stall (owner playtest 2026-11-21, `wares-stall.ts`): the
      * square's stall sheets on the camp's point, the awning and posts behind
@@ -2505,8 +2544,9 @@ export class PlotScene extends DistrictScene {
         this.yardOrigin = yardOrigin(this.yardMiddle(), tier, this.yardSize());
         const house = this.viewStructure();
         this.structure = house;
-        // The walker's depth scale moved with the origin; the stall's follows.
+        // The walker's depth scale moved with the origin; the stall's and the banner's follow.
         this.layWaresStall();
+        this.layGateBanner();
         // A visitor's yard is the OWNER's, drawn on the owner's terrain: the
         // grid is theirs and so is the ground under it, which is exactly what
         // `blockedGround` describes — but a visitor never places, so the
@@ -7579,6 +7619,8 @@ export class PlotScene extends DistrictScene {
             this.releaseSongMenu = undefined;
             this.yardPiecesWatcher?.destroy();
             this.yardPiecesWatcher = undefined;
+            this.gateBannerWatcher?.destroy();
+            this.gateBannerWatcher = undefined;
             this.spotsWatcher?.destroy();
             this.spotsWatcher = undefined;
             this.roomWatcher?.destroy();
