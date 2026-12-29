@@ -13,6 +13,8 @@ export interface PeerMegaEnd {
     readonly peerId: string;
     /** The ended forme's display name ("Mega Charizard X"), or the suffix when this build does not know it. */
     readonly forme: string;
+    /** Its suffix as presence sent it ('Mega-X', 'Primal'), for the line's words. */
+    readonly suffix: string;
 }
 
 /**
@@ -44,7 +46,7 @@ export class PeerMegaWatch {
             const before = this.seen.get(peer.peerId);
             if (before && before.species === peer.species && before.mega && !peer.mega) {
                 const forme = megaFormeByName(peer.species, before.mega);
-                ended.push({ peerId: peer.peerId, forme: forme?.displayName ?? before.mega });
+                ended.push({ peerId: peer.peerId, forme: forme?.displayName ?? before.mega, suffix: before.mega });
             }
             this.seen.set(peer.peerId, { species: peer.species, mega: peer.mega });
         }

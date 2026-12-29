@@ -1441,6 +1441,15 @@ export function enemyAt(state: FloorSimState, at: GridPos): string | undefined {
     return undefined;
 }
 
+/** The tiles everybody but `self` has on the shared floor: the other players, the wild Pokémon and the escorts still up. */
+export function tilesOfOthers(state: FloorSimState, self: string): GridPos[] {
+    return [
+        ...Object.values(state.peers).filter(peer => peer.peerId !== self),
+        ...Object.values(state.enemies ?? {}).filter(enemy => enemy.pos.x >= 0 && enemy.hp !== 0),
+        ...Object.values(state.escorts ?? {}).filter(escort => !escort.defeated && escort.hp > 0),
+    ].map(body => ({ ...body.pos }));
+}
+
 /** The living escort standing on a tile, from shared floor state. */
 export function escortAt(state: FloorSimState, at: GridPos): string | undefined {
     for (const [escortId, escort] of Object.entries(state.escorts ?? {})) {

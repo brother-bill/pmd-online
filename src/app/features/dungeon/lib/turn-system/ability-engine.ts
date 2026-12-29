@@ -1,6 +1,7 @@
 import type { AbilityField, ApplyStatusOptions, DungeonEntity } from './entity-types';
 import type { FloorConditionType } from './floor-condition-type';
 import type { StatusType } from '../../../../shared/types/status';
+import type { MinimapReveal } from '../../../../shared/config/item-registry';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
 import type { HitStat, MoveFlagImmunity, WeatherAbilityVerdict } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
@@ -172,6 +173,17 @@ export function abilityNamed(entity: DungeonEntity, ...kinds: MechanicKind[]): s
 /** Does one of this body's working abilities give it a `kind` mechanic? */
 export function hasAbilityMechanic(entity: DungeonEntity, kind: MechanicKind): boolean {
     return !!held(entity, kind);
+}
+
+const NO_MAP_REVEALS: readonly MinimapReveal[] = [];
+
+/**
+ * The minimap marker families this body's ability shows its own player on
+ * unwalked ground (Frisk's items). The ability's twin of
+ * `minimapRevealsFor`, which reads the leader's held item. Reads no RNG.
+ */
+export function abilityMapReveals(entity: DungeonEntity): readonly MinimapReveal[] {
+    return mechanicOf(entity, 'revealsOnMap')?.families ?? NO_MAP_REVEALS;
 }
 
 /** Does this body hold the ability `name`, working (not under Gastro Acid)? */
@@ -1382,6 +1394,23 @@ export function floorEntryTerrain(
  */
 export function abilityStrongWindsOnFloor(bodies: readonly (DungeonEntity | undefined)[]): boolean {
     return bodies.some(body => !!body && (body.stats?.hp ?? 1) > 0 && !!held(body, 'strongWinds'));
+}
+
+/**
+ * Primordial Sea and Desolate Land (doc 109 §5): the move type a living holder
+ * among `bodies` puts out under `weather`, the floor's sky now, or undefined.
+ * Reads no RNG.
+ */
+export function abilitySmotheredType(
+    bodies: readonly (DungeonEntity | undefined)[],
+    weather: string | null | undefined,
+): { type: 'Fire' | 'Water'; weather: 'rain' | 'sunny' } | undefined {
+    for (const body of bodies) {
+        if (!body || (body.stats?.hp ?? 1) <= 0) continue;
+        const sky = mechanicOf(body, 'skySmothersType');
+        if (sky && sky.weather === weather) return { type: sky.type, weather: sky.weather };
+    }
+    return undefined;
 }
 
 /*

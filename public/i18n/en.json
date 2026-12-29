@@ -2655,7 +2655,8 @@
                     "spent": "Your expedition in {{dungeon}} is over: its story has already played.",
                     "items": "The items it carried ({{count}}) are back in your bag, and anything that did not fit went to storage.",
                     "money": "The {{money}} Poké it carried is in your wallet."
-                }
+                },
+                "sent-home": "{{name}} was sent home on this expedition, so it can't lead it. Choose another leader to go on."
             },
             "rescue": {
                 "reward-gone": {
@@ -8200,6 +8201,15 @@
                 "cancel": "Cancel",
                 "try-again": "Try again",
                 "dismiss": "Dismiss"
+            },
+            "home": {
+                "action": "Send home",
+                "hint": "To Kangaskhan Storage, for the rest of this expedition.",
+                "title": "Send {{name}} home?",
+                "body": "{{name}} goes to Kangaskhan Storage and can't come back on this expedition.",
+                "holds": "It keeps the {{item}} it holds.",
+                "keep": "Keep on the team",
+                "not-stored": "{{name}} could not be sent home. It stays on your team."
             }
         },
         "settings": {
@@ -9564,7 +9574,8 @@
             "specs": {
                 "zoom-locked": "Your eyes won't pull that far! Farsight Specs let you zoom the view in and out.",
                 "xray-active": "X-Ray Specs: items, foes and buried items shown",
-                "goggle-active": "Goggle Specs: traps shown"
+                "goggle-active": "Goggle Specs: traps shown",
+                "frisk-active": "Frisk: items on the floor shown"
             },
             "monsterHouse": {
                 "banner": "It's a monster house!"
@@ -9582,13 +9593,10 @@
                 "body-shiny": "A SHINY ✨ {{name}} (Lv {{level}}) is asking to join your team. Accept?",
                 "accept": "Welcome aboard",
                 "decline": "Turn them away",
-                "place": {
-                    "title": "Does {{name}} come along?",
-                    "body": "Your team has an open place. Take {{name}} along, or send it home to Kangaskhan Storage?",
-                    "along": "Come along",
-                    "home": "Go home",
-                    "note-next": "{{name}} would come along from your next expedition.",
-                    "note-party": "In a party, each player brings only their leader. {{name}} would come along on your next solo expedition."
+                "nickname": {
+                    "title": "Give it a nickname?",
+                    "yes": "Yes",
+                    "no": "No"
                 }
             },
             "leaveMission": {
@@ -10521,8 +10529,12 @@
                 "stats": "Stats",
                 "stages": "Stat stages",
                 "speed": "Action speed",
+                "bag-items": "Items in the bag that help",
                 "modifiers": "Active modifiers",
                 "iq-skills": "IQ skills"
+            },
+            "bag-items": {
+                "lent": "(in another player's bag)"
             },
             "stages": {
                 "none": "Every stat is at its normal level."
@@ -10860,7 +10872,9 @@
                     "none": {
                         "no-effect": "{{move}} does not affect {{defender}}, so the hit does nothing.",
                         "absorbed": "{{defender}}'s {{ability}} absorbs {{move}}, so the hit does nothing.",
-                        "wonder-guard": "{{defender}}'s Wonder Guard stops every hit that is not super effective, so this one does nothing."
+                        "wonder-guard": "{{defender}}'s Wonder Guard stops every hit that is not super effective, so this one does nothing.",
+                        "smothered-rain": "With Primordial Sea on the floor, a damaging Fire-type move fails in rain, so this one does nothing.",
+                        "smothered-sunny": "With Desolate Land on the floor, a damaging Water-type move fails in sun, so this one does nothing."
                     },
                     "wide-open": "{{defender}} is Wide Open: ×{{factor}}, rounded down: {{min}} to {{max}}."
                 },
@@ -13105,6 +13119,7 @@
             "rp-earned": "⭐ Earned {{amount}} Rescue Points",
             "first-clear": "🎁 First-clear reward: {{item}} ×{{qty}}",
             "boss-drop": "👑 Boss drop: {{item}} ×{{qty}}",
+            "forme-item": "🔮 {{species}} left its own treasure: {{item}}",
             "materials": "🪵 Materials:",
             "money-lost": "💸 Lost {{amount}} carried Poké",
             "items-lost": "📦 Lost {{count}} carried item(s)",
@@ -19594,6 +19609,14 @@
             "mega": {
                 "fits": "Holding it does nothing by itself: in a dungeon, with {{name}} as leader, open the menu and choose Mega Evolve.",
                 "other": "Only {{species}} can Mega Evolve with the {{stone}}, from the dungeon menu."
+            },
+            "primal": {
+                "fits": "Holding it does nothing by itself: in a dungeon, with {{name}} as leader, open the menu and choose Primal Reversion.",
+                "other": "Only {{species}} can use the {{stone}}, from the dungeon menu."
+            },
+            "origin": {
+                "fits": "{{name}} is in its Origin Forme for as long as it holds the {{stone}}.",
+                "other": "Only {{species}} changes with the {{stone}}."
             }
         },
         "boss-reward": {
@@ -21324,6 +21347,8 @@
                 "recovered": "{{name}} recovered {{amount}} HP!",
                 "hp-full": "{{name}}'s HP is already full!",
                 "failed": "...but it failed!",
+                "smothered-rain": "The Fire-type attack fizzled out in the heavy rain!",
+                "smothered-sun": "The Water-type attack evaporated in the harsh sunlight!",
                 "magnitude": "Magnitude {{level}}!",
                 "stockpiled": "{{name}} stockpiled {{count}}!",
                 "curse-cost": "{{name}} cut its own HP to lay the curse! (−{{amount}} HP)",
@@ -21351,7 +21376,9 @@
                 "speed-boost-faded": "{{name}}'s extra speed wore off!",
                 "speed-slow-faded": "{{name}} is no longer slowed down!",
                 "mega-ended": "{{name}} is no longer {{forme}}: its Mega Stone came off.",
+                "primal-ended": "{{name}} is no longer {{forme}}: its orb came off.",
                 "mega-evolved": "{{name}} mega-evolved into {{forme}}!",
+                "primal-reverted": "{{name}}'s Primal Reversion! It became {{forme}}!",
                 "forme-changed": "{{name}} changed into its {{forme}}!",
                 "bide-storing": "{{name}} is storing energy!",
                 "beat-up": "{{name}} called its team! {{count}} came running!",
@@ -21379,6 +21406,7 @@
                 "pain-split": "{{name}} and {{target}} shared their pain!",
                 "spite": "{{name}}'s {{move}} lost all its PP!",
                 "mega-failed": "{{name}} can’t Mega Evolve now: it isn’t holding its own Mega Stone.",
+                "primal-failed": "{{name}} can’t use Primal Reversion now: it isn’t holding its own orb.",
                 "guard-hurt": "{{name}} was hurt by {{source}}'s {{move}}!",
                 "wall-smashed": "{{name}} smashed the wall to rubble!",
                 "mega-no-art": "{{forme}} has no sprite yet, so {{name}} keeps {{species}}'s look.",
@@ -21469,6 +21497,8 @@
                 "tunnel-many": "A tunnel opened through {{count}} walls!",
                 "tunnel-nothing": "There is no wall ahead that the {{item}} can dig through.",
                 "mega-not-leader": "Only the leader can Mega Evolve. Make {{name}} the leader to use the {{stone}}.",
+                "primal-not-leader": "Only the leader can use Primal Reversion. Make {{name}} the leader to use the {{stone}}.",
+                "forme-other": "The {{stone}} does nothing for {{name}}: only {{species}} changes with it.",
                 "egg": "The {{item}} can't be used. Carry it in your bag through dungeons to help it hatch.",
                 "dropped-carried": "{{name}} dropped {{item}}!",
                 "wild-picked-up": "{{name}} picked up {{item}}!",
@@ -21921,6 +21951,8 @@
                 "pit-shift": "The pit shifts... it feels like {{dungeon}} here.",
                 "mega-ready": "{{name}} can Mega Evolve! Open the menu (Esc, START or Ⓧ) and choose Mega Evolve.",
                 "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it.",
+                "primal-ready": "{{name}} can use Primal Reversion! Open the menu (Esc, START or Ⓧ) and choose Primal Reversion.",
+                "primal-wrong-orb": "{{name}} is holding the {{stone}}, but it only works for {{species}}.",
                 "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag.",
                 "tm-shop-here": "There is a Kecleon TM shop on this floor!",
                 "reinforcement-april-fools": "your taking too long",
@@ -22013,7 +22045,8 @@
                 "restock-wait-left": "Still waiting for {{name}} to finish restocking. If they stay away, their restock closes in {{seconds}}s.",
                 "restock-wait-left-self": "Your party is waiting for you to finish restocking. With no input, the restock closes in {{seconds}}s. Press or tap anything to keep it open.",
                 "restock-wait-closed": "{{name}} was away too long, so their restock closed by itself. Nothing was moved.",
-                "restock-wait-closed-self": "You were away too long, so your restock closed by itself. Nothing was moved."
+                "restock-wait-closed-self": "You were away too long, so your restock closed by itself. Nothing was moved.",
+                "stays-home": "{{name}} was sent home on this expedition, so it stays in town."
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",
@@ -22222,6 +22255,7 @@
                 "max_aria": "EXP: full, at the max level"
             },
             "mega": "MEGA",
+            "primal": "PRIMAL",
             "hp": "HP",
             "belly": "Belly",
             "hp_aria": "HP {{hp}} of {{max}}",
@@ -22243,6 +22277,7 @@
             },
             "level_capped": "Capped",
             "mega_evolved": "Mega evolved",
+            "primal_reverted": "In its Primal form",
             "shiny": "Shiny",
             "tracker": {
                 "done": "Completed:",
@@ -22324,6 +22359,7 @@
                     "sell": "Sell {{item}}",
                     "wait": "Wait",
                     "mega": "Mega Evolve",
+                    "primal": "Primal Reversion",
                     "other": "Action",
                     "place": "Place {{item}}",
                     "fish": "Fish"
@@ -25150,6 +25186,11 @@
             "via_seed": "Via Seed",
             "wander_gummi": "Wander Gummi",
             "yray_specs": "Y-Ray Specs",
+            "blue_orb": "Blue Orb",
+            "red_orb": "Red Orb",
+            "adamant_crystal": "Adamant Crystal",
+            "lustrous_globe": "Lustrous Globe",
+            "griseous_core": "Griseous Core",
             "plain_seed": "Plain Seed",
             "gravelerock": "Gravelerock",
             "iron_thorn": "Iron Thorn",

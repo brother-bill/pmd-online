@@ -18,7 +18,7 @@ export class TaughtRecipesNoticeService {
     private readonly trans = inject(TranslationService);
     private readonly document = inject(DOCUMENT);
 
-    /** Recipes learned elsewhere without a word (`hold`), for the next notice. */
+    /** Recipes learned without a word (`hold`, or a notice in the way), for the next notice. */
     private readonly held = new Set<string>();
     /** The last notice this service showed, and the recipes on it. */
     private last: { noticeId: number; recipeIds: readonly string[] } | null = null;
@@ -40,11 +40,16 @@ export class TaughtRecipesNoticeService {
      * is learned either, so the recipes are still new on the next call. Over
      * its own (a beat that taught another a moment later) it shows one
      * notice with both.
+     *
+     * Learning is a write, long on a busy computer, and another service's
+     * notice can come up during it. That one stays, since it may be said
+     * only once, and the recipes just learned are held for the next call.
      */
     async noticeIfTaught(): Promise<boolean> {
-        if (this.notices.shown() && this.ownShown().length === 0) return false;
-        const learned = await this.crafting.learnTaught();
-        const fresh = new Set([...this.held, ...learned]);
+        if (this.othersShown()) return false;
+        this.hold(await this.crafting.learnTaught());
+        if (this.othersShown()) return false;
+        const fresh = new Set(this.held);
         if (fresh.size === 0) return false;
         this.held.clear();
         const recipeIds = [...new Set([...this.ownShown(), ...fresh])];
@@ -55,6 +60,11 @@ export class TaughtRecipesNoticeService {
         });
         this.last = { noticeId: notice.id, recipeIds };
         return true;
+    }
+
+    /** Another service's notice is up, which this one would cut short. */
+    private othersShown(): boolean {
+        return this.notices.shown() && this.ownShown().length === 0;
     }
 
     /** The recipes on this service's own notice while it is up; none otherwise. */

@@ -24,8 +24,11 @@ import { CrashReportService } from '../../../../../core/services/crash-report/cr
 import type { PieceToolbarItemId } from '../../../config/piece-toolbar.config';
 import { HomePieceToolbarService, type PieceToolbarAnchor } from '../../../services/home-piece-toolbar.service';
 
-/** Renders a focus request may wait for the bar to measure and show itself. */
+/** Renders a DRAWN bar gets to measure and show itself before a focus request gives up on it. */
 const FOCUS_RENDER_TRIES = 6;
+
+/** What a player moves focus to on purpose, as against the page or the room, where focus rests. */
+const CONTROL_SELECTOR = 'a[href], button, input, select, textarea, [role="option"], [role="tab"]';
 
 /**
  * Real px between the piece's drawn top and the bar, at every zoom (the bar
@@ -89,7 +92,10 @@ interface PieceToolbarPlacement {
  *   (a phone), scrolls like a carousel (the bar's strip).
  * - **Focus**: the service's focus request (an open gesture, a press that
  *   leaves a bar up) focuses the first item once the bar has measured and
- *   shown itself. When the bar goes with focus inside it (Close, Place,
+ *   shown itself. It waits for the bar however long that takes: the anchor
+ *   comes with the view's next drawn frame, and a slow computer renders this
+ *   component many times between two of those. It is dropped when the bar is
+ *   no longer wanted, or the player has moved focus to another control. When the bar goes with focus inside it (Close, Place,
  *   Escape), `left` asks the host to put focus back on the room.
  * - **Escape** (and the bar's own dismiss) closes the menu over a piece,
  *   or puts the piece in hand back, and is consumed here, so the surface
@@ -184,6 +190,10 @@ export class HomePieceToolbarComponent {
     /** Focus has been inside the bar since it last went: when it goes, focus goes back to the room. */
     protected hadFocus = false;
     private focusPending = false;
+    /** What held focus as the bar was asked to take it. */
+    private focusedAtRequest: Element | null = null;
+    /** A bar is drawn (`at`, without where: it moves with the camera). */
+    private readonly drawn = computed(() => this.at() !== null);
 
     /** The room has to take focus back: the bar went while it held it. */
     readonly left = output<void>();
@@ -219,16 +229,21 @@ export class HomePieceToolbarComponent {
         let seen = untracked(this.toolbar.focusRequest);
         effect(() => {
             const seq = this.toolbar.focusRequest();
-            if (seq === seen) return;
-            seen = seq;
-            this.focusPending = true;
-            untracked(() => this.focusWhenShown(FOCUS_RENDER_TRIES));
+            const wanted = this.toolbar.mode() !== null;
+            const drawn = this.drawn();
+            if (seq !== seen) {
+                seen = seq;
+                this.focusPending = true;
+                this.focusedAtRequest = this.host.ownerDocument.activeElement;
+            }
+            if (!wanted) this.focusPending = false;
+            // Not drawn yet: the frame that brings the anchor runs this again.
+            if (drawn && this.focusPending) untracked(() => this.focusWhenShown(FOCUS_RENDER_TRIES));
         });
-        // The bar went (or will be drawn nowhere): if it held focus, the room takes it back.
+        // The bar went: if it held focus, the room takes it back.
         effect(() => {
             if (this.at()) return;
             untracked(() => {
-                this.focusPending = false;
                 if (!this.hadFocus) return;
                 this.hadFocus = false;
                 afterNextRender(() => {
@@ -260,13 +275,18 @@ export class HomePieceToolbarComponent {
     }
 
     /**
-     * Focus the first item once the bar can take it: an anchored bar stays
-     * hidden until it has measured, and a hidden button cannot be focused,
-     * so each render tries again, a few at most.
+     * Focus the first item of the drawn bar once it can take it: an anchored
+     * bar stays hidden until it has measured, and a hidden button cannot be
+     * focused, so each render tries again, a few at most. A bar that goes
+     * meanwhile keeps the request for the next one drawn.
      */
     private focusWhenShown(tries: number): void {
         afterNextRender(() => {
-            if (!this.focusPending) return;
+            if (!this.focusPending || !untracked(this.drawn)) return;
+            if (this.playerMovedFocus()) {
+                this.focusPending = false;
+                return;
+            }
             const bar = this.bar();
             if (bar?.focusFirst() && this.host.contains(this.host.ownerDocument.activeElement)) {
                 this.focusPending = false;
@@ -275,5 +295,11 @@ export class HomePieceToolbarComponent {
             if (tries > 1) this.focusWhenShown(tries - 1);
             else this.focusPending = false;
         }, { injector: this.injector });
+    }
+
+    /** Focus is on another control than when the bar was asked to take it: the player's choice, which stands. */
+    private playerMovedFocus(): boolean {
+        const active = this.host.ownerDocument.activeElement;
+        return !!active && active !== this.focusedAtRequest && !this.host.contains(active) && active.matches(CONTROL_SELECTOR);
     }
 }

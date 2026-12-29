@@ -408,6 +408,7 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         ...optional('bossTakenFloor', wholeIn(value['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
         ...optional('shortcuts', shortcutsOf(value['shortcuts'])),
         ...optional('pitOrder', parkedPitOrderOf(value['pitOrder'])),
+        ...optional('sentHome', sentHomeOf(value['sentHome'])),
         ...optional('recruitAsks', recruitAsksOf(value['recruitAsks'])),
         updatedAt,
     };
@@ -510,6 +511,7 @@ function detailsSmallestLast(row: PmdRunState): ParkedRunDetail[] {
         bossTakenFloor: row.bossTakenFloor,
         shortcuts: row.shortcuts,
         pitOrder: row.pitOrder,
+        sentHome: row.sentHome,
         recruitAsks: row.recruitAsks,
     };
     // The shinies knocked out on the floor are the floor's, as its loot is.
@@ -549,6 +551,7 @@ type ParkedRunDetail = Partial<
         | 'bossTakenFloor'
         | 'shortcuts'
         | 'pitOrder'
+        | 'sentHome'
         | 'recruitAsks'
     >
 >;
@@ -609,6 +612,7 @@ export function parkedRunOf(record: SuspendedRunRecord): Omit<PmdRunState, 'id' 
         // Floors not walked stay not walked, also where a record with no seed rebuilds others
         ...optional('shortcuts', shortcutsOf(detail['shortcuts'])),
         ...optional('pitOrder', parkedPitOrderOf(detail['pitOrder'])),
+        ...optional('sentHome', sentHomeOf(detail['sentHome'])),
         ...optional('recruitAsks', finite(detail['runSeed']) === undefined ? undefined : recruitAsksOf(detail['recruitAsks'])),
     };
 }
@@ -715,6 +719,13 @@ function shortcutsOf(value: unknown): PmdRunState['shortcuts'] | undefined {
     if (skipped === undefined) return undefined;
     const landing = wholeIn(value['landing'], skipped + 2, PARKED_FLOOR_MAX);
     return landing === undefined ? undefined : { skipped, landing };
+}
+
+/** The members sent home, as the schema bounds them; one that does not read is left out. */
+function sentHomeOf(value: unknown): string[] | undefined {
+    if (!Array.isArray(value)) return undefined;
+    const ids = (value as unknown[]).filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 64);
+    return ids.length > 0 ? ids.slice(0, 256) : undefined;
 }
 
 /** Left out, a run saved on its way in would take the order of the day it is resumed on. */

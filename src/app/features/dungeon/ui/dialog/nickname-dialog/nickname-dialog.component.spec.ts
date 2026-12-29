@@ -11,7 +11,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { checkNickname } from '../../../../../shared/lib/team/pokemon-nickname';
-import { NicknameDialogComponent } from './nickname-dialog.component';
+import { NicknameDialogComponent, openNicknameDialog } from './nickname-dialog.component';
 import type { NicknameDialogData } from './nickname-dialog.component';
 import { enText } from '../../../../../../testing/en-pack';
 import { fakeInputDevice } from '../../../../../../testing/input-device-drive';
@@ -198,4 +198,12 @@ describe('NicknameDialogComponent', () => {
         expect(el.querySelector('app-chat-keyboard')).toBeNull();
         expect(claims).toHaveLength(0);
     });
+});
+
+it('opened by a question of the game\'s own, it is behind the held-press guard; from the Team desk it is not', () => {
+    const open = vi.fn();
+    const data = { rosterId: 'r1', species: 'Pikachu' };
+    openNicknameDialog({ open } as unknown as DialogService, data, { asked: true });
+    openNicknameDialog({ open } as unknown as DialogService, data);
+    expect(open.mock.calls).toEqual([[NicknameDialogComponent, { data }, { prompt: true }], [NicknameDialogComponent, { data }]]);
 });

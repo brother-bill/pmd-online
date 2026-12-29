@@ -243,8 +243,9 @@ describe('ground menu — the run bag (doc 30 §1.4)', () => {
         expect(box().dataset['item']).toBe(tm);
         expect(rows[1].getAttribute('aria-describedby')).toBe(box().id);
         expect(box().querySelector('app-type-chip')!.textContent!.trim()).toBe('Fire');
-        expect(box().querySelector('.tm-category')!.textContent!.trim()).toBe('Special');
-        expect(box().querySelector('.tm-power')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Power 90');
+        // Its move, in the shared move box (owner 2026-12-29).
+        expect(box().querySelector<HTMLElement>('app-move-box')!.dataset['move']).toBe('Flamethrower');
+        expect(box().querySelector('[data-stat="power"]')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Power 90');
         // No town cue on a floor.
         expect(box().querySelector('.town')).toBeNull();
         // Who in the party can learn it, once the dex answers.

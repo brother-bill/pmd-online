@@ -369,6 +369,8 @@ describe('the exclusive bag hook in a party dungeon (EX-1e)', () => {
 
         expect(vitals(f.player.stats)).toEqual({ ...before, spAtk: before.spAtk + 10, spDef: before.spDef + 7 });
         expect(f.player.stats.exclusiveGrant).toEqual({ spAtk: 10, spDef: 7 });
+        // The Status panel says it is in somebody else's bag.
+        expect(f.store.exclusiveTeam().lent).toEqual(['grass_silk']);
 
         const both = fixture({ leader: 'Bulbasaur', party: () => [guest] });
         const bothBefore = vitals(both.player.stats);
@@ -379,6 +381,7 @@ describe('the exclusive bag hook in a party dungeon (EX-1e)', () => {
             spAtk: bothBefore.spAtk + 10,
             spDef: bothBefore.spDef + 7,
         });
+        expect(both.store.exclusiveTeam().lent).toBeUndefined();
     });
 
     it('takes a guest\'s item off when its set changes or the guest leaves', async () => {

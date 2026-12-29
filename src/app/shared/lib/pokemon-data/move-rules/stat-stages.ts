@@ -109,7 +109,7 @@ export const EOS_STAT_STAGES: Readonly<Record<string, EosStageRow>> = {
     tailwhip: { boosts: { def: -1 } },
     tickle: { boosts: { atk: -1, def: -1 } }, // DoMoveTickle
     featherdance: { boosts: { atk: -2 } }, // DoMoveFeatherDance
-    captivate: { boosts: { spa: -2 } }, // DoMoveCaptivate
+    captivate: { boosts: { spa: -2 } }, // DoMoveCaptivate (its gender test: `conditional.ts`)
     faketears: { boosts: { spd: -2 } }, // DoMoveFakeTears
     metalsound: { boosts: { spd: -3 } }, // DoMoveMetalSound: three steps, one more than the dex
     // DoMoveLowerAccuracy1: LowerHitChanceStat, always one step

@@ -107,6 +107,7 @@ import type { ShinyCoat } from '../../../../shared/lib/recruit-ask/recruit-ask';
 import {
     answersAsleep,
     battleFormeDisplayName,
+    heldFormeTarget,
     isBattleFormeOf,
     DEFAULT_PMD_STAT_STAGES,
     getPMDSpecies,
@@ -146,6 +147,7 @@ import {
     abilityActsLast,
     abilityQuickDraw,
     abilityQuickensMove,
+    abilityMapReveals,
     hasAbilityMechanic,
     abilityFaintStages,
     abilityInheritedOnFaint,
@@ -214,7 +216,7 @@ import type { HostStrikeDrop } from '../../../multiplayer/lib/host-strike-drop';
 import { isTradeable } from '../../../../shared/lib/items/item-trade';
 import type { MoveHeldItemEffect } from '../../../../shared/lib/pokemon-data/move-rules/mechanics-types';
 import type { SecondaryTerrainKind } from './terrain-traversal';
-import type { DungeonTurnStore, InventoryItem, UnpaidItem } from './dungeon-turn.store';
+import type { DungeonTurnStore, InventoryItem, MinimapItem, UnpaidItem } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
 import { takesMoveSwitches } from './ally-move-switch';
@@ -240,7 +242,7 @@ import {
 } from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { isConvertedFurniture } from '../../../../shared/config/furniture-old.config';
-import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isExclusiveItem } from '../../../../shared/config/item-registry';
+import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isFormeItem, isExclusiveItem } from '../../../../shared/config/item-registry';
 import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
 import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
 import type { CombatResult } from './combat-resolver';
@@ -271,6 +273,7 @@ import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
 import { PartnerPhasePace } from './partner-pace';
+import { StrikeFaints } from './strike-faints';
 import { RoundTrace } from './round-trace';
 import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
@@ -1796,7 +1799,8 @@ export class TurnEngine implements TurnEngineContext {
         // exclusive item (doc 88 §3): it stays in the bag, asked about before the offer so no price
         // is ever named for it.
         // Nor an old piece of furniture, worth nothing here and a new piece at home.
-        if (this.staysInBag(itemKey) || isExclusiveItem(itemKey) || isConvertedFurniture(itemKey)) {
+        // Nor an item that gives a Pokémon another forme (doc 109), which he would pay nothing for.
+        if (this.staysInBag(itemKey) || isExclusiveItem(itemKey) || isFormeItem(itemKey) || isConvertedFurniture(itemKey)) {
             this.addMessage('dungeon.log.shop.wont-buy', { item: name });
             return;
         }
@@ -2146,9 +2150,15 @@ export class TurnEngine implements TurnEngineContext {
         this.settleNeutralizingGas();
     }
 
-    /** Remaining PP in move order for a tracked entity (quicksave, doc 09 §1). */
+    /**
+     * Remaining PP in move order for a tracked entity (quicksave, doc 09 §1).
+     * Before `run` sets the PP up, what it was handed to restore: a floor is
+     * saved as the team arrives, and read as untracked the row said every
+     * move was full (player report 2026-12-29).
+     */
     getPpSnapshot(entityId: string): number[] | undefined {
-        return this.ppTracker.snapshotPp(entityId);
+        const queued = this.pendingPpRestore.get(entityId);
+        return this.ppTracker.snapshotPp(entityId) ?? (queued && [...queued]);
     }
 
     /** Queue a saved PP snapshot to apply once PP tracking initializes. */
@@ -3202,9 +3212,8 @@ export class TurnEngine implements TurnEngineContext {
         // A Mega Stone held does nothing by itself: say where Mega
         // Evolution is, or whose stone it is (Discord, 2026-12-04/06).
         const mega = megaHoldHint(target, itemKey);
-        if (mega) {
-            this.addMessage(megaHoldLogLine(mega, { name: who(target), isLeader: target.id === this.playerAdapter.id }));
-        }
+        const megaLine = mega && megaHoldLogLine(mega, { name: who(target), isLeader: target.id === this.playerAdapter.id });
+        if (megaLine) this.addMessage(megaLine);
         // The scene persists the change to the roster doc
         EventBus.emit(AppEvents.ITEM_GIVEN, {
             targetId,
@@ -3738,10 +3747,14 @@ export class TurnEngine implements TurnEngineContext {
             party.map(peer => peer.set),
         );
         const grants = exclusiveGrants(set, team);
-        // The bag's "Helps:" line (doc 88 §6, EX-1f) reads the same inputs.
+        // The bag's "Helps:" line (doc 88 §6, EX-1f) and the Status panel's
+        // list read the same inputs.
+        const mine = new Set(own.map(entry => entry.item));
+        const lent = set.map(entry => entry.item).filter(item => !mine.has(item));
         this.store.setExclusiveTeam({
             set,
             members: team.map(({ id, species, rosterId }) => ({ id, species, rosterId })),
+            ...(lent.length > 0 ? { lent } : {}),
         });
         // A body the set no longer reaches gives back what it was given.
         for (const body of bodies) {
@@ -7158,6 +7171,7 @@ export class TurnEngine implements TurnEngineContext {
             statuses: player.statuses.map(s => ({ ...s })),
             heldItem: this.playerAdapter.heldItem ?? null,
             heldItemSticky: this.playerAdapter.heldItemSticky === true,
+            ...this.mapRevealsOf(this.playerAdapter),
         });
 
         // Enemies
@@ -7208,10 +7222,17 @@ export class TurnEngine implements TurnEngineContext {
                 statuses: shown.statuses.map(s => ({ ...s })),
                 heldItem: ally.heldItem ?? null,
                 heldItemSticky: ally.heldItemSticky === true,
+                ...this.mapRevealsOf(ally),
             });
         }
 
         return snapshots;
+    }
+
+    /** Frisk, for a team body's snapshot: nothing at all when its ability shows nothing. */
+    private mapRevealsOf(entity: DungeonEntity): Pick<DungeonEntitySnapshot, 'mapReveals'> {
+        const mapReveals = abilityMapReveals(entity);
+        return mapReveals.length > 0 ? { mapReveals } : {};
     }
 
     /**
@@ -10308,6 +10329,19 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * What a team member holds has just changed (a give, a take, a drop): the
+     * forme its item gives it comes or goes with it (`heldFormeTarget`, doc
+     * 109: Origin Dialga while it holds its Adamant Crystal). The scene asks
+     * from its `ITEM_GIVEN` and `ITEM_TAKEN` handlers, which every way a hand
+     * changes raises. No turn, no draws. True when it changed.
+     */
+    applyHeldForme(memberId: string): boolean {
+        const body = this.partyMember(memberId);
+        const forme = body && heldFormeTarget({ species: body.speciesName, formeSpecies: body.formeSpecies, heldItem: body.heldItem });
+        return !!forme && this.changeForme(body, forme);
+    }
+
+    /**
      * Disguise, Ice Face, Gulp Missile (#6486, part 19): `body` re-formed to
      * the forme its shield or catch calls for now (`abilityStateForme`),
      * quietly: the line that changed the state has been printed. Only a
@@ -10644,11 +10678,32 @@ export class TurnEngine implements TurnEngineContext {
      * holding the body reads before it lets it act. Returns the tile it left.
      */
     sendEscortHome(escortId: string): GridPosition | undefined {
-        const escort = this.entityGrid.getAllAllies().find(a => a.id === escortId);
-        if (!escort || !escortId.startsWith('escort-')) return undefined;
-        const at = { ...escort.position };
-        this.removeEntity(escort);
-        escort.stats.hp = 0;
+        return escortId.startsWith('escort-') ? this.walkOff(escortId) : undefined;
+    }
+
+    /**
+     * One of the player's own members goes home (`send-home.ts`): off the
+     * board on its feet, as a client is, and what the bag gave the team for it
+     * goes with it. Nothing is told to a party: a member of ours is on this
+     * screen alone (`coop-allies.ts`). Returns the tile it left.
+     */
+    sendAllyHome(allyId: string): GridPosition | undefined {
+        const at = this.entityGrid.getAllAllies().some(ally => ally.id === allyId && ally.isRosterMember === true)
+            ? this.walkOff(allyId)
+            : undefined;
+        if (at) {
+            this.syncExclusiveGrants();
+            this.store.syncEntities(this.snapshotEntities());
+        }
+        return at;
+    }
+
+    private walkOff(allyId: string): GridPosition | undefined {
+        const ally = this.entityGrid.getAllAllies().find(a => a.id === allyId);
+        if (!ally) return undefined;
+        const at = { ...ally.position };
+        this.removeEntity(ally);
+        ally.stats.hp = 0;
         this.store.syncEntities(this.snapshotEntities());
         return at;
     }
@@ -12046,7 +12101,7 @@ export class TurnEngine implements TurnEngineContext {
                 .getStairLocations()
                 .filter(s => !s.hidden || s.seen)
                 .map(s => ({ x: s.x, y: s.y, hidden: s.hidden })),
-            this.dungeonState.getItemLocations(),
+            this.minimapItems(),
             hazards.filter(t => t.revealed).map(t => ({ x: t.x, y: t.y, trapType: t.trapType })),
             // Every buried item, unfiltered: whether the map may SHOW one is
             // the minimap's `shows('buried', …)`, which only X-Ray Specs
@@ -12055,6 +12110,25 @@ export class TurnEngine implements TurnEngineContext {
             // Every hazard nobody has found, the same way: only the Goggle
             // Specs' `traps` reveal draws one (doc 06 §3.14).
             hazards.filter(t => !t.revealed).map(t => ({ x: t.x, y: t.y })),
+        );
+    }
+
+    /**
+     * Every item lying on the floor, for the minimap, unfiltered like the
+     * rest: whether the map may SHOW one is its `shows('items', …)`. The
+     * ones that would give a surprise away are marked, and Frisk leaves
+     * those out (owner 2026-12-29): an item in a Monster House nobody has
+     * set off, in a room no walker reaches the stairs from (the flood a
+     * warp lands by, read off the live floor, so a wall broken open lets it
+     * out), or in a detour room (a sealed chamber).
+     */
+    private minimapItems(): MinimapItem[] {
+        const items = this.dungeonState.getItemLocations();
+        if (items.length === 0) return [];
+        const detour = this.dungeonState.isDetourRoom();
+        const open = this.warpLandingRegion(FLOOR_WIDTH);
+        return items.map(({ x, y }) =>
+            detour || this.isArmedMonsterHouseAt({ x, y }) || (open && !open.has(x, y)) ? { x, y, surprise: true } : { x, y },
         );
     }
 
@@ -12718,12 +12792,33 @@ export class TurnEngine implements TurnEngineContext {
         killer?: DungeonEntity,
         killingMove?: string,
     ): Promise<void> {
+        const faints = this.strikeFaints(results);
         for (const result of results) {
             if (!result.targetDefeated || !result.targetId) continue;
             const defeated = this.getEntitiesById(result.targetId);
             if (!defeated) continue;
-            await this.defeatEntity(defeated, killer, killingMove, true);
+            await this.defeatEntity(defeated, killer, killingMove, true, false, faints);
         }
+    }
+
+    /**
+     * The foes `results` felled, to faint together (`strike-faints.ts`).
+     * Undefined for fewer than two, and for a replay far behind the host,
+     * which waits for no faint. Partners are not in it: a Reviver Seed may
+     * yet stand one back up.
+     */
+    private strikeFaints(results: readonly CombatResult[]): StrikeFaints<DungeonEntity> | undefined {
+        if (this.replayFarBehind?.()) return undefined;
+        const felled = new Set(results.filter(result => result.targetDefeated).map(result => result.targetId));
+        const foes = [...felled].flatMap(id => this.enemies.find(enemy => enemy.id === id) ?? [])
+            .filter(foe => foe.stats.hp <= 0 && !foe.isDecoy && !foe.isRemotePeer);
+        if (foes.length < 2) return undefined;
+        return new StrikeFaints(
+            foes,
+            { now: () => performance.now(), delay: ms => this.delayMs(ms) },
+            foe => this.enemies.includes(foe) ? foe.playFaint?.(this.partnerPace.rate()) : undefined,
+            () => aoeHitStaggerMs(1, 1 / this.partnerPace.rate()),
+        );
     }
 
     /**
@@ -12815,6 +12910,8 @@ export class TurnEngine implements TurnEngineContext {
         byStrike = false,
         /** A trap nobody could see felled it (`resolveTrap`). */
         hiddenTrap = false,
+        /** The faints of every foe the same strike felled, when it felled several. */
+        faints?: StrikeFaints<DungeonEntity>,
     ): Promise<void> {
         // Remote-peer mirrors never die locally — the owning client is
         // authoritative for its own faint (doc 10 §5)
@@ -12910,9 +13007,15 @@ export class TurnEngine implements TurnEngineContext {
             // Bounded: the fade runs on the scene's clock, and one that never
             // ended held the round for good (Sentry PMD-ONLINE-HK, -HH). The
             // body is off the board below either way.
-            await this.tracked(`faint:${defeated.id}`, () => this.awaitAnimation(
-                defeated.playFaint?.(this.partnerPace.rate()), 'faint',
-            ));
+            // Felled with others, it may be falling already; its bound runs
+            // from its own start, so faints that never end cost one bound.
+            await this.tracked(`faint:${defeated.id}`, () => {
+                const together = faints?.of(defeated);
+                if (!together) return this.awaitAnimation(defeated.playFaint?.(this.partnerPace.rate()), 'faint');
+                const since = together.startedAt();
+                const spent = since === null ? 0 : performance.now() - since;
+                return this.awaitAnimation(together.played, 'faint', Math.max(0, ANIMATION_BOUND_MS - spent));
+            });
         }
         // What it held comes back down where it fell (`dropCarriedItem`).
         this.removeEntity(defeated);

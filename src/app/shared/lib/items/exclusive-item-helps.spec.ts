@@ -1,6 +1,10 @@
 import { EXCLUSIVE_ITEMS_TABLE } from '../../config/exclusive-items/exclusive-item-additions';
+import { pmdGenerations } from '../pokemon-data/pmd-generations';
 import { getPMDSpecies } from '../pokemon-data/pmd-species-adapter';
-import { exclusiveItemHelps, gameSpeciesName } from './exclusive-item-helps';
+import { baseSpecies, exclusiveItemHelps, gameSpeciesName } from './exclusive-item-helps';
+
+/** Explorers of Sky has the first four generations; Arceus is the last. */
+const LAST_EOS_DEX_NUMBER = 493;
 
 /** Who an exclusive item helps (doc 88 §2.4): the one test the bag hook and the bag UI share. */
 describe('exclusiveItemHelps', () => {
@@ -64,6 +68,29 @@ describe('exclusiveItemHelps', () => {
         expect(exclusiveItemHelps(row('Worma-Bow'), 'Burmy')).toBe(true);
         expect(exclusiveItemHelps(row('Awake Bow'), 'Shellos-East')).toBe(true);
         expect(exclusiveItemHelps(row('Awake Bow'), 'Gastrodon')).toBe(true);
+    });
+
+    it('helps the whole line: an item for more than one Pokémon misses none of their line that Explorers of Sky has', () => {
+        const dex = pmdGenerations.get(9).species;
+        const firstStage = (name: string): string => {
+            const prevo = dex.get(name)?.prevo;
+            return prevo ? firstStage(prevo) : name;
+        };
+        const line = (name: string): string[] => [name, ...(dex.get(name)?.evos ?? []).flatMap(line)];
+        const wrong: string[] = [];
+        for (const item of EXCLUSIVE_ITEMS_TABLE) {
+            if (item.group !== 'species' || !('species' in item.appliesTo)) continue;
+            const listed = [...new Set(item.appliesTo.species.map(name => baseSpecies(gameSpeciesName(name))))];
+            // A split evolution's own item (Vaporeon's Aqua Collar) is for one Pokémon alone.
+            if (listed.length === 1) continue;
+            const lines = new Set(listed.map(firstStage));
+            if (lines.size > 1) wrong.push(`${item.name} is for ${[...lines].join(' and ')}`);
+            const missed = line(firstStage(listed[0])).filter(
+                name => (dex.get(name)?.num ?? 0) <= LAST_EOS_DEX_NUMBER && !exclusiveItemHelps(item, name),
+            );
+            if (missed.length > 0) wrong.push(`${item.name} misses ${missed.join(', ')}`);
+        }
+        expect(wrong).toEqual([]);
     });
 
     it('answers an egg item for its species alone (the binding is eggItemHelps\'s)', () => {

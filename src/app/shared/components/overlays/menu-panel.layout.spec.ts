@@ -256,16 +256,25 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
     });
 
     it('keeps the item box one fixed height for every item, with room for its sprite', () => {
-        // The info line's own rule, one line more, at its 11px type (and the
+        // The info line's own rule, three lines more, at its 11px type (and the
         // sheet's 14px), so the cursor swaps what is in the box, never its size.
+        expect(PANEL).toMatch(/\n\.menu-info\.item-box\s*\{[^}]*height:\s*calc\(var\(--pmd-item-box-text\) \+ 8px\);/);
+        expect(PANEL).toMatch(/--pmd-bag-line:\s*calc\(1\.35 \* 11px \* var\(--ui-font-scale, 1\)\);/);
+        // Seven lines, and in whole lines down to six on a short design box.
+        expect(PANEL).toContain(`--pmd-item-box-text: calc(${ITEM_BOX_LINES} * var(--pmd-bag-line));`);
+        expect(PANEL).toMatch(new RegExp(`clamp\\(\\s*calc\\(${ITEM_BOX_LINES - 1} \\* var\\(--pmd-bag-line\\)\\),[^;]*calc\\(${ITEM_BOX_LINES} \\* var\\(--pmd-bag-line\\)\\)`));
         expect(PANEL).toMatch(
-            new RegExp(`\\.menu-info\\.item-box\\s*\\{[^}]*height:\\s*calc\\(${ITEM_BOX_LINES} \\* 1\\.35 \\* 11px \\* var\\(--ui-font-scale, 1\\) \\+ 8px\\);`),
-        );
-        expect(PANEL).toMatch(
-            new RegExp(`\\.ground-menu\\.sheet\\s*\\{[^}]*--sheet-item-box-h:\\s*calc\\(${ITEM_BOX_LINES} \\* 1\\.35 \\* 14px \\* var\\(--ui-font-scale, 1\\) \\+ 8px\\);`),
+            new RegExp(`--sheet-item-box-h:\\s*max\\(\\s*calc\\(5 \\* 1\\.35 \\* 14px \\* var\\(--ui-font-scale, 1\\) \\+ 8px\\),\\s*min\\(calc\\(${ITEM_BOX_LINES} \\* 1\\.35 \\* 14px \\* var\\(--ui-font-scale, 1\\) \\+ 8px\\), 26dvh\\)`),
         );
         expect(PANEL).toMatch(/\.ground-menu\.sheet \.menu-info\.item-box\s*\{[^}]*height:\s*var\(--sheet-item-box-h\);/);
         expect(ITEM_BOX_ART_PX).toBeLessThanOrEqual(ITEM_BOX_LINES * 1.35 * 11);
+        // The list above it gives way on a short design box, so the panel still fits.
+        expect(PANEL).toMatch(/--pmd-bag-pane-h:\s*max\(\s*120px,\s*min\(\s*calc\(var\(--ui-box-h, 1080px\) \* 0\.4\),\s*calc\(var\(--ui-box-h, 1080px\) - var\(--pmd-bag-chrome\) - var\(--pmd-item-box-text\) - 8px\)/);
+        for (const menu of [MENU, HUB]) expect(menu).toMatch(/\.pane\s*\{[^}]*height:\s*var\(--pmd-bag-pane-h\);/);
+        // The sheet shows a TM's move whole, and scrolls what does not fit.
+        const sheetBox = capture(PANEL, /\.ground-menu\.sheet \.menu-info\.item-box\s*\{([^}]*)\}/, 'the sheet’s item box');
+        expect(sheetBox).toMatch(/overflow-y:\s*auto;/);
+        for (const whole of ['--item-box-clamp: none', '--move-box-clamp: none', '--move-box-text-max: none']) expect(sheetBox).toContain(whole);
         // Both menus give it the info line's place and class.
         for (const menu of [MENU, HUB]) expect(menu).toContain('class="menu-info item-box"');
         expect(ITEM_BOX).toMatch(/:host\s*\{[^}]*overflow:\s*hidden/);
@@ -273,8 +282,8 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
 
     it('keeps the move box one fixed height for every move, the lines of its size (doc 85 §3, Q3)', () => {
         // The info line's rule at its 11px type (and the sheet's 14px), in
-        // the lines the box sets for its size: the compact box is the item
-        // box's five, so the bag and move pages keep one box height.
+        // the lines the box sets for its size: the compact box is
+        // five; inside a TM's item box it takes the share the box gives it.
         expect(PANEL).toMatch(
             /\n\.menu-info\.move-box\s*\{[^}]*height:\s*calc\(var\(--move-box-lines, 5\) \* 1\.35 \* 11px \* var\(--ui-font-scale, 1\) \+ 8px\);/,
         );
@@ -282,7 +291,6 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
             /\.ground-menu\.sheet \.menu-info\.move-box\s*\{[^}]*height:\s*calc\(var\(--move-box-lines, 5\) \* 1\.35 \* 14px \* var\(--ui-font-scale, 1\) \+ 8px\);/,
         );
         expect(MOVE_BOX_LINES.compact).toBe(5);
-        expect(MOVE_BOX_LINES.compact).toBe(ITEM_BOX_LINES);
         expect(MOVE_BOX_LINES.full).toBeGreaterThan(MOVE_BOX_LINES.compact);
         expect(MOVE_BOX).toMatch(/'\[style\.--move-box-lines\]':\s*'lines\(\)'/);
         // Both menus give it the info line's place and class, and neither

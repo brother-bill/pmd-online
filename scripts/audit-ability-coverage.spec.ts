@@ -126,6 +126,10 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
         assert.equal(row(name).state, 'works', name);
     }
     assert.ok(!row('Ball Fetch').reliant.some(body => body.name === 'Yamper'));
+    // And Frisk (owner 2026-12-29), declined until it showed the floor's
+    // items on the map: nobody relies on a declined Frisk any more.
+    assert.equal(row('Frisk').state, 'works');
+    assert.deepEqual(row('Frisk').reliant, []);
     // And move type, weight and an extra hit (#6486, part 14): the three
     // that convert a Normal move and Parental Bond had only their damage
     // half, and Duraludon held Heavy Metal and Light Metal with nothing else
