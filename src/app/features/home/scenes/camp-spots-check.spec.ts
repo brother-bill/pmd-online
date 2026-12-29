@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { terrainObstacles } from '../../../../testing/home-zone-maps';
-import { mapReach } from '../../../../testing/station-reach';
+import { mapReachOn, reachGround } from '../../../../testing/station-reach';
 import type { DistrictMapData } from '../../../core/scenes/district-kit/district-map';
 import { CAMP_IDS, terrainFor, type CampId } from '../../../shared/config/terrain-registry';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
@@ -14,8 +14,18 @@ import { CampSpotsCheck } from './camp-spots-check';
 import { campWalls } from './camp-walls';
 import { fitHouseModel, houseColliderBoxes, scaleHouseModel, type PlotHouse } from './plot-prop-colliders';
 
+type Camp = ReturnType<typeof buildCamp>;
+const camps = new Map<CampId, Camp>();
+
+/** One of each camp for the whole file: its check remembers what it has answered, and the tests ask about the same places. */
+function camp(id: CampId): Camp {
+    const built = camps.get(id) ?? buildCamp(id);
+    camps.set(id, built);
+    return built;
+}
+
 /** The camp as it ships, with the largest house a home grows into. */
-function camp(id: CampId, level = 4) {
+function buildCamp(id: CampId, level = 4) {
     const fixture = terrainObstacles(id);
     const stations = fixture.stations!;
     const home = stations.find(({ name }) => name === 'house')!;
@@ -52,15 +62,18 @@ describe('moving the house and Sudowoodo\'s shop (owner 2026-12-25: "as long as 
         const spawn = map.anchors.get('spawn')!;
         const exit = map.exits.get('hub')!;
         const spots = around(9).filter(by => !check.trouble(by, HERE));
+        // The camp's own walls are the same for every spot: sampled once, not once a spot.
+        const ground = reachGround({ ...fixture, colliders: walls });
+        const stall = waresStallCollider(WARES_STALLS[id]);
+        const wide = Math.ceil(exit.w / 4);
+        const out = Array.from({ length: wide * Math.ceil(exit.h / 4) }, (_, i) => ({ x: exit.x + (i % wide) * 4, y: exit.y + Math.floor(i / wide) * 4 }));
         for (const by of spots) {
             const door = { x: home.x + by.x * CELL_PX, y: home.y + by.y * CELL_PX };
-            const boxes = [...houseColliderBoxes(door, house), waresStallCollider(WARES_STALLS[id])];
-            const reach = mapReach({ ...fixture, colliders: [...walls, ...boxes.map(box => ({ kind: 'rect' as const, x: box.x, y: box.y, w: box.w, h: box.h }))] } as typeof fixture, spawn);
+            const reach = mapReachOn(ground, spawn, [...houseColliderBoxes(door, house), stall]);
             const where = `${id} ${by.x},${by.y}`;
             // The reach map's own samples are 2 px apart: a step that touches a rock is found beside it.
             expect([-4, 0, 4].some(dx => reach.standable({ x: door.x + dx, y: door.y + CELL_PX })), `${where}: the step`).toBe(true);
             expect(reach.standable(waresStallApproach(WARES_STALLS[id])), `${where}: the counter`).toBe(true);
-            const out = Array.from({ length: Math.ceil(exit.w / 4) * Math.ceil(exit.h / 4) }, (_, i) => ({ x: exit.x + (i % Math.ceil(exit.w / 4)) * 4, y: exit.y + Math.floor(i / Math.ceil(exit.w / 4)) * 4 }));
             // The body of a walker 12 px off already overlaps it.
             expect(out.some(({ x, y }) => [-12, 0, 12].some(dx => [-24, -12, 0].some(dy => reach.standable({ x: x + dx, y: y + dy })))), `${where}: the road home`).toBe(true);
             const targets = [{ key: 'door', ...door }, { key: 'wares', ...WARES_STALLS[id] }, { key: 'sign', ...map.anchors.get('sign')! }];
