@@ -71,7 +71,7 @@ export function leftBagMoves(book: ReceiptBook): MarkedMove[] {
 }
 
 /**
- * The same mark the other way round, for "Refill quick slots": on the STORAGE
+ * The same mark the other way round, for "Refill quick slots" and "Refill starred items": on the STORAGE
  * row the copies left, and on the bag row with them.
  */
 const REFILL = 'quick-refill:';

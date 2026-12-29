@@ -63,14 +63,25 @@ Three facts that follow from it and are worth having in one place:
 ### 4. Kangaskhan Storage
 - **Item storage** (cap by rank, doc 04; the two limits are doc 57).
   Deposit/withdraw items.
-- **Refill quick slots** (owner 2026-12-27), a button on the bag tab of
-  Kangaskhan's counter, not of the home chest. For each quick slot in order
-  (doc 69 [I]) it brings the bag up to one stack of that item from storage:
+- **Store or refill** (owner 2026-12-29), one button on the bag tab, opens the
+  one panel for moving many items at once (`StoreRefillDialogComponent`). It
+  says what a press will do before it is made, stays open after one, and holds:
+  - **Deposit whole bag**, with the switch **Keep starred items in the bag**.
+    On until turned off, and remembered in the save's synced settings
+    (`keepFavoritesInBag`, written only as off). A starred item stays whole.
+    The home chest's panel ("Store home items") has these two and no refills.
+  - **Refill quick slots** and **Refill starred items**, below. Refilling never
+    looks at the switch: it only says what storing leaves behind.
+- **Refill quick slots** (owner 2026-12-27) and **Refill starred items** (owner
+  2026-12-29), Kangaskhan's only. For each quick slot in order (doc 69 [I]), or
+  each starred item in the order they were starred, it brings the bag up to one
+  stack of that item from storage:
   what a run sets out with (doc 104 §7), one copy of an item that does not
   stack. Loose copies in the bag count and stuck ones do not. Waiting copies
-  are taken after the free ones. The bag's free slots limit it, in quick-slot
+  are taken after the free ones. The bag's free slots limit it, in that same
   order. One line says what came and what fell short, or why nothing did.
-  The plan is `planQuickSlotRefill`, the save `SaveService.refillQuickSlots`.
+  The plan is `planBagRefill`, the save `SaveService.refillQuickSlots` and
+  `refillFavorites`.
 - _Corrected 2026-10-12:_ this section used to give Kangaskhan the **Pokémon
   roster** as well. The roster moved to the Register at Chansey's desk on
   2026-07-21 (`storage-dialog.component.ts:205`), and doc 59 §3.7 makes the

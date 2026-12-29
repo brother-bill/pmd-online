@@ -3,9 +3,9 @@ import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { TOWN_LOOK_SETTING, townLookIdOf, type TownLook } from './town-look';
 import { favoriteDungeonsOf, withFavoriteDungeon } from './favorite-dungeons';
-import { favoriteItemsOf, withFavoriteItem } from './favorite-items';
+import { favoriteItemsOf, keepsFavorites, withFavoriteItem, withKeepFavorites } from './favorite-items';
 import { QUICK_SLOTS_SETTING, parseQuickSlots } from '../../../shared/lib/quick-slots/quick-slots';
-import { planQuickSlotRefill, type QuickSlotRefill } from '../../../shared/lib/quick-slots/quick-slot-refill';
+import { planBagRefill, type BagRefill } from '../../../shared/lib/quick-slots/bag-refill';
 import { FREED_RECORDS_PRUNED_FLAG, dropOrphanRecords, orphanRecordKeys, withoutFreedRecords } from './freed-pokemon-records';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import type { AcquisitionSlotGrant, ArrivedAs, Mission, PmdMissionClaim, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
@@ -1544,6 +1544,19 @@ export class SaveService {
             const settings = withFavoriteItem(current, itemId, favorite);
             if (settings === 'full') return { patch: {}, result: false };
             return { patch: settings ? { settings } : {}, result: true };
+        });
+    }
+
+    /** Do the starred items stay in the bag when the whole bag is stored? (`./favorite-items.ts`) */
+    async getKeepFavorites(): Promise<boolean> {
+        return keepsFavorites(await this.findProfile());
+    }
+
+    /** Turn that switch. The caller marks the save dirty for sync. */
+    async setKeepFavorites(keep: boolean): Promise<void> {
+        await this.mutateProfile(current => {
+            const settings = withKeepFavorites(current, keep);
+            return { patch: settings ? { settings } : {}, result: null };
         });
     }
 
@@ -3401,7 +3414,7 @@ export class SaveService {
      * `restocks`: each row also names what a Pit restock has out of it, for
      * the cloud copy (`storageWithRestocksBack`). `moving`, also for the copy
      * that leaves this device: count the copies a refill has taken out and not
-     * yet put in the bag (`refillQuickSlots`, stopped by a closed tab).
+     * yet put in the bag (`refillBagOwned`, stopped by a closed tab).
      */
     async getStorage({ converted = false, restocks = false, moving = false } = {}): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean>; restocks?: PitRestockHold[] }[]> {
         const collections = await this.db.collections();
@@ -3575,22 +3588,33 @@ export class SaveService {
      * (doc 58 §3.2) takes furniture, tools and materials (`HOME_CHEST_POOLS`)
      * and leaves every dungeon item in the bag, uncounted, for Kangaskhan's
      * counter.
+     *
+     * `keepFavorites` leaves every starred item in the bag (owner
+     * 2026-12-29), counted as `kept`. The counter passes what its switch
+     * shows, so what it said is what moves.
      */
-    async depositBagToStorage(pools?: readonly StoragePool[]): Promise<PoolDepositPlan> {
-        return (await this.storageMutation(() => this.depositBagToStorageOwned(pools))) ??
-            { moves: [], leftover: perPool(0), sticky: 0 };
+    async depositBagToStorage(
+        pools?: readonly StoragePool[],
+        opts: { keepFavorites?: boolean } = {},
+    ): Promise<PoolDepositPlan> {
+        return (await this.storageMutation(() => this.depositBagToStorageOwned(pools, opts.keepFavorites ?? false))) ??
+            { moves: [], leftover: perPool(0), sticky: 0, kept: 0 };
     }
 
-    private async depositBagToStorageOwned(pools?: readonly StoragePool[]): Promise<PoolDepositPlan> {
-        const [bag, storage, caps] = await Promise.all([
+    private async depositBagToStorageOwned(
+        pools: readonly StoragePool[] | undefined,
+        keepFavorites: boolean,
+    ): Promise<PoolDepositPlan> {
+        const [bag, storage, caps, keep] = await Promise.all([
             this.getBag(),
             this.getStorage(),
             this.getStorageCaps(),
+            keepFavorites ? this.getFavoriteItems() : new Set<string>(),
         ]);
         // The Egg stays in the bag: it has its own tab and its own move (doc 91 §3.4).
         const loose = bag.filter(row => !isEggItem(row.itemId));
         const rows = pools ? loose.filter(row => pools.includes(storagePoolFor(row.itemId))) : loose;
-        const plan = planPoolDeposit(rows, storage, caps);
+        const plan = planPoolDeposit(rows, storage, caps, keep);
         const moves: PoolDepositPlan['moves'] = [];
         const leftover = { ...plan.leftover };
         for (const move of plan.moves) {
@@ -3601,7 +3625,7 @@ export class SaveService {
             await this.creditStorage(move.itemId, move.qty);
             moves.push(move);
         }
-        return { moves, leftover, sticky: plan.sticky };
+        return { moves, leftover, sticky: plan.sticky, kept: plan.kept };
     }
 
     /**
@@ -4939,7 +4963,7 @@ export class SaveService {
     /**
      * "Refill quick slots" at Kangaskhan's counter (owner 2026-12-27): every
      * quick slot's item topped up from storage to one stack in the bag, in one
-     * turn of the save queue. `planQuickSlotRefill` decides on a fresh read, so
+     * turn of the save queue. `planBagRefill` decides on a fresh read, so
      * a second press finds nothing left to do. A row's free copies go before
      * its waiting ones. Null when the save was replaced under it.
      *
@@ -4949,11 +4973,17 @@ export class SaveService {
      * move. A tab that closes in between leaves the marks it needs to do that
      * on the next visit: no copy is lost, and none is added twice.
      */
-    async refillQuickSlots(): Promise<QuickSlotRefill | null> {
-        return this.storageMutation(() => this.refillQuickSlotsOwned());
+    async refillQuickSlots(): Promise<BagRefill | null> {
+        return this.storageMutation(() =>
+            this.refillBagOwned(profile => parseQuickSlots(profile.settings?.[QUICK_SLOTS_SETTING])));
     }
 
-    private async refillQuickSlotsOwned(): Promise<QuickSlotRefill> {
+    /** "Refill starred items" (owner 2026-12-29): the same move for every starred item, in the order they were starred. */
+    async refillFavorites(): Promise<BagRefill | null> {
+        return this.storageMutation(() => this.refillBagOwned(favoriteItemsOf));
+    }
+
+    private async refillBagOwned(wanted: (profile: PmdProfile) => Iterable<string | null>): Promise<BagRefill> {
         await this.settleRefillsOwned();
         const [profile, bag, stored, cap] = await Promise.all([
             this.getProfile(),
@@ -4961,7 +4991,7 @@ export class SaveService {
             this.getStorage(),
             this.getBagCap(),
         ]);
-        const plan = planQuickSlotRefill(parseQuickSlots(profile.settings?.[QUICK_SLOTS_SETTING]), bag, stored, cap);
+        const plan = planBagRefill(wanted(profile), bag, stored, cap);
         if (plan.filled.length === 0) return plan;
         const { pmdStorage } = await this.db.collections();
         const receipt = refillReceipt(mintId());
