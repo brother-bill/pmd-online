@@ -711,6 +711,19 @@ build says more than §6, or something else:
   drop it. A PUT that meets the same Pokémon leaves it and tells the player
   how to reach support (owner, 2026-12-19), and until R-7 both run side by
   side. It is kept with no row, as one over the cap is.
+- **A marked PUT leaves out what has no row** (2026-12-28). A roster that is
+  not the rows' is not stored as sent (the server logs a disagreement and
+  stores the rows, in their order), so the hash the client named its save by
+  never matched, and the world ticket and the Daily Descent's team check
+  refused it for good. That was a slot holding Pokémon the account's other
+  slot has. The client now takes the save an unmarked PUT's answer carries
+  (`blob`, there only when it is not the one sent) for the stored one, for the
+  ticket and for the push's start, so those Pokémon are weighed, refused and
+  recorded as unbacked instead of counted as stored. The `as-stored` in
+  `ROSTER_WIRE` starts each older record over once, which mends the devices
+  already in that state. They stay on the device, as above. Settings, Load
+  save file, no longer brings them in: it warns, and leaves them out
+  (`SaveSlotsService.heldByOtherSlot`).
 - **Adopted rows can break the party's slots** (each row brings its own
   `partySlot`), so `SaveService.settlePartySlots` leaves one Pokémon a slot
   and always a leader.

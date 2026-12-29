@@ -248,6 +248,10 @@ export class RosterRowsService implements RosterRowsSync {
         });
     }
 
+    unbacked(): ReadonlySet<string> {
+        return new Set(readRosterRows()?.unbacked);
+    }
+
     afterPut(end: PutEnd): void {
         this.release(end);
         // Its answer named the highest row there is.
