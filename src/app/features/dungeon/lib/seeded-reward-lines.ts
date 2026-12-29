@@ -96,10 +96,9 @@ export interface SeededRewardView {
     /**
      * `paid`: the rewarded attempt's grant. `waiting`: a rewarded attempt
      * whose grant is not in yet. `practice`: what a rewarded attempt would
-     * have paid at this depth. `ranked`: an attempt for the board alone, the
-     * week having paid before it started again (doc 87 §12).
+     * have paid at this depth.
      */
-    readonly kind: 'paid' | 'waiting' | 'practice' | 'ranked';
+    readonly kind: 'paid' | 'waiting' | 'practice';
     readonly heading: string;
     readonly lines: readonly SeededRewardLine[];
 }
@@ -119,10 +118,8 @@ function sealLine(t: SeededTranslate, seal: SeededSeal): SeededRewardLine {
     return { key: 'seal', icon: SEEDED_SEAL_ICON, text: seededSealName(t, seal) };
 }
 
-function paidLines(t: SeededTranslate, grant: SeededGrant, reached: SeededSeal): SeededRewardLine[] {
+function paidLines(t: SeededTranslate, grant: SeededGrant): SeededRewardLine[] {
     const lines = [sealLine(t, grant.seal)];
-    // The week pays its best attempt: the one a restart cut short went deeper than this (doc 87 §12).
-    if (grant.seal > reached) lines.push({ key: 'earlier', icon: 'info', text: t('dungeon.seeded.reward.earlier') });
     if (grant.vaultPoke > 0) {
         lines.push({ key: 'poke', icon: 'payments', text: t('dungeon.seeded.reward.poke', { poke: seededPoke(grant.vaultPoke) }) });
     } else if (grant.seal > 0) {
@@ -152,26 +149,24 @@ function practiceLines(t: SeededTranslate, seal: SeededSeal): SeededRewardLine[]
 }
 
 /**
- * What the result screen says of the week's reward, or null for the daily,
- * which pays none.
+ * What the result screen says of the week's reward, or null for the daily and
+ * for an attempt opened after the week had paid (doc 87 §12), which pay none.
  *
  * - The rewarded attempt with its grant: the seal, the Poké, each Trial
  *   Chest item, and a badge earned for the first time.
  * - The rewarded attempt with none yet (its end still owed, refused, or the
  *   Post could not take the credit): that the server pays the deepest floor
  *   it holds, never a figure it has not granted.
- * - One that only ranks: that the week had paid before it started again.
  * - A practice attempt: what the rewarded one would have paid at its depth,
  *   by the table. The chest's item is a roll, so only its count is said.
  */
 export function seededRewardView(t: SeededTranslate, mode: SeededRunMode, result: SeededResult): SeededRewardView | null {
-    if (mode === 'daily') return null;
+    if (mode === 'daily' || result.paidBefore) return null;
     if (!result.rewarded) {
         return { kind: 'practice', heading: t('dungeon.seeded.reward.heading_practice'), lines: practiceLines(t, seededSealOf(result)) };
     }
     const heading = t('dungeon.seeded.reward.heading_paid');
-    if (result.paidBefore) return { kind: 'ranked', heading, lines: [{ key: 'ranked', icon: 'info', text: t('dungeon.seeded.reward.ranked') }] };
     const grant = result.recording?.state === 'recorded' ? result.recording.reward : undefined;
-    if (grant) return { kind: 'paid', heading, lines: paidLines(t, grant, seededSealOf(result)) };
+    if (grant) return { kind: 'paid', heading, lines: paidLines(t, grant) };
     return { kind: 'waiting', heading, lines: [{ key: 'waiting', icon: 'hourglass_empty', text: t('dungeon.seeded.reward.waiting') }] };
 }

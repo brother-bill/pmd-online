@@ -131,7 +131,7 @@ export const SEEDED_REFUSAL_KEYS = {
     dailyGenerator: 'dungeon.seeded.refuse.daily-generator',
     weeklyGenerator: 'dungeon.seeded.refuse.weekly-generator',
     /** A newer build than the run: its floors open once the server takes them into use. */
-    generatorNewer: 'dungeon.seeded.refuse.generator-newer',
+    generatorNewer: 'set_out.seeded.status.newer',
     unknownDungeon: 'dungeon.seeded.refuse.unknown-dungeon',
 } as const;
 

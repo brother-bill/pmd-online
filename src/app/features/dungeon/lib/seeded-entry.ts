@@ -252,11 +252,28 @@ export function seededShareLine(t: SeededTranslate, mode: SeededRunMode, result:
 /** api-time's refusal of a report from before its day or week started again: `SEEDED_ATTEMPT_ERRORS.attemptRestarted`, held equal by the spec. */
 export const SEEDED_RESTARTED_CODE = 'seeded.attempt-restarted';
 
+/** Whether the attempt's day or week started again on new floors while it was played (doc 87 §12): it is not ranked, and a fresh one is open. */
+export function cutShortByRestart(result: Pick<SeededResult, 'recording'>): boolean {
+    return result.recording?.state === 'refused' && result.recording.code === SEEDED_RESTARTED_CODE;
+}
+
+/**
+ * Whether `mode`'s run for `key` started again on new floors since the day or
+ * week began (doc 87 §12): the row's icon. Its reset never moved for it.
+ */
+export function seededNewFloors(released: SeededTodayResponse | null | undefined, mode: SeededRunMode, key: string): boolean {
+    return seededReleaseFor(released, mode, key)?.restartedAt !== undefined;
+}
+
+/** What that icon's tooltip says, on the gate's row and on the board. */
+export function seededNewFloorsKey(mode: SeededRunMode): string {
+    return mode === 'weekly' ? 'dungeon.seeded.new_floors.weekly' : 'dungeon.seeded.new_floors.daily';
+}
+
 /**
  * The result screen's line on where the attempt stands with the server
  * (SR-5): recorded with its server time, still to be sent,
- * refused (its day or week started again while it was played, doc 87 §12,
- * which it says cost nothing), or never recorded (offline or a guest). A recorded practice
+ * refused (`cutShortByRestart` says why), or never recorded (offline or a guest). A recorded practice
  * weekly says it is on no board: the week's boards rank the rewarded
  * attempts only (doc 87 §10.5).
  */
@@ -265,8 +282,7 @@ export function seededRecordingLine(t: SeededTranslate, mode: SeededRunMode, res
     if (!recording) return t('dungeon.seeded.record.unrecorded');
     if (recording.state === 'pending') return t('dungeon.seeded.record.pending');
     if (recording.state === 'refused') {
-        if (recording.code !== SEEDED_RESTARTED_CODE) return t('dungeon.seeded.record.refused');
-        return t(result.rewarded && !result.paidBefore ? 'dungeon.seeded.record.restarted_rewarded' : 'dungeon.seeded.record.restarted');
+        return t(cutShortByRestart(result) ? 'dungeon.seeded.record.restarted' : 'dungeon.seeded.record.refused');
     }
     const practice = mode === 'weekly' && !result.rewarded;
     return t(practice ? 'dungeon.seeded.record.recorded_practice' : 'dungeon.seeded.record.recorded', {
@@ -347,8 +363,7 @@ export function seededGeneratorStatus(
  * notice): today's attempt open, in play on a floor, or played with its
  * floor and time; the weekly's best so far. Where the attempt would be open
  * (or the weekly has no best yet) but this build cannot play the run, it
- * says why instead (`seededGeneratorStatus`). On a day or week that started
- * again (doc 87 §12), that is said with it.
+ * says why instead (`seededGeneratorStatus`).
  */
 export function seededStatusLine(input: SeededStatusInput, mode: SeededRunMode): string {
     const { t } = input;
@@ -359,9 +374,8 @@ export function seededStatusLine(input: SeededStatusInput, mode: SeededRunMode):
         return t('set_out.seeded.status.played', { floor: status.result.floor, time: formatSeededTime(status.result.elapsedMs) });
     }
     const unplayable = seededGeneratorStatus(t, mode, key, input.released, input.generatorVersion);
-    const restarted = seededReleaseFor(input.released, mode, key)?.restartedAt !== undefined;
-    if (mode === 'daily') return unplayable ?? t(restarted ? 'set_out.seeded.status.restarted_daily' : 'set_out.seeded.status.open');
+    if (mode === 'daily') return unplayable ?? t('set_out.seeded.status.open');
     const best = seededWeeklyBest(input.record, key);
     if (best) return t('set_out.seeded.status.weekly_best', { floor: best.floor, time: formatSeededTime(best.elapsedMs) });
-    return unplayable ?? t(restarted ? 'set_out.seeded.status.restarted_weekly' : 'set_out.seeded.status.weekly_none');
+    return unplayable ?? t('set_out.seeded.status.weekly_none');
 }

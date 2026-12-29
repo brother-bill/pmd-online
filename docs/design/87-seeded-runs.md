@@ -1884,6 +1884,12 @@ next Monday.
 - **The running day and week start again**, each as a new *round* with its
   own seed (`layoutSeedMessage`'s round), so a round never lays floors anyone
   has seen. The preset, the omen and the segments stay the week's.
+- **The reset times never move**, however many updates come (owner,
+  2026-12-29). The week still ends on Monday at 2 AM Eastern and the day at
+  2 AM: a restart keeps the key, and the end and the countdown are read from
+  the key and the clock, never from the restart. `seeded-restart.integration.spec.ts`
+  (the server) and `seeded-gate.spec.ts` (the gate) hold a week and a day
+  restarted twice to it.
 - **Attempts are not touched.** Each carries its round. One of an earlier
   round takes no more reports (`seeded.attempt-restarted`), is on no board,
   and counts against no limit, so everyone may open the day's and the week's
@@ -1893,11 +1899,21 @@ next Monday.
   is paid the best seal of its rewarded attempts of the week, the one cut
   short included, at the fresh attempt's end or the week's close. So the
   restart never takes a seal away.
-- **The boards** show the new round and say they started again. Old results
-  stay stored.
+- **The boards** show the new round. Old results stay stored.
+- **One small icon says it** (owner, 2026-12-29), ngx-ui's `lib-info-tip`, on
+  the run's row at the gate and beside the board's title: "New floors since
+  this week began, after an update. It still resets on Monday.", or "New
+  floors since today began, after an update." It opens on hover, on focus (Tab
+  or Right from the row, the pad's walk) and on a tap. Besides it there are
+  three lines: "New floors open soon. Try again in a few minutes." before the
+  server has followed the game (the row, and the answer to pressing it), "The
+  floors changed while you played, so this run is not ranked. You have a fresh
+  attempt." on the result of a run cut short, and "This week's reward is
+  already paid. You can play once more for the ranking." in the row, the panel
+  and the confirm of a week that has paid.
 - **A tab on the old build** is told to reload when it opens an attempt. One
-  in the middle of a run finishes it, and the result screen says the run
-  started again and that it cost nothing.
+  in the middle of a run finishes it, and the result screen says it is not
+  ranked and a fresh attempt is open.
 - **Undo** (`POST /admin/pmd/seeded/generator/undo`, or a deploy of the
   earlier game) goes back a step: a day or week the change restarted is again
   what it was, attempts in play included. One that began since the change has

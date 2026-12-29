@@ -130,9 +130,10 @@ describe('seeded-gate (doc 87 §4.4, SR-3)', () => {
         expect([rows.daily.status, rows.weekly.status]).toEqual([enText('set_out.seeded.status.newer'), enText('set_out.seeded.status.newer')]);
         const panel = seededEventPanel(newer, 'daily');
         expect(panel.status).toBe(rows.daily.status);
-        // The press's own line, gen numbers and all, and never "reload".
-        expect(panel.notes).toEqual([enInstant(SEEDED_REFUSAL_KEYS.generatorNewer, { build: generatorVersion + 1, run: generatorVersion })]);
-        expect(panel.notes.join(' ')).not.toMatch(/reload/i);
+        // That line is the press's own answer too, so the panel says it once, and never "reload".
+        expect(SEEDED_REFUSAL_KEYS.generatorNewer).toBe('set_out.seeded.status.newer');
+        expect(panel.notes).toEqual([]);
+        expect(panel.status).not.toMatch(/reload/i);
         // An older build: reload for the update.
         const older = seededEventPanel({ ...newer, generatorVersion: generatorVersion - 1 }, 'weekly');
         expect(older.status).toBe(enText('set_out.seeded.status.older'));
@@ -143,13 +144,31 @@ describe('seeded-gate (doc 87 §4.4, SR-3)', () => {
         expect(seededEventPanel(input, 'daily').notes).toEqual([]);
     });
 
-    it('says the day and the week started again on new floors, first in each panel, and names their new seed (doc 87 §12)', () => {
-        const restarted = { ...input, released: released(generatorVersion, '2026-11-05T14:00:00.000Z') };
-        expect(seededEventPanel(restarted, 'daily').notes).toEqual([enText('set_out.seeded.panel.restarted_daily')]);
-        const weekly = seededEventPanel(restarted, 'weekly');
-        expect(weekly.notes[0]).toBe(enText('set_out.seeded.panel.restarted_weekly'));
-        expect(weekly.status).toBe(enText('set_out.seeded.status.restarted_weekly'));
-        expect(weekly.paragraphs[0]).toContain('number 77');
+    it('marks a run whose floors changed for the row\'s icon, says no more of it, and names its new seed (doc 87 §12)', () => {
+        const again = { ...input, released: released(generatorVersion, '2026-11-05T14:00:00.000Z') };
+        const rowsOf = (from: typeof again | typeof input) => specialRows({ t }, { pit: true, raid: null, seeded: seededGateEntries(from) });
+        expect(rowsOf(again).map(row => row.newFloors)).toEqual([undefined, true, true]);
+        expect(rowsOf(input).map(row => row.newFloors)).toEqual([undefined, undefined, undefined]);
+        expect(rowsOf(again).map(row => row.blurb)).toEqual(rowsOf(input).map(row => row.blurb));
+        for (const mode of ['daily', 'weekly'] as const) expect(seededEventPanel(again, mode).notes).toEqual(seededEventPanel(input, mode).notes);
+        expect(seededEventPanel(again, 'weekly').paragraphs[0]).toContain('number 77');
+    });
+
+    it('a week and a day restarted twice keep their key, their end and their countdown (owner 2026-12-29)', () => {
+        const twice = [
+            input,
+            { ...input, released: released(generatorVersion, '2026-11-05T14:00:00.000Z') },
+            { ...input, released: released(generatorVersion + 1, '2026-11-05T15:00:00.000Z'), generatorVersion: generatorVersion + 1 },
+        ];
+        const seen = twice.map(from => ({
+            left: [seededGateEntries(from).daily.timeLeft, seededGateEntries(from).weekly.timeLeft],
+            timers: [seededEventPanel(from, 'daily').timers, seededEventPanel(from, 'weekly').timers],
+        }));
+        expect(seen[1]).toEqual(seen[0]);
+        expect(seen[2]).toEqual(seen[0]);
+        // Friday and Monday, 2 AM Eastern.
+        expect(seen[2].timers.map(([ends]) => ends.iso)).toEqual(['2026-11-06T07:00:00.000Z', '2026-11-09T07:00:00.000Z']);
+        for (const from of twice.slice(1)) expect(seededEventPanel(from, 'weekly').paragraphs[0]).toContain('2026-W45, number 77');
     });
 });
 
@@ -220,14 +239,16 @@ describe('the week\'s one rewarded attempt at the gate (doc 87 §10.3)', () => {
 
     it('a week that paid and started again offers one attempt for the board, and says it pays nothing (doc 87 §12)', () => {
         const AGAIN: SeededRewardStand = { kind: 'again', weekKey, paid: { seal: 2, vaultPoke: 800 } };
-        expect(rowOf(AGAIN).reward).toBe('Ranked attempt ready');
-        expect(notesOf(AGAIN)).toContain(enInstant('set_out.seeded.reward.panel.again', { poke: '800' }));
+        const line = 'This week\'s reward is already paid. You can play once more for the ranking.';
+        expect(rowOf(AGAIN).reward).toBe(line);
+        expect(notesOf(AGAIN)).toContain(line);
         const ask = (record = {}) => weeklyAttemptAsk({ ...input, record, reward: AGAIN });
         expect(ask()).toBe('rank');
         const ranked = { weekly: { attempt: { ...attempt, recording: { attemptKey: 'k' }, rewarded: true as const, paidBefore: true as const } } };
         expect(ask(ranked)).toBe('none');
-        expect(rowOf(AGAIN, ranked).reward).toBe('Ranked attempt in play');
-        expect(notesOf(AGAIN, ranked)).toContain(enText('set_out.seeded.reward.panel.ranked_in_play'));
+        // In play it is just the week's attempt: nothing of a reward.
+        expect(rowOf(AGAIN, ranked).reward).toBeUndefined();
+        expect(notesOf(AGAIN, ranked).join(' ')).not.toMatch(/reward/i);
         expect(weeklyAttemptAsk({ ...input, weekKey: '2026-W46', reward: AGAIN })).toBe('read');
     });
 });

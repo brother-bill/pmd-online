@@ -61,6 +61,15 @@ describe('SeededResultDialogComponent', () => {
         expect(byId('seeded-result-note').textContent!.trim()).toBe(enText('dungeon.seeded.result.note_daily'));
     });
 
+    it('says once that a run cut short by new floors is not ranked and a fresh attempt is open, never that the day is spent (doc 87 §12)', () => {
+        const cut: SeededResult = { ...RESULT, recording: { attemptKey: 'k', state: 'refused', code: 'seeded.attempt-restarted' } };
+        const { byId } = render({ mode: 'daily', result: cut, best: null, presetId: null });
+        expect(byId('seeded-result-recording').textContent!.trim()).toBe(
+            'The floors changed while you played, so this run is not ranked. You have a fresh attempt.',
+        );
+        expect(byId('seeded-result-note')).toBeNull();
+    });
+
     it('says a daily cleared on its 50th floor, the run\'s last (#6962)', () => {
         const cleared: SeededResult = { ...RESULT, floor: 50, end: 'cleared' };
         const { fact, byId } = render({ mode: 'daily', result: cleared, best: null, presetId: null });

@@ -618,6 +618,48 @@ describe('SetOutDialogComponent', () => {
             expect(panel.textContent).not.toMatch(/reload/i);
         });
 
+        it('a run whose floors changed has an icon beside its row, reached by keyboard and tap (doc 87 §12)', async ({ onTestFinished }) => {
+            onTestFinished(makeElementsVisible());
+            onServerDay('2026-11-05T15:30:00Z', '2026-11-05', '2026-W45');
+            const release = { generatorVersion: SPEC_DAY_GENERATOR, seed: 1, releasedAt: '2026-11-05T07:00:00.000Z' };
+            TestBed.inject(SeededReleaseStore).today.set({
+                daily: { ...release, mode: 'daily', key: '2026-11-05' },
+                weekly: { ...release, mode: 'weekly', key: '2026-W45', restartedAt: '2026-11-05T14:00:00.000Z' },
+                nextDayAt: '2026-11-06T07:00:00.000Z',
+            });
+            const { closed } = await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            expect(pane().querySelector('[data-set-out-new-floors="daily"]')).toBeNull();
+            const icon = () => pane().querySelector<HTMLButtonElement>('[data-set-out-new-floors="weekly"] button')!;
+            const bubble = () => document.getElementById(icon().getAttribute('aria-describedby')!)!;
+            expect(icon().getAttribute('aria-label')).toBe('About: Weekly Trial');
+            expect(bubble().textContent!.trim()).toBe(enText('dungeon.seeded.new_floors.weekly'));
+            expect(bubble().hidden).toBe(true);
+
+            // One Right from its row; focus alone opens it, and the cursor comes along.
+            row(/weekly trial/i).focus();
+            await settle();
+            key('ArrowRight');
+            await settle();
+            expect(document.activeElement).toBe(icon());
+            expect(bubble().hidden).toBe(false);
+            row(/daily descent/i).focus();
+            await settle();
+            expect(bubble().hidden).toBe(true);
+
+            // A tap or the pad's confirm pins it, and starts nothing.
+            icon().focus();
+            icon().click();
+            await settle();
+            expect(bubble().hidden).toBe(false);
+            expect(row(/weekly trial/i).getAttribute('tabindex')).toBe('0');
+            expect(closed).not.toHaveBeenCalled();
+            icon().click();
+            await settle();
+            expect(bubble().hidden).toBe(true);
+        });
+
         describe('the Weekly Trial\'s one rewarded attempt (doc 87 §10.3)', () => {
             const WEEK = '2026-W45';
             const UNSPENT: SeededRewardStand = { kind: 'unspent', weekKey: WEEK };
@@ -666,12 +708,14 @@ describe('SetOutDialogComponent', () => {
                 expect(closed).toHaveBeenCalledWith(expect.objectContaining({ id: SEEDED_WEEKLY_REWARDED_ID }));
             });
 
-            it('in a week that paid and started again, asks about a ranked attempt that pays nothing (§12)', async () => {
+            it('in a week that paid and started again, offers one more attempt and confirms it is for the ranking (§12)', async () => {
                 const closed = await enterWeekly({ kind: 'again', weekKey: WEEK, paid: { seal: 2, vaultPoke: 800 } });
-                expect(document.querySelector('app-seeded-choice-dialog')!.textContent).toContain(enText('set_out.seeded.reward.ask.ranked_body'));
-                expect(choice('rewarded')!.textContent!.trim()).toBe(enText('set_out.seeded.reward.ask.ranked'));
+                // The row and the panel have said it; the question only asks, and the confirm says it again.
+                expect(row(/weekly trial/i).textContent).toContain(enText('set_out.seeded.reward.again'));
+                expect(document.querySelector('[data-testid="seeded-choice-body"]')).toBeNull();
+                expect(choice('rewarded')!.textContent!.trim()).toBe(enText('set_out.seeded.reward.confirm.go'));
                 await press(choice('rewarded'));
-                expect(document.querySelector('app-confirm-dialog')!.textContent).toContain(enText('set_out.seeded.reward.confirm.ranked_body'));
+                expect(document.querySelector('app-confirm-dialog')!.textContent).toContain(enText('set_out.seeded.reward.again'));
                 await press(confirmButton('set_out.seeded.reward.confirm.go'));
                 expect(closed).toHaveBeenCalledWith(expect.objectContaining({ id: SEEDED_WEEKLY_REWARDED_ID }));
             });
