@@ -413,7 +413,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         (selectedChange)="selectTab($event)"
                         [ariaLabel]="t('story.register.tabs_label')" />
                 </div>
-                <div class="head-row">
+                <div class="head-row status-row">
                     @if (rank(); as r) {
                     <p class="rank-card" role="status">
                         <!-- Decorative: the tier is in the text beside it -->
@@ -1159,6 +1159,13 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 align-items: center;
                 gap: calc(3px * var(--ui-chrome, 1)) calc(10px * var(--ui-chrome, 1));
                 min-width: 0;
+            }
+
+            /* The rank, the count, Filters and the hint are four text sizes:
+               they share a baseline, and the rank badge and the button are
+               centered on their own words. */
+            .status-row {
+                align-items: baseline;
             }
 
             .title {

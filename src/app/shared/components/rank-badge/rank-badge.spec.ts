@@ -161,6 +161,16 @@ describe('RankBadgeComponent', () => {
         expect(el.querySelector('.rank-badge')!.getAttribute('aria-label')).toBe('Gold Rank');
     });
 
+    it("gives the art the text's baseline, and leaves the glyph its own", async () => {
+        const el = await render(rankBadgeView(10));
+        const badge = el.querySelector('.rank-badge')!;
+        // The empty line of text the art centers on hangs off this class.
+        expect(badge.classList).toContain('has-art');
+        el.querySelector('img.art')!.dispatchEvent(new Event('error'));
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(badge.classList).not.toContain('has-art');
+    });
+
     it('falls back to the glyph when the image does not load', async () => {
         const el = await render(rankBadgeView(4));
         el.querySelector('img.art')!.dispatchEvent(new Event('error'));
