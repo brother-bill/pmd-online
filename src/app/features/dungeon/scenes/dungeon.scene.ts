@@ -6380,13 +6380,13 @@ export class DungeonScene extends BaseScene {
     /** Damage numbers stacked per entity: multi-hits step up, never overlap. */
     private readonly activeDamageLabels = new Map<string, number>();
 
-    private showDamageNumber(entityId: string, damage: number, visualDelayMs = 0): void {
+    private showDamageNumber(entityId: string, damage: number, visualDelayMs = 0, pace = 1): void {
         if (damage <= 0 || !this.turnEngine) return;
         if (visualDelayMs > 0) {
             // Projectile travel time (impactDelayMs): the number appears on
             // impact, not when the calc resolved at the attacker's hitFrame
             this.time.delayedCall(visualDelayMs, () =>
-                this.showDamageNumber(entityId, damage, 0),
+                this.showDamageNumber(entityId, damage, 0, pace),
             );
             return;
         }
@@ -6421,6 +6421,7 @@ export class DungeonScene extends BaseScene {
                 else this.activeDamageLabels.set(entityId, left);
             },
             {
+                pace,
                 reducedMotion: prefersReducedMotion(),
                 stand: { pivot: { x, y: baseY + 2 + tile / 2 }, rotation: () => -viewTurnOf(this).radians || 0 },
             },
@@ -8068,7 +8069,7 @@ export class DungeonScene extends BaseScene {
         this.onBus(AppEvents.ENTITY_DAMAGED, data => {
             // Ghosts use the ordered hit on every client, including the host.
             if (!data.entityId.startsWith('peer-')) {
-                this.showDamageNumber(data.entityId, data.damage, data.visualDelayMs ?? 0);
+                this.showDamageNumber(data.entityId, data.damage, data.visualDelayMs ?? 0, data.pace);
             }
             // Swinging at the shopkeeper is its own kind of robbery (EoS):
             // he stops minding the counter and the brothers come running.

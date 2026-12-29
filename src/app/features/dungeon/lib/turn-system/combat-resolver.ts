@@ -290,14 +290,19 @@ function emitCombat<K extends CombatEvent['event']>(
     }
     // An area move's later target shows its number that much after the
     // first's (doc 07 §3.5); the event itself still goes now.
-    const stagger = event === AppEvents.ENTITY_DAMAGED ? (context.hitStaggerMs?.() ?? 0) : 0;
-    if (stagger > 0) {
-        const damaged = payload as EventMap[typeof AppEvents.ENTITY_DAMAGED];
-        EventBus.emit(AppEvents.ENTITY_DAMAGED, {
-            ...damaged,
-            visualDelayMs: (damaged.visualDelayMs ?? 0) + stagger,
-        });
-        return;
+    // A strike late in a long partner phase flies faster too (`hitPace`).
+    if (event === AppEvents.ENTITY_DAMAGED) {
+        const stagger = context.hitStaggerMs?.() ?? 0;
+        const pace = context.hitPace?.() ?? 1;
+        if (stagger > 0 || pace !== 1) {
+            const damaged = payload as EventMap[typeof AppEvents.ENTITY_DAMAGED];
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                ...damaged,
+                visualDelayMs: (damaged.visualDelayMs ?? 0) / pace + stagger,
+                ...(pace !== 1 ? { pace } : {}),
+            });
+            return;
+        }
     }
     EventBus.emit(event, payload);
 }

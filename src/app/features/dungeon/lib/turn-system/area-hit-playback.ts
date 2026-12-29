@@ -58,6 +58,8 @@ interface HeldHit {
 export class AreaHitPlayback {
     /** The strike resolving now, or null outside one (nothing is held). */
     private resolving: HeldHit[] | null = null;
+    /** How fast the resolving strike plays (`partner-pace.ts`): its flights and staggers are divided by it. */
+    private pace = 1;
     /** The hit resolving now when it is one that waits; null for hit 0. */
     private current: HeldHit | null = null;
     /** Resolved hits that have not landed yet, in hit order. */
@@ -73,8 +75,9 @@ export class AreaHitPlayback {
      * lands now, unless `landWaiting` is false: the next swing of one
      * replicated strike, whose hits land after the waiting ones anyway.
      */
-    beginStrike(landWaiting = true): void {
+    beginStrike(landWaiting = true, pace = 1): void {
         if (landWaiting) this.landAll();
+        this.pace = pace;
         this.resolving = [];
         this.current = null;
     }
@@ -102,7 +105,12 @@ export class AreaHitPlayback {
 
     /** How much later than a first hit's the resolving hit shows (0 for hit 0 and outside a strike). */
     staggerMs(): number {
-        return this.current ? this.current.leadMs + aoeHitStaggerMs(this.current.index) : 0;
+        return this.current ? this.current.leadMs + aoeHitStaggerMs(this.current.index, 1 / this.pace) : 0;
+    }
+
+    /** How fast the strike resolving now plays (1 outside one). */
+    hitPace(): number {
+        return this.resolving ? this.pace : 1;
     }
 
     /** Hold a log line for the resolving hit. False: not holding, print it now. */
@@ -134,13 +142,13 @@ export class AreaHitPlayback {
         const flight = new Map<number, number>();
         for (const result of results) {
             if (result.hitIndex !== undefined && !flight.has(result.hitIndex)) {
-                flight.set(result.hitIndex, resultImpactDelayMs(result));
+                flight.set(result.hitIndex, resultImpactDelayMs(result) / this.pace);
             }
         }
         let landsAt = flight.get(0) ?? 0;
         let last: Promise<void> = Promise.resolve();
         for (const hit of hits) {
-            landsAt = Math.max(landsAt, hit.leadMs + (flight.get(hit.index) ?? 0) + aoeHitStaggerMs(hit.index));
+            landsAt = Math.max(landsAt, hit.leadMs + (flight.get(hit.index) ?? 0) + aoeHitStaggerMs(hit.index, 1 / this.pace));
             last = new Promise<void>(resolve =>
                 this.clock.after(landsAt, () => {
                     this.landThrough(hit);

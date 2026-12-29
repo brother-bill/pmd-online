@@ -122,7 +122,7 @@ export async function playParticleEvent(
                     dir: data.direction,
                     // The same speed the damage number's impactDelayMs
                     // assumes, so the number lands with the particle
-                    speed: BALANCE.projectileSpeedPxPerSec,
+                    speed: BALANCE.projectileSpeedPxPerSec * (data.pace ?? 1),
                 });
                 return;
             }

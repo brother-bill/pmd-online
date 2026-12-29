@@ -273,6 +273,13 @@ export interface EntityAction {
      * outcome arrives (doc 55 §4.4).
      */
     deferredSwing?: boolean;
+    /**
+     * How fast the swing plays: 2 is twice as fast, absent the usual speed.
+     * Set only on the copy a body plays late in a long partner phase
+     * (`TurnEngine.startSwing`). A picture's speed: no rule reads it and it
+     * is never sent.
+     */
+    pace?: number;
 }
 
 /**
@@ -839,13 +846,14 @@ export interface DungeonEntity {
      * A body with nothing to draw (a teammate's mirror) leaves it out.
      */
     warpTo?(pos: GridPosition, direction?: Direction8): void;
-    playFaint?(): Promise<void>;
+    /** `pace` (here and on the flash): how fast it plays, 1 when absent (`partner-pace.ts`). */
+    playFaint?(pace?: number): Promise<void>;
     /**
      * The leader's turn on the spot as it goes down (`faint-spin.ts`). Its
      * body stays up, so it has no `playFaint`; nothing waits for this.
      */
     playFaintSpin?(): void;
-    playDamageFlash?(): Promise<void>;
+    playDamageFlash?(pace?: number): Promise<void>;
     /** Play the "Double" speed-up animation if available. */
     playSpeedUpAnim?(): Promise<void>;
     /** Time in ms from attack animation start to the hitFrame (moment of impact). */
@@ -1105,6 +1113,12 @@ export interface TurnEngineContext {
      * to every `ENTITY_DAMAGED.visualDelayMs` it raises. Presentation only.
      */
     hitStaggerMs?(): number;
+    /**
+     * How fast the strike resolving now plays (`partner-pace.ts`); 1 or
+     * absent is the usual speed. The resolver divides a projectile's flight
+     * by it in `ENTITY_DAMAGED.visualDelayMs`. Presentation only.
+     */
+    hitPace?(): number;
     /**
      * Pop the arrows for a stage change the resolver just applied to
      * `target` (`DungeonEntity.showStatStageChange`). The engine holds an

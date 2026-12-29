@@ -19,7 +19,7 @@ import type { GridPosition } from '../../../../shared/types/grid';
 import { hasStatus, showsSleepPose } from './status-engine';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
 import { SpeciesNameplate, nameplateIfPlaceholder, nameplateOver } from '../badges/species-nameplate';
-import { playHitBlink } from '../hit-flash';
+import { hitBlinksAt, playHitBlink } from '../hit-flash';
 import { playOneShot } from '../../../../shared/lib/cutscene-stage/one-shot';
 import { littleDance } from '../../../../shared/lib/cutscene-stage/little-dance';
 import { prepareFaintSpin, startFaintSpin } from '../../../../shared/lib/pokemon-sprite/faint-spin';
@@ -510,7 +510,10 @@ export class EnemyEntity implements DungeonEntity {
         }
 
         const fast = engine.isRunning?.() ?? false;
-        const timeout = fast ? ATTACK_TIMEOUT_FAST_MS : ATTACK_TIMEOUT_MS;
+        // Late in a long partner phase the swing plays faster
+        // (`partner-pace.ts`), never cut shorter than a running party's.
+        const pace = action.pace ?? 1;
+        const timeout = fast ? ATTACK_TIMEOUT_FAST_MS : Math.max(ATTACK_TIMEOUT_FAST_MS, ATTACK_TIMEOUT_MS / pace);
 
         // Resolve best animation for this move
         if (this.animationDriver.resolveAttackAnim && action.moveName) {
@@ -529,6 +532,11 @@ export class EnemyEntity implements DungeonEntity {
         } else {
             this.animationDriver.playAttack(this.direction);
         }
+        // Every play sets its own rate, so this lasts for the swing alone.
+        const playAt = (rate: number) => {
+            for (const part of [this.sprite, this.shadow]) if (part?.anims) part.anims.timeScale = rate;
+        };
+        if (pace !== 1) playAt(pace);
 
         await new Promise<void>(resolve => {
             let resolved = false;
@@ -536,6 +544,8 @@ export class EnemyEntity implements DungeonEntity {
                 if (resolved) return;
                 resolved = true;
                 this.sprite.off('animationcomplete', handler);
+                // A swing drawn with the Idle sheet is left playing by `setIdle`.
+                if (pace !== 1) playAt(1);
                 this.animationDriver.setIdle(this.direction);
                 resolve();
             };
@@ -728,7 +738,7 @@ export class EnemyEntity implements DungeonEntity {
         stop?.();
     }
 
-    async playDamageFlash(): Promise<void> {
+    async playDamageFlash(pace = 1): Promise<void> {
         // An area move's later flash can come due for a body that has left
         // (a guarded client whose attacker the same move felled).
         if (this.destroyed) return;
@@ -740,7 +750,7 @@ export class EnemyEntity implements DungeonEntity {
             this.animationDriver.playNamed('Hurt', this.direction);
         }
 
-        await playHitBlink(this.scene, [this.sprite, this.shadow]);
+        await playHitBlink(this.scene, [this.sprite, this.shadow], hitBlinksAt(pace));
         if (this.destroyed) return;
 
         // Return to idle after hurt
@@ -811,8 +821,9 @@ export class EnemyEntity implements DungeonEntity {
      * Resolves after the fade's own length, as it did before there was a
      * spin, because the turn (on a party floor, everyone's turn) waits on
      * it. The body plays its spin and fade out behind the next action.
+     * `pace` shortens only that wait (and a fade with no spin before it).
      */
-    async playFaint(): Promise<void> {
+    async playFaint(pace = 1): Promise<void> {
         // A floor torn down first took the body with it (`cleanupTurnSystem`).
         if (this.destroyed) return;
         if (!this.isCameraVisible(this.sprite.x, this.sprite.y)) {
@@ -825,11 +836,11 @@ export class EnemyEntity implements DungeonEntity {
         const spin = this.keepsOwnDefeat()
             ? null
             : startFaintSpin(this.animationDriver, { facing: this.direction, wait, alive: () => !!this.sprite?.scene });
-        if (!spin) return this.fadeOut();
+        if (!spin) return this.fadeOut(pace);
 
         this.falling = true;
         void this.finishFall(spin);
-        await wait(FAINT_DURATION_MS);
+        await wait(FAINT_DURATION_MS / pace);
     }
 
     /** A boss falls in its own defeat scene (owner 2026-12-21), never with a spin. */
@@ -844,14 +855,14 @@ export class EnemyEntity implements DungeonEntity {
         if (this.leftWhileFalling) this.destroySprites();
     }
 
-    private async fadeOut(): Promise<void> {
+    private async fadeOut(pace = 1): Promise<void> {
         await new Promise<void>(resolve => {
             this.scene.tweens.add({
                 targets: [this.sprite, this.shadow],
                 alpha: 0,
                 scaleX: 0.5,
                 scaleY: 0.5,
-                duration: FAINT_DURATION_MS,
+                duration: FAINT_DURATION_MS / pace,
                 ease: 'Power2',
                 onComplete: () => resolve(),
             });

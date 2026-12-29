@@ -170,6 +170,17 @@ describe('the damage number', () => {
         expect(turnable).toMatchObject({ x: 50, y: 100, rotation: 0 });
     });
 
+    it('floats the usual time, and a quick hit\'s number a shorter one', () => {
+        const { label, scene } = harness();
+        const add = vi.spyOn(scene.tweens, 'add');
+        const float = (pace?: number) =>
+            floatDamageNumber(scene, label as unknown as Phaser.GameObjects.Text, 100, 0, () => {}, { pace });
+        float();
+        float(2);
+        expect(add.mock.calls.map(([config]) => (config as { duration: number }).duration))
+            .toEqual([DAMAGE_NUMBER.durationMs, DAMAGE_NUMBER.durationMs / 2]);
+    });
+
     it('under reduced motion, holds still and only fades', () => {
         const { label, scene, at } = harness();
         floatDamageNumber(scene, label as unknown as Phaser.GameObjects.Text, 100, 0, () => {}, { reducedMotion: true });

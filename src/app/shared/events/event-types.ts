@@ -137,6 +137,8 @@ export interface EventMap {
         worldY?: number;
         targetWorldX?: number;
         targetWorldY?: number;
+        /** Mode `to`: how many times its usual speed the shot flies; 1 when absent (`partner-pace.ts`). */
+        pace?: number;
     };
     /**
      * A beam from one tile to another (`beam/manifest.json`, doc 30 §3.3):
@@ -184,6 +186,8 @@ export interface EventMap {
         /** Delay VISUAL feedback (damage number) this long — projectile
          *  travel time, so numbers appear on impact, not on resolve. */
         visualDelayMs?: number;
+        /** How many times its usual speed the number floats; 1 when absent (`partner-pace.ts`). */
+        pace?: number;
             /** Authoritative echo of a hit resolved elsewhere — render only,
          *  NEVER re-report to the host (that would double-apply damage). */
         replicated?: boolean;
