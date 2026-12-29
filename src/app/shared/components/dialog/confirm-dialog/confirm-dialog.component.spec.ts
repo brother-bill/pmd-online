@@ -19,7 +19,7 @@ function render(data: ConfirmData) {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const footer = [...host.querySelectorAll<HTMLButtonElement>('.actions button')];
-    return { close, footer };
+    return { close, footer, host };
 }
 
 afterEach(() => TestBed.resetTestingModule());
@@ -30,6 +30,18 @@ describe('ConfirmDialogComponent', () => {
         expect(footer.map(b => b.textContent?.trim())).toEqual(['Go', 'Stay']);
         footer[1]!.click();
         expect(close).toHaveBeenCalledWith(false);
+    });
+
+    it('puts an icon before the title, and says nothing more for it', () => {
+        const { host } = render({ title: 'T', body: 'B', icon: 'coop' });
+        const title = host.querySelector('h2.title')!;
+        expect(title.firstElementChild?.matches('app-hud-icon[aria-hidden="true"]')).toBe(true);
+        expect(title.textContent).toBe('T');
+    });
+
+    it('has no icon unless it is given one', () => {
+        const { host } = render({ title: 'T', body: 'B' });
+        expect(host.querySelector('h2.title app-hud-icon')).toBeNull();
     });
 
     it('a notice keeps only OK; the X and Escape stay the way out (owner 2026-11-04)', () => {

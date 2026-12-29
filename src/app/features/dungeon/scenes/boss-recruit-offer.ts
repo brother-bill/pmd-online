@@ -3,6 +3,7 @@ import type { DialogService } from '../../../core/services/dialog/dialog.service
 import type { SaveService } from '../../../core/services/save/save.service';
 import { newRecruitId, type ReceiptAsk, type RecruitJoin } from '../../../shared/lib/registry/waiting-receipts';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { RECRUIT_ASK_ICON } from '../../../shared/lib/recruit-ask/recruit-ask';
 import type { RegisterListService } from '../services/register-list/register-list.service';
 import { getDefaultMoveset, type DungeonTurnStore } from '../lib/turn-system';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
@@ -60,6 +61,7 @@ export async function offerBossRecruit(host: BossOfferHost, boss: AskingBoss): P
     };
     const accepted = await host.dialogService.confirm(
         {
+            icon: RECRUIT_ASK_ICON,
             title: shiny
                 ? text('story.dungeon.recruit.title-shiny', { name: species })
                 : text('story.dungeon.boss.recruit.title', { species }),

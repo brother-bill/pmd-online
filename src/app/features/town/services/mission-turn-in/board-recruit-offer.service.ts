@@ -5,6 +5,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { ScreenNoticeService } from '../../../../core/services/screen-notice/screen-notice.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { loadPmdDex } from '../../../../shared/lib/pokemon-data';
+import { RECRUIT_ASK_ICON } from '../../../../shared/lib/recruit-ask/recruit-ask';
 import { RegisterListService } from '../../../dungeon/services/register-list/register-list.service';
 import { getDefaultMoveset } from '../../../dungeon/lib/turn-system/entity-stats-factory';
 import { boardRecruitRosterId, type BoardRecruitOffer } from '../../lib/missions/board-recruit';
@@ -51,6 +52,7 @@ export class BoardRecruitOfferService {
         }
         const params = { name: offer.species, level: offer.level };
         const yes = await this.dialogs.confirm({
+            icon: RECRUIT_ASK_ICON,
             title: this.t('story.dungeon.recruit.title', params),
             body: this.t('story.dungeon.recruit.body', params),
             // It joins in town, on no expedition: it gets no receipt

@@ -527,6 +527,7 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
 
         // The offer came before the slot, so it is the floor's plain wild.
         expect(s.prompts[0]).toMatchObject({
+            icon: 'coop',
             title: 'story.dungeon.recruit.title',
             body: 'story.dungeon.recruit.body',
         });
@@ -674,6 +675,7 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
 
         expect(server.slotCalls()).toEqual([]);
         expect(s.prompts[0]).toMatchObject({
+            icon: 'coop',
             title: 'story.dungeon.recruit.title-shiny',
             body: 'story.dungeon.recruit.body-shiny',
         });
