@@ -435,7 +435,6 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
     (`floorBagItems`), so it and the numbers change together. An item that
     makes Hidden Stairs or Kecleon Shops likelier is listed only when the run
     started with it: one picked up on the way does nothing until the next run.
-  - Pictures: [`previews/status-bag-items/`](previews/status-bag-items/).
 
 ## §7 Tracking (built)
 
