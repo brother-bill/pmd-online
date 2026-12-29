@@ -22,9 +22,9 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
-import { hasAfflictingStatus, isAffliction, isEmbargoed, isHealBlocked, isMuzzled, statusBeamKey } from './status-engine';
+import { hasAfflictingStatus, hasStatus, isAffliction, isEmbargoed, isHealBlocked, isMuzzled, statusBeamKey } from './status-engine';
 import { magicRoomActive } from './floor-conditions';
-import { isEnemy } from './entity-queries';
+import { isCalmShopkeeper, isEnemy } from './entity-queries';
 import { heldBonuses, heldItemSilenced } from './held-item-gate';
 import { raiseTimedTravelSpeedTo } from './travel-speed';
 import {
@@ -695,6 +695,23 @@ export class ItemUseHandler {
             return null;
         }
         return ally;
+    }
+
+    /**
+     * Would throwing `itemKey` now only fly into a calm shopkeeper? Nothing
+     * hits him (owner 2026-12-29), so the engine refuses the throw before
+     * the item or the turn is spent. The flight is `throwItem`'s own; a
+     * confused thrower's is not known yet, so it is not asked.
+     */
+    throwStopsAtShopkeeper(itemKey: string, entity: DungeonEntity, context: TurnEngineContext): boolean {
+        const def = getItemDef(itemKey);
+        if (!def || !this.hasItem(itemKey, context) || hasStatus(entity, 'confusion')) return false;
+        const pierce =
+            (def.throwable?.pierce ?? false) || iqPierceHurler(entity) || thrownPierceFromHeldItem(entity);
+        const { path, targets, stoppedByShopkeeper } = itemThrowPath(
+            def, entity.position, entity.direction, entity.id, context, pierce, throwerFlight(entity),
+        );
+        return stoppedByShopkeeper && targets.length === 0 && !this.downedTeammateOnPath(def, path, targets);
     }
 
     /**
@@ -1793,6 +1810,13 @@ export class ItemUseHandler {
                 return false;
 
             case 'escape':
+                // A thief cannot leave by orb (owner 2026-12-29, as Explorers
+                // of Sky's `DoMoveEscape` under its thief alert). The orb
+                // stays in the bag, and the stairs are open.
+                if (this.store.shopHostile?.()) {
+                    context.addMessage('dungeon.log.shop.no-escape', { item: name });
+                    return false;
+                }
                 context.addMessage('dungeon.log.item.escape', {
                     name: who(user),
                     item: name,
@@ -2080,7 +2104,8 @@ export class ItemUseHandler {
         );
         const room = new Set(tiles.map(pos => `${pos.x},${pos.y}`));
         return (context.getAllEnemies?.() ?? []).filter(enemy =>
-            room.has(`${enemy.position.x},${enemy.position.y}`),
+            // A calm shopkeeper is no orb's target either (owner 2026-12-29).
+            !isCalmShopkeeper(enemy) && room.has(`${enemy.position.x},${enemy.position.y}`),
         );
     }
 

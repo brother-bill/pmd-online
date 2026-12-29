@@ -1,5 +1,5 @@
 import { EventBus, AppEvents, type EventMap } from '../../../../shared/events';
-import { areHostile, isEnemy } from './entity-queries';
+import { areHostile, isCalmShopkeeper, isEnemy } from './entity-queries';
 import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import {
     exclusiveCounter,
@@ -178,7 +178,7 @@ import {
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver, liveMoveReach } from './range-resolver';
-import { wouldHitCalmShopkeeper } from './spare-shopkeeper';
+import { allyHoldsForShopkeeper } from './spare-shopkeeper';
 import { addTimedTravelSpeed } from './travel-speed';
 import { floorConditionDamageScale, isAloft, isGrounded } from './floor-conditions';
 import {
@@ -1910,7 +1910,7 @@ export class CombatResolver {
      * the seeded stream, say which, and resolve it in the caller's place —
      * the called move's own range, accuracy, damage and effects, at no PP of
      * its own. Nothing to call is a failure, and so is an ally's pick that
-     * would hit a calm shopkeeper (`wouldHitCalmShopkeeper`), unless it is
+     * would reach only a calm shopkeeper (`allyHoldsForShopkeeper`), unless it is
      * confused. The pick is drawn first either way, so the stream does not
      * move. On a shared floor this runs where the strike resolves, so the
      * host picks and every screen plays what it picked.
@@ -1955,7 +1955,7 @@ export class CombatResolver {
         }
         if (
             called && !action.confused &&
-            wouldHitCalmShopkeeper(attacker, called, action.direction ?? attacker.direction, context)
+            allyHoldsForShopkeeper(attacker, called, action.direction ?? attacker.direction, context)
         ) {
             called = undefined;
         }
@@ -2316,7 +2316,7 @@ export class CombatResolver {
         if (struck || hitWall) {
             results.push(this.landFlatHit(attacker, target, moveName, BALANCE.blowAwayDamage, moveData, context));
         }
-        if (struck && !struck.isDecoy) {
+        if (struck && !struck.isDecoy && !isCalmShopkeeper(struck)) {
             results.push(this.landFlatHit(attacker, struck, moveName, BALANCE.blowAwayDamage, moveData, context));
         }
         return { blown, results };

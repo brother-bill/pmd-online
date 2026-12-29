@@ -198,18 +198,18 @@ describe('shop state across save/resume', () => {
     it('reinstates retaliation even when the restored store is already hostile', async () => {
         store.resumeRunState(2, 80, [], 10, 0, true);
         const keeper = { isPassive: true };
-        const spawnKecleonPosse = vi.fn(async () => {});
+        const spawnKecleons = vi.fn(async () => {});
         const scene = {
             dungeonTurnStore: store,
             shopkeeper: keeper,
             shopHostilityApplied: false,
             musicService: { play: vi.fn() },
             session: { isActive: () => false },
-            spawnKecleonPosse,
+            spawnKecleons,
         } as unknown as DungeonScene;
         await DungeonScene.prototype['turnShopHostile'].call(scene);
         await DungeonScene.prototype['turnShopHostile'].call(scene);
         expect(keeper.isPassive).toBe(false);
-        expect(spawnKecleonPosse).toHaveBeenCalledOnce();
+        expect(spawnKecleons).toHaveBeenCalledOnce();
     });
 });

@@ -14,12 +14,18 @@
  *    pay (money leaves), put it back (tiles restored), or walk (theft);
  *  - laying a held ware down on the carpet, with Sell or with Place, puts it
  *    back too, and with nothing left owed no sheet opens;
- *  - leaving the floor with a held ware — stairs, Escape Orb, a Warp Trap —
- *    is theft with no sheet at all, exactly like the original;
- *  - theft makes every Kecleon on the floor hostile and is remembered for
- *    the run-end rank penalty;
- *  - a ware taken once the shop is hostile (robbed, or Kecleon struck or
- *    beaten) goes straight into the bag, and its price is booked as theft
+ *  - leaving by the stairs with a held ware, or out through the wall of the
+ *    shop's room (`DungeonStateManager.isShopWallAt`), is theft with no sheet
+ *    at all;
+ *  - an Escape Orb with a held ware is no theft: he takes it back first
+ *    (`TurnEngine.reclaimHeldWares`, owner 2026-12-29);
+ *  - nothing else turns him. A calm Kecleon is nobody's target
+ *    (`RangeResolver`, `itemThrowPath`), and an attack aimed at him is
+ *    refused before it costs a turn;
+ *  - theft makes every Kecleon on the floor hostile, keeps more coming in
+ *    place of the wild Pokémon (`BALANCE.kecleonPursuit`), stops Escape Orbs
+ *    on that floor, and is remembered for the run-end rank penalty;
+ *  - a ware taken once the shop is hostile goes straight into the bag, and its price is booked as theft
  *    all the same (`DungeonTurnStore.bookStolenWare`, Discord 2026-12-09);
  *  - stolen goods are this floor's gains, so a Save & leave leaves them
  *    behind (`floor-gains.ts`), while the hostility and the stolen total
@@ -210,7 +216,7 @@ function takeOffGround(dungeonState: DungeonStateManager, at: GridPosition, item
  * in and swap the BGM (`AppEvents.KECLEON_THEFT`).
  *
  * No-op when nothing is held. When the brothers are already hostile (a
- * struck shopkeeper) the held wares are still booked, but quietly: the
+ * teammate's theft) the held wares are still booked, but quietly: the
  * message is the loudest line in the log and it says itself once. Before,
  * a hostile shop booked nothing, so taking the wares and THEN striking
  * Kecleon carried them off the floor at no rank cost (#chat 2026-12-06).

@@ -20477,7 +20477,9 @@
                 "sold": "Vendiste {{item}} por {{amount}} Poké.",
                 "reclaimed": "Kecleon: «Eso me lo quedo yo, amigo.»",
                 "still-owed": "Kecleon: “¡Un momento! {{item}} no está al completo. Tendrás que pagar.”",
-                "wont-buy": "Kecleon no quiere comprar {{item}}."
+                "wont-buy": "Kecleon no quiere comprar {{item}}.",
+                "untouchable": "No puedes atacar a Kecleon mientras atiende su tienda.",
+                "no-escape": "¡{{item}} no hace nada! Kecleon no deja escapar a un ladrón. Las escaleras aún funcionan."
             },
             "iq": {
                 "counter-basher": "¡{{name}} contraatacó con todas sus fuerzas!",

@@ -191,8 +191,10 @@ export interface EventMap {
             /** Authoritative echo of a hit resolved elsewhere — render only,
          *  NEVER re-report to the host (that would double-apply damage). */
         replicated?: boolean;
-        /** Dealt by a trap nobody could see when it was stepped on. No fault
-         *  of the player's, so it never turns a calm shopkeeper. */
+        /** Dealt by a trap nobody could see when it was stepped on. No
+         *  handler reads it since no hit turns a calm shopkeeper (owner
+         *  2026-12-29); kept while his answer about a blast in plain sight,
+         *  which angers him in the originals, is open. */
         hiddenTrap?: boolean;
     };
     [AppEvents.ENTITY_DEFEATED]: { entityId: string; defeatedBy: string };

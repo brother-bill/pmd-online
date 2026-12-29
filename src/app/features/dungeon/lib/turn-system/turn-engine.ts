@@ -41,6 +41,7 @@ import {
     dungeonBuyPrice,
     dungeonSellPrice,
     KECLEON_SHOPKEEPER_ID,
+    isKecleonShopEnemy,
 } from '../../../../shared/config/shops/kecleon-shop.config';
 import type { EntityGrid } from './entity-grid';
 import type { Direction8 } from '../../../../shared/types/grid';
@@ -278,7 +279,7 @@ function chipImmune(entity: DungeonEntity, weather: string | null | undefined): 
     );
 }
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
-import { wouldHitCalmShopkeeper } from './spare-shopkeeper';
+import { aimedOnlyAtCalmShopkeeper, allyHoldsForShopkeeper } from './spare-shopkeeper';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
@@ -1695,7 +1696,10 @@ export class TurnEngine implements TurnEngineContext {
      * us they would count as ours, past the daily limit on received goods
      * (doc 100 §4.8).
      */
-    private returnWares(putBack: (ground: PutBackGround) => UnpaidItem[]): UnpaidItem[] {
+    private returnWares(
+        putBack: (ground: PutBackGround) => UnpaidItem[],
+        how: 'put-back' | 'reclaimed' = 'put-back',
+    ): UnpaidItem[] {
         const at = this.playerAdapter.position;
         const displaced: { item: LooseFloorItem; from: GridPosition }[] = [];
         const returned = putBack({
@@ -1704,7 +1708,7 @@ export class TurnEngine implements TurnEngineContext {
                 if (!this.floorItemIsOthers?.(from)) displaced.push({ item, from });
             },
         });
-        this.announceShopReturn(returned);
+        this.announceShopReturn(returned, how);
         for (const { item, from } of displaced) {
             if (this.scatterItem(item.itemKey, from, false, item.count)) continue;
             if (this.scatterItem(item.itemKey, at, false, item.count)) continue;
@@ -1745,8 +1749,15 @@ export class TurnEngine implements TurnEngineContext {
         return 'short';
     }
 
+    /** An Escape Orb with unpaid wares in the bag: they go back on the shelf before the leader goes. */
+    private reclaimHeldWares(): void {
+        if (this.store.unpaidItems().length === 0) return;
+        const returned = this.returnWares(ground => putBackShopItems(this.store, this.dungeonState, ground), 'reclaimed');
+        if (returned.length > 0) this.store.syncEntities(this.snapshotEntities());
+    }
+
     /** Wares that went back on the carpet: drawn, logged, and told to the host's ledger. */
-    private announceShopReturn(returned: UnpaidItem[]): void {
+    private announceShopReturn(returned: UnpaidItem[], how: 'put-back' | 'reclaimed'): void {
         for (const entry of returned) {
             EventBus.emit(AppEvents.ITEM_DROPPED, {
                 x: entry.from.x,
@@ -1757,7 +1768,7 @@ export class TurnEngine implements TurnEngineContext {
             });
         }
         if (returned.length > 0) {
-            this.addMessage('dungeon.log.shop.put-back');
+            this.addMessage(how === 'reclaimed' ? 'dungeon.log.shop.reclaimed' : 'dungeon.log.shop.put-back');
             this.onShopDebtSettled?.('returned', returned);
         }
     }
@@ -1987,6 +1998,8 @@ export class TurnEngine implements TurnEngineContext {
      */
     onAnnihilationVictory?: () => Promise<void | 'continue'> | void | 'continue';
 
+    /** Solo or floor host: put one more Kecleon on a robbed shop's floor (the scene owns his sprite). */
+    onKecleonPursuit?: () => Promise<void>;
     /** MP host: a reinforcement spawned locally — announce it to the party. */
     onReinforcementSpawned?: (enemy: DungeonEntity) => void;
 
@@ -2448,6 +2461,21 @@ export class TurnEngine implements TurnEngineContext {
             const pickedStack = playerAction.bagIndex !== undefined && !!playerAction.itemKey;
             if (pickedStack) this.store.chooseStack(playerAction.itemKey ?? '', playerAction.bagIndex);
 
+            // An attack or a throw that would only reach the calm shopkeeper
+            // does nothing to him, so it is refused as a Place is: said once,
+            // nothing spent, and the leader is prompted again in the same slot.
+            if (this.aimedAtShopkeeper(playerAction)) {
+                this.addMessage('dungeon.log.shop.untouchable');
+                // A two-turn move's charge is already gone, and a confused
+                // swing is confusion's: those keep the turn they cost.
+                if (!playerAction.chargedRelease && !playerAction.confused) {
+                    if (pickedStack) this.store.clearChosenStack();
+                    this.holdLeaderSlot = true;
+                    if (!this.roundSpannedFrame(roundFrame)) await this.yieldFrame();
+                    continue;
+                }
+            }
+
             // Handle useItem action
             if (playerAction.type === 'useItem' && playerAction.itemKey) {
                 // The bag's one target picker answers WHO, in two flavours the
@@ -2483,9 +2511,12 @@ export class TurnEngine implements TurnEngineContext {
                 this.store.syncEntities(this.snapshotEntities());
                 // Check if escape orb was used
                 if (this.store.endReason() === 'escape') {
-                    // Escaping the dungeon with unpaid wares is theft, and
-                    // the brothers get their word in before the run settles
-                    // (doc 30 §1.3) — the run-end penalty reads the ledger.
+                    // Held wares stay behind: he takes them back, and leaving
+                    // by orb is no theft (owner 2026-12-29, as in the
+                    // originals, which clear the shop's goods from the bag).
+                    // What was already used or thrown away cannot go back,
+                    // and is still stolen.
+                    this.reclaimHeldWares();
                     commitShopTheft(this.store, (key, params) => this.addMessage(key, params));
                     this.onRunEscaped?.();
                     this.stop();
@@ -4516,7 +4547,18 @@ export class TurnEngine implements TurnEngineContext {
         // tick something else wandered in would be two endings to one turn.
         if (!this.checkFloorClock()) return false;
 
+        // A robbed shop's floor: more Kecleon keep arriving, and nothing else
+        // does (owner 2026-12-29, Explorers of Sky's
+        // `TrySpawnMonsterAndTickSpawnCounter` under its thief alert).
+        const robbed = this.store.shopHostile?.() === true;
+        if (robbed && !this.isPuppet() && this.kecleonDue()) {
+            const pursue = this.onKecleonPursuit;
+            if (pursue) await this.tracked('kecleon-pursuit', () => pursue());
+            if (this.halted) return false;
+        }
+
         if (
+            !robbed &&
             !this.isPuppet() &&
             this.turnsOnFloor > 0 &&
             this.turnsOnFloor % BALANCE.reinforcementIntervalTurns === 0 &&
@@ -4552,6 +4594,13 @@ export class TurnEngine implements TurnEngineContext {
         const worldPhaseEnd = this.onWorldPhaseEnd;
         if (worldPhaseEnd) await this.tracked('world-phase-end', () => Promise.resolve(worldPhaseEnd()));
         return true;
+    }
+
+    /** Is it a turn another hunter arrives on, with room for one (`BALANCE.kecleonPursuit`)? */
+    private kecleonDue(): boolean {
+        const { intervalTurns, maxOnFloor } = BALANCE.kecleonPursuit;
+        return this.turnsOnFloor % intervalTurns === 0 &&
+            this.enemies.filter(enemy => enemy.stats.hp > 0 && isKecleonShopEnemy(enemy.id)).length < maxOnFloor;
     }
 
     /**
@@ -6130,13 +6179,13 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Does an ally hold this cast back because it would hit a calm
-     * shopkeeper (`wouldHitCalmShopkeeper`, owner 2026-12-21)? Never a
+     * Does an ally hold this cast back because it would reach only a calm
+     * shopkeeper (`allyHoldsForShopkeeper`, owner 2026-12-21)? Never a
      * confused one: its aim is not its own.
      */
     private sparesShopkeeper(entity: DungeonEntity, action: EntityAction): boolean {
         if (action.type !== 'attack' || !action.moveName || action.confused) return false;
-        return wouldHitCalmShopkeeper(entity, action.moveName, action.direction ?? entity.direction, this);
+        return allyHoldsForShopkeeper(entity, action.moveName, action.direction ?? entity.direction, this);
     }
 
     /**
@@ -8751,12 +8800,43 @@ export class TurnEngine implements TurnEngineContext {
      * `mustStruggle` is where the engine already decides that.
      */
     private applyEncore(entity: DungeonEntity, action: EntityAction): EntityAction {
-        if (action.type !== 'attack' || action.chargedRelease || !action.moveName) return action;
-        const locked = encoredMove(entity);
-        if (!locked || action.moveName === locked) return action;
-        if (!this.canEntityUseMove(entity.id, locked)) return action;
+        const locked = this.encoreRewrite(entity, action);
+        if (!locked) return action;
         this.addMessage('dungeon.log.move.encored', { name: who(entity), move: locked });
         return { ...action, moveName: locked };
+    }
+
+    /** The move an Encore turns this attack into, or null when it leaves it alone. */
+    private encoreRewrite(entity: DungeonEntity, action: EntityAction): string | null {
+        if (action.type !== 'attack' || action.chargedRelease || !action.moveName) return null;
+        const locked = encoredMove(entity);
+        if (!locked || action.moveName === locked) return null;
+        return this.canEntityUseMove(entity.id, locked) ? locked : null;
+    }
+
+    /**
+     * Does the leader's attack or throw reach the calm shopkeeper and nobody
+     * else (owner 2026-12-29)? Asked of the move it will really use: an
+     * Encore's, or the regular attack when there is nothing left to cast. A
+     * confused swing the floor host aims (`deferredSwing`) has no direction
+     * to ask about yet.
+     */
+    private aimedAtShopkeeper(action: EntityAction): boolean {
+        const leader = this.playerAdapter;
+        if (action.synthetic || action.deferredSwing) return false;
+        if (!this.enemies.some(enemy => enemy.stats.hp > 0 && isCalmShopkeeper(enemy))) return false;
+        if (action.type === 'throwItem' && action.itemKey) {
+            const facing = leader.direction;
+            if (action.direction) leader.direction = action.direction;
+            const stops = this.itemHandler.throwStopsAtShopkeeper(action.itemKey, leader, this);
+            leader.direction = facing;
+            return stops;
+        }
+        if (action.type !== 'attack') return false;
+        const move = action.moveName && !this.mustStruggle(leader, action)
+            ? (this.encoreRewrite(leader, action) ?? action.moveName)
+            : REGULAR_ATTACK_MOVE;
+        return aimedOnlyAtCalmShopkeeper(leader, move, action.direction ?? leader.direction, this);
     }
 
     /**
