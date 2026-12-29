@@ -393,7 +393,7 @@ the decompiled games: pret/pmd-red (`dungeon_kecleon_shop.c`,
 | Rule | The originals | Before | Now |
 |---|---|---|---|
 | Attacking a calm Kecleon | No move, orb or thrown item can target him (`SetNewTarget`, `CanProjectileHitTarget`) | A hit hurt him and turned the shop | He is nobody's target. An attack or throw that would reach only him says one line and costs no turn, PP or item |
-| An explosion or damaging trap that catches him | He is hurt and fights the side that set it off, alone. It is not a theft | A trap in plain sight turned the whole shop, a hidden one did not | Hurt, and he stays calm (question below) |
+| An explosion or damaging trap that catches him | He is hurt and fights the side that set it off, alone. It is not a theft | A trap in plain sight turned the whole shop, a hidden one did not | Hurt, and he stays calm (question 1) |
 | Walking off without paying | "No" to his price is the theft | The sheet's "Run for it!" | Same. "Put them back" stays, which the originals do not offer |
 | Not enough money | Saying yes without the money is the theft | He will not take the payment; put back or run | Same |
 | Trawl Orb | Pulls his goods to the user, and if that ends out of his room it is a theft | There is no Trawl Orb here, and the Trawl omen leaves his goods alone | No change: nothing can pull them |
@@ -415,6 +415,18 @@ the decompiled games: pret/pmd-red (`dungeon_kecleon_shop.c`,
   `shopTurnedHostile` is obeyed by a new guest. The extra Kecleon travel as
   ordinary reinforcements under ids an older build knows.
 - Floors and stock are untouched, so there is no new generator version.
+
+Questions for the owner, asked in the pull request:
+
+1. In the originals a blast that hurts him makes him alone fight the side that
+   set it off. Built as the owner wrote it (only theft turns him).
+2. Warped off the carpet with goods: a theft at once in the originals, the
+   ordinary price sheet on the next step here. Left as it was.
+3. "Put them back" on the price sheet, and the first wave of 3 to 6, are not in
+   the originals. Both kept.
+
+![The refused attack](30-pmd-feature-gaps/kecleon-1-cannot-attack.png)
+![The Escape Orb after a theft](30-pmd-feature-gaps/kecleon-2-no-escape.png)
 
 Specs: `kecleon-originals.spec.ts`, `spare-shopkeeper.spec.ts`,
 `kecleon-trap-blast.spec.ts`, `floor-kecleon-shop.spec.ts`.
