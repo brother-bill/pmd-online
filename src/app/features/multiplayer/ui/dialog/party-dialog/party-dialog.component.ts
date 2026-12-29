@@ -352,6 +352,10 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
                 color: var(--pmd-info);
             }
 
+            .why-closed {
+                align-self: flex-start;
+            }
+
             .trade-note:empty {
                 display: none;
             }

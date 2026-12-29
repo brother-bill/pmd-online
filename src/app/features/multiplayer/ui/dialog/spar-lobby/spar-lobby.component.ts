@@ -253,6 +253,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 opacity: 0.7;
             }
 
+            .why-closed {
+                align-self: flex-start;
+            }
+
             .seat-list {
                 list-style: none;
                 margin: 0;
