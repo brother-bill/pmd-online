@@ -21,6 +21,8 @@
  * every fight (walking-heal-built-measure.run.ts.txt's). `WD_SEEDS` and
  * `WD_FROM` pick the seeds.
  *
+ * `WD_PART=pit` plays the Pit with the strong teams, set up as in that file.
+ *
  * `pnpm sim:wild-moves` itself, at one arm:
  *
  *   WD_PART=wild-moves WD_ARMS=after@1.2/1.5/1.8 WILD_MOVE_SIM_DUNGEONS=steam-cave WILD_MOVE_SIM_RUNS=60 \
@@ -71,6 +73,25 @@ async function play(rows: Row[]): Promise<void> {
     const { FLAT_REGEN, NATURAL_REGEN } = await import('../../app/features/dungeon/lib/turn-system/natural-regen');
     const { OpeningRunSim } = await import('../opening-sim/opening-run-sim');
     const { PACKED, STRONG } = await import('../pit-sim/pit-sim-teams');
+    if (PART === 'pit') {
+        const { PitRunSim } = await import('../pit-sim/pit-run-sim');
+        for (const [t, [starter, partner]] of STRONG.entries()) {
+            if (t % SHARDS !== SHARD - 1) continue;
+            for (let i = FROM; i < FROM + SEEDS; i++) for (const arm of ARMS) {
+                setRows(arm);
+                const seed = 1 + t * 1000 + i;
+                const sim = new PitRunSim({
+                    seed, players: [{ starter, partner, bag: PACKED }], rest: { rule: { ...BALANCE.pitRest, enabled: true }, use: 'heal' }, regen: healOf(arm) === 'before' ? FLAT_REGEN : NATURAL_REGEN,
+                    miniBoss: { rule: { ...BALANCE.pitMiniBoss, enabled: true }, hpMultiplier: BALANCE.pitMiniBoss.hpMultiplier, hpPerExtraMember: BALANCE.pitMiniBoss.hpPerExtraMember, items: BALANCE.pitMiniBoss.items, floor: 'arena' },
+                    bagLimits: true, surroundings: true, lastFloor: 300,
+                });
+                const r = await sim.descend();
+                const used = (sim as any).result;
+                rows.push({ arm, id: 'pit', set: 'The Pit, strong teams', team: t, seed, floors: 300, reached: r.reached, cleared: r.reached > 300, seedsUsed: used.seedsUsed, berries: used.berriesUsed, faints: used.leaderFaints, byRow: [0, 0, 0, 0] });
+            }
+        }
+        return;
+    }
     /** `walking-heal-built-measure.run.ts.txt`'s patient player, unchanged: full HP before every fight and the stairs, as the clock and the food allow. */
     const waitMost = BALANCE.floorTurnLimit - 250;
     class PatientSim extends OpeningRunSim {
