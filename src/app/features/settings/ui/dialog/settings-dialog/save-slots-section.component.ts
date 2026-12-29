@@ -25,6 +25,7 @@ import {
 } from '../../../services/save-slots.service';
 import { SaveFileService, type SetAsideCopy } from '../../../services/save-file.service';
 import { localDay, type SaveFileRefusal } from '../../../lib/save-file';
+import { saveWithoutPokemon } from '../../../lib/save-without-pokemon';
 import { openResetSaveDialog } from '../reset-save-dialog/reset-save-dialog.component';
 
 /** Why a switch is refused right now, as a sentence the player can act on. */
@@ -95,7 +96,8 @@ const RESET_FAILED_KEYS: Record<Exclude<SaveResetOutcome, 'reset'>, string> = {
  * `libGameBtn` that opens it), reads the file (`SaveFileService.read`),
  * refuses a newer or broken one in words with nothing changed, and asks
  * before it replaces the slot (the slot, both teams and the file's day
- * named, focus on Cancel), then `SaveSlotsService.loadFile` reloads into it.
+ * named, and the Pokémon the other slot already has, which the file loads
+ * without: `SaveSlotsService.heldByOtherSlot`; focus on Cancel), then `SaveSlotsService.loadFile` reloads into it.
  */
 @Component({
     imports: [LibGameButtonDirective],
@@ -286,6 +288,9 @@ export class SaveSlotsSectionComponent {
     private readonly serverName = inject(COMMUNITY_LINKS).discordServerName;
     private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
 
+    /** Files picked so far (`fileChosen`). */
+    private picks = 0;
+
     protected readonly slotIds = SAVE_SLOT_IDS;
     protected readonly signedInKey = SIGNED_IN_KEY;
     protected readonly notice = signal('');
@@ -409,18 +414,38 @@ export class SaveSlotsSectionComponent {
             // Unreadable now: named as every new team is, and still replaceable.
         }
         const slot = this.slots.active;
+        const other = SAVE_SLOT_IDS.find(id => id !== slot) ?? slot;
+        // The Pokémon the other slot already has stay there: the file loads
+        // without them, said before the answer (owner, 2026-12-28).
+        this.notice.set(this.t('saveSlots.file.notice.checking', { other }));
+        const pick = ++this.picks;
+        const held = await this.slots.heldByOtherSlot(read.blob);
+        // Another file was picked meanwhile: that one is asked about.
+        if (pick !== this.picks) return;
+        const blob = saveWithoutPokemon(read.blob, held);
+        if (held.size > 0 && blob.roster.length === 0) {
+            this.notice.set(this.t('saveSlots.file.refused.allHeld', { other }));
+            this.focusLoad();
+            return;
+        }
+        this.notice.set('');
         const exported = new Date(read.exportedAt);
         const params = {
             slot,
-            other: SAVE_SLOT_IDS.find(id => id !== slot) ?? slot,
+            other,
             team: read.teamName.trim() || DEFAULT_TEAM_NAME,
             current,
             date: Number.isNaN(exported.getTime()) ? read.exportedAt : localDay(exported),
         };
         // Registered Pokémon whose seals stay on the account the file names
         // (player report 2026-12-12): said in the body, before the answer.
-        const leftBehind = this.slots.registeredLeftBehind(read.blob);
+        const leftBehind = this.slots.registeredLeftBehind(blob);
         const body = [this.t('saveSlots.file.confirm.body', params)];
+        if (held.size > 0) {
+            body.push(this.t(held.size === 1 ? 'saveSlots.file.confirm.heldOne' : 'saveSlots.file.confirm.heldMany', { count: held.size, other }));
+            const hero = read.blob.profile.heroRosterId;
+            if (hero && held.has(hero)) body.push(this.t('saveSlots.file.confirm.heldHero'));
+        }
         if (leftBehind > 0) {
             body.push(
                 this.t(leftBehind === 1 ? 'save_recovery.left_behind.count_one' : 'save_recovery.left_behind.count_other', { count: leftBehind }),
@@ -440,7 +465,7 @@ export class SaveSlotsSectionComponent {
             return;
         }
         this.notice.set(this.t('saveSlots.file.notice.loading'));
-        const outcome = await this.slots.loadFile(read.blob);
+        const outcome = await this.slots.loadFile(blob);
         if (outcome !== 'refused') return;
         const block = this.slots.switchBlock();
         this.notice.set(block ? this.t(BLOCK_KEYS[block]) : this.t('saveSlots.file.notice.refused'));
