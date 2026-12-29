@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 
 import { ANIMATION_FALLBACKS, FISHING_ANIMATION_FALLBACKS } from '../../config/sprite-animation-sets';
-import { dollAnimationsOf } from '../../config/substitute-art';
 import type { OffsetData } from '../sprites/accessory-pose';
 import type { AnimationMetadata, PokemonManifest } from '../../types/sprite-manifest';
 import { fitSheetToGpu, type TextureLimited } from '../rendering/fold-sheet';
 import { atlasFrameCell } from '../pokemon-sprite/sheet-directions';
 import { drawnVariantId, spriteVariantKey, type SpriteVariant } from '../sprites/sprite-variant';
-import { SUBSTITUTE_SPRITE_ID, SUBSTITUTE_VARIANT_ID } from '../sprites/substitute-doll';
+import { animationSources } from '../sprites/animation-sources';
 import { fetchJson, loadImage } from './fetch-asset';
 import { feetFromLowestOpaqueRow, feetFromShadow, opaqueHalfWidths, type RgbaBlock } from './pmd-billboard-math';
 
@@ -113,9 +112,6 @@ export interface PmdSpriteSheetsOptions {
     readonly readPixels?: (image: SheetImage, rect: FrameRect) => RgbaBlock | null;
 }
 
-/** The Substitute doll's own sheets. */
-const DOLL_DIR = `sprites/${SUBSTITUTE_SPRITE_ID}/${SUBSTITUTE_VARIANT_ID}/`;
-
 interface AtlasJson {
     frames: Record<string, { frame: FrameRect }>;
 }
@@ -180,22 +176,18 @@ export class PmdSpriteSheets {
     }
 
     private async fetchSheet(id: string, set: readonly string[], want: SpriteVariant): Promise<PmdSpriteSheet> {
-        const base = `sprites/${id}/`;
-        const manifest = (await this.fetchJson(this.options.resolveUrl(`${base}manifest.json`))) as PokemonManifest;
+        const fetchRel = (rel: string) => this.fetchJson(this.options.resolveUrl(rel));
+        const manifest = (await fetchRel(`sprites/${id}/manifest.json`)) as PokemonManifest;
         const variantId = drawnVariantId(manifest, want);
         const variant = variantId ? manifest.variants[variantId] : undefined;
         if (!variant || !variantId) throw new Error(`sprite manifest for ${id} has no variants`);
-        const dirOf = (path: string) => `${base}${manifest.variants[path].metadata?.path ?? path}/`;
         const paint = want.spots ? { seed: want.spots, variant: variant.metadata?.name ?? variantId } : undefined;
 
-        const usualId = (want.look && drawnVariantId(manifest, { ...want, look: undefined })) || variantId;
-        const usual = manifest.variants[usualId].animations;
-        const available = { ...(await this.dollAnimations(id)), ...usual, ...variant.animations };
+        const available = await animationSources(id, manifest, variantId, want, fetchRel);
         const roles = resolveAnimationSet(available, set);
         const byName = new Map<string, Promise<PmdAnimationSheet>>();
         for (const name of new Set(roles.values())) {
-            const dir = variant.animations[name] ? dirOf(variantId) : usual[name] ? dirOf(usualId) : DOLL_DIR;
-            const pending = this.fetchAnimation(dir, name, available[name], paint);
+            const pending = this.fetchAnimation(available[name].dir, name, available[name].meta, paint);
             // Awaited below in role order; until then a rejection is not unhandled.
             pending.catch(() => undefined);
             byName.set(name, pending);
@@ -217,15 +209,6 @@ export class PmdSpriteSheets {
             }
         }
         return { dexId: id, variantId, animations };
-    }
-
-    /** The animations the Substitute doll plays for `id` (`dollAnimationsOf`), as the 2D manager borrows them; none when it does not load. */
-    private async dollAnimations(id: string): Promise<Record<string, AnimationMetadata>> {
-        const names = dollAnimationsOf(id);
-        if (names.length === 0) return {};
-        const manifest = await this.fetchJson(this.options.resolveUrl(`sprites/${SUBSTITUTE_SPRITE_ID}/manifest.json`)).catch(() => undefined);
-        const doll = (manifest as PokemonManifest | undefined)?.variants[SUBSTITUTE_VARIANT_ID]?.animations ?? {};
-        return Object.fromEntries(Object.entries(doll).filter(([name]) => names.includes(name)));
     }
 
     private async fetchAnimation(
