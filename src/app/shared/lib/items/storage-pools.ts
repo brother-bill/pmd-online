@@ -243,6 +243,8 @@ export interface PoolDepositPlan {
     leftover: Record<StoragePool, number>;
     /** Stuck copies, which never leave the bag (doc 30 §1.4). */
     sticky: number;
+    /** Loose copies left in the bag because the player keeps that item there. */
+    kept: number;
 }
 
 /**
@@ -250,23 +252,31 @@ export interface PoolDepositPlan {
  * order, into its own pool until that pool is full. A full home pool does
  * not stop berries going to Kangaskhan, and the other way round. A pile the
  * limit cuts through moves as far as it fits, and stuck copies stay put —
- * the rules `planBagDeposit` had for the one limit.
+ * the rules `planBagDeposit` had for the one limit. An item in `keep` (the
+ * starred ones, owner 2026-12-29) stays whole, and is counted apart from what
+ * did not fit.
  */
 export function planPoolDeposit(
     bag: readonly { itemId: string; qty: number; stickyQty?: number }[],
     rows: readonly StorageRow[],
     caps: StorageCaps,
+    keep: ReadonlySet<string> = new Set(),
 ): PoolDepositPlan {
     const moves: { itemId: string; qty: number }[] = [];
     const leftover = perPool(0);
     // Storage as it will be after the moves planned so far.
     const after: StorageRow[] = rows.map(row => ({ itemId: row.itemId, qty: row.qty }));
     let sticky = 0;
+    let kept = 0;
     for (const row of bag) {
         const stuck = Math.min(Math.max(0, row.stickyQty ?? 0), row.qty);
         sticky += stuck;
         const loose = row.qty - stuck;
         if (loose <= 0) continue;
+        if (keep.has(row.itemId)) {
+            kept += loose;
+            continue;
+        }
         const qty = Math.min(loose, storageRoomFor(after, row.itemId, caps));
         if (qty > 0) {
             moves.push({ itemId: row.itemId, qty });
@@ -274,7 +284,7 @@ export function planPoolDeposit(
         }
         leftover[storagePoolFor(row.itemId)] += loose - qty;
     }
-    return { moves, leftover, sticky };
+    return { moves, leftover, sticky, kept };
 }
 
 /** One limit as a counter reads it. `locked` is copies, not units. */

@@ -7168,16 +7168,23 @@
                 "vaultFull": "Kangaskhan: “Lleno. Sube de rango y te buscaré otro estante.”",
                 "bagFull": "Kangaskhan: “Mm. Tu bolsa no tiene ningún hueco libre para eso.”"
             },
+            "pack": {
+                "button": "Guardar o rellenar",
+                "keepStarred": "Dejar en la bolsa los objetos con estrella",
+                "starredStay": "{{count}} con estrella se quedan en tu bolsa.",
+                "onlyStarred": "Todo lo que podrías guardar tiene estrella, así que se queda en tu bolsa.",
+                "nothing": "No hay nada que guardar en tu bolsa.",
+                "refillTitle": "Rellenar desde el almacén",
+                "refillHint": "Sube cada uno de estos objetos a una pila completa."
+            },
             "bulk": {
                 "button": "Guardar toda la bolsa",
-                "title": "¿Guardar toda la bolsa?",
-                "body": "Kangaskhan guardará los {{count}} objetos sueltos de tu bolsa. Los objetos pegados se quedan contigo.",
+                "body": "Kangaskhan guardará {{count}} objetos sueltos de tu bolsa. Los objetos pegados se quedan contigo.",
                 "bodyPartial": "Kangaskhan solo tiene espacio para {{room}} de los {{count}} objetos sueltos de tu bolsa. El resto se queda contigo. Los objetos pegados también.",
-                "confirm": "Guardar",
-                "cancel": "Ahora no",
                 "stored": "Guardaste {{count}} objetos de tu bolsa.",
                 "leftover": "{{count}} no cupieron: el almacén está lleno.",
-                "stuck": "{{count}} pegados se quedaron en tu bolsa."
+                "stuck": "{{count}} pegados se quedaron en tu bolsa.",
+                "starred": "{{count}} con estrella se quedaron en tu bolsa."
             },
             "refill": {
                 "button": "Rellenar ranuras rápidas",
@@ -7186,7 +7193,10 @@
                 "noRoom": "Sin hueco libre en la bolsa: {{items}}.",
                 "full": "Todos los objetos de tus ranuras rápidas ya tienen la pila completa.",
                 "unset": "No tienes ranuras rápidas asignadas. Asígnalas desde la bolsa, en una mazmorra.",
-                "failed": "No se pudo guardar el relleno. Inténtalo de nuevo."
+                "failed": "No se pudo guardar el relleno. Inténtalo de nuevo.",
+                "starredButton": "Rellenar objetos con estrella",
+                "starredFull": "Todos los objetos con estrella ya tienen la pila completa.",
+                "starredNone": "No hay objetos con estrella. Elige un objeto y pulsa su estrella."
             },
             "lockedNote": "🔒 {{n}} por encima del límite",
             "home": {
@@ -7199,8 +7209,7 @@
                 "stuck": "Ese está bien pegado a tu bolsa. Busca un Orbe Limpieza.",
                 "bulk": {
                     "button": "Guardar cosas de casa",
-                    "title": "¿Guardar tus cosas de casa?",
-                    "body": "Los {{count}} muebles, materiales y herramientas sueltos de tu bolsa irán al almacén de casa. Los objetos pegados se quedan contigo.",
+                    "body": "{{count}} muebles, materiales y herramientas sueltos de tu bolsa irán al almacén de casa. Los objetos pegados se quedan contigo.",
                     "bodyPartial": "El almacén de casa solo tiene espacio para {{room}} de las {{count}} cosas de casa sueltas de tu bolsa. El resto se queda contigo. Los objetos pegados también.",
                     "leftover": "{{count}} no cupieron: el almacén de casa está lleno."
                 }

@@ -9061,16 +9061,23 @@
                 "vaultFull": "Kangaskhan: “Full. Rank up, and I'll find another shelf.”",
                 "bagFull": "Kangaskhan: “Mm. Your bag has no free slot for that one.”"
             },
+            "pack": {
+                "button": "Store or refill",
+                "keepStarred": "Keep starred items in the bag",
+                "starredStay": "{{count}} starred stay in your bag.",
+                "onlyStarred": "Everything you could store is starred, so it stays in your bag.",
+                "nothing": "Nothing in your bag to store.",
+                "refillTitle": "Refill from storage",
+                "refillHint": "Tops each of these items up to one full stack."
+            },
             "bulk": {
                 "button": "Deposit whole bag",
-                "title": "Deposit whole bag?",
-                "body": "Kangaskhan will store all {{count}} loose items in your bag. Stuck items stay with you.",
-                "bodyPartial": "Kangaskhan only has room for {{room}} of the {{count}} loose items in your bag. The rest stay with you. Stuck items stay too.",
-                "confirm": "Deposit",
-                "cancel": "Not now",
+                "body": "Kangaskhan will store {{count}} loose items from your bag. Stuck items stay with you.",
+                "bodyPartial": "Kangaskhan only has room for {{room}} of the {{count}} loose items from your bag. The rest stay with you. Stuck items stay too.",
                 "stored": "Stored {{count}} items from your bag.",
                 "leftover": "{{count}} did not fit: the vault is full.",
-                "stuck": "{{count}} stuck stayed in your bag."
+                "stuck": "{{count}} stuck stayed in your bag.",
+                "starred": "{{count}} starred stayed in your bag."
             },
             "refill": {
                 "button": "Refill quick slots",
@@ -9079,7 +9086,10 @@
                 "noRoom": "No free bag slot: {{items}}.",
                 "full": "Every quick slot item is already at a full stack.",
                 "unset": "No quick slots set. Set them from your bag in a dungeon.",
-                "failed": "The refill could not be saved. Please try again."
+                "failed": "The refill could not be saved. Please try again.",
+                "starredButton": "Refill starred items",
+                "starredFull": "Every starred item is already at a full stack.",
+                "starredNone": "No starred items. Pick an item and press its star."
             },
             "lockedNote": "🔒 {{n}} over cap",
             "home": {
@@ -9092,9 +9102,8 @@
                 "stuck": "That one is stuck fast to your bag. Find a Cleanse Orb.",
                 "bulk": {
                     "button": "Store home items",
-                    "title": "Store your home items?",
-                    "body": "All {{count}} loose furniture, materials and tools in your bag go into home storage. Stuck items stay with you.",
-                    "bodyPartial": "Home storage only has room for {{room}} of the {{count}} loose home items in your bag. The rest stay with you. Stuck items stay too.",
+                    "body": "{{count}} loose furniture, materials and tools from your bag go into home storage. Stuck items stay with you.",
+                    "bodyPartial": "Home storage only has room for {{room}} of the {{count}} loose home items from your bag. The rest stay with you. Stuck items stay too.",
                     "leftover": "{{count}} did not fit: home storage is full."
                 }
             },
