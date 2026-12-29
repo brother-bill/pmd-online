@@ -234,6 +234,11 @@ learnsets, and none is broken.
     Perrserker, Sirfetch'd, Cursola, Obstagoon, Runerigus, Overqwil,
     Sneasler, Clodsire and Basculegion.
 
+    **Correction (2026-12-29):** those nine cannot be reached by evolving, but
+    each is wild in a late dungeon, and was when this was written. The plan for
+    the forms themselves is
+    [design doc 109](design/109-regional-forms-wave-2.md).
+
 -   **Way in: wave 2 of #6340, the same pattern as wave 1.**
     -   Hand-placed wild rows for each first stage, in dungeons that fit the
         form: Galarian forms nearest the Hollow Crown, Hisuian ones nearest the
