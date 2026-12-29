@@ -3,7 +3,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
 import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
-import { PMD_SCROLL_REGION_ATTR, PmdDialogScrollDirective } from './pmd-dialog-scroll.directive';
+import { PMD_SCROLL_REGION_ATTR, PmdDialogScrollDirective, pinnedInsets, visibleHeight } from './pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 
 /**
@@ -183,6 +183,26 @@ describe('appPmdDialogScroll — the scrollbar is the keyboard stop', () => {
 
             expect(directive.thumbHeightPx()).toBe(160);
             expect(directive.thumbTopPx()).toBe(120);
+        });
+
+        it('is measured between a title and a footer pinned over the region, where the bar stands', async () => {
+            const { el, directive } = await render();
+            // 60px of title and 40px of footer over a 400px box: 300 shows, of 900.
+            setGeometry(el, 1000, 400);
+            const real = window.getComputedStyle.bind(window);
+            const styles = vi.spyOn(window, 'getComputedStyle').mockImplementation((of, pseudo) => {
+                const style = real(of, pseudo);
+                return of === el ? Object.assign(Object.create(style), { scrollPaddingTop: '60px', scrollPaddingBottom: '40px' }) : style;
+            });
+            el.scrollTop = 600;
+            directive.remeasure();
+
+            expect(pinnedInsets(el)).toEqual({ top: 60, bottom: 40 });
+            expect(visibleHeight(el)).toBe(300);
+            expect(directive.thumbHeightPx()).toBe(100);
+            // At the end the thumb touches the end of that shorter track.
+            expect(directive.thumbTopPx()).toBe(200);
+            styles.mockRestore();
         });
 
         it('is nothing at all in the modes where the body does not scroll', async () => {

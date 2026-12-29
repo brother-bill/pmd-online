@@ -14,7 +14,7 @@ import {
 import { ONLINE_UNAVAILABLE_DIALOG, onlineOnlyMark } from './online-only';
 import type { OnlineUnavailableDialogData } from './online-only';
 import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
-import { PMD_SCROLL_REGION_ATTR } from '../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { PMD_SCROLL_REGION_ATTR, pinnedInsets, visibleHeight } from '../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
@@ -1019,17 +1019,20 @@ export class DialogService {
                 ? BALANCE.dialogScrollPageFraction
                 : BALANCE.dialogScrollLineFraction;
         const from = el.scrollTop;
-        const to = Math.max(0, Math.min(max, from + direction * Math.max(1, el.clientHeight * fraction)));
+        const to = Math.max(0, Math.min(max, from + direction * Math.max(1, visibleHeight(el) * fraction)));
         if (Math.abs(to - from) < 0.5) return false;
         el.scrollTop = to;
         return true;
     }
 
-    /** Is `el` wholly inside `box`'s visible area? */
+    /** Is `el` wholly inside `box`'s visible area, clear of what is pinned over its ends? */
     private inView(el: HTMLElement, box: HTMLElement): boolean {
         const inner = el.getBoundingClientRect();
         const outer = box.getBoundingClientRect();
-        return inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
+        const pinned = pinnedInsets(box);
+        // Rects are screen px; the insets are the pane's own, before its zoom.
+        const zoom = box.clientHeight > 0 ? outer.height / box.clientHeight : 1;
+        return inner.top >= outer.top + pinned.top * zoom - 1 && inner.bottom <= outer.bottom - pinned.bottom * zoom + 1;
     }
 
     private isScrollRegion(el: Element): boolean {

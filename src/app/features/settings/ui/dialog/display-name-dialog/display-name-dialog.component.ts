@@ -19,6 +19,7 @@ import type { PlayerNameOutcome } from '../../../../../core/services/alias/playe
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';
 import { checkNameText } from '../../../../../shared/lib/team/team-name';
 import type { TeamNameCheck, TeamNameRefusal } from '../../../../../shared/lib/team/team-name';
 import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
@@ -111,7 +112,7 @@ export function isChosenName(alias: string): boolean {
     selector: 'app-display-name-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, ChatKeyboardComponent],
+    imports: [LibGameButtonDirective, PmdDialogFootRowDirective, PmdDialogFrameComponent, ChatKeyboardComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.settings.account.name.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.settings.account.name.title') }}</h2>
@@ -166,7 +167,7 @@ export function isChosenName(alias: string): boolean {
                 <!-- Said before the button that does it, and tied to it: the
                      player who reached for it feared it would cost a change. -->
                 <p class="note" id="pmd-display-name-free">{{ t('story.settings.account.name.pseudonymFree') }}</p>
-                <div class="actions">
+                <div class="actions" appPmdDialogFootRow>
                     <button type="submit" libGameBtn variant="secondary" class="save" [attr.aria-busy]="saving() || null">
                         {{ t('story.settings.account.name.save') }}
                     </button>

@@ -3285,7 +3285,8 @@ Pictures, before beside after: `docs/design/previews/cafe-screens/`.
   `openTabAtTop`. Every row is an ngx-ui card button.
 - **One filled button** a screen: Solo, Start or Ready; Open the doors; Plan
   day N. On a phone the footer stays on the screen's bottom edge
-  (`pinFooter`, a new opt-in of `PmdDialogFrameComponent`).
+  (every dialog's does since 2026-12-29; `pinFooter` keeps the café's there
+  even on a screen too short for it, see `../ui-accessibility.md`).
 - **The layout editor on a phone** is a strip over the room: along the bottom
   held upright, at the right edge on its side. The close camera follows the
   editor's cursor, and the strip carries Pick up, Rotate and Put back for a

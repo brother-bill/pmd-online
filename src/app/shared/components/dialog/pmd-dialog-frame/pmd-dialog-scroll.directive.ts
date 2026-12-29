@@ -25,6 +25,22 @@ import { PmdDialogFrameMotion } from './frame-height-smoother';
 export const PMD_SCROLL_REGION_ATTR = 'data-pmd-scroll-region';
 
 /**
+ * How much of a scroll box's top and bottom something pinned covers, in the
+ * box's own px: its `scroll-padding`, which is where a phone's filled dialog
+ * states its fixed title and footer. 0 and 0 anywhere else.
+ */
+export function pinnedInsets(box: HTMLElement): { readonly top: number; readonly bottom: number } {
+    const style = getComputedStyle(box);
+    return { top: parseFloat(style.scrollPaddingTop) || 0, bottom: parseFloat(style.scrollPaddingBottom) || 0 };
+}
+
+/** The height a scroll box really shows: its own, less what is pinned over it. */
+export function visibleHeight(box: HTMLElement): number {
+    const { top, bottom } = pinnedInsets(box);
+    return Math.max(0, box.clientHeight - top - bottom);
+}
+
+/**
  * The frame's accessible name, handed down to its scroll region. The frame
  * PROVIDES this (so a projected `appPmdDialogScroll` in a consumer's template
  * reaches it through the element injector, the same way a cursor list
@@ -148,13 +164,15 @@ export class PmdDialogScrollDirective {
 
     thumbHeightPx = computed(() => {
         this.geometryRevision();
-        const viewport = this.element.clientHeight;
+        // The bar runs between the pinned title and footer, so it is measured there.
+        const viewport = visibleHeight(this.element);
         if (viewport <= 0) return 0;
-        return Math.min(viewport, Math.max(18, (viewport * viewport) / Math.max(viewport, this.element.scrollHeight)));
+        const content = this.element.scrollHeight - (this.element.clientHeight - viewport);
+        return Math.min(viewport, Math.max(18, (viewport * viewport) / Math.max(viewport, content)));
     });
 
     thumbTopPx = computed(() => {
-        const travel = Math.max(0, this.element.clientHeight - this.thumbHeightPx());
+        const travel = Math.max(0, visibleHeight(this.element) - this.thumbHeightPx());
         const max = this.maxScrollTop();
         return max > 0 ? (this.scrollTop() / max) * travel : 0;
     });

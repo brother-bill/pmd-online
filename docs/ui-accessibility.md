@@ -61,6 +61,50 @@ scrolling in the dense dialogs.
   and fails on a control under 44px either way or visible text under 12px
   (`e2e/helpers/phone-floors.ts`). It is a cold boot; its header says why.
 
+## Dialogs on a phone: a fixed title and footer
+
+_Since 2026-12-29 (owner: "header and footer span the full width; when the
+dialog fills the screen the footer is at the bottom of the screen and the body
+takes the space between; when the content is taller, the body scrolls between
+a fixed header and footer")._
+
+On a phone every dialog fills the safe area, and `PmdDialogFrameComponent`
+lays it out. A dialog does nothing for it:
+
+- **The title and the footer are the full width.** The scrollbar stands
+  between them, not beside them.
+- **The footer is at the foot of the screen**, under a short body too, and
+  stays there while the body scrolls.
+- **Except on a screen too short for it.** Where the title and the footer
+  would take over half the height (`PINNED_MAX_SHARE`: Set Out and the
+  Register on a phone held sideways), the footer comes after the content and
+  scrolls with it. `pinFooter` keeps it fixed even there, for a dialog whose
+  footer is its next step (Spinda's Café).
+- **Focus stops clear of both.** The scroll region's `scroll-padding` is their
+  two measured heights; whatever scrolls by hand reads it with `pinnedInsets`
+  and `visibleHeight` (`pmd-dialog-scroll.directive.ts`).
+
+Put the closing buttons in `[pmdDialogFooter]`. Buttons that must stay in the
+body (a form's Save, answers under a table's columns) go in one last row with
+`appPmdDialogFootRow`: on a phone it is drawn as the footer, elsewhere it
+changes nothing, and Tab order is the same everywhere.
+
+| Upright, short | Upright, short | Upright, a form's own buttons |
+| --- | --- | --- |
+| ![Rock-Paper-Scissors, 390x844](design/previews/dialog-phone-footer/upright-short-rps.png) | ![The run results, 390x844](design/previews/dialog-phone-footer/upright-short-results.png) | ![Reset Slot 1, 390x844](design/previews/dialog-phone-footer/upright-short-form.png) |
+
+| Upright, long | On its side | On a computer (unchanged) |
+| --- | --- | --- |
+| ![The Team Log, 390x844](design/previews/dialog-phone-footer/upright-long-log.png) | ![The casino, 844x390](design/previews/dialog-phone-footer/sideways-casino.png) | ![The casino, 1920x1080](design/previews/dialog-phone-footer/computer-casino.png) |
+
+**What holds it:**
+
+- `pmd-dialog-frame-fill.spec.ts`: when the footer is fixed, the foot row, and
+  that every dialog using one imports it.
+- `e2e/tests/dialog-phone-fill.spec.ts`: at three phone shapes under a notch,
+  the title and the footer are the frame's full width, the footer is at its
+  foot, and every last control is reached by touch.
+
 ## Text fields on a touch screen
 
 _Since 2026-12-10 (Discord #bugs, an iPhone 16 in Brave and Chrome)._
