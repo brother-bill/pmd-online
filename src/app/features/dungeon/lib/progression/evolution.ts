@@ -93,9 +93,10 @@ export interface EvolutionSite {
  * species that evolves, then target: Rockruff's three Lycanroc forms (owner,
  * 2026-12-14; main series: Midday by day, Midnight at night, Dusk in the
  * evening). These, a regional line's own and a female's own form
- * (`isFemaleForme`) are the alt formes `evolutionEdges` lets through; @pkmn files Lycanroc-Dusk under
- * Rockruff-Dusk (an Own Tempo Rockruff, which this game has no way to tell
- * apart), so it is added here rather than read from `evos`.
+ * (`isFemaleForme`) are the alt formes `evolutionEdges` lets through; @pkmn
+ * files Lycanroc-Dusk under Rockruff-Dusk (an Own Tempo Rockruff, which this
+ * game has no way to tell apart), so it is added here rather than read from
+ * `evos`.
  */
 const HOUR_EVOLUTIONS: Readonly<Record<string, Readonly<Record<string, EvolutionHour>>>> = {
     rockruff: { Lycanroc: 'day', 'Lycanroc-Dusk': 'dusk', 'Lycanroc-Midnight': 'night' },
@@ -353,8 +354,8 @@ function fallbackMeta(evolved: Specie, level: number, ribbonsInBag: number): Evo
 /**
  * The one test of an edge against a member, for `evolutionOptionsFor` and
  * `evolutionNeedsFor` alike: the member's gender, its requirement (the PMD
- * one, else the fallback's), and for an edge tied to the hour, the game clock in its
- * window too. Undefined when it is not satisfied.
+ * one, else the fallback's), and for an edge tied to the hour, the game
+ * clock in its window too. Undefined when it is not satisfied.
  */
 function edgeMeta(edge: EvolutionEdge, ctx: EvoContext, site: EvolutionSite): EvoMeta | undefined {
     if (wrongGender(edge, ctx.gender)) return undefined;
