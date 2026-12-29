@@ -674,18 +674,18 @@ describe('a sheet wider than the GPU takes', () => {
         return { ...fake, add, folded };
     }
 
-    it('folds the body and its shadow once, before their animations, with the same frame names', async () => {
+    it('folds the body once, before its animations, with the same frame names, and never the shadow, which is not drawn', async () => {
         const { scene, add, folded, createdAnims } = gpu(48);
         const manager = new PokemonSpriteManager(scene, '0025');
         await manager.initialize();
-        expect([...folded.keys()]).toEqual(['Special2_Anim_0025_0000', 'Special2_Shadow_0025_0000']);
+        expect([...folded.keys()]).toEqual(['Special2_Anim_0025_0000']);
         const body = folded.get('Special2_Anim_0025_0000')!;
         expect([body.source.width, body.source.height]).toEqual([48, 48]);
         expect(body.frames['Special2-Anim_000_003.png']).toEqual({ trimmed: false, frame: { x: 24, y: 24, w: 24, h: 24 } });
         expect(createdAnims).toEqual(['0025_0000_Special2_down', '0025_0000_Special2_shadow_down']);
-        // A second body of the species takes the folded sheets as they are.
+        // A second body of the species takes the folded sheet as it is.
         await new PokemonSpriteManager(scene, '0025').initialize();
-        expect(add).toHaveBeenCalledTimes(2);
+        expect(add).toHaveBeenCalledTimes(1);
     });
 
     it('leaves a sheet the GPU takes alone', async () => {
@@ -699,5 +699,39 @@ describe('a sheet wider than the GPU takes', () => {
         const { scene, createdAnims } = gpu(48, false);
         await new PokemonSpriteManager(scene, '0025').initialize();
         expect(createdAnims).toEqual([]);
+    });
+});
+
+describe("the Shadow sheets' pictures", () => {
+    it('go as each sheet lands, once, whoever else shares it; the bodies keep theirs', async () => {
+        const fake = fakePhaserScene(makeSpriteManifest(['Idle', 'Walk']));
+        const freed: string[] = [];
+        const { get } = fake.scene.textures;
+        const sources = new Map<string, { image: unknown; updateSource(image: unknown): void }>();
+        const sourceOf = (key: string) => {
+            if (!sources.has(key)) {
+                const source = { image: {} as unknown, updateSource: (image: unknown) => { source.image = image; freed.push(key); } };
+                sources.set(key, source);
+            }
+            return sources.get(key)!;
+        };
+        fake.scene.textures.get = ((key: string) => ({ ...get(key), source: [sourceOf(key)], getFrameNames: () => [] })) as never;
+
+        fake.deferLoads(true);
+        const managers = [new PokemonSpriteManager(fake.scene, '0025'), new PokemonSpriteManager(fake.scene, '0025')];
+        const loads = managers.map(manager => manager.initialize());
+        await Promise.resolve();
+        expect(freed).toEqual([]);
+        fake.flush();
+        await Promise.all(loads);
+        expect(freed).toEqual(['Idle_Shadow_0025_0000', 'Walk_Shadow_0025_0000']);
+
+        // The atlas is still there to play, and nothing asks for it again.
+        expect(fake.liveTextureKeys()).toContain('Walk_Shadow_0025_0000');
+        expect(managers[0].hasAnimationLoaded('Walk')).toBe(true);
+        const asked = fake.loads.length;
+        await new PokemonSpriteManager(fake.scene, '0025').initialize();
+        expect(fake.loads.length).toBe(asked);
+        expect(freed).toHaveLength(2);
     });
 });
