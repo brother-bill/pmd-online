@@ -467,8 +467,8 @@
             "reason": "internal 5: data-field ids of the Pictures tab's controls, which focus is moved to after a pick, never shown (PS-11)"
         },
         "src/app/features/restaurant/scenes/kitchen-click.ts": {
-            "count": 8,
-            "reason": "dev-only 8: click trace for the test API / debugging (restaurant clickTrace)"
+            "count": 9,
+            "reason": "dev-only 9: click trace for the test API / debugging (restaurant clickTrace)"
         },
         "src/app/features/restaurant/scenes/room/decor-clearance.ts": {
             "count": 4,

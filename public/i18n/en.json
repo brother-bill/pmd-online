@@ -8494,6 +8494,10 @@
                 "warnFriendlyFire": {
                     "label": "Warn before moves that hit my team",
                     "hint": "On: a move that would catch a teammate, like Earthquake, asks first, once per dungeon run. Tick \"Don't ask again for 24 hours\" on the question to skip it for a day. Off: it never asks."
+                },
+                "mouseWalk": {
+                    "label": "Walk by clicking the ground",
+                    "hint": "On: in a dungeon or a town, click the ground with the mouse to walk there. Off: a click on the ground, a road or the stairs does nothing. Clicking a Pokémon, an item, the minimap or a menu still works, and so does tapping with a finger."
                 }
             },
             "version": {
@@ -12507,7 +12511,7 @@
                 "home3d": "With a mouse or a finger: point at the room to aim, click or tap to place (with Free placement on, hold the piece and drag it, and it goes down where you let go), drag with the right button or two fingers to slide the room sideways, and scroll or pinch to zoom. The camera buttons at the top left zoom in and out too.",
                 "home3dCampTurn": "When the yard is drawn on the 3D camp, the camera turns there as it does on the camp: with the camp camera's turns, set below, or the camera buttons at the top left.",
                 "camp3d": "The camp is walked as in 2D. With a mouse or a finger: scroll or pinch to zoom. The camera buttons at the top left turn, zoom and recenter the camera too.",
-                "dungeon": "With a mouse or a finger: click or tap an explored tile to walk there, or a Pokémon to walk up beside it and face it. Hold the left button to steer the walk. Hold the right mouse button to turn toward the pointer without moving. A walk stops when an enemy comes into view, you lose HP, you pick something up, you find a trap, you get hungry, or you press any key or button.",
+                "dungeon": "With a mouse or a finger: click or tap an explored tile to walk there, or a Pokémon to walk up beside it and face it. Hold the left button to steer the walk. Hold the right mouse button to turn toward the pointer without moving. A walk stops when an enemy comes into view, you lose HP, you pick something up, you find a trap, you get hungry, or you press any key or button. To stop mouse clicks on the ground from walking, turn off Walk by clicking the ground in Settings → Controls.",
                 "dungeonWait": "Wait a turn without acting: hold Sprint and press Space (Ⓐ on a pad). Keep both held to rest turn after turn. The rest stops when your HP is full, an enemy comes into view, you are hurt or a status lands.",
                 "dungeonWaitTouch": "Wait a turn without acting: hold {{sprint}} on screen and tap {{attack}}. Keep both held to rest turn after turn. The rest stops when your HP is full, an enemy comes into view, you are hurt or a status lands.",
                 "dungeonMap": "The minimap walks you too: click or tap a spot on it to walk there. With a keyboard or a pad, press Shift+M (L3 on a pad) to put a cursor on the map, move it with the arrow keys or the d-pad, and press Enter or Ⓐ to walk there. F6 (R3) reaches the map too, after the toolbar.",
