@@ -1291,9 +1291,18 @@ describe('Settings Share play data', () => {
         expect(sharing()).toBe(true);
     });
 
+    it('links the Privacy page under the line, in a new tab', async () => {
+        await open();
+        const link = document.querySelector<HTMLAnchorElement>('[data-testid="settings-privacy-link"]');
+        expect(link?.getAttribute('href')).toBe('/privacy/');
+        expect(link?.target).toBe('_blank');
+        expect(link?.firstChild?.textContent?.trim()).toBe('Privacy');
+    });
+
     it('is not offered by the community build, which sends nothing', async () => {
         await open(false);
         expect(box()).toBeNull();
+        expect(document.querySelector('[data-testid="settings-privacy-link"]')).toBeNull();
     });
 });
 

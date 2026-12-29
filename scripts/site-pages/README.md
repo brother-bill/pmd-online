@@ -190,7 +190,7 @@ one path; the generator writing `index.html`, `ngsw.json`, a script other than a
 script, or a file in `ngsw.json`'s hashTable; a page path the built service worker
 would answer with the game; and a link in the built `index.html` or
 `llms.txt` (the app's own files, #5122) whose path is under a static prefix
-(`static-page-paths.ts`: `/about`, `/guide`, `/es`, `/ja`, and `/wiki/<page>/`
+(`static-page-paths.ts`: `/about`, `/privacy`, `/guide`, `/es`, `/ja`, and `/wiki/<page>/`
 but not the reader at `/wiki`) that is not a generated page, exactly, or names
 a fragment the page lacks. `/about` is not `/about/`: link the page itself.
 
