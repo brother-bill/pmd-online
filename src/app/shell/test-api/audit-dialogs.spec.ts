@@ -3,8 +3,9 @@ vi.mock('phaser', async () =>
     (await import('../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import { TestApiService } from './test-api.service';
-import { AUDIT_DIALOGS, SAMPLE_CREDITS_ROLL, SAMPLE_RUN_RESULTS, isAuditDialog, sampleCafeLobbyData } from './audit-dialogs';
+import { AUDIT_DIALOGS, SAMPLE_CREDITS_ROLL, SAMPLE_MOVE_REPLACE, SAMPLE_RUN_RESULTS, isAuditDialog, sampleCafeLobbyData } from './audit-dialogs';
 import { CREDITS_ROLL_DIALOG } from '../../core/dialogs/credits-roll.dialog';
+import { MOVE_REPLACE_DIALOG } from '../../core/dialogs/move-replace.dialog';
 import { ExpeditionResultsDialogComponent } from '../../features/dungeon/ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import { RestaurantLobbyDialogComponent } from '../../features/restaurant/ui/restaurant-lobby/restaurant-lobby-dialog.component';
 import { STORY_DIALOG_BACKDROP } from '../../features/dungeon/scenes/story-dialog-backdrop';
@@ -79,6 +80,13 @@ describe('__pmdTestApi.openAuditDialog', () => {
         expect(dialogs.openDialog).toHaveBeenCalledWith(CREDITS_ROLL_DIALOG, { data: SAMPLE_CREDITS_ROLL });
         expect(SAMPLE_CREDITS_ROLL.acts.map(act => act.stills.length)).toEqual([3, 3]);
         expect(SAMPLE_CREDITS_ROLL.vows.map(vow => vow.ordinal)).toEqual([1, 2, 3]);
+    });
+
+    it('opens the keep-4 prompt by its key, over a full set of four', () => {
+        const { api, dialogs } = hooks();
+        expect(api.openAuditDialog('move-replace')).toBe(true);
+        expect(dialogs.openDialog).toHaveBeenCalledWith(MOVE_REPLACE_DIALOG, { data: SAMPLE_MOVE_REPLACE });
+        expect(SAMPLE_MOVE_REPLACE.currentMoves).toHaveLength(4);
     });
 
     it('is false for a name it does not know, and opens nothing', () => {

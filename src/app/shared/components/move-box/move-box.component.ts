@@ -28,7 +28,8 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
  * The move under the cursor, in detail (doc 85 §3, mockup
  * `01-dungeon-moves.svg`), display only. The compact box, in order:
  *
- * 1. the type chip and the category word (`story.moveDetails.category.*`);
+ * 1. the type chip and the category word (`story.moveDetails.category.*`),
+ *    after the move's name in a `compare` box;
  * 2. Power, Accuracy, Range and PP as four labeled values, the labels
  *    `story.moveDetails.label.*` and the range the move card's own short
  *    word (`moveRangeShortKey`, "Line 10 tiles"), so no raw range id such as
@@ -54,6 +55,14 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
  * the info line did, never hover alone. The host gives it an `id` and points
  * the list's cursor row at it with `aria-describedby` (a `lib-game-menu`
  * through `activeDescribedBy`).
+ *
+ * ## Boxes to compare
+ *
+ * `compare` is the box drawn on its own, several to a screen (the
+ * move-replace dialog's five): it starts with the move's name, takes the
+ * height it needs, wraps every line and shows the effect whole. The four
+ * values stand beside the name where the box is wide enough, starting at the
+ * same place in every box, and under it where it is not.
  */
 @Component({
     selector: 'app-move-box',
@@ -63,6 +72,7 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
     host: {
         '[attr.data-move]': 'details().name',
         '[attr.data-size]': 'size()',
+        '[class.compare]': 'compare()',
         '[style.--move-box-lines]': 'lines()',
     },
     template: `
@@ -74,7 +84,7 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
              keeps), so the words read apart on screen and in the list
              row's description: "Power 40", never "Power40". -->
         <span class="line head"
-            ><app-type-chip lang="en" [type]="m.type" />&ngsp;<span class="category">{{ t(categoryKey()) }}</span></span
+            >@if (compare()) {<span class="name" lang="en">{{ m.name }}</span>&ngsp;}<app-type-chip lang="en" [type]="m.type" />&ngsp;<span class="category">{{ t(categoryKey()) }}</span></span
         >
         <span class="line stats"
             ><span class="stat" data-stat="power"
@@ -125,6 +135,12 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: var(--move-box-white-space, nowrap);
+            }
+
+            .name {
+                margin-right: 0.35em;
+                font-size: 1.2em;
+                color: white;
             }
 
             .category {
@@ -186,6 +202,31 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
             .details {
                 flex: none;
             }
+
+            :host(.compare) {
+                --move-box-white-space: normal;
+                --move-box-stats-wrap: wrap;
+                --move-box-clamp: none;
+                --move-box-text-max: none;
+                flex-flow: row wrap;
+                align-items: center;
+                column-gap: 0.8em;
+            }
+
+            /* As wide as a usual name, type and category, so the values line
+               up from box to box; a longer one pushes them along or down. */
+            :host(.compare) .head {
+                flex: 0 1 auto;
+                min-width: min(13.5em, 100%);
+            }
+
+            :host(.compare) .stats {
+                flex: 0 1 auto;
+            }
+
+            :host(.compare) .text {
+                width: 100%;
+            }
         `,
     ],
 })
@@ -202,6 +243,8 @@ export class MoveBoxComponent {
     readonly rankPoints = input<number | undefined>(undefined);
     /** The host page's own line, translated, or '' for none. */
     readonly hint = input('');
+    /** One of several boxes to weigh against each other: see "Boxes to compare". */
+    readonly compare = input(false);
     /** Owner question Q3: the compact box, or the full details panel. */
     readonly size = input<MoveBoxSize>(MOVE_BOX_SIZE);
     private readonly trans = inject(TranslationService);
