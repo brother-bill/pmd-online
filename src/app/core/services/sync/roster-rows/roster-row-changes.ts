@@ -152,8 +152,11 @@ export type Settlement =
     | { readonly kind: 'adopt'; readonly doc: PmdRosterEntry; readonly server: WireEntry }
     /** The Pokémon left the slot elsewhere: the local entry goes too. */
     | { readonly kind: 'drop'; readonly row: RosterRow }
-    /** It stays here with no row on the server. */
-    | { readonly kind: 'unbacked'; readonly full: boolean };
+    /**
+     * It stays here with no row on the server: over the cap (`full`), another
+     * account's or save slot's (`foreign`), or for a reason it did not name.
+     */
+    | { readonly kind: 'unbacked'; readonly why: 'full' | 'foreign' | null };
 
 /**
  * Per Pokémon the server's row wins (doc 96 §4.1).
@@ -167,13 +170,13 @@ export type Settlement =
 export function settle(result: RosterChangeResult): Settlement {
     if (result.outcome === 'applied' || result.outcome === 'unchanged') return { kind: 'held' };
     if (result.outcome === 'refused') {
-        if (result.code === ROSTER_ROW_ERRORS.cap) return { kind: 'unbacked', full: true };
-        if (result.code === ROSTER_ROW_ERRORS.foreign) return { kind: 'unbacked', full: false };
+        if (result.code === ROSTER_ROW_ERRORS.cap) return { kind: 'unbacked', why: 'full' };
+        if (result.code === ROSTER_ROW_ERRORS.foreign) return { kind: 'unbacked', why: 'foreign' };
     }
     const { row } = result;
-    if (!row) return { kind: 'unbacked', full: false };
+    if (!row) return { kind: 'unbacked', why: null };
     if (row.entry) return { kind: 'adopt', doc: rosterEntryDoc(row.entry), server: row.entry };
-    return row.deletedReason === 'foreign' ? { kind: 'unbacked', full: false } : { kind: 'drop', row };
+    return row.deletedReason === 'foreign' ? { kind: 'unbacked', why: 'foreign' } : { kind: 'drop', row };
 }
 
 /**
