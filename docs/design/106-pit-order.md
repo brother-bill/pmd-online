@@ -160,15 +160,19 @@ strong teams of two at level 100, at full HP and with an empty bag, in all 104 d
 
 | Floor | Strength, before and now | One fight costs the team | The leader falls in | A hit on a healthy Pokémon knocks it out |
 |---|---|---|---|---|
-| 130 | 400, no change | 9% of its HP | 1% of fights | 1 in 200 |
+| 130 | 400, no change | 8% of its HP | 1% of fights | 1 in 250 |
 | 175 | 440 → 460 | 9% → 10% | 1%, no change | 1 in 250, no change |
-| 300 | 460 → 530 | 10% → 12% | 2% → 3% | 1 in 80 → 1 in 50 |
+| 300 | 460 → 530 | 10% → 12% | 2% → 3% | 1 in 70 → 1 in 50 |
 | 520 and below | 490 → 600 | 11% → 16% | 2% → 5% | 1 in 65 → 1 in 40 |
 | 520, not taken | 490 → 750 | 11% → 24% | 2% → 12% | 1 in 65 → 1 in 22 |
 | 520, not taken | 490 → 900 | 11% → 33% | 2% → 25% | 1 in 65 → 1 in 14 |
 
+The two rows not taken were measured just before the new walking heal
+(`docs/audit/walking-heal-built.md`) and the new wild forms of doc 109, the others after
+them. Neither moved a figure by more than a point.
+
 - **A single hit is not a sure knockout.** The average hit takes 29% of a Pokémon's HP,
-  where it took 26%. In the worst dungeon about 1 hit in 7 on a healthy Pokémon knocks
+  where it took 25%. In the worst dungeon about 1 hit in 7 on a healthy Pokémon knocks
   it out, where it was 1 in 8.
 - **Mini bosses go with the wild Pokémon,** and their stairs stay shut until they fall.
   Without items the leader falls to one on floor 290 in 20% of fights (12% before), and
@@ -177,12 +181,14 @@ strong teams of two at level 100, at full HP and with an empty bag, in all 104 d
   floor 150 down (§3.2). On floor 500 the leader falls to one in 69% of fights without
   items, so a trial is still much harder than the mini bosses around it.
 - **It stops at floor 520.** Below that the last row holds.
-- **Whole runs hardly notice,** because few get there. `PIT_ORDER_ARMS=past,daily pnpm
+- **Whole runs lose under a floor on average.** `PIT_ORDER_ARMS=past,daily pnpm
   sim:pit-order` plays the same teams on the same days and seeds with the old rows and
-  the new ones. With a packed bag both reach floor 49.2 (240 runs each, 10 days): none
-  of those runs gets as far as floor 130. With a hoarder's they reach 96.2 before and
-  96.0 now (720 runs each, 12 days). Of those, 33 got past floor 150 before and 27 now,
-  and every run that ended by floor 130 ended on the same floor.
+  the new ones, here with the new walking heal, which takes a hoarder's team some 34
+  floors deeper than before it. With a packed bag both reach floor 57.2 (240 runs each,
+  10 days): none of those runs gets as far as floor 130. With a hoarder's they reach
+  130.6 with the old rows and 129.9 with the new (720 runs each, 12 days). Of those, 113
+  got past floor 175 with the old and 104 with the new, and 36 and 25 past floor 200.
+  Every run that ended by floor 130 ended on the same floor.
 - **EXP stays what it was.** The Pit's Pokémon reach level 100 at floor 123 and a team is
   there soon after, so more EXP would change nothing. A straggler still has the catch-up.
 
