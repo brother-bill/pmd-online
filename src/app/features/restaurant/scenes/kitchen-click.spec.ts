@@ -88,13 +88,14 @@ function fakeLink(start: KitchenState) {
     return { link, apply, get state() { return state; } };
 }
 
-function mount(start: KitchenState, live = true) {
+function mount(start: KitchenState, live = true, mouseWalk = true) {
     const { scene, fire, marker, handlers } = fakeScene();
     const service = fakeLink(start);
     let clickable = live;
     const control = new KitchenClickControl(scene as unknown as Phaser.Scene, {
         clickableKitchen: () => (clickable ? service.link : null),
         reducedMotion: () => true,
+        mouseWalk: () => mouseWalk,
     });
     control.install();
     return { control, fire, marker, handlers, scene, service, setClickable: (on: boolean) => (clickable = on) };
@@ -355,12 +356,25 @@ describe('KitchenClickControl', () => {
         expect(service.state.cells[grid.stationAt[at(8, 1)]].holds).toEqual([]);
     });
 
+    it('with walking by mouse off, a click walks to a station but not to the floor; a finger walks to both', () => {
+        const { control, fire } = mount(kitchenAt(10, 3), true, false);
+        fire('pointerdown', px(4, 3));
+        expect(control.walking).toBe(false);
+        expect(control.trace.at(-1)).toContain('walking by mouse is off');
+        fire('pointerdown', px(1, 1));
+        expect(control.walking).toBe(true);
+        control.cancel();
+        fire('pointerdown', { ...px(4, 3), wasTouch: true });
+        expect(control.goal).toBe(at(4, 3));
+    });
+
     it('a refused press says why in the trace', () => {
         const { scene, fire, handlers } = fakeScene();
         const control = new KitchenClickControl(scene as unknown as Phaser.Scene, {
             clickableKitchen: () => null,
             refusal: () => 'a dialog or menu holds input',
             reducedMotion: () => true,
+            mouseWalk: () => true,
         });
         control.install();
         expect(handlers.get('pointerdown')).toHaveLength(1);

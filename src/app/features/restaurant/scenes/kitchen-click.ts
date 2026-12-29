@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { isWalkPress, suppressCanvasContextMenu } from '../../../core/scenes/district-kit/click-walk';
+import { isWalkPress, pressWalksGround, suppressCanvasContextMenu } from '../../../core/scenes/district-kit/click-walk';
 import { hideClickWalkMarker, showClickWalkMarker } from '../../../core/scenes/district-kit/click-walk-marker';
 import { DISTRICT_DEPTHS } from '../../../core/scenes/district-kit/district-plumbing';
 import { cellChebyshev } from '../lib/kitchen/kitchen-grid';
@@ -24,6 +24,7 @@ import { ROOM_CELL_PX, standOnCell } from './restaurant-map';
  * What a press does:
  * - **On the floor** (or a counter, a wall: the nearest floor to it): walk
  *   there. The square's gold ring marks the spot (`click-walk-marker.ts`).
+ *   Nothing, for a mouse whose player turned that off (`mouseWalk`).
  * - **On a station, a table or a seated customer**: walk to the nearest
  *   cell it can be used from, stop facing it, and use it as a key would:
  *   Work (Space) where there is work to do (`workable`: something to chop,
@@ -50,6 +51,8 @@ export interface KitchenClickHost {
     /** Why `clickableKitchen` is null now, for the trace (`__pmdTestApi.restaurantGrid().clickTrace`). */
     refusal?(): string | null;
     reducedMotion(): boolean;
+    /** Whether a mouse click on the floor walks (`UiSettingsService.mouseWalk`). */
+    mouseWalk(): boolean;
 }
 
 /** One frame of the click walk for the scene's move read. */
@@ -91,7 +94,7 @@ export class KitchenClickControl {
         if (over.length > 0) return this.note(`down: over ${over.length} interactive`);
         if (!isWalkPress(pointer, this.scene.game?.canvas)) return this.note('down: not the canvas');
         const at = this.worldOf(pointer);
-        this.press(at.x, at.y);
+        this.press(at.x, at.y, pressWalksGround(pointer, this.host.mouseWalk()));
     };
 
     private readonly onMove = (pointer: Phaser.Input.Pointer, over: readonly unknown[] = []) => {
@@ -156,9 +159,10 @@ export class KitchenClickControl {
     /**
      * A press at world point (x, y) of the room: walk, use, or stroke. False
      * when it did nothing (no service it may act in, off the grid, nothing
-     * reachable). Public for the test API's hooks and the spec.
+     * reachable, the floor for a press that does not walk there:
+     * `walksGround`). Public for the test API's hooks and the spec.
      */
-    press(x: number, y: number): boolean {
+    press(x: number, y: number, walksGround = true): boolean {
         const kitchen = this.host.clickableKitchen();
         if (!kitchen) return this.note(`press (${Math.round(x)},${Math.round(y)}): refused, ${this.host.refusal?.() ?? 'no service takes a press'}`, false);
         const grid = gridOf(kitchen.state);
@@ -174,6 +178,7 @@ export class KitchenClickControl {
         const target = kitchenClickTarget(grid, cell);
         const at = kitchen.ownChef();
         if (!target || !at) return this.note(`press cell ${cell}: no target or no chef`, false);
+        if (target.kind === 'floor' && !walksGround) return this.note(`press cell ${cell}: floor, walking by mouse is off`, false);
         this.settling = null;
         this.finishing = null;
         this.tries = 0;

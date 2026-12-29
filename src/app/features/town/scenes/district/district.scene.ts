@@ -214,6 +214,7 @@ import { markDistrictStage } from './district-timing';
 import {
     ClickWalk,
     isWalkPress,
+    pressWalksGround,
     pickClickTarget,
     suppressCanvasContextMenu,
 } from '../../../../core/scenes/district-kit/click-walk';
@@ -2578,7 +2579,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         suppressCanvasContextMenu(this.game?.canvas);
         this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
             if (!isWalkPress(pointer, this.game?.canvas)) return;
-            this.pressCanvas(this.pointerWorld(pointer));
+            this.pressCanvas(this.pointerWorld(pointer), this.walksGround(pointer));
         });
         this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => this.updateClickCursor(pointer));
     }
@@ -2589,9 +2590,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * outside it (the card is HTML over the canvas, so a press on it never
      * gets here) is the player dismissing it, never a walk or a second
      * card (owner 2026-12-06). Focus inside the card goes back to the page,
-     * where the game reads its keys. Anything else is a click walk.
+     * where the game reads its keys. Anything else is a click walk
+     * (`walksGround`: whether this press may walk to bare ground).
      */
-    protected pressCanvas(at: MapPoint): boolean {
+    protected pressCanvas(at: MapPoint, walksGround = true): boolean {
         if (this.playerCard?.isOpen()) {
             // Only a card nothing else is over: a dialog or the menu on top
             // owns the press.
@@ -2601,7 +2603,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.dismissPlayerCard();
             return true;
         }
-        return this.clickWalkTo(at);
+        return this.clickWalkTo(at, walksGround);
+    }
+
+    /** Whether this pointer walks to bare ground: a finger does, the mouse unless its player turned it off. */
+    private walksGround(pointer: Phaser.Input.Pointer): boolean {
+        return pressWalksGround(pointer, this.ambienceSettings.mouseWalk());
     }
 
     /** Take down whatever card is up, focus inside it handed back to the page. */
@@ -2638,9 +2645,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * sign, a road): walk up to it, then use it (`onClickWalkEnd`). On bare
      * ground: walk there, round whatever is in the way, or to the nearest
      * spot that can be stood on. Replaces a walk under way. False when the
-     * click was refused (`clickWalkAllowed`).
+     * click was refused (`clickWalkAllowed`), or when it is on bare ground
+     * or a road and this press does not walk there (`walksGround`).
      */
-    protected clickWalkTo(at: MapPoint): boolean {
+    protected clickWalkTo(at: MapPoint, walksGround = true): boolean {
         if (!this.clickWalkAllowed()) return false;
         // A keeper, a townsfolk or a sign under the click wins over any
         // walker drawn across it, the player's own included: someone
@@ -2652,6 +2660,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         if (pick?.kind === 'own' && this.openOwnCard('pointer')) return true;
         if (pick?.kind === 'peer' && this.openPeerCard(pick.peerId, 'pointer')) return true;
         const walkUp = pick?.kind === 'walk-up' ? pick.target : null;
+        if (!walkUp && !walksGround) return false;
         const ground = this.stageGround();
         const sprite = this.player.sprite;
         if (!ground) return false;
@@ -2767,7 +2776,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         // Phaser hears the mouse move on the canvas only, so this is never over the HUD.
         const at = this.pointerWorld(pointer);
         const over = this.clickWalkAllowed() &&
-            (pickPointerTarget(at, this.pointerHitTests()) !== null || this.clickTargetAt(at) !== null);
+            (pickPointerTarget(at, this.pointerHitTests()) !== null ||
+                (this.walksGround(pointer) && this.clickTargetAt(at) !== null));
         if (over === this.clickCursorShown) return;
         this.clickCursorShown = over;
         this.input.setDefaultCursor(over ? 'pointer' : '');

@@ -9367,6 +9367,7 @@ export class DungeonScene extends BaseScene {
                     const foe = this.enemies.find(e => e === body);
                     return !foe || foe.isAlly || this.visibleEnemies().includes(foe);
                 },
+                itemAt: (x, y) => tile(x, y)?.hasItem?.pickedUp === false,
             },
             snapshot: () => ({
                 visibleEnemyIds: this.visibleEnemies().map(e => e.id),
@@ -9382,6 +9383,7 @@ export class DungeonScene extends BaseScene {
                 bellyWarning: bellyWarningLevel(this.dungeonTurnStore.belly()),
             }),
             levelUpDismissible: () => this.dungeonTurnStore.levelUpDismissible(),
+            mouseWalk: () => this.uiSettings.mouseWalk(),
         };
     }
 

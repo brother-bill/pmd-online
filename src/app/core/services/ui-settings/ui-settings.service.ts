@@ -57,6 +57,8 @@ interface StoredSettings {
     touchPad?: TouchPad;
     /** Written only while off — see `warnFriendlyFire`. */
     warnFriendlyFire?: boolean;
+    /** Written only while off — see `mouseWalk`. */
+    mouseWalk?: boolean;
 }
 
 /**
@@ -179,6 +181,7 @@ export class UiSettingsService {
     private readonly _touchFaceLayout = signal<TouchFaceLayout>(TOUCH_FACE_LAYOUT_DEFAULT);
     private readonly _touchPad = signal<TouchPad>(TOUCH_PAD_DEFAULT);
     private readonly _warnFriendlyFire = signal(true);
+    private readonly _mouseWalk = signal(true);
     private readLogAloudChosen = false;
     /** Whether the stored blob carried an explicit choice (persist it back). */
     private motionChosen = false;
@@ -290,6 +293,15 @@ export class UiSettingsService {
      */
     readonly warnFriendlyFire = this._warnFriendlyFire.asReadonly();
 
+    /**
+     * Settings → Controls, "Walk by clicking the ground" (player request,
+     * owner 2026-12-29). On, the default: a mouse click on the ground walks
+     * the leader there, in dungeons and in towns. Off: it does nothing, and
+     * only a click on somebody or something walks up to it. A finger is
+     * never asked. Read through `pressWalksGround` (`click-walk.ts`).
+     */
+    readonly mouseWalk = this._mouseWalk.asReadonly();
+
     constructor() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -336,6 +348,9 @@ export class UiSettingsService {
                 }
                 if (stored.warnFriendlyFire === false) {
                     this._warnFriendlyFire.set(false);
+                }
+                if (stored.mouseWalk === false) {
+                    this._mouseWalk.set(false);
                 }
             }
         } catch {
@@ -394,6 +409,11 @@ export class UiSettingsService {
 
     setWarnFriendlyFire(value: boolean): void {
         this._warnFriendlyFire.set(value !== false);
+        this.persist();
+    }
+
+    setMouseWalk(value: boolean): void {
+        this._mouseWalk.set(value !== false);
         this.persist();
     }
 
@@ -532,6 +552,7 @@ export class UiSettingsService {
                         : { touchFaceLayout: this._touchFaceLayout() }),
                     ...(this._touchPad() === TOUCH_PAD_DEFAULT ? {} : { touchPad: this._touchPad() }),
                     ...(this._warnFriendlyFire() ? {} : { warnFriendlyFire: false }),
+                    ...(this._mouseWalk() ? {} : { mouseWalk: false }),
                 } satisfies StoredSettings),
             );
         } catch {

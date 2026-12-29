@@ -68,7 +68,7 @@ import { STADIUM_GUILD_MARKS } from '../services/stadium-guild-marks';
 import { SaveService } from '../../../core/services/save/save.service';
 import { BaseScene } from '../../../core/scenes/base/base.scene';
 import { nearestWithin } from '../../../core/scenes/district-kit/district-map';
-import { ClickWalk, isWalkPress, suppressCanvasContextMenu } from '../../../core/scenes/district-kit/click-walk';
+import { ClickWalk, isWalkPress, pressWalksGround, suppressCanvasContextMenu } from '../../../core/scenes/district-kit/click-walk';
 import type { ClickWalkEnd, ClickWalkTarget } from '../../../core/scenes/district-kit/click-walk';
 import { hideClickWalkMarker, showClickWalkMarker } from '../../../core/scenes/district-kit/click-walk-marker';
 import type { StageGround } from '../../../shared/lib/cutscene-stage/stage-ground';
@@ -89,6 +89,7 @@ import { townGhostLabel, visibleTownPeers } from '../../multiplayer/lib/town-pee
 import { ChatService } from '../../multiplayer/services/chat.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { HubMenuService } from '../../../core/services/town-menu/hub-menu.service';
+import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { RaidScheduleService } from '../../dungeon/services/raid-schedule.service';
 import { runDisplayName } from '../../story/config/run-display-name';
@@ -227,6 +228,8 @@ const SPARK_TEXTURE = 'pmd-club-spark';
  * also the point the walk-up radius is measured from.
  */
 const DOOR = { x: 210, y: 1000, halfWidth: 110 } as const;
+/** The doorway's walk-up: a way out, so a click that does not walk to bare floor does not walk there either. */
+const WAY_OUT: ClubTarget['id'] = 'leave';
 
 /** Keys that are only half of a chord: pressing Shift to type `?` must not put the card away first. */
 const MODIFIER_KEYS: ReadonlySet<string> = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock']);
@@ -465,6 +468,7 @@ export class ClubScene extends BaseScene {
     private readonly session = inject(PartySessionService);
     /** Mute & hide (doc 50 §10.3): a muted stranger is not drawn on the floor. */
     private readonly chat = inject(ChatService);
+    private readonly uiSettings = inject(UiSettingsService);
     private readonly guildMarks = inject(STADIUM_GUILD_MARKS);
     private readonly hubMenu = inject(HubMenuService);
     /** Enter is ours only while a walk-up is in range; chat's the rest of the time. */
@@ -2340,10 +2344,15 @@ export class ClubScene extends BaseScene {
         suppressCanvasContextMenu(this.game?.canvas);
         this.input.on('pointerdown', (pointer: Phaser.Input.Pointer, over: readonly unknown[] = []) => {
             if (over.length > 0 || !isWalkPress(pointer, this.game?.canvas)) return;
-            this.clickWalkTo(this.pointerWorld(pointer));
+            this.clickWalkTo(this.pointerWorld(pointer), this.walksGround(pointer));
         });
         this.input.on('pointermove', (pointer: Phaser.Input.Pointer, over: readonly unknown[] = []) =>
             this.updateClickCursor(pointer, over.length > 0));
+    }
+
+    /** Whether this pointer walks to bare floor: a finger does, the mouse unless its player turned it off. */
+    private walksGround(pointer: Phaser.Input.Pointer): boolean {
+        return pressWalksGround(pointer, this.uiSettings.mouseWalk());
     }
 
     /** Where in the room a pointer is, through the camera (hold-to-zoom moves it). */
@@ -2369,9 +2378,10 @@ export class ClubScene extends BaseScene {
      * A press at `at`. On a walk-up (the star, the bar, the barfly, the
      * doorway): walk up to it, then use it (`onClickWalkEnd`). On bare floor:
      * walk there, round the counter, or to the nearest spot a body can stand
-     * on. Replaces a walk under way. False when the press was refused.
+     * on. Replaces a walk under way. False when the press was refused, or is
+     * on bare floor or the doorway and does not walk there (`walksGround`).
      */
-    clickWalkTo(at: MapPoint): boolean {
+    clickWalkTo(at: MapPoint, walksGround = true): boolean {
         if (!this.clickWalkAllowed()) return false;
         const sprite = this.player!.sprite;
         const from = { x: sprite.x, y: sprite.y };
@@ -2383,6 +2393,7 @@ export class ClubScene extends BaseScene {
             CLUB_WALK.scale,
         ));
         const target = this.clickTargetAt(at);
+        if (!walksGround && (!target || target.key === WAY_OUT)) return false;
         if (target) {
             this.hideClickMarker();
             this.clickWalk.start(ground, from, target.point, {
@@ -2450,7 +2461,8 @@ export class ClubScene extends BaseScene {
     /** The pointing hand over a walk-up, so a player can see it is there to click. */
     private updateClickCursor(pointer: Phaser.Input.Pointer, overInteractive: boolean): void {
         // An interactive object (the chip) brings its own hand cursor.
-        const over = !overInteractive && this.clickWalkAllowed() && this.clickTargetAt(this.pointerWorld(pointer)) !== null;
+        const target = !overInteractive && this.clickWalkAllowed() ? this.clickTargetAt(this.pointerWorld(pointer)) : null;
+        const over = target !== null && (target.key !== WAY_OUT || this.walksGround(pointer));
         if (over === this.clickCursorShown) return;
         this.clickCursorShown = over;
         this.input.setDefaultCursor(over ? 'pointer' : '');

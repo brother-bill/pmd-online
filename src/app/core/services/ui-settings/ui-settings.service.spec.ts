@@ -556,3 +556,29 @@ describe('Language persistence', () => {
         expect(service.language()).toBe('ja');
     });
 });
+
+describe('Walk by clicking the ground persistence', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is on until the player turns it off, and writes nothing while on', () => {
+        expect(freshService().mouseWalk()).toBe(true);
+        freshService().setScale(1.25);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('mouseWalk');
+    });
+
+    it('survives a reload off, and back on', () => {
+        freshService().setMouseWalk(false);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ mouseWalk: false });
+        expect(freshService().mouseWalk()).toBe(false);
+        freshService().setMouseWalk(true);
+        expect(freshService().mouseWalk()).toBe(true);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('mouseWalk');
+    });
+
+    it('reads only a real false, so a hand-edited blob keeps walking', () => {
+        for (const mouseWalk of ['false', 0, 'off', null, [], {}]) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, scale: 1, mouseWalk }));
+            expect(freshService().mouseWalk(), JSON.stringify(mouseWalk)).toBe(true);
+        }
+    });
+});

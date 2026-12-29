@@ -727,6 +727,29 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 {{ t('story.settings.controls.faceLayout.hint') }}
                             </p>
                         }
+                        <!-- A mouse click on the ground walks there (player request,
+                             owner 2026-12-29); off, only a click on somebody or
+                             something does. A finger walks either way. -->
+                        <label libGameChoice class="toggle-row">
+                            <input
+                                id="mouse-walk-toggle"
+                                type="checkbox"
+                                libGameCheckbox
+                                aria-describedby="mouse-walk-hint"
+                                [checked]="uiSettings.mouseWalk()"
+                                (change)="onMouseWalkToggle($event)" />
+                            <span class="toggle-label">{{ t('story.settings.controls.mouseWalk.label') }}</span>
+                            <span class="pct" aria-hidden="true">
+                                {{
+                                    uiSettings.mouseWalk()
+                                        ? t('story.settings.interface.motionOn')
+                                        : t('story.settings.interface.motionOff')
+                                }}
+                            </span>
+                        </label>
+                        <p id="mouse-walk-hint" class="chat-hint">
+                            {{ t('story.settings.controls.mouseWalk.hint') }}
+                        </p>
                         <!-- A dungeon HUD quick slot opens the stack's action list by
                              default; on, it uses the stack in one press (owner report
                              2026-12-04). Any device: Shift+1-8, a click and a tap all
@@ -1612,6 +1635,11 @@ export class SettingsDialogComponent {
 
     protected onSlimBarToggle(event: Event): void {
         this.uiSettings.setDungeonHud('slimBar', (event.target as HTMLInputElement).checked ? 'expanded' : 'collapsed');
+        this.blip();
+    }
+
+    protected onMouseWalkToggle(event: Event): void {
+        this.uiSettings.setMouseWalk((event.target as HTMLInputElement).checked);
         this.blip();
     }
 

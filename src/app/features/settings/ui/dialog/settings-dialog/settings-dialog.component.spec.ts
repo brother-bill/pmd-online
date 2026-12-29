@@ -70,7 +70,7 @@ const touchPadStrings = en.story.settings.controls.touchPad;
 class MinecraftLinkRowStubComponent {}
 
 /** The Audio and Controls rows read as the English that ships (a dropped key fails here). */
-const SHIPPED_ENGLISH = /^story\.settings\.(audio\.(title|master|music|sfx|background(Label|Hint|On|Off))|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.|warnFriendlyFire\.))/;
+const SHIPPED_ENGLISH = /^story\.settings\.(audio\.(title|master|music|sfx|background(Label|Hint|On|Off))|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.|warnFriendlyFire\.|mouseWalk\.))/;
 
 /** The pack the stubbed TranslationService reports as running. */
 let activeLanguage = 'en';
@@ -363,6 +363,59 @@ describe('Settings Warn before moves that hit my team', () => {
         expect(box.closest('label')?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('Off');
         box.click();
         expect(settings.warnFriendlyFire()).toBe(true);
+    });
+});
+
+/**
+ * Settings → Controls, "Walk by clicking the ground" (player request, owner
+ * 2026-12-29): on by default, offered on every device. What off refuses is
+ * each scene's own spec (`dungeon-pointer-walk`, `district-click-walk`).
+ */
+describe('Settings Walk by clicking the ground', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let dialogs: DialogService;
+    let settings: UiSettingsService;
+    let box: HTMLInputElement;
+
+    beforeEach(async () => {
+        events = new Subject();
+        configureSettings(vi.fn(), events);
+        settings = TestBed.inject(UiSettingsService);
+        dialogs = TestBed.inject(DialogService);
+        onTab('controls');
+        dialogs.open(SettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+        box = document.querySelector<HTMLInputElement>('#mouse-walk-toggle')!;
+    });
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        localStorage.removeItem('pmd:ui-settings');
+        vi.restoreAllMocks();
+    });
+
+    it('is a native checkbox on the Controls tab, ON by default, named and described in shipped English', () => {
+        expect(box).not.toBeNull();
+        expect(box.type).toBe('checkbox');
+        expect(box.classList).toContain('lib-game-checkbox');
+        expect(box.labels?.[0].classList).toContain('lib-game-choice');
+        expect(nameFromLabel(box)).toBe(enText('story.settings.controls.mouseWalk.label'));
+        expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent?.trim())
+            .toBe(enText('story.settings.controls.mouseWalk.hint'));
+        expect(box.checked).toBe(true);
+    });
+
+    it('a press turns it off and on, and the store follows', () => {
+        box.click();
+        expect(settings.mouseWalk()).toBe(false);
+        TestBed.tick();
+        expect(box.checked).toBe(false);
+        expect(box.closest('label')?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('Off');
+        box.click();
+        expect(settings.mouseWalk()).toBe(true);
     });
 });
 
