@@ -62,6 +62,19 @@ describe('RequestLeaveOffer (leave after a finished request, owner 2026-12-10)',
         expect(offer.take(FREE)).toBeNull();
     });
 
+    it('tells every finished request, asked about or not, and never a reward gone', () => {
+        const onFinished = vi.fn();
+        const offer = new RequestLeaveOffer(onFinished);
+        offer.queue('reward-gone', 'player-rescue-42');
+        expect(onFinished).not.toHaveBeenCalled();
+        offer.queue('found');
+        offer.queue('done');
+        expect(onFinished).toHaveBeenCalledTimes(2);
+        offer.take(FREE);
+        offer.queue('done');
+        expect(onFinished).toHaveBeenCalledTimes(3);
+    });
+
     describe("a rescue's reward found gone at the stairs (#6019)", () => {
         it('asks after a finished request, found first, then done, then reward-gone', () => {
             const offer = new RequestLeaveOffer();
