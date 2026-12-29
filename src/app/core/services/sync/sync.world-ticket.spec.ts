@@ -150,6 +150,14 @@ describe('SyncService — the save a world ticket names', () => {
         await expect(sync.worldTicketSave()).resolves.toBeNull();
     });
 
+    it('names the save as stored when the answer carries it: the server left something out', async () => {
+        const sync = await signedInService();
+        const stored = { ...localBlob(), profile: { ...localBlob().profile, money: 7 } };
+        putReply = () => ({ body: { savedAt: '2026-09-24T12:05:00.000Z', revision: 4, blob: stored } });
+
+        expect(await sync.worldTicketSave()).toEqual({ slot: 1, revision: 4, blobHash: await saveBlobHash(stored) });
+    });
+
     it('the device-only save asks api-time nothing', async () => {
         const sync = await signedInService();
 
