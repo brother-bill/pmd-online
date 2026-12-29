@@ -3,6 +3,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { describeItem, tmItemId } from '../../../../../shared/config/item-registry';
 import type { RescueThanksGift } from '@singularity/pmd-contracts';
 
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -127,6 +128,19 @@ describe('RescueRewardDialogComponent', () => {
         service.closeAll();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         restoreVisibility();
+    });
+
+    it('says what a TM’s move does while the cursor is on one (owner 2026-12-29)', () => {
+        const tm = tmItemId('Flamethrower');
+        open({ money: 0, options: [{ itemId: tm, name: 'TM Flamethrower', count: 1 }, { itemId: 'apple_red', name: 'Apple', count: 1 }] });
+        focusGrid();
+        const info = pane().querySelector('.info')!;
+        expect(info.classList.contains('moves')).toBe(true);
+        expect(info.querySelector('p')!.textContent).toBe(describeItem(tm));
+        expect(info.querySelector('app-move-box')!.getAttribute('data-move')).toBe('Flamethrower');
+        press('ArrowRight');
+        expect(info.querySelector('p')!.textContent).toBe(describeItem('apple_red'));
+        expect(info.querySelector('app-move-box')).toBeNull();
     });
 
     it('names the dialog, the grid and every choice', () => {

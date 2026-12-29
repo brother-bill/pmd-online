@@ -10,6 +10,7 @@
  * the resolver, in the order they always had.
  */
 import {
+    formeItemBoosting,
     formeMoveType,
     getMoveMechanics,
     getPMDMove,
@@ -19,6 +20,7 @@ import {
     ohkoAccuracy,
     ohkoRefusal,
     pmdGenerations,
+    primalSpeciesOf,
     stageToMultiplier,
     variableMoveType,
 } from '../../../../shared/lib/pokemon-data';
@@ -275,9 +277,25 @@ export interface StrikeMoveType {
  * Form, Stance Change's Blade Forme), else its own. The roll takes the
  * same-type bonus and a weight-keyed move's weight off it, and the body's
  * live stats beside it are already the forme's (`reformStats`).
+ *
+ * A Primal rolls as its Primal (doc 109), so Primal Groudon is Ground and Fire
+ * in the roll too. A Mega's species is not read here yet: Mega Charizard X
+ * still rolls as a Fire/Flying Charizard.
  */
 export function strikeSpeciesOf(entity: DungeonEntity): string {
-    return entity.formeSpecies ?? entity.speciesName;
+    return entity.formeSpecies ?? primalSpeciesOf(entity.speciesName, entity.megaForme) ?? entity.speciesName;
+}
+
+/**
+ * The held item that makes some of an Origin forme's moves stronger (doc 109:
+ * the Adamant Crystal's Steel and Dragon), by the name the damage calculator
+ * applies its own 20% rule under. Klutz silences it (`workingHeldItem`), as it
+ * does every held bonus. Written only for such a holder, so every other
+ * strike's context is what it always was. The enemy AI's estimate reads it too.
+ */
+export function formeItemOf(attacker: DungeonEntity): Pick<PMDDamageContext, 'attackerItem'> {
+    const attackerItem = formeItemBoosting(strikeSpeciesOf(attacker), workingHeldItem(attacker));
+    return attackerItem ? { attackerItem } : {};
 }
 
 /**
@@ -554,6 +572,7 @@ export function strikeDamageContext(
         attackerHitsTaken: attacker.stats.hitsTaken ?? 0,
         // Acrobatics doubles only for an empty hand.
         attackerHoldsItem: !!attacker.heldItem,
+        ...formeItemOf(attacker),
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.
         attackerIq: attacker.stats.iq ?? 0,
         movePpFraction: rule === 'pp' ? context.movePpFraction?.(attacker, moveName) : undefined,

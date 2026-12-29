@@ -732,6 +732,12 @@ export interface PmdRunState {
      */
     pitOrder?: ParkedPitOrder;
     /**
+     * Roster ids of the members sent home on this run (v28, owner
+     * 2026-12-29): each stays in town until the run ends, also when the
+     * player put it back on the team meanwhile. Absent = none.
+     */
+    sentHome?: string[];
+    /**
      * Beaten shinies whose question to join has no answer yet (v24): a
      * resume asks again, and the answer takes the question off
      * (`closeRunRecruitAsk`). Absent = none is open.
@@ -1147,6 +1153,8 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // v27 added optional pitOrder (the order a Pit run set out in, doc
             // 106 §5.3: absent means parked before it, whose order its leader's
             // row says, `parkedPitOrder`)
+            // v28 added optional sentHome (the members sent home on the run:
+            // absent means none, which no older run could do)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1175,6 +1183,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 25: (d: unknown) => d,
                 26: (d: unknown) => d,
                 27: (d: unknown) => d,
+                28: (d: unknown) => d,
             },
         },
     };

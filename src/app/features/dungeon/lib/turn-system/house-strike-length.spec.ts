@@ -8,6 +8,7 @@ vi.mock('phaser', async () =>
 
 import type { Scene } from 'phaser';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { IDungeonAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
@@ -27,13 +28,11 @@ import { TurnEngine } from './turn-engine';
  * and the foes' own flash and faint are the real ones; the leader's swing is
  * a stand-in, and the scene's clock is the fake timers'.
  *
- * Measured, by the round's own list of steps: the foes flash together, 80 ms
- * apart, and then faint ONE AT A TIME, 250 ms each. Eight cost 2 s of faints
- * (a house's wave is five, `BALANCE.monsterHouseWaveSize`).
- * That is not 10 s, so animations in a row explain the report only on a
- * scene clock running far behind real time (each wait is timed by it), or
- * with something else in `defeat` beside the faints. This holds the numbers;
- * the report's list says which it was.
+ * The foes flash together, 80 ms apart, and faint together the same way
+ * (`strike-faints.ts`): eight cost 0.81 s of faints, where one after another
+ * they cost 2 s (a house's wave is five, `BALANCE.monsterHouseWaveSize`).
+ * What each defeat does (its EXP, removal, recruit question, drops) still
+ * comes one foe at a time, in order, after that foe's own faint.
  */
 
 const FAINT_MS = 250;
@@ -46,7 +45,15 @@ const AROUND = [[4, 4], [5, 4], [6, 4], [4, 5], [6, 5], [4, 6], [5, 6], [6, 6]] 
 const roomTile = (x: number, y: number) => (x > 0 && x < 10 && y > 0 && y < 10 ? { type: 1, roomIndex: 0 } : null);
 
 /** One leader turn, an Earthquake over `foes` foes at 1 HP. `slow` stretches the scene's clock. */
-async function strike(opts: { foes: number; slow?: number; askMs?: number }) {
+async function strike(opts: {
+    foes: number;
+    slow?: number;
+    askMs?: number;
+    /** How every foe's faint plays, when not the usual way: off camera it takes no time, stuck it never ends. */
+    faint?: 'unseen' | 'stuck';
+    /** Each foe falls only once the one before it is settled, as before they fell together: what to compare with. */
+    oneByOne?: boolean;
+}) {
     const slow = opts.slow ?? 1;
     const after = (ms: number, run: () => void) => void setTimeout(run, ms * slow);
     const scene = {
@@ -69,6 +76,9 @@ async function strike(opts: { foes: number; slow?: number; askMs?: number }) {
         getAnimDurationMs: () => 300,
     } as unknown as IDungeonAnimationDriver;
 
+    const began = performance.now();
+    const seen: { what: string; at: number }[] = [];
+    const note = (what: string) => void seen.push({ what, at: Math.round(performance.now() - began) });
     let turns = 0;
     const keys: string[] = [];
     const store = {
@@ -94,6 +104,17 @@ async function strike(opts: { foes: number; slow?: number; askMs?: number }) {
         foe.stats.hp = 1;
         foe.stats.ability = 'Run Away';
         delete foe.stats.secondAbility;
+        const playFaint = foe.playFaint.bind(foe);
+        foe.playFaint = pace => {
+            note(`falls ${i}`);
+            if (opts.faint === 'stuck') return new Promise(() => undefined);
+            return opts.faint === 'unseen' ? Promise.resolve() : playFaint(pace);
+        };
+        const flash = foe.playDamageFlash.bind(foe);
+        foe.playDamageFlash = pace => {
+            note(`flashes ${i}`);
+            return flash(pace);
+        };
         grid.add(foe);
         return foe;
     });
@@ -104,14 +125,17 @@ async function strike(opts: { foes: number; slow?: number; askMs?: number }) {
             getBuriedItemLocations: () => [], getTileStateAt: () => undefined, monsterHouseArmed: () => false,
         } as never,
     );
+    if (opts.oneByOne) Object.assign(engine, { strikeFaints: () => undefined });
     vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
     engine.setEnemies(foes);
+    engine.onEnemyLeftBoard = foe => note(`leaves ${foe.id.slice('wild-'.length)}`);
 
     let asking = false;
     engine.waitsOnPlayer = () => asking;
     if (opts.askMs !== undefined) {
         engine.onlyShiniesJoin = false;
         engine.onWildRecruit = async () => {
+            note('question');
             asking = true;
             engine.samplePlayerWait();
             await new Promise(resolve => setTimeout(resolve, opts.askMs));
@@ -130,7 +154,7 @@ async function strike(opts: { foes: number; slow?: number; askMs?: number }) {
     const round = last as RoundReport | null;
     if (!round) throw new Error('the round never ended');
     const spent = (name: string) => round.steps.find(({ path }) => path.endsWith(` > ${name}`));
-    return { round, reported, keys, left: engine.getAllEnemies().length, spent };
+    return { round, reported, keys, left: engine.getAllEnemies().length, spent, seen, order: (what: string) => seen.filter(entry => entry.what.startsWith(what)).map(entry => entry.what.slice(what.length + 1)) };
 }
 
 describe('a strike that fells a Monster House', () => {
@@ -143,28 +167,73 @@ describe('a strike that fells a Monster House', () => {
         resetGameplayRng();
     });
 
-    it.each([1, 4, 8])('fells %i: they flash together, then faint one after another', async foes => {
+    it.each([1, 4, 8])('fells %i: they flash together, then faint together', async foes => {
         const { round, reported, left, spent } = await strike({ foes });
+        const staggers = (foes - 1) * BALANCE.aoeHitStaggerMs;
         expect(left).toBe(0);
-        expect(spent('damage-flash')).toMatchObject({ count: 1, ms: FLASH_MS + (foes - 1) * BALANCE.aoeHitStaggerMs });
-        expect(spent('faint')).toMatchObject({ count: foes, ms: foes * FAINT_MS });
+        expect(spent('damage-flash')).toMatchObject({ count: 1, ms: FLASH_MS + staggers });
+        expect(spent('faint')).toMatchObject({ count: foes, ms: FAINT_MS + staggers });
         // Nothing else in the round takes time: the swing's tail is behind the flash.
-        expect(round.ms).toBe(HIT_FRAME_MS + FLASH_MS + (foes - 1) * BALANCE.aoeHitStaggerMs + foes * FAINT_MS);
+        expect(round.ms).toBe(HIT_FRAME_MS + FLASH_MS + FAINT_MS + 2 * staggers);
         expect(reported).toEqual([]);
     });
 
-    it('is long, not stuck, on a scene clock five times slow: the list shows each faint took five times its length', async () => {
-        const { reported, spent } = await strike({ foes: 8, slow: 5 });
-        expect(spent('faint')).toMatchObject({ count: 8, ms: 8 * FAINT_MS * 5 });
-        expect(reported).toHaveLength(1);
-        expect(reported[0].stillMs).toBeLessThan(BALANCE.roundStillMs);
-        expect(reported[0].mostlyIn).toBe('player-action > player-strike > defeat > faint');
+    it('starts each faint 80 ms after the last, in the order they were hit, and takes each off the board once its own is done', async () => {
+        const { seen, order } = await strike({ foes: 4 });
+        const times = (what: string) => seen.filter(entry => entry.what.startsWith(what)).map(({ at }) => at);
+        const first = times('falls')[0];
+        expect(times('falls')).toEqual([0, 1, 2, 3].map(i => first + i * BALANCE.aoeHitStaggerMs));
+        expect(times('leaves')).toEqual(times('falls').map(at => at + FAINT_MS));
+        expect(order('falls')).toEqual(order('flashes'));
+        expect(order('leaves')).toEqual(order('flashes'));
     });
 
-    it('does not count the player reading eight recruit questions', async () => {
-        const { round, reported } = await strike({ foes: 8, askMs: 3000 });
+    it('settles them in the same order, with the same lines and seeded draws, as when they fell one by one', async () => {
+        const settle = async (oneByOne: boolean) => {
+            const random = mulberry32(0xfa1);
+            const draws: number[] = [];
+            setGameplayRng(() => {
+                draws.push(random());
+                return draws.at(-1)!;
+            });
+            const { keys, order, spent } = await strike({ foes: 8, oneByOne });
+            expect(spent('faint')?.ms).toBe(oneByOne ? 8 * FAINT_MS : FAINT_MS + 7 * BALANCE.aoeHitStaggerMs);
+            return { keys, draws, left: order('leaves') };
+        };
+        const together = await settle(false);
+        expect(together.draws.length).toBeGreaterThan(8);
+        expect(together).toEqual(await settle(true));
+    });
+
+    it('is not reported on a scene clock five times slow, where one after another they took ten seconds', async () => {
+        const { round, reported, spent } = await strike({ foes: 8, slow: 5 });
+        expect(spent('faint')).toMatchObject({ count: 8, ms: FAINT_MS * 5 + 7 * BALANCE.aoeHitStaggerMs });
+        expect(round.ms).toBeLessThan(BALANCE.roundHoldReportMs);
+        expect(reported).toEqual([]);
+    });
+
+    it('does not wait on faints off screen', async () => {
+        const { left, round, spent } = await strike({ foes: 8, faint: 'unseen' });
+        expect(left).toBe(0);
+        expect(spent('faint')).toMatchObject({ count: 8, ms: 0 });
+        expect(round.ms).toBe(HIT_FRAME_MS + FLASH_MS + 7 * BALANCE.aoeHitStaggerMs);
+    });
+
+    it('gives up on faints that never end after one bound, not one each', async () => {
+        const { left, spent } = await strike({ foes: 8, faint: 'stuck' });
+        expect(left).toBe(0);
+        expect(spent('faint')).toMatchObject({ count: 8, ms: 2000 + 7 * BALANCE.aoeHitStaggerMs });
+    });
+
+    it('does not count the player reading eight recruit questions, each after its own foe has fainted', async () => {
+        const { round, reported, seen } = await strike({ foes: 8, askMs: 3000 });
         expect(round.playerMs).toBe(24_000);
         expect(round.ms).toBeLessThan(5000);
         expect(reported).toEqual([]);
+        // One foe is settled, question and all, before the next leaves the board.
+        expect(seen.map(({ what }) => what.split(' ')[0]).filter(what => what === 'leaves' || what === 'question'))
+            .toEqual(Array.from({ length: 8 }, () => ['leaves', 'question']).flat());
+        const firstAt = (what: string) => seen.find(entry => entry.what.startsWith(what))!.at;
+        expect(firstAt('question')).toBe(firstAt('falls') + FAINT_MS);
     });
 });

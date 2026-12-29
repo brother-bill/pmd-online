@@ -84,7 +84,8 @@ export function kecleonShopPercentFor(percent: number, boosted: boolean): number
     return boosted ? Math.floor(percent * BALANCE.exclusiveItems.kecleonShopChanceScale) : percent;
 }
 
-function boostOf(item: string): keyof FloorBoosts | undefined {
+/** The boost a floor item gives, or undefined for any other item. */
+export function boostOf(item: string): keyof FloorBoosts | undefined {
     const kind = EXCLUSIVE_ITEMS_BY_ID.get(item)?.effect.kind;
     return kind ? BOOST_OF_KIND[kind] : undefined;
 }

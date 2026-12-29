@@ -151,8 +151,8 @@ async function page({ from = 'fresh', where = 'wild', numbered = true, salt = NU
         },
         dialogService: {
             confirm: ({ title }: { title: string }) => {
-                // Takes it along: the second question is `team-place-ask.spec.ts`'s
-                if (title === 'story.dungeon.recruit.place.title') return Promise.resolve(true);
+                // No nickname: the second question is `recruit-nickname-ask.spec.ts`'s
+                if (title === 'story.dungeon.recruit.nickname.title') return Promise.resolve(false);
                 return new Promise<boolean>(answer => questions.push(answer));
             },
             open: () => ({ closed: boxStaysUp ? NEVER : of(undefined) }),
