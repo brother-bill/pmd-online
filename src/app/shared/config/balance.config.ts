@@ -5824,7 +5824,7 @@ export const BALANCE = {
          * #5498 option 2). A box draws uniformly from its bands' items, so
          * its name tells the player what kind of find it is: a Pretty Box
          * holds a common item, a Shiny Box a special one, and a Deluxe Box a
-         * special or treasure one (3 of its 19 items are ribbon-type).
+         * special or treasure one (3 of its 20 items are ribbon-type).
          */
         tier2BoxBands: {
             box_pretty: ['common'],
@@ -5839,7 +5839,7 @@ export const BALANCE = {
          * `deepLevel` and above. Every box stays possible at every depth:
          * jackpots can turn up early (owner, 2026-12-04), they are just
          * likelier deep. Per tier-2 box that is a ribbon-type item about
-         * 0.8% of the time at the shallow end and about 4.7% at the deep end.
+         * 0.75% of the time at the shallow end and about 4.5% at the deep end.
          */
         tier2BoxByDepth: {
             shallowLevel: 10,

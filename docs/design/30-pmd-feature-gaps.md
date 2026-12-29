@@ -363,11 +363,11 @@ keys down instead of using them.
 Shiny Box a special one and a Deluxe Box a special or treasure one
 (`BALANCE.evolutionItems.tier2BoxBands`, drawn uniformly by
 `depositBoxPrizesFor`), so a Water Stone is 1/9 of a Pretty Box and a
-ribbon-type item 3/19 of a Deluxe Box and in no other box. When a chamber's
+ribbon-type item 3/20 of a Deluxe Box and in no other box. When a chamber's
 tier draw lands on tier 2, a second hash of the floor seed picks WHICH tier-2
 box by the run's dungeon level: `tier2BoxWeightsAt` moves linearly from
 70/25/5 (Pretty/Shiny/Deluxe) at DL 10 and shallower to 25/45/30 at DL 80 and
-deeper (`tier2BoxByDepth`), so a ribbon-type item is about 0.8% of a tier-2
+deeper (`tier2BoxByDepth`), so a ribbon-type item is about 0.75% of a tier-2
 box at the shallow end and 4.7% at the deep one, and no box is ever ruled out.
 Depth has to act at placement because a bagged box is `{itemKey, count,
 sticky?}` and cannot remember its floor, and Xatu opens it in town with

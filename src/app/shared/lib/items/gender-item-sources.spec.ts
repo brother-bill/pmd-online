@@ -11,7 +11,7 @@ import { depositBoxPrizes, depositBoxPrizesFor, openDepositBox } from './deposit
 import { evolutionItemsInBand, itemsInBand } from './evolution-bands';
 import { evolutionStallShelfOdds } from './treasure-rates';
 
-/** Where a Mirror Ribbon comes from (doc 111 §4): nowhere, until its switch is on. */
+/** Where a Mirror Ribbon comes from (doc 111 §4): nowhere while its switch is off. */
 const switches = BALANCE.genderItem as { dropsEnabled: boolean };
 const shipped = switches.dropsEnabled;
 afterEach(() => void (switches.dropsEnabled = shipped));
@@ -23,8 +23,8 @@ const boxes = () => DEPOSIT_BOXES.map(box => box.id).filter(id => depositBoxPriz
 const opened = (box: string) => new Set(Array.from({ length: 100 }, (_, i) => openDepositBox(box, i / 100)));
 
 describe('the Mirror Ribbon’s sources', () => {
-    it('ships switched off, until the server knows the item', () => {
-        expect(shipped).toBe(false);
+    it('ships switched on', () => {
+        expect(shipped).toBe(true);
     });
 
     it('off: no stall sells one and no box holds one', () => {
