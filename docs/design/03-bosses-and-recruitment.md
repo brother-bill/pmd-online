@@ -322,8 +322,8 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
     recruit.
   - It cannot come back on that run (`PmdRunState.sentHome`, v28). Put back on
     the team in town, it stays in town when the run is resumed, and the log
-    says so. A run whose leader was sent home on it is not resumed until
-    another leads.
+    says so. A run whose leader was sent home on it is not resumed, nor
+    rejoined through a party, until another leads.
   - Not for the leader, a member that fainted, a story guest, a client or
     another player's Pokémon, nor in the Pit, a seeded run (the Daily, the
     Weekly), a dojo bout or the tutorial.

@@ -6396,6 +6396,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             console.warn('[Party] unknown dungeon in runStart payload', payload.dungeonId);
             return 'unknown-dungeon';
         }
+        // Our own run, led by one who was sent home on it: refused as the
+        // board's Resume refuses it, and the run stays parked.
+        if (ownRun?.parked.sentHome?.length) {
+            this.closeGateUi();
+            if (await this.sentHomeLeads(ownRun.parked)) return 'stayed';
+        }
         // Our own run, rescued by a code and rejoined through the party: the
         // same way back in as the board's Resume.
         if (ownRun?.parked.walletAtCollapse && !(await this.sosWallet.handBack(ownRun.parked))) return 'stayed';
