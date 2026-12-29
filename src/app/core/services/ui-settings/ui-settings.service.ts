@@ -47,6 +47,8 @@ interface StoredSettings {
     quickSlotsInstant?: boolean;
     /** Written only while Hide — see `chatUi`. */
     chatUi?: ChatUi;
+    /** Written only off All — see `chatLogFilter`. */
+    chatLogFilter?: ChatLogFilter;
     /** Written only while set — see `chatLayout`. */
     chatLayout?: ChatLayout;
     /** Written only while the player has moved, resized or folded one — see `panel`. */
@@ -72,6 +74,19 @@ export const CHAT_UI_DEFAULT: ChatUi = 'show';
 
 export function isChatUi(value: unknown): value is ChatUi {
     return (CHAT_UI_CHOICES as readonly unknown[]).includes(value);
+}
+
+/**
+ * What a dungeon floor's log shows (owner 2026-12-29: "some players just want
+ * to see player chat and not crowded dungeon logs all the time"): everything
+ * (the default), the chat lines alone or the dungeon's alone.
+ */
+export type ChatLogFilter = 'all' | 'chat' | 'dungeon';
+export const CHAT_LOG_FILTER_CHOICES: readonly ChatLogFilter[] = ['all', 'chat', 'dungeon'];
+export const CHAT_LOG_FILTER_DEFAULT: ChatLogFilter = 'all';
+
+export function isChatLogFilter(value: unknown): value is ChatLogFilter {
+    return (CHAT_LOG_FILTER_CHOICES as readonly unknown[]).includes(value);
 }
 
 /**
@@ -168,12 +183,12 @@ export class UiSettingsService {
     private readonly _language = signal<GameLanguage | undefined>(undefined);
     private readonly _dungeonHud = signal<Partial<DungeonHudPrefs>>({});
     private readonly _dungeonHudSnug = signal<Partial<SnugHudFolds>>({});
-    private readonly situationalHud = signal<Partial<DungeonHudPrefs>>({});
     private readonly _readLogAloud = signal<ReadLogAloud>(READ_LOG_ALOUD_DEFAULT);
     private readonly _onScreenControls = signal<OnScreenControls>(ON_SCREEN_CONTROLS_DEFAULT);
     private readonly _touchButtonsHidden = signal(false);
     private readonly _quickSlotsInstant = signal(false);
     private readonly _chatUi = signal<ChatUi>(CHAT_UI_DEFAULT);
+    private readonly _chatLogFilter = signal<ChatLogFilter>(CHAT_LOG_FILTER_DEFAULT);
     private readonly _chatLayout = signal<ChatLayout | undefined>(undefined);
     private readonly _panels = signal<PanelPrefsMap>({});
     private readonly _touchFaceLayout = signal<TouchFaceLayout>(TOUCH_FACE_LAYOUT_DEFAULT);
@@ -261,6 +276,9 @@ export class UiSettingsService {
      */
     readonly chatUi = this._chatUi.asReadonly();
 
+    /** What a floor's log shows (`ChatLogFilter`), picked in the log's channel menu. */
+    readonly chatLogFilter = this._chatLogFilter.asReadonly();
+
     /**
      * Where the player moved the chat panel and how big they made it
      * (`ChatLayout`, #6128), or undefined for the default docked panel.
@@ -325,6 +343,9 @@ export class UiSettingsService {
                 }
                 if (isChatUi(stored.chatUi)) {
                     this._chatUi.set(stored.chatUi);
+                }
+                if (isChatLogFilter(stored.chatLogFilter)) {
+                    this._chatLogFilter.set(stored.chatLogFilter);
                 }
                 this._chatLayout.set(parseChatLayout(stored.chatLayout));
                 this._panels.set(parsePanelPrefs(stored.panels));
@@ -403,6 +424,12 @@ export class UiSettingsService {
         this.persist();
     }
 
+    setChatLogFilter(value: ChatLogFilter): void {
+        if (!isChatLogFilter(value)) return;
+        this._chatLogFilter.set(value);
+        this.persist();
+    }
+
     /** Remember a moved or resized chat panel; a malformed layout is ignored. */
     setChatLayout(layout: ChatLayout): void {
         const parsed = parseChatLayout(layout);
@@ -460,17 +487,8 @@ export class UiSettingsService {
      * is a HUD short of room (`PhoneLayoutService.snug`): its folds are its own.
      */
     dungeonHudPrefs(phone: boolean, snug = false): DungeonHudPrefs {
-        const prefs = resolveDungeonHudPrefs({ ...this.situationalHud(), ...this._dungeonHud() }, phone);
+        const prefs = resolveDungeonHudPrefs(this._dungeonHud(), phone);
         return snug ? { ...prefs, ...SNUG_HUD_FOLDS, ...this._dungeonHudSnug() } : prefs;
-    }
-
-    /**
-     * Defaults for the moment the player is in (a first run on a phone opens
-     * the log), over the layout's and under the player's own choice. Never
-     * stored: `{}` puts the layout's back.
-     */
-    setSituationalDungeonHud(defaults: Partial<DungeonHudPrefs>): void {
-        this.situationalHud.set(defaults);
     }
 
     /** Record one dungeon HUD choice; it then overrides the layout default. */
@@ -525,6 +543,7 @@ export class UiSettingsService {
                     ...(this._touchButtonsHidden() ? { touchButtonsHidden: true } : {}),
                     ...(this._quickSlotsInstant() ? { quickSlotsInstant: true } : {}),
                     ...(this._chatUi() === CHAT_UI_DEFAULT ? {} : { chatUi: this._chatUi() }),
+                    ...(this._chatLogFilter() === CHAT_LOG_FILTER_DEFAULT ? {} : { chatLogFilter: this._chatLogFilter() }),
                     ...(this._chatLayout() ? { chatLayout: this._chatLayout() } : {}),
                     ...(this.panelsChosen() ? { panels: this._panels() } : {}),
                     ...(this._touchFaceLayout() === TOUCH_FACE_LAYOUT_DEFAULT

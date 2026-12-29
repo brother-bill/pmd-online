@@ -5945,7 +5945,7 @@
                 "label": "Chat y registro de la mazmorra",
                 "show": "Mostrar",
                 "hide": "Ocultar",
-                "hint": "Ocultar quita el chat y el registro de combate de la mazmorra de todas las pantallas, y las palabras de nadie flotan sobre su Pokémon. Los gestos se siguen viendo. Se recuerda en este dispositivo."
+                "hint": "Ocultar quita el chat y el registro de combate de la mazmorra de todas las pantallas, y las palabras de nadie flotan sobre su Pokémon. Los gestos se siguen viendo. En un teléfono, el botón del registro lo sigue abriendo en las mazmorras. Se recuerda en este dispositivo."
             },
             "layoutReset": {
                 "label": "Restablecer posición y tamaño del chat",
@@ -6017,6 +6017,14 @@
                 "empty": "Aún no hay mensajes. En el chat del Gremio, tus compañeros en cualquier lugar de Zosma ven lo que dices.",
                 "unheard": "No había ningún compañero de Gremio cerca para oír esto.",
                 "lost": "El canal del Gremio no está disponible ahora. Tu línea se queda aquí y no se envía."
+            },
+            "filter": {
+                "title": "Mostrar en el registro",
+                "all": "Todo",
+                "chat": "Solo el chat",
+                "dungeon": "Solo la mazmorra",
+                "label": "El registro muestra: {{shown}}",
+                "unread": "{{label}}, {{unread}} sin leer"
             }
         },
         "party": {
@@ -6464,10 +6472,6 @@
                 },
                 "referenceAria": "Referencia de controles",
                 "title": "Controles",
-                "slimBar": {
-                    "label": "Movimientos y objetos en pantalla",
-                    "hint": "Con el móvil en horizontal, dentro de una mazmorra. Sí: una fila pequeña muestra tus movimientos y los primeros objetos rápidos. En ambos casos, L abre los movimientos, R los ocho objetos rápidos y START y luego Objetos toda la bolsa."
-                },
                 "quickSlotsInstant": {
                     "label": "Usar al instante desde los accesos rápidos",
                     "hint": "No: un acceso rápido de objeto abre sus acciones (Usar, Dar, Lanzar), como la bolsa. Sí: pulsar un acceso usa el objeto al momento."
@@ -21672,7 +21676,6 @@
                 "next": "Objetos siguientes",
                 "page_quick": "Ranuras rápidas {{from}} a {{to}}, página {{page}} de {{total}}",
                 "page_bag": "Resto de la bolsa, página {{page}} de {{total}}",
-                "more_slots": "Más accesos rápidos con objetos: {{count}}. R abre los ocho.",
                 "page_hint": "{{label}} ({{key}} o {{pad}})",
                 "system_aria": "Bolsa y menú"
             },
@@ -21763,8 +21766,6 @@
                 "none": "No has aceptado encargos. El tablón de la plaza tiene algunos.",
                 "title": "Encargos {{done}}/{{taken}}",
                 "title_aria": "Encargos: {{done}} de {{taken}} cumplidos",
-                "scroll_up": "Desplazar los encargos hacia arriba",
-                "scroll_down": "Desplazar los encargos hacia abajo",
                 "scroll_hint": "Hay más encargos de los que caben: las flechas o la cruceta desplazan la lista."
             },
             "side": {
@@ -23508,9 +23509,7 @@
             "offsetOverlay": "Puntos de desplazamiento",
             "offsetOverlayHint": "Atenúa al líder y marca los puntos de desplazamiento de su fotograma: cabeza, cuerpo y manos.",
             "tileGrid": "Cuadrícula de casillas",
-            "tileGridHint": "Dibuja la cuadrícula de casillas del piso y las coordenadas de la casilla bajo el cursor.",
-            "hudBarSide": "Barra con el móvil en horizontal: movimientos a la vista",
-            "hudBarSideHint": "Los cuatro movimientos están siempre en una fila fina entre la palanca y los botones."
+            "tileGridHint": "Dibuja la cuadrícula de casillas del piso y las coordenadas de la casilla bajo el cursor."
         },
         "width": {
             "label": "Ancho del panel",

@@ -268,16 +268,9 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                 pointer-events: none;
             }
 
-            /* A phone on its side with its touch buttons hidden: the chat's
-               icon, or the floor's log put away or open (chat-widget's
-               compact-log), in the same corner. */
-            .hud-dock-start:has(:is(.log-rest, .chat-icon)) {
+            /* A phone on its side with its touch buttons hidden: the chat's icon. */
+            .hud-dock-start:has(.chat-icon) {
                 width: 44px;
-            }
-
-            .hud-dock-start:has(.compact-log) {
-                width: 34vw;
-                max-width: none;
             }
 
             /* The dungeon floor's log: the lane is its floor, so the bar keeps
@@ -405,29 +398,10 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                     align-items: start;
                 }
 
-                /* A phone's log on its side (chat-widget's compact-log). Put
-                   away it is a 44px icon, which fits beside HP and Belly on
-                   every phone. Open, it is a third of the screen wide, short
-                   of the leader in the middle, and drops under the pill's
-                   row where the gap beside it is narrower than that. */
-                :host(.deck-corners) .hud-dock-start:has(:is(.log-rest, .chat-icon)) {
+                /* A 44px icon fits beside HP and Belly on every phone. */
+                :host(.deck-corners) .hud-dock-start:has(.chat-icon) {
                     top: 0;
                     width: 44px;
-                }
-
-                :host(.deck-corners) .hud-dock-start:has(.compact-log) {
-                    --lane-open: 34vw;
-                    --lane-top: clamp(
-                        0px,
-                        (var(--lane-open) - var(--lane-gap)) * 1000,
-                        max(0px, calc(var(--hud-pill-block-end, 0px) + 6px - var(--hud-dock-host-top)))
-                    );
-                    /* What the log may take before L, from its own top: said
-                       in CSS because the deck measures the lane where it last
-                       rested, and an open log rests lower than its icon. */
-                    --lane-room: calc(var(--pmd-touch-shoulder-room, 48dvh) - var(--hud-dock-host-top) - var(--lane-top));
-                    top: var(--lane-top);
-                    width: max(var(--lane-open), var(--lane-gap));
                 }
 
                 /* PhoneLayoutService.logOverBar: the log's line rests on the dungeon's bar here too, between

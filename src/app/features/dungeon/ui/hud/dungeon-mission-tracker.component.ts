@@ -49,10 +49,9 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
  * pair held to AA over a white floor in `ui-colours.config.spec.ts`.
  *
  * MORE THAN FITS (doc 86 §2.5, §2.6, §6 row 4). Past its slot the list
- * scrolls inside the card, and then the title row grows a ▲ and a ▼, each
- * disabled (never hidden) at its end, so the player sees there is more and
- * a pointer can reach it. They are pointer controls (tabindex -1), as the
- * quick strip's ‹ › are: the group's one stop stays the fold button, and
+ * scrolls inside the card, by the wheel, a finger or its bar. The title row
+ * has the fold's chevron and no other arrow (owner 2026-12-27). The group's
+ * one stop is the fold button, and
  * from it Up and Down scroll the list a row, Home and End to its ends,
  * and PageUp / PageDown or the pad's LT / RT a card's height
  * (`appPmdPager`). The d-pad arrives as those arrows from the HUD's focus
@@ -79,36 +78,6 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                 <span class="sr-only">{{
                     t('dungeon.hud.requests.title_aria', { done: counts().done, taken: counts().taken })
                 }}</span>
-                @if (scrolls()) {
-                <button
-                    type="button"
-                    libGameBtn
-                    variant="ghost"
-                    class="scroll up"
-                    tabindex="-1"
-                    aria-controls="dhud-requests-list"
-                    [disabled]="!more().up"
-                    [attr.aria-label]="t('dungeon.hud.requests.scroll_up')"
-                    [libTooltip]="t('dungeon.hud.requests.scroll_up')" libTooltipPassEscape
-                    (mousedown)="$event.preventDefault()"
-                    (click)="scroll('row-up')">
-                    <span aria-hidden="true">▲</span>
-                </button>
-                <button
-                    type="button"
-                    libGameBtn
-                    variant="ghost"
-                    class="scroll down"
-                    tabindex="-1"
-                    aria-controls="dhud-requests-list"
-                    [disabled]="!more().down"
-                    [attr.aria-label]="t('dungeon.hud.requests.scroll_down')"
-                    [libTooltip]="t('dungeon.hud.requests.scroll_down')" libTooltipPassEscape
-                    (mousedown)="$event.preventDefault()"
-                    (click)="scroll('row-down')">
-                    <span aria-hidden="true">▼</span>
-                </button>
-                }
                 <button
                     type="button"
                     libGameBtn
@@ -122,7 +91,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                     (mousedown)="$event.preventDefault()"
                     (keydown)="onFoldKey($event)"
                     (click)="toggle()">
-                    @if (!layout.sideways() && !(layout.snug() && scrolls())) {
+                    @if (!layout.sideways()) {
                     <span class="key" aria-hidden="true">{{ foldKey() }}</span>
                     }
                     <span class="chevron" aria-hidden="true">{{ collapsed() ? '▴' : '▾' }}</span>
@@ -233,22 +202,6 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                 line-height: 1;
             }
 
-            /* ▲ ▼ over a list that scrolls: as tall to the touch as the
-               fold (SC 2.5.8), narrow, and shown only while there is more
-               than fits; disabled, not hidden, at an end (doc 86 §2.5). */
-            .scroll {
-                pointer-events: auto;
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                min-width: max(var(--ui-target-min, 24px), 28px);
-                min-height: 44px;
-                margin: -10px 0;
-                padding: 0 4px;
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                line-height: 1;
-            }
-
             .key {
                 padding: 1px 4px;
                 border: 1px solid var(--dhud-chip-edge);
@@ -329,7 +282,7 @@ export class DungeonMissionTrackerComponent {
 
     protected readonly counts = computed(() => requestCounts(this.store.missionObjectives()));
     protected readonly collapsed = computed(
-        () => this.ui.dungeonHudPrefs(this.layout.phone(), this.layout.snug()).requests === 'collapsed',
+        () => this.ui.dungeonHudPrefs(this.layout.phone(), this.layout.requestsSnug()).requests === 'collapsed',
     );
 
     protected t(key: string, params?: object): string {
@@ -343,14 +296,14 @@ export class DungeonMissionTrackerComponent {
     }
 
     toggle(): void {
-        this.ui.toggleDungeonHudFold('requests', this.layout.phone(), this.layout.snug());
+        this.ui.toggleDungeonHudFold('requests', this.layout.phone(), this.layout.requestsSnug());
     }
 
     private readonly list = viewChild.required<ElementRef<HTMLElement>>('list');
 
     /** Whether the list is more than its box shows, above and below (`scrollEnds`). */
     protected readonly more = signal({ up: false, down: false });
-    /** Whether the list scrolls at all: the ▲ ▼ and the keys exist only then. */
+    /** Whether the list scrolls at all: the keys and their hint exist only then. */
     protected readonly scrolls = computed(() => this.more().up || this.more().down);
 
     constructor() {

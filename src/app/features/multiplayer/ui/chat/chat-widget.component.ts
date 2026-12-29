@@ -39,7 +39,7 @@ import { ChatQuickLabelComponent } from './chat-quick-label.component';
 import { ChatLogLineComponent } from './chat-log-line.component';
 import { ChatLogSheetComponent } from './chat-log-sheet.component';
 import { ChatLogStripComponent } from './chat-log-strip.component';
-import { CHAT_CHANNEL_MENU_ID, ChatChannelMenuComponent, type ChatChannelRow } from './chat-channel-menu.component';
+import { CHAT_CHANNEL_MENU_ID, ChatChannelMenuComponent, type ChatChannelRow, type ChatFilterRow } from './chat-channel-menu.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
@@ -89,7 +89,12 @@ import { TouchDeckYieldService } from '../../../../core/services/touch-device/to
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { PICTURE_LOG_ID, PictureLogService } from '../../../../core/services/touch-device/picture-log.service';
-import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import {
+    CHAT_LOG_FILTER_CHOICES,
+    CHAT_LOG_FILTER_DEFAULT,
+    type ChatLogFilter,
+    UiSettingsService,
+} from '../../../../core/services/ui-settings/ui-settings.service';
 import { PhoneLayoutService } from '../../../dungeon/services/phone-layout/phone-layout.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
@@ -185,6 +190,13 @@ const CHAT_OPEN_KEY = 'Enter';
  * slack is the honest tolerance: anything inside it is visually the bottom.
  */
 const LOG_STICK_EPSILON_PX = 24;
+
+/** The words for what a floor's log shows. */
+const LOG_FILTER_KEYS = {
+    all: 'story.chat.filter.all',
+    chat: 'story.chat.filter.chat',
+    dungeon: 'story.chat.filter.dungeon',
+} as const satisfies Record<ChatLogFilter, string>;
 
 /** The keys that walk the transcript's rows (`onLogKeydown`). */
 const LOG_ROW_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End']);
@@ -374,10 +386,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.deck-corners]="logPlacement() === 'left'"
             [class.dock-start]="inDock && cornerPanel()"
             [class.over-view]="overView()"
-            [class.dock-left]="inDock && (logPlacement() === 'left' || compactRest())"
+            [class.dock-left]="inDock && logPlacement() === 'left'"
             [class.idle]="logIdle() && logFolded() && !store.dungeonActive()"
             [class.log-only]="logOnly()"
-            [class.compact-log]="compactRest()"
             [class.tall]="tallContent()"
             [class.floating]="!inDock && floating()"
             [class.tabbed]="inDock ? cornerPanel() : floating()"
@@ -408,7 +419,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  themselves, to move and size the panel. -->
             <div class="log-head">
                 <span class="log-title" data-wheel-avoid aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
-                @if (chat.channelChoice() && !logOnly() && !compactRest()) {
+                @if (channelMenuShown()) {
                 <!-- The channel in use (doc 84 §3.1), only with two or more to
                      pick from. It opens the menu of them, each with who
                      hears it. A press moves no focus by itself, as the
@@ -416,24 +427,32 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                      to a half-typed line. A tab stop at rest as well (owner
                      2026-12-09: the whole HUD can be tabbed through). It is
                      its name and no icon: a chevron here read as a second
-                     fold arrow. -->
+                     fold arrow. On a floor the menu also says what the log
+                     shows (owner 2026-12-29), so the button is always there,
+                     with a funnel while something is left out; with nobody to
+                     talk to the funnel is all of it. -->
                 <button
                     #channelButton
                     type="button"
                     libGameBtn variant="secondary" class="channel-btn" data-wheel-avoid
-                    aria-haspopup="listbox"
-                    [attr.data-channel]="chat.channel()"
+                    [attr.aria-haspopup]="filterShown() ? 'dialog' : 'listbox'"
+                    [attr.data-channel]="talkChannel()"
+                    [attr.data-filter]="filterShown() ? logShows() : null"
+                    [attr.aria-label]="filterShown() ? channelLabel() : null"
                     [attr.aria-expanded]="channelMenuOpen()"
                     [attr.aria-controls]="channelMenuId"
-                    [libTooltip]="channelSays(chat.channel())" libTooltipPosition="above" libTooltipPassEscape
+                    [libTooltip]="channelHint()" libTooltipPosition="above" libTooltipPassEscape
                     (mousedown)="$event.preventDefault()"
-                    (click)="toggleChannelMenu()">{{ t(channelNameKeys[chat.channel()]) }}</button>
+                    (click)="toggleChannelMenu()">@if (filterShown() && (logShows() !== 'all' || !talkChannel())) {<app-hud-icon name="filter" />}@if (talkChannel(); as talk) {<span>{{ t(channelNameKeys[talk]) }}</span>}@if (filterUnread() > 0) {<lib-game-count [count]="filterUnread()" />}</button>
                 <app-chat-channel-menu
                     [covered]="covered()"
                     [rows]="channelRows()"
-                    [channel]="chat.channel()"
+                    [channel]="talkChannel()"
+                    [filters]="filterRows()"
+                    [filter]="logShows()"
                     [below]="touch.isPortraitTouch()"
                     (picked)="onChannelPicked($event)"
+                    (filterPicked)="onFilterPicked($event)"
                     (dismissed)="returnFromChannels()" />
                 }
                 @if (movable()) {
@@ -498,16 +517,18 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     <app-hud-icon name="resize" />
                 </button>
                 }
-                @if ((compactRest() || lineRest()) && !logOnly()) {
-                <!-- A phone on its side with somebody to talk to, or the
-                     log's one line over the bar: the way into the composer,
-                     where the footer would be. -->
+                @if (lineRest() && !logOnly()) {
+                <!-- The log's one line over the bar: the way into the
+                     composer, where the footer would be. -->
                 <button type="button" libGameBtn variant="secondary" class="log-fold compact-chat"
                     [attr.aria-keyshortcuts]="shortcutLabel()"
                     [attr.aria-label]="pillLabel()"
                     [libTooltip]="pillTitle()" libTooltipPosition="above" libTooltipPassEscape
                     (click)="openPanel()">
                     <app-hud-icon name="chat" />
+                    @if (chat.linesHidden() && chat.unread() > 0) {
+                    <lib-game-count [count]="chat.unread()" />
+                    }
                 </button>
                 }
             </div>
@@ -592,11 +613,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 <p class="empty">{{ t(emptyKey()) }}</p>
                 }
                 }
-                @if (compactRest() && chatLocked()) {
-                <!-- Under the newest line and in the scroller, so a panel
-                     as short as a phone's on its side cuts off neither. -->
-                <p class="notice unlock-notice">{{ t('story.chat.unlockNotice') }}</p>
-                }
             </div>
             }
 
@@ -609,9 +625,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  The log alone (logOnly) has no chat input: before chat
                  unlocks a line says so, and alone on a floor on a touch
                  screen the row holds the one button that opens the log. -->
-            @if (compactRest()) {
-            <!-- No footer: every px of a phone on its side is the log's. -->
-            } @else if (!logOnly()) {
+            @if (!logOnly()) {
             @if (lostKey(); as lost) {
             @if (chat.panelOpen()) {
             <p class="notice undelivered">{{ t(lost) }}</p>
@@ -691,7 +705,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 <!-- The count is decorative: it is already in the resting
                      field's accessible name (pillLabel), the one place a
                      player who cannot see it gets it. -->
-                @if (!chat.panelOpen() && chat.unread() > 0) {
+                @if (!chat.panelOpen() && !onPicture() && chat.unread() > 0) {
                 <lib-game-count class="unread" data-screen-notice-avoid [count]="chat.unread()" />
                 }
             </div>
@@ -743,8 +757,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             } @else if (pictureLog.open()) {
             <ng-container [ngTemplateOutlet]="surface" [ngTemplateOutletContext]="{ $implicit: false }" />
             } @else if (transcript().length > 0) {
-            <app-chat-log-strip #strip [class.under-wheel]="underWheel()" [label]="t('dungeon.hud.log.open')" (opened)="openPictureLog($event)">
-                @for (line of transcript().slice(-2); track line.id) { @if (line.kind === 'dungeon') {
+            <app-chat-log-strip #strip [class.under-wheel]="underWheel()" [label]="t('dungeon.hud.log.open')"
+                [unread]="chat.linesHidden() && !deck.shown() ? chat.unread() : 0" (opened)="openPictureLog($event)">
+                @for (line of transcript().slice(-phoneLayout.logRestLines()); track line.id) { @if (line.kind === 'dungeon') {
                 <p appDungeonLogLine [view]="logView(line.message, line.times)"></p>
                 } @else {
                 @let said = line.entry;
@@ -768,24 +783,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 [attr.aria-label]="pillLabel()"
                 [libTooltip]="pillTitle()" libTooltipPosition="above" libTooltipPassEscape
                 (click)="openPanel()">
-                <app-hud-icon name="chat" />
-                @if (chat.unread() > 0) {
-                <lib-game-count class="unread" data-screen-notice-avoid [count]="chat.unread()" />
-                }
-            </button>
-            } @else if (compactRest() && logFolded()) {
-            <!-- The floor's log put away on a phone on its side (a player's
-                 report, owner 2026-12-22: "take too much space and cannot be
-                 hidden"): one icon, with what was said meanwhile. A press
-                 opens the log, never the composer. -->
-            <button type="button" libGameBtn variant="secondary" class="log-rest"
-                data-hud-group="log"
-                tabindex="0"
-                aria-expanded="false"
-                [attr.aria-label]="t('dungeon.hud.log.open')"
-                [libTooltip]="restHint()" libTooltipPassEscape
-                (mousedown)="$event.preventDefault()"
-                (click)="onCornerPress()">
                 <app-hud-icon name="chat" />
                 @if (chat.unread() > 0) {
                 <lib-game-count class="unread" data-screen-notice-avoid [count]="chat.unread()" />
@@ -1245,7 +1242,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             /* Unread lines while the panel is shut: the game's one count
                badge (ngx-ui's lib-game-count), at the end of the footer and on the
                icon's corner. Decorative, the count is in the control's name. */
-            :is(.chat-icon, .log-rest) .unread {
+            .chat-icon .unread {
                 position: absolute;
                 top: -0.5em;
                 right: -0.5em;
@@ -1681,67 +1678,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
 
             /*
-             * ── A phone on its side, on a floor (owner 2026-12-22) ────────
-             *
-             * Put away it is one icon (.log-rest). Open, the log is the
-             * whole panel: its lines on the left, and one column of 44px
-             * buttons on the right (the arrow that puts it away, and the way
-             * into chat with somebody to talk to), so neither a head row nor
-             * a footer takes a line from it. It stops above L
-             * (--lane-room, hud-dock.component.ts) and scrolls.
-             */
-            .log-rest {
-                position: relative;
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                width: 44px;
-                height: 44px;
-                min-width: 0;
-                padding: 0;
-                --hud-icon-size: 1.4em;
-            }
-
-            .chat-panel.in-dock.dock-left.compact-log {
-                flex-direction: row;
-                align-items: stretch;
-                gap: 6px;
-                padding: 6px;
-                overflow: hidden;
-                max-height: min(var(--lane-room, 48dvh), 60dvh);
-            }
-
-            .chat-panel.compact-log .log-head {
-                order: 1;
-                flex-direction: column;
-                justify-content: flex-start;
-                gap: 4px;
-            }
-
-            .chat-panel.compact-log .log-title {
-                display: none;
-            }
-
-            .chat-panel.compact-log .chat-log {
-                flex: 1 1 0;
-                min-width: 0;
-                max-height: none;
-                /* A line half out of the top fades, so it reads as more to
-                   scroll to, never as cut off; the padding keeps the oldest
-                   line clear of the fade at the scroll's end. */
-                padding-top: 10px;
-                mask-image: linear-gradient(transparent, #000 10px);
-            }
-
-            /* Lines close together (this font's own box is 0.625,
-               UI_FONT_LINE_HEIGHT, so 0.95 is still leaded): at 640x360 this is the difference
-               between one line of the fight over the locked-chat note and
-               three. */
-            .chat-panel.compact-log .chat-log > p {
-                line-height: 0.95;
-            }
-
-            /*
              * ── Bottom-left, as tall as the left side has room for ────────
              *
              * "It should be on the bottom left with a scrollwheel and set
@@ -2118,6 +2054,27 @@ export class ChatWidgetComponent {
     protected readonly maxChars = BALANCE.chatMaxChars;
     private readonly history = new ChatTranscript();
     protected readonly transcript = signal<TranscriptLine[]>([]);
+    /** A floor's log holds chat too, so it can be sorted. Not over a friend's conversation, which is chat alone. */
+    protected readonly filterShown = computed(
+        () => this.store.dungeonActive() && !this.chatLocked() && !this.conversationShown(),
+    );
+    /** What the transcript shows now, at rest and open: the player's choice on a floor, everything elsewhere. */
+    protected readonly logShows = computed<ChatLogFilter>(() =>
+        this.filterShown() ? this.uiSettings.chatLogFilter() : CHAT_LOG_FILTER_DEFAULT,
+    );
+    /** The count the channel button carries: at rest the footer's badge, or the touch row's, says it. */
+    protected readonly filterUnread = computed(() =>
+        this.chat.linesHidden() && (this.onPicture() || this.chat.panelOpen() || this.soloLog()) ? this.chat.unread() : 0,
+    );
+    protected readonly filterLabel = computed(() => {
+        const label = this.t('story.chat.filter.label', { shown: this.t(LOG_FILTER_KEYS[this.logShows()]) });
+        const unread = this.filterUnread();
+        return unread > 0 ? this.t('story.chat.filter.unread', { label, unread }) : label;
+    });
+    /** What a floor's log can show, for the menu's second group; none elsewhere. */
+    protected readonly filterRows = computed<ChatFilterRow[]>(() =>
+        this.filterShown() ? CHAT_LOG_FILTER_CHOICES.map(id => ({ id, name: this.t(LOG_FILTER_KEYS[id]) })) : [],
+    );
     protected readonly panelTitle = computed(() => {
         if (this.logOnly()) return this.t('dungeon.hud.log.panel_title');
         return this.t(this.store.dungeonActive() ? 'story.chat.dungeonTitle' : 'story.chat.title');
@@ -2173,11 +2130,17 @@ export class ChatWidgetComponent {
      * WHOLE widget, the floor's combat and event log with it (the owner's
      * correction the same day: the player opted into that). Every key, pad
      * button and dock item here is gated on this one signal, so Hide also
-     * leaves T, Enter, SELECT and RB to the game.
+     * leaves T, Enter, SELECT and RB to the game. On a phone's floor the
+     * touch deck's log button still opens it, and then it is up until it is
+     * put away (`PictureLogService.onCall`, owner 2026-12-29).
      */
     protected readonly visible = computed(
+        () => this.available() && (this.uiSettings.chatUi() === 'show' || (this.pictureLog.onCall() && this.pictureLog.open())),
+    );
+
+    /** This place has a chat or a log at all, whatever Settings says. */
+    private readonly available = computed(
         () =>
-            this.uiSettings.chatUi() === 'show' &&
             (this.chat.chatEnabled() || this.store.dungeonActive()) &&
             WORLD_SCENES.includes(this.sceneKey() ?? '') &&
             !(this.store.dungeonActive() && this.store.cutsceneActive()),
@@ -2231,15 +2194,6 @@ export class ChatWidgetComponent {
     );
 
     /**
-     * The floor's log at rest on a phone on its side: an icon while folded,
-     * the log and nothing round it while open (owner 2026-12-22), wherever
-     * it rests. Composing is the whole composer, as before.
-     */
-    protected readonly compactRest = computed(
-        () => this.phoneLayout.sideways() && this.store.dungeonActive() && !this.chat.panelOpen(),
-    );
-
-    /**
      * The panel holds more than its lines and its footer: Quick Chat, a
      * line's actions, the on-screen keyboard, or a friend's conversation
      * with its picker. On a phone on its side that does not fit over L, and
@@ -2262,7 +2216,7 @@ export class ChatWidgetComponent {
     protected readonly lineRest = computed(() => this.phoneLayout.logOverBar() && this.logFolded());
 
     /** The docked panel is the bottom-left corner's own, with its tab and strip (`.dock-start`). */
-    protected readonly cornerPanel = computed(() => this.logPlacement() === 'corner' && !this.compactRest());
+    protected readonly cornerPanel = computed(() => this.logPlacement() === 'corner');
 
     /** The panel is the dungeon log and nothing to write with: chat locked, or `soloLog`. */
     protected readonly logOnly = computed(() => this.chatLocked() || this.soloLog());
@@ -2356,7 +2310,7 @@ export class ChatWidgetComponent {
 
     /** The empty log's line: what a first line would reach. */
     protected readonly emptyKey = computed(() =>
-        this.logOnly()
+        this.logShows() === 'dungeon' || (this.logOnly() && this.logShows() !== 'chat')
             ? 'dungeon.hud.log.empty'
             : this.guildChannel()
               ? 'story.chat.guild.empty'
@@ -2378,8 +2332,33 @@ export class ChatWidgetComponent {
 
     /** The channel menu's rows: only the channels there are now. */
     protected readonly channelRows = computed<ChatChannelRow[]>(() =>
-        this.chat.channels().map(id => ({ id, name: this.t(CHAT_CHANNEL_NAME_KEYS[id]), who: this.channelSays(id) })),
+        (this.talkChannel() === null ? [] : this.chat.channels().length > 0 ? this.chat.channels() : ['team' as const]).map(id => ({
+            id,
+            name: this.t(CHAT_CHANNEL_NAME_KEYS[id]),
+            who: this.channelSays(id),
+        })),
     );
+
+    /** The menu has something to pick: a channel, or on a floor what the log shows. */
+    protected readonly channelMenuShown = computed(() => this.filterShown() || (this.chat.channelChoice() && !this.logOnly()));
+
+    /** The channel the button names: a party with no world around it talks to itself. Null alone, or with no way to write. */
+    protected readonly talkChannel = computed<ChatChannel | null>(() => {
+        if (this.logOnly()) return null;
+        if (this.chat.channels().length > 0) return this.chat.channel();
+        return this.session.isActive() ? 'team' : null;
+    });
+
+    /** The button's name on a floor: the channel, and what the log shows. */
+    protected readonly channelLabel = computed(() => {
+        const talk = this.talkChannel();
+        return talk ? `${this.t(CHAT_CHANNEL_NAME_KEYS[talk])}. ${this.filterLabel()}` : this.filterLabel();
+    });
+
+    protected channelHint(): string {
+        const talk = this.talkChannel();
+        return [talk ? this.channelSays(talk) : '', this.filterShown() ? this.filterLabel() : ''].filter(Boolean).join(' ');
+    }
 
     /** Talking on the Team channel: two rooms held, the party picked. */
     protected readonly teamChannel = computed(
@@ -2657,9 +2636,11 @@ export class ChatWidgetComponent {
         }
         // A pad's way to the channel menu: the composer's d-pad belongs to
         // this menu and the on-screen keyboard, never to the head.
-        if (this.chat.channelChoice() && this.inputDevice.device() === 'gamepad') {
+        if (this.channelMenuShown() && this.inputDevice.device() === 'gamepad') {
             options.push({
-                label: this.t('story.chat.channel.pick', { channel: this.t(CHAT_CHANNEL_NAME_KEYS[this.chat.channel()]) }),
+                label: this.filterShown()
+                    ? this.channelLabel()
+                    : this.t('story.chat.channel.pick', { channel: this.t(CHAT_CHANNEL_NAME_KEYS[this.chat.channel()]) }),
                 value: { type: 'channels' },
             });
         }
@@ -2668,12 +2649,6 @@ export class ChatWidgetComponent {
 
     constructor() {
         this.registerPadActions();
-        // A first run on a phone on its side opens the log, with what chat
-        // is waiting for under it; the player's own fold still wins.
-        effect(() =>
-            this.uiSettings.setSituationalDungeonHud(this.compactRest() && this.chatLocked() ? { log: 'expanded' } : {}),
-        );
-        this.destroyRef.onDestroy(() => this.uiSettings.setSituationalDungeonHud({}));
         this.gamepad
             .buttonEvents()
             .pipe(takeUntilDestroyed(this.destroyRef))
@@ -2723,6 +2698,7 @@ export class ChatWidgetComponent {
                 this.chatLocked() ? [] : this.chat.entries(),
                 // In town, the party's own lines at the Pit's gate (doc 97 §5.4).
                 this.store.dungeonActive() ? this.store.messages() : this.pitGate.lines(),
+                this.logShows(),
             );
             this.transcript.set(lines);
             // Ids are monotonic, so "the last id moved" is "a line arrived" —
@@ -2944,14 +2920,22 @@ export class ChatWidgetComponent {
         // waits unread on its button, and the composer going when it goes.
         effect(() => {
             const live =
-                this.visible() && this.onPicture() && this.store.dungeonActive() && !this.covered() && !this.store.groundMenuOpen();
+                (this.pictureLog.onCall() ? this.available() : this.visible()) &&
+                this.onPicture() && this.store.dungeonActive() && !this.covered() && !this.store.groundMenuOpen();
             this.pictureLog.live.set(live);
             // The menu, a dialog or a scene takes the screen: it comes back as two lines.
             if (!live) this.pictureLog.open.set(false);
         });
-        effect(() => this.pictureLog.unread.set(this.onPicture() ? this.chat.unread() : 0));
+        effect(() =>
+            this.pictureLog.unread.set(
+                this.onPicture() && !this.pictureLog.onCall() && !this.pictureLog.open() ? this.chat.unread() : 0,
+            ),
+        );
+        // An open log reads what it shows: on Dungeon the chat lines wait, counted.
+        effect(() => this.chat.linesHidden.set(this.logShows() === 'dungeon'));
         effect(() => {
-            if (this.pictureLog.open() && this.chat.unread() > 0) this.chat.markRead();
+            const open = this.pictureLog.open() || this.chat.panelOpen();
+            if (open && this.logShows() !== 'dungeon' && this.chat.unread() > 0) this.chat.markRead();
         });
         effect(() => {
             // It opens at the newest line, and from there the player's
@@ -3030,6 +3014,7 @@ export class ChatWidgetComponent {
             clearTimeout(this.idleTimer);
             this.chat.selectToggleLive.set(false);
             this.chat.menuOffered.set(false);
+            this.chat.linesHidden.set(false);
             this.chat.panelOpen.set(false);
             this.chat.wheelOpen.set(false);
             this.chat.setInputFocused(false);
@@ -3131,7 +3116,7 @@ export class ChatWidgetComponent {
         // Writing in the log already open leaves it where it is being read.
         if (!this.pictureLog.open()) this.followLatest = true;
         if (this.onPicture()) this.pictureLog.open.set(true);
-        this.chat.markRead();
+        if (this.logShows() !== 'dungeon') this.chat.markRead();
         this.focusTalkInput();
     }
 
@@ -3558,7 +3543,7 @@ export class ChatWidgetComponent {
         this.quickOpen.set(false);
         this.quickGroup.set(null);
         this.actionsFor.set(null);
-        menu.toggle(trigger);
+        menu.toggle(trigger, this.filterShown() ? this.panelBox()?.nativeElement.querySelector<HTMLElement>('.input-row') : null);
     }
 
     /** Out of the channel menu with nothing picked: focus goes back to where it was. */
@@ -3576,6 +3561,14 @@ export class ChatWidgetComponent {
         if (!asksWho) this.channelReturn();
         this.pickChannel(channel);
         if (asksWho) this.openFriendPicker();
+    }
+
+    /** What the floor's log shows, picked in the same menu and said aloud; the log goes to its newest line. */
+    protected onFilterPicked(filter: ChatLogFilter): void {
+        this.returnFromChannels();
+        this.followLatest = true;
+        this.uiSettings.setChatLogFilter(filter);
+        this.say(this.filterLabel());
     }
 
     /** Pick a channel, said aloud: who hears the next line changes under focus. */
@@ -3754,10 +3747,10 @@ export class ChatWidgetComponent {
      */
     protected readonly onPicture = computed(() => this.logPlacement() === 'picture');
 
-    /** A quick wheel stands where the log is. */
+    /** A quick wheel, or the quick items' panel, stands where the log is. */
     protected readonly underWheel = computed(() =>
         this.onPicture()
-            ? this.store.moveWheelOpen() || this.phoneLayout.itemWheelOpen()
+            ? this.store.moveWheelOpen() || this.phoneLayout.itemWheelOpen() || this.phoneLayout.itemsPanelOpen()
             : this.phoneLayout.logAway() && !this.chat.panelOpen(),
     );
 
@@ -4150,26 +4143,12 @@ export class ChatWidgetComponent {
         // Resting, the arrow is the fold: collapsed means folded (faded or
         // not), and unfolding clears the fade and stops its clock (the fade
         // effect in the constructor).
-        const pressed = document.activeElement?.closest('.log-rest, .compact-log .log-fold');
         this.toggleLogFold();
-        // On a phone on its side the icon and the panel take each other's
-        // place, so a key's or a pad's focus goes on to the other's button.
-        if (pressed && this.compactRest()) {
-            afterNextRender(
-                () => document.querySelector<HTMLElement>('.hud-dock-start :is(.log-rest, .log-fold)')?.focus(),
-                { injector: this.injector },
-            );
-        }
     }
 
     protected cornerLabel(): string {
         if (this.chat.panelOpen()) return this.t('story.chat.collapse');
         return this.t(this.cornerExpanded() ? 'dungeon.hud.log.collapse' : 'dungeon.hud.log.expand');
-    }
-
-    /** The put-away log's hint: none by touch, where "(L)" would name the deck's L, which opens the moves. */
-    protected restHint(): string {
-        return this.inputDevice.isTouch() ? '' : this.cornerHint();
     }
 
     /**

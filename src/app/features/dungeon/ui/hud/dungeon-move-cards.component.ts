@@ -626,7 +626,7 @@ interface MoveCard {
                     align-items: stretch;
                     justify-content: center;
                     flex: 0 1 auto;
-                    width: max(194px, calc(78 * var(--ui-real-px, 1px)));
+                    width: max(240px, calc(96 * var(--ui-real-px, 1px)));
                     min-width: chrome.$slim-control;
                     height: chrome.$slim-control;
                     padding: 0 calc(2 * var(--ui-real-px, 1px)) 0 calc(5 * var(--ui-real-px, 1px));
@@ -646,6 +646,11 @@ interface MoveCard {
                     /* One long word ("Flamethrower") breaks before it is cut */
                     overflow-wrap: anywhere;
                     line-height: 0.68;
+                }
+
+                /* Two lines over the type and PP, with air above and under */
+                .card.card:not(.short) {
+                    height: max(#{chrome.$slim-control}, calc(46 * var(--ui-real-px, 1px)));
                 }
 
                 .card.short .name {

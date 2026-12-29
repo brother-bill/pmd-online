@@ -104,7 +104,11 @@ const FRAME_FAULTS = ({ insets, where, filled }: { insets: SafeAreaInsets; where
     if (!frame) return [`${where}: no dialog frame`];
     const faults: string[] = [];
     const box = (r: DOMRect) => `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
-    const safe = { left: insets.left, top: insets.top, right: innerWidth - insets.right, bottom: innerHeight - insets.bottom };
+    // Only a round corner is kept clear on the side the notch is not on (styles.scss, `data-notch`).
+    const notch = document.documentElement.dataset['notch'];
+    const left = notch === 'right' ? Math.min(insets.left, 14) : insets.left;
+    const right = notch === 'left' ? Math.min(insets.right, 14) : insets.right;
+    const safe = { left, top: insets.top, right: innerWidth - right, bottom: innerHeight - insets.bottom };
     const inside = (r: DOMRect) =>
         r.left >= safe.left - SLACK && r.top >= safe.top - SLACK && r.right <= safe.right + SLACK && r.bottom <= safe.bottom + SLACK;
     const r = frame.getBoundingClientRect();

@@ -31,7 +31,6 @@ describe('dungeon HUD prefs (doc 69 §3.1)', () => {
                 partyCards: 'expanded',
                 log: 'expanded',
                 requests: 'expanded',
-                slimBar: 'collapsed',
                 minimap: 'small',
             });
         });
@@ -41,7 +40,6 @@ describe('dungeon HUD prefs (doc 69 §3.1)', () => {
                 partyCards: 'collapsed',
                 log: 'collapsed',
                 requests: 'expanded',
-                slimBar: 'collapsed',
                 minimap: 'small',
             });
         });
@@ -154,23 +152,7 @@ describe('dungeon HUD prefs (doc 69 §3.1)', () => {
         });
     });
 
-    it('keeps the slim row put away until the player asks for it, and remembers that on this device (owner 2026-12-23)', () => {
-        const service = freshService();
-        expect(service.dungeonHudPrefs(true).slimBar).toBe('collapsed');
-        service.setDungeonHud('slimBar', 'expanded');
-        expect(stored()['dungeonHud']).toEqual({ slimBar: 'expanded' });
-        expect(freshService().dungeonHudPrefs(true).slimBar).toBe('expanded');
-    });
-
-    it('a situation\'s default sits over the layout\'s and under the player\'s choice, and is never stored', () => {
-        const service = freshService();
-        service.setSituationalDungeonHud({ log: 'expanded' });
-        expect(service.dungeonHudPrefs(true).log).toBe('expanded');
-        expect(stored()['dungeonHud']).toBeUndefined();
-        // The first press folds what is showing, not what the layout would have shown
-        service.toggleDungeonHudFold('log', true);
-        expect(service.dungeonHudPrefs(true).log).toBe('collapsed');
-        service.setSituationalDungeonHud({});
-        expect(service.dungeonHudPrefs(true).log).toBe('collapsed');
+    it('drops the slim row\'s old choice, which the bar no longer asks about (owner 2026-12-27)', () => {
+        expect(parseDungeonHudPrefs({ slimBar: 'collapsed', log: 'expanded' })).toEqual({ log: 'expanded' });
     });
 });

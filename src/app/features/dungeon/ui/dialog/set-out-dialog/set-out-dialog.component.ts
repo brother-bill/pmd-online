@@ -1143,6 +1143,26 @@ function specialRowIdOfNode(nodeId: string): string | null {
                 }
             }
 
+            /* A phone on its side: the title and the footer give the map and
+               the list their room (owner 2026-12-27). */
+            :host([data-short]) app-pmd-dialog-frame.pmd-frame-fill {
+                --pmd-frame-pad-y: calc(3px * var(--ui-chrome, 1));
+                --pmd-frame-pin-pad: 0px;
+                --pmd-dialog-pad-x: calc(4px * var(--ui-chrome, 1));
+            }
+
+            :host([data-short][data-view='map'][data-layout='wide']) .gate {
+                grid-template-columns: minmax(96px, 108px) minmax(0, 1.35fr) minmax(0, 1fr);
+            }
+
+            /* A long phone: the map is as wide as its height lets it be drawn,
+               so it has no bars above and below (owner 2026-12-28). */
+            @media (min-aspect-ratio: 2/1) {
+                :host([data-short][data-view='map'][data-layout='wide']) .gate {
+                    grid-template-columns: minmax(84px, 96px) minmax(0, 2.1fr) minmax(0, 1fr);
+                }
+            }
+
             :host([data-short]) .emblem {
                 width: var(--ui-icon-md);
                 height: var(--ui-icon-md);
@@ -3269,15 +3289,15 @@ export class SetOutDialogComponent {
         const frameObserver = new Observer(() => {
             const frame = this.host.nativeElement.querySelector<HTMLElement>('app-pmd-dialog-frame');
             const width = frame?.clientWidth ?? 0;
+            const height = frame?.clientHeight ?? 0;
             if (width > 0) {
-                const next = setOutLayoutFor(width);
+                const next = setOutLayoutFor(width, height > 0 && setOutShortFor(height));
                 if (next !== this.layout()) {
                     // Side by side there is no page to be on.
                     if (next === 'wide') this.closePage(false);
                     this.layout.set(next);
                 }
             }
-            const height = frame?.clientHeight ?? 0;
             if (height > 0) {
                 const short = setOutShortFor(height);
                 if (short !== this.short()) this.short.set(short);

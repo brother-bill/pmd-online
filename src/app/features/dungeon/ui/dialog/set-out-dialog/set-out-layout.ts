@@ -13,9 +13,12 @@ export type SetOutLayout = 'wide' | 'narrow';
  * the left with the list and the detail beside it, which the owner's 1440p
  * monitor must get (playtest 2026-11-03); below it, a phone: the rail as a
  * strip over the list, and the detail as its own page.
+ *
+ * A short pane is wide from 430: a strip over the list took the map's whole
+ * height on a phone on its side (owner 2026-12-27).
  */
-export function setOutLayoutFor(width: number): SetOutLayout {
-    return width >= 560 ? 'wide' : 'narrow';
+export function setOutLayoutFor(width: number, short = false): SetOutLayout {
+    return width >= (short ? 430 : 560) ? 'wide' : 'narrow';
 }
 
 /**

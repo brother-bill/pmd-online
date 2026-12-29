@@ -43,6 +43,8 @@ export const HUD_ICON_PATHS = {
     'quick-chat': 'M1.5 1.5h13v10H8L4 15v-3.5H1.5v-10Zm1.6 1.6v6.8h2.5v1.6l1.8-1.6h5.5V3.1H3.1ZM8.9 3.7 5.4 7h2.1L6.9 9.4 10.6 6H8.4l.5-2.3Z',
     // The dungeon's log: a page with lines of text.
     log: 'M2.5 1h11v14h-11V1Zm1.6 1.6v10.8h7.8V2.6H4.1ZM5.3 4.2h5.4v1.4H5.3V4.2Zm0 2.7h5.4v1.4H5.3V6.9Zm0 2.7h3.6V11H5.3V9.6Z',
+    // Something is left out: a funnel.
+    filter: 'M1.5 2h13v2.2L9.6 9v5.5L6.4 12V9L1.5 4.2V2Z',
     // Folds: a chevron each way.
     'chevron-down': 'M2.6 5 8 10.4 13.4 5 14.8 6.4 8 13.2 1.2 6.4 2.6 5Z',
     'chevron-up': 'M8 2.8 14.8 9.6 13.4 11 8 5.6 2.6 11 1.2 9.6 8 2.8Z',
