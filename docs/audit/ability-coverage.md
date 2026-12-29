@@ -18,12 +18,12 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **273** abilities are held by **1123** species and Mega formes.
-- Works: **214** abilities, held by 1270 bodies (1118 in game).
+- Works: **215** abilities, held by 1290 bodies (1137 in game).
 - Works (damage roll): **49** abilities, held by 363 bodies (342 in game).
 - Damage half only, undocumented: **0** abilities, held by 0 bodies (0 in game).
 - Does nothing: **2** abilities, held by 2 bodies (2 in game).
-- Declined, with a reason: **8** abilities, held by 48 bodies (44 in game).
-- **9** species and formes (7 in game) have no ability that does anything.
+- Declined, with a reason: **7** abilities, held by 28 bodies (25 in game).
+- **7** species and formes (5 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -54,8 +54,7 @@ The probe column is the first grid point that moved: "its Crunch ×1.50" is the 
 
 | Ability | In game | Dex | Reliant | Why |
 |---|---|---|---|---|
-| Frisk | 19 | 20 | 2 | All it does is reveal a foe's held item, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
-| Anticipation | 10 | 10 | 3 | All it does is warn of a foe's moves, and nothing in a dungeon acts on such a warning. Explorers of Sky gave it no use either. |
+| Anticipation | 10 | 10 | 2 | All it does is warn of a foe's moves, and nothing in a dungeon acts on such a warning. Explorers of Sky gave it no use either. |
 | Illuminate | 7 | 8 | 0 | Spawning a wild Pokémon needs the asynchronous, host-only summon path, and this fires in the middle of a damage roll that cannot wait for it. |
 | Forewarn | 6 | 6 | 0 | All it does is reveal a foe's move, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
 | Color Change | 1 | 1 | 1 | The damage calculator is handed the species, and reads its types from there, so a live type change cannot reach a damage roll. |
@@ -87,7 +86,6 @@ Every ability they hold does nothing or is declined.
 
 | Pokémon | Abilities |
 |---|---|
-| **Exeggutor-Alola** | Frisk |
 | **Castform** | Forecast |
 | **Kecleon** | Color Change |
 | **Wormadam** | Anticipation |
@@ -95,7 +93,6 @@ Every ability they hold does nothing or is declined.
 | Arceus | Multitype |
 | **Stunfisk-Galar** | Mimicry |
 | Silvally | RKS System |
-| **Flittle** | Anticipation, Frisk |
 
 ## Every ability that works
 
@@ -120,6 +117,7 @@ Every ability they hold does nothing or is declined.
 | Flash Fire | Works | 20 | 21 |
 | Oblivious | Works | 20 | 20 |
 | Poison Point | Works | 20 | 20 |
+| Frisk | Works | 19 | 20 |
 | Shed Skin | Works | 19 | 19 |
 | Thick Fat | Works (damage roll) | 19 | 19 |
 | Guts | Works (damage roll) | 18 | 19 |

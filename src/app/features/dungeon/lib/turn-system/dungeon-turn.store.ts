@@ -150,6 +150,19 @@ export interface MinimapTrap {
     trapType: string;
 }
 
+/** An item lying on the floor, for the minimap. */
+export interface MinimapItem {
+    x: number;
+    y: number;
+    /**
+     * It would give a surprise away (`TurnEngine.minimapItems`): it lies in
+     * a Monster House nobody has set off, or in a room closed off from the
+     * stairs. Frisk does not show one; walked-to ground and the X-Ray Specs
+     * do.
+     */
+    surprise?: true;
+}
+
 /**
  * A tile picked on the minimap for the leader to walk to (`requestMapWalk`).
  * Every ask is a new object, so two in a row for one tile are two.
@@ -234,7 +247,7 @@ export interface DungeonTurnState {
      *  `hidden` marks the secret-room staircase (doc 30 §1.3), which only
      *  reaches this list once the player has actually seen it. */
     minimapStairs: MinimapStair[];
-    minimapItems: { x: number; y: number }[];
+    minimapItems: MinimapItem[];
     /**
      * Items still buried in this floor's walls (`getBuriedItemLocations`).
      * Every one, whatever the leader holds: the minimap draws them only
@@ -471,7 +484,7 @@ const initialState: DungeonTurnState = {
     defeatMessages: [],
     exploredTiles: [],
     minimapStairs: [] as MinimapStair[],
-    minimapItems: [] as { x: number; y: number }[],
+    minimapItems: [] as MinimapItem[],
     minimapBuried: [] as { x: number; y: number }[],
     minimapTraps: [] as MinimapTrap[],
     minimapHiddenTraps: [] as { x: number; y: number }[],
@@ -733,7 +746,7 @@ export const DungeonTurnStore = signalStore(
                 defeatMessages: [],
                 exploredTiles: [],
     minimapStairs: [] as MinimapStair[],
-    minimapItems: [] as { x: number; y: number }[],
+    minimapItems: [] as MinimapItem[],
     minimapBuried: [] as { x: number; y: number }[],
     minimapTraps: [] as MinimapTrap[],
     minimapHiddenTraps: [] as { x: number; y: number }[],
@@ -899,7 +912,7 @@ export const DungeonTurnStore = signalStore(
         },
         setMinimapPois(
             stairs: MinimapStair[],
-            items: { x: number; y: number }[],
+            items: MinimapItem[],
             traps: MinimapTrap[] = [],
             buried: { x: number; y: number }[] = [],
             hiddenTraps: { x: number; y: number }[] = [],
@@ -1463,7 +1476,7 @@ export const DungeonTurnStore = signalStore(
                 // here is what makes "a revealed trap shows until the floor
                 // changes" a promise rather than an accident of timing.
                 minimapStairs: [] as MinimapStair[],
-                minimapItems: [] as { x: number; y: number }[],
+                minimapItems: [] as MinimapItem[],
                 minimapBuried: [] as { x: number; y: number }[],
                 minimapTraps: [] as MinimapTrap[],
                 minimapHiddenTraps: [] as { x: number; y: number }[],

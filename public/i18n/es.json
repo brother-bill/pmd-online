@@ -7669,7 +7669,8 @@
             "specs": {
                 "zoom-locked": "¡Tus ojos no llegan tan lejos! Las Gafas Lejanas te permiten acercar y alejar la vista.",
                 "xray-active": "Gafas de Rayos X: objetos, rivales y objetos enterrados a la vista",
-                "goggle-active": "Gafas Protectoras: trampas a la vista"
+                "goggle-active": "Gafas Protectoras: trampas a la vista",
+                "frisk-active": "Frisk: objetos del suelo a la vista"
             },
             "monsterHouse": {
                 "banner": "¡Es una casa de monstruos!"

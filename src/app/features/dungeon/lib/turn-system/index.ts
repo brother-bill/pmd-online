@@ -60,6 +60,7 @@ export type {
     WeatherState,
     DungeonEndReason,
     DungeonEndCause,
+    MinimapItem,
     MinimapStair,
     MinimapTrap,
     MapWalkRequest,

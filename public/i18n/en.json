@@ -9561,7 +9561,8 @@
             "specs": {
                 "zoom-locked": "Your eyes won't pull that far! Farsight Specs let you zoom the view in and out.",
                 "xray-active": "X-Ray Specs: items, foes and buried items shown",
-                "goggle-active": "Goggle Specs: traps shown"
+                "goggle-active": "Goggle Specs: traps shown",
+                "frisk-active": "Frisk: items on the floor shown"
             },
             "monsterHouse": {
                 "banner": "It's a monster house!"
