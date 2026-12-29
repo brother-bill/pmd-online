@@ -135,6 +135,7 @@ function plot() {
         standSpots: vi.fn(async () => undefined),
         watchSpots: vi.fn(),
         watchYardDoor: vi.fn(),
+        watchHomeSong: vi.fn(),
         createCampScenery: vi.fn(async () => undefined),
         plotRefunds: { refresh: async () => undefined },
         crashReports: { reportRejection: () => () => undefined },

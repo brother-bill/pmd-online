@@ -1,4 +1,5 @@
 import type { AbilityField, ApplyStatusOptions, DungeonEntity } from './entity-types';
+import type { FloorConditionType } from './floor-condition-type';
 import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
@@ -691,21 +692,26 @@ export function abilityRegenIntervalScalar(
 export function abilityDoubleStrikes(
     attacker: DungeonEntity,
     weather: string | null | undefined,
+    conditions: readonly FloorConditionType[] = [],
 ): boolean {
-    return abilityDoubleStrikeName(attacker, weather) !== undefined;
+    return abilityDoubleStrikeName(attacker, weather, conditions) !== undefined;
 }
 
 /**
- * The ability or bag item that repeats the holder's attack under `weather`,
+ * The ability or bag item that repeats the holder's attack under `weather`
+ * or on the terrain among the floor's `conditions` (Surge Surfer),
  * for the log line, or undefined when none does. The first row that HOLDS,
  * so a body with Swift Swim and a sunny item is named by the item in sun.
  */
 export function abilityDoubleStrikeName(
     attacker: DungeonEntity,
     weather: string | null | undefined,
+    conditions: readonly FloorConditionType[] = [],
 ): string | undefined {
     return mechanicsOf(attacker).find(
-        h => h.mechanic.kind === 'weatherDoubleStrike' && weatherHolds(weather, h.mechanic.weather),
+        ({ mechanic }) =>
+            (mechanic.kind === 'weatherDoubleStrike' && weatherHolds(weather, mechanic.weather)) ||
+            (mechanic.kind === 'terrainDoubleStrike' && conditions.includes(mechanic.terrain)),
     )?.name;
 }
 
@@ -1062,6 +1068,27 @@ export function abilityQuickensMove(
         (h): h is HeldMechanic & { mechanic: MechanicOf<'quickMoves'> } =>
             h.mechanic.kind === 'quickMoves' && quickens(h.mechanic, move),
     );
+}
+
+/**
+ * Quick Draw: the ability that may let `user` act again after move
+ * `moveName`, with its chance, or undefined. Damaging moves only, as in the
+ * main series; the regular attack is no move. Reads no RNG: the caller draws,
+ * and only when this answers.
+ */
+export function abilityQuickDraw(
+    user: DungeonEntity,
+    moveName: string | undefined,
+): { ability: string; chance: number } | undefined {
+    const category = dexMove(moveName)?.category;
+    if (!category || category === 'Status') return undefined;
+    const draw = held(user, 'quickDraw');
+    return draw ? { ability: draw.name, chance: draw.mechanic.chance } : undefined;
+}
+
+/** Gorilla Tactics: does its ability hold `entity` to the first move it uses on a floor? Reads no RNG. */
+export function abilityKeepsFirstMove(entity: DungeonEntity): boolean {
+    return !!mechanicOf(entity, 'firstMoveOnly');
 }
 
 /**

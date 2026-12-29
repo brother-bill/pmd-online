@@ -45,7 +45,7 @@ function marker(): Marker {
 
 type Listener = (pointer: object, over?: unknown[]) => void;
 
-function stage(opts: { song?: boolean; dialog?: boolean } = {}) {
+function stage(opts: { song?: boolean; dialog?: boolean; mouseWalk?: boolean } = {}) {
     const sprite = { x: CLUB_WALK.spawnX, y: CLUB_WALK.spawnY };
     const markers: Marker[] = [];
     const listeners = new Map<string, Listener>();
@@ -64,6 +64,7 @@ function stage(opts: { song?: boolean; dialog?: boolean } = {}) {
         rhythm: { active: () => opts.song ?? false },
         ordering: false,
         hubMenu: { open: () => false },
+        uiSettings: { mouseWalk: () => opts.mouseWalk ?? true },
         dialogs: { hasOpenDialogs: () => opts.dialog ?? false },
         player,
         scale: { width: 1920, height: 1080 },
@@ -113,6 +114,22 @@ describe('click to walk in the Stadium', () => {
         expect(Math.hypot(h.sprite.x - spot.x, h.sprite.y - spot.y)).toBeLessThanOrEqual(BALANCE.clickWalk.arrivePx);
         expect(h.markers[0].destroyed).toBe(true);
         expect(h.act.bar).not.toHaveBeenCalled();
+    });
+
+    it('with walking by mouse off, a click takes the bar but neither the floor nor the doorway; a finger takes all', () => {
+        const h = stage({ mouseWalk: false });
+        h.self.installClickWalk();
+        h.press({ x: 1100, y: 820 });
+        expect(h.self.clickWalk.active).toBe(false);
+        h.press({ x: 210, y: 1000 });
+        expect(h.self.clickWalk.active).toBe(false);
+        h.press({ x: CLUB_BAR.x + 100, y: CLUB_BAR.y - 60 });
+        expect(h.self.clickWalk.targetKey).toBe('bar');
+        h.press({ x: 210, y: 1000 }, { wasTouch: true });
+        expect(h.self.clickWalk.targetKey).toBe('leave');
+        h.press({ x: 1100, y: 820 }, { wasTouch: true });
+        expect(h.self.clickWalk.active).toBe(true);
+        expect(h.self.clickWalk.targetKey).toBeNull();
     });
 
     it('walks up to the bar before it pours, then faces it and asks', () => {

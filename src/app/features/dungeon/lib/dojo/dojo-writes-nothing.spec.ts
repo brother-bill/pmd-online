@@ -566,6 +566,16 @@ describe('the scene keeps the dojo out of every write path', () => {
         expect(gate).toBeLessThan(write);
     });
 
+    it.each([
+        ['ITEM_STAT_BOOST', 'applyStatBoost'],
+        ['ITEM_IQ_GAIN', 'applyGummiIq'],
+    ])('what is eaten in a bout (%s) stays on the mat', (event, write) => {
+        const listener = source.slice(source.indexOf(`AppEvents.${event}`));
+        const gate = listener.indexOf('isDojo()');
+        expect(gate).toBeGreaterThan(-1);
+        expect(gate).toBeLessThan(listener.indexOf(write));
+    });
+
     it('cannot be parked by Rest — leaving the mat forfeits', () => {
         const rest = source.slice(source.indexOf('AppEvents.SUSPEND_RUN'));
         const dojoGate = rest.indexOf('isDojo()');

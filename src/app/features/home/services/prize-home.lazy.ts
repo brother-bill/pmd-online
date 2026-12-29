@@ -35,6 +35,26 @@ export class PrizeHomeLoader implements PieceHome {
         }
     }
 
+    /** Whether the player has a Crafting Table. When that cannot be told it is as if they had: nobody pays for a second one. */
+    async hasTable(): Promise<boolean> {
+        try {
+            const { FurnitureConversionService } = await import('./furniture-conversion.service');
+            return await this.of(FurnitureConversionService).hasTable();
+        } catch (error) {
+            this.crashes.reportRejection('PrizeHomeLoader.hasTable')(error);
+            return true;
+        }
+    }
+
+    /** Pay for a piece and take it home. `full`: the home keeps no more kinds of furniture. */
+    async buyPiece(ware: string, price: number): Promise<'bought' | 'short' | 'full'> {
+        const { PackHomeService } = await import('./pack-home.service');
+        const homes = this.of(PackHomeService);
+        await homes.load();
+        if (homes.fullFor(ware)) return 'full';
+        return (await homes.buy(ware, price)) ? 'bought' : 'short';
+    }
+
     /** A crafted piece comes home (`PieceHome`). It throws what went wrong, so that nothing is spent on it. */
     async addPieces(ware: string, count: number): Promise<boolean> {
         const { PackHomeService } = await import('./pack-home.service');

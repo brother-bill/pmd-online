@@ -1132,6 +1132,11 @@ export class StallCounterComponent {
                 const index = Math.max(0, this.myListings().findIndex(row => row.id === listedId));
                 this.state.listingCursor.set(index);
                 if (fromPanel) this.returnToShelf();
+            } else if (fromPanel && !this.destroyRef.destroyed) {
+                // Refused, and what the Post answered took the good or the
+                // right to list it: the List button is another good's now, or
+                // disabled, and cannot hold focus.
+                if (this.selectedPick()?.key !== pick.key || !this.canList()) this.returnToShelf();
             }
         }
     }

@@ -2,7 +2,7 @@ import { PIT_ORDER_DAILY, ReceiptRequestItemSchema } from '@singularity/pmd-cont
 import { DUNGEON_REGISTRY, getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { PIT_ID, isPitBossFloor, pitFloorDef, pitSegmentDef } from '../../../../shared/config/pit-config';
 import { STORY_DESCENTS } from '../../../story/config/story-descents.config';
-import { bossReceiptAsk, isPitReceiptFloor, nextPitReceiptFloor, pitMiniReceiptAsk } from './boss-receipt';
+import { bossReceiptAsk, isPitReceiptFloor, nextPitReceiptFloor, nextPitReceiptPrize, pitMiniReceiptAsk } from './boss-receipt';
 
 /** Which bosses and Pit prizes the Guild Register is asked about (doc 28 §3.1.16). */
 const NUMBER = crypto.randomUUID();
@@ -26,6 +26,14 @@ describe('the prize of a Pit trial', () => {
 
     it('names the next floor whose shiny can be registered, with no last one', () => {
         expect([50, 150, 350, 950, 2450].map(nextPitReceiptFloor)).toEqual([100, 200, 400, 1000, 2500]);
+    });
+
+    it.each([{}, { pitDay: '2026-12-29', pitRule: PIT_ORDER_DAILY }])('the next one is named as the run of order %j meets it, and has a receipt', order => {
+        for (const below of [0, 50, 99, 100, 350, 5150]) {
+            const next = nextPitReceiptPrize(below, order);
+            expect(next).toEqual({ species: pitFloorDef(next.floor, order).boss.species, floor: nextPitReceiptFloor(below) });
+            expect(bossReceiptAsk({ ...pit, ...order }, { ...next, shiny: true, slot: 0 }), `below ${below}`).not.toBeNull();
+        }
     });
 
     it('has none on a run with no number', () => {

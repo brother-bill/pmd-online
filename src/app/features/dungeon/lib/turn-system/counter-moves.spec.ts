@@ -487,7 +487,7 @@ function castOn(name: string, roll: () => number, more: Partial<TurnEngineContex
 
 describe('an ally’s Shell Trap beside a calm shopkeeper', () => {
     it.each([
-        ['is spent with no strike when the blast would hit him', { x: 4, y: 4 }, true, false],
+        ['goes off and leaves him unhurt', { x: 4, y: 4 }, true, true],
         ['goes off when he is out of its reach', KEEPER_AWAY, true, true],
         ['goes off at him once he is hostile', { x: 4, y: 4 }, false, true],
     ])('%s', async (_what, keeperAt, keeperCalm, blasts) => {

@@ -39,6 +39,7 @@ import { RECRUIT_KNOCKOUTS, bossRecruitChance, recruitLevelBand, type RecruitKno
 import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.generated';
 import { evolutionTargets } from '../dungeon/lib/progression/evolution';
 import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
+import { NATURAL_REGEN } from '../dungeon/lib/turn-system/natural-regen';
 import { bellyDrainScale, linkedChainBellyCost } from '../dungeon/lib/turn-system/max-belly';
 import { buildsMonsterHouses } from '../dungeon/lib/dungeon-generator/floor-generation-profile';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
@@ -833,6 +834,33 @@ export const REGIONAL_FORM_DUNGEONS: Readonly<Record<string, readonly string[]>>
     'Exeggutor-Alola': ['joyous-tower'],
     'Grimer-Alola': ['poison-maze'],
     'Muk-Alola': ['murky-cave'],
+    // Wave 2, the Galarian, Hisuian and Paldean forms (doc 109, owner 2026-12-29).
+    'Darumaka-Galar': ['mt-faraway'],
+    'Zigzagoon-Galar': ['purity-forest'],
+    'Wooper-Paldea': ['aegis-cave-rock'],
+    'Meowth-Galar': ['aegis-cave-steel'],
+    'Farfetch’d-Galar': ['northern-range'],
+    'Slowpoke-Galar': ['stormy-sea'],
+    'Growlithe-Hisui': ['magma-cavern'],
+    'Yamask-Galar': ['quicksand-cave'],
+    'Ponyta-Galar': ['crystal-crossing'],
+    'Zorua-Hisui': ['concealed-ruins'],
+    'Sneasel-Hisui': ['sky-peak-summit'],
+    'Linoone-Galar': ['final-maze'],
+    'Voltorb-Hisui': ['lush-prairie'],
+    'Qwilfish-Hisui': ['craggy-coast'],
+    'Corsola-Galar': ['dark-wasteland'],
+    'Zoroark-Hisui': ['deep-sealed-ruin'],
+    'Tauros-Paldea-Blaze': ['steam-cave'],
+    'Electrode-Hisui': ['grass-maze'],
+    'Tauros-Paldea-Aqua': ['water-maze'],
+    'Tauros-Paldea-Combat': ['sky-peak-7th-pass'],
+    'Slowking-Galar': ['moonlit-courtyard'],
+    'Rapidash-Galar': ['hidden-highland'],
+    'Slowbro-Galar': ['chasm-cave'],
+    'Stunfisk-Galar': ['deep-boulder-quarry'],
+    'Darmanitan-Galar': ['snow-path'],
+    'Arcanine-Hisui': ['golden-chamber'],
 };
 
 const dungeonName = (id: string): string => DUNGEON_REGISTRY.find(def => def.id === id)?.displayName ?? id;
@@ -2144,7 +2172,11 @@ export const FLOOR_NUMBERS_TABLE: WikiTable = {
         ['Sight in a corridor', `${BALANCE.corridorSight} tiles around you`, 'Enemies see as far.'],
         ['Turns on a floor', commas(BALANCE.floorTurnLimit), 'Three warnings, then a wind sweeps the team out of the dungeon. Boss floors and dojo mats have no limit.'],
         ['A new enemy', `Every ${BALANCE.reinforcementIntervalTurns} turns`, 'Up to a limit.'],
-        ['Natural healing', `1 HP every ${BALANCE.naturalRegenEveryTurns} turns`, 'The whole team. An empty Belly or a damaging condition stops it; damaging weather does not.'],
+        [
+            'Natural healing',
+            `1 HP every ${BALANCE.naturalRegenEveryTurns} turns, or 1/${Math.round(1 / BALANCE.naturalRegenShare)} of max HP a turn, whichever is more`,
+            'The whole team. An empty Belly or a damaging condition stops it.',
+        ],
     ],
 };
 
@@ -2160,13 +2192,19 @@ export const TERRAIN_TABLE: WikiTable = {
     ],
 };
 
+/** What a storm does to natural healing (`BALANCE.stormHealing`). */
+const STORM_HEALING_LINE = `${NATURAL_REGEN.storm === 'none'
+    ? 'Whoever it hurts does not heal naturally'
+    : `Whoever it hurts heals only 1 HP every ${BALANCE.naturalRegenEveryTurns} turns, a little more than it loses`}. Everyone else heals as usual.`;
+
 /** What each weather does on a floor. */
 export const WEATHER_TABLE: WikiTable = {
     caption: 'What the weather does',
+    wholeWords: true,
     headings: ['Weather', 'Effect'],
     rows: [
-        ['Sandstorm', `Chips ${BALANCE.damagingWeatherDamage} HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except Rock, Ground and Steel types. Natural healing is a little faster, so a team that is walking still gains HP.`],
-        ['Hail', `Chips ${BALANCE.damagingWeatherDamage} HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except Ice types. Natural healing is a little faster, so a team that is walking still gains HP.`],
+        ['Sandstorm', `Chips ${BALANCE.damagingWeatherDamage} HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except Rock, Ground and Steel types. ${STORM_HEALING_LINE}`],
+        ['Hail', `Chips ${BALANCE.damagingWeatherDamage} HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except Ice types. ${STORM_HEALING_LINE}`],
         ['Sun', 'Boosts Fire.'],
         ['Rain', 'Boosts Water.'],
         ['Fog', 'Halves Electric damage and how far enemies see.'],
@@ -2606,7 +2644,7 @@ const NEW_HOME_TOPICS: readonly WikiTopic[] = packsOn() ? [
         'Every furnished room at Sudowoodo Wares is a set. Put enough different pieces of one in the same room at home to finish it, and the room takes on its mood. Sets are only for looks. Your home’s list shows how far along you are.',
     ] },
     { title: '3D', paragraphs: [
-        'Your camp and your home are in 3D. A device that cannot draw them shows a simple camp instead, which cannot be decorated.',
+        'Your camp and your home are in 3D. On a slow device, Settings → Video has a simple camp instead. It runs faster but cannot be decorated. Nothing you placed is lost, and you can switch back to 3D there at any time. A device that cannot draw 3D shows the simple camp by itself.',
     ] },
 ] : [];
 
@@ -2792,7 +2830,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'What you may find', bullets: [
                 'Items and piles of Poké. Piles are worth more deeper down.',
                 MONSTER_HOUSE_LINE,
-                `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price. Anything you take without paying is stolen, even once Kecleon has turned on you or been beaten, and costs rank points when the run ends.`,
+                `Kecleon shops. Pick up an item and you owe for it: pay when you step off the carpet, or put it back. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price. Nothing you do can hurt Kecleon while he minds his shop.`,
+                `Walk off without paying and you are a thief. Kecleon attacks at double speed, more Kecleon keep coming in place of the usual wild Pokémon, and Escape Orbs stop working on that floor. The stairs still work. What you stole costs rank points when the run ends.`,
                 'Hidden stairs, invisible until you stand next to them. They lead to a secret room full of items, or to the Secret Bazaar. Either way you come out on the next floor.',
                 'Sealed stairs, which a Key opens. Behind them is a chamber with items and a deposit box.',
                 `Shiny Pokémon: about ${oneIn(BALANCE.shinySpawnChance)} wild Pokémon and ${oneIn(BALANCE.shinyBossChance)} bosses. A legendary rolls ${LEGENDARY_SHINY_ODDS}, wild or as a boss. A recruited shiny stays shiny.`,
@@ -3240,7 +3279,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Recruiting', paragraphs: [
-                'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. A recruit can join the team or go to storage. It can join the party only once you own its Friend Area, and until then it waits in storage.',
+                'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. If you say yes while your team has an open place, a second question asks whether it comes along or goes home to Kangaskhan Storage. With no open place it goes to storage. It can join the party only once you own its Friend Area, and until then it waits in storage.',
                 `Chance = the species’ base rate + the leader level bonus + your rank bonus + held items (the Friend Bow adds ${percent(getItemDef('friend_bow')?.held?.recruitBonus ?? 0)}) + Fast Friend (${percent(FAST_FRIEND_RECRUIT_BONUS)}), from 0 to 100%. Some species start below zero and need bonuses before they can join.`,
                 `A beaten boss that is not shiny can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss. A shiny boss always asks.`,
                 'Solo, a boss beaten on a later visit can ask to join even if you already have one, regular or shiny, in either order. You do not need to release the one you have.',
@@ -3909,7 +3948,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: CAFE_ASSIST_TABLE },
             { title: 'The juice bar', paragraphs: [
                 'The café’s card has a Juice Bar row. Spinda blends a Gummi, a vitamin, a Life Seed, a Joy Seed or a Golden Seed from your bag or storage into juice for any Pokémon on your team. It does just what eating it in a dungeon does, and stays with that Pokémon.',
-                `Gummis, vitamins and the Life Seed go by the handful: pick how many, or All. A Gummi raises IQ by what it would give that Pokémon in a dungeon (see Recruitment & IQ), and a handful stops at IQ ${MAX_IQ}, using only the Gummis eaten. A Joy or Golden Seed is one at a time, and a Pokémon at Lv. ${MAX_LEVEL} cannot have one.`,
+                `Gummis, vitamins and the Life Seed go by the handful: pick how many, or All. A Gummi raises IQ by what it would give that Pokémon in a dungeon (see Recruitment & IQ), and a handful stops at IQ ${MAX_IQ}, using only the Gummis eaten. A vitamin stops when Attack or Sp. Atk would pass ${BALANCE.boostLimits.attack} at Lv. ${MAX_LEVEL}, or Defense or Sp. Def ${BALANCE.boostLimits.defense}, and a Life Seed when max HP would pass ${BALANCE.boostLimits.maxHp}, so a weaker Pokémon takes more of them. The Status screen says how many it has had and the most it takes. A Joy or Golden Seed is one at a time, and a Pokémon at Lv. ${MAX_LEVEL} cannot have one.`,
                 `Berry juice takes ${listAnd(JUICE_BERRY_IDS.map(id => getItemDef(id)?.name ?? id))}, mixed as you like. Every ${BALANCE.berryJuice.berriesPerIq} berries raise IQ by 1, whatever the Pokémon’s type. You choose how many of each go in. You can blend ${BALANCE.berryJuice.berriesPerDay} berries a game day (+${berryJuiceIq(BALANCE.berryJuice.berriesPerDay)} IQ), and the window says how many are left today. Fewer than ${BALANCE.berryJuice.berriesPerIq} do nothing and are not used. Berries stuck in your bag, locked in storage or held by a Pokémon can’t go in.`,
             ] },
         ],

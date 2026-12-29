@@ -9,6 +9,7 @@ import {
 } from '../../config/item-registry';
 import { logLine, type LogLine } from '../log-line/log-line';
 import { statLabel } from '../log-line/stat-label';
+import { boostRoom, type PermanentBoosts } from '../permanent-boosts/boost-limits';
 import { chebyshev } from '../grid/grid-util';
 
 /**
@@ -187,6 +188,8 @@ export interface PartyTargetStats {
     speed: number;
     travelSpeed: number;
     iq?: number;
+    /** What it has already been given for good (`EntityStats.permanentBoosts`). */
+    permanentBoosts?: PermanentBoosts;
 }
 
 /**
@@ -199,6 +202,8 @@ export interface PartyTargetMember {
     id: string;
     /** Species name — also what the learnset is looked up by. */
     name: string;
+    /** Its species, where `name` is what the team calls it. */
+    species?: string;
     isLeader: boolean;
     stats: PartyTargetStats;
     moves: readonly string[];
@@ -307,6 +312,11 @@ export function partyTargetRow(
         }
 
         case 'permanent-stat':
+            // At its limit a vitamin or a Life Seed does nothing, and the
+            // engine refuses it unspent (`boost-limits.ts`).
+            if (boostRoom(member.species ?? member.name, effect.stat, member.stats.permanentBoosts?.[effect.stat]) <= 0) {
+                return row(logLine('story.bag.target.stat-max', { stat: statLabel(effect.stat) }), true);
+            }
             return row(
                 logLine('story.bag.target.stat', {
                     stat: statLabel(effect.stat),

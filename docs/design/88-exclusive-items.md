@@ -427,7 +427,7 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-chamber-placements.ts` | where each chamber item sits here (§5.1), and `builtChamberPlacements()`, the ones that lie there now (§8 EX-5), with its spec |
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
 | `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (1), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`, EX-6b's `counterStatus`, EX-6c's eleven, EX-4c's `boxDropUp`, EX-6d's four, EX-6e's six, EX-6f's seven and EX-6g's three, §8), `EXCLUSIVE_ITEMS_VERIFIED` (eighty-two: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a, nine EX-6b, thirteen EX-6c, one EX-4c, five EX-6d, seven EX-6e, ten EX-6f, three EX-6g) |
-| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a, EX-4c, EX-6e), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`), a weather's speed (EX-3a, `exclusiveWeatherSpeeds`) or a better Treasure Box chance (EX-4c, `exclusiveBoxDropScalar`), an item's own amount (EX-6e, `exclusiveAmountOfKind`), an explosion's guard (EX-6f, `exclusiveExplosionGuard`), an Exp. award's share (EX-6g, `exclusiveXpScalar`), and `weatherHolds`, the weather rows' test with Clear in it; `exclusive-counter-status.ts` (EX-6b), the statuses laid on an attacker; `exclusive-on-hit.ts` (EX-6c), the other reactions to a hit; `exclusive-throw-guard.ts` (EX-6c), the throws turned away; `exclusive-type-shift.ts` (EX-6g), the type a hit gives its holder |
+| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a, EX-4c, EX-6e), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageDealtScalar`, `exclusiveDamageTakenScalar`, `exclusiveCounter`), a weather's speed (EX-3a, `exclusiveWeatherSpeeds`) or a better Treasure Box chance (EX-4c, `exclusiveBoxDropScalar`), an item's own amount (EX-6e, `exclusiveAmountOfKind`), an explosion's guard (EX-6f, `exclusiveExplosionGuard`), an Exp. award's share (EX-6g, `exclusiveXpScalar`), and `weatherHolds`, the weather rows' test with Clear in it; `exclusive-counter-status.ts` (EX-6b), the statuses laid on an attacker; `exclusive-on-hit.ts` (EX-6c), the other reactions to a hit; `exclusive-throw-guard.ts` (EX-6c), the throws turned away; `exclusive-type-shift.ts` (EX-6g), the type a hit gives its holder |
 | `features/dungeon/lib/secret-room/exclusive-chamber.ts` | which exclusive items a floor's sealed chamber holds, and on which tiles (§8, EX-3b and EX-5) |
 | `features/town/lib/missions/board-dust.ts` | which daily notices pay a type Dust, and which Dust (§8, EX-3c) |
 | `features/town/lib/swap-shop/swap-shop.ts` | the Swap Shop's recipes, which are offered and what a swap spends (§8, EX-2a) |
@@ -849,9 +849,10 @@ registry rows: 38 items, 13 `pierceScreens`, 10 `physicalCounter`, 8
   - `exclusivePiercesScreens`: `screenScalarFor` lets the holder's moves
     through Reflect and Light Screen. Infiltrator also passes Safeguard and
     Mist; EoS's items name the screens alone, so those two still hold.
-  - `exclusiveDamageScalar`: the attacker's `damageDealtScale` times the
-    target's `damageTakenScale` of the move's category (the regular attack
-    is physical). It is a new `landedDamage` layer, `bagScalar`, multiplied
+  - `exclusiveDamageDealtScalar`, the attacker's `damageDealtScale`, and
+    `exclusiveDamageTakenScalar`, the target's `damageTakenScale` of the
+    move's category (the regular attack is physical). They are new
+    `landedDamage` layers, `bagDealtScalar` and `bagTakenScalar`, multiplied
     with the screens, the floor and Wide Open, after the tuning layer.
   - `exclusiveCounter`: `CombatResolver.reflectDamage` answers a physical
     hit with the item's share (all of it, or a quarter), flat, floored, at
@@ -868,7 +869,10 @@ registry rows: 38 items, 13 `pierceScreens`, 10 `physicalCounter`, 8
     causes names the item in the defeat report.
   - The damage layer leaves a fixed-damage or one-hit-KO move alone, as
     every layer does. Brick Break and a pierce take the screens away, never
-    a bag item's halving. Different items multiply (rule 2); no Pokémon
+    a bag item's halving. A halving item and a screen of its category
+    together never let less than half through (owner, 2026-12-29;
+    `BALANCE.screenWithItemMinScalar`); until then they let a quarter
+    through. Different items multiply (rule 2); no Pokémon
     has two of these today. A body's own Air Blade does not strengthen a
     hit on itself (confusion).
   - The allies' move scoring reads the same layer (`ally-move-scoring.ts`).

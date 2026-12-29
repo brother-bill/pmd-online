@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import { speciesFormVariant, spriteVariantKey } from '../sprites/sprite-variant';
 import type { SpriteVariant } from '../sprites/sprite-variant';
+import { spriteDirectoryOf } from '../../config/substitute-art';
 import { AssetService } from '../../../core/services/asset.service';
 import { texturesOnScreen } from '../rendering/district-texture-budget';
 
@@ -116,13 +117,15 @@ export class PokemonLoaderService {
         pokemonName: string,
         opts?: SpriteVariant & { animations?: readonly string[] },
     ): Promise<PokemonSpriteManager | undefined> {
-        const paddedId = pokemonId.padStart(4, '0');
         // `form` too: it is part of the coat (`spriteVariantKey`), and a manager
         // built without it drew the base form for every caller that asked for one.
         // A caller that names none gets the species' own forme's
         // (`speciesFormVariant`): a wild Deoxys-Attack or Wormadam-Sandy
         // passes only its shiny flag, and drew the base form.
         const form = opts?.form ?? speciesFormVariant(pokemonName) ?? undefined;
+        // A form with no sprite of its own is the Substitute doll, though the
+        // caller asked for its dex number.
+        const paddedId = spriteDirectoryOf(pokemonId.padStart(4, '0'), form);
         // `look` too (an altcolor, `spriteVariantFor`): a coat of its own, so a
         // Pokémon in its alt colors never shares a manager with one in its usual ones.
         // And `spots` (a Spinda's seed, doc 94 §7): each Spinda's pattern is its own.

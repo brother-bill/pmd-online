@@ -189,6 +189,8 @@ bossRecruitChance = 20%                        // base, per user spec
     confirm come after it.
 - A recruited boss joins at `bossLevel`, usable like any roster member, and
   is marked `isBossRecruit`. The boss floor still runs on every revisit.
+  With an open place on the team, a second question asks whether it comes
+  along or goes home (§3, "Along or home").
 - **Once per run** (owner, 2026-12-23). The parked run is kept until its
   settlement ends, because it holds the bag, so a reload while the "joined"
   box is up resumes the same boss in the same coat. The parked row therefore
@@ -284,9 +286,34 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   rank, their leader's item, their leader's IQ.
 
 - On success: PMD-style "Woah! <species> wants to join your team!" message in
-  the log; the recruit either **joins the active party** (if a slot is free —
-  becomes an ally for the rest of the run) or is **sent to storage**
-  ("<species> was sent to Kangaskhan Storage."). Joins at its spawn level.
+  the log, and the join question. After a yes, the recruit goes to storage
+  ("<species> was sent to Kangaskhan Storage.") when the team has no open
+  place. With one open, the player picks (next point). Joins at its spawn
+  level.
+- **Along or home** (owner, 2026-12-29, a player's "maybe an option to send
+  lil bro home?"). With an open place on the team, a yes is followed by a
+  second question (`askTeamPlace`, `team-place-ask.ts`): the recruit comes
+  along, an ally for the rest of the run, or goes home to storage.
+  - It is written to storage before the question and moved to the team by
+    "Come along" (`SaveService.moveToParty`). So "Go home", a dialog closed
+    without an answer and a page that closes on it all leave it in storage.
+  - "An open place" is the rule `addToRoster` places by
+    (`SaveService.hasPlaceFor`): a free slot, and a Friend Area it can live in
+    (doc 65). A partner that fainted on this run still holds its slot.
+  - Shinies and bosses are asked the same. A boss's run is over, so its
+    question says it comes along from the next expedition.
+  - In a party each player answers for their own recruit only, on their own
+    screen. The recruit has no body there (doc 51 §3 E), so the question says
+    it comes along on the next solo expedition.
+  - Nothing is asked in the Pit, whose shinies and mini bosses always go to
+    storage, nor for a raid's prize.
+  - The originals: Red Rescue Team asks only whether to accept the recruit,
+    and offers one only while there is room (pret/pmd-red,
+    `src/dungeon_mon_recruit.c`). Explorers of Sky takes a recruit onto the
+    team when there is room, and asks who leaves only when it does not fit
+    (pret/pmd-sky, `src/dungeon_recruitment.c`, `TryRecruit`). Its dungeon
+    Team menu has Send Home for a teammate (the European manual, "Description
+    of Commands (Dungeons)"), which this game does not have.
 - With a full roster nothing asks to join (doc 93 §5.3): the draw is spent as
   usual and the log says the roster is full. A shiny is no exception (owner,
   2026-12-22): it is not held at the Guild Register.

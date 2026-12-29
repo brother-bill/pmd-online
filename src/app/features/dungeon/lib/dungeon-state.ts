@@ -1,4 +1,4 @@
-import type { Tile } from '../../../shared/lib/floor-generator';
+import { TerrainType, type Tile } from '../../../shared/lib/floor-generator';
 import { POKE_MONEY_ITEM_ID, getItemDef } from '../../../shared/config/item-registry';
 import { gameplayRng, mixSeed } from '../../../shared/lib/util/rng';
 import { mulberry32 } from '@singularity/pmd-contracts';
@@ -15,7 +15,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { ALWAYS_VISIBLE_TRAP_TYPES, TRAP_DEFS } from '../../../shared/config/trap-table';
 import { trapUseLimit } from '../../../shared/config/trap-rules';
 import { moneyPileCenter } from './money-curve';
-import { canBreakWall } from './wall-break/wall-break';
+import { canBreakWall, HALLWAY_ROOM_INDEX } from './wall-break/wall-break';
 import type { KeeperKind } from '../config/secret-bazaar.config';
 import type { DeliveryLeftAt } from '../../../shared/lib/mission-ledger/run-missions';
 import { SHELF_LEFT_PREFIX, isRoomEntry } from '../../../shared/lib/floor-taken/floor-taken';
@@ -235,6 +235,8 @@ export class DungeonStateManager {
     private shopTiles = new Set<string>();
     /** Walkable room tiles ringing the carpet — where the shopkeeper stands. */
     private shopDoorTiles: string[] = [];
+    /** Every wall tile around the shop's room, as generated: a leader standing on one went through it. */
+    private shopWalls = new Set<string>();
 
     /**
      * What chooses this floor's loot pool (docs/audit/loot-pool-sources.md
@@ -297,6 +299,7 @@ export class DungeonStateManager {
         this.monsterHouseSprung = false;
         this.detourRoom = false;
         this.shopTiles.clear();
+        this.shopWalls.clear();
         this.shopDoorTiles = [];
         this.itemPools.clear();
         this.takenTiles.clear();
@@ -637,6 +640,30 @@ export class DungeonStateManager {
         }
         // Sorted so every peer walks the candidates in one order (doc 10 §2).
         this.shopDoorTiles = [...ring].sort();
+        this.mapShopWalls(listTiles);
+    }
+
+    /** The walls around the room the carpet lies in, diagonals included. */
+    private mapShopWalls(listTiles: Tile[][]): void {
+        const roomAt = (key: string): number | undefined => {
+            const [x, y] = key.split(',').map(Number);
+            return listTiles[x]?.[y]?.room_index;
+        };
+        const rooms = new Set([...this.shopTiles].map(roomAt).filter(room => room !== undefined && room !== HALLWAY_ROOM_INDEX));
+        const inShopRoom = (x: number, y: number): boolean =>
+            this.shopTiles.has(`${x},${y}`) || rooms.has(listTiles[x]?.[y]?.room_index);
+        listTiles.forEach((column, x) => column.forEach((tile, y) => {
+            if (tile.terrain_flags.terrain_type !== TerrainType.TERRAIN_WALL) return;
+            for (let dx = -1; dx <= 1; dx++) {
+                for (let dy = -1; dy <= 1; dy++) {
+                    const beside = listTiles[x + dx]?.[y + dy];
+                    if (!beside || beside.terrain_flags.terrain_type === TerrainType.TERRAIN_WALL) continue;
+                    if (!inShopRoom(x + dx, y + dy)) continue;
+                    this.shopWalls.add(`${x},${y}`);
+                    return;
+                }
+            }
+        }));
     }
 
     /** Dungeon level and floor driving money-pile amounts; the scene sets them per floor. */
@@ -872,6 +899,11 @@ export class DungeonStateManager {
         return this.shopTiles.has(`${x},${y}`);
     }
 
+    /** Was this tile a wall of the shop's room when the floor was built? */
+    isShopWallAt(x: number, y: number): boolean {
+        return this.shopWalls.has(`${x},${y}`);
+    }
+
     /** The carpet, sorted — stock placement is seeded off this order. */
     getShopTiles(): { x: number; y: number }[] {
         return [...this.shopTiles].sort().map(key => {
@@ -925,6 +957,7 @@ export class DungeonStateManager {
      */
     markShopRoom(tiles: { x: number; y: number }[], listTiles: Tile[][]): void {
         this.shopTiles.clear();
+        this.shopWalls.clear();
         for (const tile of tiles) this.shopTiles.add(`${tile.x},${tile.y}`);
         this.mapShopDoors(listTiles);
     }

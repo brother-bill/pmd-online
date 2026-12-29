@@ -18,9 +18,9 @@ import { GENERATOR_VERSION } from './dungeon-generator/generator-version';
  * `GENERATOR_VERSION` and every other run has it at once. A Daily Descent or
  * a Weekly Trial is one contest, though: a build that turned it on in the
  * middle of a week would hand its players more items than the attempts
- * already played had. So it waits there for the next generator, which every
- * player starts on the same game day (pmd-contracts'
- * `SEEDED_GENERATOR_PINS`), as the sleepers did (`WILD_SLEEP_GENERATOR`).
+ * already played had. So it waits there for the next generator, on which the
+ * running day and week start again for every player (doc 87 §12), as the
+ * sleepers waited for theirs (`WILD_SLEEP_GENERATOR`).
  */
 export const ALLY_PICKUP_GENERATOR = 23;
 

@@ -1,3 +1,4 @@
+import { boostLimit } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { describe, expect, it } from 'vitest';
 import { getItemDef, tmItemId, type ItemDef } from '../../../../shared/config/item-registry';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
@@ -99,15 +100,16 @@ describe('town item use — the picker', () => {
         expect(rows.every(row => !row.refused)).toBe(true);
     });
 
-    it('a vitamin row says how far its stat has been raised so far, and is never refused', () => {
-        const team = [entry('l', 'Charmander', 0, { statBoosts: { spDef: 3, atk: 9 } }), entry('p', 'Bulbasaur', 1)];
+    it('a vitamin row says how far its stat is of the most, and is refused at the limit', () => {
+        const full = boostLimit('Bulbasaur', 'spDef');
+        const team = [entry('l', 'Charmander', 0, { statBoosts: { spDef: 3, atk: 9 } }), entry('p', 'Bulbasaur', 1, { statBoosts: { spDef: full } })];
         const rows = townUseRows(def('zinc'), team, () => 0, {}, 5);
         const stat = logLine('dungeon.log.stat.name.spDef');
         expect(rows.map(row => row.fact)).toEqual([
-            logLine('story.restaurant.juice_bar.fact.stat', { stat, boost: 3 }),
-            logLine('story.restaurant.juice_bar.fact.stat', { stat, boost: 0 }),
+            logLine('story.restaurant.juice_bar.fact.stat', { stat, boost: 3, most: boostLimit('Charmander', 'spDef') }),
+            logLine('story.restaurant.juice_bar.fact.statMax', { stat, boost: full, most: full }),
         ]);
-        expect(rows.every(row => !row.refused)).toBe(true);
+        expect(rows.map(row => row.refused)).toEqual([false, true]);
     });
 
     it('a row names a nicknamed Pokémon by its nickname, keeping its species beside it (owner 2026-12-06)', () => {

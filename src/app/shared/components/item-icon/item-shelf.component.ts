@@ -105,6 +105,10 @@ export interface ItemShelfDetail {
  * consumer binds it. Escape is stopped at the pane; a pad press has no target
  * to stop, so B is an input claim held while the player is in the pane
  * (`onFocusIn`).
+ *
+ * The press that moves focus between the shelf and the pane does nothing
+ * where it lands: A, Enter and Space have to be let go and pressed again
+ * (owner 2026-12-29). It is the shelf's own rule, so no consumer arms it.
  */
 @Component({
     selector: 'app-pmd-item-shelf',
@@ -579,6 +583,8 @@ export class PmdItemShelfComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     /** Gives B back to the dialog; null while the player is not in the pane. */
     private releaseBack: (() => void) | null = null;
+    /** Which half of the layout focus is in; null while it is in neither. */
+    private focusedPart: 'shelf' | 'pane' | null = null;
 
     /** The cursor's pile, or null for an empty shelf (no pane at all). */
     readonly detail = input<ItemShelfDetail | null>(null);
@@ -654,16 +660,31 @@ export class PmdItemShelfComponent {
      *
      * The claim is on the whole dialog, not the pane, so the d-pad, the tab
      * strip and the page buttons reach everything they did without it.
+     *
+     * Focus that arrives in either half drops a press still held from before
+     * it (`DialogService.ignoreHeldConfirm`). A held A repeats, so it would
+     * otherwise deposit or buy the item it only opened, and open the next
+     * one after a move that sent focus back to the shelf. Focus that stays in
+     * one half drops nothing: a fresh press held on Deposit goes on
+     * depositing.
      */
     protected onFocusIn(event: FocusEvent): void {
         const target = event.target;
+        const part = this.partOf(target);
+        if (part && part !== this.focusedPart) this.dialogs.ignoreHeldConfirm();
+        this.focusedPart = part;
         const dialog = this.host.nativeElement.closest<HTMLElement>('cdk-dialog-container');
         if (!(target instanceof Node) || !dialog?.contains(target)) return;
-        if (!this.host.nativeElement.querySelector('.panel')?.contains(target)) {
+        if (part !== 'pane') {
             this.dropBackClaim();
             return;
         }
         this.releaseBack ??= this.dialogs.claimInput({ element: dialog, cancel: () => this.back.emit() });
+    }
+
+    private partOf(target: EventTarget | null): 'shelf' | 'pane' | null {
+        if (!(target instanceof Node) || !this.host.nativeElement.contains(target)) return null;
+        return this.host.nativeElement.querySelector('.panel')?.contains(target) ? 'pane' : 'shelf';
     }
 
     private dropBackClaim(): void {

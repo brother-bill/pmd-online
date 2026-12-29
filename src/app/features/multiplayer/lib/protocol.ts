@@ -946,7 +946,8 @@ export type FloorIntent =
      * §1.3). Costs no action — it is a consequence of a step already spent —
      * and carries NO item or money: the host derives the value from the
      * shared shop claims, while the thief's bag remains owner-authoritative.
-     * `cause` distinguishes the one debt-free trigger, striking the keeper.
+     * `cause` 'assault' is an older build's only: there a hit on the keeper
+     * turned the shop, and that build has already turned its own.
      */
     | { kind: 'kecleonTheft'; cause?: 'unpaid' | 'assault' }
     /**
@@ -1687,6 +1688,16 @@ export interface FloorEvent {
     seq: number;
     floor: number;
     body: FloorEventBody;
+}
+
+/**
+ * Beside an intent, a floor event and a snapshot since 2026-12-29: the part
+ * of the floor number it was sent from (0 the floor, else a detour room,
+ * `PartyExit.from`'s numbers). Absent from an older build, which also
+ * ignores it.
+ */
+export interface FloorPlaceField {
+    place?: number;
 }
 
 /** Targeted history request; requestId survives floor changes on the requester. */

@@ -2394,11 +2394,11 @@ export class EnemyAI {
      */
     /**
      * Would this move, fired in `faceDir`, catch anyone on the user's OWN
-     * side, or a neutral shopkeeper? `target: 'all'` damaging moves — Surf, Muddy Water,
+     * side? `target: 'all'` damaging moves — Surf, Muddy Water,
      * Boomburst, Explosion and friends hit every non-user in range, which is
      * canon (doc 07 §3.5) and exactly how a partner used to delete its own
-     * leader. Enemy-target moves can also hit a calm keeper, including
-     * status moves: those are refused too. Ally support remains available.
+     * leader. A calm shopkeeper is never caught (`RangeResolver`), so an
+     * area move used beside his stall is no harm to him.
      *
      * Restores the entity's facing before returning — the caller is only
      * probing, it hasn't committed to the attack yet.
@@ -2415,8 +2415,6 @@ export class EnemyAI {
         } catch {
             return false;
         }
-        // Even enemy-only area moves (Discharge) and targeted status moves
-        // must not provoke a calm keeper as collateral while fighting a foe.
         if (move.target !== 'all' && move.target !== 'enemy') return false;
 
         // The Colosseum weighs it instead (BALANCE.colosseum, doc 64 §3.2).
@@ -2431,7 +2429,6 @@ export class EnemyAI {
         entity.direction = faceDir;
         const hitsOwnSide = RangeResolver.findAiTargetsInRange(entity, moveName, context).some(
             t => t.stats.hp > 0 && (
-                isNeutralToAi(t) ||
                 // A body it spares is never collateral either (`DungeonEntity.spares`).
                 entity.spares?.has(t.id) === true ||
                 (move.target === 'all' && move.category !== 'Status' &&

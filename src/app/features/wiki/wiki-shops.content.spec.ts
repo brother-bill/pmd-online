@@ -48,7 +48,8 @@ const row = (id: string) => {
     return found;
 };
 const poke = (n: number): string => `${n.toLocaleString('en')} Poké`;
-const SHOP_DIALOG = 'features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component.ts';
+/** The counter window, and the till it shares with the quick shop. */
+const SHOP_FILES = ['kecleon-shop-dialog.component.ts', 'shop-counter.ts'].map(file => `features/town/ui/dialog/kecleon-shop-dialog/${file}`);
 const SAVE = 'core/services/save/save.service.ts';
 
 describe('wiki: Money & shops (player report 2026-12-09)', () => {
@@ -80,7 +81,7 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
     });
 
     describe('the square', () => {
-        const dialog = source(SHOP_DIALOG);
+        const dialog = SHOP_FILES.map(source).join('\n');
 
         it('charges and pays every Kecleon and Wares counter in carried Poké', () => {
             // One till for every bag row, emote, Wardrobe piece and scroll; a sale pays into the same purse.

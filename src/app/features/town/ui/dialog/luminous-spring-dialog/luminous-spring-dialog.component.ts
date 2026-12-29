@@ -15,7 +15,9 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
+import { BagExtrasService } from '../../../services/bag-extras.service';
 import { EvolutionSceneService } from '../../../services/evolution-scene.service';
+import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import {
     EVOLUTION_HOURS,
@@ -533,6 +535,8 @@ export class LuminousSpringDialogComponent {
     private readonly dialogs = inject(DialogService);
     private readonly evolutionScene = inject(EvolutionSceneService);
     private readonly sync = inject(SyncService);
+    private readonly bagExtras = inject(BagExtrasService);
+    private readonly crashReports = inject(CrashReportService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
     private readonly translate = inject(TranslateService);
@@ -640,6 +644,7 @@ export class LuminousSpringDialogComponent {
         await this.refresh();
         if (!evolved) return;
         await this.evolutionScene.playRoster(member, evolved);
+        await this.tellBoostsBack();
         afterNextRender(() => this.refocus(), { injector: this.injector });
     }
 
@@ -689,7 +694,13 @@ export class LuminousSpringDialogComponent {
         await this.refresh();
         if (!changed) return;
         await this.evolutionScene.playRoster(member, changed, 'form');
+        await this.tellBoostsBack();
         afterNextRender(() => this.refocus(), { injector: this.injector });
+    }
+
+    /** What the new species' lower limits gave back, told once the scene is over. */
+    private async tellBoostsBack(): Promise<void> {
+        await this.bagExtras.tellBoosts(() => true).catch(this.crashReports.reportRejection('spring/boost-returns'));
     }
 
     /**

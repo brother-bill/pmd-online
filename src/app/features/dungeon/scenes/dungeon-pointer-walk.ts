@@ -1,4 +1,4 @@
-import { isWalkPress, suppressCanvasContextMenu } from '../../../core/scenes/district-kit/click-walk';
+import { isWalkPress, pressWalksGround, suppressCanvasContextMenu } from '../../../core/scenes/district-kit/click-walk';
 import { tileToWorld, worldToTile } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { activeGamepad } from '../../../shared/lib/input/gamepad-poll';
 import { PadPressEdge } from '../../../shared/lib/input/pad-press-edge';
@@ -39,6 +39,11 @@ import type { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
  *
  * The minimap starts the same walk (`walkToMapTile`, owner 2026-12-04): a
  * click or tap on the map, or its cursor and Enter or Ⓐ.
+ *
+ * With walking by mouse off (`PointerWalkHost.mouseWalk`, owner 2026-12-29)
+ * a mouse click walks only to a Pokémon or an item lying on the floor, and
+ * holding the button steers nothing. A finger, the right button's facing
+ * and the minimap are as before.
  *
  * What stops a walk besides the walk's own rules (an enemy in view, lost HP,
  * a pickup, a trap found, a hunger warning, the stairs): any key that is not an auto-repeat, any pad button or stick
@@ -115,6 +120,8 @@ export interface PointerWalkFloor {
     isStairs(x: number, y: number): boolean;
     /** Somebody other than the leader the player may know of stands there. */
     occupantAt(x: number, y: number): boolean;
+    /** An item nobody has picked up lies there. */
+    itemAt(x: number, y: number): boolean;
 }
 
 /** What the scene answers for the controller. */
@@ -131,6 +138,8 @@ export interface PointerWalkHost {
     snapshot(): ClickWalkSnapshot;
     /** The level-up panel would take the next press (`DungeonTurnStore.levelUpDismissible`). */
     levelUpDismissible(): boolean;
+    /** Whether a mouse click on the bare floor walks (`UiSettingsService.mouseWalk`). */
+    mouseWalk(): boolean;
 }
 
 export interface PointerWalkOptions {
@@ -355,6 +364,11 @@ export class DungeonPointerWalk {
         return resolveClickGoal(at, { x: worldToTile(world.x), y: worldToTile(world.y) }, grid);
     }
 
+    /** The click is on somebody or on an item, not on the bare floor (a trap and the stairs are floor). */
+    private isOnSomething(goal: ClickGoal): boolean {
+        return goal.kind === 'occupant' || (goal.kind === 'tile' && this.host.floor.itemAt(goal.clicked.x, goal.clicked.y));
+    }
+
     private worldPoint(pointer: WalkPointer): { x: number; y: number } {
         const point = this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
         return { x: point.x, y: point.y };
@@ -406,8 +420,10 @@ export class DungeonPointerWalk {
         }
         const goal = this.goalAt(pointer, leader.currentGridPosition, grid);
         if (!goal) return;
+        const walksGround = pressWalksGround(pointer, this.host.mouseWalk());
+        if (!walksGround && !this.isOnSomething(goal)) return;
         this.walk.start(goal, this.host.snapshot());
-        this.steering = pointer;
+        this.steering = walksGround ? pointer : null;
     };
 
     private readonly onPointerMove = (pointer: WalkPointer): void => {

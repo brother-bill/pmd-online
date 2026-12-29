@@ -29,6 +29,9 @@ const PMD_EV = BALANCE.statEv;
  * used to raise the level with no limit (Discord report 2026-12-07), and a
  * roster row over 100 fails the save contract, which stops the whole save
  * uploading (`level-cap-repair.ts` mends the saves it reached).
+ *
+ * Nor does the growth take max HP past the most a Pokémon has
+ * (`BALANCE.boostLimits.maxHp`); a boss built with more keeps what it has.
  */
 export function applyLevelUps(
     stats: EntityStats,
@@ -63,7 +66,7 @@ export function applyLevelUps(
         gen.stats.calc(stat, base[stat], PMD_IV, PMD_EV, newLevel) -
         gen.stats.calc(stat, base[stat], PMD_IV, PMD_EV, oldLevel);
 
-    const hpGained = Math.max(0, growth('hp'));
+    const hpGained = Math.max(0, Math.min(growth('hp'), BALANCE.boostLimits.maxHp - stats.maxHp));
 
     stats.level = newLevel;
     stats.maxHp += hpGained;

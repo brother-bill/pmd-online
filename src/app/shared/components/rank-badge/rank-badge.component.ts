@@ -49,6 +49,7 @@ import type { RankBadgeView } from '../../config/rank.config';
         @if (rank(); as view) {
         <span
             class="rank-badge"
+            [class.has-art]="!!artUrl()"
             [attr.role]="announced() ? 'img' : null"
             [attr.aria-label]="announced() ? view.label : null"
             [attr.aria-hidden]="announced() ? null : 'true'">
@@ -69,6 +70,15 @@ import type { RankBadgeView } from '../../config/rank.config';
             .rank-badge {
                 display: inline-flex;
                 align-items: center;
+            }
+
+            /* An image has no text baseline, so beside text it stood on the
+               line with its whole height above the words. An empty line of
+               text gives the badge the words' own baseline, and the art
+               centers on that line: the middle of the game font's capitals. */
+            .rank-badge.has-art::before {
+                content: '\\200b';
+                width: 0;
             }
 
             /* One square badge at text size, pixels kept crisp. */

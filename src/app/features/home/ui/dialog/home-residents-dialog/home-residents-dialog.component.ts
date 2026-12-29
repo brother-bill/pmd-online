@@ -773,6 +773,7 @@ export class HomeResidentsDialogComponent {
         this.panelIndex = index;
         this.cursor.set(index);
         this.panelEntry.set(entry);
+        this.dialog.ignoreHeldConfirm();
         this.focusPanel();
     }
 
@@ -810,14 +811,21 @@ export class HomeResidentsDialogComponent {
      * The grid never went away, so this is a focus move and not a restore —
      * `restoreCursor` still runs because the cell it names is the one that
      * has to take the roving tabindex back.
+     *
+     * The press that closed the menu does nothing on that cell while it is
+     * held, nor does the one that opened the menu do anything in it: a held
+     * A or Enter went round and moved the whole list in or out.
      */
     protected closePanel(): void {
         const index = this.panelIndex;
         this.panelEntry.set(null);
+        this.dialog.ignoreHeldConfirm();
         afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
     }
 
     protected async moveIn(entry: PmdRosterEntry): Promise<void> {
+        // A repeat while the save is written would ask for the same move again.
+        this.dialog.ignoreHeldConfirm();
         const result = await this.service.assign(entry.id);
         this.notice.set(
             result.ok
@@ -832,6 +840,7 @@ export class HomeResidentsDialogComponent {
     }
 
     protected async moveOut(entry: PmdRosterEntry): Promise<void> {
+        this.dialog.ignoreHeldConfirm();
         await this.service.remove(entry.id);
         this.notice.set(this.t('story.home.residents.moved-out', { item: pokemonName(entry) }));
         if (this.panelEntry()) this.closePanel();

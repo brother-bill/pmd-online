@@ -1,3 +1,4 @@
+import { DEFAULT_TEAM_NAME } from '@singularity/pmd-contracts';
 import { filterChatText } from '../chat-filter/chat-filter';
 
 /**
@@ -32,8 +33,11 @@ import { filterChatText } from '../chat-filter/chat-filter';
  */
 export const TEAM_NAME_MAX_LENGTH = 32;
 
-/** What `readOrCreateProfile` stamps, and what a surface shows for a blank name. */
-export const DEFAULT_TEAM_NAME = 'Rescue Team';
+/**
+ * What `readOrCreateProfile` stamps, what a surface shows for a blank name,
+ * and what other players read in place of a name api-time finds unfit.
+ */
+export { DEFAULT_TEAM_NAME };
 
 /**
  * The story flag the one-time naming prompt leaves behind, whether the

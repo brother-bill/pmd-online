@@ -1,3 +1,4 @@
+import { boostLimit } from '../../../../../shared/lib/permanent-boosts/boost-limits';
 import { FRIEND_AREA_SLUGS, friendAreaNameKey } from '../../../../../shared/lib/camp-housing/camps.config';
 import { habitatOf } from '../../../../../shared/lib/camp-housing/camp-housing';
 import { ApplicationRef, signal } from '@angular/core';
@@ -1029,8 +1030,9 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(spAtk.value).toBe(roster_.spAtk);
         expect(spAtk.value).toBe(plain.spAtk + 2);
         // Said in words, inside the stat's own line (its accessible name).
-        expect(spAtk.text).toBe(`Sp. Atk ${roster_.spAtk} +2 from vitamins`);
-        expect(cardStat('atk').text).not.toContain('vitamins');
+        expect(spAtk.text).toBe(`Sp. Atk ${roster_.spAtk} Vitamins: 2 of ${boostLimit(eevee.species, 'spAtk')}`);
+        expect(cardStat('atk').text).toContain(`Vitamins: 0 of ${boostLimit(eevee.species, 'atk')}`);
+        expect(cardStat('speed').text).not.toContain('Vitamins');
         for (const stat of ['atk', 'def', 'spDef', 'speed'] as const) {
             expect(cardStat(stat).value, stat).toBe(roster_[stat]);
         }
@@ -1058,7 +1060,7 @@ describe('team & guild register — the party as the first cells of one box of i
         const text = sheet.textContent!.replace(/\s+/g, ' ');
         expect(text).toContain(enText('story.status.section.modifiers'));
         expect(text).toContain('Brick Tough');
-        expect(text).toContain('+2 from vitamins');
+        expect(text).toContain(`Vitamins: 2 of ${boostLimit('Eevee', 'spAtk')}`);
         // Under the panel's own h3, so its sections are level 4.
         expect(sheet.querySelector('[role="heading"]')!.getAttribute('aria-level')).toBe('4');
     });
@@ -1258,7 +1260,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(moveRow('Bite').querySelector('.max-word')!.textContent!.trim()).toBe('Max');
         // A move the team never used: rank 1, an empty bar. A status move: no meter.
         expect(moveWords('Quick Attack')).toContain('Rank 1 of 5, 0 of 15 points');
-        expect(moveRow('Sand Attack').querySelector('app-move-rank-meter')).toBeNull();
+        expect(moveRow('Sand Attack').querySelector('app-move-rank-meter:not(.blank)')).toBeNull();
     });
 
     it('opens a move\'s "i" on focus, pad steps move it to the next move, and Escape or B closes only the bubble', async () => {
@@ -2272,8 +2274,10 @@ describe('team & guild register — the party as the first cells of one box of i
     it.each([
         ['just after a rank-up', 4000, 'Super Rank', '· 4000 RP · 7500 RP for Ultra'],
         ['mid-tier', 5750, 'Super Rank', '· 5750 RP · 7500 RP for Ultra'],
-        ['at Guildmaster', 36000, 'Guildmaster Rank', null],
-    ])('shows the total rank points beside the total the next rank needs, %s', async (_when, points, rank, line) => {
+        // Points still add up at the top rank, so the total stays (owner 2026-12-29).
+        ['on reaching Guildmaster', 36000, 'Guildmaster Rank', '· 36000 RP'],
+        ['past Guildmaster', 41250, 'Guildmaster Rank', '· 41250 RP'],
+    ])('shows the total rank points, beside the total the next rank needs when there is one, %s', async (_when, points, rank, line) => {
         rankPoints = points;
         const ref = TestBed.inject(DialogService).open(TeamManagementDialogComponent);
         tick();

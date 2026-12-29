@@ -16,6 +16,7 @@ import { InputDeviceService } from '../../../../../core/services/input/input-dev
 import { TeamNameService } from '../../../services/team/team-name.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';
 import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
 import {
     DEFAULT_TEAM_NAME,
@@ -23,6 +24,7 @@ import {
     TEAM_NAME_REFUSAL_KEYS,
     checkTeamName,
 } from '../../../../../shared/lib/team/team-name';
+import type { TeamNameCheck } from '../../../../../shared/lib/team/team-name';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 export interface TeamNameDialogData {
@@ -30,9 +32,12 @@ export interface TeamNameDialogData {
      * `first` — the square's one-time prompt (`needsTeamNamePrompt`): the
      * field starts empty and the way out is "Keep Rescue Team", which ANY
      * close counts as. `rename` — the Tab menu's Team name row: the field
-     * starts on the current name and the way out is Cancel.
+     * starts on the current name and the way out is Cancel. `unfit` — other
+     * players are not shown the current name (`TeamNameService.promptDue`):
+     * the field starts empty and the way out is "Not now", which leaves the
+     * name as it is until the game is next started.
      */
-    mode: 'first' | 'rename';
+    mode: 'first' | 'rename' | 'unfit';
     /** The name the team has now. */
     current: string;
 }
@@ -64,12 +69,12 @@ export type TeamNameDialogResult = string;
     selector: 'app-team-name-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, ChatKeyboardComponent],
+    imports: [LibGameButtonDirective, PmdDialogFootRowDirective, PmdDialogFrameComponent, ChatKeyboardComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
             <form class="form" novalidate (submit)="onSubmit($event)">
-                <p class="body">{{ t(first ? 'story.team_name.body_first' : 'story.team_name.body_rename') }}</p>
+                <p class="body">{{ body() }}</p>
                 <label class="label" for="pmd-team-name">{{ t('story.team_name.label') }}</label>
                 <input
                     #field
@@ -117,12 +122,12 @@ export type TeamNameDialogResult = string;
                 <!-- Inside the form rather than in the frame's footer slot:
                      projection reaches only the frame's direct children, and
                      Save has to be this form's submit button. -->
-                <div class="actions">
+                <div class="actions" appPmdDialogFootRow>
                     <button type="submit" libGameBtn variant="secondary" class="save" [attr.aria-busy]="saving() || null">
                         {{ t('story.team_name.save') }}
                     </button>
                     <button type="button" libGameBtn variant="secondary" class="dismiss" (click)="dialogRef.close()">
-                        {{ first ? t('story.team_name.keep', { name: defaultName }) : t('story.team_name.cancel') }}
+                        {{ dismissLabel() }}
                     </button>
                 </div>
             </form>
@@ -215,11 +220,12 @@ export class TeamNameDialogComponent {
         inject<DialogRef<TeamNameDialogResult, TeamNameDialogComponent>>(DialogRef);
     private readonly data = inject<TeamNameDialogData>(DIALOG_DATA);
 
-    protected readonly first = this.data.mode === 'first';
+    private readonly first = this.data.mode === 'first';
+    private readonly unfit = this.data.mode === 'unfit';
     protected readonly max = TEAM_NAME_MAX_LENGTH;
     protected readonly defaultName = DEFAULT_TEAM_NAME;
 
-    protected readonly draft = signal(this.first ? '' : this.data.current);
+    protected readonly draft = signal(this.data.mode === 'rename' ? this.data.current : '');
     protected readonly keyboardOpen = signal(false);
     protected readonly saving = signal(false);
     /** The player has typed, or pressed Save: from here on a refusal is shown. */
@@ -231,11 +237,24 @@ export class TeamNameDialogComponent {
     private readonly keys = viewChild<ElementRef<HTMLElement>>('keys');
     private releaseClaim: (() => void) | null = null;
 
-    protected readonly title = computed(() =>
-        this.t(this.first ? 'story.team_name.title_first' : 'story.team_name.title_rename'),
-    );
+    protected readonly title = computed(() => {
+        if (this.unfit) return this.t('story.team_name.title_unfit');
+        return this.t(this.first ? 'story.team_name.title_first' : 'story.team_name.title_rename');
+    });
+    protected readonly body = computed(() => {
+        if (this.unfit) return this.t('story.team_name.body_unfit', { name: this.data.current, shown: this.defaultName });
+        return this.t(this.first ? 'story.team_name.body_first' : 'story.team_name.body_rename');
+    });
+    protected readonly dismissLabel = computed(() => {
+        if (this.unfit) return this.t('story.team_name.later');
+        return this.first ? this.t('story.team_name.keep', { name: this.defaultName }) : this.t('story.team_name.cancel');
+    });
     protected readonly count = computed(() => this.draft().trim().length);
-    private readonly check = computed(() => checkTeamName(this.draft()));
+    private readonly check = computed((): TeamNameCheck => {
+        const check = checkTeamName(this.draft());
+        // The one name known to be refused that this device's own rule lets through.
+        return this.unfit && check.ok && check.name === this.data.current ? { ok: false, reason: 'filtered' } : check;
+    });
     protected readonly shownRefusal = computed(() => {
         if (this.saveFailed()) return this.t('story.team_name.saveFailed');
         const check = this.check();
@@ -258,6 +277,7 @@ export class TeamNameDialogComponent {
             // The one-time prompt is answered by ANY way out — Keep, ESC, B,
             // a scene handoff — so it is asked once, as promised, and the
             // Tab menu's row is where a player changes their mind.
+            if (this.unfit && !this.saved) this.teamNames.askLater(this.data.current);
             if (this.first && !this.saved) {
                 this.teamNames
                     .keepDefault()
@@ -342,8 +362,8 @@ export class TeamNameDialogComponent {
 
 /**
  * Open the dialog over the current name. `closed` emits the saved name, if
- * any. The one-time prompt opens unasked on arrival in the square, so it is
- * a prompt (`ConfirmGrace`): an A still held from the walk in must not
+ * any. The one-time prompt and the unfit one open unasked on arrival in the
+ * square, so each is a prompt (`ConfirmGrace`): an A still held from the walk in must not
  * answer it.
  */
 export function openTeamNameDialog(
@@ -353,6 +373,6 @@ export function openTeamNameDialog(
     return dialogService.open<TeamNameDialogComponent, TeamNameDialogData, TeamNameDialogResult>(
         TeamNameDialogComponent,
         { data },
-        { prompt: data.mode === 'first' },
+        { prompt: data.mode !== 'rename' },
     );
 }

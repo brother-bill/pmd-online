@@ -13,7 +13,9 @@ import {
 } from '../../../../shared/lib/pokemon-data';
 import { KECLEON_SPECIES } from '../../../../shared/config/shops/kecleon-shop.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import type { PermanentStat } from '../../../../shared/config/item-registry';
 import { MAX_LEVEL } from '../../../../shared/types/pokemon';
+import { PERMANENT_STATS, countedBoost, heldToMaxHp, type PermanentBoosts } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { traversalFor } from './terrain-traversal';
 import { isMoveImplemented } from './move-support';
 import type { EntityStats, FoeStrength } from './entity-types';
@@ -32,7 +34,7 @@ export interface RosterStatSource {
     /** IQ skills switched off for it (roster schema v15); absent = all on. */
     iqSkillsOff?: readonly string[];
     gender?: 'M' | 'F';
-    statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
+    statBoosts?: PermanentBoosts;
     /**
      * Set only on a first-clear entrant COPY (`firstClearEntrant`), never on
      * a saved entry: `level` is then the cap, and the stats built here carry
@@ -45,23 +47,29 @@ export interface RosterStatSource {
  * Apply a roster member's persisted permanent stat boosts (vitamins, doc 06
  * §4) on top of freshly-built stats. Runs once per dungeon entry — floor
  * carry-over stats already include them. maxHp boosts raise current HP too.
+ *
+ * Only what `species` can take counts (`countedBoost`), whoever's Pokémon it
+ * is and whatever number its save or its seal carries, so every game in a
+ * party builds the same body. `species` is the Pokémon's own, never the forme
+ * it stands in.
  */
-export function applyPermanentBoosts(
-    stats: EntityStats,
-    boosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>,
-): void {
+export function applyPermanentBoosts(stats: EntityStats, boosts: PermanentBoosts | undefined, species: string): void {
     if (!boosts) return;
-    for (const [stat, amount] of Object.entries(boosts)) {
-        if (!amount) continue;
-        if (stat === 'maxHp') {
-            stats.maxHp += amount;
-            stats.hp += amount;
-        } else {
-            const key = stat as 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed';
-            stats[key] += amount;
-            if (key !== 'speed') addCombatBonus(stats, key, amount);
-        }
+    for (const stat of PERMANENT_STATS) raisePermanently(stats, stat, countedBoost(species, stat, boosts[stat]));
+}
+
+/** Raise one stat of a body for good, and note it on the body (`EntityStats.permanentBoosts`). */
+export function raisePermanently(stats: EntityStats, stat: PermanentStat, amount: number): void {
+    if (amount <= 0) return;
+    if (stat === 'maxHp') {
+        stats.maxHp += amount;
+        stats.hp += amount;
+        heldToMaxHp(stats);
+    } else {
+        stats[stat] += amount;
+        if (stat !== 'speed') addCombatBonus(stats, stat, amount);
     }
+    stats.permanentBoosts = { ...stats.permanentBoosts, [stat]: (stats.permanentBoosts?.[stat] ?? 0) + amount };
 }
 
 /** `ability` and, when the species has one, `secondAbility` (`eosAbilities`). */
@@ -215,7 +223,9 @@ export function createRosterStats(entry: RosterStatSource, statsSpecies = entry.
     // Before the stat skills below: a switched-off Brick Tough adds no HP.
     setIqSkillsOff(stats, entry.iqSkillsOff);
     stats.gender = entry.gender;
-    applyPermanentBoosts(stats, entry.statBoosts);
+    // Set even when there are none, so the Status panel can say so.
+    stats.permanentBoosts = {};
+    applyPermanentBoosts(stats, entry.statBoosts, entry.species);
     applyIqStatSkills(stats);
     return stats;
 }
@@ -266,7 +276,7 @@ export function createKecleonStats(): EntityStats {
         def: profile.def - stats.def,
         spAtk: profile.spAtk - stats.spAtk,
         spDef: profile.spDef - stats.spDef,
-    });
+    }, KECLEON_SPECIES);
     stats.travelSpeed = BALANCE.kecleonTravelSpeed;
     return stats;
 }

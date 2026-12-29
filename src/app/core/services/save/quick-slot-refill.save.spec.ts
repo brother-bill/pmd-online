@@ -11,7 +11,7 @@ import { SaveService } from './save.service';
 /**
  * "Refill quick slots" in the save (owner 2026-12-27), counted copy by copy:
  * pressed once, twice and twice at once, and stopped at every write it makes.
- * What it plans is `quick-slot-refill.spec.ts`'s.
+ * What it plans is `bag-refill.spec.ts`'s.
  */
 const SEED = 'reviver_seed';
 const BERRY = 'oran_berry';
@@ -60,6 +60,30 @@ function setup(bag: Row[], storage: Row[], slots: (string | null)[] = ITEMS) {
     };
 }
 
+describe('SaveService.refillFavorites (owner 2026-12-29)', () => {
+    useBagLimits(true);
+
+    it('fills the starred items the same way, not the quick slots, and a second press moves nothing', async () => {
+        const s = setup([{ itemId: SEED, qty: 4 }], [{ itemId: SEED, qty: 40 }, { itemId: BERRY, qty: 60 }, { itemId: BAND, qty: 3 }], [BAND]);
+        await s.save().setFavoriteItem(BERRY, true);
+        await s.save().setFavoriteItem(SEED, true);
+        // In the order they were starred
+        expect(await s.save().refillFavorites()).toEqual({
+            wanted: 2, filled: [{ itemId: BERRY, qty: BERRIES }, { itemId: SEED, qty: SEEDS - 4 }], noStorage: [], noRoom: [],
+        });
+        const after = [{ [SEED]: SEEDS, [BERRY]: BERRIES, [BAND]: 0 }, { [SEED]: 44 - SEEDS, [BERRY]: 60 - BERRIES, [BAND]: 3 }];
+        expect([await s.bag(), await s.storage()]).toEqual(after);
+        expect((await s.save().refillFavorites())?.filled).toEqual([]);
+        expect([await s.bag(), await s.storage()]).toEqual(after);
+        expect(s.receipts()).toEqual([]);
+    });
+
+    it('has nothing to do with nothing starred', async () => {
+        const s = setup([], [{ itemId: SEED, qty: 40 }]);
+        expect(await s.save().refillFavorites()).toEqual({ wanted: 0, filled: [], noStorage: [], noRoom: [] });
+    });
+});
+
 describe('SaveService.refillQuickSlots', () => {
     useBagLimits(true);
 
@@ -78,7 +102,7 @@ describe('SaveService.refillQuickSlots', () => {
         expect(await s.save().getStorage()).toContainEqual({ itemId: BERRY, qty: 0, lockedQty: 65 - BERRIES });
         expect(s.receipts()).toEqual([]);
         s.page.dieAt(1);
-        expect(await s.save().refillQuickSlots()).toEqual({ slotted: 3, filled: [], noStorage: [], noRoom: [] });
+        expect(await s.save().refillQuickSlots()).toEqual({ wanted: 3, filled: [], noStorage: [], noRoom: [] });
         expect(s.page.died()).toBe(false);
     });
 
@@ -127,10 +151,10 @@ describe('SaveService.refillQuickSlots', () => {
         const full: Row[] = [{ itemId: 'tm_dig', qty: rankForRp(0).bagSlots }];
         const s = setup(full, STORAGE);
         s.page.dieAt(1);
-        expect(await s.save().refillQuickSlots()).toEqual({ slotted: 3, filled: [], noStorage: [], noRoom: ITEMS });
+        expect(await s.save().refillQuickSlots()).toEqual({ wanted: 3, filled: [], noStorage: [], noRoom: ITEMS });
         const empty = setup(BAG, []);
         empty.page.dieAt(1);
-        expect(await empty.save().refillQuickSlots()).toEqual({ slotted: 3, filled: [], noStorage: ITEMS, noRoom: [] });
+        expect(await empty.save().refillQuickSlots()).toEqual({ wanted: 3, filled: [], noStorage: ITEMS, noRoom: [] });
         expect([s.page.died(), empty.page.died()]).toEqual([false, false]);
     });
 });

@@ -51,6 +51,45 @@ describe('BagExtrasService', () => {
         expect(markDirty).toHaveBeenCalledOnce();
     });
 
+    describe('permanent boosts above the limit', () => {
+        function boosts(moved: MovedExtra[], lowered = moved.length > 0) {
+            const open = vi.fn(() => ({ closed: of(undefined) }));
+            const markDirty = vi.fn();
+            const told = vi.fn(async () => undefined);
+            TestBed.configureTestingModule({
+                providers: [
+                    { provide: SaveService, useValue: { returnExtraBoosts: async () => lowered, untoldBoostReturns: async () => moved, boostReturnsTold: told } },
+                    { provide: SyncService, useValue: { markDirty } },
+                    { provide: DialogService, useValue: { open } },
+                ],
+            });
+            return { open, markDirty, told, run: (alive = true) => TestBed.inject(BagExtrasService).returnBoosts(() => alive) };
+        }
+
+        it('one message lists what came back, and it is not said again', async () => {
+            const h = boosts(MOVED);
+            await h.run();
+            expect(h.open).toHaveBeenCalledExactlyOnceWith(BagExtrasDialogComponent, { data: { moved: MOVED, why: 'boost-limit' } });
+            expect(h.told).toHaveBeenCalledOnce();
+            expect(h.markDirty).toHaveBeenCalled();
+        });
+
+        it('a visit that ended first keeps the message for the next, and still sends the save', async () => {
+            const h = boosts(MOVED);
+            await h.run(false);
+            expect(h.open).not.toHaveBeenCalled();
+            expect(h.told).not.toHaveBeenCalled();
+            expect(h.markDirty).toHaveBeenCalledOnce();
+        });
+
+        it('a boost that came down for nothing is sent, and says nothing', async () => {
+            const h = boosts([], true);
+            await h.run();
+            expect(h.markDirty).toHaveBeenCalledOnce();
+            expect(h.open).not.toHaveBeenCalled();
+        });
+    });
+
     describe('setting out, bag limits on', () => {
         useBagLimits(true);
         const parked = (dungeonId: string) => ({ dungeonId, inventory: [{ itemKey: 'reviver_seed', count: 4 }] }) as unknown as PmdRunState;

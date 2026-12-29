@@ -112,3 +112,23 @@ describe('landedDamage: the burn layer', () => {
         expect(landedDamage(0, { ...NO_LAYERS, burnWeakened: true }).landed).toBe(1);
     });
 });
+
+describe('landedDamage: a screen and a halving item together (owner, 2026-12-29)', () => {
+    const both = { ...NO_LAYERS, screenScalar: BALANCE.screenDamageScalar, bagTakenScalar: 0.5 };
+
+    it('lets half through, as either does alone', () => {
+        expect(landedDamage(100, { ...NO_LAYERS, screenScalar: BALANCE.screenDamageScalar }).landed).toBe(50);
+        expect(landedDamage(100, { ...NO_LAYERS, bagTakenScalar: 0.5 }).landed).toBe(50);
+        expect(landedDamage(100, both).landed).toBe(50);
+    });
+
+    it('limits those two only: the floor, Wide Open and the attacker\'s item still multiply', () => {
+        expect(landedDamage(100, { ...both, floorScalar: 0.5 }).landed).toBe(25);
+        expect(landedDamage(100, { ...both, wideOpenScalar: 2 }).landed).toBe(100);
+        expect(landedDamage(100, { ...both, bagDealtScalar: 1.5 }).landed).toBe(75);
+    });
+
+    it('leaves a flat hit whole', () => {
+        expect(landedDamage(100, { ...both, flat: true }).landed).toBe(100);
+    });
+});

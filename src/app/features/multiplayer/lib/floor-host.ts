@@ -1050,9 +1050,11 @@ export class FloorHost {
 
             case 'kecleonTheft': {
                 // An unpaid exit is host-validated against the shared claim
-                // ledger. Assault is the one debt-free cause: damage to the
-                // passive shopkeeper has already gone through enemy damage
-                // authority and still turns the whole floor hostile.
+                // ledger. Assault is the one debt-free cause, and only an
+                // older build sends it (nothing can hit him since
+                // 2026-12-29). That build has turned its own shop hostile
+                // before asking, so it is granted: refused, its floor and
+                // everybody else's would disagree about him.
                 if (!state.peers[from] || state.shopHostile) return [];
                 const debt = shopDebtFor(state, from);
                 if ((intent.cause ?? 'unpaid') !== 'assault' && debt.length === 0) return [];
@@ -1316,8 +1318,6 @@ export class FloorHost {
      *
      * The side effects are rolled here because the resolver's own reports
      * never fire for a peer's strike (`captureCombatEvent` drops them):
-     * - a calm shopkeeper who took damage turns the shop (`shopTurnedHostile`,
-     *   the assault the attacker's own `KECLEON_THEFT` used to report);
      * - a fallen outlaw completes its agreed mission (`missionCompleted`),
      *   and a bodyguard job's attacker does while the client stands;
      * - a fallen escort is lost (`escortDefeated`).
@@ -1434,8 +1434,8 @@ export class FloorHost {
      * What a resolved action's hits set off on the floor, ordered behind it
      * (`resolvedStrike`, `throwItem`): an `enemyDefeated` with the frozen EXP
      * roster per KO in the order they fell (an empty one for a KO in
-     * `uncredited`), a fallen escort, a fallen outlaw's mission, the calm
-     * shopkeeper's assault — and the lines those add to the action's log.
+     * `uncredited`), a fallen escort, a fallen outlaw's mission — and the
+     * lines those add to the action's log.
      *
      * Each KO's regular-only verdict is read off the ledger as it stands
      * once these hits have landed (`regular`: they are a regular attack's),
@@ -1489,13 +1489,6 @@ export class FloorHost {
                 log.push(logLine('dungeon.log.mission.outlaw-defeated'));
             }
             after.push({ kind: 'missionCompleted', missionId, byPeerId: from });
-        }
-        const assault = hits.some(
-            hit => hit.targetEnemyId === KECLEON_SHOPKEEPER_ID && !hit.miss && hit.damage > 0,
-        );
-        if (assault && BALANCE.kecleonAggro.onDamage && !state.shopHostile) {
-            log.push(logLine('dungeon.log.shop.thief'));
-            after.push({ kind: 'shopTurnedHostile', byPeerId: from, value: 0 });
         }
         return { log, after };
     }

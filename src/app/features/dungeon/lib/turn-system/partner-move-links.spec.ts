@@ -16,7 +16,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { LINK_BOX_ITEM_ID } from '../../../../shared/config/item-registry';
 import { logText } from '../../../../../testing/log-text';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
-import { KEEPER_AWAY, KEEPER_IN_ROOM, REGULAR_SWING, shopkeeperBoard } from '../../../../../testing/shopkeeper-board';
+import { KEEPER_AWAY, shopkeeperBoard } from '../../../../../testing/shopkeeper-board';
 
 /**
  * Move links on EVERY party member (owner, 2026-12-06, the dec7 review):
@@ -360,7 +360,7 @@ describe('a partner fires its linked chain as one action', () => {
     });
 });
 
-describe('a partner holds back the links that would hit a calm shopkeeper', () => {
+describe('a partner holds back the links that would reach only a calm shopkeeper', () => {
     beforeEach(() => setGameplayRng(() => 0.5));
     afterEach(() => resetGameplayRng());
 
@@ -372,27 +372,35 @@ describe('a partner holds back the links that would hit a calm shopkeeper', () =
         return board;
     }
 
-    it('Ice Beam linked to Blizzard casts Ice Beam alone, untaxed and with no chain line', async () => {
-        const board = linkedBoard();
-        const blizzards = board.ppLeft('Blizzard');
+    /** Nobody but him in the room, right in front of the partner. */
+    const ONLY_HIM = { foeAt: null, keeperAt: { x: 6, y: 5 } };
+
+    it('Swords Dance linked to Tackle dances alone, untaxed and with no chain line', async () => {
+        const board = linkedBoard({ moves: ['Swords Dance', 'Tackle'], ...ONLY_HIM });
+        const tackles = board.ppLeft('Tackle');
         const scales: (number | undefined)[] = [];
         const strikes = CombatResolver.strikes.bind(CombatResolver);
         const spy = vi.spyOn(CombatResolver, 'strikes').mockImplementation((attacker, action, context) => {
             scales.push(action.accuracyScale);
             return strikes(attacker, action, context);
         });
-        await board.attack({ moveName: 'Ice Beam' });
+        await board.attack({ moveName: 'Swords Dance' });
         spy.mockRestore();
 
-        expect(board.swings).toEqual(['Ice Beam']);
+        expect(board.swings).toEqual(['Swords Dance']);
         expect(scales).toEqual([undefined]);
         expect(board.keys).not.toContain('dungeon.log.move.linked-chain');
-        expect(board.foe.stats.hp).toBeLessThan(900);
         expect(board.keeperHurt()).toBe(false);
-        expect(board.ppLeft('Blizzard')).toBe(blizzards);
+        expect(board.ppLeft('Tackle')).toBe(tackles);
     });
 
-    it('casts both once he is hostile, or when he is out of its reach', async () => {
+    it('casts both when a foe is in reach too, and only a hostile keeper is hurt', async () => {
+        const calm = linkedBoard();
+        await calm.attack({ moveName: 'Ice Beam' });
+        expect(calm.swings).toEqual(LINKED);
+        expect(calm.foe.stats.hp).toBeLessThan(900);
+        expect(calm.keeperHurt()).toBe(false);
+
         const hostile = linkedBoard({ keeperCalm: false });
         await hostile.attack({ moveName: 'Ice Beam' });
         expect(hostile.swings).toEqual(LINKED);
@@ -405,34 +413,30 @@ describe('a partner holds back the links that would hit a calm shopkeeper', () =
     });
 
     it('skips only the held link: the ones after it still fire', async () => {
-        const board = linkedBoard({ moves: ['Ice Beam', 'Blizzard', 'Tackle'] });
-        await board.attack({ moveName: 'Ice Beam' });
-        expect(board.swings).toEqual(['Ice Beam', 'Tackle']);
+        const board = linkedBoard({ moves: ['Swords Dance', 'Tackle', 'Agility'], ...ONLY_HIM });
+        await board.attack({ moveName: 'Swords Dance' });
+        expect(board.swings).toEqual(['Swords Dance', 'Agility']);
     });
 
-    it('asks again before each cast, because bodies move mid-chain', async () => {
-        const board = linkedBoard({ keeperAt: KEEPER_AWAY });
-        const swing = board.ally.executeAction;
-        board.ally.executeAction = (action, engine) => {
-            board.moveTo(board.keeper, KEEPER_IN_ROOM);
-            return swing(action, engine);
-        };
+    it('asks again before each cast, because the first may fell the only foe', async () => {
+        const board = linkedBoard();
+        board.foe.stats.hp = 1;
         await board.attack({ moveName: 'Ice Beam' });
         expect(board.swings).toEqual(['Ice Beam']);
         expect(board.keeperHurt()).toBe(false);
     });
 
     it('a held first move takes its whole chain with it', async () => {
-        const board = linkedBoard({ moves: ['Blizzard', 'Ice Beam'] });
+        const board = linkedBoard({ moves: ['Blizzard', 'Swords Dance'], ...ONLY_HIM });
         await board.attack({ moveName: 'Blizzard' });
-        expect(board.swings).toEqual([REGULAR_SWING]);
+        expect(board.swings).toEqual([]);
     });
 
     it('a confused partner has no say in it', async () => {
         const board = linkedBoard();
         await board.attack({ moveName: 'Ice Beam', confused: true });
         expect(board.swings).toEqual(LINKED);
-        expect(board.keeperHurt()).toBe(true);
+        expect(board.keeperHurt()).toBe(false);
     });
 
     it('the weather repeat is held when the first strike felled the foe in front of him', async () => {
@@ -446,7 +450,7 @@ describe('a partner holds back the links that would hit a calm shopkeeper', () =
         expect(board.keeperHurt()).toBe(false);
     });
 
-    it('the leader’s own chain still hits him', async () => {
+    it('the leader’s own chain leaves him unhurt too', async () => {
         const board = shopkeeperBoard({ moves: ['Tackle'] });
         board.moveTo(board.leader, { x: 5, y: 4 });
         board.leader.moves = LINKED;
@@ -455,6 +459,6 @@ describe('a partner holds back the links that would hit a calm shopkeeper', () =
             executeLinkedChain(action: EntityAction): Promise<unknown>;
         }).executeLinkedChain({ type: 'attack', moveName: 'Ice Beam', direction: 'right' });
         expect(board.swings).toEqual(LINKED);
-        expect(board.keeperHurt()).toBe(true);
+        expect(board.keeperHurt()).toBe(false);
     });
 });

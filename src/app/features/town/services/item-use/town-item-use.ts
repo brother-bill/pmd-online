@@ -4,6 +4,7 @@ import type { ItemSpendStep } from '../../../../core/services/save/save.service'
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import { statLabel } from '../../../../shared/lib/log-line/stat-label';
 import { tmTargetFact, type TmLearnability } from '../../../../shared/lib/items/item-target';
+import { boostLimit, boostRoom, countedBoost } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 import { rosterPickerOrder } from '../../../../shared/lib/team/roster-picker-order';
 import { planGummiFeed } from '../../../dungeon/lib/gummi-feed';
@@ -94,9 +95,9 @@ export interface TownUseRow {
     /** The one fact that decides the pick: the IQ gain, the TM's answer, the stat's boost so far, or what it holds. */
     fact: LogLine;
     /**
-     * The item cannot apply here: a TM already known or not learnable, or a
-     * held item it cannot take (its own is stuck, or it holds this one
-     * already). Still listed.
+     * The item cannot apply here: a TM already known or not learnable, a
+     * vitamin for a stat at its limit, or a held item it cannot take (its own
+     * is stuck, or it holds this one already). Still listed.
      */
     refused: boolean;
     /**
@@ -117,7 +118,8 @@ export interface TownUseRow {
  * feeds; above one, a Gummi row says where that many takes the IQ (and a
  * feed stops at the cap, `planGummiFeed`).
  *
- * A vitamin is never refused either: a stat boost has no cap in a dungeon.
+ * A vitamin is refused once the stat is at its limit (`boost-limits.ts`), as
+ * it is in a dungeon; before that the row says how far it is.
  *
  * `itemName` names the items `evolutionNotes` lists.
  */
@@ -148,10 +150,18 @@ export function townUseRows(
             return { ...base, ...holdFact(def, entry), evolution: evolutionNotes(def, entry, itemName) };
         }
         if (effect.kind === 'permanent-stat') {
-            const boost = entry.statBoosts?.[effect.stat] ?? 0;
+            const saved = entry.statBoosts?.[effect.stat];
+            const refused = boostRoom(entry.species, effect.stat, saved) <= 0;
             // The juice bar's own fact for the same item.
-            const fact = logLine('story.restaurant.juice_bar.fact.stat', { stat: statLabel(effect.stat), boost });
-            return { ...base, fact, refused: false };
+            const fact = logLine(
+                refused ? 'story.restaurant.juice_bar.fact.statMax' : 'story.restaurant.juice_bar.fact.stat',
+                {
+                    stat: statLabel(effect.stat),
+                    boost: countedBoost(entry.species, effect.stat, saved),
+                    most: boostLimit(entry.species, effect.stat),
+                },
+            );
+            return { ...base, fact, refused };
         }
         const iq = entry.iq ?? 0;
         const gain = gainFor(entry);

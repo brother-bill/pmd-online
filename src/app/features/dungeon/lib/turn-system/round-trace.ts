@@ -112,6 +112,11 @@ export class RoundTrace {
         return this.waitingSince !== null;
     }
 
+    /** A clock that stops while the game waits on the player, whether or not a round is timed. */
+    now(): number {
+        return this.clock();
+    }
+
     /** How long the round has run, the player's own time left out. */
     roundMs(): number {
         return this.timing ? this.clock() - this.began : 0;

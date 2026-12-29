@@ -70,6 +70,13 @@
     pointer-events: auto;
 }
 
+/* A page of moves is a table (appMoveColumns): a long name, its rank with
+   "Max" and the three figures stand on one line in it. Every other page keeps
+   the width above, and a sheet its own. */
+.ground-menu:not(.sheet):has(app-move-row) {
+    width: min(740px, calc(var(--ui-box-w, 1920px) - 16px));
+}
+
 /* The panel as a SHEET in the band under a portrait phone's canvas
    (PmdBandSheetDirective puts it in the CDK overlay container; the hub menu
    and the dungeon's ground menu). That is SCREEN space, a canvas sibling's

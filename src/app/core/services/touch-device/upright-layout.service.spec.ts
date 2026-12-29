@@ -5,7 +5,7 @@ import { Scenes } from '../../../shared/enums/scenes';
 import { SceneService } from '../scene/scene.service';
 import { TouchDeckService } from './touch-deck.service';
 import { TouchDeviceService } from './touch-device.service';
-import { UPRIGHT_ROW_ATTR, UprightLayoutService } from './upright-layout.service';
+import { NOTCH_SIDE_ATTR, UPRIGHT_ROW_ATTR, UprightLayoutService } from './upright-layout.service';
 
 describe('UprightLayoutService', () => {
     const portrait = signal(true);
@@ -92,5 +92,22 @@ describe('UprightLayoutService', () => {
         TestBed.tick();
         expect(service.stableScreen()?.height).toBe(760);
         vi.unstubAllGlobals();
+    });
+
+    it('says which side the notch is on, and nothing upright', () => {
+        const at = (orientation: number | undefined) => {
+            Object.defineProperty(window, 'orientation', { configurable: true, value: orientation });
+            window.dispatchEvent(new Event('orientationchange'));
+            return document.documentElement.getAttribute(NOTCH_SIDE_ATTR);
+        };
+        TestBed.inject(UprightLayoutService).start();
+        expect(at(90)).toBe('left');
+        expect(at(-90)).toBe('right');
+        expect(at(0)).toBeNull();
+        expect(at(undefined)).toBeNull();
+        at(90);
+        TestBed.resetTestingModule();
+        expect(document.documentElement.getAttribute(NOTCH_SIDE_ATTR)).toBeNull();
+        Reflect.deleteProperty(window, 'orientation');
     });
 });

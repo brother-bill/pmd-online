@@ -11,7 +11,7 @@ export type MoveCastRefusal = 'empty' | 'sealed' | 'locked' | 'no-pp';
  * empty PP bar does; sealed is reported first because it is the stranger of
  * the two and the one a player will not guess. A status that shuts the slot
  * (`lockedBy`: Taunt, Torment, Disable, Encore, Heal Block, Throat Chop, or
- * a Blood Moon or Gigaton Hammer used last) comes next, so
+ * a Blood Moon or Gigaton Hammer used last; Gorilla Tactics too) comes next, so
  * the player learns it here rather than from the log after casting.
  */
 export function moveCastRefusal(slot: MoveSlotSnapshot | null | undefined): MoveCastRefusal | null {
@@ -31,6 +31,7 @@ export const MOVE_LOCK_WORD_KEYS: Readonly<Record<MoveLockReason, string>> = {
     encore: 'dungeon.hud.moves.locked.encore',
     healBlock: 'dungeon.hud.moves.locked.healBlock',
     repeatLockout: 'dungeon.hud.moves.locked.repeatLockout',
+    firstMoveOnly: 'dungeon.hud.moves.locked.firstMoveOnly',
     throatChop: 'dungeon.hud.moves.locked.throatChop',
 };
 
@@ -43,6 +44,7 @@ export const MOVE_LOCK_REASON_KEYS: Readonly<Record<MoveLockReason, string>> = {
     encore: 'dungeon.hud.moves.locked_aria.encore',
     healBlock: 'dungeon.hud.moves.locked_aria.healBlock',
     repeatLockout: 'dungeon.hud.moves.locked_aria.repeatLockout',
+    firstMoveOnly: 'dungeon.hud.moves.locked_aria.firstMoveOnly',
     throatChop: 'dungeon.hud.moves.locked_aria.throatChop',
 };
 

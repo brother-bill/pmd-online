@@ -32,11 +32,13 @@ export interface PlotPoint {
  * Where a click (or a tap) on the camp's 3D canvas landed, for the plot's
  * click to walk (owner 2026-11-21): `point` is the ground under it, or the
  * walk-up point of what it hit (the house's door, a sign, a pickup), in plot
- * px; `piece` is the yard piece it hit, by instance id, or null.
+ * px; `piece` is the yard piece it hit, by instance id, or null; `table` is
+ * the packs' Crafting Table it hit in the yard, by its id.
  */
 export interface PlotTap {
     readonly point: PlotPoint;
     readonly piece: string | null;
+    readonly table?: string;
 }
 
 /**

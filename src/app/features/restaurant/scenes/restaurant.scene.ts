@@ -464,6 +464,7 @@ export class RestaurantScene extends DistrictScene {
         clickableKitchen: () => this.clickableKitchen(),
         refusal: () => this.clickRefusal(),
         reducedMotion: () => prefersReducedMotion(),
+        mouseWalk: () => this.ambienceSettings.mouseWalk(),
     });
     private readonly lobby = inject(RestaurantLobbyService);
     private readonly mapPreview = inject(MapPreviewStateService);

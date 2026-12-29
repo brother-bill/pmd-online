@@ -364,7 +364,16 @@ Since this was written the player picks who to register after the run (doc 28
 |---|---|
 | The Pit's panel | "The shiny legendary on every 100th floor can be registered with the Guild. The others can't." |
 | Prize, can be registered | "You can register {{name}} with the Guild after this run." |
-| Prize, can't be | "{{name}} can't be registered. The one on floor {{floor}} can." |
+| Prize, can't be | "{{name}} is yours to keep, but it can't be registered with the Guild. The shiny {{next}} on floor {{floor}} can." |
+| A run starts (2026-12-29) | "Of the Pit's shiny legendaries, only the ones on every 100th floor can be registered with the Guild. The next is {{name}}, on floor {{floor}}." |
+
+The line at the start is said once, on a fresh run and to a teammate who joins
+one, never on a resume. It and the line for a prize that can't be registered are
+in the log and in a banner over the floor the player arrives on next, because the
+folded log shows one line and the new floor's name takes it. A rest floor keeps
+its own banner, and the line waits for the floor below. A run that can register nothing never says it:
+a guest hears nothing, and a run with no number says that instead (doc 28
+§3.1.17). Both lines name who guards that floor in the run's own order.
 
 The Poké and the item use lines the game already has: "{{name}} dropped {{amount}}
 Poké!" and "Put in your bag: ...". The line for shut stairs also shows as a

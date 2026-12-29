@@ -131,6 +131,35 @@ describe('PlayerAliasService', () => {
         expect(service.alias()).toBeNull();
     });
 
+    describe('names other players are not shown (MyPlayerCardSchema.unfitNames)', () => {
+        const unfitNames = [{ kind: 'team', name: 'Team Example' }, { kind: 'display', name: 'Example' }];
+        const loaded = async (body: object) => {
+            const built = build(true);
+            const read = built.service.load();
+            answerPmdApi(built.http, 'GET', CARD_URL, { body });
+            await read;
+            return built;
+        };
+
+        it('says which, and gives others the default team name in place of that one alone', async () => {
+            const { service } = await loaded({ ...CARD, unfitNames });
+            expect(service.unfitName('team')).toBe('Team Example');
+            expect(service.unfitName('display')).toBe('Example');
+            expect(service.teamNameForOthers('Team Example')).toBe('Rescue Team');
+            // Renamed since the card was read: the new name goes out as it is.
+            expect(service.teamNameForOthers('Team Cinders')).toBe('Team Cinders');
+        });
+
+        it('has none before the card, from a card without any, and off another account\'s card', async () => {
+            expect(build(true).service.unfitName('team')).toBeNull();
+            expect((await loaded(CARD)).service.unfitName('team')).toBeNull();
+            const { service, user } = await loaded({ ...CARD, unfitNames });
+            user.set({ id: CARD.userId + 1 });
+            expect(service.unfitName('team')).toBeNull();
+            expect(service.teamNameForOthers('Team Example')).toBe('Team Example');
+        });
+    });
+
     describe('the owner-granted Helper flag (MyPlayerCardSchema)', () => {
         it('reads helper: true on my own card', async () => {
             const { service, http } = build(true);

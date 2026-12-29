@@ -191,7 +191,7 @@
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dungeon/config/dungeon-spawn-overrides.ts": {
-            "count": 8,
+            "count": 9,
             "reason": "internal 6: why each hand edit exists; data-known 2: species names (registry)"
         },
         "src/app/features/dungeon/config/dungeon-spawn-tables.base.generated.ts": {
@@ -390,6 +390,10 @@
             "count": 1,
             "reason": "dev-only: names in the Dev tools room preview"
         },
+        "src/app/features/home/view-3d/rooms/pack-room-set.ts": {
+            "count": 1,
+            "reason": "internal 1: GLSL shader source"
+        },
         "src/app/features/home/view-3d/rooms/pack-room-tags.ts": {
             "count": 1,
             "reason": "dev-only: set names in the Dev tools room preview"
@@ -467,8 +471,8 @@
             "reason": "internal 5: data-field ids of the Pictures tab's controls, which focus is moved to after a pick, never shown (PS-11)"
         },
         "src/app/features/restaurant/scenes/kitchen-click.ts": {
-            "count": 8,
-            "reason": "dev-only 8: click trace for the test API / debugging (restaurant clickTrace)"
+            "count": 9,
+            "reason": "dev-only 9: click trace for the test API / debugging (restaurant clickTrace)"
         },
         "src/app/features/restaurant/scenes/room/decor-clearance.ts": {
             "count": 4,
@@ -675,7 +679,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1625,
+            "count": 1628,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -859,7 +863,7 @@
             "reason": "internal 6: EOS_NOT_STAGES reasons, why an EoS move keeps the dex stages; read by specs and developers, never rendered"
         },
         "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
-            "count": 639,
+            "count": 653,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {
@@ -922,10 +926,6 @@
             "count": 1,
             "reason": "dev-only 1: F3 / test-API sprite load readout"
         },
-        "src/app/shared/lib/team/team-name.ts": {
-            "count": 1,
-            "reason": "stays-english 1: DEFAULT_TEAM_NAME is stamped into the save and broadcast to other players as the team's name (player data, …"
-        },
         "src/app/shared/lib/three/look-switches.ts": {
             "count": 3,
             "reason": "dev-only 3: 3D look-switch probe results (debug probes)"
@@ -955,7 +955,7 @@
             "reason": "internal 10: Phaser/WebGL error-name matching and Sentry tag text; render-failure page does not show error"
         },
         "src/app/shell/test-api/audit-dialogs.ts": {
-            "count": 16,
+            "count": 21,
             "reason": "internal: e2e test API"
         },
         "src/app/shell/test-api/dungeon-stage-diagnostics.ts": {

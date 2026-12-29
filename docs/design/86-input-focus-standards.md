@@ -267,9 +267,8 @@ row's verdict:
    already up. The map's hint says so in all three packs. Specs:
    `hud-input-standard.spec.ts` (row 3), `dungeon-minimap.component.spec.ts`.
 4. **The requests tracker** (HUD group `requests`). **Fixed** (job 10536).
-   While the list holds more than fits, the title row draws ▲ and ▼,
-   each disabled (never hidden) at its end (§2.5); they are pointer
-   controls (tabindex -1, mousedown canceled) like the quick strip's ‹ ›.
+   A list that holds more than fits scrolls by the wheel, a finger or its
+   bar; the title row's only arrow is the fold (owner 2026-12-27).
    The group's one stop stays the fold button: from it Up and Down scroll
    a row, Home and End to the ends, and PageUp / PageDown or LT / RT a
    card's height (`appPmdPager`). An end leaves the key unanswered, so the

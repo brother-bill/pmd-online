@@ -51,15 +51,19 @@ import { MOVE_RANK_MAX, MOVE_RANK_POINTS_CAP, moveRankAria, type MoveRankProgres
  * row and its cursor wash (WCAG 1.4.11; `move-rank-meter.component.spec.ts`
  * holds the arithmetic). No focus or hover style: the row has those.
  */
+/** What gives a blank meter its size: a rank with nothing earned. */
+const UNRANKED: MoveRankProgress = { rank: 1, points: 0, floor: 0, next: 1, fill: 0 };
+
 @Component({
     selector: 'app-move-rank-meter',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
+        '[class.blank]': 'blank()',
         class: 'move-rank-meter',
         '[class.max]': 'isMax()',
         '[class.compact]': 'compact()',
-        '[attr.data-rank]': 'progress().rank',
+        '[attr.data-rank]': 'progress()?.rank ?? null',
     },
     template: `
         <!-- The meter role sits on this span, beside the hidden words'
@@ -70,15 +74,17 @@ import { MOVE_RANK_MAX, MOVE_RANK_POINTS_CAP, moveRankAria, type MoveRankProgres
             [attr.aria-label]="meter() ? label() || null : null"
             [attr.aria-valuemin]="meter() ? valueMin() : null"
             [attr.aria-valuemax]="meter() ? valueMax() : null"
-            [attr.aria-valuenow]="meter() ? progress().points : null"
+            [attr.aria-valuenow]="meter() ? shown().points : null"
             [attr.aria-valuetext]="meter() ? ariaText() : null">
-            <span class="chip" aria-hidden="true">{{ t('story.moveRank.chip', { rank: progress().rank }) }}</span>
+            <span class="chip pmd-col" aria-hidden="true">{{ t('story.moveRank.chip', { rank: shown().rank }) }}</span>
             <span class="track" aria-hidden="true"><span class="fill" [style.width.%]="fillPercent()"></span></span>
-            @if (isMax() && !compact()) {
-            <span class="max-word" aria-hidden="true">{{ t('story.moveRank.max') }}</span>
+            @if (!compact()) {
+            <!-- Empty below rank 5, and still as wide as the word in a list
+                 with a move that has it (appMoveColumns). -->
+            <span class="max-col pmd-col" aria-hidden="true">@if (isMax()) {<span class="max-word">{{ t('story.moveRank.max') }}</span>}</span>
             }
         </span>
-        @if (!meter()) {
+        @if (!meter() && !blank()) {
         <span class="sr-only">, {{ ariaText() }}</span>
         }
     `,
@@ -105,6 +111,16 @@ import { MOVE_RANK_MAX, MOVE_RANK_POINTS_CAP, moveRankAria, type MoveRankProgres
 
             .chip {
                 color: var(--pmd-gold);
+                --pmd-col-widest: var(--move-col-rank, none);
+            }
+
+            .max-col {
+                --pmd-col-widest: var(--move-col-rank-max, none);
+            }
+
+            /* Nothing to show, and the column's room kept. */
+            :host(.blank) {
+                visibility: hidden;
             }
 
             /* The bar: a navy well with a light edge, the gold fill inside.
@@ -152,8 +168,14 @@ import { MOVE_RANK_MAX, MOVE_RANK_POINTS_CAP, moveRankAria, type MoveRankProgres
 })
 export class MoveRankMeterComponent {
     private readonly trans = inject(TranslationService);
-    /** The move's rank and points (`moveRankProgress`). */
-    readonly progress = input.required<MoveRankProgress>();
+    /**
+     * The move's rank and points (`moveRankProgress`). Null for a move that
+     * does not rank in a list where others do: the meter's room, with nothing
+     * in it, so the row's columns stay in line.
+     */
+    readonly progress = input.required<MoveRankProgress | null>();
+    protected readonly blank = computed(() => this.progress() === null);
+    protected readonly shown = computed(() => this.progress() ?? UNRANKED);
     /** A `role="meter"` of its own, for a row that is not the focused control. */
     readonly meter = input(false);
     /** The move cards' and the wheel's size: a shorter bar and no "Max" word (the words still say it). */
@@ -161,9 +183,9 @@ export class MoveRankMeterComponent {
     /** The meter's name in `meter` mode ("Thunderbolt rank", `story.moveRank.meter_label`). */
     readonly label = input('');
 
-    protected readonly isMax = computed(() => this.progress().rank === MOVE_RANK_MAX);
-    protected readonly fillPercent = computed(() => Math.round(this.progress().fill * 1000) / 10);
-    private readonly aria = computed(() => moveRankAria(this.progress()));
+    protected readonly isMax = computed(() => this.shown().rank === MOVE_RANK_MAX);
+    protected readonly fillPercent = computed(() => Math.round(this.shown().fill * 1000) / 10);
+    private readonly aria = computed(() => moveRankAria(this.shown()));
 
     /** The words for the bar ("Rank 2 of 5, 32 of 50 points"), read at render like the move lists' own text. */
     protected ariaText(): string {
@@ -175,6 +197,6 @@ export class MoveRankMeterComponent {
         return String(this.trans.instant(key, params));
     }
     /** The meter spans this rank's points; at rank 5 it is the whole way, full. */
-    protected readonly valueMin = computed(() => (this.isMax() ? 0 : this.progress().floor));
-    protected readonly valueMax = computed(() => this.progress().next ?? MOVE_RANK_POINTS_CAP);
+    protected readonly valueMin = computed(() => (this.isMax() ? 0 : this.shown().floor));
+    protected readonly valueMax = computed(() => this.shown().next ?? MOVE_RANK_POINTS_CAP);
 }

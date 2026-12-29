@@ -5,6 +5,7 @@ import type { ExclusiveType } from '../../../../shared/config/exclusive-items/ex
 import type { PMDStatStages } from '../../../../shared/lib/pokemon-data';
 import type { MoveHeldItemEffect } from '../../../../shared/lib/pokemon-data/move-rules/mechanics-types';
 import type { PMDTerrain } from '../../../../shared/lib/pokemon-data/pmd-types';
+import type { PermanentBoosts } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import type { TerrainTraversal } from './terrain-traversal';
 import type { AllyTactic } from './ally-tactics';
 import type { AddMessage, LogLine, LogParams } from '../../../../shared/lib/log-line/log-line';
@@ -273,6 +274,13 @@ export interface EntityAction {
      * outcome arrives (doc 55 §4.4).
      */
     deferredSwing?: boolean;
+    /**
+     * How fast the swing plays: 2 is twice as fast, absent the usual speed.
+     * Set only on the copy a body plays late in a long partner phase
+     * (`TurnEngine.startSwing`). A picture's speed: no rule reads it and it
+     * is never sent.
+     */
+    pace?: number;
 }
 
 /**
@@ -412,6 +420,13 @@ export interface EntityStats {
      * and held.
      */
     combatBonuses?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef', number>>;
+    /**
+     * The permanent boosts that count on this body, already IN its stats:
+     * the saved ones it was built with and what it ate since
+     * (`raisePermanently`, the one writer). What a vitamin or a Life Seed
+     * reads to know whether it would still do something. Absent when none.
+     */
+    permanentBoosts?: PermanentBoosts;
     /**
      * What the bag's exclusive items give this body now (doc 88 §3, EX-1b),
      * already IN the stats it names (`atk`…`spDef` and `combatBonuses`,
@@ -578,7 +593,8 @@ export interface EntityStats {
     lastMoveUsed?: string;
     /**
      * The moves this body has cast on this floor, by name, each once
-     * (`noteMoveUsed`, the one writer): what Last Resort asks for (doc 83
+     * (`noteMoveUsed`, the one writer): what Last Resort and, by its first
+     * entry, Gorilla Tactics ask for (doc 83
      * §3.18, the main series' "each other move has been used"). Kept as
      * `hitsTaken` is: the stairs clear it (`statsAfterRebuild`), as does a new
      * spar game, a leader switch keeps it, and the combat sheet carries it to
@@ -790,10 +806,9 @@ export interface DungeonEntity {
     neutralizingGas?: NeutralizingGasCloud;
     /**
      * Stands where it is and takes no turn (doc 30 §1.3): the Kecleon
-     * shopkeeper minding his carpet. Still solid (the grid holds it), still
-     * targetable by the player, but ignored by AI until provoked. Hitting
-     * one is what makes the brothers hostile, and the
-     * flag comes off the moment it does.
+     * shopkeeper minding his carpet. Still solid (the grid holds it), but
+     * nobody's target (`RangeResolver`). A theft makes the brothers hostile,
+     * and the flag comes off the moment it does.
      */
     isPassive?: boolean;
     /**
@@ -839,13 +854,14 @@ export interface DungeonEntity {
      * A body with nothing to draw (a teammate's mirror) leaves it out.
      */
     warpTo?(pos: GridPosition, direction?: Direction8): void;
-    playFaint?(): Promise<void>;
+    /** `pace` (here and on the flash): how fast it plays, 1 when absent (`partner-pace.ts`). */
+    playFaint?(pace?: number): Promise<void>;
     /**
      * The leader's turn on the spot as it goes down (`faint-spin.ts`). Its
      * body stays up, so it has no `playFaint`; nothing waits for this.
      */
     playFaintSpin?(): void;
-    playDamageFlash?(): Promise<void>;
+    playDamageFlash?(pace?: number): Promise<void>;
     /** Play the "Double" speed-up animation if available. */
     playSpeedUpAnim?(): Promise<void>;
     /** Time in ms from attack animation start to the hitFrame (moment of impact). */
@@ -1105,6 +1121,12 @@ export interface TurnEngineContext {
      * to every `ENTITY_DAMAGED.visualDelayMs` it raises. Presentation only.
      */
     hitStaggerMs?(): number;
+    /**
+     * How fast the strike resolving now plays (`partner-pace.ts`); 1 or
+     * absent is the usual speed. The resolver divides a projectile's flight
+     * by it in `ENTITY_DAMAGED.visualDelayMs`. Presentation only.
+     */
+    hitPace?(): number;
     /**
      * Pop the arrows for a stage change the resolver just applied to
      * `target` (`DungeonEntity.showStatStageChange`). The engine holds an
@@ -1474,6 +1496,8 @@ export type MoveLockReason =
     | 'healBlock'
     /** Blood Moon, Gigaton Hammer: used last, and that use did not fail (doc 83 §3.8). */
     | 'repeatLockout'
+    /** Gorilla Tactics: not the first move it used on this floor. */
+    | 'firstMoveOnly'
     /** Throat Chop: a move the dex flags as sound (doc 83 §3.11). */
     | 'throatChop';
 
@@ -1499,7 +1523,8 @@ export interface MoveSlotSnapshot {
      * judge the move's category, Torment the move last used, Disable one
      * named move, Heal Block a heal move, and Encore every move but the one
      * it locked. Not a status: Blood Moon and Gigaton Hammer shut themselves
-     * the turn after a use that did not fail (`repeatLockout`). The menus
+     * the turn after a use that did not fail (`repeatLockout`), and Gorilla
+     * Tactics shuts every move but the first one used (`firstMoveOnly`). The menus
      * gray the slot and say this reason in words; the engine refuses the
      * same casts (`TurnEngine.moveLockReason`), so the player learns it
      * before casting, not from the log after.

@@ -15,6 +15,7 @@ import { DungeonActionService } from '../../services/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
+import { NATURAL_REGEN } from '../../lib/turn-system/natural-regen';
 import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
 import { StatusPanelDialogComponent } from '../dialog/status-panel-dialog/status-panel-dialog.component';
 import { PartyStatusDialogComponent } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
@@ -96,7 +97,7 @@ function render(
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: dialogs },
             { provide: PARTY_ROSTER, useValue: session },
-            { provide: DungeonRunService, useValue: { isActive: () => false } },
+            { provide: DungeonRunService, useValue: { isActive: () => false, naturalRegenRule: () => NATURAL_REGEN } },
             { provide: TranslationService, useValue: translations },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
         ],
@@ -244,6 +245,8 @@ describe('ground menu — Status lives in Team, for every member (owner 2026-11-
         view.click('Status');
         const [, config] = view.dialogs.open.mock.calls[0];
         expect((config as { data: { subject: { id: string } } }).data.subject.id).toBe('player');
+        // What a storm does to healing is the run's to say (the Pit's differs)
+        expect((config as { data: { regen: unknown } }).data.regen).toBe(NATURAL_REGEN);
     });
 
     it('lists online teammates after the team; their one row is Status, the co-op screen', () => {

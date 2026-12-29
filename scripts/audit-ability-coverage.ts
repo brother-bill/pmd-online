@@ -9,7 +9,7 @@
  *
  * "Holds" is the game's own reading: BOTH of a species' abilities at once
  * (`eosAbilities`, which `createEntityStats` takes), over every species in
- * the dex, plus each Mega forme's one ability, which is the wiki's
+ * the dex, each other forme a dungeon has (Galarian Ponyta), plus each Mega forme's one ability, which is the wiki's
  * `abilityHolders` too. Hidden abilities are never held, so they are not
  * counted.
  *
@@ -33,7 +33,7 @@ import { DUNGEON_SPAWN_TABLES } from '../src/app/features/dungeon/config/dungeon
 import { PARTNER_CANDIDATES } from '../src/app/features/story/config/partner-registry';
 import { QUIZ_STARTER_SPECIES } from '../src/app/features/story/scenes/personality-quiz/quiz-sitting';
 import { PMD_ABILITY_EFFECTS } from '../src/app/shared/lib/pokemon-data/pmd-ability-effects';
-import { calcAbilityOf, calculatePMDDamage, isCalcAbility } from '../src/app/shared/lib/pokemon-data/pmd-damage';
+import { calcAbilityActsOn, calcAbilityOf, calculatePMDDamage, isCalcAbility } from '../src/app/shared/lib/pokemon-data/pmd-damage';
 import { pmdGenerations } from '../src/app/shared/lib/pokemon-data/pmd-generations';
 import { megaFormes } from '../src/app/shared/lib/pokemon-data/pmd-mega';
 import { eosAbilities } from '../src/app/shared/lib/pokemon-data/pmd-species-adapter';
@@ -66,7 +66,9 @@ export function holders(): Holder[] {
     const met = inGameSpecies();
     const out: Holder[] = [];
     for (const species of gen.species) {
-        if (species.forme || species.num <= 0) continue;
+        // A forme counts once a player meets it: the regional ones in the wild
+        // have abilities no base species has (Gorilla Tactics, Surge Surfer).
+        if (species.num <= 0 || (species.forme && !met.has(species.name))) continue;
         const abilities = eosAbilities(species.name);
         if (abilities.length === 0) continue;
         out.push({ name: species.name, num: species.num, abilities, inGame: met.has(species.name) });
@@ -187,11 +189,14 @@ function stateOf(name: string, probes: Map<string, ProbeHit | undefined>): Abili
     return probes.get(name) ? 'calc-only' : 'inert';
 }
 
+/** The two sides of a hit, each of which hands the calc one ability. */
+const SIDES = ['attacker', 'defender'] as const;
+
 /**
  * Bodies holding two abilities whose damage effect only @smogon/calc applies.
- * The calc's Pokemon holds one ability (`calcAbilityOf`: a described one
- * before an undescribed one, then slot order), so the other's damage half
- * never happens.
+ * The calc's Pokemon holds one ability a side (`calcAbilityOf`: one that acts
+ * on that side, a described one before an undescribed one, then slot order),
+ * so a second one of the same side never happens.
  */
 export function calcCollisions(rows: readonly AbilityRow[], bodies: readonly Holder[]): { body: Holder; lost: string }[] {
     const damaging = new Set(
@@ -201,8 +206,10 @@ export function calcCollisions(rows: readonly AbilityRow[], bodies: readonly Hol
     for (const body of bodies) {
         const held = body.abilities.filter(name => damaging.has(name));
         if (held.length < 2) continue;
-        const kept = calcAbilityOf(body.abilities);
-        out.push({ body, lost: held.filter(name => name !== kept).join(', ') });
+        // The calc is asked once a side of the hit, so each ability is lost
+        // only when neither side it acts on holds it.
+        const lost = held.filter(name => !SIDES.some(side => calcAbilityActsOn(name, side) && calcAbilityOf(body.abilities, side) === name));
+        if (lost.length > 0) out.push({ body, lost: lost.join(', ') });
     }
     return out;
 }
@@ -300,6 +307,9 @@ export const AUDIT_TRACKING: Readonly<Record<string, Tracking>> = {
     'calc-only': { ticket: '#6486' },
     /** Apply the second damage ability of a body whose calc Pokémon holds one. */
     'calc-collision': { ticket: '#6486' },
+    // The two left of the regional forms' abilities (doc 109 §3.2).
+    'Curious Medicine': { none: 'proposed by fleet job 12382: a floor begins with every stat change gone, so it needs a moment of its own to act' },
+    Mimicry: { none: 'proposed by fleet job 12382: a type that follows the terrain, with doc 98' },
 };
 
 const TRACKING_FILE = 'scripts/audit-ability-coverage.ts';
@@ -456,7 +466,7 @@ export function renderAudit(
     lines.push('A Pokémon holds BOTH of its species\' regular abilities at once (`eosAbilities`:');
     lines.push('slots 0 and 1 of today\'s dex, for every species). A hidden ability is never');
     lines.push('held, so none is counted. A Mega forme holds its one ability.');
-    lines.push('Counts cover every species in the dex; **bold** names, and the "In game" counts,');
+    lines.push('Counts cover every species in the dex, and each other form a dungeon has; **bold** names, and the "In game" counts,');
     lines.push('are the species a player meets: a dungeon spawn table, a quiz starter or a partner.');
     lines.push('');
     lines.push('## Summary');

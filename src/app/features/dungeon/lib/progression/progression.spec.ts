@@ -234,7 +234,7 @@ describe('first-clear progression simulation', () => {
             [15, 16, 16, 16, 17, 18, 18, 19, 20, 21],
             [22, 23, 23, 24, 25, 26, 27, 28, 29, 30],
             [31, 31, 32, 33, 33, 34, 35, 36, 36, 37],
-            [38, 38, 39, 40, 41, 42, 42, 43, 44, 44],
+            [38, 38, 39, 40, 40, 41, 42, 43, 44, 44],
             [45, 46, 47, 48, 48, 49, 50, 51, 52, 53],
             [54, 55, 56, 57, 58, 58, 59, 60, 61, 62],
             [63, 64, 64, 65, 67, 67, 68, 69, 70, 71],
@@ -248,7 +248,7 @@ describe('first-clear progression simulation', () => {
             [24, 25, 25, 26, 27, 29, 30, 31, 32, 33],
             [34, 34, 35, 36, 37, 38, 39, 39, 40, 40],
             [41, 42, 43, 44, 45, 46, 46, 47, 48, 49],
-            [50, 51, 52, 53, 53, 54, 56, 57, 58, 59],
+            [50, 51, 52, 52, 53, 54, 56, 57, 58, 59],
             [60, 61, 62, 63, 63, 64, 65, 66, 67, 68],
             [70, 71, 71, 72, 73, 74, 75, 76, 77, 79],
             [80, 81, 82, 83, 83, 84, 85, 87, 88, 89],
@@ -259,11 +259,11 @@ describe('first-clear progression simulation', () => {
             [8, 10, 11, 12, 13, 14, 14, 15, 15, 16],
             [17, 18, 18, 19, 19, 20, 21, 22, 23, 25],
             [26, 27, 27, 28, 29, 31, 32, 33, 34, 35],
-            [36, 37, 37, 38, 39, 41, 41, 42, 43, 43],
+            [36, 37, 37, 38, 39, 40, 41, 42, 43, 43],
             [44, 45, 46, 47, 48, 49, 50, 50, 51, 52],
-            [53, 54, 55, 56, 57, 58, 60, 61, 62, 63],
+            [53, 54, 55, 56, 57, 58, 59, 61, 62, 63],
             [64, 65, 66, 67, 68, 69, 70, 71, 72, 73],
-            [74, 76, 76, 77, 79, 79, 81, 82, 83, 84],
+            [74, 76, 76, 77, 78, 79, 81, 82, 83, 84],
             [85, 87, 88, 88, 89, 90, 91, 93, 94, 95],
             [96, 97, 98, 99, 100, 100, 100, 100, 100, 100],
             [100, 100, 100, 100],
@@ -299,7 +299,7 @@ describe('first-clear progression simulation', () => {
     it('pays the least in dungeons 8 and 9, whose spawn tables are the poorest around them', () => {
         // Their foes average a base EXP of about 35, against 50 in the two
         // dungeons before (the last on the opening's pace) and 86 in dungeon 10.
-        expect(clears[3].expPerKill.slice(5, 12)).toEqual([14.6, 15.6, 6.4, 7.9, 23.4, 16.3, 12.4]);
+        expect(clears[3].expPerKill.slice(5, 12)).toEqual([14.6, 15.6, 6.4, 7.9, 23.4, 15.5, 12.4]);
     });
 
     it('levels the starter during its first Tiny Woods clear', () => {
@@ -391,7 +391,7 @@ describe('applyPermanentBoosts (vitamin persistence, doc 06 §4)', () => {
         const baseAtk = stats.atk;
         const baseMax = stats.maxHp;
         const baseHp = stats.hp;
-        applyPermanentBoosts(stats, { atk: 2, maxHp: 5 });
+        applyPermanentBoosts(stats, { atk: 2, maxHp: 5 }, 'Charmander');
         expect(stats.atk).toBe(baseAtk + 2);
         expect(stats.maxHp).toBe(baseMax + 5);
         expect(stats.hp).toBe(baseHp + 5);
@@ -400,8 +400,8 @@ describe('applyPermanentBoosts (vitamin persistence, doc 06 §4)', () => {
     it('is a no-op for undefined or empty boosts', () => {
         const stats = createEntityStats('Charmander', 5);
         const snapshot = { ...stats };
-        applyPermanentBoosts(stats, undefined);
-        applyPermanentBoosts(stats, {});
+        applyPermanentBoosts(stats, undefined, 'Charmander');
+        applyPermanentBoosts(stats, {}, 'Charmander');
         expect(stats.atk).toBe(snapshot.atk);
         expect(stats.maxHp).toBe(snapshot.maxHp);
     });

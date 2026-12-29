@@ -7,7 +7,6 @@ vi.mock('phaser', async () =>
 );
 
 import { DungeonScene } from './dungeon.scene';
-import { BALANCE } from '../../../shared/config/balance.config';
 import { KECLEON_SHOPKEEPER_ID } from '../../../shared/config/shops/kecleon-shop.config';
 import { TrapType } from '../../../shared/config/trap-table';
 import { AppEvents, EventBus, type EventMap } from '../../../shared/events';
@@ -22,9 +21,9 @@ import type { DungeonEntity } from '../lib/turn-system/entity-types';
 import { TurnEngine } from '../lib/turn-system/turn-engine';
 
 /**
- * A trap blast that catches Kecleon behind his counter (owner 2026-12-24): one
- * from a trap nobody could see never turns the shop, one from a trap the
- * player could see still does.
+ * A trap blast that catches Kecleon behind his counter hurts him and never
+ * turns the shop, whether or not the trap could be seen: only a theft does
+ * (owner 2026-12-29; until then a trap in plain sight turned him).
  *
  * The real engine springs the trap on a real floor state, over the real
  * EventBus, into the scene's own `ENTITY_DAMAGED` handler. `thefts` is what
@@ -143,57 +142,26 @@ function shopFloor(trap: { type?: TrapType; revealed?: boolean } = {}) {
     };
 }
 
-describe('a trap blast that catches the calm shopkeeper (owner 2026-12-24)', () => {
+describe('a trap blast that catches the calm shopkeeper (owner 2026-12-29)', () => {
     afterEach(() => vi.restoreAllMocks());
 
     for (const type of [TrapType.Explosion, TrapType.SelfDestruct]) {
-        it(`${type}: hurts him from a hidden trap and leaves him calm, whoever stepped on it`, async () => {
-            for (const who of ['leader', 'partner'] as const) {
-                const f = shopFloor({ type });
-                await f.stepOnTrap(f[who]);
-                expect(f.keeper.stats.hp, who).toBeLessThan(HP);
-                expect(f.thefts, who).toEqual([]);
-            }
-        });
-
-        it(`${type}: turns him from a trap that could be seen, whoever stepped on it`, async () => {
-            for (const who of ['leader', 'partner'] as const) {
-                const f = shopFloor({ type, revealed: true });
-                await f.stepOnTrap(f[who]);
-                expect(f.keeper.stats.hp, who).toBeLessThan(HP);
-                expect(f.thefts, who).toEqual([{ value: 0 }]);
+        it(`${type}: hurts him and leaves him calm, hidden or in plain sight, whoever stepped on it`, async () => {
+            for (const revealed of [false, true]) {
+                for (const who of ['leader', 'partner'] as const) {
+                    const f = shopFloor({ type, revealed });
+                    await f.stepOnTrap(f[who]);
+                    expect(f.keeper.stats.hp, who).toBeLessThan(HP);
+                    expect(f.keeper.isPassive, who).toBe(true);
+                    expect(f.thefts, who).toEqual([]);
+                }
             }
         });
     }
 
-    it('the second step on the same trap is on one that can be seen, so it turns him', async () => {
-        const f = shopFloor({ type: TrapType.SelfDestruct });
-        await f.stepOnTrap(f.partner);
-        expect(f.thefts).toEqual([]);
-        await f.stepOnTrap(f.partner);
-        expect(f.thefts).toEqual([{ value: 0 }]);
-    });
-
-    it('an Aftermath the blast sets off goes the way of the trap', async () => {
-        for (const revealed of [false, true]) {
-            const f = shopFloor({ revealed });
-            // The first hit is the trap's, the second the partner's Aftermath.
-            const hits = vi.fn();
-            EventBus.on(AppEvents.ENTITY_DAMAGED, data => {
-                if (data.entityId === KECLEON_SHOPKEEPER_ID) hits(data.hiddenTrap ?? false);
-            });
-            f.partner.stats.hp = 1;
-            f.partner.stats.ability = 'Aftermath';
-            await f.stepOnTrap(f.partner);
-            expect(hits.mock.calls).toEqual([[!revealed], [!revealed]]);
-            expect(f.thefts.length > 0).toBe(revealed);
-        }
-    });
-
-    it('a hit that is no trap’s still turns him', () => {
-        expect(BALANCE.kecleonAggro.onDamage).toBe(true);
+    it('no hit on him is a theft', () => {
         const f = shopFloor();
         EventBus.emit(AppEvents.ENTITY_DAMAGED, { entityId: f.keeper.id, damage: 5, remainingHp: HP - 5 });
-        expect(f.thefts).toEqual([{ value: 0 }]);
+        expect(f.thefts).toEqual([]);
     });
 });

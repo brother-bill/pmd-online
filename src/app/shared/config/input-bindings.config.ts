@@ -98,6 +98,8 @@ export const INPUT_ACTIONS = {
     HOME_EDITOR: 'home.editor',
     /** Plot: Chansey's resident form. */
     HOME_RESIDENTS: 'home.residents',
+    /** Plot, camp and house: choose the song that plays at home (owner 2026-12-29). */
+    HOME_SONG: 'home.song',
     /** Plot: talk / doors / "leave the house". */
     HOME_INTERACT: 'home.interact',
     /**
@@ -251,6 +253,8 @@ export const PAD_STICK = {
     RIGHT_RIGHT: 33,
     /** The right stick pushed up (`CAMP_HUD_FOCUS`'s default: the notice stands at the top). */
     RIGHT_UP: 34,
+    /** …and pulled down (`HOME_SONG`'s default). */
+    RIGHT_DOWN: 35,
 } as const;
 
 /** One action's routes: keyboard tokens (see `keyToken`) and pad indices. */
@@ -338,6 +342,10 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.CAMP_HUD_FOCUS]: { keys: ['F6'], buttons: [PAD_STICK.RIGHT_UP] },
     [INPUT_ACTIONS.HOME_EDITOR]: { keys: ['f'], buttons: [LibGamepadButton.Y] },
     [INPUT_ACTIONS.HOME_RESIDENTS]: { keys: ['g'], buttons: [LibGamepadButton.A] },
+    // M for music: a bare M is only the dungeon's map elsewhere, and Ctrl+M
+    // is the mute. On the pad the one flick of the right stick the camp's
+    // turns and the notice leave free, since every button is live here.
+    [INPUT_ACTIONS.HOME_SONG]: { keys: ['m'], buttons: [PAD_STICK.RIGHT_DOWN] },
     [INPUT_ACTIONS.HOME_INTERACT]: { keys: ['e', ' '], buttons: [LibGamepadButton.X] },
     // Q/E is the PC convention for "the shoulders", and both are free in a
     // dialog: no dialog binds a bare letter. The home editor, the one surface
@@ -551,6 +559,7 @@ export const PLOT_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.HOME_VIEW_3D,
     INPUT_ACTIONS.HOME_INTERACT,
     INPUT_ACTIONS.HOME_RESIDENTS,
+    INPUT_ACTIONS.HOME_SONG,
     INPUT_ACTIONS.HOME_UP,
     INPUT_ACTIONS.HOME_DOWN,
     INPUT_ACTIONS.HOME_LEFT,

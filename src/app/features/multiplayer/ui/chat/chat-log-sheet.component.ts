@@ -1,14 +1,17 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/core';
 
 /**
- * How the dungeon's log looks OPEN on a phone held upright (owner 2026-12-27):
+ * How the dungeon's log looks OPEN on a phone (owner 2026-12-27). Upright:
  * a see-through panel over the lower part of the picture and the row of
  * buttons, down to the stick and the face buttons, which stay free, so the
  * player walks with it open. The transcript, the chat field under it (Quick
  * Chat beside it is its icon alone, so the field has the width), and at the
  * foot, in the row's own place, the channel beside the log's button, which the
  * touch deck keeps drawing over the panel (`.pill.log.open`). L, !, START and R
- * are under it, and out of reach until it closes (`coveredControls`).
+ * are under it, and out of reach until it closes (`coveredControls`). On its
+ * side: from under HP and Belly down to the dungeon's bar, between the stick
+ * and the face buttons, and at the top while the player writes, where a phone's
+ * own keyboard does not reach.
  *
  * Only rules, on the chat panel's own classes, as `ChatLogLineComponent`'s are
  * and for its reasons. How the log RESTS is `chat-log-strip.component.ts`'s.
@@ -86,6 +89,51 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
                 height: auto;
                 max-height: calc(100dvh - var(--log-sheet-foot) - 8px - env(safe-area-inset-top, 0px));
                 overflow-y: auto;
+            }
+
+            @media (orientation: landscape) {
+                .chat-panel.chat-panel.over-picture {
+                    top: calc(var(--hud-pill-block-end, 30px) + 6px);
+                    right: calc(var(--pmd-touch-bar-right, 24vw));
+                    bottom: calc(var(--hud-bar-block-size, 60px) + 4px);
+                    left: max(var(--pmd-touch-bar-left, 0px), calc(var(--hud-party-inline-end, 60px) + 8px));
+                    height: auto;
+                    display: grid;
+                    grid-template-columns: minmax(0, 1fr) auto;
+                    grid-template-rows: minmax(0, 1fr) auto;
+                    padding: 6px;
+                }
+
+                .chat-panel.chat-panel.over-picture > * {
+                    grid-column: 1 / -1;
+                }
+
+                .chat-panel.chat-panel.over-picture > .input-row {
+                    grid-area: 2 / 1;
+                    min-width: 0;
+                    padding-top: 0;
+                }
+
+                .chat-panel.chat-panel.over-picture > .log-head {
+                    grid-area: 2 / 2;
+                    min-height: 0;
+                    padding: 0;
+                }
+
+                .chat-panel.chat-panel.over-picture .log-title {
+                    display: none;
+                }
+
+                .chat-panel.chat-panel.over-picture:not(.resting) {
+                    top: calc(4px + env(safe-area-inset-top, 0px));
+                    bottom: auto;
+                    height: 50dvh;
+                }
+
+                .chat-panel.chat-panel.over-picture.with-keyboard {
+                    height: auto;
+                    max-height: calc(100dvh - 8px);
+                }
             }
         `,
     ],

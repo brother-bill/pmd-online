@@ -131,6 +131,16 @@ export function strikeSfxFromResults(results: CombatResult[]): StrikeSfx {
     return sfx;
 }
 
+/** The same cues for a strike whose shot flies `pace` times as fast. */
+export function strikeSfxAtPace(sfx: StrikeSfx, pace: number): StrikeSfx {
+    if (pace === 1) return sfx;
+    return {
+        ...sfx,
+        ...(sfx.impactMs !== undefined ? { impactMs: sfx.impactMs / pace } : {}),
+        ...(sfx.critMs !== undefined ? { critMs: sfx.critMs / pace } : {}),
+    };
+}
+
 /**
  * Play one strike's sounds from its hit frame: the move's `use` cue now, the
  * hit (projectiles: at impact) or miss, and the critical accent. The one
@@ -272,9 +282,10 @@ function emitBeamVolley(hits: MoveVfxHit[], attackerDir?: Direction8): void {
  * target-or-attacker / beam down the hit line) — the local combat path and
  * the peer replay both go through here, so observers see the same class of
  * effect the attacker does, with real geometry and no dependency on ghost
- * sprites existing.
+ * sprites existing. `pace` is how many times its usual speed a shot flies
+ * (`partner-pace.ts`); nothing waits for the other effects.
  */
-export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void {
+export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8, pace = 1): void {
     // A beam is ONE cast across every target it reached, so its hits are
     // handled as a group rather than one at a time (emitBeamVolley).
     const beamHits = hits.filter(hit => hit.animationType === 'beam');
@@ -347,6 +358,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                         fallbackKey: hit.fallbackKey,
                         beamFallback,
                         mode: 'to' as const,
+                        ...(pace !== 1 ? { pace } : {}),
                         worldX: tileToWorld(atkPos.x),
                         worldY: tileToWorld(atkPos.y),
                         direction: attackerDir,
@@ -361,6 +373,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                     beamFallback,
                     ...facing,
                     mode: 'to' as const,
+                    ...(pace !== 1 ? { pace } : {}),
                     worldX: tileToWorld(atkPos.x),
                     worldY: tileToWorld(atkPos.y),
                     targetWorldX: tileToWorld(tgtPos.x),

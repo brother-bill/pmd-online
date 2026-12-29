@@ -130,7 +130,7 @@ export interface CampFoliageScatter {
 const Y_UP = new THREE.Vector3(0, 1, 0);
 
 /** The golden ratio's fraction: `i × it mod 1` spreads any share evenly over a list. */
-const GOLDEN = 0.6180339887498949;
+export const GOLDEN = 0.6180339887498949;
 
 /**
  * Is the `i`th of a list kept at `share`? Every one at 1 or more; below it,

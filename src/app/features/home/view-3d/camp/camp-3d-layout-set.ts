@@ -75,6 +75,13 @@ export function layoutSeasonSet(
             const layer = new CampLayoutLayer(layout, foliage['world'], path ? models : fromOneFile(models), uniforms, season, terrain !== 'cavestop', path ? layoutModelId : undefined);
             foliage.group.parent?.add(layer.group);
             made?.(layer);
+            // It takes the forest's settings with it, as the season's decorations do (`standDecor`).
+            const applyGraphics = foliage.applyGraphics.bind(foliage);
+            foliage.applyGraphics = settings => {
+                applyGraphics(settings);
+                layer.applyGraphics(settings);
+            };
+            if (foliage['settings']) layer.applyGraphics(foliage['settings']);
             const dispose = foliage.dispose.bind(foliage);
             foliage.dispose = () => { layer.dispose(); dispose(); };
             await layer.stand();

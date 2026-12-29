@@ -388,6 +388,25 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
         expect(showFloorBanner).toHaveBeenCalledOnce();
     });
 
+    it('a line held for the arrival waits for the floor below, and shows once', async () => {
+        pitOn(10, EVERY_TEN);
+        const showFloorBanner = vi.spyOn(store, 'showFloorBanner');
+        const { scene, build } = sceneOver({ playArrivalColumns: vi.fn(), runDungeonName: () => 'Pit' });
+        delete scene['announceFloorEntry'];
+        const line = { name: 'Keldeo', next: 'Nihilego', floor: 100 };
+        method('sayOnArrival').call(scene, 'dungeon.log.recruit.trial-unregistered', line);
+        for (const floor of [10, 11, 12]) {
+            await build(floor);
+            method('announceFloorEntry').call(scene);
+            store.advanceFloor();
+        }
+        expect(showFloorBanner.mock.calls).toEqual([
+            ['story.dungeon.rest-floor.banner'],
+            ['dungeon.log.recruit.trial-unregistered', line, BALANCE.floorLongBannerMs],
+        ]);
+        expect(store.messages().filter(message => message.key === 'dungeon.log.recruit.trial-unregistered')).toHaveLength(1);
+    });
+
     it("in a party, a teammate's weather ability brings no sky to a rest floor", async () => {
         pitOn(10, EVERY_TEN);
         const floorSync = { isHosting: () => true };

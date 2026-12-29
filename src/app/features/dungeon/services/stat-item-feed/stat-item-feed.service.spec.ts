@@ -12,6 +12,7 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { MOVE_REPLACE_DIALOG } from '../../../../core/dialogs/move-replace.dialog';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { boostLimit } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import { xpForLevel } from '../../lib/progression';
@@ -85,7 +86,7 @@ describe('StatItemFeedService — vitamins and the Life Seed', () => {
             bag: [{ itemId: 'protein', qty: 10 }],
         });
         const outcome = await h.feeds.feed('partner', 'protein', 'bag', { qty: 6 });
-        expect(outcome).toEqual({ kind: 'boosted', name: 'Bulbasaur', itemId: 'protein', stat: 'atk', eaten: 6, amount: 6 });
+        expect(outcome).toEqual({ kind: 'boosted', name: 'Bulbasaur', itemId: 'protein', stat: 'atk', asked: 6, eaten: 6, amount: 6 });
         expect(h.rosterRow('partner').statBoosts).toEqual({ atk: 8 });
         expect(h.qty('pmdBag', 'protein')).toBe(4);
         expect(h.markDirty).toHaveBeenCalledTimes(1);
@@ -99,12 +100,50 @@ describe('StatItemFeedService — vitamins and the Life Seed', () => {
             name: 'Charmander',
             itemId: 'life_seed',
             stat: 'maxHp',
+            asked: 1,
             eaten: 1,
             amount: BALANCE.lifeSeedMaxHp,
         });
         expect(h.rosterRow('leader').statBoosts).toEqual({ maxHp: BALANCE.lifeSeedMaxHp });
         expect(h.qty('pmdStorage', 'life_seed')).toBe(1);
         expect(h.qty('pmdStorage', 'life_seed', 'lockedQty')).toBe(1);
+    });
+
+    it('a handful stops at the limit, and spends only what counted', async () => {
+        const limit = boostLimit('Bulbasaur', 'atk');
+        const h = setup({
+            roster: [member('partner', 'Bulbasaur', 1, { statBoosts: { atk: limit - 2 } })],
+            bag: [{ itemId: 'protein', qty: 10 }],
+        });
+        expect(await h.feeds.feed('partner', 'protein', 'bag', { qty: 6 })).toMatchObject({ kind: 'boosted', asked: 6, eaten: 2, amount: 2 });
+        expect(h.rosterRow('partner').statBoosts).toEqual({ atk: limit });
+        expect(h.qty('pmdBag', 'protein')).toBe(8);
+    });
+
+    it('at the limit a vitamin and a Life Seed are refused, nothing spent', async () => {
+        const hp = Math.ceil(boostLimit('Bulbasaur', 'maxHp') / BALANCE.lifeSeedMaxHp) * BALANCE.lifeSeedMaxHp;
+        const full = { def: boostLimit('Bulbasaur', 'def'), maxHp: hp };
+        const h = setup({
+            roster: [member('partner', 'Bulbasaur', 1, { statBoosts: full })],
+            bag: [{ itemId: 'iron', qty: 1 }, { itemId: 'life_seed', qty: 1 }],
+        });
+        for (const itemId of ['iron', 'life_seed']) {
+            expect(await h.feeds.feed('partner', itemId, 'bag')).toEqual({ kind: 'refused', reason: 'stat-max' });
+            expect(h.qty('pmdBag', itemId)).toBe(1);
+        }
+        expect(h.rosterRow('partner').statBoosts).toEqual(full);
+        expect(h.markDirty).not.toHaveBeenCalled();
+    });
+
+    it('a Life Seed that would still add a point is drunk, and says what it added', async () => {
+        const limit = boostLimit('Bulbasaur', 'maxHp');
+        const before = Math.floor(limit / 5) * 5;
+        const h = setup({
+            roster: [member('partner', 'Bulbasaur', 1, { statBoosts: { maxHp: before } })],
+            bag: [{ itemId: 'life_seed', qty: 1 }],
+        });
+        expect(await h.feeds.feed('partner', 'life_seed', 'bag')).toMatchObject({ kind: 'boosted', eaten: 1, amount: limit - before });
+        expect(h.rosterRow('partner').statBoosts).toEqual({ maxHp: before + 5 });
     });
 
     it('more copies asked than are on hand spends nothing (missing)', async () => {

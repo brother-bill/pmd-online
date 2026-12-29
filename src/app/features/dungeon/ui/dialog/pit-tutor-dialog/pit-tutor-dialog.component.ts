@@ -12,6 +12,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { MoveDetailsComponent } from '../../../../../shared/components/move-details/move-details.component';
+import { MoveColumnsDirective } from '../../../../../shared/components/move-row/move-columns.directive';
 import { MoveRowComponent } from '../../../../../shared/components/move-row/move-row.component';
 import {
     moveRowAriaLabel,
@@ -68,6 +69,7 @@ let nextDetailsId = 0;
         LibGameMenuComponent,
         LibGameMenuRowDirective,
         MoveDetailsComponent,
+        MoveColumnsDirective,
         MoveRowComponent,
         MoveWaitLineComponent,
         PmdDialogFrameComponent,
@@ -87,7 +89,7 @@ let nextDetailsId = 0;
             <div class="counter" [class.with-details]="shownMove() !== null">
                 <!-- The list owns Up/Down; Left/Right hand focus to the
                      dialog's walk, so the pad reaches Back. -->
-                <div class="list" data-pmd-arrow-owner>
+                <div class="list" data-pmd-arrow-owner [appMoveColumns]="rows()">
                     <lib-game-menu
                         [options]="options()"
                         [ariaLabel]="hint()"
@@ -193,6 +195,8 @@ let nextDetailsId = 0;
             }
 
             .move {
+                --move-row-wrap: wrap;
+                --move-row-name-space: normal;
                 display: flex;
                 flex-direction: column;
                 flex: 1 1 auto;

@@ -22,6 +22,7 @@ import { EXCLUSIVE_BAG_KEYS, exclusiveHelpsLine } from '../../../../../shared/li
 import { exclusiveItemHelps } from '../../../../../shared/lib/items/exclusive-item-helps';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -85,9 +86,10 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
  *
  * The list is an `appPmdCursorList` of one button per row: moving the cursor
  * shows the row in the detail pane, pressing it moves focus to Swap, and
- * pressing Swap swaps. Two presses, so a mis-tap never spends an item. The
- * any-five picker's buttons, and Swap, sit outside the list in the dialog
- * walk.
+ * pressing Swap swaps. Two presses, so a mis-tap never spends an item, and a
+ * held A, Enter or Space counts as one (`DialogService.ignoreHeldConfirm`):
+ * it neither runs on into Swap nor swaps twice. The any-five picker's
+ * buttons, and Swap, sit outside the list in the dialog walk.
  *
  * ## WCAG 2.2 AA
  *
@@ -541,6 +543,7 @@ export class SwapShopDialogComponent {
     private readonly shop = inject(SwapShopService);
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly dialogs = inject(DialogService);
     private readonly doc = inject(DOCUMENT);
 
     private readonly list = viewChild<PmdCursorListDirective<SwapRecipe>>(PmdCursorListDirective);
@@ -691,6 +694,7 @@ export class SwapShopDialogComponent {
     protected pick(list: { pointTo(i: number): void }, index: number): void {
         list.pointTo(index);
         this.swapButton()?.nativeElement.focus();
+        this.dialogs.ignoreHeldConfirm();
     }
 
     /** One copy more or fewer of `itemId` towards an any-five swap, held inside what is held and the five. */
@@ -758,6 +762,9 @@ export class SwapShopDialogComponent {
             this.announcement.set(this.refusalReason());
             return;
         }
+        // Focus stays on Swap while the pane may move on to the next recipe:
+        // each swap takes its own press.
+        this.dialogs.ignoreHeldConfirm();
         this.busy.set(true);
         this.announcement.set('');
         try {
