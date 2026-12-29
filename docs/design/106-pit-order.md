@@ -174,8 +174,15 @@ HP and with an empty bag, in all 104 dungeons:
   Without items the leader falls to one on floor 290 in 43% of fights (12% before), and
   on floor 510 in 77% (16% before; 58% with 750).
 - **Guardians do not go with them.** Their list has one number for every trial from
-  floor 150 down (§3.2).
+  floor 150 down (§3.2). On floor 500 the leader falls to one in 69% of fights without
+  items, so deep mini bosses are now a little harder than the trials.
 - **It stops at floor 520.** Below that the last row holds.
+- **Whole runs hardly notice,** because few get there. `PIT_ORDER_ARMS=past,daily pnpm
+  sim:pit-order` plays the same teams on the same days and seeds with the old rows and
+  the new ones. With a packed bag both reach floor 49.2 (240 runs each, 10 days). With a
+  hoarder's they reach 96.2 before and 95.8 now (720 runs each, 12 days). Of those, 33
+  got past floor 150 before and 25 now, and every run that ended by floor 130 ended on
+  the same floor.
 - **EXP stays what it was.** The Pit's Pokémon reach level 100 at floor 123 and a team is
   there soon after, so more EXP would change nothing. A straggler still has the catch-up.
 
