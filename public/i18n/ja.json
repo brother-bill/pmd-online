@@ -8482,7 +8482,9 @@
                 "body-home": "{{species}}は 試練の穴の外で すでに技を4つ覚えています。穴を出たあとも{{move}}を使えるように、どの技を忘れますか?",
                 "forget": "{{move}}を忘れる",
                 "forget-aria": "{{move}}を忘れて{{newMove}}を覚える",
-                "skip": "{{move}}を覚えない"
+                "skip": "{{move}}を覚えない",
+                "new-heading": "新しい技",
+                "known-heading": "覚えている技"
             }
         },
         "moveDetails": {

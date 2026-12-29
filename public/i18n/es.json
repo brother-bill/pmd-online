@@ -8482,7 +8482,9 @@
                 "body-home": "Fuera de la Sima, {{species}} ya conoce 4 movimientos. Para conservar {{move}} después de la Sima, ¿cuál olvida?",
                 "forget": "Olvidar {{move}}",
                 "forget-aria": "Olvidar {{move}} y aprender {{newMove}}",
-                "skip": "No aprender {{move}}"
+                "skip": "No aprender {{move}}",
+                "new-heading": "Movimiento nuevo",
+                "known-heading": "Movimientos que conoce"
             }
         },
         "moveDetails": {
