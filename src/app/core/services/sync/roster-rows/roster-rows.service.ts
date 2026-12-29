@@ -234,6 +234,7 @@ export class RosterRowsService implements RosterRowsSync {
             epoch: mintId('rows'),
             started: false,
             unbacked: [],
+            foreign: [],
         };
         this.pause();
         if (writeRosterRows(next)) this.open(next, { agreement, seq: this.server.seq });
@@ -250,6 +251,11 @@ export class RosterRowsService implements RosterRowsSync {
 
     unbacked(): ReadonlySet<string> {
         return new Set(readRosterRows()?.unbacked);
+    }
+
+    foreign(): ReadonlySet<string> | null {
+        const record = readRosterRows();
+        return record?.started && record.account === this.auth.user()?.id ? new Set(record.foreign) : null;
     }
 
     afterPut(end: PutEnd): void {
@@ -360,6 +366,7 @@ export class RosterRowsService implements RosterRowsSync {
             since: start ? readUpTo(start, agreed.size) : 0,
             agreed,
             unbacked: new Set(record.unbacked),
+            foreign: new Set(record.foreign),
             rekeyed: this.rekeyed,
             host: this.hostFor(run),
         });
@@ -367,6 +374,7 @@ export class RosterRowsService implements RosterRowsSync {
         const begun = await replication.begin();
         if (!begun || !this.isCurrent(run)) return false;
         this.amend(run, { started: true });
+        if (this.foreign()?.size) this.tellForeignChanged();
         return true;
     }
 
@@ -381,7 +389,7 @@ export class RosterRowsService implements RosterRowsSync {
         );
     }
 
-    private amend(run: Run, change: Partial<Pick<RosterRowsRecord, 'started' | 'unbacked'>>): void {
+    private amend(run: Run, change: Partial<Pick<RosterRowsRecord, 'started' | 'unbacked' | 'foreign'>>): void {
         const { held } = this;
         // While a PUT is out the record says not started (`hold`); what it
         // comes back to is kept beside it.
@@ -393,12 +401,23 @@ export class RosterRowsService implements RosterRowsSync {
         if (record?.epoch === run.record.epoch) writeRosterRows({ ...record, ...change });
     }
 
+    private unbackedChanged(run: Run, unbacked: ReadonlySet<string>, foreign: ReadonlySet<string>): void {
+        // Null while a start weighs the roster: `begin` says it once, at the end.
+        const before = this.foreign();
+        this.amend(run, { unbacked: [...unbacked], foreign: [...foreign] });
+        if (before && !(before.size === foreign.size && [...foreign].every(id => before.has(id)))) this.tellForeignChanged();
+    }
+
+    private tellForeignChanged(): void {
+        for (const listener of this.listeners) listener.foreignChanged();
+    }
+
     private hostFor(run: Run): RosterRowsHost {
         return {
             current: () => this.isCurrent(run),
             busy: () => this.busy(),
             clear: () => this.clear(),
-            unbackedChanged: ids => this.amend(run, { unbacked: [...ids] }),
+            unbackedChanged: (ids, foreign) => this.unbackedChanged(run, ids, foreign),
             full: count => this.tellFull(count),
             drop: rows => this.drop(run, rows),
             adopted: pairs => this.adopted(run, pairs),
