@@ -790,10 +790,9 @@ export interface DungeonEntity {
     neutralizingGas?: NeutralizingGasCloud;
     /**
      * Stands where it is and takes no turn (doc 30 §1.3): the Kecleon
-     * shopkeeper minding his carpet. Still solid (the grid holds it), still
-     * targetable by the player, but ignored by AI until provoked. Hitting
-     * one is what makes the brothers hostile, and the
-     * flag comes off the moment it does.
+     * shopkeeper minding his carpet. Still solid (the grid holds it), but
+     * nobody's target (`RangeResolver`). A theft makes the brothers hostile,
+     * and the flag comes off the moment it does.
      */
     isPassive?: boolean;
     /**

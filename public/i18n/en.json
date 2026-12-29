@@ -21046,7 +21046,9 @@
                 "sold": "Sold the {{item}} for {{amount}} Poké.",
                 "reclaimed": "Kecleon: “I’ll be taking those back, friend.”",
                 "still-owed": "Kecleon: “Not so fast! The {{item}} isn’t all here. You’ll have to pay for it.”",
-                "wont-buy": "Kecleon won't buy the {{item}}."
+                "wont-buy": "Kecleon won't buy the {{item}}.",
+                "untouchable": "You can't attack Kecleon while he is minding his shop.",
+                "no-escape": "The {{item}} does nothing! Kecleon won't let a thief slip away. The stairs still work."
             },
             "iq": {
                 "counter-basher": "{{name}} countered with full force!",

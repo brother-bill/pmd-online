@@ -2792,7 +2792,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'What you may find', bullets: [
                 'Items and piles of Poké. Piles are worth more deeper down.',
                 MONSTER_HOUSE_LINE,
-                `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price. Anything you take without paying is stolen, even once Kecleon has turned on you or been beaten, and costs rank points when the run ends.`,
+                `Kecleon shops. Pick up an item and you owe for it: pay when you step off the carpet, or put it back. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price. Nothing you do can hurt Kecleon while he minds his shop.`,
+                `Walk off without paying and you are a thief. Kecleon attacks at double speed, more Kecleon keep coming in place of the usual wild Pokémon, and Escape Orbs stop working on that floor. The stairs still work. What you stole costs rank points when the run ends.`,
                 'Hidden stairs, invisible until you stand next to them. They lead to a secret room full of items, or to the Secret Bazaar. Either way you come out on the next floor.',
                 'Sealed stairs, which a Key opens. Behind them is a chamber with items and a deposit box.',
                 `Shiny Pokémon: about ${oneIn(BALANCE.shinySpawnChance)} wild Pokémon and ${oneIn(BALANCE.shinyBossChance)} bosses. A legendary rolls ${LEGENDARY_SHINY_ODDS}, wild or as a boss. A recruited shiny stays shiny.`,

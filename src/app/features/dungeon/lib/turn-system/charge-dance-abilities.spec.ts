@@ -16,7 +16,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import { pushLog, pushLogKeys } from '../../../../../testing/log-text';
-import { KEEPER_AWAY, KEEPER_IN_ROOM, shopkeeperBoard } from '../../../../../testing/shopkeeper-board';
+import { KEEPER_AWAY, shopkeeperBoard } from '../../../../../testing/shopkeeper-board';
 
 /**
  * Charge, copying and partners (#6486, part 21): Wind Power and
@@ -380,9 +380,9 @@ describe('an ally’s two-turn release and Dancer copy spare a calm shopkeeper',
         return board;
     }
 
-    it('the copy is skipped with no line, and a later dance that spares him is still copied', async () => {
-        const board = dancer(KEEPER_IN_ROOM);
-        await board.answerDance(board.leader, 'Teeter Dance');
+    it('a dance that would reach only him is skipped with no line, and a later one is still copied', async () => {
+        const board = dancer({ x: 6, y: 5 });
+        await board.answerDance(board.leader, 'Fiery Dance');
         expect(board.swings).toEqual([]);
         expect(board.keys).not.toContain('dungeon.log.ability.dancer');
         await board.answerDance(board.leader, 'Swords Dance');
@@ -396,11 +396,12 @@ describe('an ally’s two-turn release and Dancer copy spare a calm shopkeeper',
         expect(board.keys).toContain('dungeon.log.ability.dancer');
     });
 
-    it('a skipped copy of a foe’s dance does not turn the holder', async () => {
+    it('a dance that reaches a foe is copied beside him, and leaves him unhurt', async () => {
         const board = shopkeeperBoard({ moves: ['Tackle'], foeAt: { x: 4, y: 5 } });
         board.ally.stats.ability = 'Dancer';
         await board.answerDance(board.foe, 'Teeter Dance');
-        expect(board.swings).toEqual([]);
-        expect(board.ally.direction).toBe('right');
+        expect(board.swings).toEqual(['Teeter Dance']);
+        expect(board.keeper.statuses).toEqual([]);
+        expect(board.keeperHurt()).toBe(false);
     });
 });

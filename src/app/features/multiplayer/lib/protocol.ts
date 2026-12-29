@@ -946,7 +946,8 @@ export type FloorIntent =
      * §1.3). Costs no action — it is a consequence of a step already spent —
      * and carries NO item or money: the host derives the value from the
      * shared shop claims, while the thief's bag remains owner-authoritative.
-     * `cause` distinguishes the one debt-free trigger, striking the keeper.
+     * `cause` 'assault' is an older build's only: there a hit on the keeper
+     * turned the shop, and that build has already turned its own.
      */
     | { kind: 'kecleonTheft'; cause?: 'unpaid' | 'assault' }
     /**

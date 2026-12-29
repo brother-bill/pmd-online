@@ -3258,9 +3258,9 @@ export class FloorSyncService {
         return true;
     }
 
-    /** Walked off with unpaid wares, or struck the keeper; the host validates either cause. */
-    reportKecleonTheft(cause: 'unpaid' | 'assault' = 'unpaid'): void {
-        this.submitIntent({ kind: 'kecleonTheft', cause });
+    /** Walked off with unpaid wares; the host validates it against the shared claims. */
+    reportKecleonTheft(): void {
+        this.submitIntent({ kind: 'kecleonTheft', cause: 'unpaid' });
     }
 
     /** Report a local payment or the exact wares successfully put back. */

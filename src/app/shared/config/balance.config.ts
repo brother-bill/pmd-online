@@ -5955,10 +5955,18 @@ export const BALANCE = {
      */
     kecleonStats: { level: 90, maxHp: 330, atk: 255, def: 255, spAtk: 255, spDef: 255 },
     kecleonTravelSpeed: 2,
-    /** Calm keepers are neutral to AI, but player damage provokes the shop. */
-    kecleonAggro: { ignorePassiveTargets: true, onDamage: true },
+    /** Calm keepers are neutral to AI. Only a theft turns them (owner 2026-12-29). */
+    kecleonAggro: { ignorePassiveTargets: true },
     /** Thievery brings these additional brothers onto the current floor. */
     kecleonTheftWave: { min: 3, max: 6 },
+    /**
+     * After the wave, one more every `intervalTurns` turns while the thief is
+     * on the floor, in place of the ordinary reinforcements. 3 is Explorers of
+     * Sky's (`SPAWN_COOLDOWN_THIEF_ALERT`, against 36 for ordinary Pokémon).
+     * It has no cap of its own there beyond its 16 enemy slots; `maxOnFloor`
+     * is ours, the living Kecleon a floor holds at once.
+     */
+    kecleonPursuit: { intervalTurns: 3, maxOnFloor: 8 },
     /**
      * Rank points docked at run end for walking out with unpaid goods, per
      * 100 Poké of loot stolen: ceil(stolen ÷ 100 × this), so 150 Poké costs

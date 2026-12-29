@@ -162,7 +162,7 @@ and the scene now queues them from the table rather than a literal list.
 | Weather visuals | done | A3 + A7, 2026-09-14: seven skies from `bg/` through `SheetLoaderService`, doc 17 |
 | Monster Houses | done | generated, armed, sprung, MP-safe (`monster-house.spec.ts`) |
 | Monster House presentation | done | ambush BGM + white flash + HUD banner + the wave falls in from above — see §1.7.1 |
-| Kecleon shop *in* dungeons, thievery | done | G3, 2026-09-14: `dungeon-state.ts` reads `f_in_kecleon_shop`; stock/prices/placement from the floor seed (`kecleon-shop.config.ts`); held-for-purchase → pay/put-back/steal (`kecleon-shop.ts`, `kecleon-counter-dialog`); shopkeeper + hostile posse in `dungeon.scene.ts`; `kecleon-shop.spec.ts`. Any hit on the calm keeper turns the shop, a trap's blast included, except the blast of a trap that was still hidden when the leader or a partner stepped on it (owner, 2026-12-24): he takes the damage and stays calm. An Aftermath that blast sets off counts as part of it. Stepping on the same trap again, now visible, turns him (`ENTITY_DAMAGED.hiddenTrap`, `kecleon-trap-blast.spec.ts`) |
+| Kecleon shop *in* dungeons, thievery | done | G3, 2026-09-14: `dungeon-state.ts` reads `f_in_kecleon_shop`; stock/prices/placement from the floor seed (`kecleon-shop.config.ts`); held-for-purchase → pay/put-back/steal (`kecleon-shop.ts`, `kecleon-counter-dialog`); shopkeeper + hostile posse in `dungeon.scene.ts`; `kecleon-shop.spec.ts`. The rules against the originals, and what turns him: §1.3.5 |
 | Hidden stairs, secret room | done | G2, 2026-09-14: seeded per-floor roll (`floorHasHiddenStairs`), adjacency reveal, treasure-room detour (`secret-room/`) |
 | Secret Bazaar | done | G9, 2026-09-21: the hidden-stairs roll now leads to the bazaar OR the room on a seeded coin flip (`BALANCE.secretBazaarChance`, `hiddenStairsDestination`). Five EoS keepers as data (`secret-bazaar.config.ts`), the hall as a builder beside the room's (`secret-bazaar-builder.ts`), the rules as pure logic (`lib/dungeon/secret-bazaar.ts`), the counter as G3's dialog with new copy (`secret-bazaar-dialog/`, importing `COUNTER_STYLES`). `secret-bazaar.spec.ts`. See §1.3.2 |
 | Secondary terrain (water/lava/chasm) generated | done | G2, 2026-09-14: `f_secondary_terrain_generation: true`, density by DL, kind by theme (`secondary-terrain.config.ts`; by tileset since 2026-12-19, the art's own kind, `docs/audit/probe-secondary-terrain-art.mjs`); chasm added to `terrain-traversal.ts` |
@@ -380,6 +380,44 @@ refuses the appraisal rather than eating the box), then the box out, then the
 prize in. Deliberately not `ItemGrantService` — a grant is an exactly-once
 debt keyed on the event that owes it, and an appraisal has no such key: it is
 a transaction, and the consumed box IS its record.
+
+#### 1.3.5 Kecleon by the originals' rules (owner, 2026-12-29)
+
+A player walked up to Kecleon, pressed attack to talk, and got the fight
+(in-game report). The owner asked for the originals' rules. Checked against
+the decompiled games: pret/pmd-red (`dungeon_kecleon_shop.c`,
+`dungeon_move_util.c`, `dungeon_wild_mon_spawn.c`, `move_orb_actions_4.c`,
+`trawl_orb.c`) and pret/pmd-sky (`overlay_29`: `TriggerThiefAlert`,
+`DoMoveEscape`, `TrySpawnMonsterAndTickSpawnCounter`, `CalcSpeedStage`).
+
+| Rule | The originals | Before | Now |
+|---|---|---|---|
+| Attacking a calm Kecleon | No move, orb or thrown item can target him (`SetNewTarget`, `CanProjectileHitTarget`) | A hit hurt him and turned the shop | He is nobody's target. An attack or throw that would reach only him says one line and costs no turn, PP or item |
+| An explosion or damaging trap that catches him | He is hurt and fights the side that set it off, alone. It is not a theft | A trap in plain sight turned the whole shop, a hidden one did not | Hurt, and he stays calm (question below) |
+| Walking off without paying | "No" to his price is the theft | The sheet's "Run for it!" | Same. "Put them back" stays, which the originals do not offer |
+| Not enough money | Saying yes without the money is the theft | He will not take the payment; put back or run | Same |
+| Trawl Orb | Pulls his goods to the user, and if that ends out of his room it is a theft | There is no Trawl Orb here, and the Trawl omen leaves his goods alone | No change: nothing can pull them |
+| Out through a broken wall | He asks only while you are in his room. Out of it with goods is the theft at once | The ordinary sheet, or nothing once it had been asked | Stepping into the wall of his room with something unpaid is the theft, with no sheet. A Ghost walking into the rock counts |
+| Escape Orb while holding goods | Not a theft. His goods are taken out of the bag | A theft | He takes them back, no penalty. Goods already used are still stolen |
+| Escape Orb after a theft | "can't escape!" | Worked | Does nothing, says so, and stays in the bag |
+| Kecleon after a theft | Speed up one stage, hostile | Double speed, hostile | Same |
+| More Kecleon | One every 3 turns, up to the floor's 16 enemies | 3 to 6 at once, then none | 3 to 6 at once, then one every 3 turns up to 8 on the floor (`BALANCE.kecleonPursuit`) |
+| Wild Pokémon after a theft | No new ones | One every 55 turns, as ever | No new ones. Those already there stay, and a Summon Trap still calls wild ones, as in the originals |
+
+- **Stairs** always work, and leaving by them with goods is still a theft.
+- **A saved run** keeps the rule: `shopHostile` is parked with it, and the
+  Escape Orb and the spawner both read that. A run parked after a hit on him
+  under the old rule stays hostile.
+- **A party on two versions.** The floor host decides. A new host never lets
+  an older guest's attack hit him. An older guest that turns its own copy (a
+  trap blast there) sends `kecleonTheft` with cause `assault`; a new host
+  still grants it, so every screen shows the same shop. An older host's
+  `shopTurnedHostile` is obeyed by a new guest. The extra Kecleon travel as
+  ordinary reinforcements under ids an older build knows.
+- Floors and stock are untouched, so there is no new generator version.
+
+Specs: `kecleon-originals.spec.ts`, `spare-shopkeeper.spec.ts`,
+`kecleon-trap-blast.spec.ts`, `floor-kecleon-shop.spec.ts`.
 
 ### 1.4 Items
 

@@ -5473,6 +5473,7 @@ export class DungeonScene extends BaseScene {
             const accepted = await firstValueFrom(ref.closed);
             return accepted === true;
         };
+        this.turnEngine.onKecleonPursuit = () => this.spawnKecleons(1, 'next');
         this.turnEngine.setShopDungeonLevel(this.run.isActive() ? this.run.dl() : 1);
 
         // Multiplayer floor sync (doc 10 §2): arbitration + combat lock.
@@ -8070,25 +8071,6 @@ export class DungeonScene extends BaseScene {
             if (!data.entityId.startsWith('peer-')) {
                 this.showDamageNumber(data.entityId, data.damage, data.visualDelayMs ?? 0);
             }
-            // Swinging at the shopkeeper is its own kind of robbery (EoS):
-            // he stops minding the counter and the brothers come running.
-            // Only for a hit WE resolved: a replicated one was reported as an
-            // assault by whoever did resolve it (the attacker, or the floor
-            // host's `strikeResolved`), and a second report here would name
-            // the wrong thief and print the line twice. Nor for the blast of
-            // a trap nobody could see (owner 2026-12-24); one the player
-            // could see still counts.
-            if (
-                BALANCE.kecleonAggro.onDamage &&
-                !data.replicated &&
-                !data.hiddenTrap &&
-                data.damage > 0 &&
-                this.shopkeeper?.isPassive &&
-                data.entityId === this.shopkeeper.id
-            ) {
-                this.dungeonTurnStore.addMessage('dungeon.log.shop.thief');
-                EventBus.emit(AppEvents.KECLEON_THEFT, { value: 0 });
-            }
             if (
                 this.session.isActive() &&
                 !this.floorSync.isHosting() &&
@@ -8177,20 +8159,20 @@ export class DungeonScene extends BaseScene {
         // brothers hostile immediately — the thief should never get a quiet
         // floor while an intent round-trips — and in a party the intent goes
         // out so the HOST spawns one authoritative posse for everyone.
-        this.onBus(AppEvents.KECLEON_THEFT, data => {
-            // A theft committed as the run ENDS (Escape Orb, the run-end
-            // catch-all) is bookkeeping, not a fight: the rank penalty still
+        this.onBus(AppEvents.KECLEON_THEFT, () => {
+            // A theft committed as the run ENDS (wares used up before an
+            // Escape Orb, the run-end catch-all) is bookkeeping, not a fight: the rank penalty still
             // lands, but there is nobody left on the floor to hunt and the
             // hub's own BGM is two frames away.
             if (this.dungeonTurnStore.endReason() !== null) {
                 if (this.session.isActive()) {
-                    this.floorSync.reportKecleonTheft(data.value > 0 ? 'unpaid' : 'assault');
+                    this.floorSync.reportKecleonTheft();
                 }
                 this.dungeonTurnStore.setShopHostile(true);
                 return;
             }
             if (this.session.isActive()) {
-                this.floorSync.reportKecleonTheft(data.value > 0 ? 'unpaid' : 'assault');
+                this.floorSync.reportKecleonTheft();
                 // The host's own theft is ordered back to it through
                 // shopTurnedHostile, so only a puppet acts locally here.
                 if (this.floorSync.isHosting()) return;
@@ -11380,15 +11362,19 @@ export class DungeonScene extends BaseScene {
         if (this.shopkeeper) this.shopkeeper.isPassive = false;
         this.musicService.play(BOSS_BATTLE_BGM, { crossfadeMs: 400 });
         if (this.session.isActive() && !this.floorSync.isHosting()) return;
-        await this.spawnKecleonPosse();
+        const { min, max } = BALANCE.kecleonTheftWave;
+        await this.spawnKecleons(min + randInt(max - min + 1), 'wave');
     }
 
-    /** The pursuit: extra Kecleons, levelled and quickened (BALANCE knobs). */
-    private async spawnKecleonPosse(): Promise<void> {
+    /**
+     * Extra Kecleons after a theft, levelled and quickened (BALANCE knobs):
+     * the wave that answers it, then one at a time while the thief stays
+     * (`TurnEngine.onKecleonPursuit`). `batch` keeps the ids of the two apart
+     * when both land on one turn.
+     */
+    private async spawnKecleons(count: number, batch: 'wave' | 'next'): Promise<void> {
         const engine = this.turnEngine;
         if (!engine || !this.entityGrid) return;
-        const { min, max } = BALANCE.kecleonTheftWave;
-        const count = min + randInt(max - min + 1);
         const level = BALANCE.kecleonStats.level;
         const moves = await getDefaultMoveset(KECLEON_SPECIES, level);
         const manager = await this.pokemonLoader.loadPokemon(
@@ -11405,7 +11391,7 @@ export class DungeonScene extends BaseScene {
             if (!at) break;
             const stats = createKecleonStats();
             const kecleon = new EnemyEntity(
-                `kecleon-thief-hunter-${i}-${this.dungeonTurnStore.turnNumber()}`,
+                `kecleon-thief-hunter-${batch === 'next' ? 'next' : i}-${this.dungeonTurnStore.turnNumber()}`,
                 KECLEON_SPECIES,
                 KECLEON_SPRITE_ID,
                 at,
@@ -14794,6 +14780,8 @@ export class DungeonScene extends BaseScene {
         // A puppet's Monster House wave arrives down THIS path, so the
         // ambush has to read the same here as it does on the host.
         this.dropInAmbusher(enemy);
+        // A robbed shop's Kecleon come every few turns: no line for each.
+        if (isKecleonShopEnemy(enemy.id)) return;
         this.dungeonTurnStore.addMessage('dungeon.log.floor.reinforcement');
     }
 
