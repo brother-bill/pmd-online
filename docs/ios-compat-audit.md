@@ -759,12 +759,8 @@ counted but composited layers, at its peak since the row above:
   drawing buffers (79 and 34). The JS heap went from 65 to 149 in 3D before and
   from 64 to 103 now.
 - **What is left is the bout itself.** The heaviest held row is bout 5 in 3D:
-  274 of textures and 199 of images. Half of every fighter's sheets are its
-  `Shadow` sheets (634 pairs measured, 400 MiB each way), loaded only to read
-  where the shadow stands in each frame. Keeping those positions and letting
-  the sheets go would save about 78 MiB of textures and as much of images
-  there, on every device, and change nothing on screen. Not done here: every
-  scene's bodies use them.
+  274 of textures and 199 of images. Half of every fighter's sheets were its
+  `Shadow` sheets, which are let go since 2026-12-29 (next section).
 - **The stands look the same.** 375 bodies, 8 shinies and the same two legends
   in both builds, after three bouts, in 2D and in 3D.
 - **Not in the count:** the recruit and stall panels between bouts, and the
@@ -775,6 +771,33 @@ counted but composited layers, at its peak since the row above:
   iPhone. Reports from `ColosseumScene` stopping after the release would
   confirm it. The two single reports of the same evening, from the square and a
   plot, are not explained by this.
+
+### Every Pokémon's `Shadow` sheets (2026-12-29)
+
+A `Shadow` sheet is as big as its body's (634 pairs measured, 400 MiB each
+way) and is never drawn: the game only reads where the shadow stands in each
+frame. Those places are now read once, as the sheet arrives, and its texture
+and decoded image are let go (`keepShadowMarks`, `shadow-art.ts`). This is
+every Phaser scene, on every device. The 3D views load their own sheets.
+
+Same two probes, same settings, held after a garbage collection, in MiB:
+
+| At | Pokémon sheets | Textures | Images | Counted, at its peak |
+|---|---|---|---|---|
+| Temporal Tower, floor 1 | 75 → 36 | 90 → 51 | 92 → 75 | 211 → 164 |
+| Floor 5, the heaviest of eight | 110 → 55 | 125 → 70 | 127 → 70 | 313 → 202 |
+| Floor 8 | 78 → 39 | 93 → 54 | 95 → 54 | 268 → 163 |
+| Colosseum in 3D, bout 1 | 39 → 19 | 112 → 91 | 58 → 38 | 287 → 268 |
+| Bout 4 | 149 → 75 | 251 → 179 | 175 → 100 | 608 → 486 |
+| Bout 5, the heaviest held | 167 → 83 | 276 → 187 | 197 → 111 | 682 → 560 |
+
+- **The shadows did not move.** 644 sheets of 35 species, 32,838 frames, drawn
+  by the old code and the new in one browser: the same oval at the same origin
+  in every one.
+- **What it costs:** reading a sheet took 3 ms on average and 19 at the most
+  (Chromium on software GL), once as it lands. Before, each frame was read as
+  it was first shown.
+- **Still downloaded:** the sheets themselves. Only their memory is saved.
 
 ### The town and a home: visit by visit (2026-12-28)
 

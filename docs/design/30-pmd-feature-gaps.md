@@ -690,7 +690,8 @@ taller):
 Only Hoopa Unbound's is drawn in play: every dungeon body loads `Special0`,
 and a teammate's plays it when they use an item that is not eaten. The other
 eleven are seen in the Dev tools' sprite viewer. `PokemonSpriteManager` folds
-a sheet before it builds the animations, which covers every Phaser scene, and
+a body's sheet before it builds the animations, which covers every Phaser
+scene (its shadow sheet is read for its positions and never drawn), and
 `PmdSpriteSheets` folds it for the 3D views, where three.js would otherwise
 shrink the sheet and blur it. `pnpm run audit:sprite-atlases` lists every
 sheet over 4096 px, so a new one shows up there.

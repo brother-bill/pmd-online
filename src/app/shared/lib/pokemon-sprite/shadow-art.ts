@@ -13,12 +13,13 @@ import {
  * The shadows' own art: ONE texture a game, every size and tone a frame of
  * it, shared by every Pokémon (owner 2026-12-24). No species adds a texture.
  *
- * A species' `Shadow` sheet is still loaded and still played, but only for
- * WHERE the shadow is: each of its frames nests all three size rings round
- * one white pixel, and that pixel moves with the body (a lunge, a hop). The
- * driver plays the sheet's animation on the shadow sprite, and after every
- * frame it sets, `drawShadowFrame` puts the fixed oval on that pixel in the
- * sheet frame's place.
+ * A species' `Shadow` sheet is loaded only for WHERE the shadow is: each of
+ * its frames nests all three size rings round one white pixel, and that pixel
+ * moves with the body (a lunge, a hop). `keepShadowMarks` reads the pixel's
+ * place in every frame as the sheet arrives, then lets the picture go: half
+ * of what a Pokémon's sheets weighed. The atlas's frames stay, so the driver
+ * still plays the sheet's animation on the shadow sprite, and after every
+ * frame it sets, `drawShadowFrame` puts the fixed oval on that place.
  */
 export const SHADOW_TEXTURE = 'pokemon-shadows';
 
@@ -105,17 +106,35 @@ const USUAL_MARK_DROP = 4;
 
 const marks = new WeakMap<Textures.Frame, ShadowMark>();
 let scratch: CanvasRenderingContext2D | null | undefined;
+let blank: HTMLCanvasElement | undefined;
 
 /**
- * The mark on one frame of a `Shadow` sheet, read once per frame, when it is
- * first shown: one small CPU-side readback, never the whole atlas.
+ * Read the mark on every frame of the loaded `Shadow` sheet `key`, then give
+ * back its picture: the texture and the decoded image become one shared clear
+ * pixel. The texture's key and its frames, sizes and all, stay as they were
+ * for the animations built on them. Nothing to do for a sheet already read.
  */
+export function keepShadowMarks(textures: Textures.TextureManager, key: string): void {
+    if (!textures.exists(key)) return;
+    const texture = textures.get(key);
+    // A scene double in a spec has no pictures.
+    const source = texture.source?.[0];
+    if (!source || (blank && source.image === blank)) return;
+    for (const name of texture.getFrameNames()) {
+        const frame = texture.get(name);
+        const mark = readMark(frame);
+        if (mark) marks.set(frame, mark);
+    }
+    if (!blank) {
+        blank = document.createElement('canvas');
+        blank.width = blank.height = 1;
+    }
+    source.updateSource(blank);
+}
+
+/** The mark on one frame of a `Shadow` sheet; the usual place on a sheet that could not be read. */
 export function shadowMark(frame: Textures.Frame): ShadowMark {
-    const known = marks.get(frame);
-    if (known) return known;
-    const mark = readMark(frame) ?? { x: frame.realWidth / 2, y: frame.realHeight / 2 + USUAL_MARK_DROP };
-    marks.set(frame, mark);
-    return mark;
+    return marks.get(frame) ?? { x: frame.realWidth / 2, y: frame.realHeight / 2 + USUAL_MARK_DROP };
 }
 
 function readMark(frame: Textures.Frame): ShadowMark | null {
