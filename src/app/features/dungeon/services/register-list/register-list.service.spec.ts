@@ -155,6 +155,17 @@ describe('the line under a Pokémon that asks to join', () => {
         expect(list.askLine(undefined)).toBeUndefined();
         expect(reads(s)).toBe(0);
     });
+
+    it('a shiny that joined is told of only when it can\'t be registered, and with no account none can', () => {
+        const s = setup();
+        const line = 'story.register.run.shiny-stays';
+        const { list } = s.page();
+        expect(list.shinyLine(WILD)).toBeUndefined();
+        expect(list.shinyLine(undefined)).toBe(line);
+        expect(s.page(false).list.shinyLine(undefined)).toBeUndefined();
+        s.account.id = null;
+        expect(s.page().list.shinyLine(WILD)).toBe(line);
+    });
 });
 
 describe('with the switch off', () => {
@@ -165,6 +176,7 @@ describe('with the switch off', () => {
         const run = s.page();
         expect(await run.list.prepare()).toBe(false);
         expect(run.list.askLine(undefined)).toBeUndefined();
+        expect(run.list.shinyLine(undefined)).toBeUndefined();
         s.account.id = null;
         await s.page().list.sayNoAccount();
         expect(s.confirm).not.toHaveBeenCalled();

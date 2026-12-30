@@ -69,6 +69,7 @@ import {
     receiptMatchesGrant,
     rowRegistersReceipt,
 } from '../../../shared/lib/registry/acquisition-grant';
+import type { NoRunNumber } from '../../../shared/lib/registry/run-number';
 import { idsWaitingToRegister, type WaitingRunBody } from '../../../shared/lib/registry/waiting-receipts';
 import { within } from '../../../shared/lib/util/within';
 import { registryPublicKeyFor, verifyAttestation } from '../../../shared/lib/registry/attestation';
@@ -1165,8 +1166,8 @@ export class RegistryService {
      * Ask for a fresh run's number (§3.1.4), before its first floor: the key
      * its members open their runs with, and the coat number the run's coats
      * roll from. Waits at most `waitMs`, and an answer that lands later is
-     * dropped: a run that starts without a number has none to its end. Null
-     * for any answer but a number; signed out says so. Never throws.
+     * dropped: a run that starts without a number has none to its end. In
+     * place of a number it says why there is none. Never throws.
      *
      * `layoutSeed` is the run's (`DungeonRunService.runSeed`), signed or not:
      * the floors read the same 32 bits either way. A dungeon the register
@@ -1175,9 +1176,9 @@ export class RegistryService {
     async requestRunNumber(
         ask: { dungeonId: string; layoutSeed: number },
         waitMs: number = BALANCE.runNumberWaitMs,
-    ): Promise<RunNumber | 'signed-out' | null> {
+    ): Promise<RunNumber | NoRunNumber> {
         if (!this.auth.isSignedIn()) return 'signed-out';
-        if (ask.dungeonId !== PIT_ID && !acquisitionDungeon(ask.dungeonId)) return null;
+        if (ask.dungeonId !== PIT_ID && !acquisitionDungeon(ask.dungeonId)) return 'refused';
         const answer = this.acquisitionWrite(`${ACQUISITION_PATH}/numbers`, pmdRouteSend(
             this.http,
             pmdRegister.pmdCreateRunNumber,
@@ -1189,11 +1190,19 @@ export class RegistryService {
                 },
             },
             { headers: { 'Idempotency-Key': newIdempotencyKey() } },
-        )).then(res => {
-            const parsed = 'miss' in res ? null : RunNumberSchema.safeParse(res.data);
-            return parsed?.success && parsed.data.dungeonId === ask.dungeonId ? parsed.data : null;
+        )).then((res): RunNumber | NoRunNumber => {
+            if ('miss' in res) return this.noNumberWhy(res.miss);
+            const parsed = RunNumberSchema.safeParse(res.data);
+            return parsed.success && parsed.data.dungeonId === ask.dungeonId ? parsed.data : 'refused';
         });
-        return within(answer, waitMs, null);
+        return within(answer, waitMs, 'no-answer');
+    }
+
+    private noNumberWhy(miss: AcquisitionAnswer<never>): NoRunNumber {
+        if (miss.ok || miss.reason === 'signed-out') return 'signed-out';
+        if (miss.reason === 'refused') return miss.code === ACQUISITION_ERRORS.runDayCap ? 'day-cap' : 'refused';
+        // Asked to slow down, the register did answer
+        return Date.now() < this._retryAt() ? 'refused' : 'no-answer';
     }
 
     /**

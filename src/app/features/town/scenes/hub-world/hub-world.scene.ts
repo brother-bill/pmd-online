@@ -89,6 +89,7 @@ import {
     REGISTERED_SEAL_EMOJI,
 } from '../../../../shared/config/registry.config';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
+import { noRunNumberTold } from '../../../../shared/lib/registry/run-number';
 import { RecruitReceiptsService } from '../../../../core/services/registry/recruit-receipts.service';
 import { OpenReceiptsService } from '../../../../core/services/registry/open-receipts.service';
 import { RegisterListService } from '../../../dungeon/services/register-list/register-list.service';
@@ -5702,18 +5703,19 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * once the run has its floors' seed, and settled before the first floor
      * is built or the party told. Only a fresh start asks: a resume keeps
      * the number it was parked with, and a follower takes the starter's.
-     * Never rejects.
+     * With none, the run keeps why. Never rejects.
      */
     private async takeRunNumber(dungeonId: string): Promise<void> {
+        const runId = this.run.runInstanceId();
         try {
-            const runId = this.run.runInstanceId();
             const number = await this.gatheringLine.during(
                 this.guildRegistry.requestRunNumber({ dungeonId, layoutSeed: this.run.runSeed() }),
             );
-            if (!number || this.run.runInstanceId() !== runId) return;
-            if (number === 'signed-out') this.run.setCoatSalt(null, null, true);
+            if (this.run.runInstanceId() !== runId) return;
+            if (typeof number === 'string') this.run.setCoatSalt(null, null, number);
             else this.run.setCoatSalt(number.coatNumber, number.numberKey);
         } catch (error) {
+            if (this.run.runInstanceId() === runId) this.run.setCoatSalt(null, null, 'no-answer');
             this.crashReports.reportRejection('hub/run-number')(error);
         }
     }
@@ -5726,7 +5728,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * run's number when it has one, and its floor boosts (`floorBoostExtra`),
      * so every member builds the starter's floors.
      */
-    private floorExtras(): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt' | 'numberKey' | 'noAccount' | 'floorBoosts'> {
+    private floorExtras(): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt' | 'numberKey' | 'noAccount' | 'noNumber' | 'floorBoosts'> {
         return { ...saltExtras(this.run), ...floorBoostExtra(this.run) };
     }
 
@@ -6358,7 +6360,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.run.setContentsSalt(payload.contentsSalt ?? null);
         // …and the starter's coat salt, when it is another one, with the
         // run's number: our own run names the party's.
-        this.run.setCoatSalt(payload.coatSalt ?? null, followedNumberKey(payload, ownRun?.parked), payload.noAccount === true);
+        this.run.setCoatSalt(payload.coatSalt ?? null, followedNumberKey(payload, ownRun?.parked), noRunNumberTold(payload));
         // …and what its shortcuts are worked out from, with the floors they
         // have skipped (doc 105 §7), for a member with no copy of the run too.
         this.run.followShortcuts(payload);

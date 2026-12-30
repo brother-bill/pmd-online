@@ -208,7 +208,7 @@ export interface BossFloorHost {
     readonly progress: ProgressService;
     readonly grants: ItemGrantService;
     readonly guildRegistry: RegistryService;
-    readonly registerList: Pick<RegisterListService, 'askLine'>;
+    readonly registerList: Pick<RegisterListService, 'askLine' | 'shinyLine'>;
     readonly dialogService: DialogService;
     readonly storySay: StorySayService;
     readonly storyState: StoryStateService;
@@ -3846,15 +3846,17 @@ export class BossFloor {
 
     /**
      * One boss's offer to join (`offerBossRecruit`), its nickname, and the box
-     * that says it did. `member` names a group boss's shiny, for its own mark.
+     * that says it did, and of a shiny that it can't be registered, when it
+     * can't. `member` names a group boss's shiny, for its own mark.
      */
     private async offerBoss(def: DungeonDef, shiny: boolean, member?: BossGroupMember): Promise<BossAnswer> {
         let joinedAs = '';
+        const receipt = this.host.bossReceipt({ species: def.boss.species, shiny }, member);
         const answer = await offerBossRecruit(this.host, {
             species: def.boss.species,
             level: this.host.run.bossLevel(),
             shiny,
-            receipt: this.host.bossReceipt({ species: def.boss.species, shiny }, member),
+            receipt,
             once: (handOver, recruit, id) => {
                 joinedAs = id;
                 return this.payBossOnce(handOver, recruit, member, id);
@@ -3862,11 +3864,15 @@ export class BossFloor {
         });
         if (answer !== 'joined') return answer;
         await this.nameRecruit(joinedAs);
+        const stays = shiny && BALANCE.recruitReceipts ? this.host.registerList.shinyLine(receipt) : undefined;
         const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
             StoryTextDialogComponent,
             {
                 data: {
-                    lines: [this.registerText('story.dungeon.boss.recruit.added', { species: def.boss.species })],
+                    lines: [
+                        this.registerText('story.dungeon.boss.recruit.added', { species: def.boss.species }),
+                        ...(stays ? [this.registerText(stays)] : []),
+                    ],
                 },
                 ...STORY_DIALOG_BACKDROP,
             },
