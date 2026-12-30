@@ -6253,6 +6253,8 @@ export const BALANCE = {
     sceneLoading: {
         /** A load shorter than this is a plain cut to black and back: no progress line (owner, 2026-10-28). */
         indicatorAfterMs: 500,
+        /** The square's "Checking on your team's rescue…" line waits this long: nobody pressed anything for it (owner, 2026-12-30). */
+        rescueCheckAfterMs: 1_000,
         /** From here the card says the connection is slow, whatever the health signal says. */
         slowAfterMs: 5_000,
         /**

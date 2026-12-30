@@ -1277,6 +1277,7 @@
                 }
             },
             "sos": {
+                "checking": "チームの救助を確認しています…",
                 "down": {
                     "1": "きみのチームは まだ {{dungeon}}で たおれたまま、救助を 待っている！"
                 },
@@ -20780,6 +20781,7 @@
             "combat": {
                 "multihit": "{{count}}かい あたった！",
                 "charging": "{{name}}は ちからを ためはじめた！",
+                "charge-held": "{{name}}は {{move}}を ためているあいだ むきを かえられない！",
                 "used-move": "Lv{{level}} {{name}}の {{move}}！",
                 "used-move-on": "Lv{{level}} {{name}}は Lv{{targetLevel}} {{target}}に {{move}}！",
                 "used-move-on-ranged": "Lv{{level}} {{name}}は {{distance}}マス はなれた Lv{{targetLevel}} {{target}}に {{move}}！",

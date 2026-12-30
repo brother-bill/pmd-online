@@ -874,8 +874,9 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
     not with Face in place (the keys, pad Ⓨ, the touch deck, the HUD toggle),
     the stick or the arrows, the pointer, a step or a click walk's step. The
     highlighted tile stays on the aim. The refused press is answered once a
-    charge with the line the charge itself printed
-    (`dungeon.log.combat.charging`, or `bide-storing` for Bide's wait).
+    charge: "{{name}} can't turn while charging {{move}}!"
+    (`dungeon.log.combat.charge-held`), or Bide's own wait line
+    (`bide-storing`).
   - **What turns a body without its player:**
 
     | Cause | Turns a charging body? |

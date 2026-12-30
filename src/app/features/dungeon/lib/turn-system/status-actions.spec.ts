@@ -412,7 +412,7 @@ describe("the leader's refused step (DungeonPlayer → adapter)", () => {
         await expect(prompt).resolves.toMatchObject({ type: 'useItem', itemKey: 'oran_berry' });
     });
 
-    it('a charging leader holds its aim and answers a turn once a charge, with the charge\'s own line', () => {
+    it('a charging leader holds its aim and says why it cannot turn, once a charge', () => {
         const { adapter, player, lines, ctx } = leader();
         void adapter.waitForAction(ctx);
         expect(player.aimHeldBy?.()).toBeNull();
@@ -427,10 +427,10 @@ describe("the leader's refused step (DungeonPlayer → adapter)", () => {
             player.onTurnRefused?.();
         };
         charge('Solar Beam');
-        expect(lines).toEqual(['Pikachu began charging power!']);
+        expect(lines).toEqual(["Pikachu can't turn while charging Solar Beam!"]);
         charge('Solar Beam');
         charge('Bide');
-        expect(lines.slice(1)).toEqual(['Pikachu began charging power!', 'Pikachu is storing energy!']);
+        expect(lines.slice(1)).toEqual(["Pikachu can't turn while charging Solar Beam!", 'Pikachu is storing energy!']);
 
         adapter.destroy();
         expect([player.aimHeldBy, player.onTurnRefused]).toEqual([undefined, undefined]);

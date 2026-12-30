@@ -210,7 +210,7 @@ function squareAfterReload(db: DatabaseService, save: SaveService) {
         run: { isActive: () => false },
         db,
         save,
-        rescue: { listMine: async () => [] },
+        gatheringLine: { during: (work: Promise<unknown>) => work }, rescue: { listMine: async () => [] },
         storyState: { hasBeat: async () => false },
         dialogService: {
             open: (_component: unknown, config: { data: { rows: ExpeditionRow[] } }) => {

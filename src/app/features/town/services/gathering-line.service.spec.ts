@@ -9,6 +9,7 @@ import { GatheringLineService } from './gathering-line.service';
  */
 
 const DELAY = BALANCE.sceneLoading.indicatorAfterMs;
+const RESCUE_DELAY = BALANCE.sceneLoading.rescueCheckAfterMs;
 
 function deferred<T = void>() {
     let resolve!: (value: T) => void;
@@ -110,5 +111,54 @@ describe('GatheringLineService', () => {
         line.clear();
         await vi.advanceTimersByTimeAsync(DELAY * 4);
         expect(line.visible()).toBe(false);
+    });
+
+    describe('the check on a team awaiting rescue', () => {
+        it('shows after about a second, and goes with the answer', async () => {
+            const answer = deferred<string[]>();
+            const held = line.during(answer.promise, 'rescue');
+            await vi.advanceTimersByTimeAsync(RESCUE_DELAY - 1);
+            expect(line.line()).toBeNull();
+            await vi.advanceTimersByTimeAsync(1);
+            expect(line.line()).toBe('rescue');
+            answer.resolve(['job']);
+            await expect(held).resolves.toEqual(['job']);
+            expect(line.line()).toBeNull();
+        });
+
+        it('shows nothing for an answer inside the second', async () => {
+            const answer = deferred();
+            const held = line.during(answer.promise, 'rescue');
+            await vi.advanceTimersByTimeAsync(RESCUE_DELAY - 1);
+            answer.resolve();
+            await held;
+            await vi.advanceTimersByTimeAsync(RESCUE_DELAY * 4);
+            expect(line.line()).toBeNull();
+        });
+
+        it('shares the corner with the gate: the first line stays, and the other follows it', async () => {
+            const answer = deferred();
+            const offers = deferred();
+            const check = line.during(answer.promise, 'rescue');
+            await vi.advanceTimersByTimeAsync(RESCUE_DELAY);
+            const gate = line.during(offers.promise);
+            await vi.advanceTimersByTimeAsync(DELAY);
+            expect(line.line()).toBe('rescue');
+            answer.resolve();
+            await check;
+            expect(line.line()).toBe('party');
+            offers.resolve();
+            await gate;
+            expect(line.line()).toBeNull();
+        });
+
+        it('goes at the handoff, and does not come back', async () => {
+            void line.during(deferred().promise, 'rescue');
+            await vi.advanceTimersByTimeAsync(RESCUE_DELAY);
+            line.clear();
+            expect(line.line()).toBeNull();
+            await vi.advanceTimersByTimeAsync(RESCUE_DELAY * 4);
+            expect(line.line()).toBeNull();
+        });
     });
 });
