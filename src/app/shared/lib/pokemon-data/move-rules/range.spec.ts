@@ -16,6 +16,8 @@ describe('move rules: range', () => {
         expect(resolveRange(moveRuleInput('Raging Bull')).source).toBe('dex');
         const pinned = { ...moveRuleInput('Surf'), override: { range: 'room' as const } };
         expect(resolveRange(pinned).source).toBe('override');
+        // The owner's choice, over its Explorers row (pmd-chosen-ranges.ts).
+        expect(resolveRange(moveRuleInput('Hyper Voice'))).toEqual({ value: 'around-1', source: 'override' });
     });
 
     it('takes a priority override over the dex', () => {

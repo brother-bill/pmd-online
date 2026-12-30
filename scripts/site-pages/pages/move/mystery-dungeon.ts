@@ -34,10 +34,10 @@ const FRONT_THERE = 'there it hits only the foe in front, and here it hits';
 
 /** What differs from Explorers of Sky: the end of "Explorers of Sky has this move, but ...". */
 export const SKY_DIFFERENCES: Readonly<Record<string, string>> = {
-    // ── Where it reaches (the ten doc 83 §3.17 and the range report name, and five corners) ──
+    // ── Where it reaches (the ten doc 83 §3.17 and the range report name, Hyper Voice, and five corners) ──
     ...each('surf muddywater', `${FRONT_THERE} every other Pokémon in the room, teammates too`),
     sacredfire: `${FRONT_THERE} every foe in the room`,
-    ...each('lusterpurge waterspout', `${FRONT_THERE} every foe next to the user`),
+    ...each('hypervoice lusterpurge waterspout', `${FRONT_THERE} every foe next to the user`),
     psychoboost: 'there it reaches only the foe in front, and here it flies up to ten tiles in a line',
     ...each('vinewhip feint', 'there it reaches only the foe in front, and here it reaches two tiles'),
     bonemerang: 'there each of its two throws stops at the first Pokémon in the line, and here both go through every foe in it',

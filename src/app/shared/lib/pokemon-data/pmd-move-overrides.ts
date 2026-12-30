@@ -13,8 +13,8 @@ import type {
 /**
  * PMD-specific move override data — THIS GAME'S tuning knob, applied on top
  * of the canonical wiki ranges (pmd-canon-ranges.ts) and the classifier
- * (pmd-move-adapter.ts classifyMove). Resolution: override → canon → the
- * owner's chosen ranges (pmd-chosen-ranges.ts) → classifier.
+ * (pmd-move-adapter.ts classifyMove). Resolution: override → the owner's
+ * chosen ranges (pmd-chosen-ranges.ts) → canon → classifier.
  *
  * Keep entries minimal: particleKey and balance numbers mostly. Only set
  * range/target/cutsCorners here when we DELIBERATELY deviate from mainline

@@ -227,7 +227,7 @@ const EFFECTS: readonly EffectRow[] = [
     ['Mega Kick', 'melee', 'Hit_Super_Effective'],
     ['Horn Attack', 'melee', 'Fury_Attack'],
     ['Hyper Fang', 'melee', 'Fangs_Red'],
-    ['Hyper Voice', 'projectile', 'Chatter_Waves'],
+    ['Hyper Voice', 'special', 'Chatter_Waves'],
     ['Screech', 'status', 'Metal_Sound_Wave'],
     ['Sing', 'status', 'Music_Notes.None'],
     ['Supersonic', 'status', 'Circle_Uproar_Yellow_Out'],
