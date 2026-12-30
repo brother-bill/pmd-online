@@ -225,10 +225,12 @@ export class PlayerEntityAdapter implements DungeonEntity {
      *   would walk through Ursaring while every AI on the floor went round
      *   him (`TurnEngine.canMoveTo` already refuses them).
      *
-     *   Deliberately NOT extended to mission clients, whose tile the engine
-     *   also refuses: they spawn on any free tile, corridors included, and
-     *   making one solid for the LEADER could wall off the only route to the
-     *   stairs. A bazaar keeper cannot — the hall is built around its aisle.
+     *   Deliberately NOT extended to mission clients, on whose tile the
+     *   engine lets no other body end a step: they spawn on any free tile,
+     *   corridors included, and making one solid for the LEADER could wall
+     *   off the only route to the stairs. His allies step past one
+     *   (`EnemyAI.stepPastClient`). A bazaar keeper cannot — the hall is
+     *   built around its aisle.
      */
     wireEntityGrid(entityGrid: EntityGrid, solidTile?: (x: number, y: number) => boolean): void {
         this.player.tileOccupiedCheck = (x, y) => {
