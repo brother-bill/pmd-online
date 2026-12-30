@@ -258,7 +258,13 @@ Rules added 2026-07-11 (implemented):
   the bag). Until then the run's row still says `awaiting-rescue`, so the
   gate asks the board before it refuses a dungeon or the raid: with one of
   the player's SOS calls answered it opens the expedition board instead
-  (player report 2026-12-29, `rescued-gate.spec.ts`). A row whose Release or
+  (player report 2026-12-29, `rescued-gate.spec.ts`). The gate, Marowak's
+  dojo, a follow into a teammate's run and a shared expedition code all go by
+  one answer, `sosStanding` (`core/services/save/parked-job.ts`): a team the
+  board says was rescued is not waiting. The dojo then opens its bout, a
+  follow treats the run as any parked one (and goes back into it rested, its
+  rescuer thanked first, when it is the party's own run), and a shared code
+  asks the gate, which opens the expedition board. A row whose Release or
   Give up finds the team already rescued turns into Accept & return where it
   stands, and an open expedition board asks about its waiting rows again
   every `BALANCE.expeditionBoardRereadMs`.
