@@ -6,12 +6,12 @@
  * Every sentence states what the code does today. A change to what is sent,
  * kept or shown changes this page in the same pull request. Where a fact has
  * a value or a list in this repository it is read from there, or `page.spec.ts`
- * holds the two together (the run note's fields, the bug report's parts). The
+ * holds the two together (the notes' fields, the bug report's parts). The
  * server's own numbers are the constants below.
  *
  * Its words are the owner's to approve. English only.
  */
-import { PLAY_NUMBERS_LIMITS, SAVE_SLOT_IDS, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, type BugReportDiagnostics, type PlayRunMessage } from '@singularity/pmd-contracts';
+import { PLAY_NUMBERS_LIMITS, SAVE_SLOT_IDS, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, type BugReportDiagnostics, type PlayMinigameMessage, type PlayRunMessage } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
 import { COMMUNITY_LINKS_CONFIG } from '../../../../src/app/shared/config/community-links.config.ts';
 import { html, type Html } from '../../core/html.ts';
@@ -51,6 +51,19 @@ export const RUN_NOTE_LINES: Readonly<Record<keyof PlayRunMessage, string>> = {
     again: 'Whether the same run was counted before, for example when a rescue brought it back.',
     nth: 'Whether it was your first, second or later run there that day, on that device.',
     ago: 'How long ago the run ended.',
+    guest: 'Whether you played signed out.',
+    id: 'A random number for the note, so a note sent twice counts once.',
+};
+
+/** The same for the note about a visit to a minigame. */
+export const MINIGAME_NOTE_LINES: Readonly<Record<keyof PlayMinigameMessage, string>> = {
+    game: 'Which minigame.',
+    end: 'How it went: won, lost, drawn, finished with no winner, or left early.',
+    rounds: 'How many rounds you finished.',
+    players: 'How many players took part.',
+    sec: 'How many seconds you played.',
+    nth: 'Whether it was your first, second or later visit there that day, on that device.',
+    ago: 'How long ago the visit ended.',
     guest: 'Whether you played signed out.',
     id: 'A random number for the note, so a note sent twice counts once.',
 };
@@ -140,11 +153,13 @@ ${list(DEVICE_LINES)}
 <h2 id="play-data">Play data</h2>
 <p>When a dungeon run is over, the game sends a short note about it. It helps us find what is too hard or broken. The note says:</p>
 ${list(Object.values(RUN_NOTE_LINES))}
-<p>It does not hold your name, your Pokémon’s names, chat, other players’ names or your device. It decides no reward and no ban.</p>
+<p>When you leave a minigame you played, such as Fishing or the Colosseum, the game sends a note too. It says:</p>
+${list(Object.values(MINIGAME_NOTE_LINES))}
+<p>Neither note holds your name, your Pokémon’s names, chat, other players’ names or your device. They decide no reward and no ban.</p>
 <ul>
 <li><strong>Signed in:</strong> we keep the note with your account for ${PLAY_NUMBERS_LIMITS.resultDays} days.</li>
 <li><strong>Guest:</strong> we add it to totals and do not keep the note.</li>
-<li><strong>Totals:</strong> these are counts for each day, dungeon and floor. They name nobody. We keep them for ${PLAY_NUMBERS_LIMITS.totalDays} days.</li>
+<li><strong>Totals:</strong> these are counts for each day, dungeon, floor and minigame. They name nobody. We keep them for ${PLAY_NUMBERS_LIMITS.totalDays} days.</li>
 </ul>
 <h3 id="play-data-off">How to turn it off</h3>
 <p>Open Settings, then Account, and turn off “Share play data”. Nothing more is noted or sent from that browser, and notes still waiting there are deleted. Notes we already have stay until their ${PLAY_NUMBERS_LIMITS.resultDays} days are over. The switch is for one browser, so set it on each one you use.</p>

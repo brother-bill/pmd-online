@@ -1,13 +1,13 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { BugReportDiagnosticsSchema, parsePlayMessage } from '@singularity/pmd-contracts';
+import { BugReportDiagnosticsSchema, parsePlayMessage, PlayMinigameMessageSchema } from '@singularity/pmd-contracts';
 import { settlePlayNumbers, type RunNote } from '../../../../src/app/core/services/play-numbers/play-numbers-state.ts';
 import { isStaticPagePath } from '../../../../src/app/shell/static-page-handoff/static-page-paths.ts';
 import { LIMITS, parseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
 import { PRIVACY_PATH, spaLinkTargets } from '../../core/site.ts';
 import { DEVICE_NOTE, DEVICE_RETENTION_DAYS, pages as aboutPages } from '../about/page.ts';
-import { BUG_REPORT_LINES, DISCORD_INVITE, pages, RUN_NOTE_LINES } from './page.ts';
+import { BUG_REPORT_LINES, DISCORD_INVITE, MINIGAME_NOTE_LINES, pages, RUN_NOTE_LINES } from './page.ts';
 
 const [privacy] = pages();
 const site = createSiteContext([privacy, ...aboutPages()], await spaLinkTargets());
@@ -45,6 +45,11 @@ test('the run note’s list is every field the game sends, and no other', () => 
     assert.ok(sent, 'the server would read it');
     assert.deepEqual(Object.keys(RUN_NOTE_LINES).sort(), Object.keys(sent).sort());
     for (const line of Object.values(RUN_NOTE_LINES)) assert.ok(items('play-data').includes(line), line);
+});
+
+test('the minigame note’s list is every field such a note can have, and no other', () => {
+    assert.deepEqual(Object.keys(MINIGAME_NOTE_LINES).sort(), Object.keys(PlayMinigameMessageSchema.shape).sort());
+    for (const line of Object.values(MINIGAME_NOTE_LINES)) assert.ok(items('play-data').includes(line), line);
 });
 
 test('the bug report’s list is every part of its diagnostics', () => {
