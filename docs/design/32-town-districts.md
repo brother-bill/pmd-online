@@ -417,7 +417,9 @@ drawn at its zoom, so a Pokémon is as tall on both.
   `square.pond` starts gray with the door open. A save that has heard the sea,
   or that cannot be read, always shows it blue.
 - **The pier** has the two arms of doc 108, six places a side, with Whiscash
-  at the east tip. Other players who are fishing stand at those places
+  at the east tip and Lapras, the ferry, in the water beside it. Two boards
+  step down from its planks to the beach, and two more lie half under the
+  sand. Other players who are fishing stand at those places
   (`landing-peers.ts`).
 - **Two releases in one town.** Positions are shared as they are, so a player
   on the older map can be told to stand in the sea. Whoever is drawn here is

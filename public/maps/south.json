@@ -3106,7 +3106,7 @@
     {
      "id": 5,
      "name": "entrance_ferry",
-     "x": 480,
+     "x": 622,
      "y": 606,
      "point": true,
      "rotation": 0,
@@ -3194,7 +3194,7 @@
     {
      "id": 14,
      "name": "ferry",
-     "x": 480,
+     "x": 622,
      "y": 602,
      "point": true,
      "rotation": 0,
@@ -3459,8 +3459,8 @@
     {
      "id": 26,
      "name": "Lapras",
-     "x": 446,
-     "y": 655,
+     "x": 700,
+     "y": 626,
      "point": true,
      "rotation": 0,
      "visible": true,
@@ -3478,7 +3478,7 @@
       {
        "name": "dir",
        "type": "int",
-       "value": 5
+       "value": 2
       }
      ]
     }

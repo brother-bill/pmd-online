@@ -246,7 +246,7 @@
         "map editor"
       ],
       "provenance": "Everything that stands on the Landing (2026-12-30), packed: the pier relaid from the boards of the Explorers dock, rocks from the Explorers beach toned down, lamps and plants from square v5, the props from the game's own objects, and the generated pieces docs/asset-attribution.md lists (The Landing); packed by scripts/landing-v2/pack.py",
-      "sha256": "10c92622bf150531e57883a4668125efcc0c73677b8de4007a923e103604b789"
+      "sha256": "1266f78cae9140dc4c2af368c613918c108daffc1f21505d3d9df991bd6bb446"
     },
     {
       "path": "feature/landing/v2/sea.webp",
@@ -266,7 +266,7 @@
         "conversion author"
       ],
       "provenance": "The Landing's water data for the night (2026-12-30): lamp streaks, moonlight and ripple computed by script; packed by scripts/landing-v2/pack.py",
-      "sha256": "f03658197247b9856bb4057f4a2166ad3f0878f231f55ebe47cc216ddcd97940"
+      "sha256": "3db4b8a26d83d6c46b04b46605e6ceb6219f9293cd2543ce4368ef95e1979937"
     },
     {
       "path": "feature/landing/v2/sea-mask.png",

@@ -154,6 +154,12 @@ export interface LanternWaterOptions {
      * left on a map (the afterglow) passes a map depth, under the walkers.
      */
     depth?: number;
+    /**
+     * The glow's color (`LANTERN.glow`, a pale gold, by default). Added over
+     * blue water a pale one reads cream with a green rim, so the sea's
+     * lanterns pass a red.
+     */
+    glowColor?: number;
     /** Brighten the top of the view as they are lit (the festival's night tint). On by default. */
     sky?: boolean;
     /**
@@ -196,6 +202,7 @@ export function setLanterns(scene: Phaser.Scene, opts: LanternWaterOptions = {})
     const expected = Math.max(1, opts.expected ?? 1);
     const depth = opts.depth ?? STORY_LIGHT_DEPTH + 2;
     const glowLevel = opts.glowLevel;
+    const glowColor = opts.glowColor ?? LANTERN.glow;
     const parts: Phaser.GameObjects.GameObject[] = [];
     const states: LanternState[] = [];
     const lit: LitLantern[] = [];
@@ -324,12 +331,12 @@ export function setLanterns(scene: Phaser.Scene, opts: LanternWaterOptions = {})
         let glow: Phaser.GameObjects.Image | Phaser.GameObjects.Arc;
         let glowScale = 1;
         if (glowKey) {
-            const image = scene.add.image(0, 0, glowKey).setBlendMode(BLEND_ADD).setTint(LANTERN.glow);
+            const image = scene.add.image(0, 0, glowKey).setBlendMode(BLEND_ADD).setTint(glowColor);
             image.setDisplaySize(glowRadius * 2, glowRadius * 2);
             glowScale = image.scaleX;
             glow = image;
         } else {
-            glow = scene.add.circle(0, 0, glowRadius, LANTERN.glow, 1);
+            glow = scene.add.circle(0, 0, glowRadius, glowColor, 1);
         }
         glow.setAlpha(atRest ? glowAlpha * level : 0);
         if (!atRest) glow.setScale(glowScale * LANTERN.bloomFrom);

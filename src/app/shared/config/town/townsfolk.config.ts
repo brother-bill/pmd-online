@@ -228,7 +228,7 @@ export const TOWNSFOLK_ROWS: Readonly<Record<string, TownsfolkRow>> = {
 
     // Noctowl, asleep on the log pile by the west road. A night owl.
     'south:Noctowl': emote('emoji.zzz'),
-    // Lapras, the ferry, on the water off the pier's left arm: scenery.
+    // Lapras, the ferry, on the water by Whiscash, off the pier's right end: scenery.
     'south:Lapras': {
         response: null,
         why: "out on the water beside the pier, whose boards are for fishing: the ferry has no lines",

@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { StoryScript } from '../../../story/lib/story-script';
 import { LANTERN, setLanterns } from '../../../story/scenes/story-lanterns';
+import { STORY_LIGHT_DEPTH } from '../../../story/scenes/story-staging';
 import { FESTIVAL_HOP } from './act2-festival-cutscene';
 import {
     ACT4_CELEBI_GLYPH,
@@ -66,7 +67,8 @@ function fakeScene() {
     const tweens: Record<string, unknown>[] = [];
     const make = (kind: string) => (x = 0, y = 0, ...args: unknown[]) => {
         const obj: FakeObject = { kind, x, y, args, alpha: 1, destroy: vi.fn() };
-        for (const method of ['setScrollFactor', 'setDepth', 'setAngle', 'setScale', 'setOrigin']) obj[method] = () => obj;
+        for (const method of ['setScrollFactor', 'setAngle', 'setScale', 'setOrigin']) obj[method] = () => obj;
+        obj['setDepth'] = (depth: number) => ((obj['depth'] = depth), obj);
         obj['setAlpha'] = (alpha: number) => ((obj.alpha = alpha), obj);
         obj['setPosition'] = (nx: number, ny: number) => ((obj.x = nx), (obj.y = ny), obj);
         objects.push(obj);
@@ -176,6 +178,17 @@ const actorAt = (actors: FakeActor[], id: keyof typeof ACT4_FESTIVAL_MARKS) =>
 const pointOf = (who: Act4Actor) => (who === 'whiscash' ? POND : mark(who));
 
 describe('A4-4a on stage: every remembered choice is someone on the bank', () => {
+    it("floats the lanterns under the map's own light where it has a night of its own, and over the night tint where not", async () => {
+        const depths = async (own: object) => {
+            const { ctx, fake } = harness({ still: true });
+            Object.assign(ctx, own);
+            await playAct4Festival(ctx, FULL);
+            return new Set(fake.objects.filter(obj => obj.kind === 'container').map(obj => obj['depth']));
+        };
+        expect(await depths({ nightfall: () => ({ destroy: vi.fn() }), floatingLanterns: { depth: 3.5 } })).toEqual(new Set([3.5]));
+        expect(await depths({})).toEqual(new Set([STORY_LIGHT_DEPTH + 2]));
+    });
+
     it('stands the whole bank for a save that made every choice, each at its mark, the pair on the pier', async () => {
         const { ctx, actors, raw } = harness({ still: true });
         await playAct4Festival(ctx, FULL);

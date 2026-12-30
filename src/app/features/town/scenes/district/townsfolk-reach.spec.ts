@@ -175,7 +175,7 @@ for (const district of DISTRICTS) {
             // counter from every spot a player can stand within reach of it.
             const withScenery = [...all, ...scenery];
             for (const npc of scenery) {
-                // Lapras has the pier's arm beside her, and no line of her own.
+                // Lapras swims beside the pier's end, and has no line to offer.
                 if (npc.key === 'scenery:Lapras') continue;
                 expect(reach.promptSpot(npc.key, withScenery), npc.key).toBeNull();
             }

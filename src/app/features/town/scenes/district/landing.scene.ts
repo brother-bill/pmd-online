@@ -98,12 +98,13 @@ const FESTIVAL_NIGHT: LightingFrame = lightingAtMinute(21 * 60);
 const SEA_VIEW: StagePoint = { x: 600, y: 455 };
 
 /**
- * The festival's lanterns left on the water (`festival-afterglow.ts`): over
- * the sea and the pier's boards (`DISTRICT_DEPTHS.patch`), under the
- * lighting's ground bands and everything that stands, so a walker on the
- * pier passes over them.
+ * How the festivals' lanterns float, in their scenes and left on the water
+ * after them (`festival-afterglow.ts`): over the sea and the pier's boards
+ * (`DISTRICT_DEPTHS.patch`), under the night's light and everything that
+ * stands, so a walker on the pier passes over them; and with a red glow,
+ * which stays red over blue water.
  */
-const AFTERGLOW_DEPTH = DISTRICT_DEPTHS.patch + 0.5;
+const FLOATING_LANTERNS = { depth: DISTRICT_DEPTHS.patch + 0.5, glowColor: BALANCE.landingNight.floating.glow } as const;
 
 /**
  * The player's own lantern (doc 92 §2.2): set off the pier's west side, out
@@ -481,7 +482,7 @@ export class LandingScene extends DistrictScene {
                 pond: festivalPondLight(pond),
                 expected: lanterns.length,
                 reducedMotion: this.effectiveReducedMotion(),
-                depth: AFTERGLOW_DEPTH,
+                ...FLOATING_LANTERNS,
                 sky: false,
                 glowLevel: () => this.afterglowLevel(),
             });
@@ -553,6 +554,7 @@ export class LandingScene extends DistrictScene {
                 return { destroy: () => (this.festivalNight = false) };
             },
             lanternLight: water => this.lightFrom(water),
+            floatingLanterns: FLOATING_LANTERNS,
             setPlayerVisible: visible => this.setPlayerVisible(visible),
             placeStation: (key, at) => this.placeStationKeeper(key, at),
             hearSea: () => this.hearSea(),

@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { StoryScript } from '../../../story/lib/story-script';
 import { LANTERN, setLanterns } from '../../../story/scenes/story-lanterns';
+import { STORY_LIGHT_DEPTH } from '../../../story/scenes/story-staging';
 import {
     ACT2_FESTIVAL_CAST,
     ACT2_FESTIVAL_CROWD,
@@ -48,7 +49,8 @@ function fakeScene() {
     const tweens: Record<string, unknown>[] = [];
     const make = (kind: string) => (x = 0, y = 0) => {
         const obj: FakeObject = { kind, x, y, alpha: 1, destroy: vi.fn() };
-        for (const method of ['setScrollFactor', 'setDepth', 'setAngle', 'setScale', 'setOrigin']) obj[method] = () => obj;
+        for (const method of ['setScrollFactor', 'setAngle', 'setScale', 'setOrigin']) obj[method] = () => obj;
+        obj['setDepth'] = (depth: number) => ((obj['depth'] = depth), obj);
         obj['setAlpha'] = (alpha: number) => ((obj['alpha'] = alpha), obj);
         obj['setPosition'] = (nx: number, ny: number) => ((obj.x = nx), (obj.y = ny), obj);
         objects.push(obj);
@@ -183,6 +185,17 @@ describe('A2-4b on stage: who stands on the pond', () => {
         // The walker hides while the hero stands in for it, and comes back.
         expect(raw.setPlayerVisible).toHaveBeenNthCalledWith(1, false);
         expect(raw.setPlayerVisible).toHaveBeenLastCalledWith(true);
+    });
+
+    it("floats the lanterns under the map's own light where it has a night of its own, and over the night tint where not", async () => {
+        const depths = async (own: object) => {
+            const { ctx, fake } = harness({ still: true });
+            Object.assign(ctx, own);
+            await playLanternFestival(ctx, { celebiMet: false });
+            return new Set(fake.objects.filter(obj => obj.kind === 'container').map(obj => obj['depth']));
+        };
+        expect(await depths({ nightfall: () => ({ destroy: vi.fn() }), floatingLanterns: { depth: 3.5 } })).toEqual(new Set([3.5]));
+        expect(await depths({})).toEqual(new Set([STORY_LIGHT_DEPTH + 2]));
     });
 
     it('never stages Whiscash or Manaphy twice: their own keepers are turned and emoted over', async () => {
