@@ -1,0 +1,538 @@
+diff --git a/src/app/features/dungeon/lib/turn-system/combat-resolver.ts b/src/app/features/dungeon/lib/turn-system/combat-resolver.ts
+index 5e64ab34f..8fe596156 100644
+--- a/src/app/features/dungeon/lib/turn-system/combat-resolver.ts
++++ b/src/app/features/dungeon/lib/turn-system/combat-resolver.ts
+@@ -1,3 +1,4 @@
++import { surePick, tryDealt, tryTaken } from './try-last-iq';
+ import { EventBus, AppEvents, type EventMap } from '../../../../shared/events';
+ import { areHostile, isCalmShopkeeper, isEnemy } from './entity-queries';
+ import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
+@@ -3391,7 +3392,10 @@ export class CombatResolver {
+         // accuracy keeps a PMD sure-hit (accuracy 0) sure — see
+         // `EntityAction.accuracyScale`.
+         const moveAccuracy = ownAccuracy * accuracyScale;
+-        if (!this.checkAccuracy(moveAccuracy, attacker, target, weather, typeless ? undefined : move?.id, context)) {
++        surePick.now = !typeless && move?.category === 'Status';
++        const landsIt = this.checkAccuracy(moveAccuracy, attacker, target, weather, typeless ? undefined : move?.id, context);
++        surePick.now = false;
++        if (!landsIt) {// target, weather, typeless ? undefined : move?.id, context)) {
+             const missMsg = typeless
+                 ? logLine('dungeon.log.combat.missed-attack', {
+                       name: who(attacker),
+@@ -3597,7 +3601,7 @@ export class CombatResolver {
+         );
+         const { screenScalar } = landed;
+         const rawDamage = landed.afterBurn;
+-        const screenedDamage = landed.landed;
++        const screenedDamage = flat ? tryTaken(target, landed.landed, attacker) : tryTaken(target, Math.max(landed.landed > 0 ? 1 : 0, Math.floor(landed.landed * tryDealt(attacker, target, effectType, typeless, moveName, damageResult.typeEffectiveness))), attacker);
+ 
+         // Magnet Rise (doc 30 §1.1, G4d): "levitates and can't be hit by
+         // Ground-type moves". Read as the type immunity it is — the same
+diff --git a/src/app/features/dungeon/lib/turn-system/status-engine.ts b/src/app/features/dungeon/lib/turn-system/status-engine.ts
+index 76b3ef76c..d4529f0f1 100644
+--- a/src/app/features/dungeon/lib/turn-system/status-engine.ts
++++ b/src/app/features/dungeon/lib/turn-system/status-engine.ts
+@@ -1,5 +1,6 @@
+ import type { DamageSource } from './defeat-report';
+ import type { TypeName } from '@pkmn/data';
++import { trySprint } from './try-last-iq';
+ import { heldBonuses } from './held-item-gate';
+ import { gameplayRng } from '../../../../shared/lib/util/rng';
+ import { ENRAGED_RULE, REACTIVE_STATE_RULES } from '../../../../shared/lib/pokemon-data/move-rules/counter';
+@@ -2616,6 +2617,7 @@ export class StatusEngine {
+             abilityAfflictedSpeed(entity, hasAfflictingStatus(entity)),
+             abilityHighestStatSpeed(entity, weather, activeTerrain(this.getFloorConditions?.() ?? [])),
+             ...exclusiveWeatherSpeeds(stats, weather),
++            trySprint(entity),
+         ].filter((rise): rise is { ability: string; levels: number } => rise !== undefined);
+         for (const change of stats.travelSpeedChanges ?? []) {
+             if (change.held && change.ability && !rises.some(rise => rise.ability === change.ability)) {
+diff --git a/src/app/features/dungeon/lib/turn-system/strike-inputs.ts b/src/app/features/dungeon/lib/turn-system/strike-inputs.ts
+index b9e7d7d50..875996944 100644
+--- a/src/app/features/dungeon/lib/turn-system/strike-inputs.ts
++++ b/src/app/features/dungeon/lib/turn-system/strike-inputs.ts
+@@ -9,6 +9,7 @@
+  * here draws from the gameplay RNG or writes to a body: the draws stay in
+  * the resolver, in the order they always had.
+  */
++import { lastSkillOf, surePick, tryEvade } from './try-last-iq';
+ import {
+     formeItemBoosting,
+     formeMoveType,
+@@ -151,6 +152,7 @@ function wonderSkinScalar(move: Pick<PMDMove, 'id' | 'category'>, target: Dungeo
+  * strike on its holder: every other strike keeps its draw.
+  */
+ export function strikeIsSureHit(moveAccuracy: number, attacker: DungeonEntity, target: DungeonEntity): boolean {
++    if (lastSkillOf(attacker.stats) === 'sure' && surePick.now) return true;
+     // "Sure hit" moves (accuracy === 0 means always hits in PMD)
+     if (moveAccuracy === 0) return true;
+     // Sure-Hit Attacker IQ skill — the holder's attacks never miss.
+@@ -197,7 +199,7 @@ export function strikeHitChance(
+             (moveAccuracy / 100) *
+                 accuracyScalar *
+                 (attackerNoGuard ? 1 : iqAccuracyMultiplier(attacker)) *
+-                (targetNoGuard ? 1 : iqAccuracyPenalty(target)),
++                (targetNoGuard ? 1 : iqAccuracyPenalty(target) * tryEvade(target, attacker)),
+         );
+     }
+ 
+@@ -236,7 +238,7 @@ export function strikeHitChance(
+         ((moveAccuracy * accMultiplier) / evaMultiplier / 100) *
+             accuracyScalar *
+             iqAccuracyMultiplier(attacker) *
+-            iqAccuracyPenalty(target),
++            iqAccuracyPenalty(target) * tryEvade(target, attacker),
+     );
+ }
+ 
+diff --git a/src/app/features/dungeon/lib/turn-system/try-last-iq.ts b/src/app/features/dungeon/lib/turn-system/try-last-iq.ts
+new file mode 100644
+index 000000000..14ec1ea4e
+--- /dev/null
++++ b/src/app/features/dungeon/lib/turn-system/try-last-iq.ts
+@@ -0,0 +1,98 @@
++/** TEMPORARY, for the measurements of docs/design/112: the proposed last IQ skills, switched on by a marker on a simulated body. */
++import { calcPMDTypeEffectiveness, getPMDSpecies, pmdGenerations } from '../../../../shared/lib/pokemon-data';
++import type { DungeonEntity, EntityStats } from './entity-types';
++import { hasAfflictingStatus } from './status-engine';
++
++export const TRY_LAST = {
++    giant: { giant: 1.3, giant15: 1.5 } as Record<string, number>,
++    status: { status: 1.5, status13: 1.3 } as Record<string, number>,
++    allType: 1.5,
++    cap: { cap: 1 / 3, cap2: 1 / 2, cap4: 1 / 4 } as Record<string, number>,
++    sprint: { sprint: 1 / 2, sprint3: 1 / 3 } as Record<string, number>,
++    itemSaver: 1 / 3,
++};
++export const lastSkillOf = (stats: EntityStats): string | undefined => (stats as EntityStats & { lastSkill?: string }).lastSkill;
++const totals = new Map<string, number>();
++export function baseTotal(species: string): number {
++    let total = totals.get(species);
++    if (total === undefined) totals.set(species, (total = Object.values(getPMDSpecies(species)?.baseStats ?? {}).reduce((a: number, b: number) => a + b, 0)));
++    return total;
++}
++/** The regular attack with the better of its own types and the same-type half again. */
++export function plainWorth(attacker: DungeonEntity, target: DungeonEntity): number {
++    return 1.5 * Math.max(...attacker.stats.types.map(type => calcPMDTypeEffectiveness(type, target.stats.types, pmdGenerations.get(9))));
++}
++/** What the last strike of each body was, for `variety`. */
++const lastMove = new WeakMap<DungeonEntity, string>();
++/** The four stats up by this much while the Belly is over half (the sims have no Belly: always). */
++export const FED: Record<string, number> = { fed10: 1.1, fed15: 1.15, fed20: 1.2 };
++/** Who has eaten a berry on this floor. */
++export const BERRIED = new WeakSet<DungeonEntity>();
++export const VARIETY: Record<string, number> = { variety: 1.3, variety15: 1.5, variety12: 1.2 };
++/** What a skill would add to this move now: the simulated player picks by it too. */
++export function tryPick(attacker: DungeonEntity, moveName: string, moveType: string, resisted: boolean): number {
++    const skill = lastSkillOf(attacker.stats) ?? '';
++    if (VARIETY[skill]) return lastMove.get(attacker) === moveName ? 1 : VARIETY[skill];
++    if (skill === 'alltype') return (attacker.stats.types as readonly string[]).includes(moveType) ? 1 : TRY_LAST.allType;
++    if (skill === 'noresist') return resisted ? 1.4 : 1;
++    return 1;
++}
++export function noteMove(attacker: DungeonEntity, moveName: string | undefined): void {
++    lastMove.set(attacker, moveName ?? 'regular');
++}
++const metBy = new WeakMap<DungeonEntity, WeakSet<DungeonEntity>>();
++export function tryDealt(attacker: DungeonEntity, target: DungeonEntity, moveType: string | undefined, typeless: boolean, moveName = '', effectiveness = 1): number {
++    const skill = lastSkillOf(attacker.stats) ?? '';
++    if (skill === 'plain') return typeless ? plainWorth(attacker, target) * Math.max(1, attacker.stats.spAtk / attacker.stats.atk) : 1;
++    if (FED[skill]) return FED[skill];
++    if (skill === 'berryon' || (skill === 'berry' && BERRIED.has(attacker))) return 1.2;
++    if (VARIETY[skill]) return (lastMove.get(attacker) ?? '') === (typeless ? 'regular' : moveName) ? 1 : VARIETY[skill];
++    if (skill === 'noresist') return !typeless && effectiveness < 1 && effectiveness > 0 ? 1 / effectiveness : 1;
++    if (TRY_LAST.giant[skill]) return baseTotal(target.speciesName) > baseTotal(attacker.speciesName) ? TRY_LAST.giant[skill] : 1;
++    if (TRY_LAST.status[skill]) return hasAfflictingStatus(target) ? TRY_LAST.status[skill] : 1;
++    if (skill === 'fresh') return target.stats.hp >= target.stats.maxHp ? 1.5 : 1;
++    if (skill === 'alltype') return !typeless && moveType && !(attacker.stats.types as readonly string[]).includes(moveType) ? TRY_LAST.allType : 1;
++    return 1;
++}
++export function tryTaken(target: DungeonEntity, damage: number, attacker: DungeonEntity): number {
++    const skillOf = lastSkillOf(target.stats);
++    if (skillOf === 'berryon' || (skillOf === 'berry' && BERRIED.has(target))) return Math.max(damage > 0 ? 1 : 0, Math.floor(damage / 1.2));
++    if (FED[skillOf ?? '']) return Math.max(damage > 0 ? 1 : 0, Math.floor(damage / FED[skillOf!]!));
++    if ((skillOf === 'slip' || skillOf === 'sliphalf') && !(attacker.isPlayer || attacker.isAlly)) {
++        const met = metBy.get(target) ?? new WeakSet<DungeonEntity>();
++        metBy.set(target, met);
++        if (!met.has(attacker)) {
++            met.add(attacker);
++            return skillOf === 'slip' ? 0 : Math.floor(damage / 2);
++        }
++    }
++    const share = TRY_LAST.cap[lastSkillOf(target.stats) ?? ''];
++    return share ? Math.min(damage, Math.max(1, Math.floor(target.stats.maxHp * share))) : damage;
++}
++/** Who has a foe near that is bigger than it. */
++export const BIGGER = new WeakSet<DungeonEntity>();
++/** Turns a floor's burst has left; absent before it. */
++export const BURST = new WeakMap<DungeonEntity, number>();
++export function trySprint(entity: DungeonEntity): { ability: string; levels: number } | undefined {
++    const { hp, maxHp } = entity.stats;
++    if ((lastSkillOf(entity.stats) ?? '').startsWith('outrun')) return hp > 0 && BIGGER.has(entity) ? { ability: 'Outrunner', levels: 1 } : undefined;
++    if (lastSkillOf(entity.stats) === 'steps') return hp > 0 ? { ability: 'Double Stepper', levels: 1 } : undefined;
++    if (lastSkillOf(entity.stats) === 'burst') {
++        // The first time in a floor its HP falls to half: ten turns
++        let left = BURST.get(entity);
++        if (left === undefined && hp > 0 && hp <= maxHp / 2) BURST.set(entity, (left = 10));
++        return left && left > 0 ? { ability: 'Comeback Sprinter', levels: 1 } : undefined;
++    }
++    const at = TRY_LAST.sprint[lastSkillOf(entity.stats) ?? ''];
++    return at && hp > 0 && hp <= maxHp * at ? { ability: 'Comeback Sprinter', levels: 1 } : undefined;
++}
++
++export const SLY: Record<string, number> = { sly70: 0.7, sly75: 0.75, sly80: 0.8 };
++/** What a foe's chance to hit is multiplied by. */
++export function tryEvade(target: DungeonEntity, attacker: DungeonEntity): number {
++    const by = SLY[lastSkillOf(target.stats) ?? ''];
++    return by && baseTotal(attacker.speciesName) > baseTotal(target.speciesName) ? by : 1;
++}
++
++/** Set around a status move's roll. */
++export const surePick = { now: false };
+diff --git a/src/testing/balance-sim/builds.ts b/src/testing/balance-sim/builds.ts
+index d4fc107d2..6938f1c58 100644
+--- a/src/testing/balance-sim/builds.ts
++++ b/src/testing/balance-sim/builds.ts
+@@ -56,6 +56,12 @@ export interface Gear {
+     /** Max HP from Life Seeds. */
+     lifeSeedHp?: number;
+     iq?: number;
++    /** TEMPORARY: a proposed last skill (`try-last-iq.ts`). */
++    last?: string;
++    lastFor?: string;
++    laysStatus?: boolean;
++    /** TEMPORARY: picks its kit as if every type were its own. */
++    everyType?: boolean;
+     /** The rank of every move it has. */
+     moveRank?: number;
+     /** A held item with a flat bonus. */
+@@ -130,6 +136,8 @@ export function buildOf(species: string, gear: Gear, moves?: readonly string[]):
+             const given: Record<string, unknown> = { ...grant };
+             for (const stat of ['atk', 'def', 'spAtk', 'spDef'] as const) if (grant[stat]) given[stat] = Math.min(grant[stat], most(stat) - vitamin(stat));
+             applyExclusiveGrant(stats, given as ExclusiveGrant);
++            if (gear.laysStatus) Object.assign(stats, { laysStatus: true });
++            if (gear.last) Object.assign(stats, { lastSkill: gear.last });
+             return stats;
+         },
+         moves,
+@@ -142,7 +150,7 @@ export function buildOf(species: string, gear: Gear, moves?: readonly string[]):
+ const NO_KIT_MOVES = new Set(['Dream Eater', 'Last Resort', 'Focus Punch', 'Fake Out', 'First Impression', 'Sucker Punch', 'Snore', 'Belch', 'Steel Roller', 'Hyperspace Fury', 'Synchronoise', 'Future Sight', 'Doom Desire', 'Uproar', 'Struggle']);
+ 
+ /** What an attack is worth to this body before its target's types: power, STAB, accuracy and the stat it reads. 0 for one no kit has. */
+-export function kitValue(species: string, name: string): number {
++export function kitValue(species: string, name: string, everyType = false): number {
+     const dex = GEN.moves.get(name);
+     const body = getPMDSpecies(species);
+     if (!dex || !body || NO_KIT_MOVES.has(dex.name) || dex.selfdestruct || dex.flags.recharge || dex.flags.charge || dex.mindBlownRecoil || dex.recoil || dex.hasCrashDamage) return 0;
+@@ -150,13 +158,21 @@ export function kitValue(species: string, name: string): number {
+     if (move.category === 'Status' || !(move.basePower > 0)) return 0;
+     const hits = Array.isArray(dex.multihit) ? 3 : (dex.multihit ?? 1);
+     const stat = move.category === 'Physical' ? body.baseStats.atk : body.baseStats.spa;
+-    return move.basePower * hits * (body.types.includes(move.type) ? 1.5 : 1) * (move.accuracy > 0 ? move.accuracy / 100 : 1) * stat;
++    return move.basePower * hits * (everyType || body.types.includes(move.type) ? 1.5 : 1) * (move.accuracy > 0 ? move.accuracy / 100 : 1) * stat;
+ }
+ 
+ /** The best four attacks `species` can know at `level`, no more than two of one type. */
+-export async function bestKit(species: string, level: number): Promise<string[]> {
++/** TEMPORARY: its three best attacks and the surest move that gives a condition. */
++export async function statusKit(species: string, level: number): Promise<string[] | null> {
++    const kit = await bestKit(species, level);
++    const moves = (await relearnableMoves(species, level)).map(name => GEN.moves.get(name)!).filter(m => m?.category === 'Status' && m.status);
++    const sure = (m: { accuracy: number | true; status?: string }) => (m.accuracy === true ? 100 : m.accuracy) + (m.status === 'slp' ? 5 : 0);
++    const best = moves.sort((x, y) => sure(y) - sure(x))[0];
++    return best ? [...kit.slice(0, 3), best.name] : null;
++}
++export async function bestKit(species: string, level: number, everyType = false): Promise<string[]> {
+     const known = (await relearnableMoves(species, level))
+-        .map(name => ({ name, value: kitValue(species, name), type: GEN.moves.get(name)?.type }))
++        .map(name => ({ name, value: kitValue(species, name, everyType), type: GEN.moves.get(name)?.type }))
+         .filter(move => move.value > 0)
+         .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+     const kit: typeof known = [];
+diff --git a/src/testing/balance-sim/play.ts b/src/testing/balance-sim/play.ts
+index 55701b1bc..1d8c0079e 100644
+--- a/src/testing/balance-sim/play.ts
++++ b/src/testing/balance-sim/play.ts
+@@ -4,7 +4,8 @@ import { BALANCE } from '../../app/shared/config/balance.config';
+ import { OpeningRunSim } from '../opening-sim/opening-run-sim';
+ import { dayOrder } from '../pit-sim/pit-order';
+ import { PitRunSim } from '../pit-sim/pit-run-sim';
+-import { bestKit, buildOf } from './builds';
++import { bestKit, buildOf, statusKit, type Gear } from './builds';
++import { getPMDSpecies, iqGroupFor } from '../../app/shared/lib/pokemon-data';
+ import { DuelSim } from './duel-sim';
+ import type { Played } from './report';
+ import type { ClearRow, DepthRow, StudyRow } from './rows';
+@@ -20,11 +21,17 @@ const PIT_DAYS = Array.from({ length: 24 }, (_, i) => `2027-01-${String(i + 1).p
+ 
+ const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+ 
++/** TEMPORARY: a proposed last skill goes only to the members of its group. */
++const gearOf = (gear: Gear, species: string): Gear => {
++    const g = iqGroupFor(getPMDSpecies(species)!.num, getPMDSpecies(species)!.eggGroups);
++    return gear.lastFor && gear.lastFor !== g ? { ...gear, last: undefined, laysStatus: undefined, everyType: undefined } : gear;
++};
++
+ export async function play(row: StudyRow): Promise<Played> {
+     if (row.kind === 'depth') return playDepth(row);
+     if (row.kind === 'clear') return playClear(row);
+     const { species, level, over = 0, gear, fights, against, weather, pair } = row;
+-    const build = buildOf(species, gear, await bestKit(species, level + over));
++    const build = buildOf(species, gear, (gear.laysStatus ? await statusKit(species, level + over) : null) ?? await bestKit(species, level + over, gear.everyType));
+     const score = await new DuelSim({ species, level, over, build, fights, against, weather, seed: 7 }).play();
+     return { row: row.row, pair, n: { lost: mean(score.lost), fell: score.fell / fights, turns: mean(score.turns) } };
+ }
+@@ -34,7 +41,7 @@ async function playDepth({ row, pair, team, gear, seed }: DepthRow): Promise<Pla
+     const [starter, partner, partner2] = team as [string, string?, string?];
+     const run = await new PitRunSim({
+         seed, lastFloor: PIT_LAST_FLOOR, turnRules: true, surroundings: true,
+-        players: [{ starter, partner, partner2, builds: team.map(species => buildOf(species, gear)), bag: ONE_STACK }],
++        players: [{ starter, partner, partner2, builds: team.map(species => buildOf(species, gearOf(gear, species))), bag: ONE_STACK }],
+         order: { order: dayOrder(PIT_DAYS[seed % PIT_DAYS.length]!), leveling: 'floor' },
+         rest: { rule: BALANCE.pitRest, use: 'heal' },
+         miniBoss: { ...BALANCE.pitMiniBoss, rule: BALANCE.pitMiniBoss, floor: 'arena' },
+@@ -56,7 +63,7 @@ async function playClear({ row, pair, team, gear, level, seed, dungeonId, bag }:
+         dungeonId, seed, turnRules: true,
+         players: [{
+             starter, partner, partner2, level, bag,
+-            builds: await Promise.all(team.map(async species => buildOf(species, gear, await bestKit(species, level)))),
++            builds: await Promise.all(team.map(async species => buildOf(species, gearOf(gear, species), (gearOf(gear, species).laysStatus ? await statusKit(species, level) : null) ?? await bestKit(species, level, gearOf(gear, species).everyType)))),
+         }],
+     });
+     const run = await sim.run();
+diff --git a/src/testing/balance-sim/studies.ts b/src/testing/balance-sim/studies.ts
+index a5c46dc31..ea63e4818 100644
+--- a/src/testing/balance-sim/studies.ts
++++ b/src/testing/balance-sim/studies.ts
+@@ -13,7 +13,7 @@ import { EXCLUSIVE_ITEMS_BY_ID } from '../../app/shared/config/exclusive-items/e
+ import type { ExclusiveEffectKind } from '../../app/shared/config/exclusive-items/exclusive-effects';
+ import { getDungeonById } from '../../app/shared/config/dungeon-registry';
+ import { ITEM_REGISTRY } from '../../app/shared/config/item-registry';
+-import { getPMDSpecies, iqGroupFor, megaFormes, pmdGenerations } from '../../app/shared/lib/pokemon-data';
++import { getPMDSpecies, iqGroupFor, isLegendarySpecies, megaFormes, pmdGenerations } from '../../app/shared/lib/pokemon-data';
+ import { STARTER_TEAMS, STRONG } from '../pit-sim/pit-sim-teams';
+ import { LOADED, exclusivesFor, type Gear } from './builds';
+ import { ORDINARY, checkRows, curveRows } from './check-cells';
+@@ -99,7 +99,57 @@ function duels(list: readonly string[], levels: readonly number[], fights: numbe
+     }))));
+ }
+ 
++/** TEMPORARY (docs/design/112): the last IQ skills. */
++const totalOf = (name: string) => Object.values(getPMDSpecies(name)!.baseStats).reduce((a, b) => a + b, 0);
++function groupSample(group: string, each: number): (readonly [kind: string, species: string])[] {
++    const all = finalForms().filter(name => iqGroupOf(name) === group && !['Shedinja', 'Ditto', 'Unown', 'Wishiwashi', 'Smeargle', 'Pyukumuku', 'Wobbuffet'].includes(name))
++        .sort((a, b) => totalOf(a) - totalOf(b) || a.localeCompare(b));
++    const plain = all.filter(name => !isLegendarySpecies(name));
++    return [
++        ...plain.slice(0, each).map(name => ['weak', name] as const),
++        ...plain.slice(-each).map(name => ['strong', name] as const),
++        ...all.filter(name => isLegendarySpecies(name)).slice(-each).map(name => ['legend', name] as const),
++    ];
++}
++const LAST_ARMS: Readonly<Record<string, readonly Arm[]>> = {
++    A: [['none', { iq: 899 }], ['fed 1.1', { iq: 899, last: 'fed10' }], ['fed 1.15', { iq: 899, last: 'fed15' }], ['fed 1.2', { iq: 899, last: 'fed20' }], ['berry eaten', { iq: 899, last: 'berryon' }]],
++    C: [['none', { iq: 899 }], ['giant 1.3', { iq: 899, last: 'giant' }], ['giant 1.5', { iq: 899, last: 'giant15' }]],
++    D: [['before Quick Striker', { iq: 749 }], ['none', { iq: 899 }], ['sprint half', { iq: 899, last: 'sprint' }], ['sprint third', { iq: 899, last: 'sprint3' }], ['burst', { iq: 899, last: 'burst' }], ['steps', { iq: 899, last: 'steps' }], ['steps near a bigger foe', { iq: 899, last: 'outrun' }], ['actions near a bigger foe', { iq: 899, last: 'outrunfull' }]],
++    E: [['none', { iq: 899 }], ['cap quarter', { iq: 899, last: 'cap4' }], ['cap third', { iq: 899, last: 'cap' }], ['cap half', { iq: 899, last: 'cap2' }]],
++    F: [['none', { iq: 899 }], ['all types', { iq: 899, last: 'alltype', everyType: true }], ['lays a condition', { iq: 899, laysStatus: true }], ['condition, never misses', { iq: 899, laysStatus: true, last: 'sure' }], ['giant 1.3', { iq: 899, last: 'giant' }], ['typed plain attack', { iq: 899, last: 'plain' }], ['variety 1.2', { iq: 899, last: 'variety12' }], ['variety 1.3', { iq: 899, last: 'variety' }], ['variety 1.5', { iq: 899, last: 'variety15' }], ['resisted at full', { iq: 899, last: 'noresist' }]],
++    G: [['before Quick Striker', { iq: 749 }], ['none', { iq: 899 }], ['lays a condition', { iq: 899, laysStatus: true }], ['condition 1.3', { iq: 899, laysStatus: true, last: 'status13' }], ['condition 1.5', { iq: 899, laysStatus: true, last: 'status' }], ['full HP 1.5', { iq: 899, last: 'fresh' }], ['giant 1.3', { iq: 899, last: 'giant' }], ['sly 0.7', { iq: 899, last: 'sly70' }], ['sly 0.75', { iq: 899, last: 'sly75' }], ['sly 0.8', { iq: 899, last: 'sly80' }], ['first attack misses', { iq: 899, last: 'slip' }], ['first attack halved', { iq: 899, last: 'sliphalf' }]],
++    I: [['none', { iq: 899 }], ['Time Tripper', { iq: 999 }]],
++};
++const PLACES_LATE = [['southern-jungle', 62], ['mt-horn', 82], ['side-path', 97]] as const;
++const HELPERS = ['Machamp', 'Raichu', 'Gardevoir', 'Snorlax', 'Arcanine', 'Swampert', 'Bronzong'];
++const TEAM_ARMS: Readonly<Record<string, Gear>> = {
++    A: { last: 'berry' }, B: { last: 'gift' }, C: { last: 'giant' }, D: { last: 'sprint' }, E: { last: 'cap' },
++    F: { last: 'variety' }, G: { last: 'sly75' }, H: { last: 'gift' }, I: { iq: 999 },
++};
++const LAST_TRY = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env['LAST_TRY'];
++function lastTeams(group: string, clears: number, depths: number): StudyRow[] {
++    const plain = finalForms().filter(name => iqGroupOf(name) === group && !isLegendarySpecies(name) && !['Shedinja', 'Ditto', 'Unown', 'Wishiwashi', 'Smeargle', 'Pyukumuku', 'Wobbuffet'].includes(name)).sort((a, b) => totalOf(a) - totalOf(b) || a.localeCompare(b));
++    const legends = finalForms().filter(name => iqGroupOf(name) === group && isLegendarySpecies(name));
++    const at = (share: number) => plain[Math.min(plain.length - 1, Math.floor(share * plain.length))]!;
++    const others = HELPERS.filter(name => iqGroupOf(name) !== group);
++    const teams: (readonly [string, string[]])[] = [];
++    if (plain.length) for (let t = 0; t < 4; t++) {
++        const three = [at(0.1 + t * 0.2), at(0.2 + t * 0.2), at(0.3 + t * 0.2)];
++        teams.push(['one', [three[1]!, others[t % others.length]!, others[(t + 1) % others.length]!]], ['three', three]);
++    }
++    if (legends.length >= 3) for (let t = 0; t < 4; t++) teams.push(['legends', [0, 1, 2].map(i => legends[(t * 2 + i) % legends.length]!)]);
++    if (group === 'I') teams.push(['legends', ['Dialga', 'Darkrai', 'Machamp']]);
++    return teams.flatMap(([kind, team], t) => ([['without', { iq: 899 }], ['with', { iq: 899, lastFor: group, ...TEAM_ARMS[group], ...(LAST_TRY ? { last: LAST_TRY, laysStatus: LAST_TRY === 'sure' } : {}) }]] as const).flatMap(([arm, gear]) => [
++        ...PLACES_LATE.flatMap(([dungeonId, level]) => Array.from({ length: clears }, (_, i): StudyRow => ({ kind: 'clear', row: `${group} ${kind} late ${arm}`, pair: `${group}:${t}:${dungeonId}:${i}`, dungeonId, team, level, gear, seed: 1 + t * 1000 + i, bag: { oran_berry: 20, sitrus_berry: 20, reviver_seed: 10, max_elixir: 10 } }))),
++        ...Array.from({ length: depths }, (_, i): StudyRow => ({ kind: 'depth', row: `${group} ${kind} pit ${arm}`, pair: `${group}:${t}:pit:${i}`, team, gear, seed: 1 + t * 1000 + i })),
++    ]));
++}
++
+ export const STUDIES: Readonly<Record<string, () => StudyRow[]>> = {
++    'last-duels': () => (['wild', 'boss'] as const).flatMap(against => Object.entries(LAST_ARMS).flatMap(([group, arms]) =>
++        (group === 'I' ? [['legend', 'Dialga'], ['legend', 'Darkrai']] as const : groupSample(group, 8)).flatMap(([kind, species]) =>
++            duels([species], [against === 'wild' ? 70 : 50], against === 'wild' ? 50 : 24, () => arms.map(([row, gear]): Arm => [`${group} ${kind} ${against} | ${row}`, gear]), against)))),
++    'last-teams': () => ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'].flatMap(group => lastTeams(group, 6, 10)),
+     /** The regular check's own rows (`check-cells.ts`). */
+     check: () => checkRows(CHECK_SEEDS, CHECK_PIT_SEEDS),
+     /** What one exclusive item is worth in a fight, on the same eight bodies at three levels. */
+diff --git a/src/testing/opening-sim/opening-run-sim.ts b/src/testing/opening-sim/opening-run-sim.ts
+index 2873f6e92..e6dc92329 100644
+--- a/src/testing/opening-sim/opening-run-sim.ts
++++ b/src/testing/opening-sim/opening-run-sim.ts
+@@ -107,7 +107,7 @@ import { strikesOnCast } from '../../app/features/dungeon/lib/turn-system/move-s
+ import { raiseTravelSpeedBase, resetTravelSpeed, travelSpeedLevel, travelSpeedStage } from '../../app/features/dungeon/lib/turn-system/travel-speed';
+ import { exclusiveAmountOfKind, exclusiveItemOfKind, exclusiveMechanicsOf, exclusiveRegenIntervalScalar, exclusiveWeatherSpeeds, exclusiveXpScalar, weatherHolds } from '../../app/features/dungeon/lib/exclusive/exclusive-mechanics';
+ import { PPTracker } from '../../app/features/dungeon/lib/turn-system/pp-tracker';
+-import { StatusEngine, layWildSleep, sleepsUntilRoused } from '../../app/features/dungeon/lib/turn-system/status-engine';
++import { StatusEngine, hasAfflictingStatus, layWildSleep, sleepsUntilRoused } from '../../app/features/dungeon/lib/turn-system/status-engine';
+ import { drawsWildSleep, floorWildSleepPercent } from '../../app/features/dungeon/lib/wild-sleep';
+ import { DEFAULT_PMD_STAT_STAGES, getMoveMechanics, getPMDMove, pmdGenerations } from '../../app/shared/lib/pokemon-data';
+ import { calcPMDTypeEffectiveness } from '../../app/shared/lib/pokemon-data/pmd-type-effectiveness';
+@@ -118,6 +118,7 @@ import { floorSeedFrom, mixSeed, withGameplayRng } from '../../app/shared/lib/ut
+ import type { Direction8, GridPosition } from '../../app/shared/types/grid';
+ import type { StatusType } from '../../app/shared/types/status';
+ import { TRY_TURN } from './turn-what-ifs';
++import { BERRIED, BIGGER, BURST, baseTotal, plainWorth, TRY_LAST, lastSkillOf, noteMove, tryPick } from '../../app/features/dungeon/lib/turn-system/try-last-iq';
+ 
+ /** The open room every encounter is fought in, in tiles. */
+ const ROOM = { w: 9, h: 7 } as const;
+@@ -442,6 +443,16 @@ export class OpeningRunSim {
+ 
+     /** What the stairs do to the team itself. */
+     protected arriveOnFloor(): void {
++        for (const team of this.teams) for (const e of membersOf(team)) {
++            BERRIED.delete(e);
++            BURST.delete(e);
++        }
++        // TEMPORARY: a holder of the berry skill eats one Oran Berry on arrival while the bag has berries to spare
++        if (this.useItems) for (const team of this.teams) for (const e of membersOf(team)) {
++            if (lastSkillOf(e.stats) !== 'berry' || e.stats.hp <= 0 || !((team.bag['oran_berry'] ?? 0) + (team.bag['sitrus_berry'] ?? 0) > 20 && team.bag['oran_berry']! > 0)) continue;
++            team.bag['oran_berry']!--;
++            BERRIED.add(e);
++        }
+         // Stat stages last the floor.
+         for (const team of this.teams) for (const e of membersOf(team)) e.stats.statStages = { ...DEFAULT_PMD_STAT_STAGES };
+         // A party member down on the last floor wakes on this one at 1 HP (doc 10 §5).
+@@ -733,6 +744,12 @@ export class OpeningRunSim {
+ 
+     /** Fight one group to the end. False when the run is over. */
+     protected encounter(wild: DungeonEntity[]): boolean {
++        // TEMPORARY: before a guardian, each holder of the berry skill eats one, down to the last five
++        if (this.useItems && wild.some(e => e.isBoss)) for (const team of this.teams) for (const e of membersOf(team)) {
++            if (lastSkillOf(e.stats) !== 'berry' || e.stats.hp <= 0 || !((team.bag['oran_berry'] ?? 0) > 5)) continue;
++            team.bag['oran_berry']!--;
++            BERRIED.add(e);
++        }
+         this.grid = new EntityGrid();
+         this.bodies = [];
+         const team = this.teamBodies();
+@@ -770,6 +787,13 @@ export class OpeningRunSim {
+ 
+     private playTurn(): void {
+         this.turn++;
++        for (const e of this.living('team')) {
++            if (this.living('wild').some(foe => chebyshev(foe.position, e.position) <= 5 && baseTotal(foe.speciesName) > baseTotal(e.speciesName))) BIGGER.add(e);
++            else BIGGER.delete(e);
++            this.status.syncHeldSpeed(e);
++            const left = BURST.get(e);
++            if (left) BURST.set(e, left - 1);
++        }
+         // The player phase first (leaders, then the partners), then the wild.
+         if (!this.options.turnRules) {
+             if (!this.playRound(() => true)) return;
+@@ -813,6 +837,7 @@ export class OpeningRunSim {
+             const action = body.leader && !decided.chargedRelease ? this.playerChoice(entity) ?? decided : decided;
+             this.claimed = null;
+             if (byBag && TRY_TURN.bagSpeedStepsOnly && action.type !== 'move') continue;
++            if (subRound !== undefined && ['steps', 'outrun'].includes(lastSkillOf(entity.stats) ?? '') && action.type !== 'move') continue;
+             this.act(body, action);
+         }
+         return true;
+@@ -833,8 +858,10 @@ export class OpeningRunSim {
+         if (e.stats.hp > e.stats.maxHp * EAT_AT) return false;
+         const berry = Object.keys(HEALS).find(id => (team.bag[id] ?? 0) > 0);
+         if (!berry) return false;
+-        team.bag[berry]!--;
++        if (lastSkillOf(e.stats) !== 'saver' || this.stream() >= TRY_LAST.itemSaver) team.bag[berry]!--;
+         e.stats.hp = Math.min(e.stats.maxHp, e.stats.hp + HEALS[berry]!);
++        BERRIED.add(e);
++        if (lastSkillOf(e.stats) === 'gift') for (const ally of membersOf(team)) if (ally !== e && ally.stats.hp > 0) ally.stats.hp = Math.min(ally.stats.maxHp, ally.stats.hp + HEALS[berry]!);
+         this.result.berriesUsed++;
+         return true;
+     }
+@@ -845,7 +872,15 @@ export class OpeningRunSim {
+      * type), never a stat move. Null leaves the turn to the AI (walking up).
+      */
+     private playerChoice(entity: DungeonEntity): EntityAction | null {
++        const laid = this.layStatus(entity);
++        if (laid) return laid;
+         let best: { score: number; action: EntityAction } | null = null;
++        if (lastSkillOf(entity.stats) === 'plain') for (const [dir, [dx, dy]] of Object.entries(DIRS) as [Direction8, readonly [number, number]][]) {
++            const at = this.livingAt({ x: entity.position.x + dx, y: entity.position.y + dy });
++            if (!at || at.isPlayer || at.isAlly) continue;
++            const score = 40 * plainWorth(entity, at);
++            if (!best || score > (best as { score: number }).score) best = { score, action: { type: 'attack', direction: dir } };
++        }
+         for (const moveName of entity.moves) {
+             if (!this.pp.canUseMove(entity.id, moveName)) continue;
+             let move;
+@@ -865,7 +900,7 @@ export class OpeningRunSim {
+                     const stab = entity.stats.types.includes(move.type) ? 1.5 : 1;
+                     const eff = calcPMDTypeEffectiveness(move.type, at.stats.types, GEN);
+                     // PMD's 0 is "never misses".
+-                    const score = move.basePower * stab * eff * (move.accuracy > 0 ? move.accuracy / 100 : 1);
++                    const score = tryPick(entity, moveName, move.type, eff < 1) * move.basePower * stab * eff * (move.accuracy > 0 ? move.accuracy / 100 : 1);
+                     if (!best || score > best.score) best = { score, action: { type: 'attack', moveName, direction: dir } };
+                     break;
+                 }
+@@ -874,6 +909,25 @@ export class OpeningRunSim {
+         return best?.action ?? null;
+     }
+ 
++    /** TEMPORARY: a member whose kit holds a move that gives a condition opens with it on a foe that has none. */
++    private layStatus(entity: DungeonEntity): EntityAction | null {
++        if (!(entity.stats as { laysStatus?: boolean }).laysStatus) return null;
++        for (const moveName of entity.moves) {
++            const dex = GEN.moves.get(moveName);
++            if (dex?.category !== 'Status' || !dex.status || !this.pp.canUseMove(entity.id, moveName)) continue;
++            const reach = Math.max(1, REACH[getPMDMove(moveName).range] ?? 0);
++            for (const [dir, [dx, dy]] of Object.entries(DIRS) as [Direction8, readonly [number, number]][]) {
++                for (let step = 1; step <= reach; step++) {
++                    const at = this.livingAt({ x: entity.position.x + dx * step, y: entity.position.y + dy * step });
++                    if (!at) continue;
++                    if (!at.isPlayer && !at.isAlly && !hasAfflictingStatus(at) && at.stats.hp > at.stats.maxHp / 2) return { type: 'attack', moveName, direction: dir };
++                    break;
++                }
++            }
++        }
++        return null;
++    }
++
+     private act(body: Body, action: EntityAction): void {
+         const entity = body.entity;
+         if (action.type === 'move' && action.targetPosition) {
+@@ -908,6 +962,7 @@ export class OpeningRunSim {
+         const before = new Map(this.living().map(e => [e.id, e.stats.hp]));
+         const results = CombatResolver.resolve(entity, { ...action, moveName }, this.context);
+         if (this.options.turnRules && body.side === 'team') this.strikeAgain(entity, { ...action, moveName });
++        noteMove(entity, moveName);
+         this.options.trace?.(`t${this.turn} ${entity.speciesName}(${entity.stats.level}) ${moveName ?? 'regular attack'} ${action.direction} [${results.map(r => r.hit ? 'hit' : 'miss').join(',')}]: ` +
+             this.living().concat(this.bodies.filter(b => b.entity.stats.hp <= 0).map(b => b.entity))
+                 .filter(e => before.has(e.id) && before.get(e.id) !== e.stats.hp)
+diff --git a/src/testing/pit-sim/pit-run-sim.ts b/src/testing/pit-sim/pit-run-sim.ts
+index 618178191..fda4e706f 100644
+--- a/src/testing/pit-sim/pit-run-sim.ts
++++ b/src/testing/pit-sim/pit-run-sim.ts
+@@ -72,6 +72,7 @@ import { floorSeedFrom, mixSeed } from '../../app/shared/lib/util/rng';
+ import { experienceCatchUp } from '../../app/shared/lib/xp-engine/xp-engine';
+ import { NATURAL_REGEN, naturalRegenPerTurn, type NaturalRegenRule } from '../../app/features/dungeon/lib/turn-system/natural-regen';
+ import { makeBody, OpeningRunSim, type SimPlayer, type Team } from '../opening-sim/opening-run-sim';
++import { TRY_LAST, lastSkillOf } from '../../app/features/dungeon/lib/turn-system/try-last-iq';
+ import { TODAY, bossFit, wildFit, type PitOrder, type PitOrderOptions } from './pit-order';
+ 
+ /** What a team does on a rest floor. */
+@@ -402,7 +403,7 @@ export class PitRunSim extends OpeningRunSim {
+             const left = slots.reduce((sum, slot) => sum + slot.currentPp, 0);
+             const full = slots.reduce((sum, slot) => sum + slot.maxPp, 0);
+             if (left >= full * DRINK_AT || !(bag['max_elixir']! > 0)) continue;
+-            bag['max_elixir']!--;
++            if (lastSkillOf(member.stats) !== 'saver' || this.stream() >= TRY_LAST.itemSaver) bag['max_elixir']!--;
+             this.pp.restoreAllPP(member.id);
+         }
+     }
