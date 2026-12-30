@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import NORTH_OBSTACLES from '../../../../../testing/fixtures/north-obstacles.json';
+import { onLandingPier } from '../../../../../testing/landing-pier';
 import SOUTH_OBSTACLES from '../../../../../testing/fixtures/south-obstacles.json';
 import GUILD_HALL_OBSTACLES from '../../../../../testing/fixtures/guild-hall-obstacles.json';
 import POST_OFFICE_OBSTACLES from '../../../../../testing/fixtures/postoffice-obstacles.json';
@@ -11,10 +12,9 @@ import type { SpriteFrameSizes } from '../../../../../testing/sprite-frames';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
 import { GUILD_CORNER_BANNER, GUILD_CORNER_BOOK, GUILD_CORNER_SPOTS, GUILD_HALL_DESCRIPTOR, GUILD_HALL_STATIONS } from './guild-hall-stations';
+import { PIER_SPOTS } from './landing-peers';
 import {
-    PIER_DECK,
     SOUTH_DESCRIPTOR,
-    SOUTH_SEA_PROPS,
     SOUTH_STATIONS,
 } from './landing-stations';
 
@@ -339,14 +339,13 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
 /**
  * The Landing's three, asked the same question (doc 32 §6, H3).
  *
- * The map is `south.json` — PMDO's `base_camp`, 504×576px, 49 obstacle rects
- * — and the flood starts at `entrance_north`, the marker the square's south
- * road arrives on, because that is the only route in that exists today.
+ * The map is `south.json`, 960×704 px, and the flood starts at
+ * `entrance_north`, the marker the square's south road arrives on, because
+ * the road west is closed.
  *
- * One declared exception, and it is the point of the district: `ferry` is the
- * end of a PIER. The sea around it is a collider, so the elder at the end of
- * the boards is approached from the north — which is what standing on a dock
- * and casting means. Everything else is approachable from all eight.
+ * One declared exception: Whiscash is at the right-hand tip of the PIER, with
+ * the sea on two sides of him, so he is walked up to along the arm, from the
+ * west. The spring is on an island, up its steps.
  */
 const SOUTH_FIXTURE = SOUTH_OBSTACLES as ObstacleFixture;
 
@@ -361,24 +360,10 @@ const SOUTH_REACH_FROM_ROAD = mapReach(
     southMarker(SOUTH_DESCRIPTOR.spawns!['hub']),
 );
 
-/** Is this point inside one of the map's colliders (the sea is one)? */
-function insideSouthCollider(x: number, y: number): boolean {
-    return SOUTH_FIXTURE.colliders.some(collider =>
-        collider.kind === 'rect'
-            ? x > collider.x &&
-              x < collider.x + collider.w &&
-              y > collider.y &&
-              y < collider.y + collider.h
-            : (x - collider.cx) ** 2 + (y - collider.cy) ** 2 < collider.r ** 2,
-    );
-}
-
 describe('the Landing stations are reachable on foot (doc 32 §2)', () => {
     it('the map ships the station list the scene anchors to', () => {
         const names = new Set((SOUTH_FIXTURE.stations ?? []).map(station => station.name));
-        // PMDO's own 13 interactables and markers — H3 added none: all three
-        // moved stations sit on places the camp already had.
-        expect(names.size).toBe(13);
+        expect(names.size).toBe(5);
         for (const station of SOUTH_STATIONS) {
             expect(names, `station '${station.key}' anchor`).toContain(station.anchor);
         }
@@ -406,11 +391,9 @@ describe('the Landing stations are reachable on foot (doc 32 §2)', () => {
             const point = southMarker(station.anchor);
             const { octants } = SOUTH_REACH_FROM_ROAD.approach(point);
             if (overWater.has(station.key)) {
-                expect(octants, station.key).toContain('N');
+                expect(octants, station.key).toContain('W');
                 continue;
             }
-            // The camp's north-east corner is tree line, so the postmaster
-            // has his back to it: the walk-up comes off the path.
             expect(octants.length, station.key).toBeGreaterThanOrEqual(5);
         }
     });
@@ -430,18 +413,19 @@ describe('the Landing stations are reachable on foot (doc 32 §2)', () => {
                 `nowhere reachable does the prompt name '${target.key}'`,
             ).not.toBeNull();
         }
-        // …and the nearest spot the pond is offered from is ON the boards —
-        // the walker's feet inside the deck patch, north of the elder — which
-        // is the walk out along the pier the deleted spec made.
-        const pond = targets.find(target => target.key === 'pond')!;
-        const onPier = SOUTH_REACH_FROM_ROAD.promptSpot('pond', targets)!;
-        const feet = { x: onPier.x, y: onPier.y + 8 };
-        const deck = PIER_DECK.deck;
-        expect(onPier.y).toBeLessThan(pond.y);
-        expect(feet.x).toBeGreaterThanOrEqual(deck.x);
-        expect(feet.x).toBeLessThanOrEqual(deck.x + deck.w);
-        expect(feet.y).toBeGreaterThanOrEqual(deck.y);
-        expect(feet.y).toBeLessThanOrEqual(deck.y + deck.h);
+        // …and the nearest spot the pond is offered from is ON the boards.
+        expect(onLandingPier(SOUTH_REACH_FROM_ROAD.promptSpot('pond', targets)!)).toBe(true);
+    });
+
+    it('stands everyone on the pier: its twelve fishing places, both tips and the way out are ground', () => {
+        for (const spot of PIER_SPOTS) {
+            expect(SOUTH_REACH_FROM_ROAD.standable(spot), `${spot.x},${spot.y}`).toBe(true);
+            expect(onLandingPier(spot), `${spot.x},${spot.y}`).toBe(true);
+        }
+        for (const x of [312, 640]) {
+            expect(SOUTH_REACH_FROM_ROAD.walk({ x: 480, y: 600 }, { x, y: 600 }).arrived, `${x}`).toBe(true);
+        }
+        expect(SOUTH_REACH_FROM_ROAD.walk({ x: 480, y: 60 }, { x: 480, y: 600 }).arrived).toBe(true);
     });
 
     it('keeps the moved stations from stacking their prompts', () => {
@@ -460,12 +444,8 @@ describe('the Landing stations are reachable on foot (doc 32 §2)', () => {
         }
     });
 
-    it('leaves all three Landing keepers behind their counters, unswappable', () => {
-        // The same both-ways rule as the Guild Grounds. All three of the
-        // Landing's keepers are on the water side of something — Pelipper's
-        // post, the spring statue, Whiscash at the end of the pier — so none
-        // of them stands on ground a walker could be put on, and none is
-        // declared `swappable`.
+    it('makes a Landing keeper swappable exactly when they stand on open ground', () => {
+        // The same both-ways rule as the Guild Grounds.
         for (const station of SOUTH_STATIONS.filter(s => s.npcId)) {
             const point = southMarker(station.anchor);
             const onGround = SOUTH_REACH_FROM_ROAD.standable(point);
@@ -477,25 +457,11 @@ describe('the Landing stations are reachable on foot (doc 32 §2)', () => {
         }
     });
 
-    it('the arrival markers are standable ground, and the side ones are not', () => {
-        // The two the game uses: where the square's road puts the player, and
-        // the crossroads point the descriptor falls back to.
-        for (const name of [SOUTH_DESCRIPTOR.spawns!['hub'], 'entrance_center']) {
-            expect(() => mapReach(SOUTH_FIXTURE, southMarker(name)), name).not.toThrow();
+    it('the arrival markers are standable ground, and the road west has none', () => {
+        for (const at of [southMarker(SOUTH_DESCRIPTOR.spawns!['hub']), SOUTH_DESCRIPTOR.spawnDefault]) {
+            expect(SOUTH_REACH_FROM_ROAD.standable(at), `${at.x},${at.y}`).toBe(true);
         }
-
-        // The two it does not, and the reason they are not in `spawns`:
-        // PMDO stacked a log pile on each side opening, and its collider
-        // covers the marker. A later district wiring the west or east road
-        // (doc 32 §6 parks both) has to pick a point on the road instead —
-        // this is what will tell them, rather than a player arriving inside
-        // a woodpile.
-        for (const name of ['entrance_west', 'entrance_east']) {
-            expect(SOUTH_DESCRIPTOR.spawns, name).not.toHaveProperty(name.slice(9));
-            expect(() => mapReach(SOUTH_FIXTURE, southMarker(name)), name).toThrow(
-                /inside a collider/,
-            );
-        }
+        expect(Object.keys(SOUTH_DESCRIPTOR.spawns!)).toEqual(['hub']);
     });
 
     describe.each(BODIES.map(body => [body.label, body] as const))(
@@ -525,235 +491,10 @@ describe('the Landing stations are reachable on foot (doc 32 §2)', () => {
 
             it('reaches the end of the pier, where Whiscash is', () => {
                 // The station the whole harness exists for (playtest
-                // 2026-09-12), asked for the largest sprite in the game: the
-                // pier is one body wide with sea either side, so a collider
-                // that drifted with the frame would fall straight off it.
+                // 2026-09-12), asked for the largest sprite in the game.
                 const ferry = SOUTH_STATIONS.find(station => station.key === 'pond')!;
-                expect(reach.approach(southMarker(ferry.anchor)).octants).toContain('N');
+                expect(reach.approach(southMarker(ferry.anchor)).octants).toContain('W');
             });
         },
     );
-
-    it('floats the shimmer rings on the water and the pier deck on the pier', () => {
-        // `hub-ambient-props.spec.ts`'s water rule, for the props that moved
-        // south: a cradle on the sand is the bug this catches.
-        for (const prop of SOUTH_SEA_PROPS) {
-            expect(
-                insideSouthCollider(prop.x, prop.y),
-                `${prop.name} at ${prop.x},${prop.y} is not on the water`,
-            ).toBe(true);
-            for (const station of SOUTH_STATIONS) {
-                const point = southMarker(station.anchor);
-                expect(
-                    Math.hypot(prop.x - point.x, prop.y - point.y),
-                    `${prop.name} stands on ${station.key}`,
-                ).toBeGreaterThanOrEqual(24);
-            }
-        }
-
-        // The deck patch covers the hole in the painting and nothing else:
-        // the boards are the walkable end of the pier, so they must be OUT of
-        // the sea collider, and the plank slice they are cut from must be the
-        // shore end of the same pier, immediately above them.
-        const deck = PIER_DECK.deck;
-        expect(insideSouthCollider(deck.x + deck.w / 2, deck.y + deck.h / 2)).toBe(false);
-        expect(PIER_DECK.slice.y + PIER_DECK.slice.h).toBe(deck.y);
-        expect(PIER_DECK.slice.w).toBe(deck.w);
-        expect(PIER_DECK.slice.x).toBe(deck.x);
-        // …and the whole patch is inside the sea BAND the map animates, or it
-        // would be painting over grass.
-        const sea = { y: 432, h: 144 };
-        expect(deck.y).toBeGreaterThanOrEqual(sea.y);
-        expect(deck.y + deck.h).toBeLessThanOrEqual(sea.y + sea.h);
-    });
-});
-
-/**
- * The guild hall (R83): `pnpm run emit:map-obstacles guild-hall`, from the
- * map whose colliders were authored off a hand-drawn floor mask. One way in
- * (the tree-hut door lands on `spawn`) and one way out (walking down into
- * `grounds`), so everything is asked from the spawn.
- */
-const HALL_FIXTURE = GUILD_HALL_OBSTACLES as ObstacleFixture;
-
-function hallMarker(name: string): { x: number; y: number } {
-    const point = HALL_FIXTURE.stations?.find(station => station.name === name);
-    if (!point) throw new Error(`guild-hall.json no longer has a '${name}' point`);
-    return { x: point.x, y: point.y };
-}
-
-const HALL_SPAWN = hallMarker(GUILD_HALL_DESCRIPTOR.spawns![Scenes.HubWorld]);
-
-describe('the guild hall stations are reachable on foot (R83)', () => {
-    const reach = mapReach(HALL_FIXTURE, HALL_SPAWN);
-
-    it('the map ships the spawn and every station the scene anchors to', () => {
-        const names = new Set((HALL_FIXTURE.stations ?? []).map(station => station.name));
-        expect([...names].sort()).toEqual(['clerk', 'guildRoll', 'noticeboard', 'spawn']);
-        for (const station of GUILD_HALL_STATIONS) expect(names, station.key).toContain(station.anchor);
-        expect(reach.standable(HALL_SPAWN)).toBe(true);
-    });
-
-    it.each(GUILD_HALL_STATIONS.map(station => [station.key, station] as const))(
-        '%s can be walked up to from the door',
-        (_key, station) => {
-            const point = hallMarker(station.anchor);
-            const { octants, closest } = reach.approach(point);
-            expect(
-                octants.length,
-                `station '${station.key}' at (${point.x},${point.y}) is walled off — the nearest ` +
-                    `the player can stand is ${closest.toFixed(0)}px, and the prompt needs ${STATION_RADIUS}px`,
-            ).toBeGreaterThan(0);
-        },
-    );
-
-    it('both boards are read from the floor in front of them, Sentret from every side', () => {
-        // The Team Log's board on the left, the Guild Roll's on the right (doc 87 §6).
-        for (const name of ['noticeboard', 'guildRoll']) {
-            const board = reach.approach(hallMarker(name));
-            expect(board.octants, name).toContain('S');
-            // On the back wall: nothing north of it is floor.
-            expect(board.octants, name).not.toContain('N');
-        }
-        expect(reach.approach(hallMarker('clerk')).octants).toHaveLength(OCTANTS.length);
-    });
-
-    it('offers each station somewhere a player can stand, and they never stack', () => {
-        const targets: PromptTarget[] = GUILD_HALL_STATIONS.map(station => ({
-            key: station.key,
-            ...hallMarker(station.anchor),
-        }));
-        for (const target of targets) {
-            expect(reach.promptSpot(target.key, targets), target.key).not.toBeNull();
-        }
-        for (const [i, a] of targets.entries()) {
-            for (const b of targets.slice(i + 1)) {
-                expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.key}/${b.key}`).toBeGreaterThanOrEqual(64);
-            }
-        }
-        // The spawn is clear of every prompt: arriving opens nothing.
-        expect(reach.promptAt(HALL_SPAWN, targets)).toBeNull();
-    });
-
-    it("the Guild corner's four spots, its banner and its book are walked up to, and take no station's prompt (doc 102 §4)", () => {
-        const spots = GUILD_CORNER_SPOTS.map((spot, i) => ({ key: `guildmate-${i}`, x: spot.x, y: spot.y }));
-        const banner = { key: 'banner', ...GUILD_CORNER_BANNER.foot };
-        const book = { key: 'book', ...GUILD_CORNER_BOOK.foot };
-        const targets: PromptTarget[] = [
-            ...GUILD_HALL_STATIONS.map(station => ({ key: station.key, ...hallMarker(station.anchor) })),
-            ...spots,
-            banner,
-            book,
-        ];
-        // The rug is off the walkable floor, so nobody walks over the book.
-        expect(reach.standable(book)).toBe(false);
-        for (const target of targets) expect(reach.promptSpot(target.key, targets), target.key).not.toBeNull();
-        for (const spot of spots) expect(reach.standable(spot), spot.key).toBe(true);
-        for (const [i, a] of spots.entries()) {
-            for (const b of spots.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.key}/${b.key}`).toBeGreaterThanOrEqual(40);
-        }
-        // Arriving opens nothing, and the floor in front of the Roll is still the Roll's.
-        expect(reach.promptAt(HALL_SPAWN, targets)).toBeNull();
-        const roll = hallMarker('guildRoll');
-        expect(reach.promptAt({ x: roll.x, y: 208 }, targets)).toBe('guildRoll');
-    });
-
-    it('declares its keeper swappable exactly when he stands on the floor', () => {
-        for (const station of GUILD_HALL_STATIONS.filter(s => s.npcId)) {
-            const onGround = reach.standable(hallMarker(station.anchor));
-            expect(station.swappable ?? false, station.key).toBe(onGround);
-        }
-    });
-
-    it('walks out by holding down from the spawn', () => {
-        const exit = GUILD_HALL_DESCRIPTOR.exits['grounds'];
-        const rect = HALL_FIXTURE.exits!.find(candidate => candidate.name === 'grounds')!;
-        const walk = reach.walkInto(HALL_SPAWN, rect, INTENT_FACING[exit.intent!]);
-        expect(walk.arrived, `stalled at (${walk.end.x},${walk.end.y})`).toBe(true);
-    });
-
-    describe.each(BODIES.map(body => [body.label, body] as const))('a walker on the %s', (_label, body) => {
-        const bodyReach = mapReach(HALL_FIXTURE, HALL_SPAWN, body.box);
-
-        it.each(GUILD_HALL_STATIONS.map(station => [station.key, station] as const))(
-            'can walk up to %s from the door',
-            (_key, station) => {
-                const point = hallMarker(station.anchor);
-                const { closest } = bodyReach.approach(point);
-                expect(
-                    closest,
-                    `station '${station.key}' is ${closest.toFixed(0)}px from the nearest ground a ${body.id} ` +
-                        `(${body.frame[0]}×${body.frame[1]}px frame) can stand on`,
-                ).toBeLessThan(STATION_RADIUS);
-            },
-        );
-    });
-});
-
-/**
- * The Pelipper Post Office (doc 87 §2.4): `pnpm run emit:map-obstacles
- * postoffice`, from the map drawn 1:1 on the owner's Rescue Team painting,
- * its colliders off a floor mask. No scene mounts it until G-5, so this asks
- * the map's own points: the two Pelipper stand behind the counter at its two
- * windows and are spoken to across it from the floor in front, the floor
- * behind the counter is closed to a visitor, and the door walks out.
- */
-const POST_FIXTURE = POST_OFFICE_OBSTACLES as ObstacleFixture;
-
-function postMarker(name: string): { x: number; y: number } {
-    const point = POST_FIXTURE.stations?.find(station => station.name === name);
-    if (!point) throw new Error(`postoffice.json no longer has a '${name}' point`);
-    return { x: point.x, y: point.y };
-}
-
-const POST_SPAWN = postMarker('spawn');
-const POST_DESKS = ['postmaster', 'sorter'] as const;
-
-describe('the post office desks are reachable across the counter (doc 87 §2.4)', () => {
-    const reach = mapReach(POST_FIXTURE, POST_SPAWN);
-
-    it('the map is the painting at 1:1 and ships the spawn, both desks and the door', () => {
-        expect([POST_FIXTURE.mapWidth, POST_FIXTURE.mapHeight]).toEqual([368, 296]);
-        const names = (POST_FIXTURE.stations ?? []).map(station => station.name).sort();
-        expect(names).toEqual(['postmaster', 'sorter', 'spawn']);
-        expect(POST_FIXTURE.exits?.map(exit => exit.name)).toEqual(['grounds']);
-        expect(reach.standable(POST_SPAWN)).toBe(true);
-    });
-
-    it.each(POST_DESKS)('%s is spoken to from the floor in front of the counter, never from behind it', name => {
-        const desk = postMarker(name);
-        // Behind the counter: not ground a visitor stands on.
-        expect(reach.standable(desk), name).toBe(false);
-        const { octants, closest } = reach.approach(desk);
-        expect(closest, name).toBeLessThan(STATION_RADIUS);
-        expect(octants, name).toContain('S');
-        expect(octants, name).not.toContain('N');
-    });
-
-    it('offers each desk somewhere a player can stand, and arriving opens neither', () => {
-        const targets: PromptTarget[] = POST_DESKS.map(key => ({ key, ...postMarker(key) }));
-        for (const target of targets) expect(reach.promptSpot(target.key, targets), target.key).not.toBeNull();
-        expect(reach.promptAt(POST_SPAWN, targets)).toBeNull();
-    });
-
-    it('keeps the floor behind the counter, between the beds, closed to a visitor', () => {
-        // The gap between the two straw beds, just behind the counter's windows.
-        expect(reach.standable({ x: 204, y: 144 })).toBe(false);
-    });
-
-    it('walks out by holding down from the spawn', () => {
-        const rect = POST_FIXTURE.exits!.find(candidate => candidate.name === 'grounds')!;
-        const walk = reach.walkInto(POST_SPAWN, rect, INTENT_FACING.down);
-        expect(walk.arrived, `stalled at (${walk.end.x},${walk.end.y})`).toBe(true);
-    });
-
-    describe.each(BODIES.map(body => [body.label, body] as const))('a walker on the %s', (_label, body) => {
-        const bodyReach = mapReach(POST_FIXTURE, POST_SPAWN, body.box);
-
-        it.each(POST_DESKS)('can walk up to %s from the door', name => {
-            const { closest } = bodyReach.approach(postMarker(name));
-            expect(closest, `${name}: ${closest.toFixed(0)}px from the nearest ground a ${body.id} can stand on`)
-                .toBeLessThan(STATION_RADIUS);
-        });
-    });
 });

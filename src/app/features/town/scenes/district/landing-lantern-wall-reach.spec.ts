@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import SOUTH_MAP from '../../../../../../public/maps/south.json';
+import { LANDING_PIER } from '../../../../../testing/landing-pier';
 import SOUTH_OBSTACLES from '../../../../../testing/fixtures/south-obstacles.json';
 import { STATION_RADIUS, mapReach, type ObstacleFixture, type PromptTarget } from '../../../../../testing/station-reach';
 import { pickClickTarget } from '../../../../core/scenes/district-kit/click-walk';
@@ -10,14 +11,12 @@ import { ambientNpcInteractable, ambientNpcPlacements } from './district-props';
 import { poiInspectInteractable, poiSolidRects, resolvePoiAnchor } from './district-poi';
 import { LANTERN_WALL_KEY, LANTERN_WALL_POINT, lanternWallFootprint, lanternWallInteractable, lanternWallPromptPoint } from './landing-lantern-wall';
 import { CRESCENT_LOOK, DRAWN_WALL_SLOTS, drawnWallLook, lanternWallFrameAt } from './landing-lantern-wall-looks';
-import { LANDING_LAMP_LAYOUTS, landingLampSolids } from './landing-lights';
 import { LANDING_POIS } from './landing-pois';
-import { PIER_DECK, SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';
+import { LANDING_FESTIVAL_POINT, SOUTH_DESCRIPTOR, SOUTH_STATIONS, landingWaterlineAt } from './landing-stations';
 
 /**
- * The lantern wall on the Landing's west shore (doc 92 §2.1, the owner's
- * place, 2026-12-27): on free grass, walked up to from the path, and in
- * nobody's way. Its foot is a collider the scene adds at run time, so these
+ * The lantern wall on the Landing's beach (doc 92 §2.1): on open sand between
+ * the pier and Wingull, walked up to from the beach, and in nobody's way. Its foot is a collider the scene adds at run time, so these
  * walks add it to the map's own and walk again.
  */
 
@@ -26,7 +25,7 @@ const ANCHORS = new Map((FIXTURE.stations ?? []).map(station => [station.name, {
 const ROAD = ANCHORS.get(SOUTH_DESCRIPTOR.spawns!['hub'])!;
 const MAP = readDistrictMap(SOUTH_MAP as unknown as TiledMapJson);
 const foot = lanternWallFootprint();
-const SOLIDS = [...poiSolidRects(LANDING_POIS, ANCHORS), ...landingLampSolids(LANDING_LAMP_LAYOUTS)];
+const SOLIDS = poiSolidRects(LANDING_POIS, ANCHORS);
 const before = mapReach(FIXTURE, ROAD, undefined, SOLIDS);
 const reach = mapReach(FIXTURE, ROAD, undefined, [...SOLIDS, foot]);
 
@@ -54,15 +53,14 @@ const art = (look = CRESCENT_LOOK): MapRect => {
 };
 
 describe('the lantern wall on the Landing: where it stands', () => {
-    it("is at the owner's place, on the free grass between the hedge and Wingull, above the water", () => {
-        expect(LANTERN_WALL_POINT).toEqual({ x: 126, y: 428 });
+    it("is at the owner's place, on the sand between Wingull and the pier, above the water", () => {
+        expect(LANTERN_WALL_POINT).toEqual({ x: 334, y: 406 });
         const wingull = drawnNpcs.find(npc => npc.name === 'NPC_Coast')!;
         for (const look of [CRESCENT_LOOK, drawnWallLook(DRAWN_WALL_SLOTS)]) {
             const { x, w, y, h } = art(look);
-            expect(x).toBeGreaterThanOrEqual(96); // the hedge's edge on south.png
-            expect(x + w).toBeLessThanOrEqual(170);
-            expect(wingull.x - (x + w)).toBeGreaterThan(32);
-            expect(y + h).toBeLessThanOrEqual(432); // the sea's first row
+            expect(x - wingull.x).toBeGreaterThan(32);
+            expect(x + w).toBeLessThan(LANDING_PIER.walkway.x - 32);
+            expect(y + h).toBeLessThanOrEqual(landingWaterlineAt(LANTERN_WALL_POINT.x));
             // Its feet are inside the collider the walks below meet.
             const left = lanternWallFrameAt(look).x;
             expect(left + look.feet.x0).toBeGreaterThanOrEqual(foot.x);
@@ -82,7 +80,7 @@ describe('the lantern wall on the Landing: walking to it and past it', () => {
         expect(octants.length).toBeGreaterThan(0);
         expect(closest).toBeLessThan(STATION_RADIUS);
         const { x, y } = lanternWallPromptPoint();
-        for (const at of [{ x, y: y - 10 }, { x: 110, y: 392 }, { x: 157, y: 407 }]) {
+        for (const at of [{ x, y: y - 10 }, { x: 318, y: 384 }, { x: 368, y: 390 }]) {
             expect(reach.standable(at), `${at.x},${at.y}`).toBe(true);
             expect(reach.promptAt(at, TARGETS), `${at.x},${at.y}`).toBe(LANTERN_WALL_KEY);
         }
@@ -96,7 +94,7 @@ describe('the lantern wall on the Landing: walking to it and past it', () => {
 
     it('closes off nothing but the ground at its own foot', () => {
         const lost: MapPoint[] = [];
-        for (let y = 200; y < 480; y += 2) for (let x = 90; x < 420; x += 2) {
+        for (let y = 300; y < 480; y += 2) for (let x = 200; x < 460; x += 2) {
             if (before.standable({ x, y }) && !reach.standable({ x, y })) lost.push({ x, y });
         }
         expect(lost.length).toBeGreaterThan(0);
@@ -107,14 +105,9 @@ describe('the lantern wall on the Landing: walking to it and past it', () => {
         }
     });
 
-    it('leaves the way behind it, the shore to its right and the pier open', () => {
-        const hedgeSide = { x: 106, y: 390 };
-        const shore = { x: 168, y: 412 };
-        expect(reach.standable(hedgeSide)).toBe(true);
-        expect(reach.walk({ x: 118, y: 404 }, { x: 164, y: 404 }).arrived).toBe(true);
-        expect(reach.walk(shore, { x: 206, y: 412 }).arrived).toBe(true);
-        const deck = PIER_DECK.deck;
-        expect(reach.promptAt({ x: deck.x + deck.w / 2, y: deck.y + 8 }, TARGETS)).toBe('pond');
+    it('leaves the beach behind it and the pier open', () => {
+        expect(reach.walk({ x: 250, y: 380 }, { x: 440, y: 380 }).arrived).toBe(true);
+        expect(reach.walk({ x: 480, y: 380 }, { x: 480, y: 600 }).arrived).toBe(true);
     });
 });
 
@@ -128,17 +121,15 @@ describe('the lantern wall on the Landing: a click or a tap', () => {
         }
     });
 
-    it('beside it still means the plinth and the tide line', () => {
-        for (const id of ['plinth-west', 'tide-line']) {
-            const spot = spots.find(row => row.key.endsWith(id))!;
-            expect(pickClickTarget(spot, candidates)?.key).toBe(spot.key);
-        }
+    it('beside it still means the tide line', () => {
+        const spot = spots.find(row => row.key.endsWith('tide-line'))!;
+        expect(pickClickTarget(spot, candidates)?.key).toBe(spot.key);
     });
 });
 
 describe('the second Lantern Festival, with the wall standing', () => {
     it('puts nobody of the bank in front of it or behind it', () => {
-        const pond = ANCHORS.get('ferry')!;
+        const pond = LANDING_FESTIVAL_POINT;
         // A Pokémon's body: about this much round the middle of its sprite.
         const body = { half: 12, up: 14, down: 14 };
         const ids = [...(Object.keys(ACT4_FESTIVAL_BANK) as Act4BankId[]), 'hero', 'partner'] as const;

@@ -141,6 +141,48 @@ describe('AmbienceService', () => {
         expect(audio.context().sources.at(-1)?.mediaElement.volume).toBe(1);
     });
 
+    it('carries a loop with a seam over its end on a second element: the next pass rises as this one falls', async () => {
+        const seamMs = 1_500;
+        const { ambience, settings } = await setup([{ ...SHIPPED[0], seamMs }]);
+        ambience.play('beach-waves');
+        await settle(BALANCE.ambience.fadeInMs);
+        const elements = () => audio.context().sources.map(source => source.mediaElement as HTMLAudioElement);
+        const gains = () => audio.context().gains.slice(0, elements().length).map(gain => gain.gain);
+        const at = (el: HTMLAudioElement, seconds: number) => {
+            Object.defineProperties(el, {
+                duration: { configurable: true, value: 90 },
+                paused: { configurable: true, value: false },
+                currentTime: { configurable: true, writable: true, value: seconds },
+            });
+            el.dispatchEvent(new Event('timeupdate'));
+        };
+        const [first] = elements();
+        at(first, 45);
+        expect(elements()).toHaveLength(1);
+        at(first, 88.4);
+        expect(elements()).toHaveLength(2);
+        const [, second] = elements();
+        expect(played).toHaveLength(1);
+        at(first, 88.5);
+        await settle(110);
+        expect(played).toHaveLength(2);
+        expect(paused).toHaveLength(0);
+        await settle(seamMs);
+        // The second pass is at the loop's level, the first is silent and stopped.
+        expect(gains()[1].value).toBeCloseTo(loopGain(0.5), 5);
+        expect(gains()[0].value).toBe(0);
+        expect(paused).toHaveLength(1);
+        // The sliders reach the pass that sounds, and it is the one that is let go.
+        settings.setMusic(0.35);
+        TestBed.tick();
+        expect(gains()[1].value).toBeCloseTo(loopGain(0.5, 0.3, 0.35), 5);
+        ambience.stop('beach-waves');
+        Object.defineProperty(second, 'paused', { configurable: true, value: false });
+        await settle(BALANCE.ambience.fadeOutMs + 50);
+        expect(paused).toHaveLength(2);
+        expect(ambience.probe().claims).toEqual([]);
+    });
+
     it('loops, and asks for CORS before the source (a tainted element is silent through the graph)', async () => {
         const { ambience } = await setup();
         ambience.play('beach-waves');
@@ -305,9 +347,9 @@ describe('AmbienceService', () => {
         expect(played).toHaveLength(2);
     });
 
-    it('the three generated place loops are shipped (the summit\'s wind since 2026-12-20), each under the owner\'s ambience track of its kind as the place\'s music', () => {
+    it('the two place loops are shipped (the summit\'s wind since 2026-12-20, the beach\'s waves since 2026-12-30), each under the place\'s own music', () => {
         const places = AMBIENCE_TRACKS.filter(track => !ACTS_3_AND_4_BEDS.includes(track.id));
-        expect(places.map(track => track.id).sort()).toEqual(['beach-waves', 'halfturn-river', 'summit-wind']);
+        expect(places.map(track => track.id).sort()).toEqual(['beach-waves', 'summit-wind']);
         for (const track of places) {
             expect(track.file?.startsWith('sound/ambience/'), track.id).toBe(true);
             expect(track.shipped, track.id).toBe(true);
@@ -315,10 +357,21 @@ describe('AmbienceService', () => {
             expect(music?.uses, track.id).toContain('ambience');
             expect(ambienceTracks(track.kind).map(t => t.id), track.id).toContain(track.music);
         }
-        // The owner's nearest notes: the coast for the sea, the trickling river for the lake.
         expect(AMBIENCE_TRACKS.find(t => t.id === 'beach-waves')?.music).toBe(AMBIENCE_BGM.landingSea);
-        expect(AMBIENCE_BGM.landingSea).toBe(SEA_TRACK);
-        expect(AMBIENCE_BGM.pondLake).toBe(LAKE_TRACK);
+    });
+
+    it("plays the beach's waves at the very gain its song has: the file is mastered for that (the owner's ear, 2026-12-30)", async () => {
+        const waves = AMBIENCE_TRACKS.find(track => track.id === 'beach-waves')!;
+        expect(waves.level).toBe(1);
+        const { ambience, settings } = await setup(AMBIENCE_TRACKS);
+        ambience.play('beach-waves');
+        await settle(BALANCE.ambience.fadeInMs + 100);
+        const [bed] = ambience.probe().loops;
+        expect(bed.gain).toBeCloseTo(MUSIC_BASE_VOLUME * settings.musicGain(), 5);
+    });
+
+    it('never plays the generated sea and lake loops the owner turned down', () => {
+        expect(AMBIENCE_TRACKS.map(track => track.file).filter(file => /landing-sea|pond-lake/.test(file ?? ''))).toEqual([]);
     });
 
     it('the Acts 3 and 4 beds (ticket #6495) are pure loops in the ambience folder, each shipped under its own key', () => {

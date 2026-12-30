@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import NORTH_MAP from '../../../../../../public/maps/north.json';
 import SOUTH_MAP from '../../../../../../public/maps/south.json';
 import NORTH_OBSTACLES from '../../../../../testing/fixtures/north-obstacles.json';
+import { onLandingPier } from '../../../../../testing/landing-pier';
 import SOUTH_OBSTACLES from '../../../../../testing/fixtures/south-obstacles.json';
 import { STATION_RADIUS, mapReach } from '../../../../../testing/station-reach';
 import type { MapReach, ObstacleFixture, PromptTarget } from '../../../../../testing/station-reach';
@@ -17,7 +18,7 @@ import { stationSitterPoint } from '../../../../core/scenes/district-kit/distric
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
-import { PIER_DECK, SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';
+import { SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';
 
 /**
  * The districts' townsfolk and the yard's sitters can be walked up to, and
@@ -174,6 +175,8 @@ for (const district of DISTRICTS) {
             // counter from every spot a player can stand within reach of it.
             const withScenery = [...all, ...scenery];
             for (const npc of scenery) {
+                // Lapras has the pier's arm beside her, and no line of her own.
+                if (npc.key === 'scenery:Lapras') continue;
                 expect(reach.promptSpot(npc.key, withScenery), npc.key).toBeNull();
             }
         });
@@ -240,10 +243,17 @@ for (const district of DISTRICTS) {
                 const pond = at('pond');
                 walk([
                     { to: spawn },
-                    { to: { x: spring.x + 40, y: spring.y }, within: 24 },
+                    { to: { x: 480, y: 360 } },
+                    // Round the pillar, up the island's steps, and back.
+                    { to: { x: 640, y: 440 }, within: 8 },
+                    { to: { x: 752, y: 452 }, within: 8 },
+                    { to: { x: 752, y: 388 }, within: 8 },
                     { to: spring, within: 40 },
-                    { to: pond, within: 40 },
-                    { to: { x: pond.x, y: pond.y - 120 }, within: 32 },
+                    { to: { x: 752, y: 388 }, within: 8 },
+                    { to: { x: 752, y: 452 }, within: 8 },
+                    { to: { x: 640, y: 440 }, within: 8 },
+                    { to: { x: 480, y: 392 }, within: 8 },
+                    { to: { x: 480, y: 604 } },
                     { to: pond, within: 40 },
                 ]);
             }
@@ -294,12 +304,9 @@ for (const district of DISTRICTS) {
                 // `district-station-reach.spec.ts` holds the pond's best spot
                 // to the boards and `landing-round-trip` presses E out there:
                 // every spot on the deck that named the pond still does.
-                const deck = PIER_DECK.deck;
                 let onDeck = 0;
                 for (const spot of spots) {
-                    const feet = { x: spot.x, y: spot.y + 8 };
-                    if (feet.x < deck.x || feet.x > deck.x + deck.w) continue;
-                    if (feet.y < deck.y || feet.y > deck.y + deck.h) continue;
+                    if (!onLandingPier(spot)) continue;
                     if (reach.promptAt(spot, stations) !== 'pond') continue;
                     onDeck++;
                     expect(reach.promptAt(spot, all), `(${spot.x},${spot.y})`).toBe('pond');

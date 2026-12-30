@@ -114,7 +114,7 @@ export const ACT2_FESTIVAL_MARKS: Readonly<Record<FestivalCrowdId | 'hero' | 'pa
     pelipper: { x: 80, y: -54 },
     munchlax: { x: 102, y: -44 },
     ampharos: { x: 152, y: -46 },
-    chime: { x: 170, y: -60 },
+    chime: { x: 166, y: -18 },
     // On the pier's boards, side by side.
     hero: { x: -11, y: -30 },
     partner: { x: 11, y: -30 },

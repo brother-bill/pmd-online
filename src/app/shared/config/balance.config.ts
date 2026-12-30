@@ -2119,7 +2119,7 @@ export const BALANCE = {
          */
         halo: { size: 30, alpha: 0.2, colour: 0xff8a4c, blankColour: 0xffb48c },
         glimmer: { dy: 24, width: 10, height: 34, alpha: 0.2, ripple: 0.25, rippleMs: 2600 },
-        spill: { dy: -10, radius: 116, strength: 0.4, colour: 0xf09850 },
+        spill: { dy: -10, radius: 136, strength: 0.4, colour: 0xf09850 },
         pool: { dy: -12, radius: 96, strength: 0.6, colour: 0xffb070 },
         moon: { radius: 34, strength: 0.6, colour: 0xffccb0 },
         /** The lit ribbon on the player's own: the lamplight's color over its blue. */

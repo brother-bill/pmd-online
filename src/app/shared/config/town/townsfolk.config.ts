@@ -228,11 +228,10 @@ export const TOWNSFOLK_ROWS: Readonly<Record<string, TownsfolkRow>> = {
 
     // Noctowl, asleep on the log pile by the west road. A night owl.
     'south:Noctowl': emote('emoji.zzz'),
-    // Lapras, the ferry, on the water off the pier's left arm. Every spot
-    // a player can stand within reach of her is nearer Whiscash's pond.
+    // Lapras, the ferry, on the water off the pier's left arm: scenery.
     'south:Lapras': {
         response: null,
-        why: "out on the water: the pond is nearer from every reachable spot, and the pond's ground is the pier's",
+        why: "out on the water beside the pier, whose boards are for fishing: the ferry has no lines",
     },
     // Luxio, at the road down from the square.
     'south:NPC_Entrance': talk([

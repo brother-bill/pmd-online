@@ -6,6 +6,7 @@ import ja from '../../../../../../public/i18n/ja.json';
 import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
 import { LANTERN_DIALOG } from '../../../../core/dialogs/lantern.dialog';
 import { ACT2_FESTIVAL_CAST } from './act2-festival-cutscene';
+import { LANDING_FESTIVAL_POINT } from './landing-stations';
 import { LandingScene, ownFestivalLantern } from './landing.scene';
 
 /**
@@ -22,9 +23,9 @@ function lookup(pack: unknown, key: string): unknown {
 }
 
 describe('ownFestivalLantern', () => {
-    it("sets the player's lantern off the pier's end into open water, drifting out", () => {
+    it("sets the player's lantern into the open water beside the pier, drifting out", () => {
         const launch = ownFestivalLantern(POND, false);
-        expect(launch.x).toBe(POND.x);
+        expect(Math.abs(launch.x - POND.x)).toBeGreaterThan(48); // clear of the boards
         expect(launch.y).toBeGreaterThan(POND.y);
         expect(launch.drift?.y).toBeGreaterThan(0);
         expect(launch.blank).toBeUndefined();
@@ -91,7 +92,7 @@ describe("LandingScene: Whiscash's lantern offer", () => {
         h.closed.next('blank');
         h.closed.complete();
         await offered;
-        expect(h.launched).toEqual([ownFestivalLantern(POND, true)]);
+        expect(h.launched).toEqual([ownFestivalLantern(LANDING_FESTIVAL_POINT, true)]);
         // …and up on the wall on the shore.
         expect(h.refresh).toHaveBeenCalledOnce();
     });

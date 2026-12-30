@@ -63,6 +63,8 @@ export const SOUTH_STATIONS: readonly DistrictStationDef<SouthStationKey>[] = [
         labelKey: 'story.district.south.station.courier',
         npcId: '0278',
         npcName: 'Wingull',
+        // On open ground: walking into them trades places (`swappable` on `DistrictStationDef`).
+        swappable: true,
     },
     // The water Pokémon at the water: Manaphy, on the island of the spring.
     {
@@ -74,6 +76,7 @@ export const SOUTH_STATIONS: readonly DistrictStationDef<SouthStationKey>[] = [
         npcId: '0490',
         npcName: 'Manaphy',
         cast: 'spring',
+        swappable: true,
     },
     // Whiscash, at the right-hand tip of the pier: the six fishing places a
     // side are along the arms (doc 108 §3), the middle is the player's, and
@@ -88,6 +91,8 @@ export const SOUTH_STATIONS: readonly DistrictStationDef<SouthStationKey>[] = [
         labelKey: 'story.district.south.station.pond',
         npcId: '0340',
         npcName: 'Whiscash',
+        // On open ground: walking into them trades places (`swappable` on `DistrictStationDef`).
+        swappable: true,
         feature: 'pond',
         forgottenAs: 'gray',
         cast: 'pond',

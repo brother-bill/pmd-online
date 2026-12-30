@@ -4,15 +4,14 @@ import { DISTRICT_LIGHTING_DEPTHS } from '../../../../core/scenes/district-kit/d
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { lightLuma, lightMapAmbient, rgbOf } from '../../../../shared/lib/lighting/light-map';
 import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock';
-import { LANTERN_ART } from '../../../story/scenes/story-lantern-art';
-import { GUILD_LAMP_SHEETS } from './guild-grounds-lamps';
-import { LANDING_LAMP_LAYOUTS, LANDING_LIGHTS, landingLampSolids } from './landing-lights';
-import { LandingNight, floatingLanternLights, landingMoonLights } from './landing-night';
+import { LANTERN_WALL_POOL_LIGHT } from './landing-lantern-wall';
+import { LANDING_LAMPS, LANDING_STREAKS } from './landing-lights';
+import { LandingNight, floatingLanternLights } from './landing-night';
 
 /**
  * The Landing's night (`landing-night.ts`): the square's light map on this
- * map, dark by the same clock, lit by the lamps, the moon and whatever is
- * fed to it.
+ * map, dark by the same clock, lit by the lamps, the spring and whatever is
+ * fed to it. What shines on the sea is `LandingWater`'s, from `onWater`.
  */
 
 vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
@@ -28,7 +27,7 @@ interface Made {
     destroyed: boolean;
 }
 
-function setup({ minute = 21 * 60, sheets = true, still = true, hour = undefined as undefined | (() => number) } = {}) {
+function setup({ minute = 21 * 60, still = true } = {}) {
     const made: Made[] = [];
     const thing = (kind: string, key?: string) => {
         const record: Made & Record<string, unknown> = { kind, key, alpha: 1, depth: 0, visible: true, destroyed: false };
@@ -48,7 +47,6 @@ function setup({ minute = 21 * 60, sheets = true, still = true, hour = undefined
         return proxy;
     };
     const events = new TestEventEmitter();
-    const posts = new Set<string>(sheets ? Object.values(GUILD_LAMP_SHEETS).map(sheet => sheet.key) : []);
     const scene = {
         events,
         time: { now: 0 },
@@ -58,20 +56,18 @@ function setup({ minute = 21 * 60, sheets = true, still = true, hour = undefined
             renderTexture: () => thing('map'),
         },
         textures: {
-            exists: (key: string) => posts.has(key) || !Object.values(GUILD_LAMP_SHEETS).some(sheet => sheet.key === key),
+            exists: () => true,
             get: () => ({ key: 'glow' }),
             createCanvas: () => null,
             addCanvas: () => ({ setFilter: () => undefined }),
         },
     };
-    const solids: unknown[] = [];
     let now = minute;
     const night = new LandingNight(scene as unknown as Phaser.Scene, {
-        width: 504,
-        height: 576,
-        frame: () => lightingAtMinute(hour?.() ?? now),
+        width: 960,
+        height: 704,
+        frame: () => lightingAtMinute(now),
         reducedMotion: () => still,
-        addSolid: rect => solids.push(rect),
     });
     const at = (next: number, time = 10_000) => {
         now = next;
@@ -79,11 +75,11 @@ function setup({ minute = 21 * 60, sheets = true, still = true, hour = undefined
         events.emit('update', time);
         events.emit('update', time + 5_000);
     };
-    return { at, events, made, night, solids };
+    return { at, events, made, night };
 }
 
 const luma = (night: LandingNight, x: number, y: number) => lightLuma(night.sample(x, y));
-const lamp = (id: string) => LANDING_LAMP_LAYOUTS.find(row => row.spot.id === id)!;
+const lamp = (id: string) => LANDING_LAMPS.find(row => row.object.id === id)!;
 /** Nobody's light reaches here. */
 const UNLIT = { x: 24, y: 130 };
 
@@ -98,7 +94,7 @@ describe('LandingNight: the hour', () => {
         }
         at(10 * 60);
         expect(night.sample(UNLIT.x, UNLIT.y)).toEqual({ r: 1, g: 1, b: 1 });
-        const { x, y } = lamp('landing-road').light.light;
+        const { x, y } = lamp('lamp-left-1').light.light;
         expect(night.sample(x, y)).toEqual({ r: 1, g: 1, b: 1 });
     });
 
@@ -116,46 +112,33 @@ describe('LandingNight: the hour', () => {
 });
 
 describe('LandingNight: what is lit', () => {
-    it('lights the ground under every lamp by night, and none of it by day', () => {
-        const { at, made, night, solids } = setup();
-        expect(solids).toEqual(landingLampSolids(LANDING_LAMP_LAYOUTS));
-        at(21 * 60);
-        for (const { spot } of LANDING_LAMP_LAYOUTS) {
-            expect(luma(night, spot.x, spot.y - 6), spot.id).toBeGreaterThan(luma(night, UNLIT.x, UNLIT.y) * 1.4);
-        }
-        const shines = made.filter(entry => entry.key === LANTERN_ART.glowTexture);
-        expect(shines).toHaveLength(2);
-        expect(shines.every(shine => shine.alpha > 0)).toBe(true);
-        at(10 * 60);
-        expect(shines.every(shine => shine.alpha === 0)).toBe(true);
-    });
-
-    it('has no edge to a light: no step on the way out of a lamp or the moon', () => {
+    it('lights the ground round every lamp by night, and none of it by day', () => {
         const { at, night } = setup();
         at(21 * 60);
-        for (const { x, y } of [lamp('landing-camp-east').light.light, LANDING_LIGHTS.moonlight[1]]) {
-            const out = Array.from({ length: 80 }, (_, px) => luma(night, x - px, y));
+        for (const { light, object } of LANDING_LAMPS) {
+            expect(luma(night, light.light.x, light.light.y + 8), object.id).toBeGreaterThan(luma(night, UNLIT.x, UNLIT.y) * 1.4);
+        }
+        at(10 * 60);
+        for (const { light, object } of LANDING_LAMPS) expect(luma(night, light.light.x, light.light.y), object.id).toBeCloseTo(1, 5);
+    });
+
+    it('has no edge to a light: no step on the way out of a lamp', () => {
+        const { at, night } = setup();
+        at(21 * 60);
+        for (const { x, y } of [lamp('lamp-right-1').light.light, lamp('spring-lantern').light.light]) {
+            const out = Array.from({ length: 110 }, (_, px) => luma(night, x - px, y));
             out.slice(1).forEach((value, i) => expect(Math.abs(value - out[i]), `${i}`).toBeLessThan(0.05));
         }
     });
 
-    it('lays the moon on the sea at night, blue rather than warm, and not at dusk', () => {
-        const [, middle] = LANDING_LIGHTS.moonlight;
+    it('never turns the grass of the island yellow-green: its light is redder than it is green, by a third', () => {
         const { at, night } = setup();
-        at(21 * 60);
-        const lit = night.sample(middle.x, middle.y);
-        expect(lit.b).toBeGreaterThan(lit.r);
-        expect(lightLuma(lit)).toBeGreaterThan(luma(night, UNLIT.x, UNLIT.y) * 1.4);
-        at(19 * 60);
-        expect(luma(night, middle.x, middle.y)).toBeCloseTo(luma(night, UNLIT.x, UNLIT.y), 5);
-    });
-
-    it('swells the moonlight slowly, and holds it still under reduced motion', () => {
-        const levels = (still: boolean) => Array.from({ length: 30 }, (_, i) => landingMoonLights(LANDING_LIGHTS.moonlight, 1, i * 400, still)[0].level);
-        expect(new Set(levels(true))).toEqual(new Set([1]));
-        const moving = levels(false);
-        expect(Math.max(...moving) - Math.min(...moving)).toBeGreaterThan(0.1);
-        expect(Math.max(...moving)).toBeLessThanOrEqual(1);
+        at(23 * 60);
+        const { x, y } = lamp('spring-lantern').light.light;
+        for (const dx of [-40, 30]) {
+            const { r, g } = night.sample(x + dx, y + 8);
+            expect(r / g, `${dx}`).toBeGreaterThan(1.25);
+        }
     });
 
     it('lights the map by what is fed to it, until it is taken out', () => {
@@ -175,15 +158,23 @@ describe('LandingNight: what is lit', () => {
     });
 });
 
-describe('LandingNight: coming and going', () => {
-    it('leaves out a post whose sheet failed, with its light and its foot', () => {
-        const { at, night, solids } = setup({ sheets: false });
-        expect(solids).toEqual([]);
-        at(21 * 60);
-        const { x, y } = lamp('landing-road').light.light;
-        expect(luma(night, x, y)).toBeCloseTo(luma(night, UNLIT.x, UNLIT.y), 5);
+describe('LandingNight: what it hands the sea', () => {
+    it('is a level for every reflection, the lantern wall\'s last, and the moon only by night', () => {
+        const { at, night } = setup();
+        night.feed(() => [{ id: LANTERN_WALL_POOL_LIGHT, ...UNLIT, radius: 30, colour: 0xffffff, level: 0.5, strength: 1 }]);
+        at(23 * 60);
+        const dark = night.onWater();
+        expect(dark.lamps).toHaveLength(LANDING_STREAKS.length);
+        for (const level of dark.lamps) expect(level).toBeGreaterThan(0.2);
+        expect(dark.moon).toBeGreaterThan(0.5);
+        at(10 * 60);
+        const day = night.onWater();
+        expect(day.lamps.slice(0, -1).every(level => level === 0)).toBe(true);
+        expect(day).toMatchObject({ moon: 0, dark: 0 });
     });
+});
 
+describe('LandingNight: coming and going', () => {
     it('takes everything down with the visit', () => {
         const { events, made } = setup();
         events.emit('shutdown');
