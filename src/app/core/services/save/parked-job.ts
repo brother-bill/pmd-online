@@ -1,3 +1,4 @@
+import type { RescueJob } from '@singularity/pmd-contracts';
 import type { PmdRunState } from '../database/database.service';
 
 /**
@@ -28,6 +29,40 @@ export function parkedRunBlocksJob(parked: readonly Pick<PmdRunState, 'dungeonId
  */
 export function teamAwaitingRescue<T extends Pick<PmdRunState, 'status'>>(parked: readonly T[]): T | undefined {
     return parked.find(run => run.status === 'awaiting-rescue');
+}
+
+/** What the player's SOS calls have come to (`sosStanding`). */
+export interface SosStanding<Run, Job> {
+    /** The team still down, or undefined. */
+    readonly waiting: Run | undefined;
+    /** The runs whose SOS another player has answered, until they are resumed. */
+    readonly rescued: readonly { readonly run: Run; readonly job: Job }[];
+}
+
+/**
+ * Is a team of the player's still waiting for a rescue? The one answer the
+ * dungeon gate, Marowak's dojo, a follow into a teammate's run and a shared
+ * expedition code go by.
+ *
+ * A run's row alone cannot say: it reads `awaiting-rescue` until the player
+ * resumes it, rescued or not (player report 2026-12-29). The board's word on
+ * its SOS decides, and it is asked only when an SOS is on the board. No
+ * answer from it (offline, signed out) leaves the team waiting, and so does
+ * an SOS that went out as a code alone: its all-clear makes the row `active`.
+ */
+export async function sosStanding<
+    Run extends Pick<PmdRunState, 'status' | 'rescueJobId'>,
+    Job extends Pick<RescueJob, 'id' | 'status'>,
+>(parked: readonly Run[], listMine: () => Promise<readonly Job[]>): Promise<SosStanding<Run, Job>> {
+    const down = parked.filter(run => run.status === 'awaiting-rescue');
+    const answered = down.some(run => run.rescueJobId != null)
+        ? (await listMine()).filter(job => job.status === 'rescued')
+        : [];
+    const rescued = down.flatMap(run => {
+        const job = answered.find(candidate => candidate.id === run.rescueJobId);
+        return job ? [{ run, job }] : [];
+    });
+    return { waiting: down.find(run => !rescued.some(answer => answer.run === run)), rescued };
 }
 
 /** Said when a rescue is refused for `teamAwaitingRescue`, on the board and by code alike. */

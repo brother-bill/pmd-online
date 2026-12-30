@@ -22646,6 +22646,7 @@
             "rowsFullMany": "{{count}} Pokémon no están guardados en la nube: tu lista de la nube está llena ({{cap}}). Están a salvo en este dispositivo. Libera a algunos Pokémon en el mostrador del equipo para hacer sitio.",
             "unreadable": "Esta versión del juego no puede leer tu partida en la nube, así que este dispositivo ha dejado de guardarla en la nube. Tu progreso está a salvo en este dispositivo y el Gremio ya lo sabe.",
             "otherAccount": "Has iniciado sesión con otra cuenta, así que este dispositivo usa ahora la partida en la nube de esa cuenta. La partida de la otra cuenta se guarda en este dispositivo para cuando vuelva a iniciar sesión.",
+            "sosRunGone": "Tu expedición con SOS en {{dungeon}} y su bolsa se han perdido con la partida que había aquí.",
             "unparked": "¡Bienvenido de nuevo! Este dispositivo guardó tu partida y ya la tienes de vuelta.",
             "paused": "Guardado en la nube en pausa: tu sesión ha terminado. Tu progreso está a salvo en este dispositivo. Vuelve a iniciar sesión para guardarlo en la nube.",
             "slotReset": "Esta ranura de partida se reinició en otra pestaña, en otro dispositivo o por el equipo de soporte del Gremio, así que esta también ha empezado de nuevo.",
@@ -24537,6 +24538,7 @@
                 "kept": "Tu expedición en {{dungeon}} (S{{floor}}, objetos en su bolsa: {{items}}) se queda en este dispositivo elijas la partida que elijas, y puedes volver a ella desde el pueblo.",
                 "lost": "La partida de este dispositivo tiene una expedición en {{dungeon}} (S{{floor}}, objetos en su bolsa: {{items}}). Si usas la partida en la nube, la expedición termina y esos objetos se pierden. Si conservas la partida de este dispositivo, la expedición se queda.",
                 "ended": "La partida de este dispositivo tiene una expedición en {{dungeon}} (S{{floor}}) que ya terminó en otro dispositivo, como muestra tu partida en la nube. Si usas la partida en la nube, también termina aquí. Si conservas la partida de este dispositivo, la expedición se queda.",
+                "sos": "Si usas la partida en la nube, perderás tu expedición con SOS en {{dungeon}} y su bolsa.",
                 "pit": "la Sima de las 104 Pruebas",
                 "raid": "la incursión semanal",
                 "unknown": "una mazmorra"
@@ -24656,6 +24658,7 @@
             "confirm": {
                 "title": "¿Cargar esta partida en la Ranura {{slot}}?",
                 "body": "{{team}}, del archivo (descargado el {{date}}), sustituye a {{current}}, la partida de la Ranura {{slot}} en este dispositivo. Después el juego se reinicia.",
+                "sosRun": "Si cargas este archivo, perderás tu expedición con SOS en {{dungeon}} y su bolsa.",
                 "heldOne": "1 Pokémon de este archivo ya está en la Ranura {{other}}. Se queda allí, y esta partida se carga sin él.",
                 "heldMany": "{{count}} Pokémon de este archivo ya están en la Ranura {{other}}. Se quedan allí, y esta partida se carga sin ellos.",
                 "heldHero": "Eso incluye al héroe del archivo, así que otro Pokémon del archivo pasa a ser el héroe.",

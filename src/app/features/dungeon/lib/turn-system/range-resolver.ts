@@ -1,6 +1,7 @@
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { PMDMoveRange, PMDMoveTarget } from '../../../../shared/lib/pokemon-data';
 import { getMoveMechanics, getPMDMove, hiddenPlaceOf, MOVE_RANGE_TILES, reachesHiddenPlace } from '../../../../shared/lib/pokemon-data';
+import type { ShotEnd } from './combat-result';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER, chebyshev } from '../../../../shared/lib/grid/grid-util';
@@ -61,6 +62,42 @@ const SINGLE_TARGET_RANGES = new Set<PMDMoveRange>([
  * so do the area ranges (`getInWallAreaTiles`) and the floor.
  */
 const LINE_RANGES = new Set<PMDMoveRange>(['front-10', 'front-10-piercing', 'front-endlessly']);
+
+/** How far a `front-endlessly` line is walked: longer than any floor's straight. */
+const ENDLESS_TILES = 50;
+
+/**
+ * How many tiles straight ahead each AIMED range covers when nothing stops
+ * it, for where a move that reached nobody ended (`RangeResolver.shotEnd`).
+ * A room, the floor, the user itself and the two-deep areas are not here:
+ * they take in tiles behind a wall, so no wall or body ends them.
+ */
+const AIMED_TILES: Partial<Record<PMDMoveRange, number>> = {
+    'front-1': MOVE_RANGE_TILES['front-1'],
+    'front-1-wide': MOVE_RANGE_TILES['front-1-wide'],
+    'front-2': MOVE_RANGE_TILES['front-2'],
+    'front-10': MOVE_RANGE_TILES['front-10'],
+    'front-10-piercing': MOVE_RANGE_TILES['front-10-piercing'],
+    'front-endlessly': ENDLESS_TILES,
+    'around-1': MOVE_RANGE_TILES['around-1'],
+};
+
+/** What a strike reaches (`RangeResolver.findStrikeReach`). */
+export interface StrikeReach {
+    targets: DungeonEntity[];
+    /** Set only when `targets` is empty: where the move ended. */
+    end?: ShotEnd;
+}
+
+/** One target search, with what `shotEnd` reads off it. */
+interface ResolvedReach {
+    readonly targets: DungeonEntity[];
+    readonly range: PMDMoveRange;
+    /** Every tile the move covered, a wall tile an area reaches into included. */
+    readonly covered: readonly GridPosition[];
+    /** The body a line stopped at, a target or not. */
+    readonly stoppedAt?: GridPosition;
+}
 
 /**
  * Who is asking what a move reaches.
@@ -233,7 +270,7 @@ export class RangeResolver {
             case 'front-10-piercing':
                 return this.getFrontTiles(origin, direction, MOVE_RANGE_TILES['front-10-piercing'], true, isWalkable, cutsCorners, isOpen);
             case 'front-endlessly':
-                return this.getFrontTiles(origin, direction, 50, false, isWalkable, cutsCorners, isOpen);
+                return this.getFrontTiles(origin, direction, ENDLESS_TILES, false, isWalkable, cutsCorners, isOpen);
             case 'around-1':
                 return this.getAroundTiles(origin, MOVE_RANGE_TILES['around-1'], isWalkable);
             case 'around-2':
@@ -264,7 +301,51 @@ export class RangeResolver {
          */
         confused = false,
     ): DungeonEntity[] {
-        return withoutCalmShopkeeper(this.resolveTargets(attacker, moveName, context, confused, 'strike'));
+        return withoutCalmShopkeeper(this.resolveTargets(attacker, moveName, context, confused, 'strike').targets);
+    }
+
+    /**
+     * `findTargetsInRange`, and where the move ended when that is nobody:
+     * one search answers both, so what is drawn is what was resolved.
+     */
+    static findStrikeReach(
+        attacker: DungeonEntity,
+        moveName: string,
+        context: TurnEngineContext,
+        confused = false,
+    ): StrikeReach {
+        const reached = this.resolveTargets(attacker, moveName, context, confused, 'strike');
+        const targets = withoutCalmShopkeeper(reached.targets);
+        if (targets.length > 0) return { targets };
+        const end = this.shotEnd(attacker, reached, context);
+        return end ? { targets, end } : { targets };
+    }
+
+    /**
+     * Where a move that hit nobody ended: at the body that stopped it (a
+     * partner, a calm shopkeeper), else on the last of the tiles it covered
+     * straight ahead. `wall` when it fell short of its range there, which
+     * only a wall or a wall's corner makes it do. A line that ended INSIDE
+     * the first wall tile (`LINE_RANGES`, a Ghost firing from the rock) did
+     * enter that tile, so it ends on it.
+     */
+    private static shotEnd(
+        attacker: DungeonEntity,
+        { range, covered, stoppedAt }: ResolvedReach,
+        context: TurnEngineContext,
+    ): ShotEnd | undefined {
+        if (stoppedAt) return { x: stoppedAt.x, y: stoppedAt.y };
+        const length = AIMED_TILES[range];
+        const step = DIRECTION_OFFSETS[attacker.direction];
+        if (length === undefined || !step) return undefined;
+        const { x, y } = attacker.position;
+        const ahead = (tiles: number) => ({ x: x + step.x * tiles, y: y + step.y * tiles });
+        const covers = (pos: GridPosition) => covered.some(tile => tile.x === pos.x && tile.y === pos.y);
+        let tiles = 0;
+        while (tiles < length && covers(ahead(tiles + 1))) tiles++;
+        const end = ahead(tiles);
+        const short = tiles < length && (tiles === 0 || context.isWalkable(end));
+        return short ? { ...end, wall: true } : end;
     }
 
     /**
@@ -274,7 +355,7 @@ export class RangeResolver {
      * its back (`spare-shopkeeper.ts`).
      */
     static reachesOnlyCalmShopkeeper(attacker: DungeonEntity, moveName: string, context: TurnEngineContext): boolean {
-        const reached = this.resolveTargets(attacker, moveName, context, false, 'strike').filter(
+        const reached = this.resolveTargets(attacker, moveName, context, false, 'strike').targets.filter(
             body => body !== attacker && body.stats.hp > 0,
         );
         return reached.length > 0 && reached.every(isCalmShopkeeper);
@@ -317,7 +398,7 @@ export class RangeResolver {
         moveName: string,
         context: TurnEngineContext,
     ): DungeonEntity[] {
-        return withoutCalmShopkeeper(this.resolveTargets(attacker, moveName, context, false, 'ai'));
+        return withoutCalmShopkeeper(this.resolveTargets(attacker, moveName, context, false, 'ai').targets);
     }
 
     private static resolveTargets(
@@ -326,7 +407,7 @@ export class RangeResolver {
         context: TurnEngineContext,
         confused: boolean,
         view: ReachView,
-    ): DungeonEntity[] {
+    ): ResolvedReach {
         let move: MoveReach;
         try {
             // The floor can change a move's reach (`liveMoveReach`).
@@ -460,6 +541,7 @@ export class RangeResolver {
         // user hits the first body it reaches. A calm shopkeeper is on no
         // one's side, so it still stops the move.
         const passesOwnSide = move.range === 'front-2' && move.target === 'enemy' && !eitherSide && !confused;
+        let stoppedAt: GridPosition | undefined;
         for (const tile of tiles) {
             const entity = context.getEntityAt(tile);
             if (!entity || entity.id === attacker.id || hiddenFromMove(entity, moveName)) continue;
@@ -472,7 +554,10 @@ export class RangeResolver {
             ) {
                 targets.push(entity);
             }
-            if (stopsAtFirstBody) break;
+            if (stopsAtFirstBody) {
+                stoppedAt = tile;
+                break;
+            }
         }
         for (const tile of inWallTiles) {
             const entity = context.getEntityAt(tile);
@@ -499,7 +584,8 @@ export class RangeResolver {
             targets.unshift(attacker);
         }
 
-        return targets;
+        const covered = inWallTiles.length > 0 ? [...tiles, ...inWallTiles] : tiles;
+        return { targets, range: move.range, covered, stoppedAt };
     }
 
     /**

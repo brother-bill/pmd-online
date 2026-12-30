@@ -964,6 +964,12 @@ export interface TurnEngineContext {
      */
     breaksInto?(entity: DungeonEntity, pos: GridPosition): boolean;
     /**
+     * A request client stands here. `canMoveTo` refuses the tile, since no
+     * step may end on it; a party ally's pathing steps past it
+     * (`EnemyAI.stepPastClient`). Absent → nobody does.
+     */
+    isMissionClientAt?(pos: GridPosition): boolean;
+    /**
      * A trap record sits on this tile, Wonder Tile included: whether a step
      * here gets a trap check. Partner pathing reads `hasTrapHazardAt`.
      */

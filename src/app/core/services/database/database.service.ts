@@ -19,6 +19,7 @@ import type { WaitingRow } from '../../../shared/lib/registry/waiting-receipts';
 import { LoggerService } from '../logger/logger.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { BerryGuardTurns } from '../../../shared/lib/berry-guards/berry-guards';
+import type { ParkedCharge } from '../../../shared/lib/parked-charge/parked-charge';
 import { getDungeonById, parkedFloorFor } from '../../../shared/config/dungeon-registry';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import {
@@ -456,6 +457,8 @@ export interface PmdRunPartyMember {
     pp: number[];
     /** Turns left on each cure berry's guard (doc 07 §6). Absent = none up. */
     guards?: BerryGuardTurns;
+    /** The two-turn move it was charging, and its aim (doc 83 §3.8). Absent = none. */
+    charge?: ParkedCharge;
     /** What it holds, while `handLive`. The Pit says it on its copies (`PmdPitPartyMember`). */
     heldItem?: string | null;
     /**

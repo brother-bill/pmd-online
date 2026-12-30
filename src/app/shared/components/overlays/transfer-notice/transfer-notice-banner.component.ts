@@ -5,6 +5,7 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { BrobotTransferService } from '../../../../core/services/transfer/brobot-transfer.service';
 import { TransferNoticeService } from '../../../../core/services/transfer/transfer-notice.service';
+import { suspendedRunPlace } from '../../../lib/suspended-run/suspended-run-place';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
@@ -24,6 +25,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * dialog, so a player who closes it comes back to the button, and
  * `SyncService` takes it down once a push finds it no longer true.
  *
+ * Under the line, or alone, one sentence per expedition an SOS held that went
+ * with a save replaced without a question (`lostSosRuns`).
+ *
  * Screen space, a sibling of the canvas in `phaser-game.component.html`, in
  * the rejoin banner's idiom and one row below it so the two never cover each
  * other: one font size off `--ui-magnification` on the host and `em` for
@@ -38,19 +42,26 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        @if (notices.notice(); as notice) {
+        @if (notices.notice() || notices.lostSosRuns().length > 0) {
         <div class="banner" role="status" data-nosnippet data-screen-notice-avoid>
-            <span class="text">{{ t(notice.key, notice.params) }}</span>
-            @if (notice.action === 'sign-in') {
+            <div class="text">
+                @if (notices.notice(); as notice) {
+                <div>{{ t(notice.key, notice.params) }}</div>
+                }
+                @for (dungeonId of notices.lostSosRuns(); track dungeonId) {
+                <div>{{ t('transfer.sync.sosRunGone', { dungeon: place(dungeonId) }) }}</div>
+                }
+            </div>
+            @if (notices.notice()?.action === 'sign-in') {
             <button type="button" libGameBtn class="action" (click)="signIn()">
                 {{ t('transfer.banner.signIn') }}
             </button>
-            } @else if (notice.action === 'contact-support') {
+            } @else if (notices.notice()?.action === 'contact-support') {
             <button type="button" libGameBtn class="action" (click)="contactSupport()">
                 {{ t('transfer.banner.contactSupport') }}
             </button>
             }
-            <button type="button" libGameBtn variant="secondary" class="action" (click)="notices.dismiss()">
+            <button type="button" libGameBtn variant="secondary" class="action" (click)="dismiss()">
                 {{ t('transfer.banner.dismiss') }}
             </button>
         </div>
@@ -135,6 +146,15 @@ export class TransferNoticeBannerComponent {
 
     protected contactSupport(): void {
         this.issueReport.open();
+    }
+
+    protected dismiss(): void {
+        this.notices.dismiss();
+        this.notices.dismissLostSosRuns();
+    }
+
+    protected place(dungeonId: string): string {
+        return suspendedRunPlace(dungeonId, key => this.t(key));
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {

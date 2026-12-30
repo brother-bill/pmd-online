@@ -202,6 +202,7 @@ import type {
     PeerItemFlight,
     PeerHit,
     PeerSelfEffect,
+    PeerShotEnd,
     PeerStrikeTiming,
     ReplicatedHit,
     StrikeRefusal,
@@ -543,6 +544,8 @@ import { bossReceiptAsk, isPitReceiptFloor, nextPitReceiptPrize, pitMiniReceiptA
 import { BALANCE, getSecondaryTerrainDensity } from '../../../shared/config/balance.config';
 import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/cafe-meal/cafe-meal';
 import { parkedBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
+import { parkedCharge } from '../../../shared/lib/parked-charge/parked-charge';
+import { faceHeldAim, restoreCharge } from '../lib/turn-system/held-aim';
 import { parkedMoveRankPoints, type MoveRankLedger } from '../lib/progression/move-rank-ledger';
 import { CAFE_MEAL_KEYS } from '../../../shared/config/cafe/cafe-meals.config';
 import { emotePortraitIcon } from '../../multiplayer/lib/emote/emote-portrait';
@@ -5890,7 +5893,7 @@ export class DungeonScene extends BaseScene {
             engine.mpFloorDone = () =>
                 this.waitingAtStairs || this.floorSync.isSpectator() ||
                 this.floorSync.isEliminated(this.session.selfId);
-            engine.onEnemyActed = (enemy, action, hits) => {
+            engine.onEnemyActed = (enemy, action, hits, end) => {
                 if (!this.floorSync.isHosting()) return;
                 if (action.type === 'move' && action.targetPosition) {
                     this.floorSync.hostAnnounceEnemyAction(
@@ -5911,6 +5914,7 @@ export class DungeonScene extends BaseScene {
                         action.moveName,
                         { ...enemy.position },
                         hits ?? [],
+                        end,
                     );
                     this.syncHostEscortHitResults(hits ?? []);
                 }
@@ -6361,7 +6365,9 @@ export class DungeonScene extends BaseScene {
             if (!entity) continue;
             const pp = applyResumedVitals(entity.stats, vitals, saved.rescued);
             if (pp) this.turnEngine.setPpRestore(entity.id, pp);
-            if (!saved.rescued) this.turnEngine.restoreBerryGuards(entity, vitals.guards);
+            if (saved.rescued) continue;
+            this.turnEngine.restoreBerryGuards(entity, vitals.guards);
+            restoreCharge(entity, vitals.charge);
         }
         // The story guest came back through the ally carry, which holds no status.
         const guest = saved.storyGuest;
@@ -6384,6 +6390,7 @@ export class DungeonScene extends BaseScene {
                 // Empty pp = every move full: a run's first floor, before its PP is set up
                 pp: this.turnEngine?.getPpSnapshot(this.playerAdapter.id) ?? [],
                 ...parkedBerryGuards(this.playerAdapter.statuses),
+                ...parkedCharge(this.playerAdapter.stats),
                 ...vitalsStillWaiting(this.pendingVitalsRestore, this.leaderEntry.id),
             });
         }
@@ -6396,6 +6403,7 @@ export class DungeonScene extends BaseScene {
                 maxHp: ally.stats.maxHp,
                 pp: this.turnEngine?.getPpSnapshot(ally.id) ?? [],
                 ...parkedBerryGuards(ally.statuses),
+                ...parkedCharge(ally.stats),
                 ...vitalsStillWaiting(this.pendingVitalsRestore, rosterId),
             });
         }
@@ -13954,6 +13962,7 @@ export class DungeonScene extends BaseScene {
                 moveName: strike.moveName,
                 direction: (strike.direction || adapter.direction) as Direction8,
             };
+            faceHeldAim(adapter);
         }
         if (biding) adapter.stats.lastDamageTaken = { ...adapter.stats.lastDamageTaken, bide: 0 };
     }
@@ -14951,6 +14960,7 @@ export class DungeonScene extends BaseScene {
         moveName?: string;
         at?: { x: number; y: number };
         hits?: ReplicatedHit[];
+        end?: PeerShotEnd;
         swap?: boolean;
     }): Promise<void> | void {
         const engine = this.turnEngine;
@@ -14964,7 +14974,7 @@ export class DungeonScene extends BaseScene {
             return;
         }
         if (act.action === 'attack') {
-            return engine.applyReplicatedEnemyAttack(act.enemyId, dir, act.moveName, act.hits);
+            return engine.applyReplicatedEnemyAttack(act.enemyId, dir, act.moveName, act.hits, act.end);
         }
     }
 

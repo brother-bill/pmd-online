@@ -84,6 +84,8 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
  *
  * ## Controls: the crafting dialog's model (doc 29 §7a)
  *
+ * A mouse passing over a row selects nothing (`pick`).
+ *
  * The list is an `appPmdCursorList` of one button per row: moving the cursor
  * shows the row in the detail pane, pressing it moves focus to Swap, and
  * pressing Swap swaps. Two presses, so a mis-tap never spends an item, and a
@@ -153,7 +155,6 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                                     libGameBtn variant="secondary" class="swap-row"
                                     [attr.aria-current]="slot.active ? 'true' : null"
                                     [attr.tabindex]="slot.active ? 0 : -1"
-                                    (pointerenter)="hoverRow($event, list, slot.index)"
                                     (focus)="list.pointTo(slot.index)"
                                     (click)="pick(list, slot.index)">
                                     <span class="swap-name">{{ itemName(row.outputId) }}</span>
@@ -684,13 +685,12 @@ export class SwapShopDialogComponent {
         this.list()?.moveTo(0);
     }
 
-    /** Mouse hover moves the cursor; a tap does not (doc 29 §3.4). */
-    protected hoverRow(event: PointerEvent, list: { pointTo(i: number): void }, index: number): void {
-        if (event.pointerType !== 'mouse') return;
-        list.pointTo(index);
-    }
-
-    /** A row pressed: select it and put the player on Swap. */
+    /**
+     * A row pressed: select it and put the player on Swap. Pressing is the
+     * only thing a mouse selects with here: the way from a row to its Swap
+     * button crosses other rows, and a hover that selected them spent the
+     * player's items on the wrong swap.
+     */
     protected pick(list: { pointTo(i: number): void }, index: number): void {
         list.pointTo(index);
         this.swapButton()?.nativeElement.focus();

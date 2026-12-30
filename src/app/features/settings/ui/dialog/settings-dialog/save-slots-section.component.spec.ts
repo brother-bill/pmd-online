@@ -53,6 +53,7 @@ describe('Settings → Save slots', () => {
             account?: boolean;
             registeredLeftBehind?: number;
             heldByOtherSlot?: readonly string[];
+            sosRunDungeons?: string[];
         } = {},
     ): Promise<HTMLElement> {
         stub = saveSlotsStub({ ...(pointer ? { pointer } : {}), block, ...options });
@@ -441,8 +442,8 @@ describe('Settings → Save slots', () => {
             } as unknown as PmdSaveBlob;
             const body = () => (confirm.mock.calls[0]?.[0] as { body: string }).body;
 
-            async function picked(heldByOtherSlot: readonly string[]): Promise<HTMLElement> {
-                const host = await render(undefined, null, { heldByOtherSlot });
+            async function picked(heldByOtherSlot: readonly string[], sosRunDungeons: string[] = []): Promise<HTMLElement> {
+                const host = await render(undefined, null, { heldByOtherSlot, sosRunDungeons });
                 files.read.mockResolvedValue({ ok: true, blob: shared, teamName: 'Team Tide', exportedAt: '2026-11-30T12:00:00.000Z' });
                 await pick(host);
                 return host;
@@ -461,6 +462,12 @@ describe('Settings → Save slots', () => {
                 expect(body()).toContain('1 Pokémon in this file is already in Slot 2. It stays there, and this save loads without it.');
                 expect(body()).toContain("That includes the file's hero, so another Pokémon from the file becomes the hero.");
                 expect(loadFile.mock.calls[0]![0].roster).toMatchObject([{ id: 'a', partySlot: 0 }, { id: 'b' }]);
+            });
+
+            it('names an expedition that sent an SOS, which the file replaces, and still loads on a yes', async () => {
+                await picked([], ['magma-cavern']);
+                expect(body()).toContain('If you load this file, your SOS expedition in Magma Cavern and its bag will be gone.');
+                expect(loadFile).toHaveBeenCalledOnce();
             });
 
             it('changes nothing on Cancel', async () => {

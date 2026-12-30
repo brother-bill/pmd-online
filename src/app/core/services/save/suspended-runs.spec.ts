@@ -270,6 +270,18 @@ describe('a suspended run on the wire', () => {
             expect(carriedRunOf(row({ poisonGuard: 9999, reflect: 4 }))?.party).toEqual([member]);
         });
 
+        it('a two-turn move a member was charging comes back with its aim, and one that does not read is dropped (doc 83 §3.8)', () => {
+            const member = { rosterId: 'a', hp: 9, maxHp: 30, pp: [1] };
+            const row = (charge: unknown) => ({ ...SKY_TOWER, party: [{ ...member, charge }] }) as PmdRunState;
+            const charge = { move: 'Solar Beam', aim: 'up-left' };
+            for (const back of [parkedRunOf(record(row(charge))), carriedRunOf(row(charge))]) {
+                expect(back?.party).toEqual([{ ...member, charge }]);
+            }
+            for (const bad of [{ move: 'Solar Beam', aim: 'sideways' }, { move: '', aim: 'up' }, { aim: 'up' }, 'Solar Beam', null]) {
+                expect(carriedRunOf(row(bad))?.party).toEqual([member]);
+            }
+        });
+
         it('a detail over the bound leaves the knocked-out shinies with the floor\'s tiles, and keeps the salt', () => {
             const state = suspendedRunState({
                 ...SKY_TOWER,

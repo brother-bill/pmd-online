@@ -72,6 +72,25 @@ describe('TransferNoticeBannerComponent', () => {
         expect(buttons()).toEqual(['transfer.banner.dismiss']);
     });
 
+    it('says which SOS expeditions went with a replaced save, under the line or alone, until dismissed', async () => {
+        const { notices, fixture, root, buttons, button } = await setup();
+        notices.show('transfer.sync.adopted');
+        notices.tellLostSosRuns(['magma-cavern', 'magma-cavern']);
+        fixture.detectChanges();
+        const lines = () => [...root.querySelectorAll('.text > div')].map(line => line.textContent?.trim());
+        expect(lines()).toEqual(['transfer.sync.adopted', 'transfer.sync.sosRunGone']);
+
+        notices.dismiss('transfer.sync.adopted');
+        fixture.detectChanges();
+        expect(lines()).toEqual(['transfer.sync.sosRunGone']);
+        expect(buttons()).toEqual(['transfer.banner.dismiss']);
+
+        button('transfer.banner.dismiss')?.click();
+        fixture.detectChanges();
+        expect(root.querySelector('.banner')).toBeNull();
+        expect(notices.lostSosRuns()).toEqual([]);
+    });
+
     it('dismissing by key takes down only that line', async () => {
         const { notices } = await setup();
         notices.show('transfer.sync.tooLarge');

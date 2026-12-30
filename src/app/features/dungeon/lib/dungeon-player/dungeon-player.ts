@@ -131,6 +131,16 @@ export class DungeonPlayer {
     /** A step `movementRooted` just refused: the adapter prints why. */
     public onRootedStep?: () => void;
     /**
+     * What holds the leader's aim, wired by the adapter: a two-turn move it
+     * is charging (from the charge to the release, owner 2026-12-30, doc 83
+     * §3.8), or a strike of its own still playing out. Held, nothing the
+     * player does turns it: no face-in-place hold or toggle, no pointer, no
+     * step. The highlighted tile stays on the aim. Unset is never held.
+     */
+    public aimHeldBy?: () => 'charge' | 'strike' | null;
+    /** A turn the charge just refused: the adapter says why. */
+    public onTurnRefused?: () => void;
+    /**
      * A step refused ONLY because a body stands on the tile — the walk is
      * otherwise legal. Once per press (a held key asks every frame). The
      * adapter decides whether the body is a teammate to bump (owner
@@ -458,6 +468,7 @@ export class DungeonPlayer {
             withLatestFrom(update$),
             filter(() => !this.isMoving && !this.isAttacking), // Only process new movement when not already moving
             map(([input, _tick]) => {
+                if (this.refusesTurn()) return null;
                 this.updateDirection(input.dx, input.dy);
 
                 // The floor would drop this step (co-op recovery): turn, do
@@ -602,6 +613,7 @@ export class DungeonPlayer {
                     // A Z press swallowed mid-step fires now that we're free
                     if (
                         this.queuedFaceEnemy &&
+                        !this.aimHeldBy?.() &&
                         !this.isMoving &&
                         !this.isAttacking &&
                         !this.isWarping &&
@@ -630,7 +642,7 @@ export class DungeonPlayer {
                         // non-actor is turnLocked most of the time (Z felt
                         // dead on the client while it worked on the host).
                         const { dx, dy } = this.readRawDirection();
-                        if (dx !== 0 || dy !== 0) {
+                        if ((dx !== 0 || dy !== 0) && !this.refusesTurn()) {
                             const isDiagonal = dx !== 0 && dy !== 0;
                             const now = this.scene.time.now;
 
@@ -649,6 +661,9 @@ export class DungeonPlayer {
                         }
                     } else {
                         this.observeHunger();
+                        // A charge leaves the leader no prompt, so a step
+                        // pressed now is refused here, where it can say so.
+                        if (this.aimHeldBy?.() === 'charge' && this.isDirectionHeld()) this.onTurnRefused?.();
                         const { dx, dy } = this.readInput();
                         if ((dx !== 0 || dy !== 0) && (this.hungerStop?.holding || this.runStop?.holding)) {
                             // Hunger stop (`hunger-stop.ts`) or run stop
@@ -1045,7 +1060,8 @@ export class DungeonPlayer {
 
         const dx = Math.sign(x - this.currentGridPosition.x);
         const dy = Math.sign(y - this.currentGridPosition.y);
-        if (dx !== 0 || dy !== 0) this.updateDirection(dx, dy);
+        // Carried in the middle of a charge, it keeps facing its aim.
+        if ((dx !== 0 || dy !== 0) && !this.aimHeldBy?.()) this.updateDirection(dx, dy);
         this.currentGridPosition = { x, y };
         this.targetGridPosition = null;
 
@@ -1345,10 +1361,17 @@ export class DungeonPlayer {
      */
     public faceToward(direction: Direction8): void {
         if (this.isMoving || this.isAttacking || this.isWarping || this.isDisplacing || this.isBumping) return;
-        if (direction === this.currentDirection) return;
+        if (direction === this.currentDirection || this.refusesTurn()) return;
         this.currentDirection = direction;
         this.animationDriver?.setIdle(direction);
         if (this.rotationLocked) this.drawRotationHighlight();
+    }
+
+    /** Is the leader's aim held (`aimHeldBy`)? A charge that refuses a turn says so. */
+    private refusesTurn(): boolean {
+        const held = this.aimHeldBy?.() ?? null;
+        if (held === 'charge') this.onTurnRefused?.();
+        return held !== null;
     }
 
     /**
@@ -1597,6 +1620,16 @@ export class DungeonPlayer {
         if (this.isMoving || this.isAttacking) {
             // Mid-step press: honor it once the step lands instead of
             // silently dropping it (a very common timing on approach)
+            this.queuedFaceEnemy = true;
+            return;
+        }
+        const held = this.aimHeldBy?.() ?? null;
+        if (held === 'charge') {
+            this.onTurnRefused?.();
+            return;
+        }
+        if (held === 'strike') {
+            // As a press mid-swing: honored once the strike is over.
             this.queuedFaceEnemy = true;
             return;
         }
