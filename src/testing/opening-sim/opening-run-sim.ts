@@ -79,6 +79,7 @@ import { NATURAL_REGEN, naturalRegenPerTurn, takeWholeHp, type NaturalRegenRule 
 import { chipImmune } from '../../app/features/dungeon/lib/turn-system/weather-chip';
 import { isDamagingWeather } from '../../app/features/dungeon/lib/turn-system/weather-rules';
 import { EntityGrid } from '../../app/features/dungeon/lib/turn-system/entity-grid';
+import { takeChargedRelease } from '../../app/features/dungeon/lib/turn-system/held-aim';
 import { applyPermanentBoosts, createEntityStats, getDefaultMoveset, getWildMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import { wildMovesetRng } from '../../app/features/dungeon/lib/wild-moveset';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from '../../app/features/dungeon/lib/turn-system/entity-types';
@@ -649,7 +650,7 @@ export class OpeningRunSim {
             if (!this.status.canAct(entity)) continue;
             if (body.leader && this.eat(body)) continue;
             this.claimed = new Set(this.living().filter(e => e !== entity).map(e => `${e.position.x},${e.position.y}`));
-            const decided = this.chargedRelease(entity) ?? EnemyAI.decide(entity, this.context, false);
+            const decided = takeChargedRelease(entity) ?? EnemyAI.decide(entity, this.context, false);
             const action = body.leader && !decided.chargedRelease ? this.playerChoice(entity) ?? decided : decided;
             this.claimed = null;
             this.act(body, action);
@@ -719,13 +720,6 @@ export class OpeningRunSim {
             }
         }
         return best?.action ?? null;
-    }
-
-    private chargedRelease(entity: DungeonEntity): EntityAction | null {
-        const charging = entity.stats.charging;
-        if (!charging) return null;
-        entity.stats.charging = undefined;
-        return { type: 'attack', moveName: charging.moveName, direction: charging.direction, chargedRelease: true };
     }
 
     private act(body: Body, action: EntityAction): void {

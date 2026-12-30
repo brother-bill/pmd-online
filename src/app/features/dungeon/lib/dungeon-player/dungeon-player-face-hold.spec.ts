@@ -429,3 +429,101 @@ describe('DungeonPlayer face-in-place target', () => {
         view.teardown();
     });
 });
+
+/**
+ * A two-turn move holds the aim it was charged with (owner 2026-12-30, doc 83
+ * §3.8): no control turns the leader until the release, and each refused try
+ * is handed to the adapter, which answers it in the log. The leader charges
+ * facing down.
+ */
+describe('DungeonPlayer with its aim held', () => {
+    afterEach(() => setVirtualPadEnabled(false));
+
+    function held(by: 'charge' | 'strike') {
+        const view = makePlayer();
+        let holds: 'charge' | 'strike' | null = by;
+        const refused = vi.fn();
+        view.player.aimHeldBy = () => holds;
+        view.player.onTurnRefused = refused;
+        view.player.turnLocked = true;
+        return { ...view, refused, release: () => (holds = null) };
+    }
+    const right = { id: 'near', x: 7, y: 5 };
+
+    it.each([
+        ['Face held and a direction', (view: ReturnType<typeof held>) => {
+            holdY(true);
+            setVirtualStick(1, 0);
+            view.frame();
+            holdY(false);
+        }],
+        ['Face pressed at a foe', (view: ReturnType<typeof held>) => {
+            view.setFoes([right]);
+            view.faceKey.emit('down', view.faceKey, { repeat: false });
+        }],
+        ['the HUD face toggle', (view: ReturnType<typeof held>) => {
+            view.setFoes([right]);
+            view.frame();
+            view.setToggled(true);
+            view.frame();
+        }],
+        ['the pointer', (view: ReturnType<typeof held>) => view.player.faceToward('right')],
+        ['a walk, its turn locked', (view: ReturnType<typeof held>) => {
+            setVirtualStick(1, 0);
+            view.frame();
+        }],
+        ['a walk at an open prompt', (view: ReturnType<typeof held>) => {
+            view.player.turnLocked = false;
+            setVirtualStick(1, 0);
+            view.frame();
+        }],
+        ['a click walk\'s step', (view: ReturnType<typeof held>) => {
+            view.player.turnLocked = false;
+            view.player.autoStep = () => ({ dx: 1, dy: 0 });
+            view.frame();
+        }],
+    ])('%s turns nothing mid-charge, and says so', (_control, press) => {
+        setVirtualPadEnabled(true);
+        const view = held('charge');
+        press(view);
+        expect(view.facing()).toBe('down');
+        expect(view.decided).toEqual([]);
+        expect(view.refused).toHaveBeenCalled();
+        view.teardown();
+    });
+
+    it('a teammate\'s swap carries the leader without turning it', () => {
+        const view = held('charge');
+        const walker = view.player as unknown as { scene: Record<string, unknown>; startWalkAnimation(): void };
+        walker.startWalkAnimation = vi.fn();
+        walker.scene['tweens'] = { add: vi.fn() };
+        walker.scene['time'] = { now: 0, delayedCall: vi.fn() };
+        expect(view.player.displaceWalkTo(6, 5)).toBe(true);
+        expect(view.player.currentGridPosition).toEqual({ x: 6, y: 5 });
+        expect(view.facing()).toBe('down');
+        view.teardown();
+    });
+
+    it('turns again the moment the charge is released', () => {
+        const view = held('charge');
+        view.player.faceToward('right');
+        view.release();
+        view.player.faceToward('right');
+        expect(view.facing()).toBe('right');
+        view.teardown();
+    });
+
+    it('a strike still playing out holds it too, quietly, and Face is honored after it', () => {
+        const view = held('strike');
+        view.setFoes([right]);
+        view.faceKey.emit('down', view.faceKey, { repeat: false });
+        view.player.faceToward('up');
+        view.frame();
+        expect(view.facing()).toBe('down');
+        expect(view.refused).not.toHaveBeenCalled();
+        view.release();
+        view.frame();
+        expect(view.facing()).toBe('right');
+        view.teardown();
+    });
+});

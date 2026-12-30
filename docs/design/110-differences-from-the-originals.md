@@ -94,6 +94,7 @@ The game adds one before it starts counting.
 | Last Resort | Needs another move at 0 PP. **R** doc 83 §3.18 | Needs every other move used on this floor | Most would never use it | Owner, 2026-12-25 |
 | Outrage, Thrash, Petal Dance | Each strike has the move's whole power. **R** doc 83 §3.1 | 0.32 of it (`BALANCE.rampageStrikePowerFactor`) | "2 to 5 weaker hits" | Owner, 2026-12-21 |
 | Two-turn moves | The hit is doubled. **D** `SOLARBEAM_DAMAGE_MULTIPLIER` and the like | Not doubled | The main games' power already counts the wait | Doc 83 §3.8 |
+| Confused while charging a two-turn move | The leader loses the charge. **D** `HasStatusThatPreventsLeaderActing`, `status_checks.c` | The move goes off, the way it was aimed | A two-turn move keeps its aim to the release | Doc 83 §3.8 |
 | Synthesis, Moonlight, Morning Sun | A fixed amount by weather: 50 clear, 80 in sun. **D** `SYNTHESIS_HP_RESTORATION_TABLE` | Half, three quarters or a quarter of max HP (`BALANCE.weatherHealShare`) | 10 HP in the rain is nothing at a high level | Owner, 2026-12-10 |
 | Growth | Sp. Atk alone. **R** doc 83 §3.18 | Attack and Sp. Atk, twice as much in sun | As in the newer games | Owner, 2026-12-10 |
 | Protect again and again | Another move resets it. **R** doc 83 §3.14 | So do 2 turns without a guard (`BALANCE.protectStreakResetTurns`) | Walking away gives it back | Doc 83 |

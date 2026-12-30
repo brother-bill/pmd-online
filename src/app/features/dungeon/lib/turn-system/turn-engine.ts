@@ -248,6 +248,7 @@ import { isConvertedFurniture } from '../../../../shared/config/furniture-old.co
 import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isFormeItem, isExclusiveItem } from '../../../../shared/config/item-registry';
 import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
 import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
+import { faceHeldAim, heldAim, takeChargedRelease } from './held-aim';
 import type { CombatResult } from './combat-resolver';
 import { landedOnTarget } from './combat-result';
 import { EventBus, AppEvents } from '../../../../shared/events';
@@ -2714,7 +2715,8 @@ export class TurnEngine implements TurnEngineContext {
                 // === Attack branch, host-combat floor (doc 55 §4.4) ===
                 // The floor host resolves it; nothing about it is rolled here.
                 playerAction = this.applyEncore(this.playerAdapter, playerAction);
-                strikeOnWire = await this.tracked('player-host-strike', () => this.executeHostStrike(playerAction, send));
+                strikeOnWire = await this.tracked('player-host-strike', () =>
+                    this.holdingAim(this.playerAdapter, () => this.executeHostStrike(playerAction, send)));
                 hostCastRefused = !strikeOnWire;
             } else if (playerAction.type === 'attack') {
                 // === Attack branch ===
@@ -2722,9 +2724,10 @@ export class TurnEngine implements TurnEngineContext {
                 // picked a move, the lock decides which one actually goes.
                 playerAction = this.applyEncore(this.playerAdapter, playerAction);
                 this.attackMirror = { action: playerAction, sent: false };
-                const cast = await this.tracked('player-strike', () => this.executeLinkedChain(playerAction));
-
-                await this.tracked('player-extra-strike', () => this.executeExtraSwing(playerAction, cast));
+                await this.holdingAim(this.playerAdapter, async () => {
+                    const cast = await this.tracked('player-strike', () => this.executeLinkedChain(playerAction));
+                    await this.tracked('player-extra-strike', () => this.executeExtraSwing(playerAction, cast));
+                });
             } else if (playerAction.synthetic && this.carriedLeaderStep) {
                 // The world round a carried step completed: the leader's walk
                 // is the adapter's armed animation, and awaiting it here would
@@ -4738,19 +4741,45 @@ export class TurnEngine implements TurnEngineContext {
      * auto-fired release action (PP-free — paid on the charge turn).
      */
     private chargedRelease(entity: DungeonEntity): EntityAction | null {
-        const charging = entity.stats.charging;
-        if (!charging) return null;
-        entity.stats.charging = undefined;
+        const release = takeChargedRelease(entity);
+        if (!release) return null;
         this.addMessage('dungeon.log.combat.unleashed', {
             name: who(entity),
-            move: charging.moveName,
+            move: release.moveName!,
         });
-        return {
-            type: 'attack',
-            moveName: charging.moveName,
-            direction: charging.direction,
-            chargedRelease: true,
-        };
+        return release;
+    }
+
+    /**
+     * Run `strike` with `body`'s aim held, start to end (owner 2026-12-30).
+     * Every strike is worked out from the live facing, and the leader is the
+     * one body whose player can turn it between two of them: the links of a
+     * chain, a second swing, the strikes of a Rollout. Nobody else is held.
+     */
+    private async holdingAim<T>(body: DungeonEntity, strike: () => Promise<T>): Promise<T> {
+        if (body !== this.playerAdapter) return strike();
+        const outer = this.playerAdapter.striking;
+        this.playerAdapter.striking = true;
+        try {
+            return await strike();
+        } finally {
+            this.playerAdapter.striking = outer;
+        }
+    }
+
+    /**
+     * A strike outside its holder's own turn (a sprung trap, Snore's answer,
+     * a Dancer's copy). It has an aim of its own, so a holder in the middle
+     * of a charge goes back to facing the way it is charging.
+     */
+    private async strikeOutOfTurn(holder: DungeonEntity, action: EntityAction): Promise<void> {
+        await this.holdingAim(holder, async () => {
+            const { animation: animDone, hitDelayMs } = this.startSwing(holder, action);
+            if (hitDelayMs > 0) await this.delayMs(hitDelayMs);
+            await this.playCombatStrikes(holder, action, animDone);
+        });
+        // The leader's own setter turns its sprite; an AI body's idle does.
+        if (faceHeldAim(holder) && holder !== this.playerAdapter) await holder.executeAction({ type: 'wait' }, this);
     }
 
     /**
@@ -6626,9 +6655,7 @@ export class TurnEngine implements TurnEngineContext {
                 holder.direction = direction;
                 this.payEntityMovePp(holder, blast);
             }
-            const { animation: animDone, hitDelayMs } = this.startSwing(holder, blast);
-            if (hitDelayMs > 0) await this.delayMs(hitDelayMs);
-            await this.playCombatStrikes(holder, blast, animDone);
+            await this.strikeOutOfTurn(holder, blast);
         }
     }
 
@@ -6661,9 +6688,7 @@ export class TurnEngine implements TurnEngineContext {
             this.dancedThisTurn.add(holder.id);
             holder.direction = direction;
             this.addMessage('dungeon.log.ability.dancer', { name: who(holder), ability, move: moveName });
-            const { animation: animDone, hitDelayMs } = this.startSwing(holder, copy);
-            if (hitDelayMs > 0) await this.delayMs(hitDelayMs);
-            await this.playCombatStrikes(holder, copy, animDone);
+            await this.strikeOutOfTurn(holder, copy);
         }
     }
 
@@ -11834,6 +11859,9 @@ export class TurnEngine implements TurnEngineContext {
     ): EntityAction {
         if (action.type !== 'attack' && action.type !== 'move') return action;
         if (entity.isPlayer) return action;
+        // A foe in the middle of a charge releases it this turn instead of
+        // what it decided, along the aim it holds: nothing to send astray.
+        if (heldAim(entity)) return action;
 
         const dir = this.rollConfusedDirection(entity, action.type);
         if (dir === null) return action;
