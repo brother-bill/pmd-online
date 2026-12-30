@@ -6372,7 +6372,8 @@
                 "hint": "Nos ayuda a encontrar lo que es demasiado difícil o no funciona. Vinculados a tu cuenta durante 90 días.",
                 "hintGuest": "Nos ayuda a encontrar lo que es demasiado difícil o no funciona. No están vinculados a ti.",
                 "on": "Sí",
-                "off": "No"
+                "off": "No",
+                "privacy": "Privacidad"
             },
             "interface": {
                 "title": "Interfaz",
@@ -9018,23 +9019,18 @@
             },
             "ownRules": {
                 "pit": {
-                    "wind": "El viento llega a los {{turns}} turnos en un piso, no a los {{usual}} habituales. Termina la expedición y cuenta como una derrota.",
-                    "boosts": "Todos entran a nivel {{level}}, pero las vitaminas, las Semillas Vida y el CI cuentan por completo.",
+                    "boosts": "Las vitaminas, las Semillas Vida y el CI cuentan por completo.",
                     "leader": "No puedes cambiar de líder durante la expedición.",
-                    "exp": "Un Pokémon con menos nivel que el enemigo vencido gana más EXP, y aún más cuanto más atrás esté.",
-                    "keeps": "Si sales sano y salvo, te llevas a casa tu bolsa y tus Poké.",
-                    "lasts": "Las vitaminas, las Semillas Vida y los Gumis tomados en el Pozo cuentan para siempre, igual que los puntos de rango que ganan tus movimientos. Una MT usada allí también enseña el movimiento a tu Pokémon de casa, si puede aprenderlo.",
-                    "leaves": "Lo que se queda en el Pozo: los niveles, la EXP y todo movimiento aprendido al subir de nivel o con Electivire.",
-                    "joins": "Un Pokémon que se une a ti en el Pozo va directo al almacén. No puede acompañarte en esa expedición."
+                    "exp": "Cuanto más bajo sea el nivel de un Pokémon respecto al del enemigo, más EXP gana.",
+                    "lasts": "Las vitaminas, las Semillas Vida, los Gumis y los puntos de rango de los movimientos conseguidos en el Pozo cuentan para siempre. También el movimiento de una MT, si tu Pokémon de casa puede aprenderlo.",
+                    "leaves": "Los movimientos aprendidos al subir de nivel o con Electivire se quedan en el Pozo."
                 },
                 "dojo": {
                     "exclusive": "Los objetos exclusivos no hacen nada en el tatami.",
-                    "ranks": "Todos los movimientos están a Rango 1, también en los combates en solitario.",
                     "belly": "Nadie pasa hambre, y el tatami no tiene clima propio.",
                     "walkOut": "Si abandonas un combate o te retiras de un amistoso, no recibes tiques por él."
                 },
                 "boss": {
-                    "where": "Esto vale para todos los jefes: al final de una mazmorra, en una prueba del Pozo o en la incursión semanal, y también para los minijefes del Pozo.",
                     "thrown": "Roar, Whirlwind y Fling fallan contra un jefe. Circle Throw y Dragon Tail le hacen daño, pero no lo mueven, y Vital Throw no puede lanzarlo.",
                     "curse": "Curse, usado por un Pokémon de tipo Fantasma, no quita más de 1/{{share}} de los PS máximos de un jefe, y solo una vez.",
                     "payDay": "Pay Day no hace que un jefe suelte Poké."
@@ -18262,6 +18258,38 @@
             "origin": {
                 "fits": "{{name}} está en su Forma Origen mientras lleve {{stone}}.",
                 "other": "Solo {{species}} cambia con {{stone}}."
+            },
+            "gender": {
+                "hint": "¿Quién lo usa? Un Pokémon cuya especie puede ser macho o hembra pasa a ser del otro género. No cambia nada más.",
+                "male": "macho",
+                "female": "hembra",
+                "fact": {
+                    "becomes": "{{now}}, pasa a ser {{next}}",
+                    "unrecorded": "su género no consta, así que lo eliges tú"
+                },
+                "ask": {
+                    "title": "¿Hacer que {{name}} sea {{gender}}?",
+                    "body": "Ahora es {{now}}. No cambia nada más. Se gastará {{item}}.",
+                    "body-unrecorded": "Su género no consta, así que lo eliges tú: primero hembra y luego macho. {{item}} se gastará cuando digas que sí.",
+                    "yes": "Sí",
+                    "no": "No"
+                },
+                "done": "{{name}} ahora es {{gender}}. Se ha gastado {{item}}.",
+                "unused": "No se usó {{item}}.",
+                "refused": {
+                    "no-gender": "su especie no tiene género",
+                    "male-only": "su especie siempre es macho",
+                    "female-only": "su especie siempre es hembra",
+                    "away": "está en una expedición guardada",
+                    "waiting": "su registro en el gremio aún está pendiente",
+                    "travelled": "ha estado en Minecraft o vino de Twitch, donde su género no cambia",
+                    "can-register": "todavía puedes registrarlo en el gremio, así que hazlo primero en el mostrador de Chansey",
+                    "signed-out": "inicia sesión primero, porque el gremio lleva su registro",
+                    "offline": "ahora no se puede contactar con el gremio, así que inténtalo de nuevo cuando tengas conexión",
+                    "not-on-team": "el Registro del Gremio no lo tiene en tu equipo",
+                    "not-accepted": "el Registro del Gremio no aceptó el cambio",
+                    "changed": "algo cambió mientras elegías, así que inténtalo de nuevo"
+                }
             }
         },
         "boss-reward": {
@@ -25093,6 +25121,7 @@
             "scope_lens": "Periscopio",
             "weather_band": "Lazo Clima",
             "luminous_ribbon": "Lazo Luminoso",
+            "mirror_ribbon": "Cinta Espejo",
             "key": "Llave",
             "link_box": "Caja Enlace",
             "box_nifty": "Cofre Gracia",

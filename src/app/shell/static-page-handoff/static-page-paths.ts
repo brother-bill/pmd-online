@@ -19,7 +19,7 @@ import type { UrlMatchResult, UrlSegment } from '@angular/router';
  */
 
 /** First segments whose every page is static, the section's own index included (`/about`, `/about/…`). */
-export const STATIC_PAGE_SECTIONS = ['about', 'guide', 'es', 'ja'] as const;
+export const STATIC_PAGE_SECTIONS = ['about', 'privacy', 'guide', 'es', 'ja'] as const;
 
 /**
  * First segments that are the game's own page (`/wiki`, `/wiki/`, `/wiki#x`),

@@ -3,7 +3,7 @@ import { BALANCE } from '../../config/balance.config';
 import { EVOLUTION_BANDS } from '../../config/evolution-band.config';
 import { ITEM_REGISTRY } from '../../config/item-registry';
 import { depositBoxPrizes } from './deposit-box';
-import { evolutionItemsInBand } from './evolution-bands';
+import { evolutionItemsInBand, itemsInBand } from './evolution-bands';
 
 /**
  * Evolution items by rarity band (owner ruling 2026-12-04, #5498).
@@ -13,10 +13,10 @@ import { evolutionItemsInBand } from './evolution-bands';
  * band changes how rare it is everywhere at once (stall, box and notice).
  */
 describe('evolution bands (item-registry)', () => {
-    it('gives every evolution item exactly one band, and nothing else a band', () => {
+    it('gives every evolution item exactly one band, and nothing else a band but the Mirror Ribbon (doc 111)', () => {
         for (const item of Object.values(ITEM_REGISTRY)) {
             if (item.evolutionItem) expect(EVOLUTION_BANDS, item.id).toContain(item.evolutionBand);
-            else expect(item.evolutionBand, item.id).toBeUndefined();
+            else expect(item.evolutionBand, item.id).toBe(item.genderItem ? 'special' : undefined);
         }
     });
 
@@ -40,8 +40,9 @@ describe('evolution bands (item-registry)', () => {
     });
 
     it('splits the tier-2 deposit box pool, every item in exactly one band', () => {
-        const banded = EVOLUTION_BANDS.flatMap(band => evolutionItemsInBand(band));
-        expect(banded).toHaveLength(28);
+        const banded = EVOLUTION_BANDS.flatMap(band => itemsInBand(band));
+        // 28 evolution items, and the Mirror Ribbon among the special ones.
+        expect(banded).toHaveLength(29);
         expect(new Set(banded).size).toBe(banded.length);
         expect([...banded].sort((a, b) => a.localeCompare(b))).toEqual(depositBoxPrizes(2));
     });
@@ -76,11 +77,11 @@ describe('BALANCE.evolutionItems', () => {
         expect(share(deep, 'box_deluxe')).toBeGreaterThan(share(shallow, 'box_deluxe'));
         expect(share(deep, 'box_shiny')).toBeGreaterThan(share(shallow, 'box_shiny'));
         expect(share(deep, 'box_pretty')).toBeLessThan(share(shallow, 'box_pretty'));
-        // The ribbon odds the comment states: Deluxe share x 3 treasure of its 19 items.
-        const deluxeItems = tuning.tier2BoxBands.box_deluxe.reduce((n, band) => n + evolutionItemsInBand(band).length, 0);
+        // The ribbon odds the comment states: Deluxe share x 3 treasure of its 20 items.
+        const deluxeItems = tuning.tier2BoxBands.box_deluxe.reduce((n, band) => n + itemsInBand(band).length, 0);
         const ribbons = evolutionItemsInBand('treasure').length / deluxeItems;
-        expect(share(shallow, 'box_deluxe') * ribbons).toBeCloseTo(0.008, 3);
-        expect(share(deep, 'box_deluxe') * ribbons).toBeCloseTo(0.047, 3);
+        expect(share(shallow, 'box_deluxe') * ribbons).toBeCloseTo(0.0075, 4);
+        expect(share(deep, 'box_deluxe') * ribbons).toBeCloseTo(0.045, 3);
     });
 
     it('keeps the stall and notice numbers in range', () => {

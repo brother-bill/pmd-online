@@ -30,7 +30,7 @@ import {
     openDepositBox,
     tier2BoxWeightsAt,
 } from '../../app/shared/lib/items/deposit-box';
-import { evolutionItemsInBand } from '../../app/shared/lib/items/evolution-bands';
+import { evolutionItemsInBand, itemsInBand } from '../../app/shared/lib/items/evolution-bands';
 import {
     TREASURE_RATES,
     chamberBoxOdds,
@@ -377,7 +377,7 @@ describe('floor loot: the Key and the floor boxes', () => {
         expect(Math.abs(anyCommon / golden - 1)).toBeLessThan(0.05);
         expect(TREASURE_RATES.waterStone.perFloorItemTile).toBeCloseTo(anyCommon / common.length, 12);
         // The special and treasure bands stay behind a Key (#5498).
-        for (const id of [...evolutionItemsInBand('special'), ...evolutionItemsInBand('treasure')]) {
+        for (const id of [...itemsInBand('special'), ...itemsInBand('treasure')]) {
             expect(floorBoxPrizeOdds(id), id).toBe(0);
         }
     });
@@ -546,17 +546,17 @@ describe('what a box holds: openDepositBox', () => {
         }
     });
 
-    it('fills each tier-2 box from its own bands, and the three together from every evolution item', () => {
+    it('fills each tier-2 box from its own bands, and the three together from every evolution item and the Mirror Ribbon', () => {
         // The old single 1/28 draw is gone on purpose (#5498 option 2).
         const bands = BALANCE.evolutionItems.tier2BoxBands;
         for (const id of TIER2_BOXES) {
-            const want = bands[id as keyof typeof bands].flatMap(band => evolutionItemsInBand(band)).sort(byId);
+            const want = bands[id as keyof typeof bands].flatMap(band => itemsInBand(band)).sort(byId);
             expect(depositBoxPrizesFor(id), id).toEqual(want);
         }
-        // Today's pools by size: 9 common, 16 special, 16 special + 3 treasure.
-        expect(TIER2_BOXES.map(id => depositBoxPrizesFor(id).length)).toEqual([9, 16, 19]);
+        // Today's pools by size: 9 common, 17 special, 17 special + 3 treasure.
+        expect(TIER2_BOXES.map(id => depositBoxPrizesFor(id).length)).toEqual([9, 17, 20]);
         const union = new Set(TIER2_BOXES.flatMap(id => depositBoxPrizesFor(id)));
-        expect([...union].sort(byId)).toEqual([...EVOLUTION_ITEMS].sort(byId));
+        expect([...union].sort(byId)).toEqual([...EVOLUTION_ITEMS, 'mirror_ribbon'].sort(byId));
         expect([...union].sort(byId)).toEqual(depositBoxPrizes(2));
     });
 
@@ -579,7 +579,7 @@ describe('what a box holds: openDepositBox', () => {
         expect(floorItemTileOdds('water_stone', NEUTRAL_LOOT_KEY)).toBe(0);
     });
 
-    it('puts a ribbon-type item in the Deluxe Box only, 3/19 of one: ~0.8% of a tier-2 box shallow, ~4.7% deep', () => {
+    it('puts a ribbon-type item in the Deluxe Box only, 3/20 of one: ~0.75% of a tier-2 box shallow, ~4.5% deep', () => {
         const ribbons = evolutionItemsInBand('treasure');
         expect(TREASURE_RATES.ribbonType.items).toEqual(ribbons);
         for (const id of TIER2_BOXES) {
@@ -588,7 +588,7 @@ describe('what a box holds: openDepositBox', () => {
         }
         const deluxe = depositBoxPrizesFor('box_deluxe').length;
         expect(TREASURE_RATES.ribbonType.perDeluxeBox).toBeCloseTo(ribbons.length / deluxe, 12);
-        expect([ribbons.length, deluxe]).toEqual([3, 19]);
+        expect([ribbons.length, deluxe]).toEqual([3, 20]);
         for (const [end, dl] of [['shallow', RAMP.shallowLevel], ['deep', RAMP.deepLevel]] as const) {
             const perBox = (tier2BoxWeightsAt(dl).box_deluxe * ribbons.length) / deluxe;
             expect(TREASURE_RATES.ribbonType.perTier2Box[end], end).toBeCloseTo(perBox, 12);
@@ -596,8 +596,8 @@ describe('what a box holds: openDepositBox', () => {
             expect(TREASURE_RATES.ribbonType.perChamber[end], end).toBeCloseTo(chamberTierOdds(2) * perBox, 12);
         }
         // The two ends #2236 pins in its comment on `tier2BoxByDepth`.
-        expect(TREASURE_RATES.ribbonType.perTier2Box.shallow).toBeCloseTo(0.008, 3);
-        expect(TREASURE_RATES.ribbonType.perTier2Box.deep).toBeCloseTo(0.047, 3);
+        expect(TREASURE_RATES.ribbonType.perTier2Box.shallow).toBeCloseTo(0.0075, 4);
+        expect(TREASURE_RATES.ribbonType.perTier2Box.deep).toBeCloseTo(0.045, 3);
         // And flat outside the ramp: DL 1 is the shallow end, DL 100 the deep one.
         expect(tier2BoxPrizeOdds(ribbons, 1)).toBe(TREASURE_RATES.ribbonType.perTier2Box.shallow);
         expect(tier2BoxPrizeOdds(ribbons, 100)).toBe(TREASURE_RATES.ribbonType.perTier2Box.deep);
@@ -654,7 +654,7 @@ describe('evolution stalls: floorStallStock and layShopWares (#5498)', () => {
             const want = Object.keys(EVOLUTION_STALL_DUNGEONS).filter(id => EVOLUTION_STALL_DUNGEONS[id] === band);
             expect(rates.dungeonsByBand[band], band).toEqual(want);
             expect(evolutionStallDungeons(band), band).toEqual(want);
-            const pool = evolutionItemsInBand(band);
+            const pool = itemsInBand(band);
             expect(rates.poolSize[band], band).toBe(pool.length);
             const shelf = (MIN_STOCK + MAX_STOCK) / 2 / pool.length;
             expect(rates.perItemPerEvolutionStall[band], band).toBeCloseTo(shelf, 12);
@@ -666,8 +666,8 @@ describe('evolution stalls: floorStallStock and layShopWares (#5498)', () => {
         }
         expect(rates.stallShare).toBe(BALANCE.evolutionItems.stallShare);
         expect(rates.stockSize).toEqual({ min: MIN_STOCK, max: MAX_STOCK, mean: (MIN_STOCK + MAX_STOCK) / 2 });
-        // Today: 3 to 5 items, so 4/9 of a common shelf and 4/16 of a special one.
-        expect([rates.poolSize.common, rates.poolSize.special]).toEqual([9, 16]);
+        // Today: 3 to 5 items, so 4/9 of a common shelf and 4/17 of a special one.
+        expect([rates.poolSize.common, rates.poolSize.special]).toEqual([9, 17]);
         // The treasure band is on no shelf.
         for (const id of evolutionItemsInBand('treasure')) {
             expect(evolutionStallShelfOdds(id, 'common') + evolutionStallShelfOdds(id, 'special'), id).toBe(0);
@@ -693,7 +693,7 @@ describe('evolution stalls: floorStallStock and layShopWares (#5498)', () => {
         const n = RUNS * FLOORS;
         for (const { id, band } of SAMPLE) {
             const dl = dlOf(id);
-            const pool = evolutionItemsInBand(band);
+            const pool = itemsInBand(band);
             const inPool = new Set(pool);
             const wrong: string[] = [];
             const shelved: string[] = [];
@@ -738,7 +738,7 @@ describe('evolution stalls: floorStallStock and layShopWares (#5498)', () => {
         const state = carpetState();
         for (const { id, band } of SAMPLE) {
             const dl = dlOf(id);
-            const pool = evolutionItemsInBand(band);
+            const pool = itemsInBand(band);
             const laidItems = new Set<string>();
             const wrong: string[] = [];
             let stalls = 0;

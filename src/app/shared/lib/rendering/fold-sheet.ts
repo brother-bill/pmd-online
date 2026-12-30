@@ -17,7 +17,7 @@ import { sheetFrameName } from './sheet-manifest';
  *
  * - `foldSheetTexture`: a move effect, a plain grid named by its manifest
  *   row (`scripts/audit-move-vfx.ts` lists the wide ones);
- * - `foldAtlasTexture`: a Pokémon's body or shadow, cut by its own atlas
+ * - `foldAtlasTexture`: a Pokémon's body, cut by its own atlas
  *   JSON (`scripts/audit-sprite-atlases.ts` lists the wide ones);
  * - `fitSheetToGpu`: the same picture for a three.js view.
  */

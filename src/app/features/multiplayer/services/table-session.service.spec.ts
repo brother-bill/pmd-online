@@ -10,6 +10,8 @@ import { PartySessionService } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { TableSessionService } from './table-session.service';
 import { FakeServerClock } from '../../../../testing/fake-server-clock';
+import { hearVisits, type HeardVisit } from '../../../../testing/heard-visits';
+import { YARD_GAME_IDS } from '../../../shared/lib/minigames/yard-games';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { homeTableOpening } from '../../home/lib/home-interact';
 import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
@@ -79,14 +81,17 @@ describe('TableSessionService — offline tables (doc 26 §2)', () => {
     let table: TableSessionService;
     let save: FakeSave;
     let session: SoloPartySession;
+    let hears: ReturnType<typeof hearVisits>;
 
     beforeEach(() => {
         vi.useFakeTimers();
         save = new FakeSave();
+        hears = hearVisits();
         TestBed.configureTestingModule({
             providers: [
                 { provide: PartySessionService, useClass: SoloPartySession },
                 { provide: SaveService, useValue: save },
+                hears.provider,
                 new FakeServerClock('2026-09-09T16:00:00Z').provider(),
             ],
         });
@@ -239,6 +244,56 @@ describe('TableSessionService — offline tables (doc 26 §2)', () => {
         expect(save.records.games['gummi-drop'].played).toBe(1);
     });
 
+    describe('the visit, for the player numbers', () => {
+        function sitDown(game: string): void {
+            table.open(game);
+            table.setReady(true);
+            table.addNpc('munchlax');
+            table.start();
+        }
+
+        it('covers every yard game', () => expect(YARD_GAME_IDS).toEqual(['chess', 'gummi-drop', 'concentration']));
+
+        it.each(YARD_GAME_IDS)('%s: a finished game is one round, lost by the player who resigned', game => {
+            sitDown(game);
+            table.resign();
+            expect(hears.heard).toEqual([]);
+            table.close();
+            table.close();
+            expect(hears.heard).toEqual([{ game, end: 'lost', rounds: 1, players: 1 }]);
+        });
+
+        it.each(YARD_GAME_IDS)('%s: a game walked out of is left, and still recorded as it was before', async game => {
+            sitDown(game);
+            table.close();
+            await Promise.resolve();
+            expect(hears.heard).toEqual([{ game, end: 'left', rounds: 0, players: 1 }]);
+            expect(save.records.games[game]).toEqual({ played: 1, claimed: 0, drawn: 0 });
+        });
+
+        it('says who won, as the table does', async () => {
+            sitDown('gummi-drop');
+            for (let ply = 0; ply < 200 && table.state()?.phase === 'playing'; ply++) {
+                if (table.canAct(0)) {
+                    const cell = table.view({ seat: 0 })!.cells.findIndex(entry => entry.selectable);
+                    table.play(table.pickCell(0, cell, null)!.move);
+                }
+                await tick();
+            }
+            const { winner } = table.state()!.outcome!;
+            table.close();
+            expect(hears.heard).toMatchObject([{ end: winner === 0 ? 'won' : winner === null ? 'drawn' : 'lost', rounds: 1 }]);
+        });
+
+        it('a lobby nobody started, and the chef\'s table, are no visit', () => {
+            table.open('chess');
+            table.close();
+            table.openCustom(RESTAURANT_TABLE_DEF, RESTAURANT_GAME_ID, RESTAURANT_TABLE_ID, RESTAURANT_TABLE_OPTIONS);
+            table.close();
+            expect(hears.heard).toEqual([]);
+        });
+    });
+
     it('closing the table clears everything and stops the persona timer', () => {
         table.open('gummi-drop');
         table.setReady(true);
@@ -364,13 +419,19 @@ describe('TableSessionService — two clients merge into one table', () => {
             this.post(this.bus.others(this.selfId).filter(peer => peer.selfId === to), peer => peer.onTableSnapshot?.(snapshot, this.selfId));
     }
 
+    /** What each client's last table told the player numbers. */
+    const heardBy: Record<string, HeardVisit[]> = {};
+
     function client(id: string, bus: Bus): TableSessionService {
+        const hears = hearVisits();
+        heardBy[id] = hears.heard;
         const injector = Injector.create({
             providers: [
                 { provide: PartySessionService, useValue: new BusSession(id, bus) },
                 { provide: SaveService, useValue: new FakeSave() },
                 new FakeServerClock('2026-09-09T16:00:00Z').provider(),
                 { provide: TableSessionService },
+                hears.provider,
             ],
         });
         return injector.get(TableSessionService);
@@ -534,6 +595,25 @@ describe('TableSessionService — two clients merge into one table', () => {
             expect(aaa.desynced() || bbb.desynced()).toBe(false);
             aaa.close();
             bbb.close();
+        });
+
+        it('one resigns: each says its own side of the game, with both at the table, for the player numbers', () => {
+            const bus = new Bus();
+            const { aaa, bbb } = startedTable(bus);
+            bbb.resign();
+            bus.flush();
+            aaa.close();
+            bbb.close();
+            expect(heardBy).toMatchObject({ aaa: [{ end: 'won', rounds: 1, players: 2 }], bbb: [{ end: 'lost', rounds: 1, players: 2 }] });
+        });
+
+        it('one walks out: theirs is left, and the other one won', () => {
+            const bus = new Bus();
+            const { aaa, bbb } = startedTable(bus);
+            bbb.close();
+            bus.flush();
+            aaa.close();
+            expect(heardBy).toMatchObject({ aaa: [{ end: 'won', rounds: 1 }], bbb: [{ end: 'left', rounds: 0 }] });
         });
 
         it('a late duplicate of a move is not applied a second time', () => {

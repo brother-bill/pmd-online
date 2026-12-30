@@ -621,7 +621,7 @@ describe('DungeonScene drives presence', () => {
                 peersOnFloor: vi.fn(() => onFloor),
             },
             floorSync: { isCatchingUp: () => opts.catchingUp ?? false, submitIntent: vi.fn() },
-            run: { describeForParty: () => ({ dungeonId: 'tiny-woods' }), dungeon: () => undefined, shortcutWord: () => null },
+            run: { describeForParty: () => ({ dungeonId: 'tiny-woods' }), dungeon: () => undefined, shortcutWord: () => null, sparring: () => null },
             dungeonTurnStore: { floorNumber: () => 2 },
             player: { isMidStep: false },
             playerAdapter: {

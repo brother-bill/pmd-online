@@ -2,7 +2,7 @@
  * The frame around every static page (#5123): skip link, header with the
  * site's nav (the table of groups, `features/wiki/wiki-groups.ts`),
  * breadcrumbs, `<main>` with the one `<h1>`, and the footer with the fan-game
- * notice, a link to About and a Play now link.
+ * notice, links to About and Privacy and a Play now link.
  *
  * Everything that links to another page goes through `SiteContext.link`,
  * which renders an `<a>` only for a page that exists. Page tickets land in
@@ -13,7 +13,7 @@ import { WIKI_ENTRIES, WIKI_START, wikiEntryPath } from '../../../src/app/featur
 import { escapeHtml, html, raw, type Html } from './html.ts';
 import { renderHead, type Crumb } from './head.ts';
 import type { JsonLdNode, SiteContext, SitePage, SitePath, SiteValue } from './page.ts';
-import { ABOUT_PATH, FOOTER_NOTICE, SEARCH_PATH, SITE_NAME, SITE_ORIGIN } from './site.ts';
+import { ABOUT_PATH, FOOTER_NOTICE, PRIVACY_PATH, SEARCH_PATH, SITE_NAME, SITE_ORIGIN } from './site.ts';
 import { boxTables } from './tables.ts';
 
 /** The id `<main>` carries; the skip link's target. */
@@ -136,14 +136,14 @@ ${trail.map((crumb, i) => {
 </nav>`;
 }
 
-/** The footer every page carries: the notice, word for word, About (once it exists) and Play now. */
+/** The footer every page carries: the notice, word for word, About and Privacy (each once it exists) and Play now. */
 export function footer(site: SiteContext): Html {
-    const about = site.page(ABOUT_PATH);
+    const links = [ABOUT_PATH, PRIVACY_PATH].flatMap(path => site.page(path) ?? []);
     return html`<footer class="site-footer">
 <div class="site-wrap">
 <p>${FOOTER_NOTICE}</p>
-${about && html`<p>${site.link(about.path, crumbName(about))}</p>
-`}<p><a class="site-play" href="/">Play now</a></p>
+${links.map(page => html`<p>${site.link(page.path, crumbName(page))}</p>
+`)}<p><a class="site-play" href="/">Play now</a></p>
 </div>
 </footer>`;
 }

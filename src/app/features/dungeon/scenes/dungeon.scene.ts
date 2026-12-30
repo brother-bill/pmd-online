@@ -442,6 +442,7 @@ import {
 } from '../lib/coop-downed-exit';
 import { RequestLeaveOffer, type RequestLeaveKind } from '../lib/request-leave-offer';
 import { averageLevel, playRunOf } from '../lib/play-run';
+import { MINIGAME_VISITS, type MinigameVisit } from '../../../core/services/play-numbers/minigame-visits';
 import { RUN_NOTES } from '../../../core/services/play-numbers/run-notes';
 import { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
 import type { FloorAdoption, ReplicatedTrap } from '../../multiplayer/services/floor-sync.service';
@@ -896,6 +897,9 @@ export class DungeonScene extends BaseScene {
     private readonly fishingSpot = inject(DungeonFishingSpotService);
     private readonly run = inject(DungeonRunService);
     private readonly runNotes = inject(RUN_NOTES);
+    private readonly visits = inject(MINIGAME_VISITS);
+    /** This stay on the sparring mat, for the player numbers. A game of the series is a round. */
+    private sparVisit: MinigameVisit | null = null;
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
     private readonly saveService = inject(SaveService);
@@ -3578,7 +3582,7 @@ export class DungeonScene extends BaseScene {
             }
             return;
         }
-        this.dungeonTurnStore.removeFromInventory(seedKey, 1);
+        this.dungeonTurnStore.removeFromInventory(seedKey, 1, { used: true });
         this.dungeonTurnStore.addMessage('dungeon.log.party.peer-revive-sent', {
             item: indefiniteItem(seedKey),
             name: fallen.name,
@@ -3654,7 +3658,7 @@ export class DungeonScene extends BaseScene {
         const item = itemConfigOf(seedKey)?.name ?? seedKey;
         // A bag that filled up while the seed was in flight can refuse it
         // back. Say so rather than dropping it into nothing.
-        const back = this.dungeonTurnStore.addToInventory(seedKey, 1, { returned: true });
+        const back = this.dungeonTurnStore.addToInventory(seedKey, 1, { returned: true, unused: true });
         const key = why === 'unanswered'
             ? back ? 'story.party.log.revive-unanswered' : 'story.party.log.revive-unanswered-full'
             : back ? 'dungeon.log.party.revive-refunded' : 'dungeon.log.party.revive-refund-full';
@@ -3767,7 +3771,7 @@ export class DungeonScene extends BaseScene {
         const peerId = data.peerEntityId.replace(/^peer-/, '');
         const owed = data.fromBag === true;
         if (!this.floorSync.reportItemHitPeer(peerId, data.itemKey, owed) && owed) {
-            this.refundOwedItem(data.itemKey, 1);
+            this.refundOwedItem(data.itemKey, 1, true);
         }
     }
 
@@ -3779,10 +3783,13 @@ export class DungeonScene extends BaseScene {
      * still in the outbox when the floor ended. Never at the outbox's
      * give-up or on a strike outcome timeout: a given-up intent is resent,
      * and one that arrives late would make this refund a duplicate.
+     *
+     * `unused`: it was thrown at a teammate it never reached. A drop is not:
+     * it may have been put down, and a throw that missed was still a throw.
      */
-    private refundOwedItem(itemKey: string, count: number): boolean {
+    private refundOwedItem(itemKey: string, count: number, unused = false): boolean {
         const item = itemConfigOf(itemKey)?.name ?? itemKey;
-        const back = this.dungeonTurnStore.addToInventory(itemKey, count, { returned: true });
+        const back = this.dungeonTurnStore.addToInventory(itemKey, count, { returned: true, unused });
         this.dungeonTurnStore.addMessage(back ? 'dungeon.log.mp.refunded' : 'dungeon.log.mp.refund-full', { item });
         return back;
     }
@@ -3838,7 +3845,7 @@ export class DungeonScene extends BaseScene {
                     this.takeOwedDropOffFloor(owed.at);
                 }
             }
-            this.refundOwedItem(owed.itemKey, owed.count);
+            this.refundOwedItem(owed.itemKey, owed.count, !owed.at);
         }
     }
 
@@ -4226,6 +4233,7 @@ export class DungeonScene extends BaseScene {
                 ),
             },
         );
+        this.noteSparGame();
         // A guest builds the missing body off the host's state in a moment
         // (`reconcileReplicatedEscorts`); the host has no such second try.
         // One held back on a floor built solo was said when it was.
@@ -4321,7 +4329,21 @@ export class DungeonScene extends BaseScene {
         return [...standing, ...(this.bodilessEscorts ?? [])];
     }
 
+    /** A spar game begins on this mat, for the player numbers. Watching one is not playing it. */
+    private noteSparGame(): void {
+        const spar = this.run.sparring();
+        if (!spar || this.floorSync.isSpectator()) return;
+        this.sparVisit ??= this.visits.open('sparring');
+        this.sparVisit.roundStarted(spar.seats.length);
+    }
+
+    private endSparVisit(): void {
+        this.sparVisit?.close();
+        this.sparVisit = null;
+    }
+
     private leaveSparArena(): void {
+        this.endSparVisit();
         // Forfeiting can synchronously produce a verdict; don't reopen results on exit.
         this.floorSync.onMatchEnded = undefined;
         this.floorSync.forfeitMatch();
@@ -4340,6 +4362,8 @@ export class DungeonScene extends BaseScene {
      */
     abortSparArena(): void {
         if (!this.run.sparring()) return;
+        this.sparVisit?.roundCalledOff();
+        this.endSparVisit();
         this.floorSync.onMatchEnded = undefined;
         this.closeSparResult();
         this.run.endRun();
@@ -4405,10 +4429,10 @@ export class DungeonScene extends BaseScene {
         const key = `${spar.seed}:${game}`;
         if (this.sparPaidGame === key) return undefined;
         this.sparPaidGame = key;
+        const outcome = sparOutcome(result.winnerTeam, this.floorSync.myTeam());
+        this.sparVisit?.roundEnded(outcome === 'win' ? 'won' : outcome === 'loss' ? 'lost' : 'drawn');
         try {
-            return await this.townRecords.recordSparOutcome(
-                sparOutcome(result.winnerTeam, this.floorSync.myTeam()),
-            );
+            return await this.townRecords.recordSparOutcome(outcome);
         } catch (error) {
             // A failed write must not hold the result sheet shut.
             this.crashReports.reportRejection('dungeon/dojo-spar-record')(error);
@@ -4423,6 +4447,7 @@ export class DungeonScene extends BaseScene {
     }
 
     private restartSparGame(): void {
+        this.noteSparGame();
         if (!this.floorSync.isSpectator()) this.turnEngine?.resetSparCombatant();
         this.closeSparResult();
         // Publish restored vitals/statuses on the next frame, without the
@@ -12389,6 +12414,7 @@ export class DungeonScene extends BaseScene {
             level: averageLevel(team.map(member => member.stats.level)),
             first: this.run.capRunKind() === 'expedition' && !!def && !this.progress.isCleared(def.id),
             resumed: this.runResumed,
+            bag: this.dungeonTurnStore.inventory(),
         });
     }
 
@@ -13378,6 +13404,9 @@ export class DungeonScene extends BaseScene {
         }
         if (!this.strandedWatch.observe(now, downed, downed ? footing : 'standing')) return;
         this.dungeonTurnStore.addMessage('dungeon.log.party.stranded');
+        // For the player numbers only. The defeat dialog names no blow here:
+        // ours landed some turns ago, and its spin has played.
+        this.runNotes?.felledBy(this.turnEngine?.leaderBlow ?? null);
         this.dungeonTurnStore.setEndReason('defeat');
         this.turnEngine?.stop();
     }
@@ -19941,6 +19970,7 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.endSparVisit();
         this.sceneVisit = {};
         this.rosterIds?.unsubscribe();
         this.rosterIds = undefined;

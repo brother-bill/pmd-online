@@ -1,0 +1,73 @@
+/*
+ * The parse half of docs/audit/party-old-new-build.md (2026-12-30): what one
+ * build makes of every message the other build really sent it.
+ * Not a test and not part of any suite: it lives in docs/audit as text.
+ *
+ * Run it in the RECEIVER's worktree, over what the two-browser half
+ * (`party-old-new-build-measure.spec.ts.txt`) kept:
+ *
+ *   cp docs/audit/party-old-new-build-parse.spec.ts.txt src/testing/zz-old-new-parse.spec.ts
+ *   SENDER=new IN=/tmp/old-new pnpm run test:dir src/testing/zz-old-new-parse.spec.ts   # in the old worktree
+ *   SENDER=old IN=/tmp/old-new pnpm run test:dir src/testing/zz-old-new-parse.spec.ts   # in this one
+ *   rm src/testing/zz-old-new-parse.spec.ts
+ *
+ * A message is REFUSED when the receiver's `parse*` answers null: it never
+ * reaches the game. A field is IGNORED when it is on the wire and not in what
+ * `parse*` returned. No ids or names are printed, only paths.
+ */
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { it, vi } from 'vitest';
+vi.mock('phaser', async () => (await import('./phaser.mock')).phaserModuleMock());
+import * as parse from '../app/features/multiplayer/lib/parse';
+
+const env = (globalThis as any).process.env as Record<string, string | undefined>;
+const IN = env['IN'] ?? '/tmp/old-new';
+const SENDER = env['SENDER'] ?? 'new';
+
+/** The channel's validator, as `PartySessionService` pairs them. */
+const PARSERS: Record<string, string> = {
+    presence: 'parsePresence', runStart: 'parseRunStart', intent: 'parseIntentEnvelope', event: 'parseFloorEvent',
+    stairsVote: 'parseStairsVote', stairsRdy: 'parseStairsVote', floorHistReq: 'parseFloorHistoryRequest',
+    floorHist: 'parseFloorHistoryPage', snap: 'parseFloorSnapshot', missionReq: 'parseMissionPlanRequest',
+    missionRsp: 'parseMissionPlanResponse', meshLinks: 'parseMeshLinks', diagTag: 'parseDiagTag', exSet: 'parseExclusiveSetMessage',
+};
+
+/** Every field's path, list positions as `[]` and keys that are ids as `*`. */
+function paths(value: unknown, at = '', out = new Set<string>()): Set<string> {
+    if (Array.isArray(value)) for (const entry of value) paths(entry, `${at}[]`, out);
+    else if (value && typeof value === 'object') {
+        for (const [key, entry] of Object.entries(value)) {
+            if (entry === undefined) continue;
+            const path = `${at}.${/^[A-Za-z][A-Za-z0-9]{0,18}$/.test(key) ? key : '*'}`;
+            out.add(path);
+            paths(entry, path, out);
+        }
+    }
+    return out;
+}
+
+it('reads what the other build sent', () => {
+    const sent = new Map<string, number>();
+    const refused = new Map<string, number>();
+    const ignored = new Map<string, number>();
+    const unread = new Map<string, number>();
+    const bump = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1);
+    for (const file of readdirSync(IN).filter(name => /^host-.*\.json$/.test(name))) {
+        const kept = JSON.parse(readFileSync(join(IN, file), 'utf8'));
+        for (const { action, payload } of kept[SENDER].wire as { action: string; payload: any }[]) {
+            const kind = payload?.body?.kind ?? payload?.intent?.kind;
+            const name = kind ? `${action} ${kind}` : action;
+            bump(sent, name);
+            const parser = (parse as any)[PARSERS[action] ?? ''] as ((raw: unknown) => unknown) | undefined;
+            if (!parser) { bump(unread, name); continue; }
+            const read = parser(payload);
+            if (read === null || read === undefined) { bump(refused, name); continue; }
+            const got = paths(read);
+            for (const path of paths(payload)) if (!got.has(path)) bump(ignored, `${name}: ${path}`);
+        }
+    }
+    const list = (map: Map<string, number>) => Object.fromEntries([...map].sort());
+    writeFileSync(join(IN, `parse-from-${SENDER}.txt`), JSON.stringify(
+        { sender: SENDER, sent: list(sent), noParser: list(unread), refused: list(refused), ignored: list(ignored) }, null, 1));
+});

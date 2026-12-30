@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
+import { hearVisits } from '../../../../testing/heard-visits';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { ColosseumHudStore } from '../services/colosseum-hud.store';
 import { ColosseumScene } from './colosseum.scene';
@@ -22,12 +23,13 @@ function gate<T>() {
     return { promise, open };
 }
 
-function arena({ end = { k: 'end', winner: 'red', reason: 'ko' } as { winner: string } | null, saved = true, champion = false } = {}) {
+function arena({ end = { k: 'end', winner: 'red', reason: 'ko' } as { winner: string | null } | null, bout = undefined as Promise<null> | undefined, saved = true, champion = false } = {}) {
     const order: string[] = [];
     const save = gate<boolean>();
     const fall = gate<void>();
     const timers: { ms: number; run: () => void }[] = [];
     let active = true;
+    const hears = hearVisits();
     const hud = {
         stage: 'watching',
         holding: false,
@@ -51,6 +53,7 @@ function arena({ end = { k: 'end', winner: 'red', reason: 'ko' } as { winner: st
     };
     const scene = Object.assign(Object.create(ColosseumScene.prototype), {
         visitId: 1,
+        playVisit: hears.visits.open('colosseum'),
         scene: { isActive: () => active },
         time: { delayedCall: (ms: number, run: () => void) => timers.push({ ms, run }) },
         cutHold: null,
@@ -64,7 +67,7 @@ function arena({ end = { k: 'end', winner: 'red', reason: 'ko' } as { winner: st
             receipt: () => ({ boutRecord: { seed: 7, bout: 0 }, last: { outcome: 'win' } }),
             settle,
         },
-        playBout: async () => end,
+        playBout: async () => (bout ? await bout : end),
         boutTitle: () => 'Bout 1',
         cheer: vi.fn(),
         frameCamera: vi.fn(),
@@ -73,7 +76,7 @@ function arena({ end = { k: 'end', winner: 'red', reason: 'ko' } as { winner: st
     let done = false;
     const playing = (Reflect.get(ColosseumScene.prototype, 'playSealedBout') as () => Promise<void>).call(scene).then(() => (done = true));
     return {
-        order, hud, settle, openBoutPlan, presenter, timers, playing,
+        heard: hears.heard, order, hud, settle, openBoutPlan, presenter, timers, playing,
         done: () => done,
         press: () => scene.cutHold?.(),
         /** The slice of `onShutdown` that ends the hold, run from the real method up to its next step. */
@@ -175,5 +178,29 @@ describe('the arena holds on the winners after the last blow', () => {
         expect(a.presenter.celebrate).not.toHaveBeenCalled();
         expect(a.timers).toEqual([]);
         expect(a.hud.stage).toBe('settled');
+    });
+});
+
+describe('the visit, for the player numbers', () => {
+    it.each([['red', 'won'], ['blue', 'lost'], [null, 'drawn']])('a bout %s wins is a round %s, settled once as before', async (winner, end) => {
+        const a = arena({ end: { winner } });
+        await a.saved();
+        await a.fallen();
+        a.press();
+        await a.playing;
+        a.leave();
+        expect(a.heard).toEqual([{ game: 'colosseum', end, rounds: 1, players: 1 }]);
+        expect(a.settle).toHaveBeenCalledExactlyOnceWith(7);
+    });
+
+    it('leaving the arena in the middle of a bout leaves the visit', async () => {
+        const stopped = gate<null>();
+        const a = arena({ bout: stopped.promise });
+        a.leave();
+        stopped.open(null);
+        await a.saved();
+        await a.playing;
+        expect(a.heard).toEqual([{ game: 'colosseum', end: 'left', rounds: 0, players: 1 }]);
+        expect(a.settle).toHaveBeenCalledExactlyOnceWith(7);
     });
 });

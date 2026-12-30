@@ -145,6 +145,9 @@ describe('roomFrame (doc 58 §1.2)', () => {
         expect(ghost.moving).toBe(false);
         const [held] = roomFrame(input({ peers: [peer({ mega: 'Mega', tm: 'Mega-Y' })] })).ghosts;
         expect(held.variant).toEqual({ mega: 'Mega-Y' });
+        // The 3D view loads by dex number, so the form has to be in the coat.
+        const [alolan] = roomFrame(input({ peers: [peer({ species: 'Marowak-Alola' })] })).ghosts;
+        expect(alolan.variant).toEqual({ form: '0001' });
     });
 
     it('shows the prompt only when the 2D room does, at its anchor in cell space', () => {
