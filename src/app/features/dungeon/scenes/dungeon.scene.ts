@@ -545,7 +545,7 @@ import { BALANCE, getSecondaryTerrainDensity } from '../../../shared/config/bala
 import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/cafe-meal/cafe-meal';
 import { parkedBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
 import { parkedCharge } from '../../../shared/lib/parked-charge/parked-charge';
-import { faceHeldAim, restoreCharge } from '../lib/turn-system/held-aim';
+import { dropCharge, faceHeldAim, restoreCharge } from '../lib/turn-system/held-aim';
 import { parkedMoveRankPoints, type MoveRankLedger } from '../lib/progression/move-rank-ledger';
 import { CAFE_MEAL_KEYS } from '../../../shared/config/cafe/cafe-meals.config';
 import { emotePortraitIcon } from '../../multiplayer/lib/emote/emote-portrait';
@@ -2710,6 +2710,7 @@ export class DungeonScene extends BaseScene {
         moveName?: string;
         itemKey?: string;
         targetPosition?: { x: number; y: number };
+        chargeLost?: true;
     }): void {
         if (!this.session.isActive() || !this.playerAdapter) return;
         // Parked on the stairs and the floor has agreed (`peerAtStairs`): we
@@ -2751,7 +2752,7 @@ export class DungeonScene extends BaseScene {
             // spent the turn, and there is nothing for peers to replay.
             this.floorSync.submitIntent({ kind: 'wait', spd });
         } else if (action.type === 'wait') {
-            this.floorSync.submitIntent({ kind: 'wait', spd });
+            this.floorSync.submitIntent({ kind: 'wait', spd, ...(action.chargeLost ? { chargeLost: true } : {}) });
         } else if (action.type === 'useItem' || action.type === 'giveItem' || action.type === 'placeItem') {
             // Items consume the turn — represent them as a wait on the wire.
             // A placed stack goes out before it as its own `dropItem`
@@ -6001,6 +6002,7 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onPeerCue = cue => this.renderPeerCue(cue);
             this.floorSync.onPeerThrew = t => this.renderPeerThrow(t);
             this.floorSync.onPeerActed = act => this.takePeerAttack(act);
+            this.floorSync.onPeerChargeLost = peerId => this.takePeerChargeLoss(peerId);
             // Round lockstep (doc 10 §3): every client runs exactly ONE
             // world tick per completed round — the host's tick simulates
             // enemy AI and broadcasts it; puppets replay those events.
@@ -14891,8 +14893,17 @@ export class DungeonScene extends BaseScene {
      */
     private takePeerAttack(act: Parameters<DungeonScene['renderPeerAttack']>[0]): void {
         const mirror = this.peerMirrors.get(act.peerId);
-        if (mirror) mirror.stats.charging = undefined;
+        if (mirror) dropCharge(mirror);
         this.renderPeerAttack(act);
+    }
+
+    /**
+     * A teammate's own statuses took its turn, and its charge with it (doc 83
+     * §3.8). Its body here lets go too, for `takePeerAttack`'s reasons.
+     */
+    private takePeerChargeLoss(peerId: string): void {
+        const mirror = this.peerMirrors.get(peerId);
+        if (mirror) dropCharge(mirror);
     }
 
     /**

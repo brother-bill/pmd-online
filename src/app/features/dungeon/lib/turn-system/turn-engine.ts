@@ -248,7 +248,7 @@ import { isConvertedFurniture } from '../../../../shared/config/furniture-old.co
 import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isFormeItem, isExclusiveItem } from '../../../../shared/config/item-registry';
 import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
 import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
-import { faceHeldAim, heldAim, takeChargedRelease } from './held-aim';
+import { dropCharge, faceHeldAim, heldAim, takeChargedRelease } from './held-aim';
 import type { CombatResult } from './combat-resolver';
 import { landedOnTarget } from './combat-result';
 import type { ShotEnd } from './combat-result';
@@ -577,11 +577,10 @@ interface ExclusiveSeen {
     readonly team: readonly ExclusiveSeenBody[];
 }
 
-/** What a foe does this turn, and whether its statuses let it act at all. */
+/** What a foe does this turn. */
 interface FoeDecision {
     readonly enemy: DungeonEntity;
     action: EntityAction;
-    readonly canAct: boolean;
     readonly oldPos: GridPosition;
 }
 
@@ -2392,6 +2391,7 @@ export class TurnEngine implements TurnEngineContext {
             let roundFrame = this.playerAdapter.frameNumber?.() ?? null;
 
             let playerAction: EntityAction;
+            const wasCharging = heldAim(this.playerAdapter) !== null;
             /** The partner's half of a place-swap, walked with the round's batch. */
             let swapWalk: Promise<void> | undefined;
             if (this.pendingExternalTicks.length > 0) {
@@ -2410,15 +2410,11 @@ export class TurnEngine implements TurnEngineContext {
                 this.endRoundWatch();
                 await this.waitForTurnGate();
                 continue;
-            } else if (
-                !this.statusEngine.canAct(this.playerAdapter, (key, params) =>
-                    this.addMessage(key, params),
-                )
-            ) {
+            } else if (!this.canTakeTurn(this.playerAdapter)) {
                 // Sleep, freeze, cringe … (`STATUS_ACTIONS` rows with a
                 // `turn`). A hold is not one: an immobilized leader gets the
                 // prompt, and only a step is refused (`walkBlocker`).
-                playerAction = { type: 'wait' };
+                playerAction = { type: 'wait', ...(wasCharging ? { chargeLost: true as const } : {}) };
                 this.store.syncEntities(this.snapshotEntities());
                 await this.delayMs(STATUS_SKIP_DELAY_MS);
             } else if (!this.actsThisTurn(this.playerAdapter)) {
@@ -2851,7 +2847,7 @@ export class TurnEngine implements TurnEngineContext {
             this.releaseOrEncore(enemyActions);
 
             // Batch 1: Execute movers/waiters — include player animation for simultaneous movement
-            const movers: Omit<FoeDecision, 'canAct'>[] = enemyActions.filter(
+            const movers: FoeDecision[] = enemyActions.filter(
                 ea => ea.action.type === 'move' || ea.action.type === 'wait',
             );
 
@@ -4805,17 +4801,29 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Whether `entity` may act this turn (`StatusEngine.canAct`). When its
+     * statuses take the turn, a two-turn move it was charging is lost and the
+     * log says so: Explorers of Sky's rule, asked where it asks it, as the
+     * turn comes (owner 2026-12-30, doc 83 §3.8). The one gate for the leader,
+     * a guest, a partner, a wild Pokémon and a boss. The Colosseum has its own
+     * (`ColosseumSim.decide`), where a charge is kept: sealed bouts replay.
+     */
+    private canTakeTurn(entity: DungeonEntity): boolean {
+        if (this.statusEngine.canAct(entity, (key, params) => this.addMessage(key, params))) return true;
+        if (dropCharge(entity)) this.addMessage('dungeon.log.party.strike-lost', { name: who(entity) });
+        return false;
+    }
+
+    /**
      * The foes' decisions, before any is carried out. A charging foe fires its
-     * stored move instead, but only on a turn it can act (`canAct`): asleep,
-     * frozen or flinching it keeps the charge, the rule the leader and the
-     * partners have (ticket 2026-12-30, doc 83 §3.8). An Encored one is
-     * rewritten into its lock (a charged release is exempt: its PP was paid
-     * last turn and it is already committed).
+     * stored move instead; one that could not act has lost it by now
+     * (`canTakeTurn`). An Encored one is rewritten into its lock (a charged
+     * release is exempt: its PP was paid last turn and it is already
+     * committed).
      */
     private releaseOrEncore(decided: readonly FoeDecision[]): void {
         for (const foe of decided) {
-            const release = foe.canAct ? this.chargedRelease(foe.enemy) : null;
-            foe.action = release ?? this.applyEncore(foe.enemy, foe.action);
+            foe.action = this.chargedRelease(foe.enemy) ?? this.applyEncore(foe.enemy, foe.action);
         }
     }
 
@@ -6925,7 +6933,7 @@ export class TurnEngine implements TurnEngineContext {
         this.syncExclusiveGrants();
         // Never act while fainted (removal may still be pending this phase)
         if (entity.stats.hp <= 0) return;
-        if (!this.statusEngine.canAct(entity, (key, params) => this.addMessage(key, params))) {
+        if (!this.canTakeTurn(entity)) {
             this.store.syncEntities(this.snapshotEntities());
             return;
         }
@@ -12791,9 +12799,7 @@ export class TurnEngine implements TurnEngineContext {
             // One asleep since the floor began: nobody has come near it, so no
             // line a turn for a Pokémon that may be on the other side of the
             // floor.
-            const canAct = !sleepsUntilRoused(enemy)
-                && this.statusEngine.canAct(enemy, (key, params) => this.addMessage(key, params));
-            if (canAct) {
+            if (!sleepsUntilRoused(enemy) && this.canTakeTurn(enemy)) {
                 try {
                     action = this.redirectIfConfused(
                         enemy,
@@ -12807,7 +12813,7 @@ export class TurnEngine implements TurnEngineContext {
                     action = { type: 'wait' };
                 }
             }
-            enemyActions.push({ enemy, action, canAct, oldPos: { ...enemy.position } });
+            enemyActions.push({ enemy, action, oldPos: { ...enemy.position } });
 
             // Claim the target position (or re-claim current if not moving)
             if (action.type === 'move' && action.targetPosition) {

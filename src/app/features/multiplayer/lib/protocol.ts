@@ -1118,7 +1118,13 @@ export type FloorIntent =
      * answers a repeat for a key already broken with nothing.
      */
     | { kind: 'breakWall'; at: GridPos }
-    | { kind: 'wait'; spd?: number }
+    /**
+     * My action, spent on nothing the room has to see. `chargeLost`: my
+     * statuses took the turn, and the two-turn move I was charging with it
+     * (doc 83 §3.8), so the host's copy of my body lets go of it too. An older
+     * host ignores the flag and keeps that copy's charge until my next strike.
+     */
+    | { kind: 'wait'; spd?: number; chargeLost?: true }
     /**
      * Host-authoritative combat (doc 55 §4.2): one of my actions, sent at
      * DECISION (swing start), for the floor host to resolve. The envelope's
@@ -1240,8 +1246,9 @@ export type FloorEventBody =
     /**
      * A peer passed their action: an explicit wait, or — `timedOut` — the
      * host resolved a turn they sat on past `BALANCE.coopTurnTimeoutMs`.
+     * `chargeLost`: as the `wait` intent says it.
      */
-    | { kind: 'peerWaited'; peerId: string; spd?: number; timedOut?: true }
+    | { kind: 'peerWaited'; peerId: string; spd?: number; timedOut?: true; chargeLost?: true }
     /** Everyone spent their allowance — run ONE world tick, start round+1. */
     | { kind: 'roundAdvanced'; round: number; decoys?: DecoyState[] }
     /**

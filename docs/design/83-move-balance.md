@@ -890,14 +890,26 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
     | A strike out of its own turn (Snore's answer, a Dancer's copy) | Yes, for that strike, which has an aim of its own. The body then turns back |
     | A cutscene | It may, for its staging. The release turns the body back |
 
-  - **A body that cannot act keeps the charge** (2026-12-30), and it goes off
-    the way it was aimed on the first turn the body can act
-    (`TurnEngine.releaseOrEncore`, on `canAct`'s answer). One rule for the
-    leader, a partner, a guest's leader, a wild Pokémon and a boss. A wild
-    Pokémon or a boss used to fire asleep, frozen or flinching, because the
-    release replaced the turn `canAct` had just taken from it. This is not
-    Explorers' rule: "A charge whose user cannot act" below has the two side
-    by side.
+  - **A body that cannot act loses the charge** (owner, 2026-12-30: as in
+    Explorers of Sky). When its turn comes and a status takes it
+    (`StatusEngine.canAct` says no), nothing goes off then or later
+    (`TurnEngine.canTakeTurn`, `dropCharge`). One rule for the leader, a
+    partner, a guest's leader, a wild Pokémon and a boss. "A charge whose
+    user cannot act" below has the list. For a few hours before the owner's
+    answer every body kept the charge until it could act.
+    - The body is back in reach at that moment, since where it hides is read
+      off the charge (`hiddenPlaceOf`), and Skull Bash's Defense goes with it.
+    - The PP the charge cost stays spent. Bide, Revenge and Avalanche drop
+      what they stored.
+    - The log says why the turn is lost, then
+      `dungeon.log.party.strike-lost` ("{{name}}'s move didn't go through!").
+    - A guest's turn is its own game's, so the wait it sends says so
+      (`chargeLost`, on the `wait` intent and on `peerWaited`), and the floor
+      host's copy of that body lets go too (`DungeonScene.takePeerChargeLoss`).
+      A plain wait does not: a slow guest's off turn keeps the charge. Without
+      it a flinching guest stayed in the air on the host's floor, and its next
+      Fly went off uncharged.
+    - The Colosseum keeps the rule it had, a charge that waits (Open items).
   - **A state that shuts the move takes the charge with it** (2026-12-30).
     When the release comes and the move is sealed, or shut by Terrified,
     Taunt, Torment or Disable (`moveLockReason`), nothing goes off: the log
@@ -980,7 +992,8 @@ partner offers no place-swap.
 #### A charge whose user cannot act
 
 Read on 2026-12-30 from the same decompilation (pret/pmd-sky). **Explorers of
-Sky takes the charge away.** Every Pokémon's turn, the leader's included, goes
+Sky takes the charge away**, and since the owner's decision that day so does
+this game. Every Pokémon's turn, the leader's included, goes
 through `ExecuteMonsterAction` (`asm/overlay_29_022FE4BC.s`), and the first
 thing it does is this: when `MonsterCannotAttack(entity, FALSE)`
 (`src/dungeon_capabilities_3.c`) says yes and the Pokémon is in the middle of
@@ -991,20 +1004,25 @@ nothing.
 
 | The user is | Explorers of Sky | Here, for everybody |
 |---|---|---|
-| Asleep, napping or in a nightmare | Loses the charge | Keeps it |
-| Frozen | Loses it | Keeps it |
-| Petrified | Loses it | Keeps it |
-| Flinching (cringe) | Loses it | Keeps it, for the one turn |
-| Paused | Loses it | Keeps it |
-| Paralyzed | Loses it: paralysis there stops every attack while it lasts | Keeps it on a turn paralysis takes, and it goes off on a turn it spares |
+| Asleep, napping or in a nightmare | Loses the charge | The same |
+| Frozen | Loses it | The same |
+| Petrified | Loses it | The same |
+| Flinching (cringe) | Loses it | The same |
+| Paused, and resting after a Hyper Beam (Paused there) | Loses it | The same, `recharging` included |
+| Paralyzed | Loses it: paralysis there stops every attack while it lasts | Loses it on a turn paralysis takes. It goes off on a turn it spares |
 | Infatuated | Loses it, for the same reason | As paralysis |
 | Held by Wrap (the user or the target) | Loses it | It goes off: a hold stops walking only |
-| Terrified, or running away (`ShouldMonsterRunAway`) | Loses it | Not a lost turn. Terrified, the move is refused and the charge goes with it, for everybody (next section). Running away does not touch it |
-| Confused | The leader loses it (above) | It goes off, the way it was aimed |
-| Charging Bide, Revenge or Avalanche | `EndTwoTurnMove` leaves Bide alone and its turns go on counting (`src/overlay_29_02311010.c`). If the user cannot attack on the turn they run out, nothing is paid back | Waits like any other charge, and what hits the user meanwhile is added |
+| Terrified | Loses it | The move is refused and the charge goes with it (next section) |
+| Running away: Run Away under half HP, "Get away from here", "Avoid trouble" at half HP (`ShouldMonsterRunAway`) | Loses it, unless it leads the team | It goes off |
+| Confused | The leader loses it, in another function (`HasStatusThatPreventsLeaderActing`) | It goes off, the way it was aimed |
+| Charging Bide, Revenge or Avalanche | `EndTwoTurnMove` leaves Bide alone and its turns go on counting (`src/overlay_29_02311010.c`). If the user cannot attack on the turn they run out, nothing is paid back | Loses it on the first turn it cannot act, and what it stored (owner) |
 
-So the leader's rule here, which every body now shares, is kinder than the
-original's to whoever charges. It was reported and not changed (Open items).
+One question decides it on both sides: can this body attack on the turn that
+has come? The rows that still differ are states that stop an attack there and
+not here. Paralysis takes only some turns here (§5.1) and Wrap holds only its
+target (doc 110), both decided before this, and a partner that runs away still
+fights when it is cornered. Confusion is not in `MonsterCannotAttack`: the
+leader's loss is a check of its own, so it was reported and not copied.
 
 #### A release whose move is shut
 
@@ -2272,9 +2290,15 @@ commit or branch in this checkout on 2026-12-03, so both are **in flight**:
 
 ## Open items
 
-- none (new on 2026-12-30, no ticket yet, the owner's call: a charge outlasts
-  sleep, freeze, petrification, a flinch, a pause and paralysis here, and
-  Explorers of Sky takes it away. §3.8, "A charge whose user cannot act")
+- none (new on 2026-12-30, no ticket yet: in the Colosseum a fighter that
+  cannot act still keeps its charge, where a dungeon's loses it. Bouts already
+  sealed must play as they were. Played: of 168 bouts of the shipped bank with
+  a two-turn move in them (28 rows, six seeds each), 11 lose a charge under
+  the new rule, 7 end differently and 3 change winner. `simVersion` would stay
+  `ff55c1c2`, so it belongs with the next two items. §3.8)
+- none (new on 2026-12-30, no ticket yet: a lost charge borrows the line of a
+  strike lost on the wire. Its own words are proposed: "{{name}} lost its
+  charged {{move}}!" §3.8)
 - none (new on 2026-12-30, no ticket yet, the owner's call: in the Colosseum a
   fighter with extra speed never releases a two-turn move. Its extra steps are
   movement only, and `ColosseumSim.decide` spends the charge in that pass and

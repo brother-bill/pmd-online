@@ -173,6 +173,13 @@ export interface EntityAction {
      *  charge turn, so every PP check/deduction is skipped. */
     chargedRelease?: boolean;
     /**
+     * A `wait` that is a lost turn, and a two-turn move lost with it
+     * (`TurnEngine.canTakeTurn`). The floor host's copy of a guest holds that
+     * charge too, and no other wait says it is gone: a slow guest's off turn
+     * keeps it.
+     */
+    chargeLost?: true;
+    /**
      * The party member this action lands on ('player' or an ally id):
      * giveItem's receiver, takeItem's HOLDER (whose held item comes back to
      * the bag), and useItem's EATER for the items that take a

@@ -1533,6 +1533,8 @@ export class FloorSyncService {
         moveName?: string;
         vfx?: PeerVfxHit[];
     } & PeerStrikeTiming) => void;
+    /** A teammate lost its turn, and the two-turn move it was charging with it (`peerWaited.chargeLost`). */
+    onPeerChargeLost?: (peerId: string) => void;
     /**
      * The round completed — every client runs exactly ONE world tick
      * (enemy + world phases). The host's tick also simulates enemy AI and
@@ -2223,6 +2225,7 @@ export class FloorSyncService {
         this.onItemIntent = undefined;
         this.onItemUsed = undefined;
         this.onPeerHit = undefined;
+        this.onPeerChargeLost = undefined;
         this.onPeerCue = undefined;
         this.onRoundAdvanced = undefined;
         this.onRoundRebased = undefined;
@@ -4548,6 +4551,10 @@ export class FloorSyncService {
                 animMs: event.body.animMs,
                 sfx: event.body.sfx,
             });
+        }
+
+        if (event.body.kind === 'peerWaited' && event.body.chargeLost && event.body.peerId !== this.session.selfId) {
+            this.onPeerChargeLost?.(event.body.peerId);
         }
 
         const body = event.body;

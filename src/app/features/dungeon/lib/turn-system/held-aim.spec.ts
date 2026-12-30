@@ -20,6 +20,8 @@ import { PlayerEntityAdapter } from './player-entity-adapter';
 import { applyCombatSheet } from './remote-peer-entity';
 import { STATUS_ACTIONS } from './status-engine';
 import { resolvePartyStrike } from './party-strike-resolver';
+import { RangeResolver } from './range-resolver';
+import type { PPTracker } from './pp-tracker';
 import { faceHeldAim, heldAim, restoreCharge, takeChargedRelease } from './held-aim';
 import type { IDungeonAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { getMoveMechanics, getPMDMove, isStoringMove } from '../../../../shared/lib/pokemon-data';
@@ -52,6 +54,9 @@ const SURE: EntityStatus = { type: 'sureShot', turnsLeft: 99 };
 const AT = { x: 3, y: 3 };
 const AIMED = { x: 4, y: 3 };
 const TURNED = { x: 3, y: 2 };
+
+/** The line a lost charge prints, after the one that says why the turn is lost. */
+const LOST = 'dungeon.log.party.strike-lost';
 
 type Role = 'leader' | 'ally' | 'foe';
 
@@ -198,10 +203,21 @@ describe('the release goes the way the move was charged', () => {
     });
 });
 
-describe('a body that cannot act keeps its charge until it can', () => {
-    /** Everything that takes a whole turn (`STATUS_ACTIONS`); the coin-flip states are the last case. */
+describe('a body that cannot act loses its charge (owner 2026-12-30, as in Explorers of Sky)', () => {
+    /** Everything that takes a whole turn (`STATUS_ACTIONS`): `MonsterCannotAttack`'s list, as this game has it. */
     const HELD: StatusType[] = ['sleep', 'napping', 'nightmare', 'freeze', 'petrified', 'paused', 'cringe', 'recharging', 'paralysis', 'infatuation'];
     const WHO: [string, Role][] = [['the leader', 'leader'], ['a partner', 'ally'], ['a wild Pokémon', 'foe'], ['a boss', 'foe']];
+
+    /** A real engine's log keys, its coin flips set: 0 always loses the turn, 1 never does. */
+    const listen = (said: string[], roll = 0) => (engine: TurnEngine) => {
+        Object.assign((engine as unknown as { statusEngine: object }).statusEngine, { rng: () => roll });
+        vi.spyOn(engine, 'addMessage').mockImplementation(line => void said.push(typeof line === 'string' ? line : line.key));
+    };
+
+    it('the list is every state that takes a turn', () => {
+        const takers = Object.entries(STATUS_ACTIONS).filter(([, rule]) => rule.turn).map(([type]) => type);
+        expect([...HELD].sort()).toEqual(takers.sort());
+    });
 
     it.each(HELD.flatMap(status => WHO.map(([name, role]) => [status, name, role] as const)))(
         '%s: %s', async (status, name, role) => {
@@ -212,24 +228,64 @@ describe('a body that cannot act keeps its charge until it can', () => {
             charger.stats.charging = { moveName: 'Solar Beam', direction: 'right' };
             charger.statuses = [{ ...SURE }, { type: status, turnsLeft: 9 }];
             const said: string[] = [];
-            const listen = (engine: TurnEngine) => {
-                // The coin-flip states: this one always comes up "loses the turn".
-                Object.assign((engine as unknown as { statusEngine: object }).statusEngine, { rng: () => 0 });
-                vi.spyOn(engine, 'addMessage').mockImplementation(line => void said.push(typeof line === 'string' ? line : line.key));
-            };
 
-            await floor(everyone, 1, () => undefined, listen);
-            expect(said).toContain(STATUS_ACTIONS[status].refusedKey);
-            expect(said).not.toContain('dungeon.log.combat.unleashed');
-            expect(hurt(target)).toBe(false);
-            expect(heldAim(charger)).toBe('right');
-
-            charger.statuses = [{ ...SURE }];
-            await floor(everyone, 1, () => undefined, listen);
-            expect(said).toContain('dungeon.log.combat.unleashed');
-            expect(hurt(target)).toBe(true);
+            await floor(everyone, 1, () => undefined, listen(said));
+            expect(said.filter(key => key === STATUS_ACTIONS[status].refusedKey || key === LOST)).toEqual([STATUS_ACTIONS[status].refusedKey, LOST]);
             expect(heldAim(charger)).toBeNull();
+
+            // Free again: nothing is left to go off, and it is said once.
+            charger.statuses = [{ ...SURE }];
+            await floor(everyone, 1, () => undefined, listen(said));
+            expect(said).not.toContain('dungeon.log.combat.unleashed');
+            expect(said.filter(key => key === LOST)).toHaveLength(1);
+            expect(hurt(target)).toBe(false);
         });
+
+    it.each(['paralysis', 'infatuation'] as const)('%s: a turn it spares lets the move go off', async status => {
+        const wild = body('wild', 'foe', AT, 'Venusaur');
+        const leader = body('player', 'leader', AIMED, 'Blissey');
+        wild.stats.charging = { moveName: 'Solar Beam', direction: 'right' };
+        wild.statuses = [{ ...SURE }, { type: status, turnsLeft: 9 }];
+        const said: string[] = [];
+        await floor([leader, wild], 1, () => undefined, listen(said, 1));
+        expect(said).toContain('dungeon.log.combat.unleashed');
+        expect(said).not.toContain(LOST);
+        expect(hurt(leader)).toBe(true);
+    });
+
+    it('a body held in place or confused can still attack, so its move goes off', async () => {
+        for (const type of ['immobilized', 'confusion'] as const) {
+            const leader = body('player', 'leader', AT, 'Venusaur');
+            const target = body('target', 'foe', AIMED, 'Blissey');
+            leader.stats.charging = { moveName: 'Solar Beam', direction: 'right' };
+            leader.statuses = [{ ...SURE }, { type, turnsLeft: 9 }];
+            const said: string[] = [];
+            await floor([leader, target], 1, () => undefined, listen(said));
+            expect([type, hurt(target), said.includes(LOST)]).toEqual([type, true, false]);
+        }
+    });
+
+    it('a body with no charge loses its turn as before, and nothing is said of a move', async () => {
+        const leader = body('player', 'leader', AT, 'Venusaur');
+        leader.statuses = [{ type: 'sleep', turnsLeft: 9 }];
+        const said: string[] = [];
+        await floor([leader], 1, () => undefined, listen(said));
+        expect(said).toContain('dungeon.log.status.sleep.blocked');
+        expect(said).not.toContain(LOST);
+    });
+
+    it('a slow body sits a turn out awake, and keeps its charge', async () => {
+        const wild = body('wild', 'foe', AT, 'Venusaur');
+        wild.stats.travelSpeed = 0.5;
+        wild.stats.charging = { moveName: 'Solar Beam', direction: 'right' };
+        const said: string[] = [];
+        const held: (Direction8 | null)[] = [];
+        const leader = body('player', 'leader', AIMED, 'Blissey');
+        await floor([leader, wild], 2, () => held.push(heldAim(wild)), listen(said));
+        expect(held).toContain('right');
+        expect(said).not.toContain(LOST);
+        expect(hurt(leader)).toBe(true);
+    });
 
     it('a fast foe, in the extra action its speed gives it', async () => {
         const leader = body('player', 'leader', AIMED, 'Blissey');
@@ -237,8 +293,42 @@ describe('a body that cannot act keeps its charge until it can', () => {
         wild.stats.travelSpeed = 2;
         wild.stats.charging = { moveName: 'Solar Beam', direction: 'right' };
         wild.statuses = [{ ...SURE }, { type: 'freeze', turnsLeft: 9 }];
-        await floor([leader, wild], 1, () => undefined);
-        expect([hurt(leader), heldAim(wild)]).toEqual([false, 'right']);
+        const said: string[] = [];
+        await floor([leader, wild], 1, () => undefined, listen(said));
+        expect([hurt(leader), heldAim(wild)]).toEqual([false, null]);
+        expect(said.filter(key => key === LOST)).toHaveLength(1);
+    });
+
+    it.each(['Fly', 'Dig'])('%s: the body is back in reach before the next foe strikes', async moveName => {
+        const wild = body('wild', 'foe', AT, 'Venusaur');
+        wild.stats.charging = { moveName, direction: 'right' };
+        const reach = () => RangeResolver.findTargetsInRange(
+            { ...body('player', 'leader', AIMED, 'Blissey'), direction: 'left' } as DungeonEntity, 'Tackle',
+            { getEntityAt: (at: GridPosition) => (at.x === AT.x && at.y === AT.y ? wild : undefined), isWalkable: () => true } as unknown as TurnEngineContext,
+        );
+        expect(reach()).toEqual([]);
+        wild.statuses = [{ type: 'cringe', turnsLeft: 1 }];
+        await floor([body('player', 'leader', AIMED, 'Blissey'), wild], 1, () => undefined);
+        expect(reach()).toEqual([wild]);
+    });
+
+    it('Bide drops what it stored, and the PP the charge cost stays spent', async () => {
+        const leader = body('player', 'leader', AT, 'Venusaur', [cast('Bide')]);
+        leader.stats.lastDamageTaken = { physical: 7 };
+        let left = 0;
+        let engine!: TurnEngine;
+        const pp = () => (engine as unknown as { ppTracker: PPTracker }).ppTracker.getMoveSlotsForEntity('player')!.find(slot => slot.name === 'Bide')!;
+        await floor([leader, body('target', 'foe', AIMED, 'Blissey')], 2, round => {
+            if (round !== 1) return;
+            left = pp().currentPp;
+            expect(heldAim(leader)).toBe('right');
+            leader.stats.lastDamageTaken = { physical: 7, bide: 30 };
+            leader.statuses = [{ type: 'sleep', turnsLeft: 9 }];
+        }, it => (engine = it));
+        expect(heldAim(leader)).toBeNull();
+        expect(leader.stats.lastDamageTaken).toEqual({ physical: 7 });
+        expect(left).toBe(pp().maxPp - 1);
+        expect(pp().currentPp).toBe(left);
     });
 });
 
@@ -392,7 +482,7 @@ describe('the leader swings when its charged move goes off', () => {
         leader.statuses = [{ type: 'freeze', turnsLeft: 9 }];
         await floor([leader, body('aimed', 'foe', TURNED, 'Blissey')], 1, () => undefined);
         expect(played).toEqual([]);
-        expect(heldAim(leader)).toBe('up');
+        expect(heldAim(leader)).toBeNull();
     });
 });
 
@@ -484,6 +574,46 @@ describe('a two-client party', () => {
         );
         expect(heldAim(mirror)).toBeNull();
         expect(renderPeerAttack).toHaveBeenCalledOnce();
+    });
+
+    it('a guest that cannot act tells the host its charge is gone, and only then', async () => {
+        const told = async (set: (guest: DungeonEntity, engine: TurnEngine) => void) => {
+            const guest = body('player', 'leader', AT, 'Venusaur');
+            guest.stats.charging = { moveName: 'Fly', direction: 'right' };
+            const actions: EntityAction[] = [];
+            await floor([guest], 1, () => undefined, engine => {
+                set(guest, engine);
+                engine.strikesViaHost = () => true;
+                engine.onHostStrike = () => null;
+                engine.onPlayerActionCommitted = action => void actions.push(action);
+            });
+            return [actions, heldAim(guest)];
+        };
+        expect(await told(guest => void (guest.statuses = [{ type: 'cringe', turnsLeft: 1 }]))).toEqual([[{ type: 'wait', chargeLost: true }], null]);
+        // A slow guest's off turn is a wait too, and it is still in the air.
+        expect(await told((guest, engine) => {
+            vi.spyOn(engine as unknown as { actsThisTurn(entity: DungeonEntity): boolean }, 'actsThisTurn').mockImplementation(it => it !== guest);
+        })).toEqual([[{ type: 'wait' }], 'right']);
+
+        // What the scene sends for each, and what every other screen's body of it does.
+        const submitIntent = vi.fn();
+        const scene = DungeonScene.prototype as unknown as {
+            mirrorActionToParty(action: EntityAction): void;
+            takePeerChargeLoss(peerId: string): void;
+        };
+        const guestScene = {
+            session: { isActive: () => true, selfId: 'guest' }, playerAdapter: body('player', 'leader', AT, 'Venusaur'),
+            floorSync: { isAtStairsShared: () => false, submitIntent },
+        };
+        scene.mirrorActionToParty.call(guestScene, { type: 'wait', chargeLost: true });
+        scene.mirrorActionToParty.call(guestScene, { type: 'wait' });
+        expect(submitIntent.mock.calls).toEqual([[{ kind: 'wait', spd: 1, chargeLost: true }], [{ kind: 'wait', spd: 1 }]]);
+
+        const { mirror } = partyStrikeWorld();
+        mirror.stats.charging = { moveName: 'Bide', direction: 'right' };
+        mirror.stats.lastDamageTaken = { physical: 4, bide: 12 };
+        scene.takePeerChargeLoss.call({ peerMirrors: new Map([['guest', mirror]]) }, 'guest');
+        expect([heldAim(mirror), mirror.stats.lastDamageTaken]).toEqual([null, { physical: 4 }]);
     });
 
     it('a guest that turned while the host was answering faces the charge once it holds it', () => {
