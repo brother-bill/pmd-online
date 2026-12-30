@@ -21,7 +21,6 @@ import {
     ReceiptPageSchema,
     RegisterReceiptsResponseSchema,
     RequestReceiptsResponseSchema,
-    RunNumberSchema,
     pmdRegister,
     type PostCredit,
     type PrizeSource,
@@ -70,6 +69,7 @@ import {
     rowRegistersReceipt,
 } from '../../../shared/lib/registry/acquisition-grant';
 import type { NoRunNumber } from '../../../shared/lib/registry/run-number';
+import { LateRunNumberSchema, lateRunNumberRoute } from '../../../shared/lib/registry/late-number-contract';
 import { idsWaitingToRegister, type WaitingRunBody } from '../../../shared/lib/registry/waiting-receipts';
 import { within } from '../../../shared/lib/util/within';
 import { registryPublicKeyFor, verifyAttestation } from '../../../shared/lib/registry/attestation';
@@ -1166,8 +1166,9 @@ export class RegistryService {
      * Ask for a fresh run's number (§3.1.4), before its first floor: the key
      * its members open their runs with, and the coat number the run's coats
      * roll from. Waits at most `waitMs`, and an answer that lands later is
-     * dropped: a run that starts without a number has none to its end. In
-     * place of a number it says why there is none. Never throws.
+     * dropped: the run starts without a number, and may ask again on its way
+     * (`requestLateRunNumber`). In place of a number it says why there is
+     * none. Never throws.
      *
      * `layoutSeed` is the run's (`DungeonRunService.runSeed`), signed or not:
      * the floors read the same 32 bits either way. A dungeon the register
@@ -1177,32 +1178,51 @@ export class RegistryService {
         ask: { dungeonId: string; layoutSeed: number },
         waitMs: number = BALANCE.runNumberWaitMs,
     ): Promise<RunNumber | NoRunNumber> {
+        return within(this.askRunNumber(ask), waitMs, 'no-answer');
+    }
+
+    /**
+     * The same for a run already under way that has none: a number for its
+     * floors from `fromFloor` on, the one after the floor it is asked on.
+     * Nothing waits for it. Each call that is answered costs one of the day's
+     * numbers, so ask at most once a floor.
+     */
+    async requestLateRunNumber(
+        ask: { dungeonId: string; layoutSeed: number; fromFloor: number },
+    ): Promise<RunNumber | NoRunNumber> {
+        return this.askRunNumber(ask);
+    }
+
+    private async askRunNumber(
+        { dungeonId, layoutSeed, fromFloor }: { dungeonId: string; layoutSeed: number; fromFloor?: number },
+    ): Promise<RunNumber | NoRunNumber> {
         if (!this.auth.isSignedIn()) return 'signed-out';
-        if (ask.dungeonId !== PIT_ID && !acquisitionDungeon(ask.dungeonId)) return 'refused';
-        const answer = this.acquisitionWrite(`${ACQUISITION_PATH}/numbers`, pmdRouteSend(
+        if (dungeonId !== PIT_ID && !acquisitionDungeon(dungeonId)) return 'refused';
+        const res = await this.acquisitionWrite(`${ACQUISITION_PATH}/numbers`, pmdRouteSend(
             this.http,
-            pmdRegister.pmdCreateRunNumber,
+            lateRunNumberRoute,
             {
                 body: {
                     protocolVersion: ACQUISITION_PROTOCOL_VERSION,
-                    dungeonId: ask.dungeonId,
-                    layoutSeed: ask.layoutSeed >>> 0,
+                    dungeonId,
+                    layoutSeed: layoutSeed >>> 0,
+                    ...(fromFloor === undefined ? {} : { fromFloor }),
                 },
             },
             { headers: { 'Idempotency-Key': newIdempotencyKey() } },
-        )).then((res): RunNumber | NoRunNumber => {
-            if ('miss' in res) return this.noNumberWhy(res.miss);
-            const parsed = RunNumberSchema.safeParse(res.data);
-            return parsed.success && parsed.data.dungeonId === ask.dungeonId ? parsed.data : 'refused';
-        });
-        return within(answer, waitMs, 'no-answer');
+        ));
+        if ('miss' in res) return this.noNumberWhy(res.miss);
+        const parsed = LateRunNumberSchema.safeParse(res.data);
+        if (!parsed.success || parsed.data.dungeonId !== dungeonId) return 'refused';
+        // A server from before the field names no floor, and its number is as good
+        return (parsed.data.fromFloor ?? fromFloor) === fromFloor ? parsed.data : 'refused';
     }
 
     private noNumberWhy(miss: AcquisitionAnswer<never>): NoRunNumber {
         if (miss.ok || miss.reason === 'signed-out') return 'signed-out';
         if (miss.reason === 'refused') return miss.code === ACQUISITION_ERRORS.runDayCap ? 'day-cap' : 'refused';
         // Asked to slow down, the register did answer
-        return Date.now() < this._retryAt() ? 'refused' : 'no-answer';
+        return Date.now() < this._retryAt() ? 'busy' : 'no-answer';
     }
 
     /**

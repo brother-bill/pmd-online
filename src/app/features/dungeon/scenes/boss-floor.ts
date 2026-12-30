@@ -1639,7 +1639,7 @@ export class BossFloor {
             bossAlwaysShiny({ isPit: this.host.run.isPit(), isRaid }) ||
             (this.host.run.isActive() &&
                 storyBossShiny(
-                    this.host.run.contentsRunSeed(),
+                    this.host.run.contentsRunSeed(this.host.dungeonTurnStore.floorNumber()),
                     this.host.dungeonTurnStore.floorNumber(),
                     i,
                     storyBossShinyChance(species),

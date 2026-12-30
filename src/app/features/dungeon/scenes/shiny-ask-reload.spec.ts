@@ -381,7 +381,7 @@ describe('two tabs, and a run given up from the board', () => {
 
     it('given up after it joined, and the same run entered again with no parked row: it is plain there, and never asks twice', async () => {
         const open = await questionOpen();
-        const salt = open.run.coatSalt();
+        const salt = open.run.coatSalt(1);
         open.questions[0].answer(true);
         await open.settled;
         await db.clearRunState(DUNGEON);

@@ -12,15 +12,15 @@ export function runNumberKeyOf(value: unknown): string | undefined {
 
 /**
  * Why a fresh run has no number (doc 28 §3.1.4), as the starter's own ask came
- * out: no account to ask with, the day's numbers used up, an answer that was
- * no for any other reason, or no answer in time.
+ * out: no account to ask with, the day's numbers used up, a server that asked
+ * to slow down, an answer that was no for any other reason, or no answer in time.
  */
-export type NoRunNumber = 'signed-out' | 'day-cap' | 'refused' | 'no-answer';
+export type NoRunNumber = 'signed-out' | 'day-cap' | 'busy' | 'refused' | 'no-answer';
 
 /** The reasons a run start names in `noNumber`. `signed-out` goes as `noAccount`, which older builds read. */
 export type NoRunNumberWord = Exclude<NoRunNumber, 'signed-out'>;
 
-const NO_RUN_NUMBER_WORDS: readonly NoRunNumberWord[] = ['day-cap', 'refused', 'no-answer'];
+const NO_RUN_NUMBER_WORDS: readonly NoRunNumberWord[] = ['day-cap', 'busy', 'refused', 'no-answer'];
 
 /** The run start's word on why the run has no number; nothing for one that has one, or whose reason is not known. */
 export function noRunNumberExtra(why: NoRunNumber | null): { noAccount?: true; noNumber?: NoRunNumberWord } {

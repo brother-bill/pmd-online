@@ -288,7 +288,8 @@ import type {
     RunStartPayload,
     ExclusiveSetPayload,
 } from '../lib/protocol';
-import { EXCLUSIVE_SET_ACTION, GARDEN_WATER_ACTION, PIT_ORDER_VERSION, PLOT_DIRTY_ACTION } from '../lib/protocol';
+import type { LateNumberMessage } from '../lib/protocol';
+import { EXCLUSIVE_SET_ACTION, GARDEN_WATER_ACTION, LATE_NUMBER_ACTION, PIT_ORDER_VERSION, PLOT_DIRTY_ACTION } from '../lib/protocol';
 import { PartyExclusiveSets, exclusiveSetKey, type PlayerExclusiveSet } from '../lib/party-exclusive-set';
 import type { ExclusiveBagEntry } from '../../../shared/lib/items/exclusive-bag-set';
 import type { FloorBoostOffer } from '../../../shared/lib/items/exclusive-floor-boosts';
@@ -311,6 +312,7 @@ import {
     parseRunStart,
     parseRhythmMessage,
     parsePartyEscape,
+    parseLateNumber,
     parseStairsVote,
     parseTradeMessage,
     parseTableBye,
@@ -666,6 +668,13 @@ export interface PeerPresence {
      */
     pov?: number;
     /**
+     * 1 = this build can take a run number that comes on the way, on the same
+     * floor as its party (doc 28 §3.1.4, `LateNumberMessage`). A CAPABILITY,
+     * sent whatever we are doing. One member without it and none is asked for
+     * (`supportsLateNumber`): it would roll other coats than the rest. Party-only.
+     */
+    lnv?: number;
+    /**
      * The Pit's move picker at the gate (doc 97 §5.4): 0 nothing, 1 "I have
      * the picker open", 2 "I set out for the Pit and am waiting for the ones
      * who do". Sent whatever we are doing, so its PRESENCE is also the
@@ -848,6 +857,8 @@ interface PresencePayload {
     scv: number;
     /** The Pit orders this build lays (see PeerPresence.pov). */
     pov: number;
+    /** 1 = this build can take a run number on the way (see PeerPresence.lnv). */
+    lnv: number;
     /** The Pit gate's picker: 0 none, 1 open, 2 waiting to set out (see PeerPresence.md). */
     md: number;
     /** The number of the picker's latest note, and the note (see PeerPresence.mn). */
@@ -1273,6 +1284,7 @@ export class PartySessionService {
         hsv: 1,
         scv: 1,
         pov: PIT_ORDER_VERSION,
+        lnv: 1,
         md: 0,
         mn: 0,
         ml: 0,
@@ -1680,6 +1692,8 @@ export class PartySessionService {
     onStairsVote?: (payload: StairsVotePayload, fromPeerId: string) => void;
     /** A party member reached the stairs during the window. */
     onStairsReady?: (payload: StairsVotePayload, fromPeerId: string) => void;
+    /** A teammate's step in agreeing on a run number that came on the way. */
+    onLateNumber?: (message: LateNumberMessage, fromPeerId: string) => void;
     /** A party member escaped the dungeon (Escape Orb), carrying the fallen. */
     onPartyEscape?: (payload: PartyEscapePayload, fromPeerId: string) => void;
     /**
@@ -1835,6 +1849,7 @@ export class PartySessionService {
     private sendFloorHistoryPageAction?: (payload: FloorHistoryPage, to: string) => void;
     private sendStairsVoteAction?: (payload: StairsVotePayload) => void;
     private sendStairsReadyAction?: (payload: StairsVotePayload) => void;
+    private sendLateNumberAction?: (message: LateNumberMessage, to: string) => void;
     private sendPartyEscapeAction?: (payload: PartyEscapePayload) => void;
     private sendSnapshotRequestAction?: (payload: { floor: number }) => void;
     private sendSnapshotAction?: (payload: FloorSimState, to: string) => void;
@@ -2295,6 +2310,16 @@ export class PartySessionService {
             const ready = parseStairsVote(payload);
             if (ready) this.onStairsReady?.(ready, context.peerId);
         };
+        // A run number that came on the way (doc 28 §3.1.4)
+        const lateNumber = makeAction<LateNumberMessage>(LATE_NUMBER_ACTION);
+        this.sendLateNumberAction = (message, to) => {
+            if (isCurrentRoom()) void lateNumber.send(message, { target: to });
+        };
+        lateNumber.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const message = parseLateNumber(payload);
+            if (message) this.onLateNumber?.(message, context.peerId);
+        };
         // Escape carry (doc 10 §5): the escaper takes the floor's fallen out
         const partyEscape = makeAction<PartyEscapePayload>('pEscape');
         this.sendPartyEscapeAction = payload => {
@@ -2746,6 +2771,7 @@ export class PartySessionService {
         this.sendVoteAction = undefined;
         this.sendStairsVoteAction = undefined;
         this.sendStairsReadyAction = undefined;
+        this.sendLateNumberAction = undefined;
         this.sendPartyEscapeAction = undefined;
         this.sendFloorHistoryRequestAction = undefined;
         this.sendFloorHistoryPageAction = undefined;
@@ -4053,6 +4079,11 @@ export class PartySessionService {
         this.sendStairsReadyAction?.({ floor, secret: 0 });
     }
 
+    /** One step in agreeing on a run number that came on the way, to one member. */
+    sendLateNumber(message: LateNumberMessage, toPeerId: string): void {
+        this.sendLateNumberAction?.(message, toPeerId);
+    }
+
     /** Escaper → everyone: I left floor `floor` by escape; my fallen come with me. */
     announcePartyEscape(payload: PartyEscapePayload): void {
         this.sendPartyEscapeAction?.(payload);
@@ -4222,6 +4253,11 @@ export class PartySessionService {
      */
     supportsShortcuts(): boolean {
         return this.everyLivePeer(peer => (peer?.scv ?? 0) >= 1);
+    }
+
+    /** Can the whole party take a run number that comes on the way (`PeerPresence.lnv`)? */
+    supportsLateNumber(): boolean {
+        return this.everyLivePeer(peer => (peer?.lnv ?? 0) >= 1);
     }
 
     /**

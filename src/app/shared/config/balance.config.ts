@@ -7910,6 +7910,13 @@ export const BALANCE = {
      */
     runNumberWaitMs: 3_000,
     /**
+     * How often a floor host looks again at a run number that came on the way
+     * (`LateRunNumber`): whether every member can take it, and who has not
+     * said so. Short next to `stairsVoteMs`, since it is settled before the
+     * party leaves the floor.
+     */
+    lateRunNumberTickMs: 1_000,
+    /**
      * A run's acquisition run that got no answer (offline, a timeout, a 5xx,
      * a 429) is asked again after each of these waits (`askRunGrant`), under
      * the same Idempotency-Key, while the run lasts. Every dungeon entry must

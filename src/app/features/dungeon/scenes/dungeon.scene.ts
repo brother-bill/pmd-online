@@ -639,6 +639,8 @@ import { newRecruitId, type ReceiptAsk, type RecruitJoin } from '../../../shared
 import { RecruitReceiptsService, type ReceiptWanted } from '../../../core/services/registry/recruit-receipts.service';
 import { RegisterListService } from '../services/register-list/register-list.service';
 import { within } from '../../../shared/lib/util/within';
+import { GAME_CLOCK } from '../../../core/services/clock/game-clock';
+import { LateRunNumber } from './late-run-number';
 import { pageVisibleForMs } from '../../../shared/lib/util/page-visible';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../services/rescue.service';
@@ -945,6 +947,7 @@ export class DungeonScene extends BaseScene {
     /** The rejoin offer is up (`offerDesyncRejoin`); never two at once. */
     private desyncRejoinOpen = false;
     private readonly auth = inject(PmdAuthService);
+    private readonly gameClock = inject(GAME_CLOCK);
     private readonly rescue = inject(RescueService);
     private readonly rescueCodes = inject(RescueCodeService);
     private readonly sosWallet = inject(SosWalletReturnService);
@@ -1419,6 +1422,10 @@ export class DungeonScene extends BaseScene {
         grant: AcquisitionRunGrant | null;
         missed?: AcquisitionAnswer<AcquisitionRunGrant>;
     } | null = null;
+    /** The one before it, on a run whose number came on the way: what joined before that number's first floor is asked under this. */
+    private unnumberedRun: DungeonScene['acquisitionRun'] = null;
+    /** Asks for the number a run started without, and agrees on it with the party. */
+    private lateNumber?: LateRunNumber;
     /** Refusal lines already put in this run's log, so a cap says so once. */
     private acquisitionRefusalsSaid = new Set<string>();
     /**
@@ -1661,7 +1668,7 @@ export class DungeonScene extends BaseScene {
             floor: () => store.floorNumber(),
             dungeonLevel: () => scene.run.dl(),
             runSeed: () => scene.run.runSeed(),
-            coatSalt: () => scene.run.coatSalt() ?? 0,
+            coatSalt: floor => scene.run.coatSalt(floor) ?? 0,
             crowd: () => bossCrowd(
                 scene.entityGrid?.getAllAllies().filter(ally => !ally.isRemotePeer).length ?? 0,
                 scene.session.isActive() ? scene.session.peers() : null,
@@ -4702,6 +4709,7 @@ export class DungeonScene extends BaseScene {
             // Fresh run, resume or join alike: one run grant per run
             // instance, never awaited here — the floor builds either way.
             this.openAcquisitionRun();
+            this.lateRunNumber().entered(this.dungeonTurnStore.floorNumber());
             this.arrivalBanner = null;
             if (!resume) {
                 this.sayNoRunNumber();
@@ -4710,6 +4718,10 @@ export class DungeonScene extends BaseScene {
         }
         // A rebuild on the same floor is no arrival, and a run's first floor is noted once it stands.
         if (!freshEntry && !sameFloor) this.runNotes?.floorReached(this.dungeonTurnStore.floorNumber(), this.run.onBossFloor(), this.playersInRun());
+        if (!freshEntry && !sameFloor) {
+            this.openNumberedRun();
+            this.lateNumber?.cameDownTo(this.dungeonTurnStore.floorNumber());
+        }
         // Each new floor sends the receipts that still wait (doc 28 §3.1.16).
         if (BALANCE.recruitReceipts) this.recruitReceipts.nudge();
 
@@ -6613,6 +6625,7 @@ export class DungeonScene extends BaseScene {
                 // …and for whoever joins the party in the arena
                 this.run.setFloorTaken?.(behind.floorNumber, sharedFloorTaken(behind));
             }
+            this.lateNumber?.leave(this.dungeonTurnStore.floorNumber() + 1);
             await this.bossFloor.enterBossFloor();
         } else {
             await this.advanceFloor();
@@ -9257,7 +9270,7 @@ export class DungeonScene extends BaseScene {
         const onFloor = this.shinySightings.hear(onBoard);
         if (onFloor.length === 0) return;
         const fresh = recordShiniesHeard(
-            { runSeed: this.run.runSeed(), coatSalt: this.run.coatSalt(), floor: this.dungeonTurnStore.floorNumber() },
+            { runSeed: this.run.runSeed(), coatSalt: this.run.coatSalt(this.dungeonTurnStore.floorNumber()), floor: this.dungeonTurnStore.floorNumber() },
             onFloor.map(shinyHeardName),
         );
         if (!onFloor.some(foe => fresh.includes(shinyHeardName(foe)) && !this.shinySightings.hasSeen(foe.id))) return;
@@ -12063,13 +12076,29 @@ export class DungeonScene extends BaseScene {
         return typeof joined === 'string' ? null : joined;
     }
 
+    /**
+     * The run what joined on `floor` is asked under (doc 28 §3.1.4): the one
+     * open now, or for a floor before a number that came on the way the one
+     * before it, which a resume no longer has. `judged` is its ask as the
+     * register took it: without the number, when it opened the run without.
+     */
+    private acquisitionRunOf(floor: number): { ask: RunGrantAsk; judged: RunGrantAsk } | null {
+        const late = this.run.lateNumber?.() ?? null;
+        const before = late !== null && floor < late.fromFloor;
+        const open = before && this.acquisitionRun?.ask.numberKey === late.numberKey ? this.unnumberedRun : this.acquisitionRun;
+        if (!open || open.runId !== this.run.runInstanceId()) return null;
+        const { ask, grant } = open;
+        const without = late !== null && ask.numberKey === late.numberKey && grant !== null && !grant.numberKey;
+        return { ask, judged: without ? { ...ask, numberKey: undefined } : ask };
+    }
+
     /** What a wild one's receipt is asked with, or undefined where the register files none (doc 28 §3.1.16). */
     private receiptWanted({ species, shiny, coat }: { species: string; shiny?: boolean; coat?: ShinyCoat }): ReceiptWanted | undefined {
-        const open = this.acquisitionRun;
-        if (this.secretRoom || !this.mayAskAcquisition() || !open || open.runId !== this.run.runInstanceId()) return undefined;
-        // A shiny is filed by its draw under the run's number, or not at all
-        if (shiny === true && (!coat || !open.ask.numberKey)) return undefined;
         const floor = coat?.floor ?? this.dungeonTurnStore.floorNumber();
+        const open = this.acquisitionRunOf(floor);
+        if (this.secretRoom || !this.mayAskAcquisition() || !open) return undefined;
+        // A shiny is filed by its draw under the run's number, or not at all
+        if (shiny === true && (!coat || !open.judged.numberKey)) return undefined;
         const { eligible } = acquisitionEligibility({
             catalogVersion: ACQUISITION_CATALOG_VERSION,
             dungeonId: open.ask.dungeonId,
@@ -12086,12 +12115,13 @@ export class DungeonScene extends BaseScene {
 
     /** The same for this floor's boss, or its Pit trial's prize. One the save has no name for is not kept, so it gets none. */
     private bossReceiptWanted({ species, shiny }: Pick<RecruitJoin, 'species' | 'shiny'>, member?: BossGroupMember): ReceiptWanted | undefined {
-        const open = this.acquisitionRun;
-        if (!open || open.runId !== this.run.runInstanceId() || !this.bossMet(member?.slot)) return undefined;
-        const ask = bossReceiptAsk(open.ask, {
+        const floor = this.dungeonTurnStore.floorNumber();
+        const open = this.acquisitionRunOf(floor);
+        if (!open || !this.bossMet(member?.slot)) return undefined;
+        const ask = bossReceiptAsk(open.judged, {
             species,
             shiny: shiny === true,
-            floor: this.dungeonTurnStore.floorNumber(),
+            floor,
             slot: member?.slot ?? 0,
         });
         return ask ? { run: open.ask, ask } : undefined;
@@ -12099,9 +12129,9 @@ export class DungeonScene extends BaseScene {
 
     /** The same for the Pit's mini boss `met`, on whichever floor it fell. */
     private miniBossReceiptWanted({ floor }: ShinyMet, { species, shiny }: Pick<RecruitJoin, 'species' | 'shiny'>): ReceiptWanted | undefined {
-        const open = this.acquisitionRun;
-        if (!open || open.runId !== this.run.runInstanceId()) return undefined;
-        const ask = pitMiniReceiptAsk(open.ask, { species, shiny: shiny === true, floor });
+        const open = this.acquisitionRunOf(floor);
+        if (!open) return undefined;
+        const ask = pitMiniReceiptAsk(open.judged, { species, shiny: shiny === true, floor });
         return ask ? { run: open.ask, ask } : undefined;
     }
 
@@ -12351,6 +12381,7 @@ export class DungeonScene extends BaseScene {
     private openAcquisitionRun(): void {
         this.acquisitionRefusalsSaid.clear();
         this.acquisitionRun = null;
+        this.unnumberedRun = null;
         const bag = this.dungeonTurnStore.inventory();
         this.carriedInLoadout = runItemRows(bag);
         const def = this.run.isActive() ? this.run.dungeon() : null;
@@ -12362,15 +12393,65 @@ export class DungeonScene extends BaseScene {
             runInstanceId: this.run.runInstanceId(),
             partyRun: !this.mayFieldLocalAllies(),
             bag,
-            numberKey: this.run.numberKey?.() ?? null,
+            numberKey: this.run.numberKey?.(this.dungeonTurnStore.floorNumber()) ?? null,
             pitOrder: this.run.pitOrder?.(),
             requestKey: newIdempotencyKey(),
         });
         if ('skip' in planned) return;
-        // One key for the run, and the same request on every retry
-        // (`askRunGrant`): a run that got no answer asks again while it
-        // lasts, its loadout with it.
-        const ask = planned.ask;
+        this.askAcquisitionRun(planned.ask);
+    }
+
+    /**
+     * The first floor of a number that came on the way: this player's run goes
+     * on under it, opened as a resume opens one (doc 28 §3.1.4). It says the
+     * bag the run was entered with, which is what a Rest's loot is counted
+     * from. What joined on the floors before stays with the run before.
+     */
+    private openNumberedRun(): void {
+        const number = this.run.lateNumber?.() ?? null;
+        const open = this.acquisitionRun;
+        if (!number || this.dungeonTurnStore.floorNumber() < number.fromFloor) return;
+        if (!open || open.runId !== this.run.runInstanceId() || open.ask.numberKey === number.numberKey) return;
+        this.unnumberedRun = open;
+        this.askAcquisitionRun({ ...open.ask, numberKey: number.numberKey, requestKey: newIdempotencyKey() });
+    }
+
+    /** What the late number needs of the run, the party and the register. */
+    private lateRunNumber(): LateRunNumber {
+        this.lateNumber ??= new LateRunNumber({
+            run: this.run,
+            running: () => this.run.isActive(),
+            now: () => this.gameClock.now(),
+            gameDay: () => this.gameClock.gameDay(),
+            signedIn: () => this.auth.isSignedIn(),
+            asks: () => !this.session.isActive() || this.floorSync.isHosting(),
+            leavesAlone: () => this.inBossArena(),
+            leaving: () => this.stairsVote !== null || this.waitingAtStairs
+                || this.partyShortcut?.deciding() === true || this.pitWait?.holding() === true,
+            members: () => (this.session.isActive() ? this.dungeonMembers().map(peer => peer.peerId) : []),
+            partyKnows: () => this.session.supportsLateNumber(),
+            request: fromFloor => this.guildRegistry.requestLateRunNumber({
+                dungeonId: this.parkedRowId() ?? '', layoutSeed: this.run.runSeed(), fromFloor,
+            }),
+            send: (message, toPeerId) => this.session.sendLateNumber(message, toPeerId),
+            keep: number => {
+                const id = this.parkedRowId();
+                if (id === null) return;
+                void this.db.noteRunLateNumber(id, this.run.runSeed(), number)
+                    .catch(this.crashReports.reportRejection('dungeon/late-number'));
+            },
+            report: this.crashReports.reportRejection('dungeon/late-number'),
+        });
+        this.session.onLateNumber = (message, fromPeerId) => this.lateNumber?.hear(message, fromPeerId);
+        return this.lateNumber;
+    }
+
+    /**
+     * One key for the run, and the same request on every retry
+     * (`askRunGrant`): a run that got no answer asks again while it lasts, its
+     * loadout with it.
+     */
+    private askAcquisitionRun(ask: RunGrantAsk): void {
         const open: NonNullable<DungeonScene['acquisitionRun']> = {
             runId: this.run.runInstanceId(),
             ask,
@@ -12434,7 +12515,9 @@ export class DungeonScene extends BaseScene {
      * (`DungeonRunService.noNumberWhy`): a shiny says it as it joins.
      */
     private sayNoRunNumber(): void {
-        if (!BALANCE.recruitReceipts || !this.auth.isSignedIn() || this.run.numberKey() !== null) return;
+        if (!BALANCE.recruitReceipts || !this.auth.isSignedIn()) return;
+        // …nor one that has its number for the floors below already
+        if (this.run.numberKey(this.dungeonTurnStore.floorNumber()) !== null || this.run.lateNumber?.()) return;
         const id = this.run.dungeon()?.id;
         const pit = this.run.isActive() && this.run.capRunKind() === 'pit';
         if (!pit && !(this.mayAskAcquisition() && id && acquisitionDungeon(id))) return;
@@ -12473,7 +12556,11 @@ export class DungeonScene extends BaseScene {
 
     /** Can this run's Pit prizes be registered: a player with an account, on a run with a number. */
     private pitPrizesRegister(): boolean {
-        return BALANCE.recruitReceipts && this.auth.isSignedIn() && this.run.numberKey() !== null;
+        const floor = this.dungeonTurnStore.floorNumber();
+        if (!BALANCE.recruitReceipts || !this.auth.isSignedIn() || this.run.numberKey(floor) === null) return false;
+        // The register opens a Pit run without a number that came after the day it began
+        const open = this.acquisitionRunOf(floor);
+        return open === null || open.judged.numberKey !== undefined;
     }
 
     /**
@@ -15512,10 +15599,10 @@ export class DungeonScene extends BaseScene {
             .catch(this.crashReports.reportRejection('dungeon/recruit-answered'));
     }
 
-    /** This run as the save names it, or null on one that never parks. */
-    private runMet(): RunMet | null {
+    /** This run as the save names it on `floor`, or null on one that never parks. */
+    private runMet(floor: number): RunMet | null {
         const dungeonId = this.parkedRowId();
-        return dungeonId === null ? null : { dungeonId, runSeed: this.run.runSeed(), coatSalt: this.run.coatSalt?.() ?? 0 };
+        return dungeonId === null ? null : { dungeonId, runSeed: this.run.runSeed(), coatSalt: this.run.coatSalt?.(floor) ?? 0 };
     }
 
     /**
@@ -15529,8 +15616,14 @@ export class DungeonScene extends BaseScene {
     private async settleEntryRecruits(): Promise<void> {
         try {
             await this.guildRegistry.settleReplacedRecruits();
-            const run = this.runMet();
-            if (run) this.run.setShiniesJoined(await this.saveService.shiniesTaken(run));
+            // Under both salts, on a run whose number came on the way
+            const from = this.run.lateNumber?.()?.fromFloor;
+            const joined: ShinyCoat[] = [];
+            for (const floor of from === undefined ? [1] : [1, from]) {
+                const run = this.runMet(floor);
+                if (run) joined.push(...await this.saveService.shiniesTaken(run));
+            }
+            if (this.parkedRowId() !== null) this.run.setShiniesJoined(joined);
         } catch (error) {
             this.crashReports.reportRejection('dungeon/recruit-settle')(error);
         }
@@ -15538,7 +15631,7 @@ export class DungeonScene extends BaseScene {
 
     /** One shiny of this run as the save names it. */
     private shinyMet(coat: ShinyCoat | undefined): ShinyMet | null {
-        const run = coat && this.runMet();
+        const run = coat && this.runMet(coat.floor);
         return run ? { ...run, floor: coat.floor, draw: coat.draw } : null;
     }
 
@@ -15648,9 +15741,10 @@ export class DungeonScene extends BaseScene {
     /** This floor's boss as the save names it. Null on a run that never parks, or that no salt tells from another of its seed. */
     private bossMet(slot?: number): BossMet | null {
         const dungeonId = this.parkedRowId();
-        const coatSalt = dungeonId === null ? null : this.run.coatSalt();
+        const floor = this.dungeonTurnStore.floorNumber();
+        const coatSalt = dungeonId === null ? null : this.run.coatSalt(floor);
         if (dungeonId === null || coatSalt === null) return null;
-        return { dungeonId, runSeed: this.run.runSeed(), coatSalt, floor: this.dungeonTurnStore.floorNumber(), ...(slot === undefined ? {} : { slot }) };
+        return { dungeonId, runSeed: this.run.runSeed(), coatSalt, floor, ...(slot === undefined ? {} : { slot }) };
     }
 
     /**
@@ -18700,6 +18794,7 @@ export class DungeonScene extends BaseScene {
         this.openingFloor = false;
         // Before the teardown, which drops it
         const shortcutTo = this.takeShortcut();
+        if (this.detourPending === undefined) this.lateNumber?.leave(shortcutTo ?? this.dungeonTurnStore.floorNumber() + 1);
         // Fade to black BEFORE tearing down, and stay black through the
         // rebuild — otherwise the new tilemap is visible while entities
         // are still loading (pop-in). Revealed after initTurnSystem.
@@ -20002,6 +20097,8 @@ export class DungeonScene extends BaseScene {
         // must not land on it (it would open a vote, and a timer, here)
         this.session.onStairsVote = undefined;
         this.session.onStairsReady = undefined;
+        this.session.onLateNumber = undefined;
+        this.lateNumber?.leave(0);
         this.partyVote.onQuestion = undefined;
         this.partyShortcut?.stop();
         this.session.onPartyEscape = undefined;
