@@ -534,6 +534,7 @@ export const EVOLUTION_SECTION: WikiSection = {
             'Every Pokémon’s own evolution is in the Pokédex under Where Pokémon live: on its row, and on its card when you search for it.',
             'An item the evolution needs must be in your bag, not in Kangaskhan’s storage. The Spring uses it up.',
             'Evolving keeps your moves, experience and party slot, and a shiny stays shiny.',
+            'Some species learn a move on evolving, like Sylveon’s Disarming Voice. The Spring teaches it for free: a Pokémon with four moves already chooses one to forget, or keeps its four.',
             'Three regions keep a Luminous Spring of their own, where a Pokémon can take a regional form instead of the usual one: Alolan forms at Saltlight, Hisuian forms at Skyreach Steps and Galarian forms at Harrowfield. Each takes what the usual form takes, and you choose which form there. See Regional forms under Where Pokémon live.',
         ], table: EVOLUTION_KIND_TABLE,
         more: { paragraphs: [

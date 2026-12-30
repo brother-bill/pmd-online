@@ -16,6 +16,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { BagExtrasService } from '../../../services/bag-extras.service';
+import { EvolutionMovesService } from '../../../services/evolution-moves.service';
 import { EvolutionSceneService } from '../../../services/evolution-scene.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
@@ -156,7 +157,9 @@ interface EvolutionRow {
  * conditions come straight from dex data; an item evolution consumes its
  * own item (a Moon Stone, a Razor Fang), and only an evolution that needs no
  * item consumes a Luminous Ribbon. Species/dexNo change on the roster doc —
- * id, slot, level, xp, and moves are preserved.
+ * id, slot, level, xp, and moves are preserved. Then the move the new
+ * species learns on evolving, if it has one, is offered free
+ * (`EvolutionMovesService`).
  *
  * A region's own Spring (Saltlight, the Observatory, Harrowfield) offers
  * that region's regional forms beside the usual ones, so a Pikachu with a
@@ -217,6 +220,10 @@ interface EvolutionRow {
             @if (hasHours()) {
             <p class="hint clock" data-testid="spring-clock">{{ clockLine() }}</p>
             <p class="hint" data-testid="spring-form-rule">{{ t('story.spring.form-rule') }}</p>
+            }
+            <!-- Above the rows: below them it was under the fold on a short screen. -->
+            @if (notice()) {
+            <p class="notice" role="status">{{ notice() }}</p>
             }
             <ul class="rows">
                 @for (row of rows(); track row.member.id) {
@@ -346,9 +353,6 @@ interface EvolutionRow {
                 </li>
                 }
             </ul>
-            @if (notice()) {
-            <p class="notice" role="status">{{ notice() }}</p>
-            }
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -519,7 +523,7 @@ interface EvolutionRow {
             }
 
             .notice {
-                margin: 8px 0 0;
+                margin: 8px 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
@@ -534,6 +538,7 @@ export class LuminousSpringDialogComponent {
     private readonly save = inject(SaveService);
     private readonly dialogs = inject(DialogService);
     private readonly evolutionScene = inject(EvolutionSceneService);
+    private readonly evolutionMoves = inject(EvolutionMovesService);
     private readonly sync = inject(SyncService);
     private readonly bagExtras = inject(BagExtrasService);
     private readonly crashReports = inject(CrashReportService);
@@ -644,6 +649,7 @@ export class LuminousSpringDialogComponent {
         await this.refresh();
         if (!evolved) return;
         await this.evolutionScene.playRoster(member, evolved);
+        await this.teachEvolutionMoves(evolved);
         await this.tellBoostsBack();
         afterNextRender(() => this.refocus(), { injector: this.injector });
     }
@@ -698,6 +704,19 @@ export class LuminousSpringDialogComponent {
         afterNextRender(() => this.refocus(), { injector: this.injector });
     }
 
+    /**
+     * The moves the new species learns on evolving, offered once the scene is
+     * over, and what became of each on the notice line. The evolution is
+     * already saved: a failed write costs the move alone, and Electivire
+     * still has it.
+     */
+    private async teachEvolutionMoves(evolved: PmdRosterEntry): Promise<void> {
+        const lines = await this.evolutionMoves
+            .teach(evolved.id)
+            .catch(this.crashReports.reportRejection('spring/evolution-moves'));
+        this.notice.set((lines ?? []).map(line => this.t(line.key, line.params)).join(' '));
+    }
+
     /** What the new species' lower limits gave back, told once the scene is over. */
     private async tellBoostsBack(): Promise<void> {
         await this.bagExtras.tellBoosts(() => true).catch(this.crashReports.reportRejection('spring/boost-returns'));
@@ -742,6 +761,8 @@ export class LuminousSpringDialogComponent {
     private refocus(): void {
         const host = this.host.nativeElement;
         if (!host.isConnected) return;
+        // What the evolution taught, before the focus: the press may have come from far down the list.
+        host.querySelector('.notice')?.scrollIntoView?.({ block: 'nearest' });
         const active = host.ownerDocument.activeElement;
         if (active && active !== host.ownerDocument.body && host.contains(active)) return;
         (host.querySelector<HTMLElement>('button.action') ?? host.querySelector<HTMLElement>('button'))?.focus();

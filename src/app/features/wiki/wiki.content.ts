@@ -3364,6 +3364,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',
                 'A usual form becomes a regional form, like Alolan Raichu, only at the Luminous Spring in that form’s region: Saltlight, Skyreach Steps or Harrowfield. A regional form evolves along its own line at any Spring, so an Alolan Vulpix becomes an Alolan Ninetales in town.',
                 'Evolving keeps your moves, experience and party slot.',
+                'Some species learn a move on evolving, like Sylveon’s Disarming Voice. The Spring teaches it for free: a Pokémon with four moves already chooses one to forget, or keeps its four.',
             ], difference: 'Nothing needs a trade or friendship: a Link Cable, an item, an IQ or a Luminous Ribbon takes their place.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution & evolution items: every condition, and Eevee’s evolutions')] },
         ],
