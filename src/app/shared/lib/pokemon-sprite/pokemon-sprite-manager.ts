@@ -7,7 +7,7 @@ import { spriteLoadMeter } from '../sprites/sprite-load-meter';
 import { ANIMATION_FALLBACKS } from '../../config/sprite-animation-sets';
 import { dollAnimationsOf } from '../../config/substitute-art';
 import { SUBSTITUTE_SPRITE_ID, SUBSTITUTE_VARIANT_ID } from '../sprites/substitute-doll';
-import type { OffsetData } from '../sprites/accessory-pose';
+import type { AccessoryCell, OffsetData } from '../sprites/accessory-pose';
 import { pmdDirIndex } from '../grid/grid-util';
 import type { Direction8 } from '../../types/grid';
 import { baseVariantId, drawnVariantId, manifestVariants } from '../sprites/sprite-variant';
@@ -977,6 +977,24 @@ export class PokemonSpriteManager {
     getOffsetData(animName: string): any {
         const offsetKey = this.getOffsetKey(animName, this.animSource(this.currentVariant, animName));
         return this.scene.cache.json.get(offsetKey);
+    }
+
+    /** The last `restCell`, kept so the same sheet hands back the same object. */
+    private rest: AccessoryCell | undefined;
+
+    /**
+     * The current coat's resting frame, which says how far a worn piece may
+     * be moved (`accessoryReach`): Idle's cell and its dots. Undefined until
+     * Idle's offsets are loaded.
+     */
+    restCell(): AccessoryCell | undefined {
+        const offsets = this.getOffsetData('Idle') as OffsetData | undefined;
+        const size = Array.isArray(offsets) ? this.getFrameSize('Idle') : null;
+        if (!offsets || !size) return undefined;
+        const [width, height] = size;
+        const { rest } = this;
+        if (rest?.offsets === offsets && rest.width === width && rest.height === height) return rest;
+        return (this.rest = { width, height, offsets });
     }
 
     /** Match the displayed atlas even while a variant swap holds its previous frame. */
