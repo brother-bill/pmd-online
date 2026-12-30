@@ -5308,6 +5308,9 @@ export class DungeonScene extends BaseScene {
                 : async recruit => this.offerWildRecruit(recruit);
         // A seeded run recruits nothing either (doc 87 §4.1): nothing persists.
         if (this.run.isSeeded?.()) this.turnEngine.onWildRecruit = undefined;
+        // The Team page's switch, this player's own: a teammate's knockout
+        // rolls on the teammate's client, under theirs.
+        this.turnEngine.plainWildsMayJoin = () => this.uiSettings.wildRecruits();
         this.turnEngine.onRecruitPassed = coat => this.closeRecruitAsk(coat);
         // Fish, beside water (doc 27 §2.3), on the runs that recruit. Not
         // awaited: the row waits for the rod's read, the floor does not.
