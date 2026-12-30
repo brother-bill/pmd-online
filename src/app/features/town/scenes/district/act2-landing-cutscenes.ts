@@ -116,6 +116,12 @@ export interface Act2LandingContext {
     nightfall?(): { destroy(): void };
     /** Let the lanterns on the water light the map round them, for as long as they are there. */
     lanternLight?(water: LanternWater): void;
+    /**
+     * The depth lanterns float at where the map lights the night itself: under
+     * its light, as the ones left on the water are, so their glow takes the
+     * night's red and not the blue water's green. Absent, over the night tint.
+     */
+    lanternDepth?: number;
     /** Hide the walker while a staged hero stands in for it, and show it again. */
     setPlayerVisible?(visible: boolean): void;
     /** Stand a station's own keeper somewhere else for a scene, or (null) back at its post. */
