@@ -79,6 +79,8 @@ function fakeServer() {
         slotDelayMs: 0,
         /** Hold run numbers this long. */
         numberDelayMs: 0,
+        /** Answer run numbers with this status and refusal code instead. */
+        numberRefusal: null as { status: number; code: string } | null,
         /** Rewrite each run number before it is sent. */
         rewriteNumber: (n: RunNumber): unknown => n,
         shiny: false,
@@ -110,6 +112,7 @@ function fakeServer() {
         }
         if (path === '/pmd/registry/acquisition/numbers') {
             if (state.numberDelayMs > 0) await new Promise(r => setTimeout(r, state.numberDelayMs));
+            if (state.numberRefusal) return reply(state.numberRefusal.status, { statusCode: state.numberRefusal.status, message: state.numberRefusal.code });
             return reply(201, state.rewriteNumber({
                 protocolVersion: 1,
                 numberKey: crypto.randomUUID(),
@@ -287,13 +290,13 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
         it('asks nothing when signed out, or for a dungeon the register takes no recruits from', async () => {
             const server = fakeServer();
             const { registry, signOut } = setup();
-            expect(await registry.requestRunNumber({ dungeonId: 'secret-room', layoutSeed: 1 })).toBeNull();
+            expect(await registry.requestRunNumber({ dungeonId: 'secret-room', layoutSeed: 1 })).toBe('refused');
             signOut();
             expect(await registry.requestRunNumber(ask)).toBe('signed-out');
             expect(server.calls).toEqual([]);
         });
 
-        it('is null offline, for an answer it cannot read, and for another dungeon\'s number, with no sync failure', async () => {
+        it('is told apart: no answer when offline, and refused for an answer that is no number of this run, with no sync failure', async () => {
             const server = fakeServer();
             const { registry } = setup();
             for (const rewrite of [
@@ -302,19 +305,32 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
                 (n: RunNumber) => ({ ...n, dungeonId: 'mt-steel' }),
             ]) {
                 server.state.rewriteNumber = rewrite;
-                expect(await registry.requestRunNumber(ask)).toBeNull();
+                expect(await registry.requestRunNumber(ask)).toBe('refused');
             }
             server.state.online = false;
-            expect(await registry.requestRunNumber(ask)).toBeNull();
+            expect(await registry.requestRunNumber(ask)).toBe('no-answer');
             expect(registry.failure()).toBeNull();
+        });
+
+        it.each([
+            [409, 'acquisition.run-day-cap', 'day-cap'],
+            [400, 'acquisition.protocol-unsupported', 'refused'],
+            [422, 'idempotency-mismatch', 'refused'],
+            [429, 'slow-down', 'refused'],
+            [503, 'down', 'no-answer'],
+        ])('a %i %s is said to be %s', async (status, code, why) => {
+            const server = fakeServer();
+            server.state.numberRefusal = { status, code };
+            const { registry } = setup();
+            expect(await registry.requestRunNumber(ask)).toBe(why);
         });
 
         it('waits no longer than it is told, and drops the late answer', async () => {
             const server = fakeServer();
             server.state.numberDelayMs = 50;
             const { registry } = setup();
-            expect(await registry.requestRunNumber(ask, 5)).toBeNull();
-            expect(await registry.requestRunNumber(ask, 5_000)).not.toBeNull();
+            expect(await registry.requestRunNumber(ask, 5)).toBe('no-answer');
+            expect(await registry.requestRunNumber(ask, 5_000)).toHaveProperty('numberKey');
         });
 
         it('a run opened with a number names it', async () => {

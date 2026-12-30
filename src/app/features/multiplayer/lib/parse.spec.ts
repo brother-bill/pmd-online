@@ -968,6 +968,12 @@ describe('parse gate — runStart', () => {
         expect(said(true)).toMatchObject({ noAccount: true });
         expect(said(false)).not.toHaveProperty('noAccount');
         expect(said('yes')).toBeNull();
+        // …or any other reason; one only a newer build knows is still an answer that was no
+        const why = (noNumber: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, noNumber });
+        for (const word of ['day-cap', 'refused', 'no-answer']) expect(why(word)).toMatchObject({ noNumber: word });
+        expect(why('a-newer-reason')).toMatchObject({ noNumber: 'refused' });
+        expect(why(undefined)).not.toHaveProperty('noNumber');
+        for (const bad of [true, 7, {}, null]) expect(why(bad)).toBeNull();
         for (const bad of ['', 'number-1', 7, {}, null]) expect(parse(bad)).toBeNull();
     });
 

@@ -5625,7 +5625,9 @@
                 "host-signed-out": "Your host is not signed in. You can still register Pokémon from this run later, but not a shiny.",
                 "pit-no-number": "No connection to the Guild. Shinies you win in the Pit on this run can't be registered.",
                 "pit-host-signed-out": "Your host is not signed in. Shinies you win in the Pit on this run can't be registered.",
-                "pit-registers": "The shiny on every {{interval}}th floor can be registered. Next: {{name}}, floor {{floor}}."
+                "pit-registers": "The shiny on every {{interval}}th floor can be registered. Next: {{name}}, floor {{floor}}.",
+                "day-limit": "You have started a lot of runs today. A shiny from this run cannot be registered. This resets at 2 AM Eastern.",
+                "shiny-stays": "This shiny can stay with you, but it cannot be registered."
             },
             "list": {
                 "tab": "To register",

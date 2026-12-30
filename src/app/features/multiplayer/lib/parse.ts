@@ -32,7 +32,7 @@ import type {
     TableSnapshotRequestPayload,
 } from '../services/party-session.service';
 import { normalizeShareCode } from '../../../shared/lib/net/share-code';
-import { runNumberKeyOf } from '../../../shared/lib/registry/run-number';
+import { noRunNumberWordOf, runNumberKeyOf } from '../../../shared/lib/registry/run-number';
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import { pitRunOrderOf } from '../../../shared/lib/pit-order/pit-order';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
@@ -2558,7 +2558,8 @@ function runShortcuts(raw: unknown): RunShortcuts | null {
  * other contents than the party's would play a different floor. So is
  * `coatSalt` (the run's own coats), on the same rule, with the key of the
  * number it is (`numberKey`, a uuid when present) or the word that there is
- * none for want of an account (`noAccount`), and `floorBoosts`
+ * none for want of an account (`noAccount`) or for another reason
+ * (`noNumber`), and `floorBoosts`
  * (doc 88 §8, EX-6d), which decide which floors have a shop or a hidden
  * staircase, `floorTaken`, which decides what still lies on the first,
  * `shortcuts` (doc 105 §7), which decides where the party is offered one, and
@@ -2582,6 +2583,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const coatSalt = optional(raw['coatSalt'], v => int(v, 1, 0x7fffffff));
     const numberKey = optional(raw['numberKey'], v => runNumberKeyOf(v) ?? null);
     const noAccount = optional(raw['noAccount'], flag);
+    const noNumber = optional(raw['noNumber'], noRunNumberWordOf);
     const boosts = optional(raw['floorBoosts'], floorBoosts);
     const taken = optional(raw['floorTaken'], floorTaken);
     const miniBossDown = optional(raw['miniBossDown'], flag);
@@ -2598,7 +2600,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (dungeonId === null || runSeed === null) return null;
     if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
     if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(numberKey) || bad(noAccount) || bad(boosts) || bad(taken) || bad(miniBossDown) || bad(shortcuts) || pitOrder === null || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(numberKey) || bad(noAccount) || bad(noNumber) || bad(boosts) || bad(taken) || bad(miniBossDown) || bad(shortcuts) || pitOrder === null || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
@@ -2609,6 +2611,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (coatSalt !== undefined) payload.coatSalt = coatSalt;
     if (numberKey !== undefined) payload.numberKey = numberKey;
     if (noAccount === true) payload.noAccount = true;
+    if (noNumber !== undefined) payload.noNumber = noNumber;
     if (boosts !== undefined) payload.floorBoosts = boosts;
     if (taken !== undefined) payload.floorTaken = taken;
     if (miniBossDown === true) payload.miniBossDown = true;

@@ -13,6 +13,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { pitFloorDef } from '../../../shared/config/pit-config';
+import type { NoRunNumber } from '../../../shared/lib/registry/run-number';
 import { AppEvents } from '../../../shared/events';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { DungeonRunService } from '../services/dungeon-run.service';
@@ -82,33 +83,50 @@ describe('the end of a run', () => {
 });
 
 describe('a run with no number says so at its start', () => {
-    const say = ({ signedIn = true, numberKey = null as string | null, hostSignedOut = false, kind = 'expedition', id = 'tiny-woods' } = {}) => {
+    const say = ({ signedIn = true, numberKey = null as string | null, why = 'no-answer' as NoRunNumber | null, kind = 'expedition', id = 'tiny-woods' } = {}) => {
         const log: string[] = [];
-        DungeonScene.prototype['sayNoRunNumber'].call({
+        const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
             auth: { isSignedIn: () => signedIn },
             run: {
-                dungeon: () => ({ id }), numberKey: () => numberKey, starterSignedOut: () => hostSignedOut,
+                dungeon: () => ({ id }), numberKey: () => numberKey, noNumberWhy: () => why,
                 isActive: () => true, capRunKind: () => kind,
             },
-            mayAskAcquisition: DungeonScene.prototype['mayAskAcquisition'],
             dungeonTurnStore: { addMessage: (key: string) => log.push(key) },
-        } as unknown as DungeonScene);
+            arrivalBanner: null as { key: string } | null,
+        }) as unknown as DungeonScene;
+        scene['sayNoRunNumber']();
+        overField = scene['arrivalBanner']?.key ?? null;
         return log;
     };
+    /** What the last one holds for the field as the first floor is announced. */
+    let overField: string | null = null;
 
     it('the Guild was out of reach, or the host has no account', () => {
         expect(say()).toEqual(['story.register.run.no-number']);
-        expect(say({ hostSignedOut: true })).toEqual(['story.register.run.host-signed-out']);
+        expect(say({ why: 'signed-out' })).toEqual(['story.register.run.host-signed-out']);
+        expect(overField).toBeNull();
     });
 
     it('the Pit says it of its prizes', () => {
         expect(say({ kind: 'pit' })).toEqual(['story.register.run.pit-no-number']);
-        expect(say({ kind: 'pit', hostSignedOut: true })).toEqual(['story.register.run.pit-host-signed-out']);
+        expect(say({ kind: 'pit', why: 'signed-out' })).toEqual(['story.register.run.pit-host-signed-out']);
+    });
+
+    it.each(['expedition', 'pit'])('the day\'s runs are used up: the log and the field say so, on a run of the %s', kind => {
+        expect(say({ kind, why: 'day-cap' })).toEqual(['story.register.run.day-limit']);
+        expect(overField).toBe('story.register.run.day-limit');
+    });
+
+    it.each(['refused', null] as const)('it never blames the connection for another reason, or one nobody told it (%s)', why => {
+        expect(say({ why })).toEqual([]);
+        expect(say({ kind: 'pit', why })).toEqual([]);
+        expect(overField).toBeNull();
     });
 
     it('and says nothing where there is nothing to say', () => {
         expect(say({ numberKey: crypto.randomUUID() })).toEqual([]);
         expect(say({ signedIn: false })).toEqual([]);
+        expect(say({ signedIn: false, why: 'day-cap' })).toEqual([]);
         expect(say({ kind: 'raid' })).toEqual([]);
         expect(say({ kind: 'pit', numberKey: crypto.randomUUID() })).toEqual([]);
         expect(say({ kind: 'pit', signedIn: false })).toEqual([]);
