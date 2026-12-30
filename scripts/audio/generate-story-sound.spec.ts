@@ -61,6 +61,8 @@ test('every story loop and one-shot has a brief, under the key its config row pl
     // ask for a key nobody uploaded.
     const briefs = new Map(STORY_SOUND_BRIEFS.map(brief => [brief.id, brief]));
     for (const track of AMBIENCE_TRACKS) {
+        // A bed of music alone asks for no key of its own
+        if (track.file === undefined && track.music !== undefined) continue;
         const brief = briefs.get(track.id);
         if (!brief) {
             assert.ok(track.shipped, `${track.id} is unshipped and has no row in story-sound-briefs.ts`);
