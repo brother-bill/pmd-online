@@ -110,7 +110,7 @@ def stack(names):
     return Image.fromarray(np.concatenate(out))
 
 
-data['ripple-b'][..., 2] = np.where(open_sea, 255, 0)
+data['ripple-b'][..., 2] = np.where(cover, 0, 255)  # its moving edge is the shader's to find
 write('sea.webp', stack(['shore', 'depth', 'crest', 'noise-a', 'noise-b']), lossless=True, quality=100, method=6, exact=True)
 write('sea-night.webp', stack(['ripple-a', 'ripple-b']), lossless=True, quality=100, method=6, exact=True)
 mask = np.zeros((SEA_H, W, 4), np.uint8)
