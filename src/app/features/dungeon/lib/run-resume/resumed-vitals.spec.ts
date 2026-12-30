@@ -72,13 +72,13 @@ describe('resumedFloorClock', () => {
 /** The resumed floor is saved before the vitals go on the bodies (player report 2026-12-29). */
 describe('vitalsStillWaiting', () => {
     const party = [
-        { rosterId: 'lead', hp: 12, maxHp: 31, pp: [4, 0], guards: { lumGuard: 9 } },
+        { rosterId: 'lead', hp: 12, maxHp: 31, pp: [4, 0], guards: { lumGuard: 9 }, charge: { move: 'Fly', aim: 'up' as const } },
         { rosterId: 'mate', hp: 0, maxHp: 20, pp: [] },
     ];
 
-    it('gives the row\'s HP, PP and berry guards back to be saved again', () => {
+    it('gives the row\'s HP, PP, berry guards and charge back to be saved again', () => {
         expect(vitalsStillWaiting({ party, rescued: false }, 'lead'))
-            .toEqual({ hp: 12, maxHp: 31, pp: [4, 0], guards: { lumGuard: 9 } });
+            .toEqual({ hp: 12, maxHp: 31, pp: [4, 0], guards: { lumGuard: 9 }, charge: { move: 'Fly', aim: 'up' } });
     });
 
     it('stands a member saved at 0 HP up at 1, as the resume does', () => {

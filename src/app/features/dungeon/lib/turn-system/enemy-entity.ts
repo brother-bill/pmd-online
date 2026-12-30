@@ -16,6 +16,7 @@ import { EnemyAI } from './enemy-ai';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import type { DungeonEntity, EntityAction, EntityStats, EntityStatus, ShownStatStages, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
+import { heldAim } from './held-aim';
 import { hasStatus, showsSleepPose } from './status-engine';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
 import { SpeciesNameplate, nameplateIfPlaceholder, nameplateOver } from '../badges/species-nameplate';
@@ -220,7 +221,7 @@ export class EnemyEntity implements DungeonEntity {
      */
     warpTo(pos: GridPosition, direction?: Direction8): void {
         this.position = { x: pos.x, y: pos.y };
-        if (direction) this.direction = direction;
+        this.direction = heldAim(this) ?? direction ?? this.direction;
         const worldX = tileToWorld(pos.x);
         const worldY = tileToWorld(pos.y);
         this.cancelWalk?.();
@@ -235,7 +236,9 @@ export class EnemyEntity implements DungeonEntity {
     private async executeMove(action: EntityAction, engine: TurnEngineContext): Promise<void> {
         if (!action.targetPosition || !action.direction) return;
 
-        this.direction = action.direction;
+        // Carried in the middle of a charge (the leader's place-swap): it is
+        // walked to the tile still facing the way it is aimed.
+        this.direction = heldAim(this) ?? action.direction;
 
         const targetWorldX = tileToWorld(action.targetPosition.x);
         const targetWorldY = tileToWorld(action.targetPosition.y);

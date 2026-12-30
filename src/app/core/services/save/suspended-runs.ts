@@ -11,6 +11,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { runItemRows, runItemRowsBeyond } from '../../../shared/lib/items/run-item-rows';
 import { readBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
+import { readParkedCharge } from '../../../shared/lib/parked-charge/parked-charge';
 import { pitOrderToPark, pitRunOrderOf } from '../../../shared/lib/pit-order/pit-order';
 import { recruitAsksOf } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { isRecord } from '../../../shared/lib/util/is-record';
@@ -664,6 +665,7 @@ function partyOf(value: unknown): PmdRunPartyMember[] | undefined {
         party.push({
             rosterId: member['rosterId'], hp, maxHp, pp,
             ...optional('guards', readBerryGuards(member['guards'])),
+            ...optional('charge', readParkedCharge(member['charge'])),
             // The mark without its item would empty a hand that holds one
             ...(member['handLive'] === true && (typeof held === 'string' || held === null) ? { heldItem: held, handLive: true } : {}),
         });

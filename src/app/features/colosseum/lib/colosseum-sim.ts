@@ -7,6 +7,7 @@ import { CombatResolver, type CombatResult } from '../../dungeon/lib/turn-system
 import { rollConfusedDirection } from '../../dungeon/lib/turn-system/confusion-roll';
 import { EnemyAI } from '../../dungeon/lib/turn-system/enemy-ai';
 import { EntityGrid } from '../../dungeon/lib/turn-system/entity-grid';
+import { takeChargedRelease } from '../../dungeon/lib/turn-system/held-aim';
 import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import { noteStageRaises } from '../../dungeon/lib/turn-system/stats-rose';
 import type { LogLine, LogParams } from '../../../shared/lib/log-line/log-line';
@@ -632,7 +633,7 @@ export class ColosseumSim {
                           : EnemyAI.decide(entity, this.context, movementOnly)
                     : EnemyAI.decide(entity, this.context, movementOnly);
                 action = this.redirectIfConfused(entity, chosen);
-                const release = this.chargedRelease(entity);
+                const release = takeChargedRelease(entity);
                 if (release) action = release;
                 action = this.applyEncore(entity, action);
                 action = this.applyChoiceLock(fighter, action);
@@ -1023,13 +1024,6 @@ export class ColosseumSim {
     }
 
     // ─── The engine's small rules, mirrored ────────────────────────────────
-
-    private chargedRelease(entity: DungeonEntity): EntityAction | null {
-        const charging = entity.stats.charging;
-        if (!charging) return null;
-        entity.stats.charging = undefined;
-        return { type: 'attack', moveName: charging.moveName, direction: charging.direction, chargedRelease: true };
-    }
 
     /** A Choice item: the move a fighter used first is the move it uses, while it has PP. */
     private applyChoiceLock(fighter: Fighter, action: EntityAction): EntityAction {

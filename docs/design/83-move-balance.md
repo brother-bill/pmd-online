@@ -858,7 +858,89 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   (`chargeDefenseSteps`, `chargingStages`), never written to a stage, so it
   ends with the charge and needs nothing new on the wire: the combat sheet
   already carries `charging`.
-- **File:** `move-rules/deferred.ts`.
+- **The aim is held (owner, 2026-12-30).** From the charging turn until the
+  release, a two-turn move keeps the aim it was charged with: for the leader,
+  a partner, a wild Pokémon, a boss and a guest's leader, on every screen of a
+  party. "Two-turn moves: what each one does" below is the audit. How:
+  - Every range is worked out from the body's facing (`RangeResolver`), so the
+    aim is held by holding the body. `held-aim.ts` is the rule:
+    `stats.charging.direction` is the aim, and `takeChargedRelease` turns the
+    body back to it before the release strikes. Until then only a body that
+    faces the way it acts (`EnemyEntity`) released along its aim. The leader
+    released along its live facing, so a leader who turned fired the new way
+    alone and as a floor host, while a guest's strike, which names its
+    direction, went the old way.
+  - **The player cannot turn the leader meanwhile** (`DungeonPlayer.aimHeldBy`):
+    not with Face in place (the keys, pad Ⓨ, the touch deck, the HUD toggle),
+    the stick or the arrows, the pointer, a step or a click walk's step. The
+    highlighted tile stays on the aim. The refused press is answered once a
+    charge with the line the charge itself printed
+    (`dungeon.log.combat.charging`, or `bide-storing` for Bide's wait).
+  - **What turns a body without its player:**
+
+    | Cause | Turns a charging body? |
+    |---|---|
+    | Confusion | No. The release takes no confusion roll. A foe's used to be rolled, and could turn it for a moment, for the action the release replaces: it is not asked now |
+    | Being hit, a level up, a blow-away, a warp | No, and never did: none of them writes the facing |
+    | Follow Me, a lure | No. They choose the target of a new action, and a charging body has none |
+    | The leader's place-swap with a partner | It did. The partner is walked to its tile facing its aim (`EnemyEntity`) |
+    | A swap two players agreed on, ordered by the host | It did. The leader is carried facing its aim (`displaceWalkTo`) |
+    | A leader switch | No. The charge and the facing both cross it (`BoardCarry`) |
+    | Talking to a client or a keeper | No. It needs an open prompt, which a charging leader never has |
+    | A strike out of its own turn (Snore's answer, a Dancer's copy) | Yes, for that strike, which has an aim of its own. The body then turns back |
+    | A cutscene | It may, for its staging. The release turns the body back |
+
+  - **A parked run** keeps the charge and its aim on the member's row
+    (`PmdRunPartyMember.charge`, beside the berry guards). The row's members
+    are opaque objects in the schema, so it needed no version. The resumed
+    member faces its aim and releases on its first turn. A rescued team
+    fainted, and has none. Not kept: what a Bide had stored, and a story
+    guest's charge (Open items).
+  - **One use that strikes several times holds the leader too**
+    (`TurnEngine.holdingAim`). A Rollout, an Outrage, a linked chain and a
+    second swing are one turn, but the leader stood free between two of the
+    swings: turned there, the rest of a chain went the new way. A Face press
+    in that time is honored once the use is over.
+- **File:** `move-rules/deferred.ts`; the aim is `turn-system/held-aim.ts`.
+
+#### Two-turn moves: what each one does
+
+Checked on 2026-12-30 against the code and against Explorers of Sky, read from
+pret's decompilation (pret/pmd-sky). What Explorers does is the same for all
+ten of its two-turn moves, so the table says "held" for it:
+
+- **The leader:** `RunLeaderTurn` asks `HasStatusThatPreventsLeaderActing`
+  (`src/status_checks.c`) before it reads any button. With a two-turn status up
+  that function sets the action to the charged move and leaves the direction
+  alone, so the player is never asked: no step and no turn between the two.
+- **Everyone else:** `ChooseAiMove` (`src/dungeon_ai_itcm.c`) picks the charged
+  move with `SetActionUseMoveAi(..., action.direction)`, the way the body
+  already faces.
+- **The ten:** `TWO_TURN_MOVES_AND_STATUSES` (Solar Beam, Sky Attack, Razor
+  Wind, Focus Punch, Skull Bash, Fly, Bounce, Dive, Dig, Shadow Force).
+
+So the original never lets the user move or turn while it charges, and the
+owner's rule is Explorers' rule. It differs around the charge, and none of this
+was copied: a confused leader loses the charge there (`EndTwoTurnMove`), a
+warp's spin leaves the body facing another way, and walking into a charging
+partner offers no place-swap.
+
+| Move | Explorers of Sky | Here before | Rule now | Changed |
+|---|---|---|---|---|
+| Solar Beam, Sky Attack, Razor Wind, Focus Punch, Skull Bash | Held | The leader's release went the way it faced by then; everyone else's was held | Held | Yes |
+| Fly, Bounce, Dive, Dig, Shadow Force | Held, out of reach | The same | Held | Yes |
+| Solar Blade, Phantom Force, Sky Drop, Freeze Shock, Meteor Beam, Electro Shot | Not in the game | The same | Held | Yes |
+| Ice Burn, Geomancy | Not in the game | The same, but a room move reaches the same bodies either way | Held | The body and the order its targets are hit in |
+| Bide | Held, and the user cannot act (`BIDE_MESSAGE`) | The same charge, so the same fault | Held | Yes |
+| Revenge, Avalanche | Bide's status (§3.15) | As Bide | Held | Yes |
+| Rollout, Ice Ball | One use, several strikes (`ROLLOUT_DAMAGE_MULT_TABLE`) | One turn. The targets are locked at the first strike, but the leader could turn between two | The leader is held for the use | The body and the effects |
+| Outrage, Thrash, Petal Dance | One use, several strikes, then confusion (§3.1) | As Rollout | The leader is held for the use | The body and the effects |
+| Raging Fury | Not in the game | As Rollout | The leader is held for the use | The body and the effects |
+| Uproar | One turn: Sleepless, no damage (`DoMoveUproar`) | One turn | Nothing to hold | No |
+| Shell Trap | Not in the game | One turn lays the trap; its blast is all around the user | Nothing to hold | No |
+| Beak Blast | Not in the game | One turn, a plain hit | Nothing to hold | No |
+| Hyper Beam, Giga Impact, Blast Burn, Frenzy Plant, Hydro Cannon, Rock Wrecker, Roar of Time | The strike, then a Paused turn (`IsHyperBeamVariant`) | The strike, then a lost turn | The strike has gone off, so the aim is free: the leader may turn in place on the lost turn | No |
+| Prismatic Laser, Eternabeam, Meteor Assault | Not in the game | As Hyper Beam | As Hyper Beam | No |
 
 ### 3.9 Trapping (rider)
 
@@ -2099,6 +2181,14 @@ commit or branch in this checkout on 2026-12-03, so both are **in flight**:
 
 ## Open items
 
+- none (new on 2026-12-30, no ticket yet: a foe that is asleep, frozen or
+  flinching on its release turn still fires its two-turn move, because the
+  release replaces the turn `canAct` took from it. The leader and a partner
+  keep the charge until they can act. §3.8)
+- none (new on 2026-12-30, no ticket yet: a story guest's charge is not kept
+  when a run is parked. Its saved record is a closed schema, so it needs a
+  save version of its own. What a member's Bide had stored is not kept
+  either. §3.8)
 - #7910: thirteen of its 24 moves are built (§3.1, §3.8, §3.15, §3.18), and
   Growth was checked and kept (§3.18). The owner settled Rollout, Ice Ball
   and Last Resort on 2026-12-25.
