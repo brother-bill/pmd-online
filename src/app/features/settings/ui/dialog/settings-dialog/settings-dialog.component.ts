@@ -1156,8 +1156,10 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
             .privacy-link {
                 display: inline-flex;
                 align-items: center;
-                min-height: 24px;
-                padding: 0 calc(8px * var(--ui-chrome, 1));
+                box-sizing: border-box;
+                min-width: var(--ui-target-min, 24px);
+                min-height: var(--ui-target-min, 24px);
+                padding: calc(6px * var(--ui-chrome, 1)) calc(8px * var(--ui-chrome, 1));
                 color: var(--pmd-info);
                 text-decoration: underline;
             }

@@ -6,7 +6,7 @@ import type { RunBlow } from './run-notes';
 
 const HIT_WORDS: ReadonlySet<string> = new Set([...PLAY_TRAPS, ...PLAY_HIT_CAUSES]);
 
-const WEATHER_KEY = 'dungeon.hud.weather.';
+const WEATHER_KEY = /^dungeon\.hud\.weather\./;
 
 /**
  * What dealt the last hit, as the message names it (`PlayRunMessage.hit`):
@@ -25,7 +25,7 @@ function wordOf(value: string | LogLine, registryName: (name: string) => string 
     if (typeof value === 'string') return (HIT_WORDS.has(value) ? value : registryName(value)) ?? PLAY_NAME_OTHER;
     const word = value.key.slice(value.key.lastIndexOf('.') + 1);
     if (HIT_WORDS.has(word)) return word;
-    return value.key.startsWith(WEATHER_KEY) ? 'weather' : PLAY_NAME_OTHER;
+    return WEATHER_KEY.test(value.key) ? 'weather' : PLAY_NAME_OTHER;
 }
 
 function attackerName(name: string): string | undefined {
