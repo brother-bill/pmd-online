@@ -371,7 +371,7 @@ describe('sparring damage never takes the enemy tuning layer (doc 25 §5)', () =
         const enemyDamage = hitThePlayer(realEnemy);
 
         expect(peerDamage).toBeGreaterThan(0);
-        // The enemy's swing took its level's enemy scalar (×1.4 at Lv 20,
+        // The enemy's swing took its level's enemy scalar (×1.2 at Lv 20,
         // `enemyDamageScalarByLevel`); the sparring partner's identical swing
         // did not — so the untuned number is the tuned one back-divided by
         // the scalar, give or take the tuning layer's round()
