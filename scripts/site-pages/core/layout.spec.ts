@@ -5,7 +5,7 @@ import { parseHtml } from './check.ts';
 import { html } from './html.ts';
 import { pageHash } from './lastmod.ts';
 import { breadcrumbTrail, createSiteContext, headerLinks, MAIN_ID, renderPage } from './layout.ts';
-import { ABOUT_PATH, FOOTER_NOTICE, SEARCH_PATH, SITE_NAME, SITE_ORIGIN } from './site.ts';
+import { ABOUT_PATH, FOOTER_NOTICE, PRIVACY_PATH, SEARCH_PATH, SITE_NAME, SITE_ORIGIN } from './site.ts';
 import { FIXTURE_SPA, fixturePage } from './spec-fixtures.ts';
 
 const top = fixturePage({ path: '/wiki/top/', h1: 'Top page', hub: { label: 'Top', order: 1 } });
@@ -56,11 +56,14 @@ test('the header links the pages the table of groups marks, in its order, under 
     assert.equal(breadcrumbTrail(under, createSiteContext([start, under], FIXTURE_SPA))[1].name, 'Wiki', "the trail has the header's name for the start page");
 });
 
-test('the footer links About once it exists', () => {
+test('the footer links About and Privacy, each once it exists', () => {
     const about = fixturePage({ path: ABOUT_PATH, hub: { label: 'About the game' } });
     const doc = parseHtml(renderPage(top, createSiteContext([top, about], FIXTURE_SPA), { stylesheet: '/s.css' }));
     assert.equal(doc.querySelector(`footer a[href="${ABOUT_PATH}"]`)?.textContent, 'About the game');
     assert.equal(render().querySelector(`footer a[href="${ABOUT_PATH}"]`), null);
+    const privacy = fixturePage({ path: PRIVACY_PATH, h1: 'Privacy' });
+    const both = parseHtml(renderPage(top, createSiteContext([privacy, top, about], FIXTURE_SPA), { stylesheet: '/s.css' }));
+    assert.deepEqual([...both.querySelectorAll('footer a')].map(a => a.textContent), ['About the game', 'Privacy', 'Play now']);
 });
 
 test('a site with none of the header pages has no empty nav', () => {

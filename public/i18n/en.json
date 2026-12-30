@@ -8264,7 +8264,8 @@
                 "hint": "Helps us find what is too hard or broken. Linked to your account for 90 days.",
                 "hintGuest": "Helps us find what is too hard or broken. Not linked to you.",
                 "on": "On",
-                "off": "Off"
+                "off": "Off",
+                "privacy": "Privacy"
             },
             "navHint": "↑↓ choose a setting · ←→ change it",
             "interface": {
