@@ -141,7 +141,7 @@ describe('square v5 walk-up zones (owner playtest 2026-11-22)', () => {
 
     it('every zone stays within the walk-up radius of its own art', () => {
         // A keeper's art stands on its point, and a way out's is its trigger
-        // (`DistrictExitMarkers` outlines exactly that rect): no zone reaches
+        // (`DistrictExitMarkers` washes that rect): no zone reaches
         // further than the map's radius from what is drawn for it.
         for (const zone of ZONES) expect(zone.reach, zone.key).toBeLessThanOrEqual(RADIUS);
     });

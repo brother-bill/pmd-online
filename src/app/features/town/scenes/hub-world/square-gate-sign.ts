@@ -14,7 +14,7 @@ import type { MapRect } from '../../../../core/scenes/district-kit/district-map'
  * no walk-up prompt and nothing drawn, so the only prompt in reach of the
  * east edge was the bulletin board's. This makes the touch strip an
  * `ExitSign` like the three roads' (`district-exit-signs.ts`), so the
- * shared `DistrictExitMarkers` draws it with the same gold outline, wash and
+ * shared `DistrictExitMarkers` draws it with the same gold wash and
  * chevrons, and the walk-up prompt and the screen reader name it:
  * "Set Out Exploring →". It is not a scene exit: `HubWorldScene.useWalkUp`
  * answers its key by opening the gate, as walking into the strip does.
