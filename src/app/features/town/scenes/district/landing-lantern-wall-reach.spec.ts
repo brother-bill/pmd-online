@@ -10,6 +10,7 @@ import { ambientNpcInteractable, ambientNpcPlacements } from './district-props';
 import { poiInspectInteractable, poiSolidRects, resolvePoiAnchor } from './district-poi';
 import { LANTERN_WALL_KEY, LANTERN_WALL_POINT, lanternWallFootprint, lanternWallInteractable, lanternWallPromptPoint } from './landing-lantern-wall';
 import { CRESCENT_LOOK, DRAWN_WALL_SLOTS, drawnWallLook, lanternWallFrameAt } from './landing-lantern-wall-looks';
+import { LANDING_LAMP_LAYOUTS, landingLampSolids } from './landing-lights';
 import { LANDING_POIS } from './landing-pois';
 import { PIER_DECK, SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';
 
@@ -25,7 +26,7 @@ const ANCHORS = new Map((FIXTURE.stations ?? []).map(station => [station.name, {
 const ROAD = ANCHORS.get(SOUTH_DESCRIPTOR.spawns!['hub'])!;
 const MAP = readDistrictMap(SOUTH_MAP as unknown as TiledMapJson);
 const foot = lanternWallFootprint();
-const SOLIDS = poiSolidRects(LANDING_POIS, ANCHORS);
+const SOLIDS = [...poiSolidRects(LANDING_POIS, ANCHORS), ...landingLampSolids(LANDING_LAMP_LAYOUTS)];
 const before = mapReach(FIXTURE, ROAD, undefined, SOLIDS);
 const reach = mapReach(FIXTURE, ROAD, undefined, [...SOLIDS, foot]);
 

@@ -6,7 +6,7 @@ import { DistrictScene } from './district.scene';
 import type { AmbientNpcSet, DistrictPropSet } from './district-props';
 import { mountAmbientNpcs, mountMapDecorations } from './district-props';
 import type { MountedAnimLayer } from '../../../../core/scenes/district-kit/district-anim-layer';
-import { createLandingPierDeck, mountLandingSea, prepareLandingPier } from './landing-lighting';
+import { createLandingPierDeck, mountLandingSea } from './landing-lighting';
 import { districtArtVisit } from '../../../../core/scenes/district-kit/district-lighting';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { COURIER_LINES, type SouthStationKey } from './landing-stations';
@@ -62,6 +62,10 @@ import { LanternWallService } from '../../../story/services/lantern-wall.service
 import { LANTERN_DIALOG } from '../../../../core/dialogs/lantern.dialog';
 import { LANTERN_WALL_KEY } from './landing-lantern-wall';
 import { LandingLanternWall } from './landing-lantern-wall-stand';
+import { LandingNight, floatingLanternLights } from './landing-night';
+import { GUILD_LAMP_SHEETS } from './guild-grounds-lamps';
+import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock';
+import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
 import { loadLanternArt } from '../../../story/scenes/story-lantern-art';
 import { FestivalAfterglowService } from '../../../story/services/festival-afterglow.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -83,6 +87,9 @@ const SEA_SOUND_BEAT = 'act2.sea-sound';
 
 /** A4-4a's beat (`act4.campaign.ts`): its home is this district. */
 const ACT4_FESTIVAL_BEAT = 'act4.festival';
+
+/** A festival's night, whatever the hour it is told at: the town's own, as it is at nine. */
+const FESTIVAL_NIGHT: LightingFrame = lightingAtMinute(21 * 60);
 
 /** The pond's colour coming back, during (or instead of) its scene. */
 const POND_HEAL_MS = 3000;
@@ -166,19 +173,19 @@ export class LandingScene extends DistrictScene {
     private readonly lanternStand = new LandingLanternWall({
         scene: this,
         wall: this.lanternWall,
-        painting: belowTextureKey(SOUTH_DESCRIPTOR),
         crashReports: this.crashReports,
         visit: () => this.currentVisit(),
         frame: () => this.outdoorLightingFrame(),
         reducedMotion: () => this.effectiveReducedMotion(),
-        stagedNight: () => this.festivalNight,
-        grade: target => this.registerLightingArt(target),
+        light: feed => this.night?.feed(feed) ?? (() => undefined),
         onUpdate: listener => this.onFrame('update', listener),
         addSolid: rect => this.addSolidRect(rect),
         addInteractable: def => this.addInteractable(def),
         removeInteractable: key => this.interactables.remove(key),
     });
-    /** A festival is playing: its night is over the map whatever the hour, so the wall's lanterns are lit. */
+    /** The map's night: its light map, its lamps and the moon on the sea (`landing-night.ts`). */
+    private night?: LandingNight;
+    /** A festival is playing: it is night on the map whatever the hour. */
     private festivalNight = false;
 
     constructor() {
@@ -189,11 +196,14 @@ export class LandingScene extends DistrictScene {
         // icon/objects/bg/beam registries (doc 30 §3), 404-tolerant — the
         // map's own flower beds come from `objects/`.
         this.sheetLoader.preloadManifests(this);
+        // The street lamps' posts, up with the painting (`landing-lights.ts`).
+        for (const sheet of Object.values(GUILD_LAMP_SHEETS)) {
+            if (!this.textures.exists(sheet.key)) this.load.image(sheet.key, this.assetService.getAssetUrl(sheet.path));
+        }
     }
 
     protected override resetVisitState(): void {
         this.sheetLoader.initFromCache(this);
-        prepareLandingPier(this, belowTextureKey(this.descriptor));
         this.decorations = undefined;
         this.ambientNpcs = undefined;
         this.sea = undefined;
@@ -201,6 +211,12 @@ export class LandingScene extends DistrictScene {
         this.lastFishingPhase = 'idle';
         this.afterglow = undefined; // …and so did its lanterns
         this.festivalNight = false;
+        this.night = undefined;
+    }
+
+    /** The town's light, or a festival's night while one is told. */
+    protected override outdoorLightingFrame(): LightingFrame {
+        return this.festivalNight ? FESTIVAL_NIGHT : super.outdoorLightingFrame();
     }
 
     /** A peer's ghost here opens their card (parent #4541). */
@@ -256,6 +272,13 @@ export class LandingScene extends DistrictScene {
         if (!remembered) this.washPond();
         await this.createStations();
         this.createPierDeck();
+        this.night = new LandingNight(this, {
+            width: this.map.widthPx,
+            height: this.map.heightPx,
+            frame: () => this.outdoorLightingFrame(),
+            reducedMotion: () => this.effectiveReducedMotion(),
+            addSolid: rect => this.addSolidRect(rect),
+        });
         // Not awaited: its sheet is a CDN fetch, and the shore is whole without it.
         void this.lanternStand.refresh();
     }
@@ -394,7 +417,6 @@ export class LandingScene extends DistrictScene {
             if (!script || !this.scene.isActive()) return;
             const memory = await this.act4FestivalMemory();
             if (!this.scene.isActive()) return;
-            this.festivalNight = true;
             await this.playingBeat(due.beat.id, () =>
                 this.runStoryScene(
                     script,
@@ -403,7 +425,6 @@ export class LandingScene extends DistrictScene {
                     act4FestivalAnimations(script, memory),
                 ),
             );
-            this.festivalNight = false;
             if (!this.scene.isActive()) return;
             await this.recordStoryBeat(due, due.beat.id);
             // Its town lanterns are this festival's now (doc 92 §4).
@@ -413,8 +434,6 @@ export class LandingScene extends DistrictScene {
             await this.offerFestivalLantern(script);
         } catch (error) {
             this.crashReports.reportRejection('landing/act4-festival')(error);
-        } finally {
-            this.festivalNight = false;
         }
     }
 
@@ -469,6 +488,7 @@ export class LandingScene extends DistrictScene {
                 glowLevel: () => this.afterglowLevel(),
             });
             this.afterglow = water;
+            this.lightFrom(water);
             await water.launch(lanterns, { settled: true });
         } catch (error) {
             this.crashReports.reportRejection('landing/festival-afterglow')(error);
@@ -503,6 +523,11 @@ export class LandingScene extends DistrictScene {
         }
     }
 
+    /** The lanterns on the water light the sea, the boards and whoever stands by them. */
+    private lightFrom(water: LanternWater): void {
+        this.night?.feed(() => floatingLanternLights(water.flames()));
+    }
+
     /** The afterglow's light: `festivalAfterglowDayGlow` in daylight, full as the town's night comes on. */
     private afterglowLevel(): number {
         const day = BALANCE.festivalAfterglowDayGlow;
@@ -526,6 +551,11 @@ export class LandingScene extends DistrictScene {
             // Back to the place's sound: the sea's track once it is heard, not the harbor theme under it.
             restoreTheme: () => this.musicService.crossfadeTo(this.mapMusic(), 1200),
             fadeOut: ms => this.fadeOut(ms),
+            nightfall: () => {
+                this.festivalNight = true;
+                return { destroy: () => (this.festivalNight = false) };
+            },
+            lanternLight: water => this.lightFrom(water),
             setPlayerVisible: visible => this.setPlayerVisible(visible),
             map: this.storyMap,
             faceStation: (key, toward) => {

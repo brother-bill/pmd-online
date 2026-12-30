@@ -275,6 +275,8 @@ import {
 } from './square-old-well';
 import type { SleeperIdentity } from './square-sleeper';
 import { CHALK_STAR_BEAT, CHALK_STAR_KEY, chalkStarInteractable, chalkStarShown, mountChalkStar } from './square-chalk-star';
+import { DISPLAY_NAME_DIALOG } from '../../../../core/dialogs/display-name.dialog';
+import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import {
     JIRACHI,
     JIRACHI_ASLEEP_LINE_KEY,

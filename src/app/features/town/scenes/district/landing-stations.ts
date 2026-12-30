@@ -107,13 +107,11 @@ export const SOUTH_STATIONS: readonly DistrictStationDef<SouthStationKey>[] = [
  * rectangle at the pier is missing decking, NEVER a luminous opening. */
 export const LANDING_OPENINGS: readonly WindowSeed[] = [];
 
-/** Sea_Cradle rings supply the two water pools; the four palm trunks supply
- * authored footprints. No flood-fill of foliage, shoreline or the pier gap. */
+/** The night is the light map's (`LandingNight`, `landing-lights.ts`), as the
+ * square's is; this keeps only the sun's shadows, from the four palms'
+ * authored footprints. */
 export const LANDING_LIGHTING: LightingProfile = {
-    pools: [
-        { x: 176, y: 500, width: 48, height: 20, depth: DISTRICT_LIGHTING_DEPTHS.groundLight },
-        { x: 344, y: 520, width: 48, height: 20, depth: DISTRICT_LIGHTING_DEPTHS.groundLight },
-    ],
+    lightMap: true,
     buildingShadows: [
         { points: [{ x: 125, y: 191 }, { x: 141, y: 191 }, { x: 141, y: 198 }, { x: 125, y: 198 }], height: 1, depth: DISTRICT_LIGHTING_DEPTHS.groundShadow },
         { points: [{ x: 361, y: 191 }, { x: 377, y: 191 }, { x: 377, y: 198 }, { x: 361, y: 198 }], height: 1, depth: DISTRICT_LIGHTING_DEPTHS.groundShadow },

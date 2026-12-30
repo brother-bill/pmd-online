@@ -7,7 +7,6 @@ import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
 import { isInteractableKey, type DistrictInteractable } from '../../../../core/scenes/district-kit/district-interactables';
 import { LANTERN_DIALOG } from '../../../../core/dialogs/lantern.dialog';
 import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock';
-import type { LightingTarget } from '../../../../shared/lib/lighting/lighting.types';
 import { townsfolkLanterns } from '../../../story/config/lantern-townsfolk.config';
 import { LandingScene } from './landing.scene';
 import { SOUTH_DESCRIPTOR } from './landing-stations';
@@ -22,6 +21,7 @@ import {
 } from './landing-lantern-wall';
 import { CRESCENT_LOOK, CRESCENT_PATH, DRAWN_WALL_SLOTS, drawnWallLook } from './landing-lantern-wall-looks';
 import { LandingLanternWall } from './landing-lantern-wall-stand';
+import type { LandingLightFeed } from './landing-night';
 
 /**
  * The lantern wall on the Landing (doc 92 §2.1, §2.4): what it says, when it
@@ -74,7 +74,7 @@ function makeHost(options: { stands?: () => Promise<boolean>; own?: string; cres
     const solids: { destroyed: boolean }[] = [];
     const listeners: ((time: number) => void)[] = [];
     const interactables = new Map<string, DistrictInteractable>();
-    const graded: unknown[] = [];
+    const feeds = new Set<LandingLightFeed>();
     const crashReports = fakeCrashReports();
     const painted = vi.fn();
     const known = new Set<string>(options.crescent ? [CRESCENT_LOOK.texture] : []);
@@ -123,13 +123,14 @@ function makeHost(options: { stands?: () => Promise<boolean>; own?: string; cres
             townsfolk: async () => TOWN,
             cachedWall: () => null,
         },
-        painting: 'painting',
         crashReports,
         visit: () => () => here,
         frame: () => lightingAtMinute(options.minute ?? 13 * 60),
         reducedMotion: () => true,
-        stagedNight: () => false,
-        grade: (target: LightingTarget) => graded.push(target.sprite),
+        light: feed => {
+            feeds.add(feed);
+            return () => feeds.delete(feed);
+        },
         onUpdate: listener => {
             listeners.push(listener);
             return () => listeners.splice(listeners.indexOf(listener), 1);
@@ -143,7 +144,7 @@ function makeHost(options: { stands?: () => Promise<boolean>; own?: string; cres
         removeInteractable: key => interactables.delete(key),
     });
     return {
-        wall, images, solids, listeners, interactables, graded, crashReports, painted, requested,
+        wall, images, solids, listeners, interactables, feeds, crashReports, painted, requested,
         write: (word: string) => (own = word),
         leave: () => (here = false),
         standing: () => images.filter(image => !image['destroyed']),
@@ -161,9 +162,8 @@ describe('the lantern wall: when it stands', () => {
         expect(h.listeners).toHaveLength(1);
         const { w, h: height, shadow } = CRESCENT_LOOK.frame;
         expect(h.interactables.get(LANTERN_WALL_KEY)).toEqual(lanternWallInteractable(w, height - shadow));
-        // The town's night grades the moon, not what gives light.
-        expect(h.graded).toContain(h.images[0]);
-        expect(h.images.filter(image => String(image['frame']).endsWith('-lit')).some(image => h.graded.includes(image))).toBe(false);
+        // Its light goes into the map's night: the ground's two, the moon's, and one a lantern.
+        expect([...h.feeds].flatMap(feed => feed())).toHaveLength(6);
         // Nothing changed: a second read stands nothing more.
         const made = h.images.length;
         await h.wall.refresh();
@@ -198,6 +198,7 @@ describe('the lantern wall: when it stands', () => {
         expect(h.standing()).toEqual([]);
         expect(h.solids[0].destroyed).toBe(true);
         expect(h.listeners).toEqual([]);
+        expect(h.feeds.size).toBe(0);
         expect(h.interactables.size).toBe(0);
     });
 

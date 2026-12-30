@@ -13,12 +13,15 @@
  * Always daytime on; `--still` asks for reduced motion; `--touch` is a touch
  * screen; `--none` is the same
  * map before the first festival, to compare everything else with.
+ * `--square` shoots the whole square at the same hours instead, to hold the
+ * two nights side by side; `--hours=dusk,night` shoots only those, and
+ * `--quick` goes straight to the pictures.
  *
  * It opens the panel first, by key, by a click on the moon from across the
  * path (a tap with `--touch`) and by the pad, and throws when one does not
  * answer.
  *
- * Writes `landing-<hour>.png` and `close-<hour>.png`.
+ * Writes `landing-<hour>.png` and `close-<hour>.png`, or `square-<hour>.png`.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -26,6 +29,7 @@ const { chromium } = require('playwright');
 const { openApp, playFromMenu, enterSouth, HUB_ENTRY_BEATS } = require('@singularity/pmd-capture/automation');
 
 const [BASE = 'http://localhost:4201', OUT_ARG = 'tmp/lantern-wall'] = process.argv.slice(2).filter(arg => !arg.startsWith('--'));
+const wanted = process.argv.find(arg => arg.startsWith('--hours='))?.slice(8).split(',');
 const flag = name => process.argv.includes(`--${name}`);
 const OUT = path.resolve(OUT_ARG);
 const STAGING = path.resolve(__dirname, '../docs/reference/lantern-wall/staging');
@@ -38,6 +42,8 @@ const WHOLE = 1080 / MAP.h;
 /** `LANTERN_WALL_POINT`, where the leader walks up to it, and beside it for the close-up. */
 const WALL = { x: 126, y: 428, front: { x: 126, y: 403 }, beside: { x: 157, y: 407 } };
 const AWAY = { x: 300, y: 300 };
+/** The square (`square-v5.json`), and the view that holds it. */
+const SQUARE = { w: 944, h: 704 };
 const HOURS = { day: 13, dusk: 18.4, night: 22, dawn: 5.8 };
 const CLOSE = { w: 150, h: 108, dx: 10, dy: -20, scale: 8 };
 const BEATS = [...HUB_ENTRY_BEATS, 'act2.sea-sound', ...(flag('none') ? [] : ['act2.jirachi-day-4', 'act2.jirachi-day-7'])];
@@ -57,6 +63,7 @@ async function view(page, at, zoom) {
 }
 async function shoot(page, file, at, zoom, clip) {
     await view(page, at, zoom);
+    clip = { w: Math.min(clip.w, VIEW.width), h: Math.min(clip.h, VIEW.height) };
     const size = { x: Math.round((VIEW.width - clip.w) / 2), y: Math.round((VIEW.height - clip.h) / 2), width: clip.w, height: clip.h };
     await page.screenshot({ path: path.join(OUT, `${file}.png`), clip: size });
     log('wrote', `${file}.png`);
@@ -102,10 +109,10 @@ const fakePad = () => {
         })));
         await openApp(page, {});
         await playFromMenu(page, { beats: BEATS });
-        await enterSouth(page);
-        log('on the Landing, renderer', await page.evaluate(() => document.querySelector('canvas')?.getContext('2d') ? 'canvas' : 'webgl'));
+        if (!flag('square')) await enterSouth(page);
+        log('renderer', await page.evaluate(() => document.querySelector('canvas')?.getContext('2d') ? 'canvas' : 'webgl'));
         await page.waitForTimeout(2500); // COMMAND: sit out the fade-in.
-        if (!flag('none')) {
+        if (!flag('none') && !flag('quick') && !flag('square')) {
             const dialog = await answers(page, 'E', WALL.front, async () => {
                 await offered(page);
                 // Held over a few frames: Phaser forgets a key that goes down and up inside one.
@@ -139,7 +146,14 @@ const fakePad = () => {
         }
         await page.addStyleTag({ content: 'body * { visibility: hidden !important; } canvas { visibility: visible !important; }' });
         for (const [hour, at] of Object.entries(HOURS)) {
+            if (wanted && !wanted.includes(hour)) continue;
             await page.evaluate(h => window.__pmdLighting.setHour(h), at);
+            if (flag('square')) {
+                await page.waitForTimeout(2500); // COMMAND: its lamps and windows come on one after another.
+                const scale = VIEW.height / SQUARE.h;
+                await shoot(page, `square-${hour}`, { x: SQUARE.w / 2, y: SQUARE.h / 2 }, 1080 / SQUARE.h, { w: Math.floor(SQUARE.w * scale), h: VIEW.height });
+                continue;
+            }
             await place(page, AWAY);
             await page.waitForTimeout(2500); // COMMAND: the lanterns come on one after another over a second.
             await shoot(page, `landing-${hour}`, { x: MAP.w / 2, y: MAP.h / 2 }, WHOLE, { w: MAP.w * 2, h: MAP.h * 2 });

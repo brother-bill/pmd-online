@@ -5,9 +5,8 @@ import { DISTRICT_LIGHTING_DEPTHS } from '../../../../core/scenes/district-kit/d
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { decodePng } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import type { LanternWallRow } from '../../../story/lib/lantern-wall';
-import { STORY_LIGHT_DEPTH } from '../../../story/scenes/story-staging';
 import { LANTERN_WALL_POINT } from './landing-lantern-wall';
-import { LanternWallScenery, lanternWallLightBox, relitAt } from './landing-lantern-wall-art';
+import { LanternWallScenery } from './landing-lantern-wall-art';
 import {
     CRESCENT_LOOK,
     CRESCENT_PATH,
@@ -173,7 +172,7 @@ interface FakeImage {
     destroyed: boolean;
 }
 
-function mount(reducedMotion: boolean, look: LanternWallLook = CRESCENT_LOOK, relight = false) {
+function mount(reducedMotion: boolean, look: LanternWallLook = CRESCENT_LOOK) {
     const images: FakeImage[] = [];
     const frames = new Set<string>();
     const image = (x: number, _y: number, key: string, frame?: string) => {
@@ -196,14 +195,11 @@ function mount(reducedMotion: boolean, look: LanternWallLook = CRESCENT_LOOK, re
         time: { now: 0 },
     };
     let dusk = 0;
-    let staged = false;
     const wall = new LanternWallScenery(scene as unknown as Phaser.Scene, {
         look,
         lanterns: hungLanterns([own('dusk'), other('dream'), other('blank')], look.hooks.length),
         duskMix: () => dusk,
         reducedMotion: () => reducedMotion,
-        stagedNight: () => staged,
-        ...(relight ? { relight: { painting: 'painting', ambient: () => ({ r: 0.5, g: 0.4, b: 0.7 }) } } : {}),
     });
     const named = (...names: string[]) => images.filter(entry => entry.frame !== undefined && names.includes(entry.frame));
     return {
@@ -214,7 +210,6 @@ function mount(reducedMotion: boolean, look: LanternWallLook = CRESCENT_LOOK, re
         glows: () => images.filter(entry => entry.frame === undefined),
         lit: () => named('red-lit', 'blank-lit').map(entry => entry.alpha),
         dusk: (value: number) => (dusk = value),
-        stage: (value: boolean) => (staged = value),
     };
 }
 
@@ -232,24 +227,12 @@ describe('the lantern wall: the light', () => {
         expect(wall.lights().every(light => light.level === 0)).toBe(true);
     });
 
-    it('hands the night everything that is only lit up, and none of what gives light', () => {
-        const { images, wall } = mount(false);
-        const graded = wall.graded() as unknown as FakeImage[];
-        expect(graded.map(entry => entry.frame).sort()).toEqual(
-            ['frame', 'ground', 'cord:1', 'cord:2', 'cord:9', 'cord:9', 'cord:3', 'cord:4', 'red', 'red', 'blank', 'ribbon'].sort(),
-        );
-        const givers = images.filter(entry => !graded.includes(entry));
-        expect(givers.map(entry => entry.frame ?? 'glow').sort()).toEqual(
-            ['red-lit', 'red-lit', 'blank-lit', 'ribbon', ...Array.from({ length: 6 }, () => 'glow')].sort(),
-        );
-        // The papers and halos stand over the light they throw; the glimmer lies on the water, under everything.
-        for (const entry of givers.filter(one => one.frame)) expect(entry.depth).toBeGreaterThan(DISTRICT_LIGHTING_DEPTHS.lightMap);
-        for (const entry of graded) expect(entry.depth).toBeLessThan(DISTRICT_LIGHTING_DEPTHS.lightMap);
-    });
-
-    it("cuts every piece of its sheet before the first is graded (the night's copy is baked once, with the pieces there are)", () => {
-        const { frames } = mount(false);
-        for (const name of ['frame', 'ground', ...LANTERN_WALL_CELLS]) expect(frames.has(name), name).toBe(true);
+    it('stands everything that is only lit up under the night, and all that gives light over it', () => {
+        const { glows, images, named } = mount(false);
+        const lit = [...named('red-lit', 'blank-lit'), named('ribbon')[1], ...glows()];
+        expect(lit).toHaveLength(10);
+        for (const entry of lit) expect(entry.depth).toBeGreaterThan(DISTRICT_LIGHTING_DEPTHS.lightMap);
+        for (const entry of images.filter(one => !lit.includes(one))) expect(entry.depth).toBeLessThan(DISTRICT_LIGHTING_DEPTHS.lightMap);
     });
 
     it('lights every lantern by the end of dusk, each a light of its own with one pool for the ground', () => {
@@ -267,44 +250,6 @@ describe('the lantern wall: the light', () => {
         expect(pool).toMatchObject({ id: 'lantern-wall:pool', x: LANTERN_WALL_POINT.x, level: 1 });
         expect(cores).toHaveLength(3);
         expect(cores.every(light => light.level === 1 && light.radius < pool.radius)).toBe(true);
-        // Everything it lights is inside the box its layer covers.
-        const box = lanternWallLightBox();
-        for (const light of wall.lights()) {
-            expect(light.x - light.radius).toBeGreaterThanOrEqual(box.x);
-            expect(light.x + light.radius).toBeLessThanOrEqual(box.x + box.w);
-            expect(light.y - light.radius).toBeGreaterThanOrEqual(box.y);
-            expect(light.y + light.radius).toBeLessThanOrEqual(box.y + box.h);
-        }
-    });
-
-    it("brings the day's own art back under the light, as strongly as it falls, and none of it by day", () => {
-        const { dusk, images, wall } = mount(true, CRESCENT_LOOK, true);
-        // The painting round the wall, the ground under it, and a second frame over the graded one.
-        const day = () => images.filter(entry => entry.key.startsWith('lantern-wall:day:') || (['frame', 'ground'].includes(entry.frame ?? '') && !(wall.graded() as unknown as FakeImage[]).includes(entry)));
-        expect(day()).toHaveLength(3);
-        expect(day().every(entry => entry.alpha === 0)).toBe(true);
-        dusk(1);
-        wall.update(1_000);
-        expect(day().every(entry => entry.alpha === 1)).toBe(true);
-        wall.destroy();
-        expect(images.every(entry => entry.destroyed)).toBe(true);
-        // Strongest at the wall, nothing at the edge of its light, and no step on the way out.
-        const { x, y } = LANTERN_WALL_POINT;
-        const out = Array.from({ length: 125 }, (_, px) => relitAt(x + px, y - 11));
-        expect(out[0]).toBeGreaterThan(0.85);
-        expect(out[120]).toBe(0);
-        out.slice(1).forEach((value, i) => expect(Math.abs(value - out[i])).toBeLessThan(0.05));
-    });
-
-    it("draws what gives light over a festival's own night, and sets it back after", () => {
-        const { named, stage, wall } = mount(true);
-        const rest = named('red-lit')[0].depth;
-        stage(true);
-        wall.update(1_000);
-        expect(named('red-lit', 'blank-lit').every(entry => entry.depth > STORY_LIGHT_DEPTH)).toBe(true);
-        stage(false);
-        wall.update(2_000);
-        expect(named('red-lit')[0].depth).toBe(rest);
     });
 
     it('breathes slightly once lit, and holds still under reduced motion', () => {

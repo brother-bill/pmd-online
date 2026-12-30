@@ -8,6 +8,7 @@ import type {
 import type { StoryScript } from '../../../story/lib/story-script';
 import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop } from '../../../story/scenes/story-backdrops';
+import type { LanternWater } from '../../../story/scenes/story-lanterns';
 import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type PaintingMark } from '../hub-world/painting-cast';
 import { storyMapCues, type StoryMapStage } from '../../lib/story-map/story-map';
 import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
@@ -106,6 +107,14 @@ export interface Act2LandingContext {
     restoreTheme?(): void;
     /** Fade the camera to black (`DistrictScene.fadeOut`); resolves when it is. */
     fadeOut?(ms: number): Promise<void>;
+    /**
+     * Bring the map's own night on whatever the hour (`LandingNight`: its lamps
+     * and the lantern wall lit with it), until destroyed. Absent (a spec's
+     * stand-in context), a night tint lies over the map instead.
+     */
+    nightfall?(): { destroy(): void };
+    /** Let the lanterns on the water light the map round them, for as long as they are there. */
+    lanternLight?(water: LanternWater): void;
     /** Hide the walker while a staged hero stands in for it, and show it again. */
     setPlayerVisible?(visible: boolean): void;
     /** Turn a station's own keeper toward a point, or (null) back to its rest. */

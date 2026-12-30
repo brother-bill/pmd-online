@@ -110,6 +110,14 @@ export interface LanternState {
     bright: boolean;
 }
 
+/** A lantern's flame this frame, for a map that is lit by it. */
+export interface LanternFlame {
+    readonly x: number;
+    readonly y: number;
+    readonly level: number;
+    readonly bright: boolean;
+}
+
 export interface LanternWater {
     /**
      * Set lanterns on the water, `staggerMs` apart: each one lights from
@@ -123,6 +131,8 @@ export interface LanternWater {
     launch(lanterns: readonly LanternLaunch[], opts?: { staggerMs?: number; settled?: boolean }): Promise<void>;
     /** Every lantern set so far, in order. */
     lanterns(): readonly LanternState[];
+    /** Each flame as it is now: where it floats, and how strongly it burns (0 dark, 1 lit). None once destroyed. */
+    flames(): readonly LanternFlame[];
     destroy(): void;
 }
 
@@ -160,6 +170,9 @@ type LightLayer = Phaser.GameObjects.Shape | Phaser.GameObjects.Image;
 /** One built lantern, as the flicker moves it. */
 interface LitLantern {
     seed: number;
+    /** The lantern as it floats: the glow and the paper are its children. */
+    body: { readonly x: number; readonly y: number };
+    bright: boolean;
     glow: Phaser.GameObjects.Image | Phaser.GameObjects.Arc;
     /** The glow's scale at rest (an image is drawn at its display size). */
     glowScale: number;
@@ -352,7 +365,7 @@ export function setLanterns(scene: Phaser.Scene, opts: LanternWaterOptions = {})
         }
         const body = scene.add.container(at.x, at.y, children).setDepth(depth);
         parts.push(body, ...children);
-        const entry: LitLantern = { seed: index + 1, glow, glowScale, glowAlpha, flickerAlpha, paper, lit: atRest };
+        const entry: LitLantern = { seed: index + 1, body, bright, glow, glowScale, glowAlpha, flickerAlpha, paper, lit: atRest };
         lit.push(entry);
 
         const bob = (): void => {
@@ -412,6 +425,8 @@ export function setLanterns(scene: Phaser.Scene, opts: LanternWaterOptions = {})
             await Promise.all(lighting);
         },
         lanterns: () => states.map(state => ({ ...state })),
+        flames: () =>
+            destroyed ? [] : lit.map(({ body, bright, glow, glowAlpha }) => ({ x: body.x, y: body.y, level: clamp01(glow.alpha / glowAlpha), bright })),
         destroy: () => {
             if (destroyed) return;
             destroyed = true;

@@ -2111,15 +2111,14 @@ export const BALANCE = {
          * `glimmer` is each lantern's reflection on the water, `dy` under the
          * wall's feet line, breathing by `ripple` of itself every `rippleMs`.
          */
-        halo: { size: 30, alpha: 0.2, colour: 0xff9a3c, blankColour: 0xffd8a0 },
+        halo: { size: 30, alpha: 0.2, colour: 0xff8a4c, blankColour: 0xffb48c },
         glimmer: { dy: 24, width: 10, height: 34, alpha: 0.2, ripple: 0.25, rippleMs: 2600 },
-        spill: { dy: -10, radius: 108, strength: 0.34, colour: 0xe89a58 },
-        pool: { dy: -12, radius: 64, strength: 0.6, colour: 0xf4ac5c },
-        /** `staged…`: the frame as a festival's own night shows it, over the scene's tint. */
-        moon: { radius: 36, strength: 0.7, colour: 0xffe6b4, stagedTint: 0xf0c08c, stagedAlpha: 0.7 },
+        spill: { dy: -10, radius: 116, strength: 0.4, colour: 0xe48890 },
+        pool: { dy: -12, radius: 66, strength: 0.45, colour: 0xf09494 },
+        moon: { radius: 34, strength: 0.6, colour: 0xffccb0 },
         /** The lit ribbon on the player's own: the lamplight's color over its blue. */
         ribbonTint: 0xd8b48c,
-        core: { radius: 9, strength: 0.9, colour: 0xffe8c4 },
+        core: { radius: 12, strength: 0.5, colour: 0xffb8a0 },
         /** How long one swing of a lantern on its hook takes (`lanternSway`). None under reduced motion. */
         swayPeriodMs: 4200,
         /**
@@ -2141,6 +2140,28 @@ export const BALANCE = {
             flickerReach: 0,
             colour: 0xffd27f,
         },
+    },
+
+    /**
+     * The Landing's night (`LandingNight`), beside the square's numbers it
+     * shares (`lampLights`, `lightMap`). `lamp` is what one street lamp lights:
+     * a wide faint `pool` on the ground (`dy` under its flame) and a small
+     * `head` round the flame. Both are rosier than the square's lamps and run
+     * out further, because this map's grass is far yellower: under the square's
+     * orange it turned to hard yellow-green discs. The lantern wall's lights
+     * are colored for the same grass. `moonlight` is the moon on the sea, each pool
+     * sinking by `swell` of itself and back every `swellMs`; `shine` a
+     * lamp's light down the water; `floating` what one of the festival's
+     * lanterns lights round it, its glow's own strength followed.
+     */
+    landingNight: {
+        lamp: {
+            pool: { radius: 92, strength: 0.55, colour: 0xec8c8c, dy: 10 },
+            head: { radius: 38, strength: 0.4, colour: 0xffb0a8, dy: 0 },
+        },
+        moonlight: { colour: 0xb4c8f8, strength: 0.7, swell: 0.16, swellMs: 6400 },
+        shine: { width: 11, height: 36, alpha: 0.24, colour: 0xffb45a, ripple: 0.25, rippleMs: 2600 },
+        floating: { radius: 24, brightRadius: 40, strength: 0.85, colour: 0xffcf96 },
     },
 
     /**

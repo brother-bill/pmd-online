@@ -10,6 +10,7 @@ import type { ColliderSpec, MapPoint } from '../../../../core/scenes/district-ki
 import { StoryScript } from '../../../story/lib/story-script';
 import { poiSolidRects } from './district-poi';
 import { lanternWallFootprint } from './landing-lantern-wall';
+import { LANDING_LAMP_LAYOUTS, landingLampSolids } from './landing-lights';
 import { LANDING_POIS } from './landing-pois';
 import { SOUTH_DESCRIPTOR } from './landing-stations';
 import {
@@ -37,7 +38,8 @@ import {
  * Landing is a `DistrictScene`, so its stage stands its cast on the same
  * `StageGround`: `south.json`'s colliders (`south-obstacles.json`, the
  * fixture `district-station-reach.spec.ts` floods) plus the dock's crate
- * and barrel the scene stands up (`LANDING_POIS`).
+ * and barrel the scene stands up (`LANDING_POIS`) and its street lamps
+ * (`LANDING_LIGHTS`).
  *
  * Two scenes stage a cast here: A2-4b, the Lantern Festival
  * (`act2-festival-cutscene.ts`), and A4-4a, the second one
@@ -67,7 +69,7 @@ function marker(name: string): MapPoint {
 const ANCHORS = new Map(FIXTURE.stations.map(station => [station.name, { x: station.x, y: station.y }]));
 const COLLIDERS: ColliderSpec[] = [
     ...FIXTURE.colliders,
-    ...poiSolidRects(LANDING_POIS, ANCHORS).map(rect => ({ kind: 'rect' as const, ...rect })),
+    ...[...poiSolidRects(LANDING_POIS, ANCHORS), ...landingLampSolids(LANDING_LAMP_LAYOUTS)].map(rect => ({ kind: 'rect' as const, ...rect })),
 ];
 /** …and the lantern wall's foot, which stands from the night of A2-4b on: A4-4a is told with it there. */
 const WITH_WALL: ColliderSpec[] = [...COLLIDERS, { kind: 'rect', ...lanternWallFootprint() }];

@@ -7,13 +7,13 @@ import { LightingSpriteFixture, canvasFixture, sceneFixture } from '../../../../
 import { lightingCache } from '../../../../shared/lib/lighting/lighting-textures';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import { TestEventEmitter } from '../../../../../testing/phaser.mock';
-import { SOUTH_DESCRIPTOR, SOUTH_SEA_PROPS, LANDING_LIGHTING, LANDING_OPENINGS, PIER_DECK, pierPlankFrame } from './landing-stations';
-import { createLandingPierDeck, mountLandingSea, prepareLandingPier } from './landing-lighting';
+import { SOUTH_DESCRIPTOR, LANDING_LIGHTING, LANDING_OPENINGS, PIER_DECK, pierPlankFrame } from './landing-stations';
+import { createLandingPierDeck, mountLandingSea } from './landing-lighting';
 import { DistrictLighting } from '../../../../core/scenes/district-kit/district-lighting';
 import { animLayerTextureKey } from '../../../../core/scenes/district-kit/district-anim-layer';
 import { belowTextureKey } from '../../../../core/scenes/district-kit/district-descriptor';
 import { readDistrictMap, type TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
-import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
+import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 import { newYorkTime } from '../../../../../testing/civil-time';
 
 vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
@@ -65,7 +65,6 @@ function setup(reducedMotion = false, warmSea = true) {
         subscribe: () => () => {},
     } as unknown as TownLightingService;
     const start = () => {
-        prepareLandingPier(scene, mapKey);
         const lighting = DistrictLighting.create(scene, SOUTH_DESCRIPTOR, clock)!;
         const base = scene.add.image(0, 0, mapKey, '__BASE').setOrigin(0);
         lighting.mount({ below: base, tileLayers: [] });
@@ -82,25 +81,16 @@ function setup(reducedMotion = false, warmSea = true) {
     return { ...fixture, canvas, painting, sources, play, load, anims, start, tick, mountSea, cleanup };
 }
 
-function pair(draws: LightingSpriteFixture[], sprite: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image) {
-    return draws.find(draw => draw.depth === sprite.depth && draw.x === sprite.x && draw.y === sprite.y
-        && String(draw.frame.name) === String(sprite.frame.name))!;
-}
 
 describe('Landing lighting', () => {
-    it('covers the 504×576 painting, sea cradles and four palms without treating the deck hole as an opening', () => {
+    it('leaves the night to the light map, and keeps the shadows of four palms, without treating the deck hole as an opening', () => {
         expect(SOUTH_DESCRIPTOR.lighting).toBe(LANDING_LIGHTING);
         expect(SOUTH.width * SOUTH.tilewidth).toBe(504);
         expect(SOUTH.height * SOUTH.tileheight).toBe(576);
         expect(LANDING_OPENINGS).toEqual([]);
-        expect(LANDING_LIGHTING.pools?.map(({ x, y }) => ({ x, y })))
-            .toEqual(SOUTH_SEA_PROPS.map(({ x, y }) => ({ x, y })));
-        for (const pool of LANDING_LIGHTING.pools ?? []) {
-            expect(pool.x - pool.width! / 2).toBeGreaterThanOrEqual(0);
-            expect(pool.x + pool.width! / 2).toBeLessThanOrEqual(504);
-            expect(pool.y - pool.height! / 2).toBeGreaterThanOrEqual(432);
-            expect(pool.y + pool.height! / 2).toBeLessThanOrEqual(576);
-        }
+        // The night is `LandingNight`'s: nothing is darkened or lit a second time here.
+        expect(LANDING_LIGHTING.lightMap).toBe(true);
+        expect(LANDING_LIGHTING.pools).toBeUndefined();
         expect(LANDING_LIGHTING.buildingShadows).toHaveLength(4);
         for (const shadow of LANDING_LIGHTING.buildingShadows ?? []) {
             for (const point of shadow.points) {
@@ -112,91 +102,58 @@ describe('Landing lighting', () => {
         }
     });
 
-    it('keeps all ten sea frames in agreement at day, dusk and night with one sheet bake', async () => {
+    it('draws the painting, the boards and every sea frame as they are by day, at every hour: the light map darkens them', async () => {
         const h = setup();
         const { lighting, base } = h.start();
         const sea = (await h.mountSea())!;
         await lighting.ready();
-        const reads = h.canvas.read.mock.calls.length;
         for (const hour of [12, 18, 21]) {
-            for (let frame = 0; frame < 10; frame++) {
-                sea.sprite.setFrame(frame);
-                const time = h.tick(hour);
-                const dusk = pair(h.draws, sea.sprite as Phaser.GameObjects.Sprite);
-                expect(dusk).toBeDefined();
-                // A NAMED frame, '0' included: setFrame(0) is falsy in
-                // Phaser and selects the whole sheet (the square's river ghosts).
-                expect(dusk.frame.name).toBe(String(frame));
-                expect(dusk.texture.get(String(frame))).toMatchObject({ cutY: frame * 144, cutWidth: 504, cutHeight: 144 });
-                expect(dusk.alpha).toBe(time.duskMix);
-                expect(dusk.tintTopLeft).toBe(time.tint);
-                expect(sea.sprite.tintTopLeft).toBe(base.tintTopLeft);
-                expect(dusk).toMatchObject({ x: 0, y: 432, originX: 0, originY: 0, depth: DISTRICT_DEPTHS.animLayer });
-            }
+            h.tick(hour);
+            for (const sprite of [base, ...h.sources]) expect(sprite.tintTopLeft, `${hour}`).toBe(0xffffff);
         }
-        expect(h.canvas.read).toHaveBeenCalledTimes(reads);
+        // Nothing is baked or drawn over them.
+        expect(h.draws).toEqual([]);
+        expect(h.canvas.read).not.toHaveBeenCalled();
+        expect(sea.sprite).toMatchObject({ x: 0, y: 432, depth: DISTRICT_DEPTHS.animLayer });
         expect(h.play).toHaveBeenCalledTimes(1);
         sea.destroy(); h.cleanup();
     });
 
-    it('grades reduced-motion frame zero and keeps illumination steady', async () => {
+    it('holds the sea on its first frame under reduced motion', async () => {
         const h = setup(true);
-        const { lighting } = h.start();
+        h.start();
         const sea = (await h.mountSea())!;
-        await lighting.ready();
         h.tick(21);
-        const dusk = pair(h.draws, sea.sprite as Phaser.GameObjects.Sprite);
-        const pools = h.draws.filter(draw => draw.depth === DISTRICT_LIGHTING_DEPTHS.groundLight);
-        expect(pools).toHaveLength(2);
-        const alphas = pools.map(pool => pool.alpha);
-        h.tick(21, 0, 1);
         expect(h.play).not.toHaveBeenCalled();
         expect(sea.sprite.frame.name).toBe('0');
-        expect(dusk.frame.name).toBe('0');
-        expect(dusk.alpha).toBe(1);
-        expect(dusk.tintTopLeft).not.toBe(0xffffff);
-        expect(pools.map(pool => pool.alpha)).toEqual(alphas);
         sea.destroy(); h.cleanup();
     });
 
     it('aligns every pier slice and keeps __BASE whole over repeated warm-cache visits', async () => {
         const h = setup();
-        let reads = 0;
         for (let visit = 0; visit < 3; visit++) {
-            const { lighting, base } = h.start();
-            const sea = (await h.mountSea())!;
-            await lighting.ready();
-            h.tick(18);
+            const { base } = h.start();
             const decks = h.sources.filter(sprite => sprite.depth === DISTRICT_DEPTHS.patch && !sprite.destroy.mock.calls.length);
             expect(decks).toHaveLength(4);
             expect(base.frame.name).toBe('__BASE');
-            expect(pair(h.draws.filter(draw => !draw.destroy.mock.calls.length), base).texture.get('__BASE'))
-                .toMatchObject({ width: 504, height: 576 });
             for (const [index, deck] of decks.entries()) {
-                const dusk = pair(h.draws.filter(draw => !draw.destroy.mock.calls.length), deck.asSprite());
                 expect(deck).toMatchObject({ x: 224, y: 440 + 8 * index, width: 56, height: 8, originX: 0, originY: 0 });
-                expect(dusk.texture.get(pierPlankFrame(mapKey)))
+                expect(deck.texture.get(pierPlankFrame(mapKey)))
                     .toMatchObject({ cutX: PIER_DECK.slice.x, cutY: PIER_DECK.slice.y, width: 56, height: 8 });
             }
             expect(h.painting.firstFrame).toBe('__BASE');
-            if (visit) expect(h.canvas.read).toHaveBeenCalledTimes(reads);
-            reads = h.canvas.read.mock.calls.length;
-            sea.destroy();
             h.events.emit('shutdown');
             for (const sprite of h.sources) sprite.destroy();
         }
         h.cleanup();
     });
 
-    it('leaves the graded painting and deck intact when the sea animation is missing', async () => {
+    it('leaves the painting and the deck intact when the sea animation is missing', async () => {
         const h = setup(false, false);
-        const { lighting, base } = h.start();
+        h.start();
         const pending = h.mountSea();
         h.load.emit('loaderror', { key: seaKey });
         expect(await pending).toBeNull();
-        await lighting.ready();
-        h.tick(21);
-        expect(pair(h.draws, base).alpha).toBe(1);
         expect(h.sources.filter(sprite => sprite.depth === DISTRICT_DEPTHS.patch)).toHaveLength(4);
         expect(h.play).not.toHaveBeenCalled();
         h.cleanup();
@@ -207,27 +164,11 @@ describe('Landing lighting', () => {
         h.start();
         const pending = h.mountSea();
         h.events.emit('shutdown');
-        const { lighting } = h.start();
+        h.start();
         expect(await pending).toBeNull();
         const oldSea = h.sources.find(sprite => sprite.texture.key === seaKey)!;
         expect(oldSea.destroy).toHaveBeenCalledOnce();
-        await lighting.ready();
-        expect(h.draws.some(draw => draw.texture.has('9'))).toBe(false);
         h.cleanup();
     });
 
-    it('releases pending bakes on shutdown without resurrecting a draw or retaining a cache holder', async () => {
-        const h = setup();
-        const { lighting } = h.start();
-        // Shutdown inside the first pixel read: allocations have begun, but the
-        // derived texture has not yet been installed or returned to its holders.
-        h.canvas.read.mockImplementationOnce(() => h.events.emit('shutdown'));
-        await lighting.ready();
-        expect(h.draws.every(draw => draw.destroy.mock.calls.length > 0)).toBe(true);
-        expect(lightingCache(h.scene.textures).bytes).toBe(0);
-        const { lighting: next } = h.start();
-        await next.ready();
-        expect(h.draws.some(draw => !draw.destroy.mock.calls.length)).toBe(true);
-        h.cleanup();
-    });
 });

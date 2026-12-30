@@ -625,7 +625,7 @@ export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4Fest
             await bounded(ctx.fadeOut(500));
             faded = true;
         }
-        light = lightScene(ctx.scene, 'night', { reducedMotion: still });
+        light = ctx.nightfall?.() ?? lightScene(ctx.scene, 'night', { reducedMotion: still });
         ctx.setPlayerVisible?.(false);
         await bounded(stageCast(ctx, pond, act4FestivalBank(memory), staged));
         const bank = mark(pond, { x: 0, y: BANK_VIEW_DY });
@@ -637,6 +637,7 @@ export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4Fest
             expected: act4LanternCount(memory),
             reducedMotion: still,
         });
+        ctx.lanternLight?.(water);
 
         let launched = 0;
         for (const beat of act4FestivalBeats(memory)) {
