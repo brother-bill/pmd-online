@@ -7,6 +7,15 @@ import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config';
 import { DungeonTurnStore, type DungeonEntitySnapshot } from '../../lib/turn-system';
+import {
+    HUD_BAR_BLOCK_SIZE_VAR,
+    HUD_BAR_INLINE_START_VAR,
+    HUD_PARTY_BLOCK_END_VAR,
+    HUD_PARTY_INLINE_END_VAR,
+    HUD_PILL_BLOCK_END_VAR,
+    HUD_PILL_INLINE_START_VAR,
+    HUD_SIDE_LOG_END_VAR,
+} from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { By } from '@angular/platform-browser';
 import { DungeonBarLayoutsComponent } from './dungeon-bar-layouts.component';
@@ -98,6 +107,46 @@ describe('DungeonHudOverlayComponent', () => {
         for (const side of ['left', 'right']) {
             expect(css).toMatch(new RegExp(`\\$safe-${side}: calc\\(env\\(safe-area-inset-${side}, 0px\\) / var\\(--ui-scale, 1\\)\\)`));
             expect(css).toMatch(new RegExp(`\\n\\s+${side}: calc\\([^;]*safe-${side}`));
+        }
+    });
+
+    // Nightly 2026-12-30: a floor left by a scene change kept the party
+    // column's edge on the canvas box, and on a phone on its side the base
+    // camp's chat icon stood right of a column that was gone, under the row.
+    it('takes every edge it published off the canvas box when it goes with the floor still up', () => {
+        vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} disconnect(): void {} });
+        @Component({
+            standalone: true,
+            imports: [DungeonHudOverlayComponent],
+            changeDetection: ChangeDetectionStrategy.OnPush,
+            template: `<div id="game-container">@if (up()) {<app-dungeon-hud-overlay />}</div>`,
+        })
+        class SceneSwitch {
+            readonly up = signal(true);
+        }
+        try {
+            const { store } = setup();
+            store.startDungeon();
+            const fixture = TestBed.createComponent(SceneSwitch);
+            fixture.detectChanges();
+            const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('#game-container')!;
+            const edges = [
+                HUD_BAR_INLINE_START_VAR,
+                HUD_BAR_BLOCK_SIZE_VAR,
+                HUD_PARTY_BLOCK_END_VAR,
+                HUD_PARTY_INLINE_END_VAR,
+                HUD_PILL_INLINE_START_VAR,
+                HUD_PILL_BLOCK_END_VAR,
+                HUD_SIDE_LOG_END_VAR,
+            ];
+            // jsdom lays nothing out, so the floor's numbers are written here.
+            for (const edge of edges) box.style.setProperty(edge, '261px');
+            fixture.componentInstance.up.set(false);
+            fixture.detectChanges();
+            expect(box.querySelector('app-dungeon-hud-overlay')).toBeNull();
+            expect(edges.filter(edge => box.style.getPropertyValue(edge) !== '')).toEqual([]);
+        } finally {
+            vi.unstubAllGlobals();
         }
     });
 

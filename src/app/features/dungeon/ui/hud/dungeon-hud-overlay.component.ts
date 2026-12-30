@@ -1488,6 +1488,9 @@ export class DungeonHudOverlayComponent {
         };
         afterNextRender(() => {
             if (typeof ResizeObserver === 'undefined') return;
+            // Found while the HUD is in the page: by the time it is destroyed
+            // its host has left the box, and the edges stayed on it.
+            const box = this.host.closest<HTMLElement>('#game-container');
             let observed: Element | null = null;
             const observer = new ResizeObserver(publish);
             observer.observe(this.host);
@@ -1548,13 +1551,17 @@ export class DungeonHudOverlayComponent {
                 this.store.setHudBarCover(0);
                 this.store.setHudLogCover(0);
                 this.store.setHudTop(0, 0);
-                this.publishBarStart(null);
-                const box = this.host.closest<HTMLElement>('#game-container');
-                box?.style.removeProperty(HUD_PARTY_BLOCK_END_VAR);
-                box?.style.removeProperty(HUD_PARTY_INLINE_END_VAR);
-                box?.style.removeProperty(HUD_PILL_INLINE_START_VAR);
-                box?.style.removeProperty(HUD_SIDE_LOG_END_VAR);
-                box?.style.removeProperty(HUD_PILL_BLOCK_END_VAR);
+                for (const edge of [
+                    HUD_BAR_INLINE_START_VAR,
+                    HUD_BAR_BLOCK_SIZE_VAR,
+                    HUD_PARTY_BLOCK_END_VAR,
+                    HUD_PARTY_INLINE_END_VAR,
+                    HUD_PILL_INLINE_START_VAR,
+                    HUD_PILL_BLOCK_END_VAR,
+                    HUD_SIDE_LOG_END_VAR,
+                ]) {
+                    box?.style.removeProperty(edge);
+                }
             });
         });
     }
