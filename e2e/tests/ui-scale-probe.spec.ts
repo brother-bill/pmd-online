@@ -884,7 +884,7 @@ test.describe('desktop, 2560x1440', () => {
         await page.waitForFunction(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn);
         await waitForPlayerControl(page);
         // The door hook returns false during the real scene handoff, so it is
-        // called once and its destination observed (`home-3d`'s yard test).
+        // called once and its destination observed.
         await page.evaluate(() => (window as any).__pmdTestApi.openPlotHouse());
         await page.waitForFunction(
             () =>
