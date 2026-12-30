@@ -22,8 +22,14 @@ import type { PMDMoveRange, PMDMoveTarget } from './pmd-types';
  * for a move EoS never had.
  *
  * Resolution order in the adapter: PMD_MOVE_OVERRIDES (our game's explicit
- * tuning) → CANON_MOVE_RANGES (this table) → CHOSEN_MOVE_RANGES (the owner's
- * hand choices, pmd-chosen-ranges.ts) → classifier inference (new moves).
+ * tuning) → CHOSEN_MOVE_RANGES (the owner's hand choices,
+ * pmd-chosen-ranges.ts) → CANON_MOVE_RANGES (this table) → classifier
+ * inference (new moves). A row here stays the games' own when the owner chose
+ * another reach for the move: Hyper Voice is Explorers' tile in front below,
+ * and plays the 8 tiles around the user.
+ *
+ * Every row was checked against the games' own move tables (pret/pmd-sky,
+ * pret/pmd-red) on 2026-12-30: docs/audit/move-ranges-against-the-games.md.
  */
 export interface CanonMoveRange {
     range: PMDMoveRange;

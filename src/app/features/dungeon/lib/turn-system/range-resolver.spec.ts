@@ -640,6 +640,22 @@ describe('wall-embedded targets (Ghost phasing)', () => {
  * through a wall or inside one.
  */
 describe('changed range rows, on the board', () => {
+    it('Hyper Voice hits every foe next to the user, one tile out and no further (owner 2026-12-30)', () => {
+        const user = makeEntity('user', 5, 5, 'player');
+        const beside = [
+            makeEntity('ahead', 6, 5, 'enemy'),
+            makeEntity('behind', 4, 5, 'enemy'),
+            makeEntity('corner', 4, 4, 'enemy'),
+        ];
+        const partner = makeEntity('partner', 5, 6, 'ally');
+        const twoAway = makeEntity('twoAway', 7, 5, 'enemy');
+        const context = makeContext([user, ...beside, partner, twoAway], { roomIndex: () => 0 });
+
+        const hit = RangeResolver.findTargetsInRange(user, 'Hyper Voice', context).map(e => e.id);
+
+        expect(hit.sort()).toEqual(['ahead', 'behind', 'corner']);
+    });
+
     it('Rock Slide hits the foe in front, not every foe in the room (Explorers: Front, no corners)', () => {
         const user = makeEntity('user', 5, 5, 'player');
         const front = makeEntity('front', 6, 5, 'enemy');

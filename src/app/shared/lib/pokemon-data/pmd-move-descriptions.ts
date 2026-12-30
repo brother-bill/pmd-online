@@ -230,7 +230,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     hydropump: 'Hits a target from range.',
     hyperbeam: 'Hits a target from range, then leaves the user Paused for a turn.',
     hyperfang: 'Hits the target. Sometimes makes it cringe, wasting its next action.',
-    hypervoice: 'Hits the target.',
+    hypervoice: 'Hits every foe next to the user.',
     hypnosis: 'Puts the target to sleep.',
     iceball:
         'Rolls into the target again and again in one turn, harder each time, until a hit misses or five have landed.',

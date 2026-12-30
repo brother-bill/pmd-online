@@ -122,14 +122,18 @@ Every move resolves to a PMD range/target/corner triple, in this order:
    only for *deliberate* deviations from canon, each with a comment (Solar
    Beam is a line because we have no charge mechanic; Thunder Wave/Toxic/
    Confuse Ray stay aimed projectiles).
-2. **`CANON_MOVE_RANGES`** (`pmd-canon-ranges.ts`) — ~370 moves transcribed
+2. **`CHOSEN_MOVE_RANGES`** (`pmd-chosen-ranges.ts`) — the owner's hand
+   choices, 41 moves: Hyper Voice at a later game's reach instead of
+   Explorers' (2026-12-30), and 40 moves the classifier got wrong
+   (2026-12-24).
+3. **`CANON_MOVE_RANGES`** (`pmd-canon-ranges.ts`) — ~370 moves transcribed
    from the mainline games' range tables (Bulbapedia "List of moves by
    range"). Era precedence: Explorers > Rescue Team > GtI > Super. This is
    why Thunderbolt/Dark Pulse are around-1 bursts, Ember/Water Gun are
    corner-cutting front spits, and Flamethrower/Ice Beam are 10-tile lines.
    Unrepresentable mechanics are approximated and documented in the module
    (charge moves → release shape; move-callers → self; walls → front-1).
-3. **`classifyMove()`** (`pmd-move-adapter.ts`) — dex-signal classifier for
+4. **`classifyMove()`** (`pmd-move-adapter.ts`) — dex-signal classifier for
    moves PMD never shipped (gen 7+). Rules: contact physical → front-1;
    priority physical → front-2 dash; non-contact physical → front-1 with
    corner cutting; special ≥ 70 BP → front-10 line; weaker special →

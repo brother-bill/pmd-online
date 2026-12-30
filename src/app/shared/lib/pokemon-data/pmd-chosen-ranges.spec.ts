@@ -1,14 +1,14 @@
 import { CANON_MOVE_RANGES } from './pmd-canon-ranges';
 import { CHOSEN_MOVE_RANGES } from './pmd-chosen-ranges';
-import { getPMDMove, pmdGenerations } from './pmd-move-adapter';
+import { getPMDMove, moveDetails, pmdGenerations } from './pmd-move-adapter';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import type { PMDMoveRange, PMDMoveTarget } from './pmd-types';
 
 /**
  * The 40 ranges the owner chose on 2026-12-24 (docs/audit/
- * move-ranges-without-md.md §1, "All four groups"), written out here by
- * move name, so a change to the table, the rules or the resolution order
- * that moves one of them fails by name.
+ * move-ranges-without-md.md §1, "All four groups") and Hyper Voice's
+ * (2026-12-30), written out here by move name, so a change to the table, the
+ * rules or the resolution order that moves one of them fails by name.
  */
 type Reach = readonly [range: PMDMoveRange, target: PMDMoveTarget, cutsCorners: boolean];
 
@@ -62,12 +62,17 @@ const CHOSEN: Readonly<Record<string, Reach>> = {
     // D: for the teammate in front
     Decorate: TEAMMATE,
     Purify: TEAMMATE,
+    // 2026-12-30: the later games' reach, over Explorers' tile in front
+    'Hyper Voice': ['around-1', 'enemy', true],
 };
 
-describe('the owner’s chosen move ranges (2026-12-24)', () => {
-    it('are 40 moves, the same 40 as the table', () => {
+/** The chosen moves Explorers has too: the choice is over its row. */
+const OVER_A_CANON_ROW: ReadonlySet<string> = new Set(['hypervoice']);
+
+describe('the owner’s chosen move ranges (2026-12-24, Hyper Voice 2026-12-30)', () => {
+    it('are 41 moves, the same 41 as the table', () => {
         const ids = Object.keys(CHOSEN).map(name => pmdGenerations.get(9).moves.get(name)?.id ?? getPMDMove(name).id);
-        expect(ids).toHaveLength(40);
+        expect(ids).toHaveLength(41);
         expect(ids.sort()).toEqual(Object.keys(CHOSEN_MOVE_RANGES).sort());
     });
 
@@ -81,16 +86,20 @@ describe('the owner’s chosen move ranges (2026-12-24)', () => {
     it('each says why, and is the only place its range is set', () => {
         for (const [id, row] of Object.entries(CHOSEN_MOVE_RANGES)) {
             expect(row.reason.trim(), id).not.toBe('');
-            expect(CANON_MOVE_RANGES, id).not.toHaveProperty(id);
+            expect(id in CANON_MOVE_RANGES, id).toBe(OVER_A_CANON_ROW.has(id));
             const override = PMD_MOVE_OVERRIDES[id];
             expect([override?.range, override?.target, override?.cutsCorners], id).toEqual([undefined, undefined, undefined]);
         }
     });
 
-    it('leaves the four moves the owner kept: Psychic, Dragon Pulse, Hyper Voice and Snipe Shot', () => {
+    it('Hyper Voice hits all around over its Explorers row, which stays the tile in front', () => {
+        expect(CANON_MOVE_RANGES['hypervoice']).toEqual({ range: 'front-1', target: 'enemy', cutsCorners: true });
+        expect(moveDetails('Hyper Voice').description).toBe('Hits every foe next to the user.');
+    });
+
+    it('leaves the three moves the owner kept: Psychic, Dragon Pulse and Snipe Shot', () => {
         expect(getPMDMove('Psychic').range).toBe('front-1');
         expect(getPMDMove('Dragon Pulse').range).toBe('front-1');
-        expect(getPMDMove('Hyper Voice').range).toBe('front-1');
         expect(getPMDMove('Snipe Shot').range).toBe('front-10');
     });
 });

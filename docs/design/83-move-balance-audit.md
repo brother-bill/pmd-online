@@ -372,7 +372,7 @@ None today.
 | Hyper Beam | ✓ | deferred | range eos | L69 TM | Aerodactyl, Amaura, Archaludon +25; boss: Arceus, Deoxys +9 |   | KO 67% HP | same |
 | Hyper Drill |  |   |   | L3 |   |   |   |   |
 | Hyper Fang | ✓ | flinch | range eos, cringe chance eos | L10 | Patrat, Raticate-Alola, Rattata-Alola +1 |   | chain cringe | same |
-| Hyper Voice | ✓ |   | range eos | L65 E2 TM | Audino, Brionne, Crocalor +24; boss: Arceus, Kyurem +2 |   |   | same |
+| Hyper Voice | ✓ |   | range override | L65 E2 TM | Audino, Brionne, Crocalor +24; boss: Arceus, Kyurem +2 |   |   | same |
 | Hyperspace Fury |  | stat-stages | self stages rule, range eos | L2 | boss: Hoopa |   |   | same |
 | Hyperspace Hole |  |   | range eos | L2 |   |   |   |   |
 | Hypnosis | ✓ | status-chance | accuracy eos, range eos | L56 E35 | Bronzong, Bronzor, Darkrai +11 |   | chain sleep | same |
