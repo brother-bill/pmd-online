@@ -244,6 +244,21 @@ describe('a suspended run on the wire', () => {
             expect(parkedRunOf({ ...base, detail: { numberKey } })).not.toHaveProperty('numberKey');
         });
 
+        it('so does a number that came on the way, with its first floor, and the day to ask for one (doc 28 §3.1.4)', () => {
+            const lateNumber = { numberKey: '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02', coatSalt: 1000, fromFloor: 40 }; // gitleaks:allow (a fixture run number, not a secret)
+            const numberAskDay = '2027-01-04';
+            for (const extra of [{ lateNumber }, { numberAskDay }]) {
+                const row: PmdRunState = { ...SKY_TOWER, coatSalt: 0x51a7, ...extra };
+                expect(parkedRunOf(record(row))).toMatchObject({ coatSalt: 0x51a7, ...extra });
+                expect(carriedRunOf(row)).toEqual(row);
+                // A record with no seed rebuilds other floors
+                for (const field of Object.keys(extra)) expect(parkedRunOf({ ...base, detail: extra })).not.toHaveProperty(field);
+            }
+            const malformed = carriedRunOf({ ...SKY_TOWER, lateNumber: { ...lateNumber, fromFloor: 1 }, numberAskDay: 'soon' });
+            expect(malformed).not.toHaveProperty('lateNumber');
+            expect(malformed).not.toHaveProperty('numberAskDay');
+        });
+
         it('a cure berry\'s guard on a member or the story guest comes back at its turns, and a count that does not read is dropped (doc 07 §6)', () => {
             const member = { rosterId: 'a', hp: 9, maxHp: 30, pp: [1] };
             const guest = { id: 'story-guest-tyranitar', level: 30, hp: 9, maxHp: 90, moves: ['Crunch'], pp: [1] };

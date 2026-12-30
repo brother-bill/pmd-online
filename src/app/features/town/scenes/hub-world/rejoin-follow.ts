@@ -3,6 +3,7 @@ import type { RunResume } from '../../../dungeon/services/dungeon-run.service';
 import { partyShortcutRecord } from '../../../dungeon/lib/rescue-shortcut/rescue-shortcut';
 import type { RunShortcuts, RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { PIT_ID } from '../../../../shared/config/pit-config';
+import type { LateNumber } from '../../../../shared/lib/registry/late-number';
 import { withPartyFloorTaken, type FloorTaken } from '../../../../shared/lib/floor-taken/floor-taken';
 
 /**
@@ -124,7 +125,7 @@ export function ownRunResume(
                   trapUses: parked.trapUses,
                   // Its knocked-out shinies too; the coat salt is the run
                   // start's (`RunStartPayload.coatSalt`), the party's, and
-                  // so is its number (`followedNumberKey`).
+                  // so is its number (`followedCoats`).
                   ...(parked.coatsTaken?.length ? { coatsTaken: parked.coatsTaken } : {}),
               }
             : {}),
@@ -132,19 +133,40 @@ export function ownRunResume(
     };
 }
 
+/** What a followed run rolls its coats on, and its number (doc 28 §3.1.4): `DungeonRunService.setCoatSalt`'s words. */
+export interface FollowedCoats {
+    coatSalt: number | null;
+    /** Null = the run started with no number. */
+    numberKey: string | null;
+    /** The number it was given on its way. */
+    lateNumber?: LateNumber;
+}
+
 /**
- * The number a followed run goes by (doc 28 §3.1.4): the one the party's word
- * names. A member whose build names none can still be bringing back a run we
- * hold parked with its number: ours stands then, as long as the party rolls
- * the very coats it was parked with. Null = the run has no number for us.
+ * The coats and the number a followed run goes by: the ones the party's word
+ * names. A member whose build names no number can still be bringing back a run
+ * we hold parked with its number: ours stands then, as long as the party rolls
+ * the very coats it was parked with.
+ *
+ * With a number that came on the way, the word's coat salt is the one of the
+ * floor the party is on. The floors before the number keep the salt they had,
+ * which past them only our own copy of the run still knows.
  */
-export function followedNumberKey(
-    run: Pick<RunStartPayload, 'contentsSalt' | 'coatSalt' | 'numberKey'>,
-    parked?: Pick<PmdRunState, 'coatSalt' | 'numberKey'>,
-): string | null {
-    if (run.numberKey) return run.numberKey;
-    if (!parked?.numberKey || parked.coatSalt === undefined) return null;
-    return parked.coatSalt === (run.coatSalt ?? run.contentsSalt) ? parked.numberKey : null;
+export function followedCoats(
+    run: Pick<RunStartPayload, 'floor' | 'contentsSalt' | 'coatSalt' | 'numberKey' | 'lateNumber'>,
+    parked?: Pick<PmdRunState, 'coatSalt' | 'numberKey' | 'lateNumber'>,
+): FollowedCoats {
+    const coatSalt = run.coatSalt ?? null;
+    const ownLate = parked?.lateNumber;
+    // An older build passes the key on, and not which floor it is from
+    const lateNumber = run.lateNumber ?? (run.numberKey && ownLate?.numberKey === run.numberKey ? ownLate : undefined);
+    if (lateNumber) {
+        const before = (run.floor ?? 1) < lateNumber.fromFloor;
+        return { coatSalt: before ? coatSalt : (parked?.coatSalt ?? null), numberKey: null, lateNumber };
+    }
+    if (run.numberKey) return { coatSalt, numberKey: run.numberKey };
+    const ours = parked?.numberKey && parked.coatSalt !== undefined && parked.coatSalt === (run.coatSalt ?? run.contentsSalt);
+    return { coatSalt, numberKey: ours ? parked.numberKey! : null };
 }
 
 /**

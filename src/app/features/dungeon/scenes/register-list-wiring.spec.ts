@@ -91,7 +91,7 @@ describe('a run with no number says so at its start', () => {
                 dungeon: () => ({ id }), numberKey: () => numberKey, noNumberWhy: () => why,
                 isActive: () => true, capRunKind: () => kind,
             },
-            dungeonTurnStore: { addMessage: (key: string) => log.push(key) },
+            dungeonTurnStore: { addMessage: (key: string) => log.push(key), floorNumber: () => 1 },
             arrivalBanner: null as { key: string } | null,
         }) as unknown as DungeonScene;
         scene['sayNoRunNumber']();

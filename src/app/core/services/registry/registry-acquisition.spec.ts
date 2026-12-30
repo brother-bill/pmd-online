@@ -316,7 +316,7 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
             [409, 'acquisition.run-day-cap', 'day-cap'],
             [400, 'acquisition.protocol-unsupported', 'refused'],
             [422, 'idempotency-mismatch', 'refused'],
-            [429, 'slow-down', 'refused'],
+            [429, 'slow-down', 'busy'],
             [503, 'down', 'no-answer'],
         ])('a %i %s is said to be %s', async (status, code, why) => {
             const server = fakeServer();
@@ -331,6 +331,24 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
             const { registry } = setup();
             expect(await registry.requestRunNumber(ask, 5)).toBe('no-answer');
             expect(await registry.requestRunNumber(ask, 5_000)).toHaveProperty('numberKey');
+        });
+
+        it('on the way it names the first floor it is for, and takes the number of a server that does not know the field', async () => {
+            const server = fakeServer();
+            const { registry } = setup();
+            const late = { ...ask, fromFloor: 5 };
+            // This one answers without it
+            expect(await registry.requestLateRunNumber(late)).toMatchObject({ coatNumber: 987654321 });
+            expect(server.calls[0].body).toEqual({ protocolVersion: 1, dungeonId: DUNGEON, layoutSeed: 4242, fromFloor: 5 });
+            server.state.rewriteNumber = n => ({ ...n, fromFloor: 5 });
+            expect(await registry.requestLateRunNumber(late)).toMatchObject({ coatNumber: 987654321, fromFloor: 5 });
+            // Each ask is one of its own
+            expect(server.calls[1].idempotencyKey).not.toBe(server.calls[0].idempotencyKey);
+            // A number for other floors is none of this ask's
+            server.state.rewriteNumber = n => ({ ...n, fromFloor: 6 });
+            expect(await registry.requestLateRunNumber(late)).toBe('refused');
+            server.state.numberRefusal = { status: 409, code: 'acquisition.run-day-cap' };
+            expect(await registry.requestLateRunNumber(late)).toBe('day-cap');
         });
 
         it('a run opened with a number names it', async () => {

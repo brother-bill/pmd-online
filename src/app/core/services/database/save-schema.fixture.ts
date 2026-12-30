@@ -642,13 +642,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRunState": {
-        "version": 28,
-        "fingerprint": "707b150d",
+        "version": 29,
+        "fingerprint": "435ee717",
         "previous": {
-            "version": 27,
-            "commit": "a35935a0",
+            "version": 28,
+            "commit": "839215d7",
             "schema": {
-                "version": 27,
+                "version": 28,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -1050,6 +1050,15 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                         "required": [
                             "pitRule"
                         ]
+                    },
+                    "sentHome": {
+                        "type": "array",
+                        "maxItems": 256,
+                        "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                        }
                     },
                     "recruitAsks": {
                         "type": "array",

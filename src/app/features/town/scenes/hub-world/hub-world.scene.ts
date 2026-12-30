@@ -96,7 +96,7 @@ import { RegisterListService } from '../../../dungeon/services/register-list/reg
 import { within } from '../../../../shared/lib/util/within';
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
 import { ParkedRunParty } from './parked-run-party';
-import { classifyRejoinFollow, followedNumberKey, squareRunStartWay } from './rejoin-follow';
+import { classifyRejoinFollow, followedCoats, squareRunStartWay } from './rejoin-follow';
 import { parkedRunResume } from '../../../dungeon/services/parked-resume';
 import { floorBoostExtra, floorTakenExtra, saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
 import { startingFloorBoosts } from './starting-floor-boosts';
@@ -5755,7 +5755,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
-                ...this.floorExtras(),
+                ...this.floorExtras(state.floorNumber),
                 ...floorTakenExtra(this.run, state.floorNumber),
                 ...this.run.pitOrder(),
                 // The trial it is still owed: everybody builds its arena
@@ -5774,7 +5774,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      */
     private async settleTrialPaid(floor: number): Promise<void> {
         if (!this.run.owesTrial(floor)) return;
-        const coatSalt = this.run.coatSalt();
+        const coatSalt = this.run.coatSalt(floor);
         if (coatSalt === null) return;
         const paid = await this.save
             .wasBossTaken({ dungeonId: PIT_ID, runSeed: this.run.runSeed(), coatSalt, floor })
@@ -5833,7 +5833,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     /**
      * Ask the server for the number of the fresh run just started (doc 28
      * §3.1.4), and roll its coats from it when the answer comes in time: the
-     * run starts without one otherwise, and rolls its own to its end. Asked
+     * run starts without one otherwise, rolls its own, and may ask again on
+     * its way (`LateRunNumber`). Asked
      * once the run has its floors' seed, and settled before the first floor
      * is built or the party told. Only a fresh start asks: a resume keeps
      * the number it was parked with, and a follower takes the starter's.
@@ -5862,8 +5863,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * run's number when it has one, and its floor boosts (`floorBoostExtra`),
      * so every member builds the starter's floors.
      */
-    private floorExtras(): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt' | 'numberKey' | 'noAccount' | 'noNumber' | 'floorBoosts'> {
-        return { ...saltExtras(this.run), ...floorBoostExtra(this.run) };
+    private floorExtras(floor = 1): ReturnType<typeof saltExtras> & Pick<RunStartPayload, 'floorBoosts'> {
+        return { ...saltExtras(this.run, floor), ...floorBoostExtra(this.run) };
     }
 
     /**
@@ -6494,7 +6495,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.run.setContentsSalt(payload.contentsSalt ?? null);
         // …and the starter's coat salt, when it is another one, with the
         // run's number: our own run names the party's.
-        this.run.setCoatSalt(payload.coatSalt ?? null, followedNumberKey(payload, ownRun?.parked), noRunNumberTold(payload));
+        const { coatSalt, numberKey, lateNumber } = followedCoats(payload, ownRun?.parked);
+        this.run.setCoatSalt(coatSalt, numberKey, noRunNumberTold(payload), { lateNumber, numberAskDay: payload.numberAskDay });
         // …and what its shortcuts are worked out from, with the floors they
         // have skipped (doc 105 §7), for a member with no copy of the run too.
         this.run.followShortcuts(payload);

@@ -76,6 +76,12 @@ describe('pmdRunStateSchema', () => {
         expect(pmdRunStateSchema.required).not.toContain('numberKey');
     });
 
+    it('records a number that came on the way, or from when to ask for one, at v29, required of no row (doc 28 §3.1.4)', () => {
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(29);
+        expect(pmdRunStateSchema.properties.lateNumber.required).toEqual(['numberKey', 'coatSalt', 'fromFloor']);
+        for (const field of ['lateNumber', 'numberAskDay']) expect(pmdRunStateSchema.required).not.toContain(field);
+    });
+
     it('records the boss already taken on this run at v21, required of no row (owner 2026-12-23)', () => {
         expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(21);
         expect(pmdRunStateSchema.properties.bossTakenFloor).toEqual({ type: 'integer', minimum: 1, maximum: 100000 });

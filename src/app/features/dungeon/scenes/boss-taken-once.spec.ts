@@ -147,7 +147,7 @@ async function followHost(d: ReturnType<typeof device>, host: DungeonRunService,
     const floor = run.totalFloors();
     run.setJoinFloor(floor);
     run.setContentsSalt(host.contentsSalt());
-    run.setCoatSalt(host.coatSalt());
+    run.setCoatSalt(host.coatSalt(1));
     await d.park(run, DEF.id, floor);
     return { run, floor, ...d.visit(run, floor, DEF.id, options) };
 }
@@ -156,7 +156,7 @@ async function followHost(d: ReturnType<typeof device>, host: DungeonRunService,
 function hostResumed(first: DungeonRunService): DungeonRunService {
     const host = newRun();
     host.startRun(DEF, first.runSeed());
-    host.setCoatSalt(first.coatSalt());
+    host.setCoatSalt(first.coatSalt(1));
     return host;
 }
 
@@ -181,7 +181,7 @@ describe('a boss that joined is not offered again by a resume', () => {
 
         const again = await resume(d, { shiny });
         // The same boss in the same coat: the resume keeps the coat salt
-        expect(again.run.contentsRunSeed()).toBe(first.run.contentsRunSeed());
+        expect(again.run.contentsRunSeed(1)).toBe(first.run.contentsRunSeed(1));
         await again.boss.maybeRecruitBoss(DEF);
         expect(again.offers).toEqual([]);
         expect(d.roster).toHaveLength(1);
@@ -312,7 +312,7 @@ describe('a Pit trial pays once', () => {
         const guest = newRun();
         guest.startPitRun(first.run.runSeed());
         guest.pitAdvanceTo(PIT_BOSS_INTERVAL);
-        guest.setCoatSalt(first.run.coatSalt());
+        guest.setCoatSalt(first.run.coatSalt(1));
         const followed = d.visit(guest, PIT_BOSS_INTERVAL, PIT_ID, { full });
         expect(await followed.boss.handlePitBossVictory()).toBe('continue');
         expect(followed.advanceFloor).toHaveBeenCalledOnce();

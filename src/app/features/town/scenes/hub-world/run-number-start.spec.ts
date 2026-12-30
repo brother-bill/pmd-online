@@ -85,7 +85,7 @@ describe('a run\'s number, from the square', () => {
             runDisplayName: (id: string) => id,
             storyText: (key: string) => key,
             changeScene: async () => {
-                left.push({ coats: run.coatSalt(), key: run.numberKey() });
+                left.push({ coats: run.coatSalt(1), key: run.numberKey(1) });
             },
         });
         const call = (name: string, ...args: unknown[]) =>
@@ -160,7 +160,7 @@ describe('a run\'s number, from the square', () => {
 
     it('the host\'s number counts: a member under it has no reason to be told', async () => {
         await square().call('followPartyRun', { dungeonId: DUNGEON.id, runSeed: 7, runId: 'r', contentsSalt: 5, coatSalt: COATS, numberKey: NUMBER, noNumber: 'day-cap' });
-        expect(run.numberKey()).toBe(NUMBER);
+        expect(run.numberKey(1)).toBe(NUMBER);
         expect(run.noNumberWhy()).toBeNull();
     });
 
@@ -172,8 +172,8 @@ describe('a run\'s number, from the square', () => {
             },
         });
         await s.call('launchRun', DUNGEON);
-        expect(run.numberKey()).toBeNull();
-        expect(run.coatSalt()).toBe(run.contentsSalt());
+        expect(run.numberKey(1)).toBeNull();
+        expect(run.coatSalt(1)).toBe(run.contentsSalt());
     });
 
     it('a parked run and a parked Pit run come back under theirs, and ask for none', async () => {

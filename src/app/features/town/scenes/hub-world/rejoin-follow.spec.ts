@@ -1,4 +1,4 @@
-import { classifyRejoinFollow, followedNumberKey, ownRunResume, squareRunStartWay } from './rejoin-follow';
+import { classifyRejoinFollow, followedCoats, ownRunResume, squareRunStartWay } from './rejoin-follow';
 import { PIT_ID } from '../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../shared/config/raid-config';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
@@ -222,16 +222,33 @@ describe('ownRunResume', () => {
         const THEIRS = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
         const OURS = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e03'; // gitleaks:allow (a fixture run number, not a secret)
         const mine = parked({ coatSalt: 0x51a7, numberKey: OURS });
-        expect(followedNumberKey({ coatSalt: 0x51a7, numberKey: THEIRS }, mine)).toBe(THEIRS);
-        expect(followedNumberKey({ coatSalt: 0x51a7, numberKey: THEIRS })).toBe(THEIRS);
+        expect(followedCoats({ coatSalt: 0x51a7, numberKey: THEIRS }, mine).numberKey).toBe(THEIRS);
+        expect(followedCoats({ coatSalt: 0x51a7, numberKey: THEIRS }).numberKey).toBe(THEIRS);
         // A member whose build says nothing of numbers brings our own run back
-        expect(followedNumberKey({ contentsSalt: 9, coatSalt: 0x51a7 }, mine)).toBe(OURS);
+        expect(followedCoats({ contentsSalt: 9, coatSalt: 0x51a7 }, mine).numberKey).toBe(OURS);
         // Other coats are not the ones our number stands for
-        expect(followedNumberKey({ contentsSalt: 9 }, mine)).toBeNull();
-        expect(followedNumberKey({}, mine)).toBeNull();
-        expect(followedNumberKey({ coatSalt: 0x51a7 }, parked({ coatSalt: 0x51a7 }))).toBeNull();
-        expect(followedNumberKey({ coatSalt: 0x51a7 })).toBeNull();
+        expect(followedCoats({ contentsSalt: 9 }, mine).numberKey).toBeNull();
+        expect(followedCoats({}, mine).numberKey).toBeNull();
+        expect(followedCoats({ coatSalt: 0x51a7 }, parked({ coatSalt: 0x51a7 })).numberKey).toBeNull();
+        expect(followedCoats({ coatSalt: 0x51a7 }).numberKey).toBeNull();
         expect(ownRunResume(mine, 2)).not.toHaveProperty('numberKey');
+    });
+
+    it('goes by a number that came on the way from its first floor on, and keeps the salt of the floors before (doc 28 §3.1.4)', () => {
+        const numberKey = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e04'; // gitleaks:allow (a fixture run number, not a secret)
+        const lateNumber = { numberKey, coatSalt: 1000, fromFloor: 5 };
+        // On its way still: the party's floor rolls on the salt the run had
+        expect(followedCoats({ floor: 4, contentsSalt: 9, coatSalt: 7, lateNumber })).toEqual({ coatSalt: 7, numberKey: null, lateNumber });
+        // Past its first floor, only a copy of our own still knows that salt
+        const there = { floor: 6, contentsSalt: 9, coatSalt: 1000, numberKey, lateNumber };
+        expect(followedCoats(there)).toEqual({ coatSalt: null, numberKey: null, lateNumber });
+        expect(followedCoats(there, parked({ coatSalt: 7 }))).toEqual({ coatSalt: 7, numberKey: null, lateNumber });
+        // An older build passes the key on without its first floor: our own copy knows it, a newcomer needs none
+        const older = { floor: 6, contentsSalt: 9, coatSalt: 1000, numberKey };
+        expect(followedCoats(older, parked({ coatSalt: 7, lateNumber }))).toEqual({ coatSalt: 7, numberKey: null, lateNumber });
+        expect(followedCoats(older)).toEqual({ coatSalt: 1000, numberKey });
+        // A party that never had it rolls on without: so do we
+        expect(followedCoats({ floor: 6, contentsSalt: 9 }, parked({ coatSalt: 9, lateNumber }))).toEqual({ coatSalt: null, numberKey: null });
     });
 
     it('a beaten shiny still waiting for our answer comes back on whatever floor the party is', () => {

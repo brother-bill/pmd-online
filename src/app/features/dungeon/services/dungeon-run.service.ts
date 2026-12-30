@@ -43,6 +43,8 @@ import { canLiveWild, getPMDSpriteInfo } from '../../../shared/lib/pokemon-data'
 import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
 import { offlineSeeds, runSeedRecord, type LayoutSource, type RunSeedRecord, type RunSeeds } from '../../../shared/lib/run-seeds/run-seeds';
 import { noRunNumberExtra, type NoRunNumber } from '../../../shared/lib/registry/run-number';
+import { numberAskDay as askDayFor, type LateNumber } from '../../../shared/lib/registry/late-number';
+import { GAME_CLOCK } from '../../../core/services/clock/game-clock';
 import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
 import { NO_FLOOR_BOOSTS, hasFloorBoosts, type FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
 import { hasLiveHands } from '../../../core/services/save/parked-hands';
@@ -361,6 +363,15 @@ export class DungeonRunService implements RunInPlay {
      * one back. Null = a run with no number, which keeps the game's own salt.
      */
     private _numberKey: string | null = null;
+    /**
+     * The number a run that started with none was given on its way, for the
+     * floors from its `fromFloor` on (`LateRunNumber`). The salt above stays:
+     * the floors before it rolled on it, and what was taken on them goes by it.
+     */
+    private _lateNumber: LateNumber | null = null;
+    /** The first game day a run with no number may ask for one on its way, or null for never (`numberAskDay`). */
+    private _numberAskDay: string | null = null;
+    private readonly gameClock = inject(GAME_CLOCK);
     /** Why a run whose starter asked for a number has none, or null where nobody here knows (`noNumberWhy`). */
     private _noNumberWhy: NoRunNumber | null = null;
     /**
@@ -920,10 +931,14 @@ export class DungeonRunService implements RunInPlay {
         // A rejoiner rolls the same contents as the party it rejoins.
         if (this._contentsSalt !== null) payload.contentsSalt = this._contentsSalt;
         // …and the same coats, which a resume keeps apart from the items.
-        if (this._coatSalt !== null && this._coatSalt !== this._contentsSalt) payload.coatSalt = this._coatSalt;
+        const coatSalt = this.coatSalt(floor);
+        if (coatSalt !== null && coatSalt !== this._contentsSalt) payload.coatSalt = coatSalt;
         // …under the run's number, which every member's own run names.
-        if (this._numberKey !== null) payload.numberKey = this._numberKey;
-        Object.assign(payload, noRunNumberExtra(this._noNumberWhy));
+        const numberKey = this.numberKey(floor);
+        if (numberKey !== null) payload.numberKey = numberKey;
+        else Object.assign(payload, noRunNumberExtra(this._noNumberWhy));
+        // …or the one it was given on its way, from its first floor on.
+        Object.assign(payload, this.numberOnTheWay());
         // …and builds its floors with the same boosts (doc 88 §8, EX-6d).
         if (hasFloorBoosts(this._floorBoosts)) payload.floorBoosts = this._floorBoosts;
         // …and finds the resumed floor as short as the party did; what was
@@ -1216,17 +1231,17 @@ export class DungeonRunService implements RunInPlay {
      * contents seed, under the coat salt a resume kept when there is one.
      */
     floorCoatSeed(floor: number): number {
-        return floorContentsSeed(this.floorSeed(floor), this.coatSalt());
+        return floorContentsSeed(this.floorSeed(floor), this.coatSalt(floor));
     }
 
     /**
-     * The run seed under this visit's COAT salt, for the one run-wide roll
+     * The run seed under `floor`'s COAT salt, for the one run-wide roll
      * that is a coat: a story boss's (`BossFloor`). A resume keeps it, so a
      * park on the floor before the boss cannot reroll the boss's coat (owner
      * 2026-12-19). The run seed itself when there is no salt.
      */
-    contentsRunSeed(): number {
-        return floorContentsSeed(this._runSeed(), this.coatSalt());
+    contentsRunSeed(floor: number): number {
+        return floorContentsSeed(this._runSeed(), this.coatSalt(floor));
     }
 
     /** This visit's contents salt, or null when the floors replay their contents. */
@@ -1234,9 +1249,14 @@ export class DungeonRunService implements RunInPlay {
         return this._contentsSalt;
     }
 
-    /** The salt this visit's coats roll on: the run's number or a resume's kept one, else the contents salt. */
-    coatSalt(): number | null {
-        return this._coatSalt ?? this._contentsSalt;
+    /**
+     * The salt `floor`'s coats roll on, and the name of what is taken there:
+     * the run's number or a resume's kept one, else the contents salt. From
+     * the first floor of a number that came on the way on, that one.
+     */
+    coatSalt(floor: number): number | null {
+        const late = this.lateNumberFor(floor);
+        return late ? late.coatSalt : (this._coatSalt ?? this._contentsSalt);
     }
 
     /** What the team's exclusive items raise on this run's floors (doc 88 §8, EX-6d). */
@@ -1259,12 +1279,54 @@ export class DungeonRunService implements RunInPlay {
      * number, or a follower's word from the starter (`RunStartPayload.coatSalt`
      * and `numberKey`). A null salt is the contents salt. The two are set
      * together, so a key never outlives the coats it names; with them goes
-     * why there is no key, where the starter knows.
+     * why there is no key, where the starter knows, and what came or may still
+     * come on the way: from which game day on it may ask goes by why, unless
+     * that is known already.
      */
-    setCoatSalt(salt: number | null, numberKey: string | null = null, noNumberWhy: NoRunNumber | null = null): void {
+    setCoatSalt(
+        salt: number | null,
+        numberKey: string | null = null,
+        noNumberWhy: NoRunNumber | null = null,
+        { lateNumber, numberAskDay }: { lateNumber?: LateNumber; numberAskDay?: string } = {},
+    ): void {
         this._coatSalt = salt;
         this._numberKey = numberKey;
         this._noNumberWhy = numberKey === null ? noNumberWhy : null;
+        this._lateNumber = numberKey === null ? (lateNumber ?? null) : null;
+        const askDay = numberAskDay ?? (noNumberWhy === null ? undefined : askDayFor(noNumberWhy, this.gameClock.now()));
+        this._numberAskDay = numberKey === null ? (askDay ?? null) : null;
+    }
+
+    /** The number this run was given on its way, or null. */
+    lateNumber(): LateNumber | null {
+        return this._lateNumber;
+    }
+
+    /** The run has a number for its floors from `number.fromFloor` on. The first one it is given stands. */
+    setLateNumber(number: LateNumber): void {
+        if (this._numberKey === null) this._lateNumber ??= number;
+    }
+
+    /** The first game day this run may ask for a number on its way, or null: never, or it has one. */
+    numberAskDay(): string | null {
+        return this._numberKey === null && this._lateNumber === null ? this._numberAskDay : null;
+    }
+
+    setNumberAskDay(day: string | null): void {
+        this._numberAskDay = day;
+    }
+
+    /** What a parked row and a run start say of a number on the way: the one that came, or from when to ask. */
+    numberOnTheWay(): { lateNumber?: LateNumber; numberAskDay?: string } {
+        const day = this.numberAskDay();
+        return {
+            ...(this._lateNumber !== null ? { lateNumber: this._lateNumber } : {}),
+            ...(day !== null ? { numberAskDay: day } : {}),
+        };
+    }
+
+    private lateNumberFor(floor: number): LateNumber | null {
+        return this._lateNumber !== null && floor >= this._lateNumber.fromFloor ? this._lateNumber : null;
     }
 
     /**
@@ -1276,9 +1338,9 @@ export class DungeonRunService implements RunInPlay {
         return this._noNumberWhy;
     }
 
-    /** The key of the server's number for this run, or null when it has none. */
-    numberKey(): string | null {
-        return this._numberKey;
+    /** The key of the server's number for `floor` of this run, or null when it has none. */
+    numberKey(floor: number): string | null {
+        return this.lateNumberFor(floor)?.numberKey ?? this._numberKey;
     }
 
     /**
@@ -1432,18 +1494,21 @@ export class DungeonRunService implements RunInPlay {
 
     /**
      * What a park of `floor` records of its coats (`PmdRunState.coatSalt`,
-     * `coatsTaken`, and the run's `numberKey`), so its resume rolls the same
+     * `coatsTaken`, and the run's `numberKey`, or the number that came on its
+     * way beside the salt it had), so its resume rolls the same
      * ones under the same number: nothing of them on a run whose contents
      * replay (no salt). With it, salt or none, the boss
      * already taken (`bossTakenFloor`), until the run is past its floor, and
      * the beaten shinies still waiting for an answer (`recruitAsks`).
      */
-    coatRecord(floor: number): Pick<PmdRunState, 'coatSalt' | 'numberKey' | 'coatsTaken' | 'bossTakenFloor' | 'recruitAsks'> {
+    coatRecord(
+        floor: number,
+    ): Pick<PmdRunState, 'coatSalt' | 'numberKey' | 'lateNumber' | 'numberAskDay' | 'coatsTaken' | 'bossTakenFloor' | 'recruitAsks'> {
         const asks = this._recruitAsks.length > 0 ? { recruitAsks: [...this._recruitAsks] } : {};
         const boss = this._bossTakenFloor !== null && this._bossTakenFloor >= floor ? { bossTakenFloor: this._bossTakenFloor } : {};
-        const salt = this.coatSalt();
+        const salt = this._coatSalt ?? this._contentsSalt;
         if (salt === null) return { ...boss, ...asks };
-        const number = this._numberKey !== null ? { numberKey: this._numberKey } : {};
+        const number = this._numberKey !== null ? { numberKey: this._numberKey } : this.numberOnTheWay();
         return { coatSalt: salt, ...number, coatsTaken: this.coatsTakenOn(floor), ...boss, ...asks };
     }
 
@@ -1560,7 +1625,7 @@ export class DungeonRunService implements RunInPlay {
         // The parked floors' coats (owner 2026-12-19, epic #85): the salt
         // they were parked with, the number it is if it is one, and the shinies already knocked out on the
         // parked floor. A row parked before the field rolls the visit's own.
-        if (resume.coatSalt !== undefined) this.setCoatSalt(resume.coatSalt, resume.numberKey);
+        if (resume.coatSalt !== undefined) this.setCoatSalt(resume.coatSalt, resume.numberKey, null, resume);
         this._coatsTaken = resume.coatsTaken?.length
             ? { floor: resume.floor, draws: new Set(resume.coatsTaken) }
             : null;

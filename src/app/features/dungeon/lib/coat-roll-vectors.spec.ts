@@ -44,7 +44,7 @@ describe('the coats of a numbered run (COAT_ROLL_VECTORS)', () => {
 
     it.each(COAT_ROLL_VECTORS.boss)('boss: seed $layoutSeed, number $coatNumber, floor $floor, slot $slot', vector => {
         start(vector);
-        const shinyAt = (odds: number): boolean => storyBossShiny(run.contentsRunSeed(), vector.floor, vector.slot, odds);
+        const shinyAt = (odds: number): boolean => storyBossShiny(run.contentsRunSeed(vector.floor), vector.floor, vector.slot, odds);
         expect(shinyAt(vector.roll + JUST_ABOVE)).toBe(true);
         expect(shinyAt(vector.roll)).toBe(false);
         expect(shinyAt(COAT_ROLL_VECTORS.odds.boss)).toBe(vector.shiny);
