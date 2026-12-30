@@ -70,6 +70,14 @@ test('it says how long play data is kept, how to turn it off and that a browser 
     assert.match(said, /Global Privacy Control/);
 });
 
+test('it says what is kept of a reported chat line or café name (approved word for word by the owner, 2026-12-30)', () => {
+    assert.ok(
+        text(section('chat').textContent).includes(
+            'If you report a chat line or a café name, we keep those words for 90 days, with who wrote them, who reported them, and where and when. Only staff can read them. We keep them for the full 90 days even if an account is deleted. We never keep the lines around them. Our server’s log also keeps a fingerprint of the words.',
+        ),
+    );
+});
+
 test('deletion is asked for on the game’s Discord', () => {
     assert.ok(section('delete').querySelector(`a[href="${DISCORD_INVITE}"]`));
 });
