@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -233,6 +234,46 @@ describe('the furnished rooms dialog', () => {
         await settle();
         expect(seen()).toBe(`Sit down: ${input.padGlyph(0)}`);
         expect(said()).not.toContain('{{');
+    });
+
+    it('hangs nothing over whoever sits, says once how to get up, and the Use key still works', async () => {
+        const { root, stage, create, settle } = await mount();
+        const said = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
+        const input = TestBed.inject(InputDeviceService);
+        const device = (input as unknown as { current: WritableSignal<InputDevice> }).current;
+        const deps = create.mock.calls[0][0];
+        const walk = root.querySelector<HTMLButtonElement>('[data-testid="pack-room-walk"]')!;
+        const line = () => root.querySelector<HTMLElement>('[data-testid="pack-room-use"]')!;
+        const words = { keyboard: 'Get up: press Enter, or walk', touch: 'Get up: tap the floor', gamepad: expect.stringMatching(/^Get up: [^{]+, or walk$/) as string };
+        for (const each of ['keyboard', 'touch', 'gamepad'] as const) for (const near of ['seated', 'rise'] as const) {
+            device.set(each);
+            walk.focus();
+            said.mockClear();
+            deps.onHint(null);
+            deps.onNear!(near);
+            deps.onPrompt!(null);
+            await settle();
+            expect(root.querySelector('[data-testid="room-prompt"]')).toBeNull();
+            expect(line().hidden).toBe(true);
+            expect(said).toHaveBeenCalledExactlyOnceWith(words[each], 'polite');
+            // The tabs beside it leave the player's own key alone, which gets up.
+            expect(walk.hasAttribute('data-pmd-interact-owner')).toBe(true);
+            stage.use.mockClear();
+            walk.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true }));
+            walk.click();
+            expect(stage.use).toHaveBeenCalledTimes(2);
+            // A lamp pointed at is named, and said no more about the seat.
+            deps.onHint('lightOff');
+            await settle();
+            expect(line().hidden).toBe(false);
+            expect(line().textContent).toContain('Light off');
+            expect(said).toHaveBeenCalledOnce();
+            // Up again: what is in front is named at once.
+            deps.onNear!('sit');
+            deps.onPrompt!({ x: 0.5, y: 0.5 });
+            await settle();
+            expect(root.querySelector('[data-testid="room-prompt"]')!.textContent).toContain('Sit down');
+        }
     });
 
     it('lists every piece a page at a time with nothing typed, and passes the buttons on', async () => {

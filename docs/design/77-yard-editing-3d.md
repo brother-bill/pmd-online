@@ -482,6 +482,11 @@ W1, P1 and C1 share no file, so they start together.
   seated billboard is always drawn in front of its own seat, whether the
   seat is a card, a box or a model, so a seat never hides the one sitting
   on it.
+  Nothing hangs over whoever sits or lies, here, in 2D and in the packs'
+  rooms, and no key line is drawn (owner 2026-12-30): any walk, by keys,
+  stick, click or tap, gets them up. A screen reader is told how once, as
+  they sit down. In the packs' rooms the arrows no longer turn a sitter; the
+  camera looks around.
 - **Taps in walk mode (W2).** These are the 2D scene's taps and nothing
   more. Any one-finger tap or click on a 3D walk canvas stands a seated
   leader up (`standUpOnInput`), and that is all it does. There is no tap to
