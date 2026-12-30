@@ -1,5 +1,5 @@
 {
-  "checkedOn": "2026-12-27",
+  "checkedOn": "2026-12-30",
   "base": "https://assets.tahatime.com",
   "keys": [
     "feature/cafe/v2/cafe-art.json",
@@ -21,7 +21,6 @@
     "feature/district/north-v3.png",
     "feature/district/pelipper-post-office.png",
     "feature/district/restaurant-facade.png",
-    "feature/district/south.png",
     "feature/eggs/v1/egg.png",
     "feature/eggs/v1/hatch.png",
     "feature/hub-world/5327.png",

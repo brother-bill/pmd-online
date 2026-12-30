@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TestEventEmitter } from '../../../../../testing/phaser.mock';
+import { TestEventEmitter, type TestShaderRow } from '../../../../../testing/phaser.mock';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { LANDING_ART } from './landing-art';
 import { SEA_SHEET, seaMoment } from './landing-water';
@@ -11,28 +11,7 @@ import { LandingWater } from './landing-water-layer';
  * and on the painted sheet.
  */
 
-const drawn: { key: string; uniforms: Record<string, unknown>; destroyed: boolean }[] = [];
-
-vi.mock('phaser', async () => {
-    const { phaserModuleMock } = await import('../../../../../testing/phaser.mock');
-    const mock = phaserModuleMock() as { default: Record<string, unknown> };
-    const base = mock.default as { GameObjects?: Record<string, unknown>; Textures?: Record<string, unknown> };
-    class Shader {
-        private readonly row: (typeof drawn)[number];
-        constructor(_scene: unknown, private readonly config: { name: string; setupUniforms(set: (name: string, value: unknown) => void): void }) {
-            this.row = { key: config.name, uniforms: {}, destroyed: false };
-            drawn.push(this.row);
-        }
-        setRenderToTexture(): void {}
-        renderImmediate(): void {
-            this.config.setupUniforms((name, value) => (this.row.uniforms[name] = value));
-        }
-        destroy(): void {
-            this.row.destroyed = true;
-        }
-    }
-    return { ...mock, default: { ...base, GameObjects: { ...base.GameObjects, Shader }, Textures: { ...base.Textures, FilterMode: { NEAREST: 1, LINEAR: 0 } } } };
-});
+vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
 
 interface Placed {
     key: string;
@@ -43,7 +22,7 @@ interface Placed {
 }
 
 function setup({ heard = true, gl = true, still = false, night = { lamps: [] as number[], moon: 0, dark: 0 } } = {}) {
-    drawn.length = 0;
+    const drawn: TestShaderRow[] = [];
     const placed: Placed[] = [];
     const place = (_x: number, _y: number, key: string, frame?: number) => {
         const row: Placed & Record<string, unknown> = { key, alpha: 1, visible: true, frame, destroyed: false };
@@ -64,6 +43,7 @@ function setup({ heard = true, gl = true, still = false, night = { lamps: [] as 
     const canvas = { getContext: () => ({ drawImage: () => undefined, getImageData: () => ({ data: new Uint8ClampedArray(4) }), putImageData: () => undefined }), refresh: () => undefined };
     const scene = {
         events,
+        testShaders: drawn,
         time: { now: 0 },
         add: { image: place, sprite: place, shader: () => undefined },
         game: {
@@ -87,7 +67,7 @@ function setup({ heard = true, gl = true, still = false, night = { lamps: [] as 
         for (const end = now + ms; now < end; ) events.emit('update', (now += Math.min(frame, end - now)));
     };
     const day = () => drawn.find(row => row.key === 'landing-sea:day')!.uniforms;
-    return { day, events, placed, run, water };
+    return { day, drawn, events, placed, run, water };
 }
 
 const { loopMs, stillAt, wakeMs } = BALANCE.landingSea;
@@ -118,7 +98,7 @@ describe('the sea once it is heard', () => {
 
 describe('the sea before it is heard', () => {
     it('is gray and holds one moment, however long it is looked at, by night too', () => {
-        const { day, run, water } = setup({ heard: false, night: { lamps: [1, 1], moon: 1, dark: 1 } });
+        const { drawn, day, run, water } = setup({ heard: false, night: { lamps: [1, 1], moon: 1, dark: 1 } });
         const moment = water.report().moment;
         expect(moment).toBe(seaMoment(stillAt * loopMs));
         run(20_000);
@@ -190,7 +170,7 @@ describe('the sea without the shader', () => {
 
 it('takes everything down with the visit', () => {
     for (const gl of [true, false]) {
-        const { events, placed } = setup({ gl, heard: false, night: { lamps: [1], moon: 1, dark: 1 } });
+        const { drawn, events, placed } = setup({ gl, heard: false, night: { lamps: [1], moon: 1, dark: 1 } });
         events.emit('shutdown');
         expect(placed.every(row => row.destroyed)).toBe(true);
         expect(drawn.every(row => row.destroyed)).toBe(true);

@@ -2123,6 +2123,66 @@
             "name": "entrance_ferry",
             "x": 480,
             "y": 606
+        },
+        {
+            "name": "sign",
+            "x": 520,
+            "y": 200
+        },
+        {
+            "name": "assembly",
+            "x": 400,
+            "y": 250
+        },
+        {
+            "name": "storage",
+            "x": 420,
+            "y": 290
+        },
+        {
+            "name": "west_logpile",
+            "x": 130,
+            "y": 190
+        },
+        {
+            "name": "east_logpile",
+            "x": 640,
+            "y": 320
+        },
+        {
+            "name": "statue_center",
+            "x": 480,
+            "y": 320
+        },
+        {
+            "name": "statue_left",
+            "x": 380,
+            "y": 350
+        },
+        {
+            "name": "statue_right",
+            "x": 580,
+            "y": 350
+        },
+        {
+            "name": "ferry",
+            "x": 480,
+            "y": 602
+        },
+        {
+            "name": "entrance_center",
+            "x": 480,
+            "y": 250
+        },
+        {
+            "name": "entrance_east",
+            "x": 690,
+            "y": 430
+        },
+        {
+            "name": "entrance_west",
+            "x": 90,
+            "y": 280
         }
     ],
     "exits": [

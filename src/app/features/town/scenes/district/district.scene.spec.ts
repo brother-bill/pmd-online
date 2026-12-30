@@ -8,7 +8,6 @@ import NORTH from '../../../../../../public/maps/north.json';
 import SOUTH from '../../../../../../public/maps/south.json';
 import SQUARE from '../../../../../../public/maps/square.json';
 import {
-    animLayerPlacement,
     nearestWithin,
     PROMPT_LIFT_PX,
     promptPosition,
@@ -611,7 +610,7 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         expect(map.animLayers).toEqual([]);
         expect(map.decorations).toEqual([]);
         expect([map.widthPx, map.heightPx, map.tileWidth]).toEqual([960, 704, 16]);
-        expect(map.stations).toHaveLength(5);
+        expect(map.stations).toHaveLength(17);
     });
 
     it('the Landing mounts its painting, colliders and the way home', () => {

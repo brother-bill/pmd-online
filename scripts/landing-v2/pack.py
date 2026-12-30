@@ -183,6 +183,12 @@ points = [
     obj('pond', *body(stations['pond'])),
     obj('entrance_north', *body(spawn['north']), dir=0),
     obj('entrance_ferry', *body(spawn['ferry']), dir=4),
+    # The old map's names, which a player's story may stand somebody at (map-stage-anchors.ts):
+    # each at what stands for it here.
+    obj('sign', 520, 200), obj('assembly', 400, 250), obj('storage', 420, 290),
+    obj('west_logpile', 130, 190), obj('east_logpile', 640, 320),
+    obj('statue_center', 480, 320), obj('statue_left', 380, 350), obj('statue_right', 580, 350),
+    obj('ferry', 480, 602), obj('entrance_center', 480, 250), obj('entrance_east', 690, 430), obj('entrance_west', 90, 280),
 ]
 townsfolk = [
     obj(r['id'], *body(r), species=r['species'], form=0, dir=DIRS[r['dir']],

@@ -35,13 +35,13 @@ const OUT = path.resolve(OUT_ARG);
 const STAGING = path.resolve(__dirname, '../docs/reference/lantern-wall/staging');
 const WALL_KEY = ':lantern-wall';
 /** The map, at 2 screen px to a map px in a 16:9 view that holds all of it. */
-const MAP = { w: 504, h: 576 };
+const MAP = { w: 960, h: 704 };
 const VIEW = { width: 2048, height: MAP.h * 2 };
 /** The camera's zoom is over a 1080 px high view, whatever the canvas's own size. */
 const WHOLE = 1080 / MAP.h;
 /** `LANTERN_WALL_POINT`, where the leader walks up to it, and beside it for the close-up. */
-const WALL = { x: 126, y: 428, front: { x: 126, y: 403 }, beside: { x: 157, y: 407 } };
-const AWAY = { x: 300, y: 300 };
+const WALL = { x: 334, y: 406, front: { x: 334, y: 380 }, beside: { x: 365, y: 384 } };
+const AWAY = { x: 480, y: 250 };
 /** The square (`square-v5.json`), and the view that holds it. */
 const SQUARE = { w: 944, h: 704 };
 const HOURS = { day: 13, dusk: 18.4, night: 22, dawn: 5.8 };

@@ -3091,7 +3091,7 @@
         "status": "manual",
         "sha256": "1b590530f8f2053108ab970d45bb1930915ec9857dffaa2e6d18921906033393",
         "use": "The Landing's music once the story lets the sea be heard, its fishing lake with it (src/app/shared/config/music-registry.ts, AMBIENCE_BGM.landingSea)",
-        "note": "On the Beach at Dusk and its alternate arrangement, Pokémon Mystery Dungeon: Explorers of Sky soundtrack, joined into one longer loop for this game. 125.92 s, no embedded tags; credits as in the two source files. sha256 of the file prepared for upload. A credit is not a license."
+        "note": "On the Beach at Dusk and its alternate arrangement, Pokémon Mystery Dungeon: Explorers of Sky soundtrack, joined into one longer loop for this game. 125.92 s, no embedded tags; credits as tagged in the two source files: composers Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda, album artist The Pokémon Company, encoded by Rat +_+. sha256 of the file prepared for upload. A credit is not a license."
       }
     },
     {

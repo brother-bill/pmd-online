@@ -96,19 +96,17 @@ prompt at `BALANCE.walkUpPromptRadiusPx`, like every other station.
   is no wall. From that night it is on the shore for good, lit at dusk and
   night and dark by day.
 - **Its place** (the owner's decision, 2026-12-27, replacing the square):
-  `LANTERN_WALL_POINT`, feet at (126, 428) on `south.json`, at the water's
-  edge on the free grass between the hedge and the Wingull who watches the
-  tide. It is in nobody's way: `landing-lantern-wall-reach.spec.ts` walks the
+  `LANTERN_WALL_POINT`, feet at (334, 406) on `south.json`, on the sand west
+  of the pier, a step from the water. It is in nobody's way: `landing-lantern-wall-reach.spec.ts` walks the
   shore, the pier and the ground behind it with its foot down, and asks every
-  prompt on the map. Two spots moved to make room: the Tide Line a little
-  toward Wingull, and the west Empty Plinth's prompt to the plinth's open
-  north side.
+  prompt on the map. (On the map before 2026-12-30 it stood at
+  (126, 428).)
 - **Its look** (the owner, 2026-12-22: "something more like a ramadan moon,
   and lanterns hanging off its crescent"): a gilded crescent moon on a stone
   foot, with three paper lanterns on cords from its upper horn, which sway
   slightly (`landing-lantern-wall-looks.ts`, `docs/reference/lantern-wall/`).
-  It is painted in the Landing's own colors, and its foot stands in worn
-  grass with a contact shadow. While its sheet is not on the CDN, a wall
+  It is painted in the Landing's own colors, and its foot stands with a
+  contact shadow. While its sheet is not on the CDN, a wall
   drawn in code stands on the same spot, walked up to and lit the same way.
 - **Its light.** The Landing's night is a light map, as the square's is
   (`landing-night.ts`), and the wall hands it its lights: a pool on the
@@ -118,9 +116,9 @@ prompt at `BALANCE.walkUpPromptRadiusPx`, like every other station.
   drawn over the night. By day, and with Always daytime on, there is none of
   it.
 - **The rest of the Landing's night.** `landing-lights.ts` is the one table of
-  its light sources, to move when the map's picture changes: five of the
-  square's street lamps (the road, the two corners of the camp, the pier's
-  two outer posts) and the moon on the sea. The dark is `lightMapAmbient`,
+  its light sources, placed by the map's own layout: the pier's eight
+  street lamps (its head, its middle, its crossing and the two tips), the
+  lantern on the spring's island, and the moon on the sea. The dark is `lightMapAmbient`,
   the square's own, so both maps look alike at the same minute. The lamps'
   light is rosier and runs out further than the square's
   (`BALANCE.landingNight`): this map's grass is far yellower, and the square's

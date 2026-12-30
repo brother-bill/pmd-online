@@ -96,6 +96,34 @@ export class TestScene {
     constructor(_config?: unknown) {}
 }
 
+/** One `TestShader`: what it is called, the uniforms of its last draw, and whether it was let go. */
+export interface TestShaderRow {
+    readonly key: string;
+    readonly uniforms: Record<string, unknown>;
+    destroyed: boolean;
+}
+
+/** `Phaser.GameObjects.Shader` drawn to a texture: it tells its scene's `testShaders`, when a spec gives one, what it was handed. */
+export class TestShader {
+    private readonly row: TestShaderRow;
+    constructor(
+        scene: { testShaders?: TestShaderRow[] },
+        private readonly config: { name: string; setupUniforms?: (set: (name: string, value: unknown) => void) => void },
+    ) {
+        this.row = { key: config.name, uniforms: {}, destroyed: false };
+        scene.testShaders?.push(this.row);
+    }
+    setRenderToTexture(): this {
+        return this;
+    }
+    renderImmediate(): void {
+        this.config.setupUniforms?.((name, value) => (this.row.uniforms[name] = value));
+    }
+    destroy(): void {
+        this.row.destroyed = true;
+    }
+}
+
 /**
  * Phaser's event-name and loader lifecycle constants, verbatim from the bundle.
  *
@@ -124,7 +152,7 @@ export const PHASER_EVENTS = {
         },
     },
     Core: { Events: { FOCUS: 'focus', VISIBLE: 'visible', DESTROY: 'destroy' } },
-    GameObjects: { Events: { DESTROY: 'destroy' } },
+    GameObjects: { Events: { DESTROY: 'destroy' }, Shader: TestShader },
     // FilterMode: Phaser's texture filter constants (src/textures/const.js).
     Textures: { Events: { REMOVE: 'removetexture' }, FilterMode: { LINEAR: 0, NEAREST: 1 } },
     Loader: {

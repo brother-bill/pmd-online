@@ -31,7 +31,7 @@ import { nextFrame, requirePlayerPos, waitForPlayerControl, walkIntoExit } from 
 
 const SEA_SOUND_BEAT = 'act2.sea-sound';
 /** The Landing's top of the beach path, below the north opening's exit rect (`landing-round-trip`). */
-const BELOW_THE_OPENING = { x: 252, y: 60 };
+const BELOW_THE_OPENING = { x: 480, y: 76 };
 /** Gains are floats off a GainNode: equal to five places. */
 const GAIN_DIGITS = 5;
 
@@ -114,6 +114,33 @@ test.describe('the Landing\'s sea', () => {
             await waitForSeaAt(page, 0, 'music muted');
             await setMix(page, { master: 1, music: 1 });
             await waitForSeaAt(page, full, 'back to full');
+
+            // ── the lake opens over the beach: the same song and the same waves go on, nothing starts again ──
+            await page.evaluate(() => {
+                const proto = HTMLMediaElement.prototype as any;
+                (window as any).__starts = [];
+                proto.__play = proto.play;
+                proto.play = function (this: HTMLMediaElement) {
+                    if (/\.mp3/.test(this.src) && !/sound\/battle/.test(this.src)) (window as any).__starts.push(this.src);
+                    return proto.__play.call(this);
+                };
+                void (window as any).__pmdTestApi.openDistrictStation('pond');
+            });
+            await expect(page.locator('app-pond-overlay')).toBeVisible({ timeout: 30_000 });
+            const atLake = await audioState(page);
+            expect(atLake.music).toMatchObject({ track: seaTrack, playing: true });
+            expect(atLake.ambience.claims).toEqual(['beach-waves']);
+            await waitForSeaAt(page, full, 'at the lake, as on the beach');
+            await page.keyboard.press('Escape');
+            await expect(page.locator('app-pond-overlay')).toBeHidden({ timeout: 15_000 });
+            const restarted = await page.evaluate(() => {
+                const proto = HTMLMediaElement.prototype as any;
+                proto.play = proto.__play;
+                return (window as any).__starts as string[];
+            });
+            // The waves' own seam may start its other element meanwhile; the song never starts again.
+            expect(restarted.filter(src => !src.includes('beach-waves'))).toEqual([]);
+            await waitForPlayerControl(page, 30_000);
 
             // ── and home, walked into the north opening ──
             expect(await page.evaluate(p => (window as any).__pmdTestApi.placeWalker(p.x, p.y), BELOW_THE_OPENING)).toBe(true);
