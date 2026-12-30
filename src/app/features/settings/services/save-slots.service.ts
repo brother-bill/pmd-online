@@ -21,6 +21,7 @@ import {
     writeSaveOwner,
 } from '../../../core/services/sync/save-owner';
 import { parkRevisionNotice } from '../../../core/services/sync/save-revision';
+import { sosRuns } from '../../../core/services/save/suspended-runs';
 import {
     activeSaveSlot,
     freezeSaveSlot,
@@ -212,6 +213,19 @@ export class SaveSlotsService {
             for (const { id } of blob.roster) if (ids?.has(id)) held.add(id);
         }
         return held;
+    }
+
+    /**
+     * The dungeon ids of the save in use's runs that sent an SOS (`sosRuns`).
+     * A file never holds one and loading one ends them, so the confirm names
+     * them. Empty when they cannot be read.
+     */
+    async sosRunDungeons(): Promise<string[]> {
+        try {
+            return sosRuns(await this.db.listRunStates()).map(run => run.dungeonId);
+        } catch {
+            return [];
+        }
     }
 
     /**

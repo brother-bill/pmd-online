@@ -135,6 +135,21 @@ describe('SaveConflictDialogComponent', () => {
             ]);
         });
 
+        it.each([
+            ['magma-cavern', 'Magma Cavern'],
+            ['weekly-raid', 'the weekly raid'],
+        ])('names a run that sent an SOS in one sentence, also when only the cloud save is offered (%s)', async (dungeonId, place) => {
+            const suspendedRuns = [{ dungeonId, floor: 7, items: 9, keptOnCloudChoice: false, sos: true as const }];
+            const line = `If you use the cloud save, your SOS expedition in ${place} and its bag will be gone.`;
+            const { el } = await render({ ...saves, suspendedRuns });
+            expect(lines(el)).toEqual([line]);
+            expect(el.querySelectorAll('.choices button'), 'it never takes a choice away').toHaveLength(2);
+            TestBed.resetTestingModule();
+
+            const fresh = await render({ ...saves, suspendedRuns, freshOverProgress: true });
+            expect(lines(fresh.el)).toEqual([line]);
+        });
+
         it('says nothing more with no parked run', async () => {
             const { el } = await render(saves);
             expect(el.querySelector('.suspended-runs')).toBeNull();

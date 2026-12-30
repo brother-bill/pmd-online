@@ -23151,6 +23151,7 @@
             "rowsFullMany": "{{count}} Pokémon aren't backed up: your cloud roster is full ({{cap}}). They are safe on this device. Set some Pokémon free at the team desk to make room.",
             "unreadable": "Your cloud save can't be read by this version of the game, so this device has stopped backing up to the cloud. Your progress is safe on this device, and the Guild has been told.",
             "otherAccount": "You signed in to a different account, so this device now plays that account's cloud save. The other account's save is kept on this device for when it signs in again.",
+            "sosRunGone": "Your SOS expedition in {{dungeon}} and its bag are gone with the save that was here.",
             "unparked": "Welcome back! This device kept your save for you, and it is back now.",
             "paused": "Cloud save paused: your sign-in has ended. Your progress is safe on this device. Sign in again to back it up to the cloud.",
             "freshSetAside": "Your cloud save is back on this device. The new game started here was put aside: Settings → Save slots → Download set-aside save keeps it as a file.",
@@ -23298,6 +23299,7 @@
             "confirm": {
                 "title": "Load this save into Slot {{slot}}?",
                 "body": "{{team}} from the file (downloaded {{date}}) replaces {{current}}, the save in Slot {{slot}} on this device. The game then restarts.",
+                "sosRun": "If you load this file, your SOS expedition in {{dungeon}} and its bag will be gone.",
                 "heldOne": "1 Pokémon in this file is already in Slot {{other}}. It stays there, and this save loads without it.",
                 "heldMany": "{{count}} Pokémon in this file are already in Slot {{other}}. They stay there, and this save loads without them.",
                 "heldHero": "That includes the file's hero, so another Pokémon from the file becomes the hero.",
@@ -24907,6 +24909,7 @@
                 "kept": "Your expedition in {{dungeon}} (B{{floor}}F, items in its bag: {{items}}) stays on this device whichever save you choose, and you can rejoin it from town.",
                 "lost": "This device's save has an expedition in {{dungeon}} (B{{floor}}F, items in its bag: {{items}}). Using the cloud save ends it, and those items are lost. Keeping this device's save keeps it.",
                 "ended": "This device's save has an expedition in {{dungeon}} (B{{floor}}F) that has already ended on another device, as your cloud save shows. Using the cloud save ends it here too. Keeping this device's save keeps it.",
+                "sos": "If you use the cloud save, your SOS expedition in {{dungeon}} and its bag will be gone.",
                 "pit": "the Pit of 104 Trials",
                 "raid": "the weekly raid",
                 "unknown": "a dungeon"
