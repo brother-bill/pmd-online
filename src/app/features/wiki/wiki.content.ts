@@ -3731,7 +3731,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'The Crafting Table', paragraphs: [
-                'Place a Crafting Table in your house or yard, walk up and choose Craft. The Crafting window has a tab for each kind of work.',
+                'Place a Crafting Table in your house or yard, walk up and choose Craft. If you have one and it is not out, your house has a Set up Crafting Table button. The Crafting window has a tab for each kind of work.',
                 `A new table is level 1. Upgrade it in the Crafting window: ${CRAFT_TABLE_UPGRADES.map(upgradeSentence).join(' ')} The level is yours, so every table you use has it. Players who owned an Anvil, Spinning Wheel or Loom start at level 2, and owners of a Sewing Machine or Potter’s Wheel at level 3.`,
                 `Sudowoodo’s Workshop shelf sells the Crafting Table, the Hammer, Saw and Tongs, and wood, plant fiber and leather in bundles of ${BALANCE.crafting.workshopBundle}.`,
                 'Crafting is instant and never fails. Materials come from your bag, then home storage. Tools are needed but never spent. Clothes go to your wardrobe.',

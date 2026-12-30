@@ -379,6 +379,8 @@ export abstract class ShopCounter {
     /** How many of each item are in the bag and the storeroom; read at the Wares only. */
     protected readonly held = signal<ReadonlyMap<string, number>>(new Map());
 
+    /** The player's Crafting Table is at home and not out: the Workshop says where, as it has no row for it. */
+    protected readonly tableWaits = signal(false);
     /** What the workshop's one-time rows ask of the save; null until first read. */
     protected readonly workshopOwned = signal<{ stations: ReadonlySet<string>; tools: ReadonlySet<string> } | null>(null);
 
@@ -1200,6 +1202,7 @@ export abstract class ShopCounter {
         this.held.set(held);
         // The table of the packs' homes is in none of these.
         const hasTable = isConvertedFurniture(CRAFTING_TABLE_ID) && await this.prizeHome.hasTable();
+        this.tableWaits.set(await this.prizeHome.tableWaits());
         this.workshopOwned.set({
             stations: new Set(WORKSHOP_STATIONS.filter(id => (isConvertedFurniture(id) ? hasTable : owned(id) || isFurniturePlaced(home.rooms, id)))),
             tools: new Set(WORKSHOP_TOOLS.filter(owned)),

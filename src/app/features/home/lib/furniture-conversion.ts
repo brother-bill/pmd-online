@@ -1,5 +1,6 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { CRAFT_RECIPES } from '../../../shared/config/craft-recipes.config';
+import { CRAFT_RECIPES, CRAFT_TABLE_UPGRADES, RETIRED_STATION_LEVEL } from '../../../shared/config/craft-recipes.config';
+import { CRAFTING_TABLE_WARE } from '../../../shared/config/crafting-table-piece';
 import { CRAFTING_TABLE_ID } from '../../../shared/config/furniture-registry';
 import { isReplacedFurniture } from '../../../shared/config/furniture-old.config';
 import { FURNITURE_REFUNDS, FURNITURE_SWAPS } from '../../../shared/config/furniture-swaps.config';
@@ -31,7 +32,8 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * paid through receipts that refuse a second time, and only then crossed off.
  *
  * The Crafting Table is the one piece that is the same thing afterwards: it
- * is converted like the rest, and nobody is told of it.
+ * is converted like the rest, and nobody is told of it. A player who could
+ * craft without one (`craftedBefore`) is given one, and is told.
  */
 
 export type Counts = Readonly<Record<string, number>>;
@@ -89,8 +91,27 @@ export function lostRecipes(known: readonly string[]): Counts {
     return n ? { [LOST_RECIPES]: n } : {};
 }
 
+/**
+ * That the player could craft before the packs, counted as one more old piece.
+ * The five other stations are paid back and nothing takes their place, so
+ * whoever crafted at one of those and has no Crafting Table would have to buy
+ * one to go on. Its place is after the table's own row: `convert` gives one
+ * only to a player who has none by then, and settles it either way.
+ */
+export const CRAFTED_BEFORE = 'crafted_before';
+const UPGRADES: ReadonlySet<string> = new Set(CRAFT_TABLE_UPGRADES.map(({ id }) => id));
+
+/** Whether the save shows it: a station the table took over among the old pieces, or a table that was upgraded. */
+export function craftedBefore(known: readonly string[], pieces: Counts): Counts {
+    return Object.keys(RETIRED_STATION_LEVEL).some(id => pieces[id]) || known.some(id => UPGRADES.has(id)) ? { [CRAFTED_BEFORE]: 1 } : {};
+}
+
 /** All that is converted or paid back. */
-const OWED: ReadonlyMap<string, OldPiece> = new Map<string, OldPiece>([...OLD_FURNITURE, [LOST_RECIPES, { ware: null, pay: { ...NO_PAY, money: BALANCE.crafting.scrollPrice } }]]);
+const OWED: ReadonlyMap<string, OldPiece> = new Map<string, OldPiece>([
+    ...OLD_FURNITURE,
+    [LOST_RECIPES, { ware: null, pay: { ...NO_PAY, money: BALANCE.crafting.scrollPrice } }],
+    [CRAFTED_BEFORE, { ware: CRAFTING_TABLE_WARE, pay: NO_PAY }],
+]);
 
 const plus = (a: Paid, b: Paid, times = 1): Paid => ({ money: a.money + b.money * times, yard: a.yard + b.yard * times, fishing: a.fishing + b.fishing * times });
 
@@ -112,9 +133,11 @@ export function oldPieces(
 /**
  * How many new pieces are due for `more` old ones. A build from before the
  * table was converted forgets that it was (`readConverted`), and nobody is to
- * have two for one: never more tables than old ones to have come from.
+ * have two for one: never more tables than old ones to have come from. One
+ * for having crafted before is for whoever has none, and never had one here.
  */
-function newOnes(id: string, ware: string, more: number, have: Counts, owned: Counts): number {
+function newOnes(id: string, ware: string, more: number, have: Counts, owned: Counts, done: Counts): number {
+    if (id === CRAFTED_BEFORE) return owned[ware] || done[CRAFTING_TABLE_ID] ? 0 : 1;
     return id === CRAFTING_TABLE_ID ? Math.min(more, Math.max(0, have[id] - (owned[ware] ?? 0))) : more;
 }
 
@@ -129,9 +152,9 @@ export function convert<T extends { readonly owned: Counts; readonly converted: 
         const n = (have[id] ?? 0) - (done[id] ?? 0);
         if (n <= 0) continue;
         after[id] = have[id];
-        if (id !== CRAFTING_TABLE_ID) from[id] = n;
         pay = plus(pay, piece.pay, n);
-        const due = piece.ware ? newOnes(id, piece.ware, n, have, owned) : 0;
+        const due = piece.ware ? newOnes(id, piece.ware, n, have, owned, after) : 0;
+        if (id === CRAFTED_BEFORE ? due : id !== CRAFTING_TABLE_ID) from[id] = n;
         if (piece.ware && due) owned[piece.ware] = (owned[piece.ware] ?? 0) + due;
     }
     if (Object.keys(after).every(id => after[id] === done[id])) return home;

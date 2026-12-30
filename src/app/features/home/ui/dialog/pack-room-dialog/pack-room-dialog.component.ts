@@ -48,7 +48,7 @@ import type { PackRoomStageDeps } from '../../../view-3d/rooms/pack-room-stage';
 import type { InputAction } from '../../../../../shared/config/input-bindings.config';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
-import { CRAFTING_TABLE_STATION } from '../../../../../shared/config/crafting-table-piece';
+import { CRAFTING_TABLE_STATION, CRAFTING_TABLE_WARE } from '../../../../../shared/config/crafting-table-piece';
 import { isCraftOnly } from '../../../../../shared/config/craft-recipes.config';
 import { prizeWallOf } from '../../../../../shared/config/pack-prizes.config';
 import { wareId, warePrice, waresRoom } from '../../../view-3d/rooms/pack-room-wares';
@@ -327,6 +327,9 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                 <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-stay="out" aria-keyshortcuts="Escape" (click)="goOut()"><app-room-icon name="out" />{{ t('packRooms.stay.out') }}</button>
                                 <button type="button" libGameBtn libRovingToolbarItem data-stay="decorate" aria-keyshortcuts="F" [attr.aria-disabled]="!filled() || null" (click)="decorate()"><app-room-icon name="sofa" />{{ t('packRooms.stay.decorate') }}</button>
                                 <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-stay="template" [attr.aria-disabled]="!filled() || null" (click)="decorate(templateHouse)"><app-room-icon name="plan" />{{ t(templateHouse.labelKey) }}</button>
+                                @if (tableToSetUp(); as table) {
+                                    <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-stay="table" [attr.aria-disabled]="!filled() || null" (click)="setUpTable(table)"><app-room-icon name="craft" />{{ t('packRooms.stay.setUpTable') }}</button>
+                                }
                                 @for (act of topActs(); track act.key) {
                                     <button type="button" libGameBtn variant="secondary" libRovingToolbarItem [attr.data-stay]="act.key" [attr.aria-keyshortcuts]="actKeys(act)" (click)="doAct(act)"><app-room-icon [name]="act.icon" />{{ act.label() }}</button>
                                 }
@@ -438,7 +441,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                             @if (living() && !stock().length) {
                                                 <p class="note" role="status" data-testid="pack-room-bare">{{ t('packRooms.stay.bare') }}</p>
                                             }
-                                            <app-ware-aisles place="editor" [catalog]="stock()" [note]="living() ? leftText : null" (picked)="add($event)" (lifted)="pieceDrag.lift($event)" />
+                                            <app-ware-aisles place="editor" [catalog]="stock()" [first]="tableToSetUp()" [note]="living() ? leftText : null" (picked)="add($event)" (lifted)="pieceDrag.lift($event)" />
                                         }
                                     </section>
                                 }
@@ -683,6 +686,11 @@ export class PackRoomDialogComponent {
             const ware = wareId(piece);
             return !(outside && piece.hangs) && !seen.has(ware) && this.leftOf(ware) > 0 && !!seen.add(ware);
         });
+    });
+    /** The Crafting Table of a player who has one and has put none out, in the house or in the yard: it has a button of its own, and is first in the list. */
+    protected readonly tableToSetUp = computed(() => {
+        if (!this.living() || this.standing().has(CRAFTING_TABLE_WARE) || this.elsewhere().has(CRAFTING_TABLE_WARE)) return null;
+        return this.stock().find(piece => wareId(piece) === CRAFTING_TABLE_WARE) ?? null;
     });
     /** Whether the player's own home is on show, where only what they have can be put. */
     protected readonly living = computed(() => this.stay !== null && (this.selected().id === BIG_HOME.id || this.outside()));
@@ -948,6 +956,13 @@ export class PackRoomDialogComponent {
         stage.setDecorating(true);
         if (set) await this.enter(set);
         this.view()?.focusKeys();
+    }
+
+    /** The editor, with the table in hand to put down. */
+    protected async setUpTable(table: CatalogPiece): Promise<void> {
+        if (!this.filled() || this.going) return;
+        await this.decorate();
+        if (this.decorating() && !this.destroyed) await this.add(table);
     }
 
     /** F, as in the yard; nothing is typed while walking. */

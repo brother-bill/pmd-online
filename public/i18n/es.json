@@ -24402,6 +24402,8 @@
             "bare": "No tienes muebles que colocar aquí. Los venden en el Bazar de Sudowoodo, en el campamento.",
             "unread": "No se pudo leer tu casa de la partida. Sal y vuelve a entrar.",
             "decorate": "Decorar",
+            "setUpTable": "Colocar la Mesa de trabajo",
+            "tableWaits": "Tienes una Mesa de trabajo. En tu casa, elige {{act}} para sacarla.",
             "finish": "Listo",
             "keys": "Haz clic en el suelo para caminar hasta allí, y en una puerta, una lámpara, un asiento o una Mesa de trabajo para usarlo. Teclas, con el botón de la esquina elegido: flechas o WASD caminan, Mayús corre, Intro o tu tecla de interactuar usa lo que hay delante, Z y X giran la vista, más y menos acercan o alejan. F abre el editor. Escape sale de la casa.",
             "out": "Salir"
@@ -24436,6 +24438,7 @@
             "became": "{{old}} ahora es {{now}}",
             "refunded": "{{old}} no tiene versión nueva, así que te lo hemos pagado",
             "recipes": "Recetas que ya no puedes usar: {{count}}. Te hemos pagado cada una.",
+            "table": "Aquí tienes una Mesa de trabajo para que puedas seguir fabricando. Está en tu casa.",
             "ok": "Aceptar",
             "paid": {
                 "money": "También recibes {{amount}} Poké.",

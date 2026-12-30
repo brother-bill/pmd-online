@@ -85,6 +85,7 @@ import type { HomeStyleDef } from '../../../shared/config/home/home-style.config
 import {
     blockedYardCells,
     footprintYardCells,
+    plainCampTable,
     seedYardPlacements,
     starterGardenPlacements,
     yardOrigin,
@@ -1716,6 +1717,7 @@ export class PlotScene extends DistrictScene {
             this.watchYard();
             this.watchYardPieces();
             this.watchGateBanner();
+            this.watchTable();
             this.watchSpots();
             // The yard's Decorate, now that the walker is the player's.
             this.watchYardDoor();
@@ -2522,6 +2524,27 @@ export class PlotScene extends DistrictScene {
 
     // ─── the yard, drawn on the outdoor map (doc 31 §2.3, D2 / doc 33 §3) ───
 
+    /** Where the player's Crafting Table stands on the simple camp (`plainCampTable`), and whether they have one. */
+    private plainTable: PlacedItem | null = null;
+    private readonly ownsTable = signal(false);
+    private tableWatcher?: EffectRef;
+
+    /** Asked as the simple camp comes up, and again when the home changes: a table may have been bought or given away. */
+    private watchTable(): void {
+        this.tableWatcher?.destroy();
+        this.tableWatcher = this.sceneEffect(() => {
+            this.view2d.camp();
+            this.packHomes.home();
+            this.visits.snapshot();
+            untracked(() => void this.lookForTable());
+        });
+    }
+
+    private async lookForTable(): Promise<void> {
+        if (this.visits.readOnly() || !this.view2d.camp()) return;
+        this.ownsTable.set(await this.prizeHome.hasTable());
+    }
+
     /** The yard grid this visit — the owner's tier, or the host's. */
     private yardSize(): { w: number; h: number } {
         const room = this.yardRoom();
@@ -2551,7 +2574,9 @@ export class PlotScene extends DistrictScene {
         // `blockedGround` describes — but a visitor never places, so the
         // editor is not told about it (MP-1: render, never write).
         if (this.visits.readOnly()) return;
-        this.editor.setBlockedGround(this.blockedGround(door, house, this.anchors.wares));
+        const blocked = this.blockedGround(door, house, this.anchors.wares);
+        this.editor.setBlockedGround(blocked);
+        this.plainTable = this.view2d.camp() ? plainCampTable(this.yardSize(), blocked) : null;
     }
 
     /** The yard's cells nothing may be put on, with the house and Sudowoodo's stall standing there. */
@@ -2709,7 +2734,11 @@ export class PlotScene extends DistrictScene {
         const room = this.savedYardRoom();
         // 2D-only mode (`View2dOnlyService.camp`): the default camp, none of
         // the yard's pieces or beds drawn, ours or a host's. The save keeps them.
-        if (room && this.view2d.camp()) return plainRoom(room);
+        // Only the owner's Crafting Table is there: they could craft nowhere else.
+        if (room && this.view2d.camp()) {
+            const plain = plainRoom(room);
+            return this.plainTable && !this.visits.snapshot() && this.ownsTable() ? { ...plain, placed: [this.plainTable] } : plain;
+        }
         // A yard bigger than this camp holds (#6142) shows only the pieces
         // inside the camp's limit square: the rest stay in the save, neither
         // drawn nor solid, here, in the 3D frame and for a visitor alike.
@@ -3396,6 +3425,7 @@ export class PlotScene extends DistrictScene {
             // 2D-only mode coming or going (a failed camp view, a retry)
             // moves the ground and the pieces on screen.
             this.view2d.camp();
+            this.ownsTable();
             untracked(() => {
                 if (this.restageForTerrain('watcher')) return;
                 const changed = this.structure?.id !== this.viewStructure().id;
@@ -5033,7 +5063,11 @@ export class PlotScene extends DistrictScene {
                 });
             }
             if (walkedIn) this.dialogBusy = false;
-            else this.busyUntilClosed(this.dialogService.openDialog(SHOP_DIALOG, { ...HOME_DIALOG, data: { kind: 'wares' } }));
+            else {
+                const counter = this.dialogService.openDialog(SHOP_DIALOG, { ...HOME_DIALOG, data: { kind: 'wares' } });
+                this.busyUntilClosed(counter);
+                void firstValueFrom(counter.closed, { defaultValue: undefined }).then(() => this.lookForTable());
+            }
         } catch (error) {
             // The shop's own files did not come: the walker is let go, to try again.
             this.dialogBusy = false;

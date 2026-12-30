@@ -24778,6 +24778,8 @@
             "bare": "You have no furniture to put here. Sudowoodo Wares at the camp sells it.",
             "unread": "Your home could not be read from the save. Leave and come in again.",
             "decorate": "Decorate",
+            "setUpTable": "Set up Crafting Table",
+            "tableWaits": "You have a Crafting Table. In your house, choose {{act}} to put it out.",
             "finish": "Done",
             "keys": "Click the floor to walk there, and a door, a lamp, a seat or a Crafting Table to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Shift runs, Enter or your interact key uses what is in front, Z and X turn the view, plus and minus zoom. F opens the editor. Escape goes outside.",
             "out": "Go outside"
@@ -24812,6 +24814,7 @@
             "became": "{{old}} is now {{now}}",
             "refunded": "{{old}} has no new version, so you were paid back",
             "recipes": "Recipes you can no longer use: {{count}}. You were paid back for each.",
+            "table": "Here is a Crafting Table, so you can go on crafting. It is at your home.",
             "ok": "OK",
             "paid": {
                 "money": "You also got {{amount}} Poké.",

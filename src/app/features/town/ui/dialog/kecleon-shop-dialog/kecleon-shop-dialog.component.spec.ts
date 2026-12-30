@@ -1424,11 +1424,12 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
     });
 
     describe('where homes are of the packs’ pieces', () => {
-        const home = { hasTable: vi.fn(async () => false), buyPiece: vi.fn(async (_ware: string, _price: number): Promise<'bought' | 'short' | 'full'> => 'bought') };
+        const home = { hasTable: vi.fn(async () => false), tableWaits: vi.fn(async () => false), buyPiece: vi.fn(async (_ware: string, _price: number): Promise<'bought' | 'short' | 'full'> => 'bought') };
         beforeEach(() => {
             usePacks();
             convertFurniture();
             home.hasTable.mockReset().mockResolvedValue(false);
+            home.tableWaits.mockReset().mockResolvedValue(false);
             home.buyPiece.mockReset().mockResolvedValue('bought');
             TestBed.overrideProvider(PrizeHomeLoader, { useValue: home });
         });
@@ -1459,6 +1460,13 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
             await buy(el, 'Crafting Table');
             expect(home.buyPiece).not.toHaveBeenCalled();
             expect(labels(el).some(label => label.startsWith('Crafting Table, '))).toBe(false);
+        });
+
+        it('says where the table is to whoever has one and has not put it out', async () => {
+            home.hasTable.mockResolvedValue(true);
+            home.tableWaits.mockResolvedValue(true);
+            const el = await openWorkshop();
+            expect(el.querySelector('.notice')!.textContent).toContain('packRooms.stay.tableWaits');
         });
 
         it('says so when the player is short', async () => {
