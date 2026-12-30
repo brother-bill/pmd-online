@@ -76,6 +76,7 @@ export const BUG_REPORT_LINES: Readonly<Record<keyof BugReportDiagnostics, strin
     sync: 'Whether you are signed in, and when your cloud save last went up.',
     errors: 'The last few error messages.',
     device: 'Your browser, system, screen size and language, and whether you use a phone, a tablet or a computer.',
+    chat: 'Whether you have the chat yet, and whether you show or hide it.',
     connection: 'How your online connection is doing. Other players appear only as P1, P2 and so on.',
 };
 
