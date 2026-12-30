@@ -6,8 +6,9 @@ export type RoundResult = Exclude<PlayMinigameEnd, 'left'>;
 
 /**
  * One visit to a minigame, from sitting down to getting up. A round is
- * whatever that game plays to a result: a toss, a hand, a set, a board, a
- * song, a cast, a café day, a bout.
+ * whatever that game plays to a result: a toss, a hand, a dig, a set, a
+ * board, a song, a cast, a café day, a bout, a watch, a spar game. Fishing
+ * inside a dungeon opens none: it is part of the run.
  *
  * Every call returns at once and never throws, and one on a closed visit
  * does nothing, so a round that ends after the player has gone is no visit
