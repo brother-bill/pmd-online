@@ -68,7 +68,7 @@ async function client({ where = 'wild', party = false, pit = false, typed = null
     const log: string[] = [];
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         run, db, saveService: save, guildRegistry: TestBed.inject(RegistryService), recruitReceipts: TestBed.inject(RecruitReceiptsService),
-        registerList: { sayNoAccount: async () => undefined, askLine: () => undefined },
+        registerList: { sayNoAccount: async () => undefined, askLine: () => undefined, shinyLine: () => undefined },
         allyRoster: new Map<string, PmdRosterEntry>(),
         entityGrid: Object.assign(new EntityGrid(), { getAllAllies: () => bodies }), playerAdapter: { id: 'player', position: { x: 4, y: 3 } },
         session: { selfId: 'me', isActive: () => party, peers: () => (party ? [{ peerId: 'them', location: 'dungeon' }] : []) },

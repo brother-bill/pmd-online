@@ -635,7 +635,7 @@ import { PIT_MINI_BOSS_DRAW, RECRUIT_ASK_ICON, RECRUIT_ASK_MOVES_MAX, type PmdRe
 import { entryOverParked, returnParkedGoods } from '../lib/run-resume/parked-run-guard';
 import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-grant';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
-import { newRecruitId, type RecruitJoin } from '../../../shared/lib/registry/waiting-receipts';
+import { newRecruitId, type ReceiptAsk, type RecruitJoin } from '../../../shared/lib/registry/waiting-receipts';
 import { RecruitReceiptsService, type ReceiptWanted } from '../../../core/services/registry/recruit-receipts.service';
 import { RegisterListService } from '../services/register-list/register-list.service';
 import { within } from '../../../shared/lib/util/within';
@@ -11940,9 +11940,10 @@ export class DungeonScene extends BaseScene {
             });
             return null;
         }
+        const receipt = BALANCE.recruitReceipts ? this.receiptWanted(recruit) : undefined;
         // Accepted: on the roster before anything else.
         const joined = BALANCE.recruitReceipts
-            ? await this.joinKept(met, recruit, inPit)
+            ? await this.joinKept(met, recruit, inPit, receipt)
             : met
             ? await this.joinShiny(met, recruit, inPit)
             : await this.saveService.addToRoster(recruit.species, recruit.level, {
@@ -11973,7 +11974,10 @@ export class DungeonScene extends BaseScene {
         // rare coat the grant brought.
         if (entry.shiny === true) this.cueShinyRecruit(placement === 'party' ? recruit.position : null);
         await this.nameRecruit(entry.id);
-        if (BALANCE.recruitReceipts) await this.registerList.sayNoAccount();
+        if (BALANCE.recruitReceipts) {
+            await this.registerList.sayNoAccount();
+            if (entry.shiny === true) this.sayShinyStays(receipt?.ask);
+        }
         return placement;
     }
 
@@ -12038,6 +12042,7 @@ export class DungeonScene extends BaseScene {
         met: ShinyMet | null,
         recruit: { species: string; level: number; moves: string[]; shiny?: boolean; spotSeed?: number; gender?: 'M' | 'F' | null; coat?: ShinyCoat },
         toStorage: boolean,
+        receipt: ReceiptWanted | undefined,
     ): Promise<PmdRosterEntry | null> {
         const { species, level, moves, spotSeed, gender } = recruit;
         const joined = await this.recruitReceipts.join({
@@ -12053,7 +12058,7 @@ export class DungeonScene extends BaseScene {
                 origin: 'wild',
             },
             ...(met ? { shiny: met } : {}),
-        }, this.receiptWanted(recruit));
+        }, receipt);
         if (recruit.coat) this.closeRecruitAsk(recruit.coat);
         return typeof joined === 'string' ? null : joined;
     }
@@ -12165,6 +12170,7 @@ export class DungeonScene extends BaseScene {
                 return true;
             },
             sayNoAccount: async () => { if (BALANCE.recruitReceipts) await this.registerList.sayNoAccount(); },
+            sayShinyStays: receipt => this.sayShinyStays(receipt),
             settle: () => this.settleJoinedShiny(met),
             name: id => this.nameRecruit(id),
         }, met, ask);
@@ -12420,23 +12426,37 @@ export class DungeonScene extends BaseScene {
 
     /**
      * A signed-in player's run that has no number says at its start what that
-     * means for the Pokémon that join on it (doc 28 §3.1.17): the register
-     * was out of reach, or the party's host has no account. An expedition
-     * says it of its shinies, the Pit of its prizes.
+     * means for the Pokémon that join on it (doc 28 §3.1.17), by the reason
+     * its starter was given: the day's runs are used up, which also shows
+     * over the field, the party's host has no account, or the register was
+     * out of reach. An expedition says the last two of its shinies, the Pit
+     * of its prizes. Nothing where the reason is another, or not known
+     * (`DungeonRunService.noNumberWhy`): a shiny says it as it joins.
      */
     private sayNoRunNumber(): void {
         if (!BALANCE.recruitReceipts || !this.auth.isSignedIn() || this.run.numberKey() !== null) return;
         const id = this.run.dungeon()?.id;
-        const hostSignedOut = this.run.starterSignedOut();
-        if (this.run.isActive() && this.run.capRunKind() === 'pit') {
-            this.dungeonTurnStore.addMessage(
-                hostSignedOut ? 'story.register.run.pit-host-signed-out' : 'story.register.run.pit-no-number',
-            );
-        } else if (this.mayAskAcquisition() && id && acquisitionDungeon(id)) {
-            this.dungeonTurnStore.addMessage(
-                hostSignedOut ? 'story.register.run.host-signed-out' : 'story.register.run.no-number',
-            );
+        const pit = this.run.isActive() && this.run.capRunKind() === 'pit';
+        if (!pit && !(this.mayAskAcquisition() && id && acquisitionDungeon(id))) return;
+        const why = this.run.noNumberWhy();
+        if (why === 'day-cap') this.sayOnArrival('story.register.run.day-limit', {});
+        else if (why === 'signed-out') {
+            this.dungeonTurnStore.addMessage(pit ? 'story.register.run.pit-host-signed-out' : 'story.register.run.host-signed-out');
+        } else if (why === 'no-answer') {
+            this.dungeonTurnStore.addMessage(pit ? 'story.register.run.pit-no-number' : 'story.register.run.no-number');
         }
+    }
+
+    /**
+     * A shiny that has just joined and can't be registered says so, whatever
+     * the reason: in the log, and over the field, where the line that it
+     * joined does not push it out of sight. `receipt` is what it was asked with.
+     */
+    private sayShinyStays(receipt: ReceiptAsk | undefined): void {
+        const line = BALANCE.recruitReceipts ? this.registerList.shinyLine(receipt) : undefined;
+        if (!line) return;
+        this.dungeonTurnStore.addMessage(line);
+        this.dungeonTurnStore.showFloorBanner(line, {}, BALANCE.floorLongBannerMs);
     }
 
     /** A line for the field as the next floor is announced (`announceFloorEntry`), or null. */
@@ -12472,11 +12492,15 @@ export class DungeonScene extends BaseScene {
 
     /**
      * A Pit trial's prize says whether it can be registered, and if not, the
-     * next one that can (doc 103 §7). Nothing where none of the run's can:
-     * its start said why (`sayNoRunNumber`).
+     * next one that can (doc 103 §7), or only that it can't where none of the
+     * run's can.
      */
     private sayPrizeRegisters(name: string): void {
-        if (!this.pitPrizesRegister()) return;
+        if (!this.pitPrizesRegister()) {
+            const line = BALANCE.recruitReceipts ? this.registerList.shinyLine(undefined) : undefined;
+            if (line) this.sayOnArrival(line, {});
+            return;
+        }
         const floor = this.dungeonTurnStore.floorNumber();
         if (isPitReceiptFloor(floor)) {
             this.dungeonTurnStore.addMessage('dungeon.log.recruit.trial-registers', { name });

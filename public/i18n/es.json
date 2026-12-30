@@ -3733,7 +3733,9 @@
                 "host-signed-out": "Tu anfitrión no ha iniciado sesión. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
                 "pit-no-number": "Sin conexión con el gremio. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar.",
                 "pit-host-signed-out": "Tu anfitrión no ha iniciado sesión. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar.",
-                "pit-registers": "El variocolor de cada {{interval}} pisos se puede registrar. Próximo: {{name}}, piso {{floor}}."
+                "pit-registers": "El variocolor de cada {{interval}} pisos se puede registrar. Próximo: {{name}}, piso {{floor}}.",
+                "day-limit": "Hoy has empezado muchas expediciones. Un variocolor de esta expedición no se podrá registrar. Esto se reinicia a las 2:00 a. m., hora del este de EE. UU.",
+                "shiny-stays": "Este variocolor puede quedarse contigo, pero no se puede registrar."
             },
             "list": {
                 "tab": "Por registrar",

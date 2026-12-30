@@ -206,11 +206,15 @@ to the game by `coat-roll-vectors.spec.ts`).
 
 - The square waits at most `BALANCE.runNumberWaitMs`. With no answer by
   then, or signed out, the run sets out on a coat salt of its own and has no
-  number to its end.
+  number to its end. The run keeps why (`NoRunNumber`): `signed-out`,
+  `day-cap` (a 409 `acquisition.run-day-cap`), `refused` for any other answer
+  that is no, a 429 included, or `no-answer`, a 5xx included.
 - In a party the starter asks, before the run start goes out, and the run
   start carries both (`RunStartPayload.coatSalt`, `numberKey`); a member's
   answer to a rejoiner does too. A build from before the field rolls the
-  same coats and names no number.
+  same coats and names no number. Without a number they carry the starter's
+  reason (`noAccount`, or `noNumber` for the other three), so the starter's
+  answer is the one every member is told. A member's own is never asked for.
 - A parked run keeps both (`PmdRunState` v25), on this device, in the cloud
   save and in the server's record of a Rest and leave. A run parked without
   a number is not given one later.
@@ -772,8 +776,27 @@ registered after the run, and how many places are left today.
 - With no account, the first Pokémon that joins says once per save what that
   means (`registerNoAccountSaid`).
 - A signed-in player's expedition or Pit run that starts without a number says
-  so in the log. A run start whose starter has no account carries `noAccount`, so a
-  member's game can name the reason.
+  so in the log, by its reason (`DungeonScene.sayNoRunNumber`): the host has no
+  account, or no connection, which is only ever said when no answer came. The
+  day's runs used up is said over the field too, on the first floor
+  (`story.register.run.day-limit`, owner 2026-12-30). It takes no input and a
+  press puts it away. Any other refusal, a resume, and a party on an older
+  build say nothing at the start.
+- **A shiny that joins and can't be registered says so as it joins**, whatever
+  the reason (`story.register.run.shiny-stays`, `RegisterListService.shinyLine`,
+  owner 2026-12-30). The reason is one of these: no receipt is asked for it, or
+  the player has no account. A build with no server never says it.
+
+| Joins with no receipt | What the player is told |
+|---|---|
+| A shiny on a run with no number: a wild one, a boss, a mini boss of the Pit | The question to join says it can't be registered. Once it joined, the shiny line: in the log and over the field, or for a boss in the box that says it joined |
+| A shiny met in a hidden room, one the register has no draw for, one whose species it does not list on that floor, any wild shiny of the Pit or of a story descent | The same |
+| A Pit trial's prize on a run with no number | The shiny line, in the log and over the next floor |
+| A Pit trial's prize on a floor that does not divide by 100, on a run with a number | Its own line, which names the next one that can be registered (`trial-unregistered`) |
+| A Pokémon in its ordinary coat in any of those places, or a mini boss in its ordinary coat on a run with no number | The question to join says it. Nothing after |
+| Anyone who joins a player with no account | The window about accounts, once per save. A shiny: the shiny line too, every time |
+| A rescued Pokémon that asks in town | The question to join says it. Nothing after |
+| One whose receipt was asked for and refused for good later (`FINAL_REFUSALS`) | Nothing: it is not on the list after the run |
 
 ## §4 The server model
 
@@ -1162,4 +1185,6 @@ Acceptance for both follows the house format (lint, both api-time tsconfigs + un
 - none (withdrawn in §3.1.12: a filing path needs its own server-side evidence and its own review before any ticket) A way to seal an existing local Pokémon, the owner's "later add a way for users to verify their client side pokemon".
 - none (idea, not approved) The `event` origin's festival drops (§3). Eggs, the other example, are minted through `/pmd/registry/egg` (doc 91).
 - none (not needed as a browser test: the queues are unit-tested in `registry-queue.spec.ts` and `registry.service.spec.ts`, and the app's e2e rule keeps out a test that needs no browser) The airplane-mode e2e for the offline registration and release queues in the Definition of done. The queues themselves are built (`pendingRegistrations`, `pendingAcquisitions`, `pendingReleases`).
+- none (proposed 2026-12-30, no ticket yet: a new line needs the owner's yes) A line for the start of a run whose number was refused for a reason other than the day's runs (§3.1.17). It says nothing there today.
+- none (proposed 2026-12-30, no ticket yet: a new line needs the owner's yes) A word for a Pokémon whose receipt is refused for good after it joined (§3.1.17's table, last row).
 - #7976 done: a receipt for the shiny boss of a story descent (§3.1.16). The shared catalog lists the descents' floors, and the receipt names the floor of the fight.

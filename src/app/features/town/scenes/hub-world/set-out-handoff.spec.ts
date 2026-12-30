@@ -68,6 +68,7 @@ function square(states: PmdRunState[] = []) {
             applyStoryDescent: vi.fn(async () => undefined),
             hasPinnedSeed: () => false,
             runSeed: () => 1,
+            setCoatSalt: vi.fn(),
             runInstanceId: () => 'run-1',
         },
         layoutSeeds: { takeFresh: vi.fn(async () => ({ publicSeed: 1, layoutSeed: 1, layoutSource: 'offline' })) },

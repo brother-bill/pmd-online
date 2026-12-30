@@ -71,6 +71,7 @@ import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import type { DojoRuleset } from './dojo-ruleset';
 import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-missions';
 import type { LogLine } from '../../../shared/lib/log-line/log-line';
+import type { NoRunNumberWord } from '../../../shared/lib/registry/run-number';
 import type { DungeonWeather } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { ExclusiveType } from '../../../shared/config/exclusive-items/exclusive-effects';
@@ -158,6 +159,12 @@ export interface RunStartPayload {
      * that got none for another reason, and a starter from before the field.
      */
     noAccount?: true;
+    /**
+     * Any other reason the run has no number (`NoRunNumber`), so every member
+     * is told the starter's. Absent for a run with a number, for `noAccount`,
+     * on a resume, and from a starter that predates the field.
+     */
+    noNumber?: NoRunNumberWord;
     /**
      * Expeditions only: the run's public seed and how `runSeed` came from it
      * (doc 87 §9.2.3). `runSeed` is already the LAYOUT seed, so a follower
