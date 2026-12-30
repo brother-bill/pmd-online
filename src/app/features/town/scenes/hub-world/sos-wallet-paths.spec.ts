@@ -79,7 +79,7 @@ async function harness(job: { status: string } | null = null) {
     const rowsShown: ExpeditionRow[][] = [];
     const confirm = vi.fn(async (_prompt: { note?: string; body?: string }) => true);
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
-        db, save, run, sosWallet, hubVisitId: 1, auth: { accountVersion: 1 }, scene: { isActive: () => true },
+        db, save, run, sosWallet, rescueCodes: codes, hubVisitId: 1, auth: { accountVersion: 1 }, scene: { isActive: () => true },
         awaitRejoinFollow: async () => undefined, rescueOffers: { reconcile: async () => undefined },
         rescue: { listMine }, rescueThanks: { offer: note('thank-you') }, crashReports: { reportRejection: () => () => undefined },
         session: { isActive: () => false }, settleFloorBoosts: async () => undefined, closeGateUi: vi.fn(),
@@ -191,6 +191,21 @@ describe('a run holding the wallet, through the square and the dungeon door (doc
         expect(h.confirm.mock.calls[0][0].body).toBe(`story.rescue.ended.${word}-body-held:200`);
         expect(await h.poke()).toEqual([50, 700, 0]);
         expect(await h.db.getRunState(DUNGEON.id)).toBeNull();
+    });
+
+    it('S38 an all-clear whose answer from the board was lost: the SOS it took down is a rescue, not a loss', async () => {
+        const h = await harness({ status: 'cancelled' });
+        await h.db.saveRunState({ ...await h.row(), rescueCode: 'X'.repeat(20) });
+        expect(await h.allClear()).toBe('board-unreachable');
+        await h.board(rows => ({ action: 'resume', state: rows[0].state }));
+        await vi.waitFor(() => expect(h.seen).toEqual([['into the dungeon', 200, 750, 0]]));
+        expect(h.rowsShown[0]).toEqual([{ state: expect.objectContaining({ status: 'active', walletAtCollapse: 200 }) }]);
+        expect(h.confirm).not.toHaveBeenCalled();
+        expect(h.run.consumeResume()).toMatchObject({ floor: 2, rescued: true });
+        // The run is out of its SOS, and nothing of the all-clear stays in the save
+        await h.db.saveRunState({ ...await h.row(), status: 'active' });
+        await h.save.holdSosWallets();
+        expect(Object.keys((await h.save.getProfile()).storyFlags)).toEqual([]);
     });
 
     it('S10 a run rescued by a code and then abandoned sends the held Poké home to the purse', async () => {

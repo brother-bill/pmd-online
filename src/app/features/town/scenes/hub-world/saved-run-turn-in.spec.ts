@@ -99,7 +99,7 @@ async function arrive(row: PmdRunState, opts: { answer?: 'resume'; party?: boole
         homeDeeds: { healGrantedPlot: nothing, recoverInterruptedPurchase: nothing },
         rescueOffers: { reconcile: nothing },
         rescue: { listMine: async () => opts.mine ?? [] },
-        rescueCodes: { outbox: () => [] },
+        rescueCodes: { outbox: () => [], finishAllClear: async () => 'none' },
         rescueTurnIn: TestBed.inject(RescueTurnInService),
         arrivalTurnIn: TestBed.inject(ArrivalTurnInService),
         storyState: { hasBeat: async () => false },

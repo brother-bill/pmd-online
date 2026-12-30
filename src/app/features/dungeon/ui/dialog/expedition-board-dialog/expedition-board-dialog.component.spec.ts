@@ -187,6 +187,81 @@ describe('live expedition rescue summary', () => {
         expect(h.el.textContent).toContain('story.rescue.release-locked');
         h.fixture.destroy();
     });
+    // Player report 2026-12-29: "i was rescued but cant resume". The board
+    // said "Choose Accept & return" over a Resume that stayed disabled.
+    it.each(['release', 'withdraw'] as const)('a %s that finds the team rescued turns the row into Accept & return', async press => {
+        const h = render({ status: 'claimed', claimedByName: 'Badge', claimExpiresAt: null, releasableAt: null },
+            { state: { ...state, rescueRewardItem: 'joy_seed' } });
+        const rescued = { id: 42, status: 'rescued', claimedByName: null, claimExpiresAt: null };
+        h.release.mockResolvedValue({ kind: 'released', job: rescued });
+        h.cancel.mockResolvedValue(rescued);
+        // Only the player's own list names the rescuer
+        h.listMine.mockResolvedValue([{ ...rescued, claimedByName: 'Bree' }]);
+        const resume = h.el.querySelector<HTMLButtonElement>('button.resume')!;
+        expect(resume.disabled).toBe(true);
+        h.el.querySelector<HTMLButtonElement>(`button.${press}`)!.click();
+        await h.fixture.whenStable();
+        h.fixture.detectChanges();
+        expect(h.el.querySelector('[role="status"]')?.textContent).toBe('story.expeditions.already-rescued');
+        expect(resume.disabled).toBe(false);
+        expect(resume.textContent.trim()).toBe('story.expeditions.accept');
+        expect(h.el.textContent).toContain('story.expeditions.rescued-by(Bree)');
+        expect(h.el.textContent).toContain('story.expeditions.offer-given(Joy Seed)');
+        expect(h.el.textContent).not.toContain('story.expeditions.awaiting');
+        resume.click();
+        expect(h.close).toHaveBeenCalledExactlyOnceWith(
+            { action: 'resume', state: expect.objectContaining({ id: 'run' }), rescuedBy: 'Bree' });
+        h.fixture.destroy();
+    });
+    it('a rescue that lands while the board stands open turns the row into Accept & return, and it stops asking', async () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        const h = render({ status: 'open', claimedByName: null, claimExpiresAt: null });
+        const listed = (status: string, claimedByName: string | null) => [{ id: 42, status, claimedByName, claimExpiresAt: null }];
+        const next = async () => {
+            await vi.advanceTimersByTimeAsync(BALANCE.expeditionBoardRereadMs);
+            h.fixture.detectChanges();
+        };
+        const resume = h.el.querySelector<HTMLButtonElement>('button.resume')!;
+        // No answer, then somebody takes it, then the board drops it: still waiting
+        await next();
+        h.listMine.mockResolvedValue(listed('claimed', 'Bree'));
+        await next();
+        expect(h.el.textContent).toContain('Waiting for Bree to set out');
+        h.listMine.mockResolvedValue(listed('expired', null));
+        await next();
+        expect(resume.disabled).toBe(true);
+        expect(h.el.querySelector('[role="status"]')).toBeNull();
+        h.listMine.mockResolvedValue(listed('rescued', 'Bree'));
+        await next();
+        expect(h.el.querySelector('[role="status"]')?.textContent).toBe('story.expeditions.already-rescued');
+        expect(resume.disabled).toBe(false);
+        expect(h.listMine).toHaveBeenCalledTimes(4);
+        await next();
+        expect(h.listMine).toHaveBeenCalledTimes(4);
+        resume.click();
+        expect(h.close).toHaveBeenCalledExactlyOnceWith({ action: 'resume', state, rescuedBy: 'Bree' });
+        h.fixture.destroy();
+    });
+    it.each([
+        ['a plain parked run', { state: { ...state, status: 'active', rescueJobId: null } as PmdRunState, rescueStatus: undefined }],
+        ['an SOS that went out as a code', { state: { ...state, rescueJobId: null } }],
+    ])('asks the guild nothing about %s', async (_, row) => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        const h = render(undefined, row);
+        await vi.advanceTimersByTimeAsync(3 * BALANCE.expeditionBoardRereadMs);
+        expect(h.listMine).not.toHaveBeenCalled();
+        h.fixture.destroy();
+    });
+    it('is Accept & return with no name when the list cannot be read again', async () => {
+        const h = render({ status: 'open', claimedByName: null });
+        h.cancel.mockResolvedValue({ id: 42, status: 'rescued', claimedByName: null, claimExpiresAt: null });
+        h.el.querySelector<HTMLButtonElement>('button.withdraw')!.click();
+        await h.fixture.whenStable();
+        h.fixture.detectChanges();
+        h.el.querySelector<HTMLButtonElement>('button.resume')!.click();
+        expect(h.close).toHaveBeenCalledExactlyOnceWith({ action: 'resume', state, rescuedBy: null });
+        h.fixture.destroy();
+    });
     it('releases nothing when the poster keeps waiting, and says so when the guild is unreachable', async () => {
         const h = render({ status: 'claimed', claimedByName: null, claimExpiresAt: null });
         h.confirm.mockResolvedValueOnce(false);

@@ -62,6 +62,7 @@ function square(rows: PmdRunState[], opts: { party?: Party; answer?: boolean; re
         startPartyRun: async (id: string) => void sent.push(id),
         bagExtras: { moveOnSetOut: async () => undefined },
         rejoin: { partyInRun: async () => null },
+        rescue: { listMine: async () => [{ id: 5, status: 'open' }] },
         scene: { isActive: () => true },
         claimedRescueSeed: async () => (opts.rescue ? { seeds: RESCUE_SEED, startJobIds: null, rewardGone: false, job: null } : null),
         pitPartyReady: async () => true,
