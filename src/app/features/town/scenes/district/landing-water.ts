@@ -172,7 +172,8 @@ ${glints}
 /**
  * What lies on the sea at night, over the dark: the lamps' long reflections,
  * the moon's lane, and the foam's own pale edge. `uLevels` is each lamp's
- * light, `uMoon` the moon's, `uDark` how much of a night it is.
+ * light, `uMoon` the moon's, `uDark` how much of a night it is, `uAmbient`
+ * the hour's own dark (`lightMapAmbient`).
  */
 export function seaNightShader(streaks: readonly SeaStreak[]): string {
     const { moonlight, streak } = BALANCE.landingNight;
@@ -187,6 +188,7 @@ uniform float uGray;
 uniform float uLevels[${streaks.length}];
 uniform float uMoon;
 uniform float uDark;
+uniform vec3 uAmbient;
 
 float streak(vec2 p, vec2 at, float len, float width, float rc, float rp) {
     float v = clamp((p.y - at.y) / len, 0.0, 1.0);
@@ -241,6 +243,18 @@ ${rows}
     c = c * (1.0 - m) + ${color(moonlight.colour)} * m;
     alpha = alpha * (1.0 - m) + m;
     c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))), uGray);
+    /*
+     * A wave run up onto the sand lies where the lamps light the ground, and
+     * lamplight turns shallow water olive. It is drawn over again here in the
+     * hour's own dark, as the rest of the sea is.
+     */
+    if (sd <= 0.0) {
+        vec3 wash = foam ? vec3(255.0) : lace ? vec3(232.0, 255.0, 240.0) : ${color(BALANCE.landingSea.bands[0].colour)};
+        if (sea(1.0, p).b > 127.0) wash *= vec3(0.66, 0.78, 0.88);
+        wash = mix(wash, vec3(dot(wash, vec3(0.299, 0.587, 0.114))), uGray) * uAmbient;
+        c += wash * (1.0 - alpha);
+        alpha = 1.0;
+    }
     gl_FragColor = vec4(c / 255.0, alpha);
 }
 `;

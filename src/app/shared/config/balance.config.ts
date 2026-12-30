@@ -2163,7 +2163,9 @@ export const BALANCE = {
      * `width` in px, the lantern moon's its own), and the moon's is the
      * `moonlight` lane. `sheet` is both on a device without the shader.
      * `floating` is what one of the festival's lanterns lights round it, its
-     * glow's own strength followed.
+     * glow's own strength followed: red on the sea, because a warm light with
+     * any green in it turns blue water green, and a small warm one (`paper`)
+     * on the lantern itself.
      */
     landingNight: {
         lamp: {
@@ -2178,7 +2180,7 @@ export const BALANCE = {
         streak: { colour: 0xffbe70, strength: 0.8, length: 118, width: 3.2, moonLength: 96, moonWidth: 4.8 },
         moonlight: { colour: 0xbcd6ff, strength: 0.72 },
         sheet: { streakAlpha: 0.3, moonlightAlpha: 0.22 },
-        floating: { radius: 28, brightRadius: 44, strength: 0.55, colour: 0xffb4a0 },
+        floating: { radius: 28, brightRadius: 44, strength: 0.4, colour: 0xff5030, paper: { radius: 8, strength: 0.95, colour: 0xffa878 } },
     },
 
     /**

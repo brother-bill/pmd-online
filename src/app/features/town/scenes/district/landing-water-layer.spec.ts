@@ -21,7 +21,7 @@ interface Placed {
     destroyed: boolean;
 }
 
-function setup({ heard = true, gl = true, still = false, night = { lamps: [] as number[], moon: 0, dark: 0 } } = {}) {
+function setup({ heard = true, gl = true, still = false, night = { lamps: [] as number[], moon: 0, dark: 0, ambient: 0xffffff } } = {}) {
     const drawn: TestShaderRow[] = [];
     const placed: Placed[] = [];
     const place = (_x: number, _y: number, key: string, frame?: number) => {
@@ -98,7 +98,7 @@ describe('the sea once it is heard', () => {
 
 describe('the sea before it is heard', () => {
     it('is gray and holds one moment, however long it is looked at, by night too', () => {
-        const { drawn, day, run, water } = setup({ heard: false, night: { lamps: [1, 1], moon: 1, dark: 1 } });
+        const { drawn, day, run, water } = setup({ heard: false, night: { lamps: [1, 1], moon: 1, dark: 1, ambient: 0x606090 } });
         const moment = water.report().moment;
         expect(moment).toBe(seaMoment(stillAt * loopMs));
         run(20_000);
@@ -106,6 +106,11 @@ describe('the sea before it is heard', () => {
         expect(day()).toMatchObject({ uGray: 1, uTime: moment });
         // What shines on it is muted by the same gray.
         expect(drawn.find(row => row.key === 'landing-sea:night')!.uniforms).toMatchObject({ uGray: 1, uTime: moment });
+    });
+
+    it('is given the hour\'s own dark for a wave up on the lamplit sand', () => {
+        const { drawn } = setup({ night: { lamps: [1], moon: 0, dark: 0, ambient: 0x3366ff } });
+        expect(drawn.find(row => row.key === 'landing-sea:night')!.uniforms).toMatchObject({ uAmbient: [0.2, 0.4, 1] });
     });
 
     it('gets its color and its movement back over the wake, and says when', async () => {
@@ -170,7 +175,7 @@ describe('the sea without the shader', () => {
 
 it('takes everything down with the visit', () => {
     for (const gl of [true, false]) {
-        const { drawn, events, placed } = setup({ gl, heard: false, night: { lamps: [1], moon: 1, dark: 1 } });
+        const { drawn, events, placed } = setup({ gl, heard: false, night: { lamps: [1], moon: 1, dark: 1, ambient: 0x606090 } });
         events.emit('shutdown');
         expect(placed.every(row => row.destroyed)).toBe(true);
         expect(drawn.every(row => row.destroyed)).toBe(true);

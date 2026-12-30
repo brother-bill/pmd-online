@@ -30,7 +30,7 @@ import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
  *   the pair stand on the painting (`SALTLIGHT_STAGING`).
  *
  * Whiscash and Manaphy are the Landing's own station NPCs (the pond pier,
- * the spring plinth); they are reacted over, never staged twice. Every
+ * the spring on its island); they are reacted over, never staged twice. Every
  * line is a key in `ACT2_LANDING_LINES` (the Script tab imports it).
  */
 

@@ -48,10 +48,11 @@ export function landingLampLights(lamps: readonly LandingLamp[], levels: readonl
 
 /** The festival's lanterns as lights in the map: each where it floats, as strong as its flame. The one light that lies on the sea itself. */
 export function floatingLanternLights(flames: readonly LanternFlame[]): LightSource[] {
-    const { brightRadius, colour, radius, strength } = BALANCE.landingNight.floating;
-    return flames.map(({ x, y, level, bright }, index) => ({
-        id: `floating:${index}`, x, y, radius: bright ? brightRadius : radius, colour, level, strength, overWater: true,
-    }));
+    const { brightRadius, colour, paper, radius, strength } = BALANCE.landingNight.floating;
+    return flames.flatMap(({ x, y, level, bright }, index): LightSource[] => [
+        { id: `floating:${index}`, x, y, radius: bright ? brightRadius : radius, colour, level, strength, overWater: true },
+        { id: `floating:${index}:paper`, x, y, radius: paper.radius, colour: paper.colour, level, strength: paper.strength, overWater: true },
+    ]);
 }
 
 /**
@@ -135,15 +136,17 @@ export class LandingNight {
         for (const margin of this.margins) margin.setVisible(ambient !== 0xffffff).setFillStyle(ambient, 1);
     }
 
-    /** What shines on the sea now: each street lamp's light and then the lantern wall's, the moon's, and how dark it is. */
-    onWater(): { lamps: readonly number[]; moon: number; dark: number } {
-        const { duskMix, nightStrength } = this.opts.frame();
+    /** What shines on the sea now: each street lamp's light and then the lantern wall's, the moon's, how dark it is, and the hour's ambient. */
+    onWater(): { lamps: readonly number[]; moon: number; dark: number; ambient: number } {
+        const frame = this.opts.frame();
+        const { duskMix, nightStrength } = frame;
         const shown = nightGlowPresence(duskMix);
         const levels = this.lampLayer.levels();
         return {
             lamps: [...LANDING_STREAK_LAMPS.map(lamp => (levels[LANDING_LAMPS.indexOf(lamp)] ?? 0) * shown), this.wallLevel * shown],
             moon: nightStrength,
             dark: nightStrength,
+            ambient: lightMapAmbient(frame),
         };
     }
 

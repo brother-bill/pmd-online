@@ -8,8 +8,8 @@ import { LANDING_SHINE_DEPTH, LANDING_STREAKS } from './landing-lights';
 import { SEA_RECT, SEA_SHEET, drainSea, seaMoment, seaNightShader, seaShader } from './landing-water';
 
 export interface LandingWaterOptions {
-    /** The lamps' light on the water now, in `LANDING_STREAKS`' order; the moon's and the dark's (0 to 1). */
-    night(): { readonly lamps: readonly number[]; readonly moon: number; readonly dark: number };
+    /** The lamps' light on the water now, in `LANDING_STREAKS`' order; the moon's and the dark's (0 to 1); the hour's ambient (0xrrggbb). */
+    night(): { readonly lamps: readonly number[]; readonly moon: number; readonly dark: number; readonly ambient: number };
     /** Read every frame: a Settings change applies at once. */
     reducedMotion(): boolean;
     /** A device the shader is too much for: the sheet instead. */
@@ -138,6 +138,7 @@ export class LandingWater {
                 set('uLevels[0]', levels);
                 set('uMoon', night.moon);
                 set('uDark', night.dark);
+                set('uAmbient', [16, 8, 0].map(shift => ((night.ambient >> shift) & 255) / 255));
             });
             this.drawn = ''; // Its first picture now, not at the next step.
         } catch {
@@ -227,7 +228,7 @@ export class LandingWater {
         if (!this.day) return;
         if (shines) this.mountNight();
         const gray = Math.round(this.gray * 32) / 32;
-        const key = `${this.moment}|${gray}|${shines ? [...night.lamps, night.moon, night.dark].map(level => Math.round(level * 24)).join() : ''}`;
+        const key = `${this.moment}|${gray}|${shines ? [...night.lamps, night.moon, night.dark].map(level => Math.round(level * 24)).join() : ''}|${shines ? night.ambient : ''}`;
         this.night?.image.setVisible(shines);
         if (key === this.drawn) return;
         this.drawn = key;

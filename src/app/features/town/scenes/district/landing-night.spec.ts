@@ -152,9 +152,14 @@ describe('LandingNight: what is lit', () => {
     });
 
     it("lights the water by each of the festival's lanterns, wider by a bright one", () => {
-        const [plain, bright] = floatingLanternLights([{ x: 10, y: 20, level: 0.5, bright: false }, { x: 30, y: 40, level: 1, bright: true }]);
+        const [plain, paper, bright] = floatingLanternLights([{ x: 10, y: 20, level: 0.5, bright: false }, { x: 30, y: 40, level: 1, bright: true }]);
         expect(plain).toMatchObject({ x: 10, y: 20, level: 0.5, radius: BALANCE.landingNight.floating.radius });
         expect(bright.radius).toBeGreaterThan(plain.radius);
+        // Red on the sea: any green in the wide light turns the blue water green.
+        expect((plain.colour >> 8) & 255).toBeLessThan(((plain.colour >> 16) & 255) / 2);
+        // The lantern's own paper is lit warm, by a light no wider than it.
+        expect(paper).toMatchObject({ x: 10, y: 20, level: 0.5, radius: BALANCE.landingNight.floating.paper.radius });
+        expect(paper.radius).toBeLessThan(plain.radius / 2);
     });
 });
 

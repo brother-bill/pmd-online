@@ -1910,7 +1910,7 @@
             {"kind":"direction","depth":0,"text":"A note over Whiscash on the pier."},
             {"kind":"line","depth":0,"speaker":"Whiscash","key":"story.act2.sea.whiscash.1"},
             {"kind":"line","depth":0,"speaker":"Whiscash","key":"story.act2.sea.whiscash.2"},
-            {"kind":"direction","depth":0,"text":"A \"!\" over Manaphy on the spring plinth."},
+            {"kind":"direction","depth":0,"text":"A \"!\" over Manaphy on its island at the spring."},
             {"kind":"line","depth":0,"speaker":"Manaphy","key":"story.act2.sea.manaphy.1"},
             {"kind":"line","depth":0,"speaker":"Whiscash","key":"story.act2.sea.whiscash.3"},
             {"kind":"line","depth":0,"speaker":"Manaphy","key":"story.act2.sea.manaphy.2"},
