@@ -5,6 +5,8 @@ import type { SpriteResourceRequest } from './sprite-request-policy';
 import { hasLiveAnimationFrames } from './animation-lifetime';
 import { spriteLoadMeter } from '../sprites/sprite-load-meter';
 import { ANIMATION_FALLBACKS } from '../../config/sprite-animation-sets';
+import { dollAnimationsOf } from '../../config/substitute-art';
+import { SUBSTITUTE_SPRITE_ID, SUBSTITUTE_VARIANT_ID } from '../sprites/substitute-doll';
 import type { OffsetData } from '../sprites/accessory-pose';
 import { pmdDirIndex } from '../grid/grid-util';
 import type { Direction8 } from '../../types/grid';
@@ -17,10 +19,17 @@ import { loadedAtlasFrames, sheetDirections } from './sheet-directions';
 import { isSpotSeed } from '../sprites/spot-seed';
 import { foldAtlasTexture } from '../rendering/fold-sheet';
 import { removeAnimation } from '../rendering/remove-animation';
+import { keepShadowMarks } from './shadow-art';
 import { nextPaintTask, paintSpottedAtlas, spindaCoatOfVariant, spottedAtlasKey, stockAtlasKey } from './spotted-atlas';
 
 // The looping rule lives in its own Phaser-free file, so a 3D chunk reads it too.
 export { isLoopingAnimation };
+
+/**
+ * The Substitute doll's coat as a variant of another sprite's manifest: the
+ * one that plays the animations this sprite has none of (`borrowDoll`).
+ */
+const DOLL_VARIANT = 'substitute';
 
 export class PokemonSpriteManager {
     // IDs are local to a scene; the WeakMap never owns a scene's lifetime.
@@ -338,10 +347,12 @@ export class PokemonSpriteManager {
         return load;
     }
 
-    private queueResource(type: 'json' | 'xml' | 'atlas', key: string, queue: () => void, required = true, awaited = false): void {
+    private queueResource(type: 'json' | 'xml' | 'atlas', key: string, queue: () => void, required = true, awaited = false): SpriteResourceRequest {
         const present = () => type === 'atlas' ? this.scene.textures.exists(key)
             : !!this.scene.cache[type].get(key);
-        this.queuedRequests.push({ request: this.retainResource(queueSpriteResource(this.scene, type, key, present, queue)), required, awaited });
+        const request = this.retainResource(queueSpriteResource(this.scene, type, key, present, queue));
+        this.queuedRequests.push({ request, required, awaited });
+        return request;
     }
 
     private retainResource(request: SpriteResourceRequest): SpriteResourceRequest {
@@ -432,6 +443,11 @@ export class PokemonSpriteManager {
 
         const initialVariant = drawnVariantId(this.manifest, variant) ?? this.manifest.default_variant;
         this.noteBorrowing(initialVariant, variant);
+        const dolls = dollAnimationsOf(this.pokemonId);
+        if (dolls.length > 0) {
+            await this.borrowDoll(dolls);
+            if (this.destroyed) return;
+        }
         if (this.loadedVariants.size === 0) this.currentVariant = initialVariant;
         await this.loadVariant(initialVariant);
     }
@@ -448,6 +464,31 @@ export class PokemonSpriteManager {
         if (!this.manifest || !want?.look) return;
         const usual = drawnVariantId(this.manifest, { ...want, look: undefined });
         if (usual && usual !== variantId && this.manifest.variants[usual]) this.borrowFrom.set(variantId, usual);
+    }
+
+    /**
+     * Have the Substitute doll play `names`, which this sprite has no sheet
+     * of (`dollAnimationsOf`): the doll's coat joins a copy of the manifest,
+     * carrying those animations alone, and every coat here borrows from it
+     * (`borrowFrom`). A doll that does not arrive leaves the sprite as it was,
+     * standing in its Idle for them.
+     */
+    private async borrowDoll(names: readonly string[]): Promise<void> {
+        const own = this.manifest;
+        if (!own || own.variants[DOLL_VARIANT]) return;
+        const key = `pokemon_${SUBSTITUTE_SPRITE_ID}_manifest`;
+        this.hold('json', key);
+        this.queueResource('json', key, () => {
+            this.scene.load.json(key, this.url(`sprites/${SUBSTITUTE_SPRITE_ID}/manifest.json`));
+        }, false, true);
+        await this.runLoad('manifest wait', this.currentVariant, () => {});
+        if (this.destroyed) return;
+        const doll = (this.scene.cache.json.get(key) as PokemonManifest | undefined)?.variants[SUBSTITUTE_VARIANT_ID];
+        if (!doll) return;
+        const animations = Object.fromEntries(names.flatMap(name => doll.animations[name] ? [[name, doll.animations[name]]] : []));
+        for (const id of Object.keys(own.variants)) if (!this.borrowFrom.has(id)) this.borrowFrom.set(id, DOLL_VARIANT);
+        // A copy: the cache's manifest is every manager's of this species.
+        this.manifest = { ...own, variants: { ...own.variants, [DOLL_VARIANT]: { ...doll, animations } } };
     }
 
     /**
@@ -661,6 +702,7 @@ export class PokemonSpriteManager {
 
     /** Asset root for a variant (`sprites/<id>/<variant path>/`). */
     private variantRel(variantId: string): string {
+        if (variantId === DOLL_VARIANT) return `sprites/${SUBSTITUTE_SPRITE_ID}/${SUBSTITUTE_VARIANT_ID}/`;
         const vPath = this.manifest?.variants[variantId]?.metadata.path ?? variantId;
         return `${this.baseRel}${vPath}/`;
     }
@@ -697,9 +739,15 @@ export class PokemonSpriteManager {
             if (shadow) {
                 const key = this.getShadowKey(animName, source);
                 this.hold('tex', key);
-                if (!this.scene.textures.exists(key)) this.queueResource('atlas', key, () => {
-                    this.scene.load.atlas(key, this.url(`${rel}${shadow.image}`), this.url(`${rel}${shadow.json}`));
-                });
+                const { textures } = this.scene;
+                if (!textures.exists(key)) {
+                    const { result } = this.queueResource('atlas', key, () => {
+                        this.scene.load.atlas(key, this.url(`${rel}${shadow.image}`), this.url(`${rel}${shadow.json}`));
+                    });
+                    // Each sheet as it lands, so a load never holds all of its
+                    // shadow pictures at once. A failed one is the pass's to report.
+                    void result.then(() => keepShadowMarks(textures, key), () => {});
+                }
             }
             if (animData.files.offset_data) {
                 const key = this.getOffsetKey(animName, source);
@@ -806,7 +854,9 @@ export class PokemonSpriteManager {
             const atlasKey = this.bodyKey(animName, source);
             const shadowAtlasKey = this.getShadowKey(animName, source);
             const bodyFits = this.drawableAtlas(atlasKey);
-            const shadowFits = this.drawableAtlas(shadowAtlasKey);
+            // Never drawn, only played for its marks (`keepShadowMarks`), so any
+            // size will do; but a body that cannot be drawn casts none.
+            const shadowFits = bodyFits && this.scene.textures.exists(shadowAtlasKey);
 
             this.getAvailableDirections(animName, variantId).forEach(direction => {
                 const dirIndex = pmdDirIndex(direction);
@@ -885,7 +935,7 @@ export class PokemonSpriteManager {
 
     /** Every variant, `id` being the manifest KEY `switchVariant` takes. */
     getAvailableVariants(): PokemonVariant[] {
-        return this.manifest ? manifestVariants(this.manifest) : [];
+        return this.manifest ? manifestVariants(this.manifest).filter(({ id }) => id !== DOLL_VARIANT) : [];
     }
 
     getCurrentVariant(): PokemonVariant | null {

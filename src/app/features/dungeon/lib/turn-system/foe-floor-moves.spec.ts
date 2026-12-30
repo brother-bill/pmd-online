@@ -24,7 +24,7 @@ import { activeAbility, abilityBlocksCrit } from './ability-engine';
 import { moveCastRefusal } from '../../ui/hud/move-cast';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { pushLog } from '../../../../../testing/log-text';
-import { KEEPER_AWAY, shopkeeperBoard, type ShopkeeperBoardOptions } from '../../../../../testing/shopkeeper-board';
+import { shopkeeperBoard, type ShopkeeperBoardOptions } from '../../../../../testing/shopkeeper-board';
 
 /**
  * Dungeon moves 2/2: the foe-facing, link and floor-wide status moves, one
@@ -457,36 +457,32 @@ describe('an ally’s called move spares a calm shopkeeper', () => {
         return board;
     }
 
-    it('fails as a caller with nothing to call does', async () => {
+    it('hits the foe in the room and leaves him unhurt', async () => {
         const board = await copiesBlizzard();
-        expect(board.keys).toContain('dungeon.log.combat.failed');
-        expect(board.keys).not.toContain('dungeon.log.combat.called-move');
-        expect(board.foe.stats.hp).toBe(900);
+        expect(board.foe.stats.hp).toBeLessThan(900);
         expect(board.keeperHurt()).toBe(false);
-        expect(board.ally.stats.lastMoveUsed).toBe('Copycat');
     });
 
-    it('goes off when he is hostile, out of reach, or the caller is the leader', async () => {
+    it('hits him once he is hostile, and never when calm, the leader’s own included', async () => {
         expect((await copiesBlizzard({ keeperCalm: false })).keeperHurt()).toBe(true);
-        expect((await copiesBlizzard({ keeperAt: KEEPER_AWAY })).foe.stats.hp).toBeLessThan(900);
-        expect((await copiesBlizzard({}, { isPlayer: true, isAlly: false })).keeperHurt()).toBe(true);
+        expect((await copiesBlizzard({}, { isPlayer: true, isAlly: false })).keeperHurt()).toBe(false);
     });
 
-    it('draws the same pick whether it is held or not', async () => {
+    it('fails when it would reach only him, on the same one pick', () => {
         const draws: number[] = [];
-        for (const keeperAt of [undefined, KEEPER_AWAY]) {
+        for (const keeperCalm of [true, false]) {
             let drawn = 0;
-            // The pool's one move is Blizzard, so the pick is the first draw.
+            // The pool's one move is Tackle, so the pick is the first draw.
             setGameplayRng(() => { drawn++; return 0.01; });
-            const board = shopkeeperBoard({ moves: ['Me First'], keeperAt });
-            board.foe.moves = ['Blizzard'];
+            const board = shopkeeperBoard({ moves: ['Me First'], keeperAt: { x: 6, y: 5 }, foeAt: null, keeperCalm });
+            board.keeper.moves = ['Tackle'];
             const strikes = vi.spyOn(CombatResolver as never as { resolveStrike(): unknown }, 'resolveStrike');
             CombatResolver.resolve(
                 board.ally, { type: 'attack', moveName: 'Me First', direction: 'right' }, board.engine,
             );
             draws.push(drawn);
             // One strike for the caller, and one more only for a move it called.
-            expect(strikes).toHaveBeenCalledTimes(keeperAt ? 2 : 1);
+            expect(strikes).toHaveBeenCalledTimes(keeperCalm ? 1 : 2);
             strikes.mockRestore();
         }
         expect(draws[0]).toBe(1);

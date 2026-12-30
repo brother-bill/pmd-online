@@ -1,3 +1,4 @@
+import { boostLimit } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
@@ -9,9 +10,10 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { MOVE_REPLACE_DIALOG } from '../../../../core/dialogs/move-replace.dialog';
-import { getItemDef, tmItemId } from '../../../../shared/config/item-registry';
+import { MIRROR_RIBBON_ID, getItemDef, tmItemId } from '../../../../shared/config/item-registry';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { TownItemUseService } from './town-item-use.service';
+import { GenderItemService } from './gender-item.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 
@@ -55,6 +57,7 @@ function setup(seed: { roster?: Row[]; bag?: Row[]; storage?: Row[] } = {}) {
     const markDirty = vi.fn();
     const reannounceIdentity = vi.fn(async () => undefined);
     const offerRoomFor = vi.fn(async () => false);
+    const genderUse = vi.fn(async () => ({ kind: 'gender-changed' as const, name: 'Charmander', gender: 'F' as const }));
     const forgetAnswer = { value: null as string | null };
     const opened: unknown[] = [];
     TestBed.configureTestingModule({
@@ -64,6 +67,8 @@ function setup(seed: { roster?: Row[]; bag?: Row[]; storage?: Row[] } = {}) {
             { provide: SyncService, useValue: { markDirty } },
             { provide: PartySessionService, useValue: { reannounceIdentity } },
             { provide: ItemGrantService, useValue: { offerRoomFor } },
+            // Its own rules are `gender-item.service.spec.ts`'s.
+            { provide: GenderItemService, useValue: { use: genderUse, blocks: async () => ({ boxed: 'away' }), asking: () => false } },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             {
                 provide: DialogService,
@@ -80,8 +85,24 @@ function setup(seed: { roster?: Row[]; bag?: Row[]; storage?: Row[] } = {}) {
     const rosterRow = (id: string) => fake.collections.pmdRoster.rows.find(r => r['id'] === id) as unknown as PmdRosterEntry;
     const qty = (collection: 'pmdBag' | 'pmdStorage', itemId: string, field = 'qty') =>
         (fake.collections[collection].rows.find(r => r['itemId'] === itemId)?.[field] as number | undefined) ?? 0;
-    return { use, fake, markDirty, reannounceIdentity, offerRoomFor, forgetAnswer, opened, rosterRow, qty };
+    return { use, fake, genderUse, markDirty, reannounceIdentity, offerRoomFor, forgetAnswer, opened, rosterRow, qty };
 }
+
+describe('TownItemUseService — the Mirror Ribbon (doc 111)', () => {
+    it('is GenderItemService’s to use, from where it was opened', async () => {
+        const h = setup({ storage: [{ itemId: MIRROR_RIBBON_ID, qty: 1, lockedQty: 0 }] });
+        expect(await h.use.use(MIRROR_RIBBON_ID, 'storage', 'leader')).toMatchObject({ kind: 'gender-changed' });
+        expect(h.genderUse).toHaveBeenCalledWith(MIRROR_RIBBON_ID, 'storage', 'leader');
+        // Never given to hold.
+        expect(h.rosterRow('leader').heldItem).toBeUndefined();
+    });
+
+    it('asks who cannot change for the ribbon alone', async () => {
+        const h = setup();
+        expect(await h.use.genderBlocks(getItemDef(MIRROR_RIBBON_ID)!, [])).toEqual({ boxed: 'away' });
+        expect(await h.use.genderBlocks(getItemDef('power_band')!, [])).toEqual({});
+    });
+});
 
 describe('TownItemUseService — Gummis', () => {
     it('a Gummi from the bag raises IQ by the type rule and spends one copy', async () => {
@@ -197,6 +218,7 @@ describe('TownItemUseService — vitamins', () => {
             name: 'Bulbasaur',
             itemId: 'zinc',
             stat: 'spDef',
+            asked: 1,
             eaten: 1,
             amount: 1,
         });
@@ -213,6 +235,15 @@ describe('TownItemUseService — vitamins', () => {
         expect(h.rosterRow('boxed').statBoosts).toEqual({ atk: 4 });
         expect(h.qty('pmdStorage', 'protein')).toBe(1);
         expect(h.markDirty).toHaveBeenCalledTimes(1);
+    });
+
+    it('at the limit it is refused by name, nothing spent', async () => {
+        const h = setup({
+            roster: [member('partner', 'Bulbasaur', 1, { statBoosts: { spDef: boostLimit('Bulbasaur', 'spDef') } })],
+            bag: [{ itemId: 'zinc', qty: 2 }],
+        });
+        expect(await h.use.use('zinc', 'bag', 'partner')).toEqual({ kind: 'refused', reason: 'stat-max', name: 'Bulbasaur' });
+        expect(h.qty('pmdBag', 'zinc')).toBe(2);
     });
 
     it('a stuck copy, too few copies or a Pokémon gone spends nothing', async () => {

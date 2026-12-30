@@ -57,19 +57,36 @@ export { CANON_MOVE_RANGES, getCanonMoveRange } from './pmd-canon-ranges';
 export { eosMoveAiWeight, PMD_MOVE_AI_WEIGHT } from './pmd-move-ai-weight';
 
 // Species adapter
-export { drawnSpriteId, eosAbilities, getPMDSpriteInfo, getPMDSpecies, rollGender, speciesGenders } from './pmd-species-adapter';
+export { canLiveWild, drawnSpriteId, eosAbilities, getPMDSpriteInfo, getPMDSpecies, rollGender, speciesGenders } from './pmd-species-adapter';
 export { isLegendarySpecies, LEGENDARY_TAGS } from './legendary';
 
 // Portraits: the forme's SpriteCollab variant, by dex number
 export type { ArrivedFormName, PortraitVariantOptions, PortraitVariants } from './pmd-portrait';
-export { arrivedFormVariant, formeFormVariant, portraitShinyOf, portraitVariantsFor } from './pmd-portrait';
+export { arrivedFormVariant, femaleVariantOf, formeFormVariant, portraitShinyOf, portraitVariantsFor, withFemale } from './pmd-portrait';
 export type { AltcolorLook, LookKind, LookSource } from './altcolor-look';
 export { ALTCOLOR_LOOK_MAX, altcolorLooksOf, lookChoices, lookForm, lookKind, nextLook } from './altcolor-look';
+
+// Formes a held item gives (doc 109)
+export type { HeldFormeChange, HeldFormeRow } from './held-formes';
+export {
+    HELD_FORMES,
+    PRIMAL_FORME,
+    TOWN_FORMES,
+    formeItemBoosting,
+    heldFormeByItem,
+    heldFormeSpecies,
+    isPrimalForme,
+    townFormeOf,
+    townFormeSpecies,
+} from './held-formes';
 
 // Mega evolution (held-stone mode switch)
 export type { MegaForme } from './pmd-mega';
 export {
+    bodyFaceSpecies,
     megaFormes,
+    primalFormes,
+    primalSpeciesOf,
     megaStoneId,
     resolveMega,
     megaEligibility,
@@ -92,6 +109,7 @@ export {
     battleFormeSpecies,
     currentFormeSpecies,
     entryFormeSpecies,
+    heldFormeTarget,
     formeAfterMove,
     isBattleFormeOf,
     speciesFormeToggle,
@@ -200,6 +218,7 @@ export {
     chargeDefenseSteps,
     leavesOneHp,
     liftedFromTarget,
+    needsOppositeGender,
     needsOthersUsed,
     needsSleepingTarget,
 } from './move-rules/conditional';

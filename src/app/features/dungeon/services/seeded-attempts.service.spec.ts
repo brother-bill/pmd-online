@@ -197,6 +197,29 @@ describe('SeededAttemptsService: recorded attempts', () => {
         http.expectNone(req => req.url.endsWith('/pmd/seeded/today'));
     });
 
+    it('asks again while this build does not play what was released, and once the server says it moved (doc 87 §12)', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        const store = TestBed.inject(SeededReleaseStore);
+        const read = async (answer: object) => {
+            const asked = attempts.releasedNow();
+            (await next(http, '/pmd/seeded/today')).flush(answer);
+            return asked;
+        };
+        const before = { ...TODAY, weekly: { ...TODAY.weekly, generatorVersion: GENERATOR_VERSION - 1 } };
+        await read(before);
+        // This build's floors are not in use yet: an offline practice is not played on the ones that are.
+        expect(attempts.unrecordedSource('weekly')).toEqual({ kind: 'public' });
+        const restarted = { ...TODAY, weekly: { ...TODAY.weekly, restartedAt: '2026-12-15T15:00:00.000Z' } };
+        expect(await read(restarted)).toEqual(restarted);
+        expect(await attempts.releasedNow()).toEqual(restarted);
+
+        const source = attempts.source('weekly');
+        (await next(http, '/pmd/seeded/attempts')).flush({ statusCode: 409, message: 'seeded.generator-mismatch' }, { status: 409, statusText: 'Conflict' });
+        await source;
+        expect(store.today()).toBeNull();
+        await read(before);
+    });
+
     it('reports a floor, and says whether the server holds it', async () => {
         const { attempts, http } = setup({ signedIn: true });
         const path = `/pmd/seeded/attempts/${ATTEMPT_KEY}/checkpoints`;
@@ -670,20 +693,28 @@ describe('SeededAttemptsService: the week\'s one rewarded attempt (doc 87 §10.3
         await other;
     });
 
-    it('says the reward is spent, on a second open and on a key this build can no longer ask with, and drops the key', async () => {
+    it('says the reward is spent on a second open, and drops the key', async () => {
         const { attempts, http } = setup({ signedIn: true });
         const keys: (string | null)[] = [];
-        for (const [status, message] of [
-            [409, 'seeded.reward-spent'],
-            [422, 'idempotency-mismatch'],
-        ] as const) {
+        for (let i = 0; i < 2; i += 1) {
             const source = ask(attempts);
             const open = await next(http, OPEN);
             keys.push(keyOf(open));
-            open.flush({ statusCode: status, message }, { status, statusText: 'x' });
+            open.flush({ statusCode: 409, message: 'seeded.reward-spent' }, { status: 409, statusText: 'x' });
             expect(await source).toEqual({ kind: 'refused', code: 'seeded.reward-spent' });
         }
         expect(new Set(keys).size).toBe(2);
+    });
+
+    it('a key kept from before an update is replaced, and the server says where the week stands now (doc 87 §12)', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        const source = ask(attempts);
+        const kept = await next(http, OPEN);
+        kept.flush({ statusCode: 422, message: 'idempotency-mismatch' }, { status: 422, statusText: 'x' });
+        const fresh = await next(http, OPEN);
+        expect(keyOf(fresh)).not.toBe(keyOf(kept));
+        fresh.flush(WEEKLY, { status: 201, statusText: 'Created' });
+        expect(await source).toEqual({ kind: 'recorded', ticket: WEEKLY });
     });
 
     it('an attempt the server did not mark is not the rewarded one: nothing starts', async () => {
@@ -720,6 +751,7 @@ describe('SeededAttemptsService: the week\'s one rewarded attempt (doc 87 §10.3
         for (const [body, status, stand] of [
             [{ weekKey: WEEK, state: 'unspent' }, 200, { kind: 'unspent', weekKey: WEEK }],
             [{ weekKey: WEEK, state: 'granted', attemptKey: ATTEMPT_KEY, reward }, 200, { kind: 'spent', weekKey: WEEK, paid: { seal: 2, vaultPoke: 800 } }],
+            [{ weekKey: WEEK, state: 'granted', attemptKey: ATTEMPT_KEY, reward, again: true }, 200, { kind: 'again', weekKey: WEEK, paid: { seal: 2, vaultPoke: 800 } }],
             [{ message: 'Cannot GET' }, 404, { kind: 'off' }],
             [{ message: 'boom' }, 500, { kind: 'unanswered' }],
         ] as const) {

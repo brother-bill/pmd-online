@@ -8,12 +8,15 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
 import { PerformanceOverlayService } from '../../../../../core/services/performance-overlay/performance-overlay.service';
 import { GRAPHICS } from '../../../../../shared/config/graphics.config';
 import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../../shared/lib/controls-labels/controls-labels';
+import { Home3dOverlayService } from '../../../../home/services/home-3d-overlay.service';
+import { View2dOnlyService } from '../../../../home/services/view-2d-only.service';
 import {
     GRAPHICS_PRESET_ORDER,
     type GraphicsControl,
@@ -51,7 +54,8 @@ const RANGES: readonly RangeControl[] = [
  * (Auto, Low, Medium, High, Ultra, or Custom once an Advanced control has
  * moved), each with its one line, "Reset to Auto", and the Advanced
  * controls behind a disclosure, with "Show performance" (the performance
- * overlay's switch for a pad or a finger) above them. Everything applies live through
+ * overlay's switch for a pad or a finger) above them, and the simple camp
+ * (owner 2026-12-29), which asks first. Everything applies live through
  * `GraphicsSettingsService`, which a 3D view reads; nothing here knows a
  * renderer.
  *
@@ -94,6 +98,16 @@ const RANGES: readonly RangeControl[] = [
                 </div>
             }
         </div>
+
+        @if (simpleOffered) {
+            <label libGameChoice class="toggle-row">
+                <input id="video-simple-camp" type="checkbox" libGameCheckbox aria-describedby="video-simple-camp-hint"
+                    [checked]="view2d.simple()"
+                    (change)="onSimpleCamp($event)" />
+                {{ t('story.settings.video.simpleCamp.label') }}
+            </label>
+            <p id="video-simple-camp-hint" class="hint">{{ t('story.settings.video.simpleCamp.hint') }}</p>
+        }
 
         <label libGameChoice class="toggle-row">
             <input id="video-performance" type="checkbox" libGameCheckbox aria-describedby="video-performance-hint"
@@ -341,6 +355,9 @@ const RANGES: readonly RangeControl[] = [
 export class VideoSettingsSectionComponent {
     protected readonly graphics = inject(GraphicsSettingsService);
     protected readonly performance = inject(PerformanceOverlayService);
+    protected readonly view2d = inject(View2dOnlyService);
+    private readonly home3d = inject(Home3dOverlayService);
+    private readonly dialogs = inject(DialogService);
     private readonly bindings = inject(InputBindingsService);
     private readonly trans = inject(TranslationService);
 
@@ -371,7 +388,13 @@ export class VideoSettingsSectionComponent {
             : this.t('story.settings.video.performance.hint');
     });
 
-    /** What the quality is now, in words, for the live region: empty until the player changes something. */
+    /**
+     * The simple camp is a choice only where there is another: a device that
+     * cannot draw 3D has it anyway.
+     */
+    protected readonly simpleOffered = this.home3d.enabled() && !this.view2d.cannotDraw();
+
+    /** What the quality is now, or which camp, in words, for the live region: empty until the player changes something. */
     protected readonly qualityAnnouncement = signal('');
 
     protected t(key: string, params?: object): string {
@@ -401,6 +424,26 @@ export class VideoSettingsSectionComponent {
 
     protected onPerformance(event: Event): void {
         this.performance.setShown((event.target as HTMLInputElement).checked);
+    }
+
+    /** To the simple camp only once the player knows what it leaves out; back to 3D at once. */
+    protected async onSimpleCamp(event: Event): Promise<void> {
+        const box = event.target as HTMLInputElement;
+        const simple = box.checked;
+        if (simple) {
+            // Not ticked until it is so.
+            box.checked = false;
+            const sure = await this.dialogs.confirm({
+                title: this.t('story.settings.video.simpleCamp.confirm.title'),
+                body: this.t('story.settings.video.simpleCamp.confirm.body'),
+                confirmLabel: this.t('story.settings.video.simpleCamp.confirm.yes'),
+                cancelLabel: this.t('story.settings.video.simpleCamp.confirm.no'),
+            });
+            if (!sure) return;
+            box.checked = true;
+        }
+        this.view2d.choose(simple);
+        this.qualityAnnouncement.set(this.t(simple ? 'story.settings.video.simpleCamp.on' : 'story.settings.video.simpleCamp.off'));
     }
 
     protected onToggle(control: 'ambientOcclusion' | 'bloom', event: Event): void {

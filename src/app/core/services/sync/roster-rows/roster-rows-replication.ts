@@ -74,8 +74,8 @@ export interface RosterRowsHost {
     busy(): boolean;
     /** Resolves when a batch may leave: at once, or when the PUT in flight is over. */
     clear(): Promise<void>;
-    /** The unbacked ids changed. */
-    unbackedChanged(ids: ReadonlySet<string>): void;
+    /** The unbacked ids changed, or which of them are `foreign`. */
+    unbackedChanged(ids: ReadonlySet<string>, foreign: ReadonlySet<string>): void;
     /** The server's roster is full: these were not backed up. */
     full(count: number): void;
     /** The server stored these values otherwise than sent, and the rows it answered are adopted. */
@@ -123,6 +123,7 @@ export interface RosterRowsRun {
     readonly since: number;
     readonly agreed: ReadonlyMap<string, string>;
     readonly unbacked: ReadonlySet<string>;
+    readonly foreign: ReadonlySet<string>;
     /** Local ids re-keyed to a register id: their delete says `adopted`. */
     readonly rekeyed: ReadonlySet<string>;
     readonly host: RosterRowsHost;
@@ -153,6 +154,8 @@ export class RosterRowsReplication {
     private readonly state: RxReplicationState<PmdRosterEntry, RosterCheckpoint>;
     private readonly bases: RosterBases;
     private readonly unbacked: Set<string>;
+    /** Those of `unbacked` the server called another account's, or another save slot's. */
+    private readonly foreign: Set<string>;
     private closed = false;
     private failures = 0;
     private lastSentAt = 0;
@@ -180,6 +183,7 @@ export class RosterRowsReplication {
 
     constructor(private readonly run: RosterRowsRun) {
         this.unbacked = new Set(run.unbacked);
+        this.foreign = new Set(run.foreign);
         this.since = run.since;
         this.bases = new RosterBases(run.agreed, this.unbacked);
         this.state = new RxReplicationState<PmdRosterEntry, RosterCheckpoint>(
@@ -515,7 +519,7 @@ export class RosterRowsReplication {
         kept: ReadonlySet<string>,
     ): Promise<WithDeleted<PmdRosterEntry>[]> {
         const sent = new Map(rows.map(row => [row.newDocumentState.id, row.newDocumentState]));
-        const before = [...this.unbacked].sort().join();
+        const before = this.unbackedNow();
         const winners: WithDeleted<PmdRosterEntry>[] = [];
         const gone: RosterRow[] = [];
         let full = 0;
@@ -525,12 +529,12 @@ export class RosterRowsReplication {
             const { id } = result;
             const settled = settle(result);
             if (settled.kind === 'unbacked') {
-                this.unbacked.add(id);
-                if (settled.full) full++;
+                this.leaveUnbacked(id, settled.why === 'foreign');
+                if (settled.why === 'full') full++;
                 continue;
             }
             sealed ||= movedMirror(result, sent.get(id));
-            this.unbacked.delete(id);
+            this.backedAgain(id);
             if (settled.kind === 'drop' && !sent.get(id)?._deleted) gone.push(settled.row);
             if (settled.kind !== 'adopt') continue;
             const local = sent.get(id);
@@ -545,11 +549,28 @@ export class RosterRowsReplication {
         }
         // Removed through the save, which fills a vacated leader slot; the
         // delete that makes finds a tombstone and changes nothing.
-        if (gone.length > 0) for (const id of await this.run.host.drop(gone)) this.unbacked.add(id);
-        if ([...this.unbacked].sort().join() !== before) this.run.host.unbackedChanged(this.unbacked);
+        if (gone.length > 0) for (const id of await this.run.host.drop(gone)) this.leaveUnbacked(id, false);
+        if (this.unbackedNow() !== before) this.run.host.unbackedChanged(this.unbacked, this.foreign);
         if (full > 0) this.run.host.full(full);
         if (sealed) this.run.host.sealedPushed();
         return winners;
+    }
+
+    /** `id` stays on this device with no row, by the server's word on it now. */
+    private leaveUnbacked(id: string, foreign: boolean): void {
+        this.unbacked.add(id);
+        if (foreign) this.foreign.add(id);
+        else this.foreign.delete(id);
+    }
+
+    private backedAgain(id: string): void {
+        this.unbacked.delete(id);
+        this.foreign.delete(id);
+    }
+
+    /** Both sets as one text, to see whether an answer changed either. */
+    private unbackedNow(): string {
+        return [this.unbacked, this.foreign].map(ids => [...ids].sort().join()).join('|');
     }
 
     // ─── the pull ───
@@ -650,7 +671,7 @@ export class RosterRowsReplication {
             const [own, theirs] = [local && wireEntry(local.toJSON()), known && !known._deleted ? wireEntry(known) : null];
             return !!own && !!theirs && sameText(own, theirs);
         };
-        const before = [...this.unbacked].sort().join();
+        const before = this.unbackedNow();
 
         const arrived: WireRoster = [];
         const documents: WithDeleted<PmdRosterEntry>[] = [];
@@ -662,7 +683,7 @@ export class RosterRowsReplication {
                 // This device's own changes come back here too.
                 const doc = withRosterLocal(rosterEntryDoc(row.entry), own?.toJSON() as PmdRosterEntry | undefined);
                 await this.bases.adopted(doc, row.entry);
-                this.unbacked.delete(row.id);
+                this.backedAgain(row.id);
                 documents.push({ ...doc, _deleted: false });
                 const theirs = wireEntry(doc);
                 const ours = own ? wireEntry(own.toJSON()) : null;
@@ -671,7 +692,7 @@ export class RosterRowsReplication {
                 arrived.push(theirs);
             } else if (settled(row.id)) {
                 // Another account's (or slot's): it stays, as beside a PUT (`settle`).
-                if (row.deletedReason === 'foreign') this.unbacked.add(row.id);
+                if (row.deletedReason === 'foreign') this.leaveUnbacked(row.id, true);
                 else gone.push(row);
             }
         }
@@ -679,7 +700,7 @@ export class RosterRowsReplication {
             if (!settled(id)) continue;
             // The register still knows a sealed one, so the server is asked
             // about it with its next change instead.
-            if (here.get(id)?.registered) this.unbacked.add(id);
+            if (here.get(id)?.registered) this.leaveUnbacked(id, false);
             else gone.push({ id, slot, generation, seq: read.since, entry: null });
         }
 
@@ -687,8 +708,8 @@ export class RosterRowsReplication {
         // Through the save, which fills a vacated leader slot.
         for (const { id } of gone) this.bases.gone(id);
         const stay = gone.length > 0 ? await host.drop(gone) : [];
-        for (const id of stay) this.unbacked.add(id);
-        if ([...this.unbacked].sort().join() !== before) host.unbackedChanged(this.unbacked);
+        for (const id of stay) this.leaveUnbacked(id, false);
+        if (this.unbackedNow() !== before) host.unbackedChanged(this.unbacked, this.foreign);
 
         // Tombstones of what is not here: nothing to write, but a pull that
         // hands RxDB no document at all does not move its checkpoint.

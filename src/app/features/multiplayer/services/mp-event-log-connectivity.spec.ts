@@ -685,6 +685,7 @@ describe('MpEventLogService — connectivity (doc 52 §4)', () => {
             inWorld: false,
             location: 'hub',
             floor: 0,
+            chat: { unlocked: true, ui: 'show' },
             log: log.summary(),
             diagnostics: null,
             alias: id => log.alias(id),

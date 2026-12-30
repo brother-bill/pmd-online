@@ -88,14 +88,18 @@ import { DungeonConfig } from '../../shared/lib/floor-generator/tile-config';
 import { DialogService } from '../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../core/services/town-menu/hub-menu.service';
 import { KecleonShopDialogComponent } from '../../features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
+import { WaresMenuDialogComponent } from '../../features/town/ui/dialog/wares-shop-dialog/wares-menu-dialog.component';
 import { StorageDialogComponent } from '../../features/town/ui/dialog/storage-dialog/storage-dialog.component';
+import { PitMovesDialogComponent } from '../../features/dungeon/ui/dialog/pit-moves-dialog/pit-moves-dialog.component';
+import { PitTutorDialogComponent } from '../../features/dungeon/ui/dialog/pit-tutor-dialog/pit-tutor-dialog.component';
+import { MoveRelearnerDialogComponent } from '../../features/town/ui/dialog/move-relearner-dialog/move-relearner-dialog.component';
 import { TeamManagementDialogComponent } from '../../features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
 import { BulletinBoardDialogComponent } from '../../features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { PersianBankDialogComponent } from '../../features/town/ui/dialog/persian-bank-dialog/persian-bank-dialog.component';
 import { AppraisalDialogComponent } from '../../features/town/ui/dialog/appraisal-dialog/appraisal-dialog.component';
 import { SwapShopDialogComponent } from '../../features/town/ui/dialog/swap-shop-dialog/swap-shop-dialog.component';
 import { PartyDialogComponent } from '../../features/multiplayer/ui/dialog/party-dialog/party-dialog.component';
-import { TradePostDialogComponent } from '../../features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component';
+import { TRADE_POST_AUTO_FOCUS, TradePostDialogComponent } from '../../features/town/ui/dialog/trade-post-dialog/trade-post-dialog.component';
 import { DojoDialogComponent } from '../../features/town/ui/dialog/dojo-dialog/dojo-dialog.component';
 import { TableDialogComponent } from '../../features/town/ui/dialog/table-dialog/table-dialog.component';
 import { RpsDialogComponent } from '../../features/town/ui/dialog/rps-dialog/rps-dialog.component';
@@ -103,6 +107,7 @@ import { HomeVisitDialogComponent } from '../../features/home/ui/dialog/home-vis
 import { FriendAreasDialogComponent } from '../../features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
 import type { FriendAreasMode } from '../../core/dialogs/friend-areas.dialog';
 import { CREDITS_ROLL_DIALOG } from '../../core/dialogs/credits-roll.dialog';
+import { MOVE_REPLACE_DIALOG } from '../../core/dialogs/move-replace.dialog';
 import { CampsService } from '../../features/home/services/camps.service';
 import { isFriendAreaSlug } from '../../shared/lib/camp-housing/camps.config';
 import type { RosterOrigin } from '../../core/services/database/database.service';
@@ -129,6 +134,7 @@ import { HomeRendererPreferenceService } from '../../features/home/services/home
 import { Camp3dWalkService } from '../../features/home/services/camp-3d-walk.service';
 import { View3dHandoverService } from '../../features/home/services/view-3d-handover.service';
 import { SceneLoadingService } from '../../core/services/scene/scene-loading.service';
+import { View2dOnlyService } from '../../features/home/services/view-2d-only.service';
 import { CampRendererPreferenceService } from '../../features/home/services/camp-renderer-preference.service';
 import { FISHING_JUNK } from '../../shared/config/fishing/fishing.config';
 import { COLOSSEUM_RENDERER_STORAGE_KEY } from '../../features/colosseum/config/colosseum-3d.config';
@@ -140,7 +146,7 @@ import { ExpeditionResultsDialogComponent } from '../../features/dungeon/ui/dial
 import { RestaurantLobbyDialogComponent } from '../../features/restaurant/ui/restaurant-lobby/restaurant-lobby-dialog.component';
 import { STORY_DIALOG_BACKDROP } from '../../features/dungeon/scenes/story-dialog-backdrop';
 import { HANDBOOK } from '../../core/services/handbook/handbook';
-import { SAMPLE_CREDITS_ROLL, SAMPLE_RUN_RESULTS, isAuditDialog, sampleCafeLobbyData } from './audit-dialogs';
+import { SAMPLE_CREDITS_ROLL, SAMPLE_MOVE_REPLACE, SAMPLE_PIT_TUTOR, SAMPLE_RUN_RESULTS, isAuditDialog, sampleCafeLobbyData } from './audit-dialogs';
 import { FloorSyncService } from '../../features/multiplayer/services/floor-sync.service';
 import { DungeonActionService } from '../../features/dungeon/services/dungeon-action.service';
 import { ChatService } from '../../features/multiplayer/services/chat.service';
@@ -327,8 +333,8 @@ function sceneObjectKeys(object: unknown): string[] {
  */
 const HUB_STATION_DIALOGS: Record<
     | 'appraisal' | 'bank' | 'board' | 'casino' | 'dojo' | 'log' | 'megashop' | 'party'
-    | 'post' | 'rps' | 'shop' | 'storage' | 'swapshop' | 'team' | 'tmshop' | 'wareshop' | 'yard',
-    { component: Parameters<DialogService['open']>[0]; data?: unknown }
+    | 'post' | 'rps' | 'shop' | 'storage' | 'swapshop' | 'team' | 'tmshop' | 'waresmenu' | 'wareshop' | 'yard',
+    { component: Parameters<DialogService['open']>[0]; data?: unknown; autoFocus?: string }
 > = {
     shop: { component: KecleonShopDialogComponent },
     tmshop: { component: KecleonShopDialogComponent, data: { kind: 'tms' } },
@@ -339,6 +345,8 @@ const HUB_STATION_DIALOGS: Record<
     // category shelves, so a probe opens it to assert the tab strip, not
     // just a buy.
     wareshop: { component: KecleonShopDialogComponent, data: { kind: 'wares' } },
+    /** What he asks first where the packs are on: quick shop, Workshop, or the shop to walk round. */
+    waresmenu: { component: WaresMenuDialogComponent },
     storage: { component: StorageDialogComponent },
     team: { component: TeamManagementDialogComponent },
     board: { component: BulletinBoardDialogComponent },
@@ -348,7 +356,7 @@ const HUB_STATION_DIALOGS: Record<
     /** Croagunk's Swap Shop (doc 88 §5, EX-2): exclusive items swapped for rarer ones. */
     swapshop: { component: SwapShopDialogComponent },
     party: { component: PartyDialogComponent },
-    post: { component: TradePostDialogComponent },
+    post: { component: TradePostDialogComponent, autoFocus: TRADE_POST_AUTO_FOCUS },
     dojo: { component: DojoDialogComponent },
     // Play Yard (doc 26): no `data`, so it opens on the table picker — the
     // same surface the yard's notice board opens.
@@ -429,6 +437,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly view3dHandover = inject(View3dHandoverService);
     private readonly sceneLoading = inject(SceneLoadingService);
     private readonly campRenderer = inject(CampRendererPreferenceService);
+    private readonly view2d = inject(View2dOnlyService);
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly worldMap = inject(WorldMapService);
     private readonly handbook = inject(HANDBOOK);
@@ -2956,6 +2965,8 @@ export class TestApiService implements TestApiHookSink {
                     // walked the Forest in 3D does not hand the next one a
                     // camp in 3D.
                     this.campRenderer.setRenderer('2d');
+                    // A player's choice of the simple camp is that test's too.
+                    this.view2d.choose(false);
                     // A test that opened the Colosseum's gate does not open it
                     // for the next one.
                     this.colosseumGate.useTestGate(false);
@@ -3188,10 +3199,8 @@ export class TestApiService implements TestApiHookSink {
                 }
                 const entry = HUB_STATION_DIALOGS[station];
                 if (!entry) return false;
-                this.dialogs.open(
-                    entry.component,
-                    entry.data === undefined ? undefined : { data: entry.data },
-                );
+                const { component, ...config } = entry;
+                this.dialogs.open(component, config);
                 return true;
             },
             /**
@@ -3228,6 +3237,18 @@ export class TestApiService implements TestApiHookSink {
                         break;
                     case 'credits':
                         this.dialogs.openDialog(CREDITS_ROLL_DIALOG, { data: SAMPLE_CREDITS_ROLL });
+                        break;
+                    case 'move-replace':
+                        this.dialogs.openDialog(MOVE_REPLACE_DIALOG, { data: SAMPLE_MOVE_REPLACE });
+                        break;
+                    case 'relearner':
+                        this.dialogs.open(MoveRelearnerDialogComponent);
+                        break;
+                    case 'pit-tutor':
+                        this.dialogs.open(PitTutorDialogComponent, { data: SAMPLE_PIT_TUTOR });
+                        break;
+                    case 'pit-moves':
+                        this.dialogs.open(PitMovesDialogComponent);
                         break;
                 }
                 return true;

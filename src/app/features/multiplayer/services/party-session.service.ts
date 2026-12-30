@@ -253,7 +253,8 @@ import type { KitchenMessage } from '../../restaurant/services/kitchen-transport
 import { parseKitchenMessage } from '../../restaurant/services/kitchen-transport';
 import { KITCHEN_ACTIONS } from '../../restaurant/lib/kitchen/kitchen-protocol';
 import { rankForRp } from '../../../shared/lib/rank/rank-engine';
-import { megaFormeFor } from '../../../shared/lib/sprites/sprite-variant';
+import { townFormeOf } from '../../../shared/lib/pokemon-data/held-formes';
+import { megaFormeFor, presenceGenderOf } from '../../../shared/lib/sprites/sprite-variant';
 import { spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
 import { dir8ToHeading, headingToDir8, isDirection8, quantizeHeading } from '../../../shared/lib/grid/heading';
 import { createRosterStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
@@ -273,6 +274,7 @@ import { decodeSparLobby, encodeSparLobby, parseSparAck } from './spar-lobby-lin
 import type { SparAck, SparLinkStamp, SparLobbyMessage } from './spar-lobby-link';
 import type {
     FloorEvent,
+    FloorPlaceField,
     FloorHistoryRequest,
     FloorHistoryPage,
     IntentEnvelope,
@@ -292,6 +294,7 @@ import type { ExclusiveBagEntry } from '../../../shared/lib/items/exclusive-bag-
 import type { FloorBoostOffer } from '../../../shared/lib/items/exclusive-floor-boosts';
 import {
     parseFloorEvent,
+    parseFloorPlace,
     parseFloorHistoryRequest,
     parseFloorHistoryPage,
     parseHubEmote,
@@ -531,6 +534,15 @@ export interface PeerPresence {
      */
     tm?: string;
     /**
+     * The Primal or Origin forme the leader's held item shows in town
+     * ('Primal', 'Origin'; '' / absent = none; doc 109). A key of its own
+     * beside `tm`, whose closed set never widens: a game from before this one
+     * refuses a whole record with a `tm` it does not know, and drops a key it
+     * does not know. IDENTITY and purely visual, as `tm` is. In Zosma it
+     * travels once `WORLD_PRESENCE_KEYS` lists it.
+     */
+    tf?: string;
+    /**
      * 1 while the leader is shiny (owner report 2026-09-30). IDENTITY, like
      * `vf`: read off the roster by `loadLocalIdentity`, never patched by a
      * scene. Every ghost — dungeon, town, Zosma — reads the coat through
@@ -561,6 +573,16 @@ export interface PeerPresence {
      * pmd-world runs that contract (until then the relay drops the key).
      */
     sp?: number;
+    /**
+     * The leader's gender (`presenceGenderOf`): 1 male, 2 female, 0 / absent
+     * = none, or not known. IDENTITY, like `shiny`: read off the roster by
+     * `loadLocalIdentity`, never patched by a scene. Every ghost reads it
+     * through `peerSpriteVariant`, which draws a female from her own sheets
+     * where her species has any. A `WORLD_PRESENCE_KEYS` entry too
+     * (pmd-contracts), so Zosma strangers see it once pmd-world runs that
+     * contract (until then the relay drops the key).
+     */
+    gd?: number;
     /**
      * The leader's moveset, comma-joined move names ('' = none/unknown).
      * Party-only (never a `WORLD_PRESENCE_KEYS` entry): teammates preload
@@ -802,8 +824,12 @@ interface PresencePayload {
     lk: number;
     /** The leader's Spinda spot seed (0 = none; identity — see PeerPresence.sp). */
     sp: number;
+    /** The leader's gender (0 = none; identity — see PeerPresence.gd). */
+    gd: number;
     /** The leader's held-stone forme in town ('' = base; see PeerPresence.tm). */
     tm: string;
+    /** The leader's Primal or Origin forme in town ('' = none; see PeerPresence.tf). */
+    tf: string;
     /** The leader's moves, comma-joined ('' = none) — see PeerPresence.mvs. */
     mvs: string;
     /** The team's weather abilities ('' = none) — see PeerPresence.wab. */
@@ -1235,7 +1261,9 @@ export class PartySessionService {
         shiny: 0,
         lk: 0,
         sp: 0,
+        gd: 0,
         tm: '',
+        tf: '',
         mvs: '',
         wab: '',
         rc: 0,
@@ -1303,6 +1331,17 @@ export class PartySessionService {
                 this.localStatus = { ...this.localStatus, helper };
                 this.localPresenceRevision.update(value => value + 1);
                 this.broadcastPresence();
+            });
+        });
+        // A team name other players are not to see is learned from the card
+        // too, some time after the join: the party is told the stand-in then.
+        let unfitTeamName: string | null = null;
+        effect(() => {
+            const unfit = this.aliases.unfitName('team');
+            untracked(() => {
+                if (unfit === unfitTeamName) return;
+                unfitTeamName = unfit;
+                void this.reannounceIdentity();
             });
         });
         // The run's party latch (`DungeonRunService.partyRun`, doc 51 §3 E)
@@ -1609,17 +1648,25 @@ export class PartySessionService {
      * answer to "who sent this" — `envelope.from` is the sender's own claim
      * and stays on the wire purely so older peers keep parsing (F2).
      */
-    onFloorIntent?: (envelope: IntentEnvelope, fromPeerId: string) => void;
+    onFloorIntent?: (envelope: IntentEnvelope, fromPeerId: string, place?: number) => void;
     /** Everyone applies ordered floor events through the pure reducer.
      *  `fromPeerId` lets the consumer check the sender is the host (F3). */
-    onFloorEvent?: (event: FloorEvent, fromPeerId: string) => void;
+    onFloorEvent?: (event: FloorEvent, fromPeerId: string, place?: number) => void;
     onFloorHistoryRequest?: (request: FloorHistoryRequest, fromPeerId: string) => void;
     onFloorHistoryPage?: (page: FloorHistoryPage, fromPeerId: string) => void;
     /** Host answers snapshot requests (seq-gap / desync resync, doc 10 §4). */
     onSnapshotRequest?: (fromPeerId: string) => void;
     /** Requester applies the host's authoritative snapshot — after checking
      *  `fromPeerId` really is the host (a snapshot replaces everything). */
-    onSnapshot?: (state: FloorSimState, fromPeerId: string) => void;
+    onSnapshot?: (state: FloorSimState, fromPeerId: string, place?: number) => void;
+    /**
+     * Which part of the floor number we stand on: 0 the floor itself, else
+     * the detour room (`FloorSyncService` sets it per floor). A detour keeps
+     * the floor's number, so an intent, an event and a snapshot each say this
+     * beside it, or one from the floor being left lands in the room. An extra
+     * field: a build that does not know it reads the rest as before.
+     */
+    floorPlace = 0;
     /** Reusable co-op voting; ballots are broadcast for host handover. */
     onVoteMessage?: (message: PartyVoteMessage, fromPeerId: string) => void;
     onVotePeerLeave?: (peerId: string) => void;
@@ -2189,19 +2236,19 @@ export class PartySessionService {
         // Envelopes are plain JSON and UNTRUSTED: every one of them becomes a
         // typed value through `parse.ts` or it becomes nothing (MP-1), and
         // every one of them is delivered with the TRANSPORT's sender id.
-        const intents = makeAction<IntentEnvelope>('intent');
-        const events = makeAction<FloorEvent>('event');
-        this.sendIntentAction = payload => void intents.send(payload);
-        this.sendEventAction = payload => void events.send(payload);
+        const intents = makeAction<IntentEnvelope & FloorPlaceField>('intent');
+        const events = makeAction<FloorEvent & FloorPlaceField>('event');
+        this.sendIntentAction = payload => void intents.send({ ...payload, place: this.floorPlace });
+        this.sendEventAction = payload => void events.send({ ...payload, place: this.floorPlace });
         intents.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
             const envelope = parseIntentEnvelope(payload);
-            if (envelope) this.onFloorIntent?.(envelope, context.peerId);
+            if (envelope) this.onFloorIntent?.(envelope, context.peerId, parseFloorPlace(payload));
         };
         events.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
             const event = parseFloorEvent(payload);
-            if (event) this.onFloorEvent?.(event, context.peerId);
+            if (event) this.onFloorEvent?.(event, context.peerId, parseFloorPlace(payload));
         };
 
         // Retired presentation channels: no incoming state touches this
@@ -2433,7 +2480,7 @@ export class PartySessionService {
         };
         // Home visiting (doc 22 §6.1): the owner sends their layout to the
         // ONE peer who walked onto their plot. Targeted like `snap`, and for
-        // the same reason — a house is 12 KB and only the visitor wants it.
+        // the same reason — a full house is tens of KB and only the visitor wants it.
         const homeSnap = makeAction<HomeSnapshot>('homeSnap');
         this.sendHomeSnapAction = (payload, to) =>
             void homeSnap.send(payload, { target: to });
@@ -2520,17 +2567,17 @@ export class PartySessionService {
         };
 
         const snapshotRequests = makeAction<{ floor: number }>('snapReq');
-        const snapshots = makeAction<FloorSimState>('snap');
+        const snapshots = makeAction<FloorSimState & FloorPlaceField>('snap');
         this.sendSnapshotRequestAction = payload => void snapshotRequests.send(payload);
         this.sendSnapshotAction = (payload, to) =>
-            void snapshots.send(payload, { target: to });
+            void snapshots.send({ ...payload, place: this.floorPlace }, { target: to });
         snapshotRequests.onMessage = (_payload, context) => {
             if (isCurrentRoom()) this.onSnapshotRequest?.(context.peerId);
         };
         snapshots.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
             const snapshot = parseFloorSnapshot(payload);
-            if (snapshot) this.onSnapshot?.(snapshot, context.peerId);
+            if (snapshot) this.onSnapshot?.(snapshot, context.peerId, parseFloorPlace(payload));
         };
 
         room.onPeerJoin = peerId => {
@@ -4982,7 +5029,7 @@ export class PartySessionService {
             this.presenceLooks = { dungeon: presenceLookOf(leader), town: presenceLookOf(look) };
             this.localStatus = {
                 ...this.localStatus,
-                name: profile.teamName,
+                name: this.aliases.teamNameForOthers(profile.teamName),
                 badge: rank.badge.glyph,
                 rankTier: rank.tier,
                 // The leader's own level. Only the dungeon pushes this on the
@@ -5010,7 +5057,7 @@ export class PartySessionService {
 }
 
 /** The presence fields that draw a body: who, and in which coat. */
-type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'lk' | 'sp' | 'tm'>;
+type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'lk' | 'sp' | 'gd' | 'tm' | 'tf'>;
 
 /** Does this member's game lay the Pit's orders as ours does (`PeerPresence.pov`)? */
 function laysOurPitOrder(peer: PeerPresence | undefined): boolean {
@@ -5038,12 +5085,16 @@ function applyPresenceLook(
 }
 
 function presenceLookOf(entry: PmdRosterEntry | undefined): PresenceLook {
+    const tf = entry ? townFormeOf(entry.species, entry.heldItem) : '';
     return {
         species: entry?.species ?? 'Unknown',
         shiny: entry?.shiny === true ? 1 : 0,
         lk: entry?.look ?? 0,
         sp: (entry ? spotSeedOf(entry) : null) ?? 0,
-        tm: megaFormeFor(entry, 'held-stone')?.forme ?? '',
+        gd: presenceGenderOf(entry?.gender),
+        // A Primal goes in `tf`: `tm` holds the Megas alone.
+        tm: tf ? '' : (megaFormeFor(entry, 'held-stone')?.forme ?? ''),
+        tf,
     };
 }
 

@@ -5,7 +5,7 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER, chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { exclusiveItemOfKind } from '../exclusive/exclusive-mechanics';
-import { isEnemy, isNeutralToAi } from './entity-queries';
+import { isCalmShopkeeper, isEnemy, isNeutralToAi } from './entity-queries';
 import { iqGapProber } from './iq-skills';
 import { reachFor } from './movement-corners';
 import { floorMoveReach } from './floor-conditions';
@@ -175,6 +175,15 @@ export function sortAreaTargets(
 const FLOOR_BODY_TARGETS: ReadonlySet<string> = new Set(['party', 'allies-only', 'ally', 'enemy']);
 
 /**
+ * A shopkeeper minding his counter is nobody's target, whoever attacks and
+ * whatever the move (owner 2026-12-29, as Explorers of Sky's target pick
+ * skips `SHOPKEEPER_MODE_SHOPKEEPER`). His body still stops a line.
+ */
+function withoutCalmShopkeeper(bodies: DungeonEntity[]): DungeonEntity[] {
+    return bodies.some(isCalmShopkeeper) ? bodies.filter(body => !isCalmShopkeeper(body)) : bodies;
+}
+
+/**
  * Out of view for this move (doc 83 §3.8, Explorers of Sky): a body on the
  * charge turn of Fly, Bounce, Dig, Dive or Shadow Force is in the sky,
  * underground, underwater or nowhere, and no move reaches it there but the
@@ -255,7 +264,20 @@ export class RangeResolver {
          */
         confused = false,
     ): DungeonEntity[] {
-        return this.resolveTargets(attacker, moveName, context, confused, 'strike');
+        return withoutCalmShopkeeper(this.resolveTargets(attacker, moveName, context, confused, 'strike'));
+    }
+
+    /**
+     * Would this attack reach the calm shopkeeper and nobody else? He is
+     * never a target (`withoutCalmShopkeeper`), so such an attack hits
+     * nothing: the leader's is refused before it is spent, an ally holds
+     * its back (`spare-shopkeeper.ts`).
+     */
+    static reachesOnlyCalmShopkeeper(attacker: DungeonEntity, moveName: string, context: TurnEngineContext): boolean {
+        const reached = this.resolveTargets(attacker, moveName, context, false, 'strike').filter(
+            body => body !== attacker && body.stats.hp > 0,
+        );
+        return reached.length > 0 && reached.every(isCalmShopkeeper);
     }
 
     /**
@@ -295,7 +317,7 @@ export class RangeResolver {
         moveName: string,
         context: TurnEngineContext,
     ): DungeonEntity[] {
-        return this.resolveTargets(attacker, moveName, context, false, 'ai');
+        return withoutCalmShopkeeper(this.resolveTargets(attacker, moveName, context, false, 'ai'));
     }
 
     private static resolveTargets(

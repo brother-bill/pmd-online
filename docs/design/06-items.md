@@ -182,6 +182,31 @@ the strongest possible answer can be walked back without new code.
 and changes only what this client paints; nothing is rolled, sent or shared,
 so there is nothing for a peer to disagree with.
 
+### Frisk, the same rule from an ability (owner, 2026-12-29)
+
+A player's idea: while a team member with Frisk stands on the floor, its
+player's minimap shows the items lying there, and nothing else. The ability
+carries the reveal as data (`revealsOnMap`, `['items']`), the turn engine puts
+it on the body's snapshot (`mapReveals`), and the minimap reads it in the same
+`shows()` as the Specs (`MapSight.abilityReveals`). The two compared:
+
+| | X-Ray Specs | Frisk |
+|---|---|---|
+| Where it comes from | the leader's held item | the ability of the leader or any partner on its feet |
+| Items on the floor | shown | shown |
+| Pokémon, buried items | shown | not shown |
+| Stairs, traps, rooms, halls | not shown | not shown |
+| An item in a Monster House nobody has set off, or in a room cut off from the stairs | shown | not shown until walked to, or the house is set off |
+| Kecleon's wares | shown | shown |
+| Turned off by | Klutz, Blinker | Gastro Acid, Neutralizing Gas, an ability swap, Blinker |
+| With Y-Ray Specs on the leader | cannot be held together | the Y-Ray Specs win: no items |
+| Text under the map | `specs.xray-active` | `specs.frisk-active`, left out while the X-Ray Specs are on |
+
+The Monster House row is why the engine marks such an item
+(`MinimapItem.surprise`). A closed-off room is one outside the flood a warp
+lands by (`stairsGroundRegion`), read off the live floor. Nothing is rolled or
+sent: a teammate's Frisk shows its own player's map.
+
 ## §3.8 Farsight Specs — and the removal of free zoom
 
 `farsight_specs`, `Specs_Yellow.None`, 12,000 / 1,200, `shopWeight: 0.35`,
@@ -1418,7 +1443,8 @@ the host drops, leave the item.
 
 **Seeded runs** (doc 87 §4.3). A Daily Descent or a Weekly Trial plays without
 it until generator 23 (`ALLY_PICKUP_GENERATOR`, `lib/ally-pickup.ts`), which
-every player starts on the same game day. The skill itself moves no floor, so
+every player starts on the same game day: 23 came with doc 109, and plays from
+2026-12-31. The skill itself moves no floor, so
 it is no reason for a bump. Every other run has it at once.
 
 Nothing new is saved. A run parked before the skill existed resumes with it on.
@@ -1502,6 +1528,43 @@ Refactor `item-use-handler.ts` from a switch into an executor keyed by the
 `room-effect`, `teach-move`, `permanent-stat`). Each executor is a pure-ish
 function over turn-store state + EventBus emissions → unit-testable per
 effect (doc 11).
+
+## §4.0 The limit on permanent boosts (owner, 2026-12-29)
+
+Vitamins and the Life Seed used to add up without end. Now a stat has a most,
+the same for every species, so a weak Pokémon can catch up with a strong one:
+
+- Attack and Sp. Atk come to 450 at most, Defense and Sp. Def to 550
+  (`BALANCE.boostLimits`). What a Pokémon can take is that less its species'
+  own stat at level 100, whatever its level is now, so a vitamin that was
+  accepted never stops counting. Speed has no vitamin and takes none.
+- Max HP stops at 999 from everything together. A Life Seed is taken while any
+  of its HP would still count.
+- The limit is measured on the species itself. A Mega or another battle form
+  comes on top; a regional form is its own species.
+
+`shared/lib/permanent-boosts/boost-limits.ts` is the one place that answers it.
+It holds where a body is BUILT (`applyPermanentBoosts`, so our own team, the
+sealed fighter and the Status panel) and where a teammate's numbers arrive
+(`boost-ceiling.ts`, presence and combat sheets), so a larger number in any
+save or on the wire does not count. At the limit a vitamin or a Life Seed is
+refused before it is spent, in a dungeon, in town and at the juice bar.
+
+**An older game in the party.** It still counts its own extra vitamins on its
+own screen and sends the finished numbers. A game with the limit holds them to
+it, so every new game sees the same body. Who resolves a hit decides which
+counts: with a new floor host the limit holds for everyone, with an old one the
+older game's numbers still do. Each side reads the other's messages as before,
+so nobody is dropped.
+
+**The extra ones come back.** `SaveService.returnExtraBoosts` runs on every
+visit to the square and as a Pokémon joins (a gift, a trip home from
+Minecraft): what is over the limit goes to storage as the items it came from,
+or to its locked bin when storage is full, and the boost comes down. The items
+carry a mark of which boost they are for, so a tab closed half way finishes
+without giving twice. An evolution into a species that takes less does the same
+in the write that changes the species. One message lists what came back.
+`pnpm sim:boosts` plays a fully boosted team against the same team with none.
 
 ## §4.1 Restoring PP
 

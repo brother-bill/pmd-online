@@ -115,6 +115,21 @@ describe('FurnitureConversionService', () => {
         expect(base.state.money).toBe(before + 2 * BALANCE.crafting.scrollPrice);
     });
 
+    it('hands an old Crafting Table over without a word, once, and the shelf sells no second one', async () => {
+        const { rows, open, service, homes } = setup();
+        rows.bag.length = 0;
+        rows.storage.length = 0;
+        expect(await service.hasTable()).toBe(false);
+        rows.storage.push({ itemId: 'crafting_table', qty: 1 });
+        // Before it is converted as well.
+        expect(await service.hasTable()).toBe(true);
+        await service.arrived('crafting_table');
+        await service.run();
+        expect(homes.count('1606/R1606_Crafting_Table_1')).toBe(1);
+        expect(open).not.toHaveBeenCalled();
+        expect(await service.hasTable()).toBe(true);
+    });
+
     it('waits while a piece is on its way between storage and a room', async () => {
         const { base, open, service } = setup({ pending: [{}] });
         await service.run();

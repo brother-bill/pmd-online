@@ -193,37 +193,20 @@ describe('the requests card, when it holds more than fits (doc 86 §2.5, §2.6)'
             view.fixture.detectChanges();
         };
         settle();
-        const up = () => view.host.querySelector<HTMLButtonElement>('button.scroll.up');
-        const down = () => view.host.querySelector<HTMLButtonElement>('button.scroll.down');
         const key = (k: string) => {
             const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
             view.fold().dispatchEvent(event);
             settle();
             return event.defaultPrevented;
         };
-        return { ...view, list, settle, up, down, key };
+        return { ...view, list, settle, key };
     }
 
-    it('draws ▲ and ▼ while there is more, each disabled (not hidden) at its end', () => {
+    it('has the fold and no other arrow while there is more, and the fold says the keys that scroll (owner 2026-12-27)', () => {
         const view = overflowing();
-        expect(view.up()).not.toBeNull();
-        expect(view.up()!.disabled, 'at the top: nothing above').toBe(true);
-        expect(view.down()!.disabled).toBe(false);
-        for (const arrow of [view.up()!, view.down()!]) {
-            expect(arrow.getAttribute('aria-label')).toMatch(/^Scroll the requests (up|down)$/);
-            expect(arrow.getAttribute('aria-controls')).toBe('dhud-requests-list');
-            // Pointer controls: the group's one stop stays the fold button.
-            expect(arrow.tabIndex).toBe(-1);
-            expect(arrow.classList).toContain('lib-game-btn');
-        }
-        // The fold button says the keys that scroll.
+        expect(Array.from(view.host.querySelectorAll('button'))).toEqual([view.fold()]);
         const hint = view.host.querySelector(`#${view.fold().getAttribute('aria-describedby')}`);
         expect(hint?.textContent?.trim()).toBe('More requests than fit: the arrow keys or the d-pad scroll the list.');
-
-        view.list.scrollTop = 80;
-        view.settle();
-        expect(view.up()!.disabled).toBe(false);
-        expect(view.down()!.disabled, 'at the bottom: nothing below').toBe(true);
     });
 
     it('from the fold button, Down and Up scroll a row, End and Home to the ends, and an end leaves the key', () => {
@@ -250,33 +233,18 @@ describe('the requests card, when it holds more than fits (doc 86 §2.5, §2.6)'
         expect(view.list.scrollTop).toBe(0);
     });
 
-    it('a click on ▼ or ▲ scrolls a row and never takes focus', () => {
-        const view = overflowing();
-        const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
-        view.down()!.dispatchEvent(press);
-        expect(press.defaultPrevented).toBe(true);
-        view.down()!.click();
-        view.settle();
-        expect(view.list.scrollTop).toBe(40);
-        view.up()!.click();
-        view.settle();
-        expect(view.list.scrollTop).toBe(0);
-    });
-
-    it('draws no arrows and takes no keys when everything fits', () => {
+    it('takes no keys when everything fits', () => {
         const view = render(FOUR.slice(0, 1));
-        expect(view.host.querySelector('button.scroll')).toBeNull();
         expect(view.fold().getAttribute('aria-describedby') ?? '').not.toContain('scroll-hint');
         const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
         view.fold().dispatchEvent(event);
         expect(event.defaultPrevented).toBe(false);
     });
 
-    it('folded, it draws no arrows and takes no keys', () => {
+    it('folded, it takes no keys', () => {
         const full = overflowing();
         full.fold().click();
         full.settle();
-        expect(full.host.querySelector('button.scroll')).toBeNull();
         expect(full.key('ArrowDown')).toBe(false);
     });
 });

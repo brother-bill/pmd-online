@@ -1512,6 +1512,12 @@ describe('parse gate — presence', () => {
         for (const lk of [-1, 10, 1.5, '1', null]) expect(parsePresence({ ...minimal, lk }), String(lk)).toBeNull();
     });
 
+    it('carries the gender gd (0 none, 1 male, 2 female), absent from an older peer', () => {
+        for (const gd of [0, 1, 2]) expect(parsePresence({ ...minimal, gd })?.gd, String(gd)).toBe(gd);
+        expect(parsePresence(minimal)).not.toHaveProperty('gd');
+        for (const gd of [-1, 3, 1.5, 'F', null]) expect(parsePresence({ ...minimal, gd }), String(gd)).toBeNull();
+    });
+
     it('carries the Spinda spot seed sp (a 32-bit word, 0 = none), absent from an older peer', () => {
         expect(parsePresence({ ...minimal, sp: 0 })?.sp).toBe(0);
         expect(parsePresence({ ...minimal, sp: 1 })?.sp).toBe(1);

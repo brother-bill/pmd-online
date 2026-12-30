@@ -281,11 +281,12 @@ describe('item registry — data invariants', () => {
 
     it("every effect-kind 'held' item either has bonuses, is a mega stone, or is deliberately inert", () => {
         // poke_money never enters a bag (tile pickup credits run money);
-        // mega stones act via the megaStone flag at dungeon entry.
+        // mega stones act via the megaStone flag at dungeon entry, and the
+        // orbs through `HELD_FORMES` (doc 109).
         const deliberatelyInert = new Set(['poke_money']);
         for (const item of ALL_ITEMS) {
             if (item.effect.kind !== 'held') continue;
-            const ok = !!item.held || item.megaStone === true || deliberatelyInert.has(item.id);
+            const ok = !!item.held || item.megaStone === true || item.formeFor !== undefined || deliberatelyInert.has(item.id);
             expect(ok, `${item.id}: 'held' item with NO held bonuses, no megaStone flag, not allowlisted — it does nothing`).toBe(true);
         }
     });
@@ -305,7 +306,8 @@ describe('item registry — data invariants', () => {
         //
         // A3-4b's keepsakes (`KEEPSAKE_ITEMS`) are carried, never used: a
         // deliver job's client takes them on its floor, which is their verb.
-        const allowed = new Set(['luminous_ribbon', ...Object.values(KEEPSAKE_ITEMS)]);
+        // The Mirror Ribbon's verb is the town's (`GenderItemService`, doc 111).
+        const allowed = new Set(['luminous_ribbon', 'mirror_ribbon', ...Object.values(KEEPSAKE_ITEMS)]);
         for (const item of ALL_ITEMS) {
             if (item.effect.kind === 'none') {
                 const ok =

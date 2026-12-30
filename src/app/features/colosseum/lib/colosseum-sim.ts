@@ -21,6 +21,7 @@ import {
     StatusEngine,
     disabledMove,
     encoredMove,
+    firstMoveLock,
     isThroatChopped,
     tauntBlocksMove,
     terrifiedBlocksMove,
@@ -1086,6 +1087,7 @@ export class ColosseumSim {
         if (entity.stats.sealedMoves?.includes(moveName)) return false;
         if (tormentBlocksMove(entity, moveName) || disabledMove(entity) === moveName) return false;
         if (repeatLockoutBlocksMove(entity, moveName)) return false;
+        if ((firstMoveLock(entity) ?? moveName) !== moveName) return false;
         // Throat Chop shuts the sound moves, as the dungeon's gate does
         // (`TurnEngine.moveLockReason`, doc 83 §3.11).
         if (isThroatChopped(entity) && isSoundMove(moveName)) return false;

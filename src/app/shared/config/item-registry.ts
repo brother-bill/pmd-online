@@ -511,14 +511,40 @@ export interface ItemDef {
      * the rule; `pmd-mega.spec.ts` holds the two equal).
      */
     megaFor?: string;
+    /**
+     * An item that gives its one species another forme (doc 109): whose it is
+     * ('Kyogre' for the Blue Orb). Not a mega stone, on purpose: `megaStone`
+     * puts a row on the Mega counter and in the best deposit boxes, and this
+     * one comes from its own Pokémon's boss and nowhere else
+     * (`forme-item-drop.ts`). So the row has no weight anywhere, is worth
+     * nothing to a counter, is never tradeable (`isTradeable`) and is left
+     * out of the market table (`generate-market-items.ts`); no foe takes it
+     * and a collapse does not lose it (`isFormeItem`). What it changes is
+     * `HELD_FORMES`; `held-formes.spec.ts` holds the two to each other.
+     */
+    formeFor?: string;
+    /**
+     * The two move types a `formeFor` item that works by itself makes 20%
+     * stronger in its forme's hands (Origin Dialga's Steel and Dragon), for
+     * the item's words. The rule is `HELD_FORMES`' `boosts`, held equal by
+     * `held-formes.spec.ts`: this leaf imports no dex. A Primal orb has none.
+     */
+    formeBoosts?: readonly string[];
     /** An evolution item (doc 16): consumed at the Luminous Spring, not equippable. */
     evolutionItem?: boolean;
     /**
+     * Changes a Pokémon's gender to the other one its species can have (doc
+     * 111): the Mirror Ribbon. Used in town (`GenderItemService`), never on a
+     * floor. It is found where the special evolution items are, and only
+     * while `BALANCE.genderItem.dropsEnabled` is on (`isHeldBackItem`).
+     */
+    genderItem?: true;
+    /**
      * How rare an evolution item is (owner 2026-12-04), set on every row
-     * with `evolutionItem` and on no other. It decides where the item can
-     * come from (an evolution stall, the tier-2 deposit box, a 5-star
-     * notice); see `EvolutionBand`, and `evolutionItemsInBand` for a band's
-     * list.
+     * with `evolutionItem` or `genderItem` and on no other. It decides where
+     * the item can come from (an evolution stall, the tier-2 deposit box, a
+     * 5-star notice); see `EvolutionBand`, `evolutionItemsInBand` for a band's
+     * evolution items and `itemsInBand` for all it hands out.
      */
     evolutionBand?: EvolutionBand;
     /**
@@ -602,6 +628,26 @@ export const VAULT_KEY_ITEM_IDS: readonly string[] = [
 
 function def(item: ItemDef): ItemDef {
     return item;
+}
+
+/** A forme item's row: held, one a player, and on no shelf, floor or counter (`ItemDef.formeFor`). */
+function formeItem(id: string, name: string, texture: string, formeFor: string, formeBoosts?: readonly string[]): ItemDef {
+    return def({
+        id,
+        name,
+        category: 'held',
+        texture,
+        buyPrice: 0,
+        sellPrice: 0,
+        effect: { kind: 'held' },
+        shopWeight: 0,
+        stallWeight: 0,
+        maxPerStock: 1,
+        stackable: false,
+        vaultEligible: false,
+        formeFor,
+        ...(formeBoosts && { formeBoosts }),
+    });
 }
 
 // ─── gummis (IQ, doc 16) ───
@@ -1797,6 +1843,9 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // Evolution catch-all (design doc 12): stands in for stones/trade/
         // friendship conditions at the Luminous Spring; consumed on use
         def({ id: 'luminous_ribbon', name: 'Luminous Ribbon', category: 'held', texture: 'Bow_Silver.None', buyPrice: 5000, sellPrice: 1500, effect: { kind: 'none' }, shopWeight: 1 }),
+        // Mirror Ribbon (doc 111): priced and found like a special evolution
+        // item. It wears the CDN's blue bow, which no other row does.
+        def({ id: 'mirror_ribbon', name: 'Mirror Ribbon', category: 'held', texture: 'Bow_Blue.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'none' }, shopWeight: 0, stallWeight: 0, vaultEligible: false, genderItem: true, evolutionBand: 'special' }),
 
         // ─── the Key, and the boxes it buys you (doc 30 §1.3.3–§1.3.4) ───
         // Two item kinds that are USED somewhere other than the bag, which
@@ -2020,6 +2069,16 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'corsola_twig', name: 'Corsola Twig', category: 'throwable', texture: 'Corsola_Twig.None', buyPrice: 30, sellPrice: 6, effect: { kind: 'damage', amount: 8 }, throwable: { damage: 8, range: 10 }, shopWeight: 3, stackable: true }),
         def({ id: 'cacnea_spike', name: 'Cacnea Spike', category: 'throwable', texture: 'Cacnea_Spike.None', buyPrice: 40, sellPrice: 8, effect: { kind: 'damage', amount: 12 }, throwable: { damage: 12, range: 10 }, shopWeight: 3, stackable: true }),
 
+        // ─── forme items (doc 109) ───
+        // Each is from its own Pokémon's boss and nowhere else (`formeFor`).
+        // The textures are stand-ins from the CDN until the items' own icons
+        // are drawn (doc 109 §10 lists them).
+        formeItem('blue_orb', 'Blue Orb', 'Orb_Blue.None', 'Kyogre'),
+        formeItem('red_orb', 'Red Orb', 'Orb_Red.None', 'Groudon'),
+        formeItem('adamant_crystal', 'Adamant Crystal', 'Crystal_Blue.None', 'Dialga', ['Steel', 'Dragon']),
+        formeItem('lustrous_globe', 'Lustrous Globe', 'Crystal_Pink.None', 'Palkia', ['Water', 'Dragon']),
+        formeItem('griseous_core', 'Griseous Core', 'Stone_Gold.None', 'Giratina', ['Ghost', 'Dragon']),
+
         // ─── TMs (single-use, learnset-checked) ───
         // Generated from TM_LIST above — the disc colour is the move's
         // damage class. Add a TM by adding a row there, not here.
@@ -2177,6 +2236,27 @@ export function isEggItem(itemId: string): boolean {
  */
 export function isExclusiveItem(itemId: string): boolean {
     return ITEM_REGISTRY[itemId]?.category === 'exclusive';
+}
+
+/**
+ * Whether `itemId` gives a Pokémon another forme (doc 109, `ItemDef.formeFor`).
+ * What everything that could lose or sell one asks: a foe's theft, Knock Off,
+ * a Trip Trap, a collapse, a trade and Kecleon's stall all leave it alone.
+ */
+export function isFormeItem(itemId: string | null | undefined): boolean {
+    return !!itemId && ITEM_REGISTRY[itemId]?.formeFor !== undefined;
+}
+
+/** The item that changes a Pokémon's gender (doc 111). */
+export const MIRROR_RIBBON_ID = 'mirror_ribbon';
+
+/**
+ * In the registry, but handed out by nothing until its switch is on: the
+ * Mirror Ribbon (`BALANCE.genderItem`). Every source and every public list of
+ * items leaves such a row out; a copy somebody holds all the same still works.
+ */
+export function isHeldBackItem(item: Pick<ItemDef, 'genderItem'>): boolean {
+    return item.genderItem === true && !BALANCE.genderItem.dropsEnabled;
 }
 
 // ─── The Specs: two rules, two predicates, read nowhere else (doc 06 §3.7–§3.8) ───
@@ -2523,12 +2603,32 @@ function megaStoneText(species: string): string {
     return `${species}’s Mega Stone. A ${species} leader holding it can Mega Evolve: open the dungeon menu and choose Mega Evolve. It costs a turn and lasts the rest of the expedition.`;
 }
 
+/** A Primal orb's whole rule (doc 109). Short: the bag's Info box shows four lines. */
+function primalOrbText(species: string): string {
+    return `Lets a ${species} leader holding it become Primal ${species}: choose Primal Reversion in the dungeon menu. It costs a turn and lasts the expedition. ${FORME_ITEM_SAFE_TEXT}`;
+}
+
+/** An Origin item's whole rule (doc 109): it works by itself, for whoever of its species holds it. */
+function originItemText(species: string, boosts: readonly string[]): string {
+    return `A ${species} holding it is in its Origin Forme, and its ${boosts.join('- and ')}-type moves are 20% stronger. ${FORME_ITEM_SAFE_TEXT}`;
+}
+
+/** What every forme item is spared (`isFormeItem`). */
+const FORME_ITEM_SAFE_TEXT = 'Foes cannot take it, and a fallen team keeps it.';
+
+const formeItemText = (species: string, boosts: readonly string[] | undefined): string =>
+    boosts ? originItemText(species, boosts) : primalOrbText(species);
+
 /**
  * The Luminous Ribbon's whole rule (`evolution.ts`): it stands in for an
  * evolution that needs no item of its own, never for a stone.
  */
 const LUMINOUS_RIBBON_TEXT =
     'Spent at the Luminous Spring in town to evolve a Pokémon whose evolution needs no item of its own: a trade or friendship evolution, or an IQ evolution that also calls for a Sun or Lunar Ribbon. It never replaces a stone or another evolution item. It works from the bag or held by the Pokémon. The Spring lists what each Pokémon needs.';
+
+/** The Mirror Ribbon's whole rule (doc 111). Short: the bag's Info box shows four lines. */
+const GENDER_ITEM_TEXT =
+    'Used in town, from the bag or storage: a Pokémon whose species can be male or female becomes the other. Nothing else about it changes, and the ribbon is used up.';
 
 const EVOLUTION_ITEM_TEXT =
     'An evolution item. Spent at the Luminous Spring in town to evolve a Pokémon that needs it, from the bag or held by that Pokémon. The Spring lists which Pokémon need which item.';
@@ -2551,12 +2651,13 @@ export function describeItem(itemId: string): string {
     if (def.id === 'luminous_ribbon') return LUMINOUS_RIBBON_TEXT;
     if (KEEPSAKE_ROWS.some(row => row.id === def.id)) return KEEPSAKE_TEXT;
     if (def.evolutionItem) return EVOLUTION_ITEM_TEXT;
+    if (def.genderItem) return GENDER_ITEM_TEXT;
     if (def.lookalike) return lookalikeInfoText(def);
     if (def.id === PLAIN_SEED_ITEM_ID) return PLAIN_SEED_TEXT;
     if (def.exclusive) return describeExclusiveItem(def.exclusive);
     // A stone's whole use is the Mega Evolve row, which nothing else in the
     // game points at (player report 2026-12-03).
-    const parts: string[] = [def.megaFor ? megaStoneText(def.megaFor) : describeItemEffect(def.effect)];
+    const parts: string[] = [def.megaFor ? megaStoneText(def.megaFor) : def.formeFor ? formeItemText(def.formeFor, def.formeBoosts) : describeItemEffect(def.effect)];
     // Second, because the bag's Info box shows four lines and cuts the rest.
     const craft = def.category === 'berry' ? berryCraftText(def.id) : undefined;
     if (craft) parts.push(craft);

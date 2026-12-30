@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { GRAPHICS } from '../../../../shared/config/graphics.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset, type GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
@@ -230,9 +231,12 @@ describe('Home3dScene — Settings → Video, live', () => {
             quality: 'light', modelTier: 'phone', shadowMapSize: 0, devicePixelRatioCap: DEFAULT_GRAPHICS_LIMITS.devicePixelRatioCap,
         });
         expect(scene.gl.shadowMap).toMatchObject({ enabled: false, type: THREE.PCFShadowMap, autoUpdate: false });
-        scene.resize(1280, 720, 2);
-        // The software row's render scale, 0.75, over the device's 2.
+        scene.resize(960, 540, 2);
+        // The software row's render scale, 0.75, over the device's 2, in a window small enough for its `maxPixels`.
         expect(scene.gl.pixelRatio).toBeCloseTo(1.5, 6);
+        // A desktop's window is past it: no more pixels are drawn, whatever its size.
+        scene.resize(1920, 919, 1);
+        expect(1920 * 919 * scene.gl.pixelRatio ** 2).toBeCloseTo(GRAPHICS.presets.software.maxPixels, 3);
         await settle();
         expect(scene.roomNow.modelObjects().map(model => model.userData[MODEL_FILE])).toEqual(['bed@phone']);
     });

@@ -32,13 +32,23 @@ import { MOVE_ROW_POWER_DASH, moveRowPower, type MoveRowPp } from './move-row-la
  * name (a rank meter, the ground menu's "Hits allies" tag) is projected
  * content. A link bracket stays OUTSIDE the row, where its list draws it.
  *
+ * ## Columns
+ *
+ * The list's element carries `[appMoveColumns]` with every move of the list
+ * (`MoveColumnsDirective`), and each part of the row is then as wide as the
+ * widest of its kind in the whole list: the names, state words, powers and
+ * PP of all rows start, and the numbers end, at the same place. What a host
+ * projects into the marks keeps the same promise itself: a row without the
+ * mark still holds its room (`MoveRankMeterComponent` with no rank).
+ *
  * ## Look
  *
  * Every length is in `em` off the row's font, so it fits design space (the
  * dungeon menu, `--ui-font-scale`) and a zoomed dialog pane alike. A host
- * whose rows have a fixed line box sets `--move-row-block-size`; the badge
- * and the glyph are centered on it and may overhang into the row's own
- * padding, so the row is no taller than a row without them. Whole-row tint
+ * whose rows have a line box shorter than the badge sets
+ * `--move-row-overhang` (a negative length); the badge and the glyph are
+ * centered on the text and overhang into the row's own padding by it, so the
+ * row is no taller than a row without them. Whole-row tint
  * is `MOVE_ROW_TINT` (owner question Q4, off). No focus or hover style:
  * the host control has those.
  */
@@ -56,15 +66,14 @@ import { MOVE_ROW_POWER_DASH, moveRowPower, type MoveRowPp } from './move-row-la
     template: `
         <span class="edge" aria-hidden="true" [style.background]="edge()"></span>
         <app-type-icon class="badge" [type]="type()" />
-        <span class="name" lang="en">{{ name() }}</span>
-        @if (state()) {
-        <span class="state" [class.alert]="stateAlert()">{{ state() }}</span>
-        }
+        <span class="name-col pmd-col"><span class="name" lang="en">{{ name() }}</span></span>
+        <!-- Always there: a row with no state word keeps its list's column. -->
+        <span class="state-col pmd-col">@if (state()) {<span class="state" [class.alert]="stateAlert()">{{ state() }}</span>}</span>
         <span class="marks"><ng-content /></span>
         <span class="cols">
             <span class="col cat" aria-hidden="true"><app-move-category-icon [category]="category()" /></span>
-            <span class="col power" [class.none]="shownPower() === null">{{ powerText() }}</span>
-            <span class="col pp" [class.empty]="ppEmpty()">{{ ppText() }}</span>
+            <span class="col power pmd-col end" [class.none]="shownPower() === null">{{ powerText() }}</span>
+            <span class="col pp pmd-col end" [class.empty]="ppEmpty()">{{ ppText() }}</span>
         </span>
     `,
     styles: [
@@ -75,7 +84,6 @@ import { MOVE_ROW_POWER_DASH, moveRowPower, type MoveRowPp } from './move-row-la
                 gap: 0.2em;
                 flex: 1 1 auto;
                 min-width: 0;
-                block-size: var(--move-row-block-size, auto);
                 /* A host in a narrow sheet lets a row that does not fit take
                    a second line (--move-row-wrap: wrap) instead of cutting
                    the name down to nothing. */
@@ -92,6 +100,13 @@ import { MOVE_ROW_POWER_DASH, moveRowPower, type MoveRowPp } from './move-row-la
                 --move-rank-track-width: 1.6em;
             }
 
+            .edge,
+            .badge,
+            .marks,
+            .cols {
+                margin-block: var(--move-row-overhang, 0);
+            }
+
             .edge {
                 flex: none;
                 align-self: center;
@@ -104,18 +119,26 @@ import { MOVE_ROW_POWER_DASH, moveRowPower, type MoveRowPp } from './move-row-la
                beside a rank meter): it ends in an ellipsis, and the full
                name is in the row's accessible name. The columns and the
                host's marks keep their width. */
-            .name {
+            .name-col {
                 flex: 0 1 auto;
+                --pmd-col-widest: var(--move-col-name, none);
+            }
+
+            .name {
                 min-width: 0;
                 overflow: hidden;
                 text-overflow: ellipsis;
-                white-space: nowrap;
+                /* A list that is not paged by its rows' height may let a name
+                   wider than its narrow row take a second line. */
+                white-space: var(--move-row-name-space, nowrap);
             }
 
-            .state {
+            .state-col {
                 flex: none;
+                max-width: 100%;
                 font-size: 0.86em;
-                white-space: nowrap;
+                white-space: var(--move-row-name-space, nowrap);
+                --pmd-col-widest: var(--move-col-state, none);
             }
 
             /* A word, never color alone (WCAG 1.4.1): the red is the
@@ -144,13 +167,13 @@ import { MOVE_ROW_POWER_DASH, moveRowPower, type MoveRowPp } from './move-row-la
 
             .col {
                 flex: none;
-                text-align: end;
                 font-variant-numeric: tabular-nums;
                 white-space: nowrap;
             }
 
-            /* Each column as wide as its widest value in the game font
-               (three digits; 99/99), so four rows read as a table. */
+            /* Each column as wide as its list's widest value (appMoveColumns),
+               and never narrower than this, so a short list reads as a table
+               too. */
             .cat {
                 display: inline-flex;
                 justify-content: center;
@@ -159,11 +182,13 @@ import { MOVE_ROW_POWER_DASH, moveRowPower, type MoveRowPp } from './move-row-la
 
             .power {
                 min-width: 1.5em;
+                --pmd-col-widest: var(--move-col-power, none);
             }
 
             .pp {
                 min-width: 2.4em;
                 font-size: 0.86em;
+                --pmd-col-widest: var(--move-col-pp, none);
                 opacity: 0.7;
             }
 

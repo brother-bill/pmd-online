@@ -23,6 +23,7 @@ import { AudioSettingsService } from '../../../../../core/services/audio-setting
 import { RhythmCalibrationService } from '../../../../rhythm/services/rhythm-calibration.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { UiSettingsService, type ChatUi, type OnScreenControls, type ReadLogAloud, type TouchFaceLayout, type TouchPad } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { PlayDataSharingService } from '../../../../../core/services/play-numbers/play-data-sharing.service';
 import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
 import { ChatService } from '../../../../multiplayer/services/chat.service';
@@ -63,7 +64,6 @@ import {
     type GameLanguage,
     isGameLanguage,
 } from '../../../../../shared/config/language.config';
-import { PhoneLayoutService } from '../../../../dungeon/services/phone-layout/phone-layout.service';
 import { SETTINGS_DIALOG } from '../../../../../core/dialogs/settings.dialog';
 import { injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
@@ -159,6 +159,34 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                         <!-- Account first (owner, 2026-11-10): signed in or
                              not, at a glance, and first in focus order. -->
                         <app-account-settings-section />
+
+                        <!-- Player numbers (owner 2026-12-29), on until turned off. The hint says
+                             no more than this on purpose: what is counted is the privacy
+                             page's to list. Not in the community build, which sends nothing. -->
+                        @if (online) {
+                        <label libGameChoice class="toggle-row">
+                            <input
+                                id="share-play-data-toggle"
+                                type="checkbox"
+                                libGameCheckbox
+                                aria-describedby="share-play-data-hint"
+                                [checked]="playData.sharing()"
+                                (change)="onSharePlayDataToggle($event)" />
+                            <span class="toggle-label">{{ t('story.settings.playData.label') }}</span>
+                            <span class="pct" aria-hidden="true">
+                                {{ playData.sharing() ? t('story.settings.playData.on') : t('story.settings.playData.off') }}
+                            </span>
+                        </label>
+                        <p id="share-play-data-hint" class="chat-hint account-hint">
+                            {{ auth.isSignedIn() ? t('story.settings.playData.hint') : t('story.settings.playData.hintGuest') }}
+                        </p>
+                        <p class="chat-hint account-hint">
+                            <a class="privacy-link" href="/privacy/" hreflang="en" target="_blank" rel="noopener"
+                                data-testid="settings-privacy-link"
+                                >{{ t('story.settings.playData.privacy') }}<span class="sr-only"> {{ t('story.settings.credits.newTab') }}</span></a
+                            >
+                        </p>
+                        }
 
                         <!-- Sign-in methods, Twitch and Minecraft all need the server: the
                              community build (no server) has none of them, and the
@@ -727,6 +755,29 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 {{ t('story.settings.controls.faceLayout.hint') }}
                             </p>
                         }
+                        <!-- A mouse click on the ground walks there (player request,
+                             owner 2026-12-29); off, only a click on somebody or
+                             something does. A finger walks either way. -->
+                        <label libGameChoice class="toggle-row">
+                            <input
+                                id="mouse-walk-toggle"
+                                type="checkbox"
+                                libGameCheckbox
+                                aria-describedby="mouse-walk-hint"
+                                [checked]="uiSettings.mouseWalk()"
+                                (change)="onMouseWalkToggle($event)" />
+                            <span class="toggle-label">{{ t('story.settings.controls.mouseWalk.label') }}</span>
+                            <span class="pct" aria-hidden="true">
+                                {{
+                                    uiSettings.mouseWalk()
+                                        ? t('story.settings.interface.motionOn')
+                                        : t('story.settings.interface.motionOff')
+                                }}
+                            </span>
+                        </label>
+                        <p id="mouse-walk-hint" class="chat-hint">
+                            {{ t('story.settings.controls.mouseWalk.hint') }}
+                        </p>
                         <!-- A dungeon HUD quick slot opens the stack's action list by
                              default; on, it uses the stack in one press (owner report
                              2026-12-04). Any device: Shift+1-8, a click and a tap all
@@ -751,31 +802,6 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                         <p id="quick-slots-instant-hint" class="chat-hint">
                             {{ t('story.settings.controls.quickSlotsInstant.hint') }}
                         </p>
-                        <!-- The dungeon's slim row on a touch phone on its side
-                             (doc 69 §7, owner 2026-12-23): off until asked for.
-                             Only a phone is offered it, held either way up. -->
-                        @if (touchDevice.isTouchDevice() && phoneLayout.phone()) {
-                        <label libGameChoice class="toggle-row">
-                            <input
-                                id="slim-bar-toggle"
-                                type="checkbox"
-                                libGameCheckbox
-                                aria-describedby="slim-bar-hint"
-                                [checked]="slimBarOn()"
-                                (change)="onSlimBarToggle($event)" />
-                            <span class="toggle-label">{{ t('story.settings.controls.slimBar.label') }}</span>
-                            <span class="pct" aria-hidden="true">
-                                {{
-                                    slimBarOn()
-                                        ? t('story.settings.interface.motionOn')
-                                        : t('story.settings.interface.motionOff')
-                                }}
-                            </span>
-                        </label>
-                        <p id="slim-bar-hint" class="chat-hint">
-                            {{ t('story.settings.controls.slimBar.hint') }}
-                        </p>
-                        }
                         <!-- A move that would catch a teammate asks first, once a
                              dungeon run; off, it never asks (owner request
                              2026-12-09). -->
@@ -1126,6 +1152,18 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                 line-height: 1.5;
             }
 
+            /* The static page beside the game: a plain link, with a tap floor and room for the inset focus ring. */
+            .privacy-link {
+                display: inline-flex;
+                align-items: center;
+                box-sizing: border-box;
+                min-width: var(--ui-target-min, 24px);
+                min-height: var(--ui-target-min, 24px);
+                padding: calc(6px * var(--ui-chrome, 1)) calc(8px * var(--ui-chrome, 1));
+                color: var(--pmd-info);
+                text-decoration: underline;
+            }
+
             .identity-list {
                 list-style: none;
                 padding: 0;
@@ -1261,6 +1299,7 @@ export class SettingsDialogComponent {
     protected readonly rhythmTimingMax = BALANCE.stadiumClock.calibrationMaxMs;
     protected readonly rhythmTimingStep = BALANCE.stadiumClock.calibrationStepMs;
     protected readonly uiSettings = inject(UiSettingsService);
+    protected readonly playData = inject(PlayDataSharingService);
     protected readonly fullscreen = inject(FullscreenService);
     /** The browser turned down the last full-screen request; the row says why. */
     protected readonly fullScreenRefused = signal(false);
@@ -1270,7 +1309,6 @@ export class SettingsDialogComponent {
     protected readonly cafeSlipsResetAnnounced = signal(false);
     /** Both screen rows are for touch screens: the deck, and full screen (a desktop has F11). */
     protected readonly touchDevice = inject(TouchDeviceService);
-    protected readonly phoneLayout = inject(PhoneLayoutService);
     /**
      * What the full-screen row is (`FullscreenService`): the toggle, the
      * "add it to your Home Screen" note where a page cannot go full screen,
@@ -1598,6 +1636,11 @@ export class SettingsDialogComponent {
         this.blip();
     }
 
+    protected onSharePlayDataToggle(event: Event): void {
+        this.playData.setSharing((event.target as HTMLInputElement).checked);
+        this.blip();
+    }
+
     protected onAlwaysDaytimeToggle(event: Event): void {
         this.uiSettings.setAlwaysDaytime((event.target as HTMLInputElement).checked);
         this.blip();
@@ -1608,10 +1651,8 @@ export class SettingsDialogComponent {
         this.blip();
     }
 
-    protected readonly slimBarOn = computed(() => this.uiSettings.dungeonHudPrefs(true).slimBar === 'expanded');
-
-    protected onSlimBarToggle(event: Event): void {
-        this.uiSettings.setDungeonHud('slimBar', (event.target as HTMLInputElement).checked ? 'expanded' : 'collapsed');
+    protected onMouseWalkToggle(event: Event): void {
+        this.uiSettings.setMouseWalk((event.target as HTMLInputElement).checked);
         this.blip();
     }
 

@@ -91,6 +91,28 @@ async function render(data: SeededBoardData, answers: SeededBoardAnswer[], optio
 afterEach(() => TestBed.resetTestingModule());
 
 describe('SeededBoardDialogComponent', () => {
+    it('puts the new-floors icon beside the title on both boards, each run with its own words, and none otherwise (doc 87 §12)', async () => {
+        const again = <T extends SeededBoardAnswer | SeededPublicBoardAnswer>(answer: T): T =>
+            answer.kind === 'board' ? { ...answer, board: { ...answer.board, restartedAt: '2026-12-15T15:00:00.000Z' } } : answer;
+        const { host, byId, settle } = await render({ mode: 'weekly' }, [again(BOARD), again(BOARD), BOARD], { publicAnswers: [again(PUBLIC)] });
+        const tip = () => byId('seeded-board-new-floors');
+        const trigger = () => tip()!.querySelector<HTMLButtonElement>('button')!;
+        const says = () => document.getElementById(trigger().getAttribute('aria-describedby')!)!.textContent!.trim();
+        const press = async (id: string) => {
+            byId<HTMLButtonElement>(id)!.click();
+            await settle();
+        };
+        expect(tip()!.parentElement!.querySelector('h2')).not.toBeNull();
+        expect(trigger().getAttribute('aria-label')).toBe('About: Weekly Trial');
+        expect(says()).toBe(enText('dungeon.seeded.new_floors.weekly'));
+        await press('seeded-board-public');
+        expect(says()).toBe(enText('dungeon.seeded.new_floors.weekly'));
+        await press('seeded-board-friends');
+        await press('seeded-board-daily');
+        expect(tip()).toBeNull();
+        expect(host.querySelectorAll('h2')).toHaveLength(1);
+    });
+
     it('sends owed ends, then lists the board deepest first, the caller\'s row marked in words', async () => {
         const { host, byId, board, sendPendingEnds } = await render({ mode: 'daily' }, [BOARD]);
         expect(sendPendingEnds).toHaveBeenCalled();

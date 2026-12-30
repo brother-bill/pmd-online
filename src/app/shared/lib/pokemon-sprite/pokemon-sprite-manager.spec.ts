@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
+import { fakePhaserScene, makeAnimDataXml, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
 import { hasLiveAnimationFrames } from './animation-lifetime';
 import type { Scene } from 'phaser';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
@@ -335,6 +335,65 @@ describe('PokemonSpriteManager borrowed animations (a look)', () => {
 });
 
 /**
+ * The Substitute doll plays what a sprite lacks (owner 2026-12-29, doc 109
+ * §3.1): Sirfetch'd has Idle and Walk and no Attack, Hurt or Sleep.
+ */
+describe('PokemonSpriteManager animations the Substitute doll plays', () => {
+    const sirfetchd = () => makeSpriteManifest(['Walk', 'Idle', 'Swing'], { id: '0865', variants: ['0000', '0000/0001'] });
+    const doll = () => makeSpriteManifest(['Walk', 'Idle', 'Attack', 'Hurt', 'Sleep', 'Eat'], { id: '0000', variants: ['0000', '0001'] });
+
+    function stage(withDoll = true) {
+        const fake = fakePhaserScene(sirfetchd());
+        if (withDoll) fake.seedJson('pokemon_0000_manifest', doll());
+        else fake.seedJson('pokemon_0000_manifest', { ...doll(), variants: {} });
+        // The fake serves one AnimData.xml for all; the doll's names its own animations.
+        vi.spyOn(fake.scene.cache.xml, 'get').mockImplementation(key =>
+            makeAnimDataXml(String(key).endsWith('_substitute') ? ['Walk', 'Idle', 'Attack', 'Hurt', 'Sleep', 'Eat'] : ['Walk', 'Idle', 'Swing']));
+        return { fake, atlas: vi.spyOn(fake.scene.load, 'atlas') };
+    }
+
+    it('plays Attack, Hurt and Sleep off the doll, and its own for the rest', async () => {
+        const { fake, atlas } = stage();
+        const manager = new PokemonSpriteManager(fake.scene, '0865');
+        await manager.initialize({ shiny: true });
+
+        expect(manager.getCurrentVariantId()).toBe('0000/0001');
+        expect(manager.getBorrowedAnimationNames().sort()).toEqual(['Attack', 'Hurt', 'Sleep']);
+        const attack = atlas.mock.calls.find(call => String(call[0]).startsWith('Attack_Anim'));
+        expect(attack?.[1]).toBe('sprites/0000/0001/Attack-Anim.png');
+        expect(manager.getAnimTextureKey('Walk')).toBe('Walk_Anim_0865_0000/0001');
+        for (const name of ['Attack', 'Hurt', 'Sleep']) expect(fake.scene.anims.exists(manager.getAnimationKey(name, 'down')), name).toBe(true);
+        // Only what it lacks: the doll's Eat would have it change bodies over a meal.
+        expect(manager.hasAnimationInManifest('Eat')).toBe(false);
+        // The doll's coat is no coat of this species.
+        expect(manager.getAvailableVariants().map(v => v.id)).toEqual(['0000', '0000/0001']);
+    });
+
+    it('leaves the cached manifest alone, which every manager of the species reads', async () => {
+        const { fake } = stage();
+        await new PokemonSpriteManager(fake.scene, '0865').initialize();
+        expect(Object.keys((fake.scene.cache.json.get('pokemon_0865_manifest') as PokemonManifest).variants)).toEqual(['0000', '0000/0001']);
+    });
+
+    it('stands as it did when the doll does not arrive', async () => {
+        const { fake } = stage(false);
+        const manager = new PokemonSpriteManager(fake.scene, '0865');
+        await manager.initialize();
+        expect(manager.isReady()).toBe(true);
+        expect(manager.hasAnimationInManifest('Attack')).toBe(false);
+    });
+
+    it('asks nothing of the doll for any other sprite', async () => {
+        const { scene, atlas, json } = makeFakeScene(makeManifest(['Walk', 'Idle']));
+        const manager = new PokemonSpriteManager(scene, '0352');
+        await manager.initialize();
+        expect(json.mock.calls.flat().join()).not.toContain('0000/manifest');
+        expect(atlas.mock.calls.flat().join()).not.toContain('sprites/0000/');
+        expect(manager.hasAnimationInManifest('Attack')).toBe(false);
+    });
+});
+
+/**
  * Atlas-ownership audit: `destroy()` releases everything this manager
  * currently holds, but Phaser's loader is shared by the scene and cannot be
  * pulled back once a file is queued — a load this manager started can still
@@ -615,18 +674,18 @@ describe('a sheet wider than the GPU takes', () => {
         return { ...fake, add, folded };
     }
 
-    it('folds the body and its shadow once, before their animations, with the same frame names', async () => {
+    it('folds the body once, before its animations, with the same frame names, and never the shadow, which is not drawn', async () => {
         const { scene, add, folded, createdAnims } = gpu(48);
         const manager = new PokemonSpriteManager(scene, '0025');
         await manager.initialize();
-        expect([...folded.keys()]).toEqual(['Special2_Anim_0025_0000', 'Special2_Shadow_0025_0000']);
+        expect([...folded.keys()]).toEqual(['Special2_Anim_0025_0000']);
         const body = folded.get('Special2_Anim_0025_0000')!;
         expect([body.source.width, body.source.height]).toEqual([48, 48]);
         expect(body.frames['Special2-Anim_000_003.png']).toEqual({ trimmed: false, frame: { x: 24, y: 24, w: 24, h: 24 } });
         expect(createdAnims).toEqual(['0025_0000_Special2_down', '0025_0000_Special2_shadow_down']);
-        // A second body of the species takes the folded sheets as they are.
+        // A second body of the species takes the folded sheet as it is.
         await new PokemonSpriteManager(scene, '0025').initialize();
-        expect(add).toHaveBeenCalledTimes(2);
+        expect(add).toHaveBeenCalledTimes(1);
     });
 
     it('leaves a sheet the GPU takes alone', async () => {
@@ -640,5 +699,39 @@ describe('a sheet wider than the GPU takes', () => {
         const { scene, createdAnims } = gpu(48, false);
         await new PokemonSpriteManager(scene, '0025').initialize();
         expect(createdAnims).toEqual([]);
+    });
+});
+
+describe("the Shadow sheets' pictures", () => {
+    it('go as each sheet lands, once, whoever else shares it; the bodies keep theirs', async () => {
+        const fake = fakePhaserScene(makeSpriteManifest(['Idle', 'Walk']));
+        const freed: string[] = [];
+        const { get } = fake.scene.textures;
+        const sources = new Map<string, { image: unknown; updateSource(image: unknown): void }>();
+        const sourceOf = (key: string) => {
+            if (!sources.has(key)) {
+                const source = { image: {} as unknown, updateSource: (image: unknown) => { source.image = image; freed.push(key); } };
+                sources.set(key, source);
+            }
+            return sources.get(key)!;
+        };
+        fake.scene.textures.get = ((key: string) => ({ ...get(key), source: [sourceOf(key)], getFrameNames: () => [] })) as never;
+
+        fake.deferLoads(true);
+        const managers = [new PokemonSpriteManager(fake.scene, '0025'), new PokemonSpriteManager(fake.scene, '0025')];
+        const loads = managers.map(manager => manager.initialize());
+        await Promise.resolve();
+        expect(freed).toEqual([]);
+        fake.flush();
+        await Promise.all(loads);
+        expect(freed).toEqual(['Idle_Shadow_0025_0000', 'Walk_Shadow_0025_0000']);
+
+        // The atlas is still there to play, and nothing asks for it again.
+        expect(fake.liveTextureKeys()).toContain('Walk_Shadow_0025_0000');
+        expect(managers[0].hasAnimationLoaded('Walk')).toBe(true);
+        const asked = fake.loads.length;
+        await new PokemonSpriteManager(fake.scene, '0025').initialize();
+        expect(fake.loads.length).toBe(asked);
+        expect(freed).toHaveLength(2);
     });
 });

@@ -15,6 +15,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PARTNER_CANDIDATES } from '../../../config/partner-registry';
 import { speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
@@ -58,7 +59,8 @@ interface PartnerCard {
  * that confirms. The pick is permanent and the dialog has no cancel, so one
  * Enter on the wrong card must not be the whole decision — and the confirm
  * button naming the chosen species is where a screen reader hears the
- * choice read back before it is made. A mouse or touch player gets the same
+ * choice read back before it is made. A held A, Enter or Space is one press
+ * (`DialogService.ignoreHeldConfirm`). A mouse or touch player gets the same
  * two presses they always had.
  */
 @Component({
@@ -264,6 +266,7 @@ export class PartnerSelectDialogComponent {
     private readonly data = inject<PartnerSelectData>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
+    private readonly dialogs = inject(DialogService);
 
     private readonly grid = viewChild<PmdIconGridDirective<PartnerCard>>('grid');
     private readonly confirmButton = viewChild<ElementRef<HTMLButtonElement>>('confirmButton');
@@ -295,6 +298,7 @@ export class PartnerSelectDialogComponent {
      */
     protected select(species: string): void {
         this.selected.set(species);
+        this.dialogs.ignoreHeldConfirm();
         afterNextRender(() => this.confirmButton()?.nativeElement.focus(), {
             injector: this.injector,
         });
@@ -308,6 +312,7 @@ export class PartnerSelectDialogComponent {
         }
         // Nothing chosen yet: back to the cards rather than a dead press.
         this.grid()?.focusCursor();
+        this.dialogs.ignoreHeldConfirm();
     }
 
     /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */

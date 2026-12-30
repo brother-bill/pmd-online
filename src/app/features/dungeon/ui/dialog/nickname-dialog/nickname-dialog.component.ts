@@ -18,6 +18,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';
 import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
 import {
     NICKNAME_MAX_LENGTH,
@@ -69,7 +70,7 @@ export interface NicknameDialogResult {
     selector: 'app-nickname-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, ChatKeyboardComponent],
+    imports: [LibGameButtonDirective, PmdDialogFootRowDirective, PmdDialogFrameComponent, ChatKeyboardComponent],
     template: `
         <app-pmd-dialog-frame [label]="title">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
@@ -122,7 +123,7 @@ export interface NicknameDialogResult {
                 <!-- Inside the form rather than in the frame's footer slot:
                      projection reaches only the frame's direct children, and
                      Save has to be this form's submit button. -->
-                <div class="actions">
+                <div class="actions" appPmdDialogFootRow>
                     <button type="submit" libGameBtn variant="secondary" class="save" [attr.aria-busy]="saving() || null">
                         {{ t('story.nickname.save') }}
                     </button>
@@ -349,13 +350,19 @@ export class NicknameDialogComponent {
     }
 }
 
-/** Open the dialog over one Pokémon. `closed` emits what was saved, if anything. */
+/**
+ * Open the dialog over one Pokémon. `closed` emits what was saved, if anything.
+ * `asked`: it follows a question of the game's own (a recruit's nickname), so
+ * the press that said yes there must not reach Save here (`ConfirmGrace`).
+ */
 export function openNicknameDialog(
     dialogService: DialogService,
     data: NicknameDialogData,
+    { asked = false }: { asked?: boolean } = {},
 ): DialogRef<NicknameDialogResult, NicknameDialogComponent> {
     return dialogService.open<NicknameDialogComponent, NicknameDialogData, NicknameDialogResult>(
         NicknameDialogComponent,
         { data },
+        ...(asked ? [{ prompt: true }] : []),
     );
 }

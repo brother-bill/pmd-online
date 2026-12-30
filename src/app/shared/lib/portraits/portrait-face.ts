@@ -1,4 +1,4 @@
-import { portraitShinyOf } from '../pokemon-data';
+import { portraitShinyOf, withFemale } from '../pokemon-data';
 import type { PortraitManifest, PortraitVariant } from './portrait-loader.service';
 import type { SpriteVariant } from '../sprites/sprite-variant';
 import { substituteVariantOf } from '../sprites/substitute-doll';
@@ -14,7 +14,7 @@ import { substituteVariantOf } from '../sprites/substitute-doll';
  * species alone, so every coat — the shiny townsfolk, a shiny daily visitor,
  * a shiny Partner in a cutscene — spoke with the base coat's portrait.
  */
-export type PortraitCoat = Pick<SpriteVariant, 'shiny' | 'variantId'>;
+export type PortraitCoat = Pick<SpriteVariant, 'shiny' | 'variantId' | 'female'>;
 
 /** One resolved face: the manifest variant it comes from and the emotion file. */
 export interface PortraitFace {
@@ -50,25 +50,26 @@ const BASE_VARIANT = '0000';
 
 /**
  * The portrait coat a sprite drawn in `variant` speaks with: its shiny flag,
- * and its fixed variant, the form it arrived as, or its look's altcolor
+ * whether it is a female, and its fixed variant, the form it arrived as, or its look's altcolor
  * form (the portrait tree shares the sprite tree's form numbers). Never its mega forme: a face is the base
  * forme's (`MegaRule` `'never'`).
  */
 export function portraitCoatOf(variant: SpriteVariant | undefined): PortraitCoat {
     const variantId = variant?.variantId ?? variant?.form ?? variant?.look;
-    return { ...(variant?.shiny ? { shiny: true } : {}), ...(variantId ? { variantId } : {}) };
+    return { ...(variant?.shiny ? { shiny: true } : {}), ...(variantId ? { variantId } : {}), ...(variant?.female ? { female: true } : {}) };
 }
 
 /** A stable key for a coat — what "is this the same face?" compares. */
 export function portraitCoatKey(coat: PortraitCoat | undefined): string {
-    return `${coat?.shiny ? ':shiny' : ''}${coat?.variantId ? `:v:${coat.variantId}` : ''}`;
+    return `${coat?.shiny ? ':shiny' : ''}${coat?.variantId ? `:v:${coat.variantId}` : ''}${coat?.female ? ':female' : ''}`;
 }
 
 /**
  * The portrait manifest keys that show `coat`, best first. PMDCollab's
  * portrait and sprite trees share one layout — `<form>[/<shiny>[/<gender>]]`
  * — so the sprite's fixed variant id names the portrait too, and a shiny is
- * its form's `/0001`. Empty for the base coat.
+ * its form's `/0001`. A female asks for each one's female face first, and
+ * last for the base form's. Empty for the base coat.
  */
 export function portraitVariantCandidates(coat: PortraitCoat | undefined): string[] {
     const out: string[] = [];
@@ -80,7 +81,8 @@ export function portraitVariantCandidates(coat: PortraitCoat | undefined): strin
         add(coat.variantId);
     }
     if (coat?.shiny) add(portraitShinyOf(BASE_VARIANT));
-    return out;
+    if (coat?.female) add(BASE_VARIANT);
+    return withFemale(out, coat?.female);
 }
 
 /** The manifest's own key for `want`, which may be written flat (`0000_0001`). */

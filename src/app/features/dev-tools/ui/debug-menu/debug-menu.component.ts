@@ -47,6 +47,7 @@ import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import { CRAFT_RECIPES, CRAFT_TABLE_UPGRADES, offeredCraftRecipes } from '../../../../shared/config/craft-recipes.config';
 import { CraftingService } from '../../../../core/services/craft-bench/crafting.service';
+import { PrizeHomeLoader } from '../../../home/services/prize-home.lazy';
 import { SWATCH_LIST } from '../../../../shared/config/swatch-registry';
 import { HOME_TIERS, PLOT_GRANT_BEAT } from '../../../../shared/config/home.config';
 import { RANK_TIERS } from '../../../../shared/config/rank.config';
@@ -257,7 +258,6 @@ const DUNGEON_TOGGLES: readonly HubToggle[] = [
     { id: 'generatorKey', labelKey: 'devTools.toggle.generatorKey', hintKey: 'devTools.toggle.generatorKeyHint', hotkey: 'Esc' },
     { id: 'damageTrace', labelKey: 'devTools.toggle.damageTrace', hintKey: 'devTools.toggle.damageTraceHint', hotkey: null },
     { id: 'bossPhaseScenes', labelKey: 'devTools.toggle.bossPhaseScenes', hintKey: 'devTools.toggle.bossPhaseScenesHint', hotkey: null },
-    { id: 'hudBarSide', labelKey: 'devTools.toggle.hudBarSide', hintKey: 'devTools.toggle.hudBarSideHint', hotkey: null },
 ];
 
 const MAPS_TOGGLES: readonly HubToggle[] = [
@@ -1241,6 +1241,7 @@ export class DebugMenuComponent {
     private readonly runs = inject(DungeonRunService);
     private readonly sync = inject(SyncService);
     private readonly crafting = inject(CraftingService);
+    private readonly prizeHome = inject(PrizeHomeLoader);
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
     private readonly storyState = inject(StoryStateService);
@@ -1998,6 +1999,7 @@ export class DebugMenuComponent {
             .filter(id => !made.has(id) && ITEM_REGISTRY[id]?.category === 'material');
         const upgrades = CRAFT_TABLE_UPGRADES.flatMap(recipe => recipe.inputs);
         const granted = await this.grantEach([CRAFTING_TABLE_ID, ...tools], 'table and tools');
+        await this.prizeHome.arrived(CRAFTING_TABLE_ID);
         let refused = 0;
         for (const id of new Set([...raw, ...upgrades.map(({ itemId }) => itemId)])) {
             const need = upgrades.reduce((sum, { itemId, qty }) => (itemId === id ? sum + qty : sum), 0);

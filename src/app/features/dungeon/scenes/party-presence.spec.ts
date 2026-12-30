@@ -205,8 +205,8 @@ describe("Illusion's guise on a teammate's ghost (#6486, part 19)", () => {
         expect(ghostLook(peer({ species: 'Zoroark', il: 'Eevee', fm: '', mega: '' })).species).toBe('Eevee');
         expect(ghostLook(peer({ species: 'Zoroark', il: '' })).species).toBe('Zoroark');
         expect(ghostLook(peer({ species: 'Zoroark', il: 'Unknown' })).species).toBe('Zoroark');
-        // The leader's own look and spots say nothing about the guise.
-        expect(ghostLook(peer({ species: 'Zoroark', il: 'Bulbasaur', lk: 1 }))).toMatchObject({ lk: 0, sp: 0 });
+        // The leader's own look, spots and gender say nothing about the guise.
+        expect(ghostLook(peer({ species: 'Zoroark', il: 'Bulbasaur', lk: 1, gd: 2 }))).toMatchObject({ lk: 0, sp: 0, gd: 0 });
     });
 
     it("loads the guise's sprite for the ghost", () => {
@@ -318,6 +318,7 @@ describe('reconciling ghosts with the teammates on this floor', () => {
         ['in a look', peer({ species: 'Bulbasaur', lk: 1 }), { look: '0001' }],
         ["with a Spinda's own spots", peer({ species: 'Spinda', sp: 123 }), { spots: 123 }],
         ['shiny', peer({ species: 'Bulbasaur', shiny: 1 }), { shiny: true }],
+        ['as a female', peer({ species: 'Pikachu', gd: 2 }), { female: true }],
         ['as a Mega', peer({ species: 'Lucario', mega: 'Mega' }), { mega: 'Mega' }],
     ] as const)('draws a teammate %s, from one load', async (_name, teammate, coat) => {
         const { ghosts, loadPokemon } = await landedGhosts([teammate]);
@@ -620,7 +621,7 @@ describe('DungeonScene drives presence', () => {
                 peersOnFloor: vi.fn(() => onFloor),
             },
             floorSync: { isCatchingUp: () => opts.catchingUp ?? false, submitIntent: vi.fn() },
-            run: { describeForParty: () => ({ dungeonId: 'tiny-woods' }), dungeon: () => undefined, shortcutWord: () => null },
+            run: { describeForParty: () => ({ dungeonId: 'tiny-woods' }), dungeon: () => undefined, shortcutWord: () => null, sparring: () => null },
             dungeonTurnStore: { floorNumber: () => 2 },
             player: { isMidStep: false },
             playerAdapter: {

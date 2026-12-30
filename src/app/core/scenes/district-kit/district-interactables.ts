@@ -65,7 +65,7 @@ export interface InteractableSpeaker {
      * The coat their body wears, so the face matches it (`StorySpeaker.variant`,
      * `PortraitCoat`). Spelled out here: this file imports nothing it need not.
      */
-    variant?: { shiny?: boolean; variantId?: string };
+    variant?: { shiny?: boolean; variantId?: string; female?: boolean };
 }
 
 /** A choice offered only on its explicit prompt line; never inferred from prose. */

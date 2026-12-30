@@ -3,12 +3,13 @@ import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { Subject } from 'rxjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeElementsVisible } from '../../../../testing/fakes/offset-parent';
 import { enTranslation } from '../../../../testing/fakes/translation';
+import { HELD_CONFIRMS } from '../../../../testing/held-confirm';
 import { ColosseumHudStore, type ColosseumHudActions } from '../services/colosseum-hud.store';
 import { ColosseumRunService } from '../services/colosseum-run.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
@@ -383,6 +384,34 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         expect(m.run.receipt()!.run.army).toHaveLength(1);
         expect(panelPhase(m.root)).toBe('place');
     });
+
+    for (const press of HELD_CONFIRMS) {
+        it(`${press.name} held on a card stops at Confirm, on the first pick and on a changed one`, async () => {
+            // The real pad service: its repeat of a held button is the subject.
+            const m = await mount(777, false, [
+                { provide: LibSoundFxService, useValue: { play: () => undefined } },
+                { provide: LibGamepadService, useFactory: () => new LibGamepadService() },
+            ]);
+            await enter(m);
+            vi.useFakeTimers();
+            try {
+                for (const id of ['o0', 'o1']) {
+                    const card = q<HTMLButtonElement>(m.root, `army-picker-offer-${id}`)!;
+                    card.focus();
+                    await press.hold();
+                    expect(card.getAttribute('aria-pressed')).toBe('true');
+                    expect(onConfirm()).toBe(true);
+                    expect(m.run.phase()).toBe('starter');
+                    await press.letGo();
+                }
+                await press.hold();
+                expect(m.run.receipt()!.run.army).toHaveLength(1);
+                await press.letGo();
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+    }
 
     it('shows the same three starters after a reload, and the pick made after it stays made', async () => {
         const m = await mount();

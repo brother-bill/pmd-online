@@ -749,6 +749,16 @@ Crafting happens **at a placed station** on a plot. It never happens from the
 bag, and never at a station that is still an item in storage. Walking to the
 bench is the whole point of the fiction.
 
+**With the art packs (owner 2026-12-27, built 2026-12-29):** the Crafting
+Table is a piece of the packs (`CRAFTING_TABLE_PIECE`), placed in the house
+and in the yard from the one furniture list. Using it opens the dialog in
+either place, for a visitor too, and never while decorating. An old
+`crafting_table` is converted like the other old furniture, except that its
+owner is told nothing and one that stood in the yard keeps its place
+(`features/home/lib/crafting-table.ts`). The Workshop shelf sells it straight
+to the home's list, at the same price, until the player has one. A build
+without the packs keeps the station row above.
+
 ### 4.2 Station → recipe map
 
 | Station (`id`) | `CraftingStation` | Recipes | How you get it |

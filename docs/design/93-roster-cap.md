@@ -322,7 +322,7 @@ registered Pokémon in the roster.
 
 Nothing else carries a roster-sized list. Presence carries the leader and
 the town look; a home snapshot carries residents by species, capped by tier
-(12 KB); trades carry items and money; Zosma frames are capped at 4 KB; and
+(the whole snapshot at 240 KiB); trades carry items and money; Zosma frames are capped at 4 KB; and
 the market, gift, rescue, brobot and Minecraft calls carry one Pokémon.
 
 On the device, the whole roster is also read far more often than it is
@@ -427,7 +427,8 @@ string in en, es and ja, and no number changes. **(decided)**
    the step, and both the meter and `RosterCapNoticeService` read it. The
    notice shows once per step. The step told is kept in `profile.settings`,
    and drops without a word when Pokémon are set free. While another notice
-   is up, the Egg's or any other, it waits for the next entry.
+   is up, the Egg's or any other, it waits for the next entry, also when
+   that notice came up while the step was being saved.
 4. **Say why the save stopped.** When the refusal's field is `roster`, the
    cloud-save notice reads "Your roster is over {{cap}} Pokémon, so it
    cannot be backed up to the cloud. Set {{over}} free at Chansey's desk and

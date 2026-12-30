@@ -5,6 +5,7 @@ import type { Provider } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { LibGamepadService, LibGamepadButton, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { HomeSongService } from '../../services/home-song.service';
 import { HomeEditorStore } from '../../services/home-editor.store';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -479,35 +480,39 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         expect(ui.root.querySelector('.touch-dpad')).toBeNull();
     });
 
-    it('offers one accessible house action row with current shortcuts and a pad route to Residents', async () => {
+    it('offers one accessible house action row with current shortcuts and a pad route to Residents, the song last', async () => {
         const ui = await setup([], { open: false });
         const dock = mountDock();
         ui.store.setInsideHouse(true);
         ui.fixture.detectChanges();
         dock.sync();
-        // Two items of the HUD dock (#3112), one per button, not a row in
+        // Three items of the HUD dock (#3112), one per button, not a row in
         // the editor's own box.
         expect((ui.fixture.nativeElement as HTMLElement).querySelector('.dock-button')).toBeNull();
         const items = () => Array.from(dock.root.querySelectorAll('.hud-dock-item'));
-        expect(items().map(item => item.querySelectorAll('button').length)).toEqual([1, 1]);
+        expect(items().map(item => item.querySelectorAll('button').length)).toEqual([1, 1, 1]);
         const buttons = () => Array.from(dock.root.querySelectorAll<HTMLButtonElement>('.dock-button'));
         const labels = () => buttons().map(button => button.textContent?.trim());
-        expect(buttons()).toHaveLength(2);
+        expect(buttons()).toHaveLength(3);
         // The house idiom (boundPrompt): the real key in brackets, then the
         // label; Decorate nearer the corner, so first in the dock's order.
-        expect(labels()).toEqual(['[F] story.home.editor.action.decorate', '[G] story.home.residents.title']);
+        expect(labels()).toEqual(['[F] story.home.editor.action.decorate', '[G] story.home.residents.title', '[M] story.home.song.title']);
         expect(buttons().every(button => button.tabIndex === 0 && !button.disabled)).toBe(true);
         const input = TestBed.inject(InputDeviceService);
         input.use('gamepad');
         ui.fixture.detectChanges();
         dock.sync();
-        expect(labels()).toEqual(['[Ⓨ] story.home.editor.action.decorate', '[Ⓐ] story.home.residents.title']);
+        expect(labels()).toEqual(['[Ⓨ] story.home.editor.action.decorate', '[Ⓐ] story.home.residents.title', '[R↓] story.home.song.title']);
         ui.pad.press(LibGamepadButton.A);
         expect(TestBed.inject(DialogService).open).toHaveBeenCalledTimes(1);
         input.use('touch');
         ui.fixture.detectChanges();
         dock.sync();
-        expect(labels()).toEqual(['story.home.editor.action.decorate', 'story.home.residents.title']);
+        expect(labels()).toEqual(['story.home.editor.action.decorate', 'story.home.residents.title', 'story.home.song.title']);
+        const open = vi.fn();
+        TestBed.inject(HomeSongService).setOpener(open);
+        buttons()[2].click();
+        expect(open).toHaveBeenCalledOnce();
     });
 
     it('boots the dock with no scene, and registers each house item once across a remount and a reload', async () => {
@@ -523,7 +528,7 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         ui.store.setInsideHouse(true);
         ui.fixture.detectChanges();
         dock.sync();
-        expect(hud().items().map(item => item.order())).toEqual([20, 21]);
+        expect(hud().items().map(item => item.order())).toEqual([20, 21, 22]);
 
         // A scene change remounts the overlay: the old copy takes its items
         // with it and the new one adds them once, not beside the old pair.
@@ -533,8 +538,8 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         const again = TestBed.createComponent(HomeEditorComponent);
         again.detectChanges();
         dock.sync();
-        expect(hud().items().map(item => item.order())).toEqual([20, 21]);
-        expect(dock.root.querySelectorAll('.dock-button')).toHaveLength(2);
+        expect(hud().items().map(item => item.order())).toEqual([20, 21, 22]);
+        expect(dock.root.querySelectorAll('.dock-button')).toHaveLength(3);
 
         // A reload: every service and component built again from nothing.
         TestBed.resetTestingModule();
@@ -545,7 +550,7 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         ui.fixture.detectChanges();
         dock.sync();
         expect(Array.from(dock.root.querySelectorAll('.dock-button')).map(button => button.textContent?.trim()))
-            .toEqual(['[F] story.home.editor.action.decorate', '[G] story.home.residents.title']);
+            .toEqual(['[F] story.home.editor.action.decorate', '[G] story.home.residents.title', '[M] story.home.song.title']);
     });
 
     it('gives focus back to Decorate when the editor its open destroyed closes', async () => {
@@ -592,7 +597,7 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         await ui.fixture.whenStable();
         ui.fixture.detectChanges();
         dock.sync();
-        expect(buttons()).toHaveLength(2);
+        expect(buttons()).toHaveLength(3);
         expect(document.activeElement).toBe(document.body);
 
         // Residents: let go before its dialog opens, or the dialog would give focus back to it.
@@ -739,7 +744,7 @@ describe('HomeEditorComponent — the Decorate entry', () => {
         const button = decorateButton(dock)!;
         expect(button.textContent?.trim()).toBe('[F] story.home.editor.action.decorate');
         expect(button.getAttribute('aria-disabled')).toBeNull();
-        expect(dock.root.querySelectorAll('.dock-button')).toHaveLength(1);
+        expect([...dock.root.querySelectorAll('.dock-button')].map(each => each.textContent?.trim())).toEqual(['[F] story.home.editor.action.decorate', '[M] story.home.song.title']);
         button.click();
         (document.activeElement as HTMLElement | null)?.blur();
         ui.press('f');

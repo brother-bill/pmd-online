@@ -26,6 +26,7 @@ import type { SealServer } from '../../../../testing/dojo-seal.fixture';
 import type { SparLobbyMessage } from './spar-lobby-link';
 import { declDigest, mintSparNonce } from '../lib/dojo-seal';
 import type { DojoStartPayload } from '../lib/protocol';
+import { hearVisits } from '../../../../testing/heard-visits';
 
 /** The registry's stand-in key (doc 62 §10.5): every seat here seals for real. */
 let SERVER: SealServer;
@@ -325,6 +326,7 @@ describe('spar series scene lifecycle', () => {
         const ref = { closed, close: () => closed.next(undefined) };
         const resetSparCombatant = vi.fn();
         const leaveSparArena = vi.fn();
+        const hears = hearVisits();
         const scene: DungeonScene = Object.assign(Object.create(DungeonScene.prototype), {
             dialogService: { open: vi.fn(() => ref) },
             floorSync: {
@@ -334,14 +336,16 @@ describe('spar series scene lifecycle', () => {
                 isSpectator: () => spectator,
                 requestRematch: vi.fn(() => scene['restartSparGame']()),
             },
-            run: { sparring: () => ({ seed: 7 }) },
+            run: { sparring: () => ({ seed: 7, seats: ['a-host', 'b-peer'] }), endRun: vi.fn() },
+            visits: hears.visits,
+            sparVisit: null,
             townRecords: {
                 recordSparOutcome: vi.fn(async () => ({ ticketsEarned: 2, ticketsCapped: 0 })),
             },
             turnEngine: { resetSparCombatant },
             leaveSparArena,
         });
-        return { scene, closed, resetSparCombatant, leaveSparArena };
+        return { scene, closed, resetSparCombatant, leaveSparArena, heard: hears.heard };
     }
 
     /** The payout call and the tickets the result sheet was handed. */
@@ -368,6 +372,49 @@ describe('spar series scene lifecycle', () => {
         expect(record).toHaveBeenCalledExactlyOnceWith(outcome);
         // The sheet shows what the ledger actually granted
         expect(sheet).toEqual({ ticketsEarned: 2, ticketsCapped: 0 });
+    });
+
+    describe('the visit, for the player numbers', () => {
+        /** The scene with its own ways out, over a floor that is already gone. */
+        function mat(spectator = false) {
+            const s = resultScene(false, spectator);
+            Object.assign(s.scene, {
+                cleanupTurnSystem: () => s.scene['closeSparResult'](),
+                dungeonTurnStore: { endDungeon: vi.fn() },
+                changeScene: vi.fn(),
+            });
+            Object.assign(s.scene['floorSync'], { forfeitMatch: vi.fn() });
+            s.scene['noteSparGame']();
+            return { ...s, leave: () => DungeonScene.prototype['leaveSparArena'].call(s.scene) };
+        }
+
+        it('is one for the series, a round for each game', async () => {
+            const s = mat();
+            await paid(s, 'a', 1);
+            await paid(s, 'a', 1);
+            s.scene['restartSparGame']();
+            await paid(s, 'b', 2);
+            s.scene['restartSparGame']();
+            await paid(s, 'b', 3);
+            expect(s.heard).toEqual([]);
+            s.leave();
+            expect(s.heard).toEqual([{ game: 'sparring', end: 'lost', rounds: 3, players: 2 }]);
+        });
+
+        it('walking off the mat mid-game leaves it, and pays nothing as before', () => {
+            const s = mat();
+            s.leave();
+            expect(s.heard).toEqual([{ game: 'sparring', end: 'left', rounds: 0, players: 2 }]);
+            expect(s.scene['townRecords'].recordSparOutcome).not.toHaveBeenCalled();
+        });
+
+        it('a match called off before it began, or only watched, is none', () => {
+            const called = mat();
+            called.scene.abortSparArena();
+            const watched = mat(true);
+            watched.leave();
+            expect([...called.heard, ...watched.heard]).toEqual([]);
+        });
     });
 
     it('pays a spectator nothing — they fought nothing', async () => {

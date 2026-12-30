@@ -87,7 +87,7 @@ async function page({ salt = PLAIN, resume = false, party = false } = {}) {
         isLive: () => true,
         getTurnsOnFloor: () => 12,
     };
-    const questions: { title: string; note?: string; answer: (yes: boolean) => void }[] = [];
+    const questions: { icon?: string; title: string; note?: string; answer: (yes: boolean) => void }[] = [];
     const reported: string[] = [];
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         run, db, saveService: save, recruitReceipts: TestBed.inject(RecruitReceiptsService), dungeonTurnStore: store, dungeonState: new DungeonStateManager(), turnEngine: engine,
@@ -103,7 +103,7 @@ async function page({ salt = PLAIN, resume = false, party = false } = {}) {
             ask: { dungeonId: PIT_ID, entryKind: 'pit', numberKey: crypto.randomUUID(), loadout: [], requestKey: 'entry-1' },
         },
         dialogService: {
-            confirm: ({ title, note }: { title: string; note?: string }) => new Promise<boolean>(answer => questions.push({ title, note, answer })),
+            confirm: ({ icon, title, note }: { icon?: string; title: string; note?: string }) => new Promise<boolean>(answer => questions.push({ icon, title, note, answer })),
         },
         crashReports: { reportRejection: (where: string) => (error: unknown) => void reported.push(`${where}: ${String(error)}`) },
     });
@@ -169,6 +169,7 @@ describe.each([['on', true], ['off', false]])('receipts %s', (_state, receipts) 
         it('yes: it goes to storage as a boss recruit, at the level it fought at and with its level-up moves', async () => {
             const first = await questionOpen();
             expect(first.questions[0].title).toBe('story.dungeon.boss.recruit.title');
+            expect(first.questions[0].icon).toBe('coop');
             expect(first.questions[0].note).toBe('can register: true');
             first.questions[0].answer(true);
             await vi.waitFor(() => expect(first.log).toContain('dungeon.log.recruit.stored'));

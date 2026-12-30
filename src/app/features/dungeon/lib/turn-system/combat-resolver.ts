@@ -1,9 +1,10 @@
 import { EventBus, AppEvents, type EventMap } from '../../../../shared/events';
-import { areHostile, isEnemy } from './entity-queries';
+import { areHostile, isCalmShopkeeper, isEnemy } from './entity-queries';
 import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import {
     exclusiveCounter,
-    exclusiveDamageScalar,
+    exclusiveDamageDealtScalar,
+    exclusiveDamageTakenScalar,
     exclusiveExplosionGuard,
     exclusiveItemOfKind,
     exclusiveXpOnDamage,
@@ -177,7 +178,7 @@ import {
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver, liveMoveReach } from './range-resolver';
-import { wouldHitCalmShopkeeper } from './spare-shopkeeper';
+import { allyHoldsForShopkeeper } from './spare-shopkeeper';
 import { addTimedTravelSpeed } from './travel-speed';
 import { floorConditionDamageScale, isAloft, isGrounded } from './floor-conditions';
 import {
@@ -237,7 +238,8 @@ import { smashFacedWall } from './wall-dig';
 import { blastFloor, blastShieldLine, explosionStopped } from './explosion-blast';
 import { noteStageRaises } from './stats-rose';
 import { hasLiveType, liveTypes, typeStateChangesNothing } from './live-types';
-import { castFails, noteMoveUsed, targetSparedBy } from './move-conditions';
+import { castFails, smotheredBySky } from './cast-fails';
+import { noteMoveUsed, targetSparedBy } from './move-conditions';
 
 
 /**
@@ -290,14 +292,19 @@ function emitCombat<K extends CombatEvent['event']>(
     }
     // An area move's later target shows its number that much after the
     // first's (doc 07 §3.5); the event itself still goes now.
-    const stagger = event === AppEvents.ENTITY_DAMAGED ? (context.hitStaggerMs?.() ?? 0) : 0;
-    if (stagger > 0) {
-        const damaged = payload as EventMap[typeof AppEvents.ENTITY_DAMAGED];
-        EventBus.emit(AppEvents.ENTITY_DAMAGED, {
-            ...damaged,
-            visualDelayMs: (damaged.visualDelayMs ?? 0) + stagger,
-        });
-        return;
+    // A strike late in a long partner phase flies faster too (`hitPace`).
+    if (event === AppEvents.ENTITY_DAMAGED) {
+        const stagger = context.hitStaggerMs?.() ?? 0;
+        const pace = context.hitPace?.() ?? 1;
+        if (stagger > 0 || pace !== 1) {
+            const damaged = payload as EventMap[typeof AppEvents.ENTITY_DAMAGED];
+            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                ...damaged,
+                visualDelayMs: (damaged.visualDelayMs ?? 0) / pace + stagger,
+                ...(pace !== 1 ? { pace } : {}),
+            });
+            return;
+        }
     }
     EventBus.emit(event, payload);
 }
@@ -394,6 +401,12 @@ const usedMoveOn = (attacker: DungeonEntity, move: string, target: DungeonEntity
         targetLevel: target.stats.level,
         target: who(target),
     });
+
+/** Why a move failed in the sky Primordial Sea or Desolate Land holds (`smotheredBySky`), by that sky. */
+const SMOTHERED_LOG = {
+    rain: 'dungeon.log.combat.smothered-rain',
+    sunny: 'dungeon.log.combat.smothered-sun',
+} as const;
 
 const wallSmashed = (attacker: DungeonEntity): LogLine =>
     logLine('dungeon.log.combat.wall-smashed', { name: who(attacker) });
@@ -915,10 +928,12 @@ export class CombatResolver {
         // A move whose user does not meet its condition fails outright, before
         // it aims (`castFails`): Double Shock with no Electric to pay with
         // (doc 98), Last Resort with another move still unused, a Snore
-        // from a user that is awake (doc 83 §3.18).
+        // from a user that is awake (doc 83 §3.18), a Fire move in Primordial
+        // Sea's rain, which says so.
         if (!isRegularAttack && castFails(attacker, moveName, context)) {
             context.addMessage(usedMove(attacker, moveName));
-            return [this.failedOnUser(attacker, moveData, context)];
+            const sky = smotheredBySky(attacker, moveName, context);
+            return [this.failedOnUser(attacker, moveData, context, sky && SMOTHERED_LOG[sky.weather])];
         }
 
         // Dungeon moves 1/2's by-name self moves whose effect is not a state
@@ -1804,13 +1819,17 @@ export class CombatResolver {
         return paid;
     }
 
-    /** A move on the user that failed before it did anything (an unaffordable price). */
+    /**
+     * A move on the user that failed before it did anything (an unaffordable
+     * price). `why` is the line that says so, when the reason has one.
+     */
     private static failedOnUser(
         attacker: DungeonEntity,
         moveData: PMDMove | null,
         context: TurnEngineContext,
+        why = 'dungeon.log.combat.failed',
     ): CombatResult {
-        const failed = logLine('dungeon.log.combat.failed');
+        const failed = logLine(why);
         context.addMessage(failed);
         return {
             hit: false,
@@ -1904,7 +1923,7 @@ export class CombatResolver {
      * the seeded stream, say which, and resolve it in the caller's place —
      * the called move's own range, accuracy, damage and effects, at no PP of
      * its own. Nothing to call is a failure, and so is an ally's pick that
-     * would hit a calm shopkeeper (`wouldHitCalmShopkeeper`), unless it is
+     * would reach only a calm shopkeeper (`allyHoldsForShopkeeper`), unless it is
      * confused. The pick is drawn first either way, so the stream does not
      * move. On a shared floor this runs where the strike resolves, so the
      * host picks and every screen plays what it picked.
@@ -1949,7 +1968,7 @@ export class CombatResolver {
         }
         if (
             called && !action.confused &&
-            wouldHitCalmShopkeeper(attacker, called, action.direction ?? attacker.direction, context)
+            allyHoldsForShopkeeper(attacker, called, action.direction ?? attacker.direction, context)
         ) {
             called = undefined;
         }
@@ -2310,7 +2329,7 @@ export class CombatResolver {
         if (struck || hitWall) {
             results.push(this.landFlatHit(attacker, target, moveName, BALANCE.blowAwayDamage, moveData, context));
         }
-        if (struck && !struck.isDecoy) {
+        if (struck && !struck.isDecoy && !isCalmShopkeeper(struck)) {
             results.push(this.landFlatHit(attacker, struck, moveName, BALANCE.blowAwayDamage, moveData, context));
         }
         return { blown, results };
@@ -2824,8 +2843,10 @@ export class CombatResolver {
         const wideOpenScalar = flat ? 1 : wideOpenScalarFor(target);
         // The bag's exclusive items (doc 88 §8 EX-6a): the attacker's damage
         // dealt and the target's damage taken of this category. 1 without
-        // them; a flat hit is left alone, as by every layer here.
-        const bagScalar = flat ? 1 : exclusiveDamageScalar(attacker, target, move?.category);
+        // them; a flat hit is left alone, as by every layer here. The second
+        // and a screen never go under half together (`landedDamage`).
+        const bagDealtScalar = flat ? 1 : exclusiveDamageDealtScalar(attacker, target);
+        const bagTakenScalar = flat ? 1 : exclusiveDamageTakenScalar(target, move?.category);
 
         // The layers themselves are `landedDamage` (landed-damage.ts), the
         // arithmetic the wiki's damage calculator runs too.
@@ -2849,7 +2870,8 @@ export class CombatResolver {
             screenScalar,
             floorScalar,
             wideOpenScalar,
-            bagScalar,
+            bagDealtScalar,
+            bagTakenScalar,
         });
         return { ...landed, screenScalar };
     }
@@ -3339,13 +3361,14 @@ export class CombatResolver {
         }
 
         // A one-hit KO has no effect on a boss or on a higher level (doc 83
-        // §4.5), nor a Dream Eater on a target that is awake (§3.18): said
+        // §4.5), nor a Dream Eater on a target that is awake, nor a Captivate
+        // on one that is not of the opposite gender (§3.18): said
         // before the accuracy roll, so the refusal draws nothing and reads as
         // what it is, not as a miss.
         const weather = context.getWeather?.();
         const ownAccuracy = typeless
             ? (move?.accuracy ?? 100)
-            : targetSparedBy(moveName, target)
+            : targetSparedBy(moveName, attacker, target)
               ? null
               : strikeMoveAccuracy(move, attacker, target, weather, use);
         if (ownAccuracy === null) {

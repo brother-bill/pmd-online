@@ -182,6 +182,18 @@ describe('the recruit offer carries what the fallen wild wore', () => {
         expect(offer).toBeDefined();
         expect(offer).not.toHaveProperty('spotSeed');
     });
+
+    it('its gender, so the Pokémon that joins is the one that was drawn', async () => {
+        const h = harness();
+        let offer: { species: string; gender?: 'M' | 'F' | null } | undefined;
+        h.internal.onWildRecruit = (candidate: { species: string; gender?: 'M' | 'F' | null }) => {
+            offer = candidate;
+            return Promise.resolve(null);
+        };
+        h.quarry.stats.gender = 'F';
+        await KNOCKOUT['leader-thrown-item'](h);
+        expect(offer?.gender).toBe('F');
+    });
 });
 
 /**

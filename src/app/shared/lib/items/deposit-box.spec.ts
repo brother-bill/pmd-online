@@ -14,7 +14,7 @@ import {
     openDepositBox,
     tier2BoxWeightsAt,
 } from './deposit-box';
-import { evolutionItemsInBand } from './evolution-bands';
+import { itemsInBand } from './evolution-bands';
 import {
     FLOOR_LOOT_POOL,
     ITEM_REGISTRY,
@@ -124,7 +124,7 @@ describe('what is inside — the prize pools', () => {
         );
         expect(depositBoxPrizes(2)).toEqual(
             Object.values(ITEM_REGISTRY)
-                .filter(i => i.evolutionItem)
+                .filter(i => i.evolutionItem || i.genderItem)
                 .map(i => i.id)
                 .sort(),
         );
@@ -162,15 +162,15 @@ describe('what is inside — the prize pools', () => {
 describe('depositBoxPrizesFor — one box\'s own pool', () => {
     it('gives each tier-2 box its own bands, sorted, and every other box its tier', () => {
         const sorted = (ids: string[]) => [...ids].sort((a, b) => a.localeCompare(b));
-        expect(depositBoxPrizesFor('box_pretty')).toEqual(evolutionItemsInBand('common'));
-        expect(depositBoxPrizesFor('box_shiny')).toEqual(evolutionItemsInBand('special'));
+        expect(depositBoxPrizesFor('box_pretty')).toEqual(itemsInBand('common'));
+        expect(depositBoxPrizesFor('box_shiny')).toEqual(itemsInBand('special'));
         expect(depositBoxPrizesFor('box_deluxe')).toEqual(
-            sorted([...evolutionItemsInBand('special'), ...evolutionItemsInBand('treasure')]),
+            sorted([...itemsInBand('special'), ...itemsInBand('treasure')]),
         );
         for (const box of DEPOSIT_BOXES) {
             if (box.tier !== 2) expect(depositBoxPrizesFor(box.id), box.id).toEqual(depositBoxPrizes(box.tier));
         }
-        // Between them the three tier-2 boxes still hold every evolution item.
+        // Between them the three tier-2 boxes still hold every evolution item, and the Mirror Ribbon.
         const union = new Set(
             DEPOSIT_BOXES.filter(box => box.tier === 2).flatMap(box => depositBoxPrizesFor(box.id)),
         );

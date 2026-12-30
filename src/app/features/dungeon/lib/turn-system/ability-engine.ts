@@ -1,5 +1,7 @@
 import type { AbilityField, ApplyStatusOptions, DungeonEntity } from './entity-types';
+import type { FloorConditionType } from './floor-condition-type';
 import type { StatusType } from '../../../../shared/types/status';
+import type { MinimapReveal } from '../../../../shared/config/item-registry';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
 import type { HitStat, MoveFlagImmunity, WeatherAbilityVerdict } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
@@ -171,6 +173,17 @@ export function abilityNamed(entity: DungeonEntity, ...kinds: MechanicKind[]): s
 /** Does one of this body's working abilities give it a `kind` mechanic? */
 export function hasAbilityMechanic(entity: DungeonEntity, kind: MechanicKind): boolean {
     return !!held(entity, kind);
+}
+
+const NO_MAP_REVEALS: readonly MinimapReveal[] = [];
+
+/**
+ * The minimap marker families this body's ability shows its own player on
+ * unwalked ground (Frisk's items). The ability's twin of
+ * `minimapRevealsFor`, which reads the leader's held item. Reads no RNG.
+ */
+export function abilityMapReveals(entity: DungeonEntity): readonly MinimapReveal[] {
+    return mechanicOf(entity, 'revealsOnMap')?.families ?? NO_MAP_REVEALS;
 }
 
 /** Does this body hold the ability `name`, working (not under Gastro Acid)? */
@@ -691,21 +704,26 @@ export function abilityRegenIntervalScalar(
 export function abilityDoubleStrikes(
     attacker: DungeonEntity,
     weather: string | null | undefined,
+    conditions: readonly FloorConditionType[] = [],
 ): boolean {
-    return abilityDoubleStrikeName(attacker, weather) !== undefined;
+    return abilityDoubleStrikeName(attacker, weather, conditions) !== undefined;
 }
 
 /**
- * The ability or bag item that repeats the holder's attack under `weather`,
+ * The ability or bag item that repeats the holder's attack under `weather`
+ * or on the terrain among the floor's `conditions` (Surge Surfer),
  * for the log line, or undefined when none does. The first row that HOLDS,
  * so a body with Swift Swim and a sunny item is named by the item in sun.
  */
 export function abilityDoubleStrikeName(
     attacker: DungeonEntity,
     weather: string | null | undefined,
+    conditions: readonly FloorConditionType[] = [],
 ): string | undefined {
     return mechanicsOf(attacker).find(
-        h => h.mechanic.kind === 'weatherDoubleStrike' && weatherHolds(weather, h.mechanic.weather),
+        ({ mechanic }) =>
+            (mechanic.kind === 'weatherDoubleStrike' && weatherHolds(weather, mechanic.weather)) ||
+            (mechanic.kind === 'terrainDoubleStrike' && conditions.includes(mechanic.terrain)),
     )?.name;
 }
 
@@ -1065,6 +1083,27 @@ export function abilityQuickensMove(
 }
 
 /**
+ * Quick Draw: the ability that may let `user` act again after move
+ * `moveName`, with its chance, or undefined. Damaging moves only, as in the
+ * main series; the regular attack is no move. Reads no RNG: the caller draws,
+ * and only when this answers.
+ */
+export function abilityQuickDraw(
+    user: DungeonEntity,
+    moveName: string | undefined,
+): { ability: string; chance: number } | undefined {
+    const category = dexMove(moveName)?.category;
+    if (!category || category === 'Status') return undefined;
+    const draw = held(user, 'quickDraw');
+    return draw ? { ability: draw.name, chance: draw.mechanic.chance } : undefined;
+}
+
+/** Gorilla Tactics: does its ability hold `entity` to the first move it uses on a floor? Reads no RNG. */
+export function abilityKeepsFirstMove(entity: DungeonEntity): boolean {
+    return !!mechanicOf(entity, 'firstMoveOnly');
+}
+
+/**
  * Is `user`'s move quick: a dex priority above 0, or quickened by its
  * Prankster or Triage? What Armor Tail, Dazzling and Queenly Majesty turn
  * away. Reads no RNG.
@@ -1355,6 +1394,23 @@ export function floorEntryTerrain(
  */
 export function abilityStrongWindsOnFloor(bodies: readonly (DungeonEntity | undefined)[]): boolean {
     return bodies.some(body => !!body && (body.stats?.hp ?? 1) > 0 && !!held(body, 'strongWinds'));
+}
+
+/**
+ * Primordial Sea and Desolate Land (doc 109 §5): the move type a living holder
+ * among `bodies` puts out under `weather`, the floor's sky now, or undefined.
+ * Reads no RNG.
+ */
+export function abilitySmotheredType(
+    bodies: readonly (DungeonEntity | undefined)[],
+    weather: string | null | undefined,
+): { type: 'Fire' | 'Water'; weather: 'rain' | 'sunny' } | undefined {
+    for (const body of bodies) {
+        if (!body || (body.stats?.hp ?? 1) <= 0) continue;
+        const sky = mechanicOf(body, 'skySmothersType');
+        if (sky && sky.weather === weather) return { type: sky.type, weather: sky.weather };
+    }
+    return undefined;
 }
 
 /*

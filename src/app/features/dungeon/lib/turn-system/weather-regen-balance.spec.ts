@@ -14,6 +14,7 @@ import type { WorldPhaseScope } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { NATURAL_REGEN, FLAT_REGEN, type NaturalRegenRule } from './natural-regen';
 
 /**
  * Damaging weather against natural regen (#5509). Owner: "you should just
@@ -30,7 +31,9 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 
 const HP_BELOW_MAX = 10;
 
-function makeEngine(opts: { weather: string | null; leader: string; ally: string }) {
+function makeEngine(opts: { weather: string | null; leader: string; ally: string; level?: number; rule?: NaturalRegenRule; heldItem?: string }) {
+    const level = opts.level ?? 10;
+    const below = opts.level ? Math.floor(createEntityStats(opts.leader, level).maxHp / 2) : HP_BELOW_MAX;
     let belly = 100;
     const messages: string[] = [];
     const store = {
@@ -48,8 +51,8 @@ function makeEngine(opts: { weather: string | null; leader: string; ally: string
         setPhase: () => undefined,
     };
     const grid = new EntityGrid();
-    const leaderStats = createEntityStats(opts.leader, 10);
-    leaderStats.hp = leaderStats.maxHp - HP_BELOW_MAX;
+    const leaderStats = createEntityStats(opts.leader, level);
+    leaderStats.hp = leaderStats.maxHp - below;
     const leader = {
         id: 'player',
         speciesName: opts.leader,
@@ -57,13 +60,14 @@ function makeEngine(opts: { weather: string | null; leader: string; ally: string
         position: { x: 1, y: 1 },
         direction: 'down' as const,
         stats: leaderStats,
+        heldItem: opts.heldItem,
         moves: ['Tackle'],
         isPlayer: true,
         isAlly: false,
         statuses: [] as { type: string; turnsLeft: number }[],
     };
-    const allyStats = createEntityStats(opts.ally, 10);
-    allyStats.hp = allyStats.maxHp - HP_BELOW_MAX;
+    const allyStats = createEntityStats(opts.ally, level);
+    allyStats.hp = allyStats.maxHp - below;
     const ally = {
         id: 'ally-1',
         speciesName: opts.ally,
@@ -84,6 +88,7 @@ function makeEngine(opts: { weather: string | null; leader: string; ally: string
         leader as never,
         {} as never,
     );
+    if (opts.rule) engine.setNaturalRegenRule(opts.rule);
     const internals = engine as never as {
         processWorldPhase(scope?: WorldPhaseScope): Promise<void>;
     };
@@ -144,6 +149,40 @@ describe('damaging weather vs natural regen, over personal turns at base regen',
             expect(stormy.leader.stats.hp, weather).toBeGreaterThanOrEqual(clear.leader.stats.hp);
             expect(stormy.ally.stats.hp, weather).toBeGreaterThanOrEqual(clear.ally.stats.hp);
             expect(stormy.messages.some(k => k.startsWith('dungeon.log.weather.buffets')), weather).toBe(false);
+        }
+    });
+});
+
+/** The share of max HP (owner 2026-12-29) must never turn a storm into free healing. */
+describe('a storm against the share of max HP, a level 100 team over a whole storm', () => {
+    const STORM = BALANCE.damagingWeatherTurns;
+    const CHIPS = Math.floor(STORM / BALANCE.damagingWeatherTickEvery) * BALANCE.damagingWeatherDamage;
+    const slow: NaturalRegenRule = { ...NATURAL_REGEN, storm: 'slow' };
+    const none: NaturalRegenRule = { ...NATURAL_REGEN, storm: 'none' };
+
+    async function net(weather: string | null, leader: string, rule: NaturalRegenRule, heldItem?: string) {
+        const team = makeEngine({ weather, leader, ally: leader, level: 100, rule, heldItem });
+        const [ownHp, allyHp] = [team.leader.stats.hp, team.ally.stats.hp];
+        await team.personalTurns(STORM);
+        return { leader: team.leader.stats.hp - ownHp, ally: team.ally.stats.hp - allyHp };
+    }
+
+    for (const weather of ['sandstorm', 'hail', 'snow']) {
+        it(`${weather}: 'slow' is the flat rate to the HP, and 'none' heals nothing`, async () => {
+            const flat = await net(weather, 'Charizard', FLAT_REGEN);
+            expect(flat.leader).toBe(Math.floor(STORM / BALANCE.naturalRegenEveryTurns) - CHIPS);
+            expect(await net(weather, 'Charizard', slow)).toEqual(flat);
+            expect(await net(weather, 'Charizard', none)).toEqual({ leader: -CHIPS, ally: -CHIPS });
+        });
+    }
+
+    it('whoever it spares, by type or by a held Weather Band, heals as on a clear floor', async () => {
+        for (const rule of [slow, none]) {
+            const golem = await net('sandstorm', 'Golem', rule);
+            expect(golem).toEqual(await net(null, 'Golem', rule));
+            expect(golem.leader).toBeGreaterThan(STORM / BALANCE.naturalRegenEveryTurns);
+            const banded = await net('sandstorm', 'Charizard', rule, 'weather_band');
+            expect(banded.leader).toBe((await net(null, 'Charizard', rule)).leader);
         }
     });
 });

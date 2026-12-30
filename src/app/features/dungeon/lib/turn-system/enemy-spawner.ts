@@ -9,6 +9,7 @@ import type { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import type { EntityGrid } from './entity-grid';
 import { EnemyEntity } from './enemy-entity';
+import { wildFemale } from './gender';
 import type { DungeonEntity, EntityStats, EntityStatus, FoeStrength } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { createEntityStats, createFoeStats, createKecleonStats, getDefaultMoveset, getWildMoveset } from './entity-stats-factory';
@@ -555,7 +556,12 @@ export class EnemySpawner {
                     scene,
                     look.sprite.id,
                     look.sprite.name,
-                    { shiny: task.shiny, spots: drawnSpotSeed(look.sprite.name, spotSeed), animations: animationsForMoves(moves) },
+                    {
+                        shiny: task.shiny,
+                        female: wildFemale(look.sprite.name, `enemy-${task.index}`),
+                        spots: drawnSpotSeed(look.sprite.name, spotSeed),
+                        animations: animationsForMoves(moves),
+                    },
                 );
                 return { ...task, manager, moves, guise: look.guise, spotSeed };
             }),
@@ -600,6 +606,7 @@ export class EnemySpawner {
                 continue;
             }
             layOpeningSleep(enemy, listTiles[pos.x]?.[pos.y], options);
+            enemy.showNameplate();
             enemies.push(enemy);
         }
 
@@ -633,7 +640,12 @@ export class EnemySpawner {
                         scene,
                         spriteId,
                         guise ? guise.species : entry.species,
-                        { shiny: entry.shiny, spots: drawnSpotSeed(guise?.species ?? entry.species, entry.spotSeed), animations: animationsForMoves(entry.moves) },
+                        {
+                            shiny: entry.shiny,
+                            female: wildFemale(guise?.species ?? entry.species, entry.id),
+                            spots: drawnSpotSeed(guise?.species ?? entry.species, entry.spotSeed),
+                            animations: animationsForMoves(entry.moves),
+                        },
                     ),
                     artBy,
                 );
@@ -681,6 +693,7 @@ export class EnemySpawner {
                 enemy.destroy();
                 continue;
             }
+            enemy.showNameplate();
             enemies.push(enemy);
         }
         return enemies;
@@ -731,7 +744,12 @@ export class EnemySpawner {
                     scene,
                     look.sprite.id,
                     look.sprite.name,
-                    { shiny: task.shiny, spots: drawnSpotSeed(look.sprite.name, spotSeed), animations: animationsForMoves(moves) },
+                    {
+                        shiny: task.shiny,
+                        female: wildFemale(look.sprite.name, task.id),
+                        spots: drawnSpotSeed(look.sprite.name, spotSeed),
+                        animations: animationsForMoves(moves),
+                    },
                 );
                 return { ...task, manager, moves, guise: look.guise, spotSeed };
             }),
@@ -762,6 +780,7 @@ export class EnemySpawner {
                 enemy.destroy();
                 continue;
             }
+            enemy.showNameplate();
             enemies.push(enemy);
         }
         return enemies;
@@ -904,6 +923,7 @@ export class EnemySpawner {
             const manager = await loadSpawnSprite(
                 () => pokemonLoader.loadPokemon(scene, look.sprite.id, look.sprite.name, {
                     shiny,
+                    female: wildFemale(look.sprite.name, id),
                     spots: drawnSpotSeed(look.sprite.name, spotSeed),
                     animations: animationsForMoves(moves),
                 }),
@@ -937,6 +957,7 @@ export class EnemySpawner {
                     pos.y
                 }) — moves: [${moves.join(', ')}] HP=${stats.hp}`,
             );
+            enemy.showNameplate();
 
             return enemy;
         } catch {

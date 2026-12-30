@@ -16,12 +16,13 @@ import { CROPS } from '../../shared/config/crops.config';
 import { stageFraction } from '../../shared/lib/garden/garden-growth';
 import { scrollRecipesFor } from '../../shared/lib/material-haul/material-haul';
 import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
+import { EVOLUTION_STALL_DUNGEONS } from '../../shared/config/shops/evolution-stall.config';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import { packsOn } from '../../shared/config/pack-switch';
 import { CAMPS } from '../../shared/config/terrain-registry';
 import type { ItemCategoryId, ItemDef, MinimapReveal } from '../../shared/config/item-registry';
-import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef, isLookalike, lookalikeLooksLike } from '../../shared/config/item-registry';
+import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef, isHeldBackItem, isLookalike, lookalikeLooksLike } from '../../shared/config/item-registry';
 import { RANK_TIERS, RP_AWARDS, type RankTier } from '../../shared/config/rank.config';
 import { firstClearRp } from '../../shared/lib/rank/rank-engine';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_NAME } from '../../shared/config/pit-config';
@@ -39,11 +40,13 @@ import { RECRUIT_KNOCKOUTS, bossRecruitChance, recruitLevelBand, type RecruitKno
 import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.generated';
 import { evolutionTargets } from '../dungeon/lib/progression/evolution';
 import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
+import { NATURAL_REGEN } from '../dungeon/lib/turn-system/natural-regen';
 import { bellyDrainScale, linkedChainBellyCost } from '../dungeon/lib/turn-system/max-belly';
 import { buildsMonsterHouses } from '../dungeon/lib/dungeon-generator/floor-generation-profile';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
-import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
+import { HELD_FORMES } from '../../shared/lib/pokemon-data/held-formes';
+import { megaFormes, primalFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { MAX_IQ } from '../../shared/lib/pokemon-data/pmd-gummi';
 import { MAX_LEVEL, MAX_MOVES } from '../../shared/types/pokemon';
@@ -72,11 +75,13 @@ import {
 import { reelParamsFor, reelZoneSize } from '../fishing/lib/reel-sim';
 import { defenseStageMultiplier, offenseStageMultiplier, stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
 import { TYPE_LABEL_KEYS } from '../../shared/config/type-labels.config';
+import { EOS_RECOIL_MAX_HP_SHARE } from '../../shared/lib/pokemon-data/move-rules/recoil-drain';
 import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-stages';
 import { BIDE_RELEASE_MULTIPLIER, REACTIVE_STATE_RULES } from '../../shared/lib/pokemon-data/move-rules/counter';
 import { REGULAR_ATTACK_MOVE } from '../dungeon/lib/turn-system/regular-attack-move';
 import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { boardDepthLines } from './lib/board-depth';
+import { bossMoveLines, dojoRuleLines, pitRuleLines } from './lib/own-rules';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
 import { blockedReason, MOVE_TYPES } from './lib/move-facts';
@@ -190,6 +195,8 @@ const EXAMPLE_MID = (DAMAGE_EXAMPLE.baseRange[0] + DAMAGE_EXAMPLE.baseRange[1]) 
 export const EXAMPLE_ADJUSTED = EXAMPLE_MID * DAMAGE_EXAMPLE.pmdFactor / DAMAGE_EXAMPLE.mainlineFactor;
 export const EXAMPLE_BOOSTED = EXAMPLE_ADJUSTED * offenseStageMultiplier(DAMAGE_EXAMPLE.boostedStage);
 const round2 = (n: number): string => String(Math.round(n * 100) / 100);
+/** A share of max HP as a fraction of one: `[1, 8]` reads 1/8. */
+const oneOver = ([part, whole]: readonly [number, number]): string => `1/${round2(whole / part)}`;
 
 /**
  * The numbers the regular attack borrows (`REGULAR_ATTACK_MOVE`, cast
@@ -563,10 +570,17 @@ function abilityDetail(effect: PMDAbilityEffect): string {
     return effect.description;
 }
 
+/** The abilities only a Primal has (doc 109): left out while nobody can become one. */
+const PRIMAL_ABILITIES: ReadonlySet<string> = new Set(primalFormes().map(primal => primal.ability));
+
+/** Every ability the pages describe. */
+const WIKI_ABILITIES: readonly PMDAbilityEffect[] = Object.values(PMD_ABILITY_EFFECTS)
+    .filter(effect => BALANCE.formeItems.dropsEnabled || !PRIMAL_ABILITIES.has(effect.name));
+
 export const ABILITY_TABLE: WikiTable = {
     caption: 'Abilities',
     headings: ['Ability', 'State', 'Effect'],
-    rows: Object.values(PMD_ABILITY_EFFECTS)
+    rows: WIKI_ABILITIES
         .slice()
         .sort((a, b) => a.name.localeCompare(b.name))
         .map(effect => [effect.name, abilityState(effect.name, effect.mechanic.kind), abilityDetail(effect)]),
@@ -578,7 +592,7 @@ export const ABILITY_TABLE: WikiTable = {
  * a Pokémon both at once, and the pair is slots 0 and 1 of today's dex for
  * every species, never a hidden ability), over every species in the dex,
  * and every Mega forme (`megaFormes`, whose one ability a Mega Evolved
- * leader takes). Names in dex order.
+ * leader takes), with the Primals once they can be had. Names in dex order.
  */
 function abilityHolders(): Map<string, string[]> {
     const holders: { ability: string; name: string; num: number }[] = [];
@@ -588,7 +602,7 @@ function abilityHolders(): Map<string, string[]> {
             holders.push({ ability, name: species.name, num: species.num });
         }
     }
-    for (const mega of megaFormes()) {
+    for (const mega of [...megaFormes(), ...(BALANCE.formeItems.dropsEnabled ? primalFormes() : [])]) {
         holders.push({ ability: mega.ability, name: mega.displayName, num: gen.species.get(mega.baseSpecies)?.num ?? 0 });
     }
     holders.sort((a, b) => a.num - b.num || a.name.localeCompare(b.name));
@@ -626,7 +640,7 @@ export const ABILITY_UNBUILT_EOS: readonly string[] = ABILITY_UNBUILT.rows
     .filter(name => gens4Abilities.has(name));
 
 export const ABILITY_COUNTS = {
-    total: Object.keys(PMD_ABILITY_EFFECTS).length,
+    total: WIKI_ABILITIES.length,
     /** A Pokémon has it, and the table does not describe it. */
     unbuilt: ABILITY_UNBUILT.rows.length,
     /** Described and not built yet. */
@@ -833,6 +847,33 @@ export const REGIONAL_FORM_DUNGEONS: Readonly<Record<string, readonly string[]>>
     'Exeggutor-Alola': ['joyous-tower'],
     'Grimer-Alola': ['poison-maze'],
     'Muk-Alola': ['murky-cave'],
+    // Wave 2, the Galarian, Hisuian and Paldean forms (doc 109, owner 2026-12-29).
+    'Darumaka-Galar': ['mt-faraway'],
+    'Zigzagoon-Galar': ['purity-forest'],
+    'Wooper-Paldea': ['aegis-cave-rock'],
+    'Meowth-Galar': ['aegis-cave-steel'],
+    'Farfetch’d-Galar': ['northern-range'],
+    'Slowpoke-Galar': ['stormy-sea'],
+    'Growlithe-Hisui': ['magma-cavern'],
+    'Yamask-Galar': ['quicksand-cave'],
+    'Ponyta-Galar': ['crystal-crossing'],
+    'Zorua-Hisui': ['concealed-ruins'],
+    'Sneasel-Hisui': ['sky-peak-summit'],
+    'Linoone-Galar': ['final-maze'],
+    'Voltorb-Hisui': ['lush-prairie'],
+    'Qwilfish-Hisui': ['craggy-coast'],
+    'Corsola-Galar': ['dark-wasteland'],
+    'Zoroark-Hisui': ['deep-sealed-ruin'],
+    'Tauros-Paldea-Blaze': ['steam-cave'],
+    'Electrode-Hisui': ['grass-maze'],
+    'Tauros-Paldea-Aqua': ['water-maze'],
+    'Tauros-Paldea-Combat': ['sky-peak-7th-pass'],
+    'Slowking-Galar': ['moonlit-courtyard'],
+    'Rapidash-Galar': ['hidden-highland'],
+    'Slowbro-Galar': ['chasm-cave'],
+    'Stunfisk-Galar': ['deep-boulder-quarry'],
+    'Darmanitan-Galar': ['snow-path'],
+    'Arcanine-Hisui': ['golden-chamber'],
 };
 
 const dungeonName = (id: string): string => DUNGEON_REGISTRY.find(def => def.id === id)?.displayName ?? id;
@@ -957,24 +998,32 @@ type ExplorersGroup = keyof typeof EXPLORERS_ITEM_PAGES;
  */
 export const EXPLORERS_SAME: Readonly<Record<string, ExplorersGroup>> = {
     sleep_seed: 'seed', joy_seed: 'seed', doom_seed: 'seed', golden_seed: 'seed', warp_seed: 'seed',
-    totter_seed: 'seed', blinker_seed: 'seed', heal_seed: 'seed', quick_seed: 'seed', life_seed: 'seed',
-    escape_orb: 'orb', petrify_orb: 'orb', totter_orb: 'orb', slumber_orb: 'orb', luminous_orb: 'orb',
-    all_mach_orb: 'orb', cleanse_orb: 'orb', invisify_orb: 'orb',
-    gravelerock: 'throwing', geo_pebble: 'throwing',
+    totter_seed: 'seed', heal_seed: 'seed', quick_seed: 'seed',
+    escape_orb: 'orb', totter_orb: 'orb', slumber_orb: 'orb', luminous_orb: 'orb',
+    all_mach_orb: 'orb', cleanse_orb: 'orb',
 };
 
-/** Items checked against Explorers of Sky that work differently here, and how. */
+/**
+ * Items checked against Explorers of Sky that work differently here, and how.
+ * Its numbers are the ones doc 110 read in the decompiled game.
+ */
 export const EXPLORERS_DIFFERENT: Readonly<Record<string, string>> = {
     protein: 'Explorers of Sky gives +3.',
     iron: 'Explorers of Sky gives +3.',
     calcium: 'Explorers of Sky gives +3.',
     zinc: 'Explorers of Sky gives +3.',
+    life_seed: 'Explorers of Sky gives +3.',
+    blinker_seed: `It lasts ${BALANCE.blinkerTurns} turns. In Explorers of Sky it lasts 10.`,
     stun_seed: 'Explorers of Sky petrifies instead.',
     violent_seed: 'Explorers of Sky raises them to the top stage.',
     vile_seed: 'Explorers of Sky drops them to the bottom stage.',
     eyedrop_seed: 'In Explorers of Sky it also reveals hidden traps and invisible Pokémon.',
     warp_orb: 'Explorers of Sky warps one distant Pokémon.',
     foe_hold_orb: 'Explorers of Sky holds every foe on the floor.',
+    petrify_orb: `It wears off after ${STATUS_META.petrified.duration?.[1]} turns, or when something hits the foe. In Explorers of Sky only a hit ends it.`,
+    invisify_orb: `It lasts ${BALANCE.invisibleTurns} turns. In Explorers of Sky it lasts 20 to 29.`,
+    gravelerock: 'Explorers of Sky deals 20.',
+    geo_pebble: 'Explorers of Sky deals 10.',
     iron_thorn: 'Explorers of Sky stops it at the first Pokémon it hits.',
     silver_spike: 'Explorers of Sky stops it at the first Pokémon it hits.',
 };
@@ -1111,11 +1160,80 @@ export const MEGA_EVOLUTION_TEXT: readonly string[] = [
     'In a co-op party every player leads their own Pokémon, so each can Mega Evolve, and the others see it happen.',
 ];
 
+/**
+ * The items that give a Pokémon another form (doc 109), once a boss drops them
+ * (`BALANCE.formeItems.dropsEnabled`, off: nothing here is on the page). The
+ * rows are `HELD_FORMES`, the odds `BALANCE.formeItems`.
+ */
+export const PRIMAL_REVERSION_ROW = 'Primal Reversion';
+const { dropChance: FORME_DROP_CHANCE, certainByWin: FORME_CERTAIN_WIN } = BALANCE.formeItems;
+export const FORME_ITEM_TEXT: readonly string[] = [
+    `Kyogre and Groudon each have an orb of their own, and it works like a Mega Stone. Give it to your leader, then in a dungeon open the dungeon menu (Esc, START or Ⓧ) and choose ${PRIMAL_REVERSION_ROW}. It costs the turn, and the Pokémon stays Primal for the rest of the expedition, also as a partner after you switch leaders. Take the orb off and it ends at once.`,
+    'Primal Groudon is Ground- and Fire-type. While it is on the floor and the sun shines, damaging Water-type moves fail, and with Primal Kyogre there damaging Fire-type moves fail in the rain. That goes for both sides, so mind who you bring along.',
+    'The Adamant Crystal, the Lustrous Globe and the Griseous Core work by themselves. Dialga, Palkia or Giratina is in its Origin Forme for as long as it holds its own item, as leader or partner, and two types of its moves are 20% stronger. It needs no turn and no menu, and it ends when the item leaves its hands.',
+    `Each of these items comes from its own Pokémon’s boss and nowhere else. Not on your first clear: every win after it has a ${percent(FORME_DROP_CHANCE)} chance, and win number ${FORME_CERTAIN_WIN} without the item always gives it. You get one, and another only if it is gone.`,
+    'In a party everyone shares the roll: when the item drops, each player who has cleared the dungeon before and does not have it gets one. The count to the certain win is each player’s own.',
+    'Foes cannot steal it or knock it off, and it is not lost when the team falls. It cannot be sold, traded or listed on the market.',
+];
+export const FORME_ITEM_TABLE: WikiTable = {
+    caption: 'Items that change a Pokémon’s form',
+    headings: ['Item', 'Pokémon', 'Its form', 'Moves 20% stronger', 'Boss of'],
+    rows: HELD_FORMES.map(row => {
+        const dungeon = DUNGEON_REGISTRY.find(def => def.boss.species === row.species);
+        return [
+            row.itemName,
+            row.species,
+            `${row.how === 'action' ? 'Primal' : 'Origin'} ${row.species}`,
+            row.boosts?.join(', ') ?? '',
+            dungeon?.displayName ?? '',
+        ];
+    }),
+};
+export function formeItemTopics(enabled: boolean = BALANCE.formeItems.dropsEnabled): readonly WikiTopic[] {
+    return enabled
+        ? [{
+            title: 'Items that change a Pokémon’s form',
+            paragraphs: FORME_ITEM_TEXT,
+            table: FORME_ITEM_TABLE,
+            difference: 'In the main series Primal Reversion happens by itself as the battle starts. Here the leader chooses it, and it lasts the rest of the expedition. An Origin Forme works as it does there.',
+        }]
+        : [];
+}
+
+/**
+ * The Mirror Ribbon (doc 111), once it can be found
+ * (`BALANCE.genderItem.dropsEnabled`; off, nothing here is on the page). The
+ * rules are `GenderItemService`'s.
+ */
+export const GENDER_ITEM_TEXT: readonly string[] = [
+    'A Mirror Ribbon changes a Pokémon’s gender to the other one its species can have. In town, open it in your bag or in Kangaskhan’s storage, choose Use, and pick the Pokémon. The game asks you first, and the ribbon is used up. Level, moves, nickname and everything else stay as they are, and another ribbon changes it back.',
+    'It works on any Pokémon on your team whose species can be both male and female, your hero and your partner included. It does nothing for a species with no gender, or one that is always male or always female, and then it is not used up. The list says which is which.',
+    'Some evolutions depend on gender, so it can open one: only a female Combee becomes a Vespiquen, and only a male Kirlia becomes a Gallade.',
+    'A Pokémon registered with the Guild can only change while you are signed in and online, and not while its registration is still waiting. A Pokémon that is out on a saved run, or that has been in Minecraft or came from Twitch, cannot change.',
+];
+export function genderItemTopics(enabled: boolean = BALANCE.genderItem.dropsEnabled): readonly WikiTopic[] {
+    if (!enabled) return [];
+    const { stallBasePrice, tier2BoxBands } = BALANCE.evolutionItems;
+    const stalls = Object.entries(EVOLUTION_STALL_DUNGEONS).filter(([, band]) => band === 'special')
+        .map(([id]) => DUNGEON_REGISTRY.find(def => def.id === id)?.displayName ?? id);
+    const boxes = Object.entries(tier2BoxBands).filter(([, bands]) => bands.includes('special'))
+        .map(([id]) => getItemDef(id)?.name ?? id);
+    return [{
+        title: 'The Mirror Ribbon',
+        paragraphs: [
+            ...GENDER_ITEM_TEXT,
+            `It is found where the rarer evolution items are: Kecleon’s evolution stalls in ${listAnd(stalls)}, from ${commas(stallBasePrice.special)} Poké and more the deeper you are, and in a ${boxes.join(' or a ')} once Xatu opens it. No shop in town sells it.`,
+        ],
+        difference: 'No Mystery Dungeon or main series game has an item like this. There a Pokémon keeps its gender for life.',
+        links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')],
+    }];
+}
+
 export const FOOD_TABLE = itemTable('Food, berries and drinks',
     i => i.category === 'food' || i.category === 'berry' || i.category === 'drink');
 export const SEED_ORB_TABLE = itemTable('Seeds and orbs', i => i.category === 'seed' || i.category === 'orb');
 export const HELD_TABLE = itemTable('Held items',
-    i => i.category === 'held' && !i.megaStone && !i.evolutionItem);
+    i => i.category === 'held' && !i.megaStone && !i.evolutionItem && !i.formeFor && !i.genderItem);
 export const STONE_TABLE = itemTable('Mega stones and evolution items', i => !!i.megaStone || !!i.evolutionItem);
 export const THROWABLE_TM_TABLE = itemTable('Throwing items and TMs', i => i.category === 'throwable' || i.category === 'tm');
 export const KEY_BOX_TABLE = itemTable('Keys, boxes and the Link Box', i => i.category === 'key' || i.category === 'box');
@@ -1201,11 +1319,14 @@ const SPECS_SHOW: Readonly<Record<MinimapReveal, string>> = {
 /** The Specs, found by the flags the engine reads, never by id. */
 export const XRAY_ITEMS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
     .filter(item => (item.held?.revealsOnMap?.length ?? 0) > 0);
+/** The abilities that show things on the map as the Specs do (Frisk), found by their mechanic. */
+export const MAP_ABILITIES: readonly { name: string; families: readonly MinimapReveal[] }[] = Object.values(PMD_ABILITY_EFFECTS)
+    .flatMap(({ name, mechanic }) => (mechanic.kind === 'revealsOnMap' ? [{ name, families: mechanic.families }] : []));
 export const ZOOM_ITEMS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
     .filter(item => item.held?.dungeonZoom === true);
 
 export const ITEM_COUNTS = {
-    total: Object.keys(ITEM_REGISTRY).length,
+    total: Object.values(ITEM_REGISTRY).filter(i => !isHeldBackItem(i)).length,
     furniture: Object.values(ITEM_REGISTRY).filter(i => i.category === 'furniture').length,
     stones: Object.values(ITEM_REGISTRY).filter(i => i.megaStone).length,
 };
@@ -2142,9 +2263,13 @@ export const FLOOR_NUMBERS_TABLE: WikiTable = {
     rows: [
         ['Sight in a room', `${BALANCE.roomSight} tiles around you`, 'Enemies see as far.'],
         ['Sight in a corridor', `${BALANCE.corridorSight} tiles around you`, 'Enemies see as far.'],
-        ['Turns on a floor', commas(BALANCE.floorTurnLimit), 'Three warnings, then a wind sweeps the team out of the dungeon. Boss floors and dojo mats have no limit.'],
+        ['Turns on a floor', commas(BALANCE.floorTurnLimit), `Three warnings, then a wind sweeps the team out of the dungeon. The Pit gives ${commas(BALANCE.pitFloorTurnLimit)}. Boss floors and dojo mats have no limit.`],
         ['A new enemy', `Every ${BALANCE.reinforcementIntervalTurns} turns`, 'Up to a limit.'],
-        ['Natural healing', `1 HP every ${BALANCE.naturalRegenEveryTurns} turns`, 'The whole team. An empty Belly or a damaging condition stops it; damaging weather does not.'],
+        [
+            'Natural healing',
+            `1 HP every ${BALANCE.naturalRegenEveryTurns} turns, or 1/${Math.round(1 / BALANCE.naturalRegenShare)} of max HP a turn, whichever is more`,
+            'The whole team. An empty Belly or a damaging condition stops it.',
+        ],
     ],
 };
 
@@ -2160,13 +2285,19 @@ export const TERRAIN_TABLE: WikiTable = {
     ],
 };
 
+/** What a storm does to natural healing (`BALANCE.stormHealing`). */
+const STORM_HEALING_LINE = `${NATURAL_REGEN.storm === 'none'
+    ? 'Whoever it hurts does not heal naturally'
+    : `Whoever it hurts heals only 1 HP every ${BALANCE.naturalRegenEveryTurns} turns, a little more than it loses`}. Everyone else heals as usual.`;
+
 /** What each weather does on a floor. */
 export const WEATHER_TABLE: WikiTable = {
     caption: 'What the weather does',
+    wholeWords: true,
     headings: ['Weather', 'Effect'],
     rows: [
-        ['Sandstorm', `Chips ${BALANCE.damagingWeatherDamage} HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except Rock, Ground and Steel types. Natural healing is a little faster, so a team that is walking still gains HP.`],
-        ['Hail', `Chips ${BALANCE.damagingWeatherDamage} HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except Ice types. Natural healing is a little faster, so a team that is walking still gains HP.`],
+        ['Sandstorm', `Chips ${BALANCE.damagingWeatherDamage} HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except Rock, Ground and Steel types. ${STORM_HEALING_LINE}`],
+        ['Hail', `Chips ${BALANCE.damagingWeatherDamage} HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except Ice types. ${STORM_HEALING_LINE}`],
         ['Sun', 'Boosts Fire.'],
         ['Rain', 'Boosts Water.'],
         ['Fog', 'Halves Electric damage and how far enemies see.'],
@@ -2606,7 +2737,7 @@ const NEW_HOME_TOPICS: readonly WikiTopic[] = packsOn() ? [
         'Every furnished room at Sudowoodo Wares is a set. Put enough different pieces of one in the same room at home to finish it, and the room takes on its mood. Sets are only for looks. Your home’s list shows how far along you are.',
     ] },
     { title: '3D', paragraphs: [
-        'Your camp and your home are in 3D. A device that cannot draw them shows a simple camp instead, which cannot be decorated.',
+        'Your camp and your home are in 3D. On a slow device, Settings → Video has a simple camp instead. It runs faster but cannot be decorated. Nothing you placed is lost, and you can switch back to 3D there at any time. A device that cannot draw 3D shows the simple camp by itself.',
     ] },
 ] : [];
 
@@ -2730,6 +2861,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The weekly raid ends in a shiny legendary. Everyone who cleared it may take one home, once per week each.',
                 'The bulletin board has new jobs every day, in dungeons your team has reached. Player rescues go up when a team collapses.',
             ], links: [section('party', 'Your team: which moves Electivire sells in the Pit')] },
+            { title: 'The Pit’s own rules', keyedBullets: pitRuleLines(),
+                links: [section('moves', 'Moves: which ones work differently on a boss')] },
             { title: 'The town', bullets: [
                 'Pokémon Square has the shops, storage, the bank, the board and the story. Roads lead to the Guild Grounds, the Landing and your plot.',
                 'The Charter records what the town has opened for you. Each place has a usual route and a slower one, so an unfinished story thread never locks you out.',
@@ -2792,7 +2925,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'What you may find', bullets: [
                 'Items and piles of Poké. Piles are worth more deeper down.',
                 MONSTER_HOUSE_LINE,
-                `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price. Anything you take without paying is stolen, even once Kecleon has turned on you or been beaten, and costs rank points when the run ends.`,
+                `Kecleon shops. Pick up an item and you owe for it: pay when you step off the carpet, or put it back. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price. Nothing you do can hurt Kecleon while he minds his shop.`,
+                `Walk off without paying and you are a thief. Kecleon attacks at double speed, more Kecleon keep coming in place of the usual wild Pokémon, and Escape Orbs stop working on that floor. The stairs still work. What you stole costs rank points when the run ends.`,
                 'Hidden stairs, invisible until you stand next to them. They lead to a secret room full of items, or to the Secret Bazaar. Either way you come out on the next floor.',
                 'Sealed stairs, which a Key opens. Behind them is a chamber with items and a deposit box.',
                 `Shiny Pokémon: about ${oneIn(BALANCE.shinySpawnChance)} wild Pokémon and ${oneIn(BALANCE.shinyBossChance)} bosses. A legendary rolls ${LEGENDARY_SHINY_ODDS}, wild or as a boss. A recruited shiny stays shiny.`,
@@ -2996,7 +3130,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A rank belongs to the move, not to one Pokémon: every Pokémon on your team that knows the move uses it at the team’s rank, and a Pokémon that learns it later gets the rank at once. A rank-up takes effect on the move’s next use.',
                 `The bonuses are small on purpose. Power rises a little at each rank. Accuracy rises only for moves whose accuracy is ${BALANCE.moveRanks.accuracyBase.min} to ${BALANCE.moveRanks.accuracyBase.max}, never above ${BALANCE.moveRanks.accuracyCeiling}, so no move becomes a sure hit. Max PP rises by a flat amount.`,
                 'Status moves, fixed-damage moves, one-hit KOs, the counter family, Magnitude, Return and Frustration do not rank. The move lists show every other move’s rank and how far it is to the next as a bar, and say “Doesn’t rank” for the rest.',
-                'Partners rank the moves they use too. Wild Pokémon, bosses, guests and escorts always use Rank 1, and so does everyone in a dojo spar or the Colosseum. In a co-op party, each player’s team uses its own ranks.',
+                'Partners rank the moves they use too. Wild Pokémon, bosses, guests and escorts always use Rank 1, and so does everyone in the dojo or the Colosseum. In a co-op party, each player’s team uses its own ranks.',
             ], table: MOVE_RANK_TABLE },
             { title: 'PP and sealed moves', bullets: [
                 'Each move has its own PP. The regular attack is free. With no PP left anywhere, you Struggle.',
@@ -3007,10 +3141,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Charging moves take a turn to wind up, and recharging moves cost the next turn.',
             ] },
             { title: 'Recoil, weather heals and Growth', bullets: [
-                'A recoil move (Take Down, Double-Edge, Brave Bird, Head Smash and the like) costs its user a share of the HP the target actually lost. Finishing a foe that had little HP left costs little, however hard the move would have hit.',
+                `A recoil move (Take Down, Double-Edge, Brave Bird and the like) costs its user ${oneOver(EOS_RECOIL_MAX_HP_SHARE['bravebird'])} of its own max HP, and Head Smash ${oneOver(EOS_RECOIL_MAX_HP_SHARE['headsmash'])}, however hard it hit. A hit that takes no HP costs nothing, and Rock Head stops recoil.`,
                 `Synthesis, Morning Sun and Moonlight heal ${percent(BALANCE.weatherHealShare.clear)} of max HP on a clear floor, ${percent(BALANCE.weatherHealShare.sunny)} in sun and ${percent(BALANCE.weatherHealShare.other)} in any other weather. Morning Sun and Moonlight heal every teammate on the floor.`,
                 'Growth raises Attack and Sp. Atk one stage each, and two stages each in sun.',
             ], difference: 'Explorers of Sky heals a fixed number of HP by the weather and its Growth raises Sp. Atk alone. This game follows the later main-series games for these three heals and for Growth.' },
+            { title: 'Moves on a boss', keyedBullets: bossMoveLines(),
+                links: [section('statuses', 'Status conditions: how long each lasts on a boss')] },
         ],
     },
     {
@@ -3034,7 +3170,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: STATUS_TABLE },
             { title: 'Conditions tied to their source', paragraphs: [
                 'Leech Seed drains only while its planter is in the same room, and ends if the planter leaves or faints. A Bind lasts only while the binder stays next to you.',
-                'Curse from a Ghost costs it a quarter of its HP and drains the target. From anyone else, it raises Attack and Defense and lowers speed.',
+                `Curse from a Ghost costs it half of the HP it has left, only when the curse lands. The target then loses ${percent(BALANCE.curseMaxHpFraction)} of its max HP every ${BALANCE.curseEveryTurns} turns while it lasts. From anyone else, it raises Attack and Defense and lowers speed.`,
                 'Substitute puts a decoy on the floor with its own HP. Foes attack it.',
                 `Ingrain roots you in place for ${BALANCE.ingrainTurns} turns and heals ${BALANCE.ingrainHeal} HP every ${BALANCE.ingrainEveryTurns}. Nothing can move you while it lasts.`,
                 `Perish Song reaches every foe of the singer on the floor, but each one hears it only ${PMD_MOVE_OVERRIDES['perishsong']?.pmdAccuracy ?? 100}% of the time. A foe that hears it faints after ${BALANCE.perishSongTurns} turns. Bosses resist it as a rule, and a boss that does hear it counts down the same ${BALANCE.perishSongTurns} turns as any other foe, never a shorter count. A foe inside a wall (unless the singer could walk into that wall too), behind Protect or with Soundproof never hears it, and the stairs and a Wonder Tile escape it.`,
@@ -3143,10 +3279,14 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 BALANCE.dungeonZoomRequiresSpecs
                     ? `Without them the dungeon camera stays at ×${BALANCE.dungeonZoom.base}. Town is not affected.`
                     : 'The dungeon camera zooms for everyone right now.',
+                ...MAP_ABILITIES.map(({ name, families }) =>
+                    `The ability ${name} shows ${listAnd(families.map(kind => SPECS_SHOW[kind]))} too, and it works from any Pokémon on your team, not only the leader. Unlike the X-Ray Specs, it leaves out the ones in a Monster House nobody has set off or in a room cut off from the stairs. See Abilities.`),
             ], difference: 'No item shows the stairs on the map. The zoom glasses are PMD Online’s own.' },
             { title: 'Mega stones and evolution items', paragraphs: MEGA_EVOLUTION_TEXT, table: STONE_TABLE,
             difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')] },
+            ...formeItemTopics(),
+            ...genderItemTopics(),
             { title: 'Lookalike items', paragraphs: [
                 'A lookalike wears the icon of a real item and has a name one letter or so away from it: an Oren Berry beside an Oran Berry. Its Info text is the real item’s, with “...?” after it, and nothing in the game says what it really does. This table does.',
                 `A lookalike lies among the other items on the floors of the dungeons named after the Explorers of Sky dungeons that hold it. On those floors each one is about one floor item in ${Math.round(100 / Math.max(...LOOKALIKE_PERCENTS))} to one in ${Math.round(100 / Math.min(...LOOKALIKE_PERCENTS))}: Explorers of Sky’s own odds where they are known, and a guess under its rarest where they are not.`,
@@ -3240,7 +3380,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Recruiting', paragraphs: [
-                'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. A recruit can join the team or go to storage. It can join the party only once you own its Friend Area, and until then it waits in storage.',
+                'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. If you say yes, it joins at once when your team has an open place, and goes to Kangaskhan Storage when it has none. It can join the party only once you own its Friend Area, and until then it waits in storage. Then you can give it a nickname.',
+                'In a dungeon, Send home in the Team menu sends one of your own team to Kangaskhan Storage with its level, moves and held item. It cannot come back on that expedition. The leader cannot go: switch to another member first. The Pit, the Daily, the Weekly and the dojo do not offer it.',
                 `Chance = the species’ base rate + the leader level bonus + your rank bonus + held items (the Friend Bow adds ${percent(getItemDef('friend_bow')?.held?.recruitBonus ?? 0)}) + Fast Friend (${percent(FAST_FRIEND_RECRUIT_BONUS)}), from 0 to 100%. Some species start below zero and need bonuses before they can join.`,
                 `A beaten boss that is not shiny can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss. A shiny boss always asks.`,
                 'Solo, a boss beaten on a later visit can ask to join even if you already have one, regular or shiny, in either order. You do not need to release the one you have.',
@@ -3757,7 +3898,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The belt ladder', paragraphs: [
                 'Each solo bout gives a belt on its first win and opens the next. Each ruleset has its own arena and level cap. Repeat wins pay tickets.',
                 'Spars are bouts against other players. Enemy damage tuning does not apply.',
-            ], difference: 'A spar caps the level and nothing else. Your moves, held item and IQ skills come with you. Nothing on the mat touches your progress.' },
+            ], difference: 'A bout or a spar can cap your level. Your moves, held item and IQ skills come with you. Nothing on the mat touches your progress.' },
+            { title: 'The mat’s own rules', keyedBullets: dojoRuleLines() },
         ],
     },
     {
@@ -3909,7 +4051,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: CAFE_ASSIST_TABLE },
             { title: 'The juice bar', paragraphs: [
                 'The café’s card has a Juice Bar row. Spinda blends a Gummi, a vitamin, a Life Seed, a Joy Seed or a Golden Seed from your bag or storage into juice for any Pokémon on your team. It does just what eating it in a dungeon does, and stays with that Pokémon.',
-                `Gummis, vitamins and the Life Seed go by the handful: pick how many, or All. A Gummi raises IQ by what it would give that Pokémon in a dungeon (see Recruitment & IQ), and a handful stops at IQ ${MAX_IQ}, using only the Gummis eaten. A Joy or Golden Seed is one at a time, and a Pokémon at Lv. ${MAX_LEVEL} cannot have one.`,
+                `Gummis, vitamins and the Life Seed go by the handful: pick how many, or All. A Gummi raises IQ by what it would give that Pokémon in a dungeon (see Recruitment & IQ), and a handful stops at IQ ${MAX_IQ}, using only the Gummis eaten. A vitamin stops when Attack or Sp. Atk would pass ${BALANCE.boostLimits.attack} at Lv. ${MAX_LEVEL}, or Defense or Sp. Def ${BALANCE.boostLimits.defense}, and a Life Seed when max HP would pass ${BALANCE.boostLimits.maxHp}, so a weaker Pokémon takes more of them. The Status screen says how many it has had and the most it takes. A Joy or Golden Seed is one at a time, and a Pokémon at Lv. ${MAX_LEVEL} cannot have one.`,
                 `Berry juice takes ${listAnd(JUICE_BERRY_IDS.map(id => getItemDef(id)?.name ?? id))}, mixed as you like. Every ${BALANCE.berryJuice.berriesPerIq} berries raise IQ by 1, whatever the Pokémon’s type. You choose how many of each go in. You can blend ${BALANCE.berryJuice.berriesPerDay} berries a game day (+${berryJuiceIq(BALANCE.berryJuice.berriesPerDay)} IQ), and the window says how many are left today. Fewer than ${BALANCE.berryJuice.berriesPerIq} do nothing and are not used. Berries stuck in your bag, locked in storage or held by a Pokémon can’t go in.`,
             ] },
         ],
@@ -4020,7 +4162,6 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                     : [],
                 ...(REGIONAL_STUCK.length > 0 ? [`No Luminous Spring evolves ${listAnd(REGIONAL_STUCK)} into its regional evolution yet. See Where Pokémon live.`] : []),
                 ...(REGIONAL_REGISTER_PENDING ? ['A registered Pokémon cannot evolve from a usual form into a regional one. See Where Pokémon live.'] : []),
-                'No item shows unfound traps on the map.',
                 'Dark floors work, but no dungeon is dark yet.',
                 'The weekly raid does not scale to your team, so a weak team can enter a fight too hard for it.',
                 'A boss drops a Reviver Seed only the first time you beat it.',

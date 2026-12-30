@@ -27,6 +27,7 @@ import { foldedMessages } from '../../../../shared/lib/log-line/fold-ticks';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { splitCarriedSpend } from '../carried-money';
 import { CARRIED_WALLET } from '../carried-wallet';
+import { RUN_NOTES } from '../../../../core/services/play-numbers/run-notes';
 import type { CarriedItemCounts } from '../floor-gains';
 import { takeOneStacked } from '../missions/treasure-hunts';
 import type { ExclusiveTeamMember } from '../exclusive/exclusive-bag-hook';
@@ -41,6 +42,8 @@ import type { ExclusiveBagEntry } from '../../../../shared/lib/items/exclusive-b
 export interface ExclusiveTeamView {
     readonly set: readonly ExclusiveBagEntry[];
     readonly members: readonly ExclusiveTeamMember[];
+    /** The items of `set` that are in another player's bag and not in this one's. Absent when there are none. */
+    readonly lent?: readonly string[];
 }
 
 /** The hook is off (a dojo bout, a spar) or has not run yet: it reaches nobody. */
@@ -150,6 +153,19 @@ export interface MinimapTrap {
     trapType: string;
 }
 
+/** An item lying on the floor, for the minimap. */
+export interface MinimapItem {
+    x: number;
+    y: number;
+    /**
+     * It would give a surprise away (`TurnEngine.minimapItems`): it lies in
+     * a Monster House nobody has set off, or in a room closed off from the
+     * stairs. Frisk does not show one; walked-to ground and the X-Ray Specs
+     * do.
+     */
+    surprise?: true;
+}
+
 /**
  * A tile picked on the minimap for the leader to walk to (`requestMapWalk`).
  * Every ask is a new object, so two in a row for one tile are two.
@@ -234,7 +250,7 @@ export interface DungeonTurnState {
      *  `hidden` marks the secret-room staircase (doc 30 §1.3), which only
      *  reaches this list once the player has actually seen it. */
     minimapStairs: MinimapStair[];
-    minimapItems: { x: number; y: number }[];
+    minimapItems: MinimapItem[];
     /**
      * Items still buried in this floor's walls (`getBuriedItemLocations`).
      * Every one, whatever the leader holds: the minimap draws them only
@@ -430,7 +446,7 @@ export interface DungeonTurnState {
      * teammate-down notice names the teammate, and resolving that name here
      * would freeze it in whatever language was loaded at the time.
      */
-    floorBanner: { key: string; params?: Record<string, string | number>; seq: number } | null;
+    floorBanner: { key: string; params?: Record<string, string | number>; holdMs?: number; seq: number } | null;
     /** Teammates lying down on this floor (doc 10 §5) — MP only. */
     downedTeammates: DownedTeammate[];
     /** Teammates on their feet on this floor, for the minimap. MP only. */
@@ -471,7 +487,7 @@ const initialState: DungeonTurnState = {
     defeatMessages: [],
     exploredTiles: [],
     minimapStairs: [] as MinimapStair[],
-    minimapItems: [] as { x: number; y: number }[],
+    minimapItems: [] as MinimapItem[],
     minimapBuried: [] as { x: number; y: number }[],
     minimapTraps: [] as MinimapTrap[],
     minimapHiddenTraps: [] as { x: number; y: number }[],
@@ -705,7 +721,7 @@ export const DungeonTurnStore = signalStore(
         };
     }),
 
-    withMethods((store, runs = inject(DungeonRunService)) => ({
+    withMethods((store, runs = inject(DungeonRunService), runNotes = inject(RUN_NOTES)) => ({
         startDungeon(runDungeonName: string | null = null) {
             patchState(store, {
                 runDungeonName,
@@ -733,7 +749,7 @@ export const DungeonTurnStore = signalStore(
                 defeatMessages: [],
                 exploredTiles: [],
     minimapStairs: [] as MinimapStair[],
-    minimapItems: [] as { x: number; y: number }[],
+    minimapItems: [] as MinimapItem[],
     minimapBuried: [] as { x: number; y: number }[],
     minimapTraps: [] as MinimapTrap[],
     minimapHiddenTraps: [] as { x: number; y: number }[],
@@ -899,7 +915,7 @@ export const DungeonTurnStore = signalStore(
         },
         setMinimapPois(
             stairs: MinimapStair[],
-            items: { x: number; y: number }[],
+            items: MinimapItem[],
             traps: MinimapTrap[] = [],
             buried: { x: number; y: number }[] = [],
             hiddenTraps: { x: number; y: number }[] = [],
@@ -1014,12 +1030,16 @@ export const DungeonTurnStore = signalStore(
          * throw the host refused, a swap that fell through). With bag limits
          * on they always fit: a bag from before the limits may need more
          * slots than it has (doc 104 §7), and would refuse its own item.
+         *
+         * `unused` is a use that never happened (the floor host refused
+         * it): the player numbers take back the one they counted.
          */
-        addToInventory(itemKey: string, count = 1, opts: { returned?: boolean } = {}): boolean {
+        addToInventory(itemKey: string, count = 1, opts: { returned?: boolean; unused?: boolean } = {}): boolean {
             const slotCap = opts.returned && BALANCE.bagLimits.enabled ? Infinity : store.bagCap();
             const result = addStacked(store.inventory(), itemKey, count, slotCap);
             if (result.added < count) return false;
             patchState(store, { inventory: result.stacks });
+            if (opts.unused) runNotes.itemReturned(itemKey);
             return true;
         },
         /**
@@ -1102,8 +1122,12 @@ export const DungeonTurnStore = signalStore(
          * Returns how many it actually removed, which is less than `count`
          * when the loose piles ran out. Most callers have already checked
          * and ignore it; the ones that can't afford to guess don't.
+         *
+         * `used` is for an item eaten, thrown or spent on a revive, not one
+         * sold, given or put down: the player numbers count it (`RunNotes`),
+         * in memory.
          */
-        removeFromInventory(itemKey: string, count = 1): number {
+        removeFromInventory(itemKey: string, count = 1, opts: { used?: boolean } = {}): number {
             const fromIndex = store.takeChosenStack(itemKey);
             let removed = 0;
             patchState(store, s => {
@@ -1111,6 +1135,7 @@ export const DungeonTurnStore = signalStore(
                 removed = spent.removed;
                 return { inventory: spent.stacks };
             });
+            if (opts.used && removed > 0) runNotes.itemUsed(itemKey);
             return removed;
         },
         /**
@@ -1463,7 +1488,7 @@ export const DungeonTurnStore = signalStore(
                 // here is what makes "a revealed trap shows until the floor
                 // changes" a promise rather than an accident of timing.
                 minimapStairs: [] as MinimapStair[],
-                minimapItems: [] as { x: number; y: number }[],
+                minimapItems: [] as MinimapItem[],
                 minimapBuried: [] as { x: number; y: number }[],
                 minimapTraps: [] as MinimapTrap[],
                 minimapHiddenTraps: [] as { x: number; y: number }[],
@@ -1491,11 +1516,12 @@ export const DungeonTurnStore = signalStore(
         /**
          * Flash an i18n-keyed line across the HUD (doc 30 §1.3 wind
          * warnings, doc 10 §5 teammate-down notice). The overlay translates
-         * it — with `params`, if the line names somebody — and clears itself.
+         * it — with `params`, if the line names somebody — and clears itself,
+         * after `holdMs` for a line too long for the usual hold.
          */
-        showFloorBanner(key: string, params?: Record<string, string | number>) {
+        showFloorBanner(key: string, params?: Record<string, string | number>, holdMs?: number) {
             patchState(store, s => ({
-                floorBanner: { key, params, seq: (s.floorBanner?.seq ?? 0) + 1 },
+                floorBanner: { key, params, ...(holdMs !== undefined ? { holdMs } : {}), seq: (s.floorBanner?.seq ?? 0) + 1 },
             }));
         },
         /**
@@ -1584,6 +1610,7 @@ export const DungeonTurnStore = signalStore(
         /** MP co-op revive (doc 10 §5): cancel a defeat and rejoin the floor. */
         resumeDungeon() {
             patchState(store, { dungeonActive: true, endReason: null, endCause: null, fatalDamage: null, defeatMessages: [], phase: 'player' as TurnPhase });
+            runNotes.reopened();
         },
         markExplored(tiles: { x: number; y: number }[]) {
             patchState(store, s => {
@@ -1648,6 +1675,8 @@ export const DungeonTurnStore = signalStore(
                     },
                     store.messages(),
                 );
+                const cause = store.endCause();
+                runNotes.closed(store.endReason(), store.floorNumber(), cause ? { source: cause } : store.fatalDamage());
             }
             // Combat messages are synchronous; capture only after the final faint line.
             patchState(store, {

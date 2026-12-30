@@ -9,6 +9,9 @@
         ],
         "baseUrl": "..",
         "paths": {
+            "@singularity/pmd-contracts/ware-rooms": [
+                "libs/pmd-shared/pmd-contracts/src/ware-rooms.generated.ts"
+            ],
             "@singularity/pmd-contracts": [
                 "libs/pmd-shared/pmd-contracts/src/index.ts"
             ],

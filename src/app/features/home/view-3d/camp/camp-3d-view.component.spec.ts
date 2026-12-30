@@ -12,7 +12,8 @@ import { campFrame, destroyCamp3dView, renderCamp3dView, type Camp3dViewRig } fr
 import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
 import { View3dTouchService } from '../../../../core/services/touch-device/view-3d-touch.service';
 import { campTimeAtMinute, type CampTimeBlend } from './camp-time-of-day';
-import { PANEL_DECORATE } from '../../ui/view-3d-hint/view-3d-hud-tools';
+import { HomeSongService } from '../../services/home-song.service';
+import { PANEL_DECORATE, PANEL_SONG } from '../../ui/view-3d-hint/view-3d-hud-tools';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 
 /**
@@ -330,14 +331,15 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig = undefined;
         });
 
-        it('a desktop keeps the whole strip, drawn as the row in the home and the shop: no fold toggle, no pinch hint, and Decorate last, in words with its key', async () => {
+        it('a desktop keeps the whole strip, drawn as the row in the home and the shop: no fold toggle, no pinch hint, then Decorate and the song, in words with their keys', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
             const commands = [...rig.el.querySelectorAll('.stage-tools button')].map(button => button.getAttribute('data-command'));
-            expect(commands).toEqual(['turnLeft', 'turnRight', 'zoomIn', 'zoomOut', 'recentre', PANEL_DECORATE]);
+            expect(commands).toEqual(['turnLeft', 'turnRight', 'zoomIn', 'zoomOut', 'recentre', PANEL_DECORATE, PANEL_SONG]);
             expect(rig.el.querySelector(`.stage-tools button[data-command="${PANEL_DECORATE}"]`)?.textContent?.trim()).toBe('[F] story.home.editor.action.decorate');
+            expect(rig.el.querySelector(`.stage-tools button[data-command="${PANEL_SONG}"]`)?.textContent?.trim()).toBe('[M] story.home.song.title');
             expect(rig.el.querySelector('.stage-tools button[data-command="recentre"]')?.getAttribute('aria-label')).toBe('story.home.view3d.recentre');
-            expect(rig.el.querySelectorAll('.stage-tools app-hud-icon')).toHaveLength(5);
+            expect(rig.el.querySelectorAll('.stage-tools app-hud-icon')).toHaveLength(6);
             expect(rig.el.querySelectorAll('.stage-tools lib-icon')).toHaveLength(1);
             expect(rig.el.querySelector('app-view-3d-camera-tools')!.classList).not.toContain('touch-panel');
             // The dock leaves its own out (owner 2026-12-26: "move the decorate button to the top left").
@@ -382,21 +384,21 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             return event;
         };
 
-        it('walking, draws one row of icons: the camera\'s five and Decorate, no fold toggle, and the pinch hint (owner 2026-11-23, 2026-11-30)', async () => {
+        it('walking, draws one row of icons: the camera\'s five, Decorate and the song, no fold toggle, and the pinch hint (owner 2026-11-23, 2026-11-30)', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
             await rig.settle();
             const panel = rig.el.querySelector<HTMLElement>('app-view-3d-camera-tools')!;
             expect(panel.classList).toContain('touch-panel');
             expect(rig.el.querySelector('.stage-tools button.toggle')).toBeNull();
             const buttons = [...rig.el.querySelectorAll<HTMLButtonElement>('.stage-tools button[data-command]')];
-            expect(buttons.map(button => button.dataset['command'])).toEqual(['turnLeft', 'turnRight', 'zoomIn', 'zoomOut', 'recentre', PANEL_DECORATE]);
+            expect(buttons.map(button => button.dataset['command'])).toEqual(['turnLeft', 'turnRight', 'zoomIn', 'zoomOut', 'recentre', PANEL_DECORATE, PANEL_SONG]);
             // Every one an icon alone, named; no words and no "[F]" drawn.
             for (const button of buttons) {
                 expect(button.getAttribute('aria-label')).toBeTruthy();
                 expect(button.textContent?.trim()).toBe('');
             }
             expect(buttons.map(button => button.getAttribute('aria-label')).slice(4)).toEqual([
-                'story.home.view3d.recentre', 'story.home.editor.action.decorate',
+                'story.home.view3d.recentre', 'story.home.editor.action.decorate', 'story.home.song.title',
             ]);
             // The keys are still the buttons' own, for a keyboard on a tablet.
             expect(buttons[5].getAttribute('aria-keyshortcuts')).toBe('F');
@@ -412,7 +414,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(camera.stop).toBe(start);
         });
 
-        it('the row\'s buttons do what they say: zoom and Decorate', async () => {
+        it('the row\'s buttons do what they say: zoom, Decorate and the song', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
             await rig.settle();
             const press = (command: string) => rig!.el.querySelector<HTMLButtonElement>(`.stage-tools button[data-command="${command}"]`)!.click();
@@ -422,6 +424,14 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(camera.goal.dist).toBeLessThan(before);
             press(PANEL_DECORATE);
             expect(rig.editor.pressDecorate).toHaveBeenCalledOnce();
+            const open = vi.fn();
+            TestBed.inject(HomeSongService).setOpener(open);
+            press(PANEL_SONG);
+            expect(open).toHaveBeenCalledOnce();
+            // Not at somebody else's camp.
+            rig.editor.door.set(null);
+            rig.fixture.detectChanges();
+            expect(rig.el.querySelector(`[data-command="${PANEL_SONG}"]`)).toBeNull();
         });
 
         it('a Decorate that cannot open stays in the panel, refused and described by why; none at all where there is no entry', async () => {
@@ -441,7 +451,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig.fixture.detectChanges();
             const commands = [...rig.el.querySelectorAll<HTMLButtonElement>('.stage-tools button[data-command]')].map(button => button.dataset['command']);
             expect(commands).not.toContain(PANEL_DECORATE);
-            expect(commands.at(-1)).toBe('recentre');
+            expect(commands.at(-1)).toBe(PANEL_SONG);
         });
 
         it('gives Decorate back to the dock on its way out', async () => {

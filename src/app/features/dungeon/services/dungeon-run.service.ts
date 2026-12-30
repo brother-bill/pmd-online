@@ -39,7 +39,7 @@ import {
 } from '../../story/config/story-descents.config';
 import { PLAYED_BEATS } from '../../../core/services/story/played-beats';
 import { DungeonSpawnTablesService } from './dungeon-spawn-tables.service';
-import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { canLiveWild, getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
 import { offlineSeeds, runSeedRecord, type LayoutSource, type RunSeedRecord, type RunSeeds } from '../../../shared/lib/run-seeds/run-seeds';
 import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
@@ -47,6 +47,7 @@ import { NO_FLOOR_BOOSTS, hasFloorBoosts, type FloorBoosts } from '../../../shar
 import { hasLiveHands } from '../../../core/services/save/parked-hands';
 import { pitGuardianStrength, pitWildStrength } from '../lib/pit-strength';
 import type { FoeStrength } from '../lib/turn-system/entity-types';
+import { NATURAL_REGEN, type NaturalRegenRule } from '../lib/turn-system/natural-regen';
 import { doughSeedWorksIn } from '../lib/floor-dressing';
 import {
     SEEDED_REFUSAL_KEYS,
@@ -303,6 +304,8 @@ export interface SeededRunAttempt {
     readonly attemptKey?: string;
     /** The week's one rewarded attempt (doc 87 §10.3), as its ticket marked it. */
     readonly rewarded?: boolean;
+    /** A rewarded attempt opened after the week had paid (doc 87 §12): it ranks and pays nothing. */
+    readonly paidBefore?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -389,6 +392,8 @@ export class DungeonRunService implements RunInPlay {
      * records it, so its resume still walks at least half of the way.
      */
     private _shortcuts: PmdRunShortcuts | null = null;
+    /** Roster ids of the members sent home on this run (`PmdRunState.sentHome`). */
+    private _sentHome: readonly string[] = [];
 
     /**
      * What the run's shortcuts are worked out from beside its jobs
@@ -437,6 +442,8 @@ export class DungeonRunService implements RunInPlay {
     private _seededAttemptKey: string | null = null;
     /** The recorded attempt is the week's rewarded one (`seededRewarded`). */
     private _seededRewarded = false;
+    /** …and the week had paid before it opened (`seededPays`). */
+    private _seededPaidBefore = false;
     private readonly _tutorial = signal(false);
     /** Weekly-raid state (raid-config): the ISO week key, or null. */
     private readonly _raidWeekKey = signal<string | null>(null);
@@ -582,6 +589,15 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
+     * How fast the team heals by itself in this run: one rule for every
+     * kind, the Pit, dojo bouts and spars included (owner 2026-12-29, "it
+     * should be consistent").
+     */
+    naturalRegenRule(): NaturalRegenRule {
+        return NATURAL_REGEN;
+    }
+
+    /**
      * `PartySessionService` reports whether a party with peers is present
      * (active, and at least one peer's presence heard). Present during a run
      * latches `partyRun`; the value is also kept for the next run start. An
@@ -642,6 +658,7 @@ export class DungeonRunService implements RunInPlay {
         this._bossTakenFloor = null;
         this._shortcuts = null;
         this._shortcutWord = undefined;
+        this._sentHome = [];
         this._recruitAsks = [];
         this._unaskedRecruits = [];
         this._shiniesJoined = [];
@@ -1055,6 +1072,7 @@ export class DungeonRunService implements RunInPlay {
         this._seededClock = { baseMs: Math.max(0, attempt?.elapsedMs ?? 0), from: null };
         this._seededAttemptKey = attempt?.attemptKey ?? null;
         this._seededRewarded = !!attempt?.attemptKey && attempt.rewarded === true;
+        this._seededPaidBefore = this._seededRewarded && attempt?.paidBefore === true;
         return null;
     }
 
@@ -1066,9 +1084,14 @@ export class DungeonRunService implements RunInPlay {
         return this._seeded() ? this._seededAttemptKey : null;
     }
 
-    /** Whether this seeded run is the week's one rewarded Weekly Trial attempt (doc 87 §10): its seals are paid. */
+    /** Whether this seeded run is the week's one rewarded Weekly Trial attempt (doc 87 §10), which the boards rank. */
     seededRewarded(): boolean {
         return this._seeded() !== null && this._seededRewarded;
+    }
+
+    /** Whether its seals are paid: the rewarded attempt's are, unless the week had paid before it started again (§12). */
+    seededPays(): boolean {
+        return this.seededRewarded() && !this._seededPaidBefore;
     }
 
     /**
@@ -1145,6 +1168,7 @@ export class DungeonRunService implements RunInPlay {
         this._seededClock = { baseMs: 0, from: null };
         this._seededAttemptKey = null;
         this._seededRewarded = false;
+        this._seededPaidBefore = false;
     }
 
     runSeed(): number {
@@ -1300,6 +1324,16 @@ export class DungeonRunService implements RunInPlay {
         if (skipped < 1) return;
         this._shortcuts = { skipped: this.floorsSkipped() + skipped, landing };
         this._cafeMeal.update(meal => meal && { ...meal, lastFloor: meal.lastFloor + skipped });
+    }
+
+    /** A member went home for the rest of this run (`send-home.ts`). */
+    noteSentHome(rosterId: string): void {
+        if (!this._sentHome.includes(rosterId)) this._sentHome = [...this._sentHome, rosterId];
+    }
+
+    /** The members sent home on this run, by the roster ids they had then. */
+    sentHome(): readonly string[] {
+        return this._sentHome;
     }
 
     /** What a park records of the run's shortcuts (`PmdRunState.shortcuts`): no field at all before the first. */
@@ -1482,6 +1516,7 @@ export class DungeonRunService implements RunInPlay {
         this._bossTakenFloor = null;
         this._shortcuts = null;
         this._shortcutWord = undefined;
+        this._sentHome = [];
         this._recruitAsks = [];
         this._unaskedRecruits = [];
         this._shiniesJoined = [];
@@ -1526,6 +1561,7 @@ export class DungeonRunService implements RunInPlay {
             : null;
         this._bossTakenFloor = resume.bossTakenFloor ?? null;
         this._shortcuts = resume.shortcuts ?? null;
+        this._sentHome = [...(resume.sentHome ?? [])];
         this._recruitAsks = [...(resume.recruitAsks ?? [])];
         this._unaskedRecruits = [...this._recruitAsks];
         // A row parked before the ledger says nothing, and so do we
@@ -2302,17 +2338,13 @@ export class DungeonRunService implements RunInPlay {
             return band !== undefined && band >= entry.floors[0] && band <= entry.floors[1];
         };
         return table
-            .filter(inBand)
-            .map(entry => {
-                const sprite = getPMDSpriteInfo(entry.species);
-                return {
-                    id: sprite.spriteId,
-                    name: entry.species,
-                    weight: entry.weight,
-                    ...(entry.level !== undefined && !pit ? { level: entry.level } : {}),
-                };
-            })
-            .filter(cfg => cfg.id !== '0000');
+            .filter(entry => inBand(entry) && canLiveWild(entry.species))
+            .map(entry => ({
+                id: getPMDSpriteInfo(entry.species).spriteId,
+                name: entry.species,
+                weight: entry.weight,
+                ...(entry.level !== undefined && !pit ? { level: entry.level } : {}),
+            }));
     }
 
     /**

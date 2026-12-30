@@ -13,11 +13,13 @@ import { townUseKind, type TownItemSource } from './town-item-use';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 import { GummiFeedService, type GummiFeedOutcome } from '../../../dungeon/services/gummi-feed/gummi-feed.service';
 import { StatItemFeedService, type StatItemFeedOutcome } from '../../../dungeon/services/stat-item-feed/stat-item-feed.service';
+import { GenderItemService, type GenderUseOutcome } from './gender-item.service';
+import type { GenderBlocks } from './gender-use';
 import { HeldItemService, type HeldItemOutcome } from '../../../dungeon/services/held-item/held-item.service';
 
 /** Why a use did nothing. Nothing is spent for any of these. */
 export type TownUseRefusal =
-    /** Not a Gummi, a TM, a vitamin or a held item. */
+    /** Not an item with a use in town (`townUseKind`). */
     | 'unusable'
     /** The Pokémon is not on the roster any more. */
     | 'no-member'
@@ -31,6 +33,8 @@ export type TownUseRefusal =
     | 'missing'
     /** The Pokémon's moves changed while the keep-4 prompt was up. */
     | 'stale'
+    /** A vitamin for a stat at its limit. */
+    | 'stat-max'
     /** A give: its own held item is stuck fast (doc 30 §1.4). */
     | 'stuck'
     /** A give: no bag slot for the item it was holding. */
@@ -43,10 +47,11 @@ export type TownUseOutcome =
     | Extract<StatItemFeedOutcome, { kind: 'boosted' }>
     | { kind: 'learned'; name: string; move: string; forgot: string | null }
     | Extract<HeldItemOutcome, { kind: 'given' }>
+    | Exclude<GenderUseOutcome, { kind: 'refused' }>
     | {
           kind: 'refused';
           reason: TownUseRefusal;
-          /** A give's refusal: who, and what it holds (the stuck and no-room lines). */
+          /** A give's or a vitamin's refusal: who, and what it holds (the stuck and no-room lines). */
           name?: string;
           held?: string | null;
       };
@@ -55,9 +60,9 @@ export type TownUseOutcome =
 export type ChooseForget = (member: PmdRosterEntry, move: string) => Promise<string | null>;
 
 /**
- * Uses a Gummi, a TM or a vitamin on one roster member from town, or gives
- * it a held item: the bag, storage or storage's locked bin
- * (`town-item-use.ts` says why only those four, and whose rules they follow).
+ * Uses a Gummi, a TM, a vitamin or the Mirror Ribbon on one roster member
+ * from town, or gives it a held item: the bag, storage or storage's locked bin
+ * (`town-item-use.ts` says why only those five, and whose rules they follow).
  *
  * ## The order of the writes
  *
@@ -82,6 +87,10 @@ export class TownItemUseService {
     private readonly gummis = inject(GummiFeedService);
     private readonly stats = inject(StatItemFeedService);
     private readonly held = inject(HeldItemService);
+    private readonly gender = inject(GenderItemService);
+
+    /** A Mirror Ribbon's use is waiting for the Guild Register. */
+    readonly asking = this.gender.asking;
 
     /** The IQ this Gummi gives this member: the dungeon's own math. */
     gainFor(member: PmdRosterEntry, itemId: string): number {
@@ -121,10 +130,16 @@ export class TownItemUseService {
         return Object.fromEntries(answers);
     }
 
+    /** Who a Mirror Ribbon cannot change now, by member id; empty for any other item. */
+    async genderBlocks(def: ItemDef, roster: readonly PmdRosterEntry[]): Promise<GenderBlocks> {
+        return def.genderItem ? this.gender.blocks(roster) : {};
+    }
+
     /**
      * Use `itemId` from `source` on `memberId`: `qty` Gummis or vitamins
      * (one summary for the lot, `GummiFeedService` / `StatItemFeedService`),
-     * or one TM, or one held item given to hold. `chooseForget` is the keep-4 prompt (doc 03 §5); the default
+     * or one TM, one Mirror Ribbon (`GenderItemService`, which asks the player
+     * first), or one held item given to hold. `chooseForget` is the keep-4 prompt (doc 03 §5); the default
      * opens the dungeon's own.
      */
     async use(
@@ -141,6 +156,7 @@ export class TownItemUseService {
         if (!member) return refused('no-member');
         if (kind === 'gummi') return this.eatGummis(itemId, source, member, qty);
         if (kind === 'vitamin') return this.drinkVitamins(itemId, source, member, qty);
+        if (kind === 'gender') return this.gender.use(itemId, source, memberId);
         if (kind === 'give') return this.give(itemId, source, member);
         if (def.effect.kind !== 'teach-move') return refused('unusable');
         return this.teach(itemId, source, member, def.effect.move, chooseForget);
@@ -171,6 +187,7 @@ export class TownItemUseService {
         if (outcome.kind === 'boosted') return outcome;
         // `leveled` and `level-max` are a seed's answers, never a vitamin's.
         if (outcome.kind !== 'refused' || outcome.reason === 'level-max') return refused('unusable');
+        if (outcome.reason === 'stat-max') return { kind: 'refused', reason: 'stat-max', name: pokemonName(member) };
         return refused(outcome.reason);
     }
 

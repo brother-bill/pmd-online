@@ -1209,7 +1209,11 @@ describe('hub menu — Team page', () => {
 
     it('lists the leader and the party, and opens a member\'s Status', async () => {
         const openDialog = vi.fn();
-        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), openDialog });
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            openDialog,
+            bag: [{ itemId: 'fiery_heart', qty: 1 }],
+        });
         const root = fixture.nativeElement as HTMLElement;
         const key = (value: string) => {
             fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
@@ -1228,7 +1232,11 @@ describe('hub menu — Team page', () => {
             key('ArrowDown');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(StatusPanelDialogComponent, {
-                data: { subject: expect.objectContaining({ speciesName: 'Charmander' }), weather: null },
+                data: {
+                    // Its bag item is on the panel, and not on the leader's below.
+                    subject: expect.objectContaining({ speciesName: 'Charmander', bagItems: [{ itemId: 'fiery_heart' }] }),
+                    weather: null,
+                },
             });
             expect(root.querySelector('.ground-menu')).toBeNull();
 
@@ -1236,7 +1244,7 @@ describe('hub menu — Team page', () => {
             await openTeamPage(fixture, key);
             (root.querySelectorAll<HTMLButtonElement>('.item-entry')[0]).click();
             expect(openDialog).toHaveBeenLastCalledWith(StatusPanelDialogComponent, {
-                data: { subject: expect.objectContaining({ speciesName: 'Bulbasaur' }), weather: null },
+                data: { subject: expect.objectContaining({ speciesName: 'Bulbasaur', bagItems: [] }), weather: null },
             });
 
             // Back from the page lands on the Team row, not on Bag.
@@ -2467,7 +2475,7 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
 
     it('gives a move that does not rank no chip and no bar, and its detail says so', async () => {
         const { rankLine, row, fixture } = await openMoves();
-        expect(row('Growl').querySelector('app-move-rank-meter')).toBeNull();
+        expect(row('Growl').querySelector('app-move-rank-meter:not(.blank)')).toBeNull();
         // A mouse the player moves: from somewhere else, onto the row.
         document.dispatchEvent(new PointerEvent('pointermove', { clientX: 5, clientY: 5 }));
         row('Growl').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', clientX: 40, clientY: 90 }));

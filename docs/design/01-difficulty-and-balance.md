@@ -54,7 +54,13 @@ export const BALANCE = {
   bossHpPerExtraMember: 1.5,        // added per ally/peer beyond the leader at spawn
   bossDamageScalar: 0.8,            // no ranged penalty; 1.0 two-shot on-curve players (raid bosses: raidBossDamageScalar 0.85)
   bossMoveBpCap: 60,                // bosses read their own BP cap (never below the mob tier)
-  damagingWeatherTickEvery: 7,      // sandstorm/hail chip every Nth turn, just under regen's 6 (#5509)
+  damagingWeatherTickEvery: 7,      // sandstorm/hail chip every Nth turn, (#5509)
+  // Healing while walking, owner 2026-12-29 (docs/audit/walking-heal-built.md):
+  // the larger of 1 HP every 6 turns and max HP / 200 a turn, in every
+  // kind of run. Whoever a storm hurts does not heal by itself.
+  naturalRegenEveryTurns: 6,
+  naturalRegenShare: 1 / 200,
+  stormHealing: 'none',             // whoever a storm hurts does not heal
   // Player-side safety valves
   minPlayerHpAfterFullHit: 0,       // set to 1 to enable a "endure first lethal hit per floor" mercy rule; off by default
 } as const;
@@ -449,7 +455,7 @@ leader 55 EXP and a level-25 teammate 133.
 | | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
 |---|---|---|---|---|---|---|---|
 | share by dungeon | 14.6 | 15.6 | 11.4 | 12.4 | 32.7 | 25.6 | 21.0 |
-| the formula | 14.6 | 15.6 | 6.4 | 7.9 | 23.4 | 16.3 | 12.4 |
+| the formula | 14.6 | 15.6 | 6.4 | 7.9 | 23.4 | 15.5 | 12.4 |
 
 Their foes average a base EXP of about 35, against 50 in dungeons 6 and 7 and
 86 in dungeon 10, and the team arrives three or four levels over their

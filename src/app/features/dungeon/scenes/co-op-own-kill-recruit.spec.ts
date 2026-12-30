@@ -67,6 +67,7 @@ interface Offer {
     position: { x: number; y: number };
     shiny?: boolean;
     spotSeed?: number;
+    gender?: 'M' | 'F' | null;
 }
 
 function harness(options: { recruits?: boolean; boss?: boolean; shiny?: boolean; collector?: boolean } = {}) {
@@ -222,6 +223,15 @@ describe("a non-host's own ordered KO settles the recruit roll and the Collector
         call(scene, 'takeTeammateKill', ENEMY, SELF, [SELF]);
         await settle(clock);
         expect(offers[0].spotSeed).toBe(123456);
+    });
+
+    it('a fallen female joins as a female', async () => {
+        winningDraws();
+        const { clock, scene, enemy, offers } = harness();
+        enemy.stats.gender = 'F';
+        call(scene, 'takeTeammateKill', ENEMY, SELF, [SELF]);
+        await settle(clock);
+        expect(offers[0].gender).toBe('F');
     });
 
     it('a decoy neither asks to join nor leaves a Collector box', async () => {

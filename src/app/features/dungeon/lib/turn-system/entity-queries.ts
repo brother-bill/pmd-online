@@ -17,7 +17,7 @@ export function isEnemy(e: FactionFlags): boolean {
     return !e.isPlayer && !e.isAlly;
 }
 
-/** Calm shopkeepers stay damageable, but are not combatants for AI decisions. */
+/** A calm shopkeeper is no combatant for AI decisions, nor a target for anybody (`RangeResolver`). */
 export function isNeutralToAi(e: FactionFlags): boolean {
     return BALANCE.kecleonAggro.ignorePassiveTargets && e.isPassive === true;
 }

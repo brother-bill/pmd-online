@@ -50,6 +50,7 @@ describe('padGlyph — a button as text, per family', () => {
         expect([B.DPAD_UP, B.DPAD_DOWN, B.DPAD_LEFT, B.DPAD_RIGHT].map(b => padGlyph(b, family))).toEqual(['↑', '↓', '←', '→']);
         expect(padGlyph(PAD_STICK.RIGHT_LEFT, family)).toBe('R←');
         expect(padGlyph(PAD_STICK.RIGHT_RIGHT, family)).toBe('R→');
+        expect(padGlyph(PAD_STICK.RIGHT_DOWN, family)).toBe('R↓');
         expect(padGlyph(20, family)).toBe('#21');
     });
 

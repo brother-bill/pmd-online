@@ -8,6 +8,7 @@ import {
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import {
     evolutionFitFor,
+    evolutionGenderOf,
     evolutionHourOf,
     evolutionNeedsFor,
     evolutionOptionsFor,
@@ -217,9 +218,91 @@ describe('same-region regional evolutions', () => {
                 if (into.name === into.baseSpecies) continue;
                 // A form the hour decides (Lycanroc-Midnight) is no region's.
                 if (evolutionHourOf(species.name, toSpecies)) continue;
+                // Nor is a female's own form (Basculegion-F).
+                if (evolutionGenderOf(species.name, toSpecies)) continue;
                 expect(species.forme?.split('-')[0], `${species.name} → ${toSpecies}`).toBe(into.forme?.split('-')[0]);
             }
         }
+    });
+});
+
+/**
+ * Generations 6 to 9 are the @pkmn fallback's, which read no gender until
+ * 2026-12-29: a male Salandit became Salazzle, and a female Espurr, Lechonk
+ * or Basculin-White-Striped the male form (doc 12, "Gender").
+ */
+describe('gender on the newer evolutions', () => {
+    /** What the Spring offers and what it says is missing, with nothing else in the way. */
+    const spring = (species: string, gender: 'M' | 'F' | undefined, level = 100, ribbons = 1) => ({
+        offered: evolutionOptionsFor(species, level, ribbons, 0, [], [], gender).map(o => [o.toSpecies, o.toDexNo, o.condition]),
+        needed: evolutionNeedsFor(species, level, ribbons, 0, [], [], gender).map(n => [n.toSpecies, n.need]),
+    });
+
+    it('only a female Salandit becomes Salazzle, at level 33', () => {
+        expect(spring('Salandit', 'F', 33)).toEqual({ offered: [['Salazzle', 758, 'level']], needed: [] });
+        expect(spring('Salandit', 'F', 32)).toEqual({ offered: [], needed: [] });
+        expect(spring('Salandit', 'M')).toEqual({ offered: [], needed: [] });
+        expect(spring('Salandit', undefined)).toEqual({ offered: [], needed: [] });
+    });
+
+    it.each([
+        ['Espurr', 'Meowstic', 678, 25],
+        ['Lechonk', 'Oinkologne', 916, 18],
+    ] as const)('%s becomes the form of its gender at its level', (from, to, dexNo, level) => {
+        expect(spring(from, 'M', level).offered).toEqual([[to, dexNo, 'level']]);
+        expect(spring(from, 'F', level).offered).toEqual([[`${to}-F`, dexNo, 'level']]);
+        for (const gender of ['M', 'F'] as const) {
+            expect(spring(from, gender, level - 1)).toEqual({ offered: [], needed: [] });
+        }
+    });
+
+    it('Basculin-White-Striped becomes the form of its gender for a Ribbon, and is told of that one alone', () => {
+        expect(spring('Basculin-White-Striped', 'M').offered).toEqual([['Basculegion', 902, 'ribbon']]);
+        expect(spring('Basculin-White-Striped', 'F').offered).toEqual([['Basculegion-F', 902, 'ribbon']]);
+        expect(spring('Basculin-White-Striped', 'M', 100, 0)).toEqual({ offered: [], needed: [['Basculegion', 'ribbon']] });
+        expect(spring('Basculin-White-Striped', 'F', 100, 0)).toEqual({ offered: [], needed: [['Basculegion-F', 'ribbon']] });
+        expect(evolutionFitFor('Basculin-White-Striped', 'luminous_ribbon', 30, 0, [], 'F').ready).toEqual(['Basculegion-F']);
+    });
+
+    it('leaves one with no gender on record the evolution it always had', () => {
+        expect(spring('Espurr', undefined).offered).toEqual([['Meowstic', 678, 'level']]);
+        expect(spring('Lechonk', undefined).offered).toEqual([['Oinkologne', 916, 'level']]);
+        expect(spring('Basculin-White-Striped', undefined).offered).toEqual([['Basculegion', 902, 'ribbon']]);
+    });
+
+    it('rules on these four species and no other', () => {
+        const ruled = [...pmdGenerations.get(9).species].flatMap(({ name }) =>
+            [...evolutionTargets(name), ...regionalEvolutionTargets(name)].flatMap(({ toSpecies }) => {
+                const gender = evolutionGenderOf(name, toSpecies);
+                return gender ? [`${name} > ${toSpecies} ${gender}`] : [];
+            }),
+        );
+        expect(ruled.sort()).toEqual([
+            'Basculin-White-Striped > Basculegion M',
+            'Basculin-White-Striped > Basculegion-F F',
+            'Espurr > Meowstic M',
+            'Espurr > Meowstic-F F',
+            'Lechonk > Oinkologne M',
+            'Lechonk > Oinkologne-F F',
+            'Salandit > Salazzle F',
+        ]);
+    });
+
+    it('the Guild Register accepts each form, and still a Salazzle whatever its gender', () => {
+        // The register's rule names species alone, so a male Salazzle from
+        // before this rule is no different to it.
+        for (const [from, to, dexNo] of [
+            ['Salandit', 'Salazzle', 758],
+            ['Espurr', 'Meowstic', 678],
+            ['Espurr', 'Meowstic-F', 678],
+            ['Lechonk', 'Oinkologne', 916],
+            ['Lechonk', 'Oinkologne-F', 916],
+            ['Basculin-White-Striped', 'Basculegion', 902],
+            ['Basculin-White-Striped', 'Basculegion-F', 902],
+        ] as const) {
+            expect(registerEvolution(from, to), `${from} → ${to}`).toEqual({ species: to, dexNo });
+        }
+        expect(registerSpeciesChange('Meowstic', 'Meowstic-F')).toBeNull();
     });
 });
 
@@ -458,9 +541,8 @@ describe('evolutions the hour decides: Rockruff into the Lycanroc of the hour', 
         expect(evolutionHourOf('Charmander', 'Charmeleon')).toBeUndefined();
     });
 
-    it('lets only Rockruff\'s forms through the base-formes-only filter', () => {
-        // #6647 owns the other alt formes @pkmn lists (Meowstic-F, Toxtricity-Low-Key, ...).
-        expect(evolutionTargets('Espurr').map(t => t.toSpecies)).toEqual(['Meowstic']);
+    it('lets no form through the base-formes-only filter but Rockruff\'s and a female\'s own', () => {
+        // #6647 owns the other alt formes @pkmn lists (Toxtricity-Low-Key, ...).
         expect(evolutionTargets('Toxel').map(t => t.toSpecies)).toEqual(['Toxtricity']);
     });
 

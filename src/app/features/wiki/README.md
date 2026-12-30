@@ -27,6 +27,9 @@ A topic's `keyedBullets` are bullets in the player's language, drawn after its
 English ones: keys of `story.wiki.*` with their params (`WikiText`), which the
 static page draws in English. The bulletin board's depth rule is one
 (`lib/board-depth.ts`), with every number read from pmd-contracts.
+The Pit's and the dojo's own rules, and the moves that work differently on a
+boss, are three more (`lib/own-rules.ts`), a line a rule. The search does not
+read keyed lines, only the title above them.
 
 ## Figures
 

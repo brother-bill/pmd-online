@@ -12,6 +12,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DailyCycleService } from '../../../../../core/services/daily-cycle/daily-cycle.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
+import { MINIGAME_VISITS } from '../../../../../core/services/play-numbers/minigame-visits';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
@@ -442,6 +443,8 @@ export class DailyDigComponent {
     private readonly trans = inject(TranslationService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly destroyRef = inject(DestroyRef);
+    /** This stay at the patch, for the player numbers. */
+    private readonly visit = inject(MINIGAME_VISITS).open('daily-dig');
 
     protected readonly phase = signal<DigPhase>('loading');
     protected readonly notice = signal('');
@@ -489,7 +492,10 @@ export class DailyDigComponent {
     });
 
     constructor() {
-        this.destroyRef.onDestroy(() => this.stopClock());
+        this.destroyRef.onDestroy(() => {
+            this.stopClock();
+            this.visit.close();
+        });
         void this.load();
         void this.art.load(Object.values(MOLE_SPECIES).map(species => speciesPortrait(species)));
     }
@@ -553,6 +559,7 @@ export class DailyDigComponent {
         this.machine = new WhackMachine(this.board);
         this.startedAt = performance.now();
         this.phase.set('playing');
+        this.visit.roundStarted();
         this.score.set(0);
         this.remaining.set(this.board.durationMs);
         this.notice.set(this.t('story.daily.dig.go'));
@@ -611,6 +618,7 @@ export class DailyDigComponent {
         this.stopClock();
         this.paint([]);
         this.phase.set('done');
+        this.visit.roundEnded('done');
         this.remaining.set(0);
         const result = machine.result();
         this.score.set(result.score);

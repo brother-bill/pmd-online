@@ -94,7 +94,8 @@ const SWAPS: readonly (readonly [number, string, string, string, number])[] = [
 
 /** §2.4: [dungeon, weight, species raised or added, the original species' share after]. */
 const THIN: readonly (readonly [string, number, readonly string[], number])[] = [
-    ['craggy-coast', 10, ['Feraligatr', 'Milotic', 'Basculin', 'Clawitzer'], 70],
+    // 70 until Hisuian Qwilfish joined it (doc 109).
+    ['craggy-coast', 10, ['Feraligatr', 'Milotic', 'Basculin', 'Clawitzer'], 67],
     ['tiny-meadow', 12, ['Serperior', 'Ambipom', 'Pelipper', 'Dachsbun', 'Mimikyu', 'Florges'], 57],
     ['deep-dusk-forest', 12, ['Toucannon', 'Mantine', 'Beedrill', 'Dusknoir', 'Noivern'], 62],
     ['rock-path', 15, ['Lycanroc', 'Swampert', 'Volcarona', 'Vikavolt', 'Garbodor', 'Accelgor'], 52],

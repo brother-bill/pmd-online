@@ -15,7 +15,7 @@ const REPLACED = `
     burrow_peg_rail burrow_wall_sconce cafe_bread_basket cafe_cake_stand cafe_coffee_machine cafe_cup_stack cafe_herb_pot cafe_juice_press cafe_menu_board
     campfire campfire_set candle carpet_blossom carpet_gust carpet_tidepool chair_soft chair_wood chart_bookcase_corner chart_captain_chair
     chart_compass_rug chart_map_chest chart_map_table chart_ship_lantern chart_spyglass chest chest_open clay_planter clay_vase clock cloth_banner
-    cottage_acorn_lamp cottage_birdhouse cottage_fern cottage_honey_pot cottage_log_stool cottage_mushroom_stool craft_barrel_of_wood crate
+    cottage_acorn_lamp cottage_birdhouse cottage_fern cottage_honey_pot cottage_log_stool cottage_mushroom_stool craft_barrel_of_wood crafting_table crate
     crystal_cluster crystal_geode crystal_glow_shroom crystal_lamp crystal_stool crystal_vase cushion desk_study dining_table dojo_dummy dresser
     driftwood_table ember_chimney_breast ember_drapes ember_floor_cushion ember_floor_lamp ember_log_hoop ember_photo_frames ember_piano_bench
     ember_sconce ember_side_table expedition_map_wall explorer_bag explorer_campfire_set explorer_compass explorer_globe explorer_map explorer_poster

@@ -291,7 +291,22 @@ describe('storage pools (doc 57)', () => {
                 [],
                 { kangaskhan: 64, home: 500, materials: 500 },
             );
-            expect(plan).toEqual({ moves: [], leftover: { kangaskhan: 0, home: 0, materials: 0 }, sticky: 3 });
+            expect(plan).toEqual({ moves: [], leftover: { kangaskhan: 0, home: 0, materials: 0 }, sticky: 3, kept: 0 });
+        });
+
+        it('leaves a kept item whole, counted apart, and gives its room to the next pile', () => {
+            const bag = [
+                { itemId: 'power_band', qty: 3, stickyQty: 1 },
+                { itemId: 'reviver_seed', qty: 2 },
+                { itemId: 'gravelerock', qty: 30 },
+            ];
+            const caps = { kangaskhan: 2, home: 0, materials: 0 };
+            expect(planPoolDeposit(bag, [], caps, new Set(['power_band', 'not_in_the_bag']))).toEqual({
+                moves: [{ itemId: 'reviver_seed', qty: 2 }, { itemId: 'gravelerock', qty: 30 }],
+                leftover: { kangaskhan: 0, home: 0, materials: 0 },
+                sticky: 1,
+                kept: 2,
+            });
         });
     });
 
@@ -321,6 +336,7 @@ describe('storage pools (doc 57)', () => {
             moves: [{ itemId: 'zinc', qty: 12 }, { itemId: 'iron', qty: 30 }],
             leftover: { kangaskhan: 1, home: 0, materials: 0 },
             sticky: 0,
+            kept: 0,
         });
     });
 

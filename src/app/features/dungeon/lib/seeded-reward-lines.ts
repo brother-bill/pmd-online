@@ -149,8 +149,8 @@ function practiceLines(t: SeededTranslate, seal: SeededSeal): SeededRewardLine[]
 }
 
 /**
- * What the result screen says of the week's reward, or null for the daily,
- * which pays none.
+ * What the result screen says of the week's reward, or null for the daily and
+ * for an attempt opened after the week had paid (doc 87 §12), which pay none.
  *
  * - The rewarded attempt with its grant: the seal, the Poké, each Trial
  *   Chest item, and a badge earned for the first time.
@@ -161,12 +161,12 @@ function practiceLines(t: SeededTranslate, seal: SeededSeal): SeededRewardLine[]
  *   by the table. The chest's item is a roll, so only its count is said.
  */
 export function seededRewardView(t: SeededTranslate, mode: SeededRunMode, result: SeededResult): SeededRewardView | null {
-    if (mode === 'daily') return null;
+    if (mode === 'daily' || result.paidBefore) return null;
     if (!result.rewarded) {
         return { kind: 'practice', heading: t('dungeon.seeded.reward.heading_practice'), lines: practiceLines(t, seededSealOf(result)) };
     }
-    const grant = result.recording?.state === 'recorded' ? result.recording.reward : undefined;
     const heading = t('dungeon.seeded.reward.heading_paid');
+    const grant = result.recording?.state === 'recorded' ? result.recording.reward : undefined;
     if (grant) return { kind: 'paid', heading, lines: paidLines(t, grant) };
     return { kind: 'waiting', heading, lines: [{ key: 'waiting', icon: 'hourglass_empty', text: t('dungeon.seeded.reward.waiting') }] };
 }

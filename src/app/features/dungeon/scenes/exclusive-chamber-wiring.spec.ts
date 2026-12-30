@@ -133,14 +133,12 @@ describe("a Silk's floor is always sealed", () => {
         expect(addMessage).toHaveBeenCalledExactlyOnceWith(SEALED_LINE);
     });
 
-    it('every built chamber floor finds a tile for its seal, a legend\'s included', () => {
-        const floors = new Map(builtChamberPlacements().map(entry => [`${entry.dungeonId} B${entry.floor}F`, entry]));
-        for (const [where, { dungeonId, floor }] of floors) {
-            for (const seed of unsealedSeeds(3, floor)) {
-                const built = floorScene({ dungeonId, seed });
-                built.placeSeal(floor);
-                expect(built.seals(), `${where}, seed ${seed}`).toHaveLength(1);
-            }
+    // One test a floor: all of them in one ran past the test timeout on a busy machine.
+    it.each(Array.from(new Map(builtChamberPlacements().map(entry => [`${entry.dungeonId} B${entry.floor}F`, entry]))))('%s finds a tile for its seal, a legend\'s included', (_where, { dungeonId, floor }) => {
+        for (const seed of unsealedSeeds(3, floor)) {
+            const built = floorScene({ dungeonId, seed });
+            built.placeSeal(floor);
+            expect(built.seals(), `seed ${seed}`).toHaveLength(1);
         }
     });
 

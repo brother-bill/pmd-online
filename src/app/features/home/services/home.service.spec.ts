@@ -1,4 +1,4 @@
-import { usePacks } from '../../../shared/config/pack-assets';
+import { usePacks, useYardPieces } from '../../../shared/config/pack-assets';
 // Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
 import '../../../shared/config/model-registry';
 import { HttpTestingController } from '@angular/common/http/testing';
@@ -15,6 +15,8 @@ import { accessorySettingsKey } from '../../../shared/config/accessories.config'
 import { tentRoom } from '../../../shared/lib/home-layout/placement';
 import { HOME_PLAN_START } from '../view-3d/rooms/home-plan';
 import { HomeService } from './home.service';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { FULLEST_HOME_COUNT, countHome, fullestSavedHome } from '../../../../testing/fullest-home';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -215,6 +217,42 @@ describe('HomeService (doc 22 §6.2)', () => {
         } finally {
             usePacks(false);
         }
+    });
+
+    it('uploads a home of 400 placements and a full pack whole, under what api-time reads', async () => {
+        save.home = fullestSavedHome();
+        residents.entries = Array.from({ length: 8 }, () => ({ species: 'Bidoof' }));
+        auth.signedIn = true;
+        usePacks(true);
+        useYardPieces(true);
+        try {
+            const put = await answered(service.publishNow(), 'PUT', MINE);
+            expect(put.result).toBe(true);
+            const sent = wireBody<Parameters<typeof countHome>[0] & { residents: unknown[] }>(put.request);
+            expect(countHome(sent)).toEqual(FULLEST_HOME_COUNT);
+            expect(sent.residents).toHaveLength(8);
+            // The schema api-time reads it with takes it, and keeps all of it.
+            expect(countHome(PutHomeRequestSchema.parse(sent) as typeof sent)).toEqual(FULLEST_HOME_COUNT);
+            expect(new TextEncoder().encode(JSON.stringify(sent)).length).toBeLessThan(256 * 1024);
+        } finally {
+            usePacks(false);
+            useYardPieces(false);
+        }
+    });
+
+    it('reports a home it could not send whole, and none that it could', async () => {
+        const reported = vi.fn();
+        vi.spyOn(TestBed.inject(CrashReportService), 'reportRejection').mockReturnValue(reported);
+        await service.buildMine();
+        expect(reported).not.toHaveBeenCalled();
+        const most = BALANCE.homeSnapshotMaxBytes;
+        (BALANCE as { homeSnapshotMaxBytes: number }).homeSnapshotMaxBytes = 100;
+        try {
+            expect((await service.buildMine())!.residents).toEqual([]);
+        } finally {
+            (BALANCE as { homeSnapshotMaxBytes: number }).homeSnapshotMaxBytes = most;
+        }
+        expect(reported).toHaveBeenCalledOnce();
     });
 
     it.each(CAMP_IDS)('publishes %s as its terrain and reads it back as a guest', async terrain => {

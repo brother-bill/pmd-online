@@ -31,6 +31,7 @@ import {
     checkpointSeededAttempt,
     finishSeededAttempt,
     seededRecordOf,
+    withoutEarlierFloors,
     settleSeededEnd,
     type PmdSeededRecord,
     type SeededAttempt,
@@ -345,6 +346,18 @@ export class TownRecordsService {
      */
     async seeded(): Promise<PmdSeededRecord> {
         return seededRecordOf((await this.daily()).seeded);
+    }
+
+    /**
+     * `seeded()` once a day or week that started again has let go of what was
+     * played on its earlier floors (`withoutEarlierFloors`, doc 87 §12),
+     * written so that a fresh attempt may begin.
+     */
+    async seededNow(now: Parameters<typeof withoutEarlierFloors>[1], build: number): Promise<PmdSeededRecord> {
+        return this.mutateSeeded(record => {
+            const settled = withoutEarlierFloors(record, now, build);
+            return { record: settled, result: settled };
+        });
     }
 
     /**

@@ -79,6 +79,8 @@ export const AppEvents = {
     SUSPEND_RUN: 'suspend-run',
     /** Ground menu → Party → Switch: hand the input to a party ally (doc 30 §1.5). */
     SWITCH_DUNGEON_LEADER: 'switch-dungeon-leader',
+    /** Ground menu → Party → Send home, confirmed: a member leaves for storage (owner 2026-12-29). */
+    SEND_MEMBER_HOME: 'send-member-home',
     /** Ground menu → Moves → Link: chain a move slot into the next (doc 30 §1.6). */
     TOGGLE_MOVE_LINK: 'toggle-move-link',
     /** Ground menu → Moves → Reorder: step a leader move up or down (owner 2026-12-04). */
@@ -137,6 +139,8 @@ export interface EventMap {
         worldY?: number;
         targetWorldX?: number;
         targetWorldY?: number;
+        /** Mode `to`: how many times its usual speed the shot flies; 1 when absent (`partner-pace.ts`). */
+        pace?: number;
     };
     /**
      * A beam from one tile to another (`beam/manifest.json`, doc 30 §3.3):
@@ -184,11 +188,15 @@ export interface EventMap {
         /** Delay VISUAL feedback (damage number) this long — projectile
          *  travel time, so numbers appear on impact, not on resolve. */
         visualDelayMs?: number;
+        /** How many times its usual speed the number floats; 1 when absent (`partner-pace.ts`). */
+        pace?: number;
             /** Authoritative echo of a hit resolved elsewhere — render only,
          *  NEVER re-report to the host (that would double-apply damage). */
         replicated?: boolean;
-        /** Dealt by a trap nobody could see when it was stepped on. No fault
-         *  of the player's, so it never turns a calm shopkeeper. */
+        /** Dealt by a trap nobody could see when it was stepped on. No
+         *  handler reads it since no hit turns a calm shopkeeper (owner
+         *  2026-12-29); kept while his answer about a blast in plain sight,
+         *  which angers him in the originals, is open. */
         hiddenTrap?: boolean;
     };
     [AppEvents.ENTITY_DEFEATED]: { entityId: string; defeatedBy: string };
@@ -387,6 +395,8 @@ export interface EventMap {
      * takes the player to press the button.
      */
     [AppEvents.SWITCH_DUNGEON_LEADER]: { allyId: string };
+    /** `allyId` is the member's body, as above; the scene asks its guard again. */
+    [AppEvents.SEND_MEMBER_HOME]: { allyId: string };
     /**
      * Flip the link between move slot `index` and the one after it
      * (doc 30 §1.6). The engine owns the flags and re-validates the toggle —

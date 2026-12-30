@@ -2,6 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { TranslationService } from '@singularity/ngx-utils';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
+import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
+import { joinNames } from '../../../../shared/lib/items/exclusive-team-helps';
+import { itemNameLang, itemNameText } from '../../../../shared/lib/items/item-name';
 import { knowsOnlyFirstIqSkills } from '../../../../shared/lib/pokemon-data';
 import type { ModifierSource, StatusReport } from '../../lib/status/describe-status';
 
@@ -21,7 +24,8 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
  * How much of the sheet a host shows.
  *
  * - `full`: everything the report carries, which is the Status panel's body
- *   (HP and the five stats as six tiles, then the stage table and the speed rule when the subject has
+ *   (HP and the five stats as six tiles, then the bag's exclusive items that
+ *   help it, then the stage table and the speed rule when the subject has
  *   them, then every modifier group, then every unlocked IQ skill).
  * - `stats`: the HP line and the five stats, one per line, with no heading.
  *   The team desk's cursor card, whose height must not change with the
@@ -43,7 +47,9 @@ export type StatusSheetPart = 'full' | 'stats';
  * them, never because of a flag here, which is `describeStatus`'s own rule.
  *
  * A stat a vitamin raised says so in words, inside the stat's own list item
- * ("Sp. Atk 36 +2 from vitamins"), so its accessible name carries it and the
+ * ("Sp. Atk 36 Vitamins: 2 of 130"), so its accessible name carries it.
+ * It is said for every stat a vitamin can raise, none used yet
+ * included, so the most it takes can be read before the first. The
  * green is a third signal, never the only one (WCAG 1.4.1). The arrow glyph
  * beside a stage is `aria-hidden` decoration: the signed number carries it.
  *
@@ -64,8 +70,9 @@ export type StatusSheetPart = 'full' | 'stats';
              name ran together as "Sp. Atk20". -->
         @if (part() === 'stats') {
         <p class="hp" data-testid="status-hp">
-            {{ hpText() }}@if (report().maxHpVitaminBoost > 0) {&ngsp;<span class="vitamin">{{
-                vitaminText(report().maxHpVitaminBoost)
+            {{ hpText() }}@if (report().maxHpVitaminMost > 0) {&ngsp;<span
+                class="vitamin" [class.unused]="report().maxHpVitaminBoost === 0">{{
+                vitaminText(report().maxHpVitaminBoost, report().maxHpVitaminMost)
             }}</span>}
         </p>
         <ul class="stat-grid">
@@ -73,8 +80,9 @@ export type StatusSheetPart = 'full' | 'stats';
             <li class="stat-cell" [attr.data-stat]="row.stat">
                 <span class="stat-name">{{ line(row.label) }}</span>&ngsp;<span class="stat-value">{{
                     row.value
-                }}</span>@if (row.vitaminBoost > 0) {&ngsp;<span class="vitamin">{{
-                    vitaminText(row.vitaminBoost)
+                }}</span>@if (row.vitaminMost > 0) {&ngsp;<span
+                    class="vitamin" [class.unused]="row.vitaminBoost === 0">{{
+                    vitaminText(row.vitaminBoost, row.vitaminMost)
                 }}</span>}
             </li>
             }
@@ -101,22 +109,48 @@ export type StatusSheetPart = 'full' | 'stats';
                             @for (piece of hpPieces(); track piece.kind) {
                             <span [class]="piece.kind">{{ piece.text }}</span>&ngsp;
                             }
-                            @if (report().maxHpVitaminBoost > 0) {
-                            <span class="vitamin">{{ vitaminText(report().maxHpVitaminBoost) }}</span>
+                            @if (report().maxHpVitaminMost > 0) {
+                            <span class="vitamin" [class.unused]="report().maxHpVitaminBoost === 0">{{
+                                vitaminText(report().maxHpVitaminBoost, report().maxHpVitaminMost)
+                            }}</span>
                             }
                         </li>
                         @for (row of report().baseStats; track row.stat) {
                         <li class="stat-tile" [attr.data-stat]="row.stat">
                             <span class="tile-name">{{ line(row.label) }}</span>&ngsp;<span class="tile-value">{{
                                 row.value
-                            }}</span>@if (row.vitaminBoost > 0) {&ngsp;<span class="vitamin">{{
-                                vitaminText(row.vitaminBoost)
+                            }}</span>@if (row.vitaminMost > 0) {&ngsp;<span
+                                class="vitamin" [class.unused]="row.vitaminBoost === 0">{{
+                                vitaminText(row.vitaminBoost, row.vitaminMost)
                             }}</span>}
                         </li>
                         }
                     </ul>
                 </div>
             </section>
+
+            <!-- The bag's exclusive items that help this Pokémon (owner
+                 2026-12-29): they work unheld, so without this list a
+                 working item looked dead. Right under the numbers they add
+                 to: below a floor's stage table they were off the screen. -->
+            @if (report().bagItems.length > 0) {
+            <section class="block" data-testid="status-bag-items">
+                <p class="block-title" role="heading" [attr.aria-level]="headingLevel()">
+                    {{ t('story.status.section.bag-items') }}
+                </p>
+                <ul class="rows">
+                    @for (item of report().bagItems; track item.itemId) {
+                    <li class="row skill" [attr.data-item]="item.itemId">
+                        <span class="row-name" [attr.lang]="nameLang(item.itemId)">{{ itemName(item.itemId) }}</span>&ngsp;@if (item.lent) {<span class="lent">{{
+                            t('story.status.bag-items.lent')
+                        }}</span>&ngsp;}<span class="row-effect" [attr.lang]="item.effect === null ? null : 'en'">{{
+                            item.effect ?? statsText(item.stats)
+                        }}</span>
+                    </li>
+                    }
+                </ul>
+            </section>
+            }
 
             @if (report().stages.length > 0) {
             <section class="block">
@@ -341,12 +375,18 @@ export type StatusSheetPart = 'full' | 'stats';
                 color: var(--pmd-gold-bright);
             }
 
-            /* Words first ("+2 from vitamins"), color third. In a tile it
+            /* Words first ("Vitamins: 2 of 130"), color third. In a tile it
                takes its own line under the number; in the card it trails
                the number, so every stat stays one line. */
             .vitamin {
                 font-size: max(var(--ui-text-floor, 0px), 0.92em);
                 color: var(--pmd-ok);
+            }
+
+            /* None drunk yet: only the most it takes. */
+            .vitamin.unused {
+                color: inherit;
+                opacity: 0.75;
             }
 
             .stat-cell .vitamin {
@@ -408,8 +448,8 @@ export type StatusSheetPart = 'full' | 'stats';
                 color: var(--pmd-gold-bright);
             }
 
-            /* A skill's effect is a sentence, and a skill's name can be three
-               words long: the sentence takes its own line under the name. */
+            /* A skill's or a bag item's effect is a sentence, and its name
+               can be three words long: the sentence takes its own line under the name. */
             .row.skill {
                 flex-direction: column;
                 align-items: stretch;
@@ -424,6 +464,11 @@ export type StatusSheetPart = 'full' | 'stats';
                 font-size: max(var(--ui-text-floor, 0px), 0.92em);
             }
 
+            .lent {
+                font-size: max(var(--ui-text-floor, 0px), 0.92em);
+                color: var(--pmd-info);
+            }
+
             /* The word is what says it is off; the color only repeats it.
                No dimming: the effect line must stay readable (WCAG 1.4.3). */
             .skill-off {
@@ -435,6 +480,7 @@ export type StatusSheetPart = 'full' | 'stats';
 })
 export class StatusSheetComponent {
     private readonly trans = inject(TranslationService);
+    private readonly language = inject(PAGE_LANGUAGE);
 
     /** `describeStatus()`'s answer: the only source of a number here. */
     readonly report = input.required<StatusReport>();
@@ -488,8 +534,22 @@ export class StatusSheetComponent {
         return typeof name === 'string' ? name : this.line(name);
     }
 
-    protected vitaminText(amount: number): string {
-        return this.t('story.status.vitamin', { amount });
+    protected itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.t(key, params));
+    }
+
+    /** `en` on a name shown in English on a page that is not (WCAG 3.1.2). */
+    protected nameLang(itemId: string): 'en' | null {
+        return itemNameLang(itemId, this.language());
+    }
+
+    /** "Attack +10 and Defense +7". */
+    protected statsText(stats: readonly LogLine[]): string {
+        return joinNames(stats.map(stat => this.line(stat)), this.language());
+    }
+
+    protected vitaminText(amount: number, most: number): string {
+        return this.t('story.status.vitamin', { amount, most });
     }
 
     protected sourceKey(source: ModifierSource): string {

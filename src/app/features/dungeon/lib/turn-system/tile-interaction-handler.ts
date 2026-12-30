@@ -204,7 +204,13 @@ export class TileInteractionHandler {
         this.store.setOnShopCarpet?.(onCarpet);
         if (onCarpet) this.checkoutAsked = false;
         const unpaid = this.store.unpaidItems?.() ?? [];
-        if (!onCarpet && !this.checkoutAsked && unpaid.length > 0 && !this.store.shopHostile?.()) {
+        // Out through the wall of the shop's room with something unpaid (a
+        // wall somebody broke, or a Ghost's walk into the rock): no sheet,
+        // that is the theft (owner 2026-12-29). In the originals he asks only
+        // while you are in his room.
+        if (unpaid.length > 0 && !this.store.shopHostile?.() && this.dungeonState.isShopWallAt?.(pos.x, pos.y)) {
+            commitShopTheft(this.store, (key, params) => context.addMessage(key, params));
+        } else if (!onCarpet && !this.checkoutAsked && unpaid.length > 0 && !this.store.shopHostile?.()) {
             this.checkoutAsked = true;
             // A thrown ware lying on this very tile is taken first, so the
             // sheet's Put back has it to put back. The step from the carpet

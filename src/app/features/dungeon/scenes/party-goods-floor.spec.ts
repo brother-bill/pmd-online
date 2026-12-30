@@ -17,6 +17,7 @@ import type { AppEvents, EventMap } from '../../../shared/events';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { WATERING_CAN_ID, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { FAKE_SELF_ID, FakeSession, dungeonPresence } from '../../../../testing/floor-sync-net.harness';
+import { FakeAccountRestriction } from '../../../../testing/fake-account-restriction';
 import { FakePartyGoods } from '../../../../testing/fake-party-goods';
 
 /**
@@ -40,6 +41,7 @@ describe('goods between players on a floor', () => {
     let session: FakeSession;
     let board: DungeonStateManager;
     let goods: FakePartyGoods;
+    let restriction: FakeAccountRestriction;
     let scene: DungeonScene;
     let seq: number;
 
@@ -81,12 +83,14 @@ describe('goods between players on a floor', () => {
         session = TestBed.inject(PartySessionService) as unknown as FakeSession;
         board = new DungeonStateManager();
         goods = new FakePartyGoods();
+        restriction = new FakeAccountRestriction();
         scene = Object.assign(Object.create(DungeonScene.prototype), {
             dungeonTurnStore: store,
             dungeonState: board,
             session: Object.assign(session, { isActive: () => true }),
             floorSync: sync,
             partyGoods: goods,
+            restriction,
             activeMissions: [],
             dropsInFlight: new Map(),
             attackTimeline: { outcomeDelayMs: () => 0 },
@@ -118,6 +122,32 @@ describe('goods between players on a floor', () => {
 
     /** What we put on the wire, the host's own receipts aside. */
     const sentKinds = () => session.sent.map(event => event.body.kind).filter(kind => kind !== 'intentsSeen');
+
+    describe('what a restricted account puts down (§4.4)', () => {
+        beforeEach(() => restriction.on.set(true));
+
+        it('stays on our own floor, says why, and comes back to our bag', () => {
+            weDrop('oran_berry', { count: 3 });
+            expect(session.sent).toEqual([]);
+            expect(lying()).toBe('oran_berry');
+            expect(keys()).toEqual(['dungeon.log.mp.restricted-floor']);
+            wePickUp();
+            expect(session.sent).toEqual([]);
+            expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: 3 }]);
+        });
+
+        it('leaves what a beaten foe drops to the whole party', () => {
+            weDrop('oran_berry', { fromBag: undefined, spawned: true });
+            expect(sentKinds()).toContain('itemDropped');
+            expect(keys()).toEqual([]);
+        });
+
+        it('says nothing in a floor played alone', () => {
+            Object.assign(session, { isActive: () => false });
+            weDrop('oran_berry');
+            expect(keys()).toEqual([]);
+        });
+    });
 
     describe('an item that cannot change hands', () => {
         it('stays on our own floor: no other game hears of it, and we are told', () => {

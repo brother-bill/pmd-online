@@ -26,7 +26,7 @@ import { FakeCollection, FakeDatabaseService } from '../../../core/services/sync
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
-import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
+import { PIT_BOSS_INTERVAL, PIT_ID, pitSegmentDef } from '../../../shared/config/pit-config';
 import { STORY_DESCENTS } from '../../story/config/story-descents.config';
 import { shinyRosterId } from '../../../shared/lib/boss-taken/boss-taken';
 import { campOwnedFlag, habitatOf } from '../../../shared/lib/camp-housing/camp-housing';
@@ -147,10 +147,14 @@ async function page({ from = 'fresh', where = 'wild', numbered = true, salt = NU
         session: { selfId: 'me', isActive: () => inParty, peers: () => [] },
         trans: { instant: (key: string) => key },
         dungeonTurnStore: {
-            addMessage: (key: string, params?: { name?: string; floor?: number }) => log.push(params?.floor ? `${key}:${params.floor}` : key), floorNumber: () => floor, inventory: () => [], resumeDungeon: vi.fn(),
+            addMessage: (key: string, params?: { name?: string; next?: string; floor?: number }) => log.push(params?.floor ? `${key}:${params.next}:${params.floor}` : key), floorNumber: () => floor, inventory: () => [], resumeDungeon: vi.fn(),
         },
         dialogService: {
-            confirm: () => new Promise<boolean>(answer => questions.push(answer)),
+            confirm: ({ title }: { title: string }) => {
+                // No nickname: the second question is `recruit-nickname-ask.spec.ts`'s
+                if (title === 'story.dungeon.recruit.nickname.title') return Promise.resolve(false);
+                return new Promise<boolean>(answer => questions.push(answer));
+            },
             open: () => ({ closed: boxStaysUp ? NEVER : of(undefined) }),
         },
         battleSfx: { play: async () => undefined },
@@ -533,13 +537,13 @@ describe('a boss and a Pit prize have a receipt too', () => {
         expect(one.log).toEqual(['dungeon.log.recruit.trial-prize', 'dungeon.log.recruit.trial-registers']);
     });
 
-    it.each([[50, 100], [150, 200], [350, 400]])('the prize of floor %i is not, and the log names floor %i', async (trial, next) => {
+    it.each([[50, 100], [150, 200], [350, 400]])('the prize of floor %i is not, and the log names who can be, on floor %i', async (trial, next) => {
         const one = await page({ where: 'pit', trial });
         await one.boss.handlePitBossVictory();
         await one.receipts.send();
         expect(await roster()).toHaveLength(1);
         expect(register.asked('receipts')).toEqual([]);
-        expect(one.log).toEqual(['dungeon.log.recruit.trial-prize', `dungeon.log.recruit.trial-unregistered:${next}`]);
+        expect(one.log).toEqual(['dungeon.log.recruit.trial-prize', `dungeon.log.recruit.trial-unregistered:${pitSegmentDef(next).boss.species}:${next}`]);
     });
 
     it('with no account nothing is asked, and what that means is said, though never while a party goes on without this player', async () => {

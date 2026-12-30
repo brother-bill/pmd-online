@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRend
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective, LibIconComponent } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibIconComponent, LibInfoTipComponent } from '@singularity/ngx-ui';
 import type { SeededRunMode } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -19,7 +19,7 @@ import {
     type SeededBoardLine,
     type SeededPublicBoardLine,
 } from '../../../lib/seeded-board';
-import { seededKeyFor } from '../../../lib/seeded-entry';
+import { seededKeyFor, seededNewFloorsKey } from '../../../lib/seeded-entry';
 import { SeededAttemptsService, type SeededReportOutcome } from '../../../services/seeded-attempts.service';
 
 /** Which board opens first. */
@@ -33,7 +33,7 @@ export type SeededBoardScope = 'friends' | 'public';
 /** Where the board stands: asking, the rows, or why there are none to show. */
 type BoardState =
     | { readonly kind: 'loading' }
-    | { readonly kind: 'board'; readonly lines: readonly SeededBoardLine[] }
+    | { readonly kind: 'board'; readonly lines: readonly SeededBoardLine[]; readonly restarted: boolean }
     | {
           readonly kind: 'public';
           readonly lines: readonly SeededPublicBoardLine[];
@@ -43,6 +43,8 @@ type BoardState =
           readonly heldRows: number;
           /** The daily: the server's verdict on the player's own team, in words (`seededBoardTeamLine`). */
           readonly teamLine: string;
+          /** The day or week started again on new floors, so the board did too (doc 87 §12). */
+          readonly restarted: boolean;
       }
     | { readonly kind: 'signed-out' }
     | { readonly kind: 'unavailable' };
@@ -90,6 +92,10 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
  * seal" in words, with an icon beside them, never a color. The column is
  * there when the server sent seals, so the daily has none.
  *
+ * **A day or week that started again on new floors** (doc 87 §12) ranks the
+ * attempts since, and an icon beside the title says so (`lib-info-tip`), on
+ * both boards.
+ *
  * ## The public board (doc 87 §5.3, SR-7)
  *
  * Both runs also have a public board: every account's attempt. A
@@ -124,10 +130,15 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
     selector: 'app-seeded-board-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LibIconComponent, NgTemplateOutlet, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
+    imports: [LibGameButtonDirective, LibIconComponent, LibInfoTipComponent, NgTemplateOutlet, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()" scroll="child">
-            <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
+            <div class="head" pmdDialogHeader>
+                <h2 class="title">{{ title() }}</h2>
+                @if (newFloors(); as floors) {
+                <lib-info-tip position="below" data-testid="seeded-board-new-floors" [label]="floors.label">{{ floors.text }}</lib-info-tip>
+                }
+            </div>
             <div class="modes" role="group" [attr.aria-label]="t('dungeon.seeded.board.modes_label')">
                 <button
                     type="button"
@@ -359,6 +370,12 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
                 width: 600px;
             }
 
+            .head {
+                display: flex;
+                align-items: center;
+                gap: var(--ui-space-2);
+            }
+
             .title {
                 margin: 0;
                 font-size: calc(16px * var(--ui-font-scale, 1));
@@ -573,6 +590,14 @@ export class SeededBoardDialogComponent {
         const board = this.publicBoard();
         return board && board.heldRows > 0 ? this.t('dungeon.seeded.board.public.hold', { count: board.heldRows }) : '';
     });
+    /** The header's new-floors icon, once a board says its run's floors changed (doc 87 §12): the button's name and its tooltip. */
+    protected readonly newFloors = computed(() => {
+        const state = this.state();
+        if ((state.kind !== 'board' && state.kind !== 'public') || !state.restarted) return null;
+        const mode = this.mode();
+        const name = this.t(mode === 'weekly' ? 'dungeon.seeded.name.weekly' : 'dungeon.seeded.name.daily');
+        return { label: this.t('packRooms.about', { name }), text: this.t(seededNewFloorsKey(mode)) };
+    });
     protected readonly stateLine = computed(() => {
         const state = this.state();
         if (state.kind === 'loading') return this.t('dungeon.seeded.board.loading');
@@ -627,20 +652,21 @@ export class SeededBoardDialogComponent {
                 this.state.set(answer);
                 return;
             }
-            const { rows, own, heldRows } = answer.board;
+            const { rows, own, heldRows, restartedAt } = answer.board;
             this.state.set({
                 kind: 'public',
                 lines: seededPublicBoardLines(t, rows),
                 own: own ? seededPublicBoardLine(t, own) : null,
                 heldRows,
                 teamLine: answer.ownTeam ? seededBoardTeamLine(t, answer.ownTeam.verdict, answer.ownTeam.listed) : '',
+                restarted: restartedAt !== undefined,
             });
             return;
         }
         const answer = await this.attempts.board(mode, key);
         if (read !== this.reads) return;
         if (answer.kind === 'board') {
-            this.state.set({ kind: 'board', lines: seededBoardLines(t, answer.board.rows) });
+            this.state.set({ kind: 'board', lines: seededBoardLines(t, answer.board.rows), restarted: answer.board.restartedAt !== undefined });
         } else {
             this.state.set(answer);
         }

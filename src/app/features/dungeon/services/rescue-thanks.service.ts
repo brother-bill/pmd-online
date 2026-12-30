@@ -47,6 +47,7 @@ import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
+import { ACCOUNT_RESTRICTION } from '../../../core/services/online/account-restriction';
 import { PartyGoodsService } from '../../../core/services/party-goods/party-goods.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { RewardSceneService } from '../../story/services/reward-scene.service';
@@ -60,7 +61,7 @@ import type { RescueThanksRefusal, RescueThanksSendOutcome } from '../lib/rescue
 
 export type { RescueThanksRefusal, RescueThanksSendOutcome } from '../lib/rescue-thanks/rescue-thanks-outcome';
 
-const REFUSALS: readonly RescueThanksRefusal[] = ['already-thanked', 'bad-gift', 'not-rescued', 'not-your-job'];
+const REFUSALS: readonly RescueThanksRefusal[] = ['already-thanked', 'bad-gift', 'not-rescued', 'not-your-job', 'frozen'];
 
 /** A journal change, plus a purse or bank change that has to land in the same write. */
 interface JournalWrite<T> {
@@ -130,6 +131,7 @@ export class RescueThanksService {
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
     private readonly goods = inject(PartyGoodsService);
+    private readonly restriction = inject(ACCOUNT_RESTRICTION);
     private readonly clock = inject(ServerClock);
     private readonly crashReports = inject(CrashReportService);
     private readonly sync = inject(SyncService);
@@ -145,7 +147,8 @@ export class RescueThanksService {
      * Offer the thank-you picker for a rescue that just came good, and send
      * what is picked. Opens nothing for a job this save already thanked;
      * an unanswered earlier send is settled instead, so a job never carries
-     * two gifts from here.
+     * two gifts from here. A restricted account is told it can send nothing
+     * instead of being shown gifts to pick.
      */
     async offer(jobId: number, rescuerName: string | null, offeredItem: string | null = null): Promise<RescueRewardResult> {
         if (!this.auth.isSignedIn()) return 'skipped';
@@ -165,7 +168,8 @@ export class RescueThanksService {
         // everyone it was shown to.
         const [bag, storage, profile] = await Promise.all([this.save.getBag(), this.save.getStorage(), this.save.getProfile()]);
         if (!active()) return 'skipped';
-        const options = giftableItems(bag, storage).flatMap(row => {
+        const restricted = this.restriction.restricted();
+        const options = restricted ? [] : giftableItems(bag, storage).flatMap(row => {
             return getItemDef(row.itemId) ? [{ itemId: row.itemId, name: this.itemName(row.itemId), count: row.bag + row.storage, bag: row.bag, storage: row.storage }] : [];
         });
         const ref = this.dialogs.open<RescueRewardDialogComponent, RescueRewardData, RescueRewardResult>(
@@ -174,8 +178,9 @@ export class RescueThanksService {
                 data: {
                     rescuerName,
                     options,
-                    money: profile.money,
-                    bank: profile.bankMoney ?? 0,
+                    money: restricted ? 0 : profile.money,
+                    bank: restricted ? 0 : (profile.bankMoney ?? 0),
+                    restricted,
                     offered: offeredItem ? this.itemName(offeredItem) : null,
                     pokeCap: RESCUE_THANKS_POKE_CAP,
                     send: gift => this.send(jobId, gift),

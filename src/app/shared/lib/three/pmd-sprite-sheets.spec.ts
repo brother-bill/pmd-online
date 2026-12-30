@@ -4,6 +4,7 @@ import * as THREE from 'three';
 
 import { FISHING_ANIMATIONS, LAKE_FLYER_ANIMATIONS } from '../../config/sprite-animation-sets';
 import { FIXTURE_H, FIXTURE_OFFSETS, FIXTURE_W, fixturePixels } from '../sprites/spinda-spots/spinda-spots.fixture';
+import { peerSpriteVariant, type PeerCoatSource } from '../sprites/sprite-variant';
 import { SPINDA_SPRITE_RAMPS, type SpindaCoat } from '../sprites/spinda-spots/spinda-spots';
 import { frameRect, PmdSpriteSheets, readPixelsOnCpu, resolveAnimationSet, type SheetImage } from './pmd-sprite-sheets';
 
@@ -184,6 +185,40 @@ describe('PmdSpriteSheets', () => {
         expect((await sheets.load('0025', FISHING_ANIMATIONS)).variantId).toBe('0000');
         expect((await sheets.load('0025', FISHING_ANIMATIONS, { mega: 'Mega' })).variantId).toBe('0004');
         expect(atlases()).toEqual(['normal/Idle-Anim.png', 'normal/Attack-Anim.png', 'mega/Idle-Anim.png', 'mega/Attack-Anim.png']);
+    });
+
+    it('draws a teammate in the form or Mega their presence names (peerSpriteVariant)', async () => {
+        const { sheets, requested, fetchJson } = fakeCdn();
+        const cdn = fetchJson.getMockImplementation()!;
+        const art = (id: string, name: string, path: string) => ({ metadata: { id, name, path, is_shiny: false }, animations: { Idle: anim('Idle') } });
+        const marowak = { ...manifest, id: '0105', name: 'Marowak', variants: { '0000': art('0000', '0000', 'normal'), '0001': art('0001', 'Alola', 'alola') } };
+        fetchJson.mockImplementation(async url => (url.endsWith('/0105/manifest.json') ? marowak as never : cdn(url)));
+        const drawn = async (dexId: string, peer: PeerCoatSource) =>
+            (await sheets.load(dexId, ['Idle'], peerSpriteVariant(peer, 'town'))).variantId;
+
+        // One dex number, two sheets: only the coat tells them apart.
+        expect(await drawn('0105', { species: 'Marowak' })).toBe('0000');
+        expect(await drawn('0105', { species: 'Marowak-Alola' })).toBe('0001');
+        expect(requested).toContain(`${CDN}/sprites/0105/alola/Idle-Anim.png`);
+        expect(await drawn('0025', { species: 'Pikachu', tm: 'Mega' })).toBe('0004');
+    });
+
+    it('has the Substitute doll play what a sprite lacks, as the 2D manager does (Sirfetch’d, doc 109)', async () => {
+        const { sheets, requested, fetchJson } = fakeCdn();
+        const answer = fetchJson.getMockImplementation()!;
+        const only = (path: string, ...names: string[]) => ({
+            ...manifest,
+            variants: { [path]: { metadata: { id: path, name: path, path }, animations: Object.fromEntries(names.map(n => [n, anim(n)])) } },
+        });
+        fetchJson.mockImplementation(async (url: string) =>
+            url.endsWith('/0865/manifest.json') ? only('0000', 'Idle', 'Walk') as never
+            : url.endsWith('/0000/manifest.json') ? only('0001', 'Idle', 'Attack', 'Hurt', 'Sleep') as never
+            : answer(url));
+        const sheet = await sheets.load('0865', ['Idle', 'Sleep']);
+        expect(sheet.animations.get('Sleep')?.name).toBe('Sleep');
+        expect(requested).toContain(`${CDN}/sprites/0000/0001/Sleep-Anim.png`);
+        expect(requested).toContain(`${CDN}/sprites/0865/0000/Idle-Anim.png`);
+        expect(requested.some(url => url.includes('0000/0001/Idle'))).toBe(false);
     });
 
     it('caches per registry: the same ask is one fetch', async () => {

@@ -29,10 +29,9 @@ const WILD_SLEEP_STREAM_SALT = 0x51ee_9e25;
  * The first floor generator with sleepers on its floors.
  *
  * Who is asleep is part of the floor a seed promises, so it may only change
- * with `GENERATOR_VERSION`, whose new number the seeded runs play from the
- * game day pmd-contracts' `SEEDED_GENERATOR_PINS` dates. The bump that
- * reaches this number turns the sleepers on everywhere at once, on that
- * date for a Daily Descent or a Weekly Trial.
+ * with `GENERATOR_VERSION`. The bump that reached this number turned the
+ * sleepers on everywhere at once, for a Daily Descent or a Weekly Trial from
+ * the day pmd-contracts' `SEEDED_GENERATOR_PINS` gives it.
  */
 export const WILD_SLEEP_GENERATOR = 22;
 

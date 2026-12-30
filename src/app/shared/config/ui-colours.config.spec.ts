@@ -274,7 +274,7 @@ describe('game button text contrast', () => {
         for (const [, selector] of rules) {
             expect(selector).not.toContain('app-chat-widget');
             const docks = [...selector.matchAll(/app-hud-dock(?!\))[^,]*?\.hud-dock-item(:not\(:has\([^)]*\)\))?/g)].map(([, except]) => except);
-            for (const except of docks) expect(except).toBe(':not(:has(.chat-panel, .chat-icon, .log-rest))');
+            for (const except of docks) expect(except).toBe(':not(:has(.chat-panel, .chat-icon))');
             expect(selector).not.toMatch(/#game-container(?! > :not\(app-hud-dock\))/);
         }
         const buttons = rules.find(([, selector]) => selector.includes('.pmd-hud-btn'))![2];
@@ -384,8 +384,8 @@ describe('game button text contrast', () => {
         // by hand, the friends count red, until 2026-12-10).
         const chat = source('app/features/multiplayer/ui/chat/chat-widget.component.ts');
         expect(chat).not.toMatch(/<span class="unread"/);
-        // The chat's icon, the footer, and the floor log's icon on a phone on its side.
-        expect([...chat.matchAll(/<lib-game-count class="unread"/g)]).toHaveLength(3);
+        // The chat's icon and the footer.
+        expect([...chat.matchAll(/<lib-game-count class="unread"/g)]).toHaveLength(2);
     });
 
     it('gives Whiscash Pond the 3D HUD panel and its buttons, states left to ngx-ui (owner 2026-11-20)', () => {

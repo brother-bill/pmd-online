@@ -609,8 +609,9 @@ interface VisitRow {
                when a team name outgrows the card, and flex items SHRINK
                instead of overflowing — which would squash the badge and the
                name to fit and give the directive nothing to scroll. The
-               badge's own host is inline-flex, so it rides the text's
-               baseline here with the template's own whitespace for a gap. */
+               badge has the text's own baseline and centers its art on it
+               (RankBadgeComponent), with the template's own whitespace for
+               a gap. */
             .card-name {
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }

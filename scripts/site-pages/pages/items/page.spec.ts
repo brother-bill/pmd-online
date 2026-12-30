@@ -7,7 +7,7 @@ import { isVaultEligible } from '@singularity/pmd-contracts';
 
 import { EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME } from '../../../../src/app/features/wiki/wiki.content.ts';
 import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
-import { describeItem, isLookalike, ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../src/app/shared/config/item-registry.ts';
+import { describeItem, isFormeItem, isHeldBackItem, isLookalike, ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../src/app/shared/config/item-registry.ts';
 import { itemIconChain } from '../../../../src/app/shared/lib/items/item-icon.ts';
 import { TRADE_CATEGORY_RULES } from '../../../../src/app/shared/lib/items/item-trade.ts';
 import { PENDING_UPLOAD } from '../../../assets/asset-refs.ts';
@@ -46,8 +46,8 @@ const items = Object.values(ITEM_REGISTRY);
  * and exclusive items have a wiki section of their own (`wiki-exclusive.content.ts`).
  */
 const LEFT_OUT: readonly string[] = ['furniture', 'egg', 'exclusive'];
-/** Every item with a row here: not furniture, the Egg or an exclusive item, and not a lookalike (the wiki's own table, doc 06 §3.12). */
-const nonFurniture = items.filter(item => !LEFT_OUT.includes(item.category) && !isLookalike(item));
+/** Every item with a row here: not furniture, the Egg or an exclusive item, not a lookalike (the wiki's own table, doc 06 §3.12), and not one nothing hands out yet (doc 111). */
+const nonFurniture = items.filter(item => !LEFT_OUT.includes(item.category) && !isLookalike(item) && !isHeldBackItem(item));
 const lookalikes = items.filter(item => isLookalike(item));
 
 /** Every item row on every page: [page path, row]. */
@@ -96,6 +96,7 @@ test('every item but furniture, the Egg, exclusive items and the lookalikes appe
     // A lookalike's row would say what its disguise says (doc 06 §3.12).
     assert.ok(lookalikes.length >= 11, 'the lookalikes are in the registry');
     for (const item of lookalikes) assert.ok(!ids.includes(item.id), item.id);
+    assert.equal(ids.includes('mirror_ribbon'), BALANCE.genderItem.dropsEnabled, 'the Mirror Ribbon has a row once it can be found');
 });
 
 test('the lookalikes are told, with what each really does, on the items section’s page', () => {
@@ -183,10 +184,11 @@ test('a strip icon is cropped to its first frame; a still one is contained', () 
 
 test('the trade cell follows TRADE_CATEGORY_RULES for a party, and the Post’s own rule for the Trade Post', () => {
     for (const item of nonFurniture) {
-        const party = TRADE_CATEGORY_RULES[item.category] === 'yes' && item.id !== POKE_MONEY_ITEM_ID;
+        const party = TRADE_CATEGORY_RULES[item.category] === 'yes' && item.id !== POKE_MONEY_ITEM_ID && !isFormeItem(item.id);
         assert.equal(text(rowOf(item.id).children[3]), `In a party: ${party ? 'Yes' : 'No'}. At the Trade Post: ${isVaultEligible(item.id) ? 'Yes' : 'No'}.`, item.id);
     }
     assert.match(text(rowOf(POKE_MONEY_ITEM_ID).children[3]), /^In a party: No\./, 'Poké is never traded');
+    assert.match(text(rowOf('blue_orb').children[3]), /^In a party: No\./, 'a form item comes from its own boss alone');
     for (const category of PAGE_CATEGORIES) {
         const lede = text(docs.get(categoryPath(category))!.querySelector('main .site-lede + p'));
         assert.ok(lede.includes(TRADE_CATEGORY_RULES[category] === 'yes' ? 'You can hand these' : 'You cannot hand these'), category);

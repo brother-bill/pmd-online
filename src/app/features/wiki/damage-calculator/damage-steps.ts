@@ -93,6 +93,8 @@ const NO_DAMAGE_KEYS: Readonly<Record<NoDamageReason, string>> = {
     'no-effect': 'story.wiki.calculator.step.none.no-effect',
     absorbed: 'story.wiki.calculator.step.none.absorbed',
     'wonder-guard': 'story.wiki.calculator.step.none.wonder-guard',
+    'smothered-rain': 'story.wiki.calculator.step.none.smothered-rain',
+    'smothered-sunny': 'story.wiki.calculator.step.none.smothered-sunny',
 };
 
 const typeTerm = (type: string): StepTerm => ({ term: TYPE_KEYS[type as TypeName] ?? TYPE_KEYS['???'] });

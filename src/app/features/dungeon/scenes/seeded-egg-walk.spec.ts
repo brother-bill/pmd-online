@@ -45,7 +45,7 @@ async function walk(
         carriedEgg: egg.carried,
         run: {
             seededRun: () => (run.seeded ? { mode: run.seeded } : null),
-            seededRewarded: () => run.rewarded === true,
+            seededPays: () => run.rewarded === true,
         },
         dungeonTurnStore: { inventory: () => run.bag ?? RUN_BAG, addMessage: (key: string) => void said.push(key) },
         crashReports: { reportRejection: () => (error: unknown) => { throw error; } },

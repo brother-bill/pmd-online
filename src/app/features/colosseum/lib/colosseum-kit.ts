@@ -408,7 +408,10 @@ export function applyKitToFighter(fighter: DungeonEntity, totals: KitTotals, rng
         stats[key] += raises[key];
         addCombatBonus(stats, key, raises[key]);
     }
-    const extraHp = wholeOf((stats.maxHp * totals.hpPct) / 100, rng);
+    const extraHp = Math.min(
+        wholeOf((stats.maxHp * totals.hpPct) / 100, rng),
+        BALANCE.boostLimits.maxHp - stats.maxHp,
+    );
     if (extraHp > 0) {
         stats.maxHp += extraHp;
         stats.hp += extraHp;

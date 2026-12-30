@@ -1,11 +1,10 @@
 /**
  * The dungeon on a phone on its side (doc 69 §7, owner 2026-12-23): the bar
- * put away, turned on as the slim row, in a fight, and the row on the
+ * as its slim row at rest and in a fight, and the row on the
  * smallest phone, with the touch deck pinned on screen.
  *
- * First it proves what the hidden bar rests on: every action of the moves,
- * items, menu and bag, pressed with the on-screen buttons alone, and the row
- * turned on through the real Settings. A step that does nothing throws.
+ * First it proves that every action of the moves, items, menu and bag has an
+ * on-screen button of its own too. A step that does nothing throws.
  *
  *   pnpm run e2e:build
  *   node scripts/capture-phone-landscape.cjs <build>/browser <out dir> <prefix> [situation,...]
@@ -31,7 +30,7 @@ const PREFIX = process.argv[4] || 'new';
 /**
  * The full case: four moves with long names, eight quick slots and a fuller
  * bag, with move 4 and slot 8 pressed at both sizes. The rest run when named:
- * `1-hidden-by-default`, `2-turned-on`, `3-in-a-fight`, `4-smallest-phone`,
+ * `1-at-rest`, `3-in-a-fight`, `4-smallest-phone`,
  * `first-run-chat-locked`, `4-rescues`, `party-of-4`.
  */
 const FULL = ['full-row', 'R-open-all-eight'];
@@ -40,7 +39,7 @@ const ONLY = (process.argv[5] || FULL.join(',')).split(',');
 const SIZES = [{ width: 844, height: 390 }, { width: 640, height: 360 }];
 const DUNGEON = 'tiny-woods';
 /** What one ordinary run is stopped for, in order. */
-const USUAL = ['1-hidden-by-default', '2-turned-on', '3-in-a-fight'];
+const USUAL = ['1-at-rest', '3-in-a-fight'];
 /** The e2e suite's entry beats (`e2e/helpers/boot.ts`); a first run has not opened chat. */
 const FIRST_RUN_BEATS = ['square.pond', 'act1.awakening', 'act1.tutorial'];
 const BEATS = [...FIRST_RUN_BEATS, 'square.chat-intro'];
@@ -58,11 +57,9 @@ const PEERS = [
 ];
 
 /** Settings, Controls, On-screen controls: Always (`e2e/helpers/touch-deck.ts`). */
-const PIN_DECK = slim => {
+const PIN_DECK = () => {
     if (localStorage.getItem('pmd:ui-settings')) return;
-    localStorage.setItem('pmd:ui-settings', JSON.stringify({
-        v: 1, onScreenControls: 'always', ...(slim ? { dungeonHud: { slimBar: 'expanded' } } : {}),
-    }));
+    localStorage.setItem('pmd:ui-settings', JSON.stringify({ v: 1, onScreenControls: 'always' }));
 };
 
 const frames = (page, n = 3) =>
@@ -181,7 +178,7 @@ function measure(page) {
             ...all('app-dungeon-hud-overlay .pill-slot', 'HP and floor'),
             ...all('app-dungeon-minimap .map-button, app-dungeon-minimap canvas', 'map'),
             ...all('app-dungeon-mission-tracker .tracker', 'requests'),
-            ...all('.chat-panel, .chat-icon, .log-rest', 'log'),
+            ...all('.chat-panel, .chat-icon, .log-strip', 'log'),
         ];
         const others = [...barTargets, ...all('app-dungeon-hud-toolbar button, app-dungeon-mission-tracker button, .chat-panel button')];
         const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
@@ -221,9 +218,9 @@ async function main() {
     const browser = await chromium.launch();
     let faulty = false;
 
-    const newPage = async (viewport, beats, slim = false) => {
+    const newPage = async (viewport, beats) => {
         const context = await browser.newContext({ baseURL: `http://localhost:${port}`, viewport, isMobile: true, hasTouch: true });
-        await context.addInitScript(PIN_DECK, slim);
+        await context.addInitScript(PIN_DECK);
         const page = await context.newPage();
         page.on('pageerror', error => console.warn('[pageerror]', error.message));
         await bootToHub(page, { beats });
@@ -245,7 +242,7 @@ async function main() {
     };
     const visible = (page, selector) => page.locator(selector).first().isVisible();
 
-    /** Every action the bar holds, by the deck alone, with the bar put away. */
+    /** Every action the bar holds, by the deck alone. */
     const proveReach = async page => {
         const done = [];
         const step = async (what, act, check, arg) => {
@@ -260,7 +257,6 @@ async function main() {
         const menuOpen = () => !!document.querySelector('app-dungeon-ground-menu .ground-menu');
         const menuShut = () => !document.querySelector('app-dungeon-ground-menu .ground-menu');
         const back = () => step('B backs out', () => pressDeck(page, '.face-b'), menuShut);
-        if (await visible(page, 'app-dungeon-hud-overlay .bottom-bar')) throw new Error('the bar is not put away');
         // No foes: a Wurmple's String Shot makes the leader miss turns, which reads as a dropped press.
         await page.evaluate(() => window.__pmdTestApi.clearEnemies());
         const pps = () => page.evaluate(() => window.__pmdTestApi.dungeonState().player.moveSlots.map(m => m.currentPp));
@@ -309,25 +305,6 @@ async function main() {
         console.log(`reached by the on-screen buttons alone:\n    ${done.filter(d => d !== 'B backs out').join('\n    ')}`);
     };
 
-    /** Settings, Controls, the way a player gets there from a floor. */
-    const turnOn = async page => {
-        await onPlayerPhase(page);
-        await pressDeck(page, '.start');
-        await page.locator('app-dungeon-ground-menu [role="option"]', { hasText: 'Options' }).tap();
-        await page.getByRole('tab', { name: 'Controls' }).tap();
-        const toggle = page.locator('#slim-bar-toggle');
-        await toggle.scrollIntoViewIfNeeded();
-        if (await toggle.isChecked()) throw new Error('the row is on before anybody asked for it');
-        await toggle.tap();
-        if (process.env.SETTINGS_SHOT) await page.screenshot({ path: process.env.SETTINGS_SHOT });
-        await page.getByRole('dialog').getByRole('button', { name: /close|back/i }).first().tap();
-        await page.locator('#slim-bar-toggle').waitFor({ state: 'detached' });
-        for (let i = 0; i < 2 && (await visible(page, 'app-dungeon-ground-menu .ground-menu')); i++) await pressDeck(page, '.face-b');
-        await page.locator('app-dungeon-hud-overlay .bottom-bar').waitFor({ state: 'visible' });
-        const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('pmd:ui-settings')).dungeonHud?.slimBar);
-        if (kept !== 'expanded') throw new Error('the device did not keep it');
-    };
-
     /** A foe beside the leader, and turns enough to be hurt by it. */
     const stageFight = async page => {
         await page.evaluate(() => {
@@ -344,17 +321,9 @@ async function main() {
         const page = await newPage(viewport, BEATS);
         await enterFloor(page);
         await fillSlots(page);
-        await shoot(page, '1-hidden-by-default');
+        await shoot(page, '1-at-rest');
         await proveReach(page);
-        await turnOn(page);
-        await shoot(page, '2-turned-on');
         if (wants('3-in-a-fight')) {
-            // Back to what everybody starts with.
-            await page.evaluate(() => {
-                const all = JSON.parse(localStorage.getItem('pmd:ui-settings'));
-                delete all.dungeonHud;
-                localStorage.setItem('pmd:ui-settings', JSON.stringify(all));
-            });
             await page.context().close();
             const fight = await newPage(viewport, BEATS);
             await enterFloor(fight, true);
@@ -366,9 +335,9 @@ async function main() {
         await page.context().close();
     };
 
-    /** The row on where it is tightest. */
+    /** The row where it is tightest. */
     const smallRun = async viewport => {
-        const page = await newPage(viewport, BEATS, true);
+        const page = await newPage(viewport, BEATS);
         await enterFloor(page);
         await fillSlots(page);
         await shoot(page, '4-smallest-phone');
@@ -377,7 +346,7 @@ async function main() {
 
     /** Four long-named moves, eight slots, a fuller bag; then move 4 and slot 8 by the deck. */
     const fullRun = async viewport => {
-        const page = await newPage(viewport, BEATS, true);
+        const page = await newPage(viewport, BEATS);
         await page.evaluate(async moves => {
             const api = window.__pmdTestApi;
             const [leader] = (await api.getRoster()).filter(entry => entry.partySlot === 0);

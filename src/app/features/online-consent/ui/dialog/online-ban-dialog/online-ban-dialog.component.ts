@@ -4,6 +4,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslatePipe } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';
 
 export interface OnlineBanDialogData {
     /** When the ban ends (ISO 8601); null for a ban with no end, or one whose details were not read. */
@@ -28,7 +29,7 @@ export interface OnlineBanDialogData {
     selector: 'app-online-ban-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, TranslatePipe],
+    imports: [LibGameButtonDirective, PmdDialogFootRowDirective, PmdDialogFrameComponent, TranslatePipe],
     template: `
         <app-pmd-dialog-frame [label]="'online_consent.ban.label' | translate">
             <h2 class="title" id="online-ban-title" pmdDialogHeader>{{ 'online_consent.ban.title' | translate }}</h2>
@@ -37,7 +38,7 @@ export interface OnlineBanDialogData {
                 <p class="body">{{ 'online_consent.ban.offline' | translate }}</p>
             </div>
 
-            <div class="choices">
+            <div class="choices" appPmdDialogFootRow>
                 @if (data.appealUrl; as appealUrl) {
                     <a
                         libGameBtn variant="secondary" class="action"

@@ -420,6 +420,12 @@ export const BALANCE = {
      */
     floorResyncTimeoutMs: 10_000,
     /**
+     * How far past its time a wait on the host may fire before it counts as
+     * slept through (`AwakeTimeout`). Above the 1s a hidden tab's timers are
+     * rounded to, so only a page that was really suspended waits again.
+     */
+    floorWaitLateMs: 2_000,
+    /**
      * A party's story scene on a dungeon floor, ordered by the floor host
      * (`scene-sync.ts`, owner report 2026-11-28). Every wait on another
      * player shows a notice from its first poll; these bound it.
@@ -820,6 +826,8 @@ export const BALANCE = {
      * is left.
      */
     mpEventLogCap: 512,
+    /** The last floor desyncs a co-op report names, kept across floor changes (`FloorDesyncRecord`). */
+    mpDesyncHistoryCap: 5,
     mpDiagnosticConnectionCap: 64,
     mpDiagnosticTransitionCap: 24,
     mpDiagnosticSocketPollMs: 1000,
@@ -1598,6 +1606,37 @@ export const BALANCE = {
      */
     rescueShortcuts: {
         enabled: true as boolean,
+    },
+    /**
+     * The items that give a legendary its other forme, from its own boss (doc
+     * 109 §3, `forme-item-drop.ts`; the odds are the owner's, 2026-12-29).
+     *
+     * - `dropsEnabled`: the switch, on since 2026-12-29 (the owner). While it
+     *   is off no boss drops one, nobody can get one, and the wiki says
+     *   nothing of them. api-time has to know the items (pmd-contracts'
+     *   lists) before a game with it on is released, or it flags every save
+     *   that holds one.
+     * - `dropChance`: for each win after the dungeon's first clear.
+     * - `certainByWin`: the win without a drop before it that drops for certain.
+     */
+    formeItems: {
+        dropsEnabled: true as boolean,
+        dropChance: 0.1,
+        certainByWin: 10,
+    },
+    /**
+     * The Mirror Ribbon, which changes a Pokémon's gender (doc 111).
+     *
+     * - `dropsEnabled`: the switch, on since 2026-12-29. Off,
+     *   no evolution stall sells one, no deposit box holds one, and the wiki
+     *   says nothing of it. Two things come first: a released api-time that
+     *   has `POST /pmd/registry/{id}/gender` and knows the item
+     *   (pmd-contracts' lists), or it flags every save that holds one. A
+     *   stall's wares are part of a seeded floor, so turning it on also bumps
+     *   `GENERATOR_VERSION`.
+     */
+    genderItem: {
+        dropsEnabled: true as boolean,
     },
     /**
      * The Pit's dungeons in another order every day (doc 106).
@@ -3219,6 +3258,9 @@ export const BALANCE = {
         crossfadeMs: 2_000,
     },
 
+    /** The song at home (`HomeSongService`): the crossfade to one just chosen. Short, so a press is heard. */
+    homeSong: { crossfadeMs: 600 },
+
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
     casino: {
         // Lost starts/results cannot strand a wager indefinitely (also used on reload).
@@ -3645,15 +3687,9 @@ export const BALANCE = {
      * Damaging weather hurts every Nth turn, not every step — a dungeon
      * turn is one tile, so per-turn chip drains a whole HP bar per floor.
      *
-     * The rate sits JUST UNDER base natural regen (owner, #5509: "you should
-     * just barely out-regen it"): 1 HP every 7 turns against regen's 1 every
-     * `naturalRegenEveryTurns` (6), a 6:7 ratio. A walking party that is not
-     * immune nets +1 HP every 42 turns (+5 regen, -4 chip over the 30 turns
-     * a sandstorm lasts), so the weather is a drag on recovery and never a
-     * drain on its own; fighting (which pauses the leader's regen) or an
-     * empty belly is what turns it into a loss. Keep this above
-     * `naturalRegenEveryTurns`, or the weather bleeds the party again
-     * (`weather-regen-balance.spec.ts`).
+     * 1 HP every 7 turns, so 4 HP over the 30 turns a sandstorm lasts, and
+     * whoever it hurts does not heal by itself meanwhile (`stormHealing`,
+     * owner 2026-12-29; `weather-regen-balance.spec.ts`).
      *
      * Explorers of Sky for comparison (pmdsky-debug): `BAD_WEATHER_DAMAGE`
      * is 3 HP, dealt when the floor's `weather_damage_counter` comes round
@@ -3661,8 +3697,8 @@ export const BALANCE = {
      * keeps running through it (`TickStatusAndHealthRegen` only adds the
      * weather abilities' bonuses). EoS regen scales with level and max HP,
      * so whether its party out-heals that is a function of level; the
-     * owner's fixed target wins here, and the EoS half that carries over is
-     * the regen never pausing.
+     * owner's rule is simpler (2026-12-29): whoever the weather hurts does
+     * not heal by itself (`stormHealing`).
      *
      * The party is chipped on each player's PERSONAL clock beside regen;
      * enemies on the floor's shared round clock (doc 10 §3). One rate for
@@ -3771,13 +3807,34 @@ export const BALANCE = {
      */
     darknessAlpha: 0.92,
     /**
-     * Natural regen (classic PMD): the team heals 1 HP every N turns while
-     * walking. Paused by an empty belly, damaging statuses (poison/burn),
-     * and attack turns. Damaging weather does NOT pause it (EoS, #5509): its
-     * chip runs on the same personal clock at a slightly slower rate
-     * (`damagingWeatherTickEvery`).
+     * Natural regen, the flat half: the team heals at least 1 HP every N
+     * turns while walking. Paused by an empty belly, damaging statuses
+     * (poison/burn), and attack turns. Damaging weather does NOT pause it
+     * (EoS, #5509): its chip runs on the same personal clock at a slightly
+     * slower rate (`damagingWeatherTickEvery`), and `stormHealing` says how
+     * whoever it hurts heals.
      */
     naturalRegenEveryTurns: 6,
+    /**
+     * Natural regen, the share half (owner 2026-12-29,
+     * docs/audit/walking-heal-built.md): max HP / 200 a turn, Rescue Team's and
+     * Explorers of Sky's rate, whenever that is more than the flat half
+     * (over 33 max HP). Without it a level 100 team needs 1,700 turns for a
+     * full heal, more than a full Belly lasts. Quick Healer, Rain Dish,
+     * Grassy Terrain and the exclusive items multiply both halves.
+     */
+    naturalRegenShare: 1 / 200,
+    /**
+     * How a body that a damaging weather HURTS heals (owner 2026-12-29;
+     * `StormHealing`). A share of max HP against a flat chip would turn a
+     * storm into free healing, so the share never counts for it:
+     *  - 'slow': the flat half only, "you should just barely out-regen it".
+     *  - 'none': no natural regen at all, as in the newer games (the owner's pick).
+     * Whoever the weather spares heals as usual under both. This one word is
+     * the whole switch: the engine, the Status panel, the wiki and the
+     * simulators read it.
+     */
+    stormHealing: 'none' as 'slow' | 'none',
     /**
      * Wait (Sprint + attack held, `rest-hold.ts`): how long the chord must
      * be held after its press before a second wait follows the first. It
@@ -3903,8 +3960,8 @@ export const BALANCE = {
     /**
      * Scope Lens (doc 06 §3.14, owner 2026-12-19): added to the holder's crit
      * chance on its own attacks, beside the IQ and ability bonuses, so the
-     * one crit draw stays one draw. Our pick, the same +0.15 as Sharp Shooter
-     * and Super Luck: Sky's own figure is not in this repo's data.
+     * one crit draw stays one draw. The same +0.15 as Sharp Shooter and Super
+     * Luck, and Explorers of Sky's own (`SCOPE_LENS_CRIT_RATE_BOOST`, 15).
      */
     scopeLensCritBonus: 0.15,
     /**
@@ -3993,6 +4050,12 @@ export const BALANCE = {
      */
     aoeHitStaggerMs: 80,
     /**
+     * A partner phase plays its hits at the usual speed for `fullSpeedMs`,
+     * then the rest `rate` times as fast (`partner-pace.ts`, owner
+     * 2026-12-29). The time the game waits on the player is not counted.
+     */
+    partnerPhasePace: { fullSpeedMs: 2000, rate: 2 },
+    /**
      * Every damaging hit a burned attacker lands, physical or special, is
      * multiplied by this (`burnWeakens` in landed-damage.ts), rounded down,
      * at least 1. Explorers of Sky's `BURN_DAMAGE_MULTIPLIER`, 0xCC = 204/256
@@ -4054,11 +4117,11 @@ export const BALANCE = {
         sandVeilEvasionStages: 2,
         /** Tangled Feet: evasion steps while confused (one stage, EoS's figure). */
         tangledFeetEvasionStages: 2,
-        /** Rain Dish: scale on the natural-regen interval in rain — twice as often. Our pick. */
+        /** Rain Dish: scale on the natural-regen interval in rain — twice as fast. Our pick. */
         rainDishRegenScalar: 0.5,
         /**
          * Ice Body (hail) and Dry Skin (rain): scale on the natural-regen
-         * interval, four times as often. EoS raises those holders' regen
+         * interval, four times as fast. EoS raises those holders' regen
          * fourfold in their weather (Bulbapedia, both abilities' Mystery
          * Dungeon sections: 0.5% to 2% of max HP a turn for Dry Skin).
          */
@@ -4121,6 +4184,8 @@ export const BALANCE = {
          * around the holder, at Bad Dreams' reach. Our pick.
          */
         teamAbilityRadius: 2,
+        /** Quick Draw: chance that a damaging move does not use up its user's action, the main series' 30%. */
+        quickDrawChance: 0.3,
         /** Healer: a nearby teammate's chance each turn to be cured, the main series' 30%. */
         healerCureChance: 0.3,
         /** Victory Star: the holder's and its nearby teammates' accuracy, the main series' ×1.1. */
@@ -4530,7 +4595,8 @@ export const BALANCE = {
     protectStreakResetTurns: 2,
     /**
      * Reflect (physical) / Light Screen (special) duration. EoS runs these
-     * around 8 turns; both are PER-ENTITY states in PMD, not side conditions.
+     * 10 or 11 turns (doc 110 §2); both are PER-ENTITY states in PMD, not
+     * side conditions.
      */
     screenTurns: 8,
     /**
@@ -4539,6 +4605,14 @@ export const BALANCE = {
      * screen would read as an immunity.
      */
     screenDamageScalar: 0.5,
+    /**
+     * The least a screen and a bag item that cuts the same category
+     * (`damageTakenScale`: Time Shield, the Regis' Sashes, Aqua Mantle and the
+     * rest) let through TOGETHER (owner, 2026-12-29). Each halves a hit alone;
+     * multiplied, they let a quarter through. Defense, abilities, stages and
+     * level are outside it (`screenAndItemScalar`, landed-damage.ts).
+     */
+    screenWithItemMinScalar: 0.5,
     /** Safeguard: no NEW major status may land while it is up. */
     safeguardTurns: 8,
     /**
@@ -4578,9 +4652,10 @@ export const BALANCE = {
     /**
      * Leech Seed: `leechSeedDamage` HP moves from the seeded to the seeder
      * every `leechSeedEveryTurns` world ticks, and ONLY while the seeder is
-     * close enough to be draining it — adjacent, or sharing the room. EoS
-     * runs the seed at a slow, relentless 1 HP; the seed itself never expires
-     * on its own (`-1`), it ends with the floor or with the seeder.
+     * close enough to be draining it — adjacent, or sharing the room. The
+     * seed never expires on its own (`-1`), it ends with the floor or with
+     * the seeder. All of this is this game's: Explorers of Sky takes 10 HP
+     * every 2 turns, at any distance, for 10 or 11 turns (doc 110 §2).
      */
     leechSeedDamage: 1,
     leechSeedEveryTurns: 4,
@@ -5749,7 +5824,7 @@ export const BALANCE = {
          * #5498 option 2). A box draws uniformly from its bands' items, so
          * its name tells the player what kind of find it is: a Pretty Box
          * holds a common item, a Shiny Box a special one, and a Deluxe Box a
-         * special or treasure one (3 of its 19 items are ribbon-type).
+         * special or treasure one (3 of its 20 items are ribbon-type).
          */
         tier2BoxBands: {
             box_pretty: ['common'],
@@ -5764,7 +5839,7 @@ export const BALANCE = {
          * `deepLevel` and above. Every box stays possible at every depth:
          * jackpots can turn up early (owner, 2026-12-04), they are just
          * likelier deep. Per tier-2 box that is a ribbon-type item about
-         * 0.8% of the time at the shallow end and about 4.7% at the deep end.
+         * 0.75% of the time at the shallow end and about 4.5% at the deep end.
          */
         tier2BoxByDepth: {
             shallowLevel: 10,
@@ -5955,10 +6030,18 @@ export const BALANCE = {
      */
     kecleonStats: { level: 90, maxHp: 330, atk: 255, def: 255, spAtk: 255, spDef: 255 },
     kecleonTravelSpeed: 2,
-    /** Calm keepers are neutral to AI, but player damage provokes the shop. */
-    kecleonAggro: { ignorePassiveTargets: true, onDamage: true },
-    /** Thievery brings these additional brothers onto the current floor. */
-    kecleonTheftWave: { min: 3, max: 6 },
+    /** Calm keepers are neutral to AI. Only a theft turns them (owner 2026-12-29). */
+    kecleonAggro: { ignorePassiveTargets: true },
+    /** Thievery brings two more brothers onto the current floor at once (owner 2026-12-29). */
+    kecleonTheftWave: { min: 2, max: 2 },
+    /**
+     * After the wave, one more every `intervalTurns` turns while the thief is
+     * on the floor, in place of the ordinary reinforcements. 3 is Explorers of
+     * Sky's (`SPAWN_COOLDOWN_THIEF_ALERT`, against 36 for ordinary Pokémon).
+     * It has no cap of its own there beyond its 16 enemy slots; `maxOnFloor`
+     * is ours, the living Kecleon a floor holds at once.
+     */
+    kecleonPursuit: { intervalTurns: 3, maxOnFloor: 8 },
     /**
      * Rank points docked at run end for walking out with unpaid goods, per
      * 100 Poké of loot stolen: ceil(stolen ÷ 100 × this), so 150 Poké costs
@@ -6702,6 +6785,11 @@ export const BALANCE = {
     ],
     /** How long a wind warning holds the HUD banner, in ms. */
     floorWindBannerMs: 2600,
+    /**
+     * The same for a line of two sentences, as the Pit's about registering
+     * (doc 103 §7): about 140 characters at 17 a second. A press still puts it away.
+     */
+    floorLongBannerMs: 8000,
 
     // ─── The dungeon camera is a privilege, not a given (doc 06 §3.8) ───
     /**
@@ -8625,12 +8713,15 @@ export const BALANCE = {
     },
     // ─── Home visiting (doc 22 §6, T2c) ───
     /**
-     * Party-layer snapshot budget in bytes (doc 22 §6.1: "≤ 12 KB … no
-     * compression needed"). A full home serialises well under this; the cap
-     * exists so `homeSnap` can stay a plain JSON send with no chunking
-     * protocol of its own, and so a corrupt local doc cannot flood a peer.
+     * The most a home may weigh on its way to a visitor, all of it, in UTF-8
+     * bytes: the upload and a live visit's `homeSnap` alike (doc 22 §6.1).
+     * Under api-time's 256 KiB for `PUT /pmd/homes/mine`
+     * (`PMD_HOME_MAX_BODY_BYTES`) and far under `partyMaxInboundBytes`;
+     * Trystero sends it in frames. The largest home the game writes, every
+     * list at its `HOME_LIMITS` cap, fits (`home-snapshot.spec.ts`), so
+     * nothing a player built is ever left out.
      */
-    homeSnapshotMaxBytes: 12 * 1024,
+    homeSnapshotMaxBytes: 240 * 1024,
     /** Directory page size for `GET /pmd/homes?cursor&limit` (doc 22 §6.2). */
     homeDirectoryPageSize: 12,
     /**
@@ -10138,8 +10229,16 @@ export const BALANCE = {
      * that removes a boss's defences entirely is a boss that stops being one.
      */
     vileSeedStages: 3,
-    /** Life Seed: permanent max-HP gain (PMD's own +5). */
+    /** Life Seed: permanent max-HP gain. Explorers of Sky's is +3 (doc 110 §7). */
     lifeSeedMaxHp: 5,
+    /**
+     * How far permanent boosts can take a Pokémon (owner, 2026-12-29), read
+     * by `shared/lib/permanent-boosts/boost-limits.ts`. The first two are the
+     * most one stat comes to at level 100, its own and its vitamins together:
+     * the same number for every species, so a weak one can catch up.
+     * `maxHp` is the most HP a player's Pokémon has from everything together.
+     */
+    boostLimits: { attack: 450, defense: 550, maxHp: 999 },
     /** Golden Seed: levels gained at once (PMD's own +5). */
     goldenSeedLevels: 5,
     /**

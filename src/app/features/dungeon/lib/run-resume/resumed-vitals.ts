@@ -67,6 +67,31 @@ interface SavedVitals {
 }
 
 /**
+ * A resumed member's vitals while they still wait to be laid over its fresh
+ * body, or null when the body itself is right: nothing waits, the run was
+ * rescued (it stands at full HP and PP), or the row does not name it.
+ *
+ * The resumed floor is saved before the vitals go on. Read off the bodies,
+ * that save had the whole team at full HP and PP without its berry guards,
+ * so reloading twice healed it (player report 2026-12-29).
+ */
+export function vitalsStillWaiting(
+    resumed: { party: readonly (SavedVitals & { rosterId: string })[]; rescued: boolean } | null | undefined,
+    rosterId: string,
+): SavedVitals | null {
+    if (!resumed || resumed.rescued) return null;
+    const saved = resumed.party.find(member => member.rosterId === rosterId);
+    if (!saved) return null;
+    return {
+        // On its feet, as `applyResumedVitals` stands it up
+        hp: Math.max(1, saved.hp),
+        maxHp: saved.maxHp,
+        pp: [...saved.pp],
+        ...(saved.guards ? { guards: saved.guards } : {}),
+    };
+}
+
+/**
  * The team's vitals and floor clock for a run's ENTRY save (#6007), the save
  * written the moment the home bag is in the run and before the floor's
  * engine or leader exist, so neither can be read: they come from the resume.

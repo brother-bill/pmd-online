@@ -70,6 +70,7 @@ describe('BoardRecruitOfferService', () => {
         await service.ask(OFFER);
         expect(asked).toHaveLength(1);
         expect(asked[0]).toEqual({
+            icon: 'coop',
             title: enInstant('story.dungeon.recruit.title', { name: 'Togepi', level: 7 }),
             body: enInstant('story.dungeon.recruit.body', { name: 'Togepi', level: 7 }),
             // It joins in town, so it gets no receipt

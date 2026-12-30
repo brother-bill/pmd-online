@@ -3,6 +3,7 @@ import type { TypeName } from '@pkmn/data';
 import type { PMDTerrain } from './pmd-types';
 import { BALANCE } from '../../config/balance.config';
 import { pmdGenerations } from './pmd-generations';
+import type { MinimapReveal } from '../../config/item-registry';
 
 const ABILITY_TUNING = BALANCE.abilities;
 
@@ -135,12 +136,12 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  *
  * `none` means "some OTHER system owns this" and is down to Levitate alone
  * (terrain traversal). Everything this engine will not model carries
- * `kind: 'declined'` WITH a reason, which the wiki prints: eight abilities,
+ * `kind: 'declined'` WITH a reason, which the wiki prints: seven abilities,
  * for five kinds of reason — no live per-entity typing in the damage path
  * (Color Change, Forecast), no synchronous spawn path
- * (Illuminate), the three that only reveal information in the main
- * series, which a dungeon has nothing to act on (Anticipation, Forewarn,
- * Frisk), one Explorers of Sky never made work (Multitype), and one with
+ * (Illuminate), the two that only reveal a foe's moves in the main
+ * series, which a dungeon has nothing to act on (Anticipation,
+ * Forewarn), one Explorers of Sky never made work (Multitype), and one with
  * no item to read (RKS System: no Memory exists here, and its retype would
  * meet Color Change's wall besides). A reader can tell "not built yet"
  * from "will not be built, here is why" without leaving the table. A declined ability's description says
@@ -152,7 +153,9 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * is the shape this list is meant to have: a declined reason names a missing
  * PIECE, and building the piece is what takes the row off the list. Trace
  * made one more until a body's ability could change mid-floor and reach
- * the other players (#6486, part 17: "Ability swaps" below).
+ * the other players (#6486, part 17: "Ability swaps" below). Frisk made
+ * one more until the owner gave it a use of our own (2026-12-29, "Items on
+ * the map" below).
  *
  * A Pokémon has BOTH of its abilities at once (Explorers of Sky's rule,
  * `eosAbilities`), so every row here can be a body's first or its second.
@@ -397,6 +400,18 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * holding nothing, so what one holds it took, and it drops it where it
  * faints (`TurnEngine.dropCarriedItem`).
  *
+ * ## Items on the map
+ *
+ * Frisk (`revealsOnMap`) is the X-Ray Specs' reveal, items only, given by an
+ * ability (owner 2026-12-29, a player's idea). The turn engine puts it on
+ * the holder's snapshot (`abilityMapReveals`), and the minimap's one
+ * visibility rule reads it beside the leader's held item (`markerShows`,
+ * dungeon-minimap.component.ts). It differs from the Specs in two ways: any
+ * member of the local team brings it, not the leader alone, and it never
+ * gives a surprise away (`MinimapItem.surprise`: an armed Monster House, a
+ * closed-off room). Display only: no draw, no log line and no wire field,
+ * and a teammate's Frisk shows its own player's map.
+ *
  * ## Move type, weight and an extra hit
  *
  * Refrigerate, Aerilate and Pixilate (`convertMoveType`) were calculator
@@ -503,7 +518,10 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * (`strongWinds`) keeps its clear sky's strong winds while a living holder
  * is on the floor: pmd-damage rolls a Flying slot that a move would hit
  * super effectively as neutral, both in the calc's roll and on the PMD
- * chart, off `PMDDamageContext.strongWinds`.
+ * chart, off `PMDDamageContext.strongWinds`. Primordial Sea and Desolate
+ * Land (`skySmothersType`, doc 109) are Kyogre's rain and Groudon's sun, with
+ * a type that fails in them while the holder is there. The main series also
+ * keeps other weather out while they last; here a weather move still ends it.
  *
  * The terrain setters (`terrainSetter`: the four Surges and Hadron Engine)
  * lay their terrain for the rest of the floor as it begins, beside the
@@ -743,7 +761,7 @@ export type PMDAbilityMechanic =
      *  - the engine has no system the effect could act on (no live per-entity
      *    typing in the damage path);
      *  - the effect is meaningless here, such as the abilities that only
-     *    reveal a foe's moves or item in the main series.
+     *    reveal a foe's moves in the main series.
      */
     | { kind: 'declined'; reason: string }
     /** Damage effect already applied by @smogon/calc — documented, not re-applied. */
@@ -900,6 +918,8 @@ export type PMDAbilityMechanic =
     | { kind: 'confusedEvasion'; stages: number }
     /** In `weather` the holder's attack repeats once, free (Chlorophyll / Swift Swim). */
     | { kind: 'weatherDoubleStrike'; weather: string }
+    /** Its twin on a terrain (Surge Surfer): the holder's attack repeats once while `terrain` covers the floor. */
+    | { kind: 'terrainDoubleStrike'; terrain: PMDTerrain }
     /** Attacking the holder costs the attacker `extra` further PP (Pressure). */
     | { kind: 'extraPpCost'; extra: number }
     /** The holder cannot be warped off its tile (Suction Cups). */
@@ -1037,6 +1057,19 @@ export type PMDAbilityMechanic =
      * Dark-type foe has no effect on it (`abilityTurnsQuickMove`).
      */
     | { kind: 'quickMoves'; moves: 'status' | 'heal'; darkImmune?: boolean }
+    /**
+     * Quick Draw: when the holder uses a damaging move, `chance` that it
+     * does not use up its action (`TurnEngine.noteQuickMove`, once a turn, as
+     * for a quick move). The move is not a quick one, so no guard turns it
+     * away, as in the main series.
+     */
+    | { kind: 'quickDraw'; chance: number }
+    /**
+     * Gorilla Tactics: on each floor the holder can use only the first move
+     * it used there (`firstMoveLock` in the status engine, read by
+     * `TurnEngine.moveLockReason`). Its regular attack stays free.
+     */
+    | { kind: 'firstMoveOnly' }
     /**
      * Armor Tail, Dazzling, Queenly Majesty: a quick move (dex priority
      * above 0, or one a `quickMoves` ability quickens) that a foe aims at
@@ -1251,6 +1284,13 @@ export type PMDAbilityMechanic =
      */
     | { kind: 'floorEntryFind'; item: string; chance: number }
     /**
+     * While the holder stands on the floor, its own player's minimap shows
+     * these marker families on unwalked ground, less the surprises (Frisk's
+     * items; "Items on the map" in the header). Read by the turn engine's
+     * snapshot (`abilityMapReveals`). Reads no RNG.
+     */
+    | { kind: 'revealsOnMap'; families: readonly MinimapReveal[] }
+    /**
      * A thrown item of the team's that reached no body comes back to the
      * empty-handed holder instead of landing, once a floor (Ball Fetch). Read
      * on the thrower's miss path (`ItemUseHandler.throwItem`, through
@@ -1391,6 +1431,14 @@ export type PMDAbilityMechanic =
      * the bodies on the floor (`abilityStrongWindsOnFloor`). Reads no RNG.
      */
     | { kind: 'strongWinds' }
+    /**
+     * While a living holder is on the floor and its sky is `weather` (the
+     * store's token), a damaging move of `type` fails, whoever uses it, on
+     * both sides (Primordial Sea, Desolate Land). Read before a move aims
+     * (`smotheredBySky`), by the resolver and by every AI that chooses one.
+     * Reads no RNG.
+     */
+    | { kind: 'skySmothersType'; weather: 'rain' | 'sunny'; type: 'Fire' | 'Water' }
     /*
      * Charge, copying and partners (#6486, part 21): see that section of the
      * header.
@@ -1589,6 +1637,9 @@ const PINCH_STATS_WHEN = 'When a hit takes it from above half its maximum HP to 
 
 /** A speed change an on-hit ability makes, as its lines say it (one level, timed). */
 const FOR_A_WHILE = 'for a while';
+
+/** Gooey and Tangling Hair, one line for the two (`hitStatChange` on the attacker). */
+const SLOWS_ATTACKER_LINE = `When a contact move or a regular attack damages it and it survives, the attacker moves one level slower ${FOR_A_WHILE}.`;
 
 /** What sets off Moxie and its kin (`knockoutStatRise`), in words. */
 const KNOCKOUT_WHEN = 'When its move or its regular attack knocks out another Pokémon and it is still standing';
@@ -1803,6 +1854,10 @@ const WEATHER_SETTER_LINE = (sky: string): string =>
 /** Air Lock, Cloud Nine and Delta Stream's sky: clear, over any other weather ability (`resolveWeatherVerdicts`). */
 const CLEAR_SKY = 'the floor starts with clear skies instead of rolling its weather, whatever other weather ability is there.';
 
+/** What Primordial Sea and Desolate Land do to one type (`skySmothersType`). */
+const SMOTHERS_LINE = (type: string, sky: string): string =>
+    `While it is on the floor and it ${sky}, damaging ${type}-type moves fail, whoever uses them: foes, itself and its own team alike.`;
+
 /**
  * Why a terrain an ability lays stays off a party floor: a floor's terrain
  * has no wire field, and each player's game lays one from the moves it sees.
@@ -2005,11 +2060,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Frisk: {
         name: 'Frisk',
-        description: 'It has no effect in this game. In the main series it reveals the item a foe is holding.',
-        mechanic: {
-            kind: 'declined',
-            reason: "All it does is reveal a foe's held item, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either.",
-        },
+        description:
+            "While it is on a player's team, as the leader or a partner, that player's map shows the items lying on the floor, even where the team has not been. It does not show items buried in walls, in a Monster House nobody has set off, or in a room cut off from the stairs.",
+        // Ours (owner 2026-12-29). In Explorers of Sky its regular attack
+        // names the item a foe holds (doc 110 §1).
+        mechanic: { kind: 'revealsOnMap', families: ['items'] },
     },
     Guts: {
         name: 'Guts',
@@ -2025,6 +2080,13 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         name: 'Hustle',
         description: 'Its Attack is 1.5 times as high for physical hits, with no cost to its accuracy.',
         mechanic: { kind: 'smogonDamage' },
+    },
+    'Gorilla Tactics': {
+        name: 'Gorilla Tactics',
+        description:
+            'Its Attack is 1.5 times as high for physical hits, but on each floor it can use only the first move it used there. The next floor lets it choose again. Its regular attack is not a move, so it can always use it. A move linked to that first one does not go off with it.',
+        mechanic: { kind: 'smogonDamage' },
+        also: [{ kind: 'firstMoveOnly' }],
     },
     Hydration: {
         name: 'Hydration',
@@ -2130,10 +2192,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Oblivious: {
         name: 'Oblivious',
-        description: 'It cannot become infatuated.',
+        description: 'It cannot become infatuated, and Captivate does not work on it.',
         // 'none' until G4b, for the honest reason that there was no
         // infatuation to be immune to. Now there is, and the immunity rides
         // the same statusImmunity chokepoint every other one does.
+        // Captivate asks for the ability by name (`targetSparedBy`).
         mechanic: { kind: 'statusImmunity', statuses: ['infatuation'] },
     },
     Overgrow: {
@@ -2175,7 +2238,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Rain Dish': {
         name: 'Rain Dish',
-        description: 'In rain, its natural HP recovery comes twice as often.',
+        description: 'In rain, its natural HP recovery is twice as fast.',
         mechanic: {
             kind: 'weatherRegen',
             weather: 'rain',
@@ -2439,7 +2502,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Dry Skin': {
         name: 'Dry Skin',
-        description: 'A Water-type attack aimed at it deals no damage and heals it by that much instead. Fire-type moves deal it 1.5 times their damage. In rain, its natural HP recovery comes four times as often. It does not lose HP in sunny weather here, as it does in Explorers of Sky.',
+        description: 'A Water-type attack aimed at it deals no damage and heals it by that much instead. Fire-type moves deal it 1.5 times their damage. In rain, its natural HP recovery is four times as fast. It does not lose HP in sunny weather here, as it does in Explorers of Sky.',
         // The Fire half is an explicit modifier in pmd-damage.ts (EoS's ×1.5,
         // not the calc's ×1.25), so the calc is never handed Dry Skin.
         mechanic: { kind: 'typeAbsorb', moveType: 'Water', heal: true },
@@ -2456,7 +2519,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Ice Body': {
         name: 'Ice Body',
-        description: 'In hail, its natural HP recovery comes four times as often.',
+        description: 'In hail, its natural HP recovery is four times as fast.',
         mechanic: { kind: 'weatherRegen', weather: 'hail', intervalScalar: ABILITY_TUNING.iceBodyRegenScalar },
     },
     'Iron Fist': {
@@ -2684,6 +2747,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description: "In hail, when it is on a player's team, as the leader or a partner, each damaging attack it makes strikes a second time, for the one PP the move costs.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'hail' },
     },
+    'Surge Surfer': {
+        name: 'Surge Surfer',
+        description: "On Electric Terrain, when it is on a player's team, as the leader or a partner, each damaging attack it makes strikes a second time, for the one PP the move costs.",
+        mechanic: { kind: 'terrainDoubleStrike', terrain: 'electricTerrain' },
+    },
     Gluttony: {
         name: 'Gluttony',
         description:
@@ -2770,6 +2838,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description: `It and every teammate within ${TEAM_RADIUS} tiles of it cannot be put to sleep or made drowsy, and Rest fails for them. One already asleep stays asleep.`,
         mechanic: { kind: 'teamStatusImmunity', statuses: ['sleep', 'yawn', 'napping'] },
     },
+    'Pastel Veil': {
+        name: 'Pastel Veil',
+        description: `It and every teammate within ${TEAM_RADIUS} tiles of it cannot be poisoned or badly poisoned. One already poisoned stays poisoned.`,
+        mechanic: { kind: 'teamStatusImmunity', statuses: ['poison', 'badPoison'] },
+    },
     'Aroma Veil': {
         name: 'Aroma Veil',
         description: `It and every teammate within ${TEAM_RADIUS} tiles of it cannot be taunted, tormented or infatuated, and cannot be given an Encore, a Disable or a Heal Block.`,
@@ -2831,6 +2904,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         name: 'Triage',
         description: `Its moves that restore HP are quick: Recover, Synthesis, Wish, Heal Pulse and the like, and the draining moves such as Giga Drain and Drain Punch. ${QUICK_ACTION} ${QUICK_GUARDS}`,
         mechanic: { kind: 'quickMoves', moves: 'heal' },
+    },
+    'Quick Draw': {
+        name: 'Quick Draw',
+        description: `When it uses a damaging move, there is a ${pct(ABILITY_TUNING.quickDrawChance)} chance that the move does not use up its turn: it gets one more action that turn, at most once a turn. At the top speed level it gains nothing. On a party floor a player's own leader does not get the extra action, because every player's actions in a round are counted alike.`,
+        mechanic: { kind: 'quickDraw', chance: ABILITY_TUNING.quickDrawChance },
     },
     'Armor Tail': {
         name: 'Armor Tail',
@@ -2920,7 +2998,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Gooey: {
         name: 'Gooey',
-        description: `When a contact move or a regular attack damages it and it survives, the attacker moves one level slower ${FOR_A_WHILE}.`,
+        description: SLOWS_ATTACKER_LINE,
+        mechanic: { kind: 'hitStatChange', on: 'contact', stages: { spe: -1 }, target: 'attacker' },
+    },
+    'Tangling Hair': {
+        name: 'Tangling Hair',
+        description: SLOWS_ATTACKER_LINE,
         mechanic: { kind: 'hitStatChange', on: 'contact', stages: { spe: -1 }, target: 'attacker' },
     },
     Justified: {
@@ -3374,6 +3457,18 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description: `${WEATHER_SETTER_LINE(CLEAR_SKY)} While it is on the floor, no move is super effective on a Pokémon for being Flying-type: Electric-, Ice- and Rock-type moves hit the Flying type as a neutral hit, and a second type still counts as usual.`,
         mechanic: { kind: 'weatherSetter', weather: 'clear' },
         also: [{ kind: 'strongWinds' }],
+    },
+    'Primordial Sea': {
+        name: 'Primordial Sea',
+        description: `${WEATHER_SETTER_LINE('rain falls for the whole floor.')} ${SMOTHERS_LINE('Fire', 'rains')}`,
+        mechanic: { kind: 'weatherSetter', weather: 'rain' },
+        also: [{ kind: 'skySmothersType', weather: 'rain', type: 'Fire' }],
+    },
+    'Desolate Land': {
+        name: 'Desolate Land',
+        description: `${WEATHER_SETTER_LINE('the sun shines for the whole floor.')} ${SMOTHERS_LINE('Water', 'is sunny')}`,
+        mechanic: { kind: 'weatherSetter', weather: 'sun' },
+        also: [{ kind: 'skySmothersType', weather: 'sunny', type: 'Water' }],
     },
     'Sand Spit': {
         name: 'Sand Spit',

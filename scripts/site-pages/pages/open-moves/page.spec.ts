@@ -227,7 +227,8 @@ test('an empty list says None today, as the audit docs do', () => {
     ] as const) {
         const section: string[] = [];
         for (let node = doc.getElementById(id)!.nextElementSibling; node && !/^H[23]$/.test(node.tagName); node = node.nextElementSibling) {
-            section.push(node.tagName === 'TABLE' ? 'TABLE' : text(node));
+            // A table with a Discuss button a row stands in its form.
+            section.push(node.tagName === 'TABLE' || node.querySelector('table') ? 'TABLE' : text(node));
         }
         assert.equal(section.includes(NONE_TODAY), list.length === 0, `${id}: ${section.join(' | ')}`);
         assert.equal(section.includes('TABLE'), list.length > 0, id);

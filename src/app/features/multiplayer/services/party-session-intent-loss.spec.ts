@@ -4,6 +4,7 @@ import type { joinRoom } from '../lib/room-transport';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import type { IntentEnvelope } from '../lib/protocol';
+import { initialFloorState } from '../lib/floor-state';
 import { TurnCredentialsService } from './turn-credentials.service';
 import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
@@ -91,6 +92,24 @@ describe('PartySessionService.useTestIntentLoss', () => {
         host.onFloorIntent = received => void heard.push(received.seq ?? 0);
         return { sender, host, heard };
     }
+
+    it('says which part of the floor number an intent, an event and a snapshot come from, and hears a build that does not', async () => {
+        const { sender, host } = await pair();
+        const places: unknown[] = [];
+        host.onFloorIntent = (_envelope, _from, place) => void places.push(place);
+        host.onFloorEvent = (_event, _from, place) => void places.push(place);
+        host.onSnapshot = (_state, _from, place) => void places.push(place);
+        sender.floorPlace = 2;
+        sender.sendFloorIntent(envelope(1));
+        sender.broadcastFloorEvents([{ seq: 1, floor: 3, body: { kind: 'peerWaited', peerId: 'peer-0' } }]);
+        sender.sendSnapshot(initialFloorState(3, 'peer-0'), 'peer-1');
+        expect(places).toEqual([2, 2, 2]);
+        // An older build's message carries no such field.
+        sender.floorPlace = undefined as never;
+        sender.sendFloorIntent(envelope(2));
+        expect(places.at(-1)).toBeUndefined();
+        expect(places).toHaveLength(4);
+    });
 
     it('drops nothing until a probe asks, and counts what it hands the transport', async () => {
         const { sender, heard } = await pair();

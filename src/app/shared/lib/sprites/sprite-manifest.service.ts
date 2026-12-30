@@ -34,7 +34,7 @@ export class SpriteManifestService {
 
     /**
      * Whether a shiny `subject` walks in a shiny sprite (`drawsShinyArt`),
-     * drawn as the form and the look its sprite is; null when the manifest
+     * drawn as the form, the look and the gender its sprite is; null when the manifest
      * did not load, which says nothing about the art.
      */
     async drawsShiny(subject: PortraitSubject): Promise<boolean | null> {
@@ -44,6 +44,7 @@ export class SpriteManifestService {
         return drawsShinyArt(manifest, {
             ...(form ? { form } : {}),
             ...(subject.look ? { look: subject.look } : {}),
+            ...(subject.female ? { female: true } : {}),
         });
     }
 }

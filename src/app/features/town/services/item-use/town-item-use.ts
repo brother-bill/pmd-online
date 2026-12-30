@@ -4,19 +4,22 @@ import type { ItemSpendStep } from '../../../../core/services/save/save.service'
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import { statLabel } from '../../../../shared/lib/log-line/stat-label';
 import { tmTargetFact, type TmLearnability } from '../../../../shared/lib/items/item-target';
+import { boostLimit, boostRoom, countedBoost } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 import { rosterPickerOrder } from '../../../../shared/lib/team/roster-picker-order';
 import { planGummiFeed } from '../../../dungeon/lib/gummi-feed';
 import { LUMINOUS_RIBBON_ID, evolutionFitFor } from '../../../dungeon/lib/progression';
+import { genderFact, type GenderBlocks } from './gender-use';
 
 /**
  * Using a bag or storage item on a Pokémon in town (owner-approved request
  * from the community list, 2026-12-04: "Eat Gummies and use TMs in Town"),
  * and giving one to a Pokémon to hold (owner, 2026-12-06).
  *
- * Four kinds of item, and only four: a Gummi (`iq-gain`), a TM
+ * Five kinds of item, and only five: a Gummi (`iq-gain`), a TM
  * (`teach-move`), a vitamin (a `permanent-stat` drink: Protein, Iron,
- * Calcium, Zinc; owner, 2026-12-22) and a held item (category `held`). Each
+ * Calcium, Zinc; owner, 2026-12-22), the Mirror Ribbon (`genderItem`, doc
+ * 111; town only) and any other held item (category `held`). Each
  * changes ONE roster member for good, which is why they mean the same thing
  * in town as on a floor. Almost everything else in the bag is about a run
  * (HP, PP, belly, status, stages, a floor's room) and has nothing to act on
@@ -36,10 +39,11 @@ import { LUMINOUS_RIBBON_ID, evolutionFitFor } from '../../../dungeon/lib/progre
 /** Where the copy comes from: the bag, storage, or storage's locked bin. */
 export type TownItemSource = ItemSpendStep['from'];
 
-export type TownUseKind = 'gummi' | 'tm' | 'vitamin' | 'give';
+export type TownUseKind = 'gummi' | 'tm' | 'vitamin' | 'gender' | 'give';
 
 /** What using this item in town means, or null when it has no use here. */
 export function townUseKind(def: ItemDef | undefined): TownUseKind | null {
+    if (def?.genderItem) return 'gender';
     switch (def?.effect.kind) {
         case 'iq-gain':
             return 'gummi';
@@ -91,12 +95,13 @@ export interface TownUseRow {
     level: number;
     isLeader: boolean;
     inParty: boolean;
-    /** The one fact that decides the pick: the IQ gain, the TM's answer, the stat's boost so far, or what it holds. */
+    /** The one fact that decides the pick: the IQ gain, the TM's answer, the stat's boost so far, its gender, or what it holds. */
     fact: LogLine;
     /**
-     * The item cannot apply here: a TM already known or not learnable, or a
-     * held item it cannot take (its own is stuck, or it holds this one
-     * already). Still listed.
+     * The item cannot apply here: a TM already known or not learnable, a
+     * vitamin for a stat at its limit, a Mirror Ribbon for one that cannot
+     * change (`genderFact`), or a held item it cannot take (its own is stuck,
+     * or it holds this one already). Still listed.
      */
     refused: boolean;
     /**
@@ -117,9 +122,11 @@ export interface TownUseRow {
  * feeds; above one, a Gummi row says where that many takes the IQ (and a
  * feed stops at the cap, `planGummiFeed`).
  *
- * A vitamin is never refused either: a stat boost has no cap in a dungeon.
+ * A vitamin is refused once the stat is at its limit (`boost-limits.ts`), as
+ * it is in a dungeon; before that the row says how far it is.
  *
- * `itemName` names the items `evolutionNotes` lists.
+ * `itemName` names the items `evolutionNotes` lists. `blocks` says who a
+ * Mirror Ribbon cannot change now (`GenderItemService.blocks`).
  */
 export function townUseRows(
     def: ItemDef,
@@ -128,6 +135,7 @@ export function townUseRows(
     learnable: TmLearnability = {},
     qty = 1,
     itemName: (itemId: string) => string = englishItemName,
+    blocks: GenderBlocks = {},
 ): TownUseRow[] {
     const effect = def.effect;
     return townUseOrder(roster).map(entry => {
@@ -144,14 +152,23 @@ export function townUseRows(
             const { fact, disabled } = tmTargetFact(effect.move, entry.moves, learnable[entry.id]);
             return { ...base, fact, refused: disabled };
         }
+        if (def.genderItem) return { ...base, ...genderFact(entry, blocks) };
         if (townUseKind(def) === 'give') {
             return { ...base, ...holdFact(def, entry), evolution: evolutionNotes(def, entry, itemName) };
         }
         if (effect.kind === 'permanent-stat') {
-            const boost = entry.statBoosts?.[effect.stat] ?? 0;
+            const saved = entry.statBoosts?.[effect.stat];
+            const refused = boostRoom(entry.species, effect.stat, saved) <= 0;
             // The juice bar's own fact for the same item.
-            const fact = logLine('story.restaurant.juice_bar.fact.stat', { stat: statLabel(effect.stat), boost });
-            return { ...base, fact, refused: false };
+            const fact = logLine(
+                refused ? 'story.restaurant.juice_bar.fact.statMax' : 'story.restaurant.juice_bar.fact.stat',
+                {
+                    stat: statLabel(effect.stat),
+                    boost: countedBoost(entry.species, effect.stat, saved),
+                    most: boostLimit(entry.species, effect.stat),
+                },
+            );
+            return { ...base, fact, refused };
         }
         const iq = entry.iq ?? 0;
         const gain = gainFor(entry);

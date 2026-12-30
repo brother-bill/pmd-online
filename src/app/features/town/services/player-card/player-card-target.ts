@@ -107,7 +107,7 @@ export interface PlayerCardSessionSource {
 
 /** A peer's card, figure not drawn yet: the presence row read once, through its parsers. */
 export function playerCardTargetOf(session: PlayerCardSessionSource, peer: PeerPresence): PlayerCardTarget {
-    const looks = portraitLooksOf({ species: peer.species, lk: peer.lk, sp: peer.sp });
+    const looks = portraitLooksOf({ species: peer.species, lk: peer.lk, sp: peer.sp, gd: peer.gd });
     return {
         peerId: peer.peerId,
         worldPeerId: worldPeerIdOf(session, peer),

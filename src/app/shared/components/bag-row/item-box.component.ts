@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { moveCategoryKey } from '../move-details/move-details.component';
-import { moveRowPower } from '../move-row/move-row-label';
+import { MoveBoxComponent } from '../move-box/move-box.component';
 import { bagLimitNote } from '../../lib/items/bag-limit-note';
 import { itemNameLang } from '../../lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
@@ -9,7 +8,6 @@ import { ItemIconComponent } from '../item-icon/item-icon.component';
 import { getItemDef } from '../../config/item-registry';
 import { describeExclusiveEffectOnly } from '../../config/exclusive-items/exclusive-effect-text';
 import { exclusiveWhoLine } from '../../lib/items/exclusive-item-who';
-import { TypeChipComponent } from '../type-chip/type-chip.component';
 import { bagTmFacts, itemCategoryWordKey } from './bag-row-label';
 
 /**
@@ -18,18 +16,20 @@ import { bagTmFacts, itemCategoryWordKey } from './bag-row-label';
  * and a half lines of the box's text at the default size.
  */
 export const ITEM_BOX_ART_PX = 48;
+/** A TM's sprite: smaller, so its move's numbers fit their two lines in every language. */
+export const ITEM_BOX_TM_ART_PX = 32;
 
 /**
  * The box's height in lines of its own text (the panel's `.item-box` rule
  * in `pmd-menu-panel.scss`, which `item-box.component.spec.ts` holds to
- * this). One line more than the four-line info line it replaces, so a TM
- * in town has room for its name, a line of description, its move, who can
- * learn it and the town cue, and an exclusive item for its name, who on the
+ * this). Seven, so a TM in town has room for its name, its move's four lines
+ * (`app-move-box`: the type and category, the numbers, and two of what it
+ * does), who can learn it and the town cue, and an exclusive item for its name, who on the
  * team it helps, who can use it and what it does
  * (`exclusive-item-box.fit.spec.ts` holds every one to that). Every item gets
  * the same box: hover and the cursor swap what is in it, never its size.
  */
-export const ITEM_BOX_LINES = 5;
+export const ITEM_BOX_LINES = 7;
 
 /** The lines a host's `notice` may take, as `.notice` clamps it. */
 const NOTICE_LINES = 2;
@@ -41,9 +41,12 @@ const NOTICE_LINES = 2;
  * §6), who can use it as one sentence (`exclusiveWhoLine`, owner
  * 2026-12-22), what the item does (`describeItem`'s
  * registry English, `lang="en"`; an exclusive item's effect alone, since
- * the lines above it already say the rest), and for a TM its move's type chip,
- * category and power and the host's line about who in the party can learn
- * it, then the host's town cue.
+ * the lines above it already say the rest), then the host's town cue.
+ *
+ * A TM says what its move does in that sentence's place (owner 2026-12-29):
+ * the move box (`app-move-box`: type, category, power, range, PP, accuracy
+ * and effect), then the host's line about who in the party can learn it. Its
+ * name already says which move it teaches.
  *
  * ## The host pattern
  *
@@ -53,9 +56,9 @@ const NOTICE_LINES = 2;
  * as the info line did. The host gives it an `id` and points the list's
  * cursor row at it with `aria-describedby`.
  *
- * Every line has a fixed share of the box: the name, the TM facts, the
- * learners and the town cue are one line each (an ellipsis past the end),
- * and the description takes whole lines of what is left (`descLines`), so
+ * Every line has a fixed share of the box: the name, the learners and the
+ * town cue are one line each (an ellipsis past the end), and the description
+ * or the move box takes whole lines of what is left (`descLines`), so
  * the box never clips a line in half or pushes the cue out of sight.
  *
  * The host passes what only it can know: the description, the learners
@@ -67,10 +70,10 @@ const NOTICE_LINES = 2;
     selector: 'app-item-box',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ItemIconComponent, TypeChipComponent],
+    imports: [ItemIconComponent, MoveBoxComponent],
     host: {
         '[attr.data-item]': 'itemId()',
-        '[style.--item-box-art]': 'artSize',
+        '[style.--item-box-art]': 'artSize()',
     },
     template: `
         <span class="art" aria-hidden="true"><app-item-icon [itemId]="itemId()" /></span>
@@ -90,23 +93,13 @@ const NOTICE_LINES = 2;
             @if (who()) {
             <span class="who">{{ who() }}</span>
             }
-            <span class="desc" lang="en" [style.--item-box-desc-lines]="descLines()">{{ whatItDoes() }}</span>
             @if (tm(); as tm) {
-            <span class="line tm"
-                ><app-type-chip [type]="tm.type" />
-                <span class="tm-category">{{ t(categoryWord(tm.category)) }}</span>
-                <span class="tm-power"
-                    >{{ t('story.moveDetails.label.power') }}
-                    @if (tmPower() === null) {
-                    {{ t('story.moveDetails.power.none') }}
-                    } @else {
-                    {{ tmPower() }}
-                    }</span
-                ></span
-            >
+            <app-move-box class="move" size="compact" [move]="tm.move" [share]="descLines()" />
             @if (learners()) {
             <span class="line learners">{{ learners() }}</span>
             }
+            } @else {
+            <span class="desc" lang="en" [style.--item-box-desc-lines]="descLines()">{{ whatItDoes() }}</span>
             }
             @if (townHint()) {
             <span class="line town">{{ townHint() }}</span>
@@ -201,13 +194,11 @@ const NOTICE_LINES = 2;
                 color: white;
             }
 
-            .tm {
-                color: white;
-            }
-
-            .tm-category,
-            .tm-power {
-                margin-left: 0.4em;
+            /* In a box under its seven lines (a large text size) the effect
+               gives way, so the learners and the cue under it stay. */
+            .move {
+                flex: 0 var(--item-box-shrink, 1) auto;
+                min-height: 0;
             }
 
             .helps,
@@ -247,16 +238,10 @@ export class ItemBoxComponent {
     private readonly language = inject(PAGE_LANGUAGE);
     /** `en` on a name shown in English on a page that is not (WCAG 3.1.2). */
     protected readonly nameLang = computed(() => itemNameLang(this.itemId(), this.language()));
-    protected readonly artSize = `${ITEM_BOX_ART_PX}px`;
     protected readonly categoryKey = computed(() => itemCategoryWordKey(this.itemId()));
     protected readonly limit = computed(() => (this.inBag() ? bagLimitNote(this.itemId()) : null));
     protected readonly tm = computed(() => bagTmFacts(this.itemId()));
-    /** The power, or null for a Status move or one with no power of its own. */
-    protected readonly tmPower = computed(() => {
-        const tm = this.tm();
-        return tm ? moveRowPower(tm.category, tm.power) : null;
-    });
-    protected readonly categoryWord = moveCategoryKey;
+    protected readonly artSize = computed(() => `${this.tm() ? ITEM_BOX_TM_ART_PX : ITEM_BOX_ART_PX}px`);
 
     /** An exclusive item's facts, or undefined for any other. */
     private readonly exclusive = computed(() => getItemDef(this.itemId())?.exclusive);
@@ -270,14 +255,14 @@ export class ItemBoxComponent {
     });
 
     /**
-     * The description's share: whatever lines the name, the TM facts, the
-     * learners and the cue leave. An exclusive item's effect is two at most.
+     * The description's share, or a TM's move box's: whatever lines the
+     * name, the learners and the cue leave. An exclusive item's effect is two at most.
      */
     protected readonly descLines = computed(() => {
         if (this.exclusive()) return 2;
         let used = 1;
         if (this.helps()) used += 1;
-        if (this.tm()) used += this.learners() ? 2 : 1;
+        if (this.tm() && this.learners()) used += 1;
         if (this.townHint()) used += 1;
         if (this.notice()) used += NOTICE_LINES;
         return Math.max(1, ITEM_BOX_LINES - used);

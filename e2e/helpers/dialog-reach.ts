@@ -13,7 +13,8 @@ import type { Page } from '@playwright/test';
  *   by default) is on screen, inside every box that clips it, and is what a
  *   tap at its center lands on. A region the player can scroll (computed
  *   `overflow` `auto` or `scroll`, and taller or wider than its box) is
- *   scrolled to the control first, the way a finger or focus would; a box
+ *   scrolled to the control first, the way a finger or focus would, clear of
+ *   what is fixed over its ends (its `scroll-padding`); a box
  *   that only clips (`hidden`, `clip`: a windowed shelf, a `scroll="none"`
  *   frame body) is never scrolled, since nobody can scroll it, and
  *   `scrollIntoView` would have scrolled it anyway and hidden the fault.
@@ -62,6 +63,9 @@ const REACH_FAULTS = ({ root: surface, scope, where }: { root: string; scope: st
     };
     const box = (r: DOMRect) => `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
     const scrolls = (value: string) => value === 'auto' || value === 'scroll';
+    /** Screen px of a region's end that its scroll padding keeps clear: the fixed title or footer. */
+    const pinned = (padding: string, node: HTMLElement) =>
+        (parseFloat(padding) || 0) * (node.clientHeight > 0 ? node.getBoundingClientRect().height / node.clientHeight : 1);
     const clips = (value: string) => value !== 'visible';
     const controls = [...pane.querySelectorAll(scope)].flatMap(root => [
         ...root.querySelectorAll<HTMLElement>(
@@ -77,8 +81,10 @@ const REACH_FAULTS = ({ root: surface, scope, where }: { root: string; scope: st
             const r = el.getBoundingClientRect();
             const a = node.getBoundingClientRect();
             if (scrolls(style.overflowY) && node.scrollHeight > node.clientHeight + 1) {
-                if (r.top < a.top) node.scrollTop -= a.top - r.top;
-                else if (r.bottom > a.bottom) node.scrollTop += Math.min(r.bottom - a.bottom, r.top - a.top);
+                const top = a.top + pinned(style.scrollPaddingTop, node);
+                const bottom = a.bottom - pinned(style.scrollPaddingBottom, node);
+                if (r.top < top) node.scrollTop -= top - r.top;
+                else if (r.bottom > bottom) node.scrollTop += Math.min(r.bottom - bottom, r.top - top);
             }
             if (scrolls(style.overflowX) && node.scrollWidth > node.clientWidth + 1) {
                 if (r.left < a.left) node.scrollLeft -= a.left - r.left;
@@ -141,6 +147,9 @@ const OVERLAP_FAULTS = ({
                 .filter(({ rect }) => rect.width >= 1 && rect.height >= 1),
         );
     const scrolls = (value: string) => value === 'auto' || value === 'scroll';
+    /** Screen px of a region's end that its scroll padding keeps clear: the fixed title or footer. */
+    const pinned = (padding: string, node: HTMLElement) =>
+        (parseFloat(padding) || 0) * (node.clientHeight > 0 ? node.getBoundingClientRect().height / node.clientHeight : 1);
     /** Scroll every region the player can scroll to `el`, innermost first (as `REACH_FAULTS`). */
     const bringIn = (el: HTMLElement) => {
         for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
@@ -148,8 +157,10 @@ const OVERLAP_FAULTS = ({
             const r = el.getBoundingClientRect();
             const a = node.getBoundingClientRect();
             if (scrolls(style.overflowY) && node.scrollHeight > node.clientHeight + 1) {
-                if (r.top < a.top) node.scrollTop -= a.top - r.top;
-                else if (r.bottom > a.bottom) node.scrollTop += Math.min(r.bottom - a.bottom, r.top - a.top);
+                const top = a.top + pinned(style.scrollPaddingTop, node);
+                const bottom = a.bottom - pinned(style.scrollPaddingBottom, node);
+                if (r.top < top) node.scrollTop -= top - r.top;
+                else if (r.bottom > bottom) node.scrollTop += Math.min(r.bottom - bottom, r.top - top);
             }
             if (scrolls(style.overflowX) && node.scrollWidth > node.clientWidth + 1) {
                 if (r.left < a.left) node.scrollLeft -= a.left - r.left;

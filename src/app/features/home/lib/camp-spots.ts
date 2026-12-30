@@ -8,7 +8,7 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * does. Pure.
  */
 
-/** So many whole yard cells right of and below where the camp itself puts it. */
+/** So many yard cells right of and below where the camp itself puts it, to a hundredth of one. */
 export interface CellsAway {
     readonly x: number;
     readonly y: number;
@@ -28,11 +28,15 @@ export interface CampSpots {
 /** No yard is as wide as this, in cells. */
 export const MOST_CELLS_AWAY = 32;
 
+/** A hundredth of a cell is a centimeter, the finest step furniture is placed by. */
+const hundredth = (cells: number): number => Math.round(cells * 100) / 100 || 0;
+
 function readCells(value: unknown): CellsAway | undefined {
     if (!isRecord(value)) return undefined;
-    const { x, y } = value;
-    const whole = (cells: unknown): cells is number => Number.isInteger(cells) && Math.abs(cells as number) <= MOST_CELLS_AWAY;
-    return whole(x) && whole(y) && (x || y) ? { x, y } : undefined;
+    const near = (cells: unknown): cells is number => typeof cells === 'number' && Math.abs(cells) <= MOST_CELLS_AWAY;
+    if (!near(value['x']) || !near(value['y'])) return undefined;
+    const [x, y] = [hundredth(value['x']), hundredth(value['y'])];
+    return x || y ? { x, y } : undefined;
 }
 
 /** Undefined for what is no such record, and for one that moves nothing. */

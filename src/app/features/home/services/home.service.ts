@@ -34,6 +34,8 @@ import type { VisitorSettingNote } from '../lib/visitor-setting';
 import { activeSaveSlot } from '../../../core/services/save-slots/save-slot-pointer';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { PlayerAliasService } from '../../../core/services/alias/player-alias.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
 import { StoryStateService } from '../../story/services/story-state.service';
@@ -160,10 +162,12 @@ export async function heroStarterTheme(story: Pick<StoryStateService, 'cast'>): 
 @Injectable({ providedIn: 'root' })
 export class HomeService {
     private readonly auth = inject(PmdAuthService);
+    private readonly aliases = inject(PlayerAliasService);
     private readonly save = inject(SaveService);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly appearance = inject(AppearanceService);
     private readonly story = inject(StoryStateService);
+    private readonly crashReports = inject(CrashReportService);
     /** The home routes, through their route definitions (`pmdRoute`). */
     private readonly http = inject(HttpClient);
 
@@ -240,7 +244,7 @@ export class HomeService {
             house: homeStructureFor(sanitizeHouseId(home.house), tier, heroTheme).id,
             rooms,
             residents: residents.map((entry, index) => homeResidentSnap(entry, looks[index].ids, looks[index].fit)),
-            teamName: profile.teamName,
+            teamName: this.aliases.teamNameForOthers(profile.teamName),
             leaderSpecies: leader?.species ?? 'Unknown',
             badge: rank.badge.glyph,
             rankTier: rank.tier,
@@ -258,7 +262,11 @@ export class HomeService {
         // payload other people receive, and "a corrupt local doc could ship
         // junk to a peer" is not a sentence worth being true to save a line.
         const clean = sanitizeHomeSnapshot(draft);
-        return clean ? boundHomeSnapshot(clean) : null;
+        if (!clean) return null;
+        const sent = boundHomeSnapshot(clean);
+        // No home the game writes is over the limit; one that is must not lose pieces in silence.
+        if (sent !== clean) this.crashReports.reportRejection('HomeService.buildMine')(new Error('A home is too large to send whole'));
+        return sent;
     }
 
     async visibility(): Promise<HomeVisibility> {

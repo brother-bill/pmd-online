@@ -6,6 +6,7 @@ import type { AnimationMetadata, PokemonManifest } from '../../types/sprite-mani
 import { fitSheetToGpu, type TextureLimited } from '../rendering/fold-sheet';
 import { atlasFrameCell } from '../pokemon-sprite/sheet-directions';
 import { drawnVariantId, spriteVariantKey, type SpriteVariant } from '../sprites/sprite-variant';
+import { animationSources } from '../sprites/animation-sources';
 import { fetchJson, loadImage } from './fetch-asset';
 import { feetFromLowestOpaqueRow, feetFromShadow, opaqueHalfWidths, type RgbaBlock } from './pmd-billboard-math';
 
@@ -175,20 +176,18 @@ export class PmdSpriteSheets {
     }
 
     private async fetchSheet(id: string, set: readonly string[], want: SpriteVariant): Promise<PmdSpriteSheet> {
-        const base = `sprites/${id}/`;
-        const manifest = (await this.fetchJson(this.options.resolveUrl(`${base}manifest.json`))) as PokemonManifest;
+        const fetchRel = (rel: string) => this.fetchJson(this.options.resolveUrl(rel));
+        const manifest = (await fetchRel(`sprites/${id}/manifest.json`)) as PokemonManifest;
         const variantId = drawnVariantId(manifest, want);
         const variant = variantId ? manifest.variants[variantId] : undefined;
         if (!variant || !variantId) throw new Error(`sprite manifest for ${id} has no variants`);
-        const dirOf = (path: string) => `${base}${manifest.variants[path].metadata?.path ?? path}/`;
         const paint = want.spots ? { seed: want.spots, variant: variant.metadata?.name ?? variantId } : undefined;
 
-        const usualId = (want.look && drawnVariantId(manifest, { ...want, look: undefined })) || variantId;
-        const available = { ...manifest.variants[usualId].animations, ...variant.animations };
+        const available = await animationSources(id, manifest, variantId, want, fetchRel);
         const roles = resolveAnimationSet(available, set);
         const byName = new Map<string, Promise<PmdAnimationSheet>>();
         for (const name of new Set(roles.values())) {
-            const pending = this.fetchAnimation(dirOf(variant.animations[name] ? variantId : usualId), name, available[name], paint);
+            const pending = this.fetchAnimation(available[name].dir, name, available[name].meta, paint);
             // Awaited below in role order; until then a rejection is not unhandled.
             pending.catch(() => undefined);
             byName.set(name, pending);

@@ -6,6 +6,8 @@ import { MpEventLogService } from './mp-event-log.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FloorEventJournal } from '../lib/floor-event-journal';
 import { FloorHost } from '../lib/floor-host';
+import { AwakeTimeout } from '../lib/awake-timeout';
+import type { DesyncCause, ResyncOutcome } from '../lib/floor-desync';
 import { localItemKey, wireIntent } from '../lib/floor-item-wire';
 import { isPlayerGoods, liesOnFloor } from '../lib/party-goods';
 import { electHost } from '../lib/host-election';
@@ -46,6 +48,9 @@ import {
     stepSpendsAction,
     tileKey,
     teamOf,
+    enemyAt,
+    escortAt,
+    tilesOfOthers,
     upsertPeer,
     presenceSweepVerdict,
     CO_OP_TEAM,
@@ -226,21 +231,6 @@ export interface OwedItem {
  * world tick per client (the scene wires onRoundAdvanced to the engine).
  */
 /** Why a floor desynced, in the player's words (`failDesync`). */
-type DesyncCause =
-    | 'scene-replay'
-    | 'own-gap'
-    | 'history-timeout'
-    | 'history-gone'
-    | 'history-incomplete'
-    | 'history-invalid'
-    | 'history-short'
-    | 'resync-timeout'
-    | 'snapshot-gap'
-    | 'intent-lost'
-    | 'intent-unreconciled'
-    | 'round-gap'
-    | 'handover';
-
 const DESYNC_CAUSE_KEYS: Readonly<Record<DesyncCause, string>> = {
     'scene-replay': 'dungeon.log.mp.desync-reason.scene-replay',
     'own-gap': 'dungeon.log.mp.desync-reason.own-gap',
@@ -336,18 +326,23 @@ export class FloorSyncService {
     private intentGiveUps = 0;
     /** Expected co-op arrivals participate in election while their scene loads. */
     private readonly floorArrivals = new Map<string, number>();
-    private intentRecoveryTimer: ReturnType<typeof setTimeout> | null = null;
+    /**
+     * Delivery gave up and the host's snapshot is to say what it has of ours:
+     * the wait for it, or `answered` once it is here (or the history that
+     * covers it is being replayed) and only waits its turn in our queue.
+     */
+    private intentRecovery: AwakeTimeout | 'answered' | null = null;
     private readonly journal = new FloorEventJournal();
     private historyRequestId = 0;
     private latestSeenSeq = 0;
-    private recovery: { hostId: string; requestId: number; afterSeq: number; waiting: boolean } | null = null;
-    private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
+    private recovery: { hostId: string; requestId: number; afterSeq: number; waiting: boolean; askedAt: number } | null = null;
+    private recoveryTimer: AwakeTimeout | null = null;
     /**
      * The host we followed, or were, lost this floor to a teammate who built
      * it late, and we are waiting for that teammate's snapshot (doc 51 §3 B).
      * See `beginHandover`.
      */
-    private handover: { hostId: string; timer: ReturnType<typeof setTimeout> } | null = null;
+    private handover: { hostId: string; timer: AwakeTimeout } | null = null;
     /**
      * Whose ordered stream our `state.seq` counts: the sender of the last
      * event (or snapshot) we applied, ourselves while hosting, null before
@@ -389,10 +384,14 @@ export class FloorSyncService {
      * host's whole floor. Null otherwise.
      */
     private resyncing: {
-        timer: ReturnType<typeof setTimeout>;
+        timer: AwakeTimeout;
         settle: (healed: boolean) => void;
         done: Promise<boolean>;
+        /** The floor never stopped: this took over from a history recovery (`takeWholeFloor`). */
+        inPlace: boolean;
     } | null = null;
+    /** When the desync no resync has answered yet happened, for the report's resync time; null in step. */
+    private outOfStepSince: number | null = null;
     /** Why the last desync happened, kept after a resync clears `desync` (the co-op report). */
     private lastDesyncReason: string | null = null;
     /** What the last Unstuck on this floor found and did (the co-op report). */
@@ -520,11 +519,11 @@ export class FloorSyncService {
     private failDesync(cause: DesyncCause, reason: string): void {
         if (this._desync()) return;
         console.error(`[FloorSync] Multiplayer desync: ${reason}`);
-        this.eventLog.noteFloorDesync('desync', this.state?.round);
+        // The resync this ends was the last desync's: its outcome goes first.
+        this.endResync('no');
+        this.noteDesync(cause, reason, true);
         this._desync.set(reason);
         this.reportFloor();
-        this.lastDesyncReason = reason;
-        this.endResync(false);
         this.clearRecovery();
         this.clearHandover();
         this.clearIntentRecovery();
@@ -534,8 +533,42 @@ export class FloorSyncService {
         this.onDesync?.(reason, { key: DESYNC_CAUSE_KEYS[cause] });
     }
 
+    /** Record a desync for the reports: the closed cause word, never `reason`, leaves the device by itself. */
+    private noteDesync(cause: DesyncCause, reason: string, stopped: boolean): void {
+        this.lastDesyncReason = reason;
+        this.outOfStepSince = Date.now();
+        this.eventLog.noteFloorDesync('desync', this.state?.round, undefined, {
+            cause, floor: this.state?.floor ?? null, stopped,
+        });
+    }
+
+    /** The desync `noteDesync` recorded is over, one way or another. */
+    private noteResync(outcome: ResyncOutcome): void {
+        if (this.outOfStepSince === null) return;
+        this.eventLog.noteFloorResync(outcome, Math.max(0, Date.now() - this.outOfStepSince));
+        this.outOfStepSince = null;
+    }
+
+    /**
+     * The host answered, and its event history cannot bring us level. Its
+     * whole floor can, so take that at once instead of stopping the floor
+     * over it: no "out of sync" line, and the floor's one automatic resync
+     * (`DungeonScene.recoverFromDesync`) is not spent. It is recorded like
+     * any desync, and a floor that does not arrive in time still stops.
+     */
+    private takeWholeFloor(cause: DesyncCause, reason: string): void {
+        console.warn(`[FloorSync] Taking the host's floor: ${reason}`);
+        this.noteDesync(cause, reason, false);
+        void this.beginResync(true);
+    }
+
+    /** A wait for an answer of the host's, which a sleeping page does not run down (`AwakeTimeout`). */
+    private awaitHost(waitMs: number, giveUp: () => void): AwakeTimeout {
+        return new AwakeTimeout(waitMs, BALANCE.floorWaitLateMs, giveUp);
+    }
+
     private clearRecovery(): void {
-        if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
+        this.recoveryTimer?.cancel();
         this.recoveryTimer = null;
         this.recovery = null;
         this._recovering.set(false);
@@ -554,7 +587,7 @@ export class FloorSyncService {
         // Discard their queued work rather than running it ahead of history.
         this.pendingWork = [];
         this.recovery = { hostId: hostId ?? this.state.hostId, requestId: 0,
-            afterSeq: this.state.seq, waiting: true };
+            afterSeq: this.state.seq, waiting: true, askedAt: 0 };
         this._recovering.set(true);
         this.reportFloor();
         this.refreshRoundSignals();
@@ -569,11 +602,23 @@ export class FloorSyncService {
         recovery.requestId = ++this.historyRequestId;
         recovery.afterSeq = this.state.seq;
         recovery.waiting = true;
-        this.recoveryTimer = setTimeout(() => {
+        this.recoveryTimer = this.awaitHost(BALANCE.floorEventReplayTimeoutMs, () => {
             this.failDesync('history-timeout', 'Host event history did not arrive in time');
-        }, BALANCE.floorEventReplayTimeoutMs);
-        this.session.requestFloorHistory({ floor: this.state.floor, requestId: recovery.requestId,
-            afterSeq: recovery.afterSeq }, recovery.hostId);
+        });
+        this.askForHistory();
+    }
+
+    /**
+     * Send the page request `recovery` waits on. The sweep sends it again
+     * until it is answered: it is one unacknowledged message, and a link that
+     * blinked as it went out used to cost the whole wait and then the floor.
+     * Same request id, so a second answer to it is ignored.
+     */
+    private askForHistory(): void {
+        if (!this.state || !this.recovery) return;
+        this.recovery.askedAt = Date.now();
+        const { requestId, afterSeq, hostId } = this.recovery;
+        this.session.requestFloorHistory({ floor: this.state.floor, requestId, afterSeq }, hostId);
     }
 
     private receiveHistoryPage(page: FloorHistoryPage, fromPeerId: string): void {
@@ -590,11 +635,10 @@ export class FloorSyncService {
             if (this.canAdoptSnapshot()) {
                 this.clearRecovery();
                 this.onRecoveryChanged?.(false);
-            if (this.intentRecoveryTimer) this.requestSnapshot(this.state.floor);
                 this.requestSnapshot(this.state.floor);
                 return;
             }
-            this.failDesync('history-gone', 'Host event history is no longer available');
+            this.takeWholeFloor('history-gone', 'Host event history is no longer available');
             return;
         }
         // Validate the whole page before firing any irreversible scene effect.
@@ -602,19 +646,19 @@ export class FloorSyncService {
         let scratch = this.state;
         if (page.throughSeq < scratch.seq || page.events.length !==
             Math.min(page.throughSeq - scratch.seq, BALANCE.floorEventReplayPageSize)) {
-            this.failDesync('history-incomplete', 'Incomplete host event history');
+            this.takeWholeFloor('history-incomplete', 'Incomplete host event history');
             return;
         }
         for (const event of page.events) {
             if (event.floor !== scratch.floor || event.seq !== scratch.seq + 1 ||
                 event.body.kind === 'stateHash' ||
                 (event.body.kind === 'roundAdvanced' && event.body.round !== scratch.round + 1)) {
-                this.failDesync('history-invalid', 'Invalid host event history');
+                this.takeWholeFloor('history-invalid', 'Invalid host event history');
                 return;
             }
             scratch = applyEvent(scratch, event);
         }
-        if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
+        this.recoveryTimer?.cancel();
         this.recoveryTimer = null;
         recovery.waiting = false;
         this.latestSeenSeq = Math.max(this.latestSeenSeq, page.throughSeq);
@@ -622,7 +666,7 @@ export class FloorSyncService {
             if (!this.state || this.recovery !== recovery) return;
             if (this.state.seq < this.latestSeenSeq) {
                 if (page.events?.length === 0) {
-                    this.failDesync('history-short', 'Host event history does not reach the missing events');
+                    this.takeWholeFloor('history-short', 'Host event history does not reach the missing events');
                 } else {
                     this.requestHistoryPage();
                 }
@@ -630,6 +674,8 @@ export class FloorSyncService {
             }
             this.clearRecovery();
             this.onRecoveryChanged?.(false);
+            // Level with the host again, its word on our own actions included.
+            this.finishIntentRecovery();
         });
         this.drainWork();
     }
@@ -825,7 +871,7 @@ export class FloorSyncService {
         this.onPartyExit?.();
         this.restateExit();
         this.onFloorAdopted?.(snapshot, reason);
-        if (reason === 'resync') this.endResync(true);
+        if (reason === 'resync') this.endResync('yes');
         this.refreshRoundSignals();
         if (reason !== 'cold-join') this.reseatIfUnseated(ownSeat);
         // A handover renumbered what we held for the new host; a cold join
@@ -861,6 +907,12 @@ export class FloorSyncService {
         if (!this.state) return Promise.resolve(false);
         if (this.resyncing) return this.resyncing.done;
         mplog('resync', `resync after desync: ${this._desync() ?? 'engine out of step'}`);
+        return this.beginResync(false);
+    }
+
+    /** `resync`, and the resync a history recovery ends in (`takeWholeFloor`). */
+    private beginResync(inPlace: boolean): Promise<boolean> {
+        if (!this.state) return Promise.resolve(false);
         // In-flight effects of the old stream complete into a generation
         // that is gone, so they can neither release nor fail the new one.
         this.floorGeneration++;
@@ -876,15 +928,16 @@ export class FloorSyncService {
             this.onRoundRebased?.(this.state.round);
             this.refreshRoundSignals();
             this.broadcastOrCheckHash();
+            this.noteResync('yes');
             return Promise.resolve(true);
         }
         let settle!: (healed: boolean) => void;
         const done = new Promise<boolean>(resolve => { settle = resolve; });
-        const timer = setTimeout(
-            () => this.failDesync('resync-timeout', 'The host’s floor did not arrive in time to resync'),
+        const timer = this.awaitHost(
             BALANCE.floorResyncTimeoutMs,
+            () => this.failDesync('resync-timeout', 'The host’s floor did not arrive in time to resync'),
         );
-        this.resyncing = { timer, settle, done };
+        this.resyncing = { timer, settle, done, inPlace };
         this.refreshRoundSignals();
         this.requestSnapshot(this.state.floor);
         return done;
@@ -948,16 +1001,39 @@ export class FloorSyncService {
         this.reportMove({ ...ownSeat.pos }, ownSeat.roomIndex === 0xff ? undefined : ownSeat.roomIndex);
     }
 
+    /**
+     * The host's presence sweep took us off a floor we are still on: our link
+     * was gone, or our tab asleep, for a few seconds. Its `peerLeftFloor`
+     * dropped our seat and forgot how far it had read our actions, so
+     * everything numbered from the old count waited behind a gap nothing
+     * would fill, and we played on in a party that never heard us again.
+     * Renumber what it has not ordered from 1, and take our seat back.
+     */
+    private rejoinAfterSweep(ownSeat: FloorSimState['peers'][string] | undefined): void {
+        const now = Date.now();
+        const rebased = rebaseOutbox(this.intentOutbox, 0);
+        this.intentOutbox = {
+            ...rebased,
+            entries: rebased.entries.map(entry => ({ ...entry, tries: 0, lastSentAt: now - INTENT_RESEND_INTERVAL_MS })),
+        };
+        this.clearIntentRecovery();
+        this.pendingSpends = [];
+        this.reseatIfUnseated(ownSeat);
+    }
+
     /** A re-seat is in flight (`reseatIfUnseated`): our turn gate stays shut until the host seats us. */
     private reseating = false;
 
     /** Settle a resync in flight, if there is one. */
-    private endResync(healed: boolean): void {
+    private endResync(outcome: ResyncOutcome): void {
         const resync = this.resyncing;
         if (!resync) return;
-        clearTimeout(resync.timer);
+        resync.timer.cancel();
         this.resyncing = null;
-        resync.settle(healed);
+        this.noteResync(outcome);
+        // The recovery it took over from said "recovering"; say it is over.
+        if (resync.inPlace && outcome === 'yes') this.onRecoveryChanged?.(false);
+        resync.settle(outcome === 'yes');
     }
 
     /**
@@ -1740,6 +1816,17 @@ export class FloorSyncService {
         return pos ? { ...pos } : null;
     }
 
+    /** Does the shared floor have a wild or an escort on our own tile? (Seated on arrival, `handleIntent`.) */
+    sharesOwnTile(): boolean {
+        const at = this.selfSharedPos();
+        return !!at && !!this.state && (!!enemyAt(this.state, at) || !!escortAt(this.state, at));
+    }
+
+    /** Every tile the shared floor has somebody else on (`tilesOfOthers`). */
+    tilesOfOthers(): GridPos[] {
+        return this.state ? tilesOfOthers(this.state, this.session.selfId) : [];
+    }
+
     /** Where the shared floor has every member of the party, us included. */
     memberTiles(): GridPos[] {
         return Object.values(this.state?.peers ?? {}).map(peer => ({ ...peer.pos }));
@@ -1817,7 +1904,9 @@ export class FloorSyncService {
         // sender's own claim, and trusting it let any peer forfeit another
         // peer's seat or walk their sprite (F2; the table channel has carried
         // this exact rule since doc 26 §2).
-        this.session.onFloorIntent = (envelope, fromPeerId) => {
+        this.session.floorPlace = this.place;
+        this.session.onFloorIntent = (envelope, fromPeerId, place) => {
+            if (this.fromElsewhere(place)) return;
             if (isExitWord(envelope.intent)) {
                 if (envelope.floor === undefined || envelope.floor === this.state?.floor) {
                     this.hearExitWord(fromPeerId, envelope.intent);
@@ -1826,17 +1915,29 @@ export class FloorSyncService {
             }
             this.enqueue(() => this.handleIntentEnvelope(fromPeerId, envelope));
         };
-        this.session.onFloorEvent = (event, fromPeerId) => {
+        this.session.onFloorEvent = (event, fromPeerId, place) => {
             if (!this.isHostSender(fromPeerId)) {
                 mplog('event', `ignored #${event.seq} from non-host ${sid(fromPeerId)}`);
                 return;
             }
             if (event.floor !== this.state?.floor) return;
+            this.joinHostPlace(place);
+            if (this.fromElsewhere(place)) return;
             // Mid-handover the rightful host's stream is not ours to apply
             // yet — its seqs count a floor we have not taken. The snapshot we
             // are waiting for covers everything it has sent so far. A resync
             // waits on that same snapshot, for the same reason.
             if (this.handover || this.resyncing) return;
+            // Two hosts, found out by the rightful one's own stream: a link
+            // that dropped long enough for each side to host alone, or a
+            // teammate who built the floor late. This event counts THEIR
+            // floor, so it is neither next in ours nor a gap in it. Stand
+            // aside and take their floor (`reevaluateHost`: now, or at the
+            // next tick while an effect is playing).
+            if (this.host || this.mustHandOverTo(fromPeerId)) {
+                this.reevaluateHost();
+                return;
+            }
             this.latestSeenSeq = Math.max(this.latestSeenSeq, event.seq);
             // The journal will supply these, including anything arriving while
             // a page's scene effects are still running. No unbounded live buffer.
@@ -1885,7 +1986,7 @@ export class FloorSyncService {
                 this.session.sendSnapshot(this.withQueued(this.state), peerId);
             }
         };
-        this.session.onSnapshot = (snapshot, fromPeerId) => {
+        this.session.onSnapshot = (snapshot, fromPeerId, place) => {
             // A snapshot replaces the ENTIRE floor, so it is the one payload
             // that must come from the host and nobody else (F3).
             if (!this.isHostSender(fromPeerId)) {
@@ -1893,6 +1994,8 @@ export class FloorSyncService {
                 return;
             }
             if (snapshot.floor !== this.state?.floor) return;
+            this.joinHostPlace(place);
+            if (this.fromElsewhere(place)) return;
             if (this.handover) {
                 if (fromPeerId !== this.handover.hostId) return;
                 this.enqueue(() => {
@@ -1909,9 +2012,16 @@ export class FloorSyncService {
                 return;
             }
             this.latestSeenSeq = Math.max(this.latestSeenSeq, snapshot.seq);
+            // Here, whatever holds our queue: a prompt can stand open for
+            // longer than the wait, and the host has answered.
+            this.answerIntentRecovery();
             if (this.recovery) return;
             this.enqueue(() => {
-                if (snapshot.floor !== this.state?.floor || snapshot.seq < this.state.seq) return;
+                if (snapshot.floor !== this.state?.floor) return;
+                if (snapshot.seq < this.state.seq) {
+                    this.finishIntentRecovery();
+                    return;
+                }
                 // Reducer snapshots omit personal HP/status/PP and the event
                 // history. They cannot replace world ticks or combat effects.
                 if (snapshot.seq > this.state.seq) {
@@ -1923,10 +2033,15 @@ export class FloorSyncService {
                     return;
                 }
                 if (snapshot.round !== this.state.round) {
-                    this.failDesync(
+                    // The same place in the stream and another round: ours is
+                    // not the host's stream. Its floor is in hand, so take it.
+                    this.noteDesync(
                         'snapshot-gap',
                         `Snapshot skips history: seq ${this.state.seq} → ${snapshot.seq}, round ${this.state.round} → ${snapshot.round}`,
+                        false,
                     );
+                    this.adoptSnapshot(snapshot, fromPeerId, 'resync');
+                    this.noteResync('yes');
                     return;
                 }
                 mplog('resync', `applied host snapshot seq=${snapshot.seq}`);
@@ -1987,7 +2102,11 @@ export class FloorSyncService {
             // taking the rightful one's floor, so the sweep asks only while
             // we host; promotion stays the scene's (and the arrival
             // grace's) to time.
-            else if (this.host) this.reevaluateHost();
+            // So does a recovery or a resync whose host has left (`followRecoveryHost`),
+            // and a handover whose new host left before it answered
+            // (`retargetHandover`): input stayed shut for the whole wait.
+            else if (this.host || this.handover || this.recovery || this.resyncing) this.reevaluateHost();
+            if (this.recovery?.waiting && Date.now() - this.recovery.askedAt >= INTENT_RESEND_INTERVAL_MS) this.askForHistory();
             this.sweepIntentOutbox();
             this.sweepDepartedPeers();
             this.restateExit();
@@ -2090,7 +2209,8 @@ export class FloorSyncService {
         this.reportFloor();
         this.lastDesyncReason = null;
         this.lastUnstuck = null;
-        this.endResync(false);
+        this.endResync('left');
+        this.outOfStepSince = null;
         this.engineDiagnostics = undefined;
         this.ownItems.clear();
         this.ownThrows.clear();
@@ -3258,9 +3378,9 @@ export class FloorSyncService {
         return true;
     }
 
-    /** Walked off with unpaid wares, or struck the keeper; the host validates either cause. */
-    reportKecleonTheft(cause: 'unpaid' | 'assault' = 'unpaid'): void {
-        this.submitIntent({ kind: 'kecleonTheft', cause });
+    /** Walked off with unpaid wares; the host validates it against the shared claims. */
+    reportKecleonTheft(): void {
+        this.submitIntent({ kind: 'kecleonTheft', cause: 'unpaid' });
     }
 
     /** Report a local payment or the exact wares successfully put back. */
@@ -3513,6 +3633,11 @@ export class FloorSyncService {
             this.handleIntent(from, envelope.intent, undefined);
             return;
         }
+        // The host forgot this peer's numbering when it took them off the floor
+        // (`peerLeftFloor`), and they have not heard yet: this is an old number.
+        // Kept, it would later stand in for a new action that reuses it. Theirs
+        // to send again, renumbered (`rejoinAfterSweep`).
+        if (envelope.seq > 1 && from !== this.session.selfId && !this.state.peers[from] && seenOf(this.intentSeen, from) === 0) return;
         // A faint can legitimately beat the presence sample that proves it.
         // Leave it unreceived so the ONE outbox retries the same seq; do not
         // acknowledge a deferred refusal and invent a second KO mechanism.
@@ -3590,16 +3715,29 @@ export class FloorSyncService {
 
     /** Resend only at the transport edge; presentation is never replayed. */
     private sweepIntentOutbox(): void {
-        if (!this.state || this._desync() || this.handover || this.coldJoinPending() ||
-            this.intentRecoveryTimer || this.intentOutbox.entries.length === 0) return;
+        if (!this.state || this._desync() || this.handover || this.coldJoinPending()) return;
+        if (this.intentRecovery) {
+            // One unacknowledged message, like the resync's own request.
+            if (this.intentRecovery !== 'answered') this.requestSnapshot(this.state.floor);
+            return;
+        }
+        // What the host has ordered already is delivered, though its word on it
+        // may stand in our queue behind an open prompt or a round still
+        // playing. Resending it, giving up on it and then calling the floor out
+        // of step for want of an answer was a guest who read a prompt for a
+        // minute (2026-12-29).
+        const ordered = this.orderedOfOurs();
+        const settled = this.intentOutbox.entries.filter(entry => entry.seq <= ordered);
+        const unanswered = this.intentOutbox.entries.filter(entry => entry.seq > ordered);
+        if (unanswered.length === 0) return;
         const now = Date.now();
         const timing = {
             intervalMs: INTENT_RESEND_INTERVAL_MS,
             maxTries: INTENT_RESEND_MAX_TRIES,
         };
-        const beforeRetry = this.intentOutbox;
+        const beforeRetry: Outbox<FloorIntent> = { seq: this.intentOutbox.seq, entries: unanswered };
         const retry = dueAt(beforeRetry, now, timing);
-        this.intentOutbox = retry.box;
+        this.intentOutbox = { ...retry.box, entries: [...settled, ...retry.box.entries] };
         for (const entry of retry.due) {
             const envelope: IntentEnvelope = {
                 from: this.session.selfId,
@@ -3625,32 +3763,56 @@ export class FloorSyncService {
                 }
             }
         }
-        const expired = giveUpAt(this.intentOutbox, now, timing);
+        const expired = giveUpAt(
+            { ...this.intentOutbox, entries: this.intentOutbox.entries.filter(entry => entry.seq > ordered) }, now, timing,
+        );
         if (expired.given.length > 0) {
             this.intentGiveUps += expired.given.length;
             // Never drop a seq here: a snapshot cannot fill a host's missing
             // upstream sequence. Keep exact payloads until its watermark
             // retires them, then resume only the still-unacknowledged ones.
             mplog('resync', `reconciling ${expired.given.length} exhausted floor intent(s)`);
-            this.intentRecoveryTimer = setTimeout(() => {
-                this.intentRecoveryTimer = null;
+            this.intentRecovery = this.awaitHost(INTENT_RESEND_INTERVAL_MS * INTENT_RESEND_MAX_TRIES, () => {
+                // The host is answering: its history brings its word on these
+                // too, and has a wait of its own.
+                if (this.recovery) {
+                    this.answerIntentRecovery();
+                    return;
+                }
+                this.intentRecovery = null;
                 this.failDesync('intent-unreconciled', 'Host did not reconcile unacknowledged actions');
-            }, INTENT_RESEND_INTERVAL_MS * INTENT_RESEND_MAX_TRIES);
+            });
             this._intentRecovering.set(true);
             this.onIntentGiveUp?.();
             this.requestSnapshot(this.state.floor);
         }
     }
 
+    /** The host's watermark for us, counting the ordered events still in our queue. */
+    private orderedOfOurs(): number {
+        const self = this.session.selfId;
+        return this.pendingWork.reduce((through, work) => {
+            const body = this.eventWork.get(work)?.body;
+            return body?.kind === 'intentsSeen' ? Math.max(through, body.through[self] ?? 0) : through;
+        }, this.state?.intentSeen?.[self] ?? 0);
+    }
+
+    /** The host's answer to a give-up is here: stop its clock, and let the queue reach it. */
+    private answerIntentRecovery(): void {
+        if (!this.intentRecovery || this.intentRecovery === 'answered') return;
+        this.intentRecovery.cancel();
+        this.intentRecovery = 'answered';
+    }
+
     private clearIntentRecovery(): void {
-        if (this.intentRecoveryTimer) clearTimeout(this.intentRecoveryTimer);
-        this.intentRecoveryTimer = null;
+        if (this.intentRecovery && this.intentRecovery !== 'answered') this.intentRecovery.cancel();
+        this.intentRecovery = null;
         this._intentRecovering.set(false);
     }
 
     /** Only an accepted host snapshot starts another bounded delivery cycle. */
     private finishIntentRecovery(): void {
-        if (!this.intentRecoveryTimer) return;
+        if (!this.intentRecovery) return;
         this.clearIntentRecovery();
         this.intentOutbox = {
             ...this.intentOutbox,
@@ -3851,38 +4013,26 @@ export class FloorSyncService {
             return;
         }
 
-        // ─── host migration re-anchor (doc 10 §4) ───
+        // ─── a new host behind us (doc 10 §4) ───
         //
         // A migrated host resumes numbering from ITS OWN last applied seq
         // (`migrateHostIfNeeded`), and a surviving peer can legitimately be
         // ahead of it: the old host's last broadcast reached one client and
         // not the other before it vanished, and nobody can serve those
-        // events any more.
+        // events any more. What we applied past that point is on no other
+        // floor, a whole round of it at worst, and the new host's events
+        // reuse its numbers.
         //
-        // Left alone that is permanent. Every event the new host issues
-        // arrives at or below our seq, gets dropped as a duplicate, and the
-        // two clients never compare at the same seq again — so the periodic
-        // state hash cannot see the split either. That is the shape a
-        // real run has already hit: a lost `defeatEnemy` the hash structurally
-        // cannot notice.
-        //
-        // The new host's `hostChanged` is therefore the ONE event allowed to
-        // move our seq backwards. Only the COUNTER moves — the world we
-        // already applied stays applied, which is the honest trade for
-        // events whose author is gone. Gated the way every other
-        // host-authored payload is (F3): our own election has to agree this
-        // sender is the host, and the event has to name them as it.
-        if (
-            event.body.kind === 'hostChanged' &&
-            event.seq <= this.state.seq &&
-            event.body.hostId === fromPeerId &&
-            fromPeerId !== undefined &&
-            this.isHostSender(fromPeerId)
-        ) {
-            mplog('host', `re-anchor seq ${this.state.seq} → ${event.seq - 1} for ${sid(fromPeerId)}`);
-            this.state = { ...this.state, seq: event.seq - 1 };
-            this.journal.clear();
-            this.latestSeenSeq = event.seq;
+        // Rewinding only our counter (what this did until 2026-12-29) kept
+        // that world: the next round was then one we had already had (a round
+        // or snapshot gap), and an action the old host had acknowledged left
+        // a hole in our numbering that the new one waits on for ever. It is
+        // the handover case: take the new host's floor whole, and renumber
+        // what it never saw. Told by the author, not by `hostChanged` alone,
+        // which is dropped when it beats the presence that elects its sender.
+        if (event.seq <= this.state.seq && fromPeerId !== undefined && this.isNewAuthor(fromPeerId)) {
+            this.beginHandover(fromPeerId);
+            return;
         }
 
         // Live duplicates and replayed echoes must never fire effects twice.
@@ -3926,6 +4076,11 @@ export class FloorSyncService {
             this.intentSeen = pruned.seen;
             this.intentAhead = pruned.ahead;
             this.bufferedIntents.delete(event.body.peerId);
+        }
+
+        if (event.body.kind === 'peerLeftFloor' && event.body.peerId === this.session.selfId &&
+            event.body.reason !== 'leftRun' && !this.host) {
+            this.rejoinAfterSweep(before.peers[this.session.selfId]);
         }
 
         // Optimistic-gate bookkeeping: our echo landed → one intent is no
@@ -4489,6 +4644,7 @@ export class FloorSyncService {
             this.followColdJoinElection(false);
             return;
         }
+        this.followRecoveryHost();
         if (this.isCatchingUp()) return;
         const rightful = this.electFloorHost(this.state.floor);
         if (this.host && rightful !== this.session.selfId) {
@@ -4514,6 +4670,58 @@ export class FloorSyncService {
             mplog('host', `following ${sid(rightful)} — ${sid(this.streamAuthor ?? '')} hosted in its absence`);
             this.beginHandover(rightful);
         }
+    }
+
+    /** Is `peerId` a host whose stream is not the one we have been applying? */
+    private isNewAuthor(peerId: string): boolean {
+        return !this.host && this.streamAuthor !== null && this.streamAuthor !== peerId && this.isHostSender(peerId);
+    }
+
+    /** Did this come from another part of our floor number (a detour room, or the floor beside it)? */
+    private fromElsewhere(place: number | undefined): boolean {
+        // A build that does not say is taken at its word on the floor alone.
+        return place !== undefined && place !== this.session.floorPlace;
+    }
+
+    /**
+     * A cold joiner is told the floor's number and builds the floor itself,
+     * whichever room of it the party is in. It has nothing of its own to
+     * protect, so it takes the host's part as the one it speaks from: held
+     * to its own it would hear nobody, with its input shut.
+     */
+    private joinHostPlace(place: number | undefined): void {
+        if (place !== undefined && this.coldJoinPending()) this.session.floorPlace = place;
+    }
+
+    /**
+     * The host we wait on for history or for its whole floor has left. It
+     * will never answer, and the election used to wait for the wait: ten
+     * seconds of closed input, a desync, ten more, and the offer to rejoin a
+     * party that was only us. Follow whoever the floor falls to. If that is
+     * us, the floor we hold is the only one left, and good.
+     */
+    private followRecoveryHost(): void {
+        if (!this.state || (!this.recovery && !this.resyncing)) return;
+        const awaited = this.recovery?.hostId ?? this.state.hostId;
+        const rightful = this.electFloorHost(this.state.floor);
+        const here = this.session.peersOnFloor(this.state.floor).some(peer => peer.peerId === awaited);
+        if (here || rightful === awaited) return;
+        mplog('host', `${sid(awaited)} left while we waited on it — following ${sid(rightful)}`);
+        if (this.recovery) {
+            this.clearRecovery();
+            // Nobody can serve what only that host had ordered.
+            this.latestSeenSeq = this.state.seq;
+            this.finishIntentRecovery();
+            this.onRecoveryChanged?.(false);
+        } else if (rightful === this.session.selfId) {
+            this.migrateHostIfNeeded();
+            this.onRoundRebased?.(this.state.round);
+            this.endResync('yes');
+        } else {
+            this.state = { ...this.state, hostId: rightful };
+            this.requestSnapshot(this.state.floor);
+        }
+        this.refreshRoundSignals();
     }
 
     /**
@@ -4557,10 +4765,10 @@ export class FloorSyncService {
         const floor = this.state.floor;
         this.handover = {
             hostId,
-            timer: setTimeout(() => {
+            timer: this.awaitHost(BALANCE.floorHostHandoverTimeoutMs, () => {
                 if (this.state?.floor !== floor) return;
                 this.failDesync('handover', `Floor host ${sid(hostId)} did not hand over its floor`);
-            }, BALANCE.floorHostHandoverTimeoutMs),
+            }),
         };
         this.onReplayPending?.();
         this.requestSnapshot(floor);
@@ -4607,7 +4815,7 @@ export class FloorSyncService {
     }
 
     private clearHandover(): void {
-        if (this.handover) clearTimeout(this.handover.timer);
+        this.handover?.timer.cancel();
         this.handover = null;
     }
 

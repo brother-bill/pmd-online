@@ -23,6 +23,8 @@ import {
 } from '../../../lib/items/storage-pools';
 import { BALANCE } from '../../../config/balance.config';
 import { describeItem } from '../../../config/item-registry';
+import { bagTmFacts } from '../../bag-row/bag-row-label';
+import { MoveBoxComponent } from '../../move-box/move-box.component';
 import { hasItemIcon } from '../../../lib/items/item-icon';
 import { itemNameText } from '../../../lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
@@ -153,6 +155,7 @@ const SOURCE_KEYS: Record<string, string> = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective,
         ItemIconComponent,
+        MoveBoxComponent,
         PmdCursorListDirective,
         PmdCursorRailComponent,
         PmdCursorRowDirective,
@@ -319,8 +322,14 @@ const SOURCE_KEYS: Record<string, string> = {
             <p class="notice" role="status">{{ notice() }}</p>
             }
 
-            <!-- An item's description is English in every language. -->
-            <div class="info" role="note" pmdDialogFooter [attr.lang]="hovered() ? 'en' : null">{{ infoText() }}</div>
+            <!-- An item's description is English in every language; the
+                 move box under a TM's marks its own English. -->
+            <div class="info" [class.moves]="listsTm()" role="note" pmdDialogFooter>
+                <span [attr.lang]="hovered() ? 'en' : null">{{ infoText() }}</span>
+                @if (hoveredMove(); as move) {
+                <app-move-box size="compact" [move]="move" [whole]="true" />
+                }
+            </div>
             <!-- Never disabled: this is the exit that cannot depend on space,
                  so a cutscene can always carry on. -->
             <button type="button" libGameBtn variant="secondary" class="continue" pmdDialogFooter (click)="finish()">
@@ -479,6 +488,13 @@ const SOURCE_KEYS: Record<string, string> = {
                 line-height: 1.5;
             }
 
+            /* With a TM listed, the lines its description and its move
+               take, so pointing at one never moves the rows under the
+               pointer. */
+            .info.moves {
+                min-height: calc(6 * 1.5em);
+            }
+
             .continue {
                 margin-top: 10px;
                 align-self: flex-end;
@@ -578,6 +594,14 @@ export class MakeRoomDialogComponent {
         this.homeless().length === 0
             ? this.t('story.grant.continueAll')
             : this.t('story.grant.continueSome', { n: this.homeless().length }),
+    );
+
+    /** The move a TM under the cursor teaches, or null for anything else. */
+    protected readonly hoveredMove = computed(() => bagTmFacts(this.hovered() ?? '')?.move ?? null);
+
+    /** Whether any row is a TM: the info then keeps the height of one. */
+    protected readonly listsTm = computed(() =>
+        [this.incoming(), this.bag(), this.storage()].some(rows => rows.some(row => bagTmFacts(row.itemId) !== null)),
     );
 
     protected readonly infoText = computed(() => {

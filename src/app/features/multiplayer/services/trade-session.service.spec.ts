@@ -23,6 +23,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { TradeLedgerService, type TradeLedgerCommand } from './trade-ledger.service';
 import { TRADE_SECRET_STORAGE_KEY, TradeSessionService } from './trade-session.service';
 import { TurnCredentialsService } from './turn-credentials.service';
+import { FakeAccountRestriction } from '../../../../testing/fake-account-restriction';
 import { FakePartyGoods } from '../../../../testing/fake-party-goods';
 import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 
@@ -264,6 +265,7 @@ interface Player {
     busy: { run: WritableSignal<boolean> };
     muted: Set<string>;
     goods: FakePartyGoods;
+    restriction: FakeAccountRestriction;
     incoming: TradeView[];
     injector: ReturnType<typeof createEnvironmentInjector>;
 }
@@ -303,6 +305,7 @@ describe('TradeSessionService over the party room', () => {
         const busy = { run: signal(false) };
         const muted = new Set<string>();
         const goods = new FakePartyGoods();
+        const restriction = new FakeAccountRestriction();
         const injector = createEnvironmentInjector(
             [
                 {
@@ -316,6 +319,7 @@ describe('TradeSessionService over the party room', () => {
                 PartySessionService,
                 { provide: TradeLedgerService, useValue: ledger },
                 goods.provider(),
+                restriction.provider(),
                 { provide: ChatService, useValue: { isMuted: (team: string) => muted.has(team) } },
                 {
                     provide: DungeonRunService,
@@ -335,7 +339,7 @@ describe('TradeSessionService over the party room', () => {
         const incoming: TradeView[] = [];
         trade.onIncoming = view => incoming.push(view);
         const player: Player = {
-            name, peerId: room.peerId, room, session, trade, ledger, busy, muted, goods, incoming, injector,
+            name, peerId: room.peerId, room, session, trade, ledger, busy, muted, goods, restriction, incoming, injector,
         };
         players.push(player);
         return player;
@@ -531,6 +535,26 @@ describe('TradeSessionService over the party room', () => {
         expect(bob.incoming).toEqual([]);
         expect(bob.trade.live()).toBeNull();
         expect(tradeLog().at(-1)).toMatch(/^ask muted #/);
+    });
+
+    it('neither asks nor is asked while the account is restricted, and tells only its own player', async () => {
+        const ann = await boot('Ann', new FakeLedger({ [ORAN]: 2 }));
+        const bob = await boot('Bob', new FakeLedger({}));
+        await party(ann, bob);
+        const told: string[] = [];
+        ann.trade.onRestrictedAsk = name => told.push(name);
+        ann.restriction.on.set(true);
+
+        expect(await ann.trade.request(bob.peerId)).toBe('restricted');
+        expect(ann.trade.live()).toBeNull();
+
+        expect(await bob.trade.request(ann.peerId)).toBe('asked');
+        await settle();
+        expect(ann.incoming).toEqual([]);
+        expect(told).toEqual(['Bob']);
+        // Bob reads an ordinary "no thanks": nothing about the account.
+        expect(phase(bob)).toBe('declined');
+        expect(ann.ledger.bagOf()).toEqual({ [ORAN]: 2 });
     });
 
     it('drops an ask inside askMinGapMs of the same peer’s last one', async () => {

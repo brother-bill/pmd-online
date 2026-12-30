@@ -1,9 +1,11 @@
 import { getItemDef } from '../../../../shared/config/item-registry';
+import { countedBoost } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { heldBonuses } from './held-item-gate';
 import { speciesHoldsIllusion } from './illusion';
 import {
     battleFormeSpecies,
     entryFormeSpecies,
+    heldFormeSpecies,
     isAbilityFormeOf,
     isBattleFormeOf,
     megaEligibility,
@@ -28,7 +30,8 @@ import { RemotePeerEntity, type PeerMirrorPresence } from './remote-peer-entity'
  * - the forme is base, or the one mega the declared held stone (or, for
  *   Rayquaza, a declared move) reaches, or the forme a declared move
  *   switches the declared species into (Meloetta's Pirouette, by Relic
- *   Song), never one it does not;
+ *   Song), or the one the declared item gives (Origin Dialga's, doc 109),
+ *   never one it does not;
  * - level is `min(attested level, cap)`, the cap being the ruleset's level
  *   sync (and any run cap) the scene passes in;
  * - moves are a subset of the declared four, in the order sent;
@@ -67,6 +70,9 @@ export function sealedForme(decl: SealDeclaration, claimed: string | undefined):
     if (!claimed) return '';
     const reachable = megaEligibility(decl.species, decl.mirror.heldItem, decl.mirror.moves);
     if (reachable?.forme === claimed) return claimed;
+    // What the declared item gives by itself (Origin Dialga, doc 109).
+    const heldForme = heldFormeSpecies(decl.species, decl.mirror.heldItem);
+    if (heldForme && battleFormeSpecies(claimed) === heldForme) return heldForme;
     if (isAbilityFormeOf(decl.species, claimed)) return battleFormeSpecies(claimed) ?? '';
     const moveForme = entryFormeSpecies({ species: decl.species, moves: decl.mirror.moves, forme: claimed });
     return moveForme !== decl.species ? moveForme : '';
@@ -84,15 +90,15 @@ function sealedMoveForme(decl: SealDeclaration, claimed: string | undefined): st
     return forme && isBattleFormeOf(decl.species, forme) ? forme : '';
 }
 
-/** Each flat bonus's ceiling: the declared vitamins plus the declared held item's. */
+/** Each flat bonus's ceiling: the declared vitamins that count (`countedBoost`) plus the declared held item's. */
 export function sealedBonusCeiling(decl: SealDeclaration): Record<FlatBonusKey, number> {
     const held = getItemDef(decl.mirror.heldItem ?? '')?.held;
     const boosts = decl.mirror.statBoosts;
     return {
-        atk: boosts.atk + (held?.atk ?? 0),
-        def: boosts.def + (held?.def ?? 0),
-        spAtk: boosts.spAtk + (held?.spAtk ?? 0),
-        spDef: boosts.spDef + (held?.spDef ?? 0),
+        atk: countedBoost(decl.species, 'atk', boosts.atk) + (held?.atk ?? 0),
+        def: countedBoost(decl.species, 'def', boosts.def) + (held?.def ?? 0),
+        spAtk: countedBoost(decl.species, 'spAtk', boosts.spAtk) + (held?.spAtk ?? 0),
+        spDef: countedBoost(decl.species, 'spDef', boosts.spDef) + (held?.spDef ?? 0),
     };
 }
 

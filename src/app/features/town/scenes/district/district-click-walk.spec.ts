@@ -62,7 +62,7 @@ function graphic(): Graphic {
     return g;
 }
 
-function standIn(options: { proto?: object; targets?: { key: string; x: number; y: number }[]; reducedMotion?: boolean } = {}) {
+function standIn(options: { proto?: object; targets?: { key: string; x: number; y: number }[]; reducedMotion?: boolean; mouseWalk?: boolean } = {}) {
     const proto = options.proto ?? GuildGroundsScene.prototype;
     const sprite = { ...START };
     const markers: Graphic[] = [];
@@ -89,6 +89,7 @@ function standIn(options: { proto?: object; targets?: { key: string; x: number; 
         chat: { inputCaptured: () => false },
         selectOpen: false,
         promptTargets: () => options.targets ?? [SHOP],
+        ambienceSettings: { mouseWalk: () => options.mouseWalk ?? true },
         canDepart: () => true,
         openStation: vi.fn(async (key: string) => { order.push(`open ${key} at ${Math.round(sprite.x)},${Math.round(sprite.y)}`); }),
         leaveBy: vi.fn((name: string) => { order.push(`leave ${name}`); }),
@@ -271,6 +272,64 @@ describe('what a click never does', () => {
         const menu = new MouseEvent('contextmenu', { cancelable: true });
         canvas.dispatchEvent(menu);
         expect(menu.defaultPrevented).toBe(true);
+    });
+
+    describe('with walking by mouse off (owner 2026-12-29)', () => {
+        const ROAD = { x: NORTH_SIGNS[0].trigger.x + 20, y: NORTH_SIGNS[0].trigger.y + 4 };
+
+        function mounted(mouseWalk: boolean) {
+            const h = standIn({ mouseWalk });
+            const handlers = new Map<string, (pointer: unknown) => void>();
+            const canvas = document.createElement('canvas');
+            const setDefaultCursor = vi.fn();
+            Object.assign(h.scene, {
+                game: { canvas },
+                input: { on: (event: string, handler: (pointer: unknown) => void) => handlers.set(event, handler), setDefaultCursor },
+                cameras: { main: { getWorldPoint: (x: number, y: number) => ({ x, y }) } },
+            });
+            h.call('installClickWalk');
+            const press = (at: GroundPoint, wasTouch = false) => handlers.get('pointerdown')!({ button: 0, ...at, wasTouch, downElement: canvas });
+            const hover = (at: GroundPoint) => handlers.get('pointermove')!({ ...at, wasTouch: false });
+            return { ...h, press, hover, setDefaultCursor, active: () => (h.scene.clickWalk as ClickWalk).active };
+        }
+
+        it('a click on the ground or a road walks nowhere, and draws no ring', () => {
+            const h = mounted(false);
+            h.press({ x: 450, y: 600 });
+            expect(h.active()).toBe(false);
+            h.press(ROAD);
+            expect(h.active()).toBe(false);
+            expect(h.markers).toHaveLength(0);
+            // The same two presses walk while it is on.
+            const on = mounted(true);
+            on.press({ x: 450, y: 600 });
+            expect(on.active()).toBe(true);
+            on.press(ROAD);
+            expect((on.scene.clickWalk as ClickWalk).targetKey).toBe('exit:hub');
+        });
+
+        it('a click on a walk-up still walks up to it and uses it', () => {
+            const h = mounted(false);
+            h.press({ x: SHOP.x, y: SHOP.y });
+            h.walk();
+            expect(h.scene.openStation).toHaveBeenCalledWith('shop');
+        });
+
+        it('a finger still walks to the ground and to a road', () => {
+            const h = mounted(false);
+            h.press({ x: 450, y: 600 }, true);
+            expect(h.active()).toBe(true);
+            h.press(ROAD, true);
+            expect((h.scene.clickWalk as ClickWalk).targetKey).toBe('exit:hub');
+        });
+
+        it('the pointing hand shows over a walk-up, not over a road a click no longer takes', () => {
+            const h = mounted(false);
+            h.hover(ROAD);
+            expect(h.setDefaultCursor).not.toHaveBeenCalledWith('pointer');
+            h.hover({ x: SHOP.x, y: SHOP.y });
+            expect(h.setDefaultCursor).toHaveBeenLastCalledWith('pointer');
+        });
     });
 
     it('shows the pointing hand over a walk-up and the plain cursor over ground', () => {

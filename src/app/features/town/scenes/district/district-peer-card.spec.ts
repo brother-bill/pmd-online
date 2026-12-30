@@ -71,6 +71,7 @@ function standIn(options: { proto?: object; peers?: PeerPresence[]; stations?: {
     const loadPokemon = vi.fn(async () => undefined);
     const scene = Object.assign(Object.create(proto), {
         scene: { isActive: () => true },
+        ambienceSettings: { mouseWalk: () => true },
         tweens: { add: vi.fn(), killTweensOf: vi.fn() },
         add: { graphics: () => ({ setDepth() { return this; }, setPosition() { return this; }, fillStyle() { return this; }, fillEllipse() { return this; }, lineStyle() { return this; }, strokeEllipse() { return this; }, destroy: vi.fn() }) },
         descriptor: NORTH_DESCRIPTOR,

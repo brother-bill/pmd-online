@@ -62,6 +62,7 @@ import {
 } from '../lib/rhythm-sync';
 import type { RhythmRejection } from '../../multiplayer/lib/rhythm-protocol';
 import { MusicService, type SyncedPrepareResult } from '../../../core/services/music/music.service';
+import { MINIGAME_VISITS, type MinigameVisit } from '../../../core/services/play-numbers/minigame-visits';
 import { SaveService } from '../../../core/services/save/save.service';
 import {
     RhythmSessionService,
@@ -172,6 +173,9 @@ interface LobbyEntry {
 export class RhythmService {
     private readonly music = inject(MusicService);
     private readonly save = inject(SaveService);
+    private readonly visits = inject(MINIGAME_VISITS);
+    /** This stay in the club from its first song, for the player numbers. A song danced to its end is a round. */
+    private visit: MinigameVisit | null = null;
     private readonly trans = inject(TranslationService);
     private readonly session = inject(RhythmSessionService);
     private readonly clock = inject(RHYTHM_CLOCK);
@@ -366,6 +370,8 @@ export class RhythmService {
 
     /** The club is gone: leave and forget every shared run. */
     closeDiscovery(): void {
+        this.visit?.close();
+        this.visit = null;
         this.session.closeDiscovery();
     }
 
@@ -588,6 +594,7 @@ export class RhythmService {
         this._snapshot.set(this.machine.snapshot());
         this._notes.set([]);
         this._phase.set('leadIn');
+        this.songStarted();
         this._message.set(this.trans.instant('story.rhythm.ui.getReady'));
         this.startLoop();
     }
@@ -1089,6 +1096,7 @@ export class RhythmService {
             // In the count-in: nothing has been played, nothing is skipped.
             this.machine = new RhythmMachine(chart, RHYTHM, 0);
             this.session.joined(0, false);
+            this.songStarted();
             this.setSongMs(position);
             this._snapshot.set(this.machine.snapshot());
             this._notes.set([]);
@@ -1163,6 +1171,7 @@ export class RhythmService {
                 this._snapshot.set(this.machine.snapshot());
             }
             this.session.joined(Math.max(0, audioMs), true);
+            this.songStarted();
         }
         this.setSongMs(audioMs);
         if (this._phase() !== 'playing') {
@@ -1300,6 +1309,8 @@ export class RhythmService {
     /** Leave a run we could not enter, saying why. Nothing was played, nothing is paid. */
     private refuseEntry(messageKey: string, reason?: RhythmRefusal): void {
         this.stopLoop();
+        // Refused before its first note, this song never was one.
+        if (this.machine) this.visit?.roundCalledOff();
         this.music.releaseSynced();
         if (this.synced?.audioStarted) void this.music.stop(400);
         this.session.leaveRun();
@@ -1339,6 +1350,17 @@ export class RhythmService {
         this._message.set(this.trans.instant(key, { combo: event.combo }));
     }
 
+    /** We are in a song, for the player numbers. */
+    private songStarted(): void {
+        this.visit ??= this.visits.open('rhythm');
+        this.visit.roundStarted(this.dancers());
+    }
+
+    /** Everybody on the shared run's board, this player included; 1 for a dance alone. */
+    private dancers(): number {
+        return this.synced ? this.session.participants().length : 1;
+    }
+
     /** End the run, pay it out, and show the results. Idempotent. */
     private async settle(failed = false): Promise<void> {
         const machine = this.machine;
@@ -1348,6 +1370,8 @@ export class RhythmService {
 
         const result = machine.result();
         const synced = this.synced;
+        // One walked out of, or lost to a stall, stays a song under way: another may still be danced.
+        if (!failed && machine.finished(this._songMs())) this.visit?.roundEnded('done', this.dancers());
         let pay = true;
         if (synced) {
             // The per-run guard: whatever path got here, a run id is paid once.

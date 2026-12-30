@@ -21,12 +21,14 @@ export const DEV_TOOL_TOGGLES = [
     'classicCamp',
     'convertFurniture',
     'yardPieces',
-    'hudBarSide',
 ] as const;
 
 export type DevToolToggle = (typeof DEV_TOOL_TOGGLES)[number];
 
 export type DevToolToggleState = Readonly<Record<DevToolToggle, boolean>>;
+
+/** Set to '1' by a browser spec that wants the art packs, in the one build with `environment.debugHooks`; no switch of the hub's. */
+export const PACKS_AS_SHIPPED_KEY = 'pmd.e2e.packsAsShipped';
 
 /** Where the switches are kept. */
 export const DEV_TOOL_TOGGLES_KEY = 'pmd.devTools.toggles.v1';

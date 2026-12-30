@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { registerEvolution } from '@singularity/pmd-contracts';
-import type { Withdrawal } from '@singularity/pmd-contracts';
+import { PmdSaveBlobSchema, registerEvolution } from '@singularity/pmd-contracts';
+import type { AcquisitionSlotGrant, Withdrawal } from '@singularity/pmd-contracts';
 import { RosterFullError, SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
 import { FakeCollection } from '../database/database.testing';
@@ -318,7 +318,7 @@ describe('SaveService — a shiny stays shiny when it evolves (owner 2026-11-04)
         expect(changes).toHaveLength(1);
         expect(changes[0].before).toMatchObject({ species: 'Charmander', shiny: true });
         expect(changes[0].after).toMatchObject({ species: 'Charmeleon', dexNo: 5, ...kept });
-        expect(spriteVariantFor(changes[0].after)).toEqual({ shiny: true });
+        expect(spriteVariantFor(changes[0].after)).toEqual({ shiny: true, female: true });
 
         // And it is the persisted row, not just the returned copy.
         const reloaded = TestBed.runInInjectionContext(() => new SaveService());
@@ -390,6 +390,61 @@ describe('SaveService — evolving a registered Pokémon (doc 12 × doc 28)', ()
             species: evolved!.species,
             dexNo: evolved!.dexNo,
         });
+    });
+
+    it.each(['M', 'F'] as const)('a registered %s Nincada has no gender as a Shedinja, and is otherwise the row it was', async gender => {
+        // The row api-time holds may still say M or F. It lets go of it for a
+        // species with none (api-time#1043, `registerGender`), so what this
+        // writes is a save it takes: same id, seal and coat, on a known edge.
+        const member = entry({
+            id: '3230c6b7-39c7-4270-be76-27c2f8243a2e',
+            species: 'Nincada',
+            dexNo: 290,
+            level: 20,
+            gender,
+            registered: true,
+            registeredAt: '2026-09-20T00:00:00.000Z',
+        });
+        const { save } = setup([member]);
+
+        const evolved = await save.applyEvolution(member.id, 'Shedinja', 292);
+
+        const { gender: _gone, ...rest } = member;
+        expect(evolved).toEqual({ ...rest, species: 'Shedinja', dexNo: 292 });
+        expect(evolved).not.toHaveProperty('gender');
+        const [row] = await save.getRoster();
+        expect(row).toEqual(evolved);
+        expect(row).not.toHaveProperty('gender');
+        expect(registerEvolution('Nincada', row.species)).toEqual({ species: 'Shedinja', dexNo: 292 });
+        expect(PmdSaveBlobSchema.shape.roster.element.safeParse(row).success).toBe(true);
+    });
+
+    it.each([
+        ['Nincada', 'Ninjask', 291],
+        ['Espurr', 'Meowstic-F', 678],
+        ['Lechonk', 'Oinkologne-F', 916],
+        ['Basculin-White-Striped', 'Basculegion-F', 902],
+        ['Salandit', 'Salazzle', 758],
+    ])('a registered female %s is still female as %s', async (from, to, dexNo) => {
+        const member = entry({ id: 'sealed', species: from, gender: 'F', registered: true });
+        const { save } = setup([member]);
+        expect(await save.applyEvolution('sealed', to, dexNo)).toEqual({ ...member, species: to, dexNo });
+        expect((await save.getRoster())[0]).toEqual({ ...member, species: to, dexNo });
+        expect(registerEvolution(from, to)).toEqual({ species: to, dexNo });
+    });
+});
+
+describe('SaveService — a recruit takes the identity it was granted (takeGrantedIdentity)', () => {
+    it.each([
+        ['Nincada', 'F'],
+        ['Ninjask', 'F'],
+        ['Shedinja', undefined],
+    ] as const)('a %s has the granted gender %s', async (species, gender) => {
+        const { save } = setup([entry({ id: 'local', species, ...(gender ? { gender: 'M' } : {}) })]);
+        const grant = { acquisitionKey: 'granted', species: 'Nincada', shiny: false, gender: 'F' } as AcquisitionSlotGrant;
+        const taken = await save.takeGrantedIdentity('local', grant);
+        expect(taken?.gender).toBe(gender);
+        expect((await save.getRoster()).map(row => [row.id, row.gender])).toEqual([['granted', gender]]);
     });
 });
 

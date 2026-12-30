@@ -3,7 +3,9 @@ import {
     REGISTRATION_CONFIG,
     acquisitionBossOnFloorIn,
     acquisitionPitBossIn,
+    type PitRunOrder,
 } from '@singularity/pmd-contracts';
+import { pitFloorDef } from '../../../../shared/config/pit-config';
 import type { ReceiptAsk } from '../../../../shared/lib/registry/waiting-receipts';
 import type { RunGrantAsk } from '../run-grant-entry';
 
@@ -25,6 +27,12 @@ export function isPitReceiptFloor(floor: number): boolean {
 /** The next such floor below `floor`. */
 export function nextPitReceiptFloor(floor: number): number {
     return (Math.floor(floor / REGISTRATION_CONFIG.pitFloorInterval) + 1) * REGISTRATION_CONFIG.pitFloorInterval;
+}
+
+/** The next shiny below `floor` that can be registered on a Pit run of `order`: who guards it, and where. */
+export function nextPitReceiptPrize(floor: number, order: PitRunOrder): { readonly species: string; readonly floor: number } {
+    const at = nextPitReceiptFloor(floor);
+    return { species: pitFloorDef(at, order).boss.species, floor: at };
 }
 
 /**

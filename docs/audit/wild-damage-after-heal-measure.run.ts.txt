@@ -1,0 +1,190 @@
+/*
+ * The measurement behind "Wild Pokémon damage, measured again" in
+ * docs/audit/walking-heal-built.md (2026-12-29). Not a test and not part of
+ * any suite: it lives in docs/audit as text. It changes `BALANCE` in memory
+ * only.
+ *
+ * To re-run it, from apps/pmd-online:
+ *
+ *   F=docs/audit/wild-damage-after-heal-measure.run.ts.txt
+ *   cp $F src/testing/pit-sim/zz-wild-damage.run.ts
+ *   cp $F src/testing/wild-move-sim/zz-wild-damage.run.ts
+ *
+ * The dungeon rows, one process per shard (`WD_ARMS` is `heal@row16/row36/row51`):
+ *
+ *   WD_DUNGEONS=treeshroud-forest:4 WD_ARMS=before@1.2/1.5/1.4,after@1.2/1.5/1.4,after@1.2/1.5/1.8 \
+ *     WD_TAG=t WD_SHARD=1/4 pnpm exec vitest run --config vitest.pit-sim.config.ts zz-wild-damage
+ *   WD_PART=report (the same command) prints the table over every shard in WD_OUT
+ *
+ * `WD_TEAMS=ordinary` plays teams with no legendary and a light bag in place of
+ * the strong ones, `WD_STYLE=patient` the player who waits for full HP before
+ * every fight (walking-heal-built-measure.run.ts.txt's). `WD_SEEDS` and
+ * `WD_FROM` pick the seeds.
+ *
+ * `WD_PART=pit` plays the Pit with the strong teams, set up as in that file.
+ *
+ * `pnpm sim:wild-moves` itself, at one arm:
+ *
+ *   WD_PART=wild-moves WD_ARMS=after@1.2/1.5/1.8 WILD_MOVE_SIM_DUNGEONS=steam-cave WILD_MOVE_SIM_RUNS=60 \
+ *     WILD_MOVE_SIM_SPAWNS=1 WILD_MOVE_SIM_OUT=/tmp/wm pnpm exec vitest run --config vitest.wild-move-sim.config.ts zz-wild-damage
+ *
+ * Then remove both copies.
+ */
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, it, vi } from 'vitest';
+vi.mock('phaser', async () => (await import('../phaser.mock')).phaserModuleMock());
+import { BALANCE } from '../../app/shared/config/balance.config';
+
+const env = (globalThis as any).process.env as Record<string, string | undefined>;
+const PART = env['WD_PART'] ?? 'dungeons';
+const OUT = env['WD_OUT'] ?? '/tmp/wild-damage';
+const [SHARD, SHARDS] = (env['WD_SHARD'] ?? '1/1').split('/').map(Number) as [number, number];
+const SEEDS = Number(env['WD_SEEDS'] ?? 4);
+const FROM = Number(env['WD_FROM'] ?? 0);
+const ARMS = (env['WD_ARMS'] ?? 'before@1.2/1.5/1.4,after@1.2/1.5/1.4').split(',');
+
+const TEAMS = env['WD_TEAMS'] ?? 'strong';
+const STYLE = env['WD_STYLE'] ?? 'usual';
+/** Fully evolved, no legendary and no pseudo-legendary: what most players field. */
+const ORDINARY: readonly (readonly [string, string])[] = [
+    ['Raichu', 'Wigglytuff'], ['Machamp', 'Pidgeot'], ['Venusaur', 'Raticate'], ['Meganium', 'Ampharos'],
+    ['Typhlosion', 'Vaporeon'], ['Feraligatr', 'Persian'], ['Sceptile', 'Golduck'], ['Infernape', 'Luxray'],
+    ['Empoleon', 'Delcatty'], ['Torterra', 'Chimecho'], ['Primeape', 'Umbreon'], ['Manectric', 'Mightyena'],
+];
+const LIGHT = { oran_berry: 5, sitrus_berry: 2, reviver_seed: 2, max_elixir: 2 };
+
+const healOf = (arm: string) => arm.split('@')[0] as 'before' | 'after';
+/** Puts an arm's three rows (Lv 16-35, 36-50, 51 and up) in `BALANCE`. Lv 1-15 stays as shipped. */
+function setRows(arm: string): void {
+    const [r16, r36, r51] = arm.split('@')[1]!.split('/').map(Number);
+    (BALANCE as any).enemyDamageScalarByLevel = [
+        BALANCE.enemyDamageScalarByLevel[0],
+        { maxLevel: 35, scalar: r16 },
+        { maxLevel: 50, scalar: r36 },
+        { maxLevel: Infinity, scalar: r51 },
+    ];
+}
+
+interface Row { arm: string; id: string; set: string; team: number; seed: number; reached: number; floors: number; cleared: boolean; seedsUsed: number; berries: number; faints: number; byRow: [number, number, number, number] }
+
+async function play(rows: Row[]): Promise<void> {
+    const { dungeonLevel, getDungeonById } = await import('../../app/shared/config/dungeon-registry');
+    const { FLAT_REGEN, NATURAL_REGEN } = await import('../../app/features/dungeon/lib/turn-system/natural-regen');
+    const { OpeningRunSim } = await import('../opening-sim/opening-run-sim');
+    const { PACKED, STRONG } = await import('../pit-sim/pit-sim-teams');
+    if (PART === 'pit') {
+        const { PitRunSim } = await import('../pit-sim/pit-run-sim');
+        for (const [t, [starter, partner]] of STRONG.entries()) {
+            if (t % SHARDS !== SHARD - 1) continue;
+            for (let i = FROM; i < FROM + SEEDS; i++) for (const arm of ARMS) {
+                setRows(arm);
+                const seed = 1 + t * 1000 + i;
+                const sim = new PitRunSim({
+                    seed, players: [{ starter, partner, bag: PACKED }], rest: { rule: { ...BALANCE.pitRest, enabled: true }, use: 'heal' }, regen: healOf(arm) === 'before' ? FLAT_REGEN : NATURAL_REGEN,
+                    miniBoss: { rule: { ...BALANCE.pitMiniBoss, enabled: true }, hpMultiplier: BALANCE.pitMiniBoss.hpMultiplier, hpPerExtraMember: BALANCE.pitMiniBoss.hpPerExtraMember, items: BALANCE.pitMiniBoss.items, floor: 'arena' },
+                    bagLimits: true, surroundings: true, lastFloor: 300,
+                });
+                const r = await sim.descend();
+                const used = (sim as any).result;
+                rows.push({ arm, id: 'pit', set: 'The Pit, strong teams', team: t, seed, floors: 300, reached: r.reached, cleared: r.reached > 300, seedsUsed: used.seedsUsed, berries: used.berriesUsed, faints: used.leaderFaints, byRow: [0, 0, 0, 0] });
+            }
+        }
+        return;
+    }
+    /** `walking-heal-built-measure.run.ts.txt`'s patient player, unchanged: full HP before every fight and the stairs, as the clock and the food allow. */
+    const waitMost = BALANCE.floorTurnLimit - 250;
+    class PatientSim extends OpeningRunSim {
+        walked = 0;
+        protected override walk(turns: number): void { this.walked += turns; super.walk(turns); }
+        private bellyLeft(): number { return 100 + this.result.loot.belly - (this.walked + (this as any).turn) * (BALANCE.bellyDrainPerTurnThousandths / 1000); }
+        protected override async fightFloor(floor: number): Promise<boolean> {
+            const queue = await this.floorGroups(floor, this.metOn(floor), true);
+            let rested = 0;
+            for (let i = 0; i <= queue.length; i++) {
+                this.walk(30);
+                while ((this as any).weakestLeaderShare() < 1 && rested < waitMost && this.bellyLeft() > 20) {
+                    this.walk(6);
+                    const before = Math.floor(rested / BALANCE.reinforcementIntervalTurns);
+                    rested += 6;
+                    if (Math.floor(rested / BALANCE.reinforcementIntervalTurns) > before) {
+                        queue.splice(i, 0, ...(await this.floorGroups(floor, 1)));
+                        break;
+                    }
+                }
+                const group = queue[i];
+                if (!group) break;
+                if (!this.encounter(group)) return false;
+            }
+            return true;
+        }
+    }
+    const Sim = STYLE === 'patient' ? PatientSim : OpeningRunSim;
+    const [teams, bag] = TEAMS === 'ordinary' ? [ORDINARY, LIGHT] : [STRONG, PACKED];
+    for (const [id, over] of env['WD_DUNGEONS']!.split(',').map(x => x.split(':') as [string, string])) {
+        const def = getDungeonById(id)!;
+        const level = Math.min(100, dungeonLevel(def.index) + Number(over));
+        for (const [t, [starter, partner]] of teams.entries()) {
+            if (t % SHARDS !== SHARD - 1) continue;
+            for (let i = FROM; i < FROM + SEEDS; i++) for (const arm of ARMS) {
+                setRows(arm);
+                const seed = 1 + t * 1000 + i;
+                const byRow: Row['byRow'] = [0, 0, 0, 0];
+                const r = await new Sim({
+                    dungeonId: id, seed, regen: healOf(arm) === 'before' ? FLAT_REGEN : NATURAL_REGEN, floorWeather: true, players: [{ starter, partner, level, bag }],
+                    onAttack: a => { if (!a.isPlayer && !a.isAlly && !a.isBoss) byRow[BALANCE.enemyDamageScalarByLevel.findIndex(x => a.stats.level <= x.maxLevel)]!++; },
+                }).run();
+                rows.push({
+                    arm, id, set: `${def.displayName}, ${dungeonLevel(def.index)}, Lv ${level}, ${def.floors} floors${TEAMS === 'ordinary' ? ', ordinary' : ''}${STYLE === 'patient' ? ', patient' : ''}`, team: t, seed, floors: def.floors, reached: r.diedOn ?? def.floors + 2,
+                    cleared: r.cleared, seedsUsed: r.seedsUsed, berries: r.berriesUsed, faints: r.leaderFaints, byRow,
+                });
+            }
+        }
+    }
+}
+
+const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+const margin = (xs: number[]) => 1.96 * Math.sqrt(mean(xs.map(x => (x - mean(xs)) ** 2)) / Math.max(1, xs.length));
+const signed = (xs: number[]) => `${mean(xs) >= 0 ? '+' : ''}${mean(xs).toFixed(1)} ± ${margin(xs).toFixed(1)}`;
+function report(rows: Row[]): string {
+    const out = ['| Dungeon, level, team | Arm | Runs | Cleared | Mean floor | Floors against before | Clears against before, points | Reviver Seeds | Berries | Wild attacks by row 1-15/16-35/36-50/51+ |', '|---|---|---|---|---|---|---|---|---|---|'];
+    for (const set of [...new Set(rows.map(r => r.set))]) {
+        const here = rows.filter(r => r.set === set);
+        const base = new Map(here.filter(r => r.arm.startsWith('before')).map(r => [r.seed, r]));
+        for (const arm of [...new Set(here.map(r => r.arm))]) {
+            const it = here.filter(r => r.arm === arm);
+            const paired = it.filter(r => base.has(r.seed));
+            const all = it.reduce((a, r) => a + r.byRow.reduce((x, y) => x + y, 0), 0);
+            out.push(`| ${[set, arm, it.length, `${Math.round(100 * mean(it.map(r => +r.cleared)))}%`, mean(it.map(r => r.reached)).toFixed(1),
+                signed(paired.map(r => r.reached - base.get(r.seed)!.reached)), signed(paired.map(r => 100 * (+r.cleared - +base.get(r.seed)!.cleared))),
+                mean(it.map(r => r.seedsUsed)).toFixed(1), mean(it.map(r => r.berries)).toFixed(1),
+                [0, 1, 2, 3].map(k => Math.round((100 * it.reduce((a, r) => a + r.byRow[k as 0]!, 0)) / Math.max(1, all))).join('/')].join(' | ')} |`);
+        }
+    }
+    return out.join('\n');
+}
+
+if (PART === 'wild-moves') {
+    // The shipped harness itself, over the arm's rows and healing: both are read when it loads or later.
+    setRows(ARMS[0]!);
+    if (healOf(ARMS[0]!) === 'before') Object.assign(BALANCE as any, { naturalRegenShare: 0, stormHealing: 'slow' });
+    await import('../wild-move-sim/wild-moves.run');
+} else {
+    describe('wild damage', () => {
+        it(PART, { timeout: 0 }, async () => {
+            mkdirSync(OUT, { recursive: true });
+            const log = console.log.bind(console);
+            for (const name of ['log', 'debug', 'info'] as const) vi.spyOn(console, name).mockImplementation(() => undefined);
+            if (PART === 'report') {
+                const text = report(readdirSync(OUT).filter(f => f.endsWith('.json')).sort().flatMap(f => JSON.parse(readFileSync(join(OUT, f), 'utf8')) as Row[]));
+                writeFileSync(join(OUT, 'report.md'), text);
+                return log(text);
+            }
+            const rows: Row[] = [];
+            const t = Date.now();
+            await play(rows);
+            writeFileSync(join(OUT, `${env['WD_TAG'] ?? ''}${SHARD}of${SHARDS}.json`), JSON.stringify(rows));
+            log(`${rows.length} runs in ${Math.round((Date.now() - t) / 1000)}s`);
+        });
+    });
+}

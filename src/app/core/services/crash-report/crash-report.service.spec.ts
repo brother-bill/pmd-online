@@ -237,6 +237,30 @@ describe('CrashReportService (pmd-online)', () => {
         ]);
     });
 
+    it('a floor desync names its closed cause and its resync, never its text or a peer (2026-12-29)', async () => {
+        configure();
+        const sentry = fakeSdk();
+        const reports = withLoader(() => Promise.resolve(sentry));
+        reports.connectivityBreadcrumb({
+            event: 'floor-desync',
+            attempt: 2,
+            facts: { cause: 'desync', desync_cause: 'round-gap', floor: '3', stopped: 'yes', round: '12', reason: 'Round gap: expected 13', peer: 'aliceAAAAAAAAAAAAAAA' },
+        });
+        reports.connectivityBreadcrumb({
+            event: 'floor-resync',
+            attempt: 2,
+            facts: { desync_cause: 'round-gap', floor: '3', resynced: 'yes', resync_ms: '240' },
+        });
+        reports.captureDegradation('party/connectivity', 'Party connection failed: join-error');
+        await flush();
+        expect(sentry.addBreadcrumb.mock.calls.map(([crumb]) => crumb)).toEqual([
+            { category: 'connectivity', message: 'floor-desync', timestamp: expect.any(Number),
+                data: { cause: 'desync', desync_cause: 'round-gap', floor: '3', stopped: 'yes', round: '12', attempt: 2 } },
+            { category: 'connectivity', message: 'floor-resync', timestamp: expect.any(Number),
+                data: { desync_cause: 'round-gap', floor: '3', resynced: 'yes', resync_ms: '240', attempt: 2 } },
+        ]);
+    });
+
     it('stops sending after the game\'s session bound, and still logs what it holds back', () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const reports = withLoader(deferredLoader().load);

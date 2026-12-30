@@ -243,6 +243,7 @@ describe('saved bag — stacking + sticky (doc 30 §1.4)', () => {
                     ],
                     leftover: { kangaskhan: 0, home: 0, materials: 0 },
                     sticky: 5,
+                    kept: 0,
                 });
                 expect(await save.getBag()).toEqual([
                     { itemId: 'oran_berry', qty: 2, stickyQty: 2 },

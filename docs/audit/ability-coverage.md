@@ -12,18 +12,18 @@ implement the missing ones, most common first, and no hidden-ability swaps.
 A Pokémon holds BOTH of its species' regular abilities at once (`eosAbilities`:
 slots 0 and 1 of today's dex, for every species). A hidden ability is never
 held, so none is counted. A Mega forme holds its one ability.
-Counts cover every species in the dex; **bold** names, and the "In game" counts,
+Counts cover every species in the dex, and each other form a dungeon has; **bold** names, and the "In game" counts,
 are the species a player meets: a dungeon spawn table, a quiz starter or a partner.
 
 ## Summary
 
-- **264** abilities are held by **1073** species and Mega formes.
-- Works: **208** abilities, held by 1207 bodies (1056 in game).
-- Works (damage roll): **48** abilities, held by 350 bodies (329 in game).
+- **273** abilities are held by **1123** species and Mega formes.
+- Works: **215** abilities, held by 1290 bodies (1137 in game).
+- Works (damage roll): **49** abilities, held by 363 bodies (342 in game).
 - Damage half only, undocumented: **0** abilities, held by 0 bodies (0 in game).
-- Does nothing: **0** abilities, held by 0 bodies (0 in game).
-- Declined, with a reason: **8** abilities, held by 46 bodies (42 in game).
-- **6** species and formes (4 in game) have no ability that does anything.
+- Does nothing: **2** abilities, held by 2 bodies (2 in game).
+- Declined, with a reason: **7** abilities, held by 28 bodies (25 in game).
+- **7** species and formes (5 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -40,6 +40,8 @@ Most common first (species met in game, then the whole dex). The implementation 
 
 | Ability | Gen | In game | Dex | Reliant | Pokémon with it | Main-series effect |
 |---|---|---|---|---|---|---|
+| Curious Medicine | 8 | 1 | 1 | 0 | **Slowking-Galar** | On switch-in, this Pokemon's allies have their stat stages reset to 0. |
+| Mimicry | 8 | 1 | 1 | 1 | **Stunfisk-Galar** | This Pokemon's types change to match the Terrain. Type reverts when Terrain ends. |
 
 ## Abilities with only their damage half
 
@@ -52,8 +54,7 @@ The probe column is the first grid point that moved: "its Crunch ×1.50" is the 
 
 | Ability | In game | Dex | Reliant | Why |
 |---|---|---|---|---|
-| Frisk | 18 | 19 | 1 | All it does is reveal a foe's held item, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
-| Anticipation | 9 | 9 | 2 | All it does is warn of a foe's moves, and nothing in a dungeon acts on such a warning. Explorers of Sky gave it no use either. |
+| Anticipation | 10 | 10 | 2 | All it does is warn of a foe's moves, and nothing in a dungeon acts on such a warning. Explorers of Sky gave it no use either. |
 | Illuminate | 7 | 8 | 0 | Spawning a wild Pokémon needs the asynchronous, host-only summon path, and this fires in the middle of a damage roll that cannot wait for it. |
 | Forewarn | 6 | 6 | 0 | All it does is reveal a foe's move, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
 | Color Change | 1 | 1 | 1 | The damage calculator is handed the species, and reads its types from there, so a live type change cannot reach a damage roll. |
@@ -71,11 +72,13 @@ None.
 
 The candidates this audit finds: each ability that does nothing, each with only its damage half, and each body whose second damage ability the calculator never sees. The owner's call (2026-12-06) is to implement them, most common first, which is the order here. Their tracking is `AUDIT_TRACKING` in `scripts/audit-ability-coverage.ts`.
 
-None today.
+- **Curious Medicine**: does nothing; held by 1 species met in game (1 in the dex). Main series: "On switch-in, this Pokemon's allies have their stat stages reset to 0."
+- **Mimicry**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's types change to match the Terrain. Type reverts when Terrain ends."
 
 ## Open items
 
-- none (the audit finds no ability left to build)
+- none (proposed by fleet job 12382: a floor begins with every stat change gone, so it needs a moment of its own to act) **Curious Medicine**: build it (it does nothing today).
+- none (proposed by fleet job 12382: a type that follows the terrain, with doc 98) **Mimicry**: build it (it does nothing today).
 
 ## Species with no working ability
 
@@ -86,62 +89,64 @@ Every ability they hold does nothing or is declined.
 | **Castform** | Forecast |
 | **Kecleon** | Color Change |
 | **Wormadam** | Anticipation |
+| **Wormadam-Sandy** | Anticipation |
 | Arceus | Multitype |
+| **Stunfisk-Galar** | Mimicry |
 | Silvally | RKS System |
-| **Flittle** | Anticipation, Frisk |
 
 ## Every ability that works
 
 | Ability | State | In game | Dex |
 |---|---|---|---|
-| Keen Eye | Works | 33 | 34 |
+| Sturdy | Works | 34 | 38 |
+| Keen Eye | Works | 34 | 35 |
+| Swift Swim | Works | 34 | 34 |
 | Levitate | Works | 33 | 34 |
-| Swift Swim | Works | 33 | 33 |
-| Sturdy | Works | 31 | 35 |
+| Intimidate | Works (damage roll) | 31 | 34 |
 | Chlorophyll | Works | 31 | 31 |
 | Blaze | Works (damage roll) | 27 | 27 |
 | Overgrow | Works (damage roll) | 27 | 27 |
 | Swarm | Works (damage roll) | 27 | 27 |
 | Torrent | Works (damage roll) | 27 | 27 |
-| Intimidate | Works (damage roll) | 26 | 29 |
-| Inner Focus | Works | 22 | 25 |
-| Own Tempo | Works | 22 | 22 |
-| Run Away | Works | 21 | 22 |
+| Own Tempo | Works | 25 | 25 |
+| Inner Focus | Works | 23 | 26 |
+| Run Away | Works | 23 | 24 |
+| Gluttony | Works | 21 | 23 |
+| Pickup | Works | 21 | 21 |
+| Static | Works | 21 | 21 |
+| Flash Fire | Works | 20 | 21 |
 | Oblivious | Works | 20 | 20 |
+| Poison Point | Works | 20 | 20 |
+| Frisk | Works | 19 | 20 |
 | Shed Skin | Works | 19 | 19 |
-| Static | Works | 19 | 19 |
 | Thick Fat | Works (damage roll) | 19 | 19 |
-| Flash Fire | Works | 18 | 19 |
 | Guts | Works (damage roll) | 18 | 19 |
-| Poison Point | Works | 18 | 18 |
 | Rock Head | Works | 18 | 18 |
 | Natural Cure | Works | 17 | 18 |
-| Pickup | Works | 17 | 17 |
+| Pressure | Works | 16 | 27 |
 | Shell Armor | Works | 16 | 19 |
+| Water Absorb | Works | 16 | 18 |
 | Synchronize | Works | 15 | 17 |
-| Water Absorb | Works | 15 | 17 |
-| Gluttony | Works | 14 | 16 |
+| Sand Veil | Works | 15 | 15 |
+| Hustle | Works (damage roll) | 14 | 15 |
 | Insomnia | Works | 14 | 15 |
 | Early Bird | Works | 14 | 14 |
 | Mold Breaker | Works | 14 | 14 |
 | Rivalry | Works (damage roll) | 14 | 14 |
-| Pressure | Works | 13 | 24 |
-| Sand Veil | Works | 13 | 13 |
+| Snow Cloak | Works | 14 | 14 |
 | Flame Body | Works | 12 | 14 |
 | Cute Charm | Works | 12 | 13 |
 | Leaf Guard | Works | 12 | 13 |
+| Technician | Works (damage roll) | 12 | 13 |
 | Limber | Works | 12 | 12 |
-| Hustle | Works (damage roll) | 11 | 12 |
+| Soundproof | Works | 12 | 12 |
+| Lightning Rod | Works | 11 | 13 |
 | Compound Eyes | Works | 11 | 11 |
 | Hyper Cutter | Works | 11 | 11 |
 | Ice Body | Works | 11 | 11 |
 | Sheer Force | Works (damage roll) | 11 | 11 |
 | Shield Dust | Works | 11 | 11 |
 | Hydration | Works | 10 | 13 |
-| Lightning Rod | Works | 10 | 12 |
-| Technician | Works (damage roll) | 10 | 11 |
-| Snow Cloak | Works | 10 | 10 |
-| Soundproof | Works | 10 | 10 |
 | Clear Body | Works | 9 | 13 |
 | Unburden | Works | 9 | 10 |
 | Volt Absorb | Works | 9 | 10 |
@@ -151,6 +156,7 @@ Every ability they hold does nothing or is declined.
 | Strong Jaw | Works (damage roll) | 8 | 10 |
 | Battle Armor | Works | 8 | 9 |
 | Big Pecks | Works | 8 | 9 |
+| Magnet Pull | Works | 8 | 9 |
 | Sap Sipper | Works | 8 | 9 |
 | Damp | Works | 8 | 8 |
 | Healer | Works | 8 | 8 |
@@ -158,25 +164,26 @@ Every ability they hold does nothing or is declined.
 | Sticky Hold | Works | 8 | 8 |
 | Prankster | Works | 7 | 9 |
 | Iron Fist | Works (damage roll) | 7 | 8 |
+| Steadfast | Works | 7 | 8 |
 | Unnerve | Works | 7 | 8 |
 | Competitive | Works | 7 | 7 |
 | Magic Guard | Works | 7 | 7 |
 | Overcoat | Works | 7 | 7 |
+| Tough Claws | Works (damage roll) | 7 | 7 |
 | Vital Spirit | Works | 7 | 7 |
+| Weak Armor | Works | 7 | 7 |
 | Effect Spore | Works | 6 | 8 |
-| Steadfast | Works | 6 | 7 |
 | Adaptability | Works (damage roll) | 6 | 6 |
+| Anger Point | Works | 6 | 6 |
 | Cheek Pouch | Works | 6 | 6 |
 | Dry Skin | Works | 6 | 6 |
 | No Guard | Works | 6 | 6 |
+| Poison Touch | Works | 6 | 6 |
 | Regenerator | Works | 6 | 6 |
 | Sand Rush | Works | 6 | 6 |
 | Stench | Works | 6 | 6 |
-| Tough Claws | Works (damage roll) | 6 | 6 |
 | Trace | Works | 6 | 6 |
-| Weak Armor | Works | 6 | 6 |
 | Tangled Feet | Works | 5 | 7 |
-| Magnet Pull | Works | 5 | 6 |
 | Skill Link | Works | 5 | 6 |
 | Super Luck | Works | 5 | 6 |
 | Unaware | Works (damage roll) | 5 | 6 |
@@ -192,9 +199,9 @@ Every ability they hold does nothing or is declined.
 | Flower Veil | Works | 4 | 4 |
 | Fluffy | Works (damage roll) | 4 | 4 |
 | Huge Power | Works (damage roll) | 4 | 4 |
+| Illusion | Works | 4 | 4 |
 | Liquid Ooze | Works | 4 | 4 |
 | Minus | Works (damage roll) | 4 | 4 |
-| Poison Touch | Works | 4 | 4 |
 | Rattled | Works | 4 | 4 |
 | Snow Warning | Works | 4 | 4 |
 | Solar Power | Works (damage roll) | 4 | 4 |
@@ -202,11 +209,11 @@ Every ability they hold does nothing or is declined.
 | Storm Drain | Works | 4 | 4 |
 | Sweet Veil | Works | 4 | 4 |
 | Tinted Lens | Works (damage roll) | 4 | 4 |
+| Cursed Body | Works | 3 | 4 |
 | Defiant | Works | 3 | 4 |
 | Download | Works (damage roll) | 3 | 4 |
 | Reckless | Works (damage roll) | 3 | 4 |
 | Scrappy | Works (damage roll) | 3 | 4 |
-| Anger Point | Works | 3 | 3 |
 | Arena Trap | Works | 3 | 3 |
 | Drought | Works | 3 | 3 |
 | Filter | Works (damage roll) | 3 | 3 |
@@ -227,7 +234,6 @@ Every ability they hold does nothing or is declined.
 | Thermal Exchange | Works | 3 | 3 |
 | White Smoke | Works | 3 | 3 |
 | Solid Rock | Works (damage roll) | 2 | 4 |
-| Cursed Body | Works | 2 | 3 |
 | Heatproof | Works (damage roll) | 2 | 3 |
 | Magic Bounce | Works | 2 | 3 |
 | Telepathy | Works | 2 | 3 |
@@ -237,20 +243,23 @@ Every ability they hold does nothing or is declined.
 | Corrosion | Works | 2 | 2 |
 | Cotton Down | Works | 2 | 2 |
 | Defeatist | Works (damage roll) | 2 | 2 |
+| Fur Coat | Works (damage roll) | 2 | 2 |
 | Gooey | Works | 2 | 2 |
 | Hospitality | Works | 2 | 2 |
-| Illusion | Works | 2 | 2 |
 | Immunity | Works | 2 | 2 |
 | Merciless | Works | 2 | 2 |
 | Mummy | Works | 2 | 2 |
 | Neutralizing Gas | Works | 2 | 2 |
 | Normalize | Works | 2 | 2 |
+| Pastel Veil | Works | 2 | 2 |
 | Pixilate | Works (damage roll) | 2 | 2 |
 | Poison Heal | Works | 2 | 2 |
 | Sand Spit | Works | 2 | 2 |
 | Supersweet Syrup | Works | 2 | 2 |
+| Tangling Hair | Works | 2 | 2 |
 | Toxic Debris | Works | 2 | 2 |
 | Truant | Works | 2 | 2 |
+| Wandering Spirit | Works | 2 | 2 |
 | Water Bubble | Works (damage roll) | 2 | 2 |
 | Water Compaction | Works | 2 | 2 |
 | Wind Power | Works | 2 | 2 |
@@ -269,14 +278,15 @@ Every ability they hold does nothing or is declined.
 | Cud Chew | Works | 1 | 1 |
 | Dancer | Works | 1 | 1 |
 | Dazzling | Works | 1 | 1 |
+| Desolate Land | Works | 1 | 1 |
 | Disguise | Works | 1 | 1 |
 | Earth Eater | Works | 1 | 1 |
 | Electromorphosis | Works | 1 | 1 |
 | Emergency Exit | Works | 1 | 1 |
 | Flower Gift | Works (damage roll) | 1 | 1 |
 | Friend Guard | Works | 1 | 1 |
-| Fur Coat | Works (damage roll) | 1 | 1 |
 | Good as Gold | Works | 1 | 1 |
+| Gorilla Tactics | Works (damage roll) | 1 | 1 |
 | Gulp Missile | Works | 1 | 1 |
 | Heavy Metal | Works | 1 | 1 |
 | Hunger Switch | Works | 1 | 1 |
@@ -289,6 +299,7 @@ Every ability they hold does nothing or is declined.
 | Power Spot | Works | 1 | 1 |
 | Punk Rock | Works (damage roll) | 1 | 1 |
 | Queenly Majesty | Works | 1 | 1 |
+| Quick Draw | Works | 1 | 1 |
 | Receiver | Works | 1 | 1 |
 | Schooling | Works | 1 | 1 |
 | Seed Sower | Works | 1 | 1 |
@@ -298,8 +309,8 @@ Every ability they hold does nothing or is declined.
 | Stance Change | Works | 1 | 1 |
 | Steelworker | Works (damage roll) | 1 | 1 |
 | Supreme Overlord | Works | 1 | 1 |
+| Surge Surfer | Works | 1 | 1 |
 | Triage | Works | 1 | 1 |
-| Wandering Spirit | Works | 1 | 1 |
 | Well-Baked Body | Works | 1 | 1 |
 | Wimp Out | Works | 1 | 1 |
 | Wonder Guard | Works | 1 | 1 |
@@ -335,6 +346,7 @@ Every ability they hold does nothing or is declined.
 | Orichalcum Pulse | Works | 0 | 1 |
 | Pickpocket | Works | 0 | 1 |
 | Poison Puppeteer | Works | 0 | 1 |
+| Primordial Sea | Works | 0 | 1 |
 | Prism Armor | Works (damage roll) | 0 | 1 |
 | Psychic Surge | Works | 0 | 1 |
 | Screen Cleaner | Works | 0 | 1 |

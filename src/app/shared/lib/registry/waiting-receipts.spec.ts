@@ -1,6 +1,7 @@
 import { ACQUISITION_CATALOG_VERSION, type RecruitReceipt } from '@singularity/pmd-contracts';
 import {
     WAITING_RECEIPTS_MAX,
+    idsWaitingToRegister,
     newRecruitId,
     picksToSend,
     receiptItemOf,
@@ -145,5 +146,19 @@ describe('the waiting list (doc 28 §3.1.16)', () => {
     it('names each plain recruit apart', () => {
         expect(newRecruitId('Mr. Mime')).toMatch(/^mr-mime-[0-9a-f-]{36}$/);
         expect(newRecruitId('Whismur')).not.toBe(newRecruitId('Whismur'));
+    });
+});
+
+describe('idsWaitingToRegister', () => {
+    it('names every Pokémon whose registration is on its way, and nobody else', () => {
+        const queued = (body: object) => ({ idempotencyKey: 'k', queuedAt: '', body }) as never;
+        const { receipt: _none, ...joinOnly } = recruit('no-receipt');
+        const pick = { kind: 'pick', account: ME, receipt: receipt('picked') } as const;
+        expect([...idsWaitingToRegister({
+            pendingRegistrations: [queued({ localId: 'starter' })],
+            pendingAcquisitions: [queued({ acquisitionKey: 'granted' }), { ...queued({ acquisitionKey: 'uuid' }) as object, replaces: 'local' } as never],
+            pendingReceipts: [recruit('asked'), joinOnly, pick],
+        })]).toEqual(['starter', 'granted', 'uuid', 'local', 'asked', receipt('picked').entryId]);
+        expect(idsWaitingToRegister({ pendingRegistrations: [] }).size).toBe(0);
     });
 });

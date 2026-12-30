@@ -84,7 +84,7 @@ describe('the resolver reads the bodies\' live stats', () => {
 
     it('a vitamin counts once: in the stat, never again through its combatBonuses record', () => {
         const vitamin = built('Machop');
-        applyPermanentBoosts(vitamin, { atk: 10 });
+        applyPermanentBoosts(vitamin, { atk: 10 }, 'Machop');
         expect(vitamin.combatBonuses).toEqual({ atk: 10 });
         const raisedOnly = built('Machop');
         raisedOnly.atk += 10;

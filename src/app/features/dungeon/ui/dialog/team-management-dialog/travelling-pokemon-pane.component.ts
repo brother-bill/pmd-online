@@ -38,6 +38,8 @@ import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { SpeciesArtNoteComponent } from '../../../../../shared/components/species-art-note/species-art-note.component';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
+import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
+import { widestEntry } from '../../../../../shared/lib/columns/widest-entry';
 import { portraitOf } from '../../../../../shared/lib/portraits/species-portrait';
 import type { PortraitSubject } from '../../../../../shared/lib/portraits/species-portrait';
 import { speciesArtKey } from '../../../../../shared/lib/portraits/species-portrait';
@@ -140,6 +142,8 @@ interface Candidate {
         <ul
             class="rows"
             [appPmdCursorList]="candidates()"
+            [style.--travel-col-name]="pickerColumns().name"
+            [style.--travel-col-level]="pickerColumns().level"
             pageSize="auto"
             #list="appPmdCursorList"
             [ariaLabel]="t('minecraftTravel.picker.listLabel')">
@@ -150,12 +154,12 @@ interface Candidate {
                     class="portrait-cell"
                     [portraitUrl]="art.url(portraitOf(row.entry)) ?? undefined"
                     [shiny]="row.entry.shiny === true" />
-                <span class="name" appAutoScrollLine>
+                <span class="name-col pmd-col"><span class="name" appAutoScrollLine>
                     {{ nameOf(row.entry) }}@if (genderGlyph(row.entry.gender); as glyph) {<span class="gender" aria-hidden="true"> {{ glyph }}</span>}
-                </span>
-                <span class="level" appAutoScrollLine>
+                </span></span>
+                <span class="level-col pmd-col end"><span class="level" appAutoScrollLine>
                     {{ t('minecraftTravel.row.level', { level: row.entry.level }) }}
-                </span>
+                </span></span>
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="action"
@@ -299,6 +303,11 @@ interface Candidate {
         <ul
             class="rows"
             [appPmdCursorList]="rows()"
+            [style.--travel-col-name]="columns().name"
+            [style.--travel-col-level]="columns().level"
+            [style.--travel-col-origin]="columns().origin"
+            [style.--travel-col-state]="columns().state"
+            [style.--travel-col-action]="columns().action"
             pageSize="auto"
             #list="appPmdCursorList"
             [ariaLabel]="listLabel()">
@@ -309,19 +318,19 @@ interface Candidate {
                     class="portrait-cell"
                     [portraitUrl]="art.url(rowPortrait(row)) ?? undefined"
                     [shiny]="row.mon.shiny" />
-                <span class="name" appAutoScrollLine>
+                <span class="name-col pmd-col"><span class="name" appAutoScrollLine>
                     {{ displayName(row) }}@if (genderGlyph(row.mon.gender); as glyph) {<span class="gender" aria-hidden="true"> {{ glyph }}</span>}
-                </span>
-                <span class="level" appAutoScrollLine>{{ levelText(row) }}</span>
+                </span></span>
+                <span class="level-col pmd-col end"><span class="level" appAutoScrollLine>{{ levelText(row) }}</span></span>
                 <span class="origin" [class.minecraft]="row.origin === 'minecraft'">
                     @if (row.origin === 'brobot') {
                     <svg class="origin-icon" viewBox="0 0 8 8" aria-hidden="true" focusable="false"><path d="M3.5 0h1v1.5h-1z M1 1.5h6a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z M2 3.5v1h1v-1z M5 3.5v1h1v-1z" fill-rule="evenodd" /></svg>
                     } @else {
                     <svg class="origin-icon" viewBox="0 0 8 8" aria-hidden="true" focusable="false"><path d="M0 0h8v3h-8z M0 3.5h8v4.5h-8z M1.5 4.5v1h1v-1z M5 6v1h1v-1z" fill-rule="evenodd" /></svg>
                     }
-                    {{ originLabel(row.origin) }}
+                    <span class="origin-col pmd-col">{{ originLabel(row.origin) }}</span>
                 </span>
-                <span class="chip" [class.here]="isHere(row)">{{ stateLabel(row) }}</span>
+                <span class="chip pmd-col" [class.here]="isHere(row)">{{ stateLabel(row) }}</span>
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="action"
@@ -332,7 +341,7 @@ interface Candidate {
                     (pointerenter)="hoverRow($event, slot.index)"
                     (focus)="list.pointTo(slot.index)"
                     (click)="act(row)">
-                    {{ actionLabel(row) }}
+                    <span class="action-col pmd-col">{{ actionLabel(row) }}</span>
                 </button>
             </li>
             } @empty {
@@ -458,8 +467,11 @@ interface Candidate {
                  stride   36 + 2 margin             = 38 */
             .row {
                 display: flex;
+                /* Two lines where one has no room (a narrow phone at a large
+                   text size): in every row alike, as every cell is a column. */
+                flex-wrap: wrap;
                 align-items: center;
-                gap: var(--ui-space-4);
+                gap: var(--ui-space-1) var(--ui-space-4);
                 box-sizing: border-box;
                 min-height: calc(36px * var(--ui-font-scale, 1));
                 background: rgba(255, 255, 255, 0.07);
@@ -503,13 +515,36 @@ interface Candidate {
                 min-width: 0;
             }
 
-            .name {
+            .name-col {
                 flex: 1 1 auto;
+                max-width: 100%;
+                --pmd-col-widest: var(--travel-col-name, none);
+            }
+
+            /* Level, origin, state and button are columns (.pmd-col): each is
+               as wide as the whole list's widest, so the name in front of
+               them has the same room, and they the same place, in every row. */
+            .level-col {
+                flex: 0 1 auto;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1;
+                --pmd-col-widest: var(--travel-col-level, none);
+            }
+
+            .origin-col {
+                --pmd-col-widest: var(--travel-col-origin, none);
+            }
+
+            .row .action {
+                margin-inline-start: auto;
+            }
+
+            .action-col {
+                justify-items: center;
+                --pmd-col-widest: var(--travel-col-action, none);
             }
 
             .level {
-                flex: 0 1 auto;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 
@@ -538,6 +573,8 @@ interface Candidate {
             /* The state as a word on a chip — never colour alone (1.4.1). */
             .chip {
                 flex: 0 0 auto;
+                justify-items: center;
+                --pmd-col-widest: var(--travel-col-state, none);
                 padding: var(--ui-space-1) var(--ui-space-3);
                 border: 1px solid rgba(255, 255, 255, 0.35);
                 border-radius: var(--ui-radius-md);
@@ -607,6 +644,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
     private readonly dialogs = inject(DialogService);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly trans = inject(TranslateService);
+    private readonly language = inject(PAGE_LANGUAGE);
 
     /**
      * The register's first answer about Minecraft travel, or null when
@@ -783,6 +821,32 @@ export class TravellingPokemonPaneComponent implements OnInit {
         return filter === 'all' ? this.t('transfer.filter.all') : this.originLabel(filter);
     }
 
+    /** The list's columns, cut for all of its rows, the ones on other pages too. */
+    protected readonly columns = computed(() => {
+        this.language();
+        const rows = this.rows();
+        return {
+            name: widestEntry(rows.map(row => this.named(this.displayName(row), row.mon.gender))),
+            level: widestEntry(rows.map(row => this.levelText(row))),
+            origin: widestEntry(rows.map(row => this.originLabel(row.origin))),
+            state: widestEntry(rows.map(row => this.stateLabel(row))),
+            action: widestEntry(rows.map(row => this.actionLabel(row))),
+        };
+    });
+    protected readonly pickerColumns = computed(() => {
+        this.language();
+        const entries = this.candidates().map(({ entry }) => entry);
+        return {
+            name: widestEntry(entries.map(entry => this.named(this.nameOf(entry), entry.gender))),
+            level: widestEntry(entries.map(entry => this.t('minecraftTravel.row.level', { level: entry.level }))),
+        };
+    });
+
+    /** A name with its gender glyph, as the row draws them. */
+    private named(name: string, gender: 'M' | 'F' | null | undefined): string {
+        return `${name} ${this.genderGlyph(gender) ?? ''}`.trim();
+    }
+
     protected originLabel(origin: TravelOrigin): string {
         return origin === 'brobot' ? this.t('transfer.origin.brobot') : this.t('transfer.origin.minecraft');
     }
@@ -819,9 +883,9 @@ export class TravellingPokemonPaneComponent implements OnInit {
         return row.mon.species;
     }
 
-    /** A row's own face: its species, its coat and (a Minecraft traveller's) arrived form. */
+    /** A row's own face: its species, its coat, its gender and (a Minecraft traveller's) arrived form. */
     protected rowPortrait(row: TravellingRow): PortraitSubject {
-        return portraitOf({ species: row.mon.species, shiny: row.mon.shiny, arrivedAs: this.arrivedAsOf(row) });
+        return portraitOf({ species: row.mon.species, shiny: row.mon.shiny, gender: row.mon.gender, arrivedAs: this.arrivedAsOf(row) });
     }
 
     /** The form a Minecraft traveller arrived as, where PMD shows it as its species; brobot's never differ. */

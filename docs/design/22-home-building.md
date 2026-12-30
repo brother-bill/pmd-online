@@ -392,10 +392,10 @@ interface PlacedItem {
 Everything beyond `id` is optional, so the migration strategy is the identity
 passthrough every other collection uses (`database.service.ts:208-252`); no
 existing player has a home doc, so there is nothing to migrate. Bounds,
-enforced by the Zod schema on both sides: ≤ 2 rooms, ≤ 60 placed items per
-room, ≤ 12 exterior, ≤ 8 residents, tileset names ≤ 32 chars, coordinates
-within the room. A full home serializes under 12 KB, which is what makes §6's
-snapshot channel a plain JSON send.
+enforced by the Zod schema on both sides: ≤ 2 rooms and the yard, ≤ 400 placed items
+in the whole home (`HOME_LIMITS.maxPlaced`; the slots of a tier are far
+fewer), ≤ 8 residents, tileset names ≤ 32 chars, coordinates within the room.
+§6's snapshot channel is a plain JSON send.
 
 **Save blob.** `PmdSaveBlobSchema` (`libs/pmd-shared/pmd-contracts/src/save-schema.ts:89`)
 gains `home?: PmdHomeSchema` as an optional field **after doc 21's M-A**
@@ -679,8 +679,14 @@ A party peer standing on the west road can pick a teammate's plot from the
 road sign ("Visit — <team name>"). Protocol, following the `emote` action
 pattern (`party-session.service.ts:258-261`):
 
-- New Trystero action `homeSnap`: `{ owner: peerId, home: PmdHome }` (≤ 12 KB,
-  §4 — no compression needed; Trystero chunks large payloads itself).
+- New Trystero action `homeSnap`: the home snapshot, whole
+  (`BALANCE.homeSnapshotMaxBytes`, 240 KiB, for the upload too; no
+  compression needed, Trystero chunks large payloads itself). It was 12 KB
+  until 2026-12-29: garden beds in the old rooms, which nobody is shown, then
+  cost a visitor the residents and the yard's beds. A live visitor is not
+  sent to the server's copy instead, because a guest's or a private home has
+  none there. The largest home the game writes fits; one that did not would
+  be trimmed and reported (`HomeService.buildMine`).
 - A visitor's presence gains `homeOwner: <peerId>`; on seeing a peer arrive
   at `location: 'plot'` with `homeOwner === selfId`, the owner sends
   `homeSnap` to that peer (targeted send, as `snap` is today at `:265`), and
@@ -695,6 +701,40 @@ pattern (`party-session.service.ts:258-261`):
   do not see each other.
 - The owner leaving (or the party dropping) fades the visitor back to their
   own plot with one authored line.
+
+**Sudowoodo's menu** (owner 2026-12-28, 2026-12-29). Where the packs are on,
+pressing interact at his stall asks first (`WaresMenuDialogComponent`,
+`WARES_MENU_DIALOG`): Quick shop, Workshop, Browse, or Leave. Only Browse
+loads the 3D shop to walk round. On a device without 3D the menu has no
+Browse, and all the rest. Without the packs the stall opens its counter at
+once, as before.
+
+- The quick shop (`WaresQuickDialogComponent`, its state in `QuickWares`)
+  sells all the walk-in shop does except the showrooms: today's furniture a
+  room at a time, walls and floors, outfits, emotes, ground, seeds, selling
+  and buying back. Nobody has to walk in to buy or sell.
+- Things are ticked, one by one or a room at a time, over all the shelves,
+  and one press pays. A tick takes one of a thing; "Select the whole room"
+  takes what the player is missing of it, as the room list below does.
+- It has no till of its own. Furniture, walls and floors are one purchase, all
+  or nothing, through `WaresSale.sellAll`, the server's check before any
+  Poké moves. The rest is bought one copy at a time from the counter
+  (`WaresCounter`, a `ShopCounter` nobody draws). So a press can stop part
+  way: a notice then names what was bought, what was not and why, and what was
+  not stays ticked. Never write a second way to sell.
+- The furniture's names and prices come from `WARE_ROOM_TABLE`, the list the
+  server sells by; the packs' own lists only add pictures, sizes and numbers.
+- Every card's picture says by itself what is sold (`WareArtComponent`; there
+  was a larger preview panel until the owner took it out on 2026-12-29):
+  furniture by the packs' own pictures, an outfit on the player's own Pokémon,
+  an emote as it plays, a seed as its flower, and the ground and the Friend
+  Areas as pictures of the places. The flowers, and old furniture on Sell, are
+  drawn from their models by `ModelPictureService` once their tab is open,
+  with an icon where 3D cannot be drawn. No room of the shop is ever loaded.
+- The Workshop is the counter's own dialog on that shelf alone
+  (`ShopDialogData.only`). In the shop it has its own button in the top row.
+- The quick shop and the Workshop open over the menu, and closing them comes
+  back to it.
 
 **Buying a whole room** (owner 2026-12-27). In Sudowoodo's walk-in shop one
 button lists the furniture of the room the player is in

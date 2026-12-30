@@ -1,6 +1,13 @@
 import { isRecord } from '../util/is-record';
 import { isSpotSeed } from '../sprites/spinda-spots/spot-pattern';
 
+/**
+ * The mark of a Pokémon that wants to join (owner 2026-12-29): two heads, from
+ * the HUD's own icons (`HUD_ICON_PATHS`). The log line and the question wear the
+ * same one. Decoration: the words beside it say it.
+ */
+export const RECRUIT_ASK_ICON = 'coop';
+
 /** One shiny of a run: the floor it stood on, and the coat draw that made it shiny (`EnemyEntity.coatDraw`). */
 export interface ShinyCoat {
     floor: number;

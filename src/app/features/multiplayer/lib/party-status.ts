@@ -2,7 +2,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import { STATUS_META } from '../../dungeon/lib/turn-system/status-engine';
 import type { StatusType } from '../../../shared/types/status';
-import { currentFormeSpecies, megaFormeByName } from '../../../shared/lib/pokemon-data';
+import { bodyFaceSpecies, megaFormeByName } from '../../../shared/lib/pokemon-data';
 import { portraitLooksOf, type PortraitLooks } from '../../../shared/lib/portraits/species-portrait';
 
 /**
@@ -83,9 +83,10 @@ export interface PartyStatusPresence {
     species: string;
     /** 1 for a shiny leader (`PeerPresence.shiny`): the row's portrait is its recolor. */
     shiny?: number;
-    /** The leader's look and a Spinda's spot seed (`PeerPresence.lk`, `sp`), for the portrait. */
+    /** The leader's look, a Spinda's spot seed and its gender (`PeerPresence.lk`, `sp`, `gd`), for the portrait. */
     lk?: number;
     sp?: number;
+    gd?: number;
     badge: string;
     rankTier?: number;
     location?: PresenceLocation;
@@ -110,13 +111,25 @@ export interface PartyStatusPresence {
  * keeps the last `fm` after a run, so off a floor it reads as their base
  * forme, as their town ghost does (`peerSpriteVariant(peer, 'town')`). A
  * missing `location` is a dungeon (`PresenceLocation`'s rule for older
- * builds). The faces hand it to `currentFormeSpecies`.
+ * builds). The faces hand it to `bodyFaceSpecies`.
  */
 export function presenceBattleForme(presence: {
     readonly fm?: string;
     readonly location?: PresenceLocation;
 }): string | undefined {
     return (presence.location ?? 'dungeon') === 'dungeon' && presence.fm ? presence.fm : undefined;
+}
+
+/**
+ * The Mega or Primal suffix a member's leader is in by their presence:
+ * `mega` while they are in a dungeon, else undefined, by
+ * `presenceBattleForme`'s rule.
+ */
+export function presenceMegaForme(presence: {
+    readonly mega?: string;
+    readonly location?: PresenceLocation;
+}): string | undefined {
+    return (presence.location ?? 'dungeon') === 'dungeon' && presence.mega ? presence.mega : undefined;
 }
 
 /**
@@ -131,8 +144,8 @@ export function presenceMegaName(presence: {
     readonly mega?: string;
     readonly location?: PresenceLocation;
 }): string | undefined {
-    if ((presence.location ?? 'dungeon') !== 'dungeon' || !presence.mega) return undefined;
-    return megaFormeByName(presence.species, presence.mega)?.displayName;
+    const forme = presenceMegaForme(presence);
+    return forme && megaFormeByName(presence.species, forme)?.displayName;
 }
 
 /** A peer the transport reported gone, kept briefly so the row can say so. */
@@ -233,13 +246,13 @@ function toRow(
         (connection?.state === 'disconnected' ||
             now - presence.lastSeen >= BALANCE.partyPresenceStaleMs);
     const level = finite(presence.level);
-    const looks = portraitLooksOf({ species: presence.species, lk: presence.lk, sp: presence.sp });
+    const looks = portraitLooksOf({ species: presence.species, lk: presence.lk, sp: presence.sp, gd: presence.gd });
     return {
         peerId: presence.peerId,
         isSelf,
         name: presence.name,
         species: presence.species,
-        face: currentFormeSpecies(presence.species, presenceBattleForme(presence)),
+        face: bodyFaceSpecies(presence.species, presenceBattleForme(presence), presenceMegaForme(presence)),
         shiny: presence.shiny === 1,
         ...(looks ? { looks } : {}),
         badge: presence.badge,

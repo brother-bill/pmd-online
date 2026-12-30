@@ -58,8 +58,8 @@ export function regionalFormNames(): string[] {
  * Spring does, given its family (`evolutionLine`). None since the regional
  * Springs, whose steps are in every family; kept so a dex bump that adds a
  * form with no Spring shows on the row rather than vanishing. Another
- * forme the Spring lacks (Meowstic-F) is the Pokémon it does offer, so it
- * is not counted.
+ * forme the Spring lacks (Wormadam-Sandy) is the Pokémon it does offer, so
+ * it is not counted.
  */
 export function evolvesElsewhere(name: string, family: EvolutionLine | null): string[] {
     const evos = dex().species.get(name)?.evos ?? [];

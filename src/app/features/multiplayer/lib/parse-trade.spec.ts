@@ -130,7 +130,6 @@ describe('parseTradeMessage', () => {
             for (const [itemId] of [...FURNITURE_SWAPS, ...FURNITURE_REFUNDS]) {
                 expect(parseTradeMessage(offer([['oran_berry', 1], [itemId, 1]])), itemId).toBeNull();
             }
-            expect(parseTradeMessage(offer([['crafting_table', 1]]))).not.toBeNull();
         });
 
         it('refuses a repeated item id', () => {

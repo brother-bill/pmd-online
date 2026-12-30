@@ -713,6 +713,19 @@ build says more than §6, or something else:
   drop it. A PUT that meets the same Pokémon leaves it and tells the player
   how to reach support (owner, 2026-12-19), and until R-7 both run side by
   side. It is kept with no row, as one over the cap is.
+- **The rows tell the player about a `foreign` Pokémon** (2026-12-29). A
+  marked PUT's roster is not reconciled, so its answer never carries
+  `registeredToAnotherAccount`, and the line about it went away once the
+  rows ran. The record now keeps which unbacked ids are `foreign`, and
+  `SyncService.tellForeignRows` raises the same line from them, after a
+  marked PUT and whenever a row answer or a pulled tombstone changes them.
+  `roster.foreign` also names a Pokémon the account's other save slot holds,
+  which a PUT's count leaves out, so that slot's save is read once
+  (`GET /pmd/save?slot=`) and those are left out here too. With no answer
+  about it, nothing is said until the next push. The rows cannot tell a
+  Pokémon this account released, listed or put in the Post Vault and an old
+  save brought back: it is `foreign` too, and is counted. A record from
+  before the reason was kept, with an unbacked id in it, starts over once.
 - **A marked PUT leaves out what has no row** (2026-12-28). A roster that is
   not the rows' is not stored as sent (the server logs a disagreement and
   stores the rows, in their order), so the hash the client named its save by
@@ -819,11 +832,9 @@ than §5.3 and §9, or something else:
   `awayInMinecraft` and `registeredToAnotherAccount` are read only from the
   answer to a PUT that carried the roster. They were not removed: that PUT is
   the fallback above, and without them it could leave one Pokémon in two games.
-  From the rows come the tombstone (§13) and the values the server clamped in
-  one Pokémon, told by the same "some values were corrected" notice. The line
-  for a Pokémon registered to another account stays the whole PUT's: the rows
-  refuse one this account's other save slot holds with the same
-  `roster.foreign`, and support has nothing to move for that one.
+  From the rows come the tombstone (§13), the values the server clamped in
+  one Pokémon, told by the same "some values were corrected" notice, and the
+  line for a Pokémon registered to another account (§12, `tellForeignRows`).
 - **The size refusal does not count the roster.** A roster over its cap no
   longer stops the save: the Pokémon over it have no row, and the banner says
   how many (`rowsFullOne`, `rowsFullMany`). When the rest of the save is too

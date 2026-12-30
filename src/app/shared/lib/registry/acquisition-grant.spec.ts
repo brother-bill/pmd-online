@@ -152,6 +152,21 @@ describe('acquisition grant rules (doc 28 §3.1)', () => {
             expect(grantMatchesEntry(grant(), entry({ species: 'Loudred', shiny: true }), true)).toBe(false);
             expect(grantMatchesEntry(grant(), entry({ species: 'Loudred', gender: 'M' }), true)).toBe(false);
         });
+
+        it('takes a Shedinja that lost its Nincada’s gender, and no other entry with none', () => {
+            const nincada = grant({ species: 'Nincada', dexNo: 290 });
+            expect(grantMatchesEntry(nincada, entry({ species: 'Shedinja', gender: undefined }), true)).toBe(true);
+            // One from before the gender was cleared still says the granted one.
+            expect(grantMatchesEntry(nincada, entry({ species: 'Shedinja' }), true)).toBe(true);
+            expect(grantMatchesEntry(nincada, entry({ species: 'Shedinja', gender: 'M' }), true)).toBe(false);
+            expect(grantMatchesEntry(nincada, entry({ species: 'Ninjask', gender: undefined }), true)).toBe(false);
+            expect(grantMatchesEntry(nincada, entry({ species: 'Nincada', gender: undefined }), true)).toBe(false);
+        });
+
+        it('still takes a male Salazzle from before only females evolved', () => {
+            const salandit = grant({ species: 'Salandit', dexNo: 757, gender: 'M' });
+            expect(grantMatchesEntry(salandit, entry({ species: 'Salazzle', gender: 'M' }), true)).toBe(true);
+        });
     });
 
     describe('receiptMatchesGrant', () => {

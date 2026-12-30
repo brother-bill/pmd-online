@@ -66,4 +66,15 @@ describe('shared chat/combat transcript', () => {
         expect(next.at(-1)).toMatchObject({ kind: 'chat' });
         expect(log.update([chat(1)], messages)).toEqual(next);
     });
+
+    it('shows one kind alone, and a flood of the other pushes none of it out', () => {
+        const log = new ChatTranscript();
+        const combat = Array.from({ length: BALANCE.chatLogCap + 50 }, (_, turn) => ({ key: 'dungeon.log.combat.critical', turn }));
+        log.update([chat(1)], []);
+        expect(log.update([chat(1)], combat, 'all').some(line => line.kind === 'chat'), 'the cap is everything\'s on All').toBe(false);
+        expect(log.update([chat(1)], combat, 'chat')).toEqual([expect.objectContaining({ kind: 'chat' })]);
+        const dungeon = log.update([chat(1)], combat, 'dungeon');
+        expect(dungeon).toHaveLength(BALANCE.chatLogCap);
+        expect(dungeon.every(line => line.kind === 'dungeon')).toBe(true);
+    });
 });

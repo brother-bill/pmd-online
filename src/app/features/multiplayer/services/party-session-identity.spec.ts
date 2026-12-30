@@ -2,6 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject } from 'rxjs';
 import type { joinRoom } from '../lib/room-transport';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
+import { signal } from '@angular/core';
+import { NEVER } from 'rxjs';
+import { PlayerAliasService } from '../../../core/services/alias/player-alias.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -82,6 +85,7 @@ describe('party presence — a leader change re-announces the identity', () => {
         level: number;
         registered?: boolean;
         shiny?: boolean;
+        gender?: 'M' | 'F';
         heldItem?: string | null;
         id?: string;
         spotSeed?: number;
@@ -178,6 +182,29 @@ describe('party presence — a leader change re-announces the identity', () => {
         );
     });
 
+    it('sends the default team name once the card says others are not to see ours', async () => {
+        const unfit = signal<string | null>(null);
+        TestBed.overrideProvider(PlayerAliasService, {
+            useValue: {
+                nameChanged$: NEVER,
+                helper: () => false,
+                unfitName: () => unfit(),
+                teamNameForOthers: (name: string) => (unfit() === name ? 'Rescue Team' : name),
+            },
+        });
+        const rooms = partyBus();
+        await connect();
+        const receiver = await connect();
+        await settle();
+        const seen = () => receiver.peers().find(p => p.peerId === rooms[0].peerId)?.name;
+        expect(seen()).toBe('Team');
+
+        unfit.set('Team');
+        TestBed.tick();
+        await settle();
+        expect(seen()).toBe('Rescue Team');
+    });
+
     it('carries the leader coat, so a shiny made leader re-dresses our ghost', async () => {
         const rooms = partyBus();
         const sender = await connect();
@@ -219,6 +246,27 @@ describe('party presence — a leader change re-announces the identity', () => {
         await sender.reannounceIdentity();
         await settle();
         expect(seen()?.tm).toBe('');
+    });
+
+    it("carries the leader's gender, so teammates draw a female as one", async () => {
+        const rooms = partyBus();
+        const sender = await connect();
+        const receiver = await connect();
+        await settle();
+
+        const seen = () => receiver.peers().find(p => p.peerId === rooms[0].peerId);
+        // No gender on the row (a save from before it was kept) says nothing.
+        expect(seen()?.gd).toBe(0);
+
+        leader = { species: 'Pikachu', level: 12, gender: 'F' };
+        await sender.reannounceIdentity();
+        await settle();
+        expect(seen()).toMatchObject({ species: 'Pikachu', gd: 2 });
+
+        leader = { species: 'Pikachu', level: 12, gender: 'M' };
+        await sender.reannounceIdentity();
+        await settle();
+        expect(seen()).toMatchObject({ species: 'Pikachu', gd: 1 });
     });
 
     it("carries a Spinda leader's spot seed, so teammates see its own pattern; any other leader sends 0", async () => {

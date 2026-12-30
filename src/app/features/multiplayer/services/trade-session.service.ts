@@ -29,6 +29,7 @@ import {
 } from '../lib/trade-protocol';
 import { ChatService } from './chat.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { ACCOUNT_RESTRICTION } from '../../../core/services/online/account-restriction';
 import { PartyGoodsService } from '../../../core/services/party-goods/party-goods.service';
 import { injectActivityBusy } from './activity-busy';
 import { MpEventLogService } from './mp-event-log.service';
@@ -46,9 +47,10 @@ export const TRADE_SECRET_STORAGE_KEY = 'pmd.trade.secret';
  * - `absent`: that peer is not in the party (or is us);
  * - `busy`: WE are busy (`activity-busy.ts`, cutscenes included);
  * - `trading`: we already hold the one live negotiation;
- * - `pending-full`: `BALANCE.trade.maxPending` escrows are still open.
+ * - `pending-full`: `BALANCE.trade.maxPending` escrows are still open;
+ * - `restricted`: our account is restricted (`ACCOUNT_RESTRICTION`).
  */
-export type TradeRequestRefusal = 'not-started' | 'absent' | 'busy' | 'trading' | 'pending-full';
+export type TradeRequestRefusal = 'not-started' | 'absent' | 'busy' | 'trading' | 'pending-full' | 'restricted';
 export type TradeRequestOutcome = 'asked' | TradeRequestRefusal;
 
 /** One trade this session knows: the machine's state and its counterparty's CURRENT peer id. */
@@ -84,7 +86,9 @@ const RESOLVE_BY_PHASE = { done: 'settle', refunded: 'refund', reclaimed: 'recla
  *   flood is owed nothing), with an id already seen this session (dropped,
  *   so a lost id is never rebuilt), from a muted team name (a silent
  *   `decline`: the chat mute is also a trade block, as it is an invite
- *   block), or while we are busy (`busy`);
+ *   block), while our account is restricted (a `decline`, which tells the
+ *   asker nothing about it; we are told by `onRestrictedAsk`), or while we
+ *   are busy (`busy`);
  * - **`maxPending`** on our own requests (`mayOpenTrade`);
  * - **a `give` for an id it holds nothing for**: the ledger is asked first,
  *   and only with no row is it `orphanGiveReply`'s `void`. Every orphan
@@ -115,6 +119,7 @@ export class TradeSessionService {
     private readonly crashReports = inject(CrashReportService);
     private readonly goods = inject(PartyGoodsService);
     private readonly furniture = inject(TRADE_FURNITURE);
+    private readonly restriction = inject(ACCOUNT_RESTRICTION);
     private readonly isBusy = injectActivityBusy();
 
     private readonly secret = loadTradeSecret();
@@ -145,6 +150,9 @@ export class TradeSessionService {
      * a `live()` that leaves `asked` is the prompt's cue to close.
      */
     onIncoming?: (view: TradeView) => void;
+
+    /** `name` asked to trade and was declined, because our account is restricted. */
+    onRestrictedAsk?: (name: string) => void;
 
     constructor() {
         this.session.onTradeMessage = (message, from) =>
@@ -192,6 +200,7 @@ export class TradeSessionService {
     request(peerId: string): Promise<TradeRequestOutcome> {
         return this.serial(async (): Promise<TradeRequestOutcome> => {
             if (!this.started) return 'not-started';
+            if (this.restriction.restricted()) return 'restricted';
             const peer = this.session.peers().find(p => p.peerId === peerId);
             if (!peer || peerId === this.session.selfId) return 'absent';
             if (this.isBusy({ cutscene: true })) return 'busy';
@@ -344,6 +353,12 @@ export class TradeSessionService {
         if (this.chat.isMuted(peer.name)) {
             this.answer(id, from, 'decline');
             this.eventLog.trade('ask', id, { peer: from, outcome: 'muted' });
+            return;
+        }
+        if (this.restriction.restricted()) {
+            this.answer(id, from, 'decline');
+            this.eventLog.trade('ask', id, { peer: from, outcome: 'restricted' });
+            this.onRestrictedAsk?.(peer.name);
             return;
         }
         if (this.isBusy({ cutscene: true }) || this.holdsSlot()) {

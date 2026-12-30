@@ -25,6 +25,7 @@ import { TradePromptService, type TradeBlock } from '../../../services/trade-pro
 import type { TradeRequestRefusal } from '../../../services/trade-session.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { ACCOUNT_RESTRICTION } from '../../../../../core/services/online/account-restriction';
 import { wareOfRow } from '../../../../../shared/lib/items/ware-trade';
 import { TRADE_FURNITURE } from '../../../services/trade-furniture';
 import { mayReclaim } from '../../../lib/trade/trade-machine';
@@ -37,6 +38,7 @@ const TRADE_BLOCK_KEYS: Record<TradeBlock, string> = {
     busy: 'story.trade.blocked.busy',
     trading: 'story.trade.blocked.trading',
     'pending-full': 'story.trade.blocked.pendingFull',
+    restricted: 'story.trade.blocked.restricted',
 };
 
 /** Why a press sent nothing after all: the state moved between the paint and the press. */
@@ -46,6 +48,7 @@ const TRADE_REFUSAL_KEYS: Record<TradeRequestRefusal, string> = {
     busy: 'story.trade.blocked.busy',
     trading: 'story.trade.blocked.trading',
     'pending-full': 'story.trade.blocked.pendingFull',
+    restricted: 'story.trade.blocked.restricted',
 };
 
 /** One open escrow as the "unfinished trades" line reads it (doc 54 §6.4). */
@@ -180,6 +183,11 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
             @if (session.peers().length > 0) {
             @if (tradeBlockText(); as reason) {
             <p class="trade-note blocked" [id]="blockedId">{{ reason }}</p>
+            }
+            @if (restriction.restricted()) {
+            <button type="button" libGameBtn variant="secondary" class="trade why-closed" (click)="restriction.explain()">
+                {{ trans.instant('player_notices.restriction.why') }}
+            </button>
             }
             <p class="trade-note" role="status">{{ tradeNotice() }}</p>
             }
@@ -344,6 +352,10 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
                 color: var(--pmd-info);
             }
 
+            .why-closed {
+                align-self: flex-start;
+            }
+
             .trade-note:empty {
                 display: none;
             }
@@ -480,6 +492,7 @@ export class PartyDialogComponent {
     protected readonly session = inject(PartySessionService);
     private readonly dojo = inject(DojoSessionService);
     protected readonly trades = inject(TradePromptService);
+    protected readonly restriction = inject(ACCOUNT_RESTRICTION);
     private readonly crashReports = inject(CrashReportService);
     private readonly furniture = inject(TRADE_FURNITURE);
     private readonly turnCredentials = inject(TurnCredentialsService);

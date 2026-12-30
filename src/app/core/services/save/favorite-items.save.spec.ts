@@ -5,7 +5,7 @@ import { SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
 import { FakeCollection, withFakeLocal } from '../database/database.testing';
 import type { PmdProfile } from '../database/database.service';
-import { FAVORITE_ITEMS_MAX_LENGTH, FAVORITE_ITEMS_SETTING, favoriteItemsOf, favoritesFirst } from './favorite-items';
+import { FAVORITE_ITEMS_MAX_LENGTH, FAVORITE_ITEMS_SETTING, KEEP_FAVORITES_SETTING, favoriteItemsOf, favoritesFirst } from './favorite-items';
 import { FAVORITE_DUNGEONS_SETTING } from './favorite-dungeons';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 
@@ -113,6 +113,23 @@ describe('SaveService favorite items', () => {
         expect((await save.getFavoriteItems()).size).toBe(200);
         expect(await save.setFavoriteItem(ids[0], false)).toBe(true);
         expect([...(await save.getFavoriteItems())]).toEqual(ids.slice(1));
+    });
+});
+
+describe('keeping the starred items when the bag is stored (owner 2026-12-29)', () => {
+    it('is on until turned off, remembers off, and leaves no key once back on', async () => {
+        const { save } = setup({ other: 'kept' });
+        expect(await save.getKeepFavorites()).toBe(true);
+        await save.setKeepFavorites(true);
+        expect((await save.getProfile()).updatedAt).toBe(BEFORE);
+
+        await save.setKeepFavorites(false);
+        expect(await save.getKeepFavorites()).toBe(false);
+        // The cloud copy takes it as it is
+        expect(PmdProfileSchema.parse(await save.getProfile()).settings).toEqual({ other: 'kept', [KEEP_FAVORITES_SETTING]: false });
+
+        await save.setKeepFavorites(true);
+        expect((await save.getProfile()).settings).toEqual({ other: 'kept' });
     });
 });
 

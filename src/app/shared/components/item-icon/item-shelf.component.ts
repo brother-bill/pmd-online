@@ -9,6 +9,8 @@ import { AutoScrollOverflowDirective } from '../../directives/auto-scroll-overfl
 import { PmdPointerMediaService } from '../hover-detail/pmd-pointer-media.service';
 import { describeExclusiveEffectOnly } from '../../config/exclusive-items/exclusive-effect-text';
 import { getItemDef } from '../../config/item-registry';
+import { bagTmFacts } from '../bag-row/bag-row-label';
+import { MoveBoxComponent } from '../move-box/move-box.component';
 import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
 import { exclusiveWhoLine } from '../../lib/items/exclusive-item-who';
 import { EXCLUSIVE_BAG_KEYS } from '../../lib/items/exclusive-team-helps';
@@ -30,10 +32,12 @@ export interface ItemShelfDetail {
      * The registry item the pane describes, when it is one. For an
      * exclusive item the pane says that it works from the bag and what it
      * does, in place of `description`, and who can use it, one line
-     * (`exclusiveWhoLine`, owner 2026-12-22). Absent changes nothing.
+     * (`exclusiveWhoLine`, owner 2026-12-22). For a TM it says what the
+     * move does under `description` (`app-move-box`, owner 2026-12-29).
+     * Absent changes nothing.
      */
     readonly itemId?: string | null;
-    /** A sentence in the page's own language that ends the description. Absent draws nothing. */
+    /** A sentence in the page's own language that ends the description (a TM's pane, after its move and `note`). Absent draws nothing. */
     readonly descriptionEnd?: string;
     /**
      * What KIND of thing it is ("Emote", "Furniture", "Cosmetic"), drawn
@@ -105,12 +109,16 @@ export interface ItemShelfDetail {
  * consumer binds it. Escape is stopped at the pane; a pad press has no target
  * to stop, so B is an input claim held while the player is in the pane
  * (`onFocusIn`).
+ *
+ * The press that moves focus between the shelf and the pane does nothing
+ * where it lands: A, Enter and Space have to be let go and pressed again
+ * (owner 2026-12-29). It is the shelf's own rule, so no consumer arms it.
  */
 @Component({
     selector: 'app-pmd-item-shelf',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdScrollShellComponent, PmdDialogScrollDirective, AutoScrollOverflowDirective],
+    imports: [MoveBoxComponent, PmdScrollShellComponent, PmdDialogScrollDirective, AutoScrollOverflowDirective],
     host: {
         class: 'pmd-item-shelf',
         '[class.stacked]': 'stacked()',
@@ -166,10 +174,18 @@ export interface ItemShelfDetail {
                 <p class="panel-desc">{{ worksFromBag() }} · <span lang="en">{{ effect }}</span></p>
                 <p class="panel-who">{{ whoCanUse(row.itemId!) }}</p>
                 } @else if (row.description) {
-                <p class="panel-desc" [class.sr-only]="row.quiet">@if (row.descriptionLang) {<span [attr.lang]="row.descriptionLang">{{ row.description }}</span>} @else {{{ row.description }}}@if (row.descriptionEnd) { {{ row.descriptionEnd }}}</p>
+                <p class="panel-desc" [class.sr-only]="row.quiet">@if (row.descriptionLang) {<span [attr.lang]="row.descriptionLang">{{ row.description }}</span>} @else {{{ row.description }}}@if (row.descriptionEnd && !taughtMove()) { {{ row.descriptionEnd }}}</p>
+                }
+                @if (taughtMove(); as move) {
+                <app-move-box class="panel-move" size="compact" [move]="move" [whole]="true" />
                 }
                 @if (row.note) {
                 <p class="panel-note">{{ row.note }}</p>
+                }
+                @if (row.descriptionEnd && taughtMove()) {
+                <!-- Under a TM, last: what THIS disc does and who can learn
+                     it come before the line about discs in general. -->
+                <p class="panel-desc panel-end">{{ row.descriptionEnd }}</p>
                 }
                 <div class="panel-foot">
                 <div class="panel-actions">
@@ -309,6 +325,7 @@ export interface ItemShelfDetail {
 
             .panel.compact .panel-desc,
             .panel.compact .panel-who,
+            .panel.compact .panel-move,
             .panel.compact .panel-note {
                 flex: 1 0 100%;
                 order: 3;
@@ -522,6 +539,13 @@ export interface ItemShelfDetail {
                 color: var(--pmd-info);
             }
 
+            /* What a TM's move does. */
+            .panel-move {
+                flex: none;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.35;
+            }
+
             /* A fact about the player, not the item: the good-news color,
                which the words carry on their own as well. */
             .panel-note {
@@ -579,6 +603,8 @@ export class PmdItemShelfComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     /** Gives B back to the dialog; null while the player is not in the pane. */
     private releaseBack: (() => void) | null = null;
+    /** Which half of the layout focus is in; null while it is in neither. */
+    private focusedPart: 'shelf' | 'pane' | null = null;
 
     /** The cursor's pile, or null for an empty shelf (no pane at all). */
     readonly detail = input<ItemShelfDetail | null>(null);
@@ -606,6 +632,9 @@ export class PmdItemShelfComponent {
         const facts = getItemDef(this.detail()?.itemId ?? '')?.exclusive;
         return facts ? describeExclusiveEffectOnly(facts) : null;
     });
+
+    /** The move the cursor's TM teaches, or null for anything else. */
+    protected readonly taughtMove = computed(() => bagTmFacts(this.detail()?.itemId ?? '')?.move ?? null);
 
     /** A phone held sideways, or a panel: the pane's compact row. */
     protected readonly compact = computed(() => this.media.shortScreen() || this.under());
@@ -654,16 +683,31 @@ export class PmdItemShelfComponent {
      *
      * The claim is on the whole dialog, not the pane, so the d-pad, the tab
      * strip and the page buttons reach everything they did without it.
+     *
+     * Focus that arrives in either half drops a press still held from before
+     * it (`DialogService.ignoreHeldConfirm`). A held A repeats, so it would
+     * otherwise deposit or buy the item it only opened, and open the next
+     * one after a move that sent focus back to the shelf. Focus that stays in
+     * one half drops nothing: a fresh press held on Deposit goes on
+     * depositing.
      */
     protected onFocusIn(event: FocusEvent): void {
         const target = event.target;
+        const part = this.partOf(target);
+        if (part && part !== this.focusedPart) this.dialogs.ignoreHeldConfirm();
+        this.focusedPart = part;
         const dialog = this.host.nativeElement.closest<HTMLElement>('cdk-dialog-container');
         if (!(target instanceof Node) || !dialog?.contains(target)) return;
-        if (!this.host.nativeElement.querySelector('.panel')?.contains(target)) {
+        if (part !== 'pane') {
             this.dropBackClaim();
             return;
         }
         this.releaseBack ??= this.dialogs.claimInput({ element: dialog, cancel: () => this.back.emit() });
+    }
+
+    private partOf(target: EventTarget | null): 'shelf' | 'pane' | null {
+        if (!(target instanceof Node) || !this.host.nativeElement.contains(target)) return null;
+        return this.host.nativeElement.querySelector('.panel')?.contains(target) ? 'pane' : 'shelf';
     }
 
     private dropBackClaim(): void {

@@ -9,8 +9,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { enTranslation } from '../../../../../../testing/fakes/translation';
 import { AssetService } from '../../../../../core/services/asset.service';
+import { CRAFTING_DIALOG } from '../../../../../core/dialogs/crafting.dialog';
+import { CRAFTING_TABLE_PIECE, CRAFTING_TABLE_WARE } from '../../../../../shared/config/crafting-table-piece';
 import { DialogService, type DialogInputClaim } from '../../../../../core/services/dialog/dialog.service';
-import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
 import { InputDeviceService, type InputDevice } from '../../../../../core/services/input/input-device.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { BIG_HOME, DESIGN_ROOMS, PACK_ROOM_SETS, planOf, type PackRoomResult, type PackRoomSet } from '../../../view-3d/rooms/pack-room';
@@ -27,6 +28,7 @@ import { HomeService } from '../../../services/home.service';
 import { PackHomeService } from '../../../services/pack-home.service';
 import type { BedHeld, BedRow } from '../../../services/yard-beds.service';
 import { RoomSyncService } from '../../../services/room-sync.service';
+import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
 import { UI_PHONE_LAYOUT_QUERY } from '../../../../../shared/config/ui-scale.config';
 import { usePacks } from '../../../../../shared/config/pack-assets';
 // Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
@@ -79,6 +81,7 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
     const load = vi.fn(async () => create);
     const answers = new Subject<string | undefined>();
     const open = vi.fn(() => ({ closed: answers }));
+    const openDialog = vi.fn((_key: unknown, _config: unknown) => ({ closed: answers }));
     const close = vi.fn();
     TestBed.configureTestingModule({
         imports: [PackRoomDialogComponent],
@@ -95,9 +98,8 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: RoomSyncService, useValue: { attach } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
-            { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn(), cover: () => () => undefined } },
             { provide: UiSettingsService, useValue: { reduceMotion: () => false, touchButtonsHidden: () => false, scale: () => 1 } },
-            { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => true, open, claimInput, confirm } },
+            { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => true, open, openDialog, claimInput, confirm } },
             { provide: DialogRef, useValue: { close } },
             { provide: TranslationService, useValue: enTranslation() },
         ],
@@ -127,7 +129,7 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
         await click('[data-testid="room-all"]');
         await click(`[data-room="${id}"]`);
     };
-    return { pick, fixture, root, stage, create, load, settle, status, answers, open, close, click, tab, frame: () => fixture.debugElement.query(By.directive(PmdDialogFrameComponent)).componentInstance as PmdDialogFrameComponent };
+    return { pick, fixture, root, stage, create, load, settle, status, answers, open, openDialog, close, click, tab, frame: () => fixture.debugElement.query(By.directive(PmdDialogFrameComponent)).componentInstance as PmdDialogFrameComponent };
 }
 
 describe('the furnished rooms dialog', () => {
@@ -592,6 +594,50 @@ describe('the player\'s own home', () => {
         expect(root.textContent).toContain('could not be read');
     });
 
+    it('opens the Crafting window at a Crafting Table, once, not while decorating, and lists what was made there', async () => {
+        const save = saved();
+        const { root, create, answers, openDialog, click, tab, settle } = await mount(true, SHOWN, stay(), save);
+        const used = () => create.mock.calls[0][0].onCraft!();
+        used();
+        used();
+        expect(openDialog).toHaveBeenCalledExactlyOnceWith(CRAFTING_DIALOG, { data: { station: 'table' } });
+        // A lamp of the packs made meanwhile, as the crafting service hands it over.
+        await TestBed.inject(PackHomeService).add('2/R2_Lamp_1', 1);
+        (document.activeElement as HTMLElement).blur();
+        answers.next(undefined);
+        await settle();
+        expect(document.activeElement).toBe(root.querySelector('[data-testid="pack-room-walk"]'));
+        await click('[data-stay="decorate"]');
+        await tab('Furniture');
+        expect(root.querySelector('app-ware-aisles')?.textContent).toContain('Lamp');
+        // The room is kept from what the save has, so the lamp is not lost with it.
+        create.mock.calls[0][0].kept.write(BIG_HOME.id, [CHAIR]);
+        await settle();
+        expect(save.state.placed[0]).toMatchObject({ owned: { '1/R1_Chair_1': 2, '2/R2_Lamp_1': 1 }, rooms: { [BIG_HOME.id]: { pieces: [{ id: 'a' }] } } });
+        used();
+        expect(openDialog).toHaveBeenCalledOnce();
+    });
+
+    it('lists the Crafting Table they own indoors and in the yard, though no room of the shop has it', async () => {
+        listed = [...CATALOG, { ...CATALOG[0], ...CRAFTING_TABLE_PIECE, label: 'Crafting Table 1', kind: 'crafting table', picture: CRAFTING_TABLE_PIECE.name }];
+        const shelf = (root: HTMLElement) => root.querySelector('app-ware-aisles')?.textContent ?? '';
+        const home = await mount(true, SHOWN, stay(), saved({ owned: { [CRAFTING_TABLE_WARE]: 1 } }));
+        await home.click('[data-stay="decorate"]');
+        await home.tab('Furniture');
+        expect(shelf(home.root)).toContain('Crafting Table');
+        TestBed.resetTestingModule();
+        document.body.innerHTML = '';
+        const outside = await mount(true, SHOWN, stay({ start: 'yard', yard: { w: 7, d: 7, taken: [] } }), saved({ owned: { [CRAFTING_TABLE_WARE]: 1 } }));
+        expect(shelf(outside.root)).toContain('Crafting Table');
+        TestBed.resetTestingModule();
+        document.body.innerHTML = '';
+        // Whoever has none is not shown one to put out.
+        const none = await mount(true, SHOWN, stay(), saved());
+        await none.click('[data-stay="decorate"]');
+        await none.tab('Furniture');
+        expect(shelf(none.root)).not.toContain('Crafting Table');
+    });
+
     it('furnishes the yard with what is left of theirs, nature pieces too', async () => {
         const save = saved({ owned: { '1/R1_Chair_1': 2, 'nature/fence-1': 3 }, rooms: { [BIG_HOME.id]: { pieces: [CHAIR] } } });
         const { root, stage, create, settle, click, frame } = await mount(true, SHOWN, stay({ start: 'yard', yard: { w: 7, d: 7, taken: [] } }), save);
@@ -836,10 +882,47 @@ describe('the player\'s own home', () => {
 
     it('does what is done at home over the room', async () => {
         const run = vi.fn(async () => [HOUSEMATE, HOUSEMATE]);
-        const { click, close, stage } = await mount(true, SHOWN, stay({ acts: [{ key: 'residents', label: 'Who', icon: 'talk', run }] }), saved());
+        const { click, close, stage } = await mount(true, SHOWN, stay({ acts: [{ key: 'residents', label: () => 'Who', icon: 'talk', run }] }), saved());
         await click('[data-stay="residents"]');
         expect(stage.setBodies).toHaveBeenLastCalledWith(LEADER, [HOUSEMATE, HOUSEMATE]);
         expect(close).not.toHaveBeenCalled();
+    });
+
+    it('has the song at home along the top, by its key too, and in the picture\'s scrolling row on a phone', async () => {
+        const run = vi.fn(async () => undefined);
+        const label = signal('Song: One');
+        const acts = [
+            { key: 'residents', label: () => 'Who', icon: 'talk' as const, run: async () => undefined },
+            { key: 'song', label, icon: 'song' as const, action: INPUT_ACTIONS.HOME_SONG, tucks: true, run },
+        ];
+        const { root, click, settle } = await mount(true, SHOWN, stay({ acts }), saved());
+        const song = () => root.querySelector<HTMLElement>('[data-stay="song"]');
+        expect(song()!.closest('[data-testid="home-acts"]')).not.toBeNull();
+        expect(song()!.textContent?.trim()).toBe('Song: One');
+        expect(song()!.getAttribute('aria-keyshortcuts')).toBe('M');
+        label.set('Song: Two');
+        await settle();
+        expect(song()!.textContent?.trim()).toBe('Song: Two');
+        await click('[data-stay="song"]');
+        const press = () => root.querySelector('[data-testid="pack-room-walk"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true }));
+        press();
+        expect(run).toHaveBeenCalledTimes(2);
+        await click('[data-stay="decorate"]');
+        press();
+        expect(run).toHaveBeenCalledTimes(2);
+        TestBed.resetTestingModule();
+        document.body.innerHTML = '';
+        onPhone = true;
+        const phone = await mount(true, SHOWN, stay({ acts }), saved());
+        const icon = phone.root.querySelector<HTMLElement>('[data-testid="room-tools"] [data-stay="song"]')!;
+        expect(icon.getAttribute('aria-label')).toBe('Song: Two');
+        expect(icon.textContent?.trim()).toBe('');
+        expect(phone.root.querySelectorAll('[data-stay="song"]')).toHaveLength(1);
+        expect(phone.root.querySelector('[data-testid="home-acts"] [data-stay="residents"]')).not.toBeNull();
+        await phone.click('[data-stay="song"]');
+        expect(run).toHaveBeenCalledTimes(3);
+        await phone.click('[data-stay="decorate"]');
+        expect(phone.root.querySelector('[data-stay="song"]')).toBeNull();
     });
 
     it('goes outside by a button, once it is black in here', async () => {

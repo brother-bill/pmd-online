@@ -58,7 +58,7 @@ const SCALAR_WORDS: Record<string, Record<number, string>> = {
     sleepDurationScalar: { 0.5: 'half as many turns' },
     statChangeScalar: { 2: 'counts double', [-1]: 'goes the other way' },
     secondaryChanceScalar: { 2: 'twice as likely' },
-    weatherRegen: { 0.5: 'twice as often', 0.25: 'four times as often' },
+    weatherRegen: { 0.5: 'twice as fast', 0.25: 'four times as fast' },
     pinchTerrify: { 0.5: 'under half its maximum HP' },
     contactRecoil: { 0.5: 'half the damage' },
     statusBleed: { 0.5: 'half as much' },
@@ -273,6 +273,15 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
         }
         case 'weatherDoubleStrike':
             out.push(WEATHER_WORDS[mechanic.weather], /is on a player's team, as the leader or a partner/, /for the one PP the move costs/);
+            break;
+        case 'terrainDoubleStrike':
+            out.push(TERRAIN_WORDS[mechanic.terrain], /is on a player's team, as the leader or a partner/, /for the one PP the move costs/);
+            break;
+        case 'quickDraw':
+            out.push(`${pct(mechanic.chance)} chance`, /uses a damaging move/, /at most once a turn/, /At the top speed level it gains nothing/, /On a party floor a player's own leader does not get the extra action/);
+            break;
+        case 'firstMoveOnly':
+            out.push(/on each floor it can use only the first move it used there/, /regular attack is not a move/, /linked to that first one does not go off/);
             break;
         case 'weatherCure':
         case 'weatherRegen':
@@ -521,6 +530,9 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
         case 'moveAnchor':
             out.push(/Another Pokémon's Roar, Whirlwind, Dragon Tail, Circle Throw or Fling cannot move it from its tile/, /warp trap/);
             break;
+        case 'revealsOnMap':
+            out.push(/on a player's team, as the leader or a partner/, /that player's map shows the items lying on the floor/, /not show items buried in walls, in a Monster House nobody has set off, or in a room cut off from the stairs/);
+            break;
         case 'floorEntryFind':
             out.push(
                 /^When a floor begins, if it is on a player's team, is not the leader and holds nothing,/,
@@ -602,6 +614,9 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             break;
         case 'strongWinds':
             out.push(/While it is on the floor, no move is super effective on a Pokémon for being Flying-type/, /Electric-, Ice- and Rock-type moves/);
+            break;
+        case 'skySmothersType':
+            out.push(`damaging ${mechanic.type}-type moves fail, whoever uses them`, WEATHER_WORDS[mechanic.weather], /foes, itself and its own team alike/);
             break;
         case 'formeChange':
             // Every forme ability says who changes and, but for Hunger

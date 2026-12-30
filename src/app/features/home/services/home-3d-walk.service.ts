@@ -146,7 +146,7 @@ export class Home3dWalkService extends FullViewHost {
     }
 
     private shows(): boolean {
-        return this.standing() && this.renderer() === '3d' && !this._held();
+        return this.standing() && this.renderer() === '3d' && !this._held() && !this.modes.simple();
     }
 
     /**
@@ -170,7 +170,7 @@ export class Home3dWalkService extends FullViewHost {
         }
         this.capable.set(this.device() === null);
         this.inside.set(true);
-        if (!this.noticed && untracked(this.modes.room)) this.interrupted.set(true);
+        if (!this.noticed && untracked(this.modes.roomForced)) this.interrupted.set(true);
         this.noticed = true;
     }
 
@@ -205,6 +205,7 @@ export class Home3dWalkService extends FullViewHost {
         if (!untracked(this.offered)) return;
         this.visitRenderer.set(null);
         this.preference.setRenderer('3d');
+        if (untracked(this.modes.simple)) this.modes.choose(false);
         this.recover();
     }
 

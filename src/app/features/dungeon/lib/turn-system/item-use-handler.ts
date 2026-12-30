@@ -1,5 +1,5 @@
 import { fillsBellyWhenEaten, gummiDungeonBelly, getItemDef, isExclusiveItem, isThrowOnlyItem } from '../../../../shared/config/item-registry';
-import { addCombatBonus } from './entity-stats-factory';
+import { raisePermanently } from './entity-stats-factory';
 import type {
     ItemCategoryId,
     ItemDef,
@@ -22,9 +22,9 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
-import { hasAfflictingStatus, isAffliction, isEmbargoed, isHealBlocked, isMuzzled, statusBeamKey } from './status-engine';
+import { hasAfflictingStatus, hasStatus, isAffliction, isEmbargoed, isHealBlocked, isMuzzled, statusBeamKey } from './status-engine';
 import { magicRoomActive } from './floor-conditions';
-import { isEnemy } from './entity-queries';
+import { isCalmShopkeeper, isEnemy } from './entity-queries';
 import { heldBonuses, heldItemSilenced } from './held-item-gate';
 import { raiseTimedTravelSpeedTo } from './travel-speed';
 import {
@@ -53,6 +53,7 @@ import { exclusiveItemOfKind } from '../exclusive/exclusive-mechanics';
 import { throwReach, turnedThrowPath, type ThrowReach } from '../exclusive/exclusive-throw-guard';
 import { tileRefusesFloorItem } from '../dungeon-state';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { boostRoom } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { RangeResolver } from './range-resolver';
 import { reachFor } from './movement-corners';
 import { CombatResolver } from './combat-resolver';
@@ -376,6 +377,8 @@ export class ItemUseHandler {
     sendUse?: (itemKey: string, user: DungeonEntity, resolve: boolean) => void;
     /** Host-combat floors: a throw at a host-owned body goes here (`throwViaHost`). */
     sendThrow?: (request: HostThrowRequest) => HostThrowTicket | null;
+    /** Our goods may not reach another player (`TurnEngine.goodsClosed`). */
+    goodsClosed?: () => boolean;
     /** A party floor: a throw resolved here goes on the wire as it starts. */
     announceThrow?: (cue: LocalThrowCue) => void;
 
@@ -514,9 +517,13 @@ export class ItemUseHandler {
             return false;
         }
 
+        // A stat at its limit takes no more vitamins or Life Seeds: refused
+        // like the two above, nothing spent.
+        if (this.boostIsFull(def, target, context)) return false;
+
         const sendUse = this.partyItemsEnabled?.() ? this.sendUse : undefined;
         if (sendUse && target === entity && hostResolvesItem(def)) {
-            this.store.removeFromInventory(itemKey);
+            this.store.removeFromInventory(itemKey, 1, { used: true });
             // Belly is owner-local: the host resolves the berry's HP or the
             // seed's status, never this team's belly, so it fills here.
             this.fillBellyFromEating(def, context);
@@ -533,7 +540,7 @@ export class ItemUseHandler {
         // take a party target, so for them this is still `entity, entity`.
         const used = await this.execute(def.effect, def, target, target, context, chosenMove);
         if (used) {
-            this.store.removeFromInventory(itemKey);
+            this.store.removeFromInventory(itemKey, 1, { used: true });
             // A taught move is the roster's the moment its disc is gone, not
             // at the next checkpoint (player report 2026-12-04, Calm Mind).
             if (def.effect.kind === 'teach-move') context.moveTaught?.(target);
@@ -546,6 +553,19 @@ export class ItemUseHandler {
             await this.shareNatureGift(def, entity, target, context);
         }
         return used;
+    }
+
+    /** Would this vitamin or Life Seed do nothing for `target`, whose stat is at its limit? Says so. */
+    private boostIsFull(def: ItemDef, target: DungeonEntity, context: TurnEngineContext): boolean {
+        const { effect } = def;
+        if (effect.kind !== 'permanent-stat') return false;
+        if (boostRoom(target.speciesName, effect.stat, target.stats.permanentBoosts?.[effect.stat]) > 0) return false;
+        context.addMessage('dungeon.log.item.boost-max', {
+            name: who(target),
+            item: def.name,
+            stat: statLabel(effect.stat),
+        });
+        return true;
     }
 
     /**
@@ -698,6 +718,50 @@ export class ItemUseHandler {
     }
 
     /**
+     * Would throwing `itemKey` now only fly into a calm shopkeeper? Nothing
+     * hits him (owner 2026-12-29), so the engine refuses the throw before
+     * the item or the turn is spent. The flight is `throwItem`'s own; a
+     * confused thrower's is not known yet, so it is not asked.
+     */
+    throwStopsAtShopkeeper(itemKey: string, entity: DungeonEntity, context: TurnEngineContext): boolean {
+        const def = getItemDef(itemKey);
+        if (!def || !this.hasItem(itemKey, context) || hasStatus(entity, 'confusion')) return false;
+        const pierce =
+            (def.throwable?.pierce ?? false) || iqPierceHurler(entity) || thrownPierceFromHeldItem(entity);
+        const { path, targets, stoppedByShopkeeper } = itemThrowPath(
+            def, entity.position, entity.direction, entity.id, context, pierce, throwerFlight(entity),
+        );
+        return stoppedByShopkeeper && targets.length === 0 && !this.downedTeammateOnPath(def, path, targets);
+    }
+
+    /**
+     * Would throwing `itemKey` now hand it to a teammate player while our
+     * goods may not reach one (`goodsClosed`)? The engine refuses that throw
+     * before the item or the turn is spent, as it does one at the calm
+     * shopkeeper. A confused thrower's flight is not known yet: `throwItem`
+     * then lets it pass the teammate by. A Reviver Seed for a fallen
+     * teammate is a rescue, not a gift, and stays open.
+     */
+    throwGivesToTeammate(itemKey: string, entity: DungeonEntity, context: TurnEngineContext): boolean {
+        const def = getItemDef(itemKey);
+        if (!this.goodsClosed?.() || !def || !this.hasItem(itemKey, context) || hasStatus(entity, 'confusion')) return false;
+        const pierce =
+            (def.throwable?.pierce ?? false) || iqPierceHurler(entity) || thrownPierceFromHeldItem(entity);
+        const { path, targets } = itemThrowPath(
+            def, entity.position, entity.direction, entity.id, context, pierce, throwerFlight(entity),
+        );
+        return !this.downedTeammateOnPath(def, path, targets) && this.pastTeammates(def, targets).length < targets.length;
+    }
+
+    /** `onLine` as it is, or without the teammate players a throw would give `def` to while our goods are closed. */
+    private pastTeammates(def: ItemDef, onLine: DungeonEntity[]): DungeonEntity[] {
+        if (!this.goodsClosed?.()) return onLine;
+        const helps = def.throwable?.applyEffectOnHit === true && isSupportiveEffect(def.effect.kind);
+        const gives = helps || throwCatcher(def, onLine)?.isRemotePeer === true;
+        return gives ? onLine.filter(target => !target.isRemotePeer) : onLine;
+    }
+
+    /**
      * Ammunition aims at the nearest foe ahead; other items follow facing.
      * Piercing throws continue down the aimed line. Doc 06 §3.2.
      */
@@ -749,9 +813,10 @@ export class ItemUseHandler {
         // Gap Prober IQ lets a thrown item fly over allies to reach a foe, and
         // the bag's Long Toss and Slip Scarf change a flight too (EX-6f).
         const gifts = throwerFlight(entity);
-        const { path, targets: onLine, landing } = itemThrowPath(
+        const { path, targets: reachable, landing } = itemThrowPath(
             def, entity.position, entity.direction, entity.id, context, pierce, gifts,
         );
+        const onLine = this.pastTeammates(def, reachable);
         // A Reviver Seed thrown at the body (doc 10 §5, owner 2026-09-21 —
         // "just throw the reviver seed at the corpse"). A downed teammate is
         // NOT an entity on anybody's grid, so `targets` can never contain
@@ -822,7 +887,7 @@ export class ItemUseHandler {
             // The seed breaks on the body rather than landing as loot: it is
             // spent here and the SCENE turns it into the host-ordered revive
             // (and refunds it if the host says they are already up).
-            this.store.removeFromInventory(itemKey);
+            this.store.removeFromInventory(itemKey, 1, { used: true });
             context.addMessage('dungeon.log.party.peer-revive-sent', {
                 item: indefiniteItem(itemKey),
                 name: body.name,
@@ -843,7 +908,7 @@ export class ItemUseHandler {
             // party a drop the floor host can never receive is refunded by
             // the ITEM_DROPPED listener (#6482), which needs the bag to have
             // let go of it already and its line to follow the landing's.
-            this.store.removeFromInventory(itemKey);
+            this.store.removeFromInventory(itemKey, 1, { used: true });
             // Ball Fetch (#6486, part 13): a team's miss comes back to an
             // empty-handed holder instead of landing or being lost. Never
             // announced as a drop, so nothing is refunded or replicated.
@@ -867,7 +932,7 @@ export class ItemUseHandler {
         // second teammate down a piercing line is reached by the same item.
         // Out of the bag first, so such a refund (the scene's PEER_ITEM_HIT
         // listener) finds the bag without it.
-        this.store.removeFromInventory(itemKey);
+        this.store.removeFromInventory(itemKey, 1, { used: true });
         let carried = false;
         for (const target of targets) {
             // A remote teammate mirror is cosmetic — presence re-clamps it
@@ -965,7 +1030,7 @@ export class ItemUseHandler {
         context: TurnEngineContext,
         send: NonNullable<ItemUseHandler['sendThrow']>,
     ): Promise<boolean> {
-        this.store.removeFromInventory(itemKey);
+        this.store.removeFromInventory(itemKey, 1, { used: true });
         // The throw's own intent carries the item, so no teammate hit does.
         for (const target of targets) {
             if (target.isRemotePeer) this.throwAtTeammate(def, itemKey, target, context, false);
@@ -981,7 +1046,7 @@ export class ItemUseHandler {
         // still lands, and the floor's end refunds what never reached the
         // host (the scene's `refundUnsentItems`).
         if (settled === 'refused') {
-            const back = this.store.addToInventory(itemKey, 1, { returned: true });
+            const back = this.store.addToInventory(itemKey, 1, { returned: true, unused: true });
             context.addMessage(back ? 'dungeon.log.mp.refunded' : 'dungeon.log.mp.refund-full', { item: def.name });
         }
         return true;
@@ -1153,6 +1218,7 @@ export class ItemUseHandler {
         );
         const flight = reach < 0 ? path : path.slice(0, reach + 1);
         const rest = this.restOn(flight, thrower, context);
+        // Handed on, not used: whoever has it now counts the use.
         this.store.removeFromInventory(itemKey);
         if (!rest) {
             context.addMessage('dungeon.log.item.throw-vanished');
@@ -1214,7 +1280,7 @@ export class ItemUseHandler {
         if (user && this.itemsShut(user, def.name, context)) return false;
         const body = this.store.downedTeammates().find(p => p.peerId === peerId);
         if (!body) return false;
-        this.store.removeFromInventory(itemKey);
+        this.store.removeFromInventory(itemKey, 1, { used: true });
         context.addMessage('dungeon.log.party.peer-revive-sent', {
             item: indefiniteItem(itemKey),
             name: body.name,
@@ -1639,17 +1705,14 @@ export class ItemUseHandler {
             }
 
             case 'permanent-stat': {
-                if (effect.stat === 'maxHp') {
-                    target.stats.maxHp += effect.amount;
-                    target.stats.hp += effect.amount;
-                } else {
-                    target.stats[effect.stat] += effect.amount;
-                    // The damage calc reads the raised stat itself; the
-                    // record is what a host's level-capped rebuild keeps.
-                    if (effect.stat !== 'speed') {
-                        addCombatBonus(target.stats, effect.stat, effect.amount);
-                    }
-                }
+                // `useItem` refused it already at the limit; food taken with
+                // Bug Bite is eaten all the same, for nothing.
+                if (this.boostIsFull(def, target, context)) return true;
+                const amount = Math.min(
+                    effect.amount,
+                    boostRoom(target.speciesName, effect.stat, target.stats.permanentBoosts?.[effect.stat]),
+                );
+                raisePermanently(target.stats, effect.stat, amount);
                 // Scene persists the boost to the eater's roster entry so it
                 // outlives the run (doc 06 §4) — enemies/wilds are ignored.
                 EventBus.emit(AppEvents.ITEM_STAT_BOOST, {
@@ -1664,7 +1727,7 @@ export class ItemUseHandler {
                     name: who(target),
                     item: name,
                     stat: statLabel(effect.stat),
-                    amount: effect.amount,
+                    amount,
                 });
                 return true;
             }
@@ -1793,6 +1856,13 @@ export class ItemUseHandler {
                 return false;
 
             case 'escape':
+                // A thief cannot leave by orb (owner 2026-12-29, as Explorers
+                // of Sky's `DoMoveEscape` under its thief alert). The orb
+                // stays in the bag, and the stairs are open.
+                if (this.store.shopHostile?.()) {
+                    context.addMessage('dungeon.log.shop.no-escape', { item: name });
+                    return false;
+                }
                 context.addMessage('dungeon.log.item.escape', {
                     name: who(user),
                     item: name,
@@ -2080,7 +2150,8 @@ export class ItemUseHandler {
         );
         const room = new Set(tiles.map(pos => `${pos.x},${pos.y}`));
         return (context.getAllEnemies?.() ?? []).filter(enemy =>
-            room.has(`${enemy.position.x},${enemy.position.y}`),
+            // A calm shopkeeper is no orb's target either (owner 2026-12-29).
+            !isCalmShopkeeper(enemy) && room.has(`${enemy.position.x},${enemy.position.y}`),
         );
     }
 

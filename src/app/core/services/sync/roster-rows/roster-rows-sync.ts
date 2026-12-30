@@ -55,6 +55,11 @@ export interface RosterRowsListener {
     pulling(): Promise<(merge: RosterMerge) => void>;
     /** The server pulled values of these Pokémon back into range, and this device took them over. */
     corrected(entries: readonly SaveCorrectionEntry[]): void;
+    /**
+     * `RosterRowsSync.foreign` answers something else now. Not said while a
+     * start is still weighing the roster, whose batches each know a part.
+     */
+    foreignChanged(): void;
 }
 
 /**
@@ -92,6 +97,13 @@ export interface RosterRowsSync {
      * not the stored one.
      */
     unbacked(): ReadonlySet<string>;
+    /**
+     * Those of `unbacked` the server refused as `foreign`: another account's,
+     * or one another save slot of this account holds. The rows do not say
+     * which of the two. One set free here since may still be named. Null when
+     * the rows cannot say: none are kept, or a start is still weighing them.
+     */
+    foreign(): ReadonlySet<string> | null;
     /** The PUT `beforePut` was asked for is over; whatever it held back may go. */
     afterPut(end: PutEnd): void;
     /** Stop pushing: the session moved, or a question about the save is up. Nothing is forgotten. */
@@ -108,6 +120,7 @@ export const ROSTER_ROWS_SYNC = new InjectionToken<RosterRowsSync>('ROSTER_ROWS_
         agreed: () => undefined,
         beforePut: () => null,
         unbacked: () => new Set(),
+        foreign: () => null,
         afterPut: () => undefined,
         pause: () => undefined,
     }),

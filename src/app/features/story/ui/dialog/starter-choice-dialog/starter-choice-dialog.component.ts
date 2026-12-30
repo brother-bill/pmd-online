@@ -14,6 +14,7 @@ import { getPMDSpecies, speciesGenders } from '../../../../../shared/lib/pokemon
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { CHOOSABLE_STARTER_SPECIES } from '../../../scenes/personality-quiz/quiz-sitting';
 import type { QuizNewcomer } from '../../../scenes/personality-quiz/quiz-sitting';
 import { starterGender } from '../../../scenes/personality-quiz/starter-gender';
@@ -84,7 +85,8 @@ interface StarterCard {
  * Pressing a card CHOOSES it and asks "Start as …?" with Yes and Choose
  * again, Yes holding the focus. The pick is the player's body for the whole
  * story and the dialog has no cancel, so one mis-tap is never the decision;
- * Choose again hands the focus back to the card.
+ * Choose again hands the focus back to the card. Every press that moves the
+ * focus does nothing more while it is held (`DialogService.ignoreHeldConfirm`).
  *
  * ## Gender: the nature's first, then the player's
  *
@@ -745,6 +747,7 @@ export class StarterChoiceDialogComponent {
     protected readonly data = inject<StarterChoiceData>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
+    private readonly dialogs = inject(DialogService);
 
     private readonly cardButtons = viewChildren<ElementRef<HTMLButtonElement>>('card');
     private readonly yesButton = viewChild<ElementRef<HTMLButtonElement>>('yes');
@@ -786,6 +789,7 @@ export class StarterChoiceDialogComponent {
     /** Choose a card and ask "Start as …?", focus on Yes once it has rendered. */
     protected choose(species: string): void {
         this.selected.set(species);
+        this.dialogs.ignoreHeldConfirm();
         afterNextRender(() => this.yesButton()?.nativeElement.focus(), { injector: this.injector });
     }
 
@@ -807,6 +811,7 @@ export class StarterChoiceDialogComponent {
     protected chooseAgain(): void {
         const was = this.selected();
         this.selected.set(null);
+        this.dialogs.ignoreHeldConfirm();
         if (this.view() === 'grid') {
             // The grid's cursor is still on the card that was chosen.
             this.grid()?.focusCursor();
@@ -820,6 +825,7 @@ export class StarterChoiceDialogComponent {
     protected openGrid(): void {
         this.selected.set(null);
         this.view.set('grid');
+        this.dialogs.ignoreHeldConfirm();
         afterNextRender(() => this.grid()?.focusCursor(), { injector: this.injector });
     }
 
@@ -827,6 +833,7 @@ export class StarterChoiceDialogComponent {
     protected closeGrid(): void {
         this.selected.set(null);
         this.view.set('suited');
+        this.dialogs.ignoreHeldConfirm();
         afterNextRender(() => (this.cardButtons()[0] ?? this.neitherButton())?.nativeElement.focus(), {
             injector: this.injector,
         });

@@ -3,9 +3,9 @@ import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { TOWN_LOOK_SETTING, townLookIdOf, type TownLook } from './town-look';
 import { favoriteDungeonsOf, withFavoriteDungeon } from './favorite-dungeons';
-import { favoriteItemsOf, withFavoriteItem } from './favorite-items';
+import { favoriteItemsOf, keepsFavorites, withFavoriteItem, withKeepFavorites } from './favorite-items';
 import { QUICK_SLOTS_SETTING, parseQuickSlots } from '../../../shared/lib/quick-slots/quick-slots';
-import { planQuickSlotRefill, type QuickSlotRefill } from '../../../shared/lib/quick-slots/quick-slot-refill';
+import { planBagRefill, type BagRefill } from '../../../shared/lib/quick-slots/bag-refill';
 import { FREED_RECORDS_PRUNED_FLAG, dropOrphanRecords, orphanRecordKeys, withoutFreedRecords } from './freed-pokemon-records';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import type { AcquisitionSlotGrant, ArrivedAs, Mission, PmdMissionClaim, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
@@ -27,7 +27,7 @@ import type {
 } from '../database/database.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { landedAt, readGrantSpace, splitGrant, type GrantSpace, type GrantSplit } from '../grant/grant-space';
-import { copiesReceived, hasReceipt, leftBagMoves, leftBagReceipt, refillMoves, refillReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
+import { boostReturnReceipt, boostReturnsMarked, copiesReceived, hasReceipt, leftBagMoves, leftBagReceipt, refillMoves, refillReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
 import {
     pitRestockHolds,
     pitRestockIncoming,
@@ -108,7 +108,9 @@ import {
     addMoveRankPoints,
     moveRankPointsOf,
 } from '../../../shared/lib/pokemon-data';
-import { getItemDef, isEggItem } from '../../../shared/config/item-registry';
+import { getItemDef, isEggItem, isFormeItem, type PermanentStat } from '../../../shared/config/item-registry';
+import { boostRoom } from '../../../shared/lib/permanent-boosts/boost-limits';
+import { boostReturns, withReturnsTaken, type BoostReturn } from '../../../shared/lib/permanent-boosts/boost-return';
 import { isConvertedFurniture } from '../../../shared/config/furniture-old.config';
 import { bagOverflow, rowsFit, setOutExtras, type ItemStack } from '../../../shared/lib/items/item-stacking';
 import {
@@ -1449,6 +1451,11 @@ export class SaveService {
         });
     }
 
+    /** One member, by its roster id or one it had before the Guild Register named it. */
+    async getRosterEntry(id: string): Promise<PmdRosterEntry | undefined> {
+        return (await this.getRoster()).find(entry => entry.id === this.rosterIdentity.currentId(id));
+    }
+
     /**
      * The leader and up to `MAX_PARTY_SLOT` more, ordered by slot. A member
      * in a slot past the cap (a save from the leader + 3 days) is demoted to
@@ -1545,6 +1552,19 @@ export class SaveService {
         });
     }
 
+    /** Do the starred items stay in the bag when the whole bag is stored? (`./favorite-items.ts`) */
+    async getKeepFavorites(): Promise<boolean> {
+        return keepsFavorites(await this.findProfile());
+    }
+
+    /** Turn that switch. The caller marks the save dirty for sync. */
+    async setKeepFavorites(keep: boolean): Promise<void> {
+        await this.mutateProfile(current => {
+            const settings = withKeepFavorites(current, keep);
+            return { patch: settings ? { settings } : {}, result: null };
+        });
+    }
+
     /** How many Pokémon this player owns — the cap meter's numerator. */
     async getRosterCount(): Promise<number> {
         const collections = await this.db.collections();
@@ -1566,6 +1586,13 @@ export class SaveService {
     /** Is there room for one more? False = the caller must refuse and say so. */
     async canAddToRoster(): Promise<boolean> {
         return (await this.getRosterCount()) < BALANCE.rosterCap;
+    }
+
+    private async isHoused(
+        recruit: { id: string; species: string; origin: RosterOrigin },
+        roster: readonly PmdRosterEntry[],
+    ): Promise<boolean> {
+        return housingFor(recruit, await this.campHousing(roster)).housed;
     }
 
     /** Whether a roster entry already stands under this id (a replay takes no room). */
@@ -1676,10 +1703,7 @@ export class SaveService {
         // never refused (a save is never left without a leader), and the
         // story anchors arrive housed. A caller that names no origin is a
         // legacy or test path and keeps its old placement.
-        if (slot > 0 && opts.origin) {
-            const context = await this.campHousing(roster);
-            if (!housingFor({ id: opts.id ?? '', species, origin: opts.origin }, context).housed) slot = -1;
-        }
+        if (slot > 0 && opts.origin && !(await this.isHoused({ id: opts.id ?? '', species, origin: opts.origin }, roster))) slot = -1;
         const gender = opts.gender === undefined ? rollGender(species) : opts.gender;
         const spotSeed = hasSpotPattern(species) ? (isSpotSeed(opts.spotSeed) ? opts.spotSeed : rollSpotSeed()) : null;
         const entry: PmdRosterEntry = {
@@ -1740,6 +1764,12 @@ export class SaveService {
                     ...(opts.run ? { run: opts.run } : {}),
                 }),
             );
+        }
+        // One that comes with a boost above the limit (a gift, a Pokémon home
+        // from Minecraft) gives the extra back here.
+        if (boostReturns(entry.species, entry.statBoosts).length > 0) {
+            await this.returnExtraBoosts();
+            return (await this.getRoster()).find(member => member.id === entry.id) ?? entry;
         }
         return entry;
     }
@@ -2176,7 +2206,8 @@ export class SaveService {
                 id: grant.acquisitionKey,
                 acquisitionKey: grant.acquisitionKey,
                 ...(grant.shiny ? { shiny: true } : {}),
-                ...(grant.gender ? { gender: grant.gender } : {}),
+                // Evolved since into a species with no gender (Shedinja): it has none.
+                ...(grant.gender && speciesGenders(rest.species).length > 0 ? { gender: grant.gender } : {}),
             };
             await pmdRoster.insert(entry);
         }
@@ -2379,7 +2410,7 @@ export class SaveService {
      */
     async joinShiny(
         met: ShinyMet,
-        recruit: { species: string; level: number; moves: string[]; spotSeed?: number },
+        recruit: { species: string; level: number; moves: string[]; spotSeed?: number; gender?: 'M' | 'F' | null },
         toStorage = false,
     ): Promise<PmdRosterEntry | null> {
         const id = shinyRosterId(met, recruit.species);
@@ -2389,6 +2420,7 @@ export class SaveService {
             moves: recruit.moves,
             shiny: true,
             ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
+            ...(recruit.gender !== undefined ? { gender: recruit.gender } : {}),
             ...(toStorage ? { toStorage } : {}),
             origin: 'wild',
         });
@@ -2562,16 +2594,19 @@ export class SaveService {
     ): Promise<NicknameCheck | { ok: false; reason: 'missing' }> {
         const check = checkNickname(raw ?? '');
         if (!check.ok) return check;
-        const collections = await this.db.collections();
-        const doc = await collections.pmdRoster.findOne(id).exec();
-        if (!doc) return { ok: false, reason: 'missing' };
-        // A modify, not a patch: clearing has to DELETE the key, and a patch
-        // of `undefined` is not a deletion the schema validator accepts.
-        await doc.incrementalModify(current => {
-            const { nickname: _former, ...rest } = current;
-            return check.nickname === null ? rest : { ...rest, nickname: check.nickname };
+        // A recruit just met can be registered while its name is being typed.
+        return this.rosterIdentity.use(async () => {
+            const collections = await this.db.collections();
+            const doc = await collections.pmdRoster.findOne(this.rosterIdentity.currentId(id)).exec();
+            if (!doc) return { ok: false, reason: 'missing' };
+            // A modify, not a patch: clearing has to DELETE the key, and a patch
+            // of `undefined` is not a deletion the schema validator accepts.
+            await doc.incrementalModify(current => {
+                const { nickname: _former, ...rest } = current;
+                return check.nickname === null ? rest : { ...rest, nickname: check.nickname };
+            });
+            return check;
         });
-        return check;
     }
 
     /**
@@ -2652,6 +2687,27 @@ export class SaveService {
     }
 
     /**
+     * Give one of the team's Pokémon a gender: the Mirror Ribbon's write (doc
+     * 111 §4), and nothing else about it changes. Who may change, and a
+     * registered one's yes from the server first, are the caller's
+     * (`GenderItemService`); a gender its species cannot have is refused here
+     * all the same. False when the member is not on the roster.
+     *
+     * A female may be drawn in art of her own, so a change is announced on
+     * `RosterIdentityService`, as a look is. The caller marks the save dirty.
+     */
+    async setGender(id: string, gender: 'M' | 'F'): Promise<boolean> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        if (!doc) return false;
+        const before = doc.toJSON() as PmdRosterEntry;
+        if (!speciesGenders(before.species).includes(gender)) return false;
+        const after = (await doc.incrementalModify(current => ({ ...current, gender }))).toJSON() as PmdRosterEntry;
+        if (before.gender !== after.gender) this.rosterIdentity.publish({ before, after });
+        return true;
+    }
+
+    /**
      * Switch one of a Pokémon's IQ skills on or off (schema v15, owner
      * 2026-12-10). Off adds the name to `iqSkillsOff`; on takes it out. When
      * the last one comes back on the EMPTY list stays, because another device
@@ -2717,6 +2773,7 @@ export class SaveService {
     /**
      * Persist a vitamin's permanent stat boost (doc 06 §4) to the member's
      * roster entry — applied on top of computed stats at every dungeon entry.
+     * A stat already at its limit (`boost-limits.ts`) takes no more.
      */
     async applyStatBoost(
         memberId: string,
@@ -2726,6 +2783,7 @@ export class SaveService {
         const roster = await this.getRoster();
         const member = roster.find(r => r.id === this.rosterIdentity.currentId(memberId));
         if (!member || amount === 0) return;
+        if (boostRoom(member.species, stat, member.statBoosts?.[stat]) <= 0) return;
         const boosts = { ...(member.statBoosts ?? {}) };
         boosts[stat] = (boosts[stat] ?? 0) + amount;
         await this.updateRosterEntry(memberId, { statBoosts: boosts });
@@ -2771,6 +2829,14 @@ export class SaveService {
      * Evolve a roster member (doc 12): species/dexNo change, everything
      * else — id, slot, level, xp, moves, held item — is preserved. Stats
      * recompute from the new species at spawn time by construction.
+     *
+     * A species with no gender has none on the roster either: a Nincada's
+     * does not outlive it in a Shedinja. For a registered one, api-time takes
+     * the save that drops it (`registerGender` there, api-time#1043).
+     *
+     * A species with a lower limit on permanent boosts gives the extra ones
+     * back as items (`boost-return.ts`), and the boost comes down in the write
+     * that changes the species.
      */
     async applyEvolution(
         id: string,
@@ -2800,18 +2866,29 @@ export class SaveService {
             `${id}:${target.name}`,
             await this.unlockLedger.snapshot(await this.getProfile()),
         );
-        // The form it arrived as belongs to the species it was: a
-        // Flabébé-Blue's "Blue" says nothing about the Floette it became,
-        // and the travel core clears it on any species change too.
-        const { arrivedAs: _formerForm, ...rest } = before;
-        const after: PmdRosterEntry = { ...rest, species: target.name, dexNo: target.num };
-        if (before.arrivedAs) {
-            await doc.incrementalModify(stored => {
-                const { arrivedAs: _dropped, ...kept } = stored;
-                return { ...kept, species: after.species, dexNo: after.dexNo };
-            });
+        const genderless = speciesGenders(target.name).length === 0;
+        const returns = boostReturns(target.name, before.statBoosts, before.species);
+        // No longer the save it was asked for: nothing is stored, so the boost stays up.
+        const stored = returns.length > 0 && (await this.storageMutation(() => this.storeBoostReturns(before.id, returns)));
+        const statBoosts = stored ? { statBoosts: withReturnsTaken(before.statBoosts, returns) } : {};
+        const evolved = (row: PmdRosterEntry): PmdRosterEntry => {
+            // The form it arrived as belongs to the species it was: a
+            // Flabébé-Blue's "Blue" says nothing about the Floette it became,
+            // and the travel core clears it on any species change too.
+            const { arrivedAs: _formerForm, gender, ...rest } = row;
+            return {
+                ...rest,
+                ...(gender && !genderless ? { gender } : {}),
+                species: target.name,
+                dexNo: target.num,
+                ...statBoosts,
+            };
+        };
+        const after = evolved(before);
+        if (before.arrivedAs || (genderless && before.gender)) {
+            await doc.incrementalModify(evolved);
         } else {
-            await doc.incrementalPatch({ species: after.species, dexNo: after.dexNo });
+            await doc.incrementalPatch({ species: after.species, dexNo: after.dexNo, ...statBoosts });
         }
         this.rosterIdentity.publish({ before, after });
         return after;
@@ -2938,6 +3015,21 @@ export class SaveService {
         const target = roster.find(r => r.id === id);
         if (!target || target.partySlot <= 0) return false;
         await this.updateRosterEntry(id, { partySlot: -1 });
+        return true;
+    }
+
+    /**
+     * A member leaves a run in play for storage with what it has now, in one
+     * write. False, having written nothing, for the leader or one that is not
+     * on the team.
+     */
+    async sendHome(
+        id: string,
+        now: Pick<PmdRosterEntry, 'level' | 'xp' | 'moves' | 'heldItem' | 'heldItemSticky'> & Pick<Partial<PmdRosterEntry>, 'pp' | 'moveLinks'>,
+    ): Promise<boolean> {
+        const target = await this.getRosterEntry(id);
+        if (!target || target.partySlot <= 0) return false;
+        await this.updateRosterEntry(target.id, { ...now, partySlot: -1 });
         return true;
     }
 
@@ -3127,6 +3219,110 @@ export class SaveService {
         return locked;
     }
 
+    /**
+     * Every Pokémon with a permanent boost above its limit
+     * (`boost-return.ts`): the items it came from go to storage, or to its
+     * locked bin when storage is full, and the boost comes down. Run on every
+     * visit to town and as a Pokémon joins, because any save, another device
+     * or another game can bring one that is above it. A boost inside its limit
+     * is not touched, so a second run finds nothing. Answers whether any came
+     * down.
+     *
+     * The items and the boost are two documents. The items go first, with a
+     * mark of which boost they are for in the same write, so a tab that dies
+     * in between leaves a boost the next run brings down for no more items.
+     */
+    async returnExtraBoosts(): Promise<boolean> {
+        const over = async () => (await this.getRoster()).filter(({ species, statBoosts }) => boostReturns(species, statBoosts).length > 0);
+        if ((await over()).length === 0) return false;
+        await this.storageMutation(async () => {
+            for (const { id } of await over()) await this.returnExtraBoostsOf(id);
+        });
+        return true;
+    }
+
+    /** One Pokémon's part of `returnExtraBoosts`; the caller holds the save queue. */
+    private async returnExtraBoostsOf(id: string): Promise<void> {
+        await this.rosterIdentity.use(async () => {
+            const { pmdRoster } = await this.db.collections();
+            const doc = await pmdRoster.findOne(this.rosterIdentity.currentId(id)).exec();
+            if (!doc) return;
+            const returns = boostReturns(doc.species, doc.statBoosts);
+            if (returns.length === 0) return;
+            await this.storeBoostReturns(doc.id, returns);
+            await doc.incrementalModify(current => ({ ...current, statBoosts: withReturnsTaken(current.statBoosts, returns) }));
+        });
+    }
+
+    /** The storage half of a boost's return, once each; the caller holds the save queue. */
+    private async storeBoostReturns(rosterId: string, returns: readonly BoostReturn[]): Promise<true> {
+        const { pmdStorage } = await this.db.collections();
+        for (const { stat, from, item } of returns) {
+            if (!item) continue;
+            const { itemId, qty: copies } = item;
+            const receipt = boostReturnReceipt(rosterId, stat, from);
+            const qty = Math.min(copies, await this.storageRoom(itemId));
+            const lockedQty = copies - qty;
+            const tutorialSkipReceipts = withCopiesReceived(undefined, receipt, copies, Infinity);
+            let doc = await pmdStorage.findOne(itemId).exec();
+            if (!doc) {
+                try {
+                    await pmdStorage.insert({ itemId, qty, ...(lockedQty > 0 ? { lockedQty } : {}), tutorialSkipReceipts });
+                    continue;
+                } catch (error) {
+                    // Another tab made the row since the read above
+                    doc = await pmdStorage.findOne(itemId).exec();
+                    if (!doc) throw error;
+                }
+            }
+            await doc.incrementalModify(current => hasReceipt(current.tutorialSkipReceipts, receipt) ? current : {
+                ...current,
+                qty: current.qty + qty,
+                ...(lockedQty > 0 ? { lockedQty: (current.lockedQty ?? 0) + lockedQty } : {}),
+                tutorialSkipReceipts: { ...current.tutorialSkipReceipts, ...tutorialSkipReceipts },
+            });
+        }
+        return true;
+    }
+
+    /** Every mark a boost's return left in storage, and whether its boost is still up. */
+    private async boostReturnMarks() {
+        const { pmdStorage } = await this.db.collections();
+        const marked = (await pmdStorage.find().exec()).flatMap(doc =>
+            boostReturnsMarked(doc.tutorialSkipReceipts).map(mark => ({ ...mark, itemId: doc.itemId, locked: doc.lockedQty ?? 0 })));
+        if (marked.length === 0) return [];
+        const roster = new Map((await this.getRoster()).map(entry => [entry.id, entry]));
+        return marked.map(mark => ({
+            ...mark,
+            up: roster.get(mark.rosterId)?.statBoosts?.[mark.stat as PermanentStat] === mark.from,
+        }));
+    }
+
+    /** Bring down the boosts whose items a closed tab had stored already: a save sent before that would hold both. */
+    private async finishBoostReturns(): Promise<void> {
+        if ((await this.boostReturnMarks()).some(mark => mark.up)) await this.returnExtraBoosts();
+    }
+
+    /** What came back from boosts above the limit and the player has not been told of, a row an item. */
+    async untoldBoostReturns(): Promise<MovedExtra[]> {
+        const back = new Map<string, MovedExtra>();
+        for (const { itemId, copies, locked, up } of await this.boostReturnMarks()) {
+            if (up) continue;
+            const qty = (back.get(itemId)?.qty ?? 0) + copies;
+            back.set(itemId, { itemId, qty, locked: Math.min(qty, locked) });
+        }
+        return [...back.values()];
+    }
+
+    /** The player has been told of every return so far. */
+    async boostReturnsTold(): Promise<void> {
+        await this.storageMutation(async () => {
+            for (const { itemId, receipt, up } of await this.boostReturnMarks()) {
+                if (!up) await this.dropItemReceipts([itemId], receipt);
+            }
+        });
+    }
+
     /** Add copies to an item's bag row, creating it if absent. No cap or limit is read here. */
     private async creditBag(itemId: string, qty: number): Promise<void> {
         const collections = await this.db.collections();
@@ -3265,7 +3461,7 @@ export class SaveService {
      * `restocks`: each row also names what a Pit restock has out of it, for
      * the cloud copy (`storageWithRestocksBack`). `moving`, also for the copy
      * that leaves this device: count the copies a refill has taken out and not
-     * yet put in the bag (`refillQuickSlots`, stopped by a closed tab).
+     * yet put in the bag (`refillBagOwned`, stopped by a closed tab).
      */
     async getStorage({ converted = false, restocks = false, moving = false } = {}): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean>; restocks?: PitRestockHold[] }[]> {
         const collections = await this.db.collections();
@@ -3439,22 +3635,33 @@ export class SaveService {
      * (doc 58 §3.2) takes furniture, tools and materials (`HOME_CHEST_POOLS`)
      * and leaves every dungeon item in the bag, uncounted, for Kangaskhan's
      * counter.
+     *
+     * `keepFavorites` leaves every starred item in the bag (owner
+     * 2026-12-29), counted as `kept`. The counter passes what its switch
+     * shows, so what it said is what moves.
      */
-    async depositBagToStorage(pools?: readonly StoragePool[]): Promise<PoolDepositPlan> {
-        return (await this.storageMutation(() => this.depositBagToStorageOwned(pools))) ??
-            { moves: [], leftover: perPool(0), sticky: 0 };
+    async depositBagToStorage(
+        pools?: readonly StoragePool[],
+        opts: { keepFavorites?: boolean } = {},
+    ): Promise<PoolDepositPlan> {
+        return (await this.storageMutation(() => this.depositBagToStorageOwned(pools, opts.keepFavorites ?? false))) ??
+            { moves: [], leftover: perPool(0), sticky: 0, kept: 0 };
     }
 
-    private async depositBagToStorageOwned(pools?: readonly StoragePool[]): Promise<PoolDepositPlan> {
-        const [bag, storage, caps] = await Promise.all([
+    private async depositBagToStorageOwned(
+        pools: readonly StoragePool[] | undefined,
+        keepFavorites: boolean,
+    ): Promise<PoolDepositPlan> {
+        const [bag, storage, caps, keep] = await Promise.all([
             this.getBag(),
             this.getStorage(),
             this.getStorageCaps(),
+            keepFavorites ? this.getFavoriteItems() : new Set<string>(),
         ]);
         // The Egg stays in the bag: it has its own tab and its own move (doc 91 §3.4).
         const loose = bag.filter(row => !isEggItem(row.itemId));
         const rows = pools ? loose.filter(row => pools.includes(storagePoolFor(row.itemId))) : loose;
-        const plan = planPoolDeposit(rows, storage, caps);
+        const plan = planPoolDeposit(rows, storage, caps, keep);
         const moves: PoolDepositPlan['moves'] = [];
         const leftover = { ...plan.leftover };
         for (const move of plan.moves) {
@@ -3465,7 +3672,7 @@ export class SaveService {
             await this.creditStorage(move.itemId, move.qty);
             moves.push(move);
         }
-        return { moves, leftover, sticky: plan.sticky };
+        return { moves, leftover, sticky: plan.sticky, kept: plan.kept };
     }
 
     /**
@@ -3939,7 +4146,7 @@ export class SaveService {
         // limits a stack holds few copies, and each would round down alone.
         for (const item of frozen.inventory) goods.set(item.itemKey, (goods.get(item.itemKey) ?? 0) + item.count);
         for (const [itemId, held] of goods) {
-            const kept = Math.floor(held * (1 - BALANCE.collapseItemLossPct));
+            const kept = isFormeItem(itemId) ? held : Math.floor(held * (1 - BALANCE.collapseItemLossPct));
             if (kept > 0) goods.set(itemId, kept);
             else goods.delete(itemId);
         }
@@ -4273,6 +4480,7 @@ export class SaveService {
      * one could not be finished, which leaves it for the next call.
      */
     async finishBagReturns(dungeonId?: string): Promise<boolean> {
+        if (dungeonId === undefined) await this.finishBoostReturns();
         if ((await this.homewardRuns(dungeonId)).length === 0) return false;
         // One still being settled in this tab has finished by the time this has the queue
         await this.storageMutation(async () => {
@@ -4802,7 +5010,7 @@ export class SaveService {
     /**
      * "Refill quick slots" at Kangaskhan's counter (owner 2026-12-27): every
      * quick slot's item topped up from storage to one stack in the bag, in one
-     * turn of the save queue. `planQuickSlotRefill` decides on a fresh read, so
+     * turn of the save queue. `planBagRefill` decides on a fresh read, so
      * a second press finds nothing left to do. A row's free copies go before
      * its waiting ones. Null when the save was replaced under it.
      *
@@ -4812,11 +5020,17 @@ export class SaveService {
      * move. A tab that closes in between leaves the marks it needs to do that
      * on the next visit: no copy is lost, and none is added twice.
      */
-    async refillQuickSlots(): Promise<QuickSlotRefill | null> {
-        return this.storageMutation(() => this.refillQuickSlotsOwned());
+    async refillQuickSlots(): Promise<BagRefill | null> {
+        return this.storageMutation(() =>
+            this.refillBagOwned(profile => parseQuickSlots(profile.settings?.[QUICK_SLOTS_SETTING])));
     }
 
-    private async refillQuickSlotsOwned(): Promise<QuickSlotRefill> {
+    /** "Refill starred items" (owner 2026-12-29): the same move for every starred item, in the order they were starred. */
+    async refillFavorites(): Promise<BagRefill | null> {
+        return this.storageMutation(() => this.refillBagOwned(favoriteItemsOf));
+    }
+
+    private async refillBagOwned(wanted: (profile: PmdProfile) => Iterable<string | null>): Promise<BagRefill> {
         await this.settleRefillsOwned();
         const [profile, bag, stored, cap] = await Promise.all([
             this.getProfile(),
@@ -4824,7 +5038,7 @@ export class SaveService {
             this.getStorage(),
             this.getBagCap(),
         ]);
-        const plan = planQuickSlotRefill(parseQuickSlots(profile.settings?.[QUICK_SLOTS_SETTING]), bag, stored, cap);
+        const plan = planBagRefill(wanted(profile), bag, stored, cap);
         if (plan.filled.length === 0) return plan;
         const { pmdStorage } = await this.db.collections();
         const receipt = refillReceipt(mintId());

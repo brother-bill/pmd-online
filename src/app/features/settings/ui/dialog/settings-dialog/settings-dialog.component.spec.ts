@@ -23,7 +23,6 @@ import { FakeGuildMessages } from '../../../../../../testing/fake-guild-messages
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
-import { PhoneLayoutService } from '../../../../dungeon/services/phone-layout/phone-layout.service';
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
 import { DEV_TOOLS_WITHOUT_FLAG, DebugToolsService } from '../../../../dev-tools/services/debug-tools.service';
 import { scopePhaserKeyboardCapture } from '../../../../../shared/lib/input/scope-phaser-keyboard';
@@ -32,6 +31,8 @@ import { CreditsDialogComponent } from '../../../../../shared/components/dialog/
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { PAGE_RELOAD } from '../../../../../shared/lib/page/page-reload';
 import { SettingsDialogComponent } from './settings-dialog.component';
+import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
+import { PlayDataSharingService } from '../../../../../core/services/play-numbers/play-data-sharing.service';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { SaveSlotsService } from '../../../services/save-slots.service';
 import { saveFileStub, saveSlotsStub } from '../../../services/save-slots.testing';
@@ -70,7 +71,7 @@ const touchPadStrings = en.story.settings.controls.touchPad;
 class MinecraftLinkRowStubComponent {}
 
 /** The Audio and Controls rows read as the English that ships (a dropped key fails here). */
-const SHIPPED_ENGLISH = /^story\.settings\.(audio\.(title|master|music|sfx|background(Label|Hint|On|Off))|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.|warnFriendlyFire\.))/;
+const SHIPPED_ENGLISH = /^story\.settings\.(playData\.|audio\.(title|master|music|sfx|background(Label|Hint|On|Off))|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.|warnFriendlyFire\.|mouseWalk\.))/;
 
 /** The pack the stubbed TranslationService reports as running. */
 let activeLanguage = 'en';
@@ -363,6 +364,59 @@ describe('Settings Warn before moves that hit my team', () => {
         expect(box.closest('label')?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('Off');
         box.click();
         expect(settings.warnFriendlyFire()).toBe(true);
+    });
+});
+
+/**
+ * Settings → Controls, "Walk by clicking the ground" (player request, owner
+ * 2026-12-29): on by default, offered on every device. What off refuses is
+ * each scene's own spec (`dungeon-pointer-walk`, `district-click-walk`).
+ */
+describe('Settings Walk by clicking the ground', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let dialogs: DialogService;
+    let settings: UiSettingsService;
+    let box: HTMLInputElement;
+
+    beforeEach(async () => {
+        events = new Subject();
+        configureSettings(vi.fn(), events);
+        settings = TestBed.inject(UiSettingsService);
+        dialogs = TestBed.inject(DialogService);
+        onTab('controls');
+        dialogs.open(SettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+        box = document.querySelector<HTMLInputElement>('#mouse-walk-toggle')!;
+    });
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        localStorage.removeItem('pmd:ui-settings');
+        vi.restoreAllMocks();
+    });
+
+    it('is a native checkbox on the Controls tab, ON by default, named and described in shipped English', () => {
+        expect(box).not.toBeNull();
+        expect(box.type).toBe('checkbox');
+        expect(box.classList).toContain('lib-game-checkbox');
+        expect(box.labels?.[0].classList).toContain('lib-game-choice');
+        expect(nameFromLabel(box)).toBe(enText('story.settings.controls.mouseWalk.label'));
+        expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent?.trim())
+            .toBe(enText('story.settings.controls.mouseWalk.hint'));
+        expect(box.checked).toBe(true);
+    });
+
+    it('a press turns it off and on, and the store follows', () => {
+        box.click();
+        expect(settings.mouseWalk()).toBe(false);
+        TestBed.tick();
+        expect(box.checked).toBe(false);
+        expect(box.closest('label')?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('Off');
+        box.click();
+        expect(settings.mouseWalk()).toBe(true);
     });
 });
 
@@ -690,25 +744,6 @@ describe('Settings screen options', () => {
         TestBed.resetTestingModule();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         vi.restoreAllMocks();
-    });
-
-    it('offers the slim dungeon row on a phone alone, off until it is asked for, and the device keeps it', async () => {
-        await open({ touch: true }, 'controls');
-        const box = () => document.querySelector<HTMLInputElement>('#slim-bar-toggle');
-        expect(box(), 'a tablet').toBeNull();
-        dialogs.closeAll();
-        TestBed.resetTestingModule();
-        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
-
-        TestBed.overrideProvider(PhoneLayoutService, { useValue: { phone: signal(true) } });
-        await open({ touch: true }, 'controls');
-        expect(box()!.checked).toBe(false);
-        expect(document.getElementById(box()!.getAttribute('aria-describedby')!)).not.toBeNull();
-        box()!.click();
-        expect(settings.dungeonHudPrefs(true).slimBar).toBe('expanded');
-        box()!.click();
-        expect(settings.dungeonHudPrefs(true).slimBar).toBe('collapsed');
-        localStorage.removeItem('pmd:ui-settings');
     });
 
     it('offers neither screen row on a desktop', async () => {
@@ -1196,6 +1231,78 @@ describe('Settings Mute when the tab is in the background', () => {
         expect(setMuteInBackground).toHaveBeenLastCalledWith(false);
         pad(LibGamepadButton.DPAD_UP);
         expect(document.activeElement).toBe(sfx);
+    });
+});
+
+/**
+ * Settings → Account, "Share play data" (owner 2026-12-29). Its words are the
+ * owner's, exactly: the game never lists what is counted.
+ */
+describe('Settings Share play data', () => {
+    let dialogs: DialogService;
+    let signedIn: ReturnType<typeof signal<boolean>>;
+    const box = () => document.querySelector<HTMLInputElement>('#share-play-data-toggle');
+    const hint = () => document.getElementById(box()!.getAttribute('aria-describedby')!)?.textContent?.trim();
+    const open = async (online = true) => {
+        localStorage.clear();
+        configureSettings(vi.fn(), new Subject());
+        signedIn = signal(false);
+        TestBed.overrideProvider(PmdAuthService, { useValue: {
+            isSignedIn: signedIn, user: signal(null), resolving: signal(false), identities: signal(null), twitchLink: signal(null),
+            logoutState: signal('idle'), googleLinkAvailable: signal(false), flowResult: signal(null), discordAvailable: signal(false),
+            loadAuthProviders: vi.fn(async () => undefined),
+        } });
+        TestBed.overrideProvider(ONLINE_FEATURES, { useValue: online });
+        dialogs = TestBed.inject(DialogService);
+        onTab('account');
+        dialogs.open(SettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+    };
+
+    afterEach(() => {
+        dialogs.closeAll();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('is on, and says the owner\'s words: for a guest, and once signed in', async () => {
+        await open();
+        expect(box()?.checked).toBe(true);
+        expect(box()?.classList).toContain('lib-game-checkbox');
+        expect(nameFromLabel(box()!)).toBe('Share play data');
+        expect(hint()).toBe('Helps us find what is too hard or broken. Not linked to you.');
+        signedIn.set(true);
+        TestBed.tick();
+        expect(hint()).toBe('Helps us find what is too hard or broken. Linked to your account for 90 days.');
+    });
+
+    it('turns off and on, and the row says which', async () => {
+        await open();
+        const sharing = TestBed.inject(PlayDataSharingService).sharing;
+        const state = () => box()!.closest('label')?.querySelector('[aria-hidden="true"]')?.textContent?.trim();
+        expect(state()).toBe('On');
+        box()!.click();
+        TestBed.tick();
+        expect(sharing()).toBe(false);
+        expect(state()).toBe('Off');
+        box()!.click();
+        TestBed.tick();
+        expect(sharing()).toBe(true);
+    });
+
+    it('links the Privacy page under the line, in a new tab', async () => {
+        await open();
+        const link = document.querySelector<HTMLAnchorElement>('[data-testid="settings-privacy-link"]');
+        expect(link?.getAttribute('href')).toBe('/privacy/');
+        expect(link?.target).toBe('_blank');
+        expect(link?.firstChild?.textContent?.trim()).toBe('Privacy');
+    });
+
+    it('is not offered by the community build, which sends nothing', async () => {
+        await open(false);
+        expect(box()).toBeNull();
+        expect(document.querySelector('[data-testid="settings-privacy-link"]')).toBeNull();
     });
 });
 

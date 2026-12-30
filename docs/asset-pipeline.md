@@ -260,6 +260,10 @@ Notes:
 - Species in the missing set render as the Substitute doll, `sprites/0000/0001/`
   (`substitute-doll.ts`; the base coat of `0000` is a test drawing, never shown);
   `pnpm validate:content` warns which main-quest bosses are affected.
+- A form with no sprite on a species that has one (Galarian Stunfisk) is the
+  doll too, and the doll plays the animations Sirfetch'd lacks. Both are hand
+  lists in `src/app/shared/config/substitute-art.ts`; `sprite-sets.spec.ts`
+  fails when the art lands, and the row goes.
 - Portraits are NOT sprites: every dex 1..1025 has a portrait set, the 45
   sprite-less ones included. Portraits resolve by dex number and forme
   (`loadSpeciesPortraitUrl`), never through the sprite id, and the panes say

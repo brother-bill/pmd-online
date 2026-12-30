@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import {
     DEFAULT_SAVE_SLOT,
+    SAVE_SLOT_IDS,
     SAVE_SCHEMA_VERSION,
     PmdRosterEntrySchema,
     PmdSaveBlobSchema,
@@ -650,6 +651,13 @@ export class SyncService {
      * player, as `<account>:<count>`: every push repeats the count.
      */
     private readonly registeredElsewhereTold = new Set<string>();
+    /**
+     * Where a Pokémon the rows call `foreign` is held, as `<account>:<id>`:
+     * by another save slot of the account (true) or not. Asked once a page.
+     */
+    private readonly foreignInOtherSlot = new Map<string, boolean>();
+    /** The last `tellForeignRows`: one at a time, so a Pokémon is asked about once. */
+    private foreignTelling: Promise<void> = Promise.resolve();
 
     /** Reconciliation in flight; every push waits on it. See `pushSnapshot`. */
     private reconciling: Promise<unknown> | null = null;
@@ -775,6 +783,7 @@ export class SyncService {
                 const account = this.userId();
                 if (account !== null) this.addCorrections(entries, account);
             },
+            foreignChanged: () => this.foreignRowsChanged(),
         });
         inject(DestroyRef).onDestroy(() => {
             sessions.unsubscribe();
@@ -992,11 +1001,17 @@ export class SyncService {
         return ROSTER_IN_ROWS_SCHEMA.parse(await this.assembleSave());
     }
 
-    private async assembleSave(): Promise<PmdSaveBlob> {
-        // A finished run's bag is all in its run or all home: a save read
-        // half way through its return would carry some of it in both, without
-        // the receipts that tell. One that cannot be finished holds up no save.
+    /**
+     * A finished run's bag is all in its run or all home: a save read half way
+     * through its return would carry some of it in both, without the receipts
+     * that tell. One that cannot be finished holds up no save.
+     */
+    private async finishReturns(): Promise<void> {
         await this.save.finishBagReturns().catch((error: unknown) => this.crashReports.reportRejection('sync/finish-bag-return')(error));
+    }
+
+    private async assembleSave(): Promise<PmdSaveBlob> {
+        await this.finishReturns();
         // Read before AND after the profile, for the wallets on the move (`sosWalletAway`).
         const parkedBefore = await this.parkedRunsForBlob();
         const [wallet, roster, bag, storage, missions, progress, home, townRecords] =
@@ -1646,6 +1661,9 @@ export class SyncService {
             // So is a file the player loaded, until a push has stored it.
             const loadedFile = pushFor !== null && loadedFileUnsent(pushFor);
             const fork = options.fork === true || loadedFile;
+            // First, since it can change the roster: a boost brought down after
+            // its items reached storage must be in the rows this save goes with.
+            await this.finishReturns();
             const rows = pushFor === null ? null : this.rosterRows.beforePut(pushFor, fork || options.whole === true);
             const inRows = rows ? await rows : false;
             const held = inRows && !options.listRoster;
@@ -1809,7 +1827,7 @@ export class SyncService {
                 await this.adoptAdjusted(pushed, body, account, held);
                 // Last: a line one of the steps above raised is said once,
                 // and this one comes back with the next push.
-                if (!inRows) this.tellRegisteredElsewhere(body, account);
+                this.tellRegisteredElsewhere(body, account, inRows);
             }
             if (stored) return 'pushed';
             // No answer, or the server's own trouble: worth sending again.
@@ -2021,24 +2039,85 @@ export class SyncService {
      * Only told, with the way to reach support, who can move them: the
      * roster here is never touched.
      *
-     * Every whole push repeats the count, so each count is told once a
-     * session per account. It never takes another line's place (those are
-     * said once): it waits, untold, for a push that finds the banner free. A
-     * whole push that reports none takes its own line down.
+     * Every push repeats the count, so each count is told once a session per
+     * account. It never takes another line's place (those are said once): it
+     * waits, untold, for a push that finds the banner free. A push that
+     * reports none takes its own line down.
      *
-     * Only a PUT whose roster the server read says it. The rows cannot: they
-     * refuse another account's Pokémon and one this account's other save slot
-     * holds with the same word (`roster.foreign`), and support has nothing to
-     * move for the second. So a PUT beside the rows leaves the line as it is.
+     * A push beside the rows (`marked`) has none to report, whatever is on
+     * this device: the server is sent no roster, or leaves it unread. The
+     * rows' own answers say it then (`foreignRowsChanged`).
      */
-    private tellRegisteredElsewhere(body: unknown, account: number): void {
+    private tellRegisteredElsewhere(body: unknown, account: number, marked: boolean): void {
         if (account !== this.userId()) return;
         const parsed = SaveResponseSchema.pick({ registeredToAnotherAccount: true }).safeParse(body);
+        const count = parsed.success ? parsed.data.registeredToAnotherAccount : undefined;
+        if (count === undefined && marked) {
+            this.foreignRowsChanged();
+            return;
+        }
         // An answer this build cannot read says nothing either way.
-        if (!parsed.success) return;
-        const count = parsed.data.registeredToAnotherAccount;
+        if (parsed.success) this.showRegisteredElsewhere(count ?? 0, account);
+    }
+
+    /**
+     * The same line from the roster's rows (`RosterRowsSync.foreign`), after
+     * a marked push and whenever a row answer changes what it says. Not
+     * awaited by either: the save is stored, and this may ask the server.
+     */
+    private foreignRowsChanged(): void {
+        this.foreignTelling = this.foreignTelling
+            .then(() => this.tellForeignRows())
+            .catch(this.crashReports.reportRejection('sync/foreign-rows'));
+    }
+
+    /**
+     * `foreign` is also a Pokémon the account's other save slot holds. A PUT's
+     * count leaves those out, since no other account has them, and so does
+     * this one. Says nothing, and takes nothing down, while it cannot tell.
+     */
+    private async tellForeignRows(): Promise<void> {
+        const account = this.userId();
+        // A preview's throwaway roster is not the one the rows are about.
+        if (account === null || !this.auth.isSignedIn() || this.storyDev.active() || this.mapPreview.active()) return;
+        const asked = await this.foreignHere();
+        if (!asked || !(await this.findInOtherSlots(asked, account))) return;
+        // Read again: that may have waited on the server.
+        const here = await this.foreignHere();
+        if (!here || account !== this.userId()) return;
+        const inOtherSlot = here.map(id => this.foreignInOtherSlot.get(`${account}:${id}`));
+        // One that came meanwhile has a telling of its own behind this one.
+        if (inOtherSlot.includes(undefined)) return;
+        this.showRegisteredElsewhere(inOtherSlot.filter(held => !held).length, account);
+    }
+
+    /** The roster's Pokémon the rows call `foreign`: one set free since is not on it any more. Null: not known. */
+    private async foreignHere(): Promise<string[] | null> {
+        const foreign = this.rosterRows.foreign();
+        if (!foreign?.size) return foreign && [];
+        return (await this.save.getRoster()).map(entry => entry.id).filter(id => foreign.has(id));
+    }
+
+    /** Fill `foreignInOtherSlot` for `ids`. False when a slot's roster could not be read anywhere. */
+    private async findInOtherSlots(ids: readonly string[], account: number): Promise<boolean> {
+        const asked = ids.filter(id => !this.foreignInOtherSlot.has(`${account}:${id}`));
+        if (asked.length === 0) return true;
+        const held = new Set<string>();
+        for (const slot of SAVE_SLOT_IDS.filter(id => id !== this.slot)) {
+            const stored = await this.askStoredRosterIds(slot);
+            const owner = readSaveOwner(slot);
+            const roster = stored ?? (owner === null || owner === account ? await this.db.rosterIdsInSlot(slot) : null);
+            if (!roster) return false;
+            if (roster !== 'none') for (const id of roster) held.add(id);
+        }
+        for (const id of asked) this.foreignInOtherSlot.set(`${account}:${id}`, held.has(id));
+        return true;
+    }
+
+    /** `tellRegisteredElsewhere`'s line for `count` Pokémon; none takes it down. */
+    private showRegisteredElsewhere(count: number, account: number): void {
         const { one, many } = REGISTERED_ELSEWHERE_NOTICES;
-        if (count === undefined) {
+        if (count === 0) {
             this.notices.dismiss(one);
             this.notices.dismiss(many);
             return;
@@ -4018,6 +4097,12 @@ export class SyncService {
      * server has no save of.
      */
     async storedRosterIds(slot: WorldTicketRequest['slot']): Promise<ReadonlySet<string> | null> {
+        const stored = await this.askStoredRosterIds(slot);
+        return stored === 'none' ? null : stored;
+    }
+
+    /** `storedRosterIds`, telling a slot the server has no save of (`none`) from no answer (null). */
+    private async askStoredRosterIds(slot: WorldTicketRequest['slot']): Promise<ReadonlySet<string> | 'none' | null> {
         const account = this.userId();
         if (!this.auth.isSignedIn() || this._authPaused() || account === null) return null;
         const res = await pmdRoute(
@@ -4028,7 +4113,8 @@ export class SyncService {
         if (!res.ok || isOtherAccount(res.data, account) || account !== this.userId()) return null;
         // An api-time from before slots says no slot, and its save is slot 1's.
         const answered = SaveResponseSchema.pick({ slot: true, blob: true }).safeParse(res.data);
-        if (!answered.success || !answered.data.blob || (answered.data.slot ?? DEFAULT_SAVE_SLOT) !== slot) return null;
+        if (!answered.success || (answered.data.slot ?? DEFAULT_SAVE_SLOT) !== slot) return null;
+        if (!answered.data.blob) return 'none';
         return new Set(answered.data.blob.roster.map(entry => entry.id));
     }
 

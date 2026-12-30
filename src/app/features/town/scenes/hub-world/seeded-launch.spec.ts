@@ -1,18 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
-import { SEEDED_GENERATOR_PINS, gameWeekKey, type SeededAttemptTicket } from '@singularity/pmd-contracts';
+import type { SeededAttemptTicket, SeededTodayResponse } from '@singularity/pmd-contracts';
 
 import { HubWorldScene } from './hub-world.scene';
 import { GENERATOR_VERSION } from '../../../dungeon/lib/dungeon-generator/generator-version';
-import { seededRunForKey } from '../../../dungeon/lib/seeded-entry';
-import { SEEDED_REFUSAL_KEYS, SEEDED_SERVER_GENERATOR_KEY, seededRunRefusal } from '../../../dungeon/lib/seeded-run';
+import { withoutEarlierFloors, type PmdSeededRecord } from '../../../../shared/lib/records/seeded-records';
+import type { LogLine } from '../../../../shared/lib/log-line/log-line';
+import { SEEDED_REFUSAL_KEYS, SEEDED_SERVER_GENERATOR_KEY } from '../../../dungeon/lib/seeded-run';
 import type { SeededSource } from '../../../dungeon/services/seeded-attempts.service';
 
 /**
  * The Daily Descent from the gate, on a build whose generator is not the
- * day's (#7345, doc 87 §4.3): the pin is checked on this device before
- * `SeededAttemptsService.source()` opens anything on the server, and the
- * server's own generator refusal is worded by the same direction rule.
+ * run's (#7345, doc 87 §4.3 and §12): the run as released now is read before
+ * an attempt is resumed or `SeededAttemptsService.source()` opens one, and
+ * the server's own generator refusal is worded by the same direction rule.
  *
  * Driven through `HubWorldScene.prototype` over a stand-in, as
  * `gate-join-run.spec.ts` does: a real scene needs a Phaser game.
@@ -21,19 +22,21 @@ import type { SeededSource } from '../../../dungeon/services/seeded-attempts.ser
 type Method = (this: unknown, ...args: unknown[]) => Promise<unknown>;
 const proto = HubWorldScene.prototype as unknown as Record<string, Method>;
 
-/** A day pinned to an older generator than this build's: the first pin row's, whatever the rows are. */
-const OLD_DAY = SEEDED_GENERATOR_PINS[0].fromDay;
-/** A day this build plays: the first day of the row naming its generator. */
-const OWN_DAY = SEEDED_GENERATOR_PINS.find(pin => pin.version === GENERATOR_VERSION)!.fromDay;
-/** A game week this build plays: the one a week after that day, so its Monday is past the pin's first day. */
-const OWN_WEEK = gameWeekKey(new Date(Date.parse(`${OWN_DAY}T17:00:00Z`) + 7 * 24 * 60 * 60 * 1000));
+const DAY = '2026-12-30';
+const WEEK = '2026-W53';
 
-function standIn(day: string, source: SeededSource | SeededSource[] = { kind: 'public' }, answers: (string | undefined)[] = [], record: object = {}) {
+/** Both runs as api-time releases them on `generatorVersion`. */
+function released(generatorVersion: number, restartedAt?: string): SeededTodayResponse {
+    const more = { generatorVersion, seed: 77, releasedAt: '2026-12-30T07:00:00.000Z', ...(restartedAt ? { restartedAt } : {}) };
+    return { daily: { ...more, mode: 'daily', key: DAY }, weekly: { ...more, mode: 'weekly', key: WEEK }, nextDayAt: '2099-01-01T07:00:00.000Z' };
+}
+
+function standIn(today: SeededTodayResponse | null, source: SeededSource | SeededSource[] = { kind: 'public' }, answers: (string | undefined)[] = [], record: PmdSeededRecord = {}) {
     const sources = Array.isArray(source) ? [...source] : [source];
     const open = vi.fn((..._args: unknown[]) => ({ closed: of(answers.shift()) }));
     const said: string[] = [];
     const scene = Object.assign(Object.create(HubWorldScene.prototype) as object, {
-        storyClock: { gameDay: () => day, gameWeek: () => OWN_WEEK },
+        storyClock: { gameDay: () => DAY, gameWeek: () => WEEK },
         dialogService: { open },
         crashReports: { reportRejection: () => () => undefined },
         sayStory: vi.fn(async (lines: string[]) => void said.push(...lines)),
@@ -41,12 +44,14 @@ function standIn(day: string, source: SeededSource | SeededSource[] = { kind: 'p
             params && Object.keys(params).length > 0 ? `${key} ${JSON.stringify(params)}` : key,
         seededAttempts: {
             sendPendingEnds: vi.fn(async () => undefined),
+            releasedNow: vi.fn(async () => today),
+            release: vi.fn(async (mode: 'daily' | 'weekly') => today?.[mode] ?? null),
             source: vi.fn(async (..._args: unknown[]) => (sources.length > 1 ? sources.shift()! : sources[0])),
             unrecordedSource: vi.fn(() => ({ kind: 'public' })),
             rewardedAttemptSaved: vi.fn(),
             boardOffered: () => false,
         },
-        townRecords: { seeded: vi.fn(async () => record), beginSeededAttempt: vi.fn(async (_mode: string, _attempt: object) => true) },
+        townRecords: { seededNow: vi.fn(async (now: SeededTodayResponse | null, build: number) => withoutEarlierFloors(record, now, build)), beginSeededAttempt: vi.fn(async (_mode: string, _attempt: object) => true) },
         run: { startSeededRun: vi.fn((..._args: unknown[]) => null), contentsSalt: () => 1, endRun: vi.fn() },
         changeScene: vi.fn(async () => undefined),
     }) as Record<string, unknown>;
@@ -55,44 +60,70 @@ function standIn(day: string, source: SeededSource | SeededSource[] = { kind: 'p
     return { scene, said, launch, launchRewarded, open, source: (scene['seededAttempts'] as { source: ReturnType<typeof vi.fn> }).source };
 }
 
-describe('the seeded run from the gate checks the generator pin first (#7345)', () => {
-    it('a build ahead of the day\'s pin names the day its floors start, asks the server nothing, and never says reload', async () => {
-        const run = seededRunForKey('daily', OLD_DAY)!;
-        expect(run.generatorVersion).toBeLessThan(GENERATOR_VERSION);
-        const line = seededRunRefusal(run, GENERATOR_VERSION)!;
-        expect(line.key).toBe(SEEDED_REFUSAL_KEYS.dailyGeneratorNewer);
-        const h = standIn(OLD_DAY);
+describe('the seeded run from the gate checks which floors it is played on first (#7345, doc 87 §12)', () => {
+    const start = (h: ReturnType<typeof standIn>) => (h.scene['run'] as { startSeededRun: ReturnType<typeof vi.fn> }).startSeededRun;
+    const lineOf = (line: LogLine) => `${line.key} ${JSON.stringify(Object.fromEntries(Object.entries(line.params ?? {}).map(([name, value]) => [name, String(value)])))}`;
+
+    it('a build ahead of the run says its floors open soon, asks for no attempt, and never says reload', async () => {
+        const run = GENERATOR_VERSION - 1;
+        const h = standIn(released(run));
 
         await h.launch();
 
-        const params = Object.fromEntries(Object.entries(line.params ?? {}).map(([name, value]) => [name, String(value)]));
-        expect(h.said).toEqual([`${line.key} ${JSON.stringify(params)}`]);
-        expect(params['date']).toBe(OWN_DAY);
+        expect(h.said).toEqual([lineOf({ key: SEEDED_REFUSAL_KEYS.generatorNewer, params: { build: GENERATOR_VERSION, run } })]);
         expect(h.source).not.toHaveBeenCalled();
-        expect((h.scene['run'] as { startSeededRun: ReturnType<typeof vi.fn> }).startSeededRun).not.toHaveBeenCalled();
+        expect(start(h)).not.toHaveBeenCalled();
     });
 
-    it('a day this build plays goes on to the server, and starts', async () => {
-        const h = standIn(OWN_DAY);
-
-        await h.launch();
-
-        expect(h.source).toHaveBeenCalledWith('daily');
-        expect(h.said).toEqual([]);
-        expect(h.scene['changeScene']).toHaveBeenCalled();
+    it('a build behind the run is told to reload, with an attempt in play too', async () => {
+        const run = GENERATOR_VERSION + 1;
+        const attempt = { key: DAY, salt: null, startedAt: '', floor: 4, turns: 0, elapsedMs: 0, team: [], seed: 1, generatorVersion: GENERATOR_VERSION };
+        for (const record of [{}, { daily: { attempt } }]) {
+            const h = standIn(released(run, '2026-12-30T15:00:00.000Z'), undefined, [], record);
+            await h.launch();
+            expect(h.said).toEqual([lineOf({ key: SEEDED_REFUSAL_KEYS.dailyGenerator, params: { build: GENERATOR_VERSION, run } })]);
+            expect(start(h)).not.toHaveBeenCalled();
+        }
     });
 
-    it('the server\'s generator refusal on a day this build plays keeps "reload for the update"', async () => {
-        const h = standIn(OWN_DAY, { kind: 'refused', code: 'seeded.generator-mismatch' });
+    it('a day that started again on this build\'s floors opens a fresh attempt, whatever the save held of it', async () => {
+        const old = { key: DAY, floor: 9, turns: 1, elapsedMs: 1, team: [], at: 'x', end: 'fainted' as const };
+        const attempt = { key: DAY, salt: null, startedAt: '', floor: 4, turns: 0, elapsedMs: 0, team: [], seed: 1, generatorVersion: GENERATOR_VERSION - 1 };
+        for (const daily of [{ result: { ...old, generatorVersion: GENERATOR_VERSION - 1 } }, { attempt }]) {
+            const h = standIn(released(GENERATOR_VERSION, '2026-12-30T15:00:00.000Z'), { kind: 'public' }, [], { daily });
+            await h.launch();
+            expect(h.source).toHaveBeenCalledWith('daily');
+            expect(start(h).mock.calls[0][2]).toBeUndefined();
+            expect(h.scene['changeScene']).toHaveBeenCalled();
+        }
+    });
 
+    it('a day this build plays, or one nothing is known of, goes on to the server and starts', async () => {
+        for (const today of [released(GENERATOR_VERSION), null]) {
+            const h = standIn(today);
+            await h.launch();
+            expect(h.source).toHaveBeenCalledWith('daily');
+            expect(h.said).toEqual([]);
+            expect(h.scene['changeScene']).toHaveBeenCalled();
+        }
+    });
+
+    it('the server\'s generator refusal is worded by the run as asked for again', async () => {
+        const mismatch: SeededSource = { kind: 'refused', code: 'seeded.generator-mismatch' };
+        const h = standIn(null, mismatch);
         await h.launch();
-
         expect(h.said).toEqual([SEEDED_SERVER_GENERATOR_KEY]);
         expect(h.scene['changeScene']).not.toHaveBeenCalled();
+
+        // It moved between the read and the open.
+        const moved = standIn(released(GENERATOR_VERSION), mismatch);
+        (moved.scene['seededAttempts'] as { release: ReturnType<typeof vi.fn> }).release.mockResolvedValue(released(GENERATOR_VERSION + 1).daily);
+        await moved.launch();
+        expect(moved.said).toEqual([lineOf({ key: SEEDED_REFUSAL_KEYS.dailyGenerator, params: { build: GENERATOR_VERSION, run: GENERATOR_VERSION + 1 } })]);
     });
 
     it('a daily already spent on the account still says so', async () => {
-        const h = standIn(OWN_DAY, { kind: 'refused', code: 'seeded.daily-spent' });
+        const h = standIn(null, { kind: 'refused', code: 'seeded.daily-spent' });
 
         await h.launch();
 
@@ -102,7 +133,7 @@ describe('the seeded run from the gate checks the generator pin first (#7345)', 
 
 describe('the week\'s one rewarded attempt from the gate (doc 87 §10.3)', () => {
     const TICKET: SeededAttemptTicket = {
-        attemptKey: 'k', mode: 'weekly', key: OWN_WEEK, generatorVersion: GENERATOR_VERSION, seed: 5,
+        attemptKey: 'k', mode: 'weekly', key: WEEK, generatorVersion: GENERATOR_VERSION, seed: 5,
         startedAt: '', closesAt: '', team: null, rewarded: true,
     };
     const recorded: SeededSource = { kind: 'recorded', ticket: TICKET };
@@ -114,18 +145,18 @@ describe('the week\'s one rewarded attempt from the gate (doc 87 §10.3)', () =>
     });
 
     it('opens it for the clock\'s week, starts it marked, and lets go of its key once it is in the save', async () => {
-        const h = standIn(OWN_DAY, recorded);
+        const h = standIn(null, recorded);
         const { run, records, attempts } = parts(h);
         await h.launchRewarded();
-        expect(h.source).toHaveBeenCalledWith('weekly', { rewarded: OWN_WEEK });
-        expect(run.startSeededRun.mock.calls[0][2]).toEqual({ salt: null, attemptKey: 'k', rewarded: true });
+        expect(h.source).toHaveBeenCalledWith('weekly', { rewarded: WEEK });
+        expect(run.startSeededRun.mock.calls[0][2]).toEqual({ salt: null, attemptKey: 'k', rewarded: true, paidBefore: false });
         expect(records.beginSeededAttempt).toHaveBeenCalledWith('weekly', expect.objectContaining({ rewarded: true, recording: { attemptKey: 'k' } }));
         expect(attempts.rewardedAttemptSaved).toHaveBeenCalledOnce();
         expect(h.scene['changeScene']).toHaveBeenCalled();
     });
 
     it('keeps the key when the save would not take the attempt, so the next ask gets it back', async () => {
-        const h = standIn(OWN_DAY, recorded);
+        const h = standIn(null, recorded);
         const { records, attempts } = parts(h);
         records.beginSeededAttempt.mockResolvedValueOnce(false);
         await h.launchRewarded();
@@ -134,19 +165,19 @@ describe('the week\'s one rewarded attempt from the gate (doc 87 §10.3)', () =>
     });
 
     it('no answer starts nothing until the player says: Try again asks for the reward again', async () => {
-        const h = standIn(OWN_DAY, [{ kind: 'no-answer' }, recorded], ['retry']);
+        const h = standIn(null, [{ kind: 'no-answer' }, recorded], ['retry']);
         await h.launchRewarded();
         const data = (h.open.mock.calls[0][1] as { data: { choices: { id: string }[] } }).data;
         expect(data.choices.map(choice => choice.id)).toEqual(['retry', 'practice']);
         expect(h.source.mock.calls).toEqual([
-            ['weekly', { rewarded: OWN_WEEK }],
-            ['weekly', { rewarded: OWN_WEEK }],
+            ['weekly', { rewarded: WEEK }],
+            ['weekly', { rewarded: WEEK }],
         ]);
         expect(parts(h).run.startSeededRun.mock.calls[0][2]).toMatchObject({ rewarded: true });
     });
 
     it('Practice offline plays unrecorded and unmarked, and waits on no server', async () => {
-        const h = standIn(OWN_DAY, { kind: 'no-answer' }, ['practice']);
+        const h = standIn(null, { kind: 'no-answer' }, ['practice']);
         const { run, records, attempts } = parts(h);
         await h.launchRewarded();
         expect(h.source).toHaveBeenCalledOnce();
@@ -159,7 +190,7 @@ describe('the week\'s one rewarded attempt from the gate (doc 87 §10.3)', () =>
 
     it('leaving the question starts nothing', async () => {
         for (const source of [{ kind: 'no-answer' } as const, spent]) {
-            const h = standIn(OWN_DAY, source, [undefined]);
+            const h = standIn(null, source, [undefined]);
             await h.launchRewarded();
             expect(h.open).toHaveBeenCalledOnce();
             expect(parts(h).run.startSeededRun).not.toHaveBeenCalled();
@@ -168,17 +199,17 @@ describe('the week\'s one rewarded attempt from the gate (doc 87 §10.3)', () =>
     });
 
     it('a reward spent on another device offers practice, opened as any practice is', async () => {
-        const h = standIn(OWN_DAY, [spent, { kind: 'recorded', ticket: { ...TICKET, rewarded: false } }], ['practice']);
+        const h = standIn(null, [spent, { kind: 'recorded', ticket: { ...TICKET, rewarded: false } }], ['practice']);
         await h.launchRewarded();
         const data = (h.open.mock.calls[0][1] as { data: { choices: { id: string }[] } }).data;
         expect(data.choices.map(choice => choice.id)).toEqual(['practice']);
         expect(h.source.mock.calls[1]).toEqual(['weekly']);
-        expect(parts(h).run.startSeededRun.mock.calls[0][2]).toEqual({ salt: null, attemptKey: 'k', rewarded: false });
+        expect(parts(h).run.startSeededRun.mock.calls[0][2]).toEqual({ salt: null, attemptKey: 'k', rewarded: false, paidBefore: false });
     });
 
     it('a reload resumes it as the rewarded one, with no second open', async () => {
-        const attempt = { key: OWN_WEEK, salt: null, startedAt: '', floor: 1, turns: 0, elapsedMs: 0, team: [], recording: { attemptKey: 'k' }, rewarded: true };
-        const h = standIn(OWN_DAY, recorded, [], { weekly: { attempt } });
+        const attempt = { key: WEEK, salt: null, startedAt: '', floor: 1, turns: 0, elapsedMs: 0, team: [], recording: { attemptKey: 'k' }, rewarded: true as const };
+        const h = standIn(null, recorded, [], { weekly: { attempt } });
         await proto['launchSeeded'].call(h.scene, 'weekly');
         expect(h.source).not.toHaveBeenCalled();
         expect(parts(h).run.startSeededRun.mock.calls[0][2]).toMatchObject({ attemptKey: 'k', rewarded: true });

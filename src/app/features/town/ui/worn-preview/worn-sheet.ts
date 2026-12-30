@@ -7,11 +7,13 @@ import type { FrameBox } from '../../../../shared/lib/sprites/sheet-image.servic
 import { PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 
 /** How the eight facings are laid out, each by the sheet row it draws; null is the empty middle. */
-export const FACING_LAYOUTS: Readonly<Record<'compass' | 'rows', readonly (readonly (number | null)[])[]>> = {
+export const FACING_LAYOUTS: Readonly<Record<'compass' | 'rows' | 'front', readonly (readonly (number | null)[])[]>> = {
     /** Each facing on the side it looks to, away from the middle. */
     compass: [[5, 4, 3], [6, null, 2], [7, 0, 1]],
     /** Two rows, for a wide and low box: a turn on the spot. */
     rows: [[0, 1, 2, 3], [4, 5, 6, 7]],
+    /** From in front alone, for a small box. */
+    front: [[0]],
 };
 
 /** The piece on one frame: its drawing, and where its pivot goes in frame pixels. */

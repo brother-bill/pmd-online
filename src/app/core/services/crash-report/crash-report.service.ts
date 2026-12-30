@@ -167,6 +167,8 @@ export interface ConnectivityBreadcrumb {
         | 'paired'
         | 'link-drop'
         | 'floor-desync'
+        /** How the resync after a floor desync ended (`MpEventLogService.noteFloorResync`). */
+        | 'floor-resync'
         /** The Zosma row went "unavailable" (`WorldAvailabilityService`, owner 2026-12-02). */
         | 'world-unavailable';
     attempt: number;
@@ -189,6 +191,7 @@ const CONNECTIVITY_EVENTS: readonly ConnectivityBreadcrumb['event'][] = [
     'paired',
     'link-drop',
     'floor-desync',
+    'floor-resync',
     'world-unavailable',
 ];
 
@@ -197,6 +200,9 @@ const CONNECTIVITY_FACT_KEYS: readonly string[] = [
     'ttfp', 'route', 'turn', 'intent', 'relay_gathered', 'local_types',
     'cause', 'recovered', 'recover_ms', 'was_host', 'migration_ms', 'peers',
     'round', 'host_round',
+    // A floor desync's closed cause word (`DESYNC_CAUSES`), its floor and
+    // whether play stopped for it; then how its resync ended, and in how long.
+    'desync_cause', 'floor', 'stopped', 'resynced', 'resync_ms',
     // The party's random report tag (eight hex digits), so two players'
     // reports of one party can be matched (`party-report-tag.ts`).
     'party_tag',

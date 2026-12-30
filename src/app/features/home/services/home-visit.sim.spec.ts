@@ -1,3 +1,7 @@
+import { usePacks, useYardPieces } from '../../../shared/config/pack-assets';
+// Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
+import '../../../shared/config/model-registry';
+import { FULLEST_HOME_COUNT, countHome, fullestSavedHome } from '../../../../testing/fullest-home';
 import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import { Injector } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -8,6 +12,8 @@ import { HomeResidentsService } from './home-residents.service';
 import { HomeVisitStore } from './home-visit.store';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { PlayerAliasService } from '../../../core/services/alias/player-alias.service';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
 import { StoryStateService } from '../../story/services/story-state.service';
@@ -577,6 +583,7 @@ function makeCampsitePeer(id: string, bus: Bus) {
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: PmdAuthService, useValue: { accountVersion: 0, isSignedIn: () => false, renewSession: async () => false } },
+            { provide: PlayerAliasService, useValue: { teamNameForOthers: (name: string) => name } },
             { provide: SaveService, useValue: save },
             { provide: HomeResidentsService, useValue: { residents: async () => [{ id: 'r-pichu', species: 'Pichu', shiny: true }] } },
             // Each resident's saved look and nudges, by roster id (parent #7316).
@@ -591,6 +598,7 @@ function makeCampsitePeer(id: string, bus: Bus) {
             },
             // The host only builds its snapshot here: nothing is published.
             { provide: HttpClient, useValue: {} },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: HomeService, useClass: HomeService, deps: [] },
             { provide: HomeVisitStore, useClass: HomeVisitStore, deps: [] },
         ],
@@ -695,6 +703,26 @@ describe('visiting a tier-0 campsite (doc 22 §3.3, the canonical tent)', () => 
             expect(visitor.store.visit()).toBeNull();
         } finally {
             vi.useRealTimers();
+        }
+    });
+
+    it('a visitor receives a home of 400 placements and a full pack whole, its residents dressed', async () => {
+        host.save.getHome.mockResolvedValue({ ...fullestSavedHome(), visibility: 'private' } as never);
+        host.looks.set('r-pichu', { ids: ['straw-hat'], fit: {} });
+        usePacks(true);
+        useYardPieces(true);
+        try {
+            const visit = visitor.store.begin({ kind: 'live', peerId: host.id, teamName: 'Camp Team' });
+            await hostTick(host);
+            const { snapshot } = await visit;
+            expect(countHome(snapshot!)).toEqual(FULLEST_HOME_COUNT);
+            expect(snapshot!.residents).toEqual([{ species: 'Pichu', shiny: true, accessories: ['straw-hat'] }]);
+            expect(JSON.stringify(bus.sends[0].body).length).toBeLessThan(BALANCE.partyMaxInboundBytes);
+            // From the host alone: a guest's home, or a private one, has no copy on the server.
+            expect(fetchSpy).not.toHaveBeenCalled();
+        } finally {
+            usePacks(false);
+            useYardPieces(false);
         }
     });
 

@@ -9,7 +9,8 @@ import { craftingRecordOf } from '../../../shared/lib/records/crafting-records';
 import { FurnitureTransferJournal } from '../../../shared/lib/save-repair/furniture-transfer.journal';
 import { emptyFishingRecord } from '../../../shared/lib/fishing-records/fishing-records';
 import { emptyYardRecords } from '../../../shared/lib/minigames/yard-tickets';
-import { convert, lostRecipes, oldPieces, type Due } from '../lib/furniture-conversion';
+import { hasTable, standTables } from '../lib/crafting-table';
+import { convert, lostRecipes, oldPieces, type Counts, type Due } from '../lib/furniture-conversion';
 import { FurnitureConversionDialogComponent } from '../ui/dialog/furniture-conversion-dialog/furniture-conversion-dialog.component';
 import { PackHomeService } from './pack-home.service';
 
@@ -52,17 +53,28 @@ export class FurnitureConversionService {
         await this.homes.update(home => ({ ...home, converted: { ...home.converted, due: home.converted.due.filter(each => !plain(each)) } }));
     }
 
+    /** Whether the Workshop shelf has no Crafting Table to sell to this player. */
+    async hasTable(): Promise<boolean> {
+        const [home, { rooms }] = await Promise.all([this.homes.load(), this.save.getHome()]);
+        return hasTable(home, await this.piecesOf(rooms));
+    }
+
+    private async piecesOf(rooms: Awaited<ReturnType<SaveService['getHome']>>['rooms']): Promise<Counts> {
+        const [bag, storage] = await Promise.all([this.save.getBag({ converted: true }), this.save.getStorage({ converted: true })]);
+        return oldPieces(rooms, [...bag, ...storage]);
+    }
+
     private async convert(): Promise<void> {
         // A piece on its way between storage and a room is in both for a moment: next time, then.
-        const { rooms } = await this.save.getHome();
+        const { rooms, terrain } = await this.save.getHome();
         if ((await this.journal.pending()).length) return;
-        const [bag, storage, town] = await Promise.all([this.save.getBag({ converted: true }), this.save.getStorage({ converted: true }), this.save.getTownRecords()]);
+        const [pieces, town] = await Promise.all([this.piecesOf(rooms), this.save.getTownRecords()]);
         if ((await this.journal.pending()).length) return;
-        const have = { ...oldPieces(rooms, [...bag, ...storage]), ...lostRecipes(craftingRecordOf(town.crafting).known) };
+        const have = { ...pieces, ...lostRecipes(craftingRecordOf(town.crafting).known) };
         const home = await this.homes.load();
         if (convert(home, have) === home) return;
         // Nothing moved since the rooms were read, or nothing is written.
-        await this.homes.update((each, now = rooms) => (JSON.stringify(now ?? []) === JSON.stringify(rooms ?? []) ? convert(each, have) : each));
+        await this.homes.update((each, now = rooms) => (JSON.stringify(now ?? []) === JSON.stringify(rooms ?? []) ? standTables(each, convert(each, have), { rooms, terrain }) : each));
     }
 
     /** Pays one conversion, each kind once however often it is asked; false when the save is no longer the one it was asked for. */

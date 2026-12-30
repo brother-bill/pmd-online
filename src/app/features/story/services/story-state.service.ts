@@ -661,6 +661,7 @@ export class StoryStateService {
             ...(entry.forme ? { forme: entry.forme, moves: entry.moves } : {}),
             ...(entry.look ? { look: entry.look } : {}),
             ...(spotSeed !== null ? { spotSeed } : {}),
+            ...(entry.gender ? { gender: entry.gender } : {}),
         };
     }
 }

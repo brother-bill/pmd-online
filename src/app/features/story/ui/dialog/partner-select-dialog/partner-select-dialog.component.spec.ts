@@ -14,6 +14,7 @@ import {
     type PartnerSelectData,
 } from './partner-select-dialog.component';
 import { enText } from '../../../../../../testing/en-pack';
+import { HELD_CONFIRMS } from '../../../../../../testing/held-confirm';
 
 /**
  * The partner pick is the FIRST choice a new player makes, so it is opened
@@ -253,6 +254,43 @@ describe('PartnerSelectDialogComponent', () => {
             tap(LibGamepadButton.A);
             expect(closed).toBe(OFFERED[2]);
         });
+    });
+
+    /** The pick is permanent, so one long press must not be both steps. */
+    describe('a held press', () => {
+        beforeEach(() => {
+            vi.useFakeTimers();
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        for (const press of HELD_CONFIRMS) {
+            it(`${press.name} on a card stops at "Team up with", and a press of its own confirms`, async () => {
+                open();
+                cards()[0].focus();
+
+                await press.hold();
+                expect(active()).toBe(confirmButton());
+                expect(closed).toBe('pending');
+                await press.letGo();
+
+                await press.hold();
+                expect(closed).toBe(OFFERED[0]);
+                await press.letGo();
+            });
+
+            it(`${press.name} on the prompt goes back to the cards and chooses none`, async () => {
+                open();
+                confirmButton().focus();
+
+                await press.hold();
+                expect(cards()).toContain(active());
+                expect(cards().some(card => card.getAttribute('aria-pressed') === 'true')).toBe(false);
+                await press.letGo();
+            });
+        }
     });
 
     describe('Chespin (owner 2026-12-22)', () => {

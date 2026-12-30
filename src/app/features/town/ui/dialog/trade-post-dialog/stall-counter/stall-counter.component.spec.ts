@@ -529,6 +529,25 @@ describe('Trade Post: the Sell counter', () => {
             expect(store().summary()!.status).toEqual({ text: enText('story.market.summary.review'), tone: 'waiting' });
         });
 
+        it('puts focus on the tile when the Post refuses and List is disabled by its answer', async () => {
+            let wallet = 1000;
+            const vault = async () => ({
+                data: { ...emptyVault, items: [vaultItem(1, SEED, 5)], wallet },
+                source: 'server' as const,
+            });
+            const list = vi.fn(async () => {
+                wallet = 0;
+                return null;
+            });
+            await openForm({}, { list, vault }, true);
+            listButton()!.focus();
+            listButton()!.click();
+            await settle();
+            expect(list).toHaveBeenCalledTimes(1);
+            expect(listButton()!.disabled).toBe(true);
+            expect(document.activeElement).toBe(cells()[0]);
+        });
+
         it('says so, and waits, when the Post wallet cannot cover the fee', async () => {
             await openForm({ items: [vaultItem(1, SEED, 5)], wallet: 0 });
             const fee = listingFeeFor(SEED_KECLEON, 5);

@@ -8,7 +8,7 @@ import { terrainFor, type CampId } from '../../../shared/config/terrain-registry
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { WARES_STALLS } from '../config/wares-stall';
 import type { CampSpots } from '../lib/camp-spots';
-import type { YardBox, YardMoves } from '../view-3d/rooms/pack-yard-plot';
+import type { YardBox, YardMoves, YardNeeds } from '../view-3d/rooms/pack-yard-plot';
 import { PlotScene } from './plot.scene';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
@@ -91,6 +91,24 @@ describe('a house and a shop that were moved, on the plot (owner 2026-12-25)', (
         const scene = plot({ saved: { camp: 'forest', house: { x: 3, y: 3 } }, visiting: { house: { x: 2, y: 2 } } });
         await scene.call('standSpots');
         expect(scene.at().door).toEqual({ x: scene.home.x + 2 * CELL_PX, y: scene.home.y + 2 * CELL_PX });
+    });
+
+    it('stand between two cells too, in the same place for their owner and for a visitor', async () => {
+        const house = { x: 2.3, y: 1.75 };
+        const own = plot({ saved: { camp: 'forest', house } });
+        // A host's copy may say more than the hundredth that is kept.
+        const visited = plot({ visiting: { house: { x: 2.3004, y: 1.7496 } } });
+        for (const scene of [own, visited]) {
+            await scene.call('standSpots');
+            expect(scene.at().door).toEqual({ x: scene.home.x + 2.3 * CELL_PX, y: scene.home.y + 1.75 * CELL_PX });
+            // The walls, and the step in front of the door, are the check's own.
+            const { bodies: [body], ways: [step] } = scene.call<YardNeeds>('groundOf', { house, shop: { x: 0, y: 0 } });
+            const { bodies: [was], ways: [before] } = scene.call<YardNeeds>('groundOf', { house: { x: 0, y: 0 }, shop: { x: 0, y: 0 } });
+            for (const [now, then] of [[body, was], [step, before]]) {
+                expect(now.minX - then.minX).toBeCloseTo(2.3);
+                expect(now.minZ - then.minZ).toBeCloseTo(1.75);
+            }
+        }
     });
 
     it('a save that cannot be read leaves them in their own places', async () => {

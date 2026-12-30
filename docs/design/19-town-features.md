@@ -334,6 +334,17 @@ nature, so the decision has to be made rather than avoided:
    lines are dropped; their quick chat still shows as glyphs.
 4. **Every server-side name is the synced team name**, and market listings
    carry no free text at all (item id, qty, price).
+5. **A name other players should not read is replaced, never locked**
+   (owner, 2026-12-29). api-time holds every team name and display name to a
+   list of its own, which is not published, and shows others "Rescue Team" or
+   the player's name and number instead. The save keeps the name. The
+   player's own card says so (`unfitNames` on `GET /pmd/players/me`), the
+   square asks for a new one once each time the game is started
+   (`TeamNameService.promptDue`), and "Not now" is always an answer. Where a
+   name goes to a party without passing api-time, the game sends the same
+   stand-in (`PlayerAliasService.teamNameForOthers`). Pokémon nicknames never
+   leave the player's own screen. Staff can also hide an SOS from the rescue
+   board.
 
 Everything above is stated in doc 23 with the UI; this section exists so the
 market, homes and dojo documents can say "no free text, see doc 19 §6" and be

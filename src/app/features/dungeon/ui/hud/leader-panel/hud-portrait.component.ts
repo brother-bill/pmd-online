@@ -7,7 +7,7 @@ import {
     type PortraitLooks,
     type PortraitSubject,
 } from '../../../../../shared/lib/portraits/species-portrait';
-import { currentFormeSpecies } from '../../../../../shared/lib/pokemon-data';
+import { bodyFaceSpecies } from '../../../../../shared/lib/pokemon-data';
 
 /**
  * A species' face for the dungeon HUD (doc 69 §3 [A] and [G]): the leader's
@@ -16,7 +16,7 @@ import { currentFormeSpecies } from '../../../../../shared/lib/pokemon-data';
  * nothing new. A "?" until (or unless) the face arrives.
  *
  * The face is the forme the body is in NOW (`forme`: the entity's
- * `formeSpecies`, a peer's presence `fm`, through `currentFormeSpecies`), so
+ * `formeSpecies`, a peer's presence `fm`, through `bodyFaceSpecies`), so
  * Relic Song turns a Meloetta's face to Pirouette and back with its body
  * (owner playtest 2026-12-10). A forme with no portrait of its own shows its
  * base forme's (`portraitVariantsFor` lists the base after it).
@@ -81,8 +81,10 @@ export class DungeonHudPortraitComponent {
     readonly species = input.required<string>();
     /** The forme the body is in (`DungeonEntity.formeSpecies`, presence `fm`); absent = its base. */
     readonly forme = input<string | undefined>(undefined);
+    /** The body's `megaForme` or a peer's presence `mega`: a Primal has a face of its own (doc 109). */
+    readonly mega = input<string | undefined>(undefined);
     readonly shiny = input(false);
-    /** The body's `DungeonEntity.looks`, or a teammate's presence row (`lk`, `sp`); absent = none. */
+    /** The body's `DungeonEntity.looks`, or a teammate's presence row (`lk`, `sp`, `gd`); absent = none. */
     readonly looks = input<PortraitLooks | undefined>(undefined);
     readonly down = input(false);
 
@@ -92,9 +94,9 @@ export class DungeonHudPortraitComponent {
     private readonly subject = computed<PortraitSubject | null>(
         () => {
             if (!this.species()) return null;
-            const species = currentFormeSpecies(this.species(), this.forme());
-            const { arrivedAs, look, lk, spotSeed, sp } = this.looks() ?? {};
-            return portraitOf({ arrivedAs, look, lk, spotSeed, sp, species, shiny: this.shiny() });
+            const species = bodyFaceSpecies(this.species(), this.forme(), this.mega());
+            const { arrivedAs, look, lk, spotSeed, sp, gender, gd } = this.looks() ?? {};
+            return portraitOf({ arrivedAs, look, lk, spotSeed, sp, gender, gd, species, shiny: this.shiny() });
         },
         { equal: (a, b) => a === b || (!!a && !!b && portraitSubjectKey(a) === portraitSubjectKey(b)) },
     );

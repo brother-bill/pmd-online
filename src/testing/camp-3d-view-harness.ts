@@ -12,7 +12,7 @@ import type { WalkShadeFrame } from '../app/features/home/services/walk-frame';
 import { GardenService } from '../app/features/home/services/garden.service';
 import { Home3dOverlayService } from '../app/features/home/services/home-3d-overlay.service';
 import { HomeEditorStore } from '../app/features/home/services/home-editor.store';
-import type { DecorateEntry } from '../app/features/home/lib/decorate-entry';
+import type { DecorateEntry, HouseDoor } from '../app/features/home/lib/decorate-entry';
 import { HomePieceToolbarService, type PieceToolbarAnchor } from '../app/features/home/services/home-piece-toolbar.service';
 import type { PieceToolbarMode } from '../app/features/home/config/piece-toolbar.config';
 import type { FurnitureDef } from '../app/shared/config/furniture-registry';
@@ -189,6 +189,8 @@ export interface FakeHomeEditor {
     /** The Decorate entry (`HomeEditorStore.entry`): in the yard, the press walks in; a spec sets another. */
     readonly entry: WritableSignal<DecorateEntry>;
     readonly pressDecorate: Mock<() => boolean>;
+    /** Whose ground it is (`HomeEditorStore.door`): the player's own unless a spec says null. */
+    readonly door: WritableSignal<HouseDoor | null>;
 }
 
 function fakeHomeEditor(): FakeHomeEditor {
@@ -227,6 +229,7 @@ function fakeHomeEditor(): FakeHomeEditor {
         setCursor: vi.fn(pointTo),
         entry: signal<DecorateEntry>({ kind: 'walk-in' }),
         pressDecorate: vi.fn(() => true),
+        door: signal<HouseDoor | null>({ place: 'yard', access: 'open' }),
     };
 }
 

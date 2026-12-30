@@ -8,7 +8,7 @@ import { Home3dOverlayService } from './home-3d-overlay.service';
 import { Home3dWalkService } from './home-3d-walk.service';
 import { HomeEditorStore } from './home-editor.store';
 import {
-    HOME_DEVICE_CANNOT_DRAW_3D, View2dOnlyService, plainRoom, provideHome2dOnlyDevice, view2dOnly,
+    HOME_DEVICE_CANNOT_DRAW_3D, SIMPLE_CAMP_STORAGE_KEY, View2dOnlyService, plainRoom, provideHome2dOnlyDevice, view2dOnly,
 } from './view-2d-only.service';
 
 /**
@@ -101,6 +101,72 @@ describe('2D-only mode: the rule (owner 2026-12-21)', () => {
         };
         expect(plainRoom(room)).toEqual({ id: 'main', w: 12, h: 8, placed: [] });
         expect(room.placed, 'the room handed in is untouched').toHaveLength(1);
+    });
+});
+
+describe('the simple camp by choice (owner 2026-12-29)', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('is both surfaces and no failure, kept on this device, and undone by the same switch', () => {
+        const modes = TestBed.inject(View2dOnlyService);
+        expect(modes.simple(), 'never without being chosen').toBe(false);
+        modes.choose(true);
+        expect([modes.simple(), modes.camp(), modes.room(), modes.locked()]).toEqual([true, true, true, true]);
+        expect([modes.campForced(), modes.roomForced(), modes.cannotDraw()]).toEqual([false, false, false]);
+
+        TestBed.resetTestingModule();
+        const next = TestBed.inject(View2dOnlyService);
+        expect(next.simple(), 'the next time the game is opened').toBe(true);
+        next.choose(false);
+        expect([next.camp(), next.room(), next.locked()]).toEqual([false, false, false]);
+        expect(localStorage.getItem(SIMPLE_CAMP_STORAGE_KEY)).toBeNull();
+    });
+
+    it('3D chosen again is tried again, where it had failed this session', () => {
+        const modes = TestBed.inject(View2dOnlyService);
+        modes.campHeld.set(true);
+        modes.roomHeld.set(true);
+        modes.choose(true);
+        modes.choose(false);
+        expect([modes.camp(), modes.room()]).toEqual([false, false]);
+    });
+
+    it('lasts for the session where nothing can be stored', () => {
+        const store = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
+        const modes = TestBed.inject(View2dOnlyService);
+        modes.choose(true);
+        expect(modes.camp()).toBe(true);
+        store.mockRestore();
+    });
+
+    it('closes the camp in 3D, says nothing went wrong, and offers the way back, which ends the choice', () => {
+        const { camp, modes } = setup(false);
+        camp.attachSource(source());
+        TestBed.tick();
+        expect(camp.isOpen()).toBe(true);
+        modes.choose(true);
+        TestBed.tick();
+        expect([camp.isOpen(), camp.interrupted(), camp.offered()]).toEqual([false, false, true]);
+        camp.to3d();
+        TestBed.tick();
+        expect([modes.simple(), camp.isOpen()]).toEqual([false, true]);
+    });
+
+    it('fetches no 3D on the way to a camp, and gives no notice there', () => {
+        const { camp, modes } = setup(false);
+        modes.choose(true);
+        camp.announce();
+        expect(camp.coming()).toBe(false);
+        camp.attachSource(source());
+        TestBed.tick();
+        expect([camp.isOpen(), camp.interrupted()]).toEqual([false, false]);
+    });
+
+    it('a room is entered in 2D with no notice', () => {
+        const { room, modes } = setup(false);
+        modes.choose(true);
+        room.enterRoom();
+        expect([room.willShow(), room.interrupted()]).toEqual([false, false]);
     });
 });
 

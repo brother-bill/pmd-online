@@ -39,9 +39,9 @@ describe('TRADE_CATEGORY_RULES', () => {
 });
 
 describe('isTradeable', () => {
-    it('follows the category table for every registered item, Poké and the old furniture aside', () => {
+    it('follows the category table for every registered item, Poké, the old furniture and the forme items aside', () => {
         for (const def of Object.values(ITEM_REGISTRY)) {
-            const expected = def.id !== POKE_MONEY_ITEM_ID && !def.replaced && EXPECTED[def.category] === 'yes';
+            const expected = def.id !== POKE_MONEY_ITEM_ID && !def.replaced && !def.formeFor && EXPECTED[def.category] === 'yes';
             expect(isTradeable(def.id), def.id).toBe(expected);
         }
     });
@@ -74,7 +74,6 @@ describe('isTradeable', () => {
         const replaced = Object.values(ITEM_REGISTRY).filter(def => def.replaced).map(({ id }) => id);
         expect(replaced.sort()).toEqual([...FURNITURE_SWAPS, ...FURNITURE_REFUNDS].map(([id]) => id).sort());
         expect(replaced.filter(isTradeable)).toEqual([]);
-        expect(isTradeable('crafting_table')).toBe(true);
     });
 
     it('refuses unknown ids, including prototype keys', () => {

@@ -349,6 +349,11 @@ describe('a peer coat, from presence', () => {
         expect(peerSpriteVariant(peer, 'dungeon')).toEqual({ shiny: true, mega: 'Mega-X' });
         // The last forme fought in never leaks into town.
         expect(peerSpriteVariant(peer, 'town')).toEqual({ shiny: true });
+        // A held item's Primal or Origin forme has a key of its own (doc 109).
+        expect(peerSpriteVariant({ species: 'Kyogre', tf: 'Primal' }, 'town')).toEqual({ form: '0001' });
+        expect(peerSpriteVariant({ species: 'Dialga', tf: 'Origin', shiny: 1 }, 'town')).toEqual({ shiny: true, form: '0001' });
+        expect(peerSpriteVariant({ species: 'Dialga', tf: 'Origin' }, 'dungeon')).toEqual({});
+        expect(peerSpriteVariant({ species: 'Dialga', tf: 'Primal' }, 'town')).toEqual({});
         expect(peerSpriteVariant({ ...peer, tm: 'Mega-Y' }, 'town')).toEqual({ shiny: true, mega: 'Mega-Y' });
         // And the town forme never stands in for a dungeon one.
         expect(peerSpriteVariant({ tm: 'Mega' }, 'dungeon')).toEqual({});
@@ -378,6 +383,20 @@ describe('a peer coat, from presence', () => {
         expect(peerSpriteVariant({ species: 'Meloetta', fm: '' }, 'dungeon')).toEqual({});
         expect(peerSpriteVariant({ species: 'Meloetta', fm: 'Meloetta' }, 'dungeon')).toEqual({});
         expect(peerSpriteVariant({ species: 'Pikachu', fm: 'Meloetta-Pirouette' }, 'dungeon')).toEqual({});
+    });
+
+    it("draws a teammate in its species' own form, in town and in a dungeon", () => {
+        for (const where of ['town', 'dungeon'] as const) {
+            expect(peerSpriteVariant({ species: 'Marowak-Alola' }, where)).toEqual({ form: '0001' });
+            expect(peerSpriteVariant({ species: 'Marowak-Alola', shiny: 1 }, where)).toEqual({ shiny: true, form: '0001' });
+            expect(peerSpriteVariant({ species: 'Marowak' }, where)).toEqual({});
+            // As the roster entry it is announced from is drawn on its owner's screen.
+            expect(peerSpriteVariant({ species: 'Meowstic-F' }, where)).toEqual(spriteVariantFor({ species: 'Meowstic-F' }));
+        }
+    });
+
+    it("keeps its own form beside another species' forme", () => {
+        expect(peerSpriteVariant({ species: 'Marowak-Alola', fm: 'Meloetta-Pirouette' }, 'dungeon')).toEqual({ form: '0001' });
     });
 
     it('rebuilds a dungeon ghost when a move changes its forme, and back', () => {

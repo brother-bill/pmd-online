@@ -1,8 +1,12 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { LAID_CAMPS, laidStage } from '../../../../../testing/camp-walk-ground';
+import { layoutKind } from '../../config/camp-layout';
 import { campLayoutRow } from '../../config/season-models.config';
+import { CampLayoutLayer } from './camp-3d-layout';
 import { laidOut } from './camp-3d-layout-set';
+import { foliageUniforms } from './camp-3d-materials';
 import { campSeasonSet } from './camp-3d-season';
 
 describe.each(LAID_CAMPS)('%s laid out by hand', camp => {
@@ -35,6 +39,29 @@ describe.each(LAID_CAMPS)('%s laid out by hand', camp => {
             expect(mid.y).toBeGreaterThan(world.heightAt(mid.x, mid.z) + 0.2);
         }
     });
+});
+
+it('leaves out part of the ground\'s cover where the setting says so, evenly over the camp, and nothing solid', async () => {
+    const { layout, world } = laidStage('forest');
+    const layer = new CampLayoutLayer(layout, world, { load: async () => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()) }, foliageUniforms(), 'summer');
+    await layer.stand();
+    const shown = () => Object.fromEntries(layer.meshes.map(mesh => [mesh.name.replace('camp-layout:', ''), mesh.count]));
+    const all = shown();
+    layer.applyGraphics({ coverShare: 0.25 });
+    const thin = shown();
+    const cover = Object.keys(all).filter(model => ['bush', 'plant', 'bloom', 'grass'].includes(layoutKind(model)));
+    expect(cover.length).toBeGreaterThan(3);
+    for (const model of Object.keys(all)) expect(thin[model], model).toBe(cover.includes(model) ? Math.ceil(all[model] / 4) : all[model]);
+    // A quarter of the most common one is still on both halves of the camp.
+    const [most] = cover.sort((a, b) => all[b] - all[a]);
+    const pieces = layer.meshes.find(mesh => mesh.name.endsWith(most))!.userData['pieces'] as { x: number }[];
+    const middle = pieces.map(({ x }) => x).sort((a, b) => a - b)[Math.floor(pieces.length / 2)];
+    const left = pieces.slice(0, thin[most]).filter(({ x }) => x < middle).length;
+    expect(left / thin[most]).toBeGreaterThan(0.25);
+    expect(left / thin[most]).toBeLessThan(0.75);
+    layer.applyGraphics({ coverShare: 1 });
+    expect(shown()).toEqual(all);
+    layer.dispose();
 });
 
 it('a camp with no layout keeps its season as it is', async () => {

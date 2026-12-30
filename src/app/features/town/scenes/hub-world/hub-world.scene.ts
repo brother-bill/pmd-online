@@ -222,6 +222,7 @@ import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-lo
 import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { emitColumn, fadeSpriteForColumn } from '../../../dungeon/lib/sheets/column-vfx';
+import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 import { mayFieldLocalAllies } from '../../../dungeon/scenes/coop-allies';
 import { NO_FLOOR_BOOSTS, type FloorBoostOffer } from '../../../../shared/lib/items/exclusive-floor-boosts';
 import { thawedByAllClear } from '../../../dungeon/lib/run-resume/resumed-vitals';
@@ -289,7 +290,9 @@ import { LANTERN_WALL_SHEET, hungLanterns } from './square-lantern-wall-ring';
 import { loadStoryImage } from '../../../story/scenes/story-backdrops';
 import { LanternWallService } from '../../../story/services/lantern-wall.service';
 import { lanternWallRows, type LanternWallRow } from '../../../story/lib/lantern-wall';
+import { DISPLAY_NAME_DIALOG } from '../../../../core/dialogs/display-name.dialog';
 import { LANTERN_DIALOG } from '../../../../core/dialogs/lantern.dialog';
+import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import {
     JIRACHI,
     JIRACHI_ASLEEP_LINE_KEY,
@@ -394,6 +397,7 @@ import { RescueTurnInService } from '../../services/mission-turn-in/rescue-turn-
 import { ArrivalTurnInService } from '../../services/mission-turn-in/arrival-turn-in.service';
 import type { Subscription } from 'rxjs';
 import { RescueOfferEscrowService } from '../../../../core/services/save/rescue-offer-escrow.service';
+import { RUN_NOTES } from '../../../../core/services/play-numbers/run-notes';
 import { GiftService } from '../../../../core/services/grant/gift.service';
 import {
     openGiftsDialog,
@@ -582,6 +586,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly gifts = inject(GiftService);
     private readonly rescueCodes = inject(RescueCodeService);
     private readonly sosWallet = inject(SosWalletReturnService);
+    private readonly runNotes = inject(RUN_NOTES);
     /** Salted layout seeds for a fresh expedition and a code rescue (doc 87 §9.2). */
     private readonly layoutSeeds = inject(LayoutSeedService);
     private readonly seededAttempts = inject(SeededAttemptsService);
@@ -600,6 +605,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly homeDeeds = inject(HomeDeedsService);
     private readonly chat = inject(ChatService);
     private readonly teamNames = inject(TeamNameService);
+    private readonly aliases = inject(PlayerAliasService);
+    /** The unfit display name asked about since the game started: a scene is one object across visits. */
+    private askedDisplayName: string | null = null;
     private readonly storyClock = inject(ServerClock);
     private readonly camps = inject(CampsService);
     private readonly worldMapArt = inject(WorldMapArtService);
@@ -3746,6 +3754,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.crashReports.reportRejection('hub/bag-extras')(error);
         }
         if (!alive()) return;
+        // Vitamins and Life Seeds above the limit come back (owner,
+        // 2026-12-29). After the session's reconcile and the gifts, so a save
+        // another device mended already has nothing left here.
+        try {
+            await this.bagExtras.returnBoosts(alive);
+        } catch (error) {
+            this.crashReports.reportRejection('hub/boost-returns')(error);
+        }
+        if (!alive()) return;
         // Owed grants land HERE (2026-09-12). Everything a run-end teardown,
         // a rank-up or an interrupted reload left in `pmdPendingGrants` is
         // placed silently if it fits, and only stops to ask for room if it
@@ -4016,21 +4033,42 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * The one-time "name your rescue team" prompt (`needsTeamNamePrompt`).
      * However it closes, it is not asked again (`TeamNameDialogComponent`);
      * the Tab menu's Team name row is the way back to it.
+     *
+     * The same visit asks for a new name when other players are not shown the
+     * one the team or the player has (`PlayerAliasService.unfitName`), once
+     * each time the game is started.
      */
     private async maybeAskTeamName(): Promise<void> {
         try {
-            if (!(await this.teamNames.needsPrompt())) return;
+            const mode = await this.teamNames.promptDue();
+            if (mode === null) {
+                this.maybeAskDisplayName();
+                return;
+            }
             if (!this.scene.isActive() || this.cutsceneActive || this.dialogService.hasOpenDialogs()) {
                 return;
             }
             const current = await this.teamNames.current();
             this.dialogBusy = true;
-            openTeamNameDialog(this.dialogService, { mode: 'first', current }).closed.subscribe(
+            openTeamNameDialog(this.dialogService, { mode, current }).closed.subscribe(
                 () => (this.dialogBusy = false),
             );
         } catch (error) {
             this.crashReports.reportRejection('hub/team-name-prompt')(error);
         }
+    }
+
+    /** Ask for a new display name when other players are not shown the one the player chose. */
+    private maybeAskDisplayName(): void {
+        const unfit = this.aliases.unfitName('display');
+        const current = this.aliases.alias()?.name;
+        if (unfit === null || current === undefined || unfit === this.askedDisplayName) return;
+        if (!this.scene.isActive() || this.cutsceneActive || this.dialogService.hasOpenDialogs()) return;
+        this.askedDisplayName = unfit;
+        this.dialogBusy = true;
+        this.dialogService
+            .openDialog(DISPLAY_NAME_DIALOG, { data: { current, unfit } }, { prompt: true })
+            .closed.subscribe(() => (this.dialogBusy = false));
     }
 
     /**
@@ -4787,6 +4825,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      */
     private async launchStoryRun(id: string, parked?: PmdRunState): Promise<void> {
         const state = parked ?? (await this.db.listRunStates()).find(candidate => candidate.dungeonId === id);
+        if (state && (await this.sentHomeLeads(state))) return;
         if (!this.run.startStoryRun(id, state?.runSeed)) return;
         if (state && (await this.resumeWithParty('start'))) return;
         const resumeFloor = state ? Math.min(state.floorNumber, this.run.totalFloors()) : null;
@@ -5452,6 +5491,20 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
     }
 
+    /**
+     * One sent home on a run stays home until it ends (owner, 2026-12-29), so
+     * it cannot lead it either: said here, and the run stays parked until
+     * another leader is chosen. As an ally the dungeon leaves it in town
+     * (`DungeonScene.withoutSentHome`).
+     */
+    private async sentHomeLeads(state: PmdRunState): Promise<boolean> {
+        if (!state.sentHome?.length) return false;
+        const leader = await this.save.getLeader();
+        if (!leader || !state.sentHome.includes(leader.id)) return false;
+        await this.sayStory([this.storyText('story.hub.parked.sent-home', { name: pokemonName(leader) })]);
+        return true;
+    }
+
     /** Why a parked run cannot come back (`unresumableReason`), or null when it can. */
     private async parkedRunUnresumable(state: PmdRunState): Promise<UnresumableReason | null> {
         const story = storyRun(state.dungeonId);
@@ -5545,6 +5598,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         await this.bankLootToStorage(state);
         await this.save.creditParkedRunMoney(state);
         await this.db.clearRunState(state.dungeonId);
+        this.runNotes?.endedFromTown(state.dungeonId, state.runSeed);
     }
 
     /**
@@ -5724,6 +5778,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * waiting at floor 20 is no longer the one the save was made against.
      */
     private async launchFrozenRaid(state: PmdRunState): Promise<void> {
+        if (await this.sentHomeLeads(state)) return;
         const week = await this.raidSchedule.resolve();
         const outcome = await resumeFrozenRaid(this.run, week, state, stale =>
             this.retireParkedRun(stale),
@@ -5865,6 +5920,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
     private async launchFrozenRun(def: DungeonDef, state: PmdRunState, rescued = false): Promise<void> {
+        if (await this.sentHomeLeads(state)) return;
         if (state.walletAtCollapse && !(await this.sosWallet.handBack(state))) return;
         // An all-clear code thaws the run back to `active` rather than
         // leaving a job row to say so, wherever it is resumed from (this
@@ -6041,10 +6097,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      *
      * Solo by rule: nothing is broadcast, and the copies or the preset never
      * touch a team awaiting rescue, so neither the SOS block nor a parked
-     * run's offer applies (the Pit's rule). The generator pin's refusal is
-     * said, and nothing is begun. A fresh attempt checks it on this device
-     * before the server's open (#7345), so a build ahead of the day's pin
-     * names the day its floors start, and is never told to reload.
+     * run's offer applies (the Pit's rule).
+     *
+     * **Which floors** (doc 87 §12): the run is read as api-time plays it now,
+     * before anything is resumed or opened. A build on other floors says so
+     * and begins nothing (an older one reloads, a newer one's floors open
+     * soon). A day or week that started again on this build's floors lets go
+     * of what was played on the earlier ones, so a fresh attempt opens.
      *
      * `rewarded` is the week's one rewarded Weekly Trial attempt, as the
      * gate confirmed it (doc 87 §10.3). It starts only on the server's word
@@ -6064,14 +6123,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
             return;
         }
-        const { seededKeyFor, seededResumeOf, seededRunForKey, seededRunOfAttempt, seededStartOf } = entry;
+        const { seededKeyFor, seededReleaseFor, seededResumeOf, seededRunNow, seededRunOfAttempt, seededStartOf } = entry;
         const clientKey = seededKeyFor(mode, this.storyClock);
         // An end the server never answered goes again before anything new
         // opens (SR-5). Not awaited: it decides nothing here.
         void this.seededAttempts.sendPendingEnds();
+        const released = await this.seededAttempts.releasedNow();
+        const release = seededReleaseFor(released, mode, clientKey);
         let record: PmdSeededRecord;
         try {
-            record = await this.townRecords.seeded();
+            record = await this.townRecords.seededNow(released, GENERATOR_VERSION);
         } catch (error) {
             this.crashReports.reportRejection('hub/seeded-record')(error);
             await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
@@ -6094,22 +6155,20 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // In play: the attempt comes back on its own floors (its server seed,
         // or the public one) and its own recording, never a new open.
         const resumed = status.kind === 'in-progress' ? status.attempt : null;
+        // The generator first, on this device (#7345): a build that cannot
+        // play the run says why before an attempt is resumed on floors that
+        // take no more reports, or a signed-in player's open is asked for.
+        const runNow = seededRunNow(mode, clientKey, release, GENERATOR_VERSION);
+        const local = runNow ? seededRunRefusal(runNow, GENERATOR_VERSION) : null;
+        if (local) {
+            await this.saySeededLine(local);
+            return;
+        }
         let start: ReturnType<typeof seededStartOf>;
         if (resumed) {
             const run = seededRunOfAttempt(mode, resumed);
             start = run ? { run, attempt: resumed } : null;
         } else {
-            // The generator pin first, on this device (#7345): a build that
-            // cannot play the key's run says why (an older one reloads, a
-            // newer one names the day its floors start) before anything is
-            // asked of the server, so a signed-in player's open is never
-            // spent on a run this build would refuse.
-            const clientRun = seededRunForKey(mode, clientKey);
-            const local = clientRun ? seededRunRefusal(clientRun, GENERATOR_VERSION) : null;
-            if (local) {
-                await this.saySeededLine(local);
-                return;
-            }
             // Doc 87 §5.2: a signed-in player's attempt is opened on the
             // server and plays its seed; a guest plays the released seed;
             // with no answer it plays as phase 1, never recorded.
@@ -6128,7 +6187,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 await this.saySeededLine(
                     source.code === 'seeded.daily-spent'
                         ? { key: 'story.hub.seeded.daily_spent_account' }
-                        : seededServerGeneratorLine(clientRun, GENERATOR_VERSION),
+                        : // It moved since it was read: ask which way.
+                          seededServerGeneratorLine(await this.seededAttempts.release(mode), GENERATOR_VERSION),
                 );
                 return;
             }
@@ -6148,10 +6208,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                       salt: resumed.salt,
                       resume: seededResumeOf(resumed),
                       elapsedMs: resumed.elapsedMs,
-                      ...(attemptKey ? { attemptKey, rewarded: resumed.rewarded === true } : {}),
+                      ...(attemptKey ? { attemptKey, rewarded: resumed.rewarded === true, paidBefore: resumed.paidBefore === true } : {}),
                   }
                 : attemptKey
-                  ? { salt: null, attemptKey, rewarded: attempt.rewarded === true }
+                  ? { salt: null, attemptKey, rewarded: attempt.rewarded === true, paidBefore: attempt.paidBefore === true }
                   : undefined,
         );
         if (refusal) {
@@ -6338,6 +6398,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (!isSpecialRun && !def) {
             console.warn('[Party] unknown dungeon in runStart payload', payload.dungeonId);
             return 'unknown-dungeon';
+        }
+        // Our own run, led by one who was sent home on it: refused as the
+        // board's Resume refuses it, and the run stays parked.
+        if (ownRun?.parked.sentHome?.length) {
+            this.closeGateUi();
+            if (await this.sentHomeLeads(ownRun.parked)) return 'stayed';
         }
         // Our own run, rescued by a code and rejoined through the party: the
         // same way back in as the board's Resume.

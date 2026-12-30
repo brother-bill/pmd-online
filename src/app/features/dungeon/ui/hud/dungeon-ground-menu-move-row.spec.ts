@@ -169,9 +169,9 @@ describe('the Moves page draws each move as its row (doc 85 §3)', () => {
         ]);
         view.openMoves();
         const [ember, scratch, growl] = ['Ember', 'Scratch', 'Growl'].map(name => view.row(name)!);
-        expect(ember.querySelector('.move-entry > .link-mark')!.textContent).toBe('┌');
+        expect(ember.querySelector('.move-entry > .link-col > .link-mark')!.textContent).toBe('┌');
         expect(ember.querySelector('app-move-row .link-mark')).toBeNull();
-        expect(scratch.querySelector('.move-entry > .link-mark')!.textContent).toBe('└');
+        expect(scratch.querySelector('.move-entry > .link-col > .link-mark')!.textContent).toBe('└');
         expect(growl.querySelector('.link-mark')).toBeNull();
         expect(ember.getAttribute('aria-label')).toBe(`${EMBER_WORDS}, linked to the next move`);
         expect(scratch.getAttribute('aria-label')).toBe('Scratch, Normal, Physical, power 40, 35 of 35 PP, linked to the move before');

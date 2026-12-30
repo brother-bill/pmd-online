@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
 import { cardLight, cardLightOf } from '../../../../shared/lib/three/card-lighting';
 import { actorLight } from '../../../../shared/lib/three/pmd-actor-light';
+import { isCraftingTable } from '../../../../shared/config/crafting-table-piece';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
 import type { Home3dDressing, Home3dLights } from '../home/home-3d-scene';
@@ -19,13 +20,14 @@ import {
 } from './pack-room';
 import { floorLevel } from './floor-level';
 import { HOME_WALL_THICK, boundsOf, nearestRoom, roomAt, stretches, type HomePlan, type HomeSide, type HomeStretch } from './home-plan';
+import { bulkOf } from './pack-room-bulk';
 import { emissionReader, givesLight, lightKind, type LightKind } from './pack-room-bulb';
 import { cutAway, doorwayFrame, doorwayOf } from './pack-room-doorway';
 import { isShell } from './pack-room-decor';
 import { RoomLightGrid, sunThrough, type RoomWindow } from './pack-room-light';
 import { lightPack, lightSunny, packBackdrop, tonePack } from './pack-room-look';
 import { SunShafts, sunAt, type SunNow } from './pack-room-sun';
-import { MOST_BODIES, SUN_GLSL, SUN_LIT_GLSL, SunMap } from './pack-room-sun-map';
+import { MOST_BODIES, MOST_SUNS, SUN_GLSL, SUN_LIT_GLSL, SunMap } from './pack-room-sun-map';
 import { packLayout, type DecorMark, type LoadedRoom } from './pack-room-pieces';
 import type { YardBox, YardPlot, YardScenery } from './pack-yard-plot';
 import { isLightSwitch, partKind, partMotion, seatKind, SeatTop, type PartMotion, type SeatKind, type SeatSpot } from './pack-room-parts';
@@ -67,6 +69,8 @@ const VEIL = 0.08;
 const VEIL_ORDER = 900;
 /** How a surface takes the hole: not at all, cut out by it, drawn thin inside it, or thinned where it is. */
 type Peek = 'none' | 'cut' | 'veil' | 'thin';
+/** No one room's: a material's shapes that are drawn together, whatever room they are in. */
+const WHOLE = -1;
 /** How coarsely what is filled is kept, to tell whether one piece is inside another. */
 const FILLED = 0.08;
 /** Two uses this close along the pointer are the same thing pointed at: a cushion on its sofa. */
@@ -201,6 +205,8 @@ export class PackSet implements Home3dDressing {
     names: THREE.Object3D | null = null;
     /** Hears of every door, drawer and lamp used here, by its key. */
     switched: ((key: string, on: boolean) => void) | null = null;
+    /** Hears of a Crafting Table used here. */
+    crafting: (() => void) | null = null;
     /** The rings' color, or null for the game's own. */
     outlineColor: string | null = null;
     /** Wide enough to tell what is chosen across a full room. */
@@ -269,8 +275,8 @@ export class PackSet implements Home3dDressing {
     /** Every mesh's shape where it stands, for the next arrangement to take over. */
     private readonly baked = new Map<string, Baked>();
 
-    /** Given the set as it was before a change, only what changed is worked out. */
-    constructor(parts: readonly LoadedRoom[], private before: PackSet | null = null) {
+    /** Given the set as it was before a change, only what changed is worked out. `plain` is the preset's `plainLight`. */
+    constructor(parts: readonly LoadedRoom[], private before: PackSet | null = null, private readonly plain = false) {
         this.group.name = 'pack-room';
         const layout = packLayout(parts.map(({ part }) => part));
         this.width = layout.width;
@@ -453,7 +459,7 @@ export class PackSet implements Home3dDressing {
         this.shafts.ready(fine);
         this.sunMap.stands(this.bodies.slice(0, this.bodyCount));
         this.bodyCount = 0;
-        this.sunMap.step(renderer, () => this.slabs.filter(mesh => mesh.userData['stops'] && this.shown(mesh)), this.group, fine);
+        this.sunMap.step(renderer, () => this.slabs.filter(mesh => mesh.userData['stops'] && this.shown(mesh)), this.group, fine, this.plain);
     }
 
     /** One frame of whatever is opening or shutting. */
@@ -963,8 +969,11 @@ export class PackSet implements Home3dDressing {
         for (const each of this.skies) levels[each] = [color.r * share, color.g * share, color.b * share];
         (this.sunMap.uniforms.uSunColor.value as THREE.Color).copy(color).multiplyScalar(patch);
         this.grid.mix(levels);
-        const { light, from, open } = this.grid;
-        for (let i = 0; i < open.length; i++) light[i * 4 + 3] = open[i];
+        const { light, from, open, sunny } = this.grid;
+        for (let i = 0; i < open.length; i++) {
+            light[i * 4 + 3] = open[i];
+            from[i * 4 + 3] = sunny[i];
+        }
         for (const [texture, values] of [[this.lightMap, light], [this.fromMap, from]] as const) {
             const data = texture.image.data as unknown as Uint16Array;
             for (let i = 0; i < values.length; i++) data[i] = values[i] === 0 ? 0 : THREE.DataUtils.toHalfFloat(values[i]);
@@ -1012,20 +1021,22 @@ export class PackSet implements Home3dDressing {
         const glowing = new Set(meshes.filter(({ mesh }) => givesLight(materialOf(mesh))).map(({ node }) => pieceOf(node, top).uuid));
 
         // The walls' surfaces are apart from the rest, for only they open for a Pokémon behind them.
-        const dressings = { wall: new Map<THREE.Material, THREE.Material>(), rest: new Map<THREE.Material, THREE.Material>() };
-        const dressed = (source: THREE.Material, onWall: boolean): THREE.Material => {
-            const known = onWall ? dressings.wall : dressings.rest;
+        const dressings = Array.from({ length: 4 }, () => new Map<THREE.Material, THREE.Material>());
+        const dressed = (source: THREE.Material, onWall: boolean, dense = false): THREE.Material => {
+            const known = dressings[(onWall ? 1 : 0) + (this.plain && dense ? 2 : 0)];
             let material = known.get(source);
-            if (!material) known.set(source, material = this.dress(source, onWall));
+            if (!material) known.set(source, material = this.dress(source, onWall, dense));
             return material;
         };
-        const still = new Map<THREE.Material, { shape: THREE.BufferGeometry; id: string }[]>();
+        // One draw a material and a room: a room out of sight then costs nothing. The walls, and what is seen through, stay whole.
+        const still = new Map<THREE.Material, Map<number, { shape: THREE.BufferGeometry; id: string }[]>>();
         const moverOf = new Map<THREE.Object3D, { mover: Mover; use: PackUse; shapes: Map<THREE.Material, THREE.BufferGeometry[]> }>();
         const uses = new Map<string, PackUse>();
-        const keepStill = (material: THREE.Material, shape: THREE.BufferGeometry, id: string): void => {
-            const shapes = still.get(material) ?? [];
+        const keepStill = (material: THREE.Material, shape: THREE.BufferGeometry, id: string, room = WHOLE): void => {
+            const rooms = still.get(material) ?? new Map<number, { shape: THREE.BufferGeometry; id: string }[]>();
+            const shapes = rooms.get(room) ?? [];
             shapes.push({ shape, id });
-            still.set(material, shapes);
+            still.set(material, rooms.set(room, shapes));
         };
         const roomFixtures: Fixture[] = [];
         const paint = emissionReader();
@@ -1081,7 +1092,7 @@ export class PackSet implements Home3dDressing {
                 continue;
             }
 
-            let material = dressed(source, isWall);
+            let material = dressed(source, isWall, isDense(shape, at));
             // A window looks outside, unless its wall is shared with the room beyond.
             const between = (part.col > 0 && box.max.x < 0 && box.max.x - box.min.x < box.max.z - box.min.z) || (part.row > 0 && box.max.z < 0 && box.max.z - box.min.z < box.max.x - box.min.x);
             if (/glass/i.test(material.name) && /window/i.test(node.name) && !between) {
@@ -1153,11 +1164,12 @@ export class PackSet implements Home3dDressing {
                 // Its box takes in the part shut and open, so an open door can be pointed at too.
                 this.solids.push({ mesh: standIn(own, group), box: at.clone().expandByScalar(Math.max(...at.getSize(new THREE.Vector3()).toArray())), piece: piece.uuid, id, shell, wall, material, use: entry.use, hides: isWall, moves: true });
             } else {
-                keepStill(material, shape, id);
+                keepStill(material, shape, id, isWall || material.transparent ? WHOLE : room);
                 const seat = isFloor || isWall ? null : seatKind(piece.name);
                 const use = isLightSwitch(node.name) ? this.switchUse(piece.uuid, roomFixtures, room, at, uses)
                     : glowing.has(piece.uuid) ? uses.get(piece.uuid) ?? null
-                        : seat ? this.seatUse(piece.uuid, seat, room, pieceBoxes.get(piece.uuid)!, uses) : null;
+                        : seat ? this.seatUse(piece.uuid, seat, room, pieceBoxes.get(piece.uuid)!, uses)
+                            : isCraftingTable(piece.name) ? this.craftUse(piece.uuid, room, pieceBoxes.get(piece.uuid)!, uses) : null;
                 this.solids.push({ mesh: standIn(shape, this.group), box: at, piece: piece.uuid, id, shell, wall, material, use, hides: isWall });
             }
         }
@@ -1176,7 +1188,7 @@ export class PackSet implements Home3dDressing {
             if (!solid.use && uses.has(solid.piece)) this.solids[i] = { ...solid, use: uses.get(solid.piece)! };
         });
         for (const { mover, shapes } of moverOf.values()) for (const [material, geometries] of shapes) this.show(merge(geometries), material, 'part', mover.group);
-        for (const [material, shapes] of still) {
+        for (const [material, rooms] of still) for (const shapes of rooms.values()) {
             const counts = shapes.map(({ shape }) => shape.getAttribute('position').count);
             const { geometry } = this.show(merge(shapes.map(({ shape }) => shape)), material, `${part.file}-${material.name}`);
             let start = 0;
@@ -1310,6 +1322,22 @@ export class PackSet implements Home3dDressing {
         return use;
     }
 
+    private craftUse(piece: string, room: number, box: THREE.Box3, uses: Map<string, PackUse>): PackUse {
+        const known = uses.get(piece);
+        if (known) return known;
+        const use: PackUse = {
+            room, box, seat: null,
+            ringed: () => this.pieceShape(piece),
+            action: () => 'craft',
+            act: () => {
+                this.crafting?.();
+                return null;
+            },
+        };
+        uses.set(piece, use);
+        return use;
+    }
+
     private seatTop(piece: string, box: THREE.Box3): SeatTop {
         // A bed under a canopy or another bed is lain in at its own height; a loft bed's is up there.
         const read = (most: number): SeatTop => {
@@ -1325,7 +1353,10 @@ export class PackSet implements Home3dDressing {
         const name = `pack-room-shape-${piece}`;
         const known = this.group.getObjectByName(name);
         if (known) return known;
-        const geometry = merge(this.solids.filter(solid => solid.piece === piece && !solid.moves).map(solid => solid.mesh.geometry.clone()));
+        const solids = this.solids.filter(solid => solid.piece === piece && !solid.moves);
+        const whole = merge(solids.map(solid => solid.mesh.geometry.clone()));
+        // A plan with raised lines lies on a Crafting Table.
+        const geometry = solids[0]?.use?.action() === 'craft' ? bulkOf(whole) : whole;
         const material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
         const mesh = new THREE.Mesh(geometry, material);
         mesh.name = name;
@@ -1336,9 +1367,10 @@ export class PackSet implements Home3dDressing {
     }
 
     /** The file's material as the stage draws it: glass as a plain clear pane, since a refracting one draws the room twice. */
-    private dress(source: THREE.Material, onWall: boolean): THREE.Material {
+    private dress(source: THREE.Material, onWall: boolean, dense = false): THREE.Material {
         let material = source;
         const glass = /glass/i.test(source.name);
+        const atVertices = this.plain && dense && !glass;
         if (glass) {
             const from = source as THREE.MeshStandardMaterial;
             material = new THREE.MeshStandardMaterial({ name: from.name, color: from.color, transparent: true, opacity: 0.28, depthWrite: false, roughness: 0.2 });
@@ -1348,8 +1380,8 @@ export class PackSet implements Home3dDressing {
             (material as THREE.MeshStandardMaterial).color.multiplyScalar(ALBEDO);
         }
         this.materials.add(material);
-        if (onWall && !glass) this.twin(material, twin => this.takeLamplight(twin, 'veil'));
-        return this.takeLamplight(material, onWall ? (glass ? 'thin' : 'cut') : 'none');
+        if (onWall && !glass) this.twin(material, twin => this.takeLamplight(twin, 'veil', atVertices));
+        return this.takeLamplight(material, onWall ? (glass ? 'thin' : 'cut') : 'none', atVertices);
     }
 
     private takePane(material: THREE.Material, peek: Peek): void {
@@ -1382,7 +1414,7 @@ export class PackSet implements Home3dDressing {
     private takePeek(shader: THREE.WebGLProgramParametersWithUniforms, peek: Peek): void {
         shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\nvarying vec3 vLampAt;')
-            .replace('#include <project_vertex>', '#include <project_vertex>\nvLampAt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+            .replace('#include <project_vertex>', `#include <project_vertex>\n${LAMP_AT}`);
         shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vLampAt;`);
         if (peek === 'none') return;
@@ -1410,34 +1442,122 @@ ${peek === 'cut' ? 'if (peekOpen > 0.003) discard;' : peek === 'veil' ? 'if (pee
 gl_FragColor.a *= 1.0 - peekOpen * ${(1 - VEIL).toFixed(2)};`);
     }
 
-    /** Light a surface by the grid too: what reaches the cell just off it, more on the side it comes from. */
-    private takeLamplight(material: THREE.Material, peek: Peek): THREE.Material {
+    /**
+     * Light a surface by the grid too: what reaches the cell just off it, more
+     * on the side it comes from. `atVertices` works all the light out there
+     * and leaves the highlights out: for shapes with a vertex every few
+     * pixels, where a software rasteriser draws (`plainLight`). It shades
+     * what is hidden too, and this shader over a furnished shop was most of
+     * two seconds a frame.
+     */
+    private takeLamplight(material: THREE.Material, peek: Peek, atVertices: boolean): THREE.Material {
         material.onBeforeCompile = shader => {
             this.takePeek(shader, peek);
             Object.assign(shader.uniforms, this.uniforms, this.sunMap.uniforms);
+            if (atVertices) {
+                shader.vertexShader = shader.vertexShader
+                    .replace('#include <common>', `#include <common>\n${lampGlsl(true)}${LIT_VERTEX_PARS}`)
+                    .replace(LAMP_AT, `${LAMP_AT}\n${LIT_VERTEX}`);
+                for (const part of ['lights_physical_fragment', 'lights_fragment_begin', 'lights_fragment_maps']) shader.fragmentShader = shader.fragmentShader.replace(`#include <${part}>`, '');
+            }
             shader.fragmentShader = shader.fragmentShader
                 .replace('#include <common>', `#include <common>
+uniform float uShade;
+${atVertices ? `uniform vec3 uSunColor;\n${LIT_VARYINGS}` : lampGlsl(this.plain)}`)
+                .replace('#include <lights_fragment_end>', `${atVertices ? '' : '#include <lights_fragment_end>'}
+{
+${atVertices ? LIT_FROM_VERTICES : LIT_HERE}${LIT_FRAGMENT}
+}`);
+        };
+        material.customProgramCacheKey = () => `pack-room-lamplight-${peek}${atVertices ? '-vertex' : this.plain ? '-plain' : ''}`;
+        return material;
+    }
+}
+
+/** Where a surface is in the world, for its light and the hole in a wall. */
+const LAMP_AT = 'vLampAt = (modelMatrix * vec4(transformed, 1.0)).xyz;';
+
+/**
+ * For the materials: what the grid and the sun put on a place of the world
+ * that faces some way. `plain`, the sun is the grid's own, 15 cm coarse
+ * (`RoomLightGrid.sunny`, laid in `uLampFrom`'s fourth): asking its picture
+ * is half of a software rasteriser's frame.
+ */
+const lampGlsl = (plain: boolean): string => /* glsl */ `
 uniform highp sampler3D uLampLight;
 uniform highp sampler3D uLampFrom;
 uniform vec3 uLampMin;
 uniform vec3 uLampSize;
 uniform float uLampLevel;
-uniform float uShade;
-${SUN_GLSL}${SUN_LIT_GLSL}`)
-                .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-{
-    vec3 lampNormal = inverseTransformDirection(normal, viewMatrix);
-    vec3 lampCell = (vLampAt + lampNormal * 0.16 - uLampMin) / uLampSize;
-    vec3 lampFrom = texture(uLampFrom, lampCell).xyz;
-    vec4 lampLight = texture(uLampLight, lampCell);
-    // Where little is open round it the sky's light is less, and what is left has bounced off the same color.
+${plain ? `uniform vec3 uSunToward[${MOST_SUNS}];\nuniform int uSunCount;\nuniform vec3 uSunColor;` : `${SUN_GLSL}${SUN_LIT_GLSL}`}
+// The lamps' light, and in the fourth how open it is round there; and the sun's share.
+vec4 lampOn(vec3 at, vec3 facing, out float sun) {
+    vec3 cell = (at + facing * 0.16 - uLampMin) / uLampSize;
+    vec4 from = texture(uLampFrom, cell);
+    vec4 light = texture(uLampLight, cell);
+${plain ? `    sun = 0.0;
+    for (int i = 0; i < ${MOST_SUNS}; i++) {
+        if (i >= uSunCount) break;
+        sun = max(sun, smoothstep(0.0, 0.45, dot(facing, uSunToward[i])));
+    }
+    sun *= from.a;` : '    sun = uSunCount > 0 ? min(1.0, sunIn(at, facing)) : 0.0;'}
     // Never none: a cell half filled by a chair would blacken the wall it stands at.
-    float open = clamp((lampLight.a - 0.12) / 0.5, 0.3, 1.0);
+    return vec4(light.rgb * max(0.0, 0.4 + 0.75 * dot(from.xyz, facing)) * uLampLevel, clamp((light.a - 0.12) / 0.5, 0.3, 1.0));
+}`;
+
+const LIT_HERE = /* glsl */ `
+    vec3 lampNormal = inverseTransformDirection(normal, viewMatrix);
+    float sun;
+    vec4 lamp = lampOn(vLampAt, lampNormal, sun);`;
+
+const LIT_VARYINGS = /* glsl */ `
+varying vec4 vLampOn;
+varying vec4 vKeyOn;
+varying vec3 vFillOn;`;
+
+/** The lights as three.js hands them to a fragment: `lights_pars_begin` has them for that stage alone. */
+const LIT_VERTEX_PARS = /* glsl */ `${LIT_VARYINGS}
+uniform vec3 ambientLightColor;
+#if NUM_HEMI_LIGHTS > 0
+struct HemisphereLight { vec3 direction; vec3 skyColor; vec3 groundColor; };
+uniform HemisphereLight hemisphereLights[NUM_HEMI_LIGHTS];
+#endif
+#if NUM_DIR_LIGHTS > 0
+struct DirectionalLight { vec3 direction; vec3 color; };
+uniform DirectionalLight directionalLights[NUM_DIR_LIGHTS];
+#endif
+`;
+
+const LIT_VERTEX = /* glsl */ `
+{
+    vec3 seen = normalize(transformedNormal);
+    vec3 facing = inverseTransformDirection(seen, viewMatrix);
+    vKeyOn = vec4(0.0);
+    vLampOn = lampOn(vLampAt, facing, vKeyOn.a);
+    vFillOn = ambientLightColor;
+#if NUM_HEMI_LIGHTS > 0
+    for (int i = 0; i < NUM_HEMI_LIGHTS; i++) vFillOn += mix(hemisphereLights[i].groundColor, hemisphereLights[i].skyColor, 0.5 * dot(seen, hemisphereLights[i].direction) + 0.5);
+#endif
+#if NUM_DIR_LIGHTS > 0
+    for (int i = 0; i < NUM_DIR_LIGHTS; i++) vKeyOn.rgb += max(0.0, dot(seen, directionalLights[i].direction)) * directionalLights[i].color;
+#endif
+}
+`;
+
+const LIT_FROM_VERTICES = /* glsl */ `
+    vec4 lamp = vLampOn;
+    float sun = vKeyOn.a;
+    vec3 matt = diffuseColor.rgb * (1.0 - metalnessFactor) * RECIPROCAL_PI;
+    reflectedLight.indirectDiffuse += vFillOn * matt;
+    reflectedLight.directDiffuse += vKeyOn.rgb * matt;`;
+
+const LIT_FRAGMENT = /* glsl */ `
+    // Where little is open round it the sky's light is less, and what is left has bounced off the same color.
+    float open = lamp.a;
     vec3 shade = max(vec3(open), ((open * (2.04 * diffuseColor.rgb - 0.33) - 4.8 * diffuseColor.rgb + 0.64) * open + 2.76 * diffuseColor.rgb + 0.69) * open);
     reflectedLight.indirectDiffuse *= shade;
     reflectedLight.directDiffuse *= 0.6 + 0.4 * open;
-    float lampFacing = max(0.0, 0.4 + 0.75 * dot(lampFrom, lampNormal));
-    reflectedLight.indirectDiffuse += lampLight.rgb * lampFacing * uLampLevel * diffuseColor.rgb;
+    reflectedLight.indirectDiffuse += lamp.rgb * diffuseColor.rgb;
     // A lit surface eases toward a cap under the bloom's threshold, its hue kept: only what gives light glows.
     vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + reflectedLight.indirectSpecular;
     float most = max(lit.r, max(lit.g, lit.b));
@@ -1451,7 +1571,6 @@ ${SUN_GLSL}${SUN_LIT_GLSL}`)
         reflectedLight.directSpecular *= held;
         reflectedLight.indirectSpecular *= held;
     }
-    float sun = uSunCount > 0 ? min(1.0, sunIn(vLampAt, lampNormal)) : 0.0;
     if (sun > 0.0) {
         reflectedLight.directDiffuse += uSunColor * sun * diffuseColor.rgb;
         vec3 now = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
@@ -1461,13 +1580,7 @@ ${SUN_GLSL}${SUN_LIT_GLSL}`)
             reflectedLight.directDiffuse /= over;
             reflectedLight.indirectDiffuse /= over;
         }
-    }
-}`);
-        };
-        material.customProgramCacheKey = () => `pack-room-lamplight-${peek}`;
-        return material;
-    }
-}
+    }`;
 
 /** How a Pokémon's picture is lit: leaned up as `cardNormal` has it, seen from over the open front corner. */
 const BODY_SEEN = new THREE.Vector3(0.58, 0.58, 0.58).normalize();
@@ -1497,6 +1610,15 @@ function pieceOf(node: THREE.Object3D, top: THREE.Object3D): THREE.Object3D {
     let piece = node;
     while (piece.parent && piece.parent !== top) piece = piece.parent;
     return piece;
+}
+
+/** From this many triangles for each square meter a shape's light may be worked out at its vertices alone: furniture and floors of boards, never a plastered wall. */
+const DENSE = 40;
+
+function isDense(shape: THREE.BufferGeometry, box: THREE.Box3): boolean {
+    const { x, y, z } = box.getSize(new THREE.Vector3());
+    const triangles = (shape.getIndex()?.count ?? shape.getAttribute('position').count) / 3;
+    return triangles >= DENSE * (x * y + y * z + z * x);
 }
 
 /** Past this much glowing face, square meters, a light glows less. */

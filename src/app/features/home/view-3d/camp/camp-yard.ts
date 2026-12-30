@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { isCraftingTable } from '../../../../shared/config/crafting-table-piece';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
+import { GATE_BANNER_GROUP } from '../../config/gate-banner.config';
 import { furniturePointLight } from '../../lib/furniture-light-3d';
 import { emissionReader, givesLight, lightKind, type LightKind } from '../rooms/pack-room-bulb';
 import { PackFiles } from '../rooms/pack-files';
@@ -13,7 +15,7 @@ import type { YardPiece, YardScenery } from '../rooms/pack-yard-plot';
 import type { Camp3dLampSource } from './camp-3d-lights';
 import { BED_IDS } from './camp-3d-garden';
 import { camp3dYardOffset } from './camp-3d-props';
-import type { CampStage } from '../rooms/yard-camp-stage';
+import type { CampStage, YardPick } from '../rooms/yard-camp-stage';
 
 /**
  * The yard furnished with the packs' pieces, both ways round: the pieces as
@@ -86,6 +88,7 @@ export class CampYard {
         root.updateMatrixWorld(true);
         const byMaterial = new Map<THREE.Material, THREE.BufferGeometry[]>();
         const stood: YardPiece[] = [];
+        const boxes: { readonly box: THREE.Box3; readonly table: string | null }[] = [];
         const scratch = new THREE.Vector3();
         const lamps: Camp3dLampSource[] = [];
         const paint = emissionReader();
@@ -96,6 +99,8 @@ export class CampYard {
             const whole = new THREE.Box3().setFromObject(node, true);
             const size = whole.getSize(new THREE.Vector3());
             const kind = seatKind(node.name);
+            const table = isCraftingTable(node.name) ? mark.id : null;
+            boxes.push({ box: whole, table });
             const top = kind && new SeatTop(whole);
             const steppedOver = Math.max(size.x, size.y, size.z) < IN_THE_WAY.least;
             node.traverse(object => {
@@ -115,7 +120,7 @@ export class CampYard {
             });
             if (box.isEmpty()) continue;
             const { min, max } = box;
-            const ground = { minX: min.x, minZ: min.z, maxX: max.x, maxZ: max.z };
+            const ground = { minX: min.x, minZ: min.z, maxX: max.x, maxZ: max.z, ...(table && { table }) };
             stood.push(!top ? ground : { ...ground, seat: from => {
                 const spot = top.spot(kind, from);
                 return spot && { x: spot.x, z: spot.z, faceX: spot.faceX, faceZ: spot.faceZ, lift: spot.y * meter };
@@ -134,6 +139,7 @@ export class CampYard {
             this.drawn.push({ geometry, material });
         }
         this.group.updateMatrixWorld(true);
+        this.camp.yardPick = boxes.some(({ table }) => table) ? pickOf(this.camp, ray => tableOn(ray, boxes, at, meter)) : undefined;
         free(pack, new Set(byMaterial.keys()));
         this.light(lamps);
         return stood;
@@ -141,6 +147,7 @@ export class CampYard {
 
     private clear(): void {
         this.group.clear();
+        this.camp.yardPick = undefined;
         this.light([]);
         for (const { geometry, material } of this.drawn.splice(0)) {
             geometry.dispose();
@@ -159,6 +166,39 @@ export class CampYard {
         this.camp.lamps.yard = lamps;
         this.camp.lamps.handOut();
     }
+}
+
+/** A table met by a ray: its id, and how far off. */
+interface Met {
+    readonly id: string;
+    readonly distance: number;
+}
+
+function pickOf({ props: camp, field: { worldPerPx } }: CampStage, tableAt: (ray: THREE.Ray) => Met | null): YardPick {
+    return { walkHit: ray => {
+        const table = tableAt(ray.ray);
+        if (!table) return camp.walkHit(ray);
+        const { far } = ray;
+        ray.far = table.distance;
+        const before = camp.walkHit(ray);
+        ray.far = far;
+        if (before) return before;
+        const { x, z } = ray.ray.at(table.distance, new THREE.Vector3());
+        return { point: { x: x / worldPerPx, y: z / worldPerPx }, piece: null, table: table.id };
+    } };
+}
+
+/** The nearest of the boxes, meters from the yard's middle, that the ray meets, when that is a table. */
+function tableOn({ origin, direction }: THREE.Ray, boxes: readonly { readonly box: THREE.Box3; readonly table: string | null }[], at: THREE.Vector3, meter: number): Met | null {
+    const local = new THREE.Ray(origin.clone().sub(at).divideScalar(meter), direction);
+    const met = new THREE.Vector3();
+    let nearest: { readonly table: string | null; readonly far: number } | null = null;
+    for (const { box, table } of boxes) {
+        if (!local.intersectBox(box, met)) continue;
+        const far = met.distanceTo(local.origin);
+        if (!nearest || far < nearest.far) nearest = { table, far };
+    }
+    return nearest?.table ? { id: nearest.table, distance: nearest.far * meter } : null;
 }
 
 /** What of a shape's triangles is between the heights a walker bumps into. */
@@ -195,7 +235,7 @@ function free(pack: PackPieces, drawn: ReadonlySet<THREE.Material>): void {
 }
 
 /** What of the camp stands round the yard while it is furnished; no lawn, no sky, nobody. */
-const AROUND: readonly string[] = ['camp-3d-ground', 'camp-3d-foliage', 'camp-3d-scenery', 'camp-3d-wild-flowers', 'camp-3d-props', 'camp-3d-garden'];
+const AROUND: readonly string[] = ['camp-3d-ground', 'camp-3d-foliage', 'camp-3d-scenery', 'camp-3d-wild-flowers', 'camp-3d-props', 'camp-3d-garden', GATE_BANNER_GROUP];
 /** Where its garden beds are. */
 const BEDS_IN: readonly string[] = ['camp-3d-props', 'camp-3d-garden'];
 /** Its own shadows lie on the ground there already. */

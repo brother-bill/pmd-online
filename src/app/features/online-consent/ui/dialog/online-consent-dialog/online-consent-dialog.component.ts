@@ -3,6 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';
 
 /** How the notice was answered: Accept recorded by api-time, or anything else (Stay offline, Escape, B). */
 export type OnlineConsentChoice = 'accepted' | 'declined';
@@ -44,7 +45,7 @@ type SendState = 'idle' | 'sending' | 'failed' | 'outdated';
     selector: 'app-online-consent-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, TranslatePipe],
+    imports: [LibGameButtonDirective, PmdDialogFootRowDirective, PmdDialogFrameComponent, TranslatePipe],
     template: `
         <app-pmd-dialog-frame [label]="'online_consent.label' | translate">
             <h2 class="title" id="online-consent-title" pmdDialogHeader>{{ 'online_consent.title' | translate }}</h2>
@@ -52,7 +53,7 @@ type SendState = 'idle' | 'sending' | 'failed' | 'outdated';
             <p class="body">{{ 'online_consent.offline_note' | translate }}</p>
             <p class="status" role="status" data-testid="online-consent-status">{{ statusText() }}</p>
 
-            <div class="choices">
+            <div class="choices" appPmdDialogFootRow>
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="action"

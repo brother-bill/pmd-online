@@ -33,6 +33,7 @@ import {
     type BugReportRound,
     type BugReportWorld,
 } from '@singularity/pmd-contracts';
+import type { ChatUi } from '../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PRESENCE_LOCATIONS, type PresenceLocation } from '../../../shared/config/scene-registry';
 import {
@@ -59,6 +60,7 @@ import {
     type LinkPingStats,
     type MessageRate,
 } from './link-health';
+import { DESYNC_CAUSES, desyncHistoryText, type FloorDesyncRecord } from './floor-desync';
 import { parseReportTag } from './party-report-tag';
 import { SIGNALING_KIND } from './signaling-delivery';
 import { turnReportTags, type TurnAccount } from './turn-report-tags';
@@ -75,6 +77,8 @@ export interface IssueReportLogFacts {
     host: string | null;
     hostChanges: number;
     desyncs: number;
+    /** The last few desyncs, oldest first, whatever floor they were on. Absent reads as none known. */
+    recentDesyncs?: readonly FloorDesyncRecord[];
     recoveries: number;
     /** The connectivity line (doc 52 §4). Absent reads as nothing known. */
     connectivity?: IssueReportConnectivity;
@@ -98,6 +102,17 @@ export interface IssueReportConnectivity {
     rejoin: string | null;
 }
 
+/**
+ * What the player could see of the chat and the log ("log/chat not visible",
+ * in-game report 8108).
+ */
+export interface IssueReportChat {
+    /** `ChatService.chatEnabled`: the guild induction gave it, or a party opened it. */
+    unlocked: boolean;
+    /** Settings → Chat, one switch for the chat and the dungeon log. */
+    ui: ChatUi;
+}
+
 export interface IssueReportInput {
     /** `BuildVersionService.version()`. */
     build: string;
@@ -108,6 +123,8 @@ export interface IssueReportInput {
     /** Our own presence (`PartySessionService.localWhereabouts()`). */
     location: PresenceLocation;
     floor: number;
+    /** `IssueSummaryService.chat()`. */
+    chat: IssueReportChat;
     log: IssueReportLogFacts;
     /** The party's links, or null outside a party or when they could not be read. */
     diagnostics: Pick<PartyConnectionDiagnostics, 'peers'> | null;
@@ -227,9 +244,12 @@ export interface IssueReportSummary {
     floor: number | null;
     /** Whether this device referees the floor; null off a floor (the town has no host). */
     isHost: boolean | null;
+    chat: IssueReportChat;
     links: IssueReportLink[];
     hostChanges: number;
     desyncs: number;
+    /** The last few desyncs, oldest first, kept across floor changes: closed words and numbers only. */
+    recentDesyncs: FloorDesyncRecord[];
     recoveries: number;
     connectivity: IssueReportConnectivity;
     /** Upstream intent delivery; null off a floor. */
@@ -681,9 +701,11 @@ export function buildIssueReportSummary(input: IssueReportInput): IssueReportSum
         location: PRESENCE_LOCATIONS.includes(input.location) ? input.location : 'unknown',
         floor: onFloor ? count(input.floor) : null,
         isHost: onFloor && host !== null ? host === 'me' : null,
+        chat: { unlocked: input.chat.unlocked, ui: input.chat.ui },
         links,
         hostChanges: count(input.log.hostChanges),
         desyncs: count(input.log.desyncs),
+        recentDesyncs: recentDesyncs(input.log.recentDesyncs),
         recoveries: count(input.log.recoveries),
         connectivity: connectivity(input.log.connectivity),
         intentDelivery: onFloor ? intentDelivery(input.intentDelivery) : null,
@@ -698,6 +720,17 @@ export function buildIssueReportSummary(input: IssueReportInput): IssueReportSum
             traffic: traffic(input.log),
         },
     };
+}
+
+/** The kept desyncs, copied field by field: a cause outside the closed list is left out. */
+function recentDesyncs(records: readonly FloorDesyncRecord[] | undefined): FloorDesyncRecord[] {
+    return (records ?? []).filter(record => DESYNC_CAUSES.includes(record.cause)).map(record => ({
+        cause: record.cause,
+        floor: measure(record.floor),
+        round: measure(record.round),
+        stopped: record.stopped === true,
+        resync: record.resync ? { outcome: record.resync.outcome, ms: count(record.resync.ms) } : null,
+    }));
 }
 
 /** Worst first: a relayed link is the one a report is most likely about. */
@@ -767,6 +800,8 @@ export function issueReportTags(summary: IssueReportSummary): Record<string, str
         'party.size': String(summary.party.size),
         in_world: String(summary.inWorld),
         location: summary.location,
+        'chat.unlocked': String(summary.chat.unlocked),
+        'chat.ui': summary.chat.ui,
         'floor.host': summary.isHost === null ? 'none' : summary.isHost ? 'me' : 'teammate',
         desyncs: String(summary.desyncs),
         'route.worst': worstRoute(summary),
@@ -997,7 +1032,7 @@ function reportWorld(world: IssueReportWorld): BugReportWorld {
  * The floor's round state as the contract takes it: the aliases checked,
  * the free text scrubbed (`scrubReportText`) and cut, every list capped.
  */
-export function reportRound(game: FloorRoundDiagnostics | null): BugReportRound | null {
+export function reportRound(game: FloorRoundDiagnostics | null, history: readonly FloorDesyncRecord[] = []): BugReportRound | null {
     if (!game) return null;
     const engine = game.engine;
     const turn = game.turn;
@@ -1019,7 +1054,11 @@ export function reportRound(game: FloorRoundDiagnostics | null): BugReportRound 
               }
             : null,
         desync: roundText(game.desync),
-        lastDesync: roundText(game.lastDesync),
+        // The contract has one text for it, so the ones before it (on this
+        // floor or an earlier one) go in the same line, ahead of the reason.
+        lastDesync: roundText(
+            [desyncHistoryText(history), game.lastDesync].filter(text => text).join(' | ') || null,
+        ),
         lastUnstuck: roundText(game.lastUnstuck),
         resyncing: flag(game.resyncing),
         recovering: flag(game.recovering),
@@ -1149,7 +1188,7 @@ export function buildBugReportConnection(input: BugReportConnectionInput): BugRe
                 world: { send: safeCount(log.traffic.world.send), recv: safeCount(log.traffic.world.recv) },
             },
         },
-        round: reportRound(input.round),
+        round: reportRound(input.round, summary.recentDesyncs),
         recentEvents: reportRecentEvents(input.events),
     };
 }
