@@ -759,6 +759,22 @@ owner is told nothing and one that stood in the yard keeps its place
 to the home's list, at the same price, until the player has one. A build
 without the packs keeps the station row above.
 
+
+**Nobody who could craft is left without one (player report, 2026-12-30).**
+The five other stations are paid back and nothing takes their place, so a
+player who owned only those, or whose table was upgraded and is gone, is given
+one Crafting Table, once, and is told (`craftedBefore` in
+`features/home/lib/furniture-conversion.ts`). The simple 2D camp shows nothing
+the player placed, so their table stands beside the house there
+(`plainCampTable`, `features/home/scenes/base-ground.ts`); the save is not
+changed by it.
+
+**A table that is not out is easy to find.** While a player has one and none
+stands in the house or the yard, the house has a "Set up Crafting Table"
+button that opens the editor with it in hand, it is first in the editor's
+furniture list, and the Workshop shelf and Kangaskhan Storage say where it is
+(`PrizeHomeLoader.tableWaits`).
+
 ### 4.2 Station → recipe map
 
 | Station (`id`) | `CraftingStation` | Recipes | How you get it |

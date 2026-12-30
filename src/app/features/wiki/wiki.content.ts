@@ -3364,6 +3364,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',
                 'A usual form becomes a regional form, like Alolan Raichu, only at the Luminous Spring in that form’s region: Saltlight, Skyreach Steps or Harrowfield. A regional form evolves along its own line at any Spring, so an Alolan Vulpix becomes an Alolan Ninetales in town.',
                 'Evolving keeps your moves, experience and party slot.',
+                'Some species learn a move on evolving, like Sylveon’s Disarming Voice. The Spring teaches it for free: a Pokémon with four moves already chooses one to forget, or keeps its four.',
             ], difference: 'Nothing needs a trade or friendship: a Link Cable, an item, an IQ or a Luminous Ribbon takes their place.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution & evolution items: every condition, and Eevee’s evolutions')] },
         ],
@@ -3731,7 +3732,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'The Crafting Table', paragraphs: [
-                'Place a Crafting Table in your house or yard, walk up and choose Craft. The Crafting window has a tab for each kind of work.',
+                'Place a Crafting Table in your house or yard, walk up and choose Craft. If you have one and it is not out, your house has a Set up Crafting Table button. The Crafting window has a tab for each kind of work.',
                 `A new table is level 1. Upgrade it in the Crafting window: ${CRAFT_TABLE_UPGRADES.map(upgradeSentence).join(' ')} The level is yours, so every table you use has it. Players who owned an Anvil, Spinning Wheel or Loom start at level 2, and owners of a Sewing Machine or Potter’s Wheel at level 3.`,
                 `Sudowoodo’s Workshop shelf sells the Crafting Table, the Hammer, Saw and Tongs, and wood, plant fiber and leather in bundles of ${BALANCE.crafting.workshopBundle}.`,
                 'Crafting is instant and never fails. Materials come from your bag, then home storage. Tools are needed but never spent. Clothes go to your wardrobe.',

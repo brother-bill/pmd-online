@@ -1825,6 +1825,12 @@ export const BALANCE = {
         maxRetryMs: 600_000,
         attempts: 12,
     },
+    /**
+     * How often an open expedition board asks again about an SOS it shows
+     * as waiting: a rescue that lands meanwhile turns the row into Accept &
+     * return without the board being closed and opened.
+     */
+    expeditionBoardRereadMs: 20_000,
     /** Regular-floor level range above the dungeon's recommended level. */
     dungeonFloorLevelSpan: 4,
     /** Boss level increase over the dungeon's recommended level. */

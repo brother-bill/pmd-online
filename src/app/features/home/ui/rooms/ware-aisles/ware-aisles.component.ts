@@ -69,6 +69,8 @@ export class WareAislesComponent {
     readonly later = input<((piece: CatalogPiece) => boolean) | null>(null);
     /** The pieces of the room on show, which then have a button of their own, and are listed first. */
     readonly here = input<readonly CatalogPiece[] | null>(null);
+    /** The one listed before all others, while everything is listed. */
+    readonly first = input<CatalogPiece | null>(null);
     /** Walls and floors have a button too; what is put inside this list is shown for them. */
     readonly looks = input(false, { transform: booleanAttribute });
     readonly query = model('');
@@ -96,7 +98,8 @@ export class WareAislesComponent {
         const open = this.open();
         if (open === 'here') return this.here() ?? [];
         const pieces = open && open !== 'looks' ? this.stock().get(open)! : this.every();
-        if (!words.length) return pieces;
+        const first = this.first();
+        if (!words.length) return first && !open ? [first, ...pieces.filter(piece => piece !== first)] : pieces;
         return pieces.filter(({ label, file }) => {
             const all = searchText(`${label} ${this.setOf(file)}`);
             return words.every(word => all.includes(word));

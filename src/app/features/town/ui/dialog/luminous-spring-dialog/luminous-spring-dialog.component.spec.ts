@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { Subject } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enTranslation } from '../../../../../../testing/fakes/translation';
@@ -17,6 +17,8 @@ import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { RosterIdentityService } from '../../../../../core/services/save/roster-identity.service';
 import { TownLightingService } from '../../../../../core/services/scene-lighting/town-lighting.service';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
+import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
+import { MOVE_REPLACE_DIALOG } from '../../../../../core/dialogs/move-replace.dialog';
 import { hourFormFixedFlag } from '../../../../../shared/config/hour-form-rule';
 
 const shinyCharmander: PmdRosterEntry = {
@@ -351,6 +353,93 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
         const lines = [...el.querySelectorAll('.need-line')].map(text);
         expect(lines).toContain('→ Espeon needs IQ 100 (now 40) and: Luminous Ribbon (it holds one)');
         expect(lines).toContain('→ Umbreon needs IQ 100 (now 40) and: Luminous Ribbon (it holds one)');
+    });
+
+    // In-game report on build d678648f8: "Sylveon and other eeveelutions only
+    // get an eevee moveset". The level-up list has a move for evolving, and
+    // nothing taught it.
+    describe('the move a species learns on evolving', () => {
+        const FOUR = ['Quick Attack', 'Swift', 'Bite', 'Copycat'];
+        const eevee = (moves: string[], extra: Partial<PmdRosterEntry> = {}) =>
+            member('eevee', 'Eevee', 133, { iq: 100, heldItem: 'luminous_ribbon', moves, ...extra });
+
+        /** Presses Evolve into `species`, the keep-4 prompt answering `forget`. */
+        async function evolveInto(el: HTMLElement, species: string, forget: string | null = null) {
+            const openDialog = vi.fn(() => ({ closed: of(forget) }));
+            Object.assign(TestBed.inject(DialogService), { openDialog });
+            el.querySelector<HTMLButtonElement>(`button[aria-label="Evolve Eevee into ${species}"]`)!.click();
+            for (let i = 0; i < 6; i++) {
+                await new Promise(resolve => setTimeout(resolve, 0));
+                fixture.detectChanges();
+            }
+            const [after] = await TestBed.inject(SaveService).getRoster();
+            return { after, openDialog };
+        }
+
+        it.each([
+            ['Vaporeon', 'water_stone', 'Water Gun'],
+            ['Jolteon', 'thunderstone', 'Thunder Shock'],
+            ['Flareon', 'fire_stone', 'Ember'],
+            ['Espeon', 'luminous_ribbon', 'Confusion'],
+            ['Umbreon', 'luminous_ribbon', 'Snarl'],
+            ['Leafeon', 'mossy_rock', 'Razor Leaf'],
+            ['Glaceon', 'frozen_rock', 'Icy Wind'],
+            ['Sylveon', 'luminous_ribbon', 'Disarming Voice'],
+        ])('teaches a new %s its own move in a free slot, asking nothing', async (species, heldItem, move) => {
+            const el = await open([eevee(FOUR.slice(0, 3), { heldItem })]);
+            const { after, openDialog } = await evolveInto(el, species);
+            expect(after).toMatchObject({ species, moves: [...FOUR.slice(0, 3), move] });
+            expect(openDialog).not.toHaveBeenCalled();
+            expect(text(el.querySelector('[role="status"]'))).toBe(`${species} learned ${move}!`);
+        });
+
+        it('asks a full moveset which move to forget, and swaps it in place', async () => {
+            const el = await open([eevee(FOUR, { pp: [1, 2, 3, 4], moveLinks: [true, false, false] })]);
+            const { after, openDialog } = await evolveInto(el, 'Sylveon', 'Swift');
+            expect(openDialog).toHaveBeenCalledExactlyOnceWith(
+                MOVE_REPLACE_DIALOG,
+                { data: { speciesName: 'Sylveon', newMove: 'Disarming Voice', currentMoves: FOUR } },
+                { prompt: true },
+            );
+            expect(after.moves).toEqual(['Quick Attack', 'Disarming Voice', 'Bite', 'Copycat']);
+            // The new move at its own full PP, the others as they were, the links on their gaps.
+            expect(after.pp).toEqual([1, getPMDMove('Disarming Voice').pp, 3, 4]);
+            expect(after.moveLinks).toEqual([true, false, false]);
+            expect(text(el.querySelector('[role="status"]'))).toBe('Sylveon forgot Swift and learned Disarming Voice!');
+        });
+
+        it('keeps the four moves when the player turns it down, and says so', async () => {
+            const el = await open([eevee(FOUR)]);
+            const { after } = await evolveInto(el, 'Sylveon', null);
+            expect(after).toMatchObject({ species: 'Sylveon', moves: FOUR });
+            expect(text(el.querySelector('[role="status"]'))).toBe("Sylveon didn't learn Disarming Voice.");
+        });
+
+        it('writes nothing over moves another tab changed while the prompt was up', async () => {
+            const el = await open([eevee(FOUR)]);
+            const save = TestBed.inject(SaveService);
+            const changed = ['Charm', 'Swift', 'Bite', 'Copycat'];
+            const answer = new Subject<string | null>();
+            Object.assign(TestBed.inject(DialogService), { openDialog: vi.fn(() => ({ closed: answer })) });
+            el.querySelector<HTMLButtonElement>('button[aria-label="Evolve Eevee into Sylveon"]')!.click();
+            const settle = async () => {
+                for (let i = 0; i < 6; i++) await new Promise(resolve => setTimeout(resolve, 0));
+            };
+            await settle();
+            await save.updateRosterEntry('eevee', { moves: changed });
+            answer.next('Swift');
+            await settle();
+            expect((await save.getRoster())[0]).toMatchObject({ species: 'Sylveon', moves: changed });
+        });
+
+        it('asks nothing about a move it already knows', async () => {
+            const known = ['Disarming Voice', ...FOUR.slice(0, 3)];
+            const el = await open([eevee(known)]);
+            const { after, openDialog } = await evolveInto(el, 'Sylveon');
+            expect(after).toMatchObject({ species: 'Sylveon', moves: known });
+            expect(openDialog).not.toHaveBeenCalled();
+            expect(el.querySelector('[role="status"]')).toBeNull();
+        });
     });
 
     // Discord 2026-12-10 (epic #84): a regional form at its own region's Spring.

@@ -1,4 +1,4 @@
-import { CRAFTING_TABLE_PIECE, CRAFTING_TABLE_WARE } from '../../../shared/config/crafting-table-piece';
+import { CRAFTING_TABLE_PIECE, CRAFTING_TABLE_WARE, isCraftingTable } from '../../../shared/config/crafting-table-piece';
 import { CRAFTING_TABLE_ID, getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { sanitizeBaseTerrain } from '../../../shared/config/terrain-registry';
 import { campYardLimit } from '../../../shared/config/home/yard-plots.config';
@@ -6,8 +6,9 @@ import { yardWithinLimit } from '../../../shared/lib/home-layout/camp-yard-limit
 import { EXTERIOR_ID, footprintBox, poseHeading, type PlacedItem } from '../../../shared/lib/home-layout/placement';
 import { mostPieces, type PackHome } from '../view-3d/rooms/pack-home';
 import { freshId, normalTurn, type DecorPiece } from '../view-3d/rooms/pack-room-decor';
+import { BIG_HOME } from '../view-3d/rooms/pack-room';
 import { YARD_ID } from '../view-3d/rooms/pack-yard';
-import type { Counts } from './furniture-conversion';
+import { convert, type Counts } from './furniture-conversion';
 
 type SavedRoom = Readonly<Record<string, unknown>>;
 
@@ -40,7 +41,12 @@ export function standTables(before: PackHome, after: PackHome, saved: { readonly
     return { ...after, rooms: { ...after.rooms, [YARD_ID]: { ...after.rooms[YARD_ID], pieces } } };
 }
 
-/** Whether the player has a Crafting Table, one that still waits to be converted too. `have` counts the old pieces. */
-export function hasTable({ owned, converted }: Pick<PackHome, 'owned' | 'converted'>, have: Counts): boolean {
-    return (owned[CRAFTING_TABLE_WARE] ?? 0) > 0 || (have[CRAFTING_TABLE_ID] ?? 0) > (converted.done[CRAFTING_TABLE_ID] ?? 0);
+/** Whether the player has a Crafting Table, or will once what they `have` of old is converted. */
+export function hasTable(home: Pick<PackHome, 'owned' | 'converted'>, have: Counts): boolean {
+    return (convert(home, have).owned[CRAFTING_TABLE_WARE] ?? 0) > 0;
+}
+
+/** Whether a Crafting Table stands where its owner walks up to it: in the house or in the yard. */
+export function tableStands({ rooms }: Pick<PackHome, 'rooms'>): boolean {
+    return [BIG_HOME.id, YARD_ID].some(id => rooms[id]?.pieces?.some(({ name }) => isCraftingTable(name)));
 }

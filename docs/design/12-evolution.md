@@ -34,12 +34,35 @@ are met and evolves them on confirm.
 - **What changes**: species/dexNo on the roster doc, stats recomputed at the
   same level (same formula as level-up.ts), sprite id. Moves are kept;
   the moves the evolved form would know at that level become learnable via
-  the (future) hub relearner. XP total carries unchanged — the curve is
+  the hub relearner. The one exception is a move the new species learns on
+  evolving (below). XP total carries unchanged — the curve is
   shared, so no level jump.
 - **What never changes**: roster id (history/persistence stable), party
   slot, recruitedAt, boss flag.
 - **Uniqueness guard**: a boss recruit evolving is fine (Kubfu → Urshifu is
   the only legendary chain in range and stays unique by species-line).
+
+## The move learned on evolving
+
+A species' modern level-up list (#6785) can hold a row for evolving, level 0
+in the data: Sylveon's Disarming Voice, Vaporeon's Water Gun. The Spring
+offers it as the evolution scene ends, free, by the level-up rule: a known
+move is skipped, a free slot takes it, and a full moveset asks the keep-4
+prompt. The notice line says what happened (`EvolutionMovesService`,
+`evolutionMoves`).
+
+Until 2026-12-30 only Electivire's counter ever offered that row, so a new
+Sylveon had its Eevee's moves and nothing else (in-game report on build
+d678648f8).
+
+- **Only the evolving row.** A stone can come at any level, so the moves of
+  the levels already passed stay with Electivire, as above. A list with no
+  such row (Ninetales, Starmie) teaches nothing here.
+- **A Lycanroc's change of form is not an evolution** and teaches nothing.
+- **A Pokémon that evolved before this** is not asked afterwards: Electivire
+  teaches it the move at his usual price.
+- **After the save.** The evolution is written first, so a tab closed at the
+  prompt keeps the evolution, and the move stays with Electivire.
 
 ## Gender
 
