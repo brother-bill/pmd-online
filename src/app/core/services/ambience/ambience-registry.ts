@@ -175,6 +175,7 @@ export interface AmbienceTrack {
 }
 
 export type AmbienceId =
+    | 'beach-song'
     | 'beach-waves'
     | 'summit-wind'
     | 'clocks-out-of-step'
@@ -196,6 +197,10 @@ export type AmbienceId =
     | 'well-voices';
 
 export const AMBIENCE_TRACKS: readonly AmbienceTrack[] = [
+    // The beach's song with no waves under it: the Landing and its lake from
+    // the day the pond opens until the sea is heard (`landing-sea-stages.ts`).
+    // The row below has the same song, so going on to it starts nothing again.
+    { id: 'beach-song', kind: 'sea', shipped: false, level: 1, music: AMBIENCE_BGM.landingSea },
     {
         id: 'beach-waves',
         kind: 'sea',

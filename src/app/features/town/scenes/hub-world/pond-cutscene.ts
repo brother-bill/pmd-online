@@ -31,8 +31,8 @@ export interface PondCutsceneContext {
     playerSprite: { x: number; y: number; displayHeight?: number };
     /** A `sound/battle` one-shot; `volume` omitted = the service's own level. */
     playSfx(key: string, volume?: number): void;
-    /** Give the sea its color and its movement back (`LandingWater.wake`), softly and without holding a line up. */
-    colorSea(): void;
+    /** Give the sea its color, its movement and its song back, softly and without holding a line up. */
+    wakeSea(): void;
     /** Re-follow the player when the camera comes back. */
     restoreCamera(): void;
 }
@@ -43,7 +43,7 @@ export interface PondCutsceneContext {
  */
 function liftGray(ctx: PondCutsceneContext): void {
     ctx.playSfx(GRAYPATCH_REVEAL_SFX.key, GRAYPATCH_REVEAL_SFX.volume);
-    ctx.colorSea();
+    ctx.wakeSea();
 }
 
 const WHISCASH = { species: 'Whiscash', dexNo: 340 } as const;

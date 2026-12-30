@@ -1148,7 +1148,7 @@ const SQUARE: ScriptSection = {
             where: 'The Landing (south road), on arrival once the pond is open (the first graypatch and Tiny Woods, or Bronze rank) and Frosty Forest has fallen (pond-cutscene.ts).',
             beatId: 'square.pond',
             entries: [
-                stage('The sea is gray and still until here. Under the first line its color and its movement come back, over two seconds.'),
+                stage('The sea is gray and still until here. Under the first line its color and its movement come back, over two seconds, and the beach\'s song comes in.'),
                 narrator('story.square.pond.unlock.narrator'),
                 as('Whiscash')('story.square.pond.unlock.1'),
                 as('Whiscash')('story.square.pond.unlock.2'),
@@ -1794,7 +1794,7 @@ const ACT2: ScriptSection = {
             where: 'The Landing at dawn, the first visit after Lugia (A2-0a; act2-landing-cutscenes.ts).',
             beatId: 'act2.sea-sound',
             entries: [
-                stage('Dawn tint over the Landing. The camera goes down to the water, which is blue already, and the waves and the beach\'s song come in.'),
+                stage('Dawn tint over the Landing. The camera goes down to the water, which is blue already, and the waves come in under the song.'),
                 ...table(L_SEA.open, ACT2_LANDING_CAST),
                 stage('A note over Whiscash on the pier.'),
                 ...table(L_SEA.credit.slice(0, 2), ACT2_LANDING_CAST),

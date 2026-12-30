@@ -68,7 +68,7 @@ A place's ambient bed (`ambience-registry.ts`, `AmbienceService`) plays one
 of them as the place's music, in place of the place's own track, with the
 place's own loop under it (a recording of a quiet beach at the Landing, generated noise elsewhere). The track is a fixed choice and lives
 in `music-registry.ts` (`AMBIENCE_BGM`), so the variety rules count it.
-Today: the Landing once A2-0a has played (303), and the lake over it, which
+Today: the Landing once its pond is open (303; its waves come with A2-0a, `landing-sea-stages.ts`), and the lake over it, which
 claims nothing: song and waves go on from the beach. Under any other music (a theme, a cutscene) the loop ducks to
 `BALANCE.ambience.duckLevel` and comes back up when that music ends.
 

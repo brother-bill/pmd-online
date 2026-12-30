@@ -947,7 +947,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.releaseViewportFit = undefined;
             this.baseWorldZoom = this.descriptor.zoom;
             this.cameras.main.setZoom(this.baseWorldZoom);
-            // A place whose ambient bed is up (the Landing's sea, once heard)
+            // A place whose ambient bed is up (the Landing's, once its pond is open)
             // plays the bed's music instead of its own track, so the hook
             // claims it first rather than crossfading over the theme later.
             const claiming = this.beforeDistrictMusic();

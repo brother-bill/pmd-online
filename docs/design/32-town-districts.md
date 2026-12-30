@@ -406,10 +406,12 @@ drawn at its zoom, so a Pokémon is as tall on both.
   motion gets one still.
 - **The sea wakes in two steps.** While the pond is shut it is gray and still,
   day and night, and the harbor theme plays. `square.pond` gives it its color
-  and its movement back over `BALANCE.landingSea.wakeMs`, under the line "The
-  gray lifts off the water" (a cut under reduced motion). `act2.sea-sound`
-  then adds the waves and the beach's song, here and at the lake, and leaves
-  the picture alone. Whether the sea is gray asks the pond's own door
+  and its movement back over `BALANCE.landingSea.wakeMs`, and the beach its
+  song, under the line "The gray lifts off the water" (the picture is a cut
+  under reduced motion). `act2.sea-sound`
+  then adds the waves under the song, here and at the lake; the song does
+  not start again. `landing-sea-stages.ts` is the one place that says which
+  step has what. Whether the sea is gray asks the pond's own door
   (`FeatureGateService.isRemembered('pond')`), so nobody fishes over gray
   water: a pond opened by rank has a blue sea too. Only the arrival that plays
   `square.pond` starts gray with the door open. A save that has heard the sea,

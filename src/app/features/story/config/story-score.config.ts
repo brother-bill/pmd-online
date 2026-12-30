@@ -101,8 +101,9 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
         why: 'Persian grants the west-road plot: a bit of town business, on the square\'s theme.',
     },
     'square.pond': {
-        kind: 'map',
-        why: 'Whiscash opens his pond at the Landing: the harbor\'s own theme is the place being given back.',
+        kind: 'scene',
+        plays: [AMBIENCE_BGM.landingSea],
+        why: 'Whiscash opens his pond at the Landing: the harbor theme gives way to the beach\'s own song as the sea gets its color back.',
     },
     'square.yard': {
         kind: 'map',
@@ -117,7 +118,7 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
     'act2.sea-sound': {
         kind: 'scene',
         plays: [AMBIENCE_BGM.landingSea],
-        why: 'The first time the sea is heard: the Landing claims its sea bed, and On the Beach at Dusk\'s other arrangement comes in with it.',
+        why: 'The first time the sea is heard: the waves come in under the beach\'s song, which plays on from the arrival.',
     },
     'act2.team-alakazam': {
         kind: 'scene',

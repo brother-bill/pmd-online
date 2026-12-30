@@ -121,8 +121,8 @@ export interface Act2LandingContext {
     /** Stand a station's own keeper somewhere else for a scene, or (null) back at its post. */
     placeStation?(key: string, at: StagePoint | null): void;
     /**
-     * A2-0a: look down at the sea, and give it its waves and its song (its
-     * color came back when the pond opened). Resolves once the camera is
+     * A2-0a: look down at the sea, and give it its waves (its color and
+     * its song came back when the pond opened). Resolves once the camera is
      * there and they have begun; absent (a spec's stand-in), the scene is told where it stands.
      */
     hearSea?(): Promise<void>;

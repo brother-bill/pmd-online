@@ -133,7 +133,7 @@ function landing() {
         closePeerCard: vi.fn(),
         hideClickMarker: vi.fn(),
         clearInteractables: vi.fn(),
-        placeSound: { stop: vi.fn(), isClaimed: () => false },
+        placeSound: { play: vi.fn(), stop: vi.fn(), isClaimed: () => false },
     });
     const self = scene as Record<string, unknown>;
     /** Phaser's `Systems.shutdown`, as the story sees it: the status, the camera manager, then the event. */

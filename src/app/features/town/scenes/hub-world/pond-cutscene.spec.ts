@@ -31,7 +31,7 @@ function context(withElder = true) {
         springPoint: { x: 252, y: 324 },
         playerSprite: { x: 252, y: 450 },
         playSfx: vi.fn((key: string) => void log.push(`sfx:${key}`)),
-        colorSea: vi.fn(() => void log.push('colorSea')),
+        wakeSea: vi.fn(() => void log.push('wakeSea')),
         restoreCamera: vi.fn(() => void log.push('restoreCamera')),
     };
     return { ctx, log };
@@ -55,12 +55,12 @@ describe('playPondUnlock', () => {
     it.each([true, false])('gives the sea its color under the line that says the gray lifts (Whiscash staged: %s)', async withElder => {
         const { ctx, log } = context(withElder);
         await playPondUnlock(ctx);
-        const colored = log.indexOf('colorSea');
-        expect(log.filter(entry => entry === 'colorSea')).toHaveLength(1);
+        const woken = log.indexOf('wakeSea');
+        expect(log.filter(entry => entry === 'wakeSea')).toHaveLength(1);
         // Right before the box whose first line is the narrator's.
-        expect(log[colored + 1]).toBe(log.find(entry => entry.startsWith('say:')));
+        expect(log[woken + 1]).toBe(log.find(entry => entry.startsWith('say:')));
         expect(vi.mocked(ctx.say).mock.calls[0]![0][0]).toMatchObject({ text: 'story.square.pond.unlock.narrator' });
-        expect(log[colored - 1]).toBe(`sfx:${GRAYPATCH_REVEAL_SFX.key}`);
+        expect(log[woken - 1]).toBe(`sfx:${GRAYPATCH_REVEAL_SFX.key}`);
         expect(vi.mocked(ctx.playSfx).mock.calls).toEqual([['EVT_CH01_Transition'], [GRAYPATCH_REVEAL_SFX.key, GRAYPATCH_REVEAL_SFX.volume]]);
     });
 });
