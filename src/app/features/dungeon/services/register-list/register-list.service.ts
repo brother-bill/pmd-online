@@ -88,6 +88,16 @@ export class RegisterListService {
         return this.t(left === 1 ? 'story.register.ask.yes_one' : 'story.register.ask.yes_other', { count: left });
     }
 
+    /**
+     * The line (its key) for a shiny that joined and can't be registered,
+     * whatever the reason: no receipt is asked for it, or there is no account
+     * to ask with. Undefined for one that can be, and in a build with no server.
+     */
+    shinyLine(receipt: ReceiptAsk | undefined): string | undefined {
+        if (!BALANCE.recruitReceipts || !this.online || (receipt && this.auth.accountId() !== null)) return undefined;
+        return 'story.register.run.shiny-stays';
+    }
+
     /** Have today's places at hand before anybody asks to join. Never rejects. */
     async readPlaces(): Promise<void> {
         if (!BALANCE.recruitReceipts || this.auth.accountId() === null || this.open.placesToday()) return;

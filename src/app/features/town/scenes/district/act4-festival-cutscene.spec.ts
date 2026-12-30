@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { StoryScript } from '../../../story/lib/story-script';
 import { LANTERN, setLanterns } from '../../../story/scenes/story-lanterns';
+import { STORY_LIGHT_DEPTH } from '../../../story/scenes/story-staging';
 import { FESTIVAL_HOP } from './act2-festival-cutscene';
 import {
     ACT4_CELEBI_GLYPH,
@@ -27,6 +28,7 @@ import {
     type Act4BankId,
     type Act4FestivalMemory,
 } from './act4-festival-cutscene';
+import { LANDING_FESTIVAL_POINT, LANDING_FESTIVAL_WHISCASH, landingWaterlineAt } from './landing-stations';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
 import { TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 import { LITTLE_DANCE_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
@@ -43,7 +45,7 @@ import type { StageActor } from '../../../../shared/lib/cutscene-stage/cutscene-
 
 const HERO = { species: 'Pikachu', dexNo: 25, name: 'Hero', shiny: true };
 const PARTNER = { species: 'Eevee', dexNo: 133, name: 'Pal' };
-const POND = { x: 252, y: 476 };
+const POND = LANDING_FESTIVAL_POINT;
 
 const FULL: Act4FestivalMemory = { savings: 'refuse', kecleonDinner: true, latias: 'stay', celebiMet: true, lantern: 'song', ribbon: true };
 const BARE: Act4FestivalMemory = { savings: null, kecleonDinner: false, latias: null, celebiMet: false, lantern: null, ribbon: false };
@@ -65,7 +67,8 @@ function fakeScene() {
     const tweens: Record<string, unknown>[] = [];
     const make = (kind: string) => (x = 0, y = 0, ...args: unknown[]) => {
         const obj: FakeObject = { kind, x, y, args, alpha: 1, destroy: vi.fn() };
-        for (const method of ['setScrollFactor', 'setDepth', 'setAngle', 'setScale', 'setOrigin']) obj[method] = () => obj;
+        for (const method of ['setScrollFactor', 'setAngle', 'setScale', 'setOrigin']) obj[method] = () => obj;
+        obj['setDepth'] = (depth: number) => ((obj['depth'] = depth), obj);
         obj['setAlpha'] = (alpha: number) => ((obj.alpha = alpha), obj);
         obj['setPosition'] = (nx: number, ny: number) => ((obj.x = nx), (obj.y = ny), obj);
         objects.push(obj);
@@ -163,6 +166,7 @@ function harness(opts: { still: boolean; failAtSay?: number } = { still: true })
         fadeOut: vi.fn(async () => undefined),
         setPlayerVisible: vi.fn(),
         faceStation: vi.fn(),
+        placeStation: vi.fn(),
         bubbleOver: vi.fn(() => null),
     };
     return { ctx: ctx as unknown as Act2LandingContext, raw: ctx, fake, actors, stage, director, said, events, dances };
@@ -174,6 +178,17 @@ const actorAt = (actors: FakeActor[], id: keyof typeof ACT4_FESTIVAL_MARKS) =>
 const pointOf = (who: Act4Actor) => (who === 'whiscash' ? POND : mark(who));
 
 describe('A4-4a on stage: every remembered choice is someone on the bank', () => {
+    it("floats the lanterns under the map's own light where it has a night of its own, and over the night tint where not", async () => {
+        const depths = async (own: object) => {
+            const { ctx, fake } = harness({ still: true });
+            Object.assign(ctx, own);
+            await playAct4Festival(ctx, FULL);
+            return new Set(fake.objects.filter(obj => obj.kind === 'container').map(obj => obj['depth']));
+        };
+        expect(await depths({ nightfall: () => ({ destroy: vi.fn() }), floatingLanterns: { depth: 3.5 } })).toEqual(new Set([3.5]));
+        expect(await depths({})).toEqual(new Set([STORY_LIGHT_DEPTH + 2]));
+    });
+
     it('stands the whole bank for a save that made every choice, each at its mark, the pair on the pier', async () => {
         const { ctx, actors, raw } = harness({ still: true });
         await playAct4Festival(ctx, FULL);
@@ -212,8 +227,10 @@ describe('A4-4a on stage: every remembered choice is someone on the bank', () =>
         await playAct4Festival(ctx, FULL);
         expect(actors.map(actor => actor.species)).not.toContain('Whiscash');
         expect(raw.faceStation).toHaveBeenCalledWith('pond', expect.objectContaining({ x: mark('hero').x }));
-        expect(director.emote).toHaveBeenCalledWith(POND, '♪');
+        expect(director.emote).toHaveBeenCalledWith(LANDING_FESTIVAL_WHISCASH, '♪');
         expect(raw.faceStation).toHaveBeenLastCalledWith('pond', null);
+        // Brought up from the end of the pier for it, and put back there.
+        expect(raw.placeStation.mock.calls).toEqual([['pond', LANDING_FESTIVAL_WHISCASH], ['pond', null]]);
     });
 
     it('turns and reacts over every lantern owner as their line plays', async () => {
@@ -240,7 +257,7 @@ describe('A4-4a on stage: every remembered choice is someone on the bank', () =>
             await playAct4Festival(ctx, memory);
             const targetOf = (who: string) =>
                 who === 'whiscash'
-                    ? POND
+                    ? LANDING_FESTIVAL_WHISCASH
                     : who === 'celebi'
                       ? actors.find(actor => actor.species === 'Celebi')!.sprite
                       : actorAt(actors, who as keyof typeof ACT4_FESTIVAL_MARKS)!.sprite;
@@ -336,7 +353,7 @@ describe('A4-4a on stage: the lanterns', () => {
             const all = launches(memory).flatMap(entry => entry.set);
             expect(all).toHaveLength(act4LanternCount(memory));
             for (const lantern of all) {
-                expect(lantern.y).toBeGreaterThan(436);
+                expect(lantern.y).toBeGreaterThan(landingWaterlineAt(lantern.x));
                 expect(lantern.drift!.y).toBeGreaterThan(0);
             }
         }
@@ -352,11 +369,11 @@ describe('A4-4a on stage: the lanterns', () => {
             if (holders.length === 0 || lantern.kind === 'tied' || lantern.kind === 'bump') continue;
             expect(set, lantern.by.join('+')).toHaveLength(1);
             const middle = holders.reduce((sum, who) => sum + mark(who).x, 0) / holders.length;
-            if (Math.abs(middle - POND.x) >= 26) expect(set[0].x, lantern.by.join('+')).toBeCloseTo(middle);
+            if (Math.abs(middle - POND.x) >= 34) expect(set[0].x, lantern.by.join('+')).toBeCloseTo(middle);
         }
     });
 
-    it("floats the Partner's two and the hero's off the pier's end from where each actually stands, not from their marks", async () => {
+    it("floats the Partner's two and the hero's off the pier's sides from where each actually stands, not from their marks", async () => {
         const { ctx, stage, fake } = harness({ still: false });
         // The ground moves both off their marks (`StageGround`): the hero 6px
         // west along the boards, the Partner 8px east.
@@ -372,27 +389,24 @@ describe('A4-4a on stage: the lanterns', () => {
         expect(lanterns).toHaveLength(act4LanternCount(FULL));
         // The last three set: the Partner's blank one, the Partner's full one, the hero's.
         const [blank, full, heroLantern] = lanterns.slice(-3);
-        const partnerX = mark('partner').x + 8;
-        const heroX = mark('hero').x - 6;
-        expect([blank.x, blank.y]).toEqual([partnerX, POND.y + 12]);
-        expect([full.x, full.y]).toEqual([partnerX, POND.y + 12]);
-        expect([heroLantern.x, heroLantern.y]).toEqual([heroX, POND.y + 16]);
-        // The hero's and the Partner's on their own sides of the pier.
-        expect(heroX).toBeLessThan(POND.x);
-        expect(partnerX).toBeGreaterThan(POND.x);
+        const partnerX = POND.x + 54;
+        const heroX = POND.x - 54;
+        expect([blank.x, blank.y]).toEqual([partnerX, POND.y - 8]);
+        expect([full.x, full.y]).toEqual([partnerX, POND.y - 8]);
+        expect([heroLantern.x, heroLantern.y]).toEqual([heroX, POND.y - 8]);
     });
 
     it("rests the Partner's full lantern nearer the pier than the blank one, so the two never sit on each other", () => {
-        const at = (who: Act4Actor) => (who === 'partner' ? { x: POND.x + 30, y: POND.y - 34 } : pointOf(who));
+        const at = (who: Act4Actor) => (who === 'partner' ? { x: POND.x + 70, y: POND.y - 34 } : pointOf(who));
         const [blank] = act4Lantern({ by: ['partner'], kind: 'blank' }, at, POND);
         const [full] = act4Lantern({ by: ['partner'], kind: 'bright' }, at, POND);
         expect([blank.x, blank.y]).toEqual([full.x, full.y]);
         const rest = (lantern: typeof blank) => ({ x: lantern.x + lantern.drift!.x, y: lantern.y + lantern.drift!.y });
         expect(rest(full).x).toBe(rest(blank).x);
         expect(rest(blank).y - rest(full).y).toBeGreaterThan(LANTERN.radius * 2 + 1);
-        expect(full.x).toBe(POND.x + 30);
-        const [heroLantern] = act4Lantern({ by: ['hero'] }, who => (who === 'hero' ? { x: POND.x - 20, y: POND.y } : pointOf(who)), POND);
-        expect(heroLantern.x).toBe(POND.x - 20);
+        expect(full.x).toBe(POND.x + 70);
+        const [heroLantern] = act4Lantern({ by: ['hero'] }, who => (who === 'hero' ? { x: POND.x - 70, y: POND.y } : pointOf(who)), POND);
+        expect(heroLantern.x).toBe(POND.x - 70);
     });
 
     it('ties the Lati pair side by side on `stay`, carries one between them on `come`', () => {
@@ -451,7 +465,7 @@ describe('A4-4a on stage: the Lamp oath', () => {
         const row = [...actors].sort((a, b) => a.sprite.x - b.sprite.x);
         // Every actor's oath glyph, then Whiscash's over the pond.
         const tail = oathPops.slice(-(row.length + 1));
-        expect(tail).toEqual([...row.map(actor => actor.sprite), POND]);
+        expect(tail).toEqual([...row.map(actor => actor.sprite), LANDING_FESTIVAL_WHISCASH]);
         for (const actor of actors) expect(actor.faceToward).toHaveBeenCalledWith(POND);
         // Staggered along the row with motion on.
         expect(director.wait).toHaveBeenCalledWith(expect.any(Number));
@@ -562,6 +576,8 @@ describe('A4-4a on stage: teardown', () => {
         for (const obj of fake.objects) expect(obj.destroy).toHaveBeenCalled();
         expect(raw.setPlayerVisible).toHaveBeenLastCalledWith(true);
         expect(raw.faceStation).toHaveBeenLastCalledWith('pond', null);
+        // Brought up from the end of the pier for it, and put back there.
+        expect(raw.placeStation.mock.calls).toEqual([['pond', LANDING_FESTIVAL_WHISCASH], ['pond', null]]);
         expect(raw.restoreTheme).toHaveBeenCalled();
         expect(raw.restoreCamera).toHaveBeenCalled();
         expect(fake.camera.fadeIn).toHaveBeenCalled();

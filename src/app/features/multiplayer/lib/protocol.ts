@@ -71,6 +71,8 @@ import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import type { DojoRuleset } from './dojo-ruleset';
 import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-missions';
 import type { LogLine } from '../../../shared/lib/log-line/log-line';
+import type { LateNumber } from '../../../shared/lib/registry/late-number';
+import type { NoRunNumberWord } from '../../../shared/lib/registry/run-number';
 import type { DungeonWeather } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { ExclusiveType } from '../../../shared/config/exclusive-items/exclusive-effects';
@@ -158,6 +160,24 @@ export interface RunStartPayload {
      * that got none for another reason, and a starter from before the field.
      */
     noAccount?: true;
+    /**
+     * Any other reason the run has no number (`NoRunNumber`), so every member
+     * is told the starter's. Absent for a run with a number, for `noAccount`,
+     * on a resume, and from a starter that predates the field.
+     */
+    noNumber?: NoRunNumberWord;
+    /**
+     * The number the run was given on its way, for its floors from
+     * `fromFloor` on (`LateNumberMessage`). `coatSalt` and `numberKey` are the
+     * ones of the floor this says the party is on, so a build from before the
+     * field rolls that floor's coats. Absent: none came.
+     */
+    lateNumber?: LateNumber;
+    /**
+     * The first game day a run without a number may ask for one on its way
+     * (`numberAskDay`), so whoever hosts by then knows. Absent: it does not.
+     */
+    numberAskDay?: string;
     /**
      * Expeditions only: the run's public seed and how `runSeed` came from it
      * (doc 87 §9.2.3). `runSeed` is already the LAYOUT seed, so a follower
@@ -258,6 +278,25 @@ export interface RunShortcuts {
     /** The floor the last shortcut came out on; 0 before the first. */
     landing: number;
 }
+
+/**
+ * A number that came while the party was under way (doc 28 §3.1.4), agreed on
+ * floor by floor before anybody rolls a coat from it (`LateRunNumber`):
+ *
+ * - `offer`: the floor host has one; `ready`: this member can still take it;
+ * - `go`: everybody can, so everybody does; `armed`: this member has.
+ *
+ * Every step names the whole number, so none depends on another having come.
+ */
+export interface LateNumberMessage extends LateNumber {
+    step: LateNumberStep;
+    runId: string;
+}
+
+export const LATE_NUMBER_STEPS = ['offer', 'ready', 'go', 'armed'] as const;
+export type LateNumberStep = (typeof LATE_NUMBER_STEPS)[number];
+/** Its Trystero action (12 bytes at most). */
+export const LATE_NUMBER_ACTION = 'lateNumber';
 
 /** Starter asks every connected member for accepted jobs in one dungeon. */
 export interface MissionPlanRequest {

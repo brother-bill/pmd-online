@@ -1,15 +1,14 @@
 import { EventEmitter } from 'node:events';
 import Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import SOUTH from '../../../../../public/maps/south.json';
 import type { AssetService } from '../../services/asset.service';
 import { animLayerTextureKey, mountAnimLayer } from './district-anim-layer';
-import { readDistrictMap } from './district-map';
+import { PAINTED_SEA_STRIP } from '../../../../testing/fixtures/painted-sea-strip';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
 
-const layer = readDistrictMap(SOUTH).animLayers[0];
+const layer = PAINTED_SEA_STRIP;
 const texture = animLayerTextureKey('south', layer);
 const assets = { getAssetUrl: (path: string) => path } as AssetService;
 const complete = Phaser.Loader.Events.COMPLETE;

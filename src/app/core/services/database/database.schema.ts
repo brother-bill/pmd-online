@@ -1004,7 +1004,7 @@ export const RUN_COATS_TAKEN_MAX = 256;
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 28,
+    version: 29,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1213,6 +1213,26 @@ export const pmdRunStateSchema = {
             type: 'string',
             minLength: 36,
             maxLength: 36,
+        },
+        /** The number the run was given on its way (v29, doc 28 §3.1.4), for
+         *  its floors from `fromFloor` on; the ones before roll on
+         *  `coatSalt`. Absent = none came. */
+        lateNumber: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+                numberKey: { type: 'string', minLength: 36, maxLength: 36 },
+                coatSalt: { type: 'integer', minimum: 1, maximum: 2147483647 },
+                fromFloor: { type: 'integer', minimum: 2, maximum: 100000 },
+            },
+            required: ['numberKey', 'coatSalt', 'fromFloor'],
+        },
+        /** The first game day the run may ask for a number on its way (v29).
+         *  Absent = it does not. */
+        numberAskDay: {
+            type: 'string',
+            minLength: 10,
+            maxLength: 10,
         },
         /** Coat draws on the parked floor whose shiny was knocked out (v20):
          *  they come back plain on the resume. Absent = none. */

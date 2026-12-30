@@ -387,7 +387,7 @@ describe('boss recruitment (doc 03 §2, boss-floor.ts maybeRecruitBoss)', () => 
         expect(BALANCE.dungeonBossLevelOffset).toBe(5);
         expect(bossLevel(dungeonLevel(10))).toBe(dungeonLevel(10) + 5);
         const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'private async offerBoss('));
-        expect(recruit).toContain('level: this.host.run.bossLevel(), shiny, receipt: this.host.bossReceipt({ species: def.boss.species, shiny }, member), once: (handOver, recruit, id) => { joinedAs = id; return this.payBossOnce(handOver, recruit, member, id); },');
+        expect(recruit).toContain('level: this.host.run.bossLevel(), shiny, receipt, once: (handOver, recruit, id) => { joinedAs = id; return this.payBossOnce(handOver, recruit, member, id); },');
         const offer = flat(source('features/dungeon/scenes/boss-recruit-offer.ts'));
         expect(offer).toContain('const joins = { moves, isBossRecruit: true, ...(shiny ? { shiny: true } : {}),');
         // Written now or kept for the next start, it is the same Pokémon
@@ -425,7 +425,7 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pok�
     it('a story boss rolls 1 in 256 exactly, from the salted run seed, per boss on the floor', () => {
         const floor = flat(source('features/dungeon/scenes/boss-floor.ts'));
         expect(floor).toContain(
-            '(this.host.run.isActive() && storyBossShiny( this.host.run.contentsRunSeed(), this.host.dungeonTurnStore.floorNumber(), i, storyBossShinyChance(species), ))',
+            '(this.host.run.isActive() && storyBossShiny( this.host.run.contentsRunSeed(this.host.dungeonTurnStore.floorNumber()), this.host.dungeonTurnStore.floorNumber(), i, storyBossShinyChance(species), ))',
         );
         // …and the species it reads is the boss in that spawn slot (#2856 moved the read into a parameter).
         expect(floor).toContain('this.rollBossShiny(wave !== null ? crewIndexAt(i) : i, speciesAt(i), isRaid)');

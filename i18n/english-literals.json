@@ -523,7 +523,7 @@
             "reason": "internal 8: sidecar validator problems; logged/tested only"
         },
         "src/app/features/town/lib/story-script/story-script-catalog.ts": {
-            "count": 713,
+            "count": 714,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-script/story-script-repeats.ts": {
@@ -819,7 +819,7 @@
             "reason": "data-known: generated registry data"
         },
         "src/app/shared/lib/credits/credits.generated.ts": {
-            "count": 342,
+            "count": 347,
             "reason": "data-known: credits and licence notices"
         },
         "src/app/shared/lib/credits/notice-packages.ts": {

@@ -59,6 +59,7 @@ import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import type { ParkedPitOrder } from '../../../shared/lib/pit-order/pit-order';
 import type { FoodRestockRecord } from '../../../shared/lib/records/food-restock';
 import type { ShopBuybackRecord } from '../../../shared/lib/records/shop-buyback';
+import type { LateNumber } from '../../../shared/lib/registry/late-number';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
 import { SaveOpenPutAwayService } from './save-open-put-away';
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
@@ -705,6 +706,17 @@ export interface PmdRunState {
      */
     numberKey?: string;
     /**
+     * The number a run that started with none was given on its way (v29, doc
+     * 28 §3.1.4): the floors from its `fromFloor` on roll on its `coatSalt`,
+     * the ones before on the row's own. Absent = none came.
+     */
+    lateNumber?: LateNumber;
+    /**
+     * The first game day such a run may ask for a number on its way (v29).
+     * Absent = it does not ask: it has one, or a row parked before v29.
+     */
+    numberAskDay?: string;
+    /**
      * Coat draws on the parked floor whose shiny was knocked out (v20), so
      * the resume brings them back plain. Absent = none.
      */
@@ -1155,6 +1167,9 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // row says, `parkedPitOrder`)
             // v28 added optional sentHome (the members sent home on the run:
             // absent means none, which no older run could do)
+            // v29 added optional lateNumber + numberAskDay (a run number that
+            // came on the way, doc 28 §3.1.4: absent means none did, and that
+            // the run does not ask)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1184,6 +1199,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 26: (d: unknown) => d,
                 27: (d: unknown) => d,
                 28: (d: unknown) => d,
+                29: (d: unknown) => d,
             },
         },
     };
@@ -2132,6 +2148,20 @@ export class DatabaseService {
             return true;
         });
         return wrote === true;
+    }
+
+    /**
+     * This run was given its number on its way: on its row at once, so a
+     * reload before the next floor's save does not ask for another.
+     */
+    async noteRunLateNumber(dungeonId: string, runSeed: number, lateNumber: LateNumber): Promise<void> {
+        await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
+            if (!owned()) return;
+            const { pmdRunState } = await this.collections();
+            const doc = await pmdRunState.findOne(dungeonId).exec();
+            if (!doc || doc.status !== 'active' || doc.runSeed !== runSeed || doc.numberKey !== undefined) return;
+            await doc.incrementalModify(({ numberAskDay: _day, ...row }) => ({ ...row, lateNumber: { ...lateNumber } }));
+        });
     }
 
     /**

@@ -3731,9 +3731,12 @@
             "run": {
                 "no-number": "Sin conexión con el gremio. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
                 "host-signed-out": "Tu anfitrión no ha iniciado sesión. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
+                "late-number": "El gremio ha respondido. Los variocolor a partir del próximo piso se pueden registrar.",
                 "pit-no-number": "Sin conexión con el gremio. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar.",
                 "pit-host-signed-out": "Tu anfitrión no ha iniciado sesión. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar.",
-                "pit-registers": "El variocolor de cada {{interval}} pisos se puede registrar. Próximo: {{name}}, piso {{floor}}."
+                "pit-registers": "El variocolor de cada {{interval}} pisos se puede registrar. Próximo: {{name}}, piso {{floor}}.",
+                "day-limit": "Hoy has empezado muchas expediciones. Un variocolor de esta expedición no se podrá registrar. Esto se reinicia a las 2:00 a. m., hora del este de EE. UU.",
+                "shiny-stays": "Este variocolor puede quedarse contigo, pero no se puede registrar."
             },
             "list": {
                 "tab": "Por registrar",
@@ -19467,7 +19470,7 @@
             "wall": {
                 "title": "El muro de farolillos",
                 "prompt": "Muro de farolillos",
-                "look": "Farolillos de papel cuelgan de un marco de madera frente al Viejo Pozo, al otro lado del camino, uno por cada nombre que el pueblo soltó al agua.",
+                "look": "Farolillos de papel cuelgan a la orilla del agua, uno por cada nombre que el pueblo soltó en ella.",
                 "intro": "El agua lleva un farolillo una sola noche. El pueblo cuelga aquí una copia, para poder leerlo todo el año.",
                 "list": "Farolillos del muro",
                 "own": "El tuyo: {{word}}",
@@ -19491,7 +19494,7 @@
                 "refused": "Esa palabra ya no se puede escribir."
             },
             "offer": {
-                "whiscash": "Jo, jo. El agua lleva un farolillo una sola noche, y el pueblo cuelga una copia en la plaza el resto del año. Un nombre. ¿El tuyo?"
+                "whiscash": "Jo, jo. El agua lleva un farolillo una sola noche, y el pueblo cuelga una copia aquí, en la orilla, el resto del año. Un nombre. ¿El tuyo?"
             },
             "back": "Atrás",
             "close": "Cerrar"

@@ -7,6 +7,7 @@ vi.mock('phaser', async () =>
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
 import { NEVER, of } from 'rxjs';
 import { ACQUISITION_CATALOG_VERSION } from '@singularity/pmd-contracts';
 
@@ -36,6 +37,7 @@ import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-di
 import { pitMiniBossShiny } from '../lib/pit-mini-boss';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { DungeonRunService } from '../services/dungeon-run.service';
+import { RegisterListService } from '../services/register-list/register-list.service';
 import { parkedRunResume } from '../services/parked-resume';
 import type { BossFloor } from './boss-floor';
 import { DungeonScene } from './dungeon.scene';
@@ -65,6 +67,8 @@ const PLAIN = { species: 'Whismur', level: 4, moves: ['Pound'], position: { x: 3
 type Any = Record<string, (...args: unknown[]) => unknown>;
 const call = (scene: object, method: string, ...args: unknown[]) =>
     (DungeonScene.prototype as unknown as Any)[method].apply(scene, args);
+/** Said of a shiny that joined and can't be registered. */
+const STAYS = 'story.register.run.shiny-stays';
 const never = <T>() => new Promise<T>(() => undefined);
 
 let db: FakeDatabaseService;
@@ -99,6 +103,7 @@ function services() {
             sessionStarted$: NEVER, renewSession: async () => false,
         } },
         { provide: SyncService, useValue: { pushSnapshot: async () => true } },
+        { provide: TranslationService, useValue: { instant: (key: string) => key } },
         answerPmdApiAsSent(request => register.reply(request)),
     ] });
     return {
@@ -121,7 +126,7 @@ async function page({ from = 'fresh', where = 'wild', numbered = true, salt = NU
     if (where === 'pit') run.pitAdvanceTo(floor);
     const row = from === 'resume' ? await db.getRunState(id) : null;
     if (row) run.setResume(parkedRunResume(row, row.floorNumber));
-    else if (numbered) run.setCoatSalt(salt, NUMBER.key);
+    else run.setCoatSalt(salt, numbered ? NUMBER.key : null);
     if (!row) {
         await db.saveRunState({
             dungeonId: id, runSeed: SEED, floorNumber: floor, belly: 80, inventory: [], status: 'active', rescueJobId: null,
@@ -134,6 +139,9 @@ async function page({ from = 'fresh', where = 'wild', numbered = true, salt = NU
     const told: (ReceiptAsk | undefined)[] = [];
     const placed: PmdRosterEntry[] = [];
     const log: string[] = [];
+    /** Said over the field, and in the box that says a boss joined. */
+    const overField: string[] = [];
+    const boxes: string[][] = [];
     const reported: string[] = [];
     const sayNoAccount = vi.fn(async () => undefined);
     const leader = { id: 'player', position: { x: 4, y: 3 } };
@@ -142,12 +150,14 @@ async function page({ from = 'fresh', where = 'wild', numbered = true, salt = NU
         registerList: {
             sayNoAccount, readPlaces: async () => undefined,
             askLine: (ask?: ReceiptAsk) => void told.push(ask),
+            shinyLine: (ask?: ReceiptAsk) => TestBed.inject(RegisterListService).shinyLine(ask),
         },
         entityGrid: new EntityGrid(), playerAdapter: leader,
         session: { selfId: 'me', isActive: () => inParty, peers: () => [] },
         trans: { instant: (key: string) => key },
         dungeonTurnStore: {
             addMessage: (key: string, params?: { name?: string; next?: string; floor?: number }) => log.push(params?.floor ? `${key}:${params.next}:${params.floor}` : key), floorNumber: () => floor, inventory: () => [], resumeDungeon: vi.fn(),
+            showFloorBanner: (key: string) => overField.push(key),
         },
         dialogService: {
             confirm: ({ title }: { title: string }) => {
@@ -155,7 +165,10 @@ async function page({ from = 'fresh', where = 'wild', numbered = true, salt = NU
                 if (title === 'story.dungeon.recruit.nickname.title') return Promise.resolve(false);
                 return new Promise<boolean>(answer => questions.push(answer));
             },
-            open: () => ({ closed: boxStaysUp ? NEVER : of(undefined) }),
+            open: (_box: unknown, { data }: { data: { lines: string[] } }) => {
+                boxes.push(data.lines);
+                return { closed: boxStaysUp ? NEVER : of(undefined) };
+            },
         },
         battleSfx: { play: async () => undefined },
         auth: TestBed.inject(PmdAuthService),
@@ -174,7 +187,7 @@ async function page({ from = 'fresh', where = 'wild', numbered = true, salt = NU
     call(scene, 'openAcquisitionRun');
     receipts.nudge();
     return {
-        scene, run, save, registry, receipts, kept, boss, questions, told, placed, log, reported, sayNoAccount,
+        scene, run, save, registry, receipts, kept, boss, questions, told, placed, log, overField, boxes, reported, sayNoAccount,
         /** The next question on the screen, answered. */
         answer: async (yes: boolean) => {
             await vi.waitFor(() => expect(questions).toHaveLength(1));
@@ -270,6 +283,51 @@ describe('nothing closes: a yes, its Pokémon and its receipt', () => {
         expect(one.told).toEqual([undefined]);
         expect(await waiting()).toEqual([]);
         expect(register.asked('receipts')).toEqual([]);
+        // Only a shiny is told of again as it joins
+        const again = 'shiny' in recruit ? [STAYS] : [];
+        expect(one.log).toEqual(again);
+        expect(one.overField).toEqual(again);
+    });
+
+    it.each([
+        ['one that can be registered says nothing more', {}, []],
+        ['one met in a hidden room is told of', { secretRoom: { kind: 'secret' } }, [STAYS]],
+    ])('a shiny under the run\'s number: %s', async (_what, where, line) => {
+        const one = await page();
+        Object.assign(one.scene, where);
+        const placement = one.offer({ ...PLAIN, shiny: true, coat: { floor: FLOOR, draw: 9 } });
+        await one.answer(true);
+        await placement;
+        expect((await roster())[0].shiny).toBe(true);
+        expect(one.log).toEqual(line);
+        expect(one.overField).toEqual(line);
+    });
+
+    it('a shiny that joins a player with no account is told of, also under a host\'s number', async () => {
+        account = null;
+        const one = await page();
+        const placement = one.offer({ ...PLAIN, shiny: true, coat: { floor: FLOOR, draw: 9 } });
+        await one.answer(true);
+        await placement;
+        expect(one.sayNoAccount).toHaveBeenCalledOnce();
+        expect(one.log).toEqual([STAYS]);
+    });
+
+    it('a shiny the player turned away is not told of', async () => {
+        const one = await page({ numbered: false });
+        const placement = one.offer({ ...PLAIN, shiny: true, coat: { floor: FLOOR, draw: 9 } });
+        await one.answer(false);
+        await placement;
+        expect(one.log).toEqual(['dungeon.log.recruit.declined']);
+        expect(one.overField).toEqual([]);
+    });
+
+    it.each([[true, []], [false, [STAYS]]])('a shiny boss, the run with a number %s: the box that says it joined says %j too', async (numbered, line) => {
+        const one = await page({ where: 'boss', numbered });
+        const asked = one.boss.maybeRecruitBoss(BOSS);
+        await one.answer(true);
+        await asked;
+        expect(one.boxes).toEqual([['story.dungeon.boss.recruit.added', ...line]]);
     });
 });
 
@@ -557,19 +615,20 @@ describe('a boss and a Pit prize have a receipt too', () => {
             const pit = await page({ where: 'pit', trial: inParty ? 200 : 100, inParty });
             await pit.boss.handlePitBossVictory();
             expect(pit.sayNoAccount).toHaveBeenCalledTimes(inParty ? 0 : 1);
-            expect(pit.log).toEqual(['dungeon.log.recruit.trial-prize']);
+            expect(pit.log).toEqual(['dungeon.log.recruit.trial-prize', STAYS]);
         }
         expect(await roster()).toHaveLength(3);
         expect(await waiting()).toEqual([]);
     });
 
-    it('a Pit run with no number pays the same prize, and says nothing more about registering it', async () => {
+    it('a Pit run with no number pays the same prize, and says it can\'t be registered', async () => {
         const one = await page({ where: 'pit', trial: 100, numbered: false });
         await one.boss.handlePitBossVictory();
         await one.receipts.send();
         expect(await roster()).toHaveLength(1);
         expect(register.asked('receipts')).toEqual([]);
-        expect(one.log).toEqual(['dungeon.log.recruit.trial-prize']);
+        expect(one.log).toEqual(['dungeon.log.recruit.trial-prize', STAYS]);
+        expect((one.scene as { arrivalBanner?: { key: string } }).arrivalBanner?.key).toBe(STAYS);
     });
 });
 
@@ -619,6 +678,7 @@ describe('a mini boss of the Pit has a receipt too (doc 103 §2.3)', () => {
         // It comes back a boss's
         expect([...register.issued.values()]).toMatchObject([{ kind: 'boss', dungeonId: PIT_ID, ...{ floor: MINI_FLOOR, species: MINI.species, shiny } }]);
         expect(one.log).toEqual(['dungeon.log.recruit.stored']);
+        expect(one.overField).toEqual([]);
         expect(await openQuestions()).toEqual([]);
     });
 
@@ -690,13 +750,14 @@ describe('a mini boss of the Pit has a receipt too (doc 103 §2.3)', () => {
         expect(register.asked('receipts')).toEqual([]);
     });
 
-    it('on a run with no number it joins, and was said to be one that can\'t be registered', async () => {
-        const one = await yes({ numbered: false });
+    it.each([false, true])('shiny %s, on a run with no number: it joins, and was said to be one that can\'t be registered', async shiny => {
+        const one = await yes({ numbered: false, salt: saltWhere(shiny) });
         await one.receipts.send();
         expect(await roster()).toHaveLength(1);
         expect(one.told).toEqual([undefined]);
         expect(await waiting()).toEqual([]);
         expect(register.asked('receipts')).toEqual([]);
+        expect(one.log).toEqual(['dungeon.log.recruit.stored', ...(shiny ? [STAYS] : [])]);
     });
 
     it('with no account it joins, nothing is asked, and what that means is said', async () => {

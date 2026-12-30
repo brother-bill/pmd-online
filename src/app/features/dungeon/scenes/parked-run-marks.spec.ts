@@ -106,7 +106,7 @@ describe.each(PARKS)('$name keeps what the run may not pay twice', ({ signedIn, 
         const { run, floor, call, row } = onBossFloor();
         run.noteBossTaken(floor);
         run.noteCoatTaken(floor, SHINY_DRAW);
-        const salt = run.coatSalt();
+        const salt = run.coatSalt(1);
         await park(call);
 
         const saved = await row();
@@ -114,7 +114,7 @@ describe.each(PARKS)('$name keeps what the run may not pay twice', ({ signedIn, 
         const back = resumed(saved);
         expect(back.bossTakenOn(floor)).toBe(true);
         expect(back.coatsTakenOn(floor)).toEqual([SHINY_DRAW]);
-        expect(back.coatSalt()).toBe(salt);
+        expect(back.coatSalt(1)).toBe(salt);
     });
 
     it('and so is a second park of the resumed run', async () => {

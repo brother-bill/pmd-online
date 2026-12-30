@@ -5,6 +5,7 @@ import EN from '../../../../../../public/i18n/en.json';
 import ES from '../../../../../../public/i18n/es.json';
 import JA from '../../../../../../public/i18n/ja.json';
 import NORTH_OBSTACLES from '../../../../../testing/fixtures/north-obstacles.json';
+import { onLandingPier } from '../../../../../testing/landing-pier';
 import SOUTH_OBSTACLES from '../../../../../testing/fixtures/south-obstacles.json';
 import OBJECTS_MANIFEST from '../../../../../testing/fixtures/objects-manifest.json';
 import { mapReach } from '../../../../../testing/station-reach';
@@ -26,7 +27,7 @@ import { stationSitterPoint } from '../../../../core/scenes/district-kit/distric
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
-import { PIER_DECK, SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';
+import { SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';
 import { GUILD_GROUNDS_POIS, GUILD_GROUNDS_POI_TOWNSFOLK } from './guild-grounds-pois';
 import { LANDING_POIS, LANDING_POI_TOWNSFOLK } from './landing-pois';
 import { GuildGroundsScene } from './guild-grounds.scene';
@@ -202,10 +203,10 @@ for (const district of DISTRICTS) {
             interactables: talkers.map(row => ({ key: row.key, x: row.x, y: row.y })),
         });
 
-        it('is what the scene mounts, five to eight spots of it', () => {
+        it('is what the scene mounts, four to eight spots of it', () => {
             const scene = district.scene as { districtPois(): readonly DistrictPoi[] };
             expect(scene.districtPois()).toBe(district.pois);
-            expect(district.pois.length).toBeGreaterThanOrEqual(5);
+            expect(district.pois.length).toBeGreaterThanOrEqual(4);
             expect(district.pois.length).toBeLessThanOrEqual(8);
         });
 
@@ -270,11 +271,11 @@ for (const district of DISTRICTS) {
             it('keeps the pier the pond is fished from', () => {
                 // `townsfolk-reach.spec.ts`'s check, with the spots added:
                 // every spot on the deck that named the pond still does.
-                const deck = PIER_DECK.deck;
                 let onDeck = 0;
-                for (let y = deck.y - 8; y <= deck.y + deck.h - 8; y += 2) {
-                    for (let x = deck.x; x <= deck.x + deck.w; x += 2) {
+                for (let y = 400; y <= 640; y += 2) {
+                    for (let x = 280; x <= 680; x += 2) {
                         const spot = { x, y };
+                        if (!onLandingPier(spot)) continue;
                         if (!reach.standable(spot) || reach.promptAt(spot, before) !== 'pond') continue;
                         onDeck++;
                         expect(reach.promptAt(spot, after), `(${x},${y})`).toBe('pond');

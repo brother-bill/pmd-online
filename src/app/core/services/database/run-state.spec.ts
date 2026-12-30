@@ -265,6 +265,24 @@ describe('run-state quicksave (doc 05 §4)', () => {
         await expect(db.saveRunState({ ...park, dungeonId: 'mt-steel', numberKey: 'number-1' })).rejects.toThrow();
     });
 
+    it('a number that came on the way is on the row at once, beside the salt of the floors before it, and survives a reload (v29, doc 28 §3.1.4)', async () => {
+        const h = harness();
+        let db = await h.boot();
+        const lateNumber = { numberKey: '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02', coatSalt: 1000, fromFloor: 5 }; // gitleaks:allow (a fixture run number, not a secret)
+        const park = { runSeed: 3, floorNumber: 4, belly: 60, inventory: [], status: 'active' as const, rescueJobId: null, coatSalt: 5 };
+        await db.saveRunState({ ...park, dungeonId: 'tiny-woods', numberAskDay: '2027-01-04' });
+        await db.noteRunLateNumber('tiny-woods', 99, lateNumber);
+        expect(await db.getRunState('tiny-woods')).toMatchObject({ numberAskDay: '2027-01-04' });
+        await db.noteRunLateNumber('tiny-woods', 3, lateNumber);
+        await db.noteRunLateNumber('mt-steel', 3, lateNumber);
+        db = await h.reload();
+        const row = await db.getRunState('tiny-woods');
+        expect(row).toMatchObject({ coatSalt: 5, belly: 60, lateNumber });
+        expect(row).not.toHaveProperty('numberAskDay');
+        expect(await db.getRunState('mt-steel')).toBeNull();
+        await expect(db.saveRunState({ ...park, dungeonId: 'mt-steel', lateNumber: { ...lateNumber, fromFloor: 1 } })).rejects.toThrow();
+    });
+
     it('the floors its shortcuts skipped survive a reload, and a run without any has no field (v26, doc 105)', async () => {
         const h = harness();
         let db = await h.boot();

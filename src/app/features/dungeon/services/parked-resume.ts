@@ -1,4 +1,5 @@
 import type { CafeMealRun } from '../../../shared/lib/cafe-meal/cafe-meal';
+import type { LateNumber } from '../../../shared/lib/registry/late-number';
 import type { PmdRecruitAsk } from '../../../shared/lib/recruit-ask/recruit-ask';
 import type { PmdPitPartyMember, PmdRunPartyMember, PmdRunShortcuts, PmdRunState, PmdRunStoryGuest } from '../../../core/services/database/database.service';
 
@@ -56,8 +57,12 @@ export interface RunResume {
      * rolls the visit's own.
      */
     coatSalt?: number;
-    /** The key of the run's number (doc 28 §3.1.4), when `coatSalt` is one. Absent = the run has none, to its end. */
+    /** The key of the run's number (doc 28 §3.1.4), when `coatSalt` is one. Absent = the run started with none. */
     numberKey?: string;
+    /** The number it was given on its way, for its floors from `fromFloor` on. Absent = none came. */
+    lateNumber?: LateNumber;
+    /** The first game day it may ask for one on its way. Absent = never. */
+    numberAskDay?: string;
     /** Coat draws on the resumed floor whose shiny was knocked out: they come back plain. */
     coatsTaken?: number[];
     /** The boss floor whose boss already joined, or whose Pit trial already paid: neither happens again. Absent = none. */
@@ -104,6 +109,8 @@ export function parkedRunResume(state: PmdRunState, floor: number): RunResume {
         ...(state.coatSalt !== undefined ? { coatSalt: state.coatSalt } : {}),
         // …under the number they were rolled from.
         ...(state.numberKey !== undefined ? { numberKey: state.numberKey } : {}),
+        ...(state.lateNumber !== undefined ? { lateNumber: state.lateNumber } : {}),
+        ...(state.numberAskDay !== undefined ? { numberAskDay: state.numberAskDay } : {}),
         ...(state.coatsTaken?.length ? { coatsTaken: state.coatsTaken } : {}),
         ...(state.bossTakenFloor !== undefined ? { bossTakenFloor: state.bossTakenFloor } : {}),
         ...(state.shortcuts !== undefined ? { shortcuts: state.shortcuts } : {}),

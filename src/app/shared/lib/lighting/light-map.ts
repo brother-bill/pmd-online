@@ -47,6 +47,14 @@ export interface LightSource {
      * reach): the stamp is baked once at this and drawn scaled. Absent, `radius`.
      */
     readonly baseRadius?: number;
+    /**
+     * Fades evenly from its middle out (a smoothstep) instead of holding a
+     * wide, even pool: for open ground, where that pool's rim shows (the
+     * Landing's pale sand).
+     */
+    readonly soft?: true;
+    /** It lies on the water itself: laid after the map's `shade`, which keeps every other light off it. */
+    readonly overWater?: true;
 }
 
 export interface Rgb {
@@ -99,10 +107,11 @@ export function lightMapAmbient(frame: Pick<LightingFrame, 'tint' | 'duskMix'>):
  * 0.441 of a full disc against the bands' 0.443), so a lamp lights as much
  * ground as it did, at the same radius.
  */
-export function lightFalloff(distance: number, radius: number): number {
+export function lightFalloff(distance: number, radius: number, soft = false): number {
     if (!(radius > 0) || !(distance < radius)) return 0;
     const { falloffPower, rimFade } = BALANCE.lightMap;
     const t = Math.max(0, distance) / radius;
+    if (soft) return (1 - t) * (1 - t) * (1 + 2 * t);
     const rim = clamp01((t - rimFade) / (1 - rimFade));
     return (1 - t) ** falloffPower * (1 - rim * rim * (3 - 2 * rim));
 }
@@ -114,7 +123,7 @@ export function lightFalloff(distance: number, radius: number): number {
  */
 export function lightCover(light: LightSource, distance: number): number {
     if (!(light.level > 0)) return 0;
-    return clamp01(Math.min(1, lightFalloff(distance, light.radius) * light.strength) * Math.min(1, light.level));
+    return clamp01(Math.min(1, lightFalloff(distance, light.radius, light.soft) * light.strength) * Math.min(1, light.level));
 }
 
 /**

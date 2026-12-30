@@ -134,7 +134,7 @@ describe('PartyVoteService broadcast mesh', () => {
         announce(bus, peer, { partyVoteVersion: undefined });
     }
     /** `peer` announces itself as another build does; an undefined field is one it does not send. */
-    function announce(bus: ReturnType<typeof partyBus>, peer: number, build: { partyVoteVersion?: number; scv?: number; pov?: number }): void {
+    function announce(bus: ReturnType<typeof partyBus>, peer: number, build: { partyVoteVersion?: number; scv?: number; pov?: number; lnv?: number }): void {
         const raw = JSON.parse(JSON.stringify({ ...sessions[peer].localPresence(), ...build })) as unknown;
         for (const room of bus.rooms) if (room.peerId !== sessions[peer].selfId) {
             room.actions.get('presence')?.onMessage?.(raw, { peerId: sessions[peer].selfId });
@@ -167,6 +167,24 @@ describe('PartyVoteService broadcast mesh', () => {
         await leave(1);
         await leave(0);
         expect(sessions[0].supportsShortcuts(), 'alone').toBe(true);
+    });
+    it('a party with one older peer in it takes no run number on the way (doc 28 §3.1.4)', async () => {
+        const { bus, leave } = await mesh(3);
+        const takes = () => sessions.slice(0, 2).map(session => session.supportsLateNumber());
+        expect(takes()).toEqual([true, true]);
+        announce(bus, 2, { lnv: undefined });
+        expect(takes()).toEqual([false, false]);
+        await leave(2);
+        expect(takes()).toEqual([true, true]);
+    });
+    it('a step of agreeing on one reaches the one member it is for, whole', async () => {
+        await mesh(3);
+        const heard = sessions.map(() => [] as unknown[]);
+        sessions.forEach((session, i) => { session.onLateNumber = (...step) => heard[i].push(step); });
+        const step = { step: 'offer' as const, runId: 'r', numberKey: crypto.randomUUID(), coatSalt: 9, fromFloor: 3 };
+        sessions[0].sendLateNumber(step, sessions[1].selfId);
+        await vi.waitFor(() => expect(heard[1]).toEqual([[step, sessions[0].selfId]]));
+        expect(heard[2]).toEqual([]);
     });
     it('a peer whose presence has not come yet takes no shortcuts', async () => {
         const { bus } = await mesh(2);

@@ -226,13 +226,12 @@ export const TOWNSFOLK_ROWS: Readonly<Record<string, TownsfolkRow>> = {
 
     // ─── the Landing (south.json) ───
 
-    // Noctowl, on the west log pile. A night owl, and it is daytime.
+    // Noctowl, asleep on the log pile by the west road. A night owl.
     'south:Noctowl': emote('emoji.zzz'),
-    // Lapras, the ferry, out on the water past the pier's end. Every spot
-    // a player can stand within reach of her is nearer Whiscash's pond.
+    // Lapras, the ferry, on the water by Whiscash, off the pier's right end: scenery.
     'south:Lapras': {
         response: null,
-        why: "out on the water: the pond is nearer from every reachable spot, and the pond's ground is the pier's",
+        why: "out on the water beside the pier, whose boards are for fishing: the ferry has no lines",
     },
     // Luxio, at the road down from the square.
     'south:NPC_Entrance': talk([
@@ -240,7 +239,7 @@ export const TOWNSFOLK_ROWS: Readonly<Record<string, TownsfolkRow>> = {
         'story.townsfolk.south.NPC_Entrance.2',
         'story.townsfolk.south.NPC_Entrance.3',
     ]),
-    // Meowth, unlucky, on the east side of the camp.
+    // Meowth, unlucky, on the sand east of the pier.
     'south:NPC_Unlucky': talk(
         [
             'story.townsfolk.south.NPC_Unlucky.1',

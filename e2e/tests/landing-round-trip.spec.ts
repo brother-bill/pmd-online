@@ -58,17 +58,13 @@ const HUB_SPAWN = { x: 300, y: 300 };
  */
 const SOUTH_RETURN = { x: 524, y: 656 };
 /** The Landing's `entrance_north` marker, at the top of the beach path. */
-const SPAWN_NORTH = { x: 252, y: 12 };
-/** The `ferry` anchor on south.json — the end of the pier. */
-const FERRY = { x: 252, y: 476 };
-/**
- * On the boards at the end of the pier, where the walk down the beach used
- * to stop: the boards end at y 472 (`south-obstacles.json`), so a walker
- * aimed at `FERRY` comes to rest at y ~456, inside the 56px walk-up radius.
- */
-const ON_THE_PIER = { x: FERRY.x, y: 456 };
+const SPAWN_NORTH = { x: 480, y: 28 };
+/** The `pond` anchor on south.json: Whiscash, at the tip of the pier's east arm. */
+const WHISCASH = { x: 656, y: 613 };
+/** On the boards of the pier's east arm, a step short of Whiscash. */
+const ON_THE_PIER = { x: 632, y: 602 };
 /** The top of the beach path, below the north opening's exit rect. */
-const BELOW_THE_OPENING = { x: SPAWN_NORTH.x, y: 60 };
+const BELOW_THE_OPENING = { x: SPAWN_NORTH.x, y: 76 };
 
 /**
  * Stand the walker on a point without walking there (`placeWalker`, a
@@ -98,13 +94,14 @@ async function expectSouthViewportFit(page: Page, label: string): Promise<void> 
         expect(await currentScene(page)).toBe('DistrictSouthScene');
         const camera = await page.evaluate(() => (window as any).__pmdTestApi.cameraBounds());
         const zoom = await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom());
-        expect(camera.width).toBe(504);
+        expect(camera.width).toBe(960);
         const effects = await page.evaluate(() => (window as any).__pmdTestApi.cameraEffects());
         expect(effects.fading).toBe(false);
         // Input can be free while staging still holds camera alpha at zero.
         expect(effects.alpha).toBe(1);
         expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop()?.frame)).toBeGreaterThan(frameBefore!);
-        expect(zoom).toBe(Math.max(3, Math.ceil(camera.viewWidth / camera.width)));
+        // The square's zoom: a Pokémon is as tall here as there.
+        expect(zoom).toBe(3);
         expect(camera.width * zoom).toBeGreaterThanOrEqual(camera.viewWidth);
         const canvas = await page.locator('#game-container > canvas').boundingBox();
         const container = await page.locator('#game-container').boundingBox();
@@ -164,7 +161,7 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
         // 90s in CI run 39111310747; kept slow until a CI run re-measures it.
         test.slow();
         const { page } = game;
-        await game.skipWithoutAssets(['feature/district/south.png']);
+        await game.skipWithoutAssets(['feature/landing/v2/ground.png']);
 
         // Act 1's opening beat owns the input on hub entry, and the pond's own
         // unlock scene (doc 27 §1) plays on ARRIVAL at the Landing. Both are
@@ -239,17 +236,17 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
 
         // ── out to the end of the pier ─────────────────────────────────────
         // Placed, not walked (2026-11-05). The ~1,100px down the beach and
-        // round the spring's plinth and back was a minute of a CI runner's
+        // up to the spring and back was a minute of a CI runner's
         // game clock for a lane `district-lane-reach.spec.ts` walks offline
         // over the shipped collider fixture ("the Landing, the spring → the
         // pier → off it → back on"), the prompt changing hands on the way
         // included. What stays a browser fact is the pier deck standing the
-        // walker (the hole the painting has) and the live prompt there.
+        // walker and the live prompt there.
         const atPier = await standAt(page, ON_THE_PIER, 'the end of the pier');
 
         // Standing on the boards, inside the walk-up radius, with the prompt
         // resolved to the pond.
-        expect(Math.hypot(atPier.x - FERRY.x, atPier.y - FERRY.y)).toBeLessThan(56);
+        expect(Math.hypot(atPier.x - WHISCASH.x, atPier.y - WHISCASH.y)).toBeLessThan(56);
         await expect(async () => {
             const live = await page.evaluate(() =>
                 (window as any).__pmdTestApi.districtStations(),

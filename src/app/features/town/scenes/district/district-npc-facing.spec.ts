@@ -33,15 +33,11 @@ function byName(objects: readonly DistrictObject[], name: string): DistrictObjec
 
 describe('district townsfolk facings (PMDO Dir8)', () => {
     it("turns each map's side entrances to face INTO the map", () => {
-        expect(facingFor(byName(south.stations, 'entrance_east').props['dir'])).toBe('left');
-        expect(facingFor(byName(south.stations, 'entrance_west').props['dir'])).toBe('right');
         expect(facingFor(byName(north.stations, 'entrance_west').props['dir'])).toBe('right');
     });
 
     it('stages every conversation pair facing each other', () => {
         const pairs: [readonly DistrictObject[], string, string][] = [
-            [south.npcs, 'NPC_Steel_1', 'NPC_Steel_2'],
-            [south.npcs, 'NPC_Catch_1', 'NPC_Catch_2'],
             [north.npcs, 'NPC_Queen', 'NPC_King'],
         ];
         for (const [npcs, a, b] of pairs) {
@@ -52,13 +48,26 @@ describe('district townsfolk facings (PMDO Dir8)', () => {
         }
     });
 
+    it("stages the Landing's pairs looking at each other, a small turn off at most", () => {
+        for (const [a, b] of [['NPC_Steel_1', 'NPC_Steel_2'], ['NPC_Catch_1', 'NPC_Catch_2']]) {
+            for (const [from, to] of [[a, b], [b, a]]) {
+                const one = byName(south.npcs, from);
+                const two = byName(south.npcs, to);
+                const look = dirToDelta(facingFor(one.props['dir']));
+                const [dx, dy] = [two.x - one.x, two.y - one.y];
+                const cos = (look.x * dx + look.y * dy) / (Math.hypot(look.x, look.y) * Math.hypot(dx, dy));
+                expect(cos, `${from} looks at ${to}`).toBeGreaterThan(Math.cos(Math.PI / 4));
+            }
+        }
+    });
+
     it('leaves no Landing townsfolk staring into a wall or the tree line', () => {
         // A body-sized box 32px along the facing: the ground they look at,
-        // just past what they stand on (Noctowl is perched ON the west log
-        // pile, so the first tile ahead of it is its own perch). Lapras (at sea, facing the pier) and Wingull (on the shoreline,
+        // just past what they stand on (Noctowl sleeps on
+        // the log pile and looks at nothing). Lapras (at sea, facing the pier) and Wingull (on the shoreline,
         // facing the sea) look at water, which is a collider on purpose.
         const LOOKS_AT_WATER = new Set(['Lapras', 'NPC_Coast']);
-        const grid = reachGrid(SOUTH_OBSTACLES as ObstacleFixture, { x: 252, y: 12 }, walkerBodyBox(16, 16));
+        const grid = reachGrid(SOUTH_OBSTACLES as ObstacleFixture, { x: 480, y: 28 }, walkerBodyBox(16, 16));
         const drawn = ambientNpcPlacements(
             south.npcs,
             SOUTH_STATIONS.map(station => ({ x: station.x, y: station.y })),
@@ -66,7 +75,7 @@ describe('district townsfolk facings (PMDO Dir8)', () => {
         );
         expect(drawn.length).toBeGreaterThanOrEqual(8);
         for (const npc of drawn) {
-            if (LOOKS_AT_WATER.has(npc.name)) continue;
+            if (LOOKS_AT_WATER.has(npc.name) || npc.props['anim'] === 'Sleep') continue;
             const step = dirToDelta(facingFor(npc.props['dir']));
             const ahead = { x: npc.x + step.x * 32, y: npc.y + step.y * 32 };
             expect(grid.blocked(ahead.x, ahead.y), `${npc.name} faces (${ahead.x},${ahead.y})`).toBe(false);

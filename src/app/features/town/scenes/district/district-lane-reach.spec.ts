@@ -125,7 +125,7 @@ function lanesTo(fixture: ObstacleFixture, point: { x: number; y: number }): str
 describe('the maps derive their entrance directions (doc 32 §6)', () => {
     it.each([
         ['north', NORTH, ['entrance_west→E', 'entrance_north→S', 'spawn-south→N']],
-        ['south', SOUTH, ['entrance_east→W', 'entrance_west→E', 'entrance_north→S']],
+        ['south', SOUTH, ['entrance_north→S']],
     ])('%s knows which way a player walks in through each gate', (_map, fixture, expected) => {
         // Not authored anywhere: `edgeFacing` reads it off which edge the
         // marker is hard against. A gate on the west edge faces east because
@@ -167,8 +167,7 @@ describe('the maps derive their entrance directions (doc 32 §6)', () => {
             'entrance_north',
             'spawn-south',
         ]);
-        // One of three on the Landing — PMDO stacked a log pile on each side
-        // opening, so the north road is the only way in that exists.
+        // The Landing's one road in: its west path is closed, and a ferry lands on the pier.
         expect(usableDoors(SOUTH).map(({ entrance }) => entrance.name)).toEqual([
             'entrance_north',
         ]);
@@ -296,8 +295,9 @@ describe('the lane every mounted station has (doc 32 §6)', () => {
     };
 
     const SOUTH_LANES: Record<string, string[]> = {
-        courier: [],
-        spring: ['S'],
+        courier: ['S'],
+        // On its island: along the beach and up the steps.
+        spring: [],
         // The elder is at the end of a PIER with sea either side. You walk
         // the boards; there is no lane in from a gate.
         pond: [],
@@ -439,7 +439,7 @@ describe('the walks the browser suite no longer takes (2026-09-22)', () => {
         }));
         const at = (key: string) => targets.find(target => target.key === key)!;
 
-        it('names the spring beside its plinth, then the pond at the end of the pier', () => {
+        it('names the spring on its island, then the pond at the end of the pier', () => {
             const spring = at('spring');
             const pond = at('pond');
             // Arriving, the pier is a real walk away and nothing is offered.
@@ -448,28 +448,39 @@ describe('the walks the browser suite no longer takes (2026-09-22)', () => {
             );
             expect(reach.promptAt(spawn, targets)).toBeNull();
 
-            // East of the plinth first (a 24² collider under the spring),
-            // then up against it: the prompt names the spring.
+            // Round the island's foot and up its steps: the prompt names the spring.
             const bySpring = walkLegs(reach, spawn, [
-                { to: { x: spring.x + 40, y: spring.y }, label: 'east of the spring plinth', within: 24 },
+                { to: { x: 480, y: 320 }, label: 'down the road onto the sand', within: 24 },
+                { to: { x: 640, y: 440 }, label: 'along the beach', within: 24 },
+                { to: { x: 752, y: 452 }, label: "the foot of the island's steps", within: 8 },
+                { to: { x: 752, y: 388 }, label: 'up the steps', within: 24 },
                 { to: spring, label: 'up to the spring', within: 40 },
             ]);
             expect(reach.promptAt(bySpring.end, targets)).toBe('spring');
 
             // Out onto the boards: the prompt names the pond.
             const onPier = walkLegs(reach, bySpring.end, [
+                { to: { x: 752, y: 388 }, label: 'back to the steps', within: 24 },
+                { to: { x: 752, y: 452 }, label: 'down the steps', within: 8 },
+                { to: { x: 640, y: 424 }, label: 'back along the beach', within: 8 },
+                { to: { x: 540, y: 422 }, label: 'below the shore rocks', within: 8 },
+                { to: { x: 536, y: 392 }, label: 'between them', within: 8 },
+                { to: { x: 480, y: 420 }, label: 'the head of the pier', within: 6 },
+                { to: { x: 480, y: 604 }, label: 'the crossing of the boards', within: 4 },
                 { to: pond, label: 'the end of the pier', within: 40 },
             ]);
             expect(reach.promptAt(onPier.end, targets)).toBe('pond');
 
             // Back up the beach: out of the pond's reach…
             const offPier = walkLegs(reach, onPier.end, [
-                { to: { x: pond.x, y: pond.y - 120 }, label: 'back up the beach', within: 32 },
+                { to: { x: 480, y: 604 }, label: 'back along the arm', within: 4 },
+                { to: { x: 480, y: 420 }, label: 'back up the beach', within: 6 },
             ]);
             expect(reach.promptAt(offPier.end, targets)).not.toBe('pond');
 
             // …and out again, which is the walk a player actually makes.
             const again = walkLegs(reach, offPier.end, [
+                { to: { x: 480, y: 604 }, label: 'the boards again', within: 4 },
                 { to: pond, label: 'the pier again', within: 40 },
             ]);
             expect(reach.promptAt(again.end, targets)).toBe('pond');

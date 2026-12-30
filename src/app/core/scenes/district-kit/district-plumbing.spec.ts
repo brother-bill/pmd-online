@@ -13,7 +13,7 @@ import { gameWidthForViewport } from '../../components/phaser-game/game-aspect';
  * resizes were proving lives here.
  */
 
-/** The painting's native width: 21 tiles of 24px. */
+/** The painting's native width: 40 tiles of 24px. */
 const SOUTH_WIDTH = SOUTH.width * SOUTH.tilewidth;
 
 /**
@@ -35,7 +35,10 @@ const VIEWPORTS = [
     { label: 'restored 1280x720', desktop: 1920, touch: 1920 },
 ] as const;
 
-/** Every camera width above, plus the edges of the rule. */
+/** A painting too narrow for the game's widths, as the first Landing was: 21 tiles of 24px. */
+const NARROW_WIDTH = 504;
+
+/** Every camera width above on that painting, plus the edges of the rule. */
 const FIT_TABLE: readonly { viewWidth: number; zoom: number; why: string }[] = [
     { viewWidth: 1920, zoom: 4, why: 'a 16:9 game, or any window taller than 16:9' },
     { viewWidth: 2338, zoom: 5, why: 'a 844x390 window, or touch either phone orientation' },
@@ -47,23 +50,24 @@ const FIT_TABLE: readonly { viewWidth: number; zoom: number; why: string }[] = [
     { viewWidth: 2016, zoom: 4, why: 'exactly 4 map widths' },
 ];
 
-describe('districtFitZoom — the South painting covers the camera (#2257)', () => {
-    it('reads the shipped map and descriptor this table is about', () => {
-        expect(SOUTH_WIDTH).toBe(504);
+describe('districtFitZoom — a painting covers the camera (#2257)', () => {
+    it('leaves the Landing at its authored zoom at every width the game has, the 22:9 clamp too', () => {
+        expect(SOUTH_WIDTH).toBe(960);
         expect(SOUTH_DESCRIPTOR.zoom).toBe(3);
         expect(SOUTH_DESCRIPTOR.fitViewportWidth).toBe(true);
+        for (const { viewWidth } of FIT_TABLE) expect(districtFitZoom(SOUTH_DESCRIPTOR.zoom, viewWidth, SOUTH_WIDTH)).toBe(3);
     });
 
     it.each(FIT_TABLE)('$viewWidth px wide → zoom $zoom ($why)', ({ viewWidth, zoom }) => {
-        const fitted = districtFitZoom(SOUTH_DESCRIPTOR.zoom, viewWidth, SOUTH_WIDTH);
+        const fitted = districtFitZoom(SOUTH_DESCRIPTOR.zoom, viewWidth, NARROW_WIDTH);
         expect(fitted).toBe(zoom);
-        expect(fitted).toBe(Math.max(SOUTH_DESCRIPTOR.zoom, Math.ceil(viewWidth / SOUTH_WIDTH)));
+        expect(fitted).toBe(Math.max(SOUTH_DESCRIPTOR.zoom, Math.ceil(viewWidth / NARROW_WIDTH)));
         // Whole, so every texel is a whole number of screen px.
         expect(Number.isInteger(fitted)).toBe(true);
         // Covers the view: no void past either edge of the painting…
-        expect(SOUTH_WIDTH * fitted).toBeGreaterThanOrEqual(viewWidth);
+        expect(NARROW_WIDTH * fitted).toBeGreaterThanOrEqual(viewWidth);
         // …and is the SMALLEST zoom that does, short of the authored floor.
-        if (fitted > SOUTH_DESCRIPTOR.zoom) expect(SOUTH_WIDTH * (fitted - 1)).toBeLessThan(viewWidth);
+        if (fitted > SOUTH_DESCRIPTOR.zoom) expect(NARROW_WIDTH * (fitted - 1)).toBeLessThan(viewWidth);
     });
 
     it.each(VIEWPORTS)('the $label viewport: the installed resize listener lands on the rule', ({ label, desktop, touch }) => {

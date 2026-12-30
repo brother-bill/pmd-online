@@ -5623,9 +5623,12 @@
             "run": {
                 "no-number": "No connection to the Guild. You can still register Pokémon from this run later, but not a shiny.",
                 "host-signed-out": "Your host is not signed in. You can still register Pokémon from this run later, but not a shiny.",
+                "late-number": "The Guild answered. Shinies from the next floor on can be registered.",
                 "pit-no-number": "No connection to the Guild. Shinies you win in the Pit on this run can't be registered.",
                 "pit-host-signed-out": "Your host is not signed in. Shinies you win in the Pit on this run can't be registered.",
-                "pit-registers": "The shiny on every {{interval}}th floor can be registered. Next: {{name}}, floor {{floor}}."
+                "pit-registers": "The shiny on every {{interval}}th floor can be registered. Next: {{name}}, floor {{floor}}.",
+                "day-limit": "You have started a lot of runs today. A shiny from this run cannot be registered. This resets at 2 AM Eastern.",
+                "shiny-stays": "This shiny can stay with you, but it cannot be registered."
             },
             "list": {
                 "tab": "To register",
@@ -20874,7 +20877,7 @@
             "wall": {
                 "title": "The lantern wall",
                 "prompt": "Lantern wall",
-                "look": "Paper lanterns hang on a timber frame across the road from the Old Well, one for every name the town floated.",
+                "look": "Paper lanterns hang at the water's edge, one for every name the town floated.",
                 "intro": "The water carries a lantern for one night. The town hangs a copy here, so it can be read all year.",
                 "list": "Lanterns on the wall",
                 "own": "Yours: {{word}}",
@@ -20898,7 +20901,7 @@
                 "refused": "That word can't be written any more."
             },
             "offer": {
-                "whiscash": "Ho ho. The water carries a lantern for one night, and the town hangs a copy in the square for the rest of the year. One name. Yours?"
+                "whiscash": "Ho ho. The water carries a lantern for one night, and the town hangs a copy here on the shore for the rest of the year. One name. Yours?"
             },
             "back": "Back",
             "close": "Close"

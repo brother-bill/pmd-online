@@ -2101,26 +2101,30 @@ export const BALANCE = {
      * `GET /pmd/lanterns`: past it the wall is the town's and yours, as with
      * no answer at all. `writeTimeoutMs` bounds the queued
      * `PUT /pmd/lanterns/mine`, which stays pending when it runs out.
-     * `dayGlow` is how strongly the square's wall lanterns glow in full
-     * daylight, as a share of their night strength: the town's own night
-     * (`LightingFrame.emissiveStrength`) carries them the rest of the way,
-     * so they are lit at dusk and night and dark by day (doc 92 §2.1).
      * Give-up bounds and a look, not balance.
      */
     lanternWall: {
         readTimeoutMs: 10_000,
         writeTimeoutMs: 10_000,
-        dayGlow: 0.1,
         /**
-         * The wall's light (`LanternWallScenery`), at full night. The
-         * halo is added over the night, map px across. `pool` is the wall's
-         * one wide light in the square's light map (the frame and the ground
-         * in front of it), `core` each lantern's small one, near white so its
-         * paper keeps its own colors.
+         * The wall's light (`LanternWallScenery`), at full night; by day
+         * there is none. The halo is added over the night, map px across.
+         * `pool` is the wall's light over the Landing (the frame, the grass
+         * and the shore) and `spill` the last of it, wide and faint, so it
+         * runs out into the night with no edge. `moon` is the light the
+         * lanterns throw on the crescent they hang from, and `core` each
+         * lantern's small one.
+         * `glimmer` is each lantern's reflection on the water, `dy` under the
+         * wall's feet line, breathing by `ripple` of itself every `rippleMs`.
          */
-        halo: { size: 30, alpha: 0.2, colour: 0xff9a3c, blankColour: 0xffd8a0 },
-        pool: { dy: -10, radius: 74, strength: 0.72, colour: 0xf0a458 },
-        core: { radius: 9, strength: 0.9, colour: 0xffe8c4 },
+        halo: { size: 30, alpha: 0.2, colour: 0xff8a4c, blankColour: 0xffb48c },
+        glimmer: { dy: 24, width: 10, height: 34, alpha: 0.2, ripple: 0.25, rippleMs: 2600 },
+        spill: { dy: -10, radius: 136, strength: 0.4, colour: 0xf09850 },
+        pool: { dy: -12, radius: 96, strength: 0.6, colour: 0xffb070 },
+        moon: { radius: 34, strength: 0.6, colour: 0xffccb0 },
+        /** The lit ribbon on the player's own: the lamplight's color over its blue. */
+        ribbonTint: 0xd8b48c,
+        core: { radius: 12, strength: 0.5, colour: 0xffb8a0 },
         /** How long one swing of a lantern on its hook takes (`lanternSway`). None under reduced motion. */
         swayPeriodMs: 4200,
         /**
@@ -2143,6 +2147,76 @@ export const BALANCE = {
             colour: 0xffd27f,
         },
     },
+
+    /**
+     * The Landing's night (`LandingNight`), beside the square's numbers it
+     * shares (`lampLights`, `lightMap`). `lamp` is what one street lamp lights:
+     * a wide faint `pool` on the ground (`dy` under its flame) and a small
+     * `head` round the flame. Both run out further than the square's lamps and
+     * fade evenly (`LightSource.soft`), because pale sand shows a pool's rim.
+     * `lantern` is the stone lantern on the spring's island and `spring` the
+     * faint glow of the spring itself: both are rose, because this map's
+     * grass is far yellower than the square's and turned to a yellow-green
+     * disc under a warm orange.
+     * None of them reaches the sea: what a lamp does there is its `streak`,
+     * one long soft reflection the ripples break (`strength`; `length` and
+     * `width` in px, the lantern moon's its own), and the moon's is the
+     * `moonlight` lane. `sheet` is both on a device without the shader.
+     * `floating` is what one of the festival's lanterns lights round it, its
+     * glow's own strength followed: red on the sea, because a warm light with
+     * any green in it turns blue water green, and a small warm one (`paper`)
+     * on the lantern itself. `glow` is the soft halo drawn behind the paper.
+     */
+    landingNight: {
+        lamp: {
+            pool: { radius: 104, strength: 0.72, colour: 0xffb070, dy: 12 },
+            head: { radius: 40, strength: 0.55, colour: 0xffd090, dy: 0 },
+        },
+        lantern: {
+            pool: { radius: 100, strength: 0.75, colour: 0xff8cb0, dy: 8 },
+            head: { radius: 24, strength: 0.7, colour: 0xffd8b0, dy: 0 },
+        },
+        spring: { radius: 110, strength: 0.3, colour: 0xd890b0, dy: 0 },
+        streak: { colour: 0xffbe70, strength: 0.8, length: 118, width: 3.2, moonLength: 96, moonWidth: 4.8 },
+        moonlight: { colour: 0xbcd6ff, strength: 0.72 },
+        sheet: { streakAlpha: 0.3, moonlightAlpha: 0.22 },
+        floating: { radius: 28, brightRadius: 44, strength: 0.4, colour: 0xff343c, glow: 0xff4a28, paper: { radius: 7, strength: 0.95, colour: 0xff8058 } },
+    },
+
+    /**
+     * The Landing's sea (`landing-water.ts`). It repeats every `loopMs`,
+     * drawn anew `steps` times in that; `stillAt` is the one moment of it
+     * (0 to 1) shown when nothing may move: reduced motion, and the gray sea
+     * before the pond opens. `wakeMs` is how long its color and its movement
+     * take to come back when Whiscash wakes (`square.pond`), and `lookMs` the
+     * camera's walk down to it when it is first heard (`act2.sea-sound`). `swashPx` is how far a wave runs up the sand; `bands`
+     * are the water's colors by their depth (px from the shore).
+     */
+    landingSea: {
+        loopMs: 3000,
+        steps: 48,
+        stillAt: 1 / 6,
+        wakeMs: 2000,
+        lookMs: 1200,
+        swashPx: 9,
+        bands: [
+            { from: 0, colour: 0xc0f8c8 },
+            { from: 13, colour: 0xa0f8c8 },
+            { from: 30, colour: 0x70f8d0 },
+            { from: 58, colour: 0x40e4e2 },
+            { from: 92, colour: 0x18d4f0 },
+            { from: 136, colour: 0x00c4f8 },
+            { from: 196, colour: 0x00b4f2 },
+            { from: 262, colour: 0x00a8ec },
+        ],
+    },
+
+    /**
+     * The Landing's palms (`landing-scenery.ts`): each sways through its
+     * frames once, `frameMs` a frame, then rests for a time of its own
+     * inside `restMs`.
+     */
+    landingPalms: { frameMs: 125, restMs: { min: 1000, max: 2000 } },
 
     /**
      * The player's issue report (doc 51 §6): the most characters the message
@@ -3161,6 +3235,13 @@ export const BALANCE = {
         duckMs: 900,
         /** …and the loop comes back up over this long, ms, once that music ends. */
         riseMs: 2_500,
+        /**
+         * A loop with a `seamMs` starts its next pass under the end of this
+         * one, on a second element: an element's own `loop` goes silent for
+         * 26 ms at the wrap (recorded in Chromium, 2026-12-30), which is a
+         * tick in a steady wash. The beach's waves cross over this long, ms.
+         */
+        wavesSeamMs: 1_500,
     },
 
     /**
@@ -3216,6 +3297,8 @@ export const BALANCE = {
          * same samples. These two points (`loopPoint`) sit inside that copy.
          */
         sovereignGrimoire: { startS: 31.283, endS: 188.786 },
+        /** The beach's song (125.92 s): the opening comes back at 109.12 s, and the two points are the same music (correlation 0.993). */
+        beachAtDusk: { startS: 7.8, endS: 116.92 },
         /** The next pass is warmed (a second element buffering the file) this long before its seam. */
         warmMs: 10_000,
         /**
@@ -7827,6 +7910,13 @@ export const BALANCE = {
      */
     runNumberWaitMs: 3_000,
     /**
+     * How often a floor host looks again at a run number that came on the way
+     * (`LateRunNumber`): whether every member can take it, and who has not
+     * said so. Short next to `stairsVoteMs`, since it is settled before the
+     * party leaves the floor.
+     */
+    lateRunNumberTickMs: 1_000,
+    /**
      * A run's acquisition run that got no answer (offline, a timeout, a 5xx,
      * a 429) is asked again after each of these waits (`askRunGrant`), under
      * the same Idempotency-Key, while the run lasts. Every dungeon entry must
@@ -9894,15 +9984,13 @@ export const BALANCE = {
         chevronHalfWidthPx: 9,
         chevronDepthPx: 8,
         /**
-         * The dark halo round every chevron and the trigger's outline, world
-         * px wide: gold alone vanishes on the pale sand roads, and the halo
+         * The dark halo round every chevron, world px wide: gold alone vanishes on the pale sand roads, and the halo
          * is what separates it from them (and from a dark tree band).
          */
         haloWidthPx: 3,
         haloAlpha: 0.85,
-        /** The gold wash over the road patch and over the trigger (which reads stronger: it is the edge). */
-        pathWashAlpha: 0.22,
-        triggerWashAlpha: 0.4,
+        /** The gold wash at the map's edge. It fades to nothing down the trigger and the road patch. */
+        washAlpha: 0.4,
         /**
          * The chase: each row of chevrons brightens in turn, the one nearest
          * the trigger last, and steps `chaseNudgePx` the way out as it does,

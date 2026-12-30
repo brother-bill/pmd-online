@@ -433,6 +433,17 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                 }
             }
 
+            /* On its side the chat's icon shares the end row's line, from
+               the other end. The row keeps out of the icon's 44px and wraps
+               instead: the start lane is out of the flow, so nothing else
+               would stop a wide row over it. Padding, which the lane's own
+               left edge does not move with. */
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+                :host(:has(.hud-dock-start .chat-icon)) {
+                    padding-left: calc(44px + 0.5em);
+                }
+            }
+
             /* A phone on its side resting the chat as its icon (off a floor:
                the landscape pass, 2026-11-30): the row stands LEFT of the
                deck's right-hand column (R over the diamond), whose band the

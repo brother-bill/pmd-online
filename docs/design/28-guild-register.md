@@ -183,7 +183,7 @@ the same grant instead of disclosing a second attempt.
 
 | Key | Minted | Persisted by the client in | Meaning, uniqueness |
 |---|---|---|---|
-| `numberKey` (uuid) | with the run's number, before its first floor | the live `DungeonRunService`, and `PmdRunState` beside `coatSalt` (so a parked run resumes with both) | one run number. A party's members all name the one their starter was given, and so does every resume of the run |
+| `numberKey` (uuid) | with the run's number, before its first floor, or on its way for its later floors | the live `DungeonRunService`, and `PmdRunState` beside `coatSalt`, or in its `lateNumber` (so a parked run resumes with both) | one run number. A party's members all name the one their starter was given, and so does every resume of the run |
 | `runKey` (uuid) | at the run grant | nothing: the live `DungeonScene` holds it until the visit ends | one run of one account. Unique per user. Party members never share one |
 | `slotKey` (uuid) | at the slot grant | the redemption queue entry | one authorized recruit offer. Becomes the register row's `originKey`, so `(user, 'recruit', slotKey)` admits exactly one row |
 | `acquisitionKey` (uuid) | at the slot grant | the roster entry's `id` and the queue entry | the id the register row WILL have. The roster entry is created under it, so redemption adopts the seal in place (`adoptRegisteredId` with equal ids, `save.service.ts:1022`) and no id is ever rewritten |
@@ -205,17 +205,62 @@ rolled from it, by the formulas pmd-contracts shares (`coat-roll.ts`, held
 to the game by `coat-roll-vectors.spec.ts`).
 
 - The square waits at most `BALANCE.runNumberWaitMs`. With no answer by
-  then, or signed out, the run sets out on a coat salt of its own and has no
-  number to its end.
+  then, or signed out, the run sets out on a coat salt of its own, and may
+  ask again on its way (below). The run keeps why (`NoRunNumber`):
+  `signed-out`, `day-cap` (a 409 `acquisition.run-day-cap`), `busy` (a 429),
+  `refused` for any other answer that is no, or `no-answer`, a 5xx included.
 - In a party the starter asks, before the run start goes out, and the run
   start carries both (`RunStartPayload.coatSalt`, `numberKey`); a member's
   answer to a rejoiner does too. A build from before the field rolls the
-  same coats and names no number.
+  same coats and names no number. Without a number they carry the starter's
+  reason (`noAccount`, or `noNumber` for the others), so the starter's
+  answer is the one every member is told. A member's own is never asked for.
 - A parked run keeps both (`PmdRunState` v25), on this device, in the cloud
-  save and in the server's record of a Rest and leave. A run parked without
-  a number is not given one later.
+  save and in the server's record of a Rest and leave.
 - Every run grant of the run, a member's and a resume's included, names it
   (`numberKey`).
+
+**A number that comes on the way** (owner 2026-12-30; the server's half is
+api-time's `docs/design/registering-pokemon.md` §12). A run that started
+without its number because no answer came asks again, once on each new floor,
+in the background (`LateRunNumber`, `scenes/late-run-number.ts`). Nothing
+waits for it.
+
+- **When.** After `no-answer` or `busy`, from the next floor on. After
+  `day-cap`, once a new game day has begun. After `signed-out` or any other
+  no, never. Not from a boss arena, and not on the floor a resume lands on.
+  The run keeps the first day it may ask (`numberAskDay`), on its parked row
+  and in the run start, so a resume and a new host go on asking. A run parked
+  before that field does not ask.
+- **What it is for.** The request names `fromFloor`, the floor after the one
+  underfoot. An answer that comes once that floor is being left is dropped, and
+  the next one asks anew. The run keeps the number beside the coat salt it had
+  (`LateNumber`): the floors before `fromFloor` stay on that salt, their coats
+  and the marks of what was taken on them, and the ones from it on roll from
+  the number. So `DungeonRunService.coatSalt` and `numberKey` take a floor.
+- **Filing.** On `fromFloor` the scene opens a run under the number, as a
+  resume does, with the bag the run was entered with. What joined before stays
+  with the run before (`acquisitionRunOf`), and a shiny from there is never
+  filed. If the grant comes back without the number (a Pit run on another day),
+  the shinies are as on a run that has none.
+- **Party.** Only the floor host asks, and only while every member's game says
+  it knows this (`PeerPresence.lnv`): one older build, and the run stays without
+  a number. The host offers the number, each member says it can still take it,
+  and only then does the host say go (`LateNumberMessage`). It says so only
+  while no way off its floor is open, so it reaches everybody before the stairs
+  vote can end. Whoever takes it tells the others, so a host that goes offline
+  halfway leaves nobody behind. A rejoiner is told by the run start
+  (`RunStartPayload.lateNumber`), and by the host until it has said it has it.
+  A link that stalls longer than the stairs vote can still make one member late:
+  it takes the number from its next floor on, and never changes a floor that
+  stands. A build from before this that joins between the go and the next floor
+  rolls that floor's old coats; the shared floor's hash finds that and the
+  host's floor replaces it.
+- **The Pit.** In an order of the day it asks only on the day it began, as the
+  server takes it.
+- The row holds it from the moment it comes (`noteRunLateNumber`, `PmdRunState`
+  v29: `lateNumber`, `numberAskDay`), and so do the cloud save and the record of
+  a Rest and leave.
 
 #### 3.1.5 The three calls
 
@@ -772,8 +817,27 @@ registered after the run, and how many places are left today.
 - With no account, the first Pokémon that joins says once per save what that
   means (`registerNoAccountSaid`).
 - A signed-in player's expedition or Pit run that starts without a number says
-  so in the log. A run start whose starter has no account carries `noAccount`, so a
-  member's game can name the reason.
+  so in the log, by its reason (`DungeonScene.sayNoRunNumber`): the host has no
+  account, or no connection, which is only ever said when no answer came. The
+  day's runs used up is said over the field too, on the first floor
+  (`story.register.run.day-limit`, owner 2026-12-30). It takes no input and a
+  press puts it away. Any other refusal, a resume, and a party on an older
+  build say nothing at the start.
+- **A shiny that joins and can't be registered says so as it joins**, whatever
+  the reason (`story.register.run.shiny-stays`, `RegisterListService.shinyLine`,
+  owner 2026-12-30). The reason is one of these: no receipt is asked for it, or
+  the player has no account. A build with no server never says it.
+
+| Joins with no receipt | What the player is told |
+|---|---|
+| A shiny on a run with no number: a wild one, a boss, a mini boss of the Pit | The question to join says it can't be registered. Once it joined, the shiny line: in the log and over the field, or for a boss in the box that says it joined |
+| A shiny met in a hidden room, one the register has no draw for, one whose species it does not list on that floor, any wild shiny of the Pit or of a story descent | The same |
+| A Pit trial's prize on a run with no number | The shiny line, in the log and over the next floor |
+| A Pit trial's prize on a floor that does not divide by 100, on a run with a number | Its own line, which names the next one that can be registered (`trial-unregistered`) |
+| A Pokémon in its ordinary coat in any of those places, or a mini boss in its ordinary coat on a run with no number | The question to join says it. Nothing after |
+| Anyone who joins a player with no account | The window about accounts, once per save. A shiny: the shiny line too, every time |
+| A rescued Pokémon that asks in town | The question to join says it. Nothing after |
+| One whose receipt was asked for and refused for good later (`FINAL_REFUSALS`) | Nothing: it is not on the list after the run |
 
 ## §4 The server model
 
@@ -1162,4 +1226,8 @@ Acceptance for both follows the house format (lint, both api-time tsconfigs + un
 - none (withdrawn in §3.1.12: a filing path needs its own server-side evidence and its own review before any ticket) A way to seal an existing local Pokémon, the owner's "later add a way for users to verify their client side pokemon".
 - none (idea, not approved) The `event` origin's festival drops (§3). Eggs, the other example, are minted through `/pmd/registry/egg` (doc 91).
 - none (not needed as a browser test: the queues are unit-tested in `registry-queue.spec.ts` and `registry.service.spec.ts`, and the app's e2e rule keeps out a test that needs no browser) The airplane-mode e2e for the offline registration and release queues in the Definition of done. The queues themselves are built (`pendingRegistrations`, `pendingAcquisitions`, `pendingReleases`).
+- none (proposed 2026-12-30, no ticket yet: a new line needs the owner's yes) A line for the start of a run whose number was refused for a reason other than the day's runs (§3.1.17). It says nothing there today.
+- none (proposed 2026-12-30, no ticket yet: a new line needs the owner's yes) A word for a Pokémon whose receipt is refused for good after it joined (§3.1.17's table, last row).
+- none (proposed 2026-12-30, no ticket yet: a new line needs the owner's yes) A line in the log when a run gets its number on the way (§3.1.4). It says nothing today; the shiny line and the question to join tell the truth on either side of it.
+- none (proposed in api-time's registering-pokemon.md §12, no ticket yet) A number for raids, so their resumes cost no run of the day.
 - #7976 done: a receipt for the shiny boss of a story descent (§3.1.16). The shared catalog lists the descents' floors, and the receipt names the floor of the fight.

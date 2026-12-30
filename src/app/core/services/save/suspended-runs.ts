@@ -15,6 +15,7 @@ import { pitOrderToPark, pitRunOrderOf } from '../../../shared/lib/pit-order/pit
 import { recruitAsksOf } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { runNumberKeyOf } from '../../../shared/lib/registry/run-number';
+import { lateNumberOf, numberAskDayOf } from '../../../shared/lib/registry/late-number';
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import {
     TUTORIAL_SKIP_ACTIVITY,
@@ -404,6 +405,8 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         ...optional('storyGuest', storyGuestOf(value['storyGuest'])),
         ...optional('coatSalt', wholeIn(value['coatSalt'], 1, 0x7fffffff)),
         ...optional('numberKey', runNumberKeyOf(value['numberKey'])),
+        ...optional('lateNumber', lateNumberOf(value['lateNumber'])),
+        ...optional('numberAskDay', numberAskDayOf(value['numberAskDay'])),
         ...optional('coatsTaken', coatsTakenOf(value['coatsTaken'])),
         ...optional('bossTakenFloor', wholeIn(value['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
         ...optional('shortcuts', shortcutsOf(value['shortcuts'])),
@@ -507,6 +510,8 @@ function detailsSmallestLast(row: PmdRunState): ParkedRunDetail[] {
         storyGuest: row.storyGuest,
         coatSalt: row.coatSalt,
         numberKey: row.numberKey,
+        lateNumber: row.lateNumber,
+        numberAskDay: row.numberAskDay,
         coatsTaken: row.coatsTaken,
         bossTakenFloor: row.bossTakenFloor,
         shortcuts: row.shortcuts,
@@ -547,6 +552,8 @@ type ParkedRunDetail = Partial<
         | 'storyGuest'
         | 'coatSalt'
         | 'numberKey'
+        | 'lateNumber'
+        | 'numberAskDay'
         | 'coatsTaken'
         | 'bossTakenFloor'
         | 'shortcuts'
@@ -607,6 +614,8 @@ export function parkedRunOf(record: SuspendedRunRecord): Omit<PmdRunState, 'id' 
         // A record with no seed of its own rebuilds other floors: their coats are new too.
         ...optional('coatSalt', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['coatSalt'], 1, 0x7fffffff)),
         ...optional('numberKey', finite(detail['runSeed']) === undefined ? undefined : runNumberKeyOf(detail['numberKey'])),
+        ...optional('lateNumber', finite(detail['runSeed']) === undefined ? undefined : lateNumberOf(detail['lateNumber'])),
+        ...optional('numberAskDay', finite(detail['runSeed']) === undefined ? undefined : numberAskDayOf(detail['numberAskDay'])),
         ...optional('coatsTaken', finite(detail['runSeed']) === undefined ? undefined : coatsTakenOf(detail['coatsTaken'])),
         ...optional('bossTakenFloor', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
         // Floors not walked stay not walked, also where a record with no seed rebuilds others

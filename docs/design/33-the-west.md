@@ -41,7 +41,7 @@ on real terrain" the ask describes. Each is on the CDN under
 | `cavestop` | rest_stop | 456×456 | grass oval in pale boulders, cave mouth | N, S |
 | `hut` | guild_hut | 384×312 | **round wooden interior**: brick floor, stump table, round window, framed picture | S door |
 | `postoffice` | post_office | 384×312 | **interior**: counter, mail slots, shelves | S door |
-| `south` | base_camp | 504×576 | (the Landing) beach with animated sea | N, W, E |
+| `south` | base_camp | 504×576 | (the Landing) beach with animated sea; our own map since 2026-12-30 (doc 32 §8) | N, W, E |
 | `north` | base_camp_2 | 912×696 | (the Guild Grounds) the town | W, N, S |
 
 Backdrops for "distant water / cloud shadows": `bg/` on the CDN holds
