@@ -110,17 +110,24 @@ prompt at `BALANCE.walkUpPromptRadiusPx`, like every other station.
   It is painted in the Landing's own colors, and its foot stands in worn
   grass with a contact shadow. While its sheet is not on the CDN, a wall
   drawn in code stands on the same spot, walked up to and lit the same way.
-- **Its light.** The Landing has no light map: its night is a darker, fainter
-  copy of its art (`DistrictLighting`). So the moon, its foot, the cords and
-  the unlit papers take that night like the ground does; what gives light
-  (the lit papers, their halos, a glimmer on the water) is drawn over it; and
-  the light they throw is `LightLiftLayer` (`shared/lib/lighting/`), which
-  multiplies what is on screen back up by the light map's own falloff and
-  colors. It falls on the moon, the grass, the shore, the water and whoever
-  stands there. The grass under it takes its day colors back as the light
-  falls on it, because the night's copy has little green left to light. By
-  day, and with Always daytime on, there is none of it.
-- **The two festivals.** A2-4b is told without the wall, also when it is told
+- **Its light.** The Landing's night is a light map, as the square's is
+  (`landing-night.ts`), and the wall hands it its lights: a pool on the
+  ground, one on the moon, and a small one a lantern. So the moon, the grass,
+  the shore, the water and whoever stands there are lit in their own colors.
+  What gives light (the lit papers, their halos, a glimmer on the water) is
+  drawn over the night. By day, and with Always daytime on, there is none of
+  it.
+- **The rest of the Landing's night.** `landing-lights.ts` is the one table of
+  its light sources, to move when the map's picture changes: five of the
+  square's street lamps (the road, the two corners of the camp, the pier's
+  two outer posts) and the moon on the sea. The dark is `lightMapAmbient`,
+  the square's own, so both maps look alike at the same minute. The lamps'
+  light is rosier and runs out further than the square's
+  (`BALANCE.landingNight`): this map's grass is far yellower, and the square's
+  orange made hard yellow-green discs of it.
+- **The two festivals.** Both are told in the map's own night whatever the
+  hour (`nightfall`), its lamps lit, and each lantern on the water lights what
+  is near it. A2-4b is told without the wall, also when it is told
   again: it is the night before it. A4-4a is told with it, lit, and its bank
   stands clear of it: Bidoof, Sableye, Zangoose and Nib gather behind it
   (`ACT4_FESTIVAL_MARKS`).

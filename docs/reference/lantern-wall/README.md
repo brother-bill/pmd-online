@@ -20,7 +20,8 @@ code stands on the same spot, lit the same way.
 - `scripts/capture-lantern-wall.cjs` shoots it in the game, and checks the
   prompt and the panel by key, click, tap and pad.
 - The code is `src/app/features/town/scenes/district/landing-lantern-wall*.ts`:
-  the place, the two looks, the drawing and its light, and when it stands.
+  the place, the two looks, the drawing and its light, and when it stands. The
+  night it is lit in is `landing-night.ts` and `landing-lights.ts` there.
 
 The rest of this page is the record of the ring, which no code draws now.
 

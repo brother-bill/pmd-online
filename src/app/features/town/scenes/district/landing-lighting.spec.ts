@@ -1,4 +1,3 @@
-import type Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SOUTH from '../../../../../../public/maps/south.json';
 import type { AssetService } from '../../../../core/services/asset.service';
