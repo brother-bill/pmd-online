@@ -4968,7 +4968,6 @@
                     "pickup": "Recoger",
                     "ring": "Tocar"
                 },
-                "stand": "Levantarse",
                 "nothing-to-water": "Aquí nada tiene sed. Todavía no hay nada plantado. Las flores, y una regadera para regarlas, están por llegar.",
                 "sleep": {
                     "title": "¿Acostarse por esta noche?",
@@ -23846,8 +23845,7 @@
             "sit": "Sentarse: toca",
             "lie": "Acostarse: toca",
             "rise": "Levantarse: toca el suelo",
-            "seated": "Mirar alrededor: arrastra. Levantarse: toca el suelo",
-            "face": "Mirar a otro lado: toca. Levantarse: toca el suelo",
+            "seated": "Levantarse: toca el suelo",
             "lightOn": "Encender la luz: toca",
             "lightOff": "Apagar la luz: toca",
             "pick": "Elegir: toca",
@@ -23867,8 +23865,7 @@
             "sit": "Sentarse: {{use}}",
             "lie": "Acostarse: {{use}}",
             "rise": "Levantarse: {{use}}, o camina",
-            "seated": "Mirar alrededor: stick izquierdo. Levantarse: {{use}}",
-            "face": "Mirar a otro lado: stick izquierdo. Levantarse: {{use}}",
+            "seated": "Levantarse: {{use}}, o camina",
             "lightOn": "Encender la luz: {{use}}",
             "lightOff": "Apagar la luz: {{use}}",
             "pick": "Elegir: {{use}}",
@@ -23888,8 +23885,7 @@
             "sit": "Sentarse: haz clic o pulsa Intro",
             "lie": "Acostarse: haz clic o pulsa Intro",
             "rise": "Levantarse: pulsa Intro o camina",
-            "seated": "Mirar alrededor: flechas o WASD. Levantarse: pulsa Intro o haz clic en el suelo",
-            "face": "Mirar a otro lado: haz clic o usa las flechas. Levantarse: pulsa Intro",
+            "seated": "Levantarse: pulsa Intro o camina",
             "lightOn": "Encender la luz: haz clic o pulsa Intro",
             "lightOff": "Apagar la luz: haz clic o pulsa Intro",
             "pick": "Elegir: haz clic",
@@ -24236,7 +24232,6 @@
                 "lightOff": "Apagar la luz",
                 "rise": "Levantarse",
                 "seated": "Levantarse",
-                "face": "Mirar al otro lado",
                 "talk": "Hablar",
                 "craft": "Fabricar"
             }

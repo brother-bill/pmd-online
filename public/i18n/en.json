@@ -6860,7 +6860,6 @@
                     "pickup": "Gather",
                     "ring": "Ring"
                 },
-                "stand": "Stand up",
                 "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet. Flowers, and a can to water them with, are still to come.",
                 "sleep": {
                     "title": "Turn in for the night?",
@@ -24222,8 +24221,7 @@
             "sit": "Sit down: tap",
             "lie": "Lie down: tap",
             "rise": "Get up: tap the floor",
-            "seated": "Look around: drag. Get up: tap the floor",
-            "face": "Look the other way: tap. Get up: tap the floor",
+            "seated": "Get up: tap the floor",
             "lightOn": "Light on: tap",
             "lightOff": "Light off: tap",
             "pick": "Choose it: tap",
@@ -24243,8 +24241,7 @@
             "sit": "Sit down: {{use}}",
             "lie": "Lie down: {{use}}",
             "rise": "Get up: {{use}}, or walk",
-            "seated": "Look around: left stick. Get up: {{use}}",
-            "face": "Look the other way: left stick. Get up: {{use}}",
+            "seated": "Get up: {{use}}, or walk",
             "lightOn": "Light on: {{use}}",
             "lightOff": "Light off: {{use}}",
             "pick": "Choose it: {{use}}",
@@ -24264,8 +24261,7 @@
             "sit": "Sit down: click, or press Enter",
             "lie": "Lie down: click, or press Enter",
             "rise": "Get up: press Enter, or walk",
-            "seated": "Look around: arrows or WASD. Get up: press Enter, or click the floor",
-            "face": "Look the other way: click, or use the arrows. Get up: press Enter",
+            "seated": "Get up: press Enter, or walk",
             "lightOn": "Light on: click, or press Enter",
             "lightOff": "Light off: click, or press Enter",
             "pick": "Choose it: click",
@@ -24612,7 +24608,6 @@
                 "lightOff": "Light off",
                 "rise": "Get up",
                 "seated": "Get up",
-                "face": "Look the other way",
                 "talk": "Talk",
                 "craft": "Craft"
             }
