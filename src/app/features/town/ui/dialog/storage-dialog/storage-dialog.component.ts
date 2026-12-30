@@ -35,6 +35,9 @@ import { rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-
 import { bagLimitNote, stackNote } from '../../../../../shared/lib/items/bag-limit-note';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { searchText } from '../../../../../shared/lib/util/search-text';
+import { CRAFTING_TABLE_ID } from '../../../../../shared/config/furniture-registry';
+import { PrizeHomeLoader } from '../../../../home/services/prize-home.lazy';
 import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { EGG_ART } from '../../../../../shared/config/egg-art.config';
 import { AssetService } from '../../../../../core/services/asset.service';
@@ -789,8 +792,8 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 </button>
                 </ng-template>
                 <!-- The panel says it while it is open, and only once. -->
-                @if (notice() && !packing()) {
-                <p class="notice" role="status">{{ notice() }}</p>
+                @if (!packing() && (notice() || tableNote()); as line) {
+                <p class="notice" role="status">{{ line }}</p>
                 }
             </div>
         </app-pmd-dialog-frame>
@@ -1559,6 +1562,16 @@ export class StorageDialogComponent {
     /** Whether the starred items stay when the whole bag is stored: the switch, kept in the save. */
     private readonly keepStarred = signal(true);
     protected readonly notice = signal('');
+    /** The player's Crafting Table is at home and not out (`PrizeHomeLoader.tableWaits`). */
+    private readonly tableWaits = signal(false);
+    /** Where it is, to whoever looks for it in here: at the furniture or the crafting goods, or by its name. */
+    protected readonly tableNote = computed(() => {
+        if (!this.tableWaits()) return '';
+        const words = searchText(this.query()).trim();
+        const named = words.length > 2 && searchText(itemNameText(CRAFTING_TABLE_ID, (key, params) => this.t(key, params))).includes(words);
+        if (!named && !['crafting', 'furniture'].includes(this.kind())) return '';
+        return this.t('packRooms.stay.tableWaits', { act: this.t('packRooms.stay.setUpTable') });
+    });
     /** The store-or-refill panel is open over this window. */
     protected readonly packing = signal(false);
     /** The bag's slot cap, which bounds how many a withdrawal can pick. */
@@ -1801,6 +1814,7 @@ export class StorageDialogComponent {
     }
 
     constructor() {
+        void inject(PrizeHomeLoader).tableWaits().then(waits => this.tableWaits.set(waits));
         void this.refresh();
         // B closes the on-screen keys, not the dialog; the pad's walk stays on them.
         effect(() => {

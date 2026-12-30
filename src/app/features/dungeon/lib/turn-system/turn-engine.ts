@@ -11821,8 +11821,17 @@ export class TurnEngine implements TurnEngineContext {
      * Confusion redirect for AI-driven entities (allies, enemies, escorts).
      * The leader is exempt here: `playerConfusionRedirect` already rolled for
      * it at input time, and rolling twice would double-punish confusion.
+     *
+     * `board` is what the body decided on. Foes decide in turn and step
+     * together, so theirs also refuses a tile another foe has claimed this
+     * round: a stumble onto one was refused by the grid but walked on screen,
+     * and moves passed through the foe drawn there (player report 2026-12-29).
      */
-    private redirectIfConfused(entity: DungeonEntity, action: EntityAction): EntityAction {
+    private redirectIfConfused(
+        entity: DungeonEntity,
+        action: EntityAction,
+        board: Pick<TurnEngineContext, 'canMoveTo'> = this,
+    ): EntityAction {
         if (action.type !== 'attack' && action.type !== 'move') return action;
         if (entity.isPlayer) return action;
 
@@ -11840,7 +11849,7 @@ export class TurnEngine implements TurnEngineContext {
             x: entity.position.x + offset.x,
             y: entity.position.y + offset.y,
         };
-        if (this.canMoveTo(entity, targetPosition)) {
+        if (board.canMoveTo(entity, targetPosition)) {
             return { type: 'move', direction: dir, targetPosition, confused: true };
         }
         return { type: 'wait' };
@@ -12649,6 +12658,7 @@ export class TurnEngine implements TurnEngineContext {
                     action = this.redirectIfConfused(
                         enemy,
                         await enemy.waitForAction(claimedContext),
+                        claimedContext,
                     );
                 } catch (error) {
                     // One broken decision must never wedge the whole run —

@@ -88,6 +88,7 @@ function harness(
         getMissions: async () => [...(seed.carried ?? [])],
         /** A wallet on its way into an SOS goes the rest of the way before the thaw. */
         holdSosWallets: vi.fn(async () => { statusAtHold.push(...states.map(s => s.status)); }),
+        setStoryFlag: async () => undefined,
     };
     const progress = {
         whenLoaded: async () => undefined,

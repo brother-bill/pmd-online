@@ -320,7 +320,7 @@ describe('plot lighting lifecycle', () => {
             ...WALK_HELPERS,
             visits: { snapshot: vi.fn() }, editor: { rooms: vi.fn(), tier: vi.fn() },
             terrains: { house: vi.fn(), heroTheme: vi.fn(), def: vi.fn() },
-            view2d: { camp: vi.fn(() => false) },
+            view2d: { camp: vi.fn(() => false) }, ownsTable: () => false,
             sceneEffect: (callback: () => void) => { refresh = callback; return { destroy: vi.fn() }; },
             restageForTerrain: () => false,
             structure: houseForTier('house', 0), viewStructure: () => houseForTier('house', 1),

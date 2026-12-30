@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
+import { CRAFTING_TABLE_ID, getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import { houseDoorX } from '../../../shared/config/home/house-registry';
 import type { HouseDef } from '../../../shared/config/home/house-registry';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
@@ -273,6 +273,35 @@ export function seedYardPlacements(options: {
         out.push(seed);
     }
     return out;
+}
+
+/** The Crafting Table on the simple camp: no piece of the save, so its id is no saved one's. */
+export const PLAIN_CAMP_TABLE_ID = 'plain-camp-table';
+
+/**
+ * Where a player's Crafting Table stands on the simple camp, which shows
+ * nothing they placed: as near the door as it fits, with free ground in front
+ * of it to stand on, and never on the way out of the door. Null on a yard
+ * with no such place.
+ */
+export function plainCampTable(size: { w: number; h: number }, blocked: ReadonlySet<string>): PlacedItem | null {
+    const def = getFurnitureDef(CRAFTING_TABLE_ID);
+    if (!def) return null;
+    const door = yardDoorCell(size);
+    const { w, h } = rotatedFootprint(def, 0);
+    let best: PlacedItem | null = null;
+    let least = Infinity;
+    for (let y = 0; y + h < size.h; y++) {
+        for (let x = 0; x + w <= size.w; x++) {
+            if (x <= door.x && x + w > door.x) continue;
+            const free = Array.from({ length: w * (h + 1) }, (_, i) => cellKey(x + (i % w), y + Math.floor(i / w))).every(key => !blocked.has(key));
+            const far = Math.hypot(x + (w - 1) / 2 - door.x, y - door.y - 1);
+            if (!free || far >= least) continue;
+            least = far;
+            best = { instanceId: PLAIN_CAMP_TABLE_ID, furnitureId: def.id, x, y, rot: 0, layer: def.layer };
+        }
+    }
+    return best;
 }
 
 /**

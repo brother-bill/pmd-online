@@ -10,9 +10,10 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { convertFurniture, usePacks } from '../../../shared/config/pack-assets';
 import { FurnitureTransferJournal } from '../../../shared/lib/save-repair/furniture-transfer.journal';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { LOST_RECIPES } from '../lib/furniture-conversion';
+import { CRAFTED_BEFORE, LOST_RECIPES } from '../lib/furniture-conversion';
 import { FurnitureConversionService } from './furniture-conversion.service';
 import { HomeService } from './home.service';
+import { YARD_ID } from '../view-3d/rooms/pack-yard';
 import { PackHomeService } from './pack-home.service';
 
 interface Town { crafting?: { v: 1; known: string[] }; yard?: { tickets: number; refunds?: string[] }; fishing?: { tickets: number } }
@@ -128,6 +129,21 @@ describe('FurnitureConversionService', () => {
         expect(homes.count('1606/R1606_Crafting_Table_1')).toBe(1);
         expect(open).not.toHaveBeenCalled();
         expect(await service.hasTable()).toBe(true);
+    });
+
+    it('gives a table to a player whose only station was paid back, tells them, and knows it is not out', async () => {
+        const { rows, open, service, homes } = setup();
+        rows.bag.length = 0;
+        rows.storage.splice(0, Infinity, { itemId: 'anvil', qty: 1 });
+        expect(await service.hasTable()).toBe(true);
+        await service.run();
+        await service.run();
+        const table = '1606/R1606_Crafting_Table_1';
+        expect(homes.count(table)).toBe(1);
+        expect(open).toHaveBeenCalledExactlyOnceWith(expect.anything(), { data: [expect.objectContaining({ from: { anvil: 1, [CRAFTED_BEFORE]: 1 } })] });
+        expect(await service.tableWaits()).toBe(true);
+        await homes.update(home => ({ ...home, rooms: { [YARD_ID]: { pieces: [{ id: 'a', file: 1606, name: 'R1606_Crafting_Table_1', x: 0, y: 0, z: 0, turn: 0, on: null }] } } }));
+        expect(await service.tableWaits()).toBe(false);
     });
 
     it('waits while a piece is on its way between storage and a room', async () => {

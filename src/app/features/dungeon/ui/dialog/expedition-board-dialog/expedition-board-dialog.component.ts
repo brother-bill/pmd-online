@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { PmdRunState } from '../../../../../core/services/database/database.service';
 import { parkedRunPoke } from '../../../../../core/services/save/sos-wallet';
+import { BALANCE } from '../../../../../shared/config/balance.config';
 import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
@@ -57,7 +58,12 @@ export interface ExpeditionBoardData {
 }
 
 export type ExpeditionBoardResult =
-    | { action: 'resume' | 'abandon'; state: PmdRunState }
+    | {
+          action: 'resume' | 'abandon';
+          state: PmdRunState;
+          /** On a resume: the board learned while it was open that this SOS was answered, and by whom (null: no name). */
+          rescuedBy?: string | null;
+      }
     | undefined;
 
 /**
@@ -145,18 +151,18 @@ export type ExpeditionBoardResult =
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="action resume"
-                            [disabled]="row.rescueStatus === 'waiting'"
+                            [disabled]="statusOf(row) === 'waiting'"
                             [attr.aria-label]="t('story.expeditions.aria.resume', { name: displayName(row) })"
                             (click)="pick('resume', row.state)">
-                            {{ t(row.rescueStatus === 'rescued' ? 'story.expeditions.accept' : 'story.expeditions.resume') }}
+                            {{ t(statusOf(row) === 'rescued' ? 'story.expeditions.accept' : 'story.expeditions.resume') }}
                         </button>
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="action withdraw"
-                            [attr.aria-label]="t(row.rescueStatus === 'waiting' ? 'story.expeditions.aria.give-up' : 'story.expeditions.aria.abandon', { name: displayName(row) })"
+                            [attr.aria-label]="t(statusOf(row) === 'waiting' ? 'story.expeditions.aria.give-up' : 'story.expeditions.aria.abandon', { name: displayName(row) })"
                             [disabled]="busy() || row.mayWithdraw === false"
                             (click)="pick('abandon', row.state)">
-                            {{ t(row.rescueStatus === 'waiting' ? 'story.expeditions.give-up' : 'story.expeditions.abandon') }}
+                            {{ t(statusOf(row) === 'waiting' ? 'story.expeditions.give-up' : 'story.expeditions.abandon') }}
                         </button>
                     </span>
                 </li>
@@ -315,6 +321,34 @@ export class ExpeditionBoardDialogComponent {
             }, 1000);
             onCleanup(() => clearInterval(timer));
         });
+        const awaiting = computed(() => !this.closed() && this.data.rows.some(row => this.awaitsBoard(row)));
+        effect(onCleanup => {
+            if (!awaiting()) return;
+            const timer = setInterval(() => void this.reread(), BALANCE.expeditionBoardRereadMs);
+            onCleanup(() => clearInterval(timer));
+        });
+    }
+
+    /** An SOS on the board that this row still shows as waiting. */
+    private awaitsBoard(row: ExpeditionRow): boolean {
+        return this.statusOf(row) === 'waiting' && row.state.rescueJobId != null;
+    }
+
+    /**
+     * Ask the board again about the rows still waiting (player report
+     * 2026-12-29: rescued while this stood open, and Resume stayed
+     * disabled). An SOS that ended is left to the review, which settles it.
+     */
+    private async reread(): Promise<void> {
+        if (this.busy()) return;
+        const mine = await this.rescue.listMine();
+        if (this.closed() || this.busy()) return;
+        for (const row of this.data.rows) {
+            const job = this.awaitsBoard(row) && mine.find(candidate => candidate.id === row.state.rescueJobId);
+            if (!job || job.status === 'cancelled' || job.status === 'expired') continue;
+            this.updateJob(row, job);
+            if (job.status === 'rescued') this.notice.set(this.t('story.expeditions.already-rescued'));
+        }
     }
 
     /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
@@ -328,10 +362,12 @@ export class ExpeditionBoardDialogComponent {
         const parts = [this.t('story.expeditions.floor', { floor: String(row.state.floorNumber) })];
         if (row.state.mode === 'pit') parts.push(this.t('story.expeditions.pit-level', { level: String(this.pitLeaderLevel(row.state)) }));
         parts.push(this.t('story.expeditions.belly', { belly: String(row.state.belly) }));
-        if (row.rescueStatus === 'waiting') parts.push(this.t('story.expeditions.awaiting'));
-        if (row.rescueStatus === 'rescued') {
-            parts.push(row.rescueJob?.claimedByName
-                ? this.t('story.expeditions.rescued-by', { name: row.rescueJob.claimedByName })
+        const status = this.statusOf(row);
+        if (status === 'waiting') parts.push(this.t('story.expeditions.awaiting'));
+        if (status === 'rescued') {
+            const name = this.jobOf(row)?.claimedByName;
+            parts.push(name
+                ? this.t('story.expeditions.rescued-by', { name })
                 : this.t('story.expeditions.rescued'));
         }
         return parts.join(' · ');
@@ -382,7 +418,7 @@ export class ExpeditionBoardDialogComponent {
     protected offerText(row: ExpeditionRow): string {
         const item = row.state.rescueRewardItem;
         if (!item || row.state.status !== 'awaiting-rescue') return '';
-        return this.t(row.rescueStatus === 'rescued' ? 'story.expeditions.offer-given' : 'story.expeditions.offer', { item: this.itemName(item) });
+        return this.t(this.statusOf(row) === 'rescued' ? 'story.expeditions.offer-given' : 'story.expeditions.offer', { item: this.itemName(item) });
     }
 
     /**
@@ -391,7 +427,7 @@ export class ExpeditionBoardDialogComponent {
      */
     protected sosText(row: ExpeditionRow): string {
         const job = this.jobOf(row);
-        if (row.rescueStatus !== 'waiting' || !job) return '';
+        if (this.statusOf(row) !== 'waiting' || !job) return '';
         if (job.status === 'claimed') return posterClaimText(job, this.now(), (key, params) => this.t(key, params));
         const left = job.createdAt ? rescueSosTimeLeft({ createdAt: job.createdAt }, this.now()) : null;
         return left ? this.t('story.expeditions.sos-left', { time: left }) : '';
@@ -402,9 +438,14 @@ export class ExpeditionBoardDialogComponent {
         return this.jobUpdates().get(row.state.id) ?? row.rescueJob;
     }
 
+    /** The opener's word on the row, unless this visit learned that its SOS was answered. */
+    protected statusOf(row: ExpeditionRow): ExpeditionRow['rescueStatus'] {
+        return row.rescueStatus === 'waiting' && this.jobOf(row)?.status === 'rescued' ? 'rescued' : row.rescueStatus;
+    }
+
     /** Release is the poster's, on their SOS while someone holds its claim. */
     protected mayRelease(row: ExpeditionRow): boolean {
-        return row.rescueStatus === 'waiting' && row.mayWithdraw !== false &&
+        return this.statusOf(row) === 'waiting' && row.mayWithdraw !== false &&
             row.state.rescueJobId != null && this.jobOf(row)?.status === 'claimed';
     }
 
@@ -452,9 +493,12 @@ export class ExpeditionBoardDialogComponent {
                 // An SOS that was no longer claimed is answered as it is:
                 // rescued in the meantime is the good news, anything else
                 // (expired, withdrawn) is no longer the player's to release.
+                if (result.job.status === 'rescued') {
+                    await this.showRescued(row, result.job);
+                    return;
+                }
                 this.updateJob(row, result.job);
-                this.notice.set(this.t(result.job.status === 'open' ? 'story.rescue.released'
-                    : result.job.status === 'rescued' ? 'story.expeditions.already-rescued' : 'story.rescue.release-refused'));
+                this.notice.set(this.t(result.job.status === 'open' ? 'story.rescue.released' : 'story.rescue.release-refused'));
                 return;
             }
             if (result.kind === 'too-soon') {
@@ -471,6 +515,19 @@ export class ExpeditionBoardDialogComponent {
         } finally {
             if (!this.closed()) this.busy.set(false);
         }
+    }
+
+    /**
+     * The SOS was answered while the board stood open: the row turns into
+     * Accept & return, which is what the notice says to press. The server
+     * names the rescuer only in the player's own list, so it is read again;
+     * without an answer the row says "rescued!" alone.
+     */
+    private async showRescued(row: ExpeditionRow, job: RescueJob): Promise<void> {
+        const listed = (await this.rescue.listMine()).find(candidate => candidate.id === job.id);
+        if (this.closed()) return;
+        this.updateJob(row, listed?.status === 'rescued' ? listed : { ...job, claimedByName: null });
+        this.notice.set(this.t('story.expeditions.already-rescued'));
     }
 
     private updateJob(row: ExpeditionRow, job: RescueJob): void {
@@ -492,7 +549,7 @@ export class ExpeditionBoardDialogComponent {
             if (row?.mayWithdraw === false) return;
             // A rescued SOS has nothing left to withdraw: the rescuer has the
             // offer, and the way on is Accept & return.
-            if (row?.rescueStatus === 'rescued') {
+            if (row && this.statusOf(row) === 'rescued') {
                 this.notice.set(this.t('story.expeditions.already-rescued'));
                 return;
             }
@@ -514,14 +571,17 @@ export class ExpeditionBoardDialogComponent {
                 const job = await this.rescue.cancel(state.rescueJobId);
                 if (this.closed()) return;
                 if (!job || (job.status !== 'cancelled' && job.status !== 'expired')) {
-                    this.busy.set(false);
                     // Rescued in the meantime: the offer is theirs and the
                     // run goes on, so say that rather than "try again".
-                    this.notice.set(this.t(job?.status === 'rescued' ? 'story.expeditions.already-rescued' : 'story.rescue.withdraw-unavailable'));
+                    if (row && job?.status === 'rescued') await this.showRescued(row, job);
+                    else this.notice.set(this.t('story.rescue.withdraw-unavailable'));
+                    this.busy.set(false);
                     return;
                 }
             }
         }
-        if (!this.closed()) this.dialogRef.close({ action, state });
+        const answered = action === 'resume' ? this.jobUpdates().get(state.id) : undefined;
+        const rescued = answered?.status === 'rescued' ? { rescuedBy: answered.claimedByName ?? null } : {};
+        if (!this.closed()) this.dialogRef.close({ action, state, ...rescued });
     }
 }
