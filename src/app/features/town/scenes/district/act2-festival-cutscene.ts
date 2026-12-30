@@ -395,7 +395,7 @@ export async function playLanternFestival(
             await bounded(ctx.fadeOut(500));
             faded = true;
         }
-        light = lightScene(ctx.scene, 'night', { reducedMotion: still });
+        light = ctx.nightfall?.() ?? lightScene(ctx.scene, 'night', { reducedMotion: still });
         ctx.setPlayerVisible?.(false);
         await bounded(stageCast(ctx, pond, staged));
         const bank = mark(pond, { x: 0, y: BANK_VIEW_DY });
@@ -419,7 +419,10 @@ export async function playLanternFestival(
             pond: festivalPondLight(pond),
             expected: ACT2_FESTIVAL_CROWD.length + 3,
             reducedMotion: still,
+            // The bands brighten a night tint; a night of the map's own has none.
+            sky: !ctx.nightfall,
         });
+        ctx.lanternLight?.(water);
 
         // Whiscash, at the pier's end, says what the festival is.
         ctx.faceStation?.('pond', hero);

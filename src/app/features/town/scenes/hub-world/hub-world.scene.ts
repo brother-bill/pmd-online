@@ -275,23 +275,7 @@ import {
 } from './square-old-well';
 import type { SleeperIdentity } from './square-sleeper';
 import { CHALK_STAR_BEAT, CHALK_STAR_KEY, chalkStarInteractable, chalkStarShown, mountChalkStar } from './square-chalk-star';
-import {
-    LANTERN_WALL_KEY,
-    LANTERN_WALL_ART,
-    lanternWallFootprint,
-    lanternWallGlow,
-    lanternWallInteractable,
-    lanternWallSlots,
-    mountLanternWall,
-    type LanternWallArt,
-} from './square-lantern-wall';
-import { LanternWallScenery } from './square-lantern-wall-art';
-import { LANTERN_WALL_SHEET, hungLanterns } from './square-lantern-wall-ring';
-import { loadStoryImage } from '../../../story/scenes/story-backdrops';
-import { LanternWallService } from '../../../story/services/lantern-wall.service';
-import { lanternWallRows, type LanternWallRow } from '../../../story/lib/lantern-wall';
 import { DISPLAY_NAME_DIALOG } from '../../../../core/dialogs/display-name.dialog';
-import { LANTERN_DIALOG } from '../../../../core/dialogs/lantern.dialog';
 import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import {
     JIRACHI,
@@ -651,7 +635,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      */
     private hubVisitId = 0;
     private readonly auth = inject(PmdAuthService);
-    private readonly lanternWall = inject(LanternWallService);
     private frozenRunReview?: { visit: number; account: number; promise: Promise<void> };
     /**
      * Who each townsfolk was stood up as this visit, by row id: a line set
@@ -692,17 +675,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private crackedBell?: Phaser.GameObjects.Image;
     /** The chalk star on the crossroads stone after Act 4's epilogue (`square-chalk-star.ts`, A4-7e). */
     private chalkStar?: Phaser.GameObjects.Graphics;
-    /**
-     * The lantern wall from the first festival on (`square-lantern-wall.ts`,
-     * doc 92 §2.1): its art, its posts' collider, the frame listener that
-     * lights it at night, and the lanterns it was drawn with.
-     */
-    private lanternWallArt?: LanternWallArt;
-    private lanternWallSolid?: Phaser.GameObjects.Rectangle;
-    private lanternWallGlowOff?: () => void;
-    private lanternWallDrawn?: string;
-    /** The wall's art, when its sheet is here; `lanternWallArt` is the one drawn in code without it. */
-    private lanternWallScenery?: LanternWallScenery;
     /** The line the mounted Jirachi mumbles (it is remounted when the Week moves on). */
     private jirachiSleeperLine?: string;
     /** The square visit (`hubVisitId`) that last pushed the Lantern Festival (`maybePushFestival`). */
@@ -1050,7 +1022,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.jirachiSleeperLine = undefined;
         this.chalkStar?.destroy();
         this.chalkStar = undefined;
-        this.takeDownLanternWall();
         this.oldWell?.destroy();
         this.oldWell = undefined;
         this.oldWellLook = undefined;
@@ -1765,33 +1736,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.jirachiSleeper.answer();
             return Promise.resolve(true);
         }
-        if (key === LANTERN_WALL_KEY && (this.lanternWallArt || this.lanternWallScenery)) {
-            if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return Promise.resolve(false);
-            void this.openLanternWall();
-            return Promise.resolve(true);
-        }
         if (key !== SQUARE_MAILBOX_KEY || !this.gifts.signedIn()) return super.interactWith(key);
         if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return Promise.resolve(false);
         void this.openGifts({ mode: 'mailbox' });
         return Promise.resolve(true);
-    }
-
-    /**
-     * The lantern wall's panel (doc 92 §2.4), holding the square's input
-     * until it closes; the wall is drawn again after, with the lantern just
-     * written and the day's sample the panel read.
-     */
-    private async openLanternWall(): Promise<void> {
-        this.dialogBusy = true;
-        try {
-            const ref = this.dialogService.openDialog(LANTERN_DIALOG, { data: { mode: 'wall' } });
-            await firstValueFrom(ref.closed, { defaultValue: null });
-        } catch (error) {
-            this.crashReports.reportRejection('hub/lantern-wall')(error);
-        } finally {
-            this.dialogBusy = false;
-        }
-        if (this.scene.isActive()) void this.refreshLanternWall();
     }
 
     /** The gifts dialog, holding the square's input until it closes. */
@@ -2394,7 +2342,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             lanterns: this.v5Lanterns.map(hung => hung.lantern),
             spills: v5Spills(v5.contract, this.v5Lanterns.map(hung => hung.lantern)),
             guildGlow: () => this.guildLight?.light() ?? null,
-            sceneLights: () => this.lanternWallScenery?.lights() ?? [],
             frame: () => this.outdoorLightingFrame(),
             reducedMotion,
             current,
@@ -3821,9 +3768,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // look (Team Alakazam's map lists it).
         await this.refreshOldWell();
         if (!alive()) return;
-        // The lantern wall too: Pecharunt's epilogue line stands by it.
-        await this.refreshLanternWall();
-        if (!alive()) return;
         const beat = await this.maybePlayStoryCutscenes();
         // Jirachi sleeps on the crossroads stone while the Week runs, which
         // includes the entry whose day-scene just put it there.
@@ -3833,8 +3777,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (alive()) void this.refreshChalkStar();
         // The Old Well in the plaza's corner: gray from Team Alakazam's map, its colour back on day 7.
         if (alive()) void this.refreshOldWell();
-        // The lantern wall, up from the first festival's night on (doc 92 §2.1).
-        if (alive()) void this.refreshLanternWall();
         // Movement 3's two weathers, rain or sun by game day, until the Clash
         // (and redrawn at once when the dev tools pin a weather).
         if (alive()) void this.refreshSquareWeather();
@@ -4932,82 +4874,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         } catch (error) {
             this.crashReports.reportRejection('hub/chalk-star')(error);
         }
-    }
-
-    /**
-     * The lantern wall (`square-lantern-wall.ts`, doc 92 §2.1): up from the
-     * first festival's beat (`act2.jirachi-day-4`) on, with this save's own
-     * lantern first, the town's, and the day's sample of other players' when
-     * the panel has read it this game day (the square never reads it on
-     * entry: doc 92 §5.4's one read a day is the panel's). Drawn again only
-     * when what it shows changed; taken down when the beat is gone (the dev
-     * tools' story reset).
-     */
-    private async refreshLanternWall(): Promise<void> {
-        const visitId = this.hubVisitId;
-        const current = () => this.scene.isActive() && visitId === this.hubVisitId;
-        try {
-            if (!(await this.lanternWall.wallStands())) {
-                if (current()) this.takeDownLanternWall();
-                return;
-            }
-            const [own, townsfolk] = await Promise.all([this.lanternWall.own(), this.lanternWall.townsfolk()]);
-            if (!current()) return;
-            const rows = lanternWallRows({ own, townsfolk, server: this.lanternWall.cachedWall() });
-            const { texture, path } = LANTERN_WALL_SHEET;
-            const art = await loadStoryImage(this, texture, path, BALANCE.lanternWall.readTimeoutMs);
-            if (!current()) return;
-            const drawn = JSON.stringify([art, rows]);
-            if (this.lanternWallDrawn === drawn) return;
-            this.takeDownLanternWall();
-            if (art) this.standLanternWall(rows);
-            else this.drawLanternWall(rows);
-            // The frame's foot: the walker bumps into it rather than through it.
-            this.lanternWallSolid = this.addSolidRect(lanternWallFootprint());
-            this.addInteractable(lanternWallInteractable(art ? LANTERN_WALL_SHEET.frame.h : LANTERN_WALL_ART.h));
-            this.lanternWallDrawn = drawn;
-        } catch (error) {
-            this.crashReports.reportRejection('hub/lantern-wall')(error);
-        }
-    }
-
-    /** The wall as its art: the moon ring and its lanterns, lit by the town's dusk and lighting the square. */
-    private standLanternWall(rows: readonly LanternWallRow[]): void {
-        const scenery = new LanternWallScenery(this, {
-            lanterns: hungLanterns(rows),
-            // With the street lamps' own glow: under the crowns, over every walker.
-            haloDepth: DISTRICT_DEPTHS.above - 0.25,
-            duskMix: () => this.outdoorLightingFrame().duskMix,
-            reducedMotion: () => this.effectiveReducedMotion(),
-        });
-        for (const sprite of scenery.images()) this.registerLightingArt({ sprite, kind: 'surface' });
-        this.lanternWallScenery = scenery;
-        this.lanternWallGlowOff = this.onFrame('update', (time: number) => scenery.update(time));
-    }
-
-    /** The wall drawn in code, while its sheet is not here. */
-    private drawLanternWall(rows: readonly LanternWallRow[]): void {
-        this.lanternWallArt = mountLanternWall(this, lanternWallSlots(rows));
-        const day = BALANCE.lanternWall.dayGlow;
-        const light = () => this.lanternWallArt?.glow.setAlpha(lanternWallGlow(this.outdoorLightingFrame().emissiveStrength, day));
-        light();
-        this.lanternWallGlowOff = this.onFrame('update', light);
-    }
-
-    /** Take the wall down: its art, collider, light and prompt. */
-    private takeDownLanternWall(): void {
-        if (!this.lanternWallArt && !this.lanternWallScenery) return;
-        this.lanternWallGlowOff?.();
-        this.lanternWallGlowOff = undefined;
-        this.lanternWallArt?.frame.destroy();
-        this.lanternWallArt?.glow.destroy();
-        this.lanternWallArt = undefined;
-        this.lanternWallScenery?.destroy();
-        this.lanternWallScenery = undefined;
-        this.lanternWallDrawn = undefined;
-        this.lanternWallSolid?.destroy();
-        this.lanternWallSolid = undefined;
-        this.interactables.remove(LANTERN_WALL_KEY);
     }
 
     /**

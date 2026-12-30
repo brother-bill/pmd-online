@@ -99,7 +99,7 @@ export const CDN_ROOTS: readonly string[] = [
  */
 export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Seed_Life.None.png': 'staged in docs/art/life-seed/cdn, waiting on the owner\'s upload; the Life Seed shows its blue seed until then',
-    'feature/lantern-wall/moon.png': 'staged in docs/reference/lantern-wall, waiting on the owner seeing its previews (doc 92 §2.1)',
+    'feature/lantern-wall/crescent.png': 'staged in docs/reference/lantern-wall, waiting on the owner\'s upload',
 };
 
 /**

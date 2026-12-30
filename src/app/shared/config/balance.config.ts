@@ -2101,26 +2101,30 @@ export const BALANCE = {
      * `GET /pmd/lanterns`: past it the wall is the town's and yours, as with
      * no answer at all. `writeTimeoutMs` bounds the queued
      * `PUT /pmd/lanterns/mine`, which stays pending when it runs out.
-     * `dayGlow` is how strongly the square's wall lanterns glow in full
-     * daylight, as a share of their night strength: the town's own night
-     * (`LightingFrame.emissiveStrength`) carries them the rest of the way,
-     * so they are lit at dusk and night and dark by day (doc 92 §2.1).
      * Give-up bounds and a look, not balance.
      */
     lanternWall: {
         readTimeoutMs: 10_000,
         writeTimeoutMs: 10_000,
-        dayGlow: 0.1,
         /**
-         * The wall's light (`LanternWallScenery`), at full night. The
-         * halo is added over the night, map px across. `pool` is the wall's
-         * one wide light in the square's light map (the frame and the ground
-         * in front of it), `core` each lantern's small one, near white so its
-         * paper keeps its own colors.
+         * The wall's light (`LanternWallScenery`), at full night; by day
+         * there is none. The halo is added over the night, map px across.
+         * `pool` is the wall's light over the Landing (the frame, the grass
+         * and the shore) and `spill` the last of it, wide and faint, so it
+         * runs out into the night with no edge. `moon` is the light the
+         * lanterns throw on the crescent they hang from, and `core` each
+         * lantern's small one.
+         * `glimmer` is each lantern's reflection on the water, `dy` under the
+         * wall's feet line, breathing by `ripple` of itself every `rippleMs`.
          */
-        halo: { size: 30, alpha: 0.2, colour: 0xff9a3c, blankColour: 0xffd8a0 },
-        pool: { dy: -10, radius: 74, strength: 0.72, colour: 0xf0a458 },
-        core: { radius: 9, strength: 0.9, colour: 0xffe8c4 },
+        halo: { size: 30, alpha: 0.2, colour: 0xff8a4c, blankColour: 0xffb48c },
+        glimmer: { dy: 24, width: 10, height: 34, alpha: 0.2, ripple: 0.25, rippleMs: 2600 },
+        spill: { dy: -10, radius: 116, strength: 0.4, colour: 0xe48890 },
+        pool: { dy: -12, radius: 66, strength: 0.45, colour: 0xf09494 },
+        moon: { radius: 34, strength: 0.6, colour: 0xffccb0 },
+        /** The lit ribbon on the player's own: the lamplight's color over its blue. */
+        ribbonTint: 0xd8b48c,
+        core: { radius: 12, strength: 0.5, colour: 0xffb8a0 },
         /** How long one swing of a lantern on its hook takes (`lanternSway`). None under reduced motion. */
         swayPeriodMs: 4200,
         /**
@@ -2142,6 +2146,28 @@ export const BALANCE = {
             flickerReach: 0,
             colour: 0xffd27f,
         },
+    },
+
+    /**
+     * The Landing's night (`LandingNight`), beside the square's numbers it
+     * shares (`lampLights`, `lightMap`). `lamp` is what one street lamp lights:
+     * a wide faint `pool` on the ground (`dy` under its flame) and a small
+     * `head` round the flame. Both are rosier than the square's lamps and run
+     * out further, because this map's grass is far yellower: under the square's
+     * orange it turned to hard yellow-green discs. The lantern wall's lights
+     * are colored for the same grass. `moonlight` is the moon on the sea, each pool
+     * sinking by `swell` of itself and back every `swellMs`; `shine` a
+     * lamp's light down the water; `floating` what one of the festival's
+     * lanterns lights round it, its glow's own strength followed.
+     */
+    landingNight: {
+        lamp: {
+            pool: { radius: 92, strength: 0.55, colour: 0xec8c8c, dy: 10 },
+            head: { radius: 38, strength: 0.4, colour: 0xffb0a8, dy: 0 },
+        },
+        moonlight: { colour: 0xb4c8f8, strength: 0.7, swell: 0.16, swellMs: 6400 },
+        shine: { width: 11, height: 36, alpha: 0.24, colour: 0xffb45a, ripple: 0.25, rippleMs: 2600 },
+        floating: { radius: 28, brightRadius: 44, strength: 0.55, colour: 0xffb4a0 },
     },
 
     /**

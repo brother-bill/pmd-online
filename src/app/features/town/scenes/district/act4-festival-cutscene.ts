@@ -56,6 +56,9 @@ import { cueLines } from '../hub-world/line-cues';
  * glyphs come all at once, every lantern appears lit where it rests, and
  * each dance is its two-step alone.
  *
+ * The lantern wall stands on the west bank, lit for the scene's night
+ * (`LandingLanternWall`), and nobody stands in front of it.
+ *
  * Staging gap (doc 71 §15 item 8, recorded in item 20): the lantern wall's
  * closed vocabulary is not used (the lanterns are the authored set, said by
  * the narrator).
@@ -112,17 +115,20 @@ export const ACT4_FESTIVAL_FLOATERS: readonly Act4BankId[] = ['nib'];
 const A2 = ACT2_FESTIVAL_MARKS;
 /**
  * Where everyone stands, as offsets from the pond station (Whiscash at the
- * pier's end). Every walker takes one of A2-4b's marks, which
- * `landing-cutscene-ground.spec.ts` proves are ground from every arrival:
- * the gang and Tyranitar on the west bank, Ampharos at the pier's foot, the
- * Kecleon brothers and the two Lati on the east bank, the pair on the pier.
+ * pier's end). Tyranitar on the west bank, Ampharos at the pier's foot, the
+ * Kecleon brothers and the two Lati on the east bank and the pair on the pier
+ * take A2-4b's marks. The gang does not: the lantern wall stands on that
+ * stretch of the bank since the first festival (`LANTERN_WALL_POINT`), so
+ * they gather behind it, clear of its art.
+ * `landing-cutscene-ground.spec.ts` proves every mark is ground from every
+ * arrival, with the wall standing.
  */
 export const ACT4_FESTIVAL_MARKS: Readonly<Record<Act4BankId | 'hero' | 'partner' | 'celebi', StagePoint>> = {
-    sableye: A2.smeargle,
-    bidoof: A2.sudowoodo,
-    zangoose: A2.chansey,
+    sableye: { x: -146, y: -124 },
+    bidoof: { x: -126, y: -128 },
+    zangoose: { x: -104, y: -122 },
     // Over the gang, between Bidoof and Zangoose.
-    nib: { x: -116, y: -90 },
+    nib: { x: -115, y: -148 },
     tyranitar: A2.kangaskhan,
     ogerpon: A2.persian,
     ampharos: A2.marowak,
@@ -619,7 +625,7 @@ export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4Fest
             await bounded(ctx.fadeOut(500));
             faded = true;
         }
-        light = lightScene(ctx.scene, 'night', { reducedMotion: still });
+        light = ctx.nightfall?.() ?? lightScene(ctx.scene, 'night', { reducedMotion: still });
         ctx.setPlayerVisible?.(false);
         await bounded(stageCast(ctx, pond, act4FestivalBank(memory), staged));
         const bank = mark(pond, { x: 0, y: BANK_VIEW_DY });
@@ -630,7 +636,10 @@ export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4Fest
             pond: festivalPondLight(pond),
             expected: act4LanternCount(memory),
             reducedMotion: still,
+            // The bands brighten a night tint; a night of the map's own has none.
+            sky: !ctx.nightfall,
         });
+        ctx.lanternLight?.(water);
 
         let launched = 0;
         for (const beat of act4FestivalBeats(memory)) {

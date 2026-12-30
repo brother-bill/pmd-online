@@ -9,6 +9,8 @@ import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-
 import type { ColliderSpec, MapPoint } from '../../../../core/scenes/district-kit/district-map';
 import { StoryScript } from '../../../story/lib/story-script';
 import { poiSolidRects } from './district-poi';
+import { lanternWallFootprint } from './landing-lantern-wall';
+import { LANDING_LAMP_LAYOUTS, landingLampSolids } from './landing-lights';
 import { LANDING_POIS } from './landing-pois';
 import { SOUTH_DESCRIPTOR } from './landing-stations';
 import {
@@ -36,12 +38,14 @@ import {
  * Landing is a `DistrictScene`, so its stage stands its cast on the same
  * `StageGround`: `south.json`'s colliders (`south-obstacles.json`, the
  * fixture `district-station-reach.spec.ts` floods) plus the dock's crate
- * and barrel the scene stands up (`LANDING_POIS`).
+ * and barrel the scene stands up (`LANDING_POIS`) and its street lamps
+ * (`LANDING_LIGHTS`).
  *
  * Two scenes stage a cast here: A2-4b, the Lantern Festival
  * (`act2-festival-cutscene.ts`), and A4-4a, the second one
  * (`act4-festival-cutscene.ts`, registered by its `stage-audit` marker),
- * whose bank stands on A2-4b's marks. Nobody in either walks. The crowd, the hero and
+ * whose bank stands on A2-4b's marks but for the gang, who gather behind the
+ * lantern wall that stands there by then. Nobody in either walks. The crowd, the hero and
  * the Partner are walkers set down on the bank and the pier (`footing:
  * 'ground'`), so each must stand where the player could walk, near the mark
  * the scene gave it (a mark in the sea would be moved, silently, to the
@@ -65,8 +69,10 @@ function marker(name: string): MapPoint {
 const ANCHORS = new Map(FIXTURE.stations.map(station => [station.name, { x: station.x, y: station.y }]));
 const COLLIDERS: ColliderSpec[] = [
     ...FIXTURE.colliders,
-    ...poiSolidRects(LANDING_POIS, ANCHORS).map(rect => ({ kind: 'rect' as const, ...rect })),
+    ...[...poiSolidRects(LANDING_POIS, ANCHORS), ...landingLampSolids(LANDING_LAMP_LAYOUTS)].map(rect => ({ kind: 'rect' as const, ...rect })),
 ];
+/** …and the lantern wall's foot, which stands from the night of A2-4b on: A4-4a is told with it there. */
+const WITH_WALL: ColliderSpec[] = [...COLLIDERS, { kind: 'rect', ...lanternWallFootprint() }];
 /** Whiscash at the pier's end, and Manaphy's plinth (`SOUTH_STATIONS`, anchored on the map's points). */
 const POND = marker('ferry');
 const SPRING = marker('statue_center');
@@ -112,8 +118,10 @@ const FULL_MEMORY: Act4FestivalMemory = {
     ribbon: true,
 };
 
+const act4Grid = reachGrid({ mapWidth: FIXTURE.mapWidth, mapHeight: FIXTURE.mapHeight, colliders: WITH_WALL }, ARRIVALS[0]);
+
 async function act4Run(player: MapPoint, memory: Act4FestivalMemory = FULL_MEMORY): Promise<StagedCast[]> {
-    const ground = stageGround({ width: FIXTURE.mapWidth, height: FIXTURE.mapHeight, colliders: COLLIDERS, home: player });
+    const ground = stageGround({ width: FIXTURE.mapWidth, height: FIXTURE.mapHeight, colliders: WITH_WALL, home: player });
     return stageRun(ground, parts => playAct4Festival(festivalContext(parts, player), memory));
 }
 
@@ -202,7 +210,7 @@ describe('Landing scenes keep to the ground', () => {
                 ].sort(),
             );
             for (const actor of cast) expect(actor.walks, `${actor.species} walked`).toEqual([]);
-            problems.push(...faults(grid, cast).map(line => `player at ${fmt(arrival)}: ${line}`));
+            problems.push(...faults(act4Grid, cast).map(line => `player at ${fmt(arrival)}: ${line}`));
         }
         expect(problems).toEqual([]);
     });
@@ -219,7 +227,7 @@ describe('Landing scenes keep to the ground', () => {
                 continue;
             }
             expect(actor?.footing, id).toBe('ground');
-            expect(onGround(grid, asked), `${id}'s mark ${fmt(asked)} is not ground`).toBe(true);
+            expect(onGround(act4Grid, asked), `${id}'s mark ${fmt(asked)} is not ground`).toBe(true);
             // On the bank, north of the sea.
             expect(asked.y, id).toBeLessThan(WATER_EDGE_Y);
         }
