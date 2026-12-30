@@ -17876,7 +17876,10 @@
             "form-confirm-title": "¿Cambiar de forma para siempre?",
             "form-confirm-body": "{{species}} pasará a ser {{into}}. Es su único cambio de forma gratis: después, su forma será permanente.",
             "form-confirm-yes": "Cambiar de forma",
-            "form-confirm-no": "Ahora no"
+            "form-confirm-no": "Ahora no",
+            "move-learned": "¡{{name}} aprendió {{move}}!",
+            "move-replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}}!",
+            "move-kept": "{{name}} no aprendió {{move}}."
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",

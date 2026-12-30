@@ -19544,7 +19544,10 @@
             "form-confirm-title": "Change form for good?",
             "form-confirm-body": "{{species}} will become {{into}}. This is its one free change of form: after it, its form is permanent.",
             "form-confirm-yes": "Change form",
-            "form-confirm-no": "Not now"
+            "form-confirm-no": "Not now",
+            "move-learned": "{{name}} learned {{move}}!",
+            "move-replaced": "{{name}} forgot {{forgot}} and learned {{move}}!",
+            "move-kept": "{{name}} didn't learn {{move}}."
         },
         "quest-title": {
             "whismur-lost-sibling": "A Cry from Tiny Woods",

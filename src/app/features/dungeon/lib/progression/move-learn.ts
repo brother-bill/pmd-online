@@ -12,7 +12,7 @@ import type { PPTracker } from '../turn-system/pp-tracker';
  * that teaches it anything by level, #6785). TM/egg/tutor moves never
  * appear, and unimplemented moves are never offered (no-mislabel rule).
  * Level 0 is "on evolving", which a level-up never reaches, so those rows
- * are never taught here.
+ * are never taught here: `evolutionMoves` has them.
  */
 export async function movesLearnedAtLevel(
     speciesName: string,
@@ -22,6 +22,21 @@ export async function movesLearnedAtLevel(
     if (level < 1) return [];
     try {
         return filterImplementedMoves(movesLearnedAt(await levelUpLearnset(speciesName, genNum), level), genNum);
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * The moves a species learns on evolving INTO it: the level-0 rows of its
+ * level-up list (Sylveon's Disarming Voice, Vaporeon's Water Gun), the ones
+ * this engine implements. The Luminous Spring offers them as it evolves a
+ * Pokémon (doc 12). Many lists have none (Ninetales, Starmie): their moves
+ * are all rows at level 1, which the relearner gives back.
+ */
+export async function evolutionMoves(speciesName: string, genNum = 9): Promise<string[]> {
+    try {
+        return filterImplementedMoves(movesLearnedAt(await levelUpLearnset(speciesName, genNum), 0), genNum);
     } catch {
         return [];
     }
