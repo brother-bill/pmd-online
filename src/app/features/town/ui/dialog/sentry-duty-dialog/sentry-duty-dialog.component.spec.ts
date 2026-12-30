@@ -16,6 +16,7 @@ import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-s
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { enInstant, enText } from '../../../../../../testing/en-pack';
+import { hearVisits } from '../../../../../../testing/heard-visits';
 import { fakeCrashReports } from '../../../../../../testing/fake-crash-reports';
 import {
     revealedClues,
@@ -88,6 +89,7 @@ function todaysDeal(): SentryDutyState {
 
 describe('Sentry Duty dialog', () => {
     let service: DialogService;
+    let hears: ReturnType<typeof hearVisits>;
     let town: PmdTownRecords;
     let closed: SentryDutyOutcome | undefined | 'pending';
     let instance: SentryDutyDialogComponent;
@@ -191,6 +193,7 @@ describe('Sentry Duty dialog', () => {
     }
 
     beforeEach(() => {
+        hears = hearVisits();
         town = townWith({ dojo: { day: DAY, earned: 2 } });
         reduceMotion = signal(false);
         silhouettes = vi.fn(async () => INKED);
@@ -200,6 +203,7 @@ describe('Sentry Duty dialog', () => {
             providers: [
                 { provide: TranslationService, useValue: { instant: enInstant } },
                 { provide: HttpClient, useValue: {} },
+                hears.provider,
                 { provide: ServerClock, useValue: { gameDay: () => DAY } },
                 { provide: SaveService, useValue: save },
                 { provide: ItemGrantService, useValue: grants },
@@ -218,6 +222,31 @@ describe('Sentry Duty dialog', () => {
         service.closeAll();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         restoreVisibility();
+    });
+
+    describe('the visit, for the player numbers', () => {
+        it('counts the watches stood, and none of them has a winner', async () => {
+            await open();
+            await startWatch();
+            await playOut();
+            button('[data-sentry-again]').click();
+            await settle();
+            await playOut();
+            service.closeAll();
+            tick();
+            expect(hears.heard).toEqual([{ game: 'sentry-duty', end: 'done', rounds: 2, players: 1 }]);
+        });
+
+        it('is left when the player goes in the middle of a watch, and none when they said not now', async () => {
+            await open();
+            await startWatch();
+            service.closeAll();
+            tick();
+            await open();
+            service.closeAll();
+            tick();
+            expect(hears.heard).toEqual([{ game: 'sentry-duty', end: 'left', rounds: 0, players: 1 }]);
+        });
     });
 
     describe('the offer', () => {

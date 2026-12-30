@@ -19,6 +19,7 @@ import { AssetService } from '../../../../../core/services/asset.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
+import { MINIGAME_VISITS } from '../../../../../core/services/play-numbers/minigame-visits';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
@@ -461,6 +462,8 @@ export class SentryDutyDialogComponent {
     private readonly footprints = inject(SENTRY_FOOTPRINTS);
     private readonly crashReports = inject(CrashReportService);
     private readonly destroyRef = inject(DestroyRef);
+    /** This stay at the gate, for the player numbers. A round of it is a whole watch, paid or practice. */
+    private readonly visit = inject(MINIGAME_VISITS).open('sentry-duty');
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
 
@@ -493,6 +496,7 @@ export class SentryDutyDialogComponent {
     readonly ready: Promise<void>;
 
     constructor() {
+        this.destroyRef.onDestroy(() => this.visit.close());
         this.ready = this.load().catch(error => {
             this.crashReports.reportRejection('sentry-duty/load')(error);
             // A save that cannot be read still offers practice: nothing is paid.
@@ -600,6 +604,7 @@ export class SentryDutyDialogComponent {
         this.state.set(state);
         this.outcome = undefined;
         this.phase.set('watch');
+        this.visit.roundStarted();
         void this.preloadSilhouettes(state);
         void this.preloadFootprints(state);
         this.announcement.set(
@@ -680,6 +685,7 @@ export class SentryDutyDialogComponent {
     private async finish(state: SentryDutyState): Promise<void> {
         const paid = this.paidWatch;
         this.paidWatch = false;
+        this.visit.roundEnded('done');
         const reward = paid ? sentryDutyReward(state.score) : null;
         this.outcome = { score: state.score, paid, reward };
         const lines = [this.t('story.sentry_duty.done.score', { score: state.score, max: sentryDutyMaxScore() })];

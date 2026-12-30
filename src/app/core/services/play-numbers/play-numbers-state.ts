@@ -4,6 +4,9 @@ import {
     PLAY_RUN_ENDS,
     PLAY_RUN_MODES,
     gameDayKey,
+    type PlayMinigame,
+    type PlayMinigameEnd,
+    type PlayMinigameMessage,
     type PlayRunEnd,
     type PlayRunMessage,
     type PlayRunMode,
@@ -68,17 +71,31 @@ export interface RunNote {
     hit: string[] | null;
 }
 
-/** A finished run waiting to be sent. `ago` is worked out as it goes. */
+/** A finished run or minigame visit waiting to be sent. `ago` is worked out as it goes. */
 export interface WaitingMessage {
     readonly account: number | null;
     readonly endedAt: number;
-    readonly message: Omit<PlayRunMessage, 'ago'>;
+    readonly message: Omit<PlayRunMessage, 'ago'> | Omit<PlayMinigameMessage, 'ago'>;
+}
+
+/** One visit to a minigame, over (`MinigameVisits`). */
+export interface FinishedVisit {
+    readonly game: PlayMinigame;
+    readonly end: PlayMinigameEnd;
+    /** Rounds played to their end. */
+    readonly rounds: number;
+    /** The most players there were in a round, this one included. */
+    readonly players: number;
+    /** Seconds played. */
+    readonly sec: number;
+    /** The account signed in when it began, null for a guest. Never sent. */
+    readonly account: number | null;
 }
 
 export interface PlayNumbersState {
     open: RunNote[];
     waiting: WaitingMessage[];
-    /** Runs this device finished, by game day and then by mode and dungeon: the message's `nth`. */
+    /** Runs and visits this device finished, by game day and then by mode and dungeon, or minigame: the message's `nth`. */
     counts: Record<string, Record<string, number>>;
 }
 
@@ -191,6 +208,32 @@ function itemsOf({ carried, used }: RunNote): PlayRunMessage['items'] {
     return items.length > 0 ? Object.fromEntries(items) : undefined;
 }
 
+/** Which one this is here today, counted into `counts` by the game day it ended on. */
+function countOne(counts: PlayNumbersState['counts'], endedAt: number, key: string): number {
+    const day = (counts[gameDayKey(new Date(endedAt))] ??= {});
+    return (day[key] = (day[key] ?? 0) + 1);
+}
+
+/** Put a visit that ended now among the messages that wait. */
+export function addVisit(state: PlayNumbersState, visit: FinishedVisit, now: number): void {
+    const nth = countOne(state.counts, now, `minigame:${visit.game}`);
+    state.waiting.push({
+        account: visit.account,
+        endedAt: now,
+        message: {
+            id: crypto.randomUUID(),
+            game: visit.game,
+            end: visit.end,
+            rounds: within(visit.rounds, 0, L.maxRounds),
+            players: within(visit.players, 1, L.maxPlayers),
+            sec: within(visit.sec, 0, L.maxSeconds),
+            nth: within(nth, 1, L.maxRounds),
+            ...(visit.account === null ? { guest: true as const } : {}),
+        },
+    });
+    state.waiting = state.waiting.slice(-L.maxWaiting);
+}
+
 function messageOf(note: RunNote, end: PlayRunEnd, nth: number): WaitingMessage['message'] {
     const items = itemsOf(note);
     return {
@@ -232,10 +275,7 @@ export function settlePlayNumbers(state: PlayNumbersState, now: number, live: st
     const counts = Object.fromEntries(Object.entries(state.counts).filter(([day]) => day >= oldestDay));
     const waiting = [...state.waiting];
     for (const { note, end, endedAt } of over.sort((a, b) => a.endedAt - b.endedAt)) {
-        const runs = (counts[gameDayKey(new Date(endedAt))] ??= {});
-        const key = `${note.mode}:${note.dungeon}`;
-        const nth = (runs[key] ?? 0) + 1;
-        runs[key] = nth;
+        const nth = countOne(counts, endedAt, `${note.mode}:${note.dungeon}`);
         waiting.push({ account: note.account, endedAt, message: messageOf(note, end, nth) });
     }
     return {

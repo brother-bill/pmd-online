@@ -14,6 +14,7 @@ import {
     type RpsThrow,
 } from '../../../../../shared/lib/minigames/rock-paper-scissors';
 import { DEFAULT_RPS_OPPONENT } from '../../../../../shared/config/town/rps-opponents';
+import { hearVisits } from '../../../../../../testing/heard-visits';
 import { enText } from '../../../../../../testing/en-pack';
 
 /**
@@ -90,6 +91,7 @@ const SEED = 0x5eed;
 
 describe('rock-paper-scissors dialog', () => {
     let service: DialogService;
+    let hears: ReturnType<typeof hearVisits>;
     let closed: RpsMatchResult | undefined | 'pending';
     let fetchSpy: ReturnType<typeof vi.fn>;
     let restoreVisibility: () => void;
@@ -145,10 +147,12 @@ describe('rock-paper-scissors dialog', () => {
     }
 
     beforeEach(() => {
+        hears = hearVisits();
         TestBed.configureTestingModule({
             providers: [
                 { provide: TranslationService, useValue: transStub },
                 { provide: HttpClient, useValue: explodingHttp },
+                hears.provider,
             ],
         });
         service = TestBed.inject(DialogService);
@@ -164,6 +168,30 @@ describe('rock-paper-scissors dialog', () => {
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         vi.unstubAllGlobals();
         restoreVisibility();
+    });
+
+    describe('the visit, for the player numbers', () => {
+        it('counts whole sets, however the panel is shut', () => {
+            open();
+            winTheSet();
+            buttonNamed(enText('story.rps.ui.again')).click();
+            tick();
+            winTheSet();
+            service.closeAll();
+            tick();
+            expect(hears.heard).toEqual([{ game: 'rock-paper-scissors', end: 'won', rounds: 2, players: 1 }]);
+        });
+
+        it('is left when the player walks out mid-set, and none when they never threw', () => {
+            open();
+            play('rock');
+            buttonNamed(enText('story.rps.ui.leave')).click();
+            tick();
+            open();
+            buttonNamed(enText('story.rps.ui.leave')).click();
+            tick();
+            expect(hears.heard).toEqual([{ game: 'rock-paper-scissors', end: 'left', rounds: 0, players: 1 }]);
+        });
     });
 
     describe('the set', () => {

@@ -442,6 +442,7 @@ import {
 } from '../lib/coop-downed-exit';
 import { RequestLeaveOffer, type RequestLeaveKind } from '../lib/request-leave-offer';
 import { averageLevel, playRunOf } from '../lib/play-run';
+import { MINIGAME_VISITS, type MinigameVisit } from '../../../core/services/play-numbers/minigame-visits';
 import { RUN_NOTES } from '../../../core/services/play-numbers/run-notes';
 import { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
 import type { FloorAdoption, ReplicatedTrap } from '../../multiplayer/services/floor-sync.service';
@@ -896,6 +897,9 @@ export class DungeonScene extends BaseScene {
     private readonly fishingSpot = inject(DungeonFishingSpotService);
     private readonly run = inject(DungeonRunService);
     private readonly runNotes = inject(RUN_NOTES);
+    private readonly visits = inject(MINIGAME_VISITS);
+    /** This stay on the sparring mat, for the player numbers. A game of the series is a round. */
+    private sparVisit: MinigameVisit | null = null;
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
     private readonly saveService = inject(SaveService);
@@ -4229,6 +4233,7 @@ export class DungeonScene extends BaseScene {
                 ),
             },
         );
+        this.noteSparGame();
         // A guest builds the missing body off the host's state in a moment
         // (`reconcileReplicatedEscorts`); the host has no such second try.
         // One held back on a floor built solo was said when it was.
@@ -4324,7 +4329,21 @@ export class DungeonScene extends BaseScene {
         return [...standing, ...(this.bodilessEscorts ?? [])];
     }
 
+    /** A spar game begins on this mat, for the player numbers. Watching one is not playing it. */
+    private noteSparGame(): void {
+        const spar = this.run.sparring();
+        if (!spar || this.floorSync.isSpectator()) return;
+        this.sparVisit ??= this.visits.open('sparring');
+        this.sparVisit.roundStarted(spar.seats.length);
+    }
+
+    private endSparVisit(): void {
+        this.sparVisit?.close();
+        this.sparVisit = null;
+    }
+
     private leaveSparArena(): void {
+        this.endSparVisit();
         // Forfeiting can synchronously produce a verdict; don't reopen results on exit.
         this.floorSync.onMatchEnded = undefined;
         this.floorSync.forfeitMatch();
@@ -4343,6 +4362,8 @@ export class DungeonScene extends BaseScene {
      */
     abortSparArena(): void {
         if (!this.run.sparring()) return;
+        this.sparVisit?.roundCalledOff();
+        this.endSparVisit();
         this.floorSync.onMatchEnded = undefined;
         this.closeSparResult();
         this.run.endRun();
@@ -4408,10 +4429,10 @@ export class DungeonScene extends BaseScene {
         const key = `${spar.seed}:${game}`;
         if (this.sparPaidGame === key) return undefined;
         this.sparPaidGame = key;
+        const outcome = sparOutcome(result.winnerTeam, this.floorSync.myTeam());
+        this.sparVisit?.roundEnded(outcome === 'win' ? 'won' : outcome === 'loss' ? 'lost' : 'drawn');
         try {
-            return await this.townRecords.recordSparOutcome(
-                sparOutcome(result.winnerTeam, this.floorSync.myTeam()),
-            );
+            return await this.townRecords.recordSparOutcome(outcome);
         } catch (error) {
             // A failed write must not hold the result sheet shut.
             this.crashReports.reportRejection('dungeon/dojo-spar-record')(error);
@@ -4426,6 +4447,7 @@ export class DungeonScene extends BaseScene {
     }
 
     private restartSparGame(): void {
+        this.noteSparGame();
         if (!this.floorSync.isSpectator()) this.turnEngine?.resetSparCombatant();
         this.closeSparResult();
         // Publish restored vitals/statuses on the next frame, without the
@@ -19948,6 +19970,7 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.endSparVisit();
         this.sceneVisit = {};
         this.rosterIds?.unsubscribe();
         this.rosterIds = undefined;

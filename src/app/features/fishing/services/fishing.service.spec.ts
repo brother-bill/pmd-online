@@ -17,6 +17,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { hearVisits } from '../../../../testing/heard-visits';
 import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 import { gameDayKey } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
@@ -50,6 +51,7 @@ function pokemonCatch(
 describe('FishingService landing resolution (doc 27 §5)', () => {
     let service: FishingService;
     let seams: FishingSeams;
+    let hears: ReturnType<typeof hearVisits>;
     let savedRecord: PmdFishingRecord | null;
     let rosterEntries: { partySlot: number; level?: number }[];
     const addToRoster = vi.fn(async (species: string) => ({ id: `${species.toLowerCase()}-1`, species }));
@@ -68,6 +70,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
 
     beforeEach(() => {
         savedRecord = null;
+        hears = hearVisits();
         crashReports = fakeCrashReports();
         rosterEntries = [];
         fishingRecord = emptyFishingRecord();
@@ -142,6 +145,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 { provide: RegistryService, useValue: { release: registryRelease } },
                 { provide: GUILD_NIGHT_REPORT, useValue: { did } },
+                hears.provider,
             ],
         });
         service = TestBed.inject(FishingService);
@@ -640,6 +644,35 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
             );
             expect(service.lastCatch()?.tier).toBe('rare');
             clock.mockRestore();
+        });
+
+        it('a stay at the lake is one visit, a round for each cast, for the player numbers', async () => {
+            service.lakeOpened();
+            service.autoReelForTest(true);
+            for (let cast = 0; cast < 2; cast++) {
+                service.end();
+                const clock = await cast3d(pokemonCatch());
+                service.press();
+                reelOut(clock, null);
+                expect(service.phase()).toBe('landed');
+                await service.settled();
+            }
+            expect(hears.heard).toEqual([]);
+            service.lakeClosed();
+            void service.leave();
+            service.lakeClosed();
+            expect(hears.heard).toEqual([{ game: 'fishing', end: 'done', rounds: 2, players: 1 }]);
+        });
+
+        it('leaving with the line in the water is a visit left', async () => {
+            service.lakeOpened();
+            await cast3d(pokemonCatch());
+            service.lakeClosed();
+            void service.leave();
+            expect(hears.heard).toEqual([{ game: 'fishing', end: 'left', rounds: 0, players: 1 }]);
+            service.lakeOpened();
+            service.lakeClosed();
+            expect(hears.heard).toHaveLength(1);
         });
 
         it('lands a junk item through the existing grant ledger', async () => {

@@ -41,6 +41,7 @@ import { PACK_PRIZES } from '../../../shared/config/pack-prizes.config';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { GUILD_NIGHT_REPORT } from '../../multiplayer/services/guild-night-report';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
+import { MINIGAME_VISITS, type MinigameVisit } from '../../../core/services/play-numbers/minigame-visits';
 import { SaveService } from '../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { ItemGrantService, type GrantResult } from '../../../core/services/grant/item-grant.service';
@@ -160,6 +161,9 @@ export class FishingService {
     private readonly crashReports = inject(CrashReportService);
     private readonly registry = inject(RegistryService);
     private readonly guildNight = inject(GUILD_NIGHT_REPORT);
+    private readonly visits = inject(MINIGAME_VISITS);
+    /** This stay at the lake from its first cast, for the player numbers. A cast is a round, a catch or not. */
+    private visit: MinigameVisit | null = null;
 
     private castId = 0;
     private machine3d: FishingMachine3d | null = null;
@@ -237,6 +241,8 @@ export class FishingService {
 
     /** The lake's view is gone or lost its scene: we are off the pier, whatever the line was doing. */
     lakeClosed(): void {
+        this.visit?.close();
+        this.visit = null;
         if (!this._lakeUp()) return;
         this._lakeUp.set(false);
         this.sendPose({}, 'rest');
@@ -323,6 +329,8 @@ export class FishingService {
         this.machine3d.setAutoReel(this.autoReel);
         this._snapshot3d.set(this.machine3d.snapshot());
         this._phase.set('wait');
+        this.visit ??= this.visits.open('fishing');
+        this.visit.roundStarted();
         this.sendPose({ fs: 1 }, 'line-out');
         this.timer = setInterval(() => this.step(), TICK_MS);
     }
@@ -446,6 +454,7 @@ export class FishingService {
                 break;
             case 'missed':
                 this.stopTimer();
+                this.visit?.roundEnded('done');
                 this.pendingCatch = null;
                 this.pushMessage(
                     this.t(this.machine3d.snapshot().escaped ? 'story.fishing.msg.escaped' : 'story.fishing.msg.missed'),
@@ -454,6 +463,7 @@ export class FishingService {
                 break;
             case 'landed':
                 this.stopTimer();
+                this.visit?.roundEnded('done');
                 this.sendPose({ fs: 2 }, 'landed', this.pendingCatch);
                 void this.resolveLanding();
                 break;
