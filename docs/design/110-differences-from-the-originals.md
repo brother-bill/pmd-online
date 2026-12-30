@@ -96,6 +96,7 @@ The game adds one before it starts counting.
 | Two-turn moves | The hit is doubled. **D** `SOLARBEAM_DAMAGE_MULTIPLIER` and the like | Not doubled | The main games' power already counts the wait | Doc 83 §3.8 |
 | Confused while charging a two-turn move | The leader loses the charge. **D** `HasStatusThatPreventsLeaderActing`, `status_checks.c` | The move goes off, the way it was aimed | A two-turn move keeps its aim to the release | Doc 83 §3.8 |
 | Asleep, frozen, petrified, flinching, paused or paralyzed while charging a two-turn move | Loses the charge. **D** `ExecuteMonsterAction`, `overlay_29_022FE4BC.s`; `MonsterCannotAttack`, `dungeon_capabilities_3.c` | Keeps it, and it goes off on the first turn the Pokémon can act | None written down | No decision found |
+| Encored into another move while charging a two-turn move | Refused, and loses the charge. **D** `ov29_02324BE8`, `overlay_29_02324BE8.s` | It goes off | None written down | No decision found |
 | Synthesis, Moonlight, Morning Sun | A fixed amount by weather: 50 clear, 80 in sun. **D** `SYNTHESIS_HP_RESTORATION_TABLE` | Half, three quarters or a quarter of max HP (`BALANCE.weatherHealShare`) | 10 HP in the rain is nothing at a high level | Owner, 2026-12-10 |
 | Growth | Sp. Atk alone. **R** doc 83 §3.18 | Attack and Sp. Atk, twice as much in sun | As in the newer games | Owner, 2026-12-10 |
 | Protect again and again | Another move resets it. **R** doc 83 §3.14 | So do 2 turns without a guard (`BALANCE.protectStreakResetTurns`) | Walking away gives it back | Doc 83 |

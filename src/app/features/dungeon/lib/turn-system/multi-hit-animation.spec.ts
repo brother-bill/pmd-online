@@ -4,6 +4,8 @@ vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 
+import { PlayerEntityAdapter } from './player-entity-adapter';
+import type { DungeonPlayer } from '../dungeon-player/dungeon-player';
 import { TurnEngine } from './turn-engine';
 import type { PlayerStrike } from './turn-engine';
 import { EntityGrid } from './entity-grid';
@@ -24,6 +26,7 @@ function entity(id: string, isPlayer: boolean, speciesName = 'Spearow', moves = 
         moves,
         waitForAction: async () => ({ type: 'wait' }),
         executeAction: vi.fn(() => new Promise<void>(resolve => setTimeout(resolve, 60))),
+        ...(isPlayer ? { beginChainedAttack: vi.fn() } : {}),
         getAttackHitDelayMs: () => 20,
         playDamageFlash: vi.fn(() => new Promise<void>(resolve => setTimeout(resolve, 10))),
         destroy: vi.fn(),
@@ -122,6 +125,8 @@ describe('multi-hit animation and replication', () => {
         await vi.runAllTimersAsync();
         await pending;
         expect(player.executeAction).toHaveBeenCalledTimes(5);
+        // The prompt starts the first swing's animation; nothing else would start the other four.
+        expect(vi.mocked((player as unknown as PlayerEntityAdapter).beginChainedAttack).mock.calls).toEqual(Array(4).fill(['Rollout']));
         expect(enemy.playDamageFlash).toHaveBeenCalledTimes(5);
         expect(engine.getPpSnapshot(player.id)![0]).toBe(ppBefore - 1);
         const damage = hpAfterEach.map((hp, strike) => (hpAfterEach[strike - 1] ?? 1000) - hp);
@@ -129,6 +134,47 @@ describe('multi-hit animation and replication', () => {
         expect(damage.every(dealt => dealt > 0)).toBe(true);
         expect(damage).toEqual([...damage].sort((a, b) => a - b));
         expect(damage[4]).toBeGreaterThan(damage[0]);
+    });
+
+    it("a leader's second swing takes as long as a partner's: its hit frame, then the rest of its animation", async () => {
+        const pound: EntityAction = { type: 'attack', moveName: 'Pound', direction: 'right' };
+        /** From the second swing's start: when it lands and when it is over. */
+        const second = async (who: 'leader' | 'partner') => {
+            const { engine, player, enemy, grid } = harness('Lotad', ['Pound']);
+            vi.spyOn(engine, 'getWeather').mockReturnValue('rain');
+            const walker = {
+                currentGridPosition: { x: 1, y: 1 }, direction: 'right', turnLocked: false,
+                onTurnActionComplete: undefined as (() => void) | undefined,
+                getAttackHitDelayMs: () => 20,
+                useMove: vi.fn(() => void setTimeout(() => walker.onTurnActionComplete?.(), 60)),
+            };
+            let attacker = player;
+            if (who === 'leader') {
+                attacker = new PlayerEntityAdapter(walker as unknown as DungeonPlayer, 'Lotad', '0270', 10) as DungeonEntity;
+                attacker.moves = ['Pound'];
+            } else {
+                attacker = Object.assign(entity('mate', false, 'Lotad', ['Pound']), { isAlly: true, position: { x: 1, y: 1 }, direction: 'right' });
+            }
+            attacker.stats.ability = 'Swift Swim';
+            attacker.statuses = [{ type: 'sureShot', turnsLeft: 9 }];
+            grid.remove(player);
+            grid.add(attacker);
+            const loop = engine as unknown as {
+                running: boolean; playerAdapter: DungeonEntity;
+                executeExtraSwing(action: EntityAction): Promise<void>;
+                performPartnerWeatherRepeat(partner: DungeonEntity, action: EntityAction): Promise<void>;
+            };
+            loop.running = true;
+            if (who === 'leader') loop.playerAdapter = attacker;
+            const began = Date.now();
+            let lands = -1;
+            vi.mocked(enemy.playDamageFlash!).mockImplementation(() => (lands = Date.now() - began, Promise.resolve()));
+            const over = (who === 'leader' ? loop.executeExtraSwing(pound) : loop.performPartnerWeatherRepeat(attacker, pound)).then(() => Date.now() - began);
+            await vi.runAllTimersAsync();
+            return { lands, over: await over, animations: walker.useMove.mock.calls.length };
+        };
+        expect(await second('partner')).toEqual({ lands: 20, over: 60, animations: 0 });
+        expect(await second('leader')).toEqual({ lands: 20, over: 60, animations: 1 });
     });
 
     it('does not start another animation after a KO and handles the defeat once', async () => {

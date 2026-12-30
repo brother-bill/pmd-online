@@ -37,6 +37,7 @@ function body(id: string, species: string, x: number, moves: string[], over: Par
         statuses: [],
         waitForAction: async () => ({ type: 'wait' }),
         executeAction: vi.fn(() => Promise.resolve()),
+        beginChainedAttack: vi.fn(),
         getAttackHitDelayMs: () => 0,
         destroy: vi.fn(),
         ...over,

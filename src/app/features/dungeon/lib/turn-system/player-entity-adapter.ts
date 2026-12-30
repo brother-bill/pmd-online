@@ -509,9 +509,11 @@ export class PlayerEntityAdapter implements DungeonEntity {
     }
 
     /**
-     * Start the attack animation of a cast no prompt started: one MORE cast
-     * inside the same turn (the second and later moves of a linked chain, doc
-     * 30 §1.6), or the release of a two-turn move, whose turn has no prompt.
+     * Start the attack animation of a swing no prompt started: one MORE
+     * inside the same turn (a linked chain's later moves, doc 30 §1.6; Quick
+     * Striker's, a weather ability's or Parental Bond's second swing; the
+     * later strikes of a Double Kick), one out of turn (a Dancer's copy), or
+     * the release of a two-turn move, whose turn has no prompt.
      *
      * `waitForAction` sets the first cast's animation up when the input
      * commits, and `executeAction` awaits whatever is armed. Without this a

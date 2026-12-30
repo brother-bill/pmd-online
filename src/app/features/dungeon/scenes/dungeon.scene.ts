@@ -5998,7 +5998,7 @@ export class DungeonScene extends BaseScene {
                 this.afterMs(delayMs, () => this.renderGhostHit(peerId, hit));
             this.floorSync.onPeerCue = cue => this.renderPeerCue(cue);
             this.floorSync.onPeerThrew = t => this.renderPeerThrow(t);
-            this.floorSync.onPeerActed = act => this.renderPeerAttack(act);
+            this.floorSync.onPeerActed = act => this.takePeerAttack(act);
             // Round lockstep (doc 10 §3): every client runs exactly ONE
             // world tick per completed round — the host's tick simulates
             // enemy AI and broadcasts it; puppets replay those events.
@@ -14878,6 +14878,19 @@ export class DungeonScene extends BaseScene {
         if (!pending) return;
         pending.cancelled = true;
         this.dropsInFlight.delete(tile);
+    }
+
+    /**
+     * A teammate's `peerActed`. Under host combat a guest's strike comes to
+     * the floor host as a `strike`, so this is an attack its own game turned
+     * away, and a two-turn release turned away has spent its charge. The
+     * mirror's goes too, or it would stay out of reach (Fly) and its next
+     * cast of the move would go off with no charge.
+     */
+    private takePeerAttack(act: Parameters<DungeonScene['renderPeerAttack']>[0]): void {
+        const mirror = this.peerMirrors.get(act.peerId);
+        if (mirror) mirror.stats.charging = undefined;
+        this.renderPeerAttack(act);
     }
 
     /**

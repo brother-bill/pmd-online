@@ -3017,7 +3017,12 @@ export class TurnEngine implements TurnEngineContext {
 
         const moveName = action.moveName ?? enemy.moves[0] ?? 'Tackle';
 
-        if (action.chargedRelease) {
+        if (this.releaseRefused(enemy, action)) {
+            // Shut since it charged: the swing is all there is, and the party
+            // hears of it as the regular attack reaching nobody, as it does
+            // of a leader's refused cast (`refuseMirroredCast`).
+            this.onEnemyActed?.(enemy, { ...action, moveName: undefined }, []);
+        } else if (action.chargedRelease) {
             // Two-turn release: PP was paid on the charge turn, so
             // no PP check/deduction — otherwise identical resolve
             await this.tracked('enemy-strikes', () => this.playCombatStrikes(enemy, action, animDone, results => {
@@ -5501,12 +5506,10 @@ export class TurnEngine implements TurnEngineContext {
         // Read before anything is paid: what this cast fires.
         const chain = this.castableChainFor(playerAction);
         if (moveName) {
-            const lockRefusal = this.lockRefusalKey(adapter, moveName);
+            const shut = this.castRefusal(adapter, moveName);
             let refused = true;
-            if (this.isMoveSealed(adapter.id, moveName)) {
-                this.addMessage('dungeon.log.move.sealed', { move: moveName });
-            } else if (lockRefusal) {
-                this.addMessage(lockRefusal, { name: who(adapter), move: moveName });
+            if (shut) {
+                this.addMessage(shut.key, shut.params);
             } else if (this.mustStruggle(adapter, playerAction)) {
                 this.addMessage('dungeon.log.move.struggle', { name: who(adapter) });
                 action = { ...playerAction, moveName: undefined };
@@ -5669,18 +5672,12 @@ export class TurnEngine implements TurnEngineContext {
             // `canEntityUseMove` merges the two because every gate downstream
             // only needs a yes or a no; this is the one place that needs to
             // know which. Torment, Disable and Heal Block refuse here the same
-            // way (dungeon moves 2/2), each by name (`lockRefusalKey`); the
+            // way (dungeon moves 2/2), each by name (`castRefusal`); the
             // menus already gray those slots and say why.
-            const lockRefusal = this.lockRefusalKey(this.playerAdapter, moveName);
-            if (this.isMoveSealed(this.playerAdapter.id, moveName)) {
+            const shut = this.castRefusal(this.playerAdapter, moveName);
+            if (shut) {
                 this.refuseMirroredCast();
-                this.addMessage('dungeon.log.move.sealed', { move: moveName });
-            } else if (lockRefusal) {
-                this.refuseMirroredCast();
-                this.addMessage(lockRefusal, {
-                    name: who(this.playerAdapter),
-                    move: moveName,
-                });
+                this.addMessage(shut.key, shut.params);
             } else if (!repeat && !laterLink && this.mustStruggle(this.playerAdapter, playerAction)) {
                 this.refuseMirroredCast();
                 this.addMessage('dungeon.log.move.struggle', {
@@ -5804,7 +5801,7 @@ export class TurnEngine implements TurnEngineContext {
             const strikeChance = iqExtraStrikeChance(adapter);
             if (strikeChance > 0 && chance(strikeChance)) {
                 this.addMessage('dungeon.log.iq.extra-strike', { name: who(adapter) });
-                await this.executeAttackStrike(playerAction, false);
+                await this.swingAgain(playerAction);
                 return;
             }
         }
@@ -5815,7 +5812,7 @@ export class TurnEngine implements TurnEngineContext {
                 name: who(adapter),
                 ability: doubleStrike,
             });
-            await this.executeAttackStrike(playerAction, false, true);
+            await this.swingAgain(playerAction, true);
             return;
         }
         // Parental Bond (#6486, part 14): a move that strikes once strikes
@@ -5826,7 +5823,17 @@ export class TurnEngine implements TurnEngineContext {
             name: who(adapter),
             ability: abilityNamed(adapter, 'moveStrikesAgain'),
         });
-        await this.executeAttackStrike({ ...playerAction, damageScale: (playerAction.damageScale ?? 1) * scale }, false, true);
+        await this.swingAgain({ ...playerAction, damageScale: (playerAction.damageScale ?? 1) * scale }, true);
+    }
+
+    /**
+     * The second swing itself. The prompt started the first one's animation
+     * and nothing had started this one's (2026-12-30): it takes as long as a
+     * partner's second swing, its own hit frame and the rest of its animation.
+     */
+    private async swingAgain(action: EntityAction, repeat = false): Promise<void> {
+        this.playerAdapter.beginChainedAttack(action.moveName ?? REGULAR_ATTACK_MOVE);
+        await this.executeAttackStrike(action, false, repeat);
     }
 
     /** Whether an attack action deals damage (basic attack or a non-Status move). */
@@ -6355,10 +6362,12 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * Start one swing of a strike that may be a partner phase's: its
      * animation, and how long until its hit frame, both at the phase's pace.
-     * The leader's own swing (a Dancer's copy) is driven by the player's
-     * body and keeps its usual speed.
+     * The leader's own swing (a later strike of a Double Kick, a Dancer's
+     * copy) is driven by the player's body and keeps its usual speed. No
+     * prompt starts it, so it is started here.
      */
     private startSwing(attacker: DungeonEntity, action: EntityAction): { animation: Promise<void>; hitDelayMs: number } {
+        if (attacker === this.playerAdapter) this.playerAdapter.beginChainedAttack(action.moveName ?? REGULAR_ATTACK_MOVE);
         const pace = attacker === this.playerAdapter ? 1 : this.partnerPace.rate();
         const animation = attacker.executeAction(pace === 1 ? action : { ...action, pace }, this);
         return { animation, hitDelayMs: (attacker.getAttackHitDelayMs?.() ?? 0) / pace };
@@ -6373,7 +6382,8 @@ export class TurnEngine implements TurnEngineContext {
      * every attacker swinging simultaneously reads as a blur.
      *
      * Returns the action as paid (a move gone dry is the regular attack),
-     * or null for a partner's Struggle, which nothing repeats. `laterLink`
+     * or null for a partner's Struggle or refused release, which nothing
+     * repeats. `laterLink`
      * is `executeAttackStrike`'s: a chain's later move never Struggles.
      */
     private async performEntityAttack(
@@ -6390,6 +6400,10 @@ export class TurnEngine implements TurnEngineContext {
         const { animation: animDone, hitDelayMs } = this.startSwing(entity, action);
         if (hitDelayMs > 0) {
             await this.delayMs(hitDelayMs);
+        }
+        if (this.releaseRefused(entity, action)) {
+            await this.awaitAnimation(animDone, 'entity-attack');
+            return null;
         }
 
         await this.playCombatStrikes(entity, action, animDone, results => {
@@ -8795,7 +8809,32 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * The line the leader's cast prints when a status refuses it, by
+     * The line that turns `entity`'s cast of `moveName` away (a seal, or a
+     * state that shuts the move), or null when it may go off. The leader's
+     * casts ask it, and so does everybody's two-turn release: a move shut
+     * between its two turns does not go off and its charge is spent, for the
+     * leader, a guest, a partner, a wild Pokémon and a boss alike (doc 83
+     * §3.8). An AI body's other casts never get this far, because its choice
+     * already asked `canEntityUseMove`. A move the player switched off for a
+     * partner is not a refusal: that is what its AI may pick, not a state.
+     */
+    private castRefusal(entity: DungeonEntity, moveName: string): { key: string; params: LogParams } | null {
+        if (this.isMoveSealed(entity.id, moveName)) {
+            return { key: 'dungeon.log.move.sealed', params: { move: moveName } };
+        }
+        const key = this.lockRefusalKey(entity, moveName);
+        return key ? { key, params: { name: who(entity), move: moveName } } : null;
+    }
+
+    /** `castRefusal` for a two-turn release, said in the log. False for any other action. */
+    private releaseRefused(entity: DungeonEntity, action: EntityAction): boolean {
+        const shut = action.chargedRelease && action.moveName ? this.castRefusal(entity, action.moveName) : null;
+        if (shut) this.addMessage(shut.key, shut.params);
+        return shut !== null;
+    }
+
+    /**
+     * The line a cast prints when a status refuses it, by
      * `moveLockReason`, or null. Encore is not a refusal: `applyEncore` has
      * already rewritten the cast to the locked move by the time it gets here.
      */

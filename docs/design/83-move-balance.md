@@ -898,11 +898,33 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
     release replaced the turn `canAct` had just taken from it. This is not
     Explorers' rule: "A charge whose user cannot act" below has the two side
     by side.
+  - **A state that shuts the move takes the charge with it** (2026-12-30).
+    When the release comes and the move is sealed, or shut by Terrified,
+    Taunt, Torment or Disable (`moveLockReason`), nothing goes off: the log
+    says why, the charge is spent and so is the turn. It was the
+    leader's rule alone, and a partner's, a wild Pokémon's and a boss's move
+    went off anyway. `TurnEngine.castRefusal` is the one question now, for
+    the leader, a guest and everybody's release. "A release whose move is
+    shut" below has Explorers' rule. Encore does not refuse a release, nor
+    does a move switched off for a partner's AI. Throat Chop and Heal Block
+    cannot: no two-turn move is a sound move or a heal move. A guest's refused release also clears the
+    charge the floor host kept on its mirror (`DungeonScene.takePeerAttack`),
+    where it would have left a flying guest out of reach and let its next
+    Solar Beam go off uncharged. The Colosseum still fires a shut release
+    (Open items).
   - **The leader swings when it goes off** (2026-12-30). A prompt is what
     starts the leader's swing, and a release has none, so the move went off
     with the leader standing in its idle pose, alone and as a guest. The
     engine starts it now (`beginChainedAttack`). Everybody else's swing was
     always drawn.
+  - **So does every other swing no prompt starts** (2026-12-30). The second
+    swing of Quick Striker, Extra Striker, a weather ability or Parental Bond
+    was a number and a flash over a leader standing still, and so was every
+    strike after the first of a move that hits more than once, and a Dancer's
+    copy. Each plays its animation now (`swingAgain`, `startSwing`), at a
+    partner's length: its hit frame, then the rest of the animation. Doc 07
+    §3.5 already asked one swing per strike. A guest's were always drawn, from
+    the floor host's answer.
   - **A parked run** keeps the charge and its aim on the member's row
     (`PmdRunPartyMember.charge`, beside the berry guards). The row's members
     are opaque objects in the schema, so it needed no version. The resumed
@@ -977,12 +999,39 @@ nothing.
 | Paralyzed | Loses it: paralysis there stops every attack while it lasts | Keeps it on a turn paralysis takes, and it goes off on a turn it spares |
 | Infatuated | Loses it, for the same reason | As paralysis |
 | Held by Wrap (the user or the target) | Loses it | It goes off: a hold stops walking only |
-| Terrified, or running away (`ShouldMonsterRunAway`) | Loses it | Not a lost turn. A terrified leader's move is refused and the charge goes with it (`lockRefusalKey`); anybody else's goes off |
+| Terrified, or running away (`ShouldMonsterRunAway`) | Loses it | Not a lost turn. Terrified, the move is refused and the charge goes with it, for everybody (next section). Running away does not touch it |
 | Confused | The leader loses it (above) | It goes off, the way it was aimed |
 | Charging Bide, Revenge or Avalanche | `EndTwoTurnMove` leaves Bide alone and its turns go on counting (`src/overlay_29_02311010.c`). If the user cannot attack on the turn they run out, nothing is paid back | Waits like any other charge, and what hits the user meanwhile is added |
 
 So the leader's rule here, which every body now shares, is kinder than the
 original's to whoever charges. It was reported and not changed (Open items).
+
+#### A release whose move is shut
+
+Read on 2026-12-30 from the same decompilation (pret/pmd-sky). **Explorers of
+Sky turns the release away for every Pokémon, and takes the charge.** So the
+leader's rule here, which everybody now has, is the original's.
+
+- `ov29_02322374` (`asm/overlay_29_0232145C.s`), which runs one move for
+  whoever uses it, asks `ov29_02324BE8` (`asm/overlay_29_02324BE8.s`) when the
+  move is the one being charged and `CanMonsterUseMove` otherwise. The two
+  refuse the same things, PP aside. Refused, it prints the "unleashed" line,
+  then "But the move couldn't be used!", and does nothing else.
+- `ExecuteMonsterAction` (`asm/overlay_29_022FE4BC.s`) clears the
+  "using a charged move" byte (0x154) as the action starts and calls
+  `EndTwoTurnMove` at the end of it unless the byte was set again. A refused
+  release never sets it, so the charge is gone.
+
+| The move is shut by | Explorers of Sky, for everybody | Here, for everybody |
+|---|---|---|
+| Torment | Refused, charge lost (`DoMoveTorment` sets `MOVE_FLAG_DISABLED` on the last move used) | The same |
+| A seal | Refused, charge lost (`MOVE_FLAG_SEALED`) | The same |
+| Taunt | Refused, charge lost (`IsUsableWhileTaunted`) | The same |
+| Encore on another move | Refused, charge lost | It goes off. Not copied |
+| Terrified | The charge is lost before the move is tried (`MonsterCannotAttack`, above) | Refused, charge lost |
+| Disable | Paralyzes instead of shutting a move | Shuts the move: refused, charge lost |
+| Heal Block | Stops the healing, not the move | Never meets a charge: no two-turn move is a heal move |
+| Throat Chop | Not in the game | Never meets a charge: no two-turn move is a sound move |
 
 ### 3.9 Trapping (rider)
 
@@ -2226,18 +2275,29 @@ commit or branch in this checkout on 2026-12-03, so both are **in flight**:
 - none (new on 2026-12-30, no ticket yet, the owner's call: a charge outlasts
   sleep, freeze, petrification, a flinch, a pause and paralysis here, and
   Explorers of Sky takes it away. §3.8, "A charge whose user cannot act")
-- none (new on 2026-12-30, no ticket yet: what shuts a move rather than a turn
-  (Terrified, Disable, Torment, Throat Chop) refuses the leader's release and
-  spends its charge, and a partner's or a foe's still goes off. Read in the
-  code, not played. §3.8)
-- none (new on 2026-12-30, no ticket yet: in the Colosseum a fighter with extra
-  speed loses its two-turn move. `ColosseumSim.decide` spends the charge in the
-  movement-only pass, which then turns the release into a wait. Read in the
-  code, not played. §3.8)
-- none (new on 2026-12-30, no ticket yet: the leader's second swing from Quick
-  Striker, a weather ability or Parental Bond starts no animation of its own,
-  for the reason a release had none. Read in the code, not seen on screen.
-  §3.8)
+- none (new on 2026-12-30, no ticket yet, the owner's call: in the Colosseum a
+  fighter with extra speed never releases a two-turn move. Its extra steps are
+  movement only, and `ColosseumSim.decide` spends the charge in that pass and
+  turns the release into a wait. Played: at double speed a Venusaur's ten
+  Solar Beams are ten charges and no hit, where at normal speed every second
+  turn hits. Not fixed, because the fix changes bouts already sealed. Leaving
+  a charging fighter out of the movement pass fixes it, but of 27 bouts of the
+  shipped bank that lose a charge (seven rows, ten seeds each) 23 then play
+  out differently and 2 change winner, while the 43 that lose none stay
+  identical. `simVersion` stays `ff55c1c2`, because its probe has no two-turn
+  move, so a run open across the deploy would replay its bout to another
+  result in silence. Two ways: ship it with a rebuilt bank, which calls off
+  every open run and pays it back (doc 64 R12), or mark each bout sealed from
+  then on and play an unmarked one by the old rule. §3.8)
+- none (new on 2026-12-30, no ticket yet: a Colosseum fighter's release still
+  goes off when its move is sealed or shut by Terrified, Taunt, Torment or
+  Disable (`ColosseumSim.strike` asks `canUseMove` of every other cast).
+  Played: a disabled Solar Beam still hits. It moves sealed bouts too, so it belongs with the
+  item above. §3.8)
+- none (new on 2026-12-30, no ticket yet: a leader's weather or Parental Bond
+  repeat asks the locks a second time, so Torment refuses it as the same move
+  twice in a row. A partner's repeat does not ask. Played with Swift Swim's
+  second Pound in the rain. §3.8)
 - none (new on 2026-12-30, no ticket yet: a story guest's charge is not kept
   when a run is parked. Its saved record is a closed schema, so it needs a
   save version of its own. What a member's Bide had stored is not kept

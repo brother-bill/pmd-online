@@ -45,6 +45,7 @@ function makeEntity(
         isAlly: false,
         waitForAction: () => Promise.resolve({ type: 'wait' as const }),
         executeAction: () => Promise.resolve(),
+        ...{ beginChainedAttack: () => undefined },
         destroy: () => undefined,
         ...overrides,
     };
