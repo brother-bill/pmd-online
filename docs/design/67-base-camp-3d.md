@@ -168,7 +168,9 @@ context has been lost on this visit.
     and on a visit alike) with nothing customizable (no Decorate, no ground
     picker, no ground ware) and a notice once per visit asking for a bug
     report (`View2dOnlyService`, `View3dFallbackNoticeComponent`). The 3D
-    furniture has no 2D art. The save is never changed by it.
+    furniture has no 2D art. The save is never changed by it. The one piece
+    there is the owner's Crafting Table, beside the house, as they could craft
+    nowhere else (2026-12-30, `plainCampTable`).
   - **The simple camp by choice (owner 2026-12-29).** Settings → Video
     offers the same 2D camp and plain house to everyone
     (`View2dOnlyService.choose`, localStorage `pmd:simple-camp`, per device).

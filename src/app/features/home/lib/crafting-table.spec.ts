@@ -7,8 +7,9 @@ import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import { emptyPackHome, PACK_HOME_MOST, readPackHome, type PackHome } from '../view-3d/rooms/pack-home';
 import type { DecorPiece } from '../view-3d/rooms/pack-room-decor';
 import { YARD_ID } from '../view-3d/rooms/pack-yard';
-import { hasTable, standTables } from './crafting-table';
-import { convert } from './furniture-conversion';
+import { BIG_HOME } from '../view-3d/rooms/pack-room';
+import { hasTable, standTables, tableStands } from './crafting-table';
+import { convert, CRAFTED_BEFORE, craftedBefore, oldPieces, readConverted } from './furniture-conversion';
 
 const TABLE = 'crafting_table';
 const old = (over: object = {}) => ({ instanceId: `${TABLE}-1`, furnitureId: TABLE, x: 1, y: 2, rot: 0, layer: 'object', ...over });
@@ -80,6 +81,66 @@ describe('an old Crafting Table', () => {
         expect(outside(again)).toHaveLength(1);
         const given: PackHome = { ...again, owned: {} };
         expect(converted(1, yard(old()), given)).toBe(given);
+    });
+});
+
+describe('a player who could craft before the packs (player report 2026-12-30)', () => {
+    /** The home after its conversion, from the old rooms, what lay in storage and the recipes known. */
+    function after(rooms: Record<string, unknown>[], stored: string[], known: string[] = [], home: PackHome = emptyPackHome()): PackHome {
+        const pieces = oldPieces(rooms, stored.map(itemId => ({ itemId, qty: 1 })));
+        return convert(home, { ...pieces, ...craftedBefore(known, pieces) });
+    }
+
+    it('has a table still, wherever the old one was', () => {
+        expect(after(yard(), []).owned[WARE]).toBe(1);
+        expect(after(yard(old()).slice(1), []).owned[WARE]).toBe(1);
+        expect(after([], [TABLE]).owned[WARE]).toBe(1);
+    });
+
+    it('is given one, once and told of it, who crafted at another station only or has upgraded a table that is gone', () => {
+        for (const station of ['anvil', 'spinning_wheel', 'loom', 'sewing_machine', 'potters_wheel']) {
+            const home = after([], [station]);
+            expect(home.owned, station).toEqual({ [WARE]: 1 });
+            expect(home.converted.due[0].from, station).toEqual({ [station]: 1, [CRAFTED_BEFORE]: 1 });
+            expect(after([], [station], [], home), station).toBe(home);
+        }
+        expect(after([], [], ['crafting_table_level_2']).owned).toEqual({ [WARE]: 1 });
+    });
+
+    it('is given one though the live build paid the stations back already, and it costs nothing', () => {
+        const paid = convert(emptyPackHome(), { anvil: 1 });
+        const home = after([], ['anvil'], [], paid);
+        expect(home.owned).toEqual({ [WARE]: 1 });
+        expect(home.converted.paid).toEqual(paid.converted.paid);
+        expect(home.converted.due.at(-1)).toMatchObject({ from: { [CRAFTED_BEFORE]: 1 }, money: 0, yard: 0, fishing: 0 });
+    });
+
+    it('is given none beside their own, nor for one they gave away, nor after a save and a load', () => {
+        const both = after([], [TABLE, 'anvil']);
+        expect(both.owned).toEqual({ [WARE]: 1 });
+        expect(both.converted.due.map(({ from }) => from)).toEqual([{ anvil: 1 }]);
+        const bought = after([], ['anvil'], [], { ...emptyPackHome(), owned: { [WARE]: 1 } });
+        expect(bought.owned).toEqual({ [WARE]: 1 });
+        const saved: PackHome = { ...both, owned: {}, converted: readConverted(JSON.parse(JSON.stringify(both.converted))) };
+        expect(after([], [TABLE, 'anvil'], [], saved)).toBe(saved);
+    });
+
+    it('is not somebody who never could: they buy their first', () => {
+        const home = emptyPackHome();
+        expect(after([], ['barrel'], ['plank', 'patchwork_quilt_bed']).owned[WARE]).toBeUndefined();
+        expect(hasTable(home, craftedBefore(['plank'], {}))).toBe(false);
+        // And is not sold one while theirs still waits to be handed over.
+        expect(hasTable(home, { anvil: 1, ...craftedBefore([], { anvil: 1 }) })).toBe(true);
+    });
+});
+
+describe('whether the table is out', () => {
+    it('is by the house and the yard, not by a room to try things in', () => {
+        const table = { id: 'a', file: 1606, name: 'R1606_Crafting_Table_1', x: 0, y: 0, z: 0, turn: 0, on: null };
+        expect(tableStands(emptyPackHome())).toBe(false);
+        for (const [room, out] of [[BIG_HOME.id, true], [YARD_ID, true], ['template', false]] as const) {
+            expect(tableStands({ rooms: { [room]: { pieces: [table] } } }), room).toBe(out);
+        }
     });
 });
 

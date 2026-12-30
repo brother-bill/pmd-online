@@ -638,6 +638,31 @@ describe('the player\'s own home', () => {
         expect(shelf(none.root)).not.toContain('Crafting Table');
     });
 
+    it('has a button for a Crafting Table that is not out: the editor, with it in hand and first in the list; none once it stands in the house or the yard', async () => {
+        const table = { ...CATALOG[0], ...CRAFTING_TABLE_PIECE, label: 'Crafting Table 1', kind: 'crafting table', picture: CRAFTING_TABLE_PIECE.name };
+        listed = [...CATALOG, table];
+        const owned = { '1/R1_Chair_1': 2, [CRAFTING_TABLE_WARE]: 1 };
+        const { root, stage, click, tab } = await mount(true, SHOWN, stay(), saved({ owned }));
+        expect(root.querySelector('[data-stay="table"]')!.textContent).toContain('Set up Crafting Table');
+        await click('[data-stay="table"]');
+        expect(stage.setDecorating).toHaveBeenLastCalledWith(true);
+        expect(stage.addPiece).toHaveBeenCalledExactlyOnceWith(CRAFTING_TABLE_PIECE.file, CRAFTING_TABLE_PIECE.name);
+        await tab('Furniture');
+        expect(root.querySelector('app-ware-aisles [data-piece]')!.getAttribute('data-piece')).toBe(CRAFTING_TABLE_PIECE.name);
+        for (const place of [BIG_HOME.id, YARD_ID]) {
+            TestBed.resetTestingModule();
+            document.body.innerHTML = '';
+            const out = { ...CHAIR, ...CRAFTING_TABLE_PIECE, id: 't' };
+            const home = await mount(true, SHOWN, stay(), saved({ owned: { ...owned, [CRAFTING_TABLE_WARE]: 2 }, rooms: { [place]: { pieces: [out] } } }));
+            if (place === BIG_HOME.id) {
+                home.stage.standing.mockReturnValue([out]);
+                home.create.mock.calls[0][0].onDecor?.({ ...DECOR_IDLE });
+                await home.settle();
+            }
+            expect(home.root.querySelector('[data-stay="table"]'), place).toBeNull();
+        }
+    });
+
     it('furnishes the yard with what is left of theirs, nature pieces too', async () => {
         const save = saved({ owned: { '1/R1_Chair_1': 2, 'nature/fence-1': 3 }, rooms: { [BIG_HOME.id]: { pieces: [CHAIR] } } });
         const { root, stage, create, settle, click, frame } = await mount(true, SHOWN, stay({ start: 'yard', yard: { w: 7, d: 7, taken: [] } }), save);
