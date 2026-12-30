@@ -783,6 +783,13 @@ export class TurnEngine implements TurnEngineContext {
     onlyShiniesJoin = false;
 
     /**
+     * May a plain wild that would join ask to (the player's own switch,
+     * `UiSettingsService.wildRecruits`)? Asked after the draw, so a run draws
+     * the same either way. A shiny never asks this, and a boss never rolls here.
+     */
+    plainWildsMayJoin: () => boolean = () => true;
+
+    /**
      * The floor stands and the HUD shows it, and nobody has acted: asked
      * once a floor build, and the first turn waits for it. Unset, nothing is
      * awaited.
@@ -13229,7 +13236,7 @@ export class TurnEngine implements TurnEngineContext {
         // fainting and being rescued on the same seed. The draw is still
         // spent, so the stream after a shiny KO is the one it always was.
         const roll = gameplayRng();
-        if (!candidate.shiny && roll >= chance) return;
+        if (!candidate.shiny && (roll >= chance || !this.plainWildsMayJoin())) return;
         await this.offerRecruit(candidate);
     }
 

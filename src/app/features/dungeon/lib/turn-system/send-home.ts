@@ -31,6 +31,14 @@ export interface SendHomeRun {
 export function canSendHome(member: SendHomeMember, run: SendHomeRun): boolean {
     const own = member.isRosterMember === true && member.isAlly && !member.isPlayer && !member.isRemotePeer;
     if (!own || member.stats.hp <= 0) return false;
+    return fieldsRosterTeam(run);
+}
+
+/**
+ * Is the team on this run the roster's own? The same runs a plain wild may
+ * join on, so the Team page's recruit switch shows on these alone.
+ */
+export function fieldsRosterTeam(run: SendHomeRun): boolean {
     return !(run.isPit() || run.isDojo() || run.isTutorial?.() || run.isSeeded?.());
 }
 

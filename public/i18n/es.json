@@ -21947,6 +21947,8 @@
                 "online": "En línea",
                 "status": "Estado",
                 "status_hint": "Características, movimientos y estados de este miembro.",
+                "recruits": "Nuevos reclutas",
+                "recruits_hint": "No: los Pokémon vencidos no piden unirse. Los variocolor y los jefes sí.",
                 "connection_hint": "HP, estados y ping de tus compañeros en línea, diagnóstico de la conexión y enviar un informe.",
                 "open_menu": "Abrir el menú de {{name}}"
             },

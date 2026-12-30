@@ -72,7 +72,7 @@ async function render() {
             { provide: DungeonActionService, useValue: { submitAction: vi.fn(), cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn() } },
-            { provide: DungeonRunService, useValue: { isActive: () => false } },
+            { provide: DungeonRunService, useValue: { isActive: () => false, isPit: () => false, isDojo: () => false } },
             { provide: PARTY_ROSTER, useValue: { isActive: () => false, peers: () => [] } },
             { provide: TranslationService, useValue: translations },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },

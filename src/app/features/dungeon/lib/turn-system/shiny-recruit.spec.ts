@@ -62,6 +62,7 @@ function makeEngine(room?: boolean) {
     const internals = engine as unknown as {
         running: boolean;
         onlyShiniesJoin: boolean;
+        plainWildsMayJoin: () => boolean;
         onWildRecruit?: (c: Candidate) => Promise<'party' | 'storage' | null>;
         hasRecruitRoom?: () => Promise<boolean>;
         tryWildRecruit(candidate: Candidate): Promise<void>;
@@ -173,6 +174,41 @@ describe('wild recruit at the roster cap', () => {
         expect(stream.draws()).toBe(1);
         expect(hasRecruitRoom).not.toHaveBeenCalled();
         expect(offered).toEqual([]);
+    });
+});
+
+/** The Team page's New recruits switch (owner, 2026-12-30; doc 03 §3). */
+describe('wild recruits switched off', () => {
+    afterEach(() => resetGameplayRng());
+
+    /** One knockout on a stream that always reads `value`: who asked, what was logged, how many draws. */
+    async function knockout(on: boolean, candidate: Candidate, value: number) {
+        const { engine, recruit, offered, logged, hasRecruitRoom } = makeEngine(true);
+        engine.plainWildsMayJoin = () => on;
+        let draws = 0;
+        setGameplayRng(() => {
+            draws++;
+            return value;
+        });
+        await recruit(candidate);
+        return { asked: offered.length, logged: logged(), draws, roomAsked: hasRecruitRoom.mock.calls.length };
+    }
+
+    it('a plain wild that would have joined does not ask, in silence, for the same one draw', async () => {
+        expect(await knockout(true, ZUBAT, 0)).toMatchObject({ asked: 1, draws: 1 });
+        expect(await knockout(false, ZUBAT, 0)).toEqual({ asked: 0, logged: [], draws: 1, roomAsked: 0 });
+    });
+
+    it('a plain wild that would not have joined draws the same too', async () => {
+        const worst = 1 - 2 ** -32;
+        expect(await knockout(false, ZUBAT, worst)).toEqual(await knockout(true, ZUBAT, worst));
+    });
+
+    it('a shiny still asks, exactly as with the switch on', async () => {
+        const shiny = { ...ZUBAT, shiny: true };
+        const off = await knockout(false, shiny, 0);
+        expect(off).toEqual(await knockout(true, shiny, 0));
+        expect(off).toMatchObject({ asked: 1, logged: ['dungeon.log.recruit.offer-shiny'], draws: 1 });
     });
 });
 

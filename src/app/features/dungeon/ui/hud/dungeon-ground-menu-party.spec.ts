@@ -5,7 +5,7 @@ vi.mock('phaser', async () =>
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
@@ -14,6 +14,7 @@ import type { DungeonEntitySnapshot } from '../../lib/turn-system/entity-types';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { NATURAL_REGEN } from '../../lib/turn-system/natural-regen';
 import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
@@ -132,6 +133,10 @@ function render(
         document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
         fixture.detectChanges();
     };
+    const press = (action: string) => {
+        pad.next({ type: 'down', action });
+        fixture.detectChanges();
+    };
     const click = (label: string) => {
         const button = [...host().querySelectorAll('button')].find(b =>
             b.textContent?.trim().startsWith(label),
@@ -150,7 +155,7 @@ function render(
         [...host().querySelectorAll<HTMLElement>('.menu-item, .lib-game-menu-item')].map(b =>
             (b.querySelector('app-move-row .name') ?? b.querySelector('.item-name') ?? b).textContent?.trim(),
         );
-    return { store, fixture, host, key, click, listbox, option, rowLabels, dialogs };
+    return { store, fixture, host, key, press, click, listbox, option, rowLabels, dialogs };
 }
 
 describe('ground menu — Team rows after the leader joined the list (#3111)', () => {
@@ -158,7 +163,7 @@ describe('ground menu — Team rows after the leader joined the list (#3111)', (
         const view = render();
         view.key('Escape');
         view.click('Team');
-        expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander']);
+        expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander', 'New recruits']);
     });
 
     it('an ally has Status, Tactics, Moves and Switch (then Take); the leader Status and Take', () => {
@@ -264,6 +269,64 @@ describe('ground menu — Team → Send home (owner, 2026-12-29)', () => {
     });
 });
 
+describe('ground menu — Team → New recruits (owner, 2026-12-30)', () => {
+    const toTeam = (opts: Parameters<typeof render>[0] = {}) => {
+        const view = render(opts);
+        view.key('Escape');
+        view.click('Team');
+        return { ...view, row: () => view.option(/^\s*New recruits/), settings: TestBed.inject(UiSettingsService) };
+    };
+
+    it('stands after the members, On at first, and says so in its name', () => {
+        const view = toTeam();
+        expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander', 'New recruits']);
+        expect(view.row()!.getAttribute('aria-label')).toBe('New recruits, On');
+    });
+
+    it('a click turns it off and stays on the page, which says who still asks', () => {
+        const view = toTeam();
+        view.click('New recruits');
+        expect(view.settings.wildRecruits()).toBe(false);
+        expect(view.row()!.getAttribute('aria-label')).toBe('New recruits, Off');
+        view.key('ArrowDown');
+        view.key('ArrowDown');
+        expect(view.host().querySelector('.menu-info')!.textContent).toContain('Shiny Pokémon and bosses still do');
+    });
+
+    it.each(['Enter', ' '])('the keyboard flips it (%j)', key => {
+        const view = toTeam();
+        view.key('ArrowDown');
+        view.key('ArrowDown');
+        pressActivationKey(view.row()!, key as 'Enter' | ' ');
+        view.fixture.detectChanges();
+        expect(view.settings.wildRecruits()).toBe(false);
+    });
+
+    it('the pad flips it', () => {
+        const view = toTeam();
+        view.press('dungeonGroundMenuDown');
+        view.press('dungeonGroundMenuDown');
+        view.press('dungeonGroundMenuConfirm');
+        expect(view.settings.wildRecruits()).toBe(false);
+    });
+
+    it('in a party Connection still follows it, with its own hint', () => {
+        const view = toTeam({ peers: [{ peerId: 'p1', name: 'Friend', species: 'Eevee' }] });
+        expect(view.rowLabels().slice(-2)).toEqual(['New recruits', 'Connection']);
+        for (let i = 1; i < view.rowLabels().length; i++) view.key('ArrowDown');
+        expect(view.host().querySelector('.menu-info')!.textContent).toContain(enNode('dungeon.hud.party.connection_hint'));
+    });
+
+    it.each([
+        ['the Pit', { isPit: () => true }],
+        ['the Daily and the Weekly', { isSeeded: () => true }],
+        ['a dojo bout', { isDojo: () => true }],
+        ['the tutorial', { isTutorial: () => true }],
+    ])('is not shown in %s, where no plain wild joins', (_where, run) => {
+        expect(toTeam({ run }).row()).toBeUndefined();
+    });
+});
+
 describe('ground menu — Team → Tactics writes the order the AI reads', () => {
     it('"Wait there!" chosen in the listbox is the order the store now holds', async () => {
         const view = render();
@@ -339,7 +402,7 @@ describe('ground menu — Status lives in Team, for every member (owner 2026-11-
         const view = render({ peers: [{ peerId: 'p1', name: 'Mira', species: 'Eevee' }] });
         view.key('Escape');
         view.click('Team');
-        expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander', 'Mira (Eevee)', 'Connection']);
+        expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander', 'Mira (Eevee)', 'New recruits', 'Connection']);
         view.click('Mira (Eevee)');
         expect(view.rowLabels()).toEqual(['Status']);
         view.click('Status');
@@ -372,7 +435,7 @@ describe('ground menu — Team ends on Connection in a co-op party', () => {
         view.key('Escape');
         view.click('Team');
         expect(view.host().querySelector('[role="listbox"]')?.getAttribute('aria-label')).toBe('Team');
-        expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander']);
+        expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander', 'New recruits']);
     });
 
     it('a click on Connection closes the menu and opens the party status screen', () => {

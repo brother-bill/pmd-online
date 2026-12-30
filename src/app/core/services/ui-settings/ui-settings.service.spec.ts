@@ -449,6 +449,25 @@ describe('Warn before moves that hit my team persistence', () => {
     });
 });
 
+describe('New recruits persistence (owner 2026-12-30)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is on until the player turns it off, and writes nothing while on', () => {
+        expect(freshService().wildRecruits()).toBe(true);
+        freshService().setScale(1.25);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('wildRecruits');
+    });
+
+    it('survives a reload off, and back on', () => {
+        freshService().setWildRecruits(false);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ wildRecruits: false });
+        expect(freshService().wildRecruits()).toBe(false);
+        freshService().setWildRecruits(true);
+        expect(freshService().wildRecruits()).toBe(true);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('wildRecruits');
+    });
+});
+
 describe('Chat Show / Hide persistence', () => {
     afterEach(() => vi.restoreAllMocks());
 

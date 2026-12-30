@@ -22579,6 +22579,8 @@
             "party": {
                 "status": "Status",
                 "status_hint": "Stats, moves and conditions for this member.",
+                "recruits": "New recruits",
+                "recruits_hint": "Off: a beaten Pokémon doesn't ask to join. Shiny Pokémon and bosses still do.",
                 "connection_hint": "Your online teammates' HP, conditions and ping, plus connection diagnostics and reports.",
                 "online": "Online",
                 "open_menu": "Open {{name}}'s menu"
