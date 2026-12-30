@@ -692,8 +692,8 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                     </div>
                 </div>
                 }
-                @if (notice()) {
-                <p class="notice" role="status">{{ notice() }}</p>
+                @if (notice() || tableNote(); as line) {
+                <p class="notice" role="status">{{ line }}</p>
                 }
             </div>
         </app-pmd-dialog-frame>
@@ -1091,6 +1091,8 @@ export class KecleonShopDialogComponent extends ShopCounter {
 
     /** Its shelves are in a panel of the walk-in shop. */
     protected readonly beside = !!this.data?.beside;
+    /** On the Workshop's shelf, for a player whose Crafting Table is not out. */
+    protected readonly tableNote = computed(() => (this.tab() === 'workshop' && this.tableWaits() ? this.t('packRooms.stay.tableWaits', { act: this.t('packRooms.stay.setUpTable') }) : ''));
     protected readonly reduceMotion = inject(UiSettingsService).reduceMotion;
     /** The emote the player asked to see move, where nothing moves by itself. */
     protected readonly playing = signal<string | null>(null);

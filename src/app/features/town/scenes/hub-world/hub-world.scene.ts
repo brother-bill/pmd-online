@@ -5274,6 +5274,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                     const rescueStatus = await this.resolveRescueStatus(state, mine);
                     if (!alive()) return;
                     if (rescueStatus === 'expired') continue; // penalty applied
+                    if (rescueStatus === 'revived') {
+                        // Its all-clear's thaw, finished: a parked run now
+                        const thawed = await this.db.getRunState(state.dungeonId);
+                        if (!alive()) return;
+                        if (thawed) rows.push({ state: thawed });
+                        continue;
+                    }
                     const job = mine.find(job => job.id === state.rescueJobId);
                     rows.push({ state, rescueStatus, mayWithdraw: job?.postedByMe !== false,
                         rescueJob: job && { status: job.status, claimedByName: job.claimedByName, claimExpiresAt: job.claimExpiresAt,
@@ -5307,13 +5314,14 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 // rescue is confirmed and the player has chosen to go on, and
                 // never for a code rescue — it has no job for a gift to ride.
                 const answered = rows.find(row => row.state === result.state);
-                if (answered?.rescueStatus === 'rescued' && result.state.rescueJobId != null) {
+                const rescued = answered?.rescueStatus === 'rescued' || result.rescuedBy !== undefined;
+                if (rescued && result.state.rescueJobId != null) {
                     try {
                         // The SOS offer already went to the rescuer with the
                         // rescue; the picker says so and offers one more gift.
                         await this.rescueThanks.offer(
                             result.state.rescueJobId,
-                            answered.rescueJob?.claimedByName ?? null,
+                            result.rescuedBy ?? answered?.rescueJob?.claimedByName ?? null,
                             result.state.rescueRewardItem ?? null,
                         );
                     } catch (error) {
@@ -5321,7 +5329,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                     }
                     if (!alive()) return;
                 }
-                this.resumeParkedRun(result.state, answered?.rescueStatus === 'rescued');
+                this.resumeParkedRun(result.state, rescued);
                 return;
             }
             if (result.state.status === 'awaiting-rescue') {
@@ -5533,12 +5541,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     /**
      * Rescue lifecycle for one awaiting-rescue row (doc 05 §4): 'waiting'
      * keeps the row frozen, 'rescued' arms Continue, 'expired' applies the
-     * collapse penalty and clears the run here.
+     * collapse penalty and clears the run here. 'revived' is an SOS a friend's
+     * all-clear answered, whose thaw was cut short and is finished now.
      */
     private async resolveRescueStatus(
         state: PmdRunState,
         mine?: RescueJob[],
-    ): Promise<'waiting' | 'rescued' | 'expired'> {
+    ): Promise<'waiting' | 'rescued' | 'expired' | 'revived'> {
         // An SOS that went out as a CODE (doc 16 tier 3) has no job row to
         // ask about and no expiry to run out: it is answered by a friend
         // typing an all-clear code back, whenever that happens. Waiting is
@@ -5558,6 +5567,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (!job && state.rescueJobId != null) {
             return 'waiting'; // offline — ask the server again next visit
         }
+        // Taken down by the player's own all-clear: never a loss
+        const allClear = await this.rescueCodes.finishAllClear(state);
+        if (allClear !== 'none') return allClear;
         // Expired (or deleted): the collapse lands now (§4 rule 5)
         const visit = this.hubVisitId;
         const account = this.auth.accountVersion;
@@ -6383,6 +6395,31 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /**
+     * Has the board already answered one of the player's SOS calls? Then the
+     * way on is Accept & return, so the gate opens the expedition board
+     * instead of saying the team still waits: until it is resumed, a rescued
+     * run's row says `awaiting-rescue` like any other (player report
+     * 2026-12-29). No answer from the guild leaves the refusal.
+     *
+     * The board opens on its own: it waits for an arrival's turn-ins, and an
+     * arrival that brought its Set Out choice along waits for the caller.
+     */
+    private async answeredSosOpened(): Promise<boolean> {
+        const posted = (await this.db.listRunStates())
+            .filter(s => s.status === 'awaiting-rescue' && s.rescueJobId != null).map(s => s.rescueJobId);
+        if (posted.length === 0) return false;
+        const visit = this.hubVisitId;
+        const mine = await this.gatheringLine.during(this.rescue.listMine());
+        if (!mine.some(job => job.status === 'rescued' && posted.includes(job.id))) return false;
+        if (visit === this.hubVisitId && this.scene.isActive()) {
+            // A reload's rejoin holds the board back, up to its whole window: say something is coming
+            void this.gatheringLine.during(this.rejoin.whenFollowSettled());
+            void this.resolveFrozenRun().catch(this.crashReports.reportRejection('hub/rescued-at-gate'));
+        }
+        return true;
+    }
+
+    /**
      * The party waits for a teammate choosing their Pit moves (doc 97 §5.4).
      * False when this player gave the wait up: they opened the gate again,
      * followed somebody else, or left the square.
@@ -6454,6 +6491,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private async launchRaid(): Promise<void> {
         const sos = await this.pendingSosState();
         if (sos) {
+            if (await this.answeredSosOpened()) return;
             await this.sayStory([
                 this.storyText('story.hub.sos.down.1', {
                     dungeon: this.runDisplayName(sos.dungeonId),
@@ -6490,6 +6528,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private async launchRun(def: DungeonDef): Promise<void> {
         const sos = await this.pendingSosState();
         if (sos) {
+            if (await this.answeredSosOpened()) return;
             await this.sayStory([
                 this.storyText('story.hub.sos.down.1', {
                     dungeon: this.runDisplayName(sos.dungeonId),

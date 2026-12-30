@@ -87,24 +87,39 @@ export async function walkSeedMoves(
     toLevel: number,
     forget: SeedForget,
 ): Promise<SeedMoveWalk> {
-    const walk: SeedMoveWalk = { moves: [...moves], learned: [], replaced: [], kept: [] };
+    const offered: string[] = [];
     for (let level = fromLevel + 1; level <= toLevel; level++) {
-        for (const move of await movesLearnedAtLevel(species, level)) {
-            if (walk.moves.includes(move)) continue;
-            if (walk.moves.length < 4) {
-                walk.moves.push(move);
-                walk.learned.push(move);
-                continue;
-            }
-            const forgot = await forget([...walk.moves], move);
-            const slot = forgot ? walk.moves.indexOf(forgot) : -1;
-            if (!forgot || slot === -1) {
-                walk.kept.push(move);
-                continue;
-            }
-            walk.moves[slot] = move;
-            walk.replaced.push({ slot, forgot, move });
+        offered.push(...(await movesLearnedAtLevel(species, level)));
+    }
+    return walkOfferedMoves(moves, offered, forget);
+}
+
+/**
+ * Offers `offered` to a copy of a moveset, in order, by the rule above: a
+ * known move is skipped, a free slot takes it, a full moveset asks. The
+ * Luminous Spring offers the moves of an evolution through it too.
+ */
+export async function walkOfferedMoves(
+    moves: readonly string[],
+    offered: readonly string[],
+    forget: SeedForget,
+): Promise<SeedMoveWalk> {
+    const walk: SeedMoveWalk = { moves: [...moves], learned: [], replaced: [], kept: [] };
+    for (const move of offered) {
+        if (walk.moves.includes(move)) continue;
+        if (walk.moves.length < 4) {
+            walk.moves.push(move);
+            walk.learned.push(move);
+            continue;
         }
+        const forgot = await forget([...walk.moves], move);
+        const slot = forgot ? walk.moves.indexOf(forgot) : -1;
+        if (!forgot || slot === -1) {
+            walk.kept.push(move);
+            continue;
+        }
+        walk.moves[slot] = move;
+        walk.replaced.push({ slot, forgot, move });
     }
     return walk;
 }

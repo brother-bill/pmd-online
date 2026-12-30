@@ -18,7 +18,7 @@ describe('hub rescue lifecycle', () => {
         const confirm = vi.fn(async () => true);
         const scene = Object.assign(Object.create(HubWorldScene.prototype), {
             hubVisitId: 1, scene: { isActive: () => true }, auth: { accountVersion: 1 }, save: { settleFrozenCollapse },
-            rescue: { listMine: async () => [{ id: 42, status: 'cancelled' }] },
+            rescue: { listMine: async () => [{ id: 42, status: 'cancelled' }] }, rescueCodes: { finishAllClear: async () => 'none' },
             dialogService: { confirm },
             trans: { instant: (key: string) => key },
         }) as HubWorldScene;
@@ -40,7 +40,7 @@ describe('hub rescue lifecycle', () => {
         const scene = Object.assign(Object.create(HubWorldScene.prototype), {
             hubVisitId: 1, scene: { isActive: () => true }, auth: { accountVersion: 1 },
             save: { settleFrozenCollapse: async () => true },
-            rescue: { listMine: async () => [{ id: 42, status: 'cancelled' }] },
+            rescue: { listMine: async () => [{ id: 42, status: 'cancelled' }] }, rescueCodes: { finishAllClear: async () => 'none' },
             dialogService: { confirm },
             trans: { instant: esInstant },
         }) as HubWorldScene;

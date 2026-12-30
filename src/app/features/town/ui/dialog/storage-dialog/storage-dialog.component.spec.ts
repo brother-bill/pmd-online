@@ -24,6 +24,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { bagLimitFor } from '../../../../../shared/config/bag-limits.config';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
+import { PrizeHomeLoader } from '../../../../home/services/prize-home.lazy';
 import { PlotLoansService } from '../../../../home/services/plot-loans.service';
 import { LibGamepadService } from '@singularity/ngx-ui';
 import { Subject, NEVER, of } from 'rxjs';
@@ -1584,6 +1585,28 @@ describe('StorageDialogComponent', () => {
             filter(el, 'furniture');
             expect(cells(el)).toHaveLength(1); // the Aria grid's empty placeholder
             expect(el.querySelector('.cell.empty')!.textContent!.trim()).toBe(logText('story.storage.filter.empty', { kind: logText('story.storage.filter.furniture') }));
+        });
+
+        it('says where a Crafting Table that is not out is, at the furniture, at the crafting goods and to a search for it', async () => {
+            const tableWaits = vi.fn(async () => true);
+            TestBed.overrideProvider(PrizeHomeLoader, { useValue: { tableWaits } });
+            const el = await render();
+            const note = () => el.querySelector('.notice')?.textContent?.trim();
+            expect(note()).toBeUndefined();
+            for (const kind of ['furniture', 'crafting']) {
+                filter(el, kind);
+                expect(note(), kind).toBe('packRooms.stay.tableWaits');
+            }
+            filter(el, 'dungeon');
+            expect(note()).toBeUndefined();
+            const look = (query: string) => {
+                (fixture.componentInstance as unknown as { setQuery(value: string): void }).setQuery(query);
+                fixture.detectChanges();
+            };
+            look('craft');
+            expect(note()).toBe('packRooms.stay.tableWaits');
+            look('berry');
+            expect(note()).toBeUndefined();
         });
 
         it('keeps home subsets inside the home pool, including recipe-input exceptions', async () => {
