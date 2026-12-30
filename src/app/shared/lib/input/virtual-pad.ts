@@ -52,6 +52,9 @@ export function setVirtualButton(index: number, pressed: boolean): void {
     else state.buttons.delete(index);
 }
 
+/** `Gamepad.id` of the touch deck's pad: how a reader tells a finger from a controller. */
+export const VIRTUAL_PAD_ID = 'virtual-touch-pad';
+
 /**
  * Snapshot as a browser Gamepad, or null while the touch UI is unmounted.
  * Active touch input takes priority over physical pads (see activeGamepad()).
@@ -63,7 +66,7 @@ export function virtualGamepad(): Gamepad | null {
         return { pressed, touched: pressed, value: pressed ? 1 : 0 };
     });
     return {
-        id: 'virtual-touch-pad',
+        id: VIRTUAL_PAD_ID,
         index: -1,
         connected: true,
         mapping: 'standard',

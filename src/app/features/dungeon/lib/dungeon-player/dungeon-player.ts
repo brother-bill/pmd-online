@@ -35,6 +35,7 @@ import { prepareFaintSpin, startFaintSpin } from '../../../../shared/lib/pokemon
 import type { LoggerService } from '../../../../core/services/logger/logger.service';
 import type { DevToolSwitches } from '../dungeon-debugger';
 import { RestHold, type RestStopReason, type RestWatch } from './rest-hold';
+import { SHIPPED_REST, type RestRoutes } from './rest-routes';
 import { HungerStop } from './hunger-stop';
 import { RunStop } from './run-stop';
 import type { BellyWarningLevel } from '../turn-system/belly-warning';
@@ -159,9 +160,10 @@ export class DungeonPlayer {
      * talk to (a mission client, a Secret Bazaar keeper): the scene talks to
      * them and returns true, and the swing never happens. A swing at either
      * hits nothing, so nothing a player relies on is lost (owner 2026-12-02,
-     * the walk-up prompt).
+     * the walk-up prompt). A press of the `mouse` (`attackToward`) talks only
+     * to somebody on the faced tile: it never walks.
      */
-    public talkInstead?: (facing: Direction8) => boolean;
+    public talkInstead?: (facing: Direction8, by?: 'mouse') => boolean;
     /**
      * The HUD toolbar's "Face in place" toggle (doc 69 §3 [E], ticket H7):
      * while it reads true the leader turns instead of walking, exactly as if
@@ -193,11 +195,20 @@ export class DungeonPlayer {
     /**
      * Wait (owner 2026-12-02): the attack press (Space, pad Ⓐ) made while
      * Sprint is held passes the turn instead of swinging, and holding both
-     * keeps passing turns (`rest-hold.ts`). This is what a held rest
+     * keeps passing turns (`rest-hold.ts`), unless the player moved Rest to a
+     * control of its own (`restRoutes`). This is what a held rest
      * watches, wired by the scene. Unset, each press is still one wait, and
      * a hold adds none.
      */
     public restWatch?: () => RestWatch;
+    /**
+     * What rests on this pad and the keyboard (`rest-routes.ts`), wired by
+     * the scene. Unset, the shipped chord.
+     */
+    public restRoutes?: (pad: Gamepad | null) => RestRoutes;
+    /** Rest's own control was down last frame, and its key's press count then, for the press edge. */
+    private restHeldWas = false;
+    private restKeyPresses?: number;
     /** A held rest ended for a reason of the game's, not a release: the scene says why. */
     public onRestStopped?: (reason: Exclude<RestStopReason, 'released'>) => void;
     /**
@@ -562,6 +573,8 @@ export class DungeonPlayer {
                     // that bails below must not leak a tap into the next.
                     this.keyTaps.beginFrame();
                     this.frameDeltaMs = delta;
+                    const mousePress = this.mousePress;
+                    this.mousePress = null;
                     if (!this.sprite?.scene || !this.shadow?.scene) return;
 
                     // Gamepad buttons: Y = rotation lock (+ target cycle),
@@ -699,15 +712,25 @@ export class DungeonPlayer {
                     const spaceJustDown =
                         !!this.spaceKey && Phaser.Input.Keyboard.JustDown(this.spaceKey);
 
-                    const attackPressed = spaceTapped || spaceJustDown || gamepadAttack;
+                    const spacePressed = spaceTapped || spaceJustDown;
 
                     // Wait: the attack press with Sprint held passes the turn
                     // and never swings (no animation, no PP, no confusion
-                    // roll, no talk). Held, it keeps passing turns.
-                    if (attackPressed && this.runHeld) this.rest.press(time);
+                    // roll, no talk). Held, it keeps passing turns. A key or
+                    // button the player set for Rest does the same, and the
+                    // chord it replaced swings (`rest-routes.ts`).
+                    const routes = this.restRoutes?.(gamepad) ?? SHIPPED_REST;
+                    const keyChord = this.runHeld && routes.keyChord;
+                    const padChord = this.runHeld && routes.padChord;
+                    const restKeyTapped = routes.keyPresses !== (this.restKeyPresses ?? routes.keyPresses);
+                    const restHeld = routes.held || restKeyTapped;
+                    const restPressed = !uiCaptured && (restKeyTapped || (routes.held && !this.restHeldWas));
+                    this.restKeyPresses = routes.keyPresses;
+                    this.restHeldWas = routes.held;
+                    if ((spacePressed && keyChord) || (gamepadAttack && padChord) || restPressed) this.rest.press(time);
                     const rest = this.rest.frame(
                         time,
-                        this.runHeld && (this.keyTaps.isDown(this.spaceKey) || padAHeld),
+                        (keyChord && this.keyTaps.isDown(this.spaceKey)) || (padChord && padAHeld) || restHeld,
                         this.canCommitWait(uiCaptured),
                         this.restWatch,
                     );
@@ -717,15 +740,15 @@ export class DungeonPlayer {
                     // Attack input check — skip while rotation locked or the
                     // turn engine hasn't granted input (else the animation
                     // plays without an action ever being committed)
-                    if (
-                        attackPressed &&
-                        !this.runHeld &&
-                        !uiCaptured &&
-                        !this.isAttacking &&
+                    const swingPressed = (spacePressed && !keyChord) || (gamepadAttack && !padChord);
+                    if (rest === 'wait') {
+                        // The turn is spent: nothing else this frame.
+                    } else if (mousePress) {
+                        this.swingAtPointer(mousePress, uiCaptured);
+                    } else if (
+                        swingPressed &&
                         !this.rotationLocked &&
-                        !this.turnLocked &&
-                        !this.isWarping &&
-                        !this.isDisplacing &&
+                        this.canSwing(uiCaptured) &&
                         !this.talkInstead?.(this.currentDirection as Direction8)
                     ) {
                         this.isAttacking = true;
@@ -1365,6 +1388,35 @@ export class DungeonPlayer {
         this.currentDirection = direction;
         this.animationDriver?.setIdle(direction);
         if (this.rotationLocked) this.drawRotationHighlight();
+    }
+
+    /**
+     * A left mouse press while the right button aims (owner 2026-12-30): the
+     * regular attack toward `direction`, or the way the leader faces already
+     * (null: the pointer is on its own tile). Taken by the next frame or
+     * dropped, exactly as a press of Space is, so holding the button swings
+     * once. Unlike Space it is not stopped by the face lock, which the right
+     * button itself holds, and Sprint does not make it a rest.
+     */
+    public attackToward(direction: Direction8 | null): void {
+        this.mousePress = { direction };
+    }
+    private mousePress: { direction: Direction8 | null } | null = null;
+
+    /** Is the regular attack the leader's to make this frame, the face lock aside? */
+    private canSwing(uiCaptured: boolean): boolean {
+        return !uiCaptured && !this.isAttacking && !this.turnLocked && !this.isWarping && !this.isDisplacing;
+    }
+
+    /** Take this frame's mouse press, if the leader can turn to it and swing. */
+    private swingAtPointer(press: { direction: Direction8 | null }, uiCaptured: boolean): void {
+        // Turned first, as the right button alone turns it on anybody's turn:
+        // a charge that holds the aim refuses here, and says why.
+        if (press.direction && !uiCaptured) this.faceToward(press.direction);
+        if (!this.canSwing(uiCaptured) || this.isMoving || this.isBumping || this.aimHeldBy?.()) return;
+        if (this.talkInstead?.(this.currentDirection as Direction8, 'mouse')) return;
+        this.isAttacking = true;
+        this.startAttackAnimation();
     }
 
     /** Is the leader's aim held (`aimHeldBy`)? A charge that refuses a turn says so. */

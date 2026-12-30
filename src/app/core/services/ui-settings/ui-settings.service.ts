@@ -61,6 +61,8 @@ interface StoredSettings {
     warnFriendlyFire?: boolean;
     /** Written only while off — see `mouseWalk`. */
     mouseWalk?: boolean;
+    /** Written only while off — see `mouseAttack`. */
+    mouseAttack?: boolean;
 }
 
 /**
@@ -197,6 +199,7 @@ export class UiSettingsService {
     private readonly _touchPad = signal<TouchPad>(TOUCH_PAD_DEFAULT);
     private readonly _warnFriendlyFire = signal(true);
     private readonly _mouseWalk = signal(true);
+    private readonly _mouseAttack = signal(true);
     private readLogAloudChosen = false;
     /** Whether the stored blob carried an explicit choice (persist it back). */
     private motionChosen = false;
@@ -320,6 +323,14 @@ export class UiSettingsService {
      */
     readonly mouseWalk = this._mouseWalk.asReadonly();
 
+    /**
+     * Settings → Controls, "Hold right click to aim, left click to attack"
+     * (owner 2026-12-30). On, the default: on a dungeon floor a left press
+     * while the right button is held attacks toward the pointer. Off: it
+     * only turns the leader. Read by `DungeonPointerWalk`.
+     */
+    readonly mouseAttack = this._mouseAttack.asReadonly();
+
     constructor() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -372,6 +383,9 @@ export class UiSettingsService {
                 }
                 if (stored.mouseWalk === false) {
                     this._mouseWalk.set(false);
+                }
+                if (stored.mouseAttack === false) {
+                    this._mouseAttack.set(false);
                 }
             }
         } catch {
@@ -435,6 +449,11 @@ export class UiSettingsService {
 
     setMouseWalk(value: boolean): void {
         this._mouseWalk.set(value !== false);
+        this.persist();
+    }
+
+    setMouseAttack(value: boolean): void {
+        this._mouseAttack.set(value !== false);
         this.persist();
     }
 
@@ -572,6 +591,7 @@ export class UiSettingsService {
                     ...(this._touchPad() === TOUCH_PAD_DEFAULT ? {} : { touchPad: this._touchPad() }),
                     ...(this._warnFriendlyFire() ? {} : { warnFriendlyFire: false }),
                     ...(this._mouseWalk() ? {} : { mouseWalk: false }),
+                    ...(this._mouseAttack() ? {} : { mouseAttack: false }),
                 } satisfies StoredSettings),
             );
         } catch {

@@ -606,3 +606,16 @@ describe('Walk by clicking the ground persistence', () => {
         }
     });
 });
+
+describe('Hold right click to aim, left click to attack: persistence (owner 2026-12-30)', () => {
+    it('is on until turned off, survives a reload off, and reads only a real false', () => {
+        expect(freshService().mouseAttack()).toBe(true);
+        freshService().setMouseAttack(false);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ mouseAttack: false });
+        expect(freshService().mouseAttack()).toBe(false);
+        freshService().setMouseAttack(true);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('mouseAttack');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, scale: 1, mouseAttack: 'false' }));
+        expect(freshService().mouseAttack()).toBe(true);
+    });
+});

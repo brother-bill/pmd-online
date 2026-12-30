@@ -4,6 +4,7 @@ import { Subject } from 'rxjs';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { DungeonPlayer } from './dungeon-player';
 import type { RestWatch } from './rest-hold';
+import { SHIPPED_REST, type RestRoutes } from './rest-routes';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { KeyTapLatch } from '../../../../shared/lib/input/key-tap-latch';
@@ -67,6 +68,7 @@ function makePlayer() {
     const completed: EntityAction[] = [];
     const stopped: string[] = [];
     let sprint = false;
+    let routes: RestRoutes = SHIPPED_REST;
     let now: RestWatch = { hp: 10, maxHp: 20, hits: 0, statuses: [], visibleFoes: [] };
     const confusionRedirect = vi.fn(() => null);
     const talkInstead = vi.fn(() => false);
@@ -91,6 +93,7 @@ function makePlayer() {
         rotationLocked: false,
         turnLocked: false,
         sprintHeld: () => sprint,
+        restRoutes: () => routes,
         confusionRedirect,
         talkInstead,
         restWatch: () => now,
@@ -134,6 +137,7 @@ function makePlayer() {
         frame,
         keyboard,
         setSprint: (held: boolean) => (sprint = held),
+        setRoutes: (over: Partial<RestRoutes>) => (routes = { ...routes, ...over }),
         setWatch: (over: Partial<RestWatch>) => (now = { ...now, ...over }),
         teardown: () => priv.destroy$.next(),
     };
@@ -141,17 +145,17 @@ function makePlayer() {
 
 const WAIT: EntityAction = { type: 'wait' };
 
-describe('DungeonPlayer Wait (Sprint + attack)', () => {
-    // The shared Phaser stand-in has no `JustDown`; this file lends it one.
-    const keyboardNs = Phaser.Input.Keyboard as unknown as Record<string, unknown>;
-    beforeEach(() => {
-        keyboardNs['JustDown'] = justDown;
-    });
-    afterEach(() => {
-        Reflect.deleteProperty(keyboardNs, 'JustDown');
-        Reflect.deleteProperty(navigator, 'getGamepads');
-    });
+// The shared Phaser stand-in has no `JustDown`; this file lends it one.
+const keyboardNs = Phaser.Input.Keyboard as unknown as Record<string, unknown>;
+beforeEach(() => {
+    keyboardNs['JustDown'] = justDown;
+});
+afterEach(() => {
+    Reflect.deleteProperty(keyboardNs, 'JustDown');
+    Reflect.deleteProperty(navigator, 'getGamepads');
+});
 
+describe('DungeonPlayer Wait (Sprint + attack)', () => {
     it('Shift+Space: one press is one wait, and no swing at all', () => {
         const view = makePlayer();
         view.setSprint(true);
@@ -281,6 +285,136 @@ describe('DungeonPlayer Wait (Sprint + attack)', () => {
         view.setSprint(true);
         view.keyboard.pressSpace();
         view.frame();
+        expect(view.decided).toEqual([]);
+        view.teardown();
+    });
+
+    describe('on a key or a button of its own (owner 2026-12-30)', () => {
+        it('one press waits, holding rests, and the chord it replaced swings', () => {
+            const view = makePlayer();
+            view.setRoutes({ keyChord: false });
+            view.frame();
+            view.setRoutes({ held: true, keyPresses: 1 });
+            view.frame();
+            view.frame();
+            expect(view.decided).toEqual([WAIT]);
+            view.frame(BALANCE.restHoldRepeatDelayMs);
+            expect(view.decided).toEqual([WAIT, WAIT]);
+            view.setRoutes({ held: false });
+            view.frame(BALANCE.restHoldRepeatDelayMs);
+            expect(view.decided).toEqual([WAIT, WAIT]);
+            expect(view.driver.playAttack).not.toHaveBeenCalled();
+
+            view.setSprint(true);
+            view.keyboard.pressSpace();
+            view.frame();
+            expect(view.decided.at(-1)).toEqual({ type: 'attack', direction: 'down', confused: false });
+            view.teardown();
+        });
+
+        it('a key pressed and let go between two frames is still one wait', () => {
+            const view = makePlayer();
+            view.setRoutes({ keyChord: false });
+            view.frame();
+            view.setRoutes({ keyPresses: 1 });
+            view.frame();
+            view.frame(BALANCE.restHoldRepeatDelayMs);
+            expect(view.decided).toEqual([WAIT]);
+            view.teardown();
+        });
+
+        it('a press under a menu is spent there, held through its close or not', () => {
+            const view = makePlayer();
+            view.player.isUiCaptured = () => true;
+            view.frame();
+            view.setRoutes({ held: true, keyPresses: 1 });
+            view.frame();
+            view.player.isUiCaptured = () => false;
+            view.frame();
+            view.frame(BALANCE.restHoldRepeatDelayMs);
+            expect(view.decided).toEqual([]);
+            view.teardown();
+        });
+
+        it('a pad keeps the chord when only the keyboard was changed', () => {
+            const view = makePlayer();
+            view.setRoutes({ keyChord: false });
+            view.setSprint(true);
+            connectPad([LibGamepadButton.B, LibGamepadButton.A]);
+            view.frame();
+            expect(view.decided).toEqual([WAIT]);
+            view.teardown();
+        });
+    });
+});
+
+describe('DungeonPlayer.attackToward: a left press while the right button aims (owner 2026-12-30)', () => {
+    const swing = (direction: string): EntityAction => ({ type: 'attack', direction, confused: false }) as EntityAction;
+    const aiming = () => {
+        const view = makePlayer();
+        view.player.isFacePointerHeld = () => true;
+        Object.assign(view.player, { drawRotationGrid: vi.fn(), drawRotationHighlight: vi.fn(), clearRotationOverlay: vi.fn() });
+        view.frame();
+        expect(view.player.isRotationLocked).toBe(true);
+        return view;
+    };
+
+    it('turns and swings once through the face lock, and Sprint does not make it a rest', () => {
+        const view = aiming();
+        view.setSprint(true);
+        view.player.attackToward('left');
+        view.frame();
+        expect(view.decided).toEqual([swing('left')]);
+        expect(view.driver.playAttack).toHaveBeenCalledExactlyOnceWith('left');
+        // The swing over and the prompt open again: a held button is no new press.
+        Object.assign(view.player, { isAttacking: false });
+        for (let i = 0; i < 40; i++) view.frame();
+        expect(view.decided).toHaveLength(1);
+        view.teardown();
+    });
+
+    it('with no direction swings the way the leader faces', () => {
+        const view = aiming();
+        view.player.attackToward(null);
+        view.frame();
+        expect(view.decided).toEqual([swing('down')]);
+        view.teardown();
+    });
+
+    it('out of turn, or under a dialog, the press is dropped and not kept for later', () => {
+        for (const block of ['turn', 'dialog'] as const) {
+            const view = aiming();
+            if (block === 'turn') view.player.turnLocked = true;
+            else view.player.isUiCaptured = () => true;
+            view.player.attackToward('left');
+            view.frame();
+            view.player.turnLocked = false;
+            view.player.isUiCaptured = () => false;
+            view.frame();
+            expect(view.decided, block).toEqual([]);
+            view.teardown();
+        }
+    });
+
+    it('a charge neither turns nor swings, and says why', () => {
+        const view = aiming();
+        const refused = vi.fn();
+        view.player.aimHeldBy = () => 'charge';
+        view.player.onTurnRefused = refused;
+        view.player.attackToward('left');
+        view.frame();
+        expect(refused).toHaveBeenCalledOnce();
+        expect(view.decided).toEqual([]);
+        expect((view.player as unknown as { currentDirection: string }).currentDirection).toBe('down');
+        view.teardown();
+    });
+
+    it('facing somebody to talk to, it talks as Space does', () => {
+        const view = aiming();
+        view.talkInstead.mockReturnValue(true);
+        view.player.attackToward('left');
+        view.frame();
+        expect(view.talkInstead).toHaveBeenCalledExactlyOnceWith('left', 'mouse');
         expect(view.decided).toEqual([]);
         view.teardown();
     });

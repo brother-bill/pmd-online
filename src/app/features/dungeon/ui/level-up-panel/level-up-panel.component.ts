@@ -24,6 +24,7 @@ import { LEVEL_UP_STAT_KEYS, type LevelUpStatKey, type LevelUpSummary } from '..
 import { DungeonHudPortraitComponent } from '../hud/leader-panel/hud-portrait.component';
 import { HudAnnouncerService } from '../hud/hud-announcer.service';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
+import { isChordedPress } from '../../../../shared/lib/input/chorded-press';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
@@ -112,6 +113,7 @@ type Phase = 'in' | 'out';
         'aria-hidden': 'true',
         '(document:keydown)': 'onInput()',
         '(document:pointerdown)': 'onInput()',
+        '(document:mousedown)': 'onMouseDown($event)',
     },
     template: `
         <!-- A @for over at most one entry, tracked by a show counter: each
@@ -659,6 +661,11 @@ export class LevelUpPanelComponent {
     protected onInput(): void {
         if (!this.shown() || !this.dismissible || this.phase() === 'out') return;
         this.dismiss();
+    }
+
+    /** A second mouse button pressed while one is held is a press with no `pointerdown`. */
+    protected onMouseDown(event: Event): void {
+        if (isChordedPress(event)) this.onInput();
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
