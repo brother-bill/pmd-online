@@ -19,7 +19,7 @@ import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-s
 import { DEFEAT_SOURCE, type DamageSource, type DamageSourceName, type FatalDamage } from './defeat-report';
 import { trapDef, trapDisplayName, trapIsHazard } from '../../../../shared/config/trap-table';
 import type { Scene } from 'phaser';
-import { emitMoveVfx, emitStrikeSfx, strikeSfxAtPace, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
+import { emitMoveVfx, emitStrikeSfx, strikeEndOf, strikeSfxAtPace, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import type { MoveVfxHit, StrikeSfx } from './combat-vfx';
 import { rollConfusedDirection } from './confusion-roll';
 import { hitDoesAnything, replicatedHitsFromResults } from './replicated-hits';
@@ -251,6 +251,7 @@ import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate
 import { faceHeldAim, heldAim, takeChargedRelease } from './held-aim';
 import type { CombatResult } from './combat-resolver';
 import { landedOnTarget } from './combat-result';
+import type { ShotEnd } from './combat-result';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import {
     DEFOG_MOVE,
@@ -979,9 +980,10 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * MP host: one enemy action resolved locally — replicate it to the
      * party. Attacks include the host-resolved hits (targets/damage/
-     * effects) so puppets apply identical numbers instead of re-rolling.
+     * effects) so puppets apply identical numbers instead of re-rolling, and
+     * where the attack ended (`strikeEndOf`), for drawing it.
      */
-    onEnemyActed?: (enemy: DungeonEntity, action: EntityAction, hits?: ReplicatedHit[]) => void;
+    onEnemyActed?: (enemy: DungeonEntity, action: EntityAction, hits?: ReplicatedHit[], end?: ShotEnd) => void;
     /**
      * One enemy strike and what it did to each target: resolved on this
      * client (solo, or the floor host), or the floor host's hits replayed
@@ -3026,7 +3028,7 @@ export class TurnEngine implements TurnEngineContext {
             // Two-turn release: PP was paid on the charge turn, so
             // no PP check/deduction — otherwise identical resolve
             await this.tracked('enemy-strikes', () => this.playCombatStrikes(enemy, action, animDone, results => {
-                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results), strikeEndOf(results));
             }));
             animationHandled = true;
         } else if (this.mustStruggle(enemy, action)) {
@@ -3034,7 +3036,7 @@ export class TurnEngine implements TurnEngineContext {
             // Replicate AFTER resolution so the event carries the
             // authoritative outcome (doc 10 §2) — puppets apply
             // these numbers, they never re-roll locally
-            this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults));
+            this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults), strikeEndOf(struggleResults));
             this.onEnemyStruck?.(enemy, struggleResults);
             await this.tracked('defeat', () => this.handleDefeatedEntities(struggleResults, enemy));
         } else if (action.moveName === undefined) {
@@ -3043,13 +3045,13 @@ export class TurnEngine implements TurnEngineContext {
             // no weather. It is announced with no move name, which a puppet
             // replays as the regular attack.
             await this.tracked('enemy-strikes', () => this.playCombatStrikes(enemy, action, animDone, results => {
-                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results), strikeEndOf(results));
             }));
             animationHandled = true;
         } else if (this.ppTracker.canUseMove(enemy.id, moveName)) {
             this.ppTracker.deductPP(enemy.id, moveName);
             await this.tracked('enemy-strikes', () => this.playCombatStrikes(enemy, action, animDone, results => {
-                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results), strikeEndOf(results));
             }));
             animationHandled = true;
             this.checkWeatherMove(moveName);
@@ -3859,6 +3861,7 @@ export class TurnEngine implements TurnEngineContext {
             return Promise.resolve();
         }
         const shopkeeper = !!occupant && isCalmShopkeeper(occupant);
+        let allyTo = oldPos;
         if (occupant && ((occupant.isAlly && !occupant.isPlayer) || shopkeeper)) {
             // The shopkeeper is a replicated enemy, so his half of the swap
             // is host-ordered (`FloorHost`, an `enemyActed` step) and the
@@ -3868,26 +3871,28 @@ export class TurnEngine implements TurnEngineContext {
                 this.shopkeeperSwapped = true;
             } else {
                 this.swappedAllies.add(occupant.id);
+                allyTo = this.tilePastClient(occupant, oldPos, target);
                 // A phasing leader in a wall trading places with a phasing
                 // ally pushes it into the rock, and it takes what is buried
                 // there (EoS); an ally with Item Gatherer takes what lies
                 // on the open tile. Never queued onto a trap: a swapped
                 // ally springs none the leader just stood on, as before.
-                if (!this.hasTrapAt(oldPos) && this.tileHandler.allyPicksUpAt(occupant, oldPos, this)) {
-                    this.queueTrapStep(occupant, oldPos);
+                if (!this.hasTrapAt(allyTo) && this.tileHandler.allyPicksUpAt(occupant, allyTo, this)) {
+                    this.queueTrapStep(occupant, allyTo);
                 }
             }
             this.entityGrid.swapEntities(this.playerAdapter, occupant);
+            if (allyTo !== oldPos) this.entityGrid.moveEntity(occupant, oldPos, allyTo);
             // The ally's half of the swap is a step onto the leader's old
             // tile, and that tile's terrain acts on it (a Water-type partner
             // traded back onto water is cured of a burn).
-            if (!shopkeeper) this.applyTerrainHazard(occupant, oldPos);
+            if (!shopkeeper) this.applyTerrainHazard(occupant, allyTo);
             this.recordShopCheckoutBoundary('movement-commit', 'swap');
             return occupant.executeAction(
                 {
                     type: 'move',
-                    direction: deltaToDir(oldPos.x - target.x, oldPos.y - target.y),
-                    targetPosition: oldPos,
+                    direction: deltaToDir(allyTo.x - target.x, allyTo.y - target.y),
+                    targetPosition: allyTo,
                 },
                 this,
             );
@@ -3895,6 +3900,46 @@ export class TurnEngine implements TurnEngineContext {
         const committed = this.entityGrid.moveEntity(this.playerAdapter, oldPos, target);
         this.recordShopCheckoutBoundary(committed ? 'movement-commit' : 'movement-rejected');
         return Promise.resolve();
+    }
+
+    /**
+     * Where an ally traded off `leaderTo` ends its walk: the leader's old
+     * tile, or, when a request client stands there, the free tile past the
+     * client (or a row of them) nearest the leader, straight on first. With
+     * none, the client's own tile: there is no other way through. No draws.
+     */
+    private tilePastClient(ally: DungeonEntity, vacated: GridPosition, leaderTo: GridPosition): GridPosition {
+        if (!this.isMissionClientAt(vacated)) return vacated;
+        const blocker = movementWallBlocker(ally, this);
+        const ahead = { x: vacated.x - leaderTo.x, y: vacated.y - leaderTo.y };
+        const clients = [vacated];
+        for (const client of clients) {
+            const open = ROW_MAJOR_OFFSETS.map(off => ({ x: client.x + off.x, y: client.y + off.y })).filter(
+                pos => this.isWalkableFor(ally, pos) && movementCornersClear(client, pos, blocker),
+            );
+            const straight = (pos: GridPosition) => (pos.x - client.x) * ahead.x + (pos.y - client.y) * ahead.y;
+            const free = open
+                .filter(
+                    pos =>
+                        !this.isMissionClientAt(pos) &&
+                        !this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasBazaarStall &&
+                        !this.hasTrapHazardAt(pos) &&
+                        !this.entityGrid.getAt(pos),
+                )
+                .sort((a, b) => chebyshev(a, leaderTo) - chebyshev(b, leaderTo) || straight(b) - straight(a));
+            if (free[0]) return free[0];
+            clients.push(
+                ...open.filter(
+                    pos => this.isMissionClientAt(pos) && !clients.some(seen => seen.x === pos.x && seen.y === pos.y),
+                ),
+            );
+        }
+        return vacated;
+    }
+
+    /** A request client stands on this tile (`TurnEngineContext.isMissionClientAt`). */
+    isMissionClientAt(pos: GridPosition): boolean {
+        return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasMissionClient;
     }
 
     /**
@@ -7583,9 +7628,11 @@ export class TurnEngine implements TurnEngineContext {
         if (!this.isWalkableFor(entity, pos) && !this.breaksInto(entity, pos)) return false;
         if (!movementCornersClear(entity.position, pos, movementWallBlocker(entity, this))) return false;
 
-        // Mission clients are solid (2026-07-15): characters never share a
-        // tile, so rescues trigger from an ADJACENT tile instead of by
-        // walking over the client (tile-interaction-handler)
+        // No step ends on a mission client (2026-07-15): characters never
+        // share a tile, so rescues trigger from an ADJACENT tile instead of
+        // by walking over the client (tile-interaction-handler). A party
+        // ally with no shorter way steps past one onto the tile beyond
+        // (`EnemyAI.stepPastClient`); wild Pokémon go round.
         const tile = this.dungeonState.getTileStateAt(pos.x, pos.y);
         if (tile?.hasMissionClient) return false;
         // A Secret Bazaar keeper is solid for the same reason (doc 30
@@ -10898,12 +10945,13 @@ export class TurnEngine implements TurnEngineContext {
         direction: Direction8,
         moveName?: string,
         hits?: ReplicatedHit[],
+        end?: ShotEnd,
     ): Promise<void> {
         // Now, not when the replay runs: the trade's steps are ordered right
         // behind this attack and may be applied before its replay starts.
         if (moveName !== undefined && getMoveMechanics(moveName).swapsBehind) this.voltSwitchers.add(enemyId);
         const replay = this.replicatedEnemyAttackQueue.then(() =>
-            this.replayEnemyAttack(enemyId, direction, moveName, hits),
+            this.replayEnemyAttack(enemyId, direction, moveName, hits, end),
         );
         // A rejected replay is still reported to its caller, but must not
         // permanently poison the queue for subsequent host events.
@@ -10916,6 +10964,7 @@ export class TurnEngine implements TurnEngineContext {
         direction: Direction8,
         moveName?: string,
         hits?: ReplicatedHit[],
+        end?: ShotEnd,
     ): Promise<void> {
         const enemy = this.enemies.find(e => e.id === enemyId);
         if (!enemy || enemy.stats.hp <= 0) return;
@@ -10947,6 +10996,17 @@ export class TurnEngine implements TurnEngineContext {
             this.areaHits.beginStrike();
             try {
                 results = this.applyReplicatedHits(enemy, resolvedMove, hits, missesUs);
+                // Drawn to where the host's own strike ended, when there is
+                // no body here to draw it to: it reached nobody, or us on the
+                // tile we warped off, and not all the way to where we are now.
+                if (end) {
+                    for (const result of results) {
+                        if (!result.targetPosition) result.shotEnd = end;
+                        else if (missesUs && result.targetId === this.playerAdapter.id) {
+                            result.targetPosition = { x: end.x, y: end.y };
+                        }
+                    }
+                }
             } catch (error) {
                 this.areaHits.abortStrike();
                 throw error;

@@ -116,6 +116,26 @@ describe('SwapShopDialogComponent', () => {
         await settle();
     }
 
+    it('a mouse on its way to Swap selects nothing: only a press does', async () => {
+        const named = offeredSwaps().flatMap(r => (r.kind === 'named' ? [r] : [])).slice(0, 2);
+        bag = named.map(r => ({ itemId: r.inputs[0], qty: 1 }));
+        await open();
+        const [first, second] = rows();
+        expect(second).toBeDefined();
+        first.click();
+        await settle();
+        const before = detail();
+
+        second.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', bubbles: true }));
+        await settle();
+        expect(first.getAttribute('aria-current')).toBe('true');
+        expect(detail()).toBe(before);
+
+        second.click();
+        await settle();
+        expect(second.getAttribute('aria-current')).toBe('true');
+    });
+
     it('names itself and tabs its two lists', async () => {
         await open();
         expect(document.querySelector('cdk-dialog-container')!.getAttribute('aria-label')).toBe('Croagunk Swap Shop');

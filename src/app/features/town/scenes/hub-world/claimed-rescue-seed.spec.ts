@@ -252,7 +252,6 @@ describe('setting out on a claimed rescue (pmdStartRescue)', () => {
         const sayStory = vi.fn(async () => (answer === undefined ? {} : { 'rescue-reward-gone': answer }));
         const refreshAcceptedMission = vi.fn(async () => true);
         const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
-            pendingSosState: async () => null,
             db: { listRunStates: async () => [] },
             claimedRescueSeed: async () => claim,
             guildRegistry: { requestRunNumber: async () => 'no-answer' },

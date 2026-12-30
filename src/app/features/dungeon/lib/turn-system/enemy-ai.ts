@@ -16,7 +16,7 @@ import {
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../../shared/config/balance.config';
 import { chance, pick, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
 import { ALL_OFFSETS, chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
-import { areHostile, isEnemy, isNeutralToAi, swapsPastShopkeeper } from './entity-queries';
+import { areHostile, isEnemy, isNeutralToAi, isWalkingPartyAlly, swapsPastShopkeeper } from './entity-queries';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import { bagMatchupsOf, battleStatsOf, formeItemOf, strikeMoveAccuracy, strikeSpeciesOf, strongWindsOf, terrainOf } from './strike-inputs';
 import type { StatusType } from '../../../../shared/types/status';
@@ -81,6 +81,7 @@ import {
     isPoisoned,
     mapDexStatus,
     statusRefused,
+    walkBlocker,
 } from './status-engine';
 import { isOppositeGender } from './gender';
 import { weatherSightRange } from './weather-rules';
@@ -1949,16 +1950,18 @@ export class EnemyAI {
         // by the floor-sized search alone.
         const onRoute = this.isRouteLeader(leader, context);
         for (const walkable of lastResortWalkable ? [moveWalkable, lastResortWalkable] : [moveWalkable]) {
-            const step =
-                (onRoute ? this.routeStep(entity, context, walkable) : null) ??
-                this.farPathStep(entity, leader.position, context, walkable);
-            if (step && context.canMoveTo(entity, step)) {
+            // `routeStep` has checked its own step.
+            const routed = onRoute ? this.routeStep(entity, context, walkable) : null;
+            const step = routed ?? this.farPathStep(entity, leader.position, context, walkable);
+            if (step && (routed || context.canMoveTo(entity, step))) {
                 return {
                     type: 'move',
                     direction: directionFromOffset(step.x - from.x, step.y - from.y),
                     targetPosition: step,
                 };
             }
+            const past = this.stepPastClient(entity, leader.position, context, walkable);
+            if (past) return past;
         }
         return null;
     }
@@ -2037,8 +2040,17 @@ export class EnemyAI {
         for (let i = route.length - 1; i > own; i--) {
             const tile = route[i]!;
             if (chebyshev(from, tile) !== 1) continue;
-            if (!walkable(tile) || !context.canMoveTo(entity, tile)) continue;
-            if (!movementCornersClear(from, tile, blocker)) continue;
+            if (!walkable(tile) || !movementCornersClear(from, tile, blocker)) continue;
+            // He walked over a request client: on past it, as he did
+            // (`stepPastClient`), or this ally paces at its feet.
+            if (this.maySkipClient(entity, tile, context)) {
+                const beyond = route.findIndex((pos, j) => j > i && !context.isMissionClientAt?.(pos));
+                const landing = route[beyond];
+                if (!landing || !walkable(landing) || context.getEntityAt(landing)) continue;
+                if (!movementCornersClear(route[beyond - 1]!, landing, blocker)) continue;
+                return { x: landing.x, y: landing.y };
+            }
+            if (!context.canMoveTo(entity, tile)) continue;
             return { x: tile.x, y: tile.y };
         }
         return null;
@@ -3828,6 +3840,10 @@ export class EnemyAI {
 
         // Fall back to A* pathfinding
         const nextStep = this.pathStep(entity, target, context, isWalkable);
+        if (!nextStep || !context.canMoveTo(entity, nextStep)) {
+            const past = this.stepPastClient(entity, target, context, isWalkable);
+            if (past) return past;
+        }
         if (!nextStep && lastResortWalkable) {
             return this.pursueTarget(entity, target, context, lastResortWalkable);
         }
@@ -3855,6 +3871,57 @@ export class EnemyAI {
 
         // Can see target but can't move toward it — wait (PMD behavior)
         return { type: 'wait' };
+    }
+
+    /** A request client stands on `pos`, and `entity` is a party ally free to step past it. */
+    private static maySkipClient(entity: DungeonEntity, pos: GridPosition, context: TurnEngineContext): boolean {
+        return !!context.isMissionClientAt?.(pos) && isWalkingPartyAlly(entity) && !walkBlocker(entity);
+    }
+
+    /**
+     * A party ally's step when the way to `target` starts on a request
+     * client's tile, which no step may end on. The client stands where it
+     * was put, corridors included, so an ally that took it for a wall was
+     * left behind for the floor while the leader walked over it.
+     *
+     * A way round that is no longer is walked instead. Otherwise the ally
+     * goes over the client (or a row of them) onto the first tile beyond, as
+     * ONE step: that tile is the action's target, so the grid, the drawn walk
+     * and the escort order a party replays all see a single move. The way
+     * over is searched past other bodies, so a second follower crosses
+     * behind the first. Null while somebody stands on the tile beyond, and
+     * for anyone but a walking party ally. Draws no RNG.
+     */
+    private static stepPastClient(
+        entity: DungeonEntity,
+        target: GridPosition,
+        context: TurnEngineContext,
+        isWalkable: (pos: GridPosition) => boolean,
+    ): EntityAction | null {
+        const isClient = (pos: GridPosition) => context.isMissionClientAt?.(pos) ?? false;
+        const from = entity.position;
+        if (!getAdjacentPositions(from).some(({ pos }) => this.maySkipClient(entity, pos, context))) return null;
+        const blocker = movementWallBlocker(entity, context);
+        const route = (open: (pos: GridPosition) => boolean) =>
+            DungeonPathfinder.findPathBySteps(
+                from,
+                target,
+                (a, b) => open(b) && movementCornersClear(a, b, blocker),
+                BALANCE.allyLeashSearchNodes,
+            );
+        const over = route(isWalkable);
+        const free = this.pathWalkable(entity, target, context, isWalkable);
+        const round = route(pos => free(pos) && !isClient(pos));
+        const aside = round.length > 0 && round.length <= over.length ? round[0] : undefined;
+        const step = aside ?? over.find(pos => !isClient(pos));
+        if (!step || context.getEntityAt(step)) return null;
+        // An ordinary step is `canMoveTo`'s to allow; it cannot judge one past a client.
+        if ((aside || step === over[0]) && !context.canMoveTo(entity, step)) return null;
+        return {
+            type: 'move',
+            direction: directionFromOffset(step.x - from.x, step.y - from.y),
+            targetPosition: { x: step.x, y: step.y },
+        };
     }
 
     /**

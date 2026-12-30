@@ -363,6 +363,7 @@ import type { StoryScript } from '../../../story/lib/story-script';
 import type { DungeonDef } from '../../../../shared/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../../../core/services/database/database.service';
+import { sosStanding } from '../../../../core/services/save/parked-job';
 import { parkedRunPoke, sosPokeAtStake } from '../../../../core/services/save/sos-wallet';
 import type { PmdRosterEntry, PmdRunState } from '../../../../core/services/database/database.service';
 import type { RescueJob } from '../../../dungeon/services/rescue.service';
@@ -452,19 +453,21 @@ const SEED_REFUSAL_LINES: Record<LayoutSeedRefusal, string> = {
  */
 export type SquareStutterOutcome = 'none' | 'armed' | 'skipped' | 'over' | 'playing' | 'played' | 'interrupted' | 'cancelled';
 
-type FollowBlock = 'sos' | 'stayed' | 'unknown-dungeon' | 'raid-week' | 'raid-unreachable' | 'left-run';
+type FollowBlock = 'sos' | 'run-active' | 'left-square' | 'stayed' | 'unknown-dungeon' | 'raid-week' | 'raid-unreachable' | 'left-run';
 
 /**
  * What the gate's Join says when the follow refuses (doc 50 §7a.5). Every
  * refusal is said on that path, since the player asked to go; null where
  * `followPartyRun` has already said it (the SOS block and the raid's two),
- * so it is not said twice.
+ * so it is not said twice, or where the player is already elsewhere.
  */
 const GATE_JOIN_REFUSAL_LINES: Record<FollowBlock, string | null> = {
     'left-run': 'story.hub.party.join.left_run',
     stayed: 'story.hub.party.join.stayed',
     'unknown-dungeon': 'story.hub.party.join.unknown_dungeon',
     sos: null,
+    'run-active': null,
+    'left-square': null,
     'raid-week': null,
     'raid-unreachable': null,
 };
@@ -5316,18 +5319,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 // never for a code rescue — it has no job for a gift to ride.
                 const answered = rows.find(row => row.state === result.state);
                 const rescued = answered?.rescueStatus === 'rescued' || result.rescuedBy !== undefined;
-                if (rescued && result.state.rescueJobId != null) {
-                    try {
-                        // The SOS offer already went to the rescuer with the
-                        // rescue; the picker says so and offers one more gift.
-                        await this.rescueThanks.offer(
-                            result.state.rescueJobId,
-                            result.rescuedBy ?? answered?.rescueJob?.claimedByName ?? null,
-                            result.state.rescueRewardItem ?? null,
-                        );
-                    } catch (error) {
-                        this.crashReports.reportRejection('hub/rescue-thanks-offer')(error);
-                    }
+                if (rescued) {
+                    await this.thankRescuer(result.state, result.rescuedBy ?? answered?.rescueJob?.claimedByName ?? null);
                     if (!alive()) return;
                 }
                 this.resumeParkedRun(result.state, rescued);
@@ -5343,6 +5336,18 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             // STORAGE (other parked runs keep their own carried items) and
             // its locked money is finally credited
             await this.retireParkedRun(result.state);
+        }
+    }
+
+    /** The thank-you before a rescued run goes on. A rescue by code has no job for a gift to ride. */
+    private async thankRescuer(state: PmdRunState, rescuer: string | null): Promise<void> {
+        if (state.rescueJobId == null) return;
+        try {
+            // The SOS offer already went to the rescuer with the
+            // rescue; the picker says so and offers one more gift.
+            await this.rescueThanks.offer(state.rescueJobId, rescuer, state.rescueRewardItem ?? null);
+        } catch (error) {
+            this.crashReports.reportRejection('hub/rescue-thanks-offer')(error);
         }
     }
 
@@ -6224,7 +6229,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
         // Our team is down awaiting rescue: story follows are blocked, and
         // the pit follow is fine (copies never touch the collapsed team).
-        if (!resuming && payload.dungeonId !== PIT_ID && (await this.pendingSosState())) {
+        // One the board has seen rescued waits for nobody: it is a parked
+        // run like any other below.
+        const visit = this.hubVisitId;
+        const sos = resuming || payload.dungeonId === PIT_ID ? null : await this.sosCalls();
+        if (sos?.waiting || sos?.rescued.length) {
+            // The board was asked: the square may have moved on meanwhile.
+            if (this.run.isActive()) return 'run-active';
+            if (visit !== this.hubVisitId || !this.scene.isActive()) return 'left-square';
+        }
+        if (sos?.waiting) {
             this.closeGateUi();
             await this.sayStory([
                 this.storyText('story.hub.party.sos.1', { dungeon: dungeonName }),
@@ -6286,8 +6300,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.closeGateUi();
             if (await this.sentHomeLeads(ownRun.parked)) return 'stayed';
         }
-        // Our own run, rescued by a code and rejoined through the party: the
-        // same way back in as the board's Resume.
+        // Our own run, rescued by another team or by a code, and rejoined
+        // through the party: the same way back in as the board's Resume,
+        // rested, with the rescuer thanked first.
+        const answered = ownRun && sos?.rescued.find(({ run }) => run.dungeonId === ownRun.parked.dungeonId);
+        const rescued = !!ownRun && (!!answered || !!resuming?.rescued || thawedByAllClear(ownRun.parked));
+        if (answered) {
+            this.closeGateUi();
+            await this.thankRescuer(answered.run, answered.job.claimedByName ?? null);
+            if (this.run.isActive()) return 'run-active';
+            if (visit !== this.hubVisitId || !this.scene.isActive()) return 'left-square';
+        }
         if (ownRun?.parked.walletAtCollapse && !(await this.sosWallet.handBack(ownRun.parked))) return 'stayed';
         this.closeGateUi();
         if (payload.dungeonId === PIT_ID) {
@@ -6328,7 +6351,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Our own run comes back through the resume instead, which carries
         // that same floor and wins over a join floor in the scene.
         if (ownRun) {
-            this.run.setResume(resuming?.rescued ? { ...ownRun.resume, rescued: true } : ownRun.resume);
+            this.run.setResume(rescued ? { ...ownRun.resume, rescued: true } : ownRun.resume);
             if (resuming) this.run.takeUpFrom(ownRun.parked);
         } else {
             if (payload.floor && payload.floor > 1) this.run.setJoinFloor(payload.floor);
@@ -6389,37 +6412,42 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /**
-     * The SOS run keeping new story expeditions blocked (doc 05 §4): the
-     * team is down in that dungeon until rescued or the job expires. The
-     * pit is exempt — level-5 copies never touch the collapsed team.
+     * The player's SOS calls, as the board answers them (`sosStanding`). A
+     * team still waiting blocks new story expeditions (doc 05 §4): it is down
+     * in that dungeon until rescued or the job expires. The pit is exempt —
+     * level-5 copies never touch the collapsed team.
      */
-    private async pendingSosState(): Promise<PmdRunState | null> {
+    private async sosCalls() {
         const states = await this.db.listRunStates();
-        return states.find(s => s.status === 'awaiting-rescue') ?? null;
+        return sosStanding(states, () => this.gatheringLine.during(this.rescue.listMine()));
     }
 
     /**
-     * Has the board already answered one of the player's SOS calls? Then the
-     * way on is Accept & return, so the gate opens the expedition board
-     * instead of saying the team still waits: until it is resumed, a rescued
-     * run's row says `awaiting-rescue` like any other (player report
-     * 2026-12-29). No answer from the guild leaves the refusal.
+     * The gate, before a new expedition: with one of the player's SOS calls
+     * answered the way on is Accept & return, so it opens the expedition
+     * board instead of saying the team still waits (player report
+     * 2026-12-29). With a team still down it says so, `then` last. True when
+     * the entry does not go ahead.
      *
      * The board opens on its own: it waits for an arrival's turn-ins, and an
      * arrival that brought its Set Out choice along waits for the caller.
      */
-    private async answeredSosOpened(): Promise<boolean> {
-        const posted = (await this.db.listRunStates())
-            .filter(s => s.status === 'awaiting-rescue' && s.rescueJobId != null).map(s => s.rescueJobId);
-        if (posted.length === 0) return false;
+    private async heldBySos(then: () => string): Promise<boolean> {
         const visit = this.hubVisitId;
-        const mine = await this.gatheringLine.during(this.rescue.listMine());
-        if (!mine.some(job => job.status === 'rescued' && posted.includes(job.id))) return false;
-        if (visit === this.hubVisitId && this.scene.isActive()) {
-            // A reload's rejoin holds the board back, up to its whole window: say something is coming
-            void this.gatheringLine.during(this.rejoin.whenFollowSettled());
-            void this.resolveFrozenRun().catch(this.crashReports.reportRejection('hub/rescued-at-gate'));
+        const { waiting, rescued } = await this.sosCalls();
+        if (rescued.length > 0) {
+            if (visit === this.hubVisitId && this.scene.isActive()) {
+                // A reload's rejoin holds the board back, up to its whole window: say something is coming
+                void this.gatheringLine.during(this.rejoin.whenFollowSettled());
+                void this.resolveFrozenRun().catch(this.crashReports.reportRejection('hub/rescued-at-gate'));
+            }
+            return true;
         }
+        if (!waiting) return false;
+        await this.sayStory([
+            this.storyText('story.hub.sos.down.1', { dungeon: this.runDisplayName(waiting.dungeonId) }),
+            then(),
+        ]);
         return true;
     }
 
@@ -6493,17 +6521,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * only the same parked-run and SOS rules every other run obeys.
      */
     private async launchRaid(): Promise<void> {
-        const sos = await this.pendingSosState();
-        if (sos) {
-            if (await this.answeredSosOpened()) return;
-            await this.sayStory([
-                this.storyText('story.hub.sos.down.1', {
-                    dungeon: this.runDisplayName(sos.dungeonId),
-                }),
-                this.storyText('story.hub.sos.raid.2'),
-            ]);
-            return;
-        }
+        if (await this.heldBySos(() => this.storyText('story.hub.sos.raid.2'))) return;
         const parked = (await this.db.listRunStates()).find(s => s.dungeonId === RAID_ID);
         if (parked) {
             await this.launchFrozenRaid(parked);
@@ -6530,17 +6548,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     private async launchRun(def: DungeonDef): Promise<void> {
-        const sos = await this.pendingSosState();
-        if (sos) {
-            if (await this.answeredSosOpened()) return;
-            await this.sayStory([
-                this.storyText('story.hub.sos.down.1', {
-                    dungeon: this.runDisplayName(sos.dungeonId),
-                }),
-                this.storyText('story.hub.sos.run.2', { pit: pitName(key => this.storyText(key)) }),
-            ]);
-            return;
-        }
+        if (await this.heldBySos(() => this.storyText('story.hub.sos.run.2', { pit: pitName(key => this.storyText(key)) }))) return;
         // A parked expedition here would be clobbered by a fresh run's
         // first quicksave (same doc id) — resume it instead.
         const parked = (await this.db.listRunStates()).find(s => s.dungeonId === def.id);

@@ -9,9 +9,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { rankForRp } from '../../../lib/rank/rank-engine';
 import { DeviceClockNoticeComponent } from '../../device-clock-notice/device-clock-notice.component';
 import type { SuspendedRunNote } from '../../../../core/services/save/suspended-runs';
-import { dungeonNameById } from '../../../config/dungeon-registry';
-import { PIT_ID } from '../../../config/pit-config';
-import { RAID_ID } from '../../../config/raid-config';
+import { suspendedRunPlace } from '../../../lib/suspended-run/suspended-run-place';
 
 /** Which of the two saves the player chose to carry on with. */
 export type SaveConflictChoice = 'server' | 'local';
@@ -61,18 +59,12 @@ export function summarise(blob: PmdSaveBlob, savedAt: string, t: FactText): Save
     };
 }
 
-/** Where a parked run is, in the player's words: the dungeon's name, the Pit, the raid, or "a dungeon". */
-function suspendedRunPlace(dungeonId: string, t: FactText): string {
-    if (dungeonId === PIT_ID) return t('save_recovery.conflict.suspended.pit');
-    if (dungeonId === RAID_ID) return t('save_recovery.conflict.suspended.raid');
-    return dungeonNameById(key => t(key), dungeonId) ?? t('save_recovery.conflict.suspended.unknown');
-}
-
 /**
  * What becomes of each parked run on the device (`SaveConflict.suspendedRuns`),
  * one line each: kept whichever save is chosen, ended with its bag by "Use
- * the cloud save" (a guest's or another account's save is replaced whole),
- * or already ended on another device, as the cloud save says.
+ * the cloud save" (a guest's or another account's save is replaced whole, and
+ * a run that sent an SOS never survives it), or already ended on another
+ * device, as the cloud save says.
  */
 export function suspendedRunLines(notes: readonly SuspendedRunNote[] | undefined, t: FactText): string[] {
     return (notes ?? []).map(note =>
@@ -85,6 +77,7 @@ export function suspendedRunLines(notes: readonly SuspendedRunNote[] | undefined
 }
 
 function suspendedRunLineKey(note: SuspendedRunNote): string {
+    if (note.sos) return 'save_recovery.conflict.suspended.sos';
     if (note.keptOnCloudChoice) return 'save_recovery.conflict.suspended.kept';
     return note.endedElsewhere ? 'save_recovery.conflict.suspended.ended' : 'save_recovery.conflict.suspended.lost';
 }
@@ -133,7 +126,9 @@ function suspendedRunLineKey(note: SuspendedRunNote): string {
  * in the cloud copy, so each gets its own line under the outcomes
  * (`suspendedRunLines`): it stays whichever save is chosen, or, when the
  * device holds a guest's or another account's save, "Use the cloud save"
- * ends it and its bag. Never a bag dropped without saying so (Discord report
+ * ends it and its bag. A run that sent an SOS, rescued or not, is ended by the
+ * cloud save whoever owns the device's, and its line says so (owner
+ * 2026-12-30). Never a bag dropped without saying so (Discord report
  * 2026-12-09: Rest and leave, the prompt, and an hour of Sky Tower gone).
  *
  * A device save with progress made since this device last synced

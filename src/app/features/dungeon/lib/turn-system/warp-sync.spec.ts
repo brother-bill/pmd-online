@@ -5,6 +5,7 @@ vi.mock('phaser', async () =>
 );
 
 import type { Scene } from 'phaser';
+import { AppEvents, EventBus } from '../../../../shared/events';
 import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import type { IDungeonAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
@@ -221,6 +222,27 @@ describe('a move aimed at a tile you warped off misses', () => {
             expect(engine.placeEntity(player as never, { x: 15, y: 15 })).toBe(true);
             await strike(engine);
             expect(player.stats.hp).toBe(hp);
+        });
+
+        it('is drawn where the host ended it, never across the floor to where we are now', async () => {
+            const { engine, player } = client();
+            const shots: { targetWorldX?: number; targetWorldY?: number }[] = [];
+            const see = (shot: { targetWorldX?: number; targetWorldY?: number }) => void shots.push(shot);
+            EventBus.on(AppEvents.PLAY_PARTICLE, see);
+            try {
+                engine.placeEntity(player as never, { x: 15, y: 15 });
+                // Aimed at us on the tile we left, then one that a wall stopped.
+                await engine.applyReplicatedEnemyAttack(
+                    'enemy-1', 'left', 'Flamethrower', [{ targetPeerId: 'self', damage: 9 }], { x: 5, y: 5 },
+                );
+                await engine.applyReplicatedEnemyAttack('enemy-1', 'left', 'Flamethrower', [], { x: 4, y: 5, wall: true });
+            } finally {
+                EventBus.off(AppEvents.PLAY_PARTICLE, see);
+            }
+            expect(shots.map(shot => [shot.targetWorldX, shot.targetWorldY])).toEqual([
+                [tileToWorld(5), tileToWorld(5)],
+                [tileToWorld(3.5), tileToWorld(5)],
+            ]);
         });
 
         it('lands as sent when we have not warped (the host is not second-guessed)', async () => {

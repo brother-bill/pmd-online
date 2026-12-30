@@ -202,6 +202,7 @@ import type {
     PeerItemFlight,
     PeerHit,
     PeerSelfEffect,
+    PeerShotEnd,
     PeerStrikeTiming,
     ReplicatedHit,
     StrikeRefusal,
@@ -5892,7 +5893,7 @@ export class DungeonScene extends BaseScene {
             engine.mpFloorDone = () =>
                 this.waitingAtStairs || this.floorSync.isSpectator() ||
                 this.floorSync.isEliminated(this.session.selfId);
-            engine.onEnemyActed = (enemy, action, hits) => {
+            engine.onEnemyActed = (enemy, action, hits, end) => {
                 if (!this.floorSync.isHosting()) return;
                 if (action.type === 'move' && action.targetPosition) {
                     this.floorSync.hostAnnounceEnemyAction(
@@ -5913,6 +5914,7 @@ export class DungeonScene extends BaseScene {
                         action.moveName,
                         { ...enemy.position },
                         hits ?? [],
+                        end,
                     );
                     this.syncHostEscortHitResults(hits ?? []);
                 }
@@ -14971,6 +14973,7 @@ export class DungeonScene extends BaseScene {
         moveName?: string;
         at?: { x: number; y: number };
         hits?: ReplicatedHit[];
+        end?: PeerShotEnd;
         swap?: boolean;
     }): Promise<void> | void {
         const engine = this.turnEngine;
@@ -14984,7 +14987,7 @@ export class DungeonScene extends BaseScene {
             return;
         }
         if (act.action === 'attack') {
-            return engine.applyReplicatedEnemyAttack(act.enemyId, dir, act.moveName, act.hits);
+            return engine.applyReplicatedEnemyAttack(act.enemyId, dir, act.moveName, act.hits, act.end);
         }
     }
 

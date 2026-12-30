@@ -12,6 +12,7 @@ import type {
     PeerHit,
     PeerItemFlight,
     PeerSelfEffect,
+    PeerShotEnd,
     PeerVfxHit,
     ReplicatedHit,
     ResolvedStrike,
@@ -1745,8 +1746,11 @@ export class FloorHost {
         moveName?: string,
         at?: { x: number; y: number },
         hits?: ReplicatedHit[],
+        end?: PeerShotEnd,
     ): FloorEvent {
-        return this.emit({ kind: 'enemyActed', enemyId, action, direction, to, moveName, at, hits });
+        return this.emit({
+            kind: 'enemyActed', enemyId, action, direction, to, moveName, at, hits, ...(end ? { end } : {}),
+        });
     }
 
     /** Authoritative enemy HP after host-applied damage (any peer's hit). */

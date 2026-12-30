@@ -58,12 +58,18 @@ describe('following a teammate into a story run (doc 68 §3.2 item 5b)', () => {
 
     afterEach(() => TestBed.resetTestingModule());
 
-    function standIn(parked: PmdRunState[] = []) {
+    function standIn(parked: PmdRunState[] = [], mine: { id: number; status: string; claimedByName?: string }[] = []) {
+        const thanked = vi.fn(async () => undefined);
         const said: unknown[] = [];
         const confirm = vi.fn(async () => true);
         const scene = Object.assign(Object.create(HubWorldScene.prototype) as object, {
             bagExtras: { moveOnSetOut: async () => undefined },
             run,
+            hubVisitId: 1,
+            scene: { isActive: () => true },
+            rescue: { listMine: async () => mine },
+            rescueThanks: { offer: thanked },
+            gatheringLine: { during: (work: Promise<unknown>) => work },
             db: {
                 listRunStates: vi.fn(async () => parked),
                 clearRunState: vi.fn(async () => undefined),
@@ -83,7 +89,7 @@ describe('following a teammate into a story run (doc 68 §3.2 item 5b)', () => {
             (HubWorldScene.prototype as unknown as Record<string, (p: RunStartPayload, i: boolean) => Promise<unknown>>)[
                 'followPartyRun'
             ].call(scene, payload, inProgress);
-        return { scene, follow, confirm, said };
+        return { scene, follow, confirm, said, thanked };
     }
 
     it('a follower builds the story run from a run start, as the party’s', async () => {
@@ -148,6 +154,58 @@ describe('following a teammate into a story run (doc 68 §3.2 item 5b)', () => {
 
         expect(run.isActive()).toBe(false);
         expect(h.said).toHaveLength(1);
+    });
+
+    describe('with a team the board has seen rescued, not resumed yet', () => {
+        const rescuedJob = { id: 7, status: 'rescued', claimedByName: 'Bree' };
+        const elsewhere = parkedRun({ id: 'tiny-woods', dungeonId: 'tiny-woods', runSeed: 3, status: 'awaiting-rescue', rescueJobId: 7 });
+
+        it('the player goes along, and the rescued run stays as it is', async () => {
+            const h = standIn([elsewhere], [rescuedJob]);
+
+            expect(await h.follow(chaseStart())).toBeNull();
+
+            expect(h.said).toEqual([]);
+            expect(h.confirm).not.toHaveBeenCalled();
+            expect(h.thanked).not.toHaveBeenCalled();
+            expect((h.scene['db'] as { clearRunState: unknown }).clearRunState).not.toHaveBeenCalled();
+            expect(run.isActive()).toBe(true);
+        });
+
+        it('a second team still down keeps the player home', async () => {
+            const h = standIn([elsewhere, parkedRun({ id: 'mt-thunder', dungeonId: 'mt-thunder', status: 'awaiting-rescue', rescueJobId: 8 })],
+                [rescuedJob, { id: 8, status: 'open' }]);
+
+            expect(await h.follow(chaseStart())).toBe('sos');
+            expect(run.isActive()).toBe(false);
+        });
+
+        it('back into the rescued run itself: its rescuer is thanked, and the team comes in rested', async () => {
+            const h = standIn([parkedRun({ status: 'awaiting-rescue', rescueJobId: 7 })], [rescuedJob]);
+
+            expect(await h.follow(chaseStart({ floor: 2 }), true)).toBeNull();
+
+            expect(h.thanked).toHaveBeenCalledExactlyOnceWith(7, 'Bree', null);
+            expect(h.confirm).not.toHaveBeenCalled();
+            expect(run.consumeResume()).toMatchObject({ floor: 2, rescued: true, inventory: [{ itemKey: 'apple', count: 2 }] });
+        });
+
+        it('a run an all-clear code brought back is rested too, with nobody to thank', async () => {
+            const h = standIn([parkedRun({ rescueCode: 'X'.repeat(20), rescueJobId: null })]);
+
+            expect(await h.follow(chaseStart({ floor: 2 }), true)).toBeNull();
+
+            expect(h.thanked).not.toHaveBeenCalled();
+            expect(run.consumeResume()).toMatchObject({ floor: 2, rescued: true });
+        });
+
+        it('nothing starts when the square was left while the board was asked', async () => {
+            const h = standIn([elsewhere], [rescuedJob]);
+            h.scene['scene'] = { isActive: () => false };
+
+            expect(await h.follow(chaseStart())).toBe('left-square');
+            expect(run.isActive()).toBe(false);
+        });
     });
 
     it('an id this build does not know is an unknown dungeon, as an older build sees a story run', async () => {

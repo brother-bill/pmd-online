@@ -104,6 +104,9 @@ describe('parse gate — move VFX', () => {
             },
             { beamKey: 'Beam', beamShape: 'line', attacker: { x: 1, y: 1 } },
             { particleKey: 'Ember', fallbackKey: 'fire' },
+            // Nobody hit: where it ended, at a partner and at a wall.
+            { particleKey: 'Ember', attacker: { x: 1, y: 1 }, end: { x: 2, y: 1 } },
+            { particleKey: 'Ember', attacker: { x: 1, y: 1 }, end: { x: 4, y: 1, wall: true } },
             { particleKey: 'Thunder', beamFallbackKey: 'Lightning_RSE' },
             // Older clients omit every beam/fallback field.
             { particleKey: 'normal', attacker: { x: 1, y: 1 }, target: { x: 2, y: 1 } },
@@ -145,6 +148,17 @@ describe('parse gate — floor intents', () => {
         for (const via of [path(MOVE_VIA_MAX + 1), [{ x: -1, y: 0 }], [{ x: 1 }], 'path', {}, null]) {
             expect(parseFloorIntent({ ...intent, via })).toBeNull();
             expect(parseFloorEvent({ ...event, body: { ...event.body, via } })).toBeNull();
+        }
+    });
+
+    it("carries where an enemy's attack ended, and refuses a malformed end", () => {
+        const body = { kind: 'enemyActed', enemyId: 'enemy-0', action: 'attack', direction: 'left', hits: [] };
+        const event = (end: unknown) => ({ seq: 1, floor: 1, body: { ...body, end } });
+        for (const end of [{ x: 4, y: 1 }, { x: 4, y: 1, wall: true }]) {
+            expect(parseFloorEvent(JSON.parse(JSON.stringify(event(end))))).toEqual(event(end));
+        }
+        for (const end of [{ x: -1, y: 1 }, { x: 1.5, y: 1 }, { x: 1 }, { x: 1, y: 1, wall: 'yes' }, 'wall', 3]) {
+            expect(parseFloorEvent(event(end)), JSON.stringify(end)).toBeNull();
         }
     });
 

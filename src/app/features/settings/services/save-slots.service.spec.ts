@@ -42,6 +42,7 @@ describe('SaveSlotsService', () => {
     /** The other slot's roster: the account's copy of it, and the one on this device. */
     let storedRosterIds: ReturnType<typeof vi.fn<(slot: number) => Promise<ReadonlySet<string> | null>>>;
     let rosterIdsInSlot: ReturnType<typeof vi.fn<(slot: number) => Promise<ReadonlySet<string> | null>>>;
+    let listRunStates: ReturnType<typeof vi.fn<() => Promise<{ dungeonId: string; status: string }[]>>>;
 
     function make(): SaveSlotsService {
         TestBed.configureTestingModule({
@@ -49,7 +50,7 @@ describe('SaveSlotsService', () => {
                 { provide: PAGE_RELOAD, useValue: reload },
                 { provide: SyncService, useValue: { pushSnapshot: push, resetSlot, importSaveFile, storedRosterIds } },
                 { provide: CrashReportService, useValue: { reportRejection } },
-                { provide: DatabaseService, useValue: { saveSettled: settled, recreate, rosterIdsInSlot } },
+                { provide: DatabaseService, useValue: { saveSettled: settled, recreate, rosterIdsInSlot, listRunStates } },
                 { provide: DungeonRunService, useValue: { isActive: inRun, clearLastRunLog } },
                 { provide: PmdAuthService, useValue: { isSignedIn: signedIn, user: () => (signedIn() ? { id: 7 } : null) } },
             ],
@@ -69,6 +70,7 @@ describe('SaveSlotsService', () => {
         reportRejection = vi.fn(() => () => undefined);
         storedRosterIds = vi.fn((_slot: number) => Promise.resolve(null));
         rosterIdsInSlot = vi.fn((_slot: number) => Promise.resolve(null));
+        listRunStates = vi.fn(() => Promise.resolve([]));
         resetSlot = vi.fn(async (clear: () => Promise<boolean>): Promise<SlotResetOutcome> => {
             await clear();
             return 'reset';
@@ -463,5 +465,16 @@ describe('SaveSlotsService', () => {
             expect(reload).toHaveBeenCalledTimes(1);
             expect(localStorage.getItem(SAVE_REVISION_NOTICE_KEY)).toBe(SAVE_FILE_FAILED_NOTICE);
         });
+    });
+
+    it('names the dungeons of the runs that sent an SOS, and none when they cannot be read', async () => {
+        listRunStates.mockResolvedValueOnce([
+            { dungeonId: 'tiny-woods', status: 'awaiting-rescue' },
+            { dungeonId: 'sky-tower', status: 'active' },
+        ]);
+        const slots = make();
+        expect(await slots.sosRunDungeons()).toEqual(['tiny-woods']);
+        listRunStates.mockRejectedValueOnce(new Error('closed'));
+        expect(await slots.sosRunDungeons()).toEqual([]);
     });
 });
