@@ -5,9 +5,11 @@ import type {
     StoryLine,
     StoryTextResult,
 } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { bounded } from '../../../../core/scenes/base/camera-fade';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop } from '../../../story/scenes/story-backdrops';
+import type { LanternWater } from '../../../story/scenes/story-lanterns';
 import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type PaintingMark } from '../hub-world/painting-cast';
 import { storyMapCues, type StoryMapStage } from '../../lib/story-map/story-map';
 import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
@@ -28,7 +30,7 @@ import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
  *   the pair stand on the painting (`SALTLIGHT_STAGING`).
  *
  * Whiscash and Manaphy are the Landing's own station NPCs (the pond pier,
- * the spring plinth); they are reacted over, never staged twice. Every
+ * the spring on its island); they are reacted over, never staged twice. Every
  * line is a key in `ACT2_LANDING_LINES` (the Script tab imports it).
  */
 
@@ -106,8 +108,24 @@ export interface Act2LandingContext {
     restoreTheme?(): void;
     /** Fade the camera to black (`DistrictScene.fadeOut`); resolves when it is. */
     fadeOut?(ms: number): Promise<void>;
+    /**
+     * Bring the map's own night on whatever the hour (`LandingNight`: its lamps
+     * and the lantern wall lit with it), until destroyed. Absent (a spec's
+     * stand-in context), a night tint lies over the map instead.
+     */
+    nightfall?(): { destroy(): void };
+    /** Let the lanterns on the water light the map round them, for as long as they are there. */
+    lanternLight?(water: LanternWater): void;
     /** Hide the walker while a staged hero stands in for it, and show it again. */
     setPlayerVisible?(visible: boolean): void;
+    /** Stand a station's own keeper somewhere else for a scene, or (null) back at its post. */
+    placeStation?(key: string, at: StagePoint | null): void;
+    /**
+     * A2-0a: look down at the sea, and give it its sound, its color and its
+     * movement together. Resolves once the camera is there and they have
+     * begun; absent (a spec's stand-in), the scene is told where it stands.
+     */
+    wakeSea?(): Promise<void>;
     /** Turn a station's own keeper toward a point, or (null) back to its rest. */
     faceStation?(key: string, toward: StagePoint | null): void;
     /**
@@ -135,6 +153,7 @@ export async function playSeaSound(ctx: Act2LandingContext): Promise<void> {
     const L = ACT2_LANDING_LINES.seaSound;
     const light = lightScene(ctx.scene, 'dawn');
     try {
+        await bounded(ctx.wakeSea?.() ?? Promise.resolve());
         await ctx.say(say(L.open));
         const pond = ctx.stationAt('pond');
         const spring = ctx.stationAt('spring');

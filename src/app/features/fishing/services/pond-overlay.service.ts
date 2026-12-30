@@ -1,6 +1,5 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable } from '@angular/core';
 
-import { AmbienceService } from '../../../core/services/ambience/ambience.service';
 import { FullViewHost } from '../../../core/services/full-view/full-view-host';
 
 /**
@@ -13,22 +12,10 @@ import { FullViewHost } from '../../../core/services/full-view/full-view-host';
  * until `open()` resolves. The mechanics are `FullViewHost`'s, shared with
  * the 3D café.
  *
- * While it is up the lake is the place's sound (`pond-lake`, owner R21
- * point 33): its generated loop, under the owner's trickling-river track as
- * the pond's music, in place of the Landing's sea (or its harbor theme),
- * which comes back when it closes.
+ * It plays nothing of its own (owner 2026-12-30): the Landing's sound goes
+ * on over the lake, so a song is not started again by a cast. Before the
+ * story lets the sea be heard that is the harbor theme, and from then on the
+ * sea and its track.
  */
 @Injectable({ providedIn: 'root' })
-export class PondOverlayService extends FullViewHost {
-    private readonly ambience = inject(AmbienceService);
-
-    override open(): Promise<void> {
-        this.ambience.play('pond-lake');
-        return super.open();
-    }
-
-    override close(): Promise<void> {
-        this.ambience.stop('pond-lake');
-        return super.close();
-    }
-}
+export class PondOverlayService extends FullViewHost {}

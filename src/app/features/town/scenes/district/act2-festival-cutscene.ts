@@ -10,6 +10,7 @@ import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story
 import type { StoryScript } from '../../../story/lib/story-script';
 import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { LANTERN, setLanterns, type LanternLaunch, type LanternPond, type LanternWater } from '../../../story/scenes/story-lanterns';
+import { LANDING_FESTIVAL_POINT, LANDING_FESTIVAL_WHISCASH, landingWaterlineAt } from './landing-stations';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
 import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 
@@ -89,44 +90,42 @@ export const ACT2_FESTIVAL_CROWD = [
 export type FestivalCrowdId = (typeof ACT2_FESTIVAL_CROWD)[number];
 
 /**
- * Where everyone stands, as offsets from the pond station (Whiscash at the
- * pier's end, `south.json`'s `ferry` point, 252,476). The pier's boards run
- * from the bank (y 432) out to the station, x 240 to 264 underfoot; the
- * bank's rows stand 60 to 76px up from it.
+ * Where everyone stands, as offsets from the festival's point beside the pier
+ * (`LANDING_FESTIVAL_POINT`). The beach's edge runs up to the pier from both
+ * sides, so the crowd follows it: two loose rows on the sand west of the
+ * pier, and east of it round the ferry's freight and down to the wide sand.
  * Ground actors land on the nearest ground to their mark (the stage's
- * `StageGround`), proved in `landing-cutscene-ground.spec.ts`; the bank's
- * own townsfolk (`NPC_Coast` at 192,432) keep their gap.
+ * `StageGround`), proved in `landing-cutscene-ground.spec.ts`.
  */
 export const ACT2_FESTIVAL_MARKS: Readonly<Record<FestivalCrowdId | 'hero' | 'partner' | 'jirachi' | 'celebi', StagePoint>> = {
-    // The west bank, in two loose rows (a walker's feet stand at y 416 at
-    // most: its body reaches the sea's edge at 432).
-    smeargle: { x: -144, y: -72 },
-    sudowoodo: { x: -126, y: -62 },
-    chansey: { x: -106, y: -72 },
-    kangaskhan: { x: -84, y: -62 },
-    persian: { x: -46, y: -72 },
-    kecleon: { x: -28, y: -62 },
+    // The west bank.
+    smeargle: { x: -168, y: -92 },
+    sudowoodo: { x: -146, y: -82 },
+    chansey: { x: -122, y: -94 },
+    kangaskhan: { x: -98, y: -84 },
+    persian: { x: -70, y: -96 },
+    kecleon: { x: -48, y: -84 },
     // At the pier's foot.
-    marowak: { x: -4, y: -68 },
-    // The east bank, round the dock's crate and barrel (`LANDING_POIS`).
-    tmshop: { x: 24, y: -62 },
-    pachirisu: { x: 36, y: -76 },
-    wobbuffet: { x: 52, y: -62 },
-    pelipper: { x: 60, y: -76 },
-    munchlax: { x: 78, y: -76 },
-    ampharos: { x: 128, y: -62 },
-    chime: { x: 142, y: -74 },
+    marowak: { x: -4, y: -90 },
+    // The east bank, round the ferry's freight.
+    tmshop: { x: 30, y: -80 },
+    pachirisu: { x: 44, y: -96 },
+    wobbuffet: { x: 58, y: -66 },
+    pelipper: { x: 80, y: -54 },
+    munchlax: { x: 102, y: -44 },
+    ampharos: { x: 152, y: -46 },
+    chime: { x: 166, y: -18 },
     // On the pier's boards, side by side.
-    hero: { x: -10, y: -34 },
-    partner: { x: 10, y: -34 },
-    // Off the ground on purpose (`StageFooting` 'air'): over the pier's end,
-    // and over the water at the pond's far edge.
-    jirachi: { x: -16, y: -16 },
+    hero: { x: -11, y: -30 },
+    partner: { x: 11, y: -30 },
+    // Off the ground on purpose (`StageFooting` 'air'): over the water beside
+    // the pair, and far out in the west bay.
+    jirachi: { x: -46, y: -24 },
     celebi: { x: -150, y: -4 },
 };
 
-/** Half the pier's width plus a lantern: a lantern set closer to the pier's middle goes off its side. */
-const PIER_HALF_WIDTH = 26;
+/** A lantern set closer to the pier's middle than this goes off its side: half its boards, and its posts. */
+const PIER_HALF_WIDTH = 34;
 
 export const ACT2_FESTIVAL_DEX_NOS = [
     ACT2_FESTIVAL_CAST.whiscash.dexNo,
@@ -270,14 +269,14 @@ export function act2FestivalAnimations(script: StoryScript, opts: { celebiMet: b
  * straight down from where they stand to the water's edge (off the pier's
  * side when they stand at its foot), drifting out to sea and away from the
  * pier. Manaphy's is set from the spring onto the water by the pier's foot;
- * Jirachi's and the Partner's off the pier's end in front of each, blank
+ * Jirachi's and the Partner's off the pier's two sides, blank
  * (`at` is the actor where it stands, so a sprite the ground moved off its
  * mark still floats its own).
  */
 export function festivalLantern(owner: FestivalLanternOwner, at: StagePoint, pond: StagePoint, index = 0): LanternLaunch {
     switch (owner) {
         case 'manaphy':
-            return { x: pond.x + 32, y: pond.y - 26, drift: { x: 6, y: 30 } };
+            return { x: pond.x + 130, y: pond.y + 26, drift: { x: -8, y: 24 } };
         case 'jirachi':
         case 'partner':
             return blankLantern(owner === 'jirachi' ? -1 : 1, at, pond);
@@ -286,13 +285,13 @@ export function festivalLantern(owner: FestivalLanternOwner, at: StagePoint, pon
     }
 }
 
-/** How close to the pier's middle a blank lantern may go in, so Jirachi's and the Partner's never touch. */
-const BLANK_LANTERN_MIN_DX = 12;
+/** How close to the pier's middle a blank lantern may go in: past its boards and its lamp posts. */
+const BLANK_LANTERN_MIN_DX = 54;
 
 /**
- * A blank lantern, put in off the pier's end in front of its owner: in the
- * owner's own column (where they stand, not where their mark is), on their
- * side of the pier, never nearer its middle than `BLANK_LANTERN_MIN_DX`.
+ * A blank lantern, put in off the pier's side by its owner (where they
+ * stand, not where their mark is), on their side of the pier, never nearer
+ * its middle than `BLANK_LANTERN_MIN_DX`.
  * `side` breaks the tie for an owner at the pier's middle (Jirachi left,
  * the Partner right).
  */
@@ -300,12 +299,12 @@ function blankLantern(side: -1 | 1, at: StagePoint, pond: StagePoint): LanternLa
     const dx = at.x - pond.x;
     const toward = dx === 0 ? side : Math.sign(dx);
     const x = pond.x + toward * Math.max(BLANK_LANTERN_MIN_DX, Math.abs(dx));
-    return { x, y: pond.y + 12, drift: { x: toward * 10, y: 34 }, blank: true };
+    return { x, y: pond.y - 8, drift: { x: toward * 10, y: 34 }, blank: true };
 }
 
 /**
  * A lantern set from the bank: straight down from where its owner stands to
- * the water's edge (off the pier's side, the side they stand on, when they
+ * the water's edge there (`LANDING_WATERLINE`) (off the pier's side, the side they stand on, when they
  * stand at its foot), drifting out to sea and away from the pier. `index`
  * staggers the row so neighbours do not sit in one line. A4-4a's bank sets
  * its lanterns the same way.
@@ -314,13 +313,13 @@ export function bankLantern(at: StagePoint, pond: StagePoint, index = 0): Lanter
     const onPier = Math.abs(at.x - pond.x) < PIER_HALF_WIDTH;
     // Its paper's half-width off the boards, so it floats beside the pier, never on its edge.
     const x = onPier ? pond.x + (at.x > pond.x ? 1 : -1) * (PIER_HALF_WIDTH + LANTERN.radius) : at.x;
-    const y = pond.y - 32 + (onPier ? 12 : (index % 2) * 4);
+    const y = landingWaterlineAt(x) + LANTERN.radius + 3 + (index % 2) * 4;
     return { x, y, drift: { x: (x - pond.x) * 0.12, y: 22 + (index % 3) * 6 } };
 }
 
 /** The warm light the festival's lanterns throw over the water round the pier, both festivals' and the afterglow's. */
 export function festivalPondLight(pond: StagePoint): LanternPond {
-    return { x: pond.x, y: pond.y - 8, radiusX: 170, radiusY: 46 };
+    return { x: pond.x, y: pond.y + 6, radiusX: 170, radiusY: 46 };
 }
 
 /** Every A2-4b lantern in the order it goes out: the waves', then Jirachi's and the Partner's, blank, last. */
@@ -359,7 +358,7 @@ export async function playLanternFestival(
     const say = castLines(ctx.script, ACT2_FESTIVAL_CAST, ctx.speciesName);
     const still = ctx.reducedMotion();
     const camera = ctx.scene.cameras.main;
-    const pond = ctx.stationAt('pond') ?? { x: ctx.playerSprite.x, y: ctx.playerSprite.y + 40 };
+    const pond = LANDING_FESTIVAL_POINT;
     const spring = ctx.stationAt('spring');
     const { stage, director, script } = ctx;
 
@@ -395,8 +394,9 @@ export async function playLanternFestival(
             await bounded(ctx.fadeOut(500));
             faded = true;
         }
-        light = lightScene(ctx.scene, 'night', { reducedMotion: still });
+        light = ctx.nightfall?.() ?? lightScene(ctx.scene, 'night', { reducedMotion: still });
         ctx.setPlayerVisible?.(false);
+        ctx.placeStation?.('pond', LANDING_FESTIVAL_WHISCASH);
         await bounded(stageCast(ctx, pond, staged));
         const bank = mark(pond, { x: 0, y: BANK_VIEW_DY });
         camera.stopFollow();
@@ -419,11 +419,14 @@ export async function playLanternFestival(
             pond: festivalPondLight(pond),
             expected: ACT2_FESTIVAL_CROWD.length + 3,
             reducedMotion: still,
+            // The bands brighten a night tint; a night of the map's own has none.
+            sky: !ctx.nightfall,
         });
+        ctx.lanternLight?.(water);
 
-        // Whiscash, at the pier's end, says what the festival is.
+        // Whiscash, up beside the pier, says what the festival is.
         ctx.faceStation?.('pond', hero);
-        react(pond, '♪');
+        react(LANDING_FESTIVAL_WHISCASH, '♪');
         await ctx.say(say(L.open));
 
         // The lanterns go out, a few at a time, the crowd talking.
@@ -496,6 +499,7 @@ export async function playLanternFestival(
         water?.destroy();
         light?.destroy();
         stage.destroyAll();
+        ctx.placeStation?.('pond', null);
         ctx.faceStation?.('pond', null);
         ctx.faceStation?.('spring', null);
         ctx.setPlayerVisible?.(true);

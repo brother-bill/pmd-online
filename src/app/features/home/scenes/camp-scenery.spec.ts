@@ -1,17 +1,17 @@
 import type Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SPRING from '../../../../../public/maps/spring.json';
-import SOUTH from '../../../../../public/maps/south.json';
 import type { AssetService } from '../../../core/services/asset.service';
 import { mountAnimLayer } from '../../../core/scenes/district-kit/district-anim-layer';
 import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
+import { PAINTED_SEA_STRIP } from '../../../../testing/fixtures/painted-sea-strip';
 import { campScenery } from './camp-scenery';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
 
 const spring = readDistrictMap(SPRING);
-const sea = readDistrictMap(SOUTH).animLayers[0];
+const sea = PAINTED_SEA_STRIP;
 const assets = { getAssetUrl: (path: string) => path } as AssetService;
 
 function fixture(missingFrame = -1) {

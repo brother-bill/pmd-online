@@ -53,7 +53,7 @@ lists them.
 
 | Kind | Tracks (the owner's words) |
 |---|---|
-| `sea` | 69 Southern Island ("water splashing on coast and wind ambience"), 73 Legendary Island ("piano, wind, and coast water splash ambience") |
+| `sea` | 69 Southern Island ("water splashing on coast and wind ambience"), 73 Legendary Island ("piano, wind, and coast water splash ambience"), 303 On the Beach at Dusk, both arrangements in one loop (the owner's pick for the beach, 2026-12-30) |
 | `river` | 75 Healing Forest ("trickling river water ambience") |
 | `underwater` | 74 Deep Sea Current, 76 Seafloor Cave ("underwater ambience") |
 | `wind` | 55 Rayquaza's Domain, 66 Rainbow Peak, 68 Cryptic Cave, 70 Final Island, 78 Stratos Lookout |
@@ -66,10 +66,10 @@ ambience tracks.
 
 A place's ambient bed (`ambience-registry.ts`, `AmbienceService`) plays one
 of them as the place's music, in place of the place's own track, with the
-place's generated noise loop under it. The track is a fixed choice and lives
+place's own loop under it (a recording of a quiet beach at the Landing, generated noise elsewhere). The track is a fixed choice and lives
 in `music-registry.ts` (`AMBIENCE_BGM`), so the variety rules count it.
-Today: the Landing once A2-0a has played (69) and Whiscash Pond while it is
-up (75). Under any other music (a theme, a cutscene) the loop ducks to
+Today: the Landing once A2-0a has played (303), and the lake over it, which
+claims nothing: song and waves go on from the beach. Under any other music (a theme, a cutscene) the loop ducks to
 `BALANCE.ambience.duckLevel` and comes back up when that music ends.
 
 A claim belongs to the scene visit that made it (owner playtest

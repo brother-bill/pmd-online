@@ -31,7 +31,7 @@ import { nextFrame, requirePlayerPos, waitForPlayerControl, walkIntoExit } from 
 
 const SEA_SOUND_BEAT = 'act2.sea-sound';
 /** The Landing's top of the beach path, below the north opening's exit rect (`landing-round-trip`). */
-const BELOW_THE_OPENING = { x: 252, y: 60 };
+const BELOW_THE_OPENING = { x: 480, y: 76 };
 /** Gains are floats off a GainNode: equal to five places. */
 const GAIN_DIGITS = 5;
 
@@ -63,7 +63,7 @@ async function waitForSeaAt(page: Page, gain: number, label: string): Promise<vo
         await page.waitForFunction(
             ({ want, digits }) => {
                 const state = (window as any).__pmdTestApi.audioState();
-                const sea = state.ambience.loops.find((loop: { id: string }) => loop.id === 'landing-sea');
+                const sea = state.ambience.loops.find((loop: { id: string }) => loop.id === 'beach-waves');
                 return !!sea && sea.playing && sea.routed && !sea.fading &&
                     Math.abs(sea.gain - want) < 0.5 * 10 ** -digits;
             },
@@ -96,24 +96,51 @@ test.describe('the Landing\'s sea', () => {
             await expect.poll(async () => {
                 const state = await audioState(page);
                 return { current: state.ambience.current, playing: state.music.playing && state.music.track === state.ambience.placeMusic };
-            }, { timeout: 30_000 }).toEqual({ current: 'landing-sea', playing: true });
+            }, { timeout: 30_000 }).toEqual({ current: 'beach-waves', playing: true });
             const atLanding = await audioState(page);
             expect(atLanding.ambience.placeMusic, 'the sea brings its own track').not.toBeNull();
             const seaTrack = atLanding.ambience.placeMusic!;
-            const level = atLanding.ambience.loops.find(loop => loop.id === 'landing-sea')!.level;
+            const level = atLanding.ambience.loops.find(loop => loop.id === 'beach-waves')!.level;
 
             // ── the loop's gain is a track's base × its level × master × music ──
             const full = atLanding.musicBase * level;
             await waitForSeaAt(page, full, 'master 100%, music 100%');
             await setMix(page, { master: 0.1 });
             await waitForSeaAt(page, full * 0.1, 'master 10%');
-            const tenth = (await audioState(page)).ambience.loops.find(loop => loop.id === 'landing-sea')!.gain;
+            const tenth = (await audioState(page)).ambience.loops.find(loop => loop.id === 'beach-waves')!.gain;
             expect(tenth / full, 'master 10% is a tenth of master 100%').toBeCloseTo(0.1, GAIN_DIGITS);
             // The music slider governs it, and muting it silences the loop.
             await setMix(page, { music: 0 });
             await waitForSeaAt(page, 0, 'music muted');
             await setMix(page, { master: 1, music: 1 });
             await waitForSeaAt(page, full, 'back to full');
+
+            // ── the lake opens over the beach: the same song and the same waves go on, nothing starts again ──
+            await page.evaluate(() => {
+                const proto = HTMLMediaElement.prototype as any;
+                (window as any).__starts = [];
+                proto.__play = proto.play;
+                proto.play = function (this: HTMLMediaElement) {
+                    if (/\.mp3/.test(this.src) && !/sound\/battle/.test(this.src)) (window as any).__starts.push(this.src);
+                    return proto.__play.call(this);
+                };
+                void (window as any).__pmdTestApi.openDistrictStation('pond');
+            });
+            await expect(page.locator('app-pond-overlay')).toBeVisible({ timeout: 30_000 });
+            const atLake = await audioState(page);
+            expect(atLake.music).toMatchObject({ track: seaTrack, playing: true });
+            expect(atLake.ambience.claims).toEqual(['beach-waves']);
+            await waitForSeaAt(page, full, 'at the lake, as on the beach');
+            await page.keyboard.press('Escape');
+            await expect(page.locator('app-pond-overlay')).toBeHidden({ timeout: 15_000 });
+            const restarted = await page.evaluate(() => {
+                const proto = HTMLMediaElement.prototype as any;
+                proto.play = proto.__play;
+                return (window as any).__starts as string[];
+            });
+            // The waves' own seam may start its other element meanwhile; the song never starts again.
+            expect(restarted.filter(src => !src.includes('beach-waves'))).toEqual([]);
+            await waitForPlayerControl(page, 30_000);
 
             // ── and home, walked into the north opening ──
             expect(await page.evaluate(p => (window as any).__pmdTestApi.placeWalker(p.x, p.y), BELOW_THE_OPENING)).toBe(true);

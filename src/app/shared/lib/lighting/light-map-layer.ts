@@ -27,6 +27,13 @@ export interface LightMapLayerOptions {
      * drawn by the `flat` fallback, which has no shape to cut.
      */
     readonly fullBright?: readonly LightMapRegion[];
+    /**
+     * Ground no light reaches (the Landing's open sea, which mirrors a lamp
+     * rather than being lit by it): a white picture of it, laid over the
+     * lights in the ambient's own colour. A light marked `overWater` goes on
+     * after it.
+     */
+    readonly shade?: { readonly texture: string; readonly x: number; readonly y: number };
 }
 
 /** What a probe reads back (`__pmdTestApi.squareV5`). */
@@ -92,9 +99,10 @@ export function lightStampTexture(
     radius: number,
     colour: number,
     strength: number,
+    soft = false,
 ): string {
     const r = Math.max(1, Math.round(radius));
-    const key = `light-map:${r}:${colour.toString(16)}:${Math.round(strength * 100)}:smooth:${BALANCE.lightMap.falloffPower}:${BALANCE.lightMap.rimFade}`;
+    const key = `light-map:${r}:${colour.toString(16)}:${Math.round(strength * 100)}:${soft ? 'soft' : 'smooth'}:${BALANCE.lightMap.falloffPower}:${BALANCE.lightMap.rimFade}`;
     if (textures.exists(key)) return key;
     const size = r * 2;
     const canvas = textures.createCanvas(key, size, size);
@@ -104,7 +112,7 @@ export function lightStampTexture(
     const [cr, cg, cb] = [(colour >> 16) & 255, (colour >> 8) & 255, colour & 255];
     for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
-            const k = Math.min(1, lightFalloff(Math.hypot(x + 0.5 - r, y + 0.5 - r), r) * strength);
+            const k = Math.min(1, lightFalloff(Math.hypot(x + 0.5 - r, y + 0.5 - r), r, soft) * strength);
             // Laid over the ambient by its alpha: dst = dst × (1 − a) + rgb × a.
             image.data.set([cr, cg, cb, Math.round(k * 255)], (y * size + x) * 4);
         }
@@ -244,7 +252,15 @@ export class LightMapLayer {
         this.redraws++;
         rt.clear();
         rt.fill(this.ambient, 1);
-        for (const light of lights) {
+        const shade = this.opts.shade && this.scene.textures.exists(this.opts.shade.texture) ? this.opts.shade : undefined;
+        const ordered = shade ? [...lights.filter(light => !light.overWater), null, ...lights.filter(light => light.overWater)] : lights;
+        for (const light of ordered) {
+            if (!light) {
+                rt.stamp(shade!.texture, undefined, shade!.x - this.ox, shade!.y - this.oy, {
+                    tint: this.ambient, blendMode: Phaser.BlendModes.NORMAL, originX: 0, originY: 0,
+                });
+                continue;
+            }
             const level = quantiseLevel(light.level);
             if (!(level > 0) || !(light.radius > 0)) continue;
             // One stamp per light at its BASE radius, drawn scaled to the
@@ -252,7 +268,7 @@ export class LightMapLayer {
             // with its flame (`BALANCE.lampLights.flickerReach`), and a
             // texture per quarter pixel of that would be a bake per redraw.
             const base = light.baseRadius ?? light.radius;
-            const stamp = lightStampTexture(this.scene.textures, base, light.colour, light.strength);
+            const stamp = lightStampTexture(this.scene.textures, base, light.colour, light.strength, light.soft);
             const scale = light.radius / Math.max(1, Math.round(base));
             rt.stamp(stamp, undefined, Math.round(light.x - this.ox), Math.round(light.y - this.oy), {
                 alpha: Math.min(1, level),

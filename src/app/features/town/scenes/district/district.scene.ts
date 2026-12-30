@@ -263,6 +263,8 @@ export interface DistrictPromptTarget extends MapPoint {
     onPlayer?: boolean;
     /** How far over its point the label hangs (`DistrictInteractable.labelLiftPx`). */
     labelLiftPx?: number;
+    /** Where its art is, for a click (`DistrictInteractable.clickBox`). */
+    clickBox?: DistrictInteractable['clickBox'];
     /** Offered only this near, when nearer than the map's radius (`DistrictStationDef.promptReachPx`). */
     reachPx?: number;
 }
@@ -787,7 +789,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private districtLighting?: DistrictLighting;
     protected readonly ambienceSettings = inject(UiSettingsService);
     /** Video settings: Low and the software row draw the zone ambience Light. */
-    private readonly ambienceGraphics = inject(GraphicsSettingsService);
+    protected readonly ambienceGraphics = inject(GraphicsSettingsService);
     private districtAmbience?: DistrictAmbience;
 
     /** Initialise the settings bridge, then retain its untouched OS fallback. */
@@ -2712,7 +2714,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     private walkUpClickTargetAt(at: MapPoint): ClickWalkTarget | null {
         const candidates: ClickCandidate[] = this.promptTargets().filter(target => peerIdOfPromptKey(target.key) === null).map(target => {
-            const box = this.walkUpBox(target.key);
+            const box = this.walkUpBox(target.key) ?? target.clickBox;
             return {
                 key: target.key,
                 point: { x: target.x, y: target.y },

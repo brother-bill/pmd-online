@@ -89,7 +89,6 @@ function landing() {
     const walker = { x: 300, y: 400, displayHeight: 32, scene: {}, setVisible: vi.fn(), destroy: vi.fn() };
     const player = { sprite: walker, shadow: { setVisible: vi.fn() }, inputLocked: false, destroy: vi.fn() };
     const recordStoryBeat = vi.fn(async () => undefined);
-    const healPond = vi.fn(async () => undefined);
     const script = new StoryScript(
         { instant: (key: string) => key },
         { hero: { rosterId: 'hero', dexNo: 25, name: 'Pikachu', species: 'Pikachu' }, partner: { rosterId: 'p', dexNo: 4, name: 'Charmander', species: 'Charmander' } },
@@ -125,7 +124,6 @@ function landing() {
         setStationSittersVisible: vi.fn(),
         refreshStationTints: vi.fn(),
         recordStoryBeat,
-        healPond,
         // What `onShutdown` clears besides the story; none of it is this spec's.
         clickWalkState: { cancel: vi.fn() },
         districtLabels: new Set(),
@@ -146,7 +144,7 @@ function landing() {
         districtProto['onShutdown'].call(scene);
     };
     const playPond = () => proto['maybePlayPondUnlock'].call(scene, null) as Promise<void>;
-    return { scene, self, camera, cameras, events, status, reported, storySay, lines, player, recordStoryBeat, healPond, shutdown, playPond, readLine: () => closeBox?.() };
+    return { scene, self, camera, cameras, events, status, reported, storySay, lines, player, recordStoryBeat, shutdown, playPond, readLine: () => closeBox?.() };
 }
 
 /** Until the scene has put its first line in the box (portraits, the flash and the cast load come first). */

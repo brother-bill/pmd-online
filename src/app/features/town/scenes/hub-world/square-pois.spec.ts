@@ -637,7 +637,7 @@ it('keeps the requested yes/no replies distinct and the new neighbour reachable'
 });
 
 // Doc 71 §10, A4-7e: after the epilogue Pecharunt stays in the square, small
-// and sulky, holding a lantern wrong. There is no lantern wall (doc 71 §21),
+// and sulky, holding a lantern wrong. The lantern wall is at the Landing (doc 71 §21),
 // so it stands by the Old Well, and the lantern is in its lines.
 describe('Pecharunt after the epilogue (A4-7e)', () => {
     const row = SQUARE_TOWNSFOLK.find(candidate => candidate.id === 'pecharunt')!;

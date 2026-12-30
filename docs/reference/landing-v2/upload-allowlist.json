@@ -1,0 +1,54 @@
+[
+    {
+        "key": "feature/landing/v2/ground.png",
+        "bytes": 20009,
+        "sha256": "ac333a552f9020e418279af2553c98e5358ec71441ce6fe6a9a823666cc69427",
+        "width": 960,
+        "height": 704
+    },
+    {
+        "key": "feature/landing/v2/sprites.png",
+        "bytes": 189993,
+        "sha256": "10c92622bf150531e57883a4668125efcc0c73677b8de4007a923e103604b789",
+        "width": 1536,
+        "height": 883
+    },
+    {
+        "key": "feature/landing/v2/sea.webp",
+        "bytes": 952368,
+        "sha256": "a8bda8b27dc0e2ed16041a5802df60edfc9c36ecf3b5ae2ed3f68ee2e3166616",
+        "width": 960,
+        "height": 2240
+    },
+    {
+        "key": "feature/landing/v2/sea-night.webp",
+        "bytes": 689908,
+        "sha256": "f03658197247b9856bb4057f4a2166ad3f0878f231f55ebe47cc216ddcd97940",
+        "width": 960,
+        "height": 896
+    },
+    {
+        "key": "feature/landing/v2/sea-mask.png",
+        "bytes": 4037,
+        "sha256": "6ee9e069dc0abbfd8c6315c6cd2b0b4a12da7ccf4399fb27e0ece45b33931610",
+        "width": 960,
+        "height": 448
+    },
+    {
+        "key": "feature/landing/v2/sea-frames.png",
+        "bytes": 109348,
+        "sha256": "fe1824cb79cbb3ebc4954b0566681acf29c82cdf0d571e219be82b723f63696f",
+        "width": 3840,
+        "height": 1299
+    },
+    {
+        "key": "sound/custom/beach-at-dusk-long.mp3",
+        "bytes": 4031678,
+        "sha256": "1b590530f8f2053108ab970d45bb1930915ec9857dffaa2e6d18921906033393"
+    },
+    {
+        "key": "sound/ambience/beach-waves.mp3",
+        "bytes": 2161729,
+        "sha256": "c4dbc957f2b62ff9917da1bcdaceef7f9e98256c7043c0465919882dabde2c1c"
+    }
+]

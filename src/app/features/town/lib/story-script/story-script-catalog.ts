@@ -1797,7 +1797,7 @@ const ACT2: ScriptSection = {
                 ...table(L_SEA.open, ACT2_LANDING_CAST),
                 stage('A note over Whiscash on the pier.'),
                 ...table(L_SEA.credit.slice(0, 2), ACT2_LANDING_CAST),
-                stage('A "!" over Manaphy on the spring plinth.'),
+                stage('A "!" over Manaphy on its island at the spring.'),
                 ...table(L_SEA.credit.slice(2), ACT2_LANDING_CAST),
                 ...table(L_SEA.flat, ACT2_LANDING_CAST),
             ],

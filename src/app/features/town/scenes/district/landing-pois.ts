@@ -3,42 +3,22 @@ import type { DistrictPoi } from './district-poi';
 /**
  * The Landing's points of interest (ticket #1887), as data.
  *
- * The square's pattern (`hub-world/square-pois.ts`) on the beach camp:
- * the dock's cargo, the two palms a player can walk up to, the two side
- * plinths either side of Manaphy's, and the tide line. Mounted by
- * `DistrictScene.districtPois()` (`district-poi.ts`).
+ * The square's pattern (`hub-world/square-pois.ts`) on the beach: the ferry's
+ * freight, two palms and the tide line. Mounted by
+ * `DistrictScene.districtPois()` (`district-poi.ts`). What each spot shows is
+ * the map's own art and collision, so no row brings a prop or a solid.
  *
  * **No second body.** The camp's own townsfolk already talk
  * (`townsfolk.config.ts`), so no spot here brings one of its own; the tide
  * line, which is Wingull's beat, names its row in `LANDING_POI_TOWNSFOLK`.
  *
- * **The plinths are empty on purpose.** `statue_left` and `statue_right`
- * are PMDO statue colliders the painting draws nothing on — a player bumps
- * into a bare square of grass. The spot names that instead of hiding it:
- * the camp keeps the squares clear. A statue drawn on one would be a prop
- * inside a map collider, which `poi-placement.ts` refuses on purpose.
- *
- * **The pier stays the pond's.** Every spot on the deck that offers
- * Whiscash still does with these registered (`district-pois-content.spec.ts`),
- * which is why the cargo sits east of the pier rather than at its foot.
- *
- * The cargo is existing `objects/` art; the crates and the barrel have
- * footprints, the lifebuoy leaning on them does not. Free of Phaser and of
- * Angular; coordinates were read off the 504×576 painting
- * (`feature/district/south.png`) with the reach flood over it.
+ * Free of Phaser and of Angular.
  */
 export const LANDING_POIS: readonly DistrictPoi[] = [
-    // Freight on the sand east of the pier, waiting for the ferry. Far
-    // enough along the shore that no plank of the deck is nearer to it
-    // than to the pond.
+    // The crate, the barrel and the lifebuoy on the sand east of the pier.
     {
         id: 'dock',
-        anchor: { x: 344, y: 418 },
-        props: [
-            { sheet: 'Crate_Wood', dx: -12, dy: 2, solid: { x: -10, y: 0, w: 20, h: 10 } },
-            { sheet: 'Barrel_Wood', dx: 10, dy: 0, solid: { x: -8, y: 0, w: 16, h: 10 } },
-            { sheet: 'Beach_Lifebuoy', dx: 28, dy: 4 },
-        ],
+        anchor: { x: 578, y: 402 },
         inspect: {
             label: { key: 'story.district.south.poi.dock.name' },
             response: {
@@ -48,11 +28,10 @@ export const LANDING_POIS: readonly DistrictPoi[] = [
             },
         },
     },
-    // The palm in the north-west thicket, at the foot of its trunk. The
-    // two southern palms stand too deep in the undergrowth to walk up to.
+    // The coconut palm on the west grass, at the foot of its trunk.
     {
         id: 'palm-west',
-        anchor: { x: 137, y: 200 },
+        anchor: { x: 54, y: 300 },
         inspect: {
             label: { key: 'story.district.south.poi.palm-west.name' },
             response: {
@@ -62,10 +41,10 @@ export const LANDING_POIS: readonly DistrictPoi[] = [
             },
         },
     },
-    // The palm beside the road down from the square, above the post's sign.
+    // The palm on the east side of the camp, by the way in from the road.
     {
         id: 'palm-east',
-        anchor: { x: 368, y: 200 },
+        anchor: { x: 618, y: 282 },
         inspect: {
             label: { key: 'story.district.south.poi.palm-east.name' },
             response: {
@@ -75,36 +54,10 @@ export const LANDING_POIS: readonly DistrictPoi[] = [
             },
         },
     },
-    // The bare west plinth, on the map's own marker.
-    {
-        id: 'plinth-west',
-        anchor: 'statue_left',
-        inspect: {
-            label: { key: 'story.district.south.poi.plinth-west.name' },
-            response: {
-                kind: 'talk',
-                lines: ['story.district.south.poi.plinth-west.1', 'story.district.south.poi.plinth-west.2'],
-                faceSpeaker: false,
-            },
-        },
-    },
-    // …and its twin across the path.
-    {
-        id: 'plinth-east',
-        anchor: 'statue_right',
-        inspect: {
-            label: { key: 'story.district.south.poi.plinth-east.name' },
-            response: {
-                kind: 'talk',
-                lines: ['story.district.south.poi.plinth-east.1', 'story.district.south.poi.plinth-east.2'],
-                faceSpeaker: false,
-            },
-        },
-    },
-    // The ragged edge of the sand west of the pier, where Wingull walks.
+    // The water's edge between Wingull and the lantern wall.
     {
         id: 'tide-line',
-        anchor: { x: 150, y: 426 },
+        anchor: { x: 286, y: 408 },
         inspect: {
             label: { key: 'story.district.south.poi.tide-line.name' },
             response: {

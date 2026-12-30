@@ -99,7 +99,15 @@ export const CDN_ROOTS: readonly string[] = [
  */
 export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Seed_Life.None.png': 'staged in docs/art/life-seed/cdn, waiting on the owner\'s upload; the Life Seed shows its blue seed until then',
-    'feature/lantern-wall/moon.png': 'staged in docs/reference/lantern-wall, waiting on the owner seeing its previews (doc 92 §2.1)',
+    'feature/lantern-wall/crescent.png': 'staged in docs/reference/lantern-wall, waiting on the owner\'s upload',
+    'feature/landing/v2/ground.png': 'made by scripts/landing-v2/pack.py, waiting on the owner\'s upload (docs/reference/landing-v2/upload-allowlist.json)',
+    'feature/landing/v2/sprites.png': 'made by scripts/landing-v2/pack.py, waiting on the owner\'s upload (docs/reference/landing-v2/upload-allowlist.json)',
+    'feature/landing/v2/sea.webp': 'made by scripts/landing-v2/pack.py, waiting on the owner\'s upload (docs/reference/landing-v2/upload-allowlist.json)',
+    'feature/landing/v2/sea-night.webp': 'made by scripts/landing-v2/pack.py, waiting on the owner\'s upload (docs/reference/landing-v2/upload-allowlist.json)',
+    'feature/landing/v2/sea-mask.png': 'made by scripts/landing-v2/pack.py, waiting on the owner\'s upload (docs/reference/landing-v2/upload-allowlist.json)',
+    'feature/landing/v2/sea-frames.png': 'made by scripts/landing-v2/pack.py, waiting on the owner\'s upload (docs/reference/landing-v2/upload-allowlist.json)',
+    'sound/custom/beach-at-dusk-long.mp3': 'the owner\'s mix of 2026-12-30, waiting on the owner\'s upload (docs/reference/landing-v2/upload-allowlist.json)',
+    'sound/ambience/beach-waves.mp3': 'the owner\'s mix of 2026-12-30, waiting on the owner\'s upload (docs/reference/landing-v2/upload-allowlist.json)',
 };
 
 /**

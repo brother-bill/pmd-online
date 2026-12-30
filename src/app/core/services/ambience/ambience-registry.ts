@@ -1,5 +1,6 @@
 import { InjectionToken } from '@angular/core';
 import type { AmbienceKind } from '../../../shared/config/music-catalog';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { AMBIENCE_BGM } from '../../../shared/config/music-registry';
 
 /**
@@ -23,39 +24,28 @@ import { AMBIENCE_BGM } from '../../../shared/config/music-registry';
  *   music like every other track, in place of the place's own track, and
  *   hands that track back when the last claim goes.
  *
- * Generated assets are wanted (owner 2026-11-28): a row's own loop is never
- * swapped for a library file. A row's loop plays only once it says
- * `shipped: true`: an unshipped key is named and never fetched, so nothing
- * 404s and `asset-refs.ts` leaves it off the CDN key list until the row
- * flips (the same rule as `exit-marker-art.config.ts`). Never put an
- * ambience key on `PENDING_UPLOAD`. The library tracks are on the CDN
- * already (`music-catalog.spec.ts` checks every one).
+ * A row's loop plays only once it says `shipped: true`: an unshipped key is
+ * named and never fetched, so nothing 404s and `asset-refs.ts` leaves it off
+ * the CDN key list until the row flips (the same rule as
+ * `exit-marker-art.config.ts`).
  *
  * `level` scales the loop against a TRACK: its gain is `MUSIC_BASE_VOLUME`
  * (0.35, every track's) × `level` × master × music, so the music slider
  * governs it and 1 is a track's own gain. No row goes above 1
  * (`ambience.service.spec.ts`): the loops are mastered well under the
- * library, and that is what puts them under the music. Measured with
- * ffmpeg's `ebur128` on 2026-11-29: the sea -25.3 LUFS and the lake -27.4,
- * against the library's -14.6 (the place tracks: the sea's -13.9, the
- * pond's -19.2, the summit's -13.2, the square's -12.8). At 1 the sea's
- * wash is ~11 dB under its own track and the lake ~8 dB under its quieter
- * one. Until 2026-11-29 a loop rode master × SFX at 0.35 and 0.2, so with
- * SFX at its default 100% and music at 70% it got MORE gain than the
- * music; the owner heard it as loud at master 10%.
+ * library, and that is what puts them under the music. Until 2026-11-29 a
+ * loop rode master × SFX at 0.35 and 0.2, so with SFX at its default 100% and
+ * music at 70% it got MORE gain than the music; the owner heard it as loud at
+ * master 10%.
  *
- * THE LOOPS (generated with ElevenLabs by the operator, auditioned and
- * uploaded by the owner, 2026-11-28): 26.8 s, seamless, stereo 44.1 kHz,
- * 160 kbps LAME mp3 with the gapless header. The brief asked for -20 LUFS;
- * the files measure -25.3 (sea, peak -6.6 dBFS) and -27.4 (lake, peak
- * -10.5 dBFS).
- *
- * - **The sea at the Landing** (`sound/ambience/landing-sea.mp3`): a calm
- *   beach at dusk heard from a little way up the sand, soft waves breaking
- *   and washing back over a low steady wash.
- * - **The lake at Whiscash Pond** (`sound/ambience/pond-lake.mp3`): still
- *   fresh water by a wooden pier, small ripples against the posts, a reed
- *   rustle, very quiet and close.
+ * THE BEACH'S WAVES (`sound/ambience/beach-waves.mp3`, 90 s, owner
+ * 2026-12-30): a real recording, "Gentle Waves - Quiet Beach" by amholma
+ * (freesound.org/s/376795, CC0), looped, its low rumble taken out. The owner
+ * set its loudness by ear against the beach's song: the file is mastered
+ * 24 dB under it, so at `level` 1, the song's own gain, it sits right. Do not
+ * raise it. One bed for the beach and for its fishing lake, so a cast changes
+ * nothing. It took the place of two generated loops (the sea and the lake),
+ * which the owner called far too loud and awful: do not bring them back.
  *
  * THE STORY'S LOOPS (generated with ElevenLabs by the owner from the
  * briefs below, uploaded 2026-12-20, ticket #6495; every row ships):
@@ -176,6 +166,8 @@ export interface AmbienceTrack {
     readonly file?: string;
     /** False until `file` is on the CDN: the loop is silent and its key is never asked for. */
     readonly shipped: boolean;
+    /** The next pass starts under the last this many ms of this one (`BALANCE.ambience.wavesSeamMs`). Absent: the element loops by itself. */
+    readonly seamMs?: number;
     /** The loop's level against a track's (`MUSIC_BASE_VOLUME`), before master × music, 0..1. */
     readonly level: number;
     /** The library track that is the place's music while the bed is claimed, if any. */
@@ -183,8 +175,7 @@ export interface AmbienceTrack {
 }
 
 export type AmbienceId =
-    | 'landing-sea'
-    | 'pond-lake'
+    | 'beach-waves'
     | 'summit-wind'
     | 'clocks-out-of-step'
     | 'halfturn-river'
@@ -206,20 +197,13 @@ export type AmbienceId =
 
 export const AMBIENCE_TRACKS: readonly AmbienceTrack[] = [
     {
-        id: 'landing-sea',
+        id: 'beach-waves',
         kind: 'sea',
-        file: 'sound/ambience/landing-sea.mp3',
+        file: 'sound/ambience/beach-waves.mp3',
         shipped: true,
         level: 1,
+        seamMs: BALANCE.ambience.wavesSeamMs,
         music: AMBIENCE_BGM.landingSea,
-    },
-    {
-        id: 'pond-lake',
-        kind: 'river',
-        file: 'sound/ambience/pond-lake.mp3',
-        shipped: true,
-        level: 1,
-        music: AMBIENCE_BGM.pondLake,
     },
     {
         // The Vast Ice Mountain summit (owner R20; doc 70 A3-7e: "no music;

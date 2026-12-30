@@ -243,6 +243,24 @@ for the same reason. The two keys are square v5 export files named by its
 contract, not paths a loader names, and the one outside source with a
 runtime path (`p01p03a`) already has its row.
 
+### The Landing (`feature/landing/v2/`, 2026-12-30)
+
+One map of our own, packed from the maintainers' art folder by
+`scripts/landing-v2/pack.py`. `sprites.png` mixes several sources, so it is not
+on the owned-art list, and no reuse license is claimed for it.
+
+| Piece | Source |
+|---|---|
+| Grass, roads and sand (`ground.png`) | Square v5's tiles, with shadows painted for this map. Credited as square v5 is (above) |
+| The pier | The boards of the Explorers of Sky dock, relaid. An original-game render; no reuse license is established for it |
+| Rocks and boulders | The Explorers of Sky beach, toned down. The same |
+| Lamps, trees, bushes and flowers | Square v5's own art |
+| The spring's island, the ruins, the palms, the beach grass | Generated with PixelLab for this project in December 2026, cleaned by hand |
+| The lantern, crate, barrel, log pile, courier's sign | The game's own objects, with the credits they have there |
+| The water (`sea*.webp`, `sea-*.png`) | Computed: distances, noise and light, no picture |
+
+Its song and its waves have their rows in `audio.json`.
+
 ## Generated art
 
 `THIRD_PARTY_NOTICES.md` § Generated art is the credit players see (and the

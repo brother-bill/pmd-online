@@ -10,6 +10,7 @@ import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story
 import { castLines, lightScene, sceneChorus, sceneLine, type SceneCastMember, type SceneLine, type SceneSpeaker } from '../../../story/scenes/story-staging';
 import { LANTERN, setLanterns, type LanternLaunch, type LanternWater } from '../../../story/scenes/story-lanterns';
 import { ACT2_FESTIVAL_MARKS, FESTIVAL_HOP, bankLantern, festivalLantern, festivalPondLight } from './act2-festival-cutscene';
+import { LANDING_FESTIVAL_POINT, LANDING_FESTIVAL_WHISCASH } from './landing-stations';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
 import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 import { cueLines } from '../hub-world/line-cues';
@@ -55,6 +56,9 @@ import { cueLines } from '../hub-world/line-cues';
  * Nobody walks. Under reduced motion there is no dip, pan or hop, the
  * glyphs come all at once, every lantern appears lit where it rests, and
  * each dance is its two-step alone.
+ *
+ * The lantern wall stands on the west bank, lit for the scene's night
+ * (`LandingLanternWall`), and nobody stands in front of it.
  *
  * Staging gap (doc 71 §15 item 8, recorded in item 20): the lantern wall's
  * closed vocabulary is not used (the lanterns are the authored set, said by
@@ -111,18 +115,21 @@ export const ACT4_FESTIVAL_FLOATERS: readonly Act4BankId[] = ['nib'];
 
 const A2 = ACT2_FESTIVAL_MARKS;
 /**
- * Where everyone stands, as offsets from the pond station (Whiscash at the
- * pier's end). Every walker takes one of A2-4b's marks, which
- * `landing-cutscene-ground.spec.ts` proves are ground from every arrival:
- * the gang and Tyranitar on the west bank, Ampharos at the pier's foot, the
- * Kecleon brothers and the two Lati on the east bank, the pair on the pier.
+ * Where everyone stands, as offsets from the festival's point beside the
+ * pier (`LANDING_FESTIVAL_POINT`). Tyranitar on the west bank, Ampharos at the pier's foot, the
+ * Kecleon brothers and the two Lati on the east bank and the pair on the pier
+ * take A2-4b's marks. The gang does not: the lantern wall stands on that
+ * stretch of the bank since the first festival (`LANTERN_WALL_POINT`), so
+ * they gather west of it, clear of its art.
+ * `landing-cutscene-ground.spec.ts` proves every mark is ground from every
+ * arrival, with the wall standing.
  */
 export const ACT4_FESTIVAL_MARKS: Readonly<Record<Act4BankId | 'hero' | 'partner' | 'celebi', StagePoint>> = {
-    sableye: A2.smeargle,
-    bidoof: A2.sudowoodo,
-    zangoose: A2.chansey,
+    sableye: { x: -220, y: -92 },
+    bidoof: { x: -200, y: -84 },
+    zangoose: { x: -180, y: -94 },
     // Over the gang, between Bidoof and Zangoose.
-    nib: { x: -116, y: -90 },
+    nib: { x: -196, y: -118 },
     tyranitar: A2.kangaskhan,
     ogerpon: A2.persian,
     ampharos: A2.marowak,
@@ -453,9 +460,9 @@ export function act4LanternCount(memory: Act4FestivalMemory): number {
 /**
  * Where a lantern goes on the water. The bank's are set below their
  * holders (`bankLantern`; one carried between several from below their
- * middle). Whiscash's goes in off the pier's end, at his side. The hero's
- * goes straight off the pier's end in the hero's own column, and the
- * Partner's two in the Partner's (`festivalLantern`, as the Partner's blank
+ * middle). Whiscash's goes in at Whiscash's side. The hero's goes off the
+ * pier's west side, and the
+ * Partner's two off its east one (`festivalLantern`, as the Partner's blank
  * one did in A2-4b): `at` is the actor where it stands, so a sprite the
  * ground moved off its mark still floats its own. The Partner's full one
  * goes in where the blank one did and comes to rest nearer the pier
@@ -466,8 +473,8 @@ const FULL_LANTERN_REST_DY = LANTERN.radius * 4 + 2;
 
 export function act4Lantern(lantern: Act4Lantern, at: (who: Act4Actor) => StagePoint, pond: StagePoint, index = 0): LanternLaunch[] {
     const [first] = lantern.by;
-    if (first === 'whiscash') return [{ x: pond.x + 30, y: pond.y + 6, drift: { x: 8, y: 30 } }];
-    if (first === 'hero') return [{ x: at('hero').x, y: pond.y + 16, drift: { x: 0, y: 40 } }];
+    if (first === 'whiscash') return [{ x: LANDING_FESTIVAL_WHISCASH.x + 22, y: LANDING_FESTIVAL_WHISCASH.y + 18, drift: { x: 8, y: 26 } }];
+    if (first === 'hero') return [{ ...festivalLantern('jirachi', at('hero'), pond), blank: false }];
     if (first === 'partner') {
         const set = festivalLantern('partner', at('partner'), pond);
         if (lantern.kind === 'blank') return [set];
@@ -488,7 +495,8 @@ export function act4Lantern(lantern: Act4Lantern, at: (who: Act4Actor) => StageP
             return points.map((point, i) => {
                 const set = bankLantern(point, pond, index + i);
                 const restX = middle.x + (i - (points.length - 1) / 2) * width;
-                return { ...set, drift: { x: restX - set.x, y: set.drift!.y } };
+                const restY = bankLantern(middle, pond).y + 28;
+                return { ...set, drift: { x: restX - set.x, y: restY - set.y } };
             });
         default:
             return [{ ...bankLantern(middle, pond, index), ...(lantern.kind === 'blank' ? { blank: true } : {}) }];
@@ -503,7 +511,7 @@ export function act4Lantern(lantern: Act4Lantern, at: (who: Act4Actor) => StageP
  * ended.
  */
 export function act4AfterglowLanterns(pond: StagePoint, memory: Act4FestivalMemory): LanternLaunch[] {
-    const at = (who: Act4Actor): StagePoint => (who === 'whiscash' ? pond : mark(pond, ACT4_FESTIVAL_MARKS[who]));
+    const at = (who: Act4Actor): StagePoint => (who === 'whiscash' ? LANDING_FESTIVAL_WHISCASH : mark(pond, ACT4_FESTIVAL_MARKS[who]));
     let launched = 0;
     return act4FestivalBeats(memory)
         .filter(beat => beat.id !== 'celebi')
@@ -570,7 +578,7 @@ export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4Fest
     const say = castLines(ctx.script, ACT4_FESTIVAL_SPEAKERS, ctx.speciesName);
     const still = ctx.reducedMotion();
     const camera = ctx.scene.cameras.main;
-    const pond = ctx.stationAt('pond') ?? { x: ctx.playerSprite.x, y: ctx.playerSprite.y + 40 };
+    const pond = LANDING_FESTIVAL_POINT;
     const { stage, director } = ctx;
     const staged: Staged = new Map();
 
@@ -584,13 +592,13 @@ export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4Fest
         await bounded(director.panTo(point, ms));
     };
     const pointOf = (who: Act4Actor): StagePoint =>
-        who === 'whiscash' ? pond : (staged.get(who)?.sprite ?? mark(pond, ACT4_FESTIVAL_MARKS[who]));
+        who === 'whiscash' ? LANDING_FESTIVAL_WHISCASH : (staged.get(who)?.sprite ?? mark(pond, ACT4_FESTIVAL_MARKS[who]));
     const turn = (who: Act4Actor, toward: StagePoint): void => {
         if (who === 'whiscash') ctx.faceStation?.('pond', toward);
         else staged.get(who)?.faceToward(toward);
     };
     const emote = (who: Act4Actor, glyph: string): void => {
-        const target = who === 'whiscash' ? pond : staged.get(who)?.sprite;
+        const target = who === 'whiscash' ? LANDING_FESTIVAL_WHISCASH : staged.get(who)?.sprite;
         if (target) void bounded(director.emote(target, glyph));
     };
     const hop = (actor: StageActor | undefined): void => {
@@ -619,8 +627,9 @@ export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4Fest
             await bounded(ctx.fadeOut(500));
             faded = true;
         }
-        light = lightScene(ctx.scene, 'night', { reducedMotion: still });
+        light = ctx.nightfall?.() ?? lightScene(ctx.scene, 'night', { reducedMotion: still });
         ctx.setPlayerVisible?.(false);
+        ctx.placeStation?.('pond', LANDING_FESTIVAL_WHISCASH);
         await bounded(stageCast(ctx, pond, act4FestivalBank(memory), staged));
         const bank = mark(pond, { x: 0, y: BANK_VIEW_DY });
         camera.stopFollow();
@@ -630,7 +639,10 @@ export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4Fest
             pond: festivalPondLight(pond),
             expected: act4LanternCount(memory),
             reducedMotion: still,
+            // The bands brighten a night tint; a night of the map's own has none.
+            sky: !ctx.nightfall,
         });
+        ctx.lanternLight?.(water);
 
         let launched = 0;
         for (const beat of act4FestivalBeats(memory)) {
@@ -684,6 +696,7 @@ export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4Fest
         water?.destroy();
         light?.destroy();
         stage.destroyAll();
+        ctx.placeStation?.('pond', null);
         ctx.faceStation?.('pond', null);
         ctx.setPlayerVisible?.(true);
         ctx.restoreTheme?.();
@@ -703,7 +716,7 @@ function oathRow(ctx: Act2LandingContext, pond: StagePoint, staged: Staged, stil
         await ctx.director.emote(target, ACT4_OATH_GLYPH);
     };
     for (const [i, actor] of row.entries()) void bounded(pop(actor.sprite, i));
-    void bounded(pop(pond, row.length));
+    void bounded(pop(LANDING_FESTIVAL_WHISCASH, row.length));
 }
 
 /** Everyone on stage at once, each load in parallel; a sprite that will not load leaves its line to the box. */

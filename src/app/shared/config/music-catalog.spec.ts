@@ -242,6 +242,7 @@ describe('the music catalog over the owner\'s listening pass', () => {
  * note describes. Every one is in the owner's own words in `vibe`.
  */
 const OWNER_AMBIENCE: Readonly<Record<string, (typeof AMBIENCE_KINDS)[number]>> = {
+    'custom/beach-at-dusk-long': 'sea',
     'rescue_team_dx/1-39-the-mountain-of-fire-1': 'fire',
     'rescue_team_dx/1-40-the-mountain-of-fire-2': 'fire',
     'rescue_team_dx/1-55-rayquaza-s-domain': 'wind',

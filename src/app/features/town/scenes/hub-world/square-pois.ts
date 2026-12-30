@@ -376,8 +376,8 @@ export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
     },
     // Pecharunt, after Act 4's epilogue (doc 71 §10, A4-7e): small and
     // sulky, staying, not recruitable (§11, §17 Q5). The playout puts it "by
-    // the lantern wall", which was never built (doc 20 §6; its vocabulary is
-    // #6496), so it stands by the Old Well instead (doc 71 §21), with the
+    // the lantern wall", which stands at the Landing (doc 92 §2.1), so it
+    // stands by the Old Well instead (doc 71 §21), with the
     // lantern it holds told in its lines. On v5, the live square, this spot
     // is carried to the grass between the well's east side and the plaza's
     // lantern post (`rosterTownsfolk`); on the shipped square it is the
