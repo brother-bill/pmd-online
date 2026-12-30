@@ -73,6 +73,7 @@ function standIn<T extends object>(proto: T, key: Scenes, options: Options) {
         refreshStationTints: vi.fn(),
         stationAt: () => null,
         player: { sprite: {} },
+        placeSound: { play: vi.fn() },
         crashReports: fakeCrashReports(),
     }) as T;
     return { scene, director, marked, scenes };

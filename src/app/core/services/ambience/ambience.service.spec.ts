@@ -348,7 +348,7 @@ describe('AmbienceService', () => {
     });
 
     it('the two place loops are shipped (the summit\'s wind since 2026-12-20, the beach\'s waves since 2026-12-30), each under the place\'s own music', () => {
-        const places = AMBIENCE_TRACKS.filter(track => !ACTS_3_AND_4_BEDS.includes(track.id));
+        const places = AMBIENCE_TRACKS.filter(track => track.file && !ACTS_3_AND_4_BEDS.includes(track.id));
         expect(places.map(track => track.id).sort()).toEqual(['beach-waves', 'summit-wind']);
         for (const track of places) {
             expect(track.file?.startsWith('sound/ambience/'), track.id).toBe(true);
@@ -413,6 +413,28 @@ describe('AmbienceService', () => {
             TestBed.tick();
             // Its own music is not "other" music: no duck.
             expect(gain.gain.value).toBeCloseTo(loopGain(0.5), 5);
+        });
+
+        it("the beach's song alone, then its waves under it: the song is not started again, and a leave takes both", async () => {
+            const { ambience, music } = await setup(AMBIENCE_TRACKS);
+            const songs = () => played.filter(src => src.includes(AMBIENCE_BGM.landingSea)).length;
+            void music.play(SOUTH_BGM);
+            ambience.play('beach-song');
+            expect(music.current()).toBe(AMBIENCE_BGM.landingSea);
+            expect(ambience.placeMusic()).toBe(AMBIENCE_BGM.landingSea);
+            expect(ambience.current()).toBeNull();
+            await settle(BALANCE.ambience.musicCrossfadeMs);
+            expect(songs()).toBe(1);
+            // The stubbed element does not say it is playing; a real one does.
+            Object.defineProperty(musicElement(AMBIENCE_BGM.landingSea), 'paused', { configurable: true, value: false });
+
+            ambience.play('beach-waves');
+            expect(ambience.current()).toBe('beach-waves');
+            expect(music.current()).toBe(AMBIENCE_BGM.landingSea);
+            expect(songs()).toBe(1);
+
+            startVisit();
+            expect(ambience.probe()).toMatchObject({ claims: [], placeMusic: null, current: null });
         });
 
         it('a theme over the place ducks the loop (it does not cut), and the place\'s music coming back raises it', async () => {

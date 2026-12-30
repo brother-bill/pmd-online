@@ -2187,9 +2187,9 @@ export const BALANCE = {
      * The Landing's sea (`landing-water.ts`). It repeats every `loopMs`,
      * drawn anew `steps` times in that; `stillAt` is the one moment of it
      * (0 to 1) shown when nothing may move: reduced motion, and the gray sea
-     * before the story lets it be heard. `wakeMs` is how long its color and
-     * its movement take to come back in that scene, and `lookMs` the camera's
-     * walk down to it. `swashPx` is how far a wave runs up the sand; `bands`
+     * before the pond opens. `wakeMs` is how long its color and its movement
+     * take to come back when Whiscash wakes (`square.pond`), and `lookMs` the
+     * camera's walk down to it when it is first heard (`act2.sea-sound`). `swashPx` is how far a wave runs up the sand; `bands`
      * are the water's colors by their depth (px from the shore).
      */
     landingSea: {

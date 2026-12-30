@@ -13,9 +13,8 @@ import { FullViewHost } from '../../../core/services/full-view/full-view-host';
  * the 3D café.
  *
  * It plays nothing of its own (owner 2026-12-30): the Landing's sound goes
- * on over the lake, so a song is not started again by a cast. Before the
- * story lets the sea be heard that is the harbor theme, and from then on the
- * sea and its track.
+ * on over the lake, so a song is not started again by a cast. That is the
+ * beach's song, and the waves with it once the story lets them be heard.
  */
 @Injectable({ providedIn: 'root' })
 export class PondOverlayService extends FullViewHost {}

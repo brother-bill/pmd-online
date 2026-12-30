@@ -182,8 +182,8 @@ export const NORTH_BGM = 'explorers_of_sky/1-8-wigglytuff-s-guild';
  * A port with a ferry dock, a postmaster and the sea moving behind all of
  * it, so the track is EoS's own harbour theme: Pelipper Island is the game's
  * "somebody will carry this across the water for you" music, and Pelipper is
- * standing right there. It is the beach before the story lets the sea be
- * heard; from then on the beach has its own song (`AMBIENCE_BGM.landingSea`). Verified on the CDN
+ * standing right there. It is the beach while the pond is
+ * shut; from then on the beach has its own song (`AMBIENCE_BGM.landingSea`). Verified on the CDN
  * (`sound/explorers_of_sky/1-102-pelipper-island.mp3`, 62s).
  */
 export const SOUTH_BGM = 'explorers_of_sky/1-102-pelipper-island';
@@ -197,8 +197,7 @@ export const SOUTH_BGM = 'explorers_of_sky/1-102-pelipper-island';
  */
 export const AMBIENCE_BGM = {
     /**
-     * The Landing once A2-0a has let the sea be heard, its fishing lake with
-     * it: one song for both, so a cast does not start it again (owner
+     * The Landing once its pond is open, its fishing lake with it: one song for both, so a cast does not start it again (owner
      * 2026-12-30, in place of Southern Island and Healing Forest). On the
      * Beach at Dusk and its other arrangement, joined into one longer loop
      * (`BALANCE.musicLoop.beachAtDusk`).

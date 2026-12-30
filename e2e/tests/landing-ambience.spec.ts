@@ -173,3 +173,23 @@ test.describe('the Landing\'s sea', () => {
         }
     });
 });
+
+test.describe('the Landing between the pond and the sea sound', () => {
+    test.use({ resetOptions: { beats: [...HUB_ENTRY_BEATS] } });
+
+    test('has the beach\'s song and no waves, on the beach and at the lake', async ({ game }) => {
+        await game.skipWithoutAssets();
+        const { page } = game;
+        await enterSouth(page);
+        await waitForPlayerControl(page, 30_000);
+        const sound = async () => {
+            const { ambience, music } = await audioState(page);
+            return { claims: ambience.claims, waves: ambience.current, song: music.track !== null && music.track === ambience.placeMusic };
+        };
+        const songOnly = { claims: ['beach-song'], waves: null, song: true };
+        await expect.poll(sound, { timeout: 30_000 }).toEqual(songOnly);
+        await page.evaluate(() => void (window as any).__pmdTestApi.openDistrictStation('pond'));
+        await expect(page.locator('app-pond-overlay')).toBeVisible({ timeout: 30_000 });
+        expect(await sound()).toEqual(songOnly);
+    });
+});
