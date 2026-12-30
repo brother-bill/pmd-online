@@ -500,6 +500,8 @@
  *     so no floor-purity fingerprint did: none of them picks a species.
  *     The seeded runs also turn on ally pickup with it
  *     (`ALLY_PICKUP_GENERATOR`), which draws nothing.
+ *     The special evolution stalls may sell a Mirror Ribbon (doc 111), so a
+ *     stall's wares can differ; no tile, item or spawn tile moved for it.
  *     A v22 code's floor may hold another Pokémon than a v23 floor, so it is
  *     refused by name.
  */

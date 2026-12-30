@@ -20,7 +20,7 @@ import { GAME_LANGUAGE_NAMES, GAME_LANGUAGES, type GameLanguage } from '../../..
 import { faqPageNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { JsonLdNode, SiteContext, SitePage } from '../../core/page.ts';
-import { ABOUT_PATH, FOOTER_NOTICE, SITE_NAME, SITE_ORIGIN } from '../../core/site.ts';
+import { ABOUT_PATH, FOOTER_NOTICE, PRIVACY_PATH, SITE_NAME, SITE_ORIGIN } from '../../core/site.ts';
 
 /** The in-game wiki section the feature list is read from. */
 export const FEATURES_SECTION_ID = 'features';
@@ -79,7 +79,7 @@ export function languageList(): string {
 /**
  * What a signed-in player's game tells the server about the device it runs
  * on (api-time's `pmd/devices/README.md`, the `X-PMD-Device` report), said
- * where the page talks about the account. The page is English only.
+ * where the page talks about the account and, field by field, on `/privacy/`. The page is English only.
  */
 /** api-time's `PMD_DEVICE_RETENTION_DAYS` (`@singularity/contracts`, which this app does not depend on). */
 export const DEVICE_RETENTION_DAYS = 90;
@@ -208,6 +208,7 @@ ${languages().map(l => html`<li>${l.english} (<span lang="${l.code}">${l.endonym
 <h2 id="saving">Saving</h2>
 <p>Your game saves in your browser, on the device you play on. No account is needed. An optional account backs your save up and carries it to your other devices.</p>
 <p>${DEVICE_NOTE}</p>
+<p>What the game stores and counts is on the ${site.link(PRIVACY_PATH, 'Privacy')} page.</p>
 </section>
 <section aria-labelledby="faq">
 <h2 id="faq">Questions and answers</h2>

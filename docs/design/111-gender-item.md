@@ -1,10 +1,15 @@
-# 109. An item that changes a Pokémon's gender
+# 111. An item that changes a Pokémon's gender
 
-_Provenance: **report for the owner, nothing approved and nothing built**
-(automated job 12451, 2026-12-29). The owner asked for the item the same day,
-on condition that it "enforce whatever mainline/canon does". The rules in §4
-are this job's proposal. Server code was read at api-time `0d11e3c5`, the
-commit this workspace pins._
+_Provenance: **approved by the owner on 2026-12-29 (§4 and §5, the name
+included); the game's half is built and switched off**
+(`BALANCE.genderItem.dropsEnabled`). Written as a report by automated job 12451
+that day, after the owner asked for the item on condition that it "enforce
+whatever mainline/canon does"; built by job 12551. §8 says what was built and
+what has to happen before the switch goes on. §1 to §3 describe the game as it
+was before: since then female art is drawn, evolution reads the gender of the
+newer species, and a Shedinja has none. Server code was read at api-time
+`0d11e3c5`. This was doc 109 until the item was built; two others have that
+number._
 
 ## §1 The answer
 
@@ -58,7 +63,7 @@ commit this workspace pins._
   Bulbasaur went out as "N").
 - **A Shedinja keeps the gender its Nincada had,** though Shedinja has none.
 
-## §4 Proposed rules
+## §4 The rules
 
 | Question | Rule |
 |---|---|
@@ -88,6 +93,8 @@ stone. The request does stop impossible genders. Existing male Salazzle must
 stay valid: fixing evolution must not make their saves fail.
 
 ## §5 Questions for the owner
+
+_Answered on 2026-12-29: yes to all three, and the name is Mirror Ribbon._
 
 1. **Build it with the rules in §4?** Recommended: yes, after the evolution fix,
    or the item does nothing for Salandit, Espurr and Lechonk.
@@ -172,11 +179,47 @@ Basculegion.
 - Travel: `pmdView` and `depart` in pmd-contracts' `travel.ts`; the first
   game's gender always wins.
 
+## §8 As built
+
+**The Mirror Ribbon** (`mirror_ribbon`). Its icon is the asset host's blue bow
+(`Bow_Blue`), which no other item uses; none was drawn for it.
+
+- **Using it.** In the town bag or Kangaskhan's storage, "Use…" lists the whole
+  team, and the line under the list says what the chosen one becomes, or why it
+  cannot change. Then a yes/no question, with No chosen. (`gender-use.ts` for the rules, `GenderItemService`
+  for the use, both in `src/app/features/town/services/item-use/`.)
+- **Registered.** `RegistryService.changeGender` asks the server first. Only its
+  yes writes anything: `SaveService.setGender` and the ribbon, in one spend.
+- **No answer from the server.** Nothing is spent. If the server had changed it
+  all the same, or the tab closed in between, the next save brings the new
+  gender back and the player still has the ribbon.
+- **Not registered yet.** Refused while its registration is on its way, as §4
+  says, and also while the player can still choose to register it. The Guild
+  registers it with the gender it joined with, and would refuse the save after.
+- **Never recorded.** An old save may hold a Pokémon with no gender written down
+  though its species has both. The player then chooses, with two questions.
+- **An Egg** is not on the team, so it is not on the list.
+- **Been in another game.** The game knows it by where the Pokémon came from.
+  One that went to Minecraft and came back is known to the server alone, which
+  refuses it.
+
+**Turned on in the joined release of 2026-12-29**, under `GENERATOR_VERSION` 23,
+which had not been live yet. The order of the release stays:
+
+1. api-time with the gender request is released (api-time#1051, pmd-shared#236).
+2. pmd-shared's item lists are made anew from this code, so the server knows the
+   item, and api-time is released with them.
+3. `BALANCE.genderItem.dropsEnabled` goes on and `GENERATOR_VERSION` goes up by
+   one, because a stall's wares belong to a seeded floor. The wiki's entry
+   appears with the switch.
+
 ## Open items
 
-- none (proposed as a ticket by job 12451): gender checked for the newer evolutions, and
-  cleared for Shedinja (§3).
-- none (proposed as a ticket by job 12451): the server stores a missing gender (§4 step 1).
-- none (proposed as a ticket by job 12451): female art drawn by gender (§5 question 2).
-- none (waits for the owner's answers in §5; proposed as tickets by job 12451): the
-  server's change-gender request, and the item itself.
+- none (built 2026-12-29): gender checked for the newer evolutions, and cleared for
+  Shedinja (§3); the server stores a missing gender (§4 step 1).
+- #8255 done: female art drawn by gender (§5 question 2).
+- #8256: the server's change-gender request (api-time#1051).
+- none (proposed as a ticket by job 12551): the server's item lists, then the switch
+  (§8, steps 2 and 3).
+- none (proposed as a ticket by job 12551): once pmd-shared#236 is pinned here,
+  `gender-change.ts` uses its route and schemas in place of its own.

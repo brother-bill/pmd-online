@@ -111,6 +111,16 @@ const between = (reach: number, step: number): Cells[] => {
 };
 
 const HERE = { x: 0, y: 0 };
+/** The places between the cells the house is asked about. */
+const HOUSE_GRID = between(9, 0.37);
+const housePlaces = new Map<CampId, readonly Cells[]>();
+
+/** Those of them a camp allows its largest house: two tests ask, and there are more than its check remembers. */
+function placesForHouse(id: CampId): readonly Cells[] {
+    const places = housePlaces.get(id) ?? HOUSE_GRID.filter(by => !camp(id).check.trouble(by, HERE));
+    housePlaces.set(id, places);
+    return places;
+}
 /** How many of the places the check allows are walked to, for each house and for the shop; 40 and 100 of them held as well (2026-12-29, 100 s). */
 const [HOUSE_PLACES, SHOP_PLACES] = [4, 8];
 const around = (reach: number) => Array.from({ length: (2 * reach + 1) ** 2 }, (_, i) => ({ x: (i % (2 * reach + 1)) - reach, y: Math.floor(i / (2 * reach + 1)) - reach }));
@@ -133,7 +143,7 @@ describe('moving the house and Sudowoodo\'s shop (owner 2026-12-25: "as long as 
 
     it.each(CAMP_IDS.flatMap(id => EVERY_HOUSE.map((house, i) => [id, i, house] as const)))('%s, house %i: from between the cells nobody is locked in or out either', (id, _i, house) => {
         const at = camp(id, house);
-        const good = scattered(between(9, 0.37), HOUSE_PLACES, by => !at.check.trouble(by, HERE));
+        const good = scattered(HOUSE_GRID, HOUSE_PLACES, by => !at.check.trouble(by, HERE));
         expect(good).toHaveLength(HOUSE_PLACES);
         // On the spring the dome's and the hut's largest may stand against the front of the counter, on whole cells too: the shop is served from its side.
         const beside = id === 'spring' && ['dome', 'hut'].includes(house.id) && house.model!.depth === LARGEST.model!.depth;
@@ -142,7 +152,7 @@ describe('moving the house and Sudowoodo\'s shop (owner 2026-12-25: "as long as 
 
     it.each(CAMP_IDS)('%s: nor by the shop between the cells, with the house in its own place and with it moved', id => {
         const at = camp(id);
-        const houses = [HERE, ...some(between(9, 0.37).filter(by => !at.check.trouble(by, HERE)), 3)];
+        const houses = [HERE, ...some(placesForHouse(id), 3)];
         for (const house of houses) {
             const good = between(28, 0.73).filter(by => !at.check.trouble(house, by));
             expect(good.length).toBeGreaterThan(20);
@@ -153,13 +163,14 @@ describe('moving the house and Sudowoodo\'s shop (owner 2026-12-25: "as long as 
     it.each(CAMP_IDS)('%s: answers for the place itself, which may be bad where the nearest whole cell is good', id => {
         const { check } = camp(id);
         const cell = ({ x, y }: Cells): Cells => ({ x: Math.round(x) || 0, y: Math.round(y) || 0 });
-        const differs = between(9, 0.37).filter(by => check.trouble(by, HERE) && !check.trouble(cell(by), HERE));
+        const may = new Set(placesForHouse(id));
+        const differs = HOUSE_GRID.filter(by => !may.has(by) && !check.trouble(cell(by), HERE));
         expect(differs.length).toBeGreaterThan(0);
     });
 
     it('stands them between the cells to the hundredth they are kept to', () => {
         const { check, home } = camp('forest');
-        const by = between(9, 0.37).find(each => each.x % 1 && each.y % 1 && !check.trouble(each, HERE))!;
+        const by = HOUSE_GRID.find(each => each.x % 1 && each.y % 1 && !check.trouble(each, HERE))!;
         const { door, house } = check.stand({ camp: 'forest', house: by });
         expect(house).toEqual(by);
         expect(door).toEqual({ x: home.x + by.x * CELL_PX, y: home.y + by.y * CELL_PX });

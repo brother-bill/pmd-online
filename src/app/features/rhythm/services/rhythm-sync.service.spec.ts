@@ -13,6 +13,7 @@ import {
     flushMacrotask,
     type RoomClient,
 } from '../../../../testing/rhythm-room.harness';
+import { hearVisits, type HeardVisit } from '../../../../testing/heard-visits';
 import { MusicService } from '../../../core/services/music/music.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { RhythmSessionService } from './rhythm-session.service';
@@ -52,6 +53,7 @@ interface Dancer {
     music: FakeSyncedMusic;
     earnMoney: ReturnType<typeof vi.fn>;
     rhythm: RhythmService;
+    heard: HeardVisit[];
     session: RhythmSessionService;
     seams: Seams;
     /** Press every note as it reaches the receptor. */
@@ -85,10 +87,12 @@ describe('RhythmService: the shared run', () => {
         const client = room.join(id, opts.offsetMs ?? 0);
         const music = new FakeSyncedMusic(time, opts.ambience === false ? null : CHART.track);
         const earnMoney = vi.fn(async () => undefined);
+        const hears = hearVisits();
         const injector = clientInjector(client, [
             RhythmService,
             { provide: MusicService, useValue: music },
             { provide: SaveService, useValue: { earnMoney } },
+            hears.provider,
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
         ]);
         injectors.push(injector);
@@ -99,6 +103,7 @@ describe('RhythmService: the shared run', () => {
             music,
             earnMoney,
             rhythm,
+            heard: hears.heard,
             session: injector.get(RhythmSessionService),
             seams: rhythm as unknown as Seams,
             autoplay: true,
@@ -129,6 +134,22 @@ describe('RhythmService: the shared run', () => {
             await flushMacrotask();
         }
     }
+
+    it('a song danced to its end is a round of the visit, and one walked out of leaves it, for the player numbers', async () => {
+        const [a, b] = [dancer('peer-a'), dancer('peer-b')];
+        await press(a, b);
+        await advance(1_500 + CFG.countInMs + 5_000);
+        // As the club's shutdown does it.
+        void b.rhythm.abandon();
+        b.rhythm.closeDiscovery();
+        expect(b.heard).toEqual([{ game: 'rhythm', end: 'left', rounds: 0, players: 2 }]);
+        await advance(60_000);
+        expect(a.rhythm.phase()).toBe('results');
+        a.rhythm.close();
+        expect(a.heard).toEqual([]);
+        a.rhythm.closeDiscovery();
+        expect(a.heard).toEqual([{ game: 'rhythm', end: 'done', rounds: 1, players: 2 }]);
+    });
 
     it('a common start: one run, both on the same timeline, each paid once from their own machine', async () => {
         const a = dancer('peer-a');

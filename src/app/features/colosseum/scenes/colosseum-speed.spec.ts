@@ -4,6 +4,7 @@ vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).
 import type { ColosseumHudActions } from '../services/colosseum-hud.store';
 import { COLOSSEUM_SPEED_STORAGE_KEY, ColosseumSpeedService } from '../services/colosseum-speed.service';
 import { ColosseumScene } from './colosseum.scene';
+import { hearVisits } from '../../../../testing/heard-visits';
 
 /**
  * The bout speed at the arena's door (doc 64 §2.4): a visit starts at the
@@ -15,6 +16,7 @@ async function enter() {
     let actions!: ColosseumHudActions;
     const scene = Object.assign(Object.create(ColosseumScene.prototype), {
         visitId: 0,
+        visits: hearVisits().visits,
         speedChoice: TestBed.inject(ColosseumSpeedService),
         particleLoader: { initFromCache: vi.fn() },
         sheetLoader: { initFromCache: vi.fn() },

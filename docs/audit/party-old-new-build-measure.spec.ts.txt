@@ -1,0 +1,248 @@
+/*
+ * The two-browser run behind docs/audit/party-old-new-build.md (2026-12-30).
+ * Not a test and not part of any suite: it lives in docs/audit as text.
+ *
+ * One player is on an OLD build, served from its own worktree, and one is on
+ * this checkout's. They play five floors together. Everything either page
+ * sends on its data channel is kept, so the parse half
+ * (`party-old-new-build-parse.spec.ts.txt`) can hand it to the other build's
+ * own validators.
+ *
+ * To re-run it, from apps/pmd-online, with both builds made
+ * (`pnpm run e2e:build` in each):
+ *
+ *   (cd <old worktree>/apps/pmd-online && PMD_E2E_PORT=4311 node scripts/e2e-serve.mjs &)
+ *   cp docs/audit/party-old-new-build-measure.spec.ts.txt e2e/tests/zz-old-new.spec.ts
+ *   cd e2e && OLD_URL=http://localhost:4311 HOST=old OUT=/tmp/old-new \
+ *       npx playwright test tests/zz-old-new.spec.ts --timeout=240000
+ *   (the same with HOST=new, then the parse half)
+ *   rm e2e/tests/zz-old-new.spec.ts
+ *
+ * HOST is the build that orders the floor. The lowest page id wins that, so
+ * the pages are reloaded by turns until the ids are on the sides HOST asks for.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { bootTurns } from '../helpers/boot-turns';
+import { openApp, playFromMenu } from '../helpers/boot';
+import { localSignalling } from '../helpers/nostr-relay';
+import {
+    allOnFloor, bootFloorPlayer, bringFoe, floorMap, hostAndGuest, setOutTogether, type FloorPlayer,
+} from '../helpers/party-floor';
+import { expect } from '../helpers/fixtures';
+import { test, useTurnRelay } from '../helpers/turn-relay';
+
+const DUNGEON = 'northwind-field';
+const OLD_URL = process.env['OLD_URL'] ?? 'http://localhost:4311';
+const HOST = process.env['HOST'] === 'new' ? 'new' : 'old';
+const OUT = process.env['OUT'] ?? '/tmp/old-new';
+const SEED = Number(process.env['SEED'] ?? 20261230);
+/** Rounds of fighting, waiting and throwing on each floor. */
+const ROUNDS = 6;
+
+/** In the page before the game: keep every action payload sent, and every floor line of the event log. */
+function record(): void {
+    const w = window as any;
+    const wire: { action: string; payload: unknown }[] = (w.__wire = []);
+    const log: Map<string, unknown> = (w.__floorLog = new Map());
+    const text = new TextDecoder();
+    /** Transfers too big for one frame, by id: Trystero 0.27's offer, then its chunks. */
+    const bulk = new Map<number, { action: string; format: number; bytes: Uint8Array; got: number }>();
+    const keep = (action: string, format: number, bytes: Uint8Array): void => {
+        if (format === 2) wire.push({ action, payload: `<${bytes.length} bytes>` });
+        else wire.push({ action, payload: format === 1 ? JSON.parse(text.decode(bytes)) : text.decode(bytes) });
+    };
+    const send = RTCDataChannel.prototype.send;
+    RTCDataChannel.prototype.send = function (this: RTCDataChannel, data: any): void {
+        send.call(this, data);
+        if (typeof data === 'string') return;
+        const bytes = ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data);
+        if (bytes[0] !== 3) return;
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const kind = bytes[1]! & 15;
+        const format = (bytes[1]! >>> 4) & 3;
+        try {
+            if (kind <= 1) {
+                const action = text.decode(bytes.subarray(2, 34)).replace(/\0+$/, '');
+                const meta = view.getUint16(34);
+                if (kind === 0) keep(action, format, bytes.slice(36 + meta));
+                else bulk.set(view.getUint32(36), { action, format, bytes: new Uint8Array(view.getFloat64(40)), got: 0 });
+                return;
+            }
+            const transfer = bulk.get(view.getUint32(2));
+            if (!transfer || bytes.length <= 14) return;
+            transfer.bytes.set(bytes.subarray(14), view.getFloat64(6));
+            transfer.got += bytes.length - 14;
+            if (transfer.got === transfer.bytes.length) keep(transfer.action, transfer.format, transfer.bytes);
+        } catch (error) {
+            wire.push({ action: '<undecoded>', payload: String(error) });
+        }
+    } as typeof send;
+    // The log keeps its last 512 lines only, so it is read as it grows.
+    setInterval(() => {
+        for (const e of w.__pmdTestApi?.mpLog?.() ?? []) {
+            if (e.room !== 'party' || e.dir !== 'sys') continue;
+            if (!['floor-desync', 'floor-resync', 'resync', 'host', 'host-validate', 'turn', 'link-drop', 'peerLeave'].includes(e.kind)) continue;
+            log.set(`${e.t}|${e.kind}|${e.detail ?? ''}`, { t: e.t, kind: e.kind, detail: e.detail ?? '' });
+        }
+    }, 500);
+}
+
+interface FloorRow {
+    floor: number;
+    how: string;
+    sameMap: boolean;
+    host: string;
+    compared: { seq: number; round: number; same: boolean } | null;
+    stopped: Record<string, unknown>;
+}
+
+const api = <T>(page: Page, read: string): Promise<T> =>
+    page.evaluate(expression => new Function('api', `return ${expression}`)((window as any).__pmdTestApi) as T, read);
+
+/** `rounds` rounds on both screens: each player in turn attacks, waits, or throws what it holds. */
+async function fight(players: readonly FloorPlayer[], rounds: number): Promise<void> {
+    await Promise.all(players.map(({ page }) => page.evaluate(async count => {
+        const api = (window as any).__pmdTestApi;
+        const until = api.roundState().round + count;
+        const give = Date.now() + 25_000;
+        for (let turn = 0; api.roundState().round < until && Date.now() < give;) {
+            if (api.playerPromptOpen()) {
+                const at = api.dungeonState().player.position;
+                const foe = api.roundState().liveEnemies
+                    .map((e: any) => ({ dx: e.x - at.x, dy: e.y - at.y }))
+                    .find((d: any) => Math.max(Math.abs(d.dx), Math.abs(d.dy)) === 1);
+                if (turn % 3 === 0) api.useMove(foe ? 'Power Whip' : 'Worry Seed');
+                else if (turn % 3 === 1) api.throwAt('gravelerock');
+                else api.waitTurn();
+                turn++;
+                for (let f = 0; f < 6; f++) await new Promise(requestAnimationFrame);
+            }
+            await new Promise(requestAnimationFrame);
+        }
+    }, rounds)));
+}
+
+/** Walk up to `steps` open tiles on the arrow keys, so own-step moves are on the wire too. */
+async function walk({ page }: FloorPlayer, steps: number): Promise<number> {
+    let walked = 0;
+    for (let i = 0; i < steps; i++) {
+        const from = await api<number>(page, 'api.dungeonState().turnNumber');
+        const key = await page.evaluate(n => {
+            const api = (window as any).__pmdTestApi;
+            const at = api.dungeonState().player.position;
+            const taken = new Set([...api.stairs(), ...api.partyPeers(), ...api.roundState().liveEnemies].map((t: any) => `${t.x},${t.y}`));
+            const open = ([['ArrowRight', 1, 0], ['ArrowDown', 0, 1], ['ArrowLeft', -1, 0], ['ArrowUp', 0, -1]] as const)
+                .filter(([, dx, dy]) => !taken.has(`${at.x + dx},${at.y + dy}`) && api.tileAt(at.x + dx, at.y + dy)?.walkableForLeader);
+            return open.length ? open[n % open.length]![0] : null;
+        }, i >> 1);
+        if (!key) break;
+        await page.waitForFunction(() => (window as any).__pmdTestApi.playerPromptOpen() === true, undefined, { timeout: 8000 }).catch(() => undefined);
+        await page.keyboard.press(key);
+        if (await page.waitForFunction(turn => (window as any).__pmdTestApi.dungeonState().turnNumber > turn, from, { timeout: 4000 })
+            .then(() => true, () => false)) walked++;
+    }
+    return walked;
+}
+
+/** The two hashes at one place in the host's stream, or null when they never stood on one. */
+async function compare(a: FloorPlayer, b: FloorPlayer): Promise<FloorRow['compared']> {
+    const read = (page: Page) => api<{ round: number; replaying: boolean; seq: number; hash: number }>(page,
+        '(s => ({ round: s.round, replaying: s.replaying, seq: s.fingerprint.seq, hash: s.fingerprint.hash }))(api.roundState())');
+    for (let i = 0; i < 400; i++) {
+        const [x, y] = await Promise.all([read(a.page), read(b.page)]);
+        if (x.seq === y.seq && !x.replaying && !y.replaying) return { seq: x.seq, round: x.round, same: x.hash === y.hash && x.round === y.round };
+    }
+    return null;
+}
+
+/** Lay a Pitfall beside the player and step on it. False when it never took the step. */
+async function fall({ page }: FloorPlayer): Promise<boolean> {
+    for (let i = 0; i < 8; i++) {
+        await page.waitForFunction(() => (window as any).__pmdTestApi.playerPromptOpen() === true, undefined, { timeout: 30_000 });
+        const trap = await page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            const at = api.dungeonState().player.position;
+            const taken = new Set([...api.stairs(), ...api.partyPeers(), ...api.roundState().liveEnemies, ...api.floorItems().items]
+                .map((t: any) => `${t.x},${t.y}`));
+            for (const [key, dx, dy] of [['ArrowRight', 1, 0], ['ArrowLeft', -1, 0], ['ArrowDown', 0, 1], ['ArrowUp', 0, -1]] as const) {
+                if (taken.has(`${at.x + dx},${at.y + dy}`) || !api.tileAt(at.x + dx, at.y + dy)?.walkableForLeader) continue;
+                return { key, at: api.placeTrap('Pitfall', dx, dy) };
+            }
+            return null;
+        });
+        if (!trap?.at) return false;
+        await page.keyboard.press(trap.key);
+        if (await page.waitForFunction(({ x, y }) => {
+            const now = (window as any).__pmdTestApi.dungeonState().player.position;
+            return now.x === x && now.y === y;
+        }, trap.at, { timeout: 4000 }).then(() => true, () => false)) return true;
+    }
+    return false;
+}
+
+test(`five floors, an old build and a new one, the ${HOST} one hosting`, async ({ browser, turnRelay }) => {
+    const signalling = localSignalling();
+    const turn = bootTurns();
+    const boot = (name: string, species: string, baseURL?: string) =>
+        bootFloorPlayer(browser, { name, species, dungeon: DUNGEON, init: record, ...(baseURL ? { baseURL } : {}) }, signalling, turnRelay, turn);
+    const [old, now] = await Promise.all([boot('old', 'Bulbasaur', OLD_URL), boot('new', 'Bulbasaur')]);
+    if (!old || !now) throw new Error('no asset CDN here');
+    const players = [old, now] as const;
+    const rows: FloorRow[] = [];
+    try {
+        const id = ({ page }: FloorPlayer) => api<string>(page, 'api.partyState().selfId');
+        for (let load = 1; ((await id(old)) < (await id(now))) !== (HOST === 'old'); load++) {
+            // By turns: an id near one end of the range leaves the other page nothing to draw.
+            const { page, name } = load % 2 ? now : old;
+            console.log(`ids start ${(await id(old))[0]} (old) and ${(await id(now))[0]} (new): loading the ${name} page again`);
+            await openApp(page);
+            await playFromMenu(page, { starter: null, beats: [] });
+            await useTurnRelay(page, turnRelay);
+        }
+        await setOutTogether(old, now, DUNGEON, SEED);
+
+        for (const { page } of players) await page.evaluate(() => (window as any).__pmdTestApi.grantRunItems('gravelerock', 20));
+
+        const floorRow = async (floor: number, how: string) => {
+            await allOnFloor(players, floor);
+            const sameMap = (await floorMap(old.page)) === (await floorMap(now.page));
+            const [host, guest] = await hostAndGuest(old, now);
+            await bringFoe(host);
+            await fight([host, guest], ROUNDS);
+            const compared = await compare(old, now);
+            const stopped = Object.fromEntries(await Promise.all(players.map(async p => [p.name, await api(p.page, 'api.roundState().desync')])));
+            rows.push({ floor, how, sameMap, host: host.name, compared, stopped });
+            console.log(JSON.stringify(rows.at(-1)));
+        };
+        const stairs = ({ page }: FloorPlayer) => page.evaluate(() => (window as any).__pmdTestApi.advanceFloor());
+
+        await floorRow(1, 'set out together');
+        console.log('walked', await walk(old, 3), await walk(now, 3));
+        await Promise.all(players.map(stairs));
+        await floorRow(2, 'both took the stairs');
+        await stairs(old);
+        await floorRow(3, 'the old build took the stairs, the vote ran out');
+        await stairs(now);
+        await floorRow(4, 'the new build took the stairs, the vote ran out');
+        const newFell = await fall(now);
+        await fight([old], 2);
+        await floorRow(5, `the new build fell down a Pitfall (${newFell}), the old one played on`);
+        // One past the five: the Pitfall on the old build, whose engine stops for it (#3806's first cause).
+        const oldFell = await fall(old);
+        await fight([now], 2);
+        await floorRow(6, `the old build fell down a Pitfall (${oldFell}), the new one played on`);
+    } finally {
+        mkdirSync(OUT, { recursive: true });
+        const kept: Record<string, unknown> = { host: HOST, rows };
+        for (const { name, page } of players) {
+            kept[name] = await page.evaluate(() => ({
+                wire: (window as any).__wire, log: [...(window as any).__floorLog.values()], round: (window as any).__pmdTestApi.roundState(),
+            })).catch(String);
+        }
+        writeFileSync(join(OUT, `host-${HOST}.json`), JSON.stringify(kept));
+        await Promise.all(players.map(p => p.close()));
+    }
+    expect(rows.length).toBe(6);
+});

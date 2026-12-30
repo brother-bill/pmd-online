@@ -24,6 +24,7 @@
  *                     && !replaced       (old furniture, converted in the save it
  *                                         is in: it never changes hands)
  *                     && !forme item    (doc 109: from its own boss alone)
+ *                     && !gender item   (doc 111: the Mirror Ribbon)
  *                     && !lookalike      (doc 06 §3.12: the lookalikes and the
  *                                         Plain Seed, #6643)
  *                     && !treasure box   (doc 88 §9 Q5: it holds nothing but
@@ -137,6 +138,8 @@ const isVaultEligible = (item: ItemDef): boolean =>
     !isLookalikeFamily(item) &&
     // An item that gives a Pokémon another forme (doc 109): its boss's alone.
     !isFormeItem(item.id) &&
+    // The Mirror Ribbon (doc 111): off the Vault, as the evolution items are.
+    item.genderItem !== true &&
     // The Treasure Box (doc 88 §9 Q5): the exclusive items' own box.
     !isTreasureBox(item.id);
 
@@ -186,7 +189,8 @@ const isCraftedOnly = (item: ItemDef): boolean => getFurnitureDef(item.id)?.sour
  *
  * And so are the items that give a Pokémon another forme (doc 109 §4, the
  * second trap): a held row is on the market by default, market items are what
- * the board pays, and a new row would move every notice's reward.
+ * the board pays, and a new row would move every notice's reward. The Mirror
+ * Ribbon (doc 111) is a held row too, and is left out with them.
  */
 const rows = Object.values(ITEM_REGISTRY)
     .filter(
@@ -195,6 +199,7 @@ const rows = Object.values(ITEM_REGISTRY)
             !isCraftedOnly(item) &&
             !isLookalikeFamily(item) &&
             !isFormeItem(item.id) &&
+            !item.genderItem &&
             !isTreasureBox(item.id),
     )
     .sort((a, b) => a.id.localeCompare(b.id));

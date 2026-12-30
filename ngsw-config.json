@@ -74,6 +74,8 @@
         "!/api/**",
         "!/about",
         "!/about/**",
+        "!/privacy",
+        "!/privacy/**",
         "!/guide",
         "!/guide/**",
         "!/es",

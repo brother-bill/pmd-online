@@ -1,7 +1,7 @@
 import type { Textures } from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CIRCLE_WIDTH_PX, INNER_CIRCLE_WIDTH_PX, SHADOW_OVALS, SHADOW_WIDTH_PX, TEAM_CIRCLE, shadowSizeOf } from '../../config/entity-shadow.config';
-import { ensureShadowTexture, fillOval, findShadowMark, shadowFrameName, shadowMark, SHADOW_TEXTURE } from './shadow-art';
+import { ensureShadowTexture, fillOval, findShadowMark, keepShadowMarks, shadowFrameName, shadowMark, SHADOW_TEXTURE } from './shadow-art';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -139,8 +139,26 @@ describe('where the shadow is on a sheet frame', () => {
         return data;
     };
     const frame = (o: object = {}) => ({
-        cutX: 0, cutY: 0, cutWidth: 6, cutHeight: 6, x: 0, y: 0, realWidth: 6, realHeight: 6, source: { image: {} }, ...o,
-    }) as unknown as Textures.Frame;
+        cutX: 0, cutY: 0, cutWidth: 6, cutHeight: 6, x: 0, y: 0, realWidth: 6, realHeight: 6, ...o,
+    });
+    /** A loaded sheet, its frames on Phaser's one source, and the picture that source holds. */
+    function sheet(frames: Record<string, ReturnType<typeof frame>>) {
+        const picture = {};
+        const source = { image: picture as unknown, updateSource: vi.fn((image: unknown) => { source.image = image; }) };
+        for (const each of Object.values(frames)) Object.assign(each, { source });
+        const texture = { source: [source], getFrameNames: () => Object.keys(frames), get: (name: string) => frames[name] };
+        const textures = { exists: (key: string) => key === 'sheet', get: () => texture } as unknown as Textures.TextureManager;
+        return { textures, source, picture, mark: (name: string) => shadowMark(frames[name] as unknown as Textures.Frame) };
+    }
+    /** A 2D context whose readback is a frame with its white pixel at 4, 3. */
+    function readable() {
+        const context = {
+            canvas: { width: 0, height: 0 }, clearRect: vi.fn(), drawImage: vi.fn(),
+            getImageData: vi.fn(() => ({ data: rgba(6, 6, [[4, 3, [255, 255, 255, 255]]]) })),
+        };
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as RenderingContext);
+        return context;
+    }
 
     it('is its one white pixel, among the colored rings', () => {
         const data = rgba(6, 6, [[0, 0, [0, 0, 255, 255]], [1, 1, [255, 0, 0, 255]], [2, 2, [0, 255, 0, 255]], [4, 3, [255, 255, 255, 255]]]);
@@ -148,20 +166,43 @@ describe('where the shadow is on a sheet frame', () => {
         expect(findShadowMark(rgba(6, 6, [[2, 2, [0, 255, 0, 255]]]), 6)).toBeNull();
     });
 
-    it('is read once a frame, from the frame alone, and is the usual place on a sheet that cannot be read', () => {
+    // First: the scratch canvas is made once and kept from the first context there is.
+    it('is the usual place on a sheet nobody could read, whose picture goes all the same', () => {
         // No 2D canvas at all (jsdom's own answer).
         vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-        expect(shadowMark(frame({ realWidth: 40, realHeight: 56 }))).toEqual({ x: 20, y: 32 });
-        const context = {
-            canvas: { width: 0, height: 0 }, clearRect: vi.fn(), drawImage: vi.fn(),
-            getImageData: vi.fn(() => ({ data: rgba(6, 6, [[4, 3, [255, 255, 255, 255]]]) })),
-        };
-        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as RenderingContext);
-        const lunge = frame({ cutX: 12, cutY: 18 });
-        expect(shadowMark(lunge)).toEqual({ x: 4, y: 3 });
-        expect(shadowMark(lunge)).toEqual({ x: 4, y: 3 });
-        expect(context.drawImage).toHaveBeenCalledExactlyOnceWith({}, 12, 18, 6, 6, 0, 0, 6, 6);
-        context.getImageData.mockImplementation(() => { throw new Error('tainted'); });
-        expect(shadowMark(frame())).toEqual({ x: 3, y: 7 });
+        const { textures, source, picture, mark } = sheet({ a: frame({ realWidth: 40, realHeight: 56 }) });
+        keepShadowMarks(textures, 'sheet');
+        expect(mark('a')).toEqual({ x: 20, y: 32 });
+        expect(source.image).not.toBe(picture);
+    });
+
+    it('is read for every frame at once, and outlives the picture, which becomes one clear pixel', () => {
+        const context = readable();
+        const { textures, source, picture, mark } = sheet({
+            a: frame({ cutX: 12, cutY: 18 }),
+            trimmed: frame({ cutX: 18, cutY: 18, x: 2, y: 5, realWidth: 20, realHeight: 20 }),
+        });
+        keepShadowMarks(textures, 'sheet');
+        expect(context.drawImage.mock.calls).toEqual([
+            [picture, 12, 18, 6, 6, 0, 0, 6, 6],
+            [picture, 18, 18, 6, 6, 0, 0, 6, 6],
+        ]);
+        expect([mark('a'), mark('trimmed')]).toEqual([{ x: 4, y: 3 }, { x: 6, y: 8 }]);
+        const clear = source.image as HTMLCanvasElement;
+        expect([clear.width, clear.height]).toEqual([1, 1]);
+
+        // Read already: a second body of the species asks nothing, and loses nothing.
+        keepShadowMarks(textures, 'sheet');
+        keepShadowMarks(textures, 'not loaded');
+        expect(source.updateSource).toHaveBeenCalledTimes(1);
+        expect(context.drawImage).toHaveBeenCalledTimes(2);
+        expect(mark('a')).toEqual({ x: 4, y: 3 });
+    });
+
+    it('shares the one clear pixel between sheets', () => {
+        readable();
+        const [first, second] = [sheet({ a: frame() }), sheet({ a: frame() })];
+        for (const { textures } of [first, second]) keepShadowMarks(textures, 'sheet');
+        expect(first.source.image).toBe(second.source.image);
     });
 });
