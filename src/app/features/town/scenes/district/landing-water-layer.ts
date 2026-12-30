@@ -14,8 +14,8 @@ export interface LandingWaterOptions {
     reducedMotion(): boolean;
     /** A device the shader is too much for: the sheet instead. */
     weak(): boolean;
-    /** The story has let the sea be heard. Until then it is gray, and still. */
-    heard: boolean;
+    /** It starts in its colors, moving. Otherwise it is gray and still until `wake`. */
+    colored: boolean;
 }
 
 /** What a probe reads back. */
@@ -46,7 +46,7 @@ const STILL_TEXTURE = 'landing-sea:gray';
  * light map holds what shines on the water. The Canvas renderer and a weak
  * device play the painted twelve-frame sheet instead.
  *
- * Before the story lets the sea be heard it is gray and holds one moment, and
+ * While the pond is a forgotten place the sea is gray and holds one moment, and
  * `wake` gives it its color and its movement back.
  */
 export class LandingWater {
@@ -68,7 +68,7 @@ export class LandingWater {
     private readonly redraw = (): void => void (this.drawn = '');
 
     constructor(private readonly scene: Phaser.Scene, private readonly opts: LandingWaterOptions) {
-        this.gray = opts.heard ? 0 : 1;
+        this.gray = opts.colored ? 0 : 1;
         this.mount();
         scene.events.on(Phaser.Scenes.Events.UPDATE, this.tick);
         scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.destroy);

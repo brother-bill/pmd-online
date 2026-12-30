@@ -404,10 +404,16 @@ drawn at its zoom, so a Pokémon is as tall on both.
   graphics card on whole pixels, one loop in three seconds. The Canvas
   renderer and a weak device get the same loop as twelve pictures; reduced
   motion gets one still.
-- **The sea waits for its sound.** Until `act2.sea-sound` it is gray and still,
-  day and night, and the harbor theme plays. In that scene its color and its
-  movement come back with the sound over `BALANCE.landingSea.wakeMs`. A failed
-  read of the save shows the sea awake, never gray.
+- **The sea wakes in two steps.** While the pond is shut it is gray and still,
+  day and night, and the harbor theme plays. `square.pond` gives it its color
+  and its movement back over `BALANCE.landingSea.wakeMs`, under the line "The
+  gray lifts off the water" (a cut under reduced motion). `act2.sea-sound`
+  then adds the waves and the beach's song, here and at the lake, and leaves
+  the picture alone. Whether the sea is gray asks the pond's own door
+  (`FeatureGateService.isRemembered('pond')`), so nobody fishes over gray
+  water: a pond opened by rank has a blue sea too. Only the arrival that plays
+  `square.pond` starts gray with the door open. A save that has heard the sea,
+  or that cannot be read, always shows it blue.
 - **The pier** has the two arms of doc 108, six places a side, with Whiscash
   at the east tip. Other players who are fishing stand at those places
   (`landing-peers.ts`).

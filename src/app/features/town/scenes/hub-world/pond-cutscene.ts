@@ -11,6 +11,7 @@ import type {
 } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { bounded } from '../../../../core/scenes/base/camera-fade';
+import { GRAYPATCH_REVEAL_SFX } from '../../../../shared/config/graypatch-sfx.config';
 
 /** Everything the pond unlock beat needs from the hub scene. */
 export interface PondCutsceneContext {
@@ -30,8 +31,19 @@ export interface PondCutsceneContext {
     playerSprite: { x: number; y: number; displayHeight?: number };
     /** A `sound/battle` one-shot; `volume` omitted = the service's own level. */
     playSfx(key: string, volume?: number): void;
+    /** Give the sea its color and its movement back (`LandingWater.wake`), softly and without holding a line up. */
+    colorSea(): void;
     /** Re-follow the player when the camera comes back. */
     restoreCamera(): void;
+}
+
+/**
+ * "The gray lifts off the water": it does, as that line comes up, on the cue
+ * every other heal has (owner R10).
+ */
+function liftGray(ctx: PondCutsceneContext): void {
+    ctx.playSfx(GRAYPATCH_REVEAL_SFX.key, GRAYPATCH_REVEAL_SFX.volume);
+    ctx.colorSea();
 }
 
 const WHISCASH = { species: 'Whiscash', dexNo: 340 } as const;
@@ -69,6 +81,7 @@ export async function playPondUnlock(ctx: PondCutsceneContext): Promise<void> {
 
     if (!elder) {
         // Sprite load failed or the loop is starved — dialog-only fallback.
+        liftGray(ctx);
         await ctx.say([
             script.narrator('story.square.pond.unlock.narrator'),
             whiscash('story.square.pond.unlock.1'),
@@ -83,6 +96,7 @@ export async function playPondUnlock(ctx: PondCutsceneContext): Promise<void> {
 
     await bounded(director.panTo(ctx.pondPoint, 600));
     await bounded(director.emote(elder.sprite, '…'));
+    liftGray(ctx);
     await ctx.say([
         script.narrator('story.square.pond.unlock.narrator'),
         whiscash('story.square.pond.unlock.1'),

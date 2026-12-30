@@ -144,7 +144,7 @@ export class LandingScene extends DistrictScene {
     private ambientNpcs?: AmbientNpcSet;
     private sea?: LandingWater;
     private scenery?: LandingScenery;
-    /** Has the story let the sea be heard (`act2.sea-sound`)? Until then it is gray and still. */
+    /** Has the story let the sea be heard (`act2.sea-sound`)? Until then it has no waves and no song. */
     private seaHeard = true;
     /** Where other players are drawn: fishing at the pier's places, and never off this map's ground. */
     private peerPlaces?: LandingPeers;
@@ -280,7 +280,9 @@ export class LandingScene extends DistrictScene {
             frame: () => this.outdoorLightingFrame(),
             reducedMotion: () => this.effectiveReducedMotion(),
         });
-        this.createSea();
+        const colored = await this.seaStartsColored();
+        if (!this.scene.isActive()) return;
+        this.createSea(colored);
         this.scenery = new LandingScenery(this, {
             reducedMotion: () => this.effectiveReducedMotion(),
             bodies: () => this.rustlingBodies(),
@@ -325,7 +327,9 @@ export class LandingScene extends DistrictScene {
         const alive = this.currentVisit();
         return this.playArrivalStory(this.raiseStoryMoment({ kind: 'hub-enter', where: this.descriptor.key }), due =>
             this.playArrival(due, alive),
-        );
+        ).finally(() => {
+            if (alive()) this.colorOpenSea();
+        });
     }
 
     /** Its arrival scenes (`playArrivalStory`): the story browser waits for them. */
@@ -335,6 +339,8 @@ export class LandingScene extends DistrictScene {
 
     /** What the arrival's answer plays here: Saltlight's hand-off, an Act 2 or Act 4 scene, else the pond. */
     private async playArrival(due: DueStoryBeat | null, alive: () => boolean): Promise<void> {
+        // Only the pond's own scene brings the color back; any other finds it there.
+        if (due && due.beat.id !== 'square.pond') this.colorOpenSea(0);
         // Saltlight's two scenes (A2-1a, A2-5e) are told on Saltlight's own
         // map: the Landing hands them off, and the hamlet plays them, records
         // the beat and sends the player back here (`SaltlightScene`). They are
@@ -553,7 +559,7 @@ export class LandingScene extends DistrictScene {
             lanternLight: water => this.lightFrom(water),
             setPlayerVisible: visible => this.setPlayerVisible(visible),
             placeStation: (key, at) => this.placeStationKeeper(key, at),
-            wakeSea: () => this.wakeSea(),
+            hearSea: () => this.hearSea(),
             map: this.storyMap,
             faceStation: (key, toward) => {
                 const npc = this.stationNpcs.get(key);
@@ -638,14 +644,31 @@ export class LandingScene extends DistrictScene {
 
     // ─── the sea ───
 
-    /** The sea (`LandingWater`): gray and still until the story lets it be heard. */
-    private createSea(): void {
+    /**
+     * Has the sea its color as this visit starts? Only a shut pond's sea is
+     * gray (`isPondOpen`, the predicate fishing asks), so nobody fishes over
+     * gray water. The one visit that opens gray with the pond open is the one
+     * whose arrival plays `square.pond`: Whiscash gives the color back in it,
+     * and `colorOpenSea` does if that scene does not play.
+     */
+    private async seaStartsColored(): Promise<boolean> {
+        if (this.seaHeard) return true;
+        return this.pondUnlocked && (await this.hasPondBeat());
+    }
+
+    /** The pond is open, so the sea has its color. Nothing to do when it has it already. */
+    private colorOpenSea(ms?: number): void {
+        if (this.pondUnlocked) void this.sea?.wake(ms);
+    }
+
+    /** The sea (`LandingWater`): gray and still while the pond is a forgotten place. */
+    private createSea(colored: boolean): void {
         const night = this.night!;
         this.sea = new LandingWater(this, {
             night: () => night.onWater(),
             reducedMotion: () => this.effectiveReducedMotion(),
             weak: () => this.drawsSheetSea(),
-            heard: this.seaHeard,
+            colored,
         });
         this.loadNightSea();
     }
@@ -664,11 +687,11 @@ export class LandingScene extends DistrictScene {
 
     /**
      * A2-0a: "Waves come in, and go out… You can hear them." The camera goes
-     * down to the water, and then the bed swells, its song takes over from
-     * the harbor theme, and the sea has its color and its movement again, all
-     * at once and softly. Under reduced motion both are cuts.
+     * down to the water (a cut under reduced motion), and then the bed swells
+     * and its song takes over from the harbor theme. The sea is blue and
+     * moving since the pond opened, and this leaves its picture alone.
      */
-    private async wakeSea(): Promise<void> {
+    private async hearSea(): Promise<void> {
         const camera = this.cameras.main;
         if (this.effectiveReducedMotion()) {
             camera.stopFollow();
@@ -679,7 +702,6 @@ export class LandingScene extends DistrictScene {
         if (!this.scene.isActive()) return;
         this.placeSound.play('beach-waves');
         this.seaHeard = true;
-        void this.sea?.wake();
     }
 
     /** Whose feet rustle a bush: the walker's, and every ghost's. */
@@ -788,6 +810,7 @@ export class LandingScene extends DistrictScene {
             if (!this.scene.isActive() || unlocked === this.pondUnlocked) return;
             this.pondUnlocked = unlocked;
             this.refreshStationTints();
+            this.colorOpenSea();
         });
     }
 
@@ -819,7 +842,7 @@ export class LandingScene extends DistrictScene {
         try {
             this.seaHeard = await this.storyState.hasBeat(SEA_SOUND_BEAT);
         } catch {
-            this.seaHeard = true; // An unreadable save never locks the sea gray…
+            this.seaHeard = true; // An unreadable save never locks the sea gray (`seaStartsColored`)…
             return; // …and keeps the harbor theme.
         }
         if (this.seaHeard && this.scene.isActive()) this.placeSound.play('beach-waves');
@@ -862,6 +885,7 @@ export class LandingScene extends DistrictScene {
             }
             return;
         }
+        this.colorOpenSea(0); // Nobody fishes over gray water, however they got here.
         // Not awaited, as a dialog's `closed` is not: the handler returns
         // once the pond is up (`openDistrictStation` awaits it).
         this.dialogBusy = true;
@@ -912,6 +936,7 @@ export class LandingScene extends DistrictScene {
                         springPoint: this.stationAt('spring'),
                         playerSprite: this.player.sprite,
                         playSfx: (key, volume) => void this.battleSfx.play(key, { volume }),
+                        colorSea: () => void this.sea?.wake(),
                         restoreCamera: () => this.restoreCameraFollow(),
                     }),
                 pondCutsceneAnimations(),

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { playPondUnlock, type PondCutsceneContext } from './pond-cutscene';
 import { StoryScript } from '../../../story/lib/story-script';
+import { GRAYPATCH_REVEAL_SFX } from '../../../../shared/config/graypatch-sfx.config';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
 /** The `square.pond` scene with a stage that always works, and a log of order. */
@@ -30,6 +31,7 @@ function context(withElder = true) {
         springPoint: { x: 252, y: 324 },
         playerSprite: { x: 252, y: 450 },
         playSfx: vi.fn((key: string) => void log.push(`sfx:${key}`)),
+        colorSea: vi.fn(() => void log.push('colorSea')),
         restoreCamera: vi.fn(() => void log.push('restoreCamera')),
     };
     return { ctx, log };
@@ -50,9 +52,15 @@ describe('playPondUnlock', () => {
         expect(log.slice(-2)).toEqual(['destroyAll', 'restoreCamera']);
     });
 
-    it('leaves the sea alone: its color comes back with its sound, in Act 2 (`playSeaSound`)', async () => {
-        const { ctx } = context();
+    it.each([true, false])('gives the sea its color under the line that says the gray lifts (Whiscash staged: %s)', async withElder => {
+        const { ctx, log } = context(withElder);
         await playPondUnlock(ctx);
-        expect(vi.mocked(ctx.playSfx).mock.calls).toEqual([['EVT_CH01_Transition']]);
+        const colored = log.indexOf('colorSea');
+        expect(log.filter(entry => entry === 'colorSea')).toHaveLength(1);
+        // Right before the box whose first line is the narrator's.
+        expect(log[colored + 1]).toBe(log.find(entry => entry.startsWith('say:')));
+        expect(vi.mocked(ctx.say).mock.calls[0]![0][0]).toMatchObject({ text: 'story.square.pond.unlock.narrator' });
+        expect(log[colored - 1]).toBe(`sfx:${GRAYPATCH_REVEAL_SFX.key}`);
+        expect(vi.mocked(ctx.playSfx).mock.calls).toEqual([['EVT_CH01_Transition'], [GRAYPATCH_REVEAL_SFX.key, GRAYPATCH_REVEAL_SFX.volume]]);
     });
 });

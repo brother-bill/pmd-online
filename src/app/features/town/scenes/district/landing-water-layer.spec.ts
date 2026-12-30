@@ -7,7 +7,7 @@ import { LandingWater } from './landing-water-layer';
 
 /**
  * The Landing's sea on screen (`landing-water-layer.ts`): gray and still until
- * the story lets it be heard, then its colors and its movement, on the shader
+ * it is woken, then its colors and its movement, on the shader
  * and on the painted sheet.
  */
 
@@ -21,7 +21,7 @@ interface Placed {
     destroyed: boolean;
 }
 
-function setup({ heard = true, gl = true, still = false, night = { lamps: [] as number[], moon: 0, dark: 0, ambient: 0xffffff } } = {}) {
+function setup({ colored = true, gl = true, still = false, night = { lamps: [] as number[], moon: 0, dark: 0, ambient: 0xffffff } } = {}) {
     const drawn: TestShaderRow[] = [];
     const placed: Placed[] = [];
     const place = (_x: number, _y: number, key: string, frame?: number) => {
@@ -62,7 +62,7 @@ function setup({ heard = true, gl = true, still = false, night = { lamps: [] as 
         },
     };
     let now = 0;
-    const water = new LandingWater(scene as unknown as Phaser.Scene, { heard, weak: () => false, reducedMotion: () => still, night: () => night });
+    const water = new LandingWater(scene as unknown as Phaser.Scene, { colored, weak: () => false, reducedMotion: () => still, night: () => night });
     const run = (ms: number, frame = 50) => {
         for (const end = now + ms; now < end; ) events.emit('update', (now += Math.min(frame, end - now)));
     };
@@ -72,7 +72,7 @@ function setup({ heard = true, gl = true, still = false, night = { lamps: [] as 
 
 const { loopMs, stillAt, wakeMs } = BALANCE.landingSea;
 
-describe('the sea once it is heard', () => {
+describe('the sea in its colors', () => {
     it('is in its colors and moves with the time', () => {
         const { day, run, water } = setup();
         expect(water.report()).toMatchObject({ mode: 'shader', gray: 0 });
@@ -96,9 +96,9 @@ describe('the sea once it is heard', () => {
     });
 });
 
-describe('the sea before it is heard', () => {
+describe('the sea before it is woken', () => {
     it('is gray and holds one moment, however long it is looked at, by night too', () => {
-        const { drawn, day, run, water } = setup({ heard: false, night: { lamps: [1, 1], moon: 1, dark: 1, ambient: 0x606090 } });
+        const { drawn, day, run, water } = setup({ colored: false, night: { lamps: [1, 1], moon: 1, dark: 1, ambient: 0x606090 } });
         const moment = water.report().moment;
         expect(moment).toBe(seaMoment(stillAt * loopMs));
         run(20_000);
@@ -114,7 +114,7 @@ describe('the sea before it is heard', () => {
     });
 
     it('gets its color and its movement back over the wake, and says when', async () => {
-        const { run, water } = setup({ heard: false });
+        const { run, water } = setup({ colored: false });
         const woken = vi.fn();
         const wake = water.wake().then(woken);
         run(wakeMs / 2);
@@ -130,14 +130,14 @@ describe('the sea before it is heard', () => {
     });
 
     it('is woken at once under reduced motion, and still does not move', async () => {
-        const { run, water } = setup({ heard: false, still: true });
+        const { run, water } = setup({ colored: false, still: true });
         await water.wake();
         run(1_000);
         expect(water.report()).toMatchObject({ gray: 0, moment: stillAt });
     });
 
     it('lets go of whoever waits for the wake when the visit ends', async () => {
-        const { events, water } = setup({ heard: false });
+        const { events, water } = setup({ colored: false });
         const wake = water.wake();
         events.emit('shutdown');
         await expect(wake).resolves.toBeUndefined();
@@ -160,8 +160,8 @@ describe('the sea without the shader', () => {
         expect(gray(placed)).toBeUndefined();
     });
 
-    it('lies gray over its still frame until it is heard, then fades to the sea', () => {
-        const { placed, run, water } = setup({ gl: false, heard: false });
+    it('lies gray over its still frame until it is woken, then fades to the sea', () => {
+        const { placed, run, water } = setup({ gl: false, colored: false });
         run(5_000);
         expect(sea(placed).frame).toBe(SEA_SHEET.stillFrame);
         expect(gray(placed)).toMatchObject({ alpha: 1, visible: true });
@@ -175,7 +175,7 @@ describe('the sea without the shader', () => {
 
 it('takes everything down with the visit', () => {
     for (const gl of [true, false]) {
-        const { drawn, events, placed } = setup({ gl, heard: false, night: { lamps: [1], moon: 1, dark: 1, ambient: 0x606090 } });
+        const { drawn, events, placed } = setup({ gl, colored: false, night: { lamps: [1], moon: 1, dark: 1, ambient: 0x606090 } });
         events.emit('shutdown');
         expect(placed.every(row => row.destroyed)).toBe(true);
         expect(drawn.every(row => row.destroyed)).toBe(true);
