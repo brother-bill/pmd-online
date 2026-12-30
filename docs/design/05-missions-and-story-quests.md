@@ -393,6 +393,13 @@ one from before v23 (S31), and one whose run is not on this device keep the
 older lines, which name no amount and do not call the purse safe
 (`sosPokeAtStake`).
 
+A cloud save that replaces the one on the device ends every run that sent an
+SOS, rescued on the board or not (S27), and the player reads so (owner
+2026-12-30): one sentence with the dungeon, in the "Which save do you want?"
+prompt and in the question before a save file is loaded. A restore that asks
+nothing says it after, in the notice banner (`lostSosRuns`). A run already
+thawed by a code is not named this way: it is a parked run like any other.
+
 | # | What happens | Purse | Bank | Held | Spec |
 |---|---|---|---|---|---|
 | S01 | The SOS goes up, to the board or as a code | 0 | 700 | 200 | W |

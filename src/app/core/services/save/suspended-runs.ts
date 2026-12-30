@@ -206,6 +206,27 @@ export interface SuspendedRunNote {
      * `suspendedRunFate`'s `ended`), so its bag is not this device's to lose.
      */
     readonly endedElsewhere?: true;
+    /**
+     * The team fell here and sent an SOS (`sosRuns`), still waiting or already
+     * rescued on the board: "Use the cloud save" ends it, bag and all, whoever
+     * the save belongs to.
+     */
+    readonly sos?: true;
+}
+
+/**
+ * The runs an SOS holds (`awaiting-rescue`), rescued on the board or not: the
+ * board's rescue is only written into the run when the player accepts it. No
+ * save blob carries one and no restore keeps one, so every import that
+ * replaces the save on the device ends them.
+ */
+export function sosRuns<T extends PmdRunState>(local: readonly T[]): T[] {
+    return local.filter(row => row.status === 'awaiting-rescue');
+}
+
+/** What the sync prompt says about a run of `sosRuns`. */
+export function sosRunNote(row: PmdRunState): SuspendedRunNote {
+    return { ...suspendedRunNote(row, false), sos: true };
 }
 
 export function suspendedRunNote(row: PmdRunState, keptOnCloudChoice: boolean, endedElsewhere = false): SuspendedRunNote {

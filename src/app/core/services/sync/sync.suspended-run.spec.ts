@@ -15,6 +15,7 @@ import { FakeCollection, FakeDatabaseService } from './restore-db.testing';
 import { readGuestSave, writeSaveOwner } from './save-owner';
 import { RUN_IN_PLAY } from './run-in-play';
 import { SyncService } from './sync.service';
+import { TransferNoticeService } from '../transfer/transfer-notice.service';
 
 /**
  * Rest and leave, then the cloud-save prompt (Discord report 2026-12-09,
@@ -405,6 +406,94 @@ describe('SyncService: a suspended run survives the cloud-save prompt (Discord r
 
             const ids = (await db.store['pmdRunState'].find().exec()).map(doc => doc.toJSON()['id']);
             expect(ids).toEqual(['sky-tower']);
+        });
+    });
+
+    describe('a run that sent an SOS ends with the save it is in, and the player is told (owner 2026-12-30)', () => {
+        /** The team fell in Magma Cavern; `rescued` by a player on the board and not accepted yet reads the same. */
+        const fallInMagmaCavern = () => database().saveRunState({
+            ...SKY_TOWER, dungeonId: 'magma-cavern', floorNumber: 7, status: 'awaiting-rescue', rescueJobId: 41,
+        });
+        const SOS_NOTE = { dungeonId: 'magma-cavern', floor: 7, items: SKY_TOWER_ITEMS, keptOnCloudChoice: false, sos: true };
+        const lost = () => TestBed.inject(TransferNoticeService).lostSosRuns();
+        const parked = async () => (await database().listRunStates()).map(row => row.dungeonId);
+
+        async function asked(): Promise<SyncService> {
+            await seedLocal('Team 696', { 'cherry-berry': 1 });
+            writeSaveOwner(A.id);
+            await restOnSkyTower();
+            await fallInMagmaCavern();
+            clouds.set(A.id, await cloudCopy({ bag: {}, money: 900 }));
+            reload();
+            const sync = boot(A);
+            expect(await sync.settled()).toBe(false);
+            return sync;
+        }
+
+        it('the prompt names it first, beside a parked run that stays, and nothing is said twice', async () => {
+            const sync = await asked();
+            expect(sync.conflict()?.suspendedRuns).toEqual([
+                SOS_NOTE,
+                { dungeonId: 'sky-tower', floor: 12, items: SKY_TOWER_ITEMS, keptOnCloudChoice: true },
+            ]);
+            expect(await parked(), 'still there while the player is asked').toContain('magma-cavern');
+
+            await sync.keepServerSave();
+            expect(await parked()).toEqual(['sky-tower']);
+            expect(lost()).toEqual([]);
+        });
+
+        it('"Keep this device\'s save" keeps it, and nothing is said', async () => {
+            const sync = await asked();
+            expect(await sync.keepLocalSave()).toBe(true);
+            expect(await parked()).toContain('magma-cavern');
+            expect(lost()).toEqual([]);
+        });
+
+        it('a sign-in that loads the cloud save over a guest\'s without a question says it after, also past a reload', async () => {
+            await seedLocal('Team Guest');
+            await fallInMagmaCavern();
+            clouds.set(A.id, await cloudCopy({ bag: {}, teamName: 'Team Cloud' }));
+            reload();
+            const sync = boot(A);
+            expect(await sync.settled()).toBe(true);
+            expect(sync.conflict()).toBeNull();
+            expect(await parked()).toEqual([]);
+            expect(lost()).toEqual(['magma-cavern']);
+
+            reload();
+            expect(lost(), 'until the player dismisses it').toEqual(['magma-cavern']);
+            TestBed.inject(TransferNoticeService).dismissLostSosRuns();
+            reload();
+            expect(lost()).toEqual([]);
+        });
+
+        it('so does an account\'s kept save coming back over another\'s', async () => {
+            await seedLocal('Team 696');
+            writeSaveOwner(A.id);
+            clouds.set(B.id, await cloudCopy({ bag: {}, teamName: 'Team B' }));
+            reload();
+            await boot(B).settled();
+            await fallInMagmaCavern();
+            expect(lost()).toEqual([]);
+
+            reload();
+            await boot(A).settled();
+            expect((await save().getProfile()).teamName).toBe('Team 696');
+            expect(await parked()).toEqual([]);
+            expect(lost()).toEqual(['magma-cavern']);
+        });
+
+        it('runs that cannot be read never hold a restore up', async () => {
+            await seedLocal('Team 696');
+            writeSaveOwner(A.id);
+            const sync = boot(A);
+            await sync.settled();
+            const cloud = await cloudCopy({ bag: {}, money: 900 });
+            vi.spyOn(database(), 'listRunStates').mockRejectedValueOnce(new Error('closed'));
+            await sync.restoreFromServer(cloud, A.id);
+            expect((await save().getProfile()).money).toBe(900);
+            expect(lost()).toEqual([]);
         });
     });
 
