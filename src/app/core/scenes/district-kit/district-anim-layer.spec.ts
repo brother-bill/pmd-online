@@ -3,22 +3,12 @@ import Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AssetService } from '../../services/asset.service';
 import { animLayerTextureKey, mountAnimLayer } from './district-anim-layer';
-import type { DistrictAnimLayer } from './district-map';
+import { PAINTED_SEA_STRIP } from '../../../../testing/fixtures/painted-sea-strip';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
 
-/** A painted strip as a map carries it: the first Landing's sea. */
-const layer: DistrictAnimLayer = {
-    name: 'Water',
-    sheet: 'BeachWaves',
-    sheetSize: [504, 1440],
-    region: { x: 0, y: 432, w: 504, h: 144 },
-    texOffset: { dx: 0, dy: -432 },
-    frames: 10,
-    frameLength: 10,
-    image: 'feature/district/beach-waves.png',
-};
+const layer = PAINTED_SEA_STRIP;
 const texture = animLayerTextureKey('south', layer);
 const assets = { getAssetUrl: (path: string) => path } as AssetService;
 const complete = Phaser.Loader.Events.COMPLETE;
