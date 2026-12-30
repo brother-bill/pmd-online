@@ -57,6 +57,9 @@ export function discussPath(kind: DiscussKind, id: string): string {
 /** The About page (`pages/about/`), linked from every page's footer. */
 export const ABOUT_PATH = '/about/';
 
+/** The Privacy page (`pages/privacy/`), linked from every page's footer and from the game's Settings. */
+export const PRIVACY_PATH = '/privacy/';
+
 /** The app root (`apps/pmd-online/`). */
 export const APP_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
@@ -83,7 +86,7 @@ export async function spaLinkTargets(): Promise<Record<string, readonly string[]
 
 /**
  * True for a pathname the static pages own: one of the static sections
- * (`/about`, `/guide`, `/es`, `/ja` and below) or a page under `/wiki/`, but
+ * (`/about`, `/privacy`, `/guide`, `/es`, `/ja` and below) or a page under `/wiki/`, but
  * not `/wiki` itself, the game's reader. The app's own rule
  * (`static-page-paths.ts`), the one the service worker and the router follow,
  * so the check asks about exactly the paths the game hands to these pages.

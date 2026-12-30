@@ -5,7 +5,7 @@ import { GUILD_EMBLEM_COLORS, GUILD_EMBLEM_SHAPES, GUILD_EMBLEM_SYMBOLS, type Gu
 import { decodePng } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import { GUILD_BANNER_SYMBOLS, GUILD_BANNER_SYMBOL_PX } from '../../config/guild-banner-symbols';
 import { guildEmblemSymbolOffset, rgbContrast } from '../../config/guild-emblem-art';
-import { BANNER_MIN_CONTRAST, GUILD_BANNER_SIZE, guildBannerCanvas, hallRamp, lineOn, paintGuildBanner, type PixelArt } from './guild-banner';
+import { BANNER_MIN_CONTRAST, GUILD_BANNER_SIZE, GUILD_GATE_BANNER_SIZE, guildBannerCanvas, hallRamp, lineOn, paintGuildBanner, paintGuildGateBanner, type PixelArt } from './guild-banner';
 
 /** The hall's Guild banner, on the emblem's real strip (doc 102 §4 idea 1; owner 2026-12-24: part of the hall, every one readable). */
 
@@ -69,6 +69,20 @@ describe('the Guild banner', () => {
                 expect(best, `${primary} and ${secondary}`).toBeGreaterThanOrEqual(BANNER_MIN_CONTRAST);
             }
         }
+    });
+
+    it('stands outdoors as the same cloth on a post down to the ground, with no shadow of a wall', () => {
+        const hall = paint({});
+        const gate = paintGuildGateBanner(cellOf('shield'), EMBLEM);
+        expect([gate.width, gate.height]).toEqual([GUILD_GATE_BANNER_SIZE.width, GUILD_GATE_BANNER_SIZE.height]);
+        const pixel = (art: PixelArt, x: number, y: number) => [...art.data.subarray((y * art.width + x) * 4, (y * art.width + x) * 4 + 4)];
+        for (let y = 0; y < GUILD_BANNER_SIZE.height; y++) {
+            for (let x = 0; x < gate.width; x++) if (hall.alpha(x, y) === 255) expect(pixel(gate, x, y), `${x},${y}`).toEqual(pixel(hall, x, y));
+        }
+        expect(new Set(Array.from({ length: gate.width * gate.height }, (_, i) => gate.data[i * 4 + 3]))).toEqual(new Set([0, 255]));
+        // The post alone meets the ground, in the middle.
+        const foot = Array.from({ length: gate.width }, (_, x) => x).filter(x => gate.alpha(x, gate.height - 1));
+        expect(foot).toEqual([13, 14, 15, 16, 17]);
     });
 
     it('is not drawn before the emblem\'s strips are in', () => {

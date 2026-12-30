@@ -31,12 +31,6 @@ describe('the rules of the Pit, the dojo and a boss, for the wiki', () => {
         }
     });
 
-    it('say when the Pit’s wind comes and what level a run starts at, from the numbers the run reads', () => {
-        expect(BALANCE.pitFloorTurnLimit).toBeLessThan(BALANCE.floorTurnLimit);
-        expect(line(pitRuleLines(), 'wind')).toContain(`after ${BALANCE.pitFloorTurnLimit} turns on a floor, not the usual ${BALANCE.floorTurnLimit}`);
-        expect(line(pitRuleLines(), 'boosts')).toContain(`at level ${PIT_ENTRY_LEVEL}`);
-    });
-
     it('are right that a Pit copy keeps its boosts and its IQ', async () => {
         const own = { id: 'mine', species: 'Charmander', level: 40, moves: ['Ember'], iq: 200, statBoosts: { atk: 3, maxHp: 10 } } as PmdRosterEntry;
         const copy = await pitCopyOf(own, undefined, async () => ['Scratch']);

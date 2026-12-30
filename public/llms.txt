@@ -24,6 +24,7 @@ Open https://pmd-online.com/ and press Play. A personality quiz picks the Pokém
 ## Guides
 
 - [About PMD Online](https://pmd-online.com/about/): what the game is, its features, co-op, languages, devices and controls, saving, and common questions.
+- [Privacy](https://pmd-online.com/privacy/): what the game stores and counts, who can see it, and how to ask for deletion.
 - [How to play](https://pmd-online.com/guide/): a beginner's guide to starting out, the controls, dungeons, saving, playing with friends and settings.
 
 ## Wiki

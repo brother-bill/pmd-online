@@ -2687,6 +2687,27 @@ export class SaveService {
     }
 
     /**
+     * Give one of the team's Pokémon a gender: the Mirror Ribbon's write (doc
+     * 111 §4), and nothing else about it changes. Who may change, and a
+     * registered one's yes from the server first, are the caller's
+     * (`GenderItemService`); a gender its species cannot have is refused here
+     * all the same. False when the member is not on the roster.
+     *
+     * A female may be drawn in art of her own, so a change is announced on
+     * `RosterIdentityService`, as a look is. The caller marks the save dirty.
+     */
+    async setGender(id: string, gender: 'M' | 'F'): Promise<boolean> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        if (!doc) return false;
+        const before = doc.toJSON() as PmdRosterEntry;
+        if (!speciesGenders(before.species).includes(gender)) return false;
+        const after = (await doc.incrementalModify(current => ({ ...current, gender }))).toJSON() as PmdRosterEntry;
+        if (before.gender !== after.gender) this.rosterIdentity.publish({ before, after });
+        return true;
+    }
+
+    /**
      * Switch one of a Pokémon's IQ skills on or off (schema v15, owner
      * 2026-12-10). Off adds the name to `iqSkillsOff`; on takes it out. When
      * the last one comes back on the EMPTY list stays, because another device

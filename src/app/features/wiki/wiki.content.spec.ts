@@ -13,7 +13,7 @@ import {
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     bagSlotSentence, itemTable, lookalikeTable, setOutStackBullets, storageStackSentence,
-    FOOD_TABLE, formeItemTopics, PRIMAL_REVERSION_ROW, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
+    FOOD_TABLE, formeItemTopics, genderItemTopics, PRIMAL_REVERSION_ROW, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_TYPE_LINKS, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     RANK_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
@@ -60,6 +60,7 @@ import { DUNGEON_SPAWN_TABLES } from '../dungeon/config/dungeon-spawn-tables.gen
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
 import { DEFAULT_PMD_STAT_STAGES, type PMDDamageContext } from '../../shared/lib/pokemon-data/pmd-types';
+import { EVOLUTION_STALL_DUNGEONS } from '../../shared/config/shops/evolution-stall.config';
 import { HELD_FORMES } from '../../shared/lib/pokemon-data/held-formes';
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
@@ -743,8 +744,9 @@ describe('player wiki derived tables', () => {
             // not a row in an item table. Exclusive items have a section of their
             // own, `exclusive-items` (`wiki-exclusive.content.ts`), which
             // lists them by type and by line of Pokémon. The items that give
-            // a form have theirs too, once they drop (`formeItemTopics`).
-            Object.values(ITEM_REGISTRY).filter(i => !['furniture', 'egg', 'exclusive'].includes(i.category) && !i.retired && !i.formeFor).length,
+            // a form have theirs too, once they drop (`formeItemTopics`), and
+            // so has the Mirror Ribbon (`genderItemTopics`).
+            Object.values(ITEM_REGISTRY).filter(i => !['furniture', 'egg', 'exclusive'].includes(i.category) && !i.retired && !i.formeFor && !i.genderItem).length,
         );
         // Heat Wave's disc was the first retired item, and is sold again.
         expect(listed).toContain('TM Heat Wave');
@@ -1702,6 +1704,26 @@ describe('wiki: the items that change a form (doc 109)', () => {
         expect(page().table!.rows.map(row => [row[0], row[1], row[4]])).toEqual(HELD_FORMES.map(row => [
             row.itemName, row.species, DUNGEON_REGISTRY.find(def => def.boss.species === row.species)!.displayName,
         ]));
+    });
+});
+
+describe('wiki: the Mirror Ribbon (doc 111)', () => {
+    it('is on the page only while it can be found', () => {
+        expect(genderItemTopics(false)).toEqual([]);
+        const [page] = genderItemTopics(true);
+        const topics = WIKI_SECTIONS.flatMap(section => section.topics).map(topic => topic.title);
+        expect(topics.includes(page.title)).toBe(BALANCE.genderItem.dropsEnabled);
+        const tables = [HELD_TABLE, STONE_TABLE].flatMap(table => table.rows.map(row => row[0]));
+        expect(tables).not.toContain('Mirror Ribbon');
+    });
+
+    it('says where it is found from the tables the game reads', () => {
+        const text = genderItemTopics(true)[0].paragraphs!.join(' ');
+        const stalls = Object.entries(EVOLUTION_STALL_DUNGEONS).filter(([, band]) => band === 'special');
+        expect(stalls.length).toBeGreaterThan(0);
+        for (const [id] of stalls) expect(text).toContain(DUNGEON_REGISTRY.find(def => def.id === id)!.displayName);
+        expect(text).toContain('from 1,000 Poké');
+        expect(text).toContain('in a Shiny Box or a Deluxe Box');
     });
 });
 

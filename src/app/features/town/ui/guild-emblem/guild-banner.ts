@@ -184,21 +184,48 @@ function drawCloth(art: PixelArt, hem: Ramp): void {
     }
 }
 
-/** The whole banner, from the emblem's shape as its strip holds it. */
-export function paintGuildBanner(shapeCell: ArrayLike<number>, emblem: GuildEmblem): PixelArt {
-    const art = new PixelArt(GUILD_BANNER_SIZE.width, GUILD_BANNER_SIZE.height);
+/** The banner with nothing behind it, from the emblem's shape as its strip holds it. */
+function drawBanner(art: PixelArt, shapeCell: ArrayLike<number>, emblem: GuildEmblem): void {
     drawCords(art, [5, 25], 8, 15, 2);
     drawCloth(art, hallRamp(emblem.primary));
     drawRod(art, 2, 8, 27);
     stampEmblem(art, shapeCell, emblem, CLOTH.left, CLOTH.top, LINEN.base);
+}
+
+/** The whole banner as it hangs on the hall's wall. */
+export function paintGuildBanner(shapeCell: ArrayLike<number>, emblem: GuildEmblem): PixelArt {
+    const art = new PixelArt(GUILD_BANNER_SIZE.width, GUILD_BANNER_SIZE.height);
+    drawBanner(art, shapeCell, emblem);
     art.castShadow(2, 2);
     return art;
 }
 
-/** The banner's picture, or null before the emblem's strips have loaded (or when a canvas cannot be read back). */
-export function guildBannerCanvas(sheet: Pick<GuildEmblemSheetService, 'cell'>, emblem: GuildEmblem): HTMLCanvasElement | null {
+/** The banner on its post outdoors: the post's middle is the picture's, and its foot the bottom row. */
+export const GUILD_GATE_BANNER_SIZE = { width: 31, height: 62 } as const;
+/** The post's columns, lit from the left as the rod is from above, behind the nail. */
+const POST = { left: 13, columns: [WOOD.line, WOOD.light, WOOD.base, WOOD.shade, WOOD.line] } as const;
+
+/**
+ * The same banner outdoors, at the gate of the Guild's home of the week
+ * (idea 6): on a post of the rod's wood, with no wall behind it to take a
+ * shadow.
+ */
+export function paintGuildGateBanner(shapeCell: ArrayLike<number>, emblem: GuildEmblem): PixelArt {
+    const { width, height } = GUILD_GATE_BANNER_SIZE;
+    const art = new PixelArt(width, height);
+    POST.columns.forEach((rgb, x) => {
+        for (let y = 0; y < height; y++) art.set(POST.left + x, y, y === 0 || y === height - 1 ? WOOD.line : rgb);
+    });
+    drawBanner(art, shapeCell, emblem);
+    return art;
+}
+
+/** The banner's picture, or null before the emblem's strips have loaded (or when a canvas cannot be read back). `paint`: which of the two. */
+export function guildBannerCanvas(
+    sheet: Pick<GuildEmblemSheetService, 'cell'>, emblem: GuildEmblem, paint: typeof paintGuildBanner = paintGuildBanner,
+): HTMLCanvasElement | null {
     const cell = sheet.cell('shapes', GUILD_EMBLEM_SHAPES.indexOf(emblem.shape), CELL_PX);
-    return cell && pixelArtCanvas(paintGuildBanner(cell, emblem));
+    return cell && pixelArtCanvas(paint(cell, emblem));
 }
 
 /** `art` as a canvas of its own size; null where there is no 2D canvas. */

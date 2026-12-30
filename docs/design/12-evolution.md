@@ -156,6 +156,8 @@ is Explorers of Sky's own shop lists:
   Deluxe deep. Every box stays possible at every depth, so a jackpot can
   turn up early (owner, 2026-12-04); a ribbon-type item is about 0.8% of
   tier-2 boxes in the shallowest dungeons and about 4.7% in the deepest.
+  Both places will also hold the Mirror Ribbon, which evolves nothing
+  ([doc 111](111-gender-item.md)), once its switch is on.
 - **5-star daily board notices**: a small chance of a treasure-band item on
   top of the notice's reward.
 

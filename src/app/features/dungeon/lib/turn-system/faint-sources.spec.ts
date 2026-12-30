@@ -200,7 +200,7 @@ describe('Aftermath — the report: a partner\'s KO blows up next to the leader'
 
         await partnerStrikes(h);
 
-        expect(h.store.removeFromInventory).toHaveBeenCalledWith('reviver_seed');
+        expect(h.store.removeFromInventory).toHaveBeenCalledWith('reviver_seed', 1, { used: true });
         expect(h.leader.stats.hp).toBe(h.leader.stats.maxHp);
         expect(h.live()).toBe(true);
         expect(h.endReasons).toEqual([]);

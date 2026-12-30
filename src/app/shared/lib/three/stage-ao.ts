@@ -4,6 +4,8 @@ import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { generateMagicSquareNoise } from 'three/addons/shaders/GTAOShader.js';
 import { generatePdSamplePointInitializer } from 'three/addons/shaders/PoissonDenoiseShader.js';
 
+import { HIDDEN_FROM_AO } from './hidden-from-ao';
+
 /** GTAO's numbers, as three's `GTAOPass` names them. */
 export interface StageAoNumbers {
     readonly radius: number;
@@ -265,7 +267,7 @@ export class StageAoPass extends Pass {
             this.hidden.push(object);
         };
         this.scene.traverseVisible(object => {
-            if ((object as THREE.Points).isPoints || (object as THREE.Line).isLine) off(object);
+            if ((object as THREE.Points).isPoints || (object as THREE.Line).isLine || object.userData[HIDDEN_FROM_AO] === true) off(object);
         });
         for (const object of this.hiddenFromAo()) off(object);
     }

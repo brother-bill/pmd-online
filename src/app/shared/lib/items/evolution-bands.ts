@@ -10,7 +10,7 @@
  * The evolution stall, the tier-2 deposit box and the 5-star notice
  * treasure all draw from these lists, so none of them depends on another.
  */
-import { ITEM_REGISTRY } from '../../config/item-registry';
+import { ITEM_REGISTRY, isHeldBackItem } from '../../config/item-registry';
 import type { EvolutionBand } from '../../config/evolution-band.config';
 import type { ItemDef } from '../../config/item-registry';
 
@@ -36,6 +36,19 @@ export function registryRows(): readonly ItemDef[] {
 export function evolutionItemsInBand(band: EvolutionBand): string[] {
     return registryRows()
         .filter(item => item.evolutionItem && item.evolutionBand === band)
+        .map(item => item.id)
+        .sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * All a band's stalls and boxes hand out, in the same order: its evolution
+ * items, and in the special band the Mirror Ribbon (doc 111) once its switch
+ * is on. Every pool is drawn from this list; `evolutionItemsInBand` is for
+ * what is said about evolution items.
+ */
+export function itemsInBand(band: EvolutionBand): string[] {
+    return registryRows()
+        .filter(item => item.evolutionBand === band && !isHeldBackItem(item))
         .map(item => item.id)
         .sort((a, b) => a.localeCompare(b));
 }

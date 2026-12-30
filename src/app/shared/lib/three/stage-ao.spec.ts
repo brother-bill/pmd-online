@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
+import { HIDDEN_FROM_AO } from './hidden-from-ao';
 import { StageAoPass, type StageAoNumbers } from './stage-ao';
 
 /**
@@ -62,6 +63,19 @@ describe('StageAoPass', () => {
         render();
         expect(draws[0].seen).toEqual([false, false, true, false, false]);
         expect(watched.map(object => object.visible)).toEqual([true, false, true, true, true]);
+        pass.dispose();
+    });
+
+    it('hides what says so for itself, and all it holds', () => {
+        const { scene, pass, draws, watched, render } = setUp();
+        const banner = new THREE.Group();
+        banner.userData[HIDDEN_FROM_AO] = true;
+        const box = new THREE.Mesh();
+        scene.add(banner, box);
+        watched.push(banner, box);
+        render();
+        expect(draws[0].seen).toEqual([false, true]);
+        expect(banner.visible).toBe(true);
         pass.dispose();
     });
 

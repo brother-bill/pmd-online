@@ -71,6 +71,7 @@ import { WardrobeOwnershipService } from '../../../core/services/wardrobe/wardro
 import { parseAccessoryLook, type AccessoryLook } from '../../../shared/config/accessories.config';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { GUILD_NIGHT_REPORT } from '../../multiplayer/services/guild-night-report';
+import { MINIGAME_VISITS, type MinigameVisit } from '../../../core/services/play-numbers/minigame-visits';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import type { RestaurantStart } from '../services/restaurant-lobby';
 import { checkpointEntriesOf, unlocksOfRecord } from '../services/restaurant-lobby';
@@ -453,6 +454,9 @@ export class RestaurantScene extends DistrictScene {
     private readonly kitchenSession = inject(RestaurantSessionService);
     /** Hears of each day the party closed (doc 107 §2). */
     private readonly guildNight = inject(GUILD_NIGHT_REPORT);
+    private readonly visits = inject(MINIGAME_VISITS);
+    /** This stay in the café from its first shift, for the player numbers. A day cooked to its close is a round. */
+    private playVisit: MinigameVisit | null = null;
     /** Sprint (`INPUT_ACTIONS.SPRINT`), read as the walker reads it: the player's binding, held. */
     private readonly heldInput = inject(HeldInputService);
     /**
@@ -2129,8 +2133,20 @@ export class RestaurantScene extends DistrictScene {
      */
     private payEveryClosedDay(kitchen: KitchenLink): void {
         this.kitchenSession.onEveryApplied(state => {
-            if (this.kitchen === kitchen && state.phase === 'ended' && kitchen.self >= 0) void this.settleClosedDay(state);
+            if (this.kitchen !== kitchen || kitchen.self < 0) return;
+            this.noteShift(state);
+            if (state.phase === 'ended') void this.settleClosedDay(state);
         });
+    }
+
+    /** Tell the player numbers how the day stands. A day that ends the run wins or loses it; any other has no winner. */
+    private noteShift({ phase, run, chefs }: KitchenState): void {
+        if (phase === 'service' || phase === 'lastOrders') {
+            this.playVisit ??= this.visits.open('cafe-shift');
+            this.playVisit.roundStarted(chefs.length);
+        } else if (phase === 'ended') {
+            this.playVisit?.roundEnded(run?.status === 'lost' ? 'lost' : run?.status === 'complete' ? 'won' : 'done', chefs.length);
+        }
     }
 
     /** Pay the local chef for the day `state` closed, once however often it is asked. */
@@ -2955,6 +2971,8 @@ export class RestaurantScene extends DistrictScene {
     }
 
     protected override onShutdown(): void {
+        this.playVisit?.close();
+        this.playVisit = null;
         this.ambience?.destroy();
         this.ambience = undefined;
         this.songListRef?.close();

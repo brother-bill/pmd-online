@@ -120,9 +120,10 @@ export class CampSpotsCheck {
         const step = doorstep(door);
         const put = [...(isMoved(house) ? [...houseBoxes, step] : []), ...(isMoved(stall) ? shopBoxes : [])];
         if (!put.every(box => within(box, this.level))) return 'outside';
-        if (isMoved(house) && houseBoxes.reduce((all, box) => all + this.buried(box), 0) > this.buriedAtHome()) return 'blocked';
         if ((isMoved(house) && hitsColliders(step, walls)) || (isMoved(stall) && shopBoxes.some(box => hitsColliders(box, walls) || this.fires.some(fire => overlap(fire, box))))) return 'blocked';
         if (shopBoxes.some(box => [...houseBoxes, step].some(other => overlap(box, other)))) return 'blocked';
+        // The dearest of these, so the last.
+        if (isMoved(house) && houseBoxes.reduce((all, box) => all + this.buried(box), 0) > this.buriedAtHome()) return 'blocked';
         const apart = (a: MapPoint, b: MapPoint): boolean => Math.hypot(a.x - b.x, a.y - b.y) >= BALANCE.walkUpPromptRadiusPx;
         if (shop && !apart(door, shop)) return 'near';
         const news = [...(isMoved(house) ? [door] : []), ...(isMoved(stall) && shop ? [shop] : [])];

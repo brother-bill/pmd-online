@@ -9,6 +9,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
+import { RUN_NOTES } from '../../../core/services/play-numbers/run-notes';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { DungeonStateManager } from '../lib/dungeon-state';
 import { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
@@ -299,6 +300,15 @@ describe('co-op item refunds (#6482)', () => {
             expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: 1 }]);
             expect(keys()).toEqual(['dungeon.log.mp.refunded']);
         });
+    });
+
+    it('a thrown item that comes back was not used; a drop never was', () => {
+        const back = vi.spyOn(TestBed.inject(RUN_NOTES), 'itemReturned');
+        putDown('apple_red');
+        dropped({ ...AT, itemKey: 'apple_red', fromBag: true });
+        hitPeer({ peerEntityId: `peer-${PEER}`, itemKey: 'oran_berry', fromBag: true });
+        floorEnds();
+        expect(back.mock.calls).toEqual([['oran_berry']]);
     });
 
     it('says one line per refund', () => {
