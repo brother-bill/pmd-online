@@ -9,7 +9,7 @@ import { bounded } from '../../../../core/scenes/base/camera-fade';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop } from '../../../story/scenes/story-backdrops';
-import type { LanternWater } from '../../../story/scenes/story-lanterns';
+import type { LanternWater, LanternWaterOptions } from '../../../story/scenes/story-lanterns';
 import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type PaintingMark } from '../hub-world/painting-cast';
 import { storyMapCues, type StoryMapStage } from '../../lib/story-map/story-map';
 import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
@@ -117,11 +117,11 @@ export interface Act2LandingContext {
     /** Let the lanterns on the water light the map round them, for as long as they are there. */
     lanternLight?(water: LanternWater): void;
     /**
-     * The depth lanterns float at where the map lights the night itself: under
-     * its light, as the ones left on the water are, so their glow takes the
-     * night's red and not the blue water's green. Absent, over the night tint.
+     * How lanterns float where the map lights the night itself, the same as the
+     * ones left on the water: under its light, their glow red. Absent, they are
+     * the story's own, over the night tint.
      */
-    lanternDepth?: number;
+    floatingLanterns?: Pick<LanternWaterOptions, 'depth' | 'glowColor'>;
     /** Hide the walker while a staged hero stands in for it, and show it again. */
     setPlayerVisible?(visible: boolean): void;
     /** Stand a station's own keeper somewhere else for a scene, or (null) back at its post. */

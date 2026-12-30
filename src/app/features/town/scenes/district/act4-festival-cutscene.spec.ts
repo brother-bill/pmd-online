@@ -185,7 +185,7 @@ describe('A4-4a on stage: every remembered choice is someone on the bank', () =>
             await playAct4Festival(ctx, FULL);
             return new Set(fake.objects.filter(obj => obj.kind === 'container').map(obj => obj['depth']));
         };
-        expect(await depths({ nightfall: () => ({ destroy: vi.fn() }), lanternDepth: 3.5 })).toEqual(new Set([3.5]));
+        expect(await depths({ nightfall: () => ({ destroy: vi.fn() }), floatingLanterns: { depth: 3.5 } })).toEqual(new Set([3.5]));
         expect(await depths({})).toEqual(new Set([STORY_LIGHT_DEPTH + 2]));
     });
 
