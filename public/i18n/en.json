@@ -2590,6 +2590,7 @@
                 }
             },
             "sos": {
+                "checking": "Checking on your team's rescue…",
                 "down": {
                     "1": "Your team is still down in {{dungeon}}, waiting for a rescue!"
                 },
@@ -21390,6 +21391,7 @@
             "combat": {
                 "multihit": "Hit {{count}} times!",
                 "charging": "{{name}} began charging power!",
+                "charge-held": "{{name}} can't turn while charging {{move}}!",
                 "used-move": "Lv{{level}} {{name}} used {{move}}!",
                 "used-move-on": "Lv{{level}} {{name}} used {{move}} on Lv{{targetLevel}} {{target}}!",
                 "used-move-on-ranged": "Lv{{level}} {{name}} used {{move}} on Lv{{targetLevel}} {{target}} from {{distance}} tiles away!",

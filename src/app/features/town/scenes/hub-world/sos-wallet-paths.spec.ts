@@ -81,7 +81,7 @@ async function harness(job: { status: string } | null = null) {
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
         db, save, run, sosWallet, rescueCodes: codes, hubVisitId: 1, auth: { accountVersion: 1 }, scene: { isActive: () => true },
         awaitRejoinFollow: async () => undefined, rescueOffers: { reconcile: async () => undefined },
-        rescue: { listMine }, rescueThanks: { offer: note('thank-you') }, crashReports: { reportRejection: () => () => undefined },
+        gatheringLine: { during: (work: Promise<unknown>) => work }, rescue: { listMine }, rescueThanks: { offer: note('thank-you') }, crashReports: { reportRejection: () => () => undefined },
         session: { isActive: () => false }, settleFloorBoosts: async () => undefined, closeGateUi: vi.fn(),
         storyDirector: { bossBeatAt: async () => null }, storyState: { hasBeat: async () => false },
         runDisplayName: (id: string) => id, storyText: (key: string, params?: Record<string, string>) => (params?.['money'] ? `${key}:${params['money']}` : key),

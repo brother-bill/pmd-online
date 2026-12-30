@@ -1277,6 +1277,7 @@
                 }
             },
             "sos": {
+                "checking": "Comprobando el rescate de tu equipo…",
                 "down": {
                     "1": "¡Tu equipo sigue caído en {{dungeon}}, esperando un rescate!"
                 },
@@ -20780,6 +20781,7 @@
             "combat": {
                 "multihit": "¡Golpeó {{count}} veces!",
                 "charging": "¡{{name}} empezó a acumular energía!",
+                "charge-held": "¡{{name}} no puede girarse mientras carga {{move}}!",
                 "used-move": "¡{{name}} Nv.{{level}} usó {{move}}!",
                 "used-move-on": "¡{{name}} Nv.{{level}} usó {{move}} contra {{target}} Nv.{{targetLevel}}!",
                 "used-move-on-ranged": "¡{{name}} Nv.{{level}} usó {{move}} contra {{target}} Nv.{{targetLevel}} desde {{distance}} casillas!",

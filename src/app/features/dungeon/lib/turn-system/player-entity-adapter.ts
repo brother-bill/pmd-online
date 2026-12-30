@@ -687,16 +687,18 @@ export class PlayerEntityAdapter implements DungeonEntity {
     /**
      * The player tried to turn a leader in the middle of a two-turn move,
      * which keeps the aim it was charged with (owner 2026-12-30, doc 83
-     * §3.8). The line the charge itself printed answers the press.
+     * §3.8). The log says so by the move's name; a Bide repeats its own wait
+     * line.
      */
     private reportHeldAim(): void {
         const { charging } = this.stats;
         if (!charging || charging === this.aimRefusedFor || !this.promptEngine) return;
         this.aimRefusedFor = charging;
-        this.promptEngine.addMessage(
-            isStoringMove(charging.moveName) ? 'dungeon.log.combat.bide-storing' : 'dungeon.log.combat.charging',
-            { name: who(this) },
-        );
+        if (isStoringMove(charging.moveName)) {
+            this.promptEngine.addMessage('dungeon.log.combat.bide-storing', { name: who(this) });
+        } else {
+            this.promptEngine.addMessage('dungeon.log.combat.charge-held', { name: who(this), move: charging.moveName });
+        }
     }
 
     destroy(): void {
