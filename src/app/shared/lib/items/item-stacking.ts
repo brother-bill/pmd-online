@@ -53,9 +53,9 @@ export function isStackable(itemKey: string): boolean {
 }
 
 /**
- * A full stack of this item: 99 for stackables, 1 otherwise. Storage and
- * trades count in these whatever the bag's limits are; the bag asks
- * `bagSlotDepth`.
+ * A full stack of this item: 99 for stackables, 1 otherwise. Trades count in
+ * these whatever the bag's limits are; the bag asks `bagSlotDepth`, and
+ * storage `storageStackCap` (`storage-pools.ts`).
  */
 export function stackCapFor(itemKey: string): number {
     return isStackable(itemKey) ? BALANCE.itemStackCap : 1;

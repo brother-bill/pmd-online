@@ -11,7 +11,8 @@ import {
     exclusiveBlocksSeal,
     exclusiveCounter,
     exclusiveCounterStatuses,
-    exclusiveDamageScalar,
+    exclusiveDamageDealtScalar,
+    exclusiveDamageTakenScalar,
     exclusivePiercesScreens,
     exclusiveAmountOfKind,
     exclusiveExplosionGuard,
@@ -219,16 +220,16 @@ describe('exclusive item mechanics', () => {
         const regirock = body('rock_sash');
         const vulpix = body('glowing_bow');
         const plain = body();
-        expect(exclusiveDamageScalar(plain, plain, 'Physical')).toBe(1);
-        expect(exclusiveDamageScalar(palkia, plain, 'Special')).toBe(1.5);
-        expect(exclusiveDamageScalar(plain, regirock, 'Physical')).toBe(0.5);
-        expect(exclusiveDamageScalar(plain, regirock, 'Special')).toBe(1);
-        expect(exclusiveDamageScalar(plain, vulpix, 'Special')).toBe(0.5);
-        expect(exclusiveDamageScalar(plain, vulpix, 'Physical')).toBe(1);
-        expect(exclusiveDamageScalar(palkia, regirock, 'Physical')).toBe(0.75);
+        expect(exclusiveDamageDealtScalar(plain, regirock)).toBe(1);
+        expect(exclusiveDamageDealtScalar(palkia, plain)).toBe(1.5);
+        expect(exclusiveDamageDealtScalar(undefined, plain)).toBe(1);
         // Palkia's own Blade does not strengthen a hit on itself.
-        expect(exclusiveDamageScalar(palkia, palkia, 'Physical')).toBe(1);
-        expect(exclusiveDamageScalar(undefined, regirock, 'Physical')).toBe(0.5);
+        expect(exclusiveDamageDealtScalar(palkia, palkia)).toBe(1);
+        expect(exclusiveDamageTakenScalar(plain, 'Physical')).toBe(1);
+        expect(exclusiveDamageTakenScalar(regirock, 'Physical')).toBe(0.5);
+        expect(exclusiveDamageTakenScalar(regirock, 'Special')).toBe(1);
+        expect(exclusiveDamageTakenScalar(vulpix, 'Special')).toBe(0.5);
+        expect(exclusiveDamageTakenScalar(vulpix, 'Physical')).toBe(1);
 
         expect(exclusiveCounter(undefined)).toBeNull();
         expect(exclusiveCounter(body('rock_sash').stats)).toBeNull();

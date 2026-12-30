@@ -600,6 +600,7 @@ export class EnemySpawner {
                 continue;
             }
             layOpeningSleep(enemy, listTiles[pos.x]?.[pos.y], options);
+            enemy.showNameplate();
             enemies.push(enemy);
         }
 
@@ -681,6 +682,7 @@ export class EnemySpawner {
                 enemy.destroy();
                 continue;
             }
+            enemy.showNameplate();
             enemies.push(enemy);
         }
         return enemies;
@@ -762,6 +764,7 @@ export class EnemySpawner {
                 enemy.destroy();
                 continue;
             }
+            enemy.showNameplate();
             enemies.push(enemy);
         }
         return enemies;
@@ -937,6 +940,7 @@ export class EnemySpawner {
                     pos.y
                 }) — moves: [${moves.join(', ')}] HP=${stats.hp}`,
             );
+            enemy.showNameplate();
 
             return enemy;
         } catch {

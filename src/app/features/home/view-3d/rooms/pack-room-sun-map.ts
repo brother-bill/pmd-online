@@ -248,9 +248,13 @@ export class SunMap {
         this.ways.forEach(({ to }, i) => (this.uniforms.uSunTo.value as THREE.Matrix4[])[i].multiplyMatrices(to, back));
     }
 
-    /** Before each frame: draw what is stale, `things` being all that can stand in the light, in `room`'s own space. */
-    step(renderer: THREE.WebGLRenderer, things: () => readonly THREE.Mesh[], room: THREE.Object3D, soft: boolean): void {
+    /** Before each frame: draw what is stale, `things` being all that can stand in the light, in `room`'s own space. `unasked`: no surface reads the picture, so none is drawn. */
+    step(renderer: THREE.WebGLRenderer, things: () => readonly THREE.Mesh[], room: THREE.Object3D, soft: boolean, unasked = false): void {
         this.uniforms.uSunSoft.value = soft ? 1 : 0;
+        if (unasked) {
+            this.uniforms.uSunCount.value = this.ways.length;
+            return;
+        }
         if (!this.stale || !this.ways.length) return;
         this.stale = false;
         const { glass, first } = this.make();

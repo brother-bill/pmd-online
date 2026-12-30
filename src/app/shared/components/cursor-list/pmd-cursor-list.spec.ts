@@ -1123,6 +1123,21 @@ describe('appPmdCursorList — pageSize="all", the list that scrolls', () => {
         expect(focused()).toBe('Item 0');
     });
 
+    it('keeps the row and the page clear of a title and a footer pinned over the region', async () => {
+        const real = window.getComputedStyle.bind(window);
+        const styles = vi.spyOn(window, 'getComputedStyle').mockImplementation((of, pseudo) => {
+            const style = real(of, pseudo);
+            return of === region ? Object.assign(Object.create(style), { scrollPaddingTop: '20px', scrollPaddingBottom: '40px' }) : style;
+        });
+        // 100px less 20 and 40: rows 1 and 2 show, so row 3 is one row off.
+        for (let i = 0; i < 3; i++) await press('ArrowDown');
+        expect(region.scrollTop).toBe(ROW);
+        // Two rows show, so a page is two.
+        await press('PageDown');
+        expect(focused()).toBe('Item 5');
+        styles.mockRestore();
+    });
+
     it('another list under it starts from the cursor, not from where the last one was scrolled', async () => {
         region.scrollTop = 300;
         fixture.componentInstance.items.set(Array.from({ length: 30 }, (_, i) => `Other ${i}`));

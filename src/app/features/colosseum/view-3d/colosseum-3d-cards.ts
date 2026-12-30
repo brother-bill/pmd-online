@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import type { MirrorSource } from './colosseum-3d-mirror';
+
 /**
  * The Colosseum 3D view's flat pieces: the pixel-art CARDS that stand in the
  * bowl (fighters, hosts, props, move VFX, the crowd) and the DECALS that lie
@@ -251,9 +253,10 @@ export class SpriteCard {
  * view owns one; `prune` frees what no card has drawn for a while.
  */
 export class MirrorTextures {
-    private readonly byImage = new Map<object, { texture: THREE.Texture; used: number; version: number }>();
+    private readonly byImage = new Map<object, { texture: THREE.Texture; used: number; version: number; source: MirrorSource }>();
 
-    get(image: TexImageSource & object, now: number, version = 0): THREE.Texture {
+    get(source: MirrorSource, now: number, version = 0): THREE.Texture {
+        const image = source.image as TexImageSource & object;
         let hit = this.byImage.get(image);
         if (!hit) {
             const texture = new THREE.Texture(image as THREE.Texture['image']);
@@ -262,20 +265,25 @@ export class MirrorTextures {
             texture.generateMipmaps = false;
             texture.colorSpace = THREE.NoColorSpace;
             texture.needsUpdate = true;
-            hit = { texture, used: now, version };
+            hit = { texture, used: now, version, source };
             this.byImage.set(image, hit);
         } else if (hit.version !== version) {
             hit.version = version;
             hit.texture.needsUpdate = true;
         }
         hit.used = now;
+        hit.source = source;
         return hit.texture;
     }
 
-    /** Free the textures unused since `before` (an evicted sheet, a finished bout). */
+    /**
+     * Free the textures unused since `before`, and those of a sheet Phaser
+     * has let go (a destroyed `TextureSource` has no image): this map would
+     * keep its decoded pixels too.
+     */
     prune(before: number): void {
         for (const [image, hit] of this.byImage) {
-            if (hit.used >= before) continue;
+            if (hit.used >= before && hit.source.image === image) continue;
             hit.texture.dispose();
             this.byImage.delete(image);
         }

@@ -14,6 +14,7 @@ import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
 import { decorateEntry, type DecorateEntry, type HouseDoor } from '../../lib/decorate-entry';
 import { HomeEditorStore } from '../../services/home-editor.store';
+import { HomeSongService } from '../../services/home-song.service';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { HomeEntryComponent } from './home-entry.component';
 
@@ -119,6 +120,33 @@ describe('HomeEntryComponent', () => {
         ui.pad.send('down', LibGamepadButton.Y);
         ui.pad.send('down', LibGamepadButton.Y);
         expect(ui.store.walkIn).toHaveBeenCalledTimes(4);
+    });
+
+    it('the song at home is the last button wherever the home is mine, opens the choice, and goes on a visit', () => {
+        const ui = mount();
+        ui.store.door.set(ROOM);
+        const open = vi.fn();
+        const leave = TestBed.inject(HomeSongService).setOpener(open);
+        ui.sync();
+        expect(ui.labels()).toEqual(['[G] story.home.residents.title', '[M] story.home.song.title']);
+        ui.root.querySelector<HTMLButtonElement>('[data-testid="home-song"]')!.click();
+        expect(open).toHaveBeenCalledOnce();
+        TestBed.inject(InputDeviceService).use('gamepad');
+        ui.sync();
+        expect(ui.labels()[1]).toBe('[R↓] story.home.song.title');
+        // A tent, or a build with nothing to furnish: no Decorate, no Residents, and still the song.
+        ui.store.door.set(null);
+        ui.sync();
+        expect(ui.root.querySelectorAll('.dock-button')).toHaveLength(1);
+        // The camp's 3D row holds it while that is up.
+        const panel = TestBed.inject(View3dHudPanelService);
+        panel.hold(true);
+        ui.sync();
+        expect(ui.labels()).toEqual([]);
+        panel.hold(false);
+        leave();
+        ui.sync();
+        expect(ui.labels()).toEqual([]);
     });
 
     it('outside my tent: Decorate stays reachable, aria-disabled, and a press says why beside it', () => {

@@ -1,3 +1,4 @@
+import { boostLimit } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { vi } from 'vitest';
 
 // EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
@@ -274,6 +275,37 @@ describe('ItemUseHandler — registry effect verification', () => {
         expect(hp.messages.at(-1)).toMatch(
             new RegExp(`Its Max HP rose by ${BALANCE.lifeSeedMaxHp}!$`),
         );
+    });
+
+    it('refuses a vitamin and a Life Seed for a stat at its limit, nothing spent and nothing said to the save', async () => {
+        const { EventBus, AppEvents } = await import('../../../../shared/events');
+        for (const [itemId, stat] of [['protein', 'atk'], ['zinc', 'spDef'], ['life_seed', 'maxHp']] as const) {
+            const entity = makeEntity();
+            entity.stats.permanentBoosts = { [stat]: boostLimit(entity.speciesName, stat) };
+            const before = { ...entity.stats };
+            const { handler, context, store, logged } = makeHandler([itemId], entity);
+            const spent = vi.spyOn(store, 'removeFromInventory');
+            const emit = vi.spyOn(EventBus, 'emit');
+            expect(await handler.useItem(itemId, entity, context), itemId).toBe(false);
+            expect(entity.stats).toEqual(before);
+            expect(spent).not.toHaveBeenCalled();
+            expect(emit).not.toHaveBeenCalledWith(AppEvents.ITEM_STAT_BOOST, expect.anything());
+            expect(logged.map(line => line.key)).toEqual(['dungeon.log.item.boost-max']);
+            emit.mockRestore();
+        }
+    });
+
+    it('a Life Seed with less than its whole HP to add adds that much, and the save keeps the whole seed', async () => {
+        const { EventBus, AppEvents } = await import('../../../../shared/events');
+        const entity = makeEntity();
+        entity.stats.permanentBoosts = { maxHp: boostLimit(entity.speciesName, 'maxHp') - 2 };
+        const before = entity.stats.maxHp;
+        const { handler, context } = makeHandler(['life_seed'], entity);
+        const emit = vi.spyOn(EventBus, 'emit');
+        expect(await handler.useItem('life_seed', entity, context)).toBe(true);
+        expect(entity.stats.maxHp).toBe(before + 2);
+        expect(emit).toHaveBeenCalledWith(AppEvents.ITEM_STAT_BOOST, { entityId: entity.id, stat: 'maxHp', amount: BALANCE.lifeSeedMaxHp });
+        emit.mockRestore();
     });
 
     it('gummis restore belly and announce the IQ gain for roster persistence', async () => {
@@ -681,20 +713,55 @@ describe('orb and item refusal feedback', () => {
         return target;
     }
 
-    it('using a Petrify Orb petrifies a passive, non-boss Kecleon', async () => {
+    /** A plain foe where the shopkeeper would stand. */
+    function foe(): DungeonEntity {
+        return Object.assign(shopkeeper(), { id: 'enemy-1', isPassive: false });
+    }
+
+    it('a Petrify Orb does nothing to a calm Kecleon (owner 2026-12-29)', async () => {
         const user = makeEntity();
         const target = shopkeeper();
         const { handler, context, store, keys } = makeHandler(['petrify_orb'], user);
         context.getAllEnemies = () => [target];
         expect(await handler.useItem('petrify_orb', user, context)).toBe(true);
-        expect(hasStatus(target, 'petrified')).toBe(true);
+        expect(hasStatus(target, 'petrified')).toBe(false);
         expect(store.inventory()[0].count).toBe(0);
-        expect(keys()).not.toContain('story.dungeon.item.orb-no-effect');
+        expect(keys()).toContain('story.dungeon.item.orb-no-effect');
+    });
+
+    it('a throw that only he would stop is refused, and thrown anyway it lands at his feet', async () => {
+        const user = makeEntity();
+        const target = shopkeeper();
+        const { handler, context } = makeHandler(['sleep_seed'], user);
+        context.getEntityAt = pos => pos.x === 5 && pos.y === 6 ? target : undefined;
+        expect(handler.throwStopsAtShopkeeper('sleep_seed', user, context)).toBe(true);
+        expect(handler.throwStopsAtShopkeeper('oran_berry', user, context)).toBe(false); // not in the bag
+        await handler.throwItem('sleep_seed', user, context);
+        expect(hasStatus(target, 'sleep')).toBe(false);
+
+        target.isPassive = false;
+        expect(handler.throwStopsAtShopkeeper('sleep_seed', user, context)).toBe(false);
+    });
+
+    it('an Escape Orb works on a calm floor and does nothing after a theft', async () => {
+        const user = makeEntity();
+        const { handler, context, store, keys, logged } = makeHandler(['escape_orb'], user);
+        const ends = vi.fn();
+        Object.assign(store, { setEndReason: ends, shopHostile: () => true });
+        expect(await handler.useItem('escape_orb', user, context)).toBe(false);
+        expect(ends).not.toHaveBeenCalled();
+        expect(store.inventory()[0].count).toBe(1);
+        expect(logged.at(-1)).toEqual({ key: 'dungeon.log.shop.no-escape', params: { item: 'Escape Orb' } });
+
+        Object.assign(store, { shopHostile: () => false });
+        expect(await handler.useItem('escape_orb', user, context)).toBe(true);
+        expect(ends).toHaveBeenCalledExactlyOnceWith('escape');
+        expect(keys().filter(key => key === 'dungeon.log.shop.no-escape')).toHaveLength(1);
     });
 
     it('throwing a Petrify Orb explains the spent orb without claiming immunity', async () => {
         const user = makeEntity();
-        const target = shopkeeper();
+        const target = foe();
         const { handler, context, store, logged } = makeHandler(['petrify_orb'], user);
         context.getEntityAt = pos => pos.x === 5 && pos.y === 6 ? target : undefined;
         expect(await handler.throwItem('petrify_orb', user, context)).toBe(true);
@@ -704,14 +771,13 @@ describe('orb and item refusal feedback', () => {
         // HUD — not a sentence the handler built (doc 30 §1.7).
         expect(logged).toContainEqual({
             key: 'story.dungeon.item.orb-thrown',
-            // A passive shopkeeper is nobody's side (doc 69 §5.1)
-            params: { name: entityRef('neutral', 'Kecleon') },
+            params: { name: entityRef('foe', 'Kecleon') },
         });
     });
 
     it.each(['petrify_orb', 'totter_orb'])('%s reports a wholly immune group and is consumed', async item => {
         const user = makeEntity();
-        const target = shopkeeper();
+        const target = foe();
         target.isBoss = true;
         target.stats.ability = 'Own Tempo';
         const { handler, context, store, keys } = makeHandler([item], user);
@@ -735,9 +801,9 @@ describe('orb and item refusal feedback', () => {
 
     it('reports the immune target but no failure summary when another target is affected', async () => {
         const user = makeEntity();
-        const boss = shopkeeper();
+        const boss = foe();
         boss.isBoss = true;
-        const ordinary = shopkeeper();
+        const ordinary = foe();
         const { handler, context, keys } = makeHandler(['petrify_orb'], user);
         context.getAllEnemies = () => [boss, ordinary];
         await handler.useItem('petrify_orb', user, context);
@@ -749,7 +815,7 @@ describe('orb and item refusal feedback', () => {
 
     it('a thrown Sleep Seed announces a held-item refusal and is consumed', async () => {
         const user = makeEntity();
-        const target = shopkeeper();
+        const target = foe();
         target.heldItem = 'sleepless';
         const { handler, context, store, keys } = makeHandler(['sleep_seed'], user);
         context.getEntityAt = pos => pos.x === 5 && pos.y === 6 ? target : undefined;

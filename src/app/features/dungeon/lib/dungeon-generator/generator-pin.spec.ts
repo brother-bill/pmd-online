@@ -1,58 +1,30 @@
-import { SEEDED_GENERATOR_PINS, seededGeneratorVersionFor } from '@singularity/pmd-contracts';
+import { SEEDED_GENERATOR_PINS, SEEDED_LIVE_GENERATOR_PATH, SeededLiveGeneratorSchema, seededGeneratorVersionFor } from '@singularity/pmd-contracts';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { GENERATOR_VERSION } from './generator-version';
 
 /**
- * The seeded runs' generator pin keeps up with this build (doc 87 §4.3 and
- * §9.2.4).
+ * How api-time learns which floors this build carries (doc 87 §12).
  *
- * A Daily Descent or Weekly Trial names the floor generator it is played on
- * (`SEEDED_GENERATOR_PINS` in pmd-contracts' `seeded-gen.ts`), and a client
- * on another version refuses the run by name. The pin is a table in the
- * contracts lib, which cannot import `GENERATOR_VERSION`, so nothing tied
- * the two together: version 16 shipped on 2026-12-12 with the table still
- * ending at 15, and every current build would have refused the daily.
- *
- * So the newest row has to be this build's version. A bump that forgets
- * the row goes red here; the fix is to append
- * `{ fromDay: <the game day after it lands>, version: GENERATOR_VERSION }`
- * in pmd-contracts (append only) and point `libs/pmd-shared` at it.
+ * A Daily Descent or Weekly Trial is played on one floor generator, and a
+ * client on another refuses it by name. api-time takes a new one into use
+ * when the game carrying it is live: it reads `public/generator.json` from
+ * the deployed site. A bump that forgets the file ships a build whose
+ * players are turned away from both runs, so it goes red here. The fix is
+ * to write the new `GENERATOR_VERSION` there, and nothing else: no date, and
+ * no change in pmd-contracts.
  */
-describe('the seeded-run generator pin', () => {
-    it('ends at GENERATOR_VERSION', () => {
-        const newest = SEEDED_GENERATOR_PINS.at(-1);
-        expect(newest?.version).toBe(GENERATOR_VERSION);
+describe('the generator the live game says it carries', () => {
+    it('is GENERATOR_VERSION, in the file api-time reads', () => {
+        const file = readFileSync(resolve(process.cwd(), 'public', `.${SEEDED_LIVE_GENERATOR_PATH}`), 'utf8');
+        expect(SeededLiveGeneratorSchema.parse(JSON.parse(file))).toEqual({ generator: GENERATOR_VERSION });
     });
 
-    it('never plays generator 18, which no deploy carried (owner 2026-12-17)', () => {
-        // 18's changes (Monster Houses, the modern wild movesets) shipped
-        // inside 19, so the table goes 17 → 19, both rows rising.
-        expect(SEEDED_GENERATOR_PINS.map(pin => pin.version)).not.toContain(18);
-        for (let i = 1; i < SEEDED_GENERATOR_PINS.length; i++) {
-            expect(SEEDED_GENERATOR_PINS[i].version).toBeGreaterThan(SEEDED_GENERATOR_PINS[i - 1].version);
-            expect(SEEDED_GENERATOR_PINS[i].fromDay > SEEDED_GENERATOR_PINS[i - 1].fromDay).toBe(true);
-        }
-    });
-
-    it('never plays generator 20, which shipped but whose day was never reached (#7345)', () => {
-        // 20 shipped in build 2026.12.19+579d11c while its row said
-        // 2026-12-23, so every live client refused the days still pinned to
-        // 19. A client plays only its own GENERATOR_VERSION, so the row was
-        // dropped before its day, as 18's was, and 21 took the day.
-        expect(SEEDED_GENERATOR_PINS.map(pin => pin.version)).not.toContain(20);
-        expect(seededGeneratorVersionFor('2026-12-20')).toBe(19);
-    });
-
-    it('plays generator 21 on 2026-12-22, the game day after its deploy (#7345)', () => {
-        const v21 = SEEDED_GENERATOR_PINS.find(pin => pin.version === 21);
-        expect(v21?.fromDay).toBe('2026-12-22');
-        expect(seededGeneratorVersionFor(v21?.fromDay ?? '')).toBe(21);
-        expect(seededGeneratorVersionFor('2026-12-21')).toBe(19);
-    });
-
-    it('plays generator 22 from 2026-12-27, the game day after its deploy', () => {
-        const v22 = SEEDED_GENERATOR_PINS.find(pin => pin.version === 22);
-        expect(v22?.fromDay).toBe('2026-12-27');
+    it('is no longer dated ahead of its deploy: the pin table is closed at 22', () => {
+        expect(SEEDED_GENERATOR_PINS.at(-1)).toEqual({ fromDay: '2026-12-27', version: 22 });
+        expect(GENERATOR_VERSION).toBeGreaterThanOrEqual(22);
+        // Never played: 18 shipped inside 19, and 20's day was never reached (#7345).
+        for (const never of [18, 20]) expect(SEEDED_GENERATOR_PINS.map(pin => pin.version)).not.toContain(never);
         expect(seededGeneratorVersionFor('2026-12-26')).toBe(21);
-        expect(seededGeneratorVersionFor('2026-12-27')).toBe(22);
     });
 });

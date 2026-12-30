@@ -1,5 +1,6 @@
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import type { Scene } from 'phaser';
+import { removeAnimation } from '../../../../shared/lib/rendering/remove-animation';
 import { STILL_SECONDARY_TILESETS } from '../../config/secondary-terrain.config';
 
 interface AnimationData {
@@ -153,7 +154,7 @@ export class DungeonTileset {
     }
 
     destroy() {
-        this.createdAnimKeys.forEach(k => this.scene.anims.exists(k) && this.scene.anims.remove(k));
+        this.createdAnimKeys.forEach(k => this.scene.anims.exists(k) && removeAnimation(this.scene.anims, k));
         this.createdAnimKeys.clear();
         this.container.destroy();
     }

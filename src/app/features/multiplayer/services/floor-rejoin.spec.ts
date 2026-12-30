@@ -348,7 +348,7 @@ describe('FloorSyncService — rejoin, catch-up and host migration', () => {
             expect(session.sent).toEqual([]);
         });
 
-        it('re-anchors a peer that is AHEAD of the new host, instead of ignoring it forever', () => {
+        it('a peer that is AHEAD of the new host takes its floor, instead of ignoring it forever', () => {
             followFloor();
             // We applied one more of the dead host's events than the peer who
             // is about to take over did.
@@ -366,7 +366,11 @@ describe('FloorSyncService — rejoin, catch-up and host migration', () => {
                 { seq: 3, floor: 1, body: { kind: 'hostChanged', hostId: NEXT } },
                 NEXT,
             );
-            // Without the re-anchor everything below is a "duplicate" and is
+            // What we hold past seq 2 is on no other floor: ask for theirs.
+            expect(session.snapshotRequests).toBe(1);
+            expect(sync.isCatchingUp()).toBe(true);
+            session.onSnapshot!({ ...initialFloorState(1, NEXT), seq: 3 }, NEXT);
+            // Without that everything below is a "duplicate" and is
             // dropped — a split-brain the state hash cannot even see, because
             // the two clients never compare at the same seq again.
             session.onFloorEvent!(

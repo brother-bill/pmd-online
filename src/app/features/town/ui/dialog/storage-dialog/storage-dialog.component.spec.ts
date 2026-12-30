@@ -7,6 +7,7 @@ import { PmdIconGridDirective } from '../../../../../shared/components/cursor-li
 import { By } from '@angular/platform-browser';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
+import { TranslationService } from '@singularity/ngx-utils';
 import { SHORT_SHELF_FOOT_REAL_PX, SHORT_SHELF_MIN_ROWS, StorageDialogComponent } from './storage-dialog.component';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
@@ -15,6 +16,9 @@ import {
     PORTRAIT_DETAIL_QUERY,
 } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { QUICK_SLOT_COUNT } from '../../../../../shared/lib/quick-slots/quick-slots';
+import type { BagRefill } from '../../../../../shared/lib/quick-slots/bag-refill';
+import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -95,6 +99,8 @@ describe('StorageDialogComponent', () => {
                     provide: TranslateService,
                     useValue: { instant: (key: string) => key },
                 },
+                // The store-or-refill panel's words
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 {
                     provide: SaveService,
                     useValue: {
@@ -113,7 +119,12 @@ describe('StorageDialogComponent', () => {
                             moves: [{ itemId: 'oran-berry', qty: 12 }],
                             leftover: { kangaskhan: 0, home: 0, materials: 0 },
                             sticky: 3,
+                            kept: 0,
                         }),
+                        refillQuickSlots: async () => ({ wanted: 0, filled: [], noStorage: [], noRoom: [] }),
+                        refillFavorites: async () => ({ wanted: 0, filled: [], noStorage: [], noRoom: [] }),
+                        getKeepFavorites: async () => true,
+                        setKeepFavorites: async () => undefined,
                         withdrawFromStorage: async () => true,
                         withdrawLockedFromStorage: async () => true,
                         getFavoriteItems: async () => new Set<string>(),
@@ -162,6 +173,15 @@ describe('StorageDialogComponent', () => {
         Object.defineProperty(event, 'pointerType', { value: pointerType });
         target.dispatchEvent(event);
     }
+
+    /** Open the store-or-refill panel from the bag tab, and answer its element. */
+    async function openPack(el: HTMLElement): Promise<HTMLElement> {
+        el.querySelector<HTMLButtonElement>('.pack-bag')!.click();
+        await settle();
+        return document.querySelector<HTMLElement>('app-store-refill-dialog')!;
+    }
+
+    afterEach(() => TestBed.inject(DialogService).closeAll());
 
     async function openSide(el: HTMLElement, side: 'bag' | 'vault'): Promise<void> {
         el.querySelector<HTMLButtonElement>(`[role="tab"]:nth-child(${side === 'bag' ? 1 : 2})`)!.click();
@@ -253,7 +273,7 @@ describe('StorageDialogComponent', () => {
                 'story.bag.limit.stack', 'story.bag.limit.stack · story.storage.slots', null,
             ]);
             expect(tiles()[1].getAttribute('aria-label')).toMatch(/×11 · story\.storage\.slots · story\.bag\.limit\.stack$/);
-            expect(tiles()[2].getAttribute('aria-label')).toContain('story.storage.no-stack');
+            expect(tiles()[2].getAttribute('aria-label')).toContain('story.storage.stacks-in-storage');
             expect(el.querySelector('.panel-sub')!.textContent).toContain('story.bag.limit.stack');
 
             [...el.querySelectorAll<HTMLElement>('[role="tab"]')][1].click();
@@ -264,8 +284,8 @@ describe('StorageDialogComponent', () => {
     });
 
     /**
-     * Owner, 2026-12-06 (Discord: Iron and Calcium do not stack, 18 Apples
-     * are one bag slot): the bag and every storage limit count a stack of
+     * Owner, 2026-12-06 (Discord: 18 Apples are one bag slot, and what does
+     * not stack costs one apiece): the bag and every storage limit count a stack of
      * up to 99 as one and each copy of anything else as one, so the label
      * and the pane say which an item is. The tile does not: it would say it
      * on every one.
@@ -273,19 +293,36 @@ describe('StorageDialogComponent', () => {
     it('says whether a pile stacks, in its label and the pane, never on the tile', async () => {
         vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([
             { itemId: 'apple_red', qty: 18, stickyQty: 0 },
-            { itemId: 'iron', qty: 3, stickyQty: 0 },
+            { itemId: 'power_band', qty: 3, stickyQty: 0 },
         ]);
         const el = await render();
-        const [apple, iron] = cells(el).map(c => c.querySelector<HTMLButtonElement>('button')!);
+        const [apple, band] = cells(el).map(c => c.querySelector<HTMLButtonElement>('button')!);
         expect(apple.getAttribute('aria-label')).toContain('story.bag.limit.stack');
         expect(apple.getAttribute('aria-label')).not.toContain('story.storage.no-stack');
-        expect(iron.getAttribute('aria-label')).toContain('story.storage.no-stack');
-        // Three Irons are three slots, and the label says why.
-        expect(iron.getAttribute('aria-label')).toContain('story.storage.slots');
-        for (const tile of [apple, iron]) {
+        expect(band.getAttribute('aria-label')).toContain('story.storage.no-stack');
+        // Three Power Bands are three slots, and the label says why.
+        expect(band.getAttribute('aria-label')).toContain('story.storage.slots');
+        for (const tile of [apple, band]) {
             expect(tile.querySelector('.detail')?.textContent ?? '').not.toMatch(/story\.storage\.(stacks|no-stack)/);
         }
         expect(el.querySelector('.panel-sub')!.textContent).toContain('story.bag.limit.stack');
+    });
+
+    it('20 Irons are one space in storage and 20 slots in the bag, and the picker stops at the free slots (owner 2026-12-27)', async () => {
+        const save = TestBed.inject(SaveService);
+        // 25 of the bag's 40 slots are taken
+        vi.spyOn(save, 'getBag').mockResolvedValue([{ itemId: 'iron', qty: 25, stickyQty: 0 }]);
+        vi.spyOn(save, 'getStorage').mockResolvedValue([{ itemId: 'iron', qty: 20, lockedQty: 0 }]);
+        const el = await render();
+        const label = () => cells(el)[0].querySelector('button')!.getAttribute('aria-label')!;
+        const most = () => el.querySelector('.qty-picker [role="spinbutton"]')!.getAttribute('aria-valuemax');
+        expect(label()).toMatch(/×25 · story\.storage\.slots · story\.storage\.stacks-in-storage$/);
+        // Every one of them fits beside the 20 in storage
+        expect(most()).toBe('25');
+
+        await openSide(el, 'vault');
+        expect(label()).toMatch(/×20 · story\.storage\.stacks-in-storage$/);
+        expect(most()).toBe('15');
     });
 
     /**
@@ -640,60 +677,224 @@ describe('StorageDialogComponent', () => {
         expect(spin(el).getAttribute('aria-valuenow')).toBe('1');
     });
 
-    it('unpacks the whole bag in one confirmed move, with one checkpoint', async () => {
-        const save = TestBed.inject(SaveService);
-        const bulk = vi.spyOn(save, 'depositBagToStorage');
-        const deposit = vi.spyOn(save, 'depositToStorage');
-        const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm');
-        const dirty = TestBed.inject(SyncService).markDirty as ReturnType<typeof vi.fn>;
-        const el = await render();
-        const button = el.querySelector<HTMLButtonElement>('.deposit-bag')!;
-        expect(button.textContent!.trim()).toBe('story.storage.bulk.button');
+    describe('Store or refill (owner 2026-12-29)', () => {
+        const press = async (panel: HTMLElement, button: string) => {
+            panel.querySelector<HTMLButtonElement>(button)!.click();
+            await settle();
+        };
+        const text = (panel: HTMLElement, at: string) => panel.querySelector(at)!.textContent!.trim();
+        const keepSwitch = (panel: HTMLElement) => panel.querySelector<HTMLInputElement>('.keep input')!;
+        const dirty = () => TestBed.inject(SyncService).markDirty;
 
-        // Asked first, and a "no" moves nothing
-        confirm.mockResolvedValueOnce(false);
-        button.click();
-        await settle();
-        expect(confirm).toHaveBeenCalledTimes(1);
-        expect(confirm.mock.calls[0][0].body).toBe('story.storage.bulk.body');
-        expect(bulk).not.toHaveBeenCalled();
+        /** The lines with their numbers and items. */
+        function sayParams(): void {
+            const instant = (key: string, params?: Record<string, unknown>) =>
+                params ? `${key}(${Object.values(params).join('/')})` : key;
+            (TestBed.inject(TranslateService) as unknown as { instant: typeof instant }).instant = instant;
+        }
 
-        dirty.mockClear();
-        confirm.mockResolvedValueOnce(true);
-        button.click();
-        await settle();
-        expect(bulk).toHaveBeenCalledTimes(1);
-        expect(deposit).not.toHaveBeenCalled();
-        expect(dirty).toHaveBeenCalledTimes(1);
-        const notice = el.querySelector('.notice')!.textContent!;
-        expect(notice).toContain('story.storage.bulk.stored');
-        expect(notice).toContain('story.storage.bulk.stuck');
-        expect(notice).not.toContain('story.storage.bulk.leftover');
-
-        // Only on the bag tab
-        await openSide(el, 'vault');
-        expect(el.querySelector('.deposit-bag')).toBeNull();
-    });
-
-    it('warns up front when the bag will not all fit, and says how many did not', async () => {
-        const save = TestBed.inject(SaveService);
-        // 12 loose berries, 5 free places in the vault (47 stored)
-        vi.spyOn(save, 'getStorageUsage').mockResolvedValue({
-            kangaskhan: { used: 47, cap: 52, locked: 4 },
-            home: { used: 0, cap: 500, locked: 0 },
-            materials: { used: 0, cap: 999, locked: 0 },
+        it('is one button on the bag tab, never disabled, and not on the others', async () => {
+            vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([]);
+            const el = await render();
+            expect(text(el, '.pack-bag')).toBe('story.storage.pack.button');
+            expect(el.querySelector<HTMLButtonElement>('.pack-bag')!.disabled).toBe(false);
+            const panel = await openPack(el);
+            expect(text(panel, '.line')).toBe('story.storage.pack.nothing');
+            await openSide(el, 'vault');
+            expect(el.querySelector('.pack-bag')).toBeNull();
         });
-        vi.spyOn(save, 'depositBagToStorage').mockResolvedValue({
-            moves: [{ itemId: 'oran-berry', qty: 5 }],
-            leftover: { kangaskhan: 7, home: 0, materials: 0 },
-            sticky: 3,
+
+        it('stores the whole bag in one move with one checkpoint, and answers in the panel, which stays open', async () => {
+            const save = TestBed.inject(SaveService);
+            const bulk = vi.spyOn(save, 'depositBagToStorage');
+            const deposit = vi.spyOn(save, 'depositToStorage');
+            const el = await render();
+            const panel = await openPack(el);
+            // Said before the press, and opening it moves nothing
+            expect(text(panel, '.line')).toBe('story.storage.bulk.body');
+            expect(bulk).not.toHaveBeenCalled();
+            expect(panel.querySelector('.store')!.hasAttribute('cdkFocusInitial')).toBe(true);
+            panel.querySelector<HTMLButtonElement>('.store')!.focus();
+
+            vi.mocked(dirty()).mockClear();
+            panel.querySelector<HTMLButtonElement>('.store')!.click();
+            await press(panel, '.store');
+            expect(bulk).toHaveBeenCalledTimes(1);
+            expect(deposit).not.toHaveBeenCalled();
+            expect(dirty()).toHaveBeenCalledTimes(1);
+            expect(text(panel, '.notice')).toBe('story.storage.bulk.stored story.storage.bulk.stuck');
+            expect(document.activeElement).toBe(panel.querySelector('.store'));
+            // Said once: the window behind says it only after the panel closes
+            expect(el.querySelector('.notice')).toBeNull();
+            TestBed.inject(DialogService).closeAll();
+            await settle();
+            expect(text(el, '.notice')).toContain('story.storage.bulk.stored');
         });
-        const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
-        const el = await render();
-        el.querySelector<HTMLButtonElement>('.deposit-bag')!.click();
-        await settle();
-        expect(confirm.mock.calls[0][0].body).toBe('story.storage.bulk.bodyPartial');
-        expect(el.querySelector('.notice')!.textContent).toContain('story.storage.bulk.leftover');
+
+        it('says up front when the bag will not all fit, and how many did not', async () => {
+            const save = TestBed.inject(SaveService);
+            // 12 loose berries, 5 free places in the vault (47 stored)
+            vi.spyOn(save, 'getStorageUsage').mockResolvedValue({
+                kangaskhan: { used: 47, cap: 52, locked: 4 },
+                home: { used: 0, cap: 500, locked: 0 },
+                materials: { used: 0, cap: 999, locked: 0 },
+            });
+            vi.spyOn(save, 'depositBagToStorage').mockResolvedValue({
+                moves: [{ itemId: 'oran-berry', qty: 5 }],
+                leftover: { kangaskhan: 7, home: 0, materials: 0 },
+                sticky: 3,
+                kept: 0,
+            });
+            const panel = await openPack(await render());
+            expect(text(panel, '.line')).toBe('story.storage.bulk.bodyPartial');
+            await press(panel, '.store');
+            expect(text(panel, '.notice')).toContain('story.storage.bulk.leftover');
+        });
+
+        describe('the starred items\' switch', () => {
+            const LOOSE = [{ itemId: 'oran-berry', qty: 12, stickyQty: 0 }, { itemId: 'apple', qty: 3, stickyQty: 1 }];
+
+            function starred(...ids: string[]) {
+                sayParams();
+                const save = TestBed.inject(SaveService);
+                vi.spyOn(save, 'getBag').mockResolvedValue(LOOSE);
+                vi.spyOn(save, 'getFavoriteItems').mockResolvedValue(new Set(ids));
+                return save;
+            }
+
+            it('is on at first: the starred items are not counted, said to stay, and kept by the save', async () => {
+                const save = starred('apple');
+                const bulk = vi.spyOn(save, 'depositBagToStorage').mockResolvedValue({
+                    moves: [{ itemId: 'oran-berry', qty: 12 }], leftover: { kangaskhan: 0, home: 0, materials: 0 }, sticky: 1, kept: 2,
+                });
+                const panel = await openPack(await render());
+                expect(keepSwitch(panel).checked).toBe(true);
+                expect(text(panel, '.line')).toBe('story.storage.bulk.body(12) story.storage.pack.starredStay(2)');
+                await press(panel, '.store');
+                expect(bulk).toHaveBeenCalledWith(undefined, { keepFavorites: true });
+                expect(text(panel, '.notice')).toBe(
+                    'story.storage.bulk.stored(12) story.storage.bulk.starred(2) story.storage.bulk.stuck(1)',
+                );
+            });
+
+            it('turned off, everything goes, and the save remembers it', async () => {
+                const save = starred('apple');
+                const remember = vi.spyOn(save, 'setKeepFavorites');
+                const bulk = vi.spyOn(save, 'depositBagToStorage');
+                const panel = await openPack(await render());
+                vi.mocked(dirty()).mockClear();
+                keepSwitch(panel).click();
+                await settle();
+                expect(remember).toHaveBeenCalledWith(false);
+                expect(dirty()).toHaveBeenCalledTimes(1);
+                expect(text(panel, '.line')).toBe('story.storage.bulk.body(14)');
+                await press(panel, '.store');
+                expect(bulk).toHaveBeenCalledWith(undefined, { keepFavorites: false });
+            });
+
+            it('opens as the save has it', async () => {
+                vi.spyOn(starred('apple'), 'getKeepFavorites').mockResolvedValue(false);
+                const panel = await openPack(await render());
+                expect(keepSwitch(panel).checked).toBe(false);
+            });
+
+            it('goes back when it could not be saved', async () => {
+                vi.spyOn(TestBed.inject(CrashReportService), 'reportRejection').mockReturnValue(() => undefined);
+                vi.spyOn(starred('apple'), 'setKeepFavorites').mockRejectedValue(new Error('disk full'));
+                const panel = await openPack(await render());
+                keepSwitch(panel).click();
+                await settle();
+                expect(keepSwitch(panel).checked).toBe(true);
+            });
+
+            it('with only starred items, says so and stores nothing', async () => {
+                const bulk = vi.spyOn(starred('apple', 'oran-berry'), 'depositBagToStorage');
+                const panel = await openPack(await render());
+                expect(text(panel, '.line')).toBe('story.storage.pack.onlyStarred');
+                const store = panel.querySelector<HTMLButtonElement>('.store')!;
+                expect([store.disabled, store.getAttribute('aria-disabled')]).toEqual([false, 'true']);
+                await press(panel, '.store');
+                expect(bulk).not.toHaveBeenCalled();
+            });
+        });
+
+        describe.each([
+            { name: 'Refill quick slots', button: '.refill-quick', method: 'refillQuickSlots', none: 'unset', full: 'full' },
+            { name: 'Refill starred items', button: '.refill-starred', method: 'refillFavorites', none: 'starredNone', full: 'starredFull' },
+        ] as const)('$name', ({ button, method, none, full }) => {
+            /** What the save answers to a press. */
+            function refillsWith(answer: BagRefill | Error) {
+                sayParams();
+                return vi.spyOn(TestBed.inject(SaveService), method).mockImplementation(async () => {
+                    if (answer instanceof Error) throw answer;
+                    return answer;
+                });
+            }
+
+            it.each<{ name: string; answer: BagRefill; says: string; saves: number }>([
+                {
+                    name: 'what came and what fell short, and why',
+                    answer: { wanted: 4, filled: [{ itemId: 'berry', qty: 12 }, { itemId: 'band', qty: 1 }], noStorage: ['orb'], noRoom: ['tea', 'seed'] },
+                    says: 'story.storage.refill.filled(berry ×12, band ×1) story.storage.refill.noStorage(orb) story.storage.refill.noRoom(tea, seed)',
+                    saves: 1,
+                },
+                {
+                    name: 'only what is short when nothing came',
+                    answer: { wanted: 1, filled: [], noStorage: ['orb'], noRoom: [] },
+                    says: 'story.storage.refill.noStorage(orb)',
+                    saves: 0,
+                },
+                { name: 'that all are full', answer: { wanted: 2, filled: [], noStorage: [], noRoom: [] }, says: `story.storage.refill.${full}`, saves: 0 },
+                { name: 'that there is nothing to refill for', answer: { wanted: 0, filled: [], noStorage: [], noRoom: [] }, says: `story.storage.refill.${none}`, saves: 0 },
+            ])('says $name, and keeps focus on the button', async ({ answer, says, saves }) => {
+                refillsWith(answer);
+                const panel = await openPack(await render());
+                panel.querySelector<HTMLButtonElement>(button)!.focus();
+                await press(panel, button);
+                expect(text(panel, '.notice')).toBe(says);
+                expect(dirty()).toHaveBeenCalledTimes(saves);
+                expect(document.activeElement).toBe(panel.querySelector(button));
+            });
+
+            it('a double press asks the save once', async () => {
+                const refill = refillsWith({ wanted: 1, filled: [{ itemId: 'berry', qty: 1 }], noStorage: [], noRoom: [] });
+                const panel = await openPack(await render());
+                panel.querySelector<HTMLButtonElement>(button)!.click();
+                await press(panel, button);
+                expect(refill).toHaveBeenCalledTimes(1);
+            });
+
+            it('says a refill that could not be saved, and lets the player try again', async () => {
+                vi.spyOn(TestBed.inject(CrashReportService), 'reportRejection').mockReturnValue(() => undefined);
+                const refill = refillsWith(new Error('disk full'));
+                const panel = await openPack(await render());
+                await press(panel, button);
+                expect(text(panel, '.notice')).toBe('story.storage.refill.failed');
+                await press(panel, button);
+                expect(refill).toHaveBeenCalledTimes(2);
+            });
+
+            it('keeps the pane on its pile when a new one lands before it', async () => {
+                refillsWith({ wanted: 1, filled: [{ itemId: 'aaa', qty: 1 }], noStorage: [], noRoom: [] });
+                const el = await render();
+                await openCell(el, 1);
+                expect(paneTitle(el)).toBe('apple');
+                vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([{ itemId: 'aaa', qty: 1, stickyQty: 0 }, ...BAG]);
+                await press(await openPack(el), button);
+                expect(cells(el)).toHaveLength(BAG.length + 1);
+                expect(paneTitle(el)).toBe('apple');
+            });
+        });
+
+        it('names as many items as there are quick slots, and counts the rest', async () => {
+            sayParams();
+            const ids = Array.from({ length: QUICK_SLOT_COUNT + 3 }, (_, i) => `item${i}`);
+            vi.spyOn(TestBed.inject(SaveService), 'refillFavorites')
+                .mockResolvedValue({ wanted: ids.length, filled: [], noStorage: ids, noRoom: [] });
+            const panel = await openPack(await render());
+            await press(panel, '.refill-starred');
+            expect(text(panel, '.notice')).toBe(`story.storage.refill.noStorage(${ids.slice(0, QUICK_SLOT_COUNT).join(', ')} +3)`);
+        });
     });
 
     it('shows the empty state after depositing the last item', async () => {
@@ -915,7 +1116,7 @@ describe('StorageDialogComponent', () => {
     /**
      * A phone held sideways (ticket 5245: the shelf had 34 px at 844x390).
      * On a short screen the chrome folds into two rows: the filter beside
-     * the tabs, the counters and the unpack button beside the page rail;
+     * the tabs, the counters and the store-or-refill button beside the page rail;
      * the footer band is quiet, and the tiles are the short ones. The title
      * stays: the frame pins it beside the X there (its fill mode). Back on a tall screen everything is where it was.
      */
@@ -925,7 +1126,7 @@ describe('StorageDialogComponent', () => {
         const grid = el.querySelector<HTMLElement>('.grid')!;
         expect(el.querySelector('.head-row .filter')).toBeNull();
         expect(el.querySelector('.pane ~ .filter, .filter')).not.toBeNull();
-        expect(el.querySelector('.foot-row .deposit-bag')).not.toBeNull();
+        expect(el.querySelector('.foot-row .pack-bag')).not.toBeNull();
         expect(el.querySelector('.shelf-foot.row')).toBeNull();
         expect(el.querySelector('h2.title')!.classList.contains('sr-only')).toBe(false);
         expect(grid.style.getPropertyValue('--pmd-tile-h')).toBe('46px');
@@ -945,9 +1146,9 @@ describe('StorageDialogComponent', () => {
         const foot = el.querySelector<HTMLElement>('.shelf-foot.row')!;
         expect(foot.querySelector('.section')).not.toBeNull();
         expect(foot.querySelector('app-pmd-cursor-rail')).not.toBeNull();
-        expect(foot.querySelector('.deposit-bag')).not.toBeNull();
+        expect(foot.querySelector('.pack-bag')).not.toBeNull();
         expect(el.querySelector('.foot-row')).toBeNull();
-        expect(el.querySelectorAll('.deposit-bag')).toHaveLength(1);
+        expect(el.querySelectorAll('.pack-bag')).toHaveLength(1);
         expect(el.querySelector<HTMLElement>('.grid')!.style.getPropertyValue('--pmd-tile-h')).toBe('40px');
         // Where the frame fills the phone, the shelf takes what the screen
         // has left (fillBody="rest"), down to two rows of those tiles and
@@ -965,7 +1166,7 @@ describe('StorageDialogComponent', () => {
         expect(el.querySelector('.head-row .filter')).toBeNull();
         expect(el.querySelector('.head-row lib-game-search')).toBeNull();
         expect(el.querySelectorAll('lib-game-search')).toHaveLength(1);
-        expect(el.querySelector('.foot-row .deposit-bag')).not.toBeNull();
+        expect(el.querySelector('.foot-row .pack-bag')).not.toBeNull();
         expect(el.querySelector('.shelf-foot.row')).toBeNull();
     });
 
@@ -1076,6 +1277,38 @@ describe('StorageDialogComponent', () => {
                 expect(closed).toHaveBeenCalledTimes(1);
             });
         }
+
+        /** The save can take a second in a busy town, and the player does not wait for it. */
+        it('leaves focus on the item when the player steps back before the move is saved (nightly 2026-12-28)', async () => {
+            let saved!: (moved: boolean) => void;
+            vi.spyOn(TestBed.inject(SaveService), 'depositToStorage').mockReturnValue(
+                new Promise<boolean>(resolve => { saved = resolve; }),
+            );
+            const dialogs = wirePad();
+            const ref = dialogs.open(StorageDialogComponent);
+            onTestFinished(() => dialogs.closeAll());
+            const closed = vi.fn();
+            ref.closed.subscribe(closed);
+            const el = ref.overlayRef.overlayElement;
+            fixture = { detectChanges: () => TestBed.inject(ApplicationRef).tick() } as typeof fixture;
+            await settle();
+            widget(el, 0).focus();
+            tick();
+            press('pmdDialogConfirm');
+            await vi.waitFor(() => expect(document.activeElement).toBe(actions(el)[0]));
+            press('pmdDialogConfirm');
+            press('pmdDialogCancel');
+            await settle();
+            expect(document.activeElement).toBe(widget(el, 0));
+
+            saved(true);
+            await settle();
+            expect(el.textContent).toContain('story.storage.notice.stored');
+            expect(document.activeElement).toBe(widget(el, 0));
+            press('pmdDialogCancel');
+            await settle();
+            expect(closed).toHaveBeenCalledTimes(1);
+        });
 
         function widget(el: HTMLElement, at: number): HTMLButtonElement {
             return cells(el)[at].querySelector<HTMLButtonElement>('button')!;
@@ -1887,7 +2120,7 @@ describe('StorageDialogComponent', () => {
             expect(el.querySelector('.egg-take')).toBeNull();
             expect(el.querySelector('.finders')).toBeNull();
             expect(el.querySelector('.grid')).toBeNull();
-            expect(el.querySelector('.deposit-bag')).toBeNull();
+            expect(el.querySelector('.pack-bag')).toBeNull();
         });
 
         it('shows the stored Egg in words and counts it on the tab', async () => {
@@ -2006,7 +2239,9 @@ describe('StorageDialogComponent', () => {
             ]);
             const el = await render();
             // The bag holds nothing else, so there is nothing to unpack.
-            expect(el.querySelector<HTMLButtonElement>('.deposit-bag')!.disabled).toBe(true);
+            const panel = await openPack(el);
+            expect(panel.querySelector('.line')!.textContent).toBe('Nothing in your bag to store.');
+            expect(panel.querySelector('.store')!.getAttribute('aria-disabled')).toBe('true');
         });
 
         it('an Egg item with no waiting Egg has nothing to leave', async () => {
@@ -2095,6 +2330,7 @@ describe('StorageDialogComponent', () => {
             const el = await render();
             const tabs = [...el.querySelectorAll('[role="tab"]')].map(tab => tab.textContent!.trim());
             expect(tabs).toEqual(['story.storage.bag', 'story.storage.vault']);
+            // Quick slots are Kangaskhan's to fill, in town
             expect(el.querySelector('app-travelling-pokemon-pane')).toBeNull();
             expect([...el.querySelector<HTMLSelectElement>('.filter-input')!.options].map(o => o.value)).toEqual(['base', 'materials', 'crafting', 'furniture']);
 
@@ -2119,7 +2355,6 @@ describe('StorageDialogComponent', () => {
             const save = TestBed.inject(SaveService);
             const deposit = vi.spyOn(save, 'depositToStorage');
             const bulk = vi.spyOn(save, 'depositBagToStorage');
-            const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
             const el = await render();
 
             // Every bag cell the chest offers is a home item; take the wood.
@@ -2128,17 +2363,18 @@ describe('StorageDialogComponent', () => {
             await settle();
             expect(deposit).toHaveBeenCalledWith('wood', 1);
 
-            // The unpack asks in the chest's words, counts only the 32 loose
-            // home copies (1 stool + 30 wood + 1 chisel), and asks the save
-            // for the home limits alone: home storage and the materials shelf.
-            el.querySelector<HTMLButtonElement>('.deposit-bag')!.click();
+            // The panel speaks the chest's words and asks the save for the
+            // home limits alone: home storage and the materials shelf. The
+            // switch is here too; the refills are Kangaskhan's, in town.
+            expect(el.querySelector('.pack-bag')!.textContent!.trim()).toBe('story.storage.home.bulk.button');
+            const panel = await openPack(el);
+            expect(panel.querySelector('h2')!.textContent).toBe('story.storage.home.bulk.button');
+            expect(panel.querySelector('.line')!.textContent).toBe('story.storage.home.bulk.body');
+            expect(panel.querySelector('.keep input')).not.toBeNull();
+            expect(panel.querySelector('.refill-quick, .refill-starred')).toBeNull();
+            panel.querySelector<HTMLButtonElement>('.store')!.click();
             await settle();
-            expect(el.querySelector('.deposit-bag')!.textContent!.trim()).toBe(
-                'story.storage.home.bulk.button',
-            );
-            expect(confirm.mock.calls[0][0].title).toBe('story.storage.home.bulk.title');
-            expect(confirm.mock.calls[0][0].body).toBe('story.storage.home.bulk.body');
-            expect(bulk).toHaveBeenCalledWith(['home', 'materials']);
+            expect(bulk).toHaveBeenCalledWith(['home', 'materials'], { keepFavorites: true });
 
             for (const [itemId] of deposit.mock.calls) expect(HOME_IDS.has(itemId)).toBe(true);
         });
@@ -2170,7 +2406,6 @@ describe('StorageDialogComponent', () => {
             useScope(undefined);
             const save = TestBed.inject(SaveService);
             const bulk = vi.spyOn(save, 'depositBagToStorage');
-            const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
             const el = await render();
             expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('story.storage.kangaskhan.title');
             expect(el.querySelectorAll('[role="tab"]')).toHaveLength(3);
@@ -2180,11 +2415,13 @@ describe('StorageDialogComponent', () => {
             expect(ids(el)).toEqual(MIXED_BAG.map(row => row.itemId));
             expect(el.querySelector('.elsewhere')).toBeNull();
 
-            el.querySelector<HTMLButtonElement>('.deposit-bag')!.click();
+            const panel = await openPack(el);
+            expect(panel.querySelector('.store')!.textContent!.trim()).toBe('story.storage.bulk.button');
+            expect(panel.querySelector('.line')!.textContent).toBe('story.storage.bulk.body');
+            panel.querySelector<HTMLButtonElement>('.store')!.click();
             await settle();
-            expect(el.querySelector('.deposit-bag')!.textContent!.trim()).toBe('story.storage.bulk.button');
-            expect(confirm.mock.calls[0][0].body).toBe('story.storage.bulk.body');
-            expect(bulk).toHaveBeenCalledWith(undefined);
+            expect(bulk).toHaveBeenCalledWith(undefined, { keepFavorites: true });
+            TestBed.inject(DialogService).closeAll();
 
             await openSide(el, 'vault');
             expect(ids(el)).toEqual(['oran_berry', 'wood', 'reviver_seed', 'reviver_seed', 'stump_chair']);

@@ -42,7 +42,8 @@ export interface HostedStrikeWorld {
     sharedPos(peerId: string): GridPos | null;
     /**
      * The attacker's mirror, standing on `at`. Built from the sheet when
-     * presence has not built one yet; undefined when nothing can stand there.
+     * presence has not built one yet, and off the board when another body
+     * holds that tile; undefined for a species this build does not know.
      */
     mirrorAt(peerId: string, at: GridPos, sheet: CombatSheet): RemotePeerEntity | undefined;
     /**
@@ -107,7 +108,7 @@ export interface HostedPayDay {
  * hit from `strikeResolved`.
  *
  * Refused as `'sheet'`: a species this build does not know, an arena seat
- * with no frozen fighter, or an attacker with no tile (or no room on it) to
+ * with no frozen fighter, or an attacker the floor has on no tile to
  * strike from.
  */
 export function resolveHostedStrike(

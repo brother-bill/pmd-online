@@ -63,6 +63,7 @@ import {
     type IssueReportLogFacts,
     type IssueReportSummary,
 } from './issue-report';
+import type { FloorDesyncRecord } from './floor-desync';
 import { LINK_DEGRADED_KINDS, type LinkDegradedKind } from './link-health';
 import type { TurnAccount } from './turn-report-tags';
 import type { WorldSessionState } from './world-session-state';
@@ -404,6 +405,26 @@ describe('buildBugReportConnection (#6942)', () => {
         expect(kept.filter(({ kind }) => kind === 'signaling')).toHaveLength(1);
         // Still inside the window: nothing is moved.
         expect(reportRecentEvents([entry(0), signaling]).map(({ t }) => t)).toEqual([0, 2]);
+    });
+
+    it('names the last few desyncs, earlier floors\' included, ahead of this floor\'s reason', () => {
+        const history: FloorDesyncRecord[] = [
+            { cause: 'round-gap', floor: 3, round: 12, stopped: true, resync: { outcome: 'yes', ms: 240 } },
+            { cause: 'history-gone', floor: 4, round: 9, stopped: false, resync: null },
+        ];
+        const line = 'F3 r12 round-gap, resync yes 240ms; F4 r9 history-gone (play went on)';
+        expect(reportRound(round(), history)?.lastDesync).toBe(`${line} | hash mismatch at round 9`);
+        expect(reportRound(round({ lastDesync: null }), history)?.lastDesync).toBe(line);
+        expect(reportRound(round({ lastDesync: null }))?.lastDesync).toBeNull();
+        // Through the summary and the contract, a word that is not a cause left out.
+        const input = partyOnFloor();
+        const summary = buildIssueReportSummary({
+            ...input,
+            log: { ...input.log, recentDesyncs: [...history, { ...history[0], cause: 'aliceAAAAAAAAAAAAAAA' as never }] },
+        });
+        expect(summary.recentDesyncs).toEqual(history);
+        expect(parses(buildBugReportConnection({ summary, round: round(), events: [] })).round?.lastDesync)
+            .toBe(`${line} | hash mismatch at round 9`);
     });
 
     it('is null off a floor for the round', () => {

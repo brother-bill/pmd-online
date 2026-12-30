@@ -2,6 +2,7 @@ import type { LibIconName } from '@singularity/ngx-ui';
 import type { HudIconName } from '../../../../shared/components/hud-icon/hud-icon.component';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { ariaKeyShortcut } from '../../lib/aria-key-shortcut';
 import {
     CAMP_3D_CAMERA_ACTIONS,
     GLOBAL_ACTIONS,
@@ -71,19 +72,6 @@ const ZOOM_COMMANDS: ReadonlySet<Camp3dCameraCommand> = new Set(['zoomIn', 'zoom
 
 /** The camera buttons the lake draws on a touch device (`turnsOnly`). */
 export const CAMP_3D_TOUCH_COMMANDS: ReadonlySet<Camp3dCameraCommand> = new Set(['turnLeft', 'turnRight']);
-
-/** A binding token as `aria-keyshortcuts` spells it: `'shift+p'` → `Shift+P`, `'arrowup'` → `ArrowUp`. */
-export function ariaKeyShortcut(token: string): string {
-    const names: Readonly<Record<string, string>> = {
-        ctrl: 'Control', alt: 'Alt', shift: 'Shift', space: 'Space', enter: 'Enter', escape: 'Escape',
-        arrowup: 'ArrowUp', arrowdown: 'ArrowDown', arrowleft: 'ArrowLeft', arrowright: 'ArrowRight',
-        backspace: 'Backspace', pageup: 'PageUp', pagedown: 'PageDown',
-    };
-    return token
-        .split('+')
-        .map(part => names[part] ?? (part.length === 1 ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1)))
-        .join('+');
-}
 
 /**
  * The camera strip's buttons (`View3dCameraToolsComponent`), named, each

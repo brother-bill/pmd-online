@@ -10,7 +10,8 @@ let nextToolsId = 0;
 /** One camera button: the command it sends, its icon, its name, and the key it stands for. */
 export interface View3dCameraTool {
     readonly command: string;
-    readonly icon: LibIconName;
+    /** Null for one that only has a drawing (`drawn`), which is then shown in every row. */
+    readonly icon: LibIconName | null;
     /** The furnishing screens' drawing of it, where the row is one of theirs (`drawn`). */
     readonly drawn?: HudIconName;
     /** The accessible name; the visible label too when `labelled`. */
@@ -180,9 +181,9 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
                 [attr.aria-disabled]="tool.refused ? 'true' : null"
                 [attr.aria-describedby]="tool.refused ? (tool.reason ? reasonId(tool) : (tool.describedBy || null)) : null"
                 (click)="pressed.emit(tool.command)">
-                @if (drawn() && tool.drawn) {
+                @if (tool.drawn && (drawn() || !tool.icon)) {
                     <app-hud-icon [name]="tool.drawn" />
-                } @else {
+                } @else if (tool.icon) {
                     <lib-icon [name]="tool.icon" />
                 }
                 @if (tool.labelled && !panel()) {
@@ -291,8 +292,8 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
             justify-content: center;
         }
         .tool lib-icon { font-size: 1.2em; color: var(--pmd-gold, #ffd76a); }
-        .tool app-hud-icon { font-size: 1.2em; }
-        :host(.drawn) .tool lib-icon { color: inherit; }
+        .tool app-hud-icon { font-size: 1.2em; color: var(--pmd-gold, #ffd76a); }
+        :host(.drawn) .tool :is(lib-icon, app-hud-icon) { color: inherit; }
         .label { white-space: nowrap; }
         /* A phone's screen (owner 2026-12-01, an iPhone 13 Pro: "showing 6
            icons horizontally blocks a lot of the top of the screen, maybe we

@@ -14,6 +14,16 @@
 export const HIT_BLINK_COUNT = 3;
 export const HIT_BLINK_INTERVAL_MS = 60;
 
+/**
+ * How many blinks a flash played `pace` times as fast has: the ones that fit,
+ * at least one. Fewer blinks at the same interval, never quicker ones: a
+ * faster strobe is harder on the eyes and reads as noise.
+ */
+export function hitBlinksAt(pace: number): number {
+    const intervals = (2 * HIT_BLINK_COUNT - 1) / pace;
+    return Math.max(1, Math.round((intervals + 1) / 2));
+}
+
 /** The slice of a game object the blink touches. */
 export interface Blinkable {
     setAlpha(alpha: number): unknown;

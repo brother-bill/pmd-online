@@ -1,5 +1,5 @@
 import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
-import { WATERING_CAN_ID } from '../../config/item-registry';
+import { WATERING_CAN_ID, getItemDef } from '../../config/item-registry';
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
 import { ItemCategory, itemConfigOf } from '../../types/dungeon-item-types';
@@ -17,8 +17,9 @@ import { stackCapFor } from './item-stacking';
  * counts in full stacks (`storageCost`, doc 30 §1.4): a stack of a
  * stackable item, up to 99, is one, and each copy of an item that does not
  * stack is one (owner 2026-12-06: 18 Apples were one bag slot and eighteen
- * of Kangaskhan's). The bag's limits (doc 104) are the bag's alone, so
- * nothing here reads its slot rules.
+ * of Kangaskhan's). A few items stack here and nowhere else, the vitamins
+ * (`storageStackCap`, owner 2026-12-27). The bag's limits (doc 104) are the
+ * bag's alone, so nothing here reads its slot rules.
  *
  * - `materials` — the materials shelf (doc 57 §7): crafting materials
  *   (category `material`) and nothing else. Its limit is flat and high
@@ -149,12 +150,26 @@ export function storageFirst(itemId: string): boolean {
     return storagePoolFor(itemId) !== 'kangaskhan';
 }
 
+/** Whether an item stacks in storage and nowhere else (`ItemDef.stacksInStorage`): the vitamins. */
+export function stacksOnlyInStorage(itemId: string): boolean {
+    return getItemDef(itemId)?.stacksInStorage === true;
+}
+
+/**
+ * How many copies of an item one STORAGE space holds. The bag and trades have
+ * rules of their own (`bagSlotDepth`, `stackCapFor`): 20 Irons are one space
+ * here and 20 bag slots once they are taken out.
+ */
+export function storageStackCap(itemId: string): number {
+    return stacksOnlyInStorage(itemId) ? BALANCE.itemStackCap : stackCapFor(itemId);
+}
+
 /**
  * What `qty` copies of an item cost in its pool: its stacks of up to 99.
  * 120 Oran Berries are two, three Power Bands are three.
  */
 export function storageCost(itemId: string, qty: number): number {
-    return qty <= 0 ? 0 : Math.ceil(qty / stackCapFor(itemId));
+    return qty <= 0 ? 0 : Math.ceil(qty / storageStackCap(itemId));
 }
 
 /**
@@ -216,7 +231,7 @@ export function storageRoomFor(
 /** `storageRoomFor` from the counts: `stored` copies of the item, in a pool using `used` of `cap`. */
 function roomBeside(itemId: string, stored: number, used: number, cap: number): number {
     if (used > cap) return 0;
-    const stackCap = stackCapFor(itemId);
+    const stackCap = storageStackCap(itemId);
     const roomInPartial = stored % stackCap === 0 ? 0 : stackCap - (stored % stackCap);
     return roomInPartial + (cap - used) * stackCap;
 }
@@ -228,6 +243,8 @@ export interface PoolDepositPlan {
     leftover: Record<StoragePool, number>;
     /** Stuck copies, which never leave the bag (doc 30 §1.4). */
     sticky: number;
+    /** Loose copies left in the bag because the player keeps that item there. */
+    kept: number;
 }
 
 /**
@@ -235,23 +252,31 @@ export interface PoolDepositPlan {
  * order, into its own pool until that pool is full. A full home pool does
  * not stop berries going to Kangaskhan, and the other way round. A pile the
  * limit cuts through moves as far as it fits, and stuck copies stay put —
- * the rules `planBagDeposit` had for the one limit.
+ * the rules `planBagDeposit` had for the one limit. An item in `keep` (the
+ * starred ones, owner 2026-12-29) stays whole, and is counted apart from what
+ * did not fit.
  */
 export function planPoolDeposit(
     bag: readonly { itemId: string; qty: number; stickyQty?: number }[],
     rows: readonly StorageRow[],
     caps: StorageCaps,
+    keep: ReadonlySet<string> = new Set(),
 ): PoolDepositPlan {
     const moves: { itemId: string; qty: number }[] = [];
     const leftover = perPool(0);
     // Storage as it will be after the moves planned so far.
     const after: StorageRow[] = rows.map(row => ({ itemId: row.itemId, qty: row.qty }));
     let sticky = 0;
+    let kept = 0;
     for (const row of bag) {
         const stuck = Math.min(Math.max(0, row.stickyQty ?? 0), row.qty);
         sticky += stuck;
         const loose = row.qty - stuck;
         if (loose <= 0) continue;
+        if (keep.has(row.itemId)) {
+            kept += loose;
+            continue;
+        }
         const qty = Math.min(loose, storageRoomFor(after, row.itemId, caps));
         if (qty > 0) {
             moves.push({ itemId: row.itemId, qty });
@@ -259,7 +284,7 @@ export function planPoolDeposit(
         }
         leftover[storagePoolFor(row.itemId)] += loose - qty;
     }
-    return { moves, leftover, sticky };
+    return { moves, leftover, sticky, kept };
 }
 
 /** One limit as a counter reads it. `locked` is copies, not units. */
@@ -291,7 +316,7 @@ export function storageUsage(rows: readonly StorageRow[], caps: StorageCaps): St
  */
 export function copiesFreeing(itemId: string, qty: number, units: number): number {
     if (qty <= 0 || units <= 0) return 0;
-    const perUnit = stackCapFor(itemId);
+    const perUnit = storageStackCap(itemId);
     const keepUnits = Math.max(0, storageCost(itemId, qty) - units);
     return qty - Math.min(qty, keepUnits * perUnit);
 }

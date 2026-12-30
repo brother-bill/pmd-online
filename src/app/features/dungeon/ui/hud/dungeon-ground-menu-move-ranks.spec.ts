@@ -135,7 +135,7 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
         view.key('Escape');
         view.click('Moves');
         const growl = view.row('Growl')!;
-        expect(growl.querySelector('app-move-rank-meter')).toBeNull();
+        expect(growl.querySelector('app-move-rank-meter:not(.blank)')).toBeNull();
         expect(growl.getAttribute('aria-label')).toBe('Growl, Normal, Status, 20 of 20 PP');
         view.hover('Growl');
         expect(view.info()).toBe("Doesn't rank");
@@ -173,7 +173,7 @@ describe('Team → a partner → Moves: the partner\'s moves rank too', () => {
         const ember = view.row('Ember')!;
         expect(ember.querySelector('app-move-rank-meter .chip')!.textContent!.trim()).toBe('R3');
         expect(ember.getAttribute('aria-label')).toContain('Rank 3 of 5, 50 of 120 points');
-        expect(view.row('Growl')!.querySelector('app-move-rank-meter')).toBeNull();
+        expect(view.row('Growl')!.querySelector('app-move-rank-meter:not(.blank)')).toBeNull();
         view.hover('Ember');
         expect(view.info().startsWith('Rank 3 (50 / 120): ')).toBe(true);
     });

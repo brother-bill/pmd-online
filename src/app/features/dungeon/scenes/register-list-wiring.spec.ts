@@ -6,11 +6,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+import { PIT_ORDER_DAILY, type PitRunOrder } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { fakeDatabaseService } from '../../../core/services/database/database.testing';
 import { SaveService } from '../../../core/services/save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
+import { pitFloorDef } from '../../../shared/config/pit-config';
 import { AppEvents } from '../../../shared/events';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { DungeonRunService } from '../services/dungeon-run.service';
@@ -111,5 +113,44 @@ describe('a run with no number says so at its start', () => {
         expect(say({ kind: 'pit', numberKey: crypto.randomUUID() })).toEqual([]);
         expect(say({ kind: 'pit', signedIn: false })).toEqual([]);
         expect(say({ id: 'nowhere-the-register-knows' })).toEqual([]);
+    });
+});
+
+describe('a Pit run says at its start which legendary can be registered', () => {
+    const NUMBER = crypto.randomUUID();
+    const TODAY: PitRunOrder = { pitDay: '2026-12-29', pitRule: PIT_ORDER_DAILY };
+    const say = ({ signedIn = true, numberKey = NUMBER as string | null, kind = 'pit', floor = 1, order = TODAY } = {}) => {
+        const log: [string, object][] = [];
+        const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
+            auth: { isSignedIn: () => signedIn },
+            run: { isActive: () => true, capRunKind: () => kind, numberKey: () => numberKey, pitOrder: () => order },
+            dungeonTurnStore: { floorNumber: () => floor, addMessage: (key: string, params: object) => log.push([key, params]) },
+        }) as unknown as DungeonScene;
+        scene['sayPitRegisters']();
+        return log;
+    };
+    const named = (floor: number, order: PitRunOrder) =>
+        [['story.register.run.pit-registers', { interval: 100, name: pitFloorDef(floor, order).boss.species, floor }]];
+
+    it('names the one on floor 100, in the order the run is on', () => {
+        expect(say()).toEqual(named(100, TODAY));
+        expect(say({ order: {} })).toEqual(named(100, {}));
+        expect(named(100, TODAY)).not.toEqual(named(100, {}));
+    });
+
+    it('a teammate who joins further down hears the next from there, their own floor included', () => {
+        expect(say({ floor: 100 })).toEqual(named(100, TODAY));
+        expect(say({ floor: 101 })).toEqual(named(200, TODAY));
+    });
+
+    it('says nothing on a run that can register nothing, nor outside the Pit', () => {
+        expect(say({ signedIn: false })).toEqual([]);
+        expect(say({ numberKey: null })).toEqual([]);
+        for (const kind of ['expedition', 'raid', 'seeded', 'dojo']) expect(say({ kind })).toEqual([]);
+    });
+
+    describe('with the switch off', () => {
+        useRecruitReceipts(false);
+        it('says nothing', () => expect(say()).toEqual([]));
     });
 });

@@ -8,6 +8,7 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import type { PermanentStat } from '../../../../shared/config/item-registry';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
+import { boostCopiesThatCount, countedBoost } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { MAX_LEVEL } from '../../../../shared/types/pokemon';
 import { normalizeMoveLinks, xpForLevel } from '../../lib/progression';
 import {
@@ -30,6 +31,8 @@ export type StatItemFeedRefusal =
     | 'missing'
     /** A raising seed for a Pokémon already at `MAX_LEVEL`. */
     | 'level-max'
+    /** A vitamin or the Life Seed for a stat at its limit (`boost-limits.ts`). */
+    | 'stat-max'
     /** Its level or moves changed while the keep-4 prompt was up. */
     | 'stale';
 
@@ -41,9 +44,11 @@ export type StatItemFeedOutcome =
           name: string;
           itemId: string;
           stat: PermanentStat;
+          /** Copies asked for; more than `eaten` when the stat reached its limit first. */
+          asked: number;
           /** Copies drunk. */
           eaten: number;
-          /** The stat's total rise: one copy's amount times `eaten`. */
+          /** The stat's total rise. */
           amount: number;
       }
     | {
@@ -80,8 +85,9 @@ export interface StatItemFeedOptions {
  * would write back at the end of the run.
  *
  * - A vitamin or the Life Seed: `qty` copies in one spend, the stat raised
- *   by the registry's amount for each. No cap, as there is none in a
- *   dungeon.
+ *   by the registry's amount for each, stopping at the stat's limit
+ *   (`boost-limits.ts`) as a Gummi feed stops at the IQ cap. At the limit it
+ *   is refused.
  * - A Joy or Golden Seed: one copy, the level raised by its delta up to
  *   `MAX_LEVEL`, the XP set to that level's, and every level crossed walked
  *   for its moves, keep-4 prompt and all. At `MAX_LEVEL` it is refused.
@@ -131,21 +137,32 @@ export class StatItemFeedService {
         each: number,
         qty: number,
     ): Promise<StatItemFeedOutcome> {
-        const eaten = Number.isFinite(qty) ? Math.max(1, Math.floor(qty)) : 1;
+        const asked = Number.isFinite(qty) ? Math.max(1, Math.floor(qty)) : 1;
+        const countingFor = (who: PmdRosterEntry) => boostCopiesThatCount(who.species, stat, who.statBoosts?.[stat], each);
+        const eaten = Math.min(asked, countingFor(member));
+        if (eaten < 1) return refused('stat-max');
         let reason: StatItemFeedRefusal = 'missing';
+        let amount = 0;
         const spent = await this.save.spendItems([{ itemId, from: source, qty: eaten }], {
             record: async () => {
-                if (!(await this.member(member.id))) {
+                const fresh = await this.member(member.id);
+                if (!fresh) {
                     reason = 'no-member';
                     return false;
                 }
+                if (countingFor(fresh) < eaten) {
+                    reason = 'stat-max';
+                    return false;
+                }
+                const before = fresh.statBoosts?.[stat] ?? 0;
+                amount = countedBoost(fresh.species, stat, before + each * eaten) - countedBoost(fresh.species, stat, before);
                 await this.save.applyStatBoost(member.id, stat, each * eaten);
                 return true;
             },
         });
         if (!spent) return refused(reason);
         this.sync.markDirty();
-        return { kind: 'boosted', name: pokemonName(member), itemId, stat, eaten, amount: each * eaten };
+        return { kind: 'boosted', name: pokemonName(member), itemId, stat, asked, eaten, amount };
     }
 
     private async raiseLevel(

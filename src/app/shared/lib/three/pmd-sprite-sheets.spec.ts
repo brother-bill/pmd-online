@@ -186,6 +186,24 @@ describe('PmdSpriteSheets', () => {
         expect(atlases()).toEqual(['normal/Idle-Anim.png', 'normal/Attack-Anim.png', 'mega/Idle-Anim.png', 'mega/Attack-Anim.png']);
     });
 
+    it('has the Substitute doll play what a sprite lacks, as the 2D manager does (Sirfetch’d, doc 109)', async () => {
+        const { sheets, requested, fetchJson } = fakeCdn();
+        const answer = fetchJson.getMockImplementation()!;
+        const only = (path: string, ...names: string[]) => ({
+            ...manifest,
+            variants: { [path]: { metadata: { id: path, name: path, path }, animations: Object.fromEntries(names.map(n => [n, anim(n)])) } },
+        });
+        fetchJson.mockImplementation(async (url: string) =>
+            url.endsWith('/0865/manifest.json') ? only('0000', 'Idle', 'Walk') as never
+            : url.endsWith('/0000/manifest.json') ? only('0001', 'Idle', 'Attack', 'Hurt', 'Sleep') as never
+            : answer(url));
+        const sheet = await sheets.load('0865', ['Idle', 'Sleep']);
+        expect(sheet.animations.get('Sleep')?.name).toBe('Sleep');
+        expect(requested).toContain(`${CDN}/sprites/0000/0001/Sleep-Anim.png`);
+        expect(requested).toContain(`${CDN}/sprites/0865/0000/Idle-Anim.png`);
+        expect(requested.some(url => url.includes('0000/0001/Idle'))).toBe(false);
+    });
+
     it('caches per registry: the same ask is one fetch', async () => {
         const { sheets, fetchJson } = fakeCdn();
         const [a, b] = await Promise.all([sheets.load('0025', ['Idle']), sheets.load('0025', ['Idle'])]);

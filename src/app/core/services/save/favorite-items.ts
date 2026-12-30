@@ -7,6 +7,8 @@ import { joinSettingsIds, settingsIdsOf, withSettingsId } from './settings-id-li
  * the storage dialog's lists, and left out of everything that throws away or
  * sells several copies at once: today the make-room panel's Throw away, and a
  * new one must read this list too. Selling one by hand is not affected.
+ * Storing the whole bag leaves them in it too, unless the player says
+ * otherwise (`KEEP_FAVORITES_SETTING`).
  *
  * Stored as the starred dungeons are (`./favorite-dungeons.ts`): item ids in
  * one string of the profile's synced settings bag, so no schema version, and
@@ -24,6 +26,28 @@ export const FAVORITE_ITEMS_SETTING = 'favoriteItems';
  * About 150 items of the usual id length, and 72 of the longest there are.
  */
 export const FAVORITE_ITEMS_MAX_LENGTH = SAVE_LIMITS.settingValueMax / 2;
+
+/**
+ * Whether "Deposit whole bag" leaves the starred items in the bag (owner
+ * 2026-12-29): the switch in the storage window, in the same synced settings
+ * bag. On unless the player turned it off, so only "off" is ever written.
+ */
+export const KEEP_FAVORITES_SETTING = 'keepFavoritesInBag';
+
+/** Do the starred items stay in the bag when the whole bag is stored? */
+export function keepsFavorites(profile: Pick<PmdProfile, 'settings'> | null): boolean {
+    return profile?.settings?.[KEEP_FAVORITES_SETTING] !== false;
+}
+
+/** The settings bag with the switch as asked, or null when it already is. */
+export function withKeepFavorites(
+    profile: Pick<PmdProfile, 'settings'>,
+    keep: boolean,
+): NonNullable<PmdProfile['settings']> | null {
+    if (keepsFavorites(profile) === keep) return null;
+    const { [KEEP_FAVORITES_SETTING]: _former, ...rest } = profile.settings ?? {};
+    return keep ? rest : { ...rest, [KEEP_FAVORITES_SETTING]: false };
+}
 
 /** The starred item ids, in the order they were starred. */
 export function favoriteItemsOf(profile: Pick<PmdProfile, 'settings'> | null): ReadonlySet<string> {

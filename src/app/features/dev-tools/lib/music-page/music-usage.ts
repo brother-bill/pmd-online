@@ -146,7 +146,7 @@ const SCREEN_AND_FIGHT: readonly { track: string; usage: MusicUsage }[] = [
     { track: INTRO_BGM, usage: { kind: 'screen', where: 'Intro film', detail: 'never loaded: the film carries its own audio' } },
     { track: MENU_BGM, usage: { kind: 'screen', where: 'Main menu' } },
     { track: QUIZ_BGM, usage: { kind: 'screen', where: 'Personality quiz' } },
-    { track: PLOT_BGM, usage: { kind: 'place', where: 'Your house (inside), and a west road with no camp track' } },
+    { track: PLOT_BGM, usage: { kind: 'place', where: 'Your house (inside), a west road with no camp track, and all of a home whose player chose it' } },
     { track: RESTAURANT_LOBBY_BGM, usage: { kind: 'place', where: "Spinda's Café", detail: 'the lobby, and planning while the radio is untouched' } },
     { track: CLUB_BGM, usage: { kind: 'place', where: "The Stadium's club floor", detail: 'and the rhythm run cut from it' } },
     { track: BOSS_BATTLE_BGM, usage: { kind: 'fight', where: 'A boss floor with no scripted scene' } },

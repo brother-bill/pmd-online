@@ -66,9 +66,62 @@ export function leftBagReceipt(id: string): string {
 }
 
 /** The moves this row still has a mark of. */
-export function leftBagMoves(book: ReceiptBook): { receipt: string; copies: number }[] {
+export function leftBagMoves(book: ReceiptBook): MarkedMove[] {
+    return movesMarked(book, LEFT_BAG);
+}
+
+/**
+ * The same mark the other way round, for "Refill quick slots" and "Refill starred items": on the STORAGE
+ * row the copies left, and on the bag row with them.
+ */
+const REFILL = 'quick-refill:';
+
+/** A fresh receipt for one refill. */
+export function refillReceipt(id: string): string {
+    return `${REFILL}${id}`;
+}
+
+/** The refills this row still has a mark of. */
+export function refillMoves(book: ReceiptBook): MarkedMove[] {
+    return movesMarked(book, REFILL);
+}
+
+/**
+ * The mark a permanent boost brought down to its limit leaves on the storage
+ * row its items went to: whose boost, and what it stood at. The copies are in
+ * the write that adds it, so a boost that a closed tab left up is brought down
+ * later without its items coming twice. It stays until the player is told.
+ */
+const BOOST_RETURN = 'boost-return:';
+
+export function boostReturnReceipt(rosterId: string, stat: string, from: number): string {
+    return `${BOOST_RETURN}${rosterId}:${stat}:${from}`;
+}
+
+/** A boost's return this row has a mark of. */
+export interface MarkedBoostReturn extends MarkedMove {
+    rosterId: string;
+    stat: string;
+    from: number;
+}
+
+/** The boost returns this row still has a mark of. */
+export function boostReturnsMarked(book: ReceiptBook): MarkedBoostReturn[] {
+    return movesMarked(book, BOOST_RETURN).map(mark => {
+        const [from, stat, ...id] = mark.receipt.slice(BOOST_RETURN.length).split(':').reverse();
+        return { ...mark, rosterId: id.reverse().join(':'), stat, from: Number(from) };
+    });
+}
+
+/** One move's mark on a row, and the copies it counts. */
+interface MarkedMove {
+    receipt: string;
+    copies: number;
+}
+
+function movesMarked(book: ReceiptBook, prefix: string): MarkedMove[] {
     return Object.keys(book ?? {}).flatMap(key => {
-        if (!key.startsWith(LEFT_BAG)) return [];
+        if (!key.startsWith(prefix)) return [];
         const receipt = key.slice(0, key.lastIndexOf('#'));
         const copies = partOf(key, receipt);
         return copies === null ? [] : [{ receipt, copies }];

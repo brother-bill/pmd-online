@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NATURAL_REGEN, FLAT_REGEN, type NaturalRegenRule } from '../turn-system/natural-regen';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { STATUS_META } from '../turn-system/status-engine';
@@ -14,6 +15,10 @@ import {
 } from './describe-status';
 import type { StatusReport, StatusSubject } from './describe-status';
 import { enNode } from '../../../../../testing/en-pack';
+import { logLine } from '../../../../shared/lib/log-line/log-line';
+import { statLabel } from '../../../../shared/lib/log-line/stat-label';
+import { exclusiveGrants } from '../exclusive/exclusive-bag-hook';
+import { applyExclusiveGrant } from '../exclusive/exclusive-grant';
 import { createEntityStats, createRosterStats } from '../turn-system/entity-stats-factory';
 import { BRICK_TOUGH_MAX_HP } from '../turn-system/iq-skills';
 
@@ -342,6 +347,25 @@ describe('describeStatus — weather', () => {
         ).toEqual(['story.status.weather.cloudy']);
     });
 
+    it('says what a storm does to the healing of whoever it hurts, and of nobody else', () => {
+        const strong = (over: Partial<StatusSubject> = {}, types = ['Fire']) =>
+            subject({ stats: { ...subject().stats, maxHp: 281, types }, heldItem: null, ...over });
+        const healing = (who: StatusSubject, rule: NaturalRegenRule) =>
+            describeStatus(who, 'sandstorm', rule)
+                .modifiers.filter(row => row.id === 'weather.sandstorm.healing')
+                .map(row => row.effect.key);
+        const slow = { ...NATURAL_REGEN, storm: 'slow' } as const;
+        const none = { ...NATURAL_REGEN, storm: 'none' } as const;
+        expect(healing(strong(), slow)).toEqual(['story.status.weather.slowHealing']);
+        expect(healing(strong(), none)).toEqual(['story.status.weather.noHealing']);
+        for (const rule of [slow, none]) {
+            expect(healing(strong({}, ['Rock']), rule)).toEqual([]);
+            expect(healing(strong({ heldItem: 'weather_band' }), rule)).toEqual([]);
+        }
+        // The Pit and dojo bouts heal at the flat rate in and out of a storm.
+        expect(healing(strong(), FLAT_REGEN)).toEqual([]);
+    });
+
     it('carries the EoS-only scalars the damage calc applies', () => {
         expect(only(describeStatus(subject(), 'fog'), 'weather').effect.params).toEqual({
             scalar: BALANCE.fogElectricScalar,
@@ -528,6 +552,59 @@ describe('rosterStatusSubject — the town leader', () => {
                 expect(shown.stats.atk).toBe(aria.atk);
                 expect(shown.stats.spAtk).toBe(aria.spAtk);
             }
+        });
+    });
+
+    /**
+     * The bag's exclusive items (#3845's report: "do nothing"): in town the
+     * numbers left them out and nothing named them.
+     */
+    describe('the exclusive items in the bag', () => {
+        const charmander = { id: 'mon-1', species: 'Charmander', dexNo: 4, level: 20 };
+        const bag = (...rows: { itemId: string; qty: number; stickyQty?: number }[]) => ({ rows, bindings: [] });
+
+        it('counts them in the town numbers exactly as the dungeon puts them on the body, and lists each', () => {
+            const plain = describeStatus(rosterStatusSubject(charmander));
+            const rows = ['fiery_heart', 'heat_armlet', 'flame_bangle'].map(itemId => ({ itemId, qty: 2 }));
+            const report = describeStatus(rosterStatusSubject(charmander, bag(...rows)));
+
+            const body = createRosterStats({ ...charmander, xp: 0 });
+            const team = [{ id: 'body', species: 'Charmander', rosterId: 'mon-1' }];
+            applyExclusiveGrant(body, exclusiveGrants(rows.map(row => ({ item: row.itemId })), team).get('body')!);
+            for (const row of report.baseStats) expect(row.value, row.stat).toBe(body[row.stat]);
+            expect([report.hp, report.maxHp]).toEqual([body.hp, body.maxHp]);
+            expect(report.maxHp).toBe(plain.maxHp + 10);
+
+            const stat = (name: string, amount: number) => logLine('story.status.item.stat', { stat: statLabel(name), amount });
+            expect(report.bagItems).toEqual([
+                { itemId: 'fiery_heart', stats: [stat('atk', 5), stat('spAtk', 5)], effect: null },
+                { itemId: 'flame_bangle', stats: [], effect: 'Water damage heals instead.' },
+                { itemId: 'heat_armlet', stats: [stat('maxHp', 10)], effect: null },
+            ]);
+        });
+
+        it('leaves out an item for somebody else, a sticky copy and an ordinary item', () => {
+            const plain = describeStatus(rosterStatusSubject(charmander));
+            const report = describeStatus(
+                rosterStatusSubject(
+                    charmander,
+                    bag({ itemId: 'grass_silk', qty: 1 }, { itemId: 'fiery_heart', qty: 1, stickyQty: 1 }, { itemId: 'oran_berry', qty: 3 }),
+                ),
+            );
+            expect(report.bagItems).toEqual([]);
+            expect(report.baseStats).toEqual(plain.baseStats);
+        });
+
+        it('gives an egg item to the Pokémon that hatched with it, and not to its twin', () => {
+            const elekid = { id: 'hatched', species: 'Elekid', dexNo: 239, level: 5 };
+            const eggBag = {
+                rows: [{ itemId: 'yellow_jewel', qty: 1 }],
+                bindings: [{ itemId: 'yellow_jewel', rosterId: 'hatched' }],
+            };
+            const listed = (id: string) =>
+                describeStatus(rosterStatusSubject({ ...elekid, id }, eggBag)).bagItems.map(row => row.itemId);
+            expect(listed('hatched')).toEqual(['yellow_jewel']);
+            expect(listed('recruited')).toEqual([]);
         });
     });
 

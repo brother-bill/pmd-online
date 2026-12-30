@@ -31,12 +31,14 @@ import {
     allyMoveSwitchKey,
     allyTacticHintKey,
     allyTacticLabelKey,
+    canSendHome,
     DungeonTurnStore,
     heldTakeRefusal,
     heldTakeRefusalLogLine,
     leaderSwitchRefusal,
     leaderSwitchRefusalKey,
     logLine,
+    SEND_HOME_REFUSAL_KEYS,
     takesMoveSwitches,
     translateLine,
 } from '../../lib/turn-system';
@@ -61,7 +63,7 @@ import type {
     PartyTargetMember,
     PartyTargetRow,
 } from '../../../../shared/lib/items/item-target';
-import { megaEligibility } from '../../../../shared/lib/pokemon-data';
+import { isPrimalForme, megaEligibility } from '../../../../shared/lib/pokemon-data';
 import { canLearnMove, chainBlockAt, joinMoves, joinRefusal, linkBoxRequiredAt } from '../../lib/progression';
 import { dropFloorGains } from '../../lib/floor-gains';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -86,6 +88,7 @@ import type { SharedSeed } from '../../lib/share-seed';
 import { openShareSeed } from '../dialog/share-seed-dialog/share-seed-dialog.component';
 import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
 import { openStatusPanel } from '../dialog/status-panel-dialog/status-panel-dialog.component';
+import { floorBagItems } from '../../lib/status/floor-bag-items';
 import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { FLOOR_CHAT } from '../../../multiplayer/services/floor-chat';
 import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
@@ -109,6 +112,7 @@ import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 import { moveRankAria, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
 import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
+import { MoveColumnsDirective } from '../../../../shared/components/move-row/move-columns.directive';
 import { MoveRowComponent } from '../../../../shared/components/move-row/move-row.component';
 import { moveRowAriaLabel, moveRowFacts } from '../../../../shared/components/move-row/move-row-label';
 import type {
@@ -151,7 +155,7 @@ import { PmdCursorRailComponent } from '../../../../shared/components/cursor-lis
 import { PmdCursorRowDirective } from '../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { MoveReorderListComponent } from '../move-reorder/move-reorder-list.component';
-import { QUICK_SLOT_COUNT } from '../../lib/quick-slots/quick-slots';
+import { QUICK_SLOT_COUNT } from '../../../../shared/lib/quick-slots/quick-slots';
 import {
     defaultPpOfferIndex,
     emptiestMemberIndex,
@@ -272,7 +276,7 @@ const PAD_ACTIONS = {
 } as const;
 
 /** A row of the party-member submenu (`memberActions`). */
-type MemberAction = 'status' | 'tactics' | 'moves' | 'switch' | 'take';
+type MemberAction = 'status' | 'tactics' | 'moves' | 'switch' | 'take' | 'home';
 
 /** What `memberActions` says about one of them. */
 interface MemberActionRow {
@@ -389,6 +393,7 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
         PokePurseComponent,
         BagSortButtonComponent,
         MoveRankMeterComponent,
+        MoveColumnsDirective,
         MoveRowComponent,
         BagRowComponent,
         ItemBoxComponent,
@@ -535,6 +540,8 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                 #rowList
                 class="ground-rows"
                 [options]="rows()"
+                [appMoveColumns]="moveColumns()"
+                #columns="appMoveColumns"
                 [ariaLabel]="listLabel()"
                 [activeDescribedBy]="boxItemKey() ? itemBoxId : boxMove() ? moveBoxId : null"
                 [activeIndex]="selectedIndex()"
@@ -558,8 +565,8 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                          as its trailing marks. The row's aria-label says
                          all of it in words (moveRowAriaLabel). -->
                     @if (row.value?.move; as move) {
-                    <span class="move-entry">@if (row.value?.mark; as mark) {<span
-                        class="link-mark" aria-hidden="true">{{ mark }}</span>}<app-move-row
+                    <span class="move-entry">@if (chained()) {<span
+                        class="link-col">@if (row.value?.mark; as mark) {<span class="link-mark" aria-hidden="true">{{ mark }}</span>}</span>}<app-move-row
                         [name]="move.name"
                         [type]="move.type"
                         [category]="move.category"
@@ -567,11 +574,9 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                         [pp]="move.pp"
                         [state]="move.state"
                         [stateAlert]="move.stateAlert">
-                        @if (row.value?.allyWarn; as warn) {
-                        <span class="ally-warn" [class.armed]="warn === 'armed'">{{ t('dungeon.hud.move.hits_allies') }}</span>
-                        }
-                        @if (row.value?.rank; as rank) {
-                        <app-move-rank-meter [progress]="rank" />
+                        <span class="ally-col pmd-col">@if (row.value?.allyWarn; as warn) {<span class="ally-warn" [class.armed]="warn === 'armed'">{{ t('dungeon.hud.move.hits_allies') }}</span>}</span>
+                        @if (columns.ranked()) {
+                        <app-move-rank-meter [progress]="row.value?.rank ?? null" />
                         }
                     </app-move-row></span>
                     } @else {
@@ -761,7 +766,7 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
             .pane {
                 display: flex;
                 flex-direction: column;
-                height: calc(var(--ui-box-h, 1080px) * 0.4);
+                height: var(--pmd-bag-pane-h);
             }
 
             .menu-scroll {
@@ -788,10 +793,14 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
 
             /* Room-wide moves hit teammates too (canon) — flag it in the
                list, and brighten it when someone is in the blast right now. */
-            .ally-warn {
-                color: var(--pmd-warn);
+            .ally-col {
                 font-size: 0.86em;
                 white-space: nowrap;
+                --pmd-col-widest: var(--move-col-mark, none);
+            }
+
+            .ally-warn {
+                color: var(--pmd-warn);
             }
 
             .ally-warn.armed {
@@ -803,6 +812,11 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                Gold like every other "this is arranged, not incidental" mark
                in the HUD, and fixed-width so the move names below it still
                line up with the unlinked ones above. */
+            .link-col {
+                flex: none;
+                width: calc(1em + 2px);
+            }
+
             .link-mark {
                 display: inline-block;
                 width: 1em;
@@ -815,13 +829,15 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                label's own (0.625 em is under the 24 CSS px floor's
                content box), so the badge and glyph center on it and
                overhang into the row's padding: a move row is the height
-               of every other row. */
+               of every other row. Where a state word and "Hits allies"
+               leave no room for one line, every row takes two. */
             .move-entry {
                 display: flex;
                 align-items: center;
                 flex: 1 1 auto;
                 min-width: 0;
-                --move-row-block-size: calc(var(--pmd-ground-row-line) * 1em);
+                --move-row-overhang: calc((var(--pmd-ground-row-line) * 1em - 0.8em) / 2);
+                --move-row-wrap: wrap;
             }
 
             /* A move row's PP and state word are 0.86 of its type, which has
@@ -830,19 +846,16 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                 font-size: calc(14px / 0.86 * var(--ui-font-scale, 1));
                 /* At a large text size the name, the marks and the columns do
                    not fit one line: they take two, and the row grows. */
-                --move-row-block-size: auto;
-                --move-row-wrap: wrap;
+                --move-row-overhang: 0;
             }
 
             /* The description keeps its height, so the rows never move under
                a thumb, and scrolls what it has no room for: the move box
-               and the item box show their lines whole there. */
+               and the item box show their lines whole there
+               (pmd-menu-panel.scss). */
             .ground-menu.sheet .menu-info {
                 overflow-y: auto;
                 overscroll-behavior: contain;
-                --item-box-overflow: visible;
-                --item-box-clamp: none;
-                --item-box-desc-max: none;
             }
 
             /* A title too long for its line at a large text size: the purse,
@@ -942,15 +955,16 @@ export class DungeonGroundMenuComponent {
      * not flicker back while a requested skip is working.
      */
     protected readonly canRest = computed(() => this.runService.isActive() && !this.tutorialSkip.visible());
-    /** Leader can mega-evolve now (holds a stone / knows Dragon Ascent, not yet mega). */
-    protected readonly canMega = computed(() => {
+    /**
+     * The forme the leader can change into now (it holds a stone, knows
+     * Dragon Ascent, or holds its Primal orb, doc 109), or null: none, or it
+     * is in one already.
+     */
+    private readonly megaOffer = computed(() => {
         const p = this.store.playerEntity();
-        return (
-            !!p &&
-            !p.megaForme &&
-            !!megaEligibility(p.speciesName, p.heldItem, p.moves)
-        );
+        return (p && !p.megaForme && megaEligibility(p.speciesName, p.heldItem, p.moves)) || null;
     });
+    protected readonly canMega = computed(() => this.megaOffer() !== null);
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
     private readonly pageInput = inject(DialogPageInputService);
@@ -1353,6 +1367,7 @@ export class DungeonGroundMenuComponent {
             if (action === 'switch' && refusal) return this.t(leaderSwitchRefusalKey(refusal));
             if (action === 'take') return this.takeInfo();
             if (action === 'status') return this.t('dungeon.hud.party.status_hint');
+            if (action === 'home') return this.t(this.homeRefusalKey() ?? 'story.party.home.hint');
             return this.t('story.party.menu.hint');
         }
         if (state === 'party') {
@@ -1428,6 +1443,7 @@ export class DungeonGroundMenuComponent {
         return entities.map(entity => ({
             id: entity.id,
             name: entityName(entity),
+            species: entity.speciesName,
             isLeader: entity.isPlayer === true,
             stats: entity.stats,
             moves: entity.moves,
@@ -1575,6 +1591,17 @@ export class DungeonGroundMenuComponent {
 
     // ─── The list pages: one row model, one lib-game-menu ───
 
+    /** A move page's columns, one entry a move (no columns on the other pages). */
+    protected readonly moveColumns = computed(() =>
+        this.rows().map(({ value }) =>
+            value?.move
+                ? { ...value.move, rank: value.rank, mark: value.allyWarn ? this.t('dungeon.hud.move.hits_allies') : '' }
+                : null,
+        ),
+    );
+    /** Some move is in a chain: every row then keeps the bracket's room. */
+    protected readonly chained = computed(() => this.rows().some(({ value }) => !!value?.move && !!value.mark));
+
     /** The open list page's rows (empty on the bag's pages and when shut). */
     protected readonly rows = computed((): GroundOption[] => {
         switch (this.menuState()) {
@@ -1582,8 +1609,8 @@ export class DungeonGroundMenuComponent {
                 return this.mainRows();
             case 'party':
                 return this.teamRows();
-            // ONE row model (memberActions): Tactics / Switch / Take for an
-            // ally, Take alone for the leader. A refused row is aria-disabled,
+            // ONE row model (memberActions): Tactics / Switch / Take / Send
+            // home for an ally, Take alone for the leader. A refused row is aria-disabled,
             // never the disabled attribute: the reason (a foe is next to you,
             // the bag is full) is exactly what the player needs to read, and
             // a disabled button hides the row from the screen reader that
@@ -1755,7 +1782,11 @@ export class DungeonGroundMenuComponent {
             rows.push(groundRow(this.t('dungeon.hud.menu.fish'), () => this.doFish()));
         }
         if (this.canRest()) rows.push(groundRow(this.t('dungeon.hud.menu.rest'), () => this.doRest()));
-        if (this.canMega()) rows.push(groundRow(this.t('dungeon.hud.buffer.kind.mega'), () => this.doMegaEvolve()));
+        const mega = this.megaOffer();
+        if (mega) {
+            const label = isPrimalForme(mega.forme) ? 'dungeon.hud.buffer.kind.primal' : 'dungeon.hud.buffer.kind.mega';
+            rows.push(groundRow(this.t(label), () => this.doMegaEvolve()));
+        }
         // Face in place, stay-on (doc 69 §7): on a touch phone on its side
         // the bar that holds the toggle is put away, and holding Y is the
         // only other way to turn on the spot.
@@ -3202,7 +3233,7 @@ export class DungeonGroundMenuComponent {
     /**
      * The open member's rows, as ONE model the template walks: Take alone
      * for the leader (no orders, no lead to hand themselves), Tactics /
-     * Switch / Take for an ally. Index-based input (Enter, pad A, the row
+     * Switch / Take / Send home for an ally. Index-based input (Enter, pad A, the row
      * count) all read this list, so a row moving can't strand a handler.
      */
     protected readonly memberActions = computed(() => {
@@ -3260,6 +3291,17 @@ export class DungeonGroundMenuComponent {
                 ? `${takeLabel}, ${this.translate(this.takeRefusalLine(takeRefusal))}`
                 : null,
         });
+        // Last, away from the orders: it cannot be undone on this run.
+        if (canSendHome(member, this.runService)) {
+            const homeLabel = this.t('story.party.home.action');
+            const homeRefusal = this.homeRefusalKey();
+            rows.push({
+                id: 'home',
+                label: homeLabel,
+                refused: !!homeRefusal,
+                aria: homeRefusal ? `${homeLabel}, ${this.t(homeRefusal)}` : null,
+            });
+        }
         return rows;
     });
 
@@ -3465,7 +3507,44 @@ export class DungeonGroundMenuComponent {
             case 'moves': this.openAllyMoves(); break;
             case 'switch': this.doSwitchLeader(); break;
             case 'take': this.doTakeHeld(); break;
+            case 'home': this.doSendHome(); break;
         }
+    }
+
+    /** Why Send home is refused right now, as the line that says so, or null. */
+    private homeRefusalKey(): string | null {
+        return this.store.dungeonActive() && this.store.isPlayerTurn() ? null : SEND_HOME_REFUSAL_KEYS['not-your-turn'];
+    }
+
+    /**
+     * Send the open member home (owner, 2026-12-29), once the player has
+     * confirmed: it cannot come back on this run, so the question opens on
+     * the answer that keeps it. The scene owns the leaving and its refusals.
+     */
+    protected doSendHome(): void {
+        const member = this.selectedMember();
+        if (!member) return;
+        const refusal = this.homeRefusalKey();
+        if (refusal) {
+            this.store.addMessage(refusal);
+            this.playSound('menuCancel');
+            return;
+        }
+        const name = entityName(member);
+        this.closeMenu();
+        void this.dialogService
+            .confirm({
+                title: this.t('story.party.home.title', { name }),
+                body: this.t('story.party.home.body', { name }),
+                ...(member.heldItem ? { note: this.t('story.party.home.holds', { item: this.getItemName(member.heldItem) }) } : {}),
+                confirmLabel: this.t('story.party.home.action'),
+                cancelLabel: this.t('story.party.home.keep'),
+                defaultTo: 'cancel',
+            })
+            .then(go => {
+                if (go) EventBus.emit(AppEvents.SEND_MEMBER_HOME, { allyId: member.id });
+            })
+            .catch(this.crashReports.reportRejection('dungeon/send-home-confirm'));
     }
 
     /**
@@ -3561,7 +3640,14 @@ export class DungeonGroundMenuComponent {
             openPartyStatus(this.dialogService);
             return;
         }
-        if (member) openStatusPanel(this.dialogService, member, this.store.currentWeather());
+        if (!member) return;
+        openStatusPanel(
+            this.dialogService,
+            member,
+            this.store.currentWeather(),
+            this.runService.naturalRegenRule(),
+            floorBagItems(this.store.exclusiveTeam(), this.runService.floorBoosts(), member.id),
+        );
     }
 
     /** Same screen and opener as the town Tab menu and the party rail. */
@@ -3621,7 +3707,7 @@ export class DungeonGroundMenuComponent {
             void this.dialogService
                 .confirm({
                     title: this.t('dungeon.seeded.give-up.title'),
-                    body: this.t(this.runService.seededRewarded?.() ? 'dungeon.seeded.give-up.body_rewarded' : 'dungeon.seeded.give-up.body'),
+                    body: this.t(this.runService.seededPays?.() ? 'dungeon.seeded.give-up.body_rewarded' : 'dungeon.seeded.give-up.body'),
                     confirmLabel: this.t('dungeon.seeded.give-up.yes'),
                     cancelLabel: this.t('dungeon.seeded.give-up.no'),
                     defaultTo: 'cancel',
@@ -4165,8 +4251,10 @@ export class DungeonGroundMenuComponent {
 
     /** In-battle mega evolution (2026-07-16): costs the turn, transforms live. */
     protected doMegaEvolve(): void {
-        if (!this.canMega()) return;
-        this.actionService.submitAction({ type: 'megaEvolve' });
+        const mega = this.megaOffer();
+        if (!mega) return;
+        // A Primal's orb rides along for the queued-action chip's words.
+        this.actionService.submitAction({ type: 'megaEvolve', ...(isPrimalForme(mega.forme) ? { itemKey: mega.stoneId } : {}) });
         this.closeMenu();
     }
 

@@ -5,6 +5,7 @@ import type { DungeonEntity, EntityStats } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import { logLine, type AddMessage, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import type { PPTracker } from './pp-tracker';
+import { heldToMaxHp } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { pick } from '../../../../shared/lib/util/rng';
 import { hasIqSkill, iqGroupFor, calcPMDTypeEffectiveness, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { who } from './log-ref';
@@ -125,6 +126,7 @@ export function applyIqStatSkills(stats: EntityStats): void {
     if (activeStats(stats, 'Brick Tough')) {
         stats.maxHp += BRICK_TOUGH_MAX_HP;
         stats.hp += BRICK_TOUGH_MAX_HP;
+        heldToMaxHp(stats);
     }
     // All-Terrain Hiker: cross water/lava (never walls). Traversal is derived
     // from types/ability at build; flip the terrain flags on once here.

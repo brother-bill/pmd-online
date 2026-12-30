@@ -15,6 +15,7 @@ import {
     type SignalingFacts,
 } from '../lib/connection-diagnostics';
 import { attachMpLogSink } from '../lib/mp-debug';
+import type { FloorDesyncFacts, FloorDesyncRecord, ResyncOutcome } from '../lib/floor-desync';
 import {
     LinkHealthMonitor,
     MessageRateWindow,
@@ -235,6 +236,8 @@ export interface MpLogSummary {
     host: string | null;
     hostChanges: number;
     desyncs: number;
+    /** The last few desyncs, oldest first, kept across floor changes (`BALANCE.mpDesyncHistoryCap`). */
+    recentDesyncs: FloorDesyncRecord[];
     recoveries: number;
     connectivity: MpLogConnectivity;
     /** Link health (owner 2026-12-02): session pings, message rates, buffers, drops, rejoins, the report tag. */
@@ -920,6 +923,8 @@ export class MpEventLogService {
     private floorRecovering = false;
     private hostChanges = 0;
     private desyncs = 0;
+    /** The last few desyncs, oldest first (`noteFloorDesync`): a floor change keeps them. */
+    private readonly recentDesyncs: FloorDesyncRecord[] = [];
     private recoveries = 0;
     /** Connectivity (doc 52 §4). */
     private readonly observedClasses = new WeakMap<typeof RTCPeerConnection, typeof RTCPeerConnection>();
@@ -1044,6 +1049,7 @@ export class MpEventLogService {
             host: this.floorHost === null ? null : this.aliases.alias(this.floorHost),
             hostChanges: this.hostChanges,
             desyncs: this.desyncs,
+            recentDesyncs: this.recentDesyncs.map(record => ({ ...record })),
             recoveries: this.recoveries,
             connectivity: {
                 routes: [...this.routes].map(([peer, route]) => ({ peer, route })),
@@ -1420,18 +1426,50 @@ export class MpEventLogService {
      * breadcrumb on the next report: what was seen (`hash-mismatch`, the
      * periodic hash disagreed; `desync`, the stream could not be applied)
      * and both round numbers, ours and the host's when the hash carried it.
-     * Rounds only: never an id, a name or the desync's own text, and the
-     * event log line beside it says the same.
+     * A `desync` also carries its closed cause word, its floor and whether
+     * play stopped for it (`why`), and is kept for the co-op report.
+     * Rounds and closed words only: never an id, a name or the desync's own
+     * text, and the event log line beside it says the same.
      */
-    noteFloorDesync(cause: 'hash-mismatch' | 'desync', round: number | undefined, hostRound?: number): void {
+    noteFloorDesync(cause: 'hash-mismatch' | 'desync', round: number | undefined, hostRound?: number, why?: Omit<FloorDesyncFacts, 'round'>): void {
         const facts: Record<string, string> = { cause };
+        if (why) {
+            facts['desync_cause'] = why.cause;
+            if (why.floor !== null) facts['floor'] = String(why.floor);
+            facts['stopped'] = why.stopped ? 'yes' : 'no';
+            this.recentDesyncs.push({ ...why, round: round ?? null, resync: null });
+            this.recentDesyncs.splice(0, Math.max(0, this.recentDesyncs.length - BALANCE.mpDesyncHistoryCap));
+        }
         if (round !== undefined) facts['round'] = String(round);
         if (hostRound !== undefined) facts['host_round'] = String(hostRound);
-        this.push({ room: 'party', dir: 'sys', kind: 'floor-desync', detail: Object.entries(facts).map(([k, v]) => `${k}=${v}`).join(' ') });
+        this.floorFacts('floor-desync', facts);
         // A state-hash mismatch is one of the link health kinds (owner 2026-12-02).
         if (cause === 'hash-mismatch') this.health.hashMismatch(Date.now());
+    }
+
+    /**
+     * How the resync after the last desync ended, and how long the floor was
+     * out of step: `ms` runs from the desync to the host's floor taken, the
+     * give-up, or the floor being left.
+     */
+    noteFloorResync(outcome: ResyncOutcome, ms: number): void {
+        const last = this.recentDesyncs.at(-1);
+        const facts: Record<string, string> = {};
+        if (last) {
+            last.resync = { outcome, ms };
+            facts['desync_cause'] = last.cause;
+            if (last.floor !== null) facts['floor'] = String(last.floor);
+        }
+        facts['resynced'] = outcome;
+        facts['resync_ms'] = String(ms);
+        this.floorFacts('floor-resync', facts);
+    }
+
+    /** One floor-sync fact line: in the event log, and as a breadcrumb inside a party attempt. */
+    private floorFacts(event: 'floor-desync' | 'floor-resync', facts: Record<string, string>): void {
+        this.push({ room: 'party', dir: 'sys', kind: event, detail: Object.entries(facts).map(([k, v]) => `${k}=${v}`).join(' ') });
         if (this.attemptOrdinal < 1) return;
-        this.crashReports.connectivityBreadcrumb({ event: 'floor-desync', attempt: this.attemptOrdinal, facts });
+        this.crashReports.connectivityBreadcrumb({ event, attempt: this.attemptOrdinal, facts });
     }
 
     /**

@@ -16,6 +16,7 @@ import {
     abilityNamed,
     abilityAfflictedSpeed,
     abilityHighestStatSpeed,
+    abilityKeepsFirstMove,
     abilityStatusBleed,
     abilityStatusDuration,
     abilityBypassesScreens,
@@ -1944,6 +1945,20 @@ export function repeatLockoutBlocksMove(entity: DungeonEntity, moveName: string)
         entity.stats.lastMoveFailed !== true &&
         getMoveMechanics(moveName).repeatLockout
     );
+}
+
+/**
+ * Gorilla Tactics: the one move its holder can use on this floor, or null
+ * (another ability, or no move used yet). It is the first of
+ * `EntityStats.movesUsed`, which the stairs clear, so no state of its own is
+ * kept: the lock goes with the floor, and with the ability when Mummy or a
+ * Gastro Acid takes it. A first move the body has since forgotten holds
+ * nothing.
+ */
+export function firstMoveLock(entity: DungeonEntity): string | null {
+    const first = entity.stats.movesUsed?.[0];
+    if (!first || !entity.moves.includes(first)) return null;
+    return abilityKeepsFirstMove(entity) ? first : null;
 }
 
 /** The single move a Disable has sealed on this entity, or null. */

@@ -1,6 +1,6 @@
 import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { Subject } from 'rxjs';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { TranslateService } from '@ngx-translate/core';
@@ -9,6 +9,8 @@ import type { ItemShelfDetail } from './item-shelf.component';
 import { fakeGamepadService } from '../../../../testing/fake-gamepad';
 import { FakeMediaMatcher } from '../../../../testing/fake-media-matcher';
 import { PORTRAIT_DETAIL_QUERY } from '../hover-detail/pmd-pointer-media.service';
+import { tmItemId } from '../../config/item-registry';
+import { moveDetails } from '../../lib/pokemon-data';
 import { UI_SHORT_SCREEN_QUERY } from '../../config/ui-scale.config';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
@@ -104,6 +106,27 @@ describe('PmdItemShelfComponent', () => {
             fixture.detectChanges();
             expect(el.querySelector('.panel-desc')!.textContent!.trim()).toBe('The whole sentence.');
             expect(el.querySelector('.panel-who')).toBeNull();
+        }
+    });
+
+    it('says what a TM’s move does under its description, over the note and the buttons (owner 2026-12-29)', () => {
+        const { fixture, el } = render();
+        const detail = { label: 'What to do with it', title: 'TM Explosion', sub: '×1', description: 'Teaches it.', note: 'Can learn it: Geodude.' };
+        fixture.componentInstance.detail.set({ ...detail, itemId: tmItemId('Explosion') });
+        fixture.detectChanges();
+        const box = el.querySelector('.panel app-move-box')!;
+        expect(box.getAttribute('data-move')).toBe('Explosion');
+        // The longest effect there is, whole: the pane scrolls, the box never cuts.
+        expect(box.classList).toContain('whole');
+        expect(box.querySelector('.desc')!.textContent).toBe(moveDetails('Explosion').description);
+        expect(box.previousElementSibling!.classList).toContain('panel-desc');
+        expect(box.nextElementSibling!.classList).toContain('panel-note');
+        expect(el.querySelector('.panel-foot')!.contains(box)).toBe(false);
+
+        for (const itemId of ['oran_berry', null, undefined]) {
+            fixture.componentInstance.detail.set({ ...detail, itemId });
+            fixture.detectChanges();
+            expect(el.querySelector('app-move-box')).toBeNull();
         }
     });
 
@@ -315,6 +338,66 @@ describe('PmdItemShelfComponent', () => {
             pressB();
             expect(back).not.toHaveBeenCalled();
             expect(closed).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    /** A held A repeats every 250 ms, through the real pad service. */
+    describe('a held A', () => {
+        it('does nothing in the pane it opened, nor on the shelf it went back to, until it is pressed again', async () => {
+            const deposit = vi.fn();
+            const open = vi.fn();
+            @Component({
+                standalone: true,
+                imports: [PmdItemShelfComponent],
+                template: `
+                    <app-pmd-item-shelf [detail]="detail">
+                        <button type="button" class="tile" (click)="open(); move.focus()">Apple</button>
+                        <ng-container ngProjectAs="[pmdShelfActions]">
+                            <button #move type="button" class="action" (click)="deposit()">Deposit</button>
+                        </ng-container>
+                    </app-pmd-item-shelf>
+                `,
+            })
+            class ShelfDialog {
+                readonly detail: ItemShelfDetail = { label: 'About Apple', title: 'Apple', sub: '', description: '' };
+                readonly deposit = deposit;
+                readonly open = open;
+            }
+            TestBed.configureTestingModule({
+                providers: [
+                    new FakeMediaMatcher().provider(),
+                    { provide: TranslateService, useValue: { instant: (key: string) => key } },
+                ],
+            });
+            const dialogs = TestBed.inject(DialogService);
+            onTestFinished(() => dialogs.closeAll());
+            dialogs.open(ShelfDialog);
+            TestBed.inject(ApplicationRef).tick();
+            const tile = document.querySelector<HTMLElement>('.tile')!;
+            tile.focus();
+            await Promise.resolve();
+            const pad = TestBed.inject(LibGamepadService);
+            vi.useFakeTimers();
+            onTestFinished(() => { vi.useRealTimers(); });
+            const hold = async (ms: number) => {
+                pad.setVirtualButton(LibGamepadButton.A, true);
+                await vi.advanceTimersByTimeAsync(ms);
+            };
+            const letGo = () => pad.setVirtualButton(LibGamepadButton.A, false);
+
+            await hold(3_000);
+            expect(document.activeElement).toBe(document.querySelector('button.action'));
+            expect(deposit).not.toHaveBeenCalled();
+            letGo();
+
+            // Pressed again and held, Deposit goes on depositing, as before.
+            await hold(600);
+            expect(deposit).toHaveBeenCalledTimes(3);
+            // The pile is gone: focus is back on the shelf, on the next item.
+            tile.focus();
+            await vi.advanceTimersByTimeAsync(3_000);
+            expect(open).toHaveBeenCalledTimes(1);
+            letGo();
         });
     });
 });

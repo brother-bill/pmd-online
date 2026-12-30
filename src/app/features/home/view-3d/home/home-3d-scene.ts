@@ -45,6 +45,7 @@ import { particleSheetPath, type ParticleFlipbook, type ParticleFlipbookSheet, t
 import type { StagePost } from '../../../../shared/lib/three/stage-post';
 import type * as StagePostChunk from '../../../../shared/lib/three/stage-post';
 import { StaticShadows } from '../../../../shared/lib/three/static-shadows';
+import { releaseSharedThreeObjects } from '../../../../shared/lib/three/shared-three-objects';
 import { createStageRenderer, ThreeStage, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
 import { blendStageGrade, StageLightRig, type StageBlend } from '../../../../shared/lib/three/stage-look';
 import type { StageGradeValue } from '../../../../shared/lib/three/stage-grade';
@@ -562,7 +563,7 @@ export class Home3dScene {
             onContextLost: () => options.onContextLost(),
             // The camp's rule: the preset's render scale over the device's
             // ratio under the player's cap (Settings → Video).
-            pixelRatio: dpr => graphicsPixelRatio(this.graphics, dpr, this.limits.devicePixelRatioCap),
+            pixelRatio: (dpr, _quality, area) => graphicsPixelRatio(this.graphics, dpr, this.limits.devicePixelRatioCap, area),
             quality: 'full',
             createRenderer: next => this.createRenderer(next),
         });
@@ -1202,8 +1203,7 @@ export class Home3dScene {
 
     /**
      * One more draw of the room as it stands, through its own `render` (no
-     * `draw` step, no frame counted): a Decorate swap copies the picture in
-     * the same task (`View3dHandoverService.registerView`).
+     * `draw` step, no frame counted).
      */
     redraw(): void {
         if (!this.disposed) this.render(0);
@@ -1232,6 +1232,7 @@ export class Home3dScene {
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
+        releaseSharedThreeObjects(this.stage.renderer, this.stage.scene);
         this.outline?.dispose();
         this.outline = null;
         this.actors.dispose();

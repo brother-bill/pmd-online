@@ -31,7 +31,9 @@ import { ModelPrefetchService } from '../../../../core/services/graphics/model-p
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { Camp3dWalkService, type PlotFacts, type PlotFrame, type PlotSceneSource, type PlotTap } from '../../services/camp-3d-walk.service';
 import { GardenService } from '../../services/garden.service';
+import { HomeSongService } from '../../services/home-song.service';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
+import { ariaKeyShortcut } from '../../lib/aria-key-shortcut';
 import { HomeEditorStore } from '../../services/home-editor.store';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
@@ -43,7 +45,7 @@ import { TownLightingService } from '../../../../core/services/scene-lighting/to
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
-import { PANEL_DECORATE, view3dHudTools } from '../../ui/view-3d-hint/view-3d-hud-tools';
+import { pressView3dHudTool, view3dHudTools } from '../../ui/view-3d-hint/view-3d-hud-tools';
 import { View3dPhoneService } from '../../services/view-3d-phone.service';
 import { View3dPinchHintComponent } from '../../ui/view-3d-hint/view-3d-pinch-hint.component';
 import { View3dLabelComponent } from '../../ui/view-3d-hint/view-3d-label.component';
@@ -68,7 +70,6 @@ import {
     bindCamp3dInput,
     camp3dCameraKeyGate,
     camp3dCameraRoutes,
-    ariaKeyShortcut,
     camp3dCameraCommand,
     camp3dCameraTools,
 } from './camp-3d-input';
@@ -270,7 +271,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
     styles: [`
         :host { position: relative; display: block; min-width: 0; min-height: 0; overflow: hidden; background: #0a0c14; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; font-family: var(--ui-font-family, 'Pokemon-MD', sans-serif); }
         canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
-        .stage-corner { position: absolute; top: calc(0.65em + var(--view3d-safe-top, 0px)); left: calc(0.65em + var(--view3d-safe-left, 0px)); z-index: 3; max-width: 45%; display: flex; align-items: center; gap: 0.4em; }
+        .stage-corner { position: absolute; top: calc(0.65em + var(--view3d-safe-top, 0px)); left: calc(0.65em + var(--view3d-safe-left, 0px)); z-index: 3; max-width: 66%; display: flex; align-items: center; gap: 0.4em; }
         .stage-corner:is(.touch, .row) { top: calc(0.4em + var(--view3d-safe-top, 0px)); left: calc(0.4em + var(--view3d-safe-left, 0px)); align-items: flex-start; }
         .stage-corner.touch { max-width: none; --view3d-tool-min: 32px; }
         .stage-corner.row { max-width: calc(100% - 0.8em - var(--view3d-safe-left, 0px) - var(--view3d-safe-right, 0px)); }
@@ -317,6 +318,7 @@ export class Camp3dViewComponent implements OnInit {
     protected readonly touchPrefs = inject(View3dTouchService);
     private readonly injector = inject(Injector);
     private readonly hudPanel = inject(View3dHudPanelService);
+    private readonly songs = inject(HomeSongService);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
     /** The plot camera's fade over the camp (`PlotFrame.shade`), written straight to its style each frame. */
     private readonly shade = viewChild.required<ElementRef<HTMLElement>>('shade');
@@ -381,12 +383,13 @@ export class Camp3dViewComponent implements OnInit {
      * Decorate (where the house editor's entry shows it at all: refused,
      * described by its reason, where it cannot open), an icon on the
      * phone's row and in words elsewhere, with its key for
-     * `aria-keyshortcuts`.
+     * `aria-keyshortcuts`, then the song at home.
      */
     private panelHudTools(): View3dCameraTool[] {
         return view3dHudTools({
-            decorate: this.home.entry(),
-            prompt: this.phone() ? undefined : label => this.input.boundPrompt(label, INPUT_ACTIONS.HOME_EDITOR),
+            editor: this.home,
+            songs: this.songs,
+            prompt: this.phone() ? undefined : this.input,
             name: (key, params) => this.t(key, params),
             shortcut: action => {
                 const key = this.bindings.keysFor(action)[0];
@@ -503,12 +506,9 @@ export class Camp3dViewComponent implements OnInit {
         if (step.tell) this.notices.show(graphicsStepDownNotice((key, params) => this.t(key, params), step.preset));
     }
 
-    /** A camera button: one step of the gesture it stands for; the phone row's Decorate its own. */
+    /** A camera button: one step of the gesture it stands for; Decorate and the song their own. */
     protected pressTool(command: string): void {
-        if (command === PANEL_DECORATE) {
-            this.home.pressDecorate();
-            return;
-        }
+        if (pressView3dHudTool(command, { editor: this.home, songs: this.songs })) return;
         const known = camp3dCameraCommand(command);
         if (known) this.controls?.press(known);
     }

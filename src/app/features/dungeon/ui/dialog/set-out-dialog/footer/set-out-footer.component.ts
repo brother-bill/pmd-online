@@ -364,6 +364,7 @@ import type { JoinablePartyRun } from './party-runs';
             }
 
             :host([data-compact]) .setting-out {
+                flex: 1 1 160px;
                 flex-wrap: nowrap;
             }
 

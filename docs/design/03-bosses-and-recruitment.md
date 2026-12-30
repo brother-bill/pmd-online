@@ -189,6 +189,8 @@ bossRecruitChance = 20%                        // base, per user spec
     confirm come after it.
 - A recruited boss joins at `bossLevel`, usable like any roster member, and
   is marked `isBossRecruit`. The boss floor still runs on every revisit.
+  It joins the team where there is an open place, and is then asked for a
+  nickname (§3, "The nickname question").
 - **Once per run** (owner, 2026-12-23). The parked run is kept until its
   settlement ends, because it holds the bag, so a reload while the "joined"
   box is up resumes the same boss in the same coat. The parked row therefore
@@ -284,9 +286,67 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   rank, their leader's item, their leader's IQ.
 
 - On success: PMD-style "Woah! <species> wants to join your team!" message in
-  the log; the recruit either **joins the active party** (if a slot is free —
-  becomes an ally for the rest of the run) or is **sent to storage**
-  ("<species> was sent to Kangaskhan Storage."). Joins at its spawn level.
+  the log, and the join question. After a yes the recruit **joins the team at
+  once** when there is an open place, an ally for the rest of the run, and
+  goes to storage ("<species> was sent to Kangaskhan Storage.") when there is
+  none. Joins at its spawn level. "An open place" is `addToRoster`'s rule: a
+  free slot, and a Friend Area it can live in (doc 65). A partner that fainted
+  on this run still holds its slot. (For one day, #3810, a second question
+  asked whether it came along or went home. The owner replaced it on
+  2026-12-29 with the two points below.)
+- **The nickname question** (owner, 2026-12-29; `recruit-nickname-ask.ts`).
+  Whoever has joined, on the team or in storage, is asked for: "Give it a
+  nickname?", yes or no. Yes opens the Team desk's own nickname dialog; no, and
+  Cancel there, keep the species name.
+  - The Pokémon is on the roster before the question, so a page that closes on
+    either dialog loses nothing.
+  - Every way in: a wild, a shiny, a boss, a mini boss or a trial's prize of
+    the Pit, the weekly raid's prize, and a Pokémon fished up on a floor. One the
+    Guild Register holds because the roster is full has not joined yet and is
+    not asked for.
+  - Both dialogs are behind the held-press guard (`ConfirmGrace`): the Enter or
+    A that answered one question never answers the next.
+  - Solo, the turn waits for the answer, as it does for the join question. On a
+    party floor it does not: the round goes on once the join question is
+    answered, and the open dialog is under the same turn clock as any other. A
+    trial's prize is asked for once the party's next floor is up.
+  - Its body on the floor is called by the name at once. A nickname is not sent
+    to other players (doc 19 §6), and in a party a recruit has no body to call.
+- **Send home** (owner, 2026-12-29; `send-home.ts`,
+  `DungeonScene.sendMemberHome`). The last row of a member's page in the
+  dungeon's Team menu, with one confirmation that opens on the answer that
+  keeps it. Between two turns, and no turn is spent.
+  - It leaves the floor and the team at once, for storage, with its level, EXP,
+    moves, PP, links and held item as they stand. The roster keeps no HP, so in
+    storage it is rested, as everybody is. Its place is open for the next
+    recruit.
+  - It cannot come back on that run (`PmdRunState.sentHome`, v28). Put back on
+    the team in town, it stays in town when the run is resumed, and the log
+    says so. A run whose leader was sent home on it is not resumed, nor
+    rejoined through a party, until another leads.
+  - Not for the leader, a member that fainted, a story guest, a client or
+    another player's Pokémon, nor in the Pit, a seeded run (the Daily, the
+    Weekly), a dojo bout or the tutorial.
+  - The roster is written first, in one write, and a member the save cannot take
+    stays. Then the parked row is written over, bag and hands together, so
+    nothing is doubled by a reload. A page that closes between the two resumes
+    the older row, whose bag and hands still agree (`parked-hands.ts`).
+  - In a party nothing is sent. A party floor is leader-only, and the one case
+    of partners beside teammates (a party opened in the middle of a solo floor,
+    doc 10) keeps them on their owner's screen alone, so no other game, on
+    any build, has a body to take away.
+  - **Boss HP** counts the team as the arena is built (3 times, and 1.5 more for
+    each member beside the leader). One sent home before that floor is not
+    counted, and one sent home in the arena changes nothing: the wall keeps the
+    crowd it was built for, also when a leader switch rebuilds the floor
+    (`BossFloor.crowdAtBuild`).
+- The originals: Red Rescue Team asks only whether to accept the recruit, and
+  offers one only while there is room (pret/pmd-red,
+  `src/dungeon_mon_recruit.c`). Explorers of Sky takes a recruit onto the team
+  when there is room, and asks who leaves only when it does not fit
+  (pret/pmd-sky, `src/dungeon_recruitment.c`, `TryRecruit`). Its dungeon Team
+  menu has Send Home for a teammate (the European manual, "Description of
+  Commands (Dungeons)").
 - With a full roster nothing asks to join (doc 93 §5.3): the draw is spent as
   usual and the log says the roster is full. A shiny is no exception (owner,
   2026-12-22): it is not held at the Guild Register.

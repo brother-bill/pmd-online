@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import type { DesyncCause } from '../lib/floor-desync';
 import { MpEventLogService } from './mp-event-log.service';
 
 /**
@@ -186,6 +187,39 @@ describe('MpEventLogService — link health (owner 2026-12-02)', () => {
     it('keeps the rejoin history to its cap, newest last', () => {
         for (let i = 0; i < BALANCE.partyLinkHealth.rejoinHistoryCap + 5; i++) log.rejoin(i % 2 ? 'rejoined' : 'rejoining');
         expect(log.summary().health.rejoinHistory).toHaveLength(BALANCE.partyLinkHealth.rejoinHistoryCap);
+    });
+
+    describe('a floor desync (2026-12-29)', () => {
+        const desync = (cause: DesyncCause, floor: number, round: number, stopped = true) =>
+            log.noteFloorDesync('desync', round, undefined, { cause, floor, stopped });
+        const lines = (kind: string) => log.snapshot().filter(entry => entry.kind === kind).map(entry => entry.detail);
+
+        it('names its cause, and how its resync ended, on the log line and the breadcrumb', () => {
+            log.beginAttempt('create');
+            const attempt = breadcrumbs.mock.calls.at(-1)![0].attempt;
+            desync('round-gap', 3, 12);
+            log.noteFloorResync('yes', 240);
+            expect(lines('floor-desync')).toEqual(['cause=desync desync_cause=round-gap floor=3 stopped=yes round=12']);
+            expect(lines('floor-resync')).toEqual(['desync_cause=round-gap floor=3 resynced=yes resync_ms=240']);
+            expect(breadcrumbs.mock.calls.slice(-2).map(([crumb]) => crumb)).toEqual([
+                { event: 'floor-desync', attempt, facts: { cause: 'desync', desync_cause: 'round-gap', floor: '3', stopped: 'yes', round: '12' } },
+                { event: 'floor-resync', attempt, facts: { desync_cause: 'round-gap', floor: '3', resynced: 'yes', resync_ms: '240' } },
+            ]);
+        });
+
+        it('keeps the last few with their floor and round, whatever floor comes after', () => {
+            for (let floor = 1; floor <= BALANCE.mpDesyncHistoryCap + 2; floor++) desync('own-gap', floor, floor * 10);
+            log.noteFloorResync('no', 10_000);
+            desync('history-gone', 9, 4, false);
+            // The floor is left: its host and its desync go, the history stays.
+            log.noteFloor(null, null, false);
+            const kept = log.summary().recentDesyncs;
+            expect(kept).toHaveLength(BALANCE.mpDesyncHistoryCap);
+            expect(kept.slice(-2)).toEqual([
+                { cause: 'own-gap', floor: 7, round: 70, stopped: true, resync: { outcome: 'no', ms: 10_000 } },
+                { cause: 'history-gone', floor: 9, round: 4, stopped: false, resync: null },
+            ]);
+        });
     });
 
     describe('the automatic report', () => {

@@ -37,7 +37,7 @@ import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { REGIONS, placementFor } from '../../../shared/config/regions/regions.config';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import type { Gate } from '../../../shared/lib/progression-gate/gate';
-import { getPMDSpecies, getPMDSpriteInfo, pmdGenerations } from '../../../shared/lib/pokemon-data';
+import { canLiveWild, getPMDSpecies, pmdGenerations } from '../../../shared/lib/pokemon-data';
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import type { FishTier } from '../../../shared/config/fishing/fishing.config';
 import { PMD_RECRUIT_DATA } from '../../dungeon/lib/progression/pmd-recruit-data.generated';
@@ -145,7 +145,7 @@ function mergeBands(bands: readonly FloorBand[]): FloorBand[] {
 
 /** The pool builder's sprite filter: a species with no sprite never spawns. */
 function spawnable(table: readonly SpawnEntry[]): SpawnEntry[] {
-    return table.filter(entry => entry.weight > 0 && getPMDSpriteInfo(entry.species).hasSprite);
+    return table.filter(entry => entry.weight > 0 && canLiveWild(entry.species));
 }
 
 function dungeonSpawns(def: DungeonDef, table: readonly SpawnEntry[]): DungeonSpawns {

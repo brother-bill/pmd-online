@@ -4,10 +4,13 @@ import type { SealDeclaration } from '../../../multiplayer/lib/dojo-seal';
 import type { CombatSheet } from '../../../multiplayer/lib/protocol';
 import { applyCombatSheet, applyPeerPresenceToMirror } from './remote-peer-entity';
 import { createEntityStats } from './entity-stats-factory';
+import type { PermanentStat } from '../../../../shared/config/item-registry';
+import { boostLimit } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import {
     buildSealedFighter,
     sealCombatSheet,
     sealPresence,
+    sealedBonusCeiling,
     sealedForme,
     sealedLevel,
     sealedStats,
@@ -61,6 +64,27 @@ const inflated: CombatSheet = {
         { current: 30, max: 35 },
     ],
 };
+
+describe('the limit on permanent boosts (owner, 2026-12-29)', () => {
+    const most = (stat: PermanentStat) => boostLimit('Charizard', stat);
+    const over = declaration({ statBoosts: { atk: 9000, def: 9000, spAtk: 9000, spDef: 9000, speed: 90, maxHp: 9000 } });
+    const full = declaration({
+        statBoosts: { atk: most('atk'), def: most('def'), spAtk: most('spAtk'), spDef: most('spDef'), speed: 0, maxHp: most('maxHp') },
+    });
+
+    it('a declaration above it is the fighter at it, whatever its seal signed', () => {
+        expect(sealedStats(over)).toEqual(sealedStats(full));
+        expect(sealedBonusCeiling(over)).toEqual(sealedBonusCeiling(full));
+        expect(sealedStats(over).speed).toBe(createEntityStats('Charizard', 30).speed);
+    });
+
+    it('nor does a sheet get past it through a declaration above it', () => {
+        const mirror = buildSealedFighter('peer-x', over, undefined, { x: 1, y: 1 });
+        applyCombatSheet(mirror, sealCombatSheet({ ...inflated, atk: 9000, combatBonuses: { atk: 9000 } }, over));
+        expect(mirror.stats.atk).toBeLessThanOrEqual(sealedStats(full).atk);
+        expect(mirror.stats.combatBonuses!.atk).toBe(sealedBonusCeiling(full).atk);
+    });
+});
 
 describe('sealCombatSheet: a sheet never exceeds the declaration', () => {
     it('drops the move ranks: a bout on the mat is fought at rank 1 (doc 87 §4)', () => {
@@ -242,6 +266,16 @@ describe('sealPresence: presence folds no higher than the declaration', () => {
     it('accepts a reachable mega', () => {
         expect(sealedForme(declaration({ heldItem: 'charizardite_y' }), 'Mega-Y')).toBe('Mega-Y');
         expect(sealedForme(declaration(), undefined)).toBe('');
+    });
+
+    it('accepts the forme the declared item gives, a Primal’s or an Origin’s, and no other (doc 109)', () => {
+        const declare = (species: string, dexNo: number, heldItem: string | null) => ({ ...declaration({ heldItem }), species, dexNo });
+        expect(sealedForme(declare('Groudon', 383, 'red_orb'), 'Primal')).toBe('Primal');
+        expect(sealedForme(declare('Groudon', 383, 'power_band'), 'Primal')).toBe('');
+        expect(sealedForme(declare('Dialga', 483, 'adamant_crystal'), 'Dialga-Origin')).toBe('Dialga-Origin');
+        expect(sealedForme(declare('Dialga', 483, 'power_band'), 'Dialga-Origin')).toBe('');
+        expect(sealedForme(declare('Dialga', 483, 'adamant_crystal'), 'Primal')).toBe('');
+        expect(sealPresence({ hp: 7, maxHp: 50, fm: 'Dialga-Origin' }, declare('Dialga', 483, 'adamant_crystal')).fm).toBe('Dialga-Origin');
     });
 });
 

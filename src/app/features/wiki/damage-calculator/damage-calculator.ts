@@ -24,6 +24,7 @@ import {
     abilityAbsorbs,
     abilityNamed,
     abilityStrikesAgainScale,
+    abilitySmotheredType,
     abilityStrongWindsOnFloor,
     abilityWondersGuard,
     activeAbilities,
@@ -234,7 +235,7 @@ function paperBody(id: string, who: CalcFighter, statuses: EntityStatus[], isPla
 }
 
 /** Why a hit does nothing, when it does nothing. */
-export type NoDamageReason = 'no-effect' | 'absorbed' | 'wonder-guard';
+export type NoDamageReason = 'no-effect' | 'absorbed' | 'wonder-guard' | 'smothered-rain' | 'smothered-sunny';
 
 export interface MatchupResult {
     inputs: CalcInputs;
@@ -375,7 +376,13 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         { level: attacker.level, boss: foeAttacks && inputs.foe !== 'wild' },
         { level: defender.level, boss: bossDefender },
     ) !== null;
-    const noDamage: NoDamageReason | null = ohkoRefused
+    // Primordial Sea and Desolate Land (doc 109): the two bodies are the whole floor.
+    const smothered = pmdMove.category === 'Status'
+        ? undefined
+        : abilitySmotheredType([attackerBody, defenderBody], inputs.weather);
+    const noDamage: NoDamageReason | null = smothered?.type === moveType
+        ? `smothered-${smothered.weather}`
+        : ohkoRefused
         ? 'no-effect'
         : abilityAbsorbs(defenderBody, moveType)
         ? 'absorbed'

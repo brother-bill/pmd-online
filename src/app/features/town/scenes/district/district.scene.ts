@@ -59,7 +59,7 @@ import { emotePortraitIcon } from '../../../multiplayer/lib/emote/emote-portrait
 import { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { spriteVariantFor, spriteVariantKey } from '../../../../shared/lib/sprites/sprite-variant';
-import { StoryStateService, type StoryCast } from '../../../story/services/story-state.service';
+import { StoryStateService } from '../../../story/services/story-state.service';
 import { StoryDirectorService } from '../../../story/services/story-director.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import type { HeldKeyItem } from '../../../../shared/config/story-key-items.config';
@@ -214,6 +214,7 @@ import { markDistrictStage } from './district-timing';
 import {
     ClickWalk,
     isWalkPress,
+    pressWalksGround,
     pickClickTarget,
     suppressCanvasContextMenu,
 } from '../../../../core/scenes/district-kit/click-walk';
@@ -2578,7 +2579,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         suppressCanvasContextMenu(this.game?.canvas);
         this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
             if (!isWalkPress(pointer, this.game?.canvas)) return;
-            this.pressCanvas(this.pointerWorld(pointer));
+            this.pressCanvas(this.pointerWorld(pointer), this.walksGround(pointer));
         });
         this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => this.updateClickCursor(pointer));
     }
@@ -2589,9 +2590,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * outside it (the card is HTML over the canvas, so a press on it never
      * gets here) is the player dismissing it, never a walk or a second
      * card (owner 2026-12-06). Focus inside the card goes back to the page,
-     * where the game reads its keys. Anything else is a click walk.
+     * where the game reads its keys. Anything else is a click walk
+     * (`walksGround`: whether this press may walk to bare ground).
      */
-    protected pressCanvas(at: MapPoint): boolean {
+    protected pressCanvas(at: MapPoint, walksGround = true): boolean {
         if (this.playerCard?.isOpen()) {
             // Only a card nothing else is over: a dialog or the menu on top
             // owns the press.
@@ -2601,7 +2603,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.dismissPlayerCard();
             return true;
         }
-        return this.clickWalkTo(at);
+        return this.clickWalkTo(at, walksGround);
+    }
+
+    /** Whether this pointer walks to bare ground: a finger does, the mouse unless its player turned it off. */
+    private walksGround(pointer: Phaser.Input.Pointer): boolean {
+        return pressWalksGround(pointer, this.ambienceSettings.mouseWalk());
     }
 
     /** Take down whatever card is up, focus inside it handed back to the page. */
@@ -2638,9 +2645,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * sign, a road): walk up to it, then use it (`onClickWalkEnd`). On bare
      * ground: walk there, round whatever is in the way, or to the nearest
      * spot that can be stood on. Replaces a walk under way. False when the
-     * click was refused (`clickWalkAllowed`).
+     * click was refused (`clickWalkAllowed`), or when it is on bare ground
+     * or a road and this press does not walk there (`walksGround`).
      */
-    protected clickWalkTo(at: MapPoint): boolean {
+    protected clickWalkTo(at: MapPoint, walksGround = true): boolean {
         if (!this.clickWalkAllowed()) return false;
         // A keeper, a townsfolk or a sign under the click wins over any
         // walker drawn across it, the player's own included: someone
@@ -2652,6 +2660,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         if (pick?.kind === 'own' && this.openOwnCard('pointer')) return true;
         if (pick?.kind === 'peer' && this.openPeerCard(pick.peerId, 'pointer')) return true;
         const walkUp = pick?.kind === 'walk-up' ? pick.target : null;
+        if (!walkUp && !walksGround) return false;
         const ground = this.stageGround();
         const sprite = this.player.sprite;
         if (!ground) return false;
@@ -2767,7 +2776,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         // Phaser hears the mouse move on the canvas only, so this is never over the HUD.
         const at = this.pointerWorld(pointer);
         const over = this.clickWalkAllowed() &&
-            (pickPointerTarget(at, this.pointerHitTests()) !== null || this.clickTargetAt(at) !== null);
+            (pickPointerTarget(at, this.pointerHitTests()) !== null ||
+                (this.walksGround(pointer) && this.clickTargetAt(at) !== null));
         if (over === this.clickCursorShown) return;
         this.clickCursorShown = over;
         this.input.setDefaultCursor(over ? 'pointer' : '');
@@ -4026,17 +4036,16 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     /**
-     * The keyed say-pipeline bound to the story cast; null pre-cast. Casts
-     * the party as it stands (`current`) unless the scene is genuinely about
-     * the recorded pair — the awakening passes `original` (see `StoryCast`).
+     * The keyed say-pipeline bound to the story cast; null pre-cast. Always
+     * the party as it stands (`current`): a district scene plays around the
+     * live leader, and the recorded pair beside it can be the same Pokémon
+     * twice (in-game report 2026-12-27; see `StoryCast`).
      */
-    protected async buildStoryScript(
-        pair: keyof StoryCast = 'current',
-    ): Promise<StoryScript | null> {
+    protected async buildStoryScript(): Promise<StoryScript | null> {
         const cast = await this.storyState.cast();
         if (!cast) return null;
         // `{{nib}}` and the other story-wide params (doc 70 §14 item 9).
-        return new StoryScript(this.trans, cast[pair], await this.storyState.storyParams());
+        return new StoryScript(this.trans, cast.current, await this.storyState.storyParams());
     }
 
     /**
@@ -4248,7 +4257,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * at dusk, `placeTrackAt`).
      */
     protected mapMusic(): string {
-        return this.placeSound.placeMusic() ?? placeTrackAt(this.descriptor, this.lightingClock);
+        return this.placeSound.placeMusic() ?? this.hourMusic();
+    }
+
+    /** The map's own track for the hour. The player's home may play a chosen song instead. */
+    protected hourMusic(): string {
+        return placeTrackAt(this.descriptor, this.lightingClock);
     }
 
     /**
@@ -4258,7 +4272,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     private followHourMusic(): void {
         if (this.placeSound.placeMusic() !== null) return;
-        const next = placeTrackChange(this.descriptor, placeTrackAt(this.descriptor, this.lightingClock), this.musicService.current());
+        const next = placeTrackChange(this.descriptor, this.hourMusic(), this.musicService.current());
         if (next === null) return;
         const ms = BALANCE.nightMusic.crossfadeMs;
         void this.musicService.play(next, { crossfadeMs: ms, fadeInMs: ms });

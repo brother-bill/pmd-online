@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SAVE_LIMITS } from '@singularity/pmd-contracts';
-import { DUNGEON_ITEM_ACTIONS } from '../../../../shared/config/input-bindings.config';
-import { ITEM_REGISTRY } from '../../../../shared/config/item-registry';
-import type { InventoryItem } from '../turn-system';
+import { DUNGEON_ITEM_ACTIONS } from '../../config/input-bindings.config';
+import { ITEM_REGISTRY } from '../../config/item-registry';
+import type { ItemStack } from '../items/item-stacking';
 import {
     QUICK_SLOT_COUNT,
     assignQuickSlot,
@@ -118,7 +118,7 @@ describe('resolveQuickSlots', () => {
     });
 
     it('counts every clean stack of a split item and points at the first', () => {
-        const bag: InventoryItem[] = [
+        const bag: ItemStack[] = [
             { itemKey: 'apple_red', count: 1 },
             { itemKey: 'gravelerock', count: 99 },
             { itemKey: 'gravelerock', count: 0 },
@@ -136,7 +136,7 @@ describe('resolveQuickSlots', () => {
     });
 
     it('skips an emptied first stack for the next one with any left', () => {
-        const bag: InventoryItem[] = [
+        const bag: ItemStack[] = [
             { itemKey: 'oran_berry', count: 0 },
             { itemKey: 'oran_berry', count: 2 },
         ];
@@ -144,7 +144,7 @@ describe('resolveQuickSlots', () => {
     });
 
     it('points at the first sticky stack when only sticky ones are left, with nothing usable', () => {
-        const bag: InventoryItem[] = [
+        const bag: ItemStack[] = [
             { itemKey: 'apple_red', count: 1 },
             { itemKey: 'oran_berry', count: 2, sticky: true },
             { itemKey: 'oran_berry', count: 4, sticky: true },
@@ -160,7 +160,7 @@ describe('resolveQuickSlots', () => {
     });
 
     it('keeps the slot of an item with none left, with no bag index', () => {
-        const bag: InventoryItem[] = [{ itemKey: 'apple_red', count: 1 }];
+        const bag: ItemStack[] = [{ itemKey: 'apple_red', count: 1 }];
         expect(resolveQuickSlots(slotsOf(null, null, 'reviver_seed'), bag)[2]).toEqual({
             slot: 2,
             itemKey: 'reviver_seed',

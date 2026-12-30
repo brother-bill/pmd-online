@@ -855,7 +855,7 @@ app-chat-widget {
 // such a window too (owner 2026-12-26: "we can't really do that since its a
 // different color elsewhere"), docked or not, so the dock's items are named
 // one by one and the one that holds it is left out.
-[data-pmd-place] :is(#game-container > :not(app-hud-dock), app-hud-dock .hud-dock-item:not(:has(.chat-panel, .chat-icon, .log-rest)), app-screen-notice, app-story-text-dialog) {
+[data-pmd-place] :is(#game-container > :not(app-hud-dock), app-hud-dock .hud-dock-item:not(:has(.chat-panel, .chat-icon)), app-screen-notice, app-story-text-dialog) {
     --pmd-panel-bg: #0a1024;
     --pmd-panel-top: #0a1024;
     --pmd-panel-surface: var(--pmd-place-card);
@@ -870,7 +870,7 @@ app-chat-widget {
     --pmd-dialog-frame-bg: var(--pmd-place-card);
 }
 
-[data-pmd-place] :is(:is(#game-container > :not(app-hud-dock), app-screen-notice) :is(.pmd-hud-btn, .walk-toggle, .lib-game-drag-handle), app-hud-dock .hud-dock-item:not(:has(.chat-panel, .chat-icon, .log-rest)), app-hud-dock .hud-dock-item:not(:has(.chat-panel, .chat-icon, .log-rest)) :is(.pmd-hud-btn, .walk-toggle, .lib-game-drag-handle)) {
+[data-pmd-place] :is(:is(#game-container > :not(app-hud-dock), app-screen-notice) :is(.pmd-hud-btn, .walk-toggle, .lib-game-drag-handle), app-hud-dock .hud-dock-item:not(:has(.chat-panel, .chat-icon)), app-hud-dock .hud-dock-item:not(:has(.chat-panel, .chat-icon)) :is(.pmd-hud-btn, .walk-toggle, .lib-game-drag-handle)) {
     --lib-game-btn-bg: #12182c;
     --lib-game-btn-bg-hover: #262f49;
     --lib-game-btn-bg-active: #323d5c;
@@ -1169,9 +1169,21 @@ lib-info-tip {
     --pmd-dialog-room-w: min(96dvw, 100dvw - var(--pmd-overlay-gutter-left) - var(--pmd-overlay-gutter-right));
     --pmd-dialog-room-h: min(92dvh, 100dvh - var(--pmd-overlay-gutter-top) - var(--pmd-overlay-gutter-bottom));
     // A phone's screen (`UI_DIALOG_FILL_QUERY`): the frame's fill mode takes
-    // the whole safe area, the viewport less each inset and nothing else.
-    --pmd-dialog-fill-w: calc(100dvw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    // the whole safe area, the viewport less each inset and nothing else. On
+    // the side a phone's notch is not on (`NOTCH_SIDE_ATTR`) only the screen's
+    // round corner is kept clear.
+    --pmd-fill-safe-left: env(safe-area-inset-left, 0px);
+    --pmd-fill-safe-right: env(safe-area-inset-right, 0px);
+    --pmd-dialog-fill-w: calc(100dvw - var(--pmd-fill-safe-left) - var(--pmd-fill-safe-right));
     --pmd-dialog-fill-h: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
+
+:root[data-notch='left'] {
+    --pmd-fill-safe-right: min(env(safe-area-inset-right, 0px), 14px);
+}
+
+:root[data-notch='right'] {
+    --pmd-fill-safe-left: min(env(safe-area-inset-left, 0px), 14px);
 }
 
 // The wrapper every CDK dialog opens in. The selector's weight is the fix,
@@ -1215,8 +1227,8 @@ lib-info-tip {
 // frame draws no ring of its own. The selector outweighs the gutter rule
 // above.
 .cdk-global-overlay-wrapper:has(> .cdk-overlay-pane > cdk-dialog-container app-pmd-dialog-frame.pmd-frame-fill) {
-    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
-        env(safe-area-inset-left, 0px);
+    padding: env(safe-area-inset-top, 0px) var(--pmd-fill-safe-right) env(safe-area-inset-bottom, 0px)
+        var(--pmd-fill-safe-left);
 
     > .cdk-overlay-pane > cdk-dialog-container {
         padding: 0;
@@ -1380,6 +1392,33 @@ body {
 *::before,
 *::after {
     box-sizing: border-box;
+}
+
+// One cell of a list's column (owner, 2026-12-29). It draws the whole list's
+// entries (`--pmd-col-widest`, a `widestEntry()` string, one entry a line)
+// invisibly under its own text, so every cell of the column is as wide as the
+// widest of them and the rows line up, whichever rows a paged list shows and
+// however deep in its row the cell is. Numbers take `end`: 5, 40 and 120 end
+// at the same place. Hidden from assistive technology with the rest of what
+// `visibility: hidden` hides.
+.pmd-col {
+    display: inline-grid;
+    min-width: 0;
+
+    &::after {
+        content: var(--pmd-col-widest, none);
+        visibility: hidden;
+        height: 0;
+        min-width: 0;
+        overflow: hidden;
+        white-space: pre;
+        pointer-events: none;
+    }
+
+    &.end {
+        justify-items: end;
+        text-align: end;
+    }
 }
 
 p,

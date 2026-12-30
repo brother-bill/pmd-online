@@ -1,5 +1,5 @@
 import type { BagHolder } from '../../../../shared/components/bag-row/bag-holder.component';
-import { currentFormeSpecies } from '../../../../shared/lib/pokemon-data';
+import { bodyFaceSpecies } from '../../../../shared/lib/pokemon-data';
 import { portraitOf } from '../../../../shared/lib/portraits/species-portrait';
 import { entityName } from '../../lib/turn-system/log-ref';
 import type { InventoryItem } from '../../lib/turn-system';
@@ -28,7 +28,7 @@ export function heldBagRows(store: HeldRowsSource): BagListRow[] {
     const leader = store.playerEntity();
     return [...(leader ? [leader] : []), ...store.allyEntities()].flatMap(member => {
         if (!member.heldItem) return [];
-        const species = currentFormeSpecies(member.speciesName, member.formeSpecies);
+        const species = bodyFaceSpecies(member.speciesName, member.formeSpecies, member.megaForme);
         return [{
             itemKey: member.heldItem,
             count: 1,

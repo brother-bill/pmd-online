@@ -17,6 +17,7 @@
  */
 import { registerDialog } from '../core/services/dialog/dialog-key';
 import { CreditsRollDialogComponent } from '../features/story/ui/dialog/credits-roll-dialog/credits-roll-dialog.component';
+import { DisplayNameDialogComponent } from '../features/settings/ui/dialog/display-name-dialog/display-name-dialog.component';
 import { BulletinBoardDialogComponent } from '../features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { CraftingDialogComponent } from '../features/town/ui/dialog/crafting-dialog/crafting-dialog.component';
 import { FriendAreasDialogComponent } from '../features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
@@ -24,12 +25,16 @@ import { GuildRollDialogComponent } from '../features/town/ui/dialog/guild-roll-
 import { KecleonShopDialogComponent } from '../features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { StorageDialogComponent } from '../features/town/ui/dialog/storage-dialog/storage-dialog.component';
 import { TableDialogComponent } from '../features/town/ui/dialog/table-dialog/table-dialog.component';
+import { WaresMenuDialogComponent } from '../features/town/ui/dialog/wares-shop-dialog/wares-menu-dialog.component';
 
 registerDialog(StorageDialogComponent);
 registerDialog(TableDialogComponent);
 registerDialog(CraftingDialogComponent);
 registerDialog(FriendAreasDialogComponent);
 registerDialog(KecleonShopDialogComponent);
+registerDialog(WaresMenuDialogComponent);
 registerDialog(BulletinBoardDialogComponent);
 registerDialog(CreditsRollDialogComponent);
 registerDialog(GuildRollDialogComponent);
+// Settings opens it too, with the component itself; the key is the square's.
+registerDialog(DisplayNameDialogComponent);

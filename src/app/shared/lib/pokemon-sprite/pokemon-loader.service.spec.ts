@@ -92,6 +92,14 @@ describe('PokemonLoaderService animation-set cache keys', () => {
         service = TestBed.inject(PokemonLoaderService);
     });
 
+    it('loads the Substitute doll for a form with no sprite, asked for under its dex number (doc 109)', async () => {
+        const { scene } = makeFakeScene(makeManifest(['Walk', 'Idle']));
+        const galar = await service.loadPokemon(scene, '0618', 'Stunfisk-Galar', { animations: ['Idle'] });
+        const usual = await service.loadPokemon(scene, '0618', 'Stunfisk', { animations: ['Idle'] });
+        expect(galar?.getPokemonId()).toBe('0000');
+        expect(usual?.getPokemonId()).toBe('0618');
+    });
+
     it('returns the cached manager for the same species and same set', async () => {
         const { scene } = makeFakeScene(makeManifest(['Walk', 'Idle', 'QuickStrike']));
         const first = await service.loadPokemon(scene, '0352', 'Kecleon', {
@@ -396,6 +404,38 @@ describe('PokemonLoaderService stretches: a dungeon run frees the floors it left
         service.beginStretch();
         expect(service.sweepStretch(scene, new Set())).toBe(0);
         expect(await pending).toBeDefined();
+    });
+
+    // The square kept the sheets of everybody who had ever stood in it.
+    it('frees a sheet once everybody who asked for it has given it back, and not before', async () => {
+        const scene = floorOf();
+        const first = await service.loadPokemon(scene, '0352', 'Kecleon', NARROW);
+        const second = await service.loadPokemon(scene, '0352', 'Kecleon', NARROW);
+        expect(second).toBe(first);
+
+        service.giveBack(first!);
+        await Promise.resolve();
+        expect(scene.textures.exists(sheet)).toBe(true);
+
+        service.giveBack(second!);
+        // Not under the caller: it may still be inside its sprite's DESTROY event.
+        expect(scene.textures.exists(sheet)).toBe(true);
+        await Promise.resolve();
+        expect(scene.textures.exists(sheet)).toBe(false);
+        // The next to ask loads it again.
+        expect(await service.loadPokemon(scene, '0352', 'Kecleon', NARROW)).not.toBe(first);
+    });
+
+    it('keeps a sheet asked for again in the same step, and forgets a manager it no longer has', async () => {
+        const scene = floorOf();
+        const manager = await service.loadPokemon(scene, '0352', 'Kecleon', NARROW);
+        service.giveBack(manager!);
+        expect(await service.loadPokemon(scene, '0352', 'Kecleon', NARROW)).toBe(manager);
+        await Promise.resolve();
+        expect(scene.textures.exists(sheet)).toBe(true);
+
+        service.unloadPokemon('0352');
+        expect(() => service.giveBack(manager!)).not.toThrow();
     });
 });
 

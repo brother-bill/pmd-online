@@ -70,7 +70,7 @@ import EN from '../../public/i18n/en.json';
  *   window; this is the canvas really spanning it. At those and at 2560x1440
  *   and 1920x1080, every HUD dock (`app-hud-dock`) item is inside the canvas
  *   box and no two intersect, in the house, the dock's fullest corner in 2D
- *   (Chat, Residents), reached by the plot and door warps.
+ *   (Chat, Residents, the song), reached by the plot and door warps.
  * - **The chat moved and resized by its handles** (#6128), on the shared
  *   page at 2560x1440 on a Tiny Woods floor: the Move handle dragged by the
  *   real mouse onto the minimap, then the Resize grip by the keyboard, and
@@ -870,7 +870,7 @@ test.describe('desktop, 2560x1440', () => {
         const { page } = game;
 
         // The house, where the dock holds the most in 2D (the shared page
-        // pins 2D): the chat's resting form and Residents. A
+        // pins 2D): the chat's resting form, Residents and the song. A
         // cabin (tier 0 is a tent), with Phaser's loop asleep for the write.
         // The square's chat stands up first: leave before it does and the
         // house's dock has no chat item (measured against the e2e build,
@@ -897,6 +897,7 @@ test.describe('desktop, 2560x1440', () => {
         // 2026-11-06), with its footer, the chat input, always drawn.
         await expect(dock.locator('.chat-panel.in-dock .input-row')).toBeVisible();
         await expect(dock.getByRole('button', { name: /Residents/ })).toBeVisible();
+        await expect(dock.getByTestId('home-song')).toBeVisible();
 
         // From the fixture's 1280x720 the first shape is already a live
         // resize, and each one after it is another.
@@ -919,9 +920,9 @@ test.describe('desktop, 2560x1440', () => {
             expectModelHonoured(layout);
 
             // Polled: the dock re-lays itself out a frame after the canvas.
-            // Two items: Chat and Residents.
+            // Three items: Chat, Residents and the song.
             await expect
-                .poll(async () => dockLayoutFaults(await readDockLayout(page), 'canvas', 2), {
+                .poll(async () => dockLayoutFaults(await readDockLayout(page), 'canvas', 3), {
                     message: `${where}: the HUD dock against the canvas box`,
                     timeout: 10_000,
                 })
@@ -1374,25 +1375,31 @@ async function expectPhoneQuickSlots(page: Page, where: string, pieces: readonly
     await rowIs([1, 2, 3], `${where}: back to the first`);
 }
 
-/** Every button of the slim row (doc 69 §7): the moves, then the first quick slots. */
-const SLIM_ROW_TARGETS = 'app-dungeon-move-cards button, app-dungeon-quick-items button[data-quick-slot]';
+/** Every button of the slim row (doc 69 §7): the moves, then the items button over the bag. */
+const SLIM_ROW_TARGETS = 'app-dungeon-move-cards button, app-dungeon-quick-items :is(button[data-quick-slot], .sys)';
 
 /**
- * A phone on its side (doc 69 §7, owner 2026-12-23). The bar is put away
- * until the player asks for it, and HP, Belly and the floor stay up. Asked
- * for, it is one slim row between the touch deck's corners, above START: no
+ * A phone on its side (doc 69 §7, owner 2026-12-27). The bar is always there:
+ * one slim row between the touch deck's corners, above START, the bag in it. No
  * button of it is under a touch control or off the screen, and each is 24
- * CSS px or more. Put away again at the end.
+ * CSS px or more.
  */
 async function expectSlimRow(page: Page, where: string): Promise<void> {
     const bar = page.locator('app-dungeon-hud-overlay .bottom-bar');
-    const setRow = (value: 'expanded' | 'collapsed') =>
-        page.evaluate(to => (window as any).__pmdTestApi.setDungeonHud('slimBar', to), value);
-    await expect(bar, `${where}: the bar is put away`).toBeHidden();
     await expect(page.locator('app-dungeon-vitals'), `${where}: HP and Belly`).toBeVisible();
     await expect(page.locator('app-dungeon-floor-pill'), `${where}: the floor`).toBeVisible();
-    await setRow('expanded');
     await expect(bar, `${where}: the slim row`).toBeVisible();
+    await expect(page.locator('app-dungeon-quick-items .sys.bag'), `${where}: the bag`).toBeVisible();
+    const quick = page.locator('app-dungeon-quick-items .sys.quick');
+    const slots = page.locator('app-dungeon-quick-items button[data-quick-slot]:visible');
+    await expect(quick, `${where}: the items button`).toBeVisible();
+    await expect(slots, `${where}: the slots in one place, behind it`).toHaveCount(0);
+    await quick.tap();
+    await expect(slots, `${where}: all eight slots`).toHaveCount(8);
+    await expect(slots.first(), `${where}: on the screen`).toBeInViewport({ ratio: 0.99 });
+    await expect(slots.last(), `${where}: on the screen`).toBeInViewport({ ratio: 0.99 });
+    await quick.tap();
+    await expect(slots, `${where}: the row as it was`).toHaveCount(0);
     await expect
         .poll(
             () =>
@@ -1417,8 +1424,6 @@ async function expectSlimRow(page: Page, where: string): Promise<void> {
             { message: `${where}: the slim row beside the touch deck, not under it`, timeout: 15_000 },
         )
         .toEqual([]);
-    await setRow('collapsed');
-    await expect(bar, `${where}: put away again`).toBeHidden();
 }
 
 /**
@@ -1459,7 +1464,7 @@ async function expectComposerRowFree(page: Page, sizes: readonly { width: number
             .toEqual([]);
     }
     await page.setViewportSize(sizes[0]);
-    await panel.locator('.log-fold').tap();
+    await page.locator('app-touch-controls .pill.log').tap();
     await expect(panel).toHaveCount(0);
     for (const control of await deck.all()) await expect(control, 'the deck is back').toBeVisible();
 }
@@ -1543,6 +1548,35 @@ async function expectLogToggles(page: Page, where: string): Promise<void> {
     await expect(sheet, `${where}: the same button puts it away`).toHaveCount(0);
 }
 
+/**
+ * The log on a phone on its side (owner 2026-12-27): its lines under HP and
+ * Belly, clear of the bar, and the row's button opens it between the stick and
+ * the face buttons, over nothing a thumb needs, and puts it away.
+ */
+async function expectSidewaysLog(page: Page, where: string): Promise<void> {
+    const button = page.locator('app-touch-controls .pill.log');
+    const strip = page.locator('app-hud-dock .log-strip');
+    const sheet = page.locator('app-hud-dock .chat-panel.over-picture');
+    const over = (selector: string) =>
+        page.evaluate(sel => {
+            const box = document.querySelector(sel)!.getBoundingClientRect();
+            return Array.from(document.querySelectorAll('.bottom-bar, app-dungeon-vitals, #dhud-side-panel, app-touch-controls :is(button, .stick-base)'))
+                .filter(el => {
+                    const r = el.getBoundingClientRect();
+                    return r.width > 0 && Math.min(r.right, box.right) - Math.max(r.left, box.left) > 1 && Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top) > 1;
+                })
+                .map(el => el.className || el.tagName);
+        }, selector);
+    await expect(strip, `${where}: the resting lines`).toBeVisible();
+    await expect.poll(() => over('app-hud-dock .log-strip'), { message: `${where}: what the lines cover` }).toEqual([]);
+    await button.tap();
+    await expect(sheet, `${where}: the open log`).toBeVisible();
+    await expect(sheet.locator('.talk-input'), `${where}: its field`).toBeVisible();
+    await expect.poll(() => over('app-hud-dock .chat-panel.over-picture'), { message: `${where}: what the open log covers` }).toEqual([]);
+    await button.tap();
+    await expect(sheet, `${where}: put away`).toHaveCount(0);
+}
+
 /** A phone on its side, then upright, as many turns as a player makes. */
 const LOG_ARROW_TURNS = [
     { width: 844, height: 390, sideways: true },
@@ -1555,66 +1589,23 @@ const LOG_ARROW_TURNS = [
 /**
  * The floor log's corner arrow, by touch, on a phone turned each way (player
  * feedback 2026-12-04, an Ayn Thor and an iPhone 16e: "the corner arrow does
- * not collapse the log" in landscape). Folded on its side it is one icon now
- * (owner 2026-12-23): the transcript and its panel gone, every time, however
- * often the phone turns. Upright, at the height a browser's bars leave, the
- * log has no arrow: it is two lines on the picture, and the row's button opens
- * and closes it (`expectLogToggles`). Each turn ends unfolded, and the fold
- * the player had is put back at the end.
+ * not collapse the log" in landscape). The log has no arrow on a phone now
+ * (owner 2026-12-27): turned either way it is its newest lines on the picture,
+ * and the touch row's button opens and closes it, every time, however often
+ * the phone turns.
  */
 async function expectLogArrowFoldsByTouch(page: Page): Promise<void> {
-    // On its side the log put away is one icon in the panel's place.
-    const panel = page.locator('app-hud-dock :is(.chat-panel.resting, .log-rest)');
-    const arrow = page.locator('app-hud-dock :is(.log-head .log-fold:not(.compact-chat), .log-rest)');
-    const read = () =>
-        panel.evaluate(el => ({
-            h: el.getBoundingClientRect().height,
-            w: el.getBoundingClientRect().width,
-            expanded: (el.querySelector('.log-fold') ?? el).getAttribute('aria-expanded') === 'true',
-        }));
-    const press = async (where: string, expanded: boolean) => {
-        await arrow.tap();
-        await expect(arrow, `${where}: aria-expanded after the press`).toHaveAttribute('aria-expanded', String(expanded));
-    };
-    await expect(arrow, 'a phone held upright: the log has no arrow').toHaveCount(0);
-    await page.setViewportSize(LOG_ARROW_TURNS[0]);
-    await expect(arrow, 'the floor log\'s corner arrow').toBeVisible();
-    const startedExpanded = (await read()).expanded;
+    await expect(page.locator('app-hud-dock .log-fold'), 'the log has no arrow').toHaveCount(0);
     for (const { width, height, sideways } of LOG_ARROW_TURNS) {
         const where = `${width}x${height}`;
         await page.setViewportSize({ width, height });
-        if (!sideways) {
-            await expectUprightFloor(page, where);
-            await expectLogToggles(page, where);
+        if (sideways) {
+            await expectSidewaysLog(page, where);
             continue;
         }
-        await expect(arrow, `${where}: the corner arrow`).toBeVisible();
-        if (!(await read()).expanded) await press(where, true);
-        await expect(panel.locator('.chat-log'), `${where}: the expanded log`).toBeVisible();
-        // The deck publishes its room a frame or two after a turn: the
-        // expanded height is the one two reads agree on.
-        let expandedH = -1;
-        await expect
-            .poll(async () => {
-                const before = expandedH;
-                expandedH = (await read()).h;
-                return expandedH === before;
-            }, { message: `${where}: the expanded panel settles` })
-            .toBe(true);
-        await press(where, false);
-        await expect(panel.locator('.chat-log'), `${where}: the collapsed log`).toBeHidden();
-        // One icon, a finger's 44 CSS px either way. Not "20px shorter": an
-        // open log of one line is 58px tall, and gives back its width.
-        await expect
-            .poll(async () => {
-                const { w, h } = await read();
-                return Math.max(w, h);
-            }, { message: `${where}: the collapsed log is one icon (open, it was ${expandedH.toFixed(0)} px tall)` })
-            .toBeLessThanOrEqual(UI_TOUCH_TARGET_PX + 1);
-        await press(where, true);
-        await expect(panel.locator('.chat-log'), `${where}: the log back`).toBeVisible();
+        await expectUprightFloor(page, where);
+        await expectLogToggles(page, where);
     }
-    if (!startedExpanded) await press('the end', false);
 }
 
 /**

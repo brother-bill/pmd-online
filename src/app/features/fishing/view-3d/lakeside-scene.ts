@@ -22,6 +22,7 @@ import { aimBillboardRim, PMD_BILLBOARD_DEPTH_NUDGE, PmdBillboard, type Billboar
 import { pmdRolePlaysOnce } from '../../../shared/lib/three/pmd-actor-billboards';
 import { PmdSpriteSheets, type PmdAnimationSheet, type PmdSpriteSheetsOptions } from '../../../shared/lib/three/pmd-sprite-sheets';
 import { orbitPosition } from '../../../shared/lib/three/orbit-placement';
+import { releaseSharedThreeObjects } from '../../../shared/lib/three/shared-three-objects';
 import { ThreeStage } from '../../../shared/lib/three/three-stage';
 import type { CampSeason } from '../../../shared/config/pack-seasons.config';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../shared/lib/three/pmd-model-library';
@@ -509,7 +510,7 @@ export class LakesideScene {
             onContextLost: () => options.onContextLost?.(),
             // The camp's rule: the preset's render scale over the device's
             // ratio under the player's cap (Settings → Video).
-            pixelRatio: dpr => graphicsPixelRatio(this.settings, dpr, this.limits.devicePixelRatioCap),
+            pixelRatio: (dpr, _quality, area) => graphicsPixelRatio(this.settings, dpr, this.limits.devicePixelRatioCap, area),
             quality: 'full',
             createRenderer: options.createRenderer,
         });
@@ -972,6 +973,7 @@ export class LakesideScene {
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
+        releaseSharedThreeObjects(this.stage.renderer, this.stage.scene);
         this.benchFrames = null;
         this.cheer = null;
         this.leader?.dispose();

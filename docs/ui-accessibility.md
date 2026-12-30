@@ -61,6 +61,42 @@ scrolling in the dense dialogs.
   and fails on a control under 44px either way or visible text under 12px
   (`e2e/helpers/phone-floors.ts`). It is a cold boot; its header says why.
 
+## Dialogs on a phone: a fixed title and footer
+
+_Since 2026-12-29 (owner: "header and footer span the full width; when the
+dialog fills the screen the footer is at the bottom of the screen and the body
+takes the space between; when the content is taller, the body scrolls between
+a fixed header and footer")._
+
+On a phone every dialog fills the safe area, and `PmdDialogFrameComponent`
+lays it out. A dialog does nothing for it:
+
+- **The title and the footer are the full width.** The scrollbar stands
+  between them, not beside them.
+- **The footer is at the foot of the screen**, under a short body too, and
+  stays there while the body scrolls.
+- **Except on a screen too short for it.** Where the title and the footer
+  would take over half the height (`PINNED_MAX_SHARE`: Set Out and the
+  Register on a phone held sideways), the footer comes after the content and
+  scrolls with it. `pinFooter` keeps it fixed even there, for a dialog whose
+  footer is its next step (Spinda's Café).
+- **Focus stops clear of both.** The scroll region's `scroll-padding` is their
+  two measured heights; whatever scrolls by hand reads it with `pinnedInsets`
+  and `visibleHeight` (`pmd-dialog-scroll.directive.ts`).
+
+Put the closing buttons in `[pmdDialogFooter]`. Buttons that must stay in the
+body (a form's Save, answers under a table's columns) go in one last row with
+`appPmdDialogFootRow`: on a phone it is drawn as the footer, elsewhere it
+changes nothing, and Tab order is the same everywhere.
+
+**What holds it:**
+
+- `pmd-dialog-frame-fill.spec.ts`: when the footer is fixed, the foot row, and
+  that every dialog using one imports it.
+- `e2e/tests/dialog-phone-fill.spec.ts`: at three phone shapes under a notch,
+  the title and the footer are the frame's full width, the footer is at its
+  foot, and every last control is reached by touch.
+
 ## Text fields on a touch screen
 
 _Since 2026-12-10 (Discord #bugs, an iPhone 16 in Brave and Chrome)._
@@ -125,12 +161,13 @@ waiting; the quick mute when the game is muted), then the chat panel.
 row, the result card's buttons, Cast, then the chat panel. The chat comes
 after Cast so that Shift+Tab from Cast still reaches Keep and Let it go.
 
-**The chat panel**, in all three: the head (the channel button when there is a
-choice, the move handle, the fold arrow, the resize handle), the log (ONE
-stop, a scrollable `role="log"`: while composing, Up and Down walk its rows'
-mute toggles and Reports, Home and End go to the oldest and the newest),
-Quick Chat, the field (its focus opens the composer, as a click does), the
-on-screen keyboard and Send.
+**The chat panel**, in all three: the head (the channel button, when there is a
+choice and always on a floor, where its menu also picks what the log shows; the
+move handle, the fold arrow, the resize handle), the log (ONE stop, a scrollable
+`role="log"`: while composing, Up and Down walk its rows' mute toggles and
+Reports, Home and End go to the oldest and the newest), Quick Chat, the field
+(its focus opens the composer, as a click does), the on-screen keyboard and
+Send.
 
 **The game keeps its keys.** Focus on the canvas or the page is the game's:
 the walker's arrows, Escape for the menu, the HUD's direct keys. Keyboard
@@ -159,3 +196,30 @@ rests the composer and hands them back, with the draft kept.
 
 A new HUD control goes in this order where its DOM position puts it, and in
 the walk spec's `STOP_NAMES`; a new list or toolbar in the HUD is one stop.
+
+## Item windows: focus and a held button
+
+_Since 2026-12-29 (owner: "A must be released and pressed again before it
+does anything in details it just opened")._
+
+The windows on the shared item shelf (`app-pmd-item-shelf`: Kangaskhan
+Storage and the home chest, the Kecleon shops and Sudowoodo's Wares, the five
+Trade Post counters, the trade table, the juice bar and the Pit's restock)
+follow one set of rules:
+
+- **They open on a control that starts the visit**: the open tab, or the
+  first item where there are no tabs.
+- **A press on an item moves focus into its details**, on the main action or
+  on How many. Escape or B goes back to that item.
+- **The press that moved focus does nothing where it lands.** A held A, Enter
+  or Space repeats, so it is dropped until it is let go
+  (`DialogService.ignoreHeldConfirm`). The shelf calls it whenever focus
+  crosses between the items and the details, either way, so a window on the
+  shelf adds nothing. A fresh press held on Deposit goes on depositing.
+- **Focus never stays on a control that went or was disabled.** A window
+  whose action can do that puts focus on the item, or on the "empty" line.
+- **Tab goes tabs, filters, items, details, footer, X.** The X is last in
+  every dialog.
+
+`item-shelf.component.spec.ts` and `dialog-input-claim.spec.ts` hold the held
+press, with the real pad service.

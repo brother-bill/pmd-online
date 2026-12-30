@@ -81,6 +81,21 @@ describe('grant space — routing per storage limit (doc 57)', () => {
             expect(grantDestination(full, 'gravelerock', STACK - 21)).toBeNull();
         });
 
+        it('charges vitamins by the stack in storage, and a slot each in the bag', () => {
+            const full = space([
+                { itemId: 'power_band', qty: 9 },
+                { itemId: 'iron', qty: 20 },
+            ]);
+            expect(storageUsed(full, 'kangaskhan')).toBe(10);
+            expect(grantDestination(full, 'iron', STACK - 20)).toBe('storage');
+            expect(grantDestination(full, 'iron', STACK - 19)).toBeNull();
+            const roomy = { ...space([]), bag: [], bagCap: 3 };
+            expect(grantDestination(roomy, 'iron', 3)).toBe('bag');
+            expect(grantDestination(roomy, 'iron', 4)).toBe('storage');
+            // Four homeless Zincs are one space short, not four
+            expect(storageShortfall(full, [{ itemId: 'zinc', qty: 4 }]).kangaskhan).toBe(1);
+        });
+
         it('ignores the locked bin: waiting copies take no room', () => {
             const waiting = space([{ itemId: 'oran_berry', qty: 0, lockedQty: 50 }]);
             expect(grantDestination(waiting, 'oran_berry', 10)).toBe('storage');
@@ -154,7 +169,7 @@ describe('grant space — routing per storage limit (doc 57)', () => {
             const roomy = space([{ itemId: 'power_band', qty: 8 }]);
             expect(
                 storageShortfall(roomy, [
-                    { itemId: 'iron', qty: 2 },
+                    { itemId: 'power_band', qty: 2 },
                     { itemId: 'tm_dig', qty: 3 },
                 ]),
             ).toEqual({ kangaskhan: 3, home: 0, materials: 0 });

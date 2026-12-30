@@ -168,7 +168,6 @@ function engineOn(sync: FloorSyncService, actions: EntityAction[]) {
     engine.setEnemies([enemy]);
     engine.localPeerId = () => sync.isHosting() ? HOST : GUEST;
     engine.mpRoundMode = () => true;
-    engine.mpSelfEngaged = () => true;
     engine.puppetEnemyPhase = () => !sync.isHosting();
 
     // ─── DungeonScene's wiring (see its co-op setup) ───

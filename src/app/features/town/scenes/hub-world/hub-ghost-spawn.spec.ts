@@ -56,7 +56,7 @@ async function square(wanted: PeerPresence) {
     };
     const double = Object.assign(Object.create(HubWorldScene.prototype) as SpawnDouble, fake.scene, {
         nameText: label,
-        pokemonLoader: { loadPokemon: vi.fn(async () => manager) },
+        pokemonLoader: { loadPokemon: vi.fn(async () => manager), giveBack: vi.fn() },
         hubGhosts: new Map(),
         hubGhostsLoading: new Map(),
         hubGhostsWanted: new Map([[wanted.peerId, wanted]]),
@@ -102,6 +102,7 @@ describe('HubWorldScene: a teammate in the square', () => {
 
         expect(destroy).not.toHaveBeenCalled();
         expect(manager.fault()).toBeUndefined();
+        expect((double as unknown as { pokemonLoader: { giveBack: unknown } }).pokemonLoader.giveBack).toHaveBeenCalledExactlyOnceWith(manager);
         expect(double.hubGhosts.size).toBe(1);
     });
 
@@ -114,6 +115,8 @@ describe('HubWorldScene: a teammate in the square', () => {
         expect(ghost).toBeDefined();
         ghost!.sprite.getBounds = () => { throw new TypeError('can\'t access property "sourceSize", this.data is null'); };
         ghost!.sprite.destroy();
+        // …and its sheets go back with it, or the square keeps everybody who ever stood in it.
+        expect((double as unknown as { pokemonLoader: { giveBack: unknown } }).pokemonLoader.giveBack).toHaveBeenCalledOnce();
         expect(double.hubGhosts.size).toBe(0);
         expect(double.nameText.destroy).toHaveBeenCalled();
         expect(() => double.peerGhostAt({ x: 10, y: 10 })).not.toThrow();

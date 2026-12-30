@@ -137,13 +137,13 @@ describe('TurnEngine.loopDiagnostics', () => {
     it('tracks an await without delaying it: a finished one leaves the list', async () => {
         const { engine } = fixture();
         const tracked = (engine as unknown as {
-            tracked<T>(label: string, work: Promise<T>): Promise<T>;
+            tracked<T>(label: string, start: () => Promise<T>): Promise<T>;
         }).tracked.bind(engine);
         let settle!: () => void;
         const work = new Promise<void>(resolve => (settle = resolve));
 
         // The same promise back: the awaiting code takes no extra microtask.
-        expect(tracked('faint:wild-1', work)).toBe(work);
+        expect(tracked('faint:wild-1', () => work)).toBe(work);
         expect(engine.loopDiagnostics().awaiting.map(entry => entry.label)).toEqual(['faint:wild-1']);
         settle();
         await work;
@@ -152,9 +152,23 @@ describe('TurnEngine.loopDiagnostics', () => {
 
         // A rejected await leaves too, and the rejection still reaches its caller.
         const failing = Promise.reject(new Error('tween torn down'));
-        await expect(tracked('damage-flash', failing)).rejects.toThrow('tween torn down');
+        await expect(tracked('damage-flash', () => failing)).rejects.toThrow('tween torn down');
         await Promise.resolve();
         expect(engine.loopDiagnostics().awaiting).toEqual([]);
+
+        // So does work that throws before it has a promise to give.
+        expect(() => tracked('defeat', () => { throw new Error('no body'); })).toThrow('no body');
+        expect(engine.loopDiagnostics().awaiting).toEqual([]);
+    });
+
+    it('lists an await before what its work awaits first', () => {
+        const { engine } = fixture();
+        const tracked = (engine as unknown as {
+            tracked(label: string, start: () => Promise<void>): Promise<void>;
+        }).tracked.bind(engine);
+        const never = () => new Promise<void>(() => undefined);
+        void tracked('defeat', () => tracked('experience', never));
+        expect(engine.loopDiagnostics().awaiting.map(entry => entry.label)).toEqual(['defeat', 'experience']);
     });
 });
 
@@ -189,6 +203,27 @@ describe('a round that is held up', () => {
         expect(held()).toBe(false);
         await vi.advanceTimersByTimeAsync(BALANCE.roundHoldReportMs * 2);
         expect(reports).toHaveLength(2);
+    });
+
+    it('leaves out the time a question stood open, and reports nothing while it does', async () => {
+        const { engine, reports } = await heldRound();
+        let asking = true;
+        engine.waitsOnPlayer = () => asking;
+        engine.samplePlayerWait();
+        await vi.advanceTimersByTimeAsync(BALANCE.roundHoldReportMs * 3);
+        expect(reports).toEqual([]);
+
+        asking = false;
+        engine.samplePlayerWait();
+        const left = BALANCE.roundHoldReportMs - engine.loopDiagnostics().round!.ms;
+        await vi.advanceTimersByTimeAsync(left - 1);
+        expect(reports).toEqual([]);
+        // The look that finds it due comes within the quarter second.
+        await vi.advanceTimersByTimeAsync(BALANCE.roundHoldReportMs);
+        expect(reports).toEqual([['ally-turn:ally-pikachu']]);
+        expect(engine.loopDiagnostics().round).toMatchObject({ playerMs: BALANCE.roundHoldReportMs * 3 });
+        engine.halt();
+        expect(engine.loopDiagnostics().round).toBeNull();
     });
 
     it('a round that ends in time reports nothing, and leaves no hold behind', async () => {

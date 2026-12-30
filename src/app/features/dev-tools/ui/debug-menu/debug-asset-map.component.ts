@@ -56,6 +56,9 @@ import type { CatalogFilter } from '../../lib/item-manifest/catalog-filter';
  * "mood" this tab used to keep (`pmd-debug-music-moods`) is folded into
  * those notes the first time the page opens (`MusicNotesService`).
  */
+/** Rows the Catalog tab draws at once: its filters reach the rest, and all of them took seconds to draw. */
+const CATALOG_ROWS_DRAWN = 200;
+
 type AssetMapTab = 'items' | 'catalog' | 'exclusive' | 'statuses' | 'traps' | 'music';
 
 type ExclusiveArtState = 'shipped' | 'pending' | 'broken';
@@ -179,14 +182,14 @@ function exclusiveArtRows(): ExclusiveArtRow[] {
                             }
                         </select>
                     </label>
-                    <span class="catalog-count" role="status">{{ catalogRows().length }} of {{ catalog().length }}</span>
+                    <span class="catalog-count" role="status">{{ catalogRows().length }} of {{ catalog().length }}@if (catalogRows().length > catalogDrawn().length) {, first {{ catalogDrawn().length }} shown}</span>
                 </div>
                 <table data-testid="asset-map-catalog">
                     <thead>
                         <tr><th>key</th><th>name</th><th>group</th><th>art</th><th>owned as</th><th>where it comes from</th></tr>
                     </thead>
                     <tbody>
-                        @for (entry of catalogRows(); track entry.key) {
+                        @for (entry of catalogDrawn(); track entry.key) {
                         <tr [class.broken]="(entry.sources.length === 0 && entry.retiredIn === undefined) || entry.placeholder !== 'none'">
                             <td class="mono">{{ entry.key }}</td>
                             <td>{{ entry.name }}</td>
@@ -487,6 +490,7 @@ export class DebugAssetMapComponent {
 
     protected readonly catalog = computed(() => (this.tab() === 'catalog' ? this.catalogEntries() : []));
     protected readonly catalogRows = computed(() => filterCatalog(this.catalog(), this.catalogFilter()));
+    protected readonly catalogDrawn = computed(() => this.catalogRows().slice(0, CATALOG_ROWS_DRAWN));
 
     private catalogEntries(): ManifestEntry[] {
         if (!this.manifest) {

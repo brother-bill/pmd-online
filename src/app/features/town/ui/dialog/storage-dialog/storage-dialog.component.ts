@@ -31,8 +31,8 @@ import type {
     PmdHoverDetailAction,
 } from '../../../../../shared/components/hover-detail/pmd-hover-detail.directive';
 import { EGG_ITEM_ID, describeItem, getItemDef, isEggItem } from '../../../../../shared/config/item-registry';
-import { isStackable, rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
-import { bagLimitNote } from '../../../../../shared/lib/items/bag-limit-note';
+import { rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
+import { bagLimitNote, stackNote } from '../../../../../shared/lib/items/bag-limit-note';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
@@ -66,6 +66,8 @@ import {
     type StoragePool,
     type StorageUsage,
 } from '../../../../../shared/lib/items/storage-pools';
+import { QUICK_SLOT_COUNT } from '../../../../../shared/lib/quick-slots/quick-slots';
+import type { BagRefill } from '../../../../../shared/lib/quick-slots/bag-refill';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective, LibGameSearchComponent } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
@@ -77,6 +79,7 @@ import { STORAGE_DIALOG } from '../../../../../core/dialogs/storage.dialog';
 import type { StorageScope } from '../../../../../core/dialogs/storage.dialog';
 import { injectDialogData } from '../../../../../core/services/dialog/dialog-key';
 import { firstValueFrom } from 'rxjs';
+import { StoreRefillDialogComponent, type StoreRefillView } from '../store-refill-dialog/store-refill-dialog.component';
 import { openTownItemUse } from '../town-item-use-dialog/town-item-use-dialog.component';
 import { isTownGiveable, isTownUsable, type TownItemSource } from '../../../services/item-use/town-item-use';
 import { EggService } from '../../../services/egg.service';
@@ -114,8 +117,8 @@ const VOICE: Readonly<
                 | 'stuck'
                 | 'bagEmpty'
                 | 'vaultEmpty'
+                | 'packButton'
                 | 'bulkButton'
-                | 'bulkTitle'
                 | 'bulkBody'
                 | 'bulkBodyPartial'
                 | 'bulkLeftover',
@@ -130,8 +133,8 @@ const VOICE: Readonly<
         stuck: 'story.bag.sticky.cantDeposit',
         bagEmpty: 'story.storage.bagEmpty',
         vaultEmpty: 'story.storage.vaultEmpty',
+        packButton: 'story.storage.pack.button',
         bulkButton: 'story.storage.bulk.button',
-        bulkTitle: 'story.storage.bulk.title',
         bulkBody: 'story.storage.bulk.body',
         bulkBodyPartial: 'story.storage.bulk.bodyPartial',
         bulkLeftover: 'story.storage.bulk.leftover',
@@ -142,13 +145,28 @@ const VOICE: Readonly<
         stuck: 'story.storage.home.stuck',
         bagEmpty: 'story.storage.home.bagEmpty',
         vaultEmpty: 'story.storage.home.vaultEmpty',
+        packButton: 'story.storage.home.bulk.button',
         bulkButton: 'story.storage.home.bulk.button',
-        bulkTitle: 'story.storage.home.bulk.title',
         bulkBody: 'story.storage.home.bulk.body',
         bulkBodyPartial: 'story.storage.home.bulk.bodyPartial',
         bulkLeftover: 'story.storage.home.bulk.leftover',
     },
 };
+
+/** The lines of a refill that has nothing to refill for, and of one with nothing missing. */
+interface RefillWords {
+    readonly none: string;
+    readonly full: string;
+}
+
+/** How many items one refill sentence names. Every quick slot fits; a hundred stars do not. */
+const REFILL_NAMES_MAX = QUICK_SLOT_COUNT;
+
+/** The names in a row, the ones past `REFILL_NAMES_MAX` as a count: "Oran Berry, Apple +12". */
+function namedItems(names: readonly string[]): string {
+    const more = names.length - REFILL_NAMES_MAX;
+    return names.slice(0, REFILL_NAMES_MAX).join(', ') + (more > 0 ? ` +${more}` : '');
+}
 
 /** One limit's counter in the vault header: what is shown, and what is read out. */
 interface StorageCounter {
@@ -286,6 +304,16 @@ function cellKey(cell: StorageCell): string {
  * gate's star (`favorite-items.ts`, in the save). Both item tabs list the
  * starred items first, within the kind and the search, and the make-room
  * panel does not offer to throw them away.
+ *
+ * ## Store or refill (owner, 2026-12-29)
+ *
+ * Everything that moves many items at once is behind ONE button on the bag
+ * tab, in `StoreRefillDialogComponent`: "Deposit whole bag" with its switch
+ * "Keep starred items in the bag" (on until turned off, in the save), "Refill
+ * quick slots" (owner, 2026-12-27) and "Refill starred items". Three buttons
+ * and a switch in the row under the shelf cost a phone a row of tiles. This
+ * dialog does the moves and hands the panel what to show; the home chest's
+ * panel has no refills, which are Kangaskhan's.
  */
 /**
  * The rows of tiles the shelf keeps on a short screen however little height
@@ -296,7 +324,7 @@ export const SHORT_SHELF_MIN_ROWS = 2;
 
 /**
  * The foot row under the shelf on a short screen, in real px: a finger's
- * 44 for the unpack button and the rail's arrows, and their 1.3 px of
+ * 44 for the store-or-refill button and the rail's arrows, and their 1.3 px of
  * border and ring clearance each side (measured 46.6 at 844x390, a phone's
  * 1.3 magnification), rounded up.
  */
@@ -554,7 +582,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 </ul>
                 <!-- The page rail. On a short screen (a phone held
                      sideways, ticket 5245) it shares ONE row with the
-                     counters and the bag's unpack button, which take a row
+                     counters and the bag's button, which take a row
                      each above and below the shelf on a tall one: three
                      rows of chrome were the list's three rows of tiles.
                      Elsewhere this wrapper draws no box (display: contents). -->
@@ -564,7 +592,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                     }
                     <app-pmd-cursor-rail [list]="grid" />
                     @if (short() && tab === 'bag') {
-                    <ng-container [ngTemplateOutlet]="depositBag" />
+                    <ng-container [ngTemplateOutlet]="packButton" />
                     }
                 </div>
 
@@ -738,26 +766,30 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 <!-- One ROW. Every authored pixel of chrome is a pixel of
                      grid. Close is the frame's X (#3392), and an item's
                      details are the pane's beside the shelf, so only the
-                     bag's tab has a row here: its unpack button. -->
+                     bag's tab has a row here: its one button. -->
                 @if (side() === 'bag' && !short()) {
                 <div class="foot-row">
-                    <ng-container [ngTemplateOutlet]="depositBag" />
+                    <ng-container [ngTemplateOutlet]="packButton" />
                 </div>
                 }
-                <!-- Unpack the bag in one go (owner playtest 2026-09-27).
-                     In the footer, because every row of chrome above the
-                     grid is a row of tiles fewer; on a short screen in the
-                     shelf's foot row, which has no footer band to pay for. -->
-                <ng-template #depositBag>
+                <!-- Everything that moves many items at once: unpack the bag
+                     (owner playtest 2026-09-27), the starred items' switch
+                     and the refills. In the footer, because every row of
+                     chrome above the grid is a row of tiles fewer; on a
+                     short screen in the shelf's foot row, which has no
+                     footer band to pay for. Never disabled: with nothing to
+                     do, the panel says why. -->
+                <ng-template #packButton>
                 <button
                     type="button"
-                    libGameBtn variant="secondary" class="deposit-bag"
-                    [disabled]="bagLoose() <= 0"
-                    (click)="depositWholeBag()">
-                    {{ t(voice.bulkButton) }}
+                    libGameBtn variant="secondary" class="bag-button pack-bag"
+                    aria-haspopup="dialog"
+                    (click)="openPack()">
+                    {{ t(voice.packButton) }}
                 </button>
                 </ng-template>
-                @if (notice()) {
+                <!-- The panel says it while it is open, and only once. -->
+                @if (notice() && !packing()) {
                 <p class="notice" role="status">{{ notice() }}</p>
                 }
             </div>
@@ -1034,6 +1066,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
 
             .foot-row {
                 display: flex;
+                flex-wrap: wrap;
                 align-items: center;
                 /* The bag button belongs at the end, under the X. */
                 justify-content: flex-end;
@@ -1042,7 +1075,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                    the divider and the padding (a second hr here doubled it). */
             }
 
-            .deposit-bag {
+            .bag-button {
                 flex: 0 0 auto;
                 padding: var(--ui-space-3) calc(14px * var(--ui-chrome, 1));
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
@@ -1098,7 +1131,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                tabs, the filter, the counters, the rail and the footer band
                left the shelf 34 px, under one row of 60 px tiles. Folded
                into two rows (the tabs with the filter, the rail with the
-               counters and the unpack button) the shelf holds three rows,
+               counters and the bag's button) the shelf holds three rows,
                and nothing of the frame moves outside the safe area (the
                dialog gutter, styles.scss, already keeps it there). */
             app-pmd-dialog-frame.short .head-row {
@@ -1128,17 +1161,21 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
 
             .shelf-foot.row {
                 display: flex;
+                flex-wrap: wrap;
                 align-items: center;
-                gap: var(--ui-space-4);
+                justify-content: flex-end;
+                gap: 0 var(--ui-space-4);
                 flex: 0 0 auto;
                 min-width: 0;
             }
 
-            /* The counters take what the rail and the button leave, and
-               wrap inside it rather than widen the row. */
+            /* The counters take what the rail and the buttons leave, and
+               wrap inside it rather than widen the row. Never narrower than
+               a word: at the largest text, or in Japanese, the buttons go to
+               a second row instead (measured at 844x390, 2026-12-27). */
             .shelf-foot.row .section {
                 flex: 1 1 0;
-                min-width: 0;
+                min-width: min-content;
                 margin: 0;
                 line-height: 1.2;
             }
@@ -1288,7 +1325,7 @@ export class StorageDialogComponent {
      * 5245, an iPhone 13 Pro at 844x390, about 844x300 with Safari's tab
      * bar): the chrome over and under the shelf folds into two rows, the
      * tabs with the filter and the page rail with the counters and the
-     * bag's unpack button, so the shelf keeps its rows of tiles. Live.
+     * bag's button, so the shelf keeps its rows of tiles. Live.
      */
     protected readonly short = inject(PmdPointerMediaService).shortScreen;
     /** The tiles' height, and on a short screen the one with no air (`ITEM_TILE_SHORT_HEIGHT`). */
@@ -1299,7 +1336,7 @@ export class StorageDialogComponent {
      * `fillBody="rest"`): `SHORT_SHELF_MIN_ROWS` rows of short tiles and
      * the gaps between them (`itemTileFit`'s count, and one px over it so
      * its floor never rounds a row away), and the foot row
-     * under the shelf (the unpack button's finger, the rail's and the
+     * under the shelf (that button's finger, the rail's and the
      * counters' line, `SHORT_SHELF_FOOT_REAL_PX`). Above it the shelf takes
      * what the screen has left and the whole dialog is one screen; below it
      * (a phone sideways under Safari's tab bar) the column scrolls the few
@@ -1519,7 +1556,11 @@ export class StorageDialogComponent {
     });
     /** The items starred in this save; null until it has been read (a star pressed before then does nothing). */
     protected readonly favorites = signal<ReadonlySet<string> | null>(null);
+    /** Whether the starred items stay when the whole bag is stored: the switch, kept in the save. */
+    private readonly keepStarred = signal(true);
     protected readonly notice = signal('');
+    /** The store-or-refill panel is open over this window. */
+    protected readonly packing = signal(false);
     /** The bag's slot cap, which bounds how many a withdrawal can pick. */
     private readonly bagCap = signal(0);
 
@@ -1595,10 +1636,29 @@ export class StorageDialogComponent {
         () => this.depositable().length < this.bag().filter(row => !isEggItem(row.itemId)).length,
     );
 
-    /** Loose copies this door takes — what "Deposit whole bag" can move. */
-    protected readonly bagLoose = computed(() =>
-        this.depositable().reduce((sum, row) => sum + Math.max(0, row.qty - row.stickyQty), 0),
-    );
+    /**
+     * What "Deposit whole bag" would do now: each pile against its own limit,
+     * the starred ones left out while the switch says so. The same plan the
+     * save service runs, so the panel cannot promise more than moves.
+     */
+    private readonly unpack = computed(() => {
+        const keep = this.keepStarred() ? (this.favorites() ?? undefined) : undefined;
+        const { moves, leftover, kept } = planPoolDeposit(this.depositable(), this.storage(), this.caps(), keep);
+        const room = moves.reduce((sum, move) => sum + move.qty, 0);
+        return { room, loose: room + STORAGE_POOLS.reduce((sum, pool) => sum + leftover[pool], 0), kept };
+    });
+
+    /** That in words, before the press: how many go, what stays and why. */
+    private readonly unpackLine = computed(() => {
+        const { room, loose, kept } = this.unpack();
+        if (loose <= 0) return this.t(kept > 0 ? 'story.storage.pack.onlyStarred' : 'story.storage.pack.nothing');
+        if (room <= 0) return this.t(this.voice.vaultFull);
+        const line =
+            loose > room
+                ? this.t(this.voice.bulkBodyPartial, { count: loose, room })
+                : this.t(this.voice.bulkBody, { count: loose });
+        return kept > 0 ? `${line} ${this.t('story.storage.pack.starredStay', { count: kept })}` : line;
+    });
 
     /**
      * One list, stored items then the locked bin. The bin used to be its own
@@ -1800,9 +1860,10 @@ export class StorageDialogComponent {
      * Everything the icon cannot show, for the label and the panel. It ends
      * on whether the item stacks, because the bag and every storage limit
      * count a stack of up to 99 as one and each copy of anything else as one
-     * (doc 57 §1), and nothing else on screen says which is which: Iron
-     * and Calcium looked like Apples until they cost a space apiece
-     * (Discord, 2026-12-06). Not on the tile: it would say it on every one.
+     * (doc 57 §1), and nothing else on screen says which is which: a Power
+     * Band looks like an Apple until it costs a space apiece (Discord,
+     * 2026-12-06). A vitamin says it stacks in storage alone (owner
+     * 2026-12-27). Not on the tile: it would say it on every one.
      *
      * With bag limits on, a bag pile says its own number instead (doc 104 §8):
      * 99 is storage's.
@@ -1818,11 +1879,10 @@ export class StorageDialogComponent {
         return note ? this.t(note.key, note.params) : '';
     }
 
-    /** "Stacks up to 99" or "Does not stack", in the player's language. */
+    /** "Stacks up to 99", "Stacks only in storage, up to 99" or "Does not stack", in the player's language. */
     private stackNote(itemId: string): string {
-        return isStackable(itemId)
-            ? this.t('story.storage.stacks', { max: BALANCE.itemStackCap })
-            : this.t('story.storage.no-stack');
+        const note = stackNote(itemId);
+        return this.t(note.key, note.params);
     }
 
     /**
@@ -1943,10 +2003,15 @@ export class StorageDialogComponent {
         else next.delete(itemId);
         this.favorites.set(next);
         if (!shown) return;
-        const index = this.cells().findIndex(cell => cellKey(cell) === cellKey(shown));
-        if (index >= 0) this.point(index);
+        this.keepPointing(shown);
         // The read phase, for the reason `openPanel` gives.
         if (starHeldFocus) afterNextRender({ read: () => this.starButton()?.focus() }, { injector: this.injector });
+    }
+
+    /** The list changed under the cursor: put it back on the pile it was on. */
+    private keepPointing(shown: StorageCell | null): void {
+        const index = shown ? this.cells().findIndex(cell => cellKey(cell) === cellKey(shown)) : -1;
+        if (index >= 0) this.point(index);
     }
 
     /**
@@ -2237,39 +2302,57 @@ export class StorageDialogComponent {
     }
 
     /**
-     * "Deposit whole bag" (owner playtest 2026-09-27: "a deposit-all-items
-     * button to unpack our bag"). Asked first — it is the one press here that
-     * moves everything — and the question already says whether it will all
-     * fit, so a partial unpack is never a surprise. Stuck copies stay, which
-     * the question says too. No room at all skips the question: there is
-     * nothing to agree to, only the vault-full line.
+     * The panel for everything that moves many items at once (owner
+     * 2026-12-29). It stays open after a move, with the answer in it, so
+     * storing the bag and refilling it are one visit. A prompt, so a press
+     * still held from this button cannot store the bag.
      */
-    protected async depositWholeBag(): Promise<void> {
-        const loose = this.bagLoose();
-        if (loose <= 0 || this.moving) return;
-        // What fits, each pile against its own limit — the same plan the
-        // save service runs, so the question cannot promise more than moves.
-        const room = planPoolDeposit(this.depositable(), this.storage(), this.caps()).moves.reduce(
-            (sum, move) => sum + move.qty,
-            0,
-        );
-        if (room <= 0) {
-            this.notice.set(this.t(this.voice.vaultFull));
-            return;
+    protected openPack(): void {
+        if (this.moving || this.packing()) return;
+        this.notice.set('');
+        const view: StoreRefillView = {
+            title: this.t(this.voice.packButton),
+            storeLabel: this.t(this.voice.bulkButton),
+            refills: this.scope === 'kangaskhan',
+            storeLine: this.unpackLine,
+            canStore: computed(() => this.unpack().room > 0),
+            keepStarred: this.keepStarred.asReadonly(),
+            notice: this.notice.asReadonly(),
+            setKeepStarred: keep => this.setKeepStarred(keep),
+            store: () => void this.depositWholeBag(),
+            refillQuickSlots: () => void this.refillQuickSlots(),
+            refillStarred: () => void this.refillStarred(),
+        };
+        this.packing.set(true);
+        this.dialog
+            .open<StoreRefillDialogComponent, StoreRefillView, void>(StoreRefillDialogComponent, { data: view }, { prompt: true })
+            .closed.subscribe(() => this.packing.set(false));
+    }
+
+    /** Turn the switch: drawn at once and written behind it, and back as it was if that fails. */
+    private async setKeepStarred(keep: boolean): Promise<void> {
+        this.notice.set('');
+        this.keepStarred.set(keep);
+        try {
+            await this.save.setKeepFavorites(keep);
+            this.sync.markDirty();
+        } catch (error) {
+            this.crashReports.reportRejection('storage/keep-starred')(error);
+            this.keepStarred.set(!keep);
         }
-        const agreed = await this.dialog.confirm({
-            title: this.t(this.voice.bulkTitle),
-            body:
-                loose > room
-                    ? this.t(this.voice.bulkBodyPartial, { count: loose, room })
-                    : this.t(this.voice.bulkBody, { count: loose }),
-            confirmLabel: this.t('story.storage.bulk.confirm'),
-            cancelLabel: this.t('story.storage.bulk.cancel'),
-        });
-        if (!agreed) return;
+    }
+
+    /**
+     * "Deposit whole bag" (owner playtest 2026-09-27: "a deposit-all-items
+     * button to unpack our bag"). The panel already says what goes, whether
+     * it all fits and what stays (`unpackLine`), so the press asks nothing
+     * more. With nothing to move it does nothing: that line says why.
+     */
+    private async depositWholeBag(): Promise<void> {
+        if (this.moving || this.unpack().room <= 0) return;
         this.moving = true;
         try {
-            const result = await this.save.depositBagToStorage(this.depositPools);
+            const result = await this.save.depositBagToStorage(this.depositPools, { keepFavorites: this.keepStarred() });
             const stored = result.moves.reduce((sum, move) => sum + move.qty, 0);
             const parts = [
                 stored > 0
@@ -2279,6 +2362,9 @@ export class StorageDialogComponent {
             const leftover = STORAGE_POOLS.reduce((sum, pool) => sum + result.leftover[pool], 0);
             if (stored > 0 && leftover > 0) {
                 parts.push(this.t(this.voice.bulkLeftover, { count: leftover }));
+            }
+            if (result.kept > 0) {
+                parts.push(this.t('story.storage.bulk.starred', { count: result.kept }));
             }
             if (result.sticky > 0) {
                 parts.push(this.t('story.storage.bulk.stuck', { count: result.sticky }));
@@ -2290,7 +2376,63 @@ export class StorageDialogComponent {
             await this.refresh();
         } finally {
             this.moving = false;
+            if (!this.destroyRef.destroyed) this.recoverFocus();
         }
+    }
+
+    /** "Refill quick slots" (owner 2026-12-27). */
+    private refillQuickSlots(): Promise<void> {
+        return this.refill(() => this.save.refillQuickSlots(), {
+            none: 'story.storage.refill.unset',
+            full: 'story.storage.refill.full',
+        });
+    }
+
+    /** "Refill starred items" (owner 2026-12-29). */
+    private refillStarred(): Promise<void> {
+        return this.refill(() => this.save.refillFavorites(), {
+            none: 'story.storage.refill.starredNone',
+            full: 'story.storage.refill.starredFull',
+        });
+    }
+
+    /**
+     * One press, one save, and one line that says what came and what is still
+     * short, or why nothing did. The save reads the bag and storage again, so
+     * it moves only what is missing now.
+     */
+    private async refill(run: () => Promise<BagRefill | null>, words: RefillWords): Promise<void> {
+        if (this.moving) return;
+        this.moving = true;
+        const shown = this.selected();
+        try {
+            const refill = await run();
+            if (refill) this.notice.set(this.refillLine(refill, words));
+            if (refill?.filled.length) await this.moved();
+        } catch (error) {
+            this.crashReports.reportRejection('storage/refill')(error);
+            this.notice.set(this.t('story.storage.refill.failed'));
+        }
+        try {
+            await this.refresh();
+            this.keepPointing(shown);
+        } finally {
+            this.moving = false;
+        }
+    }
+
+    /** What a refill did, in one line: what came, then what is short and why. */
+    private refillLine({ wanted, filled, noStorage, noRoom }: BagRefill, words: RefillWords): string {
+        if (wanted === 0) return this.t(words.none);
+        const parts: string[] = [];
+        if (filled.length > 0) {
+            const items = namedItems(filled.map(({ itemId, qty }) => `${this.itemName(itemId)} ×${qty}`));
+            parts.push(this.t('story.storage.refill.filled', { items }));
+        }
+        const names = (ids: readonly string[]) => namedItems(ids.map(id => this.itemName(id)));
+        if (noStorage.length > 0) parts.push(this.t('story.storage.refill.noStorage', { items: names(noStorage) }));
+        if (noRoom.length > 0) parts.push(this.t('story.storage.refill.noRoom', { items: names(noRoom) }));
+        return parts.join(' ') || this.t(words.full);
     }
 
     /**
@@ -2305,20 +2447,49 @@ export class StorageDialogComponent {
      * The one case that loses focus while the pile stays is a pile falling
      * to a single movable copy, which takes the picker (and the −/+ that may
      * have held focus) away, so focus is put back on the pane's move
-     * whenever it has left the pane.
+     * whenever it was lost with them.
+     *
+     * A player who stepped out of the pane while the move was being saved
+     * (B or Escape, a tab, the search) keeps the focus where they put it:
+     * pulled back into the pane, their next B stepped out of it again
+     * instead of closing the window (nightly 2026-12-28).
      */
     private settlePane(before: StorageCell): void {
         const now = this.selected();
-        if (!now || cellKey(now) !== cellKey(before) || this.movableOf(now) <= 0) {
-            this.returnToShelf();
-            return;
-        }
+        const toShelf = !now || cellKey(now) !== cellKey(before) || this.movableOf(now) <= 0;
+        const index = this.cursor();
         afterNextRender(
             () => {
-                if (!this.paneHoldsFocus()) this.focusMoves();
+                if (this.focusLeftPane()) return;
+                if (toShelf) this.grid()?.restoreCursor(index);
+                else if (!this.paneHoldsFocus()) this.focusMoves();
             },
             { injector: this.injector },
         );
+    }
+
+    /**
+     * An emptied bag disables the button that emptied it, and a disabled
+     * button drops the focus it holds: the next key or d-pad press would
+     * start from nowhere, with no ring on screen. The shelf takes it, on its
+     * first tile or its "empty" line. Focus anywhere else stays there.
+     */
+    private recoverFocus(): void {
+        afterNextRender(
+            () => {
+                const doc = this.host.nativeElement.ownerDocument;
+                const active = doc.activeElement;
+                const held = active && active !== doc.body && !active.matches(':disabled');
+                if (!held) this.grid()?.restoreCursor(this.cursor());
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /** Focus is on another control of this window: not in the pane, and not lost with a control that went. */
+    private focusLeftPane(): boolean {
+        const active = this.host.nativeElement.ownerDocument.activeElement;
+        return !!active && this.host.nativeElement.contains(active) && !this.paneHoldsFocus();
     }
 
     /**
@@ -2395,9 +2566,10 @@ export class StorageDialogComponent {
         await this.refreshEgg();
     }
 
-    /** A failed read leaves the stars unread, and the lists come up without them. */
+    /** The stars and their switch. A failed read leaves the stars unread, and the lists come up without them. */
     private async loadFavorites(): Promise<void> {
         try {
+            this.keepStarred.set(await this.save.getKeepFavorites());
             this.favorites.set(await this.save.getFavoriteItems());
         } catch (error) {
             this.crashReports.reportRejection('storage/favorites')(error);

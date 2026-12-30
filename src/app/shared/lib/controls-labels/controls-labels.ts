@@ -37,6 +37,7 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.HOME_VIEW_3D]: 'story.controls.action.homeView3d',
     [INPUT_ACTIONS.HOME_CONTROLS]: 'story.controls.action.homeControls',
     [INPUT_ACTIONS.HOME_RESIDENTS]: 'story.controls.action.homeResidents',
+    [INPUT_ACTIONS.HOME_SONG]: 'story.controls.action.homeSong',
     [INPUT_ACTIONS.HOME_INTERACT]: 'story.controls.action.homeInteract',
     [INPUT_ACTIONS.DIALOG_TAB_PREV]: 'story.controls.action.dialogTabPrev',
     [INPUT_ACTIONS.DIALOG_TAB_NEXT]: 'story.controls.action.dialogTabNext',
@@ -243,6 +244,7 @@ const STICK_NAME_KEYS: Readonly<Record<number, string>> = {
     [PAD_STICK.RIGHT_LEFT]: 'story.controls.pad.rightStickLeft',
     [PAD_STICK.RIGHT_RIGHT]: 'story.controls.pad.rightStickRight',
     [PAD_STICK.RIGHT_UP]: 'story.controls.pad.rightStickUp',
+    [PAD_STICK.RIGHT_DOWN]: 'story.controls.pad.rightStickDown',
 };
 
 type Translate = (key: string, params?: object) => string;

@@ -7,7 +7,7 @@ import { StoryDevStateService } from '../../../core/services/dev-state/story-dev
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SyncService, type SlotResetOutcome } from '../../../core/services/sync/sync.service';
 import { LAST_SYNCED_KEY, readLastSynced, writeLastSynced } from '../../../core/services/sync/last-synced';
-import { readGuestOffered, readSaveOwner, writeGuestOffered, writeParkedSave, readParkedSave, writeSaveOwner } from '../../../core/services/sync/save-owner';
+import { SAVE_OWNER_KEY, readGuestOffered, readSaveOwner, writeGuestOffered, writeParkedSave, readParkedSave, writeSaveOwner } from '../../../core/services/sync/save-owner';
 import { SAVE_REVISION_NOTICE_KEY } from '../../../core/services/sync/save-revision';
 import { rememberParty, recallParty } from '../../../shared/lib/net/remembered-party';
 import {
@@ -39,14 +39,17 @@ describe('SaveSlotsService', () => {
     /** `SyncService.importSaveFile`: by default the file imports. */
     let importSaveFile: ReturnType<typeof vi.fn<(blob: PmdSaveBlob) => Promise<void>>>;
     let reportRejection: ReturnType<typeof vi.fn>;
+    /** The other slot's roster: the account's copy of it, and the one on this device. */
+    let storedRosterIds: ReturnType<typeof vi.fn<(slot: number) => Promise<ReadonlySet<string> | null>>>;
+    let rosterIdsInSlot: ReturnType<typeof vi.fn<(slot: number) => Promise<ReadonlySet<string> | null>>>;
 
     function make(): SaveSlotsService {
         TestBed.configureTestingModule({
             providers: [
                 { provide: PAGE_RELOAD, useValue: reload },
-                { provide: SyncService, useValue: { pushSnapshot: push, resetSlot, importSaveFile } },
+                { provide: SyncService, useValue: { pushSnapshot: push, resetSlot, importSaveFile, storedRosterIds } },
                 { provide: CrashReportService, useValue: { reportRejection } },
-                { provide: DatabaseService, useValue: { saveSettled: settled, recreate } },
+                { provide: DatabaseService, useValue: { saveSettled: settled, recreate, rosterIdsInSlot } },
                 { provide: DungeonRunService, useValue: { isActive: inRun, clearLastRunLog } },
                 { provide: PmdAuthService, useValue: { isSignedIn: signedIn, user: () => (signedIn() ? { id: 7 } : null) } },
             ],
@@ -64,6 +67,8 @@ describe('SaveSlotsService', () => {
         reload = vi.fn();
         importSaveFile = vi.fn((_blob: PmdSaveBlob) => Promise.resolve());
         reportRejection = vi.fn(() => () => undefined);
+        storedRosterIds = vi.fn((_slot: number) => Promise.resolve(null));
+        rosterIdsInSlot = vi.fn((_slot: number) => Promise.resolve(null));
         resetSlot = vi.fn(async (clear: () => Promise<boolean>): Promise<SlotResetOutcome> => {
             await clear();
             return 'reset';
@@ -339,6 +344,39 @@ describe('SaveSlotsService', () => {
             expect(slots.registeredLeftBehind(sealed(9)), 'another account’s file').toBe(2);
             expect(slots.registeredLeftBehind(sealed(7)), 'this account’s own file').toBe(0);
             expect(slots.registeredLeftBehind(sealed()), 'an unstamped file may be this account’s own').toBe(0);
+        });
+
+        describe('the Pokémon the other slot already has', () => {
+            const blob = { roster: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] } as unknown as PmdSaveBlob;
+            const held = async () => [...(await make().heldByOtherSlot(blob))];
+
+            it('are the account\'s copy of that slot\'s, signed in, whatever this device has of it', async () => {
+                signedIn.set(true);
+                storedRosterIds.mockResolvedValue(new Set(['a', 'c', 'x']));
+                rosterIdsInSlot.mockResolvedValue(new Set(['b']));
+                expect(await held()).toEqual(['a', 'c']);
+                expect(storedRosterIds.mock.calls).toEqual([[2]]);
+            });
+
+            it('are read on this device for a guest, and when the server does not answer', async () => {
+                rosterIdsInSlot.mockResolvedValue(new Set(['b']));
+                expect(await held()).toEqual(['b']);
+                TestBed.resetTestingModule();
+                signedIn.set(true);
+                expect(await held()).toEqual(['b']);
+                expect(rosterIdsInSlot).toHaveBeenCalledWith(2);
+            });
+
+            it('are not another account\'s, whose save is in the other slot of this device', async () => {
+                signedIn.set(true);
+                localStorage.setItem(`${SAVE_OWNER_KEY}@slot2`, JSON.stringify({ userId: 9 }));
+                rosterIdsInSlot.mockResolvedValue(new Set(['b']));
+                expect(await held()).toEqual([]);
+            });
+
+            it('are none when the other slot was never played', async () => {
+                expect(await held()).toEqual([]);
+            });
         });
 
         it('backs up, lets writes land, imports the file, forgets the old save\'s notes and reloads', async () => {

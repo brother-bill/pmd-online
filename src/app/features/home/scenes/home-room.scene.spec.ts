@@ -95,6 +95,7 @@ describe('dedicated base room input', () => {
 const WALK_HELPERS = {
     inOwnRoom: Reflect.get(PlotScene.prototype, 'inOwnRoom') as unknown,
     mapPreview: { active: () => false },
+    watchSimpleRoom: () => undefined,
 };
 
 const staging = PlotScene.prototype as unknown as {

@@ -143,16 +143,23 @@ export interface SeededAttempt {
     team: string[];
     checkpoint?: SeededCheckpoint;
     /**
-     * The server-held seed this attempt plays (doc 87 §4.2, phase 2), and the
-     * generator api-time released it at; absent for the public phase 1 seed
-     * (`seededRunFor`). A reload lays the same floors from it.
+     * The server-held seed this attempt plays (doc 87 §4.2, phase 2); absent
+     * for the public phase 1 seed (`seededRunFor`). A reload lays the same
+     * floors from it.
      */
     seed?: number;
+    /**
+     * The generator its floors are built on. Always with `seed`; alone, the
+     * build's own for a public seed. Absent from a build before doc 87 §12
+     * that played the public seed: `UNSAID_GENERATOR`.
+     */
     generatorVersion?: number;
     /** Present when api-time opened the attempt: it is recorded (SR-5). */
     recording?: SeededRecording;
     /** The week's one rewarded attempt (doc 87 §10.3), as the server's ticket marked it. Absent on any other. */
     rewarded?: true;
+    /** A rewarded attempt opened after the week had paid (doc 87 §12): it ranks and pays nothing. */
+    paidBefore?: true;
 }
 
 /** A finished attempt, as the result screen shows it and the share line says it. */
@@ -169,6 +176,11 @@ export interface SeededResult {
     recording?: SeededResultRecording;
     /** The week's one rewarded attempt (doc 87 §10.3); absent on a practice weekly and the daily. */
     rewarded?: true;
+    /** As on the attempt: it ranks and pays nothing (doc 87 §12). */
+    paidBefore?: true;
+    /** The seed and generator it was played on, as the attempt had them. */
+    seed?: number;
+    generatorVersion?: number;
 }
 
 /** One mode's record. */
@@ -310,12 +322,28 @@ function resultRecordingOf(raw: unknown): SeededResultRecording | undefined {
     return undefined;
 }
 
+/**
+ * A stored seed and generator: both, or the generator alone (the public
+ * seed). A seed with no generator would lay floors no server released, so it
+ * is dropped.
+ */
+function floorsOf(raw: Record<string, unknown>): { seed?: number; generatorVersion?: number } {
+    const seed = whole(raw['seed']);
+    const generatorVersion = whole(raw['generatorVersion'], 1);
+    if (generatorVersion === null) return {};
+    return seed === null ? { generatorVersion } : { seed, generatorVersion };
+}
+
+/** The server's marks. They mean nothing on an attempt the server never opened. */
+function marksOf(raw: Record<string, unknown>, recorded: boolean): { rewarded?: true; paidBefore?: true } {
+    if (!recorded || raw['rewarded'] !== true) return {};
+    return raw['paidBefore'] === true ? { rewarded: true, paidBefore: true } : { rewarded: true };
+}
+
 function attemptOf(raw: unknown): SeededAttempt | undefined {
     if (!isRecord(raw) || typeof raw['key'] !== 'string' || !raw['key']) return undefined;
     const salt = raw['salt'];
     const checkpoint = checkpointOf(raw['checkpoint']);
-    const seed = whole(raw['seed']);
-    const generatorVersion = whole(raw['generatorVersion'], 1);
     const recording = recordingOf(raw['recording']);
     return {
         key: raw['key'],
@@ -326,12 +354,9 @@ function attemptOf(raw: unknown): SeededAttempt | undefined {
         elapsedMs: whole(raw['elapsedMs']) ?? 0,
         team: strings(raw['team']),
         ...(checkpoint ? { checkpoint } : {}),
-        // The server seed and its generator travel together, or not at all:
-        // half of the pair would lay floors no server released.
-        ...(seed !== null && generatorVersion !== null ? { seed, generatorVersion } : {}),
+        ...floorsOf(raw),
         ...(recording ? { recording } : {}),
-        // The mark is the server's, so it means nothing on an attempt the server never opened.
-        ...(recording && raw['rewarded'] === true ? { rewarded: true as const } : {}),
+        ...marksOf(raw, recording !== undefined),
     };
 }
 
@@ -349,8 +374,9 @@ function resultOf(raw: unknown): SeededResult | undefined {
         end: end as SeededEnd,
         team: strings(raw['team']),
         at: typeof raw['at'] === 'string' ? raw['at'] : '',
+        ...floorsOf(raw),
         ...(recording ? { recording } : {}),
-        ...(recording && raw['rewarded'] === true ? { rewarded: true as const } : {}),
+        ...marksOf(raw, recording !== undefined),
     };
 }
 
@@ -416,6 +442,59 @@ export function betterSeededResult(a: SeededResult, b: SeededResult | null | und
     if (aCleared !== (b.end === 'cleared')) return aCleared;
     if (a.elapsedMs !== b.elapsedMs) return a.elapsedMs < b.elapsedMs;
     return a.turns < b.turns;
+}
+
+// ── a day or week that started again (doc 87 §12) ───────────────────────────
+
+/** What of a released day or week says which floors it is played on now (the contract's `SeededRelease`). */
+export interface SeededFloorsNow {
+    readonly key: string;
+    readonly generatorVersion: number;
+    readonly seed: number;
+    readonly restartedAt?: string | undefined;
+}
+
+/** The generator of an attempt that names none: every build that left it out laid 22 or older. */
+const UNSAID_GENERATOR = 22;
+
+/** Whether `played` is of `now`'s key on floors that key is no longer played on. */
+function onEarlierFloors(played: Pick<SeededAttempt, 'key' | 'seed' | 'generatorVersion'> | undefined, now: SeededFloorsNow): boolean {
+    if (played?.key !== now.key) return false;
+    if ((played.generatorVersion ?? UNSAID_GENERATOR) !== now.generatorVersion) return true;
+    // The same generator taken back and used again has another seed.
+    return now.restartedAt !== undefined && played.seed !== undefined && played.seed !== now.seed;
+}
+
+/**
+ * The record without what was played before a day or week started again on
+ * other floors: an attempt in play (it takes no more reports, and this build
+ * could not lay its floors), a result, and the weekly's best. The day is
+ * open again, as it is on the server.
+ *
+ * Only for a run this build plays: on a build older or newer than `now`, the
+ * record is as it was, and the gate says why the run cannot start. The same
+ * object back when nothing is left behind.
+ */
+export function withoutEarlierFloors(
+    record: PmdSeededRecord,
+    now: { readonly daily: SeededFloorsNow; readonly weekly: SeededFloorsNow } | null | undefined,
+    build: number,
+): PmdSeededRecord {
+    if (!now) return record;
+    let settled = record;
+    for (const mode of ['daily', 'weekly'] as const) {
+        const own = record[mode];
+        const floors = now[mode];
+        if (!own || floors.generatorVersion !== build) continue;
+        const { attempt, result, best } = own;
+        if (![attempt, result, best].some(played => onEarlierFloors(played, floors))) continue;
+        settled = withMode(settled, mode, {
+            ...(attempt && !onEarlierFloors(attempt, floors) ? { attempt } : {}),
+            ...(result && !onEarlierFloors(result, floors) ? { result } : {}),
+            ...(best && !onEarlierFloors(best, floors) ? { best } : {}),
+        });
+    }
+    return settled;
 }
 
 // ── writing ────────────────────────────────────────────────────────────────

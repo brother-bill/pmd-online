@@ -1,5 +1,5 @@
 import { fillsBellyWhenEaten, gummiDungeonBelly, getItemDef, isExclusiveItem, isThrowOnlyItem } from '../../../../shared/config/item-registry';
-import { addCombatBonus } from './entity-stats-factory';
+import { raisePermanently } from './entity-stats-factory';
 import type {
     ItemCategoryId,
     ItemDef,
@@ -22,9 +22,9 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
-import { hasAfflictingStatus, isAffliction, isEmbargoed, isHealBlocked, isMuzzled, statusBeamKey } from './status-engine';
+import { hasAfflictingStatus, hasStatus, isAffliction, isEmbargoed, isHealBlocked, isMuzzled, statusBeamKey } from './status-engine';
 import { magicRoomActive } from './floor-conditions';
-import { isEnemy } from './entity-queries';
+import { isCalmShopkeeper, isEnemy } from './entity-queries';
 import { heldBonuses, heldItemSilenced } from './held-item-gate';
 import { raiseTimedTravelSpeedTo } from './travel-speed';
 import {
@@ -53,6 +53,7 @@ import { exclusiveItemOfKind } from '../exclusive/exclusive-mechanics';
 import { throwReach, turnedThrowPath, type ThrowReach } from '../exclusive/exclusive-throw-guard';
 import { tileRefusesFloorItem } from '../dungeon-state';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { boostRoom } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { RangeResolver } from './range-resolver';
 import { reachFor } from './movement-corners';
 import { CombatResolver } from './combat-resolver';
@@ -514,6 +515,10 @@ export class ItemUseHandler {
             return false;
         }
 
+        // A stat at its limit takes no more vitamins or Life Seeds: refused
+        // like the two above, nothing spent.
+        if (this.boostIsFull(def, target, context)) return false;
+
         const sendUse = this.partyItemsEnabled?.() ? this.sendUse : undefined;
         if (sendUse && target === entity && hostResolvesItem(def)) {
             this.store.removeFromInventory(itemKey);
@@ -546,6 +551,19 @@ export class ItemUseHandler {
             await this.shareNatureGift(def, entity, target, context);
         }
         return used;
+    }
+
+    /** Would this vitamin or Life Seed do nothing for `target`, whose stat is at its limit? Says so. */
+    private boostIsFull(def: ItemDef, target: DungeonEntity, context: TurnEngineContext): boolean {
+        const { effect } = def;
+        if (effect.kind !== 'permanent-stat') return false;
+        if (boostRoom(target.speciesName, effect.stat, target.stats.permanentBoosts?.[effect.stat]) > 0) return false;
+        context.addMessage('dungeon.log.item.boost-max', {
+            name: who(target),
+            item: def.name,
+            stat: statLabel(effect.stat),
+        });
+        return true;
     }
 
     /**
@@ -695,6 +713,23 @@ export class ItemUseHandler {
             return null;
         }
         return ally;
+    }
+
+    /**
+     * Would throwing `itemKey` now only fly into a calm shopkeeper? Nothing
+     * hits him (owner 2026-12-29), so the engine refuses the throw before
+     * the item or the turn is spent. The flight is `throwItem`'s own; a
+     * confused thrower's is not known yet, so it is not asked.
+     */
+    throwStopsAtShopkeeper(itemKey: string, entity: DungeonEntity, context: TurnEngineContext): boolean {
+        const def = getItemDef(itemKey);
+        if (!def || !this.hasItem(itemKey, context) || hasStatus(entity, 'confusion')) return false;
+        const pierce =
+            (def.throwable?.pierce ?? false) || iqPierceHurler(entity) || thrownPierceFromHeldItem(entity);
+        const { path, targets, stoppedByShopkeeper } = itemThrowPath(
+            def, entity.position, entity.direction, entity.id, context, pierce, throwerFlight(entity),
+        );
+        return stoppedByShopkeeper && targets.length === 0 && !this.downedTeammateOnPath(def, path, targets);
     }
 
     /**
@@ -1639,17 +1674,14 @@ export class ItemUseHandler {
             }
 
             case 'permanent-stat': {
-                if (effect.stat === 'maxHp') {
-                    target.stats.maxHp += effect.amount;
-                    target.stats.hp += effect.amount;
-                } else {
-                    target.stats[effect.stat] += effect.amount;
-                    // The damage calc reads the raised stat itself; the
-                    // record is what a host's level-capped rebuild keeps.
-                    if (effect.stat !== 'speed') {
-                        addCombatBonus(target.stats, effect.stat, effect.amount);
-                    }
-                }
+                // `useItem` refused it already at the limit; food taken with
+                // Bug Bite is eaten all the same, for nothing.
+                if (this.boostIsFull(def, target, context)) return true;
+                const amount = Math.min(
+                    effect.amount,
+                    boostRoom(target.speciesName, effect.stat, target.stats.permanentBoosts?.[effect.stat]),
+                );
+                raisePermanently(target.stats, effect.stat, amount);
                 // Scene persists the boost to the eater's roster entry so it
                 // outlives the run (doc 06 §4) — enemies/wilds are ignored.
                 EventBus.emit(AppEvents.ITEM_STAT_BOOST, {
@@ -1664,7 +1696,7 @@ export class ItemUseHandler {
                     name: who(target),
                     item: name,
                     stat: statLabel(effect.stat),
-                    amount: effect.amount,
+                    amount,
                 });
                 return true;
             }
@@ -1793,6 +1825,13 @@ export class ItemUseHandler {
                 return false;
 
             case 'escape':
+                // A thief cannot leave by orb (owner 2026-12-29, as Explorers
+                // of Sky's `DoMoveEscape` under its thief alert). The orb
+                // stays in the bag, and the stairs are open.
+                if (this.store.shopHostile?.()) {
+                    context.addMessage('dungeon.log.shop.no-escape', { item: name });
+                    return false;
+                }
                 context.addMessage('dungeon.log.item.escape', {
                     name: who(user),
                     item: name,
@@ -2080,7 +2119,8 @@ export class ItemUseHandler {
         );
         const room = new Set(tiles.map(pos => `${pos.x},${pos.y}`));
         return (context.getAllEnemies?.() ?? []).filter(enemy =>
-            room.has(`${enemy.position.x},${enemy.position.y}`),
+            // A calm shopkeeper is no orb's target either (owner 2026-12-29).
+            !isCalmShopkeeper(enemy) && room.has(`${enemy.position.x},${enemy.position.y}`),
         );
     }
 

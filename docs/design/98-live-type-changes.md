@@ -55,7 +55,7 @@ Curse) would follow the live type once §3 is done.
 | Forecast (type follows the weather) | Castform, whose only ability it is | yes, **without this feature**: its weather forms are species of their own, and the forme system (Schooling, Relic Song) already carries a forme to the damage roll and the party. Whether the art exists was not checked |
 | AI Brooch (exclusive item, Conversion 2's effect) | Porygon line | yes, second group. Built on its own the same day (doc 88 §8 EX-6g) |
 | Protean, Libero | nobody: hidden abilities only, which this game never gives (owner, 2026-12-06) | no |
-| Mimicry | nobody in game (Galarian Stunfisk) | no |
+| Mimicry | Galarian Stunfisk, whose only ability it is (wild since doc 109) | not built: it follows the terrain, which only a solo floor has |
 | Multitype, RKS System | nobody in game (Arceus, Silvally), and no plates or memories | no |
 | Imposter | nobody: Ditto's hidden ability | no |
 

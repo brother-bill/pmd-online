@@ -19,13 +19,20 @@
  * `PMD_PROBE_PHONE=1` is a touch phone (DPR 2.75), `PMD_PROBE_TABLET=1` a
  * touch tablet with the stick and the buttons on screen, `PMD_PROBE_EMPTY=1` leaves
  * the quick slots empty, `PMD_PROBE_TURNS=5` fills the log.
- * `PMD_PROBE_SWITCHES="hudBarSide"` turns developer switches on.
- * On a phone held upright the log is two lines on the picture, and `+log` taps
+ * `PMD_PROBE_SWITCHES="<id> <id>"` turns developer switches on.
+ * On a phone the log is two lines on the picture, and `+log` taps
  * its button in the touch row; what covers the leader's tile or one beside it is
  * printed as `log>LEADER`, and `lines=` counts the whole lines of the open log.
  * `PMD_PROBE_CHANNELS=2` gives chat a second channel (Town beside Team), and
  * `PMD_PROBE_DUNGEON=dark-crater` another floor than Frosty Forest's snow.
  * `PMD_PROBE_LANG=es` draws the HUD's words from that pack.
+ * `PMD_PROBE_CHAT=1` says a few chat lines among the turns, and
+ * `PMD_PROBE_FILTER=chat` (or `dungeon`) picks it in the open log's channel menu;
+ * `PMD_PROBE_MENU=1` leaves that menu open.
+ * `PMD_PROBE_HIDE_LOG=1` hides the chat and the log, as Settings does.
+ * `PMD_PROBE_NOTCH=1` gives the screen an iPhone's safe area: 47px of notch
+ * at the sides and 21px of home bar on its side, 47px and 34px upright.
+ * `PMD_PROBE_CSS` is added to the page, to try a rule before it is written.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -66,9 +73,10 @@ const settled = page => page.evaluate(async () => {
 const cameraAtRest = page => page.evaluate(async () => {
     const api = window.__pmdTestApi;
     const { x, y } = api.dungeonState().player.position;
-    for (let last = NaN, same = 0, i = 0; same < 4 && i < 180; i++) {
+    for (let last = '', same = 0, i = 0; same < 20 && i < 600; i++) {
         await new Promise(r => requestAnimationFrame(() => r(null)));
-        const now = Math.round((api.dungeonTileClientPoint(x, y)?.y ?? 0) * 10);
+        const at = api.dungeonTileClientPoint(x, y);
+        const now = `${Math.round((at?.x ?? 0) * 10)},${Math.round((at?.y ?? 0) * 10)}`;
         same = now === last ? same + 1 : 0;
         last = now;
     }
@@ -465,6 +473,7 @@ async function floor(browser) {
         await api.acceptMission({ ...job, id: 'probe-rescue-2', type: 'rescue', client: 'Swinub', target: 'Swinub', targetFloor: 4 });
         await api.acceptMission({ ...job, id: 'probe-find-2', type: 'find-item', client: 'Teddiursa', targetFloor: 5, target: 'pecha_berry' });
     }, { moves: MOVES, full: FULL });
+    if (process.env.PMD_PROBE_CSS) await page.addStyleTag({ content: process.env.PMD_PROBE_CSS });
     await enterDungeon(page, process.env.PMD_PROBE_DUNGEON || 'frosty-forest', { seed: 3114 });
     await page.locator('app-dungeon-status-panel').first().waitFor({ state: 'visible', timeout: 30_000 });
     await page.evaluate(peers => {
@@ -475,10 +484,15 @@ async function floor(browser) {
             name, species, hp, maxHp, floor: 1, rankTier: 2 + i, location: 'dungeon', level: 9 + i, x: (p.position.x + 2 + i) * 24, y: p.position.y * 24,
         }));
     }, PEERS.slice(0, FULL ? 6 : 2));
+    if (process.env.PMD_PROBE_HIDE_LOG) await page.evaluate(() => window.__pmdTestApi.chatUi('hide'));
     if (process.env.PMD_PROBE_CHANNELS === '2') await page.evaluate(() => window.__pmdTestApi.stageWorldPeer({ name: 'Brave Charizard #4821', species: 'Charizard', x: 24, y: 24 }));
     if (!process.env.PMD_PROBE_EMPTY) await fillSlots(page);
     for (let i = 0; i < Number(process.env.PMD_PROBE_TURNS || 1); i++) {
         await takeTurn(page, () => page.keyboard.press(i % 2 ? '2' : 'Space')).catch(e => console.warn('[turn]', e.message));
+        const line = process.env.PMD_PROBE_CHAT && ['Wait for me at the stairs!', null, 'I have a Reviver Seed if you need it', 'Snover is behind you'][i];
+        if (!line) continue;
+        await page.waitForFunction(() => window.__pmdTestApi.chatReady());
+        await page.evaluate(text => window.__pmdTestApi.sendChat(text), line);
     }
     // Off every control, so no tooltip is in the pictures; by touch, so a phone draws its buttons.
     if (PHONE || TABLET) await page.touchscreen.tap(PHONE ? 200 : 700, PHONE ? 100 : 400);
@@ -503,8 +517,12 @@ async function floor(browser) {
                 await toggle.tap();
                 await page.mouse.move(385, 3);
             }
+            // Open for `+items`, shut again after the last one's.
+            await page.evaluate(want => {
+                const quick = document.querySelector('.sys.quick');
+                if (quick && (quick.getAttribute('aria-expanded') === 'true') !== want) quick.click();
+            }, open === '+items');
             if (open === '+items') {
-                await page.evaluate(() => document.querySelector('.sys.quick').click());
                 await settled(page);
             } else if (open === '+log') {
                 if (!(await toggle.count())) await page.keyboard.press('l');
@@ -513,6 +531,19 @@ async function floor(browser) {
                 await page.evaluate(() => {
                     for (const fold of document.querySelectorAll('.side-collapse[aria-expanded="false"], .tracker .fold[aria-expanded="false"], .chat-panel .log-fold[aria-expanded="false"]')) fold.click();
                 });
+                await settled(page);
+            }
+            const channel = page.locator('.chat-panel .channel-btn');
+            const press = target => (PHONE || TABLET ? target.tap() : target.click());
+            if (await channel.isVisible()) {
+                const want = ['all', 'chat', 'dungeon'].indexOf(process.env.PMD_PROBE_FILTER);
+                if (want >= 0) {
+                    await press(channel);
+                    await settled(page);
+                    await press(page.locator('#pmd-chat-channel-menu [role="listbox"]').last().locator('[role="option"]').nth(want));
+                }
+                if (process.env.PMD_PROBE_MENU) await press(channel);
+                else await page.mouse.move(385, 3);
                 await settled(page);
             }
             await cameraAtRest(page);
@@ -562,6 +593,11 @@ async function floor(browser) {
                 }
             } else {
                 await page.setViewportSize({ width: Number(w), height: Number(h) });
+                if (process.env.PMD_PROBE_NOTCH) {
+                    const cdp = await page.context().newCDPSession(page);
+                    const insets = Number(w) > Number(h) ? { left: 47, right: 47, top: 0, bottom: 21 } : { left: 0, right: 0, top: 47, bottom: 34 };
+                    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+                }
                 await page.evaluate(p => window.__pmdTestApi.uiScale(p), Number(at || 1));
                 await say(item, Number(w), Number(h), open);
                 if (MODE === 'walk') {

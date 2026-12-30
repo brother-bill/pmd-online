@@ -126,7 +126,7 @@ from new keys beside `dungeon.hud.moves.*`. The badge and the glyphs are
 **The move box** replaces the four-line `menu-info` slot on every move page
 and keeps its fixed height (the slot is fixed so hover cannot resize the
 menu, and that stays true). It shows the type chip and the category, then
-Power, Accuracy, Range and PP as four labeled numbers, then the effect
+Power, Range, PP and Accuracy as four labeled numbers, then the effect
 text. The labels and the range word come from `story.moveDetails.*`, so
 the `front-1` leak goes away; the effect stays registry English, marked
 `lang="en"`. It follows the cursor, as the info line does, so a keyboard,
@@ -196,6 +196,44 @@ The row's PP stops at the move's own max, as the hub menu's does. Types, Weak to
 The Move Relearner and the move replace dialog take the same rows in their
 own child (§10, BM-6).
 
+**Every fact is a column down the whole list** (owner, 2026-12-29: "Fire/Normal
+status types are still all out of alignment horizontally with each other in
+each row"). The list's element carries `[appMoveColumns]` with all of its moves,
+those on other pages too, and every `app-move-row` and `compare` box in it makes
+each part as wide as the widest of its kind (`widestEntry`, the `.pmd-col` cells
+of `styles.scss`): the browser measures, so the font, the language and the
+interface size need no number of their own.
+
+- **Behavior (decided):** numbers end at the same place and words start there; a
+  dash, a missing rank, state word or chain bracket keeps its column.
+- **Behavior (decided):** where a row needs two lines, every row of the list
+  breaks at the same place.
+- **Behavior (decided):** Electivire's price and "already knows it" share one
+  column, since a move never has both.
+- **Behavior (decided):** a Moves page of the Tab menus is 740 wide, not 600, so
+  a long name and a rank at "Max" stand on one line.
+
+The Register's Traveling Pokémon rows use the same cells.
+`scripts/measure-move-columns.cjs` compares the columns' edges in a browser;
+pictures: `docs/reference/row-alignment/`.
+
+**The move replace dialog compares all five moves** (owner, 2026-12-29: a new
+player had to open the wiki to weigh the new move against the four known
+ones). Its rows gave way to `app-move-box` in its `compare` form, one box for
+the new move and one inside each Forget button.
+
+- **Behavior (decided):** a `compare` box starts with the move's name, wraps
+  every line and shows the effect whole, at the height it needs. The four
+  values stand beside the name where there is room. The name, the
+  type chip and the category are one text size on one baseline, so the chip is
+  centered on the name (owner, 2026-12-29); the values share that baseline.
+- **Behavior (decided):** the new move is above the known ones at every
+  screen size, and the five are rows of one table (owner, 2026-12-29).
+- **Behavior (decided):** PP is the move's full PP. The dialog is handed move
+  names, not the PP a Pokémon has left.
+- **Behavior (decided):** a Forget button is named "Forget Ember and learn
+  Flamethrower" and described by its box, so its facts are said once.
+
 ![The Team box Info panel, proposed](85-bag-and-move-lists/04-team-info.svg)
 
 ## §4 The bag row and the item box
@@ -243,6 +281,20 @@ The choices made while building it:
   move, who can learn it and the town cue. It is still one fixed height for
   every item. The name, the TM line, the learners and the cue are one line
   each with an ellipsis; the description takes whole lines of what is left.
+- **Behavior (decided), a TM says what its move does** (owner, 2026-12-29;
+  in-game reports 8064 and 8105): wherever a TM's description shows, so does
+  its move, always through the shared move box (`app-move-box`), never a
+  sentence written for the disc. In the item box it takes the "Teaches …"
+  sentence's place, and the box is seven lines tall for every item
+  (`ITEM_BOX_LINES`, which was five). At a large text size it is six in the
+  panel, and about a quarter of the screen in the phone's sheet, where it
+  scrolls, so the list keeps its rows. In the item shelf's pane (the shops,
+  storage, every Trade Post counter, a trade, the Pit's restock) it stands
+  under that sentence, over who can learn it. The make-room panel, the
+  rescue thank-you, the Info panel's held item and the full-bag prompt show
+  it as well. `tm-description.guard.spec.ts` fails a new screen that
+  describes items without it, and `tm-item-box.fit.spec.ts` holds the chip,
+  the category and the four values to two lines.
 - **Behavior (decided):** the row words are "Stuck" (today's marker word)
   and "Usable" for the town marker; the row's accessible name adds the TM's
   type and then "usable in town". The box's town cue is today's
@@ -689,8 +741,9 @@ wiki's pictures in `public/wiki-media/` do:
   bag list does.
 - none (proposed as a fleet ticket by job 10667) BM-5, the Team box Info
   panel's move rows with `appMovePreview` and matchup badges (§10).
-- none (proposed as a fleet ticket by job 10667) BM-6, `app-move-row` in
-  the Move Relearner and move replace dialogs (§10).
+- none (built) BM-6, `app-move-row` in the Move Relearner and move replace
+  dialogs (§10). The move replace dialog draws `app-move-box` since
+  2026-12-29 (§3).
 - none (waits for the owner's answer to §9 Q5 and the operator's PixelLab
   upload) BM-8, the art strips: two sheet services on the
   `TypeIconSheetService` pattern (§6, §10).

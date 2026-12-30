@@ -7,6 +7,8 @@ vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).
 import { DungeonScene } from '../scenes/dungeon.scene';
 import {
     MEGA_HINT_KEYS,
+    PRIMAL_HINT_KEYS,
+    megaChangeKeys,
     megaFloorHint,
     megaHoldHint,
     megaHoldHintForEntry,
@@ -141,7 +143,7 @@ describe('megaFloorHint', () => {
  */
 describe('megaHoldHint', () => {
     it('a stone its holder can use: fits, naming the stone and its species', () => {
-        expect(megaHoldHint({ speciesName: 'Sceptile' }, 'sceptilite')).toEqual({
+        expect(megaHoldHint({ speciesName: 'Sceptile' }, 'sceptilite')).toMatchObject({
             kind: 'fits',
             stone: 'Sceptilite',
             species: 'Sceptile',
@@ -150,7 +152,7 @@ describe('megaHoldHint', () => {
 
     it('another species\' stone: whose it is', () => {
         expect(megaHoldHint({ speciesName: 'Grovyle' }, 'sceptilite')?.kind).toBe('other-species');
-        expect(megaHoldHint({ speciesName: 'Blastoise' }, 'charizardite_y')).toEqual({
+        expect(megaHoldHint({ speciesName: 'Blastoise' }, 'charizardite_y')).toMatchObject({
             kind: 'other-species',
             stone: 'Charizardite Y',
             species: 'Charizard',
@@ -195,7 +197,7 @@ describe('megaHoldHint', () => {
             expect(town).toContain(row);
             const townOther = render(p, megaHoldTownLine(other, 'Grovyle'));
             for (const word of [stoneName(p), 'Sceptile']) expect(townOther).toContain(word);
-            const teammate = render(p, megaHoldLogLine(fits, { name: 'Sceptile', isLeader: false }));
+            const teammate = render(p, megaHoldLogLine(fits, { name: 'Sceptile', isLeader: false })!);
             for (const word of ['Sceptile', stoneName(p)]) expect(teammate).toContain(word);
             for (const text of [town, townOther, teammate]) {
                 expect(text).not.toMatch(/\{\{|undefined/);
@@ -227,5 +229,59 @@ describe('the scene gives it at most once of each kind per run', () => {
         megaHintsShown.clear(); // what a fresh entry does
         give.call(scene, leader());
         expect(addMessage).toHaveBeenCalledTimes(3);
+    });
+});
+
+describe('Primal Kyogre and Primal Groudon have their own words (doc 109)', () => {
+    const groudon = { speciesName: 'Groudon', heldItem: 'red_orb', moves: [] };
+
+    it('a floor start with the own orb points at the menu, with another’s says whose it is', () => {
+        expect(megaFloorHint(groudon, new Set())).toEqual({
+            kind: 'ready',
+            line: { key: PRIMAL_HINT_KEYS.ready, params: { name: 'Groudon' } },
+        });
+        expect(megaFloorHint({ ...groudon, megaForme: 'Primal' }, new Set())).toBeNull();
+        expect(megaFloorHint({ ...groudon, speciesName: 'Kyogre' }, new Set())).toEqual({
+            kind: 'wrong-stone',
+            line: {
+                key: PRIMAL_HINT_KEYS['wrong-stone'],
+                params: { name: 'Kyogre', stone: 'Red Orb', species: 'Groudon' },
+            },
+        });
+    });
+
+    it('a give says the same, sends a teammate to lead, and has a town line', () => {
+        const fits = megaHoldHint({ speciesName: 'Groudon' }, 'red_orb')!;
+        expect(megaHoldLogLine(fits, { name: 'Groudon', isLeader: true })?.key).toBe(PRIMAL_HINT_KEYS.ready);
+        expect(megaHoldLogLine(fits, { name: 'Groudon', isLeader: false })).toEqual({
+            key: 'dungeon.log.item.primal-not-leader',
+            params: { name: 'Groudon', stone: 'Red Orb' },
+        });
+        expect(megaHoldTownLine(fits, 'Groudon').key).toBe('story.town_use.primal.fits');
+        const other = megaHoldHint({ speciesName: 'Mew' }, 'red_orb')!;
+        expect(megaHoldTownLine(other, 'Mew').key).toBe('story.town_use.primal.other');
+    });
+
+    it('an item that changes its holder by itself says whose it is, and leaves the change to its own line', () => {
+        const fits = megaHoldHint({ speciesName: 'Dialga' }, 'adamant_crystal')!;
+        expect(fits).toEqual({ kind: 'fits', stone: 'Adamant Crystal', species: 'Dialga', words: 'origin' });
+        expect(megaHoldLogLine(fits, { name: 'Dialga', isLeader: false })).toBeNull();
+        expect(megaHoldTownLine(fits, 'Dialga').key).toBe('story.town_use.origin.fits');
+        const other = megaHoldHint({ speciesName: 'Palkia' }, 'adamant_crystal')!;
+        expect(megaHoldLogLine(other, { name: 'Palkia', isLeader: true })).toEqual({
+            key: 'dungeon.log.item.forme-other',
+            params: { name: 'Palkia', stone: 'Adamant Crystal', species: 'Dialga' },
+        });
+        // Holding it is no change the leader makes from the menu.
+        expect(megaFloorHint({ speciesName: 'Dialga', heldItem: 'adamant_crystal', moves: [] }, new Set())).toBeNull();
+    });
+
+    it('the change and its end, by the forme that changed', () => {
+        expect(megaChangeKeys('Primal')).toEqual({
+            started: 'dungeon.log.combat.primal-reverted',
+            ended: 'dungeon.log.combat.primal-ended',
+        });
+        expect(megaChangeKeys('Mega-X').started).toBe('dungeon.log.combat.mega-evolved');
+        expect(megaChangeKeys(undefined).ended).toBe('dungeon.log.combat.mega-ended');
     });
 });

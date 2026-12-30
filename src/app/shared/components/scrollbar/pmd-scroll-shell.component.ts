@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 
 import { BALANCE } from '../../config/balance.config';
-import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { PmdDialogScrollDirective, visibleHeight } from '../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 
 /**
  * Reserves a gutter beside one native scroll region and puts the keyboard
@@ -41,6 +41,12 @@ import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-
  * bar. The dialog frame sets it to its own horizontal padding; an enabled
  * scroll region resets it to 0 (`styles.scss`), so it only ever reaches a
  * shell that is the frame body's own child.
+ *
+ * ## …between what is pinned
+ *
+ * `--pmd-scroll-shell-inset-start` / `-end` (default 0) hold the bar clear of
+ * a title and a footer pinned over the region's ends: a phone's filled dialog,
+ * whose title and footer span its full width.
  */
 @Component({
     selector: 'app-pmd-scroll-shell',
@@ -128,6 +134,7 @@ import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-
                 grid-row: 1;
                 width: var(--pmd-scrollbar-w);
                 min-height: var(--ui-target-min, 24px);
+                margin-block: var(--pmd-scroll-shell-inset-start, 0px) var(--pmd-scroll-shell-inset-end, 0px);
                 padding: 0;
                 touch-action: none;
                 user-select: none;
@@ -266,7 +273,7 @@ export class PmdScrollShellComponent {
             const slop = BALANCE.scrollbarTouchThumbSlopPx;
             const thumbTop = thumbRect.height ? thumbRect.top : trackRect.top + region.thumbTopPx();
             if (event.clientY < thumbTop - slop || event.clientY > thumbTop + thumbHeight + slop) {
-                const page = Math.max(1, region.element.clientHeight * BALANCE.dialogScrollPageFraction);
+                const page = Math.max(1, visibleHeight(region.element) * BALANCE.dialogScrollPageFraction);
                 region.setScrollTop(region.scrollTop() + (event.clientY < thumbTop ? -page : page));
                 return;
             }

@@ -21,7 +21,7 @@ function standIn(options: { rewarded?: boolean } = {}) {
     const scene = {
         seededSeals: null,
         seededAttempts: { checkpoint },
-        run: { seededRewarded: () => options.rewarded ?? true, seededAttemptKey: () => attemptKey },
+        run: { seededPays: () => options.rewarded ?? true, seededAttemptKey: () => attemptKey },
         dungeonTurnStore: { addMessage: (line: LogLine) => void said.push(`${line.key} ${String(line.params?.['seal'])}`) },
         crashReports: { reportRejection: () => () => undefined },
     };

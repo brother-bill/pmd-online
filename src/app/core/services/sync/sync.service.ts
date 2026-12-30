@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import {
     DEFAULT_SAVE_SLOT,
+    SAVE_SLOT_IDS,
     SAVE_SCHEMA_VERSION,
     PmdSaveBlobSchema,
     PmdSignedSaveFileSchema,
@@ -44,6 +45,8 @@ import {
     writeLastSynced,
 } from './last-synced';
 import type { LastSyncedStamp } from './last-synced';
+import { clearLoadedFile, loadedFileUnsent, noteLoadedFile } from './loaded-file';
+import { REGISTER_MISMATCH_NOTICE, isRegisterMismatch, refusedSpecies } from './register-refusal';
 import {
     clearGuestOffered,
     clearSaveOwner,
@@ -627,10 +630,24 @@ export class SyncService {
     private tooLargeAnnounced = false;
 
     /**
+     * The account told that its save is refused over a registered Pokémon
+     * (`refusedByRegister`), until its save is backed up again; null when
+     * nobody is owed that news.
+     */
+    private registerRefusalTold: number | null = null;
+
+    /**
      * The `registeredToAnotherAccount` counts this session has told the
      * player, as `<account>:<count>`: every push repeats the count.
      */
     private readonly registeredElsewhereTold = new Set<string>();
+    /**
+     * Where a Pokémon the rows call `foreign` is held, as `<account>:<id>`:
+     * by another save slot of the account (true) or not. Asked once a page.
+     */
+    private readonly foreignInOtherSlot = new Map<string, boolean>();
+    /** The last `tellForeignRows`: one at a time, so a Pokémon is asked about once. */
+    private foreignTelling: Promise<void> = Promise.resolve();
 
     /** Reconciliation in flight; every push waits on it. See `pushSnapshot`. */
     private reconciling: Promise<unknown> | null = null;
@@ -752,6 +769,7 @@ export class SyncService {
         const rosterRows = this.rosterRows.listen({
             superseded: () => this.rosterSuperseded(),
             pulling: () => this.rosterPulling(),
+            foreignChanged: () => this.foreignRowsChanged(),
         });
         inject(DestroyRef).onDestroy(() => {
             sessions.unsubscribe();
@@ -964,7 +982,7 @@ export class SyncService {
                 this.save.getRoster(),
                 // All of it: what the upload leaves out is gone at the next restore.
                 this.save.getBag({ converted: true, moving: true }),
-                this.save.getStorage({ converted: true, restocks: true }),
+                this.save.getStorage({ converted: true, restocks: true, moving: true }),
                 this.save.getMissions(),
                 this.db.getProgress(),
                 this.save.getSyncExtra('home'),
@@ -1543,8 +1561,10 @@ export class SyncService {
      * `fork` is the player's explicit "keep this device's save" (#458): the
      * server refuses a blob stamped older than the stored one with a 409 and
      * this flag is the one way through, so it is set by the restore prompt's
-     * keep-local branch and by nothing else. A 409 anywhere else raises the
-     * offer instead of being swallowed as a failed push.
+     * keep-local branch and, in `putOnce`, for a save the player loaded from a
+     * file until it is stored (`loaded-file.ts`), and by nothing else. A 409
+     * anywhere else raises the offer instead of being swallowed as a failed
+     * push.
      */
     private async putSnapshot(options: PutOptions = {}): Promise<boolean> {
         return (await this.put(options)) === 'pushed';
@@ -1597,7 +1617,10 @@ export class SyncService {
             // fork is the player putting this device's save over whatever the
             // server holds, rows included, so it is never marked.
             const pushFor = this.userId();
-            const rows = pushFor === null ? null : this.rosterRows.beforePut(pushFor, options.fork === true);
+            // So is a file the player loaded, until a push has stored it.
+            const loadedFile = pushFor !== null && loadedFileUnsent(pushFor);
+            const fork = options.fork === true || loadedFile;
+            const rows = pushFor === null ? null : this.rosterRows.beforePut(pushFor, fork);
             const rosterRows = rows ? await rows : undefined;
             const builtAt = Date.now();
             const build = ++this.buildsStarted;
@@ -1620,8 +1643,12 @@ export class SyncService {
             if (account === null) return 'failed';
             // Rest and leave's run state, until a PUT carrying it lands (#6247).
             const owed = await this.owedSuspendedRun(account);
+            // Marked, the save goes up with the Pokémon the server keeps a row
+            // for and no others: that is what it stores.
+            const unbacked = rosterRows ? this.rosterRows.unbacked() : null;
+            const pushed = unbacked?.size ? { ...blob, roster: blob.roster.filter(entry => !unbacked.has(entry.id)) } : blob;
             const payload = {
-                ...blob,
+                ...pushed,
                 basedOnRevision: this.adoptedRevision() ?? 0,
                 expectedAccountId: account,
                 ...(owed ? { suspendedRun: owed.state } : {}),
@@ -1642,7 +1669,7 @@ export class SyncService {
             const res = await pmdRoute(
                 pmdSave.pmdPutSave,
                 // The blob passed the contract's own schema in `buildSaveBlob`.
-                { body: payload, query: { fork: options.fork ? 'true' : undefined } },
+                { body: payload, query: { fork: fork ? 'true' : undefined } },
                 { http: this.http, timeoutMs: SAVE_SYNC.pushTimeoutMs, session: this.auth },
             );
             // Answered after this slot was reset (here or in another tab):
@@ -1653,6 +1680,13 @@ export class SyncService {
             // stored, and nothing is sent again until the auth state changes.
             if (!res.ok && res.refusal === 'signed-out') {
                 this.pauseForAuth(session);
+                return 'failed';
+            }
+            // A registered Pokémon is not what the register says: the whole
+            // save was refused, and the next push would be too. Said, unless
+            // it is about a session that has since moved.
+            if (!res.ok && isRegisterMismatch(res.status, res.body)) {
+                if (session === this.session) this.refusedByRegister(account, refusedSpecies(res.body, blob));
                 return 'failed';
             }
             if (!res.ok && res.status === 409) {
@@ -1686,6 +1720,8 @@ export class SyncService {
                 // Changes marked after this save was built are still owed.
                 if (this.lastDirtyAt <= builtAt) this._pendingLocal.set(false);
                 this.tooLargeAnnounced = false;
+                this.registerRefusalOver();
+                if (loadedFile) clearLoadedFile(account);
                 this.cloudSaveReached();
                 const body = res.ok ? res.data : null;
                 this.noteSlotEcho(body);
@@ -1717,18 +1753,20 @@ export class SyncService {
                 // The register signs its attestation's mirror from the save
                 // it holds, which this PUT just replaced (doc 62 §10.6 lane 3).
                 this.pushed.emit();
-                this.storedSave = await storedSaveOf(kept, body, account, this.slot, responseRevision(body));
-                // The server's rows are this roster now. A clamped one is not
-                // what it stored: adopting that (below) says so itself.
+                this.storedSave = await storedSaveOf(pushed, body, account, this.slot, responseRevision(body));
+                // The server's rows are the roster it stored now, which can be
+                // without a Pokémon of this one: another save slot's, or
+                // another account's. A clamped one is not what it stored:
+                // adopting that (below) says so itself.
                 if (!rosterRows && !(isRecord(body) && body['adjusted'] !== undefined)) {
-                    this.rosterRows.agreed({ account, server: kept.roster, device: kept.roster, stored: true });
+                    this.rosterRows.agreed({ account, server: echoedRoster(body) ?? kept.roster, device: kept.roster, stored: true });
                 }
                 // Stored clamped: the server's copy is the save from now on.
                 // The clamps' paths index the save as pushed, before any drop.
-                await this.adoptAdjusted(blob, body, account);
+                await this.adoptAdjusted(pushed, body, account);
                 // Last: a line one of the steps above raised is said once,
                 // and this one comes back with the next push.
-                this.tellRegisteredElsewhere(body, account);
+                this.tellRegisteredElsewhere(body, account, rosterRows !== undefined);
             }
             if (stored) return 'pushed';
             // No answer, or the server's own trouble: worth sending again.
@@ -1832,6 +1870,28 @@ export class SyncService {
     }
 
     /**
+     * `account`'s push was refused over a registered Pokémon
+     * (`register-refusal.ts`), whether it was a checkpoint or the fork behind
+     * "Keep this device's save": nothing was stored, and the save stays whole
+     * on this device. Said once until its save is backed up again
+     * (`registerRefusalOver`), however many checkpoints are refused; while
+     * the line is up it names the Pokémon refused now.
+     */
+    private refusedByRegister(account: number, species: string): void {
+        const up = this.notices.notice();
+        const ownLineUp = up?.key === REGISTER_MISMATCH_NOTICE;
+        if (this.registerRefusalTold === account && (!ownLineUp || up.params?.['species'] === species)) return;
+        this.registerRefusalTold = account;
+        this.notices.show(REGISTER_MISMATCH_NOTICE, { species });
+    }
+
+    /** The save on this device is the server's again: the refusal's line, if still up, is no longer true. */
+    private registerRefusalOver(): void {
+        this.registerRefusalTold = null;
+        this.notices.dismiss(REGISTER_MISMATCH_NOTICE);
+    }
+
+    /**
      * The line for a save refused because the roster is over its cap
      * (doc 93 §5.3): how far over, so the player knows how many to set free.
      * Undefined for any other size refusal, which keeps the general line.
@@ -1897,15 +1957,81 @@ export class SyncService {
      * account. It never takes another line's place (those are said once): it
      * waits, untold, for a push that finds the banner free. A push that
      * reports none takes its own line down.
+     *
+     * A push `marked` as rows has none to report, whatever is on this device:
+     * the server leaves its roster unread. The rows' own answers say it then
+     * (`foreignRowsChanged`).
      */
-    private tellRegisteredElsewhere(body: unknown, account: number): void {
+    private tellRegisteredElsewhere(body: unknown, account: number, marked: boolean): void {
         if (account !== this.userId()) return;
         const parsed = SaveResponseSchema.pick({ registeredToAnotherAccount: true }).safeParse(body);
+        const count = parsed.success ? parsed.data.registeredToAnotherAccount : undefined;
+        if (count === undefined && marked) {
+            this.foreignRowsChanged();
+            return;
+        }
         // An answer this build cannot read says nothing either way.
-        if (!parsed.success) return;
-        const count = parsed.data.registeredToAnotherAccount;
+        if (parsed.success) this.showRegisteredElsewhere(count ?? 0, account);
+    }
+
+    /**
+     * The same line from the roster's rows (`RosterRowsSync.foreign`), after
+     * a marked push and whenever a row answer changes what it says. Not
+     * awaited by either: the save is stored, and this may ask the server.
+     */
+    private foreignRowsChanged(): void {
+        this.foreignTelling = this.foreignTelling
+            .then(() => this.tellForeignRows())
+            .catch(this.crashReports.reportRejection('sync/foreign-rows'));
+    }
+
+    /**
+     * `foreign` is also a Pokémon the account's other save slot holds. A PUT's
+     * count leaves those out, since no other account has them, and so does
+     * this one. Says nothing, and takes nothing down, while it cannot tell.
+     */
+    private async tellForeignRows(): Promise<void> {
+        const account = this.userId();
+        // A preview's throwaway roster is not the one the rows are about.
+        if (account === null || !this.auth.isSignedIn() || this.storyDev.active() || this.mapPreview.active()) return;
+        const asked = await this.foreignHere();
+        if (!asked || !(await this.findInOtherSlots(asked, account))) return;
+        // Read again: that may have waited on the server.
+        const here = await this.foreignHere();
+        if (!here || account !== this.userId()) return;
+        const inOtherSlot = here.map(id => this.foreignInOtherSlot.get(`${account}:${id}`));
+        // One that came meanwhile has a telling of its own behind this one.
+        if (inOtherSlot.includes(undefined)) return;
+        this.showRegisteredElsewhere(inOtherSlot.filter(held => !held).length, account);
+    }
+
+    /** The roster's Pokémon the rows call `foreign`: one set free since is not on it any more. Null: not known. */
+    private async foreignHere(): Promise<string[] | null> {
+        const foreign = this.rosterRows.foreign();
+        if (!foreign?.size) return foreign && [];
+        return (await this.save.getRoster()).map(entry => entry.id).filter(id => foreign.has(id));
+    }
+
+    /** Fill `foreignInOtherSlot` for `ids`. False when a slot's roster could not be read anywhere. */
+    private async findInOtherSlots(ids: readonly string[], account: number): Promise<boolean> {
+        const asked = ids.filter(id => !this.foreignInOtherSlot.has(`${account}:${id}`));
+        if (asked.length === 0) return true;
+        const held = new Set<string>();
+        for (const slot of SAVE_SLOT_IDS.filter(id => id !== this.slot)) {
+            const stored = await this.askStoredRosterIds(slot);
+            const owner = readSaveOwner(slot);
+            const roster = stored ?? (owner === null || owner === account ? await this.db.rosterIdsInSlot(slot) : null);
+            if (!roster) return false;
+            if (roster !== 'none') for (const id of roster) held.add(id);
+        }
+        for (const id of asked) this.foreignInOtherSlot.set(`${account}:${id}`, held.has(id));
+        return true;
+    }
+
+    /** `tellRegisteredElsewhere`'s line for `count` Pokémon; none takes it down. */
+    private showRegisteredElsewhere(count: number, account: number): void {
         const { one, many } = REGISTERED_ELSEWHERE_NOTICES;
-        if (count === undefined) {
+        if (count === 0) {
             this.notices.dismiss(one);
             this.notices.dismiss(many);
             return;
@@ -2622,6 +2748,7 @@ export class SyncService {
             return;
         }
         if (await this.db.recreate()) {
+            clearLoadedFile(userId);
             this.adoptRevision(server.revision, userId, true);
             parkRevisionNotice(notice);
         }
@@ -2700,6 +2827,7 @@ export class SyncService {
                 return 'failed';
             }
             reset = true;
+            clearLoadedFile(account);
             this.noteSlotEcho(res.data);
             let cleared = false;
             try {
@@ -2985,7 +3113,7 @@ export class SyncService {
                 // A checkpoint armed before this build has nothing to send.
                 this.coverCheckpoint(builtAt);
                 if (this.lastDirtyAt <= builtAt) this._pendingLocal.set(false);
-                this.rosterRowsAgreed(userId, serverBlob, local);
+                this.agreedWithoutPush(userId, serverBlob, local);
                 return { action: 'in-sync', done: true };
             }
             // Played since: push, and do not spend a history slot otherwise
@@ -3009,7 +3137,7 @@ export class SyncService {
             // one comparison and it removes a prompt nobody could answer.
             if (sameSaveContent(local, serverBlob)) {
                 this.rememberSynced(serverBlob.savedAt, local, userId);
-                this.rosterRowsAgreed(userId, serverBlob, local);
+                this.agreedWithoutPush(userId, serverBlob, local);
                 return { action: 'in-sync', done: true };
             }
             // Apart only in play time, which is merged and never chosen
@@ -3034,8 +3162,14 @@ export class SyncService {
         return null;
     }
 
-    /** `local` and the server's `server` are one save, for `userId`: the roster's rows may be pushed from here. */
-    private rosterRowsAgreed(userId: number | null, server: PmdSaveBlob, local: PmdSaveBlob): void {
+    /**
+     * `local` and the server's `server` are one save, for `userId`, with
+     * nothing pushed: the roster's rows may be pushed from here, and neither
+     * a loaded file nor a refused save is waiting to go up any more.
+     */
+    private agreedWithoutPush(userId: number | null, server: PmdSaveBlob, local: PmdSaveBlob): void {
+        this.registerRefusalOver();
+        clearLoadedFile(userId);
         if (userId === null) return;
         const since = this.rosterReadTo.get(server.roster);
         this.rosterRows.agreed({ account: userId, server: server.roster, device: local.roster, ...(since === undefined ? {} : { since }) });
@@ -3079,7 +3213,7 @@ export class SyncService {
         const merged = await this.buildSaveBlob();
         if (!unsent && samePlaytime(blobPlaytime(merged), serverPlaytime)) {
             this.rememberSynced(server.savedAt, merged, userId);
-            this.rosterRowsAgreed(userId, server, merged);
+            this.agreedWithoutPush(userId, server, merged);
             return { action: 'in-sync', done: true };
         }
         return this.pushDuringResolve(session);
@@ -3269,6 +3403,7 @@ export class SyncService {
         if (recreated) {
             writeSaveOwner(userId);
             clearLastSynced();
+            clearLoadedFile(userId);
         }
         this.reloadInto(NEW_FOR_ACCOUNT_NOTICE);
         return recreated;
@@ -3774,7 +3909,7 @@ export class SyncService {
         // The account's suspended run comes with its save (#6247), when this
         // device has none of its own of that activity.
         await this.adoptServerRun(userId);
-        this.rosterRowsAgreed(userId, blob, blob);
+        this.agreedWithoutPush(userId, blob, blob);
     }
 
     /**
@@ -3802,6 +3937,8 @@ export class SyncService {
      * The sync stamp is left as it is, so the reconcile after the reload sees
      * a local save played since the cloud's and pushes it; if the cloud moved
      * on meanwhile (another device), the player is asked, as for any fork.
+     * That push carries `fork=true`, since loading the file was the player's
+     * choice of this save; `noteLoadedFile` remembers it across the reload.
      */
     async importSaveFile(blob: PmdSaveBlob): Promise<void> {
         this.refuseMisfit(blob);
@@ -3810,7 +3947,39 @@ export class SyncService {
         await this.save.importBlob(blob);
         // The file's own stamp, signed file or not; the game never checks it.
         this.adoptStampOf(blob);
-        if (userId !== null) writeSaveOwner(userId);
+        if (userId === null) return;
+        // Before the owner write, which is what lets a push out.
+        noteLoadedFile(userId);
+        writeSaveOwner(userId);
+    }
+
+    /**
+     * The roster ids the account's save in `slot` holds on the server, for a
+     * slot this page is not playing (Settings → Load save file). Only asks:
+     * nothing here is weighed, adopted or remembered. Null for a guest, for
+     * no answer, for one about another account or slot, and for a slot the
+     * server has no save of.
+     */
+    async storedRosterIds(slot: WorldTicketRequest['slot']): Promise<ReadonlySet<string> | null> {
+        const stored = await this.askStoredRosterIds(slot);
+        return stored === 'none' ? null : stored;
+    }
+
+    /** `storedRosterIds`, telling a slot the server has no save of (`none`) from no answer (null). */
+    private async askStoredRosterIds(slot: WorldTicketRequest['slot']): Promise<ReadonlySet<string> | 'none' | null> {
+        const account = this.userId();
+        if (!this.auth.isSignedIn() || this._authPaused() || account === null) return null;
+        const res = await pmdRoute(
+            pmdSave.pmdGetSave,
+            { query: { slot: String(slot) as '1' | '2' } },
+            { http: this.http, schema: SAVE_ANSWER, timeoutMs: SAVE_SYNC.otherSlotTimeoutMs, session: this.auth },
+        );
+        if (!res.ok || isOtherAccount(res.data, account) || account !== this.userId()) return null;
+        // An api-time from before slots says no slot, and its save is slot 1's.
+        const answered = SaveResponseSchema.pick({ slot: true, blob: true }).safeParse(res.data);
+        if (!answered.success || (answered.data.slot ?? DEFAULT_SAVE_SLOT) !== slot) return null;
+        if (!answered.data.blob) return 'none';
+        return new Set(answered.data.blob.roster.map(entry => entry.id));
     }
 
     /**
@@ -3973,7 +4142,7 @@ export class SyncService {
     }
 }
 
-/** How a PUT is sent: a fork (`keepLocalSave`), and for which account session. */
+/** How a PUT is sent: a fork (`keepLocalSave`; a loaded file's is `putOnce`'s own to add), and for which account session. */
 interface PutOptions {
     readonly fork?: boolean;
     readonly session?: number;
@@ -4034,10 +4203,25 @@ function echoedSavedAt(body: unknown): string | null {
     return typeof savedAt === 'string' ? savedAt : null;
 }
 
+/** The save as stored, which a PUT's answer carries only when that is not the save it was sent. */
+function echoedBlob(body: unknown): Record<string, unknown> | null {
+    const blob = isRecord(body) ? body['blob'] : null;
+    return isRecord(blob) ? blob : null;
+}
+
+/** `echoedBlob`'s roster, or null when there is none this build can read. */
+function echoedRoster(body: unknown): PmdSaveBlob['roster'] | null {
+    const parsed = PmdSaveBlobSchema.shape.roster.safeParse(echoedBlob(body)?.['roster']);
+    return parsed.success ? parsed.data : null;
+}
+
 /**
  * What a PUT that landed stored, as a world ticket names it: the hash of the
- * blob sent, which api-time stores verbatim (the revision handshake's
- * `basedOnRevision` and `expectedAccountId` ride beside it, never in it). Null
+ * answer's `blob` when the server stored something else than it was sent (it
+ * left out a Pokémon another save slot, another account or another game
+ * holds), and of the blob sent otherwise, which api-time stores verbatim (the
+ * revision handshake's `basedOnRevision` and `expectedAccountId` ride beside
+ * it, never in it). Null
  * for a push the server stored clamped (`adjusted`): its copy is not this
  * device's save until the client adopts it, and a ticket must not vouch for a
  * save the player does not hold. Null as well where the page cannot hash (no
@@ -4052,7 +4236,7 @@ async function storedSaveOf(
 ): Promise<(WorldTicketRequest & { readonly userId: number }) | null> {
     if (isRecord(body) && body['adjusted'] !== undefined) return null;
     try {
-        return { userId, slot, revision, blobHash: await saveBlobHash(sent) };
+        return { userId, slot, revision, blobHash: await saveBlobHash(echoedBlob(body) ?? sent) };
     } catch {
         return null;
     }

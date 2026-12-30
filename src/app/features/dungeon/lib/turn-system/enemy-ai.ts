@@ -18,7 +18,7 @@ import { chance, pick, shuffleInPlace, weightedIndex } from '../../../../shared/
 import { ALL_OFFSETS, chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import { areHostile, isEnemy, isNeutralToAi, swapsPastShopkeeper } from './entity-queries';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
-import { bagMatchupsOf, battleStatsOf, strikeMoveAccuracy, strikeSpeciesOf, strongWindsOf, terrainOf } from './strike-inputs';
+import { bagMatchupsOf, battleStatsOf, formeItemOf, strikeMoveAccuracy, strikeSpeciesOf, strongWindsOf, terrainOf } from './strike-inputs';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { DungeonPathfinder } from './dungeon-pathfinder';
@@ -104,7 +104,8 @@ import {
 } from './ability-engine';
 import { explosionFizzles } from './explosion-blast';
 import { heldBonuses } from './held-item-gate';
-import { castFails, chargingStages, conditionContext, targetSparedBy, wastedOn } from './move-conditions';
+import { castFails } from './cast-fails';
+import { chargingStages, conditionContext, targetSparedBy, wastedOn } from './move-conditions';
 import { hasLiveType, liveTypes, retypedContext, typeStateChangesNothing, typesUnder } from './live-types';
 
 /**
@@ -1037,6 +1038,7 @@ function sureDamage(
             weather: context.getWeather?.() ?? undefined,
             ...terrainOf(context.getFloorConditions?.() ?? []),
             ...strongWindsOf(context, attacker, foe),
+            ...formeItemOf(attacker),
             attackerStats: battleStatsOf(attacker),
             defenderStats: battleStatsOf(foe),
             ...retypedContext(attacker, foe),
@@ -2394,11 +2396,11 @@ export class EnemyAI {
      */
     /**
      * Would this move, fired in `faceDir`, catch anyone on the user's OWN
-     * side, or a neutral shopkeeper? `target: 'all'` damaging moves — Surf, Muddy Water,
+     * side? `target: 'all'` damaging moves — Surf, Muddy Water,
      * Boomburst, Explosion and friends hit every non-user in range, which is
      * canon (doc 07 §3.5) and exactly how a partner used to delete its own
-     * leader. Enemy-target moves can also hit a calm keeper, including
-     * status moves: those are refused too. Ally support remains available.
+     * leader. A calm shopkeeper is never caught (`RangeResolver`), so an
+     * area move used beside his stall is no harm to him.
      *
      * Restores the entity's facing before returning — the caller is only
      * probing, it hasn't committed to the attack yet.
@@ -2415,8 +2417,6 @@ export class EnemyAI {
         } catch {
             return false;
         }
-        // Even enemy-only area moves (Discharge) and targeted status moves
-        // must not provoke a calm keeper as collateral while fighting a foe.
         if (move.target !== 'all' && move.target !== 'enemy') return false;
 
         // The Colosseum weighs it instead (BALANCE.colosseum, doc 64 §3.2).
@@ -2431,7 +2431,6 @@ export class EnemyAI {
         entity.direction = faceDir;
         const hitsOwnSide = RangeResolver.findAiTargetsInRange(entity, moveName, context).some(
             t => t.stats.hp > 0 && (
-                isNeutralToAi(t) ||
                 // A body it spares is never collateral either (`DungeonEntity.spares`).
                 entity.spares?.has(t.id) === true ||
                 (move.target === 'all' && move.category !== 'Status' &&
@@ -2770,7 +2769,7 @@ export class EnemyAI {
             // whose own condition is not met (`castFails`), nor one that
             // would do nothing to this foe.
             if (explosionFizzles(entity, moveName, context) || castFails(entity, moveName, context)) continue;
-            if (wastedOn(moveName, player)) continue;
+            if (wastedOn(moveName, entity, player)) continue;
 
             const origDir = entity.direction;
             entity.direction = faceDir;
@@ -3033,7 +3032,7 @@ export class EnemyAI {
         // So is a move whose own condition is not met (`castFails`: Double
         // Shock, Last Resort, Snore), and one that would do nothing to this
         // target (a Dream Eater on one that is awake, as EoS's AI asks).
-        if (castFails(entity, moveName, context) || wastedOn(moveName, target)) return null;
+        if (castFails(entity, moveName, context) || wastedOn(moveName, entity, target)) return null;
         if (!selfCast && !this.eosReaches(entity, moveName, move, target, direction, context, isWalkable)) return null;
         return { type: 'attack', direction, moveName };
     }
@@ -3136,7 +3135,7 @@ export class EnemyAI {
             // Nor does a move whose own condition is not met (`castFails`), or
             // one wasted on every target (`wastedOn`).
             if (castFails(entity, moveName, context)) continue;
-            if (targets.length > 0 && targets.every(target => wastedOn(moveName, target))) continue;
+            if (targets.length > 0 && targets.every(target => wastedOn(moveName, entity, target))) continue;
             if (this.sortNonDamage(entity, moveName, move, statusMoves, supportMoves, context)) continue;
             if (
                 !entity.isAlly &&
@@ -3329,7 +3328,9 @@ export class EnemyAI {
                 // Magic Bounce, Soundproof's Sing, Overcoat's Spore) is no
                 // target for it, for an enemy and a partner alike: with no
                 // other foe left in reach the move is no candidate at all.
-                const unturned = reach.filter(t => !statusMoveTurnedAway(entity, name, t));
+                // Nor is one the move does nothing to (Captivate on the same
+                // gender, `targetSparedBy`).
+                const unturned = reach.filter(t => !statusMoveTurnedAway(entity, name, t) && !targetSparedBy(name, entity, t));
                 if (unturned.length === 0 && reach.length > 0) continue;
                 reach = unturned;
                 if (partner) {
@@ -3694,7 +3695,7 @@ export class EnemyAI {
             // finisher included.
             if (isSelfKoMove(moveName)) continue;
             // Nor one that fails, or that cannot knock this foe out.
-            if (castFails(entity, moveName, context) || targetSparedBy(moveName, foe) || leavesOneHp(moveName)) continue;
+            if (castFails(entity, moveName, context) || targetSparedBy(moveName, entity, foe) || leavesOneHp(moveName)) continue;
             if (cornerBlocked && !passesWallCorner(move, 'ai')) continue;
             if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
             if (!this.reachFacing(entity, moveName, faceDir, context).some(t => t.id === foe.id)) continue;

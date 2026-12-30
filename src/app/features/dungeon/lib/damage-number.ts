@@ -140,6 +140,12 @@ function setSizeMultiplier(label: Phaser.GameObjects.Text, k: number): void {
 export interface DamageNumberFloat {
     /** A critical hit: drawn `critScale` bigger. */
     crit?: boolean;
+    /**
+     * How many times its usual speed it floats (`partner-pace.ts`); 1 when
+     * absent. A quick hit's number leaves sooner, or the next ones would
+     * stack on it over somebody else's head.
+     */
+    pace?: number;
     /** No pop and no drift: it appears, holds and fades in place. */
     reducedMotion?: boolean;
     /**
@@ -191,7 +197,7 @@ export function floatDamageNumber(
     return scene.tweens.add({
         targets: float,
         progress: 1,
-        duration: DAMAGE_NUMBER.durationMs,
+        duration: DAMAGE_NUMBER.durationMs / (opts.pace ?? 1),
         ease: 'Linear',
         onUpdate: () => draw(float.progress),
         onComplete: () => {

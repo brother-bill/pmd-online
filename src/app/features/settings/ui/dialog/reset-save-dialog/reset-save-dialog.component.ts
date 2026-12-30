@@ -16,6 +16,7 @@ import type { SaveSlotId } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';
 import { TEAM_NAME_MAX_LENGTH } from '../../../../../shared/lib/team/team-name';
 import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
 
@@ -91,7 +92,7 @@ export function sameTeamName(typed: string, name: string): boolean {
     selector: 'app-reset-save-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, ChatKeyboardComponent],
+    imports: [LibGameButtonDirective, PmdDialogFootRowDirective, PmdDialogFrameComponent, ChatKeyboardComponent],
     template: `
         <app-pmd-dialog-frame [label]="title">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
@@ -148,7 +149,7 @@ export function sameTeamName(typed: string, name: string): boolean {
                 <!-- Inside the form rather than in the frame's footer slot:
                      projection reaches only the frame's direct children, and
                      Erase has to be this form's submit button. -->
-                <div class="actions">
+                <div class="actions" appPmdDialogFootRow>
                     <button type="submit" libGameBtn variant="secondary" class="erase" aria-describedby="pmd-reset-save-body">
                         {{ eraseLabel }}
                     </button>

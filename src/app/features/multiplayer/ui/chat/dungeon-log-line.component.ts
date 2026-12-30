@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { LOG_TONE_GLYPHS, type DungeonLogView } from './dungeon-log-view';
 
 /**
  * One dungeon log line in the chat widget's transcript (doc 69 §5.2, ticket
- * H8): names bold and colored by side, numbers bold, a glyph per tone. The
- * row's accessible name is the plain sentence, so nothing is announced twice
+ * H8): names bold and colored by side, numbers bold, a glyph per tone, or
+ * the line's own icon (`DungeonLogView.icon`). The row's accessible name is the plain sentence, so nothing is announced twice
  * and the color carries no meaning the words do not.
  *
  * The host IS the transcript's row, a `<p>` and a direct child of the
@@ -19,15 +20,20 @@ import { LOG_TONE_GLYPHS, type DungeonLogView } from './dungeon-log-view';
     selector: 'p[appDungeonLogLine]',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [HudIconComponent],
     host: {
         class: 'message',
         '[attr.data-tone]': 'view().tone',
         '[attr.aria-label]': 'view().text',
     },
     template: `
+        @if (view().icon; as icon) {
+        <app-hud-icon class="line-icon" [name]="icon" />
+        } @else {
         <svg class="tone-glyph" viewBox="0 0 8 8" aria-hidden="true" focusable="false">
             <path fill-rule="evenodd" [attr.d]="toneGlyphs[view().tone]" />
         </svg>
+        }
         @for (seg of view().segments; track $index) {
         @switch (seg.kind) {
         @case ('text') {<span>{{ seg.text }}</span>}
@@ -109,6 +115,14 @@ import { LOG_TONE_GLYPHS, type DungeonLogView } from './dungeon-log-view';
                 vertical-align: -0.04em;
                 fill: currentColor;
                 shape-rendering: crispEdges;
+            }
+
+            /* As tall as the words, and no taller than their row. */
+            .line-icon {
+                --hud-icon-size: 1em;
+                margin-block: -0.1em;
+                margin-right: 0.3em;
+                vertical-align: -0.15em;
             }
         `,
     ],

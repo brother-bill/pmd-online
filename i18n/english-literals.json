@@ -127,7 +127,7 @@
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/item-manifest/item-manifest.ts": {
-            "count": 24,
+            "count": 25,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/music-page/music-usage.ts": {
@@ -191,7 +191,7 @@
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dungeon/config/dungeon-spawn-overrides.ts": {
-            "count": 8,
+            "count": 9,
             "reason": "internal 6: why each hand edit exists; data-known 2: species names (registry)"
         },
         "src/app/features/dungeon/config/dungeon-spawn-tables.base.generated.ts": {
@@ -295,7 +295,7 @@
             "reason": "internal 1: the move name Rock Smash, a lookup key (move names stay English, owner)"
         },
         "src/app/features/dungeon/scenes/dungeon.scene.ts": {
-            "count": 3,
+            "count": 4,
             "reason": "internal 9: mplog"
         },
         "src/app/features/dungeon/scenes/host-strike.ts": {
@@ -390,6 +390,10 @@
             "count": 1,
             "reason": "dev-only: names in the Dev tools room preview"
         },
+        "src/app/features/home/view-3d/rooms/pack-room-set.ts": {
+            "count": 1,
+            "reason": "internal 1: GLSL shader source"
+        },
         "src/app/features/home/view-3d/rooms/pack-room-tags.ts": {
             "count": 1,
             "reason": "dev-only: set names in the Dev tools room preview"
@@ -467,8 +471,8 @@
             "reason": "internal 5: data-field ids of the Pictures tab's controls, which focus is moved to after a pick, never shown (PS-11)"
         },
         "src/app/features/restaurant/scenes/kitchen-click.ts": {
-            "count": 8,
-            "reason": "dev-only 8: click trace for the test API / debugging (restaurant clickTrace)"
+            "count": 9,
+            "reason": "dev-only 9: click trace for the test API / debugging (restaurant clickTrace)"
         },
         "src/app/features/restaurant/scenes/room/decor-clearance.ts": {
             "count": 4,
@@ -675,7 +679,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1623,
+            "count": 1642,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -755,7 +759,7 @@
             "reason": "data-known 346: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
         "src/app/shared/config/item-registry.ts": {
-            "count": 403,
+            "count": 411,
             "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line, the Stamina Band's held line and the lookalikes' names, disguise lines and wiki-only truth lines (doc 06 §3.12) and the exclusive item effect's exhaustive-switch line (doc 88, EX-1a) included: the names are the English source of item_names.* (#7288), the description text is #5348; TM_LIST's and SCARLET_VIOLET_TM_LIST's move names, which stay English (owner)"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {
@@ -838,6 +842,10 @@
             "count": 2340,
             "reason": "data-known: generated egg-move lists (doc 91 §5.1), move names, which stay English (owner)"
         },
+        "src/app/shared/lib/pokemon-data/held-formes.ts": {
+            "count": 11,
+            "reason": "data-known 29: Relic Song (moves stay English, owner 2026-12-03), the nine forme abilities' names, and their formes' names, English like a Mega's displayName (abilities, species and formes are #5348)"
+        },
         "src/app/shared/lib/pokemon-data/legendary.ts": {
             "count": 1,
             "reason": "internal: the @pkmn/dex tag names a species is matched against, never rendered"
@@ -859,7 +867,7 @@
             "reason": "internal 6: EOS_NOT_STAGES reasons, why an EoS move keeps the dex stages; read by specs and developers, never rendered"
         },
         "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
-            "count": 639,
+            "count": 657,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {
@@ -922,10 +930,6 @@
             "count": 1,
             "reason": "dev-only 1: F3 / test-API sprite load readout"
         },
-        "src/app/shared/lib/team/team-name.ts": {
-            "count": 1,
-            "reason": "stays-english 1: DEFAULT_TEAM_NAME is stamped into the save and broadcast to other players as the team's name (player data, …"
-        },
         "src/app/shared/lib/three/look-switches.ts": {
             "count": 3,
             "reason": "dev-only 3: 3D look-switch probe results (debug probes)"
@@ -955,7 +959,7 @@
             "reason": "internal 10: Phaser/WebGL error-name matching and Sentry tag text; render-failure page does not show error"
         },
         "src/app/shell/test-api/audit-dialogs.ts": {
-            "count": 16,
+            "count": 21,
             "reason": "internal: e2e test API"
         },
         "src/app/shell/test-api/dungeon-stage-diagnostics.ts": {

@@ -16,7 +16,7 @@ import { createEntityStats } from '../../lib/turn-system/entity-stats-factory';
 import { enNode } from '../../../../../testing/en-pack';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 import { HudAnnouncerService } from './hud-announcer.service';
-import { resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
+import { resolveQuickSlots } from '../../../../shared/lib/quick-slots/quick-slots';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { slotsUsed } from '../../../../shared/lib/items/item-stacking';
 

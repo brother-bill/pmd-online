@@ -83,7 +83,8 @@ import {
 } from '../../../../../shared/lib/roster/roster-query';
 import type { RosterSort } from '../../../../../shared/lib/roster/roster-query';
 import { filterableTypes } from '../../../../../shared/lib/roster/species-filter';
-import { describeStatus, rosterStatusSubject } from '../../../lib/status/describe-status';
+import { describeStatus, rosterStatusSubject, type RosterStatusBag } from '../../../lib/status/describe-status';
+import { CARRIED_EGG } from '../../../../../core/services/town-ledger/carried-egg';
 import { StatusSheetComponent } from '../../status-sheet/status-sheet.component';
 import {
     eosAbilities,
@@ -112,10 +113,13 @@ import {
 import type { BattleForme, BattleFormeToggle, LookSource, MoveRankProgress } from '../../../../../shared/lib/pokemon-data';
 import { speciesFormVariant } from '../../../../../shared/lib/sprites/sprite-variant';
 import { MoveRankMeterComponent } from '../../../../../shared/components/move-rank/move-rank-meter.component';
+import { MoveColumnsDirective } from '../../../../../shared/components/move-row/move-columns.directive';
 import { MoveRowComponent } from '../../../../../shared/components/move-row/move-row.component';
 import { moveRowAriaLabel, moveRowFacts } from '../../../../../shared/components/move-row/move-row-label';
 import type { MoveRowFacts, MoveRowPp } from '../../../../../shared/components/move-row/move-row-label';
 import { WikiMoveButtonComponent } from '../../../../../shared/components/wiki-move-button/wiki-move-button.component';
+import { bagTmFacts } from '../../../../../shared/components/bag-row/bag-row-label';
+import { MoveBoxComponent } from '../../../../../shared/components/move-box/move-box.component';
 import { MoveInfoTipComponent } from '../../../../../shared/components/move-details/move-info-tip.component';
 import { TypeIconComponent } from '../../../../../shared/components/type-icon/type-icon.component';
 import type { TypeName } from '@pkmn/data';
@@ -160,7 +164,7 @@ interface MemberDetails {
     xp: string;
     weak: MemberTypeWords[];
     resist: MemberTypeWords[];
-    held: { itemId: string; name: string; effect: string } | null;
+    held: { itemId: string; name: string; effect: string; move: string | null } | null;
     moves: MemberMoveDetail[];
     footer: string;
 }
@@ -382,7 +386,9 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
         RecruitRegisterPaneComponent,
         TravellingPokemonPaneComponent,
         MoveRankMeterComponent,
+        MoveColumnsDirective,
         MoveRowComponent,
+        MoveBoxComponent,
         MoveInfoTipComponent,
         WikiMoveButtonComponent,
         TypeIconComponent,
@@ -413,14 +419,14 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         (selectedChange)="selectTab($event)"
                         [ariaLabel]="t('story.register.tabs_label')" />
                 </div>
-                <div class="head-row">
+                <div class="head-row status-row">
                     @if (rank(); as r) {
                     <p class="rank-card" role="status">
                         <!-- Decorative: the tier is in the text beside it -->
                         <app-rank-badge [rank]="rankBadge(r.tier.tier)" [decorative]="true" />
                         {{ t('story.register.rank.card', { rank: r.tier.name }) }}
-                        @if (r.nextTier) {
                         <span class="rank-progress">
+                            @if (r.nextTier) {
                             {{
                                 t('story.register.rank.progress', {
                                     total: r.rpTotal,
@@ -428,8 +434,11 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                                     next: r.nextTier.name,
                                 })
                             }}
+                            } @else {
+                            <!-- The top rank: points still add up (owner 2026-12-29) -->
+                            {{ t('story.register.rank.total', { total: r.rpTotal }) }}
+                            }
                         </span>
-                        }
                     </p>
                     }
                     <!-- Cap meter (doc 28 §4): the number, always, under every registration filter -->
@@ -547,7 +556,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         <div class="fact"><dt>{{ t('story.register.detail.exp') }}</dt><dd>{{ d.xp }}</dd></div>
                         @if (d.held) {
                         <!-- The effect text is English in every language, so only it says so. -->
-                        <div class="fact" data-testid="panel-held"><dt>{{ t('story.register.detail.held') }}</dt><dd>@if (showsIcon(d.held.itemId)) {<app-item-icon class="held-art" [itemId]="d.held.itemId" (failed)="iconFailed(d.held.itemId)" />}{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span></dd></div>
+                        <div class="fact" data-testid="panel-held"><dt>{{ t('story.register.detail.held') }}</dt><dd>@if (showsIcon(d.held.itemId)) {<app-item-icon class="held-art" [itemId]="d.held.itemId" (failed)="iconFailed(d.held.itemId)" />}{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span>@if (d.held.move; as move) {<app-move-box size="compact" [move]="move" [whole]="true" />}</dd></div>
                         }
                         @if (panelMember(); as pm) {
                         @if (art.status(memberPortrait(pm)); as status) {
@@ -620,7 +629,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                      its PP and its rank once (owner 2026-12-23), and the "i"
                      beside it holds the rest. What the row draws is said in
                      words by moveRowAriaLabel, so the row is aria-hidden. -->
-                <ul class="detail-moves" data-move-list>
+                <ul class="detail-moves" data-move-list [appMoveColumns]="d.moves" #columns="appMoveColumns">
                     @for (mv of d.moves; track mv.name) {
                     <li class="detail-move" [attr.data-move]="mv.name">
                         <span class="sr-only">{{ mv.aria }}</span>
@@ -634,8 +643,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                             [state]="mv.state"
                             [stateAlert]="mv.state !== ''">
                             <!-- A move's rank (doc 87 §7), in the row's marks. -->
-                            @if (mv.rank; as rank) {
-                            <app-move-rank-meter [progress]="rank" />
+                            @if (columns.ranked()) {
+                            <app-move-rank-meter [progress]="mv.rank" />
                             }
                         </app-move-row>
                         <app-move-info-tip [move]="mv.name" [points]="mv.points" />
@@ -1156,6 +1165,13 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 align-items: center;
                 gap: calc(3px * var(--ui-chrome, 1)) calc(10px * var(--ui-chrome, 1));
                 min-width: 0;
+            }
+
+            /* The rank, the count, Filters and the hint are four text sizes:
+               they share a baseline, and the rank badge and the button are
+               centered on their own words. */
+            .status-row {
+                align-items: baseline;
             }
 
             .title {
@@ -1760,12 +1776,21 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
 
             /* The stat tiles' own ground, so the panel's two tables match. */
             .detail-move {
+                --move-row-wrap: wrap;
+                --move-row-name-space: normal;
                 display: flex;
+                /* The "i" and the wiki go under a row that has no room for
+                   them, in every row alike. */
+                flex-wrap: wrap;
                 align-items: center;
                 gap: var(--ui-space-2);
                 padding: var(--ui-space-1) var(--ui-space-2) var(--ui-space-1) var(--ui-space-3);
                 border-radius: 4px;
                 background: rgba(255, 255, 255, 0.06);
+            }
+
+            .detail-move app-move-info-tip {
+                margin-inline-start: auto;
             }
 
             /* A type badge beside its word on the Types, Weak to and
@@ -1939,6 +1964,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
 export class TeamManagementDialogComponent {
     private readonly save = inject(SaveService);
     private readonly heldItems = inject(HeldItemService);
+    private readonly carriedEgg = inject(CARRIED_EGG);
     private readonly grants = inject(ItemGrantService);
     private readonly clock = inject(ServerClock);
     private readonly sync = inject(SyncService);
@@ -2225,10 +2251,17 @@ export class TeamManagementDialogComponent {
         () => this.onScreen().find(m => m.id === this.panelMemberId()) ?? null,
     );
 
+    /**
+     * The bag, whose exclusive items are in every number here as they are in
+     * the Status panel's. A Pokémon in storage is read as if it came along,
+     * so its numbers do not change when it joins the party.
+     */
+    private readonly statusBag = signal<RosterStatusBag>({ rows: [], bindings: [] });
+
     /** The Info panel's member, described as the Status panel does. */
     protected readonly panelReport = computed(() => {
         const member = this.panelMember();
-        return member ? describeStatus(rosterStatusSubject(member)) : null;
+        return member ? describeStatus(rosterStatusSubject(member, this.statusBag())) : null;
     });
 
     /**
@@ -2261,12 +2294,13 @@ export class TeamManagementDialogComponent {
 
     /**
      * The cursor's Pokémon as the Status panel describes it: the stats it
-     * would walk into a dungeon with (species + level, vitamins, IQ skills),
+     * would walk into a dungeon with (species + level, vitamins, IQ skills,
+     * the bag's exclusive items),
      * from the one roster source, never a sum of our own.
      */
     protected readonly cursorReport = computed(() => {
         const member = this.cursorMember();
-        return member ? describeStatus(rosterStatusSubject(member)) : null;
+        return member ? describeStatus(rosterStatusSubject(member, this.statusBag())) : null;
     });
 
     /**
@@ -3555,6 +3589,7 @@ export class TeamManagementDialogComponent {
                   itemId: member.heldItem,
                   name: this.itemName(member.heldItem),
                   effect: describeItem(member.heldItem),
+                  move: bagTmFacts(member.heldItem)?.move ?? null,
               }
             : null;
 
@@ -4076,17 +4111,21 @@ export class TeamManagementDialogComponent {
         this.townLook.set(look && look.id === lookId ? look : null);
         this.capUsed.set(await this.save.getRosterCount());
         this.housing.set(await this.save.campHousing());
-        const [party] = await Promise.all([
+        const [party, bag, bindings] = await Promise.all([
             this.save.queryRoster({
                 page: 0,
                 pageSize: MAX_PARTY_SLOT + 1,
                 sort: 'recruited-desc',
                 filters: { ...defaultRosterFilters(), shelf: 'party' },
             }),
+            this.save.getBag(),
+            // As the town menu reads them: a save that cannot answer binds nothing.
+            this.carriedEgg.itemBindings().catch((): RosterStatusBag['bindings'] => []),
             this.store.reload(),
             this.store.filters().duplicates ? this.countRosterCopies() : undefined,
             this.selectMode() && this.store.filters().duplicates ? this.countSpares() : undefined,
         ]);
+        this.statusBag.set({ rows: bag, bindings });
         this.party.set([...party.rows].sort((a, b) => a.partySlot - b.partySlot));
         const rows = this.onScreen();
         // Keep an open sub-panel in sync with give/take/level changes — and
@@ -4107,7 +4146,6 @@ export class TeamManagementDialogComponent {
         // The queue may have been filled by a previous session, so the notice
         // cannot wait for this one to write something.
         await this.registry.refreshSyncStatus();
-        const bag = await this.save.getBag();
         this.bagHeldItems.set(
             bag
                 .filter(e => e.qty > 0 && getItemDef(e.itemId)?.category === 'held')

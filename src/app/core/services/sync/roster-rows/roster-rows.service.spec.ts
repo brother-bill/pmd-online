@@ -277,7 +277,7 @@ describe('RosterRowsService', () => {
         const { id } = await named('Eevee');
         server.put(null, id, 'foreign');
         await save().updateRosterEntry(id, { level: 6 });
-        await vi.waitFor(() => expect(readRosterRows()?.unbacked).toEqual([id]));
+        await vi.waitFor(() => expect(readRosterRows()).toMatchObject({ unbacked: [id], foreign: [id] }));
         await flushed();
         expect(await named('Eevee')).toMatchObject({ level: 6 });
     });
@@ -286,7 +286,7 @@ describe('RosterRowsService', () => {
         await begin();
         server.cap = 2;
         const { id } = await save().addToRoster('Vulpix', 7);
-        await vi.waitFor(() => expect(readRosterRows()?.unbacked).toEqual([id]));
+        await vi.waitFor(() => expect(readRosterRows()).toMatchObject({ unbacked: [id], foreign: [] }));
         expect(TestBed.inject(TransferNoticeService).notice()).toMatchObject({ key: ROSTER_ROWS_FULL_NOTICES.one, params: { count: 1 } });
         expect(await named('Vulpix')).toBeTruthy();
 
@@ -295,6 +295,41 @@ describe('RosterRowsService', () => {
         await vi.waitFor(() => expect(server.entry(id)).toMatchObject({ level: 8 }));
         await flushed();
         expect(readRosterRows()?.unbacked).toEqual([]);
+    });
+
+    it('says once that a start found Pokémon another account holds, and again when they come back', async () => {
+        const foreignChanged = vi.fn(() => rows().foreign());
+        rows().listen({ superseded: () => undefined, pulling: async () => () => undefined, foreignChanged });
+        const { id } = await named('Eevee');
+        server.anotherAccount.add(id);
+        const held = await roster();
+        server.storeWhole(held.filter(entry => entry.id !== id));
+        rows().serverSaid(ACCOUNT, { rosterRows: server.said });
+        rows().agreed({ account: ACCOUNT, server: held.filter(entry => entry.id !== id), device: held, stored: true });
+        // Still weighing: a part of the count is not the count.
+        expect(rows().foreign()).toBeNull();
+        await vi.waitFor(() => expect(rows().foreign()).toEqual(new Set([id])));
+        await flushed();
+        expect(foreignChanged.mock.results.map(({ value }) => value)).toEqual([new Set([id])]);
+
+        // Support moved it to this account.
+        server.anotherAccount.delete(id);
+        server.rows.delete(id);
+        await save().updateRosterEntry(id, { level: 6 });
+        await vi.waitFor(() => expect(server.entry(id)).toMatchObject({ level: 6 }));
+        await vi.waitFor(() => expect(rows().foreign()).toEqual(new Set()));
+        expect(foreignChanged).toHaveBeenCalledTimes(2);
+    });
+
+    it('reads a record from before the reason was kept as not started, when it names an unbacked Pokémon', async () => {
+        await begin();
+        const { foreign: _none, ...older } = readRosterRows()!;
+        localStorage.setItem(rosterRowsKey(), JSON.stringify(older));
+        expect(readRosterRows()).toMatchObject({ started: true, unbacked: [], foreign: [] });
+        localStorage.setItem(rosterRowsKey(), JSON.stringify({ ...older, unbacked: ['a', 7] }));
+        expect(readRosterRows()).toMatchObject({ started: false, unbacked: ['a'], foreign: [] });
+        localStorage.setItem(rosterRowsKey(), JSON.stringify({ ...older, unbacked: ['a'], foreign: 'a' }));
+        expect(readRosterRows()).toMatchObject({ started: false, foreign: [] });
     });
 
     // ─── when nothing may be sent ───
@@ -650,7 +685,7 @@ describe('RosterRowsService', () => {
         answered();
         await vi.waitFor(async () => expect(await named('Eevee')).toBeUndefined());
         expect(TestBed.inject(TransferNoticeService).notice()).toMatchObject({ key: 'transfer.sync.droppedOne', params: { species: 'Eevee' } });
-        await vi.waitFor(() => expect(readRosterRows()?.unbacked).toEqual([id]));
+        await vi.waitFor(() => expect(readRosterRows()).toMatchObject({ unbacked: [id], foreign: [id] }));
         expect(await named('Vulpix')).toBeTruthy();
     });
 
@@ -791,7 +826,7 @@ describe('RosterRowsService', () => {
 
     it('tells of a replaced slot once, however often the server says so', async () => {
         const superseded = vi.fn();
-        rows().listen({ superseded, pulling: async () => () => undefined });
+        rows().listen({ superseded, pulling: async () => () => undefined, foreignChanged: () => undefined });
         for (let round = 0; round < 2; round++) {
             server.generation = 0;
             await begin();

@@ -2,9 +2,13 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { firstValueFrom } from 'rxjs';
 
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { CRAFTING_DIALOG } from '../../../../../core/dialogs/crafting.dialog';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { CRAFTING_TABLE_STATION } from '../../../../../shared/config/crafting-table-piece';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { spriteVariantFor } from '../../../../../shared/lib/sprites/sprite-variant';
 import { StorySayService } from '../../../../story/services/story-say.service';
@@ -26,10 +30,10 @@ export interface PackVisit {
 
 /**
  * Someone else's home of the packs' furniture, to walk through. Its doors,
- * drawers, lamps and seats work, who lives there can be talked to, and whoever
+ * drawers, lamps and seats work, a Crafting Table is crafted at, who lives there can be talked to, and whoever
  * of the party is in there is seen with what they use; nothing can be moved,
- * and nothing is written, here or at the owner's (doc 22 §6: visitors render,
- * they never write). A host whose home has none of this furniture is visited
+ * and nothing is written at the owner's (doc 22 §6: visitors render, they never
+ * write; what is crafted is the visitor's own). A host whose home has none of this furniture is visited
  * in the bare rooms their home starts with (`homeToVisit`), never in the old
  * ones. When the owner saves a change, the visitor is shown the home as it is
  * then; when the owner leaves the party, the visitor is let out.
@@ -42,7 +46,7 @@ export interface PackVisit {
     template: `
         <app-pmd-dialog-frame [label]="title()" size="place" scroll="none">
             <div class="whole">
-            <app-room-view framed="over" [name]="title()" [keysLabel]="t('packRooms.walk')" [keysText]="t('packRooms.visit.keys')" [kept]="kept" (pressed)="onPress($event)" />
+            <app-room-view framed="over" [name]="title()" [keysLabel]="t('packRooms.walk')" [keysText]="t('packRooms.visit.keys')" [kept]="kept" (pressed)="onPress($event)" (crafts)="craft()" />
             <div class="ways"><button type="button" libGameBtn variant="secondary" data-testid="visit-out" aria-keyshortcuts="Escape" (click)="goOut()"><app-room-icon name="out" />{{ t('packRooms.stay.out') }}</button></div>
             <app-room-cover [open]="ready()" [text]="t('packRooms.status.loading', { name: title() })" />
             </div>
@@ -79,7 +83,9 @@ export class PackVisitDialogComponent {
     private readonly manners = inject(HomeResidentsService);
     private readonly clock = inject(ServerClock);
     private readonly crashes = inject(CrashReportService);
+    /** A resident talks, or the Crafting window is up. */
     private talking = false;
+    private readonly dialogs = inject(DialogService);
     protected readonly kept: PackRoomStageDeps['kept'] = { read: () => this.home()?.pieces ?? null, write: () => undefined };
 
     /** It comes up out of black once its walls stand, as the player's own home does. */
@@ -127,6 +133,18 @@ export class PackVisitDialogComponent {
             this.talking = false;
             stage?.talkWith(false, index);
             if (!this.gone) afterNextRender(() => this.view()?.focusKeys(), { injector: this.injector });
+        }
+    }
+
+    /** At the host's table, with the visitor's own materials and level: nothing of the host's is touched. */
+    protected async craft(): Promise<void> {
+        if (this.talking || this.going) return;
+        this.talking = true;
+        try {
+            await firstValueFrom(this.dialogs.openDialog(CRAFTING_DIALOG, { data: { station: CRAFTING_TABLE_STATION } }).closed, { defaultValue: undefined });
+        } finally {
+            this.talking = false;
+            if (!this.gone) this.view()?.focusKeys();
         }
     }
 

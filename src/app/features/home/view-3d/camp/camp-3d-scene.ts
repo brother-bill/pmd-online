@@ -25,6 +25,7 @@ import {
 } from '../../../../shared/lib/graphics/graphics-settings';
 import { collectLights } from '../../../../shared/lib/three/card-lighting';
 import type { ObjectOutline } from '../../../../shared/lib/three/object-outline-rings';
+import { releaseSharedThreeObjects } from '../../../../shared/lib/three/shared-three-objects';
 import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../shared/lib/three/visible-bounds';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
@@ -71,6 +72,7 @@ import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCo
 import { CampLightColumn } from './camp-3d-light-column';
 import { Camp3dLights } from './camp-3d-lights';
 import type { Home3dLampState } from '../home/home-3d-lamps';
+import type { YardPick } from '../rooms/yard-camp-stage';
 import { CampExits } from './camp-3d-exits';
 import type * as Camp3dSnowfallChunk from './camp-3d-snowfall';
 import type * as Camp3dCloudsChunk from './camp-3d-clouds';
@@ -387,6 +389,8 @@ export class Camp3dScene {
      * Built once with the scene, so a restaged yard only hands the pool on.
      */
     readonly lamps = new Camp3dLights();
+    /** A click where a Crafting Table of the packs stands in the yard (`CampStage`); `CampYard` sets it. */
+    yardPick?: YardPick;
     /** Scratch: an actor's tint from the glows near it. */
     private readonly actorTint = new THREE.Color(1, 1, 1);
     /** Scratch for an actor's feet: `setAnchor` copies it. */
@@ -869,12 +873,12 @@ export class Camp3dScene {
     /** `width`/`height` in device pixels; the pixel ratio is the setting's (`graphicsPixelRatio`). */
     resize(width: number, height: number, dpr: number): void {
         if (this.disposed || width <= 0 || height <= 0) return;
-        const devicePixelRatio = Number.isFinite(dpr) ? Math.max(1, dpr) : 1;
+        const devicePixelRatio = Math.max(1, dpr || 1);
         this.lastSize = [width, height, devicePixelRatio];
         if (this.resting) return;
-        const pixelRatio = graphicsPixelRatio(this.graphics, devicePixelRatio, this.limits.devicePixelRatioCap);
         const cssWidth = Math.max(1, width / devicePixelRatio);
         const cssHeight = Math.max(1, height / devicePixelRatio);
+        const pixelRatio = graphicsPixelRatio(this.graphics, devicePixelRatio, this.limits.devicePixelRatioCap, cssWidth * cssHeight);
         this.renderer.setPixelRatio(pixelRatio);
         this.renderer.setSize(cssWidth, cssHeight, false);
         this.post?.setSize(cssWidth, cssHeight, pixelRatio);
@@ -991,9 +995,7 @@ export class Camp3dScene {
 
     /**
      * One draw of the camp as it stands: this view's grade, then the post
-     * chain or a plain render. Each frame ends in it; a Decorate swap calls
-     * it once more (no step, no frame counted) to copy the picture in the
-     * same task (`View3dHandoverService.registerView`).
+     * chain or a plain render. Each frame ends in it.
      */
     redraw(dt = 0): void {
         // The grade is one uniform per page: this view's, for this draw.
@@ -1104,7 +1106,8 @@ export class Camp3dScene {
     /**
      * What a walk's click at a client point on the canvas at `rect` lands on
      * (owner 2026-11-21): what the props stand there first (`Camp3dProps.walkHit`:
-     * the house's door, a sign, a pickup, a yard piece), then a way off the
+     * the house's door, a sign, a pickup, a yard piece), then a Crafting
+     * Table of the packs with nothing before it (`yardPick`), then a way off the
      * camp on its whole road mouth or its gold shaft (`camp3dExitAt`, owner
      * report 2026-12-06), else the ground under it (`groundAt`). Null off
      * the ground (the sky), or disposed. The pointing hand asks the plot
@@ -1112,17 +1115,15 @@ export class Camp3dScene {
      */
     walkPick(rect: Home3dViewRect, clientX: number, clientY: number): PlotTap | null {
         if (this.disposed || !this.aimWalkRay(rect, clientX, clientY)) return null;
-        const hit = this.props.walkHit(this.walkRay);
+        const hit = (this.yardPick ?? this.props).walkHit(this.walkRay);
         if (hit) return hit;
         const point = this.groundUnderRay();
-        const world = this.world;
         const exit = this.editorChunk?.camp3dExitAt(this.walkRay.ray, point, {
             exits: this.facts.exits ?? [],
             worldPerPx: this.field.worldPerPx,
-            heightAt: (x, z) => world.walkHeightAt(x, z),
+            heightAt: (x, z) => this.world.walkHeightAt(x, z),
         });
-        if (exit) return exit;
-        return point ? { point, piece: null } : null;
+        return exit ?? (point && { point, piece: null });
     }
 
     /**
@@ -1156,8 +1157,7 @@ export class Camp3dScene {
             this.ensureEditor();
             return null;
         }
-        const world = this.world;
-        return chunk.camp3dGroundAt(this.walkRay.ray, { worldPerPx: this.field.worldPerPx, heightAt: (x, z) => world.walkHeightAt(x, z) });
+        return chunk.camp3dGroundAt(this.walkRay.ray, { worldPerPx: this.field.worldPerPx, heightAt: (x, z) => this.world.walkHeightAt(x, z) });
     }
 
     /** Where Free placement aims a piece from a client point (`home3dFreePoint`'s offset). */
@@ -1269,6 +1269,7 @@ export class Camp3dScene {
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
+        releaseSharedThreeObjects(this.renderer, this.scene);
         this.hover?.dispose();
         cancelAnimationFrame(this.raf);
         this.raf = 0;

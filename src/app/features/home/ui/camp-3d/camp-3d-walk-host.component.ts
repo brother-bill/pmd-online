@@ -5,6 +5,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
 import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
 import { Camp3dWalkService } from '../../services/camp-3d-walk.service';
+import { View2dOnlyService } from '../../services/view-2d-only.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { Camp3dViewComponent } from '../../view-3d/camp/camp-3d-view.component';
@@ -24,8 +25,8 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
  *   stays out of the main chunk, `camp-3d-chunk.spec.ts`).
  * - **On the way in** (`coming`): nothing is drawn, and the view's code is
  *   fetched while the 2D camp loads.
- * - **In 2D** on a pilot camp (`offered`), which is only after 3D failed:
- *   the dock's "3D view". J / L3 are the plot scene's, the same way.
+ * - **In 2D** on a pilot camp (`offered`), after 3D failed or by the
+ *   player's choice of the simple camp: the dock's "3D view". J / L3 are the plot scene's, the same way.
  * - **2D-only** (`interrupted`, owner 2026-12-21): the one notice
  *   (`View3dFallbackNoticeComponent`) that the camp is the simple default
  *   one, not decoratable, with "Report a bug". Up once per visit where the
@@ -67,7 +68,7 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
                 <app-view-3d-chunk-failed (failed)="walk.fail('chunk')" />
             }
         } @else if (walk.offered()) {
-            <!-- The way out of 2D, which is only where a failed 3D view left the player. -->
+            <!-- The way out of 2D, where a failed 3D view left the player or the simple camp was chosen. -->
             <ng-template appHudDockItem [dockOrder]="10">
                 <app-view-3d-toggle [name]="t('story.home.view3d.to-3d')" [prompt]="to3dPrompt()"
                     [shortcut]="viewShortcut()" (toggled)="walk.to3d()" />
@@ -101,6 +102,7 @@ export class Camp3dWalkHostComponent {
     private readonly graphics = inject(GraphicsSettingsService);
     private readonly prefetch = inject(ModelPrefetchService);
     private readonly document = inject(DOCUMENT);
+    private readonly modes = inject(View2dOnlyService);
 
     constructor() {
         // The camp's HUD and story box wear the home's near-black while it is up (styles.scss).
@@ -108,7 +110,8 @@ export class Camp3dWalkHostComponent {
         page.setAttribute('data-pmd-place', '');
         inject(DestroyRef).onDestroy(() => page.removeAttribute('data-pmd-place'));
         effect(() => {
-            if (!this.walk.offered() || this.walk.isOpen()) return;
+            // Not for the simple camp the player chose: a slow device is spared the download too.
+            if (!this.walk.offered() || this.walk.isOpen() || this.modes.simple()) return;
             const tier = this.graphics.settings().modelTier;
             untracked(() => {
                 const facts = this.walk.plotFacts();

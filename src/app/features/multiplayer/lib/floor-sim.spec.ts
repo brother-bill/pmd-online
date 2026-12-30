@@ -3109,7 +3109,7 @@ describe('FloorHost: host-resolved strikes (doc 55 ticket 6)', () => {
             .toEqual([expect.objectContaining({ enemyId: 'enemy-9' })]);
     });
 
-    it('rolls the KO side effects the attacker used to report: the outlaw, the escort, the shop', () => {
+    it('rolls the KO side effects the attacker used to report: the outlaw and the escort, never the shop', () => {
         const host = new FloorHost(2);
         const escort: EscortLiveState = {
             escortId: 'escort-m2', missionId: 'm2', species: 'Bidoof', level: 8,
@@ -3133,26 +3133,18 @@ describe('FloorHost: host-resolved strikes (doc 55 ticket 6)', () => {
             defeats: ['outlaw-m1'],
         }));
         expect(events.map(event => event.body.kind)).toEqual([
-            'strikeResolved', 'enemyDefeated', 'escortDefeated', 'missionCompleted', 'shopTurnedHostile',
+            'strikeResolved', 'enemyDefeated', 'escortDefeated', 'missionCompleted',
         ]);
         expect(events[0].body).toMatchObject({
-            log: [{ key: 'dungeon.log.mission.outlaw-defeated' }, { key: 'dungeon.log.shop.thief' }],
+            log: [{ key: 'dungeon.log.mission.outlaw-defeated' }],
         });
         expect(events[3].body).toEqual({ kind: 'missionCompleted', missionId: 'm1', byPeerId: PEER });
-        expect(events[4].body).toEqual({ kind: 'shopTurnedHostile', byPeerId: PEER, value: 0 });
         roundTrips(events);
         const after = replay(events, state);
         expect(after.completedMissions).toEqual(['m1']);
-        expect(after.shopHostile).toBe(true);
+        // Only a theft turns the shop (owner 2026-12-29).
+        expect(after.shopHostile ?? false).toBe(false);
         expect(after.escorts?.[escort.escortId]?.defeated).toBe(true);
-
-        // A miss on the shopkeeper, or a shop already hostile, turns nothing.
-        const missed = host.resolvedStrike(state, PEER, 6, outcome({
-            strikes: [{ vfx: [], hits: [{ targetEnemyId: KECLEON_SHOPKEEPER_ID, damage: 0, miss: true }] }],
-            log: [],
-            defeats: [],
-        }));
-        expect(missed.map(event => event.body.kind)).toEqual(['strikeResolved']);
     });
 
     it('trims an outcome to what every receiver parses, rather than lose the event', () => {

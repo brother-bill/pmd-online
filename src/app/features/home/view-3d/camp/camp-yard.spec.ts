@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
+import { CRAFTING_TABLE_PIECE } from '../../../../shared/config/crafting-table-piece';
 import type { DecorPiece } from '../rooms/pack-room-decor';
 import { NATURE_FILE } from '../rooms/pack-yard';
 import type { CampStage } from '../rooms/yard-camp-stage';
+import type { PlotTap } from '../../services/plot-scene-source';
 import { BED_IDS } from './camp-3d-garden';
 import { CampYard, campAround } from './camp-yard';
 
@@ -40,7 +42,7 @@ function camp() {
         // 32 pixels a unit, the yard's ground a little up.
         field: { worldPerPx: 1 / 32, heightAt: () => 0.25 },
         lamps: { yard: [], handOut: vi.fn() },
-        props: { editorYard: () => ({ layout: { w: 7, h: 7, placed: [] }, origin: { x: 100, y: 60 } }) },
+        props: { walkHit: vi.fn(() => null), editorYard: () => ({ layout: { w: 7, h: 7, placed: [] }, origin: { x: 100, y: 60 } }) },
     } as unknown as CampStage;
     const request = vi.fn(async (url: string) => (url.includes('missing') ? new Response('', { status: 404 }) : new Response(model(url.includes('mat') ? 0.05 : url.includes('Stool') ? 0.45 : 1, url.includes('lantern') ? 'Emission' : 'wood'))));
     return { scene, stage, request: request as unknown as typeof fetch };
@@ -79,6 +81,37 @@ describe('the packs’ pieces in the camp', () => {
         // Half a unit of the camp is a meter.
         expect(seat.lift).toBeGreaterThan(0.2);
         expect(seat.lift).toBeLessThan(0.26);
+    });
+
+    it('say which is a Crafting Table, and that a click is on it only with none of them before it', async () => {
+        const bench = CRAFTING_TABLE_PIECE.name;
+        const { stage, request } = camp();
+        const yard = new CampYard(stage, request);
+        const [crate, table] = (await yard.show([piece('crate', 0, 2), piece(bench, 0, -1)]))!;
+        expect(crate.table).toBeUndefined();
+        expect(table).toMatchObject({ table: bench, minZ: expect.closeTo(-1.25), maxZ: expect.closeTo(-0.75) });
+        // The yard's middle, and half a unit of the camp to a meter.
+        const at = (x: number, y: number, z: number) => new THREE.Vector3(156 / 32 + x / 2, 0.25 + y / 2, 116 / 32 + z / 2);
+        const walkHit = vi.mocked(stage.props.walkHit);
+        const pick = (ray: THREE.Raycaster) => (stage.yardPick ?? stage.props).walkHit(ray);
+        const look = (from: THREE.Vector3, to: THREE.Vector3) => pick(new THREE.Raycaster(from, to.clone().sub(from).normalize()));
+        // In the camp's own pixels, 16 to a cell.
+        expect(look(at(0, 5, -1), at(0, 0, -1))).toEqual({ point: { x: expect.closeTo(156), y: expect.closeTo(100) }, piece: null, table: bench });
+        // The camp is asked for what stands nearer than that, and that is what was meant.
+        const ray = new THREE.Raycaster(at(0, 5, -1), new THREE.Vector3(0, -1, 0));
+        const sign: PlotTap = { point: { x: 1, y: 2 }, piece: null };
+        walkHit.mockImplementation(asked => (asked.far < 2.01 ? sign : null));
+        expect(pick(ray)).toBe(sign);
+        walkHit.mockReturnValue(null);
+        expect(ray.far).toBe(Number.POSITIVE_INFINITY);
+        expect(look(at(0, 0.5, 6), at(0, 0.5, -1))).toBeNull();
+        expect(look(at(3, 5, -1), at(3, 0, -1))).toBeNull();
+        await yard.show([piece('crate', 0, 2)]);
+        expect(look(at(0, 5, -1), at(0, 0, -1))).toBeNull();
+        await yard.show([piece(bench, 0, 0)]);
+        expect(look(at(0, 5, 0), at(0, 0, 0))).toMatchObject({ table: bench });
+        yard.dispose();
+        expect(look(at(0, 5, 0), at(0, 0, 0))).toBeNull();
     });
 
     it('hand their lamps to the camp, one a piece, and take them back', async () => {

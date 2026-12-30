@@ -39,11 +39,13 @@ import { RECRUIT_KNOCKOUTS, bossRecruitChance, recruitLevelBand, type RecruitKno
 import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.generated';
 import { evolutionTargets } from '../dungeon/lib/progression/evolution';
 import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
+import { NATURAL_REGEN } from '../dungeon/lib/turn-system/natural-regen';
 import { bellyDrainScale, linkedChainBellyCost } from '../dungeon/lib/turn-system/max-belly';
 import { buildsMonsterHouses } from '../dungeon/lib/dungeon-generator/floor-generation-profile';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
-import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
+import { HELD_FORMES } from '../../shared/lib/pokemon-data/held-formes';
+import { megaFormes, primalFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { MAX_IQ } from '../../shared/lib/pokemon-data/pmd-gummi';
 import { MAX_LEVEL, MAX_MOVES } from '../../shared/types/pokemon';
@@ -563,10 +565,17 @@ function abilityDetail(effect: PMDAbilityEffect): string {
     return effect.description;
 }
 
+/** The abilities only a Primal has (doc 109): left out while nobody can become one. */
+const PRIMAL_ABILITIES: ReadonlySet<string> = new Set(primalFormes().map(primal => primal.ability));
+
+/** Every ability the pages describe. */
+const WIKI_ABILITIES: readonly PMDAbilityEffect[] = Object.values(PMD_ABILITY_EFFECTS)
+    .filter(effect => BALANCE.formeItems.dropsEnabled || !PRIMAL_ABILITIES.has(effect.name));
+
 export const ABILITY_TABLE: WikiTable = {
     caption: 'Abilities',
     headings: ['Ability', 'State', 'Effect'],
-    rows: Object.values(PMD_ABILITY_EFFECTS)
+    rows: WIKI_ABILITIES
         .slice()
         .sort((a, b) => a.name.localeCompare(b.name))
         .map(effect => [effect.name, abilityState(effect.name, effect.mechanic.kind), abilityDetail(effect)]),
@@ -578,7 +587,7 @@ export const ABILITY_TABLE: WikiTable = {
  * a Pokémon both at once, and the pair is slots 0 and 1 of today's dex for
  * every species, never a hidden ability), over every species in the dex,
  * and every Mega forme (`megaFormes`, whose one ability a Mega Evolved
- * leader takes). Names in dex order.
+ * leader takes), with the Primals once they can be had. Names in dex order.
  */
 function abilityHolders(): Map<string, string[]> {
     const holders: { ability: string; name: string; num: number }[] = [];
@@ -588,7 +597,7 @@ function abilityHolders(): Map<string, string[]> {
             holders.push({ ability, name: species.name, num: species.num });
         }
     }
-    for (const mega of megaFormes()) {
+    for (const mega of [...megaFormes(), ...(BALANCE.formeItems.dropsEnabled ? primalFormes() : [])]) {
         holders.push({ ability: mega.ability, name: mega.displayName, num: gen.species.get(mega.baseSpecies)?.num ?? 0 });
     }
     holders.sort((a, b) => a.num - b.num || a.name.localeCompare(b.name));
@@ -626,7 +635,7 @@ export const ABILITY_UNBUILT_EOS: readonly string[] = ABILITY_UNBUILT.rows
     .filter(name => gens4Abilities.has(name));
 
 export const ABILITY_COUNTS = {
-    total: Object.keys(PMD_ABILITY_EFFECTS).length,
+    total: WIKI_ABILITIES.length,
     /** A Pokémon has it, and the table does not describe it. */
     unbuilt: ABILITY_UNBUILT.rows.length,
     /** Described and not built yet. */
@@ -833,6 +842,33 @@ export const REGIONAL_FORM_DUNGEONS: Readonly<Record<string, readonly string[]>>
     'Exeggutor-Alola': ['joyous-tower'],
     'Grimer-Alola': ['poison-maze'],
     'Muk-Alola': ['murky-cave'],
+    // Wave 2, the Galarian, Hisuian and Paldean forms (doc 109, owner 2026-12-29).
+    'Darumaka-Galar': ['mt-faraway'],
+    'Zigzagoon-Galar': ['purity-forest'],
+    'Wooper-Paldea': ['aegis-cave-rock'],
+    'Meowth-Galar': ['aegis-cave-steel'],
+    'Farfetch’d-Galar': ['northern-range'],
+    'Slowpoke-Galar': ['stormy-sea'],
+    'Growlithe-Hisui': ['magma-cavern'],
+    'Yamask-Galar': ['quicksand-cave'],
+    'Ponyta-Galar': ['crystal-crossing'],
+    'Zorua-Hisui': ['concealed-ruins'],
+    'Sneasel-Hisui': ['sky-peak-summit'],
+    'Linoone-Galar': ['final-maze'],
+    'Voltorb-Hisui': ['lush-prairie'],
+    'Qwilfish-Hisui': ['craggy-coast'],
+    'Corsola-Galar': ['dark-wasteland'],
+    'Zoroark-Hisui': ['deep-sealed-ruin'],
+    'Tauros-Paldea-Blaze': ['steam-cave'],
+    'Electrode-Hisui': ['grass-maze'],
+    'Tauros-Paldea-Aqua': ['water-maze'],
+    'Tauros-Paldea-Combat': ['sky-peak-7th-pass'],
+    'Slowking-Galar': ['moonlit-courtyard'],
+    'Rapidash-Galar': ['hidden-highland'],
+    'Slowbro-Galar': ['chasm-cave'],
+    'Stunfisk-Galar': ['deep-boulder-quarry'],
+    'Darmanitan-Galar': ['snow-path'],
+    'Arcanine-Hisui': ['golden-chamber'],
 };
 
 const dungeonName = (id: string): string => DUNGEON_REGISTRY.find(def => def.id === id)?.displayName ?? id;
@@ -1022,9 +1058,10 @@ function itemLine(item: ItemDef): string {
     const specs = specsLine(item);
     if (specs) parts.push(specs);
     if (item.evolutionItem) parts.push('Used at the Luminous Spring.');
-    // Absent is no, as `isStackable` reads it: Iron and Calcium
-    // say so too, not only the rows that spell out `false`.
-    if (item.stackable !== true) parts.push('Does not stack.');
+    // Absent is no, as `isStackable` reads it: a Power Band
+    // says so too, not only the rows that spell out `false`.
+    if (item.stacksInStorage) parts.push(`Stacks only in storage, up to ${BALANCE.itemStackCap}.`);
+    else if (item.stackable !== true) parts.push('Does not stack.');
     // The Post's own rule, not `ItemDef.vaultEligible`.
     if (isVaultEligible(item.id)) parts.push('Tradable at the Trade Post.');
     return parts.join(' ');
@@ -1069,6 +1106,12 @@ export function storageStackSentence(): string {
     return `${counts} a stack of up to ${BALANCE.itemStackCap} takes one space`;
 }
 
+/** What stacks in storage and nowhere else, by name (`ItemDef.stacksInStorage`). */
+export function storageOnlyStackSentence(): string {
+    const names = Object.values(ITEM_REGISTRY).filter(item => item.stacksInStorage).map(item => item.name);
+    return `${listAnd(names)} stack in storage only: up to ${BALANCE.itemStackCap} of one kind take one space there, and every copy takes a slot in the bag.`;
+}
+
 export function itemTable(caption: string, match: (item: ItemDef) => boolean): WikiTable {
     // A retired item is sold and found nowhere, so no page lists it.
     // A lookalike is in `LOOKALIKE_TABLE` instead: in a category table
@@ -1104,11 +1147,51 @@ export const MEGA_EVOLUTION_TEXT: readonly string[] = [
     'In a co-op party every player leads their own Pokémon, so each can Mega Evolve, and the others see it happen.',
 ];
 
+/**
+ * The items that give a Pokémon another form (doc 109), once a boss drops them
+ * (`BALANCE.formeItems.dropsEnabled`, off: nothing here is on the page). The
+ * rows are `HELD_FORMES`, the odds `BALANCE.formeItems`.
+ */
+export const PRIMAL_REVERSION_ROW = 'Primal Reversion';
+const { dropChance: FORME_DROP_CHANCE, certainByWin: FORME_CERTAIN_WIN } = BALANCE.formeItems;
+export const FORME_ITEM_TEXT: readonly string[] = [
+    `Kyogre and Groudon each have an orb of their own, and it works like a Mega Stone. Give it to your leader, then in a dungeon open the dungeon menu (Esc, START or Ⓧ) and choose ${PRIMAL_REVERSION_ROW}. It costs the turn, and the Pokémon stays Primal for the rest of the expedition, also as a partner after you switch leaders. Take the orb off and it ends at once.`,
+    'Primal Groudon is Ground- and Fire-type. While it is on the floor and the sun shines, damaging Water-type moves fail, and with Primal Kyogre there damaging Fire-type moves fail in the rain. That goes for both sides, so mind who you bring along.',
+    'The Adamant Crystal, the Lustrous Globe and the Griseous Core work by themselves. Dialga, Palkia or Giratina is in its Origin Forme for as long as it holds its own item, as leader or partner, and two types of its moves are 20% stronger. It needs no turn and no menu, and it ends when the item leaves its hands.',
+    `Each of these items comes from its own Pokémon’s boss and nowhere else. Not on your first clear: every win after it has a ${percent(FORME_DROP_CHANCE)} chance, and win number ${FORME_CERTAIN_WIN} without the item always gives it. You get one, and another only if it is gone.`,
+    'In a party everyone shares the roll: when the item drops, each player who has cleared the dungeon before and does not have it gets one. The count to the certain win is each player’s own.',
+    'Foes cannot steal it or knock it off, and it is not lost when the team falls. It cannot be sold, traded or listed on the market.',
+];
+export const FORME_ITEM_TABLE: WikiTable = {
+    caption: 'Items that change a Pokémon’s form',
+    headings: ['Item', 'Pokémon', 'Its form', 'Moves 20% stronger', 'Boss of'],
+    rows: HELD_FORMES.map(row => {
+        const dungeon = DUNGEON_REGISTRY.find(def => def.boss.species === row.species);
+        return [
+            row.itemName,
+            row.species,
+            `${row.how === 'action' ? 'Primal' : 'Origin'} ${row.species}`,
+            row.boosts?.join(', ') ?? '',
+            dungeon?.displayName ?? '',
+        ];
+    }),
+};
+export function formeItemTopics(enabled: boolean = BALANCE.formeItems.dropsEnabled): readonly WikiTopic[] {
+    return enabled
+        ? [{
+            title: 'Items that change a Pokémon’s form',
+            paragraphs: FORME_ITEM_TEXT,
+            table: FORME_ITEM_TABLE,
+            difference: 'In the main series Primal Reversion happens by itself as the battle starts. Here the leader chooses it, and it lasts the rest of the expedition. An Origin Forme works as it does there.',
+        }]
+        : [];
+}
+
 export const FOOD_TABLE = itemTable('Food, berries and drinks',
     i => i.category === 'food' || i.category === 'berry' || i.category === 'drink');
 export const SEED_ORB_TABLE = itemTable('Seeds and orbs', i => i.category === 'seed' || i.category === 'orb');
 export const HELD_TABLE = itemTable('Held items',
-    i => i.category === 'held' && !i.megaStone && !i.evolutionItem);
+    i => i.category === 'held' && !i.megaStone && !i.evolutionItem && !i.formeFor);
 export const STONE_TABLE = itemTable('Mega stones and evolution items', i => !!i.megaStone || !!i.evolutionItem);
 export const THROWABLE_TM_TABLE = itemTable('Throwing items and TMs', i => i.category === 'throwable' || i.category === 'tm');
 export const KEY_BOX_TABLE = itemTable('Keys, boxes and the Link Box', i => i.category === 'key' || i.category === 'box');
@@ -1194,6 +1277,9 @@ const SPECS_SHOW: Readonly<Record<MinimapReveal, string>> = {
 /** The Specs, found by the flags the engine reads, never by id. */
 export const XRAY_ITEMS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
     .filter(item => (item.held?.revealsOnMap?.length ?? 0) > 0);
+/** The abilities that show things on the map as the Specs do (Frisk), found by their mechanic. */
+export const MAP_ABILITIES: readonly { name: string; families: readonly MinimapReveal[] }[] = Object.values(PMD_ABILITY_EFFECTS)
+    .flatMap(({ name, mechanic }) => (mechanic.kind === 'revealsOnMap' ? [{ name, families: mechanic.families }] : []));
 export const ZOOM_ITEMS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
     .filter(item => item.held?.dungeonZoom === true);
 
@@ -2137,7 +2223,11 @@ export const FLOOR_NUMBERS_TABLE: WikiTable = {
         ['Sight in a corridor', `${BALANCE.corridorSight} tiles around you`, 'Enemies see as far.'],
         ['Turns on a floor', commas(BALANCE.floorTurnLimit), 'Three warnings, then a wind sweeps the team out of the dungeon. Boss floors and dojo mats have no limit.'],
         ['A new enemy', `Every ${BALANCE.reinforcementIntervalTurns} turns`, 'Up to a limit.'],
-        ['Natural healing', `1 HP every ${BALANCE.naturalRegenEveryTurns} turns`, 'The whole team. An empty Belly or a damaging condition stops it; damaging weather does not.'],
+        [
+            'Natural healing',
+            `1 HP every ${BALANCE.naturalRegenEveryTurns} turns, or 1/${Math.round(1 / BALANCE.naturalRegenShare)} of max HP a turn, whichever is more`,
+            'The whole team. An empty Belly or a damaging condition stops it.',
+        ],
     ],
 };
 
@@ -2153,13 +2243,19 @@ export const TERRAIN_TABLE: WikiTable = {
     ],
 };
 
+/** What a storm does to natural healing (`BALANCE.stormHealing`). */
+const STORM_HEALING_LINE = `${NATURAL_REGEN.storm === 'none'
+    ? 'Whoever it hurts does not heal naturally'
+    : `Whoever it hurts heals only 1 HP every ${BALANCE.naturalRegenEveryTurns} turns, a little more than it loses`}. Everyone else heals as usual.`;
+
 /** What each weather does on a floor. */
 export const WEATHER_TABLE: WikiTable = {
     caption: 'What the weather does',
+    wholeWords: true,
     headings: ['Weather', 'Effect'],
     rows: [
-        ['Sandstorm', `Chips ${BALANCE.damagingWeatherDamage} HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except Rock, Ground and Steel types. Natural healing is a little faster, so a team that is walking still gains HP.`],
-        ['Hail', `Chips ${BALANCE.damagingWeatherDamage} HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except Ice types. Natural healing is a little faster, so a team that is walking still gains HP.`],
+        ['Sandstorm', `Chips ${BALANCE.damagingWeatherDamage} HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except Rock, Ground and Steel types. ${STORM_HEALING_LINE}`],
+        ['Hail', `Chips ${BALANCE.damagingWeatherDamage} HP off everyone every ${BALANCE.damagingWeatherTickEvery} turns, except Ice types. ${STORM_HEALING_LINE}`],
         ['Sun', 'Boosts Fire.'],
         ['Rain', 'Boosts Water.'],
         ['Fog', 'Halves Electric damage and how far enemies see.'],
@@ -2599,7 +2695,7 @@ const NEW_HOME_TOPICS: readonly WikiTopic[] = packsOn() ? [
         'Every furnished room at Sudowoodo Wares is a set. Put enough different pieces of one in the same room at home to finish it, and the room takes on its mood. Sets are only for looks. Your home’s list shows how far along you are.',
     ] },
     { title: '3D', paragraphs: [
-        'Your camp and your home are in 3D. A device that cannot draw them shows a simple camp instead, which cannot be decorated.',
+        'Your camp and your home are in 3D. On a slow device, Settings → Video has a simple camp instead. It runs faster but cannot be decorated. Nothing you placed is lost, and you can switch back to 3D there at any time. A device that cannot draw 3D shows the simple camp by itself.',
     ] },
 ] : [];
 
@@ -2785,7 +2881,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'What you may find', bullets: [
                 'Items and piles of Poké. Piles are worth more deeper down.',
                 MONSTER_HOUSE_LINE,
-                `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price. Anything you take without paying is stolen, even once Kecleon has turned on you or been beaten, and costs rank points when the run ends.`,
+                `Kecleon shops. Pick up an item and you owe for it: pay when you step off the carpet, or put it back. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price. Nothing you do can hurt Kecleon while he minds his shop.`,
+                `Walk off without paying and you are a thief. Kecleon attacks at double speed, more Kecleon keep coming in place of the usual wild Pokémon, and Escape Orbs stop working on that floor. The stairs still work. What you stole costs rank points when the run ends.`,
                 'Hidden stairs, invisible until you stand next to them. They lead to a secret room full of items, or to the Secret Bazaar. Either way you come out on the next floor.',
                 'Sealed stairs, which a Key opens. Behind them is a chamber with items and a deposit box.',
                 `Shiny Pokémon: about ${oneIn(BALANCE.shinySpawnChance)} wild Pokémon and ${oneIn(BALANCE.shinyBossChance)} bosses. A legendary rolls ${LEGENDARY_SHINY_ODDS}, wild or as a boss. A recruited shiny stays shiny.`,
@@ -3117,6 +3214,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] } },
             { title: 'Storage limits', bullets: [
                 `Kangaskhan keeps ${commas(RANK_TIERS[0].storageCap)} to ${commas(RANK_TIERS[RANK_TIERS.length - 1].storageCap)} spaces of dungeon items, by team rank. ${storageStackSentence()}, and an item that does not stack takes one per copy. The item tables on this page mark each item that does not stack.`,
+                storageOnlyStackSentence(),
                 `Furniture and tools go to home storage instead, one per stack: ${HOME_STORAGE_BY_TIER} stacks.`,
                 `Crafting materials have a shelf of their own, ${commas(BALANCE.materialShelfStacks)} stacks at every rank and home, so wood and stone never crowd out a chair.`,
                 'Loot that arrives when storage is full waits, locked, until you make room.',
@@ -3135,10 +3233,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 BALANCE.dungeonZoomRequiresSpecs
                     ? `Without them the dungeon camera stays at ×${BALANCE.dungeonZoom.base}. Town is not affected.`
                     : 'The dungeon camera zooms for everyone right now.',
+                ...MAP_ABILITIES.map(({ name, families }) =>
+                    `The ability ${name} shows ${listAnd(families.map(kind => SPECS_SHOW[kind]))} too, and it works from any Pokémon on your team, not only the leader. Unlike the X-Ray Specs, it leaves out the ones in a Monster House nobody has set off or in a room cut off from the stairs. See Abilities.`),
             ], difference: 'No item shows the stairs on the map. The zoom glasses are PMD Online’s own.' },
             { title: 'Mega stones and evolution items', paragraphs: MEGA_EVOLUTION_TEXT, table: STONE_TABLE,
             difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')] },
+            ...formeItemTopics(),
             { title: 'Lookalike items', paragraphs: [
                 'A lookalike wears the icon of a real item and has a name one letter or so away from it: an Oren Berry beside an Oran Berry. Its Info text is the real item’s, with “...?” after it, and nothing in the game says what it really does. This table does.',
                 `A lookalike lies among the other items on the floors of the dungeons named after the Explorers of Sky dungeons that hold it. On those floors each one is about one floor item in ${Math.round(100 / Math.max(...LOOKALIKE_PERCENTS))} to one in ${Math.round(100 / Math.min(...LOOKALIKE_PERCENTS))}: Explorers of Sky’s own odds where they are known, and a guess under its rarest where they are not.`,
@@ -3232,7 +3333,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Recruiting', paragraphs: [
-                'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. A recruit can join the team or go to storage. It can join the party only once you own its Friend Area, and until then it waits in storage.',
+                'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. If you say yes, it joins at once when your team has an open place, and goes to Kangaskhan Storage when it has none. It can join the party only once you own its Friend Area, and until then it waits in storage. Then you can give it a nickname.',
+                'In a dungeon, Send home in the Team menu sends one of your own team to Kangaskhan Storage with its level, moves and held item. It cannot come back on that expedition. The leader cannot go: switch to another member first. The Pit, the Daily, the Weekly and the dojo do not offer it.',
                 `Chance = the species’ base rate + the leader level bonus + your rank bonus + held items (the Friend Bow adds ${percent(getItemDef('friend_bow')?.held?.recruitBonus ?? 0)}) + Fast Friend (${percent(FAST_FRIEND_RECRUIT_BONUS)}), from 0 to 100%. Some species start below zero and need bonuses before they can join.`,
                 `A beaten boss that is not shiny can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss. A shiny boss always asks.`,
                 'Solo, a boss beaten on a later visit can ask to join even if you already have one, regular or shiny, in either order. You do not need to release the one you have.',
@@ -3901,7 +4003,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: CAFE_ASSIST_TABLE },
             { title: 'The juice bar', paragraphs: [
                 'The café’s card has a Juice Bar row. Spinda blends a Gummi, a vitamin, a Life Seed, a Joy Seed or a Golden Seed from your bag or storage into juice for any Pokémon on your team. It does just what eating it in a dungeon does, and stays with that Pokémon.',
-                `Gummis, vitamins and the Life Seed go by the handful: pick how many, or All. A Gummi raises IQ by what it would give that Pokémon in a dungeon (see Recruitment & IQ), and a handful stops at IQ ${MAX_IQ}, using only the Gummis eaten. A Joy or Golden Seed is one at a time, and a Pokémon at Lv. ${MAX_LEVEL} cannot have one.`,
+                `Gummis, vitamins and the Life Seed go by the handful: pick how many, or All. A Gummi raises IQ by what it would give that Pokémon in a dungeon (see Recruitment & IQ), and a handful stops at IQ ${MAX_IQ}, using only the Gummis eaten. A vitamin stops when Attack or Sp. Atk would pass ${BALANCE.boostLimits.attack} at Lv. ${MAX_LEVEL}, or Defense or Sp. Def ${BALANCE.boostLimits.defense}, and a Life Seed when max HP would pass ${BALANCE.boostLimits.maxHp}, so a weaker Pokémon takes more of them. The Status screen says how many it has had and the most it takes. A Joy or Golden Seed is one at a time, and a Pokémon at Lv. ${MAX_LEVEL} cannot have one.`,
                 `Berry juice takes ${listAnd(JUICE_BERRY_IDS.map(id => getItemDef(id)?.name ?? id))}, mixed as you like. Every ${BALANCE.berryJuice.berriesPerIq} berries raise IQ by 1, whatever the Pokémon’s type. You choose how many of each go in. You can blend ${BALANCE.berryJuice.berriesPerDay} berries a game day (+${berryJuiceIq(BALANCE.berryJuice.berriesPerDay)} IQ), and the window says how many are left today. Fewer than ${BALANCE.berryJuice.berriesPerIq} do nothing and are not used. Berries stuck in your bag, locked in storage or held by a Pokémon can’t go in.`,
             ] },
         ],

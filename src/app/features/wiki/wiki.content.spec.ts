@@ -13,12 +13,12 @@ import {
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     bagSlotSentence, itemTable, lookalikeTable, setOutStackBullets, storageStackSentence,
-    FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
+    FOOD_TABLE, formeItemTopics, PRIMAL_REVERSION_ROW, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_TYPE_LINKS, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     RANK_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
-    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
+    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, MAP_ABILITIES, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_EOS_SOURCE, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT, RECRUIT_KNOCKOUT_LINE,
     REGIONAL_EVOLVING, REGIONAL_FORM_DUNGEONS, REGIONAL_FORM_TABLE, REGIONAL_HOMES_LINE, REGIONAL_REGISTER_PENDING, REGIONAL_STUCK, REGIONAL_TRAVEL_ONLY,
     REGIONAL_WILD_COUNT, REGISTER_SECTION_ID, SEAL_TABLE,
@@ -60,6 +60,7 @@ import { DUNGEON_SPAWN_TABLES } from '../dungeon/config/dungeon-spawn-tables.gen
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
 import { DEFAULT_PMD_STAT_STAGES, type PMDDamageContext } from '../../shared/lib/pokemon-data/pmd-types';
+import { HELD_FORMES } from '../../shared/lib/pokemon-data/held-formes';
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { BALANCE, getEnemyBpCap, isMoveBpAllowedForEnemy } from '../../shared/config/balance.config';
@@ -93,6 +94,7 @@ import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
 import { applyCollapseItemLoss } from '../dungeon/scenes/expedition-settlement';
 import { minecraftSendBlock } from '../../core/services/transfer/minecraft-transfer.service';
 import { isStackable } from '../../shared/lib/items/item-stacking';
+import { stacksOnlyInStorage } from '../../shared/lib/items/storage-pools';
 import { TOWN_FEATURES } from '../../shared/config/town/town-features';
 import { TRAP_DEFS, TrapType } from '../../shared/config/trap-table';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
@@ -513,7 +515,10 @@ describe('player wiki derived tables', () => {
     });
 
     it('marks an ability handled elsewhere only while its battle mechanic is none', () => {
-        expect(ABILITY_TABLE.rows).toHaveLength(Object.keys(PMD_ABILITY_EFFECTS).length);
+        // The two only a Primal has wait for its orb to drop (doc 109).
+        const waiting = BALANCE.formeItems.dropsEnabled ? [] : ['Desolate Land', 'Primordial Sea'];
+        expect(ABILITY_TABLE.rows.map(row => row[0])).toEqual(
+            Object.keys(PMD_ABILITY_EFFECTS).filter(name => !waiting.includes(name)).sort((a, b) => a.localeCompare(b)));
         for (const name of Object.keys(WIKI_CURATED.abilityHandledElsewhere)) {
             expect(PMD_ABILITY_EFFECTS[name]?.mechanic.kind, name).toBe('none');
         }
@@ -737,8 +742,9 @@ describe('player wiki derived tables', () => {
             // The Egg gets its own Eggs entry with the hatch (doc 91 §9, EG-6),
             // not a row in an item table. Exclusive items have a section of their
             // own, `exclusive-items` (`wiki-exclusive.content.ts`), which
-            // lists them by type and by line of Pokémon.
-            Object.values(ITEM_REGISTRY).filter(i => !['furniture', 'egg', 'exclusive'].includes(i.category) && !i.retired).length,
+            // lists them by type and by line of Pokémon. The items that give
+            // a form have theirs too, once they drop (`formeItemTopics`).
+            Object.values(ITEM_REGISTRY).filter(i => !['furniture', 'egg', 'exclusive'].includes(i.category) && !i.retired && !i.formeFor).length,
         );
         // Heat Wave's disc was the first retired item, and is sold again.
         expect(listed).toContain('TM Heat Wave');
@@ -785,19 +791,20 @@ describe('player wiki derived tables', () => {
         }
     });
 
-    it('says "Does not stack" of exactly the items the bag and storage count one per copy', () => {
+    it('says "Does not stack" of exactly the items the bag and storage count one per copy, and of a vitamin where it stacks', () => {
         const rows = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
             KEY_BOX_TABLE, MATERIAL_TABLE, TOOL_TABLE].flatMap(table => table.rows);
         // No table lists an exclusive item, and Chansey's Lucky Charm shares the
         // garden charm's name (`exclusiveItemId`), so they are not looked up.
         const byName = new Map(Object.values(ITEM_REGISTRY).filter(item => item.category !== 'exclusive').map(item => [item.name, item.id]));
         for (const [name, line] of rows) {
-            expect(line.includes('Does not stack.'), name).toBe(!isStackable(byName.get(name)!));
+            const id = byName.get(name)!;
+            expect(line.includes('Does not stack.'), name).toBe(!isStackable(id) && !stacksOnlyInStorage(id));
+            expect(line.includes('Stacks only in storage, up to 99.'), name).toBe(stacksOnlyInStorage(id));
         }
-        // The Discord report (2026-12-06): Iron and Calcium cost a space each
         const lineOf = (name: string) => rows.find(([n]) => n === name)![1];
-        expect(lineOf('Iron')).toContain('Does not stack.');
-        expect(lineOf('Calcium')).toContain('Does not stack.');
+        expect(lineOf('Power Band')).toContain('Does not stack.');
+        expect(lineOf('Iron')).toContain('Stacks only in storage, up to 99.');
         expect(lineOf('Apple')).not.toContain('Does not stack.');
     });
 
@@ -875,6 +882,13 @@ describe('player wiki derived tables', () => {
         expect(row?.[1]).toContain('an unfound trap is still hidden on the floor');
     });
 
+    it('says beside the Specs that Frisk shows items, and lists it as working', () => {
+        expect(MAP_ABILITIES).toEqual([{ name: 'Frisk', families: ['items'] }]);
+        expect(prose('items')).toContain('The ability Frisk shows items too, and it works from any Pokémon on your team');
+        expect(ABILITY_TABLE.rows.find(row => row[0] === 'Frisk')?.[1]).toBe('Works');
+        expect(ABILITY_DECLINED.rows.map(row => row[0])).not.toContain('Frisk');
+    });
+
     it('says the X-Ray Specs mark buried items in the held table', () => {
         for (const item of XRAY_ITEMS.filter(i => minimapRevealsFor(i.id).includes('buried'))) {
             const row = HELD_TABLE.rows.find(([name]) => name === item.name);
@@ -910,6 +924,7 @@ describe('player wiki derived tables', () => {
             .toEqual(['200', '250', '300', '350', '400', '500', '600', '700', '850', '1,000']);
         expect(text).toContain(`a stack of up to ${BALANCE.itemStackCap} takes one space`);
         expect(text).toContain('an item that does not stack takes one per copy');
+        expect(text).toContain('Protein, Iron, Calcium and Zinc stack in storage only: up to 99 of one kind take one space there, and every copy takes a slot in the bag.');
         expect(text).toMatch(/one per stack/);
         expect(BALANCE.homeStorageStacksByTier).toEqual([500, 500, 1000, 2000, 2000]);
         expect(text).toContain('500 at the Campsite, 500 at the Cabin, 1,000 at the House, 2,000 at the Extension, 2,000 at the Yard stacks');
@@ -1651,6 +1666,26 @@ describe('wiki: Mega Evolution (player report 2026-12-03)', () => {
         }
         const sceptilite = stoneRows.find(([name]) => name === 'Sceptilite');
         expect(sceptilite?.[1]).toContain('Sceptile’s Mega Stone');
+    });
+});
+
+describe('wiki: the items that change a form (doc 109)', () => {
+    const page = () => formeItemTopics(true)[0];
+
+    it('is on the page only while a boss drops them', () => {
+        expect(formeItemTopics(false)).toEqual([]);
+        const items = WIKI_SECTIONS.flatMap(section => section.topics).map(topic => topic.title);
+        expect(items.includes(page().title)).toBe(BALANCE.formeItems.dropsEnabled);
+    });
+
+    it('names the menu row as the game does, the odds of BALANCE, and every item with its boss', () => {
+        const text = page().paragraphs!.join(' ');
+        expect(PRIMAL_REVERSION_ROW).toBe(enText('dungeon.hud.buffer.kind.primal'));
+        expect(text).toContain(`choose ${PRIMAL_REVERSION_ROW}`);
+        expect(text).toContain('a 10% chance, and win number 10');
+        expect(page().table!.rows.map(row => [row[0], row[1], row[4]])).toEqual(HELD_FORMES.map(row => [
+            row.itemName, row.species, DUNGEON_REGISTRY.find(def => def.boss.species === row.species)!.displayName,
+        ]));
     });
 });
 

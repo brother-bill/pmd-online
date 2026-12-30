@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, ViewEncapsulation, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -7,6 +9,7 @@ import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config
 import { DungeonTurnStore, type DungeonEntitySnapshot } from '../../lib/turn-system';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { By } from '@angular/platform-browser';
+import { DungeonBarLayoutsComponent } from './dungeon-bar-layouts.component';
 import { DungeonHudOverlayComponent, hudKeysLive } from './dungeon-hud-overlay.component';
 import { PORTRAIT_QUERY, PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
@@ -58,7 +61,8 @@ describe('DungeonHudOverlayComponent', () => {
         localStorage.removeItem('pmd:ui-settings');
     });
 
-    it('puts the bar away on a touch phone on its side until the player asks for the slim row (owner 2026-12-23)', () => {
+    it('keeps the bar in sight on a touch phone on its side, whatever was chosen before (owner 2026-12-27)', () => {
+        localStorage.setItem('pmd:ui-settings', JSON.stringify({ v: 1, dungeonHud: { slimBar: 'collapsed' } }));
         const touch = signal(true);
         TestBed.overrideProvider(TouchDeviceService, { useValue: { isTouchDevice: touch, isPortraitTouch: signal(false) } });
         const { media, store, host, render } = setup(true);
@@ -66,17 +70,19 @@ describe('DungeonHudOverlayComponent', () => {
         render();
         const bar = () => host.querySelector<HTMLElement>('.bottom-bar')!;
         expect(host.querySelector('.hud-frame')!.classList).toContain('sideways');
-        expect(bar().hidden).toBe(true);
-        // What keeps a player alive stays: HP, Belly and the floor, the map, the party, the warnings
+        expect(bar().hidden).toBe(false);
         expect(piecesIn(host, '.pill-slot')).toEqual(['app-dungeon-vitals', 'app-dungeon-floor-pill']);
         for (const region of ['.party-region', '.map-slot', '.banner-slot', '.requests-slot']) {
             expect(host.querySelector(region)!.classList.contains('folded'), region).toBe(false);
         }
-        TestBed.inject(UiSettingsService).setDungeonHud('slimBar', 'expanded');
+        // The open log takes the requests' room, and gives it back.
+        const log = TestBed.inject(PictureLogService);
+        log.open.set(true);
         render();
-        expect(bar().hidden).toBe(false);
-        TestBed.inject(UiSettingsService).setDungeonHud('slimBar', 'collapsed');
-        // Upright, on a tablet or in a small window the bar is as it was
+        expect(host.querySelector('.requests-slot')!.classList).toContain('folded');
+        log.open.set(false);
+        render();
+        expect(host.querySelector('.requests-slot')!.classList).not.toContain('folded');
         media.set(PORTRAIT_QUERY, true);
         render();
         expect(bar().hidden).toBe(false);
@@ -84,6 +90,15 @@ describe('DungeonHudOverlayComponent', () => {
         touch.set(false);
         render();
         expect(bar().hidden).toBe(false);
+    });
+
+    it('keeps the HUD clear of a notch on a phone on its side', () => {
+        const css = readFileSync(join(process.cwd(), 'src/app/features/dungeon/ui/hud/_dungeon-hud-frame.scss'), 'utf8')
+            + readFileSync(join(process.cwd(), 'src/app/features/dungeon/ui/hud/dungeon-hud-overlay.component.ts'), 'utf8');
+        for (const side of ['left', 'right']) {
+            expect(css).toMatch(new RegExp(`\\$safe-${side}: calc\\(env\\(safe-area-inset-${side}, 0px\\) / var\\(--ui-scale, 1\\)\\)`));
+            expect(css).toMatch(new RegExp(`\\n\\s+${side}: calc\\([^;]*safe-${side}`));
+        }
     });
 
     it('puts each piece in its region while a floor is up (doc 69 §3)', () => {
@@ -104,7 +119,9 @@ describe('DungeonHudOverlayComponent', () => {
         // The party panel (2026-11-04 round 2): the rail, the leader, the
         // team, in one panel with its collapse tab on the right edge.
         expect(piecesIn(host, '.party-region')).toEqual(['div']);
-        expect(piecesIn(host, '.party-region .side-wrap')).toEqual(['section', 'button']);
+        expect(piecesIn(host, '.party-region .side-wrap')).toEqual(['div', 'button']);
+        // A queued move's ring stands beside the panel, not in it: it moves no row.
+        expect(piecesIn(host, '.side-wrap .side-body')).toEqual(['section', 'app-buffered-action']);
         expect(host.querySelector('.side-wrap')!.getAttribute('data-hud-group')).toBe('party');
         // The rail and the leader are the head, which never scrolls.
         expect(piecesIn(host, '.side-panel')).toEqual(['div']);
@@ -169,6 +186,18 @@ describe('DungeonHudOverlayComponent', () => {
         expect(log.open()).toBe(false);
     });
 
+    it('lays the queued move’s ring over the floor beside the panel, and asks the panel’s own width which form shows', () => {
+        const { store, render } = setup();
+        store.startDungeon();
+        render();
+        const css = sheetsContaining('.hud-frame');
+        expect(css).toMatch(/\.side-body\[[^\]]+\]\s*\{[^}]*container:\s*dhud-side ?\/ ?inline-size/);
+        // Out of the flow, past the panel's right edge.
+        const ring = /\n\s*\.queued-ring\[[^\]]+\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+        expect(ring).toMatch(/position:\s*absolute/);
+        expect(ring).toMatch(/left:\s*calc\(100% \+ 2px\)/);
+    });
+
     it('renders no region when no floor is up, only the loading title', () => {
         const { host, render } = setup();
         render();
@@ -219,6 +248,13 @@ describe('DungeonHudOverlayComponent', () => {
         expect(frame().classList.contains('phone')).toBe(false);
     });
 
+    it('wraps a long banner between the sides, so it never widens the frame', () => {
+        const css = (DungeonBarLayoutsComponent as unknown as { ɵcmp: { styles: string[] } }).ɵcmp.styles.join('\n');
+        const slot = /\.centered:not\(\.sideways\) \.banner-slot\.banner-slot\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+        expect(slot).toMatch(/contain:\s*inline-size/);
+        expect(slot).toMatch(/grid-template-columns:\s*minmax\([^;]*1fr\) minmax\(0, auto\) minmax\([^;]*1fr\)/);
+    });
+
     it('keeps the frame above the HUD dock and bounds the side columns to it', () => {
         const { store, render } = setup();
         store.startDungeon();
@@ -247,7 +283,9 @@ describe('DungeonHudOverlayComponent', () => {
                       : /max-height:\s*100%/,
             );
             if (region.source.includes('party')) expect(body).toMatch(/grid-row:\s*1\s*\/\s*-1/);
-            expect(body, region.source).toMatch(/overflow:\s*hidden/);
+            // The party column alone lets a queued move's ring past its edge;
+            // the panel in it gives way inside the cap by itself.
+            expect(body, region.source).toMatch(region.source.includes('party') ? /overflow:\s*visible/ : /overflow:\s*hidden/);
         }
         // Held sideways on a touch screen the dock is top-right: the map starts under it.
         expect(css).toMatch(

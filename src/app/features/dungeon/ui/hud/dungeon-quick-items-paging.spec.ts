@@ -15,7 +15,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { getItemDef, isThrowOnlyItem, ITEM_REGISTRY } from '../../../../shared/config/item-registry';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { InventoryItem } from '../../lib/turn-system';
-import { QUICK_SLOT_COUNT } from '../../lib/quick-slots/quick-slots';
+import { QUICK_SLOT_COUNT } from '../../../../shared/lib/quick-slots/quick-slots';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { HudAnnouncerService } from './hud-announcer.service';

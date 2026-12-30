@@ -45,6 +45,10 @@ export class FakeRosterServer {
 
     /** The account the session's cookies are for. */
     account = 696;
+    /** Registered Pokémon another save slot of the account holds: never stored in this one. */
+    readonly otherSlot = new Set<string>();
+    /** Registered to another account: never stored, whichever slot sends it. */
+    readonly anotherAccount = new Set<string>();
     /** Rows to a page, whatever the request allows: a spec's roster is small. */
     pageSize: number = ROSTER_ROWS.maxPage;
     /** Tombstones below this are swept: a `since` under it is answered 410. */
@@ -132,6 +136,10 @@ export class FakeRosterServer {
             if (!row?.entry) return { id, outcome: 'unchanged', seq: row?.seq ?? 0 };
             if (change.baseHash !== held) return { id, outcome: 'conflict', row };
             return { id, outcome: 'applied', seq: this.put(null, id, change.reason ?? 'client').seq };
+        }
+        if (this.otherSlot.has(id) || this.anotherAccount.has(id)) {
+            const tombstone = row && !row.entry ? row : this.put(null, id, 'foreign');
+            return { id, outcome: 'refused', code: ROSTER_ROW_ERRORS.foreign, row: tombstone };
         }
         if (row && held === (await rosterEntryHash(change.entry))) return { id, outcome: 'unchanged', seq: row.seq };
         if (row && !row.entry) {

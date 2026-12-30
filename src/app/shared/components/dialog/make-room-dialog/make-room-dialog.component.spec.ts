@@ -10,7 +10,7 @@ import { DatabaseService } from '../../../../core/services/database/database.ser
 import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
 import { rankForRp } from '../../../../features/dungeon/lib/progression';
 import { BALANCE } from '../../../config/balance.config';
-import { ITEM_REGISTRY, describeItem, isEggItem } from '../../../config/item-registry';
+import { ITEM_REGISTRY, describeItem, isEggItem, tmItemId } from '../../../config/item-registry';
 import { storagePoolFor } from '../../../lib/items/storage-pools';
 import { enText } from '../../../../../testing/en-pack';
 import { switchablePack } from '../../../../../testing/switchable-pack';
@@ -109,6 +109,18 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         expect(cont!.disabled).toBe(false);
     });
 
+    it('says what a TM’s move does under its description, and keeps that room while one is listed (owner 2026-12-29)', async () => {
+        const { fixture } = render({ incoming: [{ key: 'g1', itemId: tmItemId('Flamethrower'), qty: 1, source: 'mission' }] });
+        await flush(fixture);
+        const info = (fixture.nativeElement as HTMLElement).querySelector('.info')!;
+        expect(info.classList.contains('moves')).toBe(true);
+        expect(info.querySelector('app-move-box')).toBeNull();
+        fixture.nativeElement.querySelector('.row .name').dispatchEvent(new Event('mouseenter'));
+        fixture.detectChanges();
+        expect(info.textContent).toContain(describeItem(tmItemId('Flamethrower')));
+        expect(info.querySelector('app-move-box')!.getAttribute('data-move')).toBe('Flamethrower');
+    });
+
     it("names every row in the player's language, through a switch, and says a description is English", async () => {
         const pack = switchablePack('es');
         const { fixture } = render(ONE, { storage: [{ itemId: 'wood', qty: 3 }, { itemId: 'power_band', qty: 1 }], pack });
@@ -121,11 +133,15 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         expect(names().at(-1)).toBe('Lazo Energía');
         expect(el.querySelector('.body')!.textContent).toContain('Semilla Revivir');
         const info = el.querySelector('.info')!;
-        expect(info.hasAttribute('lang')).toBe(false);
+        const lang = () => info.querySelector('span')!.getAttribute('lang');
+        expect(lang()).toBeNull();
         el.querySelectorAll('.row .name')[1].dispatchEvent(new Event('mouseenter'));
         fixture.detectChanges();
         expect(info.textContent).toBe(describeItem('oran_berry'));
-        expect(info.getAttribute('lang')).toBe('en');
+        expect(lang()).toBe('en');
+        // Nothing here is a TM: no move, and no room kept for one.
+        expect(info.querySelector('app-move-box')).toBeNull();
+        expect(info.classList.contains('moves')).toBe(false);
 
         pack.language.set('en');
         fixture.detectChanges();
@@ -397,6 +413,27 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
                 transStub.instant('capacity.kangaskhan', { used: TIER1.storageCap, max: TIER1.storageCap }),
                 transStub.instant('capacity.home', { used: 0, max: HOME }),
             ]);
+        });
+
+        it('counts a pile of vitamins as one space, and throwing it away frees that one', async () => {
+            const { fixture } = render(ONE, {
+                storage: [
+                    { itemId: 'iron', qty: 20 },
+                    { itemId: 'rubble', qty: TIER1.storageCap - 1 },
+                ],
+            });
+            await flush(fixture);
+            expect(counters(fixture)).toEqual([
+                transStub.instant('capacity.kangaskhan', { used: TIER1.storageCap, max: TIER1.storageCap }),
+            ]);
+            byText(fixture, transStub.instant('story.grant.throwAway', { n: 20 }))!.click();
+            await flush(fixture);
+            byText(fixture, enText('story.grant.confirmYes'))!.click();
+            await flush(fixture);
+            expect(counters(fixture)).toEqual([
+                transStub.instant('capacity.kangaskhan', { used: TIER1.storageCap - 1, max: TIER1.storageCap }),
+            ]);
+            expect(fixture.nativeElement.querySelector('.state')!.textContent).toContain(enText('story.grant.roomForAll'));
         });
 
         it('throws away a whole stack from a pile counted by stack — what frees the room', async () => {

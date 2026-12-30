@@ -489,6 +489,30 @@ describe('Chat Show / Hide persistence', () => {
     });
 });
 
+describe('UiSettingsService — what the floor\'s log shows', () => {
+    beforeEach(() => localStorage.clear());
+
+    it('is everything until the player picks, remembers the pick, and writes nothing on All', () => {
+        expect(freshService().chatLogFilter()).toBe('all');
+        for (const shown of ['chat', 'dungeon'] as const) {
+            freshService().setChatLogFilter(shown);
+            expect(freshService().chatLogFilter()).toBe(shown);
+        }
+        freshService().setChatLogFilter('all');
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('chatLogFilter');
+    });
+
+    it('reads and takes only a known choice', () => {
+        for (const chatLogFilter of ['combat', true, 1, null, {}]) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, scale: 1, chatLogFilter }));
+            expect(freshService().chatLogFilter(), JSON.stringify(chatLogFilter)).toBe('all');
+        }
+        const service = freshService();
+        service.setChatLogFilter('combat' as never);
+        expect(service.chatLogFilter()).toBe('all');
+    });
+});
+
 describe('touchDeckShown', () => {
     it('shows the deck on Auto only while touch was the last input', () => {
         expect(touchDeckShown('auto', true, false)).toBe(true);
@@ -554,5 +578,31 @@ describe('Language persistence', () => {
         const service = freshService();
         service.setLanguage('ja');
         expect(service.language()).toBe('ja');
+    });
+});
+
+describe('Walk by clicking the ground persistence', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is on until the player turns it off, and writes nothing while on', () => {
+        expect(freshService().mouseWalk()).toBe(true);
+        freshService().setScale(1.25);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('mouseWalk');
+    });
+
+    it('survives a reload off, and back on', () => {
+        freshService().setMouseWalk(false);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ mouseWalk: false });
+        expect(freshService().mouseWalk()).toBe(false);
+        freshService().setMouseWalk(true);
+        expect(freshService().mouseWalk()).toBe(true);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('mouseWalk');
+    });
+
+    it('reads only a real false, so a hand-edited blob keeps walking', () => {
+        for (const mouseWalk of ['false', 0, 'off', null, [], {}]) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, scale: 1, mouseWalk }));
+            expect(freshService().mouseWalk(), JSON.stringify(mouseWalk)).toBe(true);
+        }
     });
 });

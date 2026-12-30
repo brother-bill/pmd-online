@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { toSignal } from '@angular/core/rxjs-interop';
 import { LIB_GAME_CHOICE, LibGameButtonDirective, LibGameStepperComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { wareRoomVerdict, type WaresPurchaseCheckRequest } from '@singularity/pmd-contracts';
 import { map } from 'rxjs';
 
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -22,7 +21,7 @@ import type { CatalogPiece } from '../../../../home/view-3d/rooms/pack-room-deco
 import { roomKinds, sameRoom, wareId, warePrice } from '../../../../home/view-3d/rooms/pack-room-wares';
 import { piecePicture } from '../../../../home/view-3d/rooms/pack-yard';
 import { RoomIconComponent } from '../../../../home/ui/rooms/room-icon/room-icon.component';
-import { WaresStockService } from '../../../services/wares-stock.service';
+import { WaresSale } from './wares-sale';
 
 /** The wall or the floor of the room, as it is on show. */
 export interface RoomLook {
@@ -68,6 +67,7 @@ interface Row extends Kind {
     selector: 'app-wares-room-list-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    providers: [WaresSale],
     imports: [...LIB_GAME_CHOICE, LibGameButtonDirective, LibGameStepperComponent, PmdDialogFrameComponent, RoomIconComponent],
     template: `
         <app-pmd-dialog-frame [title]="whole('open')" [subtitle]="data.name" [pinFooter]="true">
@@ -164,7 +164,7 @@ export class WaresRoomListDialogComponent {
     protected readonly tracked = inject(WaresTrackedService);
     private readonly homes = inject(PackHomeService);
     private readonly today = inject(WaresTodayService);
-    private readonly till = inject(WaresStockService);
+    private readonly till = inject(WaresSale);
     private readonly crashes = inject(CrashReportService);
     private readonly translations = inject(TranslationService);
     protected readonly money = toSignal(inject(SaveService).profileChanges().pipe(map(({ money }) => money)));
@@ -297,29 +297,10 @@ export class WaresRoomListDialogComponent {
         }
     }
 
-    /**
-     * The server says which day it is, and by the list it and the game share
-     * (`WARE_ROOM_TABLE`) that settles every line: its own check is the same
-     * rule over the same list, one ware a request, and a room has seventy.
-     */
     private async sell(order: readonly OrderLine[]): Promise<'bought' | 'changed' | 'failed'> {
-        const dayKey = this.today.day();
-        const asked = order.map(({ ware, count, price }): WaresPurchaseCheckRequest => ({ dayKey, itemKey: ware, qty: count, buyPrice: price }));
-        const { WARE_ROOM_TABLE } = await import('@singularity/pmd-contracts/ware-rooms');
-        const refused = asked.filter(request => !wareRoomVerdict(WARE_ROOM_TABLE, dayKey, request).ok);
-        if (refused.length) {
-            this.unsold.update(unsold => new Set([...unsold, ...refused.map(({ itemKey }) => itemKey)]));
-            return 'changed';
-        }
-        const verdict = await this.till.check(asked[0]);
-        if (verdict === 'stale-day') {
-            // Another day there: have the shop follow it.
-            this.today.start();
-            return 'changed';
-        }
-        if (verdict !== 'ok') return 'failed';
-        const done = await this.homes.buyAll(order, () => this.today.day() === dayKey);
-        return done === 'bought' || done === 'changed' ? done : 'failed';
+        const { done, unsold } = await this.till.sellAll(order);
+        if (unsold.length) this.unsold.update(known => new Set([...known, ...unsold]));
+        return done;
     }
 
     /** After a purchase, here or in another tab: of what the player has more of now, no more than is still missing. */

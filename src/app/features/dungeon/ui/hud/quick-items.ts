@@ -1,4 +1,4 @@
-import { QUICK_SLOT_COUNT, type ResolvedQuickSlot } from '../../lib/quick-slots/quick-slots';
+import { QUICK_SLOT_COUNT, type ResolvedQuickSlot } from '../../../../shared/lib/quick-slots/quick-slots';
 import { getItemDef, type ItemCategoryId } from '../../../../shared/config/item-registry';
 import { itemNameText } from '../../../../shared/lib/items/item-name';
 import type { InventoryItem } from '../../lib/turn-system';
@@ -234,23 +234,4 @@ export function slimBarControlPx(scale: number): number {
 /** The slim row is too low for a move's name on two lines over its type and PP. */
 export function slimRowShort(controlPx: number): boolean {
     return controlPx < 40;
-}
-
-/**
- * The slim row's numbers in CSS px (doc 69 §7): four moves, each wide enough
- * for its name at the text floor, the gap, and the slots it may have.
- */
-const SLIM_ROW = { move: 64, oneLineMove: 78, moves: 4, gap: 3, maxSlots: 4 } as const;
-
-/**
- * How many quick slots stand beside four moves in a row `widthPx` CSS px
- * wide: the column the touch deck leaves, 318 at 640x360 and 522 at 844x390.
- * `slotPx` is a slot's side there (`slimBarControlPx`), which the HUD size sets.
- * The moves come first: a slot is left out before a name is squeezed (R has
- * all eight). Always counted for four moves, so learning one moves no slot.
- */
-export function slimSlotCount(widthPx: number, slotPx: number): number {
-    const moves = SLIM_ROW.moves * Math.max(slimRowShort(slotPx) ? SLIM_ROW.oneLineMove : SLIM_ROW.move, 1.5 * slotPx) + (SLIM_ROW.moves - 1) * SLIM_ROW.gap;
-    const room = Math.floor((widthPx - moves) / (slotPx + SLIM_ROW.gap));
-    return Math.max(0, Math.min(SLIM_ROW.maxSlots, room));
 }

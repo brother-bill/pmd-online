@@ -11,6 +11,7 @@ import { Camp3dWalkService, type PlotFacts, type PlotFrame } from '../app/featur
 import type { WalkShadeFrame } from '../app/features/home/services/walk-frame';
 import { GardenService } from '../app/features/home/services/garden.service';
 import { HomeEditorStore } from '../app/features/home/services/home-editor.store';
+import { HomeSongService } from '../app/features/home/services/home-song.service';
 import type { DecorateEntry } from '../app/features/home/lib/decorate-entry';
 import { InputBindingsService } from '../app/core/services/input/input-bindings.service';
 import { SceneService } from '../app/core/services/scene/scene.service';
@@ -245,6 +246,8 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: CAMP_3D_CROWNS, useValue: () => Promise.resolve(CAMP_CROWNS) },
         ],
     }).compileComponents();
+    // The camp is the player's own: the song's button is there.
+    TestBed.inject(HomeSongService).setOpener(() => undefined);
     const graphics = TestBed.inject(GraphicsSettingsService);
     graphics.setMode(options.graphicsMode ?? 'high');
     const fixture = TestBed.createComponent(Camp3dViewComponent);

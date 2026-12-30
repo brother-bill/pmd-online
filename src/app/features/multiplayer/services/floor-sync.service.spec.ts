@@ -981,7 +981,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(damage.mock.calls.map(call => call[1])).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
     });
 
-    it.each(['round', 'snapshot'])('halts on an unrecoverable %s gap', kind => {
+    it('halts on an unrecoverable round gap', () => {
         followFloor('aaa-host');
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const halted = vi.fn();
@@ -989,12 +989,8 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         sync.onDesync = halted;
         sync.onRoundAdvanced = tick;
         try {
-            if (kind === 'snapshot') {
-                session.onSnapshot!({ ...initialFloorState(1, 'aaa-host'), seq: 0, round: 5 }, 'aaa-host');
-            } else {
-                session.onFloorEvent!({ seq: 1, floor: 1,
-                    body: { kind: 'roundAdvanced', round: 2 } }, 'aaa-host');
-            }
+            session.onFloorEvent!({ seq: 1, floor: 1,
+                body: { kind: 'roundAdvanced', round: 2 } }, 'aaa-host');
             expect(halted).toHaveBeenCalledOnce();
             expect(error).toHaveBeenCalledOnce();
             expect(sync.desync()).not.toBeNull();
@@ -1003,6 +999,34 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             expect(tick).not.toHaveBeenCalled();
         } finally {
             error.mockRestore();
+        }
+    });
+
+    it('takes the host\'s floor out of a snapshot at our own place in the stream but another round', () => {
+        followFloor('aaa-host');
+        const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const halted = vi.fn();
+        const rebased = vi.fn();
+        const adopted = vi.fn();
+        const noted = vi.spyOn(sync['eventLog'], 'noteFloorDesync');
+        const resynced = vi.spyOn(sync['eventLog'], 'noteFloorResync');
+        sync.onDesync = halted;
+        sync.onRoundRebased = rebased;
+        sync.onFloorAdopted = adopted;
+        try {
+            session.onSnapshot!({ ...initialFloorState(1, 'aaa-host'), seq: 0, round: 5 }, 'aaa-host');
+            expect(halted).not.toHaveBeenCalled();
+            expect(sync.round()).toBe(5);
+            expect(rebased).toHaveBeenCalledWith(5);
+            expect(adopted).toHaveBeenCalledWith(expect.objectContaining({ round: 5 }), 'resync');
+            expect(sync.isCatchingUp()).toBe(false);
+            // Healed, and still on record.
+            expect(noted).toHaveBeenCalledWith('desync', 0, undefined, { cause: 'snapshot-gap', floor: 1, stopped: false });
+            expect(resynced).toHaveBeenCalledWith('yes', 0);
+        } finally {
+            warned.mockRestore();
+            noted.mockRestore();
+            resynced.mockRestore();
         }
     });
 
@@ -1155,6 +1179,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
 
     it.each(['unavailable', 'timeout', 'round', 'sequence', 'effect'])('stays visibly paused when recovery fails: %s', async kind => {
         followFloor('aaa-host');
+        const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const halted = vi.fn();
         const tick = vi.fn();
@@ -1176,6 +1201,16 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
                 ], 2);
                 await vi.advanceTimersByTimeAsync(0);
             }
+            if (kind !== 'timeout' && kind !== 'effect') {
+                // The host answered with a history that is no use: its whole
+                // floor is asked for, with input shut and nothing applied. Only
+                // when that does not come either does the floor stop.
+                expect(halted).not.toHaveBeenCalled();
+                expect(sync.isCatchingUp()).toBe(true);
+                expect(sync.myTurn()).toBe(false);
+                expect(session.snapshotRequests).toBeGreaterThan(0);
+                await vi.advanceTimersByTimeAsync(BALANCE.floorResyncTimeoutMs);
+            }
             expect(halted).toHaveBeenCalledOnce();
             expect(sync.desync()).not.toBeNull();
             expect(sync.myTurn()).toBe(false);
@@ -1183,6 +1218,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             expect(tick).not.toHaveBeenCalled();
         } finally {
             error.mockRestore();
+            warned.mockRestore();
         }
     });
 

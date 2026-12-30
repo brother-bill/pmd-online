@@ -21,8 +21,8 @@ import type { Signal, TemplateRef } from '@angular/core';
  * for something small that comes and goes.
  *
  * `picture` is out of every row and never measured too: a dungeon floor's log
- * on a phone held upright, on the picture's foot over the dungeon's bar, the
- * width of the picture (owner 2026-12-27).
+ * on a phone, over the bar on an upright one and under HP on its side, the
+ * width there is (owner 2026-12-27).
  */
 export type HudDockSide = 'end' | 'start' | 'float' | 'picture' | 'view' | 'beside';
 
@@ -179,6 +179,12 @@ export const HUD_PARTY_BLOCK_END_VAR = '--hud-party-block-end';
  */
 export const HUD_PARTY_INLINE_END_VAR = '--hud-party-inline-end';
 export const HUD_PILL_INLINE_START_VAR = '--hud-pill-inline-start';
+
+/**
+ * How far in from the canvas's right edge the requests and the map reach, px,
+ * on a phone on its side: the log's two lines under HP and Belly stop there.
+ */
+export const HUD_SIDE_LOG_END_VAR = '--hud-side-log-end';
 
 /**
  * Where HP / Belly and the floor pill END, in screen px from the canvas box's

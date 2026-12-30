@@ -4,10 +4,12 @@ import {
     WaresPurchaseCheckRequestSchema,
     WaresStockResponseSchema,
     gameDayKey,
+    wareRoomVerdict,
     waresPurchaseVerdict,
     waresStockResponseFor,
 } from '@singularity/pmd-contracts';
 import type { WaresPurchaseVerdict, WaresSeasonId, WaresStockResponse } from '@singularity/pmd-contracts';
+import { WARE_ROOM_TABLE } from '@singularity/pmd-contracts/ware-rooms';
 import { waresStockFixture } from '../../src/testing/wares-stock.fixture';
 
 /**
@@ -26,7 +28,8 @@ import { waresStockFixture } from '../../src/testing/wares-stock.fixture';
  *   from here: the two agree on the day.
  * - `POST /api/pmd/wares/check` gets `waresPurchaseVerdict` for that day:
  *   `{ ok: true, dayKey }`, or the refusal's status and code in the shape
- *   NestJS sends (`{ statusCode, message: '<code>' }`).
+ *   NestJS sends (`{ statusCode, message: '<code>' }`). A piece of the
+ *   walk-in shop's rooms (`<file>/<name>`) gets `wareRoomVerdict` instead.
  *
  * Both are rebuilt on every request, so a run that crosses the 02:00
  * rollover answers the new day, as api-time would.
@@ -116,8 +119,9 @@ async function answerCheck(route: Route, page: Page): Promise<void> {
     }
     const now = new Date();
     const dayKey = gameDayKey(now);
-    const verdict =
-        optionsOf.get(page)?.season === undefined
+    const verdict = parsed.data.itemKey.includes('/')
+        ? wareRoomVerdict(WARE_ROOM_TABLE, dayKey, parsed.data)
+        : optionsOf.get(page)?.season === undefined
             ? waresPurchaseVerdict(dayKey, parsed.data)
             : stubVerdict(stubStock(now, page), parsed.data);
     if (verdict.ok) {

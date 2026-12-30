@@ -42,7 +42,7 @@ const WIND_KEY_PREFIX = WIND_LABEL_KEY.replace(/[^.]+$/, '');
  *
  * It never holds the field (owner, dec7 review 2026-12-06, after two iPhone
  * players had the zoom refusal stuck over theirs): it takes no pointer, so a
- * tap goes through it to the floor, it times out after `floorWindBannerMs`,
+ * tap goes through it to the floor, it times out after `floorWindBannerMs` (or its own `holdMs`),
  * and the next press anywhere (a tap, a click, a pen) puts it away at once.
  * The wind warnings and the eject keep their line in the log, so a banner
  * tapped away early loses nothing.
@@ -160,7 +160,7 @@ export class DungeonFloorBannerComponent {
             if (!banner) return;
             this.timer = setTimeout(
                 () => this.shown.set(null),
-                BALANCE.floorWindBannerMs,
+                banner.holdMs ?? BALANCE.floorWindBannerMs,
             );
         });
         // Any press puts it away. Capture phase on the document, so this runs

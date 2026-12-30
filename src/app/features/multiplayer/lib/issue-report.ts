@@ -59,6 +59,7 @@ import {
     type LinkPingStats,
     type MessageRate,
 } from './link-health';
+import { DESYNC_CAUSES, desyncHistoryText, type FloorDesyncRecord } from './floor-desync';
 import { parseReportTag } from './party-report-tag';
 import { SIGNALING_KIND } from './signaling-delivery';
 import { turnReportTags, type TurnAccount } from './turn-report-tags';
@@ -75,6 +76,8 @@ export interface IssueReportLogFacts {
     host: string | null;
     hostChanges: number;
     desyncs: number;
+    /** The last few desyncs, oldest first, whatever floor they were on. Absent reads as none known. */
+    recentDesyncs?: readonly FloorDesyncRecord[];
     recoveries: number;
     /** The connectivity line (doc 52 §4). Absent reads as nothing known. */
     connectivity?: IssueReportConnectivity;
@@ -230,6 +233,8 @@ export interface IssueReportSummary {
     links: IssueReportLink[];
     hostChanges: number;
     desyncs: number;
+    /** The last few desyncs, oldest first, kept across floor changes: closed words and numbers only. */
+    recentDesyncs: FloorDesyncRecord[];
     recoveries: number;
     connectivity: IssueReportConnectivity;
     /** Upstream intent delivery; null off a floor. */
@@ -684,6 +689,7 @@ export function buildIssueReportSummary(input: IssueReportInput): IssueReportSum
         links,
         hostChanges: count(input.log.hostChanges),
         desyncs: count(input.log.desyncs),
+        recentDesyncs: recentDesyncs(input.log.recentDesyncs),
         recoveries: count(input.log.recoveries),
         connectivity: connectivity(input.log.connectivity),
         intentDelivery: onFloor ? intentDelivery(input.intentDelivery) : null,
@@ -698,6 +704,17 @@ export function buildIssueReportSummary(input: IssueReportInput): IssueReportSum
             traffic: traffic(input.log),
         },
     };
+}
+
+/** The kept desyncs, copied field by field: a cause outside the closed list is left out. */
+function recentDesyncs(records: readonly FloorDesyncRecord[] | undefined): FloorDesyncRecord[] {
+    return (records ?? []).filter(record => DESYNC_CAUSES.includes(record.cause)).map(record => ({
+        cause: record.cause,
+        floor: measure(record.floor),
+        round: measure(record.round),
+        stopped: record.stopped === true,
+        resync: record.resync ? { outcome: record.resync.outcome, ms: count(record.resync.ms) } : null,
+    }));
 }
 
 /** Worst first: a relayed link is the one a report is most likely about. */
@@ -997,7 +1014,7 @@ function reportWorld(world: IssueReportWorld): BugReportWorld {
  * The floor's round state as the contract takes it: the aliases checked,
  * the free text scrubbed (`scrubReportText`) and cut, every list capped.
  */
-export function reportRound(game: FloorRoundDiagnostics | null): BugReportRound | null {
+export function reportRound(game: FloorRoundDiagnostics | null, history: readonly FloorDesyncRecord[] = []): BugReportRound | null {
     if (!game) return null;
     const engine = game.engine;
     const turn = game.turn;
@@ -1019,7 +1036,11 @@ export function reportRound(game: FloorRoundDiagnostics | null): BugReportRound 
               }
             : null,
         desync: roundText(game.desync),
-        lastDesync: roundText(game.lastDesync),
+        // The contract has one text for it, so the ones before it (on this
+        // floor or an earlier one) go in the same line, ahead of the reason.
+        lastDesync: roundText(
+            [desyncHistoryText(history), game.lastDesync].filter(text => text).join(' | ') || null,
+        ),
         lastUnstuck: roundText(game.lastUnstuck),
         resyncing: flag(game.resyncing),
         recovering: flag(game.recovering),
@@ -1149,7 +1170,7 @@ export function buildBugReportConnection(input: BugReportConnectionInput): BugRe
                 world: { send: safeCount(log.traffic.world.send), recv: safeCount(log.traffic.world.recv) },
             },
         },
-        round: reportRound(input.round),
+        round: reportRound(input.round, summary.recentDesyncs),
         recentEvents: reportRecentEvents(input.events),
     };
 }

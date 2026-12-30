@@ -10,6 +10,7 @@ import { HudDockItemDirective } from '../../../../shared/components/overlays/hud
 import { INPUT_ACTIONS, type InputAction } from '../../../../shared/config/input-bindings.config';
 import { DECORATE_BLOCK_KEYS } from '../../lib/decorate-entry';
 import { HomeEditorStore } from '../../services/home-editor.store';
+import { HomeSongService } from '../../services/home-song.service';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { HomeResidentsDialogComponent } from '../dialog/home-residents-dialog/home-residents-dialog.component';
 
@@ -19,8 +20,8 @@ const ENTRY_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.HOME_EDITOR, INPUT_
 let reasonIds = 0;
 
 /**
- * The home's two actions, for keyboard, pad and touch: Decorate on the
- * player's own camp and Residents in their own house, each an item of the
+ * The home's actions, for keyboard, pad and touch: Decorate on the player's
+ * own camp, Residents in their own house and the song in both, each an item of the
  * HUD dock (#3112). A label names the real key or pad button, bare on touch
  * (`boundPrompt`).
  *
@@ -58,6 +59,14 @@ let reasonIds = 0;
         @if (store.insideHouse()) {
         <ng-template appHudDockItem [dockOrder]="21">
             <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="releasePointerFocus($event); openResidents()">{{ inputDevice.boundPrompt(t('story.home.residents.title'), actions.HOME_RESIDENTS) }}</button>
+        </ng-template>
+        }
+        <!-- The song at home, camp and house (owner 2026-12-29), wherever the
+             ground is the player's own; the scene opens the choice, and
+             answers its key and pad button. -->
+        @if (songs.offered() && !hudPanel.holdsHud()) {
+        <ng-template appHudDockItem [dockOrder]="22">
+            <button type="button" libGameBtn variant="secondary" class="dock-button" data-testid="home-song" (click)="releasePointerFocus($event); songs.openMenu()">{{ inputDevice.boundPrompt(songs.buttonLabel(), actions.HOME_SONG) }}</button>
         </ng-template>
         }
         @if (reconciliationNotice(); as notice) {
@@ -100,6 +109,8 @@ let reasonIds = 0;
 export class HomeEntryComponent {
     protected readonly store = inject(HomeEditorStore);
     protected readonly hudPanel = inject(View3dHudPanelService);
+    /** The song at home: its button's words, and the way to the choice. */
+    protected readonly songs = inject(HomeSongService);
     protected readonly inputDevice = inject(InputDeviceService);
     protected readonly actions = INPUT_ACTIONS;
     private readonly gamepad = inject(LibGamepadService);

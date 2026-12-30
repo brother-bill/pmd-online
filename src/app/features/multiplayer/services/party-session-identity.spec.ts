@@ -2,6 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject } from 'rxjs';
 import type { joinRoom } from '../lib/room-transport';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
+import { signal } from '@angular/core';
+import { NEVER } from 'rxjs';
+import { PlayerAliasService } from '../../../core/services/alias/player-alias.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -176,6 +179,29 @@ describe('party presence — a leader change re-announces the identity', () => {
         expect(rooms[0].actions.get('presence')!.send).toHaveBeenCalledWith(
             expect.objectContaining({ species: 'Charizard', level: 40, vf: 1 }),
         );
+    });
+
+    it('sends the default team name once the card says others are not to see ours', async () => {
+        const unfit = signal<string | null>(null);
+        TestBed.overrideProvider(PlayerAliasService, {
+            useValue: {
+                nameChanged$: NEVER,
+                helper: () => false,
+                unfitName: () => unfit(),
+                teamNameForOthers: (name: string) => (unfit() === name ? 'Rescue Team' : name),
+            },
+        });
+        const rooms = partyBus();
+        await connect();
+        const receiver = await connect();
+        await settle();
+        const seen = () => receiver.peers().find(p => p.peerId === rooms[0].peerId)?.name;
+        expect(seen()).toBe('Team');
+
+        unfit.set('Team');
+        TestBed.tick();
+        await settle();
+        expect(seen()).toBe('Rescue Team');
     });
 
     it('carries the leader coat, so a shiny made leader re-dresses our ghost', async () => {

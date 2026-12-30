@@ -36,6 +36,7 @@ interface BoxInputs {
     rankPoints?: number;
     hint?: string;
     size?: MoveBoxSize;
+    compare?: boolean;
 }
 
 describe('MoveBoxComponent (doc 85 §3)', () => {
@@ -54,6 +55,7 @@ describe('MoveBoxComponent (doc 85 §3)', () => {
             fixture.componentRef.setInput('pp', next.pp ?? null);
             fixture.componentRef.setInput('rankPoints', next.rankPoints);
             fixture.componentRef.setInput('hint', next.hint ?? '');
+            fixture.componentRef.setInput('compare', next.compare ?? false);
             if (next.size) fixture.componentRef.setInput('size', next.size);
             fixture.detectChanges();
         };
@@ -80,9 +82,9 @@ describe('MoveBoxComponent (doc 85 §3)', () => {
         expect(text('.category')).toBe('Special');
         expect([...box.querySelectorAll('.stat .label')].map(label => label.textContent!.trim())).toEqual([
             'Power',
-            'Accuracy',
             'Range',
             'PP',
+            'Accuracy',
         ]);
         expect(stat('power')).toBe('40');
         expect(stat('accuracy')).toBe('100%');
@@ -92,13 +94,21 @@ describe('MoveBoxComponent (doc 85 §3)', () => {
         // row's description runs them together ("Power40").
         const range = instant(MOVE_RANGE_SHORT_KEYS[moveDetails('Ember').range]);
         expect(box.querySelector('.head')!.textContent).toBe('Fire Special');
-        expect(box.querySelector('.stats')!.textContent).toBe(`Power 40 Accuracy 100% Range ${range} PP 22/25`);
+        expect(box.querySelector('.stats')!.textContent).toBe(`Power 40 Range ${range} PP 22/25 Accuracy 100%`);
         // The rank line first, then the effect, registry English said as English.
         expect(text('.rank')).toMatch(/^Rank 2 \(32 \/ 50\): /);
         expect(text('.desc')).toBe(moveDetails('Ember').description!);
         expect(box.querySelector('.desc')!.getAttribute('lang')).toBe('en');
         expect(box.querySelector('app-type-chip')!.getAttribute('lang')).toBe('en');
         expect(box.getAttribute('data-move')).toBe('Ember');
+    });
+
+    it('starts with the move’s name only in a box to compare', () => {
+        const { box, text, set } = render({ move: 'Ember' });
+        expect(box.querySelector('.name')).toBeNull();
+        set({ move: 'Ember', compare: true });
+        expect(box.querySelector('.name')!.getAttribute('lang')).toBe('en');
+        expect(text('.head')).toBe('Ember Fire Special');
     });
 
     it('says a Status move has no power, and a sure hit never misses', () => {

@@ -254,15 +254,43 @@ the next target is hit.
   delayed: the resolver adds `hitStaggerMs()` to `ENTITY_DAMAGED.visualDelayMs`, and
   `playDamageFlashes` waits the same. The turn awaits the last target, so
   an n-target move costs at most (n-1) × 80 ms more, and its faints still
-  play after every hit, in `handleDefeatedEntities` order. Target 0 shows
+  play after every hit, in `handleDefeatedEntities` order. **The foes one
+  strike fells faint together (owner, 2026-12-29)**: each faint starts the
+  same 80 ms after the one before it (`StrikeFaints`, `strike-faints.ts`), so
+  eight take about 0.8 s and not 2 s. Only the pictures overlap. Each foe is
+  still settled in order, after its own faint: experience, Aftermath, removal,
+  recruit question, drops, so the seeded draws are the ones they always were.
+  A fallen partner still faints on its own, since a Reviver Seed may stand it
+  back up. `house-strike-length.spec.ts` pins the times. Target 0 shows
   exactly as a single-target strike, which is unchanged to the
   millisecond, and a multi-hit move keeps one swing per strike. The sim
   is untouched: state is applied when it resolves, there are no new RNG
   draws, and the wire (`resolveMirrored`'s bracket, its log included)
   carries everything at the hit frame as before. The dungeon has no battle
-  speed setting, so the stagger is always `BALANCE.aoeHitStaggerMs`.
+  speed setting, so the stagger is `BALANCE.aoeHitStaggerMs`, shortened only
+  late in a long partner phase (next bullet).
   `area-hit-playback.spec.ts` pins it with a 3-target Powder Snow, a
   3-target Growl for the arrows, and an outlaw's line.
+- **A long partner phase plays its last hits faster (owner, 2026-12-29).**
+  Partners strike one after another, so linked and multi-hit moves add up
+  while the leader waits. Once a phase has run
+  `BALANCE.partnerPhasePace.fullSpeedMs` (2 s), every swing, shot, flash,
+  damage number and faint that starts after that plays `rate` (2) times as
+  fast until the phase ends. `PartnerPhasePace` (`partner-pace.ts`) is the one clock:
+  - A phase is one run of partner attacks: the normal round's, each speed
+    sub-round's, and the late swings of Stall and Mycelium Might. Each starts
+    its own two seconds. A foe's own turn is never sped up; its answer to a
+    partner's hit (Shell Trap, Dancer) is part of the phase.
+  - Time the game waits on the player (`waitsOnPlayer`: a dialog, a scene,
+    the coach) is not counted.
+  - Hits still land one at a time and none is skipped. The flash has fewer
+    blinks at the same interval, never quicker ones, and a swing is never cut
+    shorter than a running party's.
+  - Pictures and waits only: the resolver, the order and the RNG draws do
+    not read it, and nothing of it is on the wire, so each screen of a party
+    times its own partners. `partner-pace.spec.ts` plays one phase paced and
+    unpaced and compares HP, PP, draws, order and log.
+    One fight filmed before and after took 4.8 s and 3.7 s.
 - **Specs.** `aoe-sequential.spec.ts` pins the order (around-1, around-2,
   room and front-area from all eight facings), the per-target unit, both
   faint rules, the log's shape and Magnitude's single roll.

@@ -6,6 +6,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { ConnectionHealthService, LibGamepadButton } from '@singularity/ngx-ui';
 import { Scenes } from '../../../shared/enums/scenes';
 import { queueUiSfx } from '../../../shared/config/ui-sfx.config';
+import { LanguagePackService } from '../../../core/services/i18n/language-pack.service';
 import { AssetService } from '../../../core/services/asset.service';
 import { AudioGraphService } from '../../../core/services/audio-graph/audio-graph.service';
 import { MusicService } from '../../../core/services/music/music.service';
@@ -120,6 +121,7 @@ export class PreloaderScene extends Scene {
     private readonly music = inject(MusicService);
     private readonly audioGraph = inject(AudioGraphService);
     private readonly trans = inject(TranslationService);
+    private readonly languagePack = inject(LanguagePackService);
     private readonly overlayAssets = inject(UiOverlayAssetLoaderService);
     private readonly video = inject(TitleVideoService);
     private readonly inputDevice = inject(InputDeviceService);
@@ -368,7 +370,10 @@ export class PreloaderScene extends Scene {
             },
             {
                 key: 'title.boot.text',
-                run: () => settleWithin(this.awaitTranslations(), cap, undefined),
+                // Bootstrap already waited for the packs, so this is normally
+                // instant. When none came, they are asked for once more here,
+                // before the title and the menu are drawn from them.
+                run: () => settleWithin(this.languagePack.ready().then(() => undefined), cap, undefined),
             },
             {
                 key: 'title.boot.font',
@@ -474,28 +479,6 @@ export class PreloaderScene extends Scene {
         if (!missing.length) this.bootWatch.noteRecovered();
         if (missing.length) console.info(`[Boot] gave up on ${missing.map(file => file.key).join(', ')}`);
         if (notThere.length) console.info(`[Boot] not on the CDN: ${notThere.join(', ')}`);
-    }
-
-    /**
-     * ngx-utils' `provideAppInitializer` already blocks bootstrap on the
-     * default language file, so this is normally instant — it is here so the
-     * bar cannot lie, and so a pack that somehow went missing shows up as a
-     * capped wait rather than as a screen full of raw keys.
-     *
-     * Deliberately NOT `TranslationService.loaded$`: that subject flips
-     * synchronously inside `init()`, before the fetch, so it answers "did
-     * anyone call init" and not "are the strings here".
-     */
-    private awaitTranslations(): Promise<void> {
-        const probe = 'title.game';
-        const poll = (attemptsLeft: number): Promise<void> => {
-            if (String(this.trans.instant(probe)) !== probe) return Promise.resolve();
-            if (attemptsLeft <= 0) return Promise.resolve();
-            return new Promise<void>(resolve => setTimeout(resolve, 50)).then(() =>
-                poll(attemptsLeft - 1),
-            );
-        };
-        return poll(40);
     }
 
     // ── the gate ────────────────────────────────────────────────────────

@@ -114,6 +114,7 @@ import { exitNameOfPromptKey } from '../../../core/scenes/district-kit/district-
 import { HomeEditorStore } from '../services/home-editor.store';
 import type { HomeStay } from '../ui/dialog/pack-room-dialog/pack-room-dialog.component';
 import { PackHomeService } from '../services/pack-home.service';
+import { PrizeHomeLoader } from '../services/prize-home.lazy';
 import { YardPiecesService } from '../services/yard-pieces.service';
 import { YardBedsService } from '../services/yard-beds.service';
 import { readSpots, type CellsAway } from '../lib/camp-spots';
@@ -122,6 +123,7 @@ import type { YardBox, YardMoves, YardNeeds, YardPiece, YardPlot, YardSpots } fr
 import type { RoomBody } from '../view-3d/rooms/pack-room';
 import { clampHomeTier } from '../../../shared/config/home.config';
 import { packsOn, yardPiecesOn } from '../../../shared/config/pack-assets';
+import { WARES_MENU_DIALOG } from '../../../core/dialogs/wares-menu.dialog';
 import { WARES_SHOP } from '../../../core/dialogs/wares-shop';
 import { HomeResidentsDialogComponent } from '../ui/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../services/home-residents.service';
@@ -176,7 +178,8 @@ import {
     animationsForMoves,
 } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
-import { furnitureAnimation, getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { CRAFTING_TABLE_ID, furnitureAnimation, getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { CRAFTING_TABLE_STATION } from '../../../shared/config/crafting-table-piece';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     EXTERIOR_ID,
@@ -204,7 +207,7 @@ import {
     seatCell,
     visitorRefusal,
 } from '../lib/home-interact';
-import type { HomeInteraction, InteractTarget } from '../lib/home-interact';
+import type { HomeCraftingOpening, HomeInteraction, InteractTarget } from '../lib/home-interact';
 import {
     CELL_PX,
     INTERIOR_DEPTHS,
@@ -261,7 +264,10 @@ import { districtArtVisit } from '../../../core/scenes/district-kit/district-lig
 import { PLOT_LIGHTING, litPlotDescriptor, plotStructureTarget } from './plot-lighting';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { PlotRefundsService } from '../services/plot-refunds.service';
+import { padRoutesHeld } from '../lib/camp-hud-focus';
 import { houseDoor } from '../lib/decorate-entry';
+import { HomeSongService, homeSongChange } from '../services/home-song.service';
+import { HomeSongDialogComponent } from '../ui/dialog/home-song-dialog/home-song-dialog.component';
 import { parseYardSpot, type YardSpot } from '../lib/yard-spot';
 import { PLOT_SIGN_ART } from '../config/road-sign';
 import { WARES_KEEPER, WARES_PROMPT_LIFT_WORLD, WARES_STALL_ART, waresKeeper3dPoint, waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';
@@ -273,8 +279,9 @@ import { pokemonName } from '../../../shared/lib/team/pokemon-nickname';
 const HOME_BELL_SFX = 'EVT_Assembly_Bell';
 /** Where a rung piece keeps its running rock, so a second ring restarts it. */
 const BELL_SWAY_DATA = 'bell-sway';
-/** How near one of the packs' seats is sat on from, cells of the yard. */
-const YARD_SEAT_REACH = 0.9;
+/** How near one of the packs' seats or tables is used from, cells of the yard; and a table that was clicked, where the walk to it stops. */
+const YARD_USE_REACH = 0.9;
+const YARD_CLICK_REACH = 1.25;
 
 const HOME_DIALOG = { backdropClass: 'cdk-overlay-transparent-backdrop' } as const;
 
@@ -565,8 +572,10 @@ export class PlotScene extends DistrictScene {
     private readonly plainRoomNotice = inject(PlainRoomNoticeService);
     private readonly roomCurtain = inject(RoomCurtain);
     private readonly yardPieces = inject(YardPiecesService);
+    private readonly prizeHome = inject(PrizeHomeLoader);
     private readonly yardBeds = inject(YardBedsService);
     private readonly packHomes = inject(PackHomeService);
+    private readonly homeSong = inject(HomeSongService);
     /** 2D-only mode (owner 2026-12-21): the one default camp and room, nothing customizable. */
     private readonly view2d = inject(View2dOnlyService);
     private readonly waresShop = inject(WARES_SHOP);
@@ -698,6 +707,10 @@ export class PlotScene extends DistrictScene {
     private yardWatcher?: EffectRef;
     /** Publishes the yard's Decorate door (`publishYardDoor`) as the visit and the tier change. */
     private yardDoorWatcher?: EffectRef;
+    /** Plays the song at home as it is chosen (`watchHomeSong`). */
+    private songWatcher?: EffectRef;
+    /** Takes the song button's way in off this scene. */
+    private releaseSongMenu?: () => void;
     /** The packs' pieces out here as they come to stand (`YardPiecesService`). */
     private yardPiecesWatcher?: EffectRef;
     /**
@@ -785,7 +798,7 @@ export class PlotScene extends DistrictScene {
     /** The yard piece the leader is standing next to, recomputed per frame. */
     private yardInteraction?: HomeInteraction;
     /** The seat of the packs' the key reaches, when nothing else does. */
-    private yardSeat?: YardPiece;
+    private yardUse?: YardPiece;
     /** What the walk-up prompt is about now (`updatePrompt`), for a 3D view's outline; null for nothing drawn as one object. */
     private promptTarget: WalkPromptTarget | null = null;
     /**
@@ -1152,7 +1165,7 @@ export class PlotScene extends DistrictScene {
         this.interiorOpen = false;
         this.visitBusy = false;
         this.sitting = undefined;
-        this.yardInteraction = this.yardSeat = undefined;
+        this.yardInteraction = this.yardUse = undefined;
         this.yardSet = undefined;
         // The garden's pointer belongs to whoever's plot this is: arriving at
         // a visited home must not draw THEIR flowers against OUR day (MP-1 —
@@ -1532,7 +1545,9 @@ export class PlotScene extends DistrictScene {
             if (!owned() || (welcomed && !pendingSkip)) return;
             if (!(await this.storyState.hasBeat('square.plot')) || !owned()) return;
             if (pendingSkip && (!(await this.storyState.hasBeat('act1.tutorial')) || !owned())) return;
-            const script = await this.buildStoryScript('original');
+            // Who leads now and who walks beside them: the live leader is on this
+            // stage, so the recorded pair doubled a Partner put in the lead.
+            const script = await this.buildStoryScript();
             if (!script || !owned()) return;
             // The skip core has already granted the actual plot; do not replay healing writes.
             if (!pendingSkip) await this.homeDeeds.healGrantedPlot();
@@ -1653,6 +1668,7 @@ export class PlotScene extends DistrictScene {
                 .catch(this.crashReports.reportRejection('PlotScene.beginOwedVisit'));
         }
 
+        this.watchHomeSong();
         // HubWorldPlayer owns movement. The placement overlay owns its
         // cursor; these listeners handle only the remappable home verbs.
         //
@@ -1683,11 +1699,18 @@ export class PlotScene extends DistrictScene {
                 case INPUT_ACTIONS.HOME_RESIDENTS:
                     this.openResidents();
                     break;
+                case INPUT_ACTIONS.HOME_SONG:
+                    if (!event.repeat) this.openHomeSongs();
+                    break;
             }
         });
         let prevPadView = false;
         let prevPadInteract = false;
+        // Held as the room comes up: a flick made before it is not a press here.
+        let prevPadSong = true;
         const updatePadInteract = () => {
+            const songWas = prevPadSong;
+            prevPadSong = padRoutesHeld(activeGamepad(), this.bindings.buttonsFor(INPUT_ACTIONS.HOME_SONG), songWas);
             const pad = activeGamepad();
             const viewPressed = this.bindings.buttonsFor(INPUT_ACTIONS.HOME_VIEW_3D)
                 .some(button => padButtonPressed(pad, button));
@@ -1709,6 +1732,7 @@ export class PlotScene extends DistrictScene {
                     return;
                 }
             }
+            if (prevPadSong && !songWas) this.openHomeSongs();
             if (pressed && !prevPadInteract) this.interact();
             prevPadInteract = pressed;
         };
@@ -1744,6 +1768,51 @@ export class PlotScene extends DistrictScene {
         this.returnSpotUnchecked = this.returnSpot !== null;
         // The scene is reused across visits: an arrival is this visit's.
         this.innerDoorArrival = null;
+    }
+
+    // ─── the song at home (HomeSongService) ───
+
+    /** The player's own base: not somebody else's, and not a dev map preview. */
+    private atOwnHome(): boolean {
+        return !this.visits.readOnly() && !this.mapPreview.active();
+    }
+
+    /** At the player's own home, the song they chose, at every hour; else what the place plays by itself. */
+    protected override hourMusic(): string {
+        return (this.atOwnHome() ? this.homeSong.track() : null) ?? super.hourMusic();
+    }
+
+    /**
+     * Play the song as it is chosen, and go back to the place's own for a
+     * visit begun from here, which has no song button either. A room's own
+     * track is left alone, and gives back the chosen song when it ends
+     * (`applyRoomBgm`).
+     */
+    private watchHomeSong(): void {
+        this.songWatcher?.destroy();
+        this.songWatcher = this.sceneEffect(() => {
+            this.homeSong.choice();
+            const own = this.atOwnHome();
+            untracked(() => {
+                if (!own) {
+                    this.releaseSongMenu?.();
+                    this.releaseSongMenu = undefined;
+                }
+                else this.releaseSongMenu ??= this.homeSong.setOpener(() => this.openHomeSongs());
+                if (this.departing || this.roomBgmPlaying) return;
+                const next = homeSongChange(this.mapMusic(), this.musicService.current());
+                if (next === null) return;
+                const ms = BALANCE.homeSong.crossfadeMs;
+                void this.musicService.play(next, { crossfadeMs: ms, fadeInMs: ms });
+            });
+        });
+    }
+
+    /** The song button, M, or the right stick pulled down. */
+    private openHomeSongs(): void {
+        if (!this.atOwnHome() || this.departing || this.cutsceneActive || this.editor.open()) return;
+        if (this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
+        this.busyUntilClosed(this.dialogService.open(HomeSongDialogComponent, HOME_DIALOG));
     }
 
     // ─── the Decorate entry (decorate-entry.ts) ───
@@ -1815,8 +1884,8 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * What a 3D tap at `at` walks up to and uses: a yard piece, else the
-     * walk-up or the way off the camp under it, by the 2D map's own click
+     * What a 3D tap at `at` walks up to and uses: a yard piece, a Crafting
+     * Table of the packs, else the walk-up or the way off the camp under it, by the 2D map's own click
      * test (`clickTargetAt`: a station's box or point, an exit's trigger or
      * road patch, which the camp's 3D pick already put a click on the road
      * mouth or the gold shaft onto, `camp3dExitAt`). Null for bare ground.
@@ -1827,6 +1896,8 @@ export class PlotScene extends DistrictScene {
         const yard = this.yardRoom();
         const piece = at.piece && yard && this.yardSet ? pieceWalkTarget(yard, this.yardOrigin, at.piece) : null;
         if (piece && yard) return this.pieceUse(piece, yard, this.yardOrigin, this.visits.readOnly());
+        const table = at.table === undefined ? null : this.tableUse(at.table);
+        if (table) return table;
         const target = this.clickTargetAt(at.point);
         return target ? { key: target.key, point: target.point, arrive: end => this.onClickWalkEnd(target, end) } : null;
     }
@@ -3034,6 +3105,8 @@ export class PlotScene extends DistrictScene {
     /** What the player put out here from the packs is solid as soon as it stands; whoever is inside it steps out to the door. */
     private watchYardPieces(): void {
         this.yardPieces.load();
+        // An old Crafting Table is the packs' before the player looks for it, whichever way they came home.
+        if (!this.visits.readOnly()) void this.prizeHome.arrived(CRAFTING_TABLE_ID);
         let before = this.yardPieces.walls();
         this.yardPiecesWatcher?.destroy();
         this.yardPiecesWatcher = this.sceneEffect(() => {
@@ -3398,7 +3471,7 @@ export class PlotScene extends DistrictScene {
 
         if (this.interiorOpen) {
             this.nearestTarget = null;
-            this.yardInteraction = this.yardSeat = undefined;
+            this.yardInteraction = this.yardUse = undefined;
             const verb = this.interiorInteraction();
             // The front door says Leave and leads outside, always; an inner
             // door names the room it leads to (owner playtest 2026-11-21).
@@ -3416,15 +3489,15 @@ export class PlotScene extends DistrictScene {
         // Outside: the shared nearest-within-radius pass over the anchors.
         super.updatePrompt();
         const yard = this.yardInteractionAt(sprite.x, sprite.y);
-        const seat = yard ? undefined : this.yardSeatAt(sprite.x, sprite.y);
-        this.yardSeat = undefined;
+        const use = yard ? undefined : this.yardUseAt(sprite.x, sprite.y);
+        this.yardUse = undefined;
         if (this.nearestTarget) {
             // An anchor in reach keeps the key — unless the walker is plainly
             // at a yard piece instead. A tier-1 yard (7x7, door in the middle)
             // lies largely inside the door's walkUpPromptRadiusPx, so
             // "anchor always wins" left every yard piece dead there (#3590).
             // Standing nearer the door than the piece still gives the door.
-            const at = yard ? this.yardCellMiddle(yard.target.cell) : seat && this.yardToWorld((seat.minX + seat.maxX) / 2, (seat.minZ + seat.maxZ) / 2);
+            const at = yard ? this.yardCellMiddle(yard.target.cell) : use && this.yardPieceMiddle(use);
             if (!at || !this.nearerThanAnchor(at, sprite.x, sprite.y)) {
                 this.yardInteraction = undefined;
                 this.promptTarget = anchorPromptTarget(this.nearestTarget);
@@ -3441,9 +3514,9 @@ export class PlotScene extends DistrictScene {
             this.interactPrompt
                 .setText(this.interactionPrompt(this.interactionLabel(this.yardInteraction)))
                 .setVisible(true);
-        } else if (seat) {
-            this.yardSeat = seat;
-            this.interactPrompt.setText(this.interactionPrompt(this.storyText('story.home.interact.verb.sit'))).setVisible(true);
+        } else if (use) {
+            this.yardUse = use;
+            this.interactPrompt.setText(this.interactionPrompt(this.storyText(use.table ? 'story.home.interact.verb.craft' : 'story.home.interact.verb.sit'))).setVisible(true);
         }
     }
 
@@ -3605,12 +3678,13 @@ export class PlotScene extends DistrictScene {
         const room = this.interiorOpen ? this.viewRoom() : this.yardRoom();
         const cursor = this.cursorCell();
         const inner = this.interiorOpen ? this.innerDoor() : null;
+        const table = !this.interiorOpen && !interaction && !!this.yardUse?.table;
         return {
-            where: interaction ? (this.interiorOpen ? 'interior' : 'yard') : 'none',
+            where: interaction ? (this.interiorOpen ? 'interior' : 'yard') : table ? 'yard' : 'none',
             inside: this.interiorOpen,
             roomId: room?.id ?? null,
             cursor: { ...cursor },
-            verb: interaction?.target.verb.verb ?? null,
+            verb: interaction?.target.verb.verb ?? (table ? 'craft' : null),
             furnitureId: interaction?.target.item.furnitureId ?? null,
             adjacent: interaction?.target.adjacent ?? false,
             refused: interaction?.kind === 'refused',
@@ -3903,8 +3977,8 @@ export class PlotScene extends DistrictScene {
         }
         if (this.nearestTarget && this.openAnchor(this.nearestTarget)) return;
         // Outside, with no anchor in reach: the yard's own furniture answers.
-        if (this.yardSeat) {
-            this.sitOutside(this.yardSeat);
+        if (this.yardUse) {
+            this.useOutside(this.yardUse);
             return;
         }
         this.dispatch(this.yardInteraction, this.yardOrigin);
@@ -4147,19 +4221,57 @@ export class PlotScene extends DistrictScene {
         return { x: (x - this.yardOrigin.x) / CELL_PX - w / 2, z: (y - this.yardOrigin.y) / CELL_PX - h / 2 };
     }
 
-    /** The nearest of the packs' seats out here that is within a step. */
-    private yardSeatAt(worldX: number, worldY: number): YardPiece | undefined {
-        const at = this.worldToYard({ x: worldX, y: worldY });
+    private yardPieceMiddle({ minX, maxX, minZ, maxZ }: YardPiece): MapPoint {
+        return this.yardToWorld((minX + maxX) / 2, (minZ + maxZ) / 2);
+    }
+
+    /** From a point of the camp to a piece's edge, cells of the yard. */
+    private farFromPiece(piece: YardPiece, point: MapPoint): number {
+        const at = this.worldToYard(point);
+        return Math.hypot(Math.max(piece.minX - at.x, 0, at.x - piece.maxX), Math.max(piece.minZ - at.z, 0, at.z - piece.maxZ));
+    }
+
+    /** The nearest of the packs' seats and Crafting Tables out here that is within a step. */
+    private yardUseAt(worldX: number, worldY: number): YardPiece | undefined {
         let best: YardPiece | undefined;
-        let least = YARD_SEAT_REACH;
+        let least = YARD_USE_REACH;
         for (const piece of this.yardPieces.walls()) {
-            if (!piece.seat) continue;
-            const far = Math.hypot(Math.max(piece.minX - at.x, 0, at.x - piece.maxX), Math.max(piece.minZ - at.z, 0, at.z - piece.maxZ));
+            if (!piece.seat && !piece.table) continue;
+            const far = this.farFromPiece(piece, { x: worldX, y: worldY });
             if (far >= least) continue;
             least = far;
             best = piece;
         }
         return best;
+    }
+
+    private useOutside(piece: YardPiece): void {
+        if (!piece.table) {
+            this.sitOutside(piece);
+            return;
+        }
+        this.faceToward(this.yardPieceMiddle(piece));
+        this.openCrafting({ station: CRAFTING_TABLE_STATION });
+    }
+
+    /** The Crafting window. What it spends and makes is always the presser's own save, on a visit too. */
+    private openCrafting(opening: HomeCraftingOpening): void {
+        this.busyUntilClosed(this.dialogService.openDialog(CRAFTING_DIALOG, { ...HOME_DIALOG, data: opening }));
+    }
+
+    /** Walking up to a Crafting Table that was clicked, to use it as the key would. */
+    private tableUse(id: string): Walk3dUse | null {
+        const table = this.yardPieces.walls().find(piece => piece.table === id);
+        if (!table) return null;
+        return {
+            key: `table:${id}`,
+            point: this.yardPieceMiddle(table),
+            arrive: end => {
+                const sprite = this.player?.sprite;
+                if (end === 'stuck' || !sprite || !this.walk3dAllowed() || this.editor.open() || this.digging) return;
+                if (this.farFromPiece(table, sprite) <= YARD_CLICK_REACH) this.useOutside(table);
+            },
+        };
     }
 
     /** Sit down on it where it is nearest, back to its back. */
@@ -4272,11 +4384,10 @@ export class PlotScene extends DistrictScene {
             case 'craft': {
                 // The crafting dialog on this station's tab, with a tab for
                 // every station kind on the plot (doc 53 §4.3): the house and
-                // the yard, ours at home and the host's on a visit. What it
-                // spends and makes is always the presser's own save.
+                // the yard, ours at home and the host's on a visit.
                 const opening = homeCraftingOpening(target.def);
                 if (!opening) return false;
-                this.busyUntilClosed(this.dialogService.openDialog(CRAFTING_DIALOG, { ...HOME_DIALOG, data: opening }));
+                this.openCrafting(opening);
                 return true;
             }
             case 'pickup':
@@ -4578,12 +4689,19 @@ export class PlotScene extends DistrictScene {
         return look ? { species: look.species, variant: spriteVariantFor(look, 'held-stone') } : null;
     }
 
-    /** Sudowoodo's shop to walk into, or his counter where there is none. */
+    /** Sudowoodo's menu, and his shop when that is what is chosen of it; his counter where there is no shop to walk into. */
     private async openWares(): Promise<void> {
         this.dialogBusy = true;
         try {
             let walkedIn = false;
-            if (this.livesInPacks()) {
+            // A device without 3D has the menu too, for today's furniture is only on it.
+            if (packsOn() && !this.visits.readOnly()) {
+                // Not answered with the press that opened it, held.
+                const menu = this.dialogService.openDialog(WARES_MENU_DIALOG, HOME_DIALOG, { prompt: true });
+                if ((await firstValueFrom(menu.closed, { defaultValue: undefined })) !== 'walk-in') {
+                    this.dialogBusy = false;
+                    return;
+                }
                 await this.throughDoor(async () => {
                     const shop = await this.waresShop();
                     if (!shop) return;
@@ -4718,7 +4836,12 @@ export class PlotScene extends DistrictScene {
                 },
             },
             acts: [
-                { key: 'residents', label: this.storyText('packRooms.stay.residents'), icon: 'talk', run: async () => { await over(this.dialogService.open(HomeResidentsDialogComponent)); return others(); } },
+                { key: 'residents', label: () => this.storyText('packRooms.stay.residents'), icon: 'talk', run: async () => { await over(this.dialogService.open(HomeResidentsDialogComponent)); return others(); } },
+                {
+                    key: 'song', icon: 'song', action: INPUT_ACTIONS.HOME_SONG, tucks: true,
+                    label: () => this.homeSong.buttonLabel(),
+                    run: async () => { await over(this.dialogService.open(HomeSongDialogComponent)); },
+                },
             ],
         };
         return over(this.dialogService.open(PackRoomDialogComponent, {
@@ -5180,6 +5303,7 @@ export class PlotScene extends DistrictScene {
             this.interiorOpen = true;
             this.interiorEnteredAt = Date.now();
             this.buildHouse(room);
+            this.watchSimpleRoom();
             this.applyRoomEffects();
             this.editor.setInsideHouse(this.inOwnRoom(), this);
             await this.spawnResidents(room);
@@ -6439,9 +6563,31 @@ export class PlotScene extends DistrictScene {
         this.sceneLoading?.holdReveal(this.scene.key, drawn, maxMs);
     }
 
-    /** J / L3 on the camp, after its 3D failed: try it again; not while UI owns input. */
+    /**
+     * J / L3 after the camp's 3D failed, or from the simple camp the player
+     * chose: 3D again; not while UI owns input. The simple camp's plain room
+     * takes it too, and `watchSimpleRoom` leads out of it.
+     */
     private try3dView(): void {
-        if (!this.isUiCaptured()) this.camp3dWalk.to3d();
+        if (this.isUiCaptured()) return;
+        if (this.roomScene && this.view2d.simple() && !this.view2d.cannotDraw()) this.view2d.choose(false);
+        else this.camp3dWalk.to3d();
+    }
+
+    /**
+     * Inside the simple camp's plain room, 3D was chosen again (Settings →
+     * Video, or J): the home drawn in 3D is not this room, so the player is
+     * let out onto their camp, as by the door.
+     */
+    private watchSimpleRoom(): void {
+        let simple = this.view2d.simple();
+        this.onFrame('update', () => {
+            const now = this.view2d.simple();
+            // Settings closes first: the way out would take it off the screen under the player's hand.
+            if (now === simple || this.departing || this.isUiCaptured() || this.dialogService.hasOpenDialogs()) return;
+            simple = now;
+            if (!now && this.livesInPacks()) void this.leaveInterior().catch(this.crashReports.reportRejection('PlotScene.watchSimpleRoom'));
+        });
     }
 
     /**
@@ -6661,6 +6807,10 @@ export class PlotScene extends DistrictScene {
             this.yardWatcher = undefined;
             this.yardDoorWatcher?.destroy();
             this.yardDoorWatcher = undefined;
+            this.songWatcher?.destroy();
+            this.songWatcher = undefined;
+            this.releaseSongMenu?.();
+            this.releaseSongMenu = undefined;
             this.yardPiecesWatcher?.destroy();
             this.yardPiecesWatcher = undefined;
             this.spotsWatcher?.destroy();
@@ -6681,7 +6831,7 @@ export class PlotScene extends DistrictScene {
             this.houseVisuals?.dispose();
             this.teardownInterior();
             this.sitting = undefined;
-            this.yardInteraction = this.yardSeat = undefined;
+            this.yardInteraction = this.yardUse = undefined;
             this.yardSet?.destroy();
             this.yardSet = undefined;
             // The pickups' sprites are the display list's; only the index is ours.

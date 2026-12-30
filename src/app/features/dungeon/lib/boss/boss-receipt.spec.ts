@@ -1,8 +1,8 @@
-import { ReceiptRequestItemSchema } from '@singularity/pmd-contracts';
+import { PIT_ORDER_DAILY, ReceiptRequestItemSchema } from '@singularity/pmd-contracts';
 import { DUNGEON_REGISTRY, getDungeonById } from '../../../../shared/config/dungeon-registry';
-import { PIT_ID, isPitBossFloor, pitSegmentDef } from '../../../../shared/config/pit-config';
+import { PIT_ID, isPitBossFloor, pitFloorDef, pitSegmentDef } from '../../../../shared/config/pit-config';
 import { STORY_DESCENTS } from '../../../story/config/story-descents.config';
-import { bossReceiptAsk, isPitReceiptFloor, nextPitReceiptFloor, pitMiniReceiptAsk } from './boss-receipt';
+import { bossReceiptAsk, isPitReceiptFloor, nextPitReceiptFloor, nextPitReceiptPrize, pitMiniReceiptAsk } from './boss-receipt';
 
 /** Which bosses and Pit prizes the Guild Register is asked about (doc 28 §3.1.16). */
 const NUMBER = crypto.randomUUID();
@@ -28,6 +28,14 @@ describe('the prize of a Pit trial', () => {
         expect([50, 150, 350, 950, 2450].map(nextPitReceiptFloor)).toEqual([100, 200, 400, 1000, 2500]);
     });
 
+    it.each([{}, { pitDay: '2026-12-29', pitRule: PIT_ORDER_DAILY }])('the next one is named as the run of order %j meets it, and has a receipt', order => {
+        for (const below of [0, 50, 99, 100, 350, 5150]) {
+            const next = nextPitReceiptPrize(below, order);
+            expect(next).toEqual({ species: pitFloorDef(next.floor, order).boss.species, floor: nextPitReceiptFloor(below) });
+            expect(bossReceiptAsk({ ...pit, ...order }, { ...next, shiny: true, slot: 0 }), `below ${below}`).not.toBeNull();
+        }
+    });
+
     it('has none on a run with no number', () => {
         expect(bossReceiptAsk({ ...pit, numberKey: undefined }, prize(100))).toBeNull();
     });
@@ -36,6 +44,19 @@ describe('the prize of a Pit trial', () => {
         for (let floor = 100; floor <= 5200; floor += 100) {
             expect(bossReceiptAsk(pit, prize(floor)), `floor ${floor}`).not.toBeNull();
         }
+    });
+
+    it.each(['2026-12-27', '2026-12-28', '2027-01-04'])('is the guardian met on a run of the order of %s, as the contract lays it', pitDay => {
+        const order = { pitDay, pitRule: PIT_ORDER_DAILY };
+        const met = (floor: number) => ({ ...prize(floor), species: pitFloorDef(floor, order).boss.species });
+        const floors = Array.from({ length: 52 }, (_, i) => (i + 1) * 100);
+        for (const floor of floors) {
+            expect(bossReceiptAsk({ ...pit, ...order }, met(floor)), `floor ${floor}`).toEqual({ kind: 'pit', floor, gender: null });
+        }
+        // The day's order is not the main quest's, whose guardian is refused where they differ
+        const moved = floors.filter(floor => met(floor).species !== prize(floor).species);
+        expect(moved.length).toBeGreaterThan(0);
+        for (const floor of moved) expect(bossReceiptAsk({ ...pit, ...order }, prize(floor)), `floor ${floor}`).toBeNull();
     });
 });
 

@@ -704,8 +704,14 @@ describe('UI magnification — the CSS reads the model rather than restating it'
                 /<h2 class="(title(?: [^"]*)?)"[^>]*>([\s\S]*?)<\/h2>/g,
             )) {
                 // An element inside the heading (the Guild Roll's emblem) is
-                // markup, not drawn text: only its words are checked.
-                const strings = [body.replace(/\{\{[\s\S]*?\}\}/g, '').replace(/<[^>]*>/g, '')];
+                // markup, not drawn text: only its words are checked. So is
+                // the block around one (the confirm dialog's `@if (...) {`).
+                const strings = [
+                    body
+                        .replace(/\{\{[\s\S]*?\}\}/g, '')
+                        .replace(/<[^>]*>/g, '')
+                        .replace(/@(?:if|else|for|empty|switch|case|default)\b[^{}]*\{|\}/g, ''),
+                ];
                 for (const [, key] of body.matchAll(/t\('([^']+)'\)/g)) {
                     const value = lookup(key);
                     if (value !== undefined) strings.push(value);

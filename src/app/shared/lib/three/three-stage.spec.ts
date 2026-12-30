@@ -394,7 +394,7 @@ describe('ThreeStage — size and the density cap per quality', () => {
         try {
             expect(subject.refit()).toBeNull();
             subject.resize(1920, 1080, 3);
-            expect(rule).toHaveBeenLastCalledWith(3, 'full');
+            expect(rule).toHaveBeenLastCalledWith(3, 'full', 640 * 360);
             expect(subject.gpu.setPixelRatio).toHaveBeenLastCalledWith(2);
             // The rule's inputs move (a new preset's render scale): the buffer follows on refit.
             scale = 0.75;

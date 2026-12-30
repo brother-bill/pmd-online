@@ -80,16 +80,50 @@ describe('storage limits in the save (doc 57)', () => {
         expect(await save.getBag()).toEqual([{ itemId: 'power_band', qty: 1, stickyQty: 0 }]);
     });
 
-    it("charges 18 Apples as ONE, as the bag does, and each Iron as one (owner 2026-12-06)", async () => {
+    it("charges 18 Apples as ONE, as the bag does, and each Power Band as one (owner 2026-12-06)", async () => {
         const { save } = harness({
             bag: [
                 { itemId: 'apple_red', qty: 18 },
-                { itemId: 'iron', qty: 3 },
+                { itemId: 'power_band', qty: 3 },
             ],
         });
         expect(await save.depositToStorage('apple_red', 18)).toBe(true);
-        expect(await save.depositToStorage('iron', 3)).toBe(true);
+        expect(await save.depositToStorage('power_band', 3)).toBe(true);
         expect((await save.getStorageUsage()).kangaskhan).toEqual({ used: 1 + 3, cap: KANGASKHAN, locked: 0 });
+    });
+
+    describe('vitamins stack in storage, and only there (owner 2026-12-27)', () => {
+        it('20 Irons go into one space, and come out one to a bag slot', async () => {
+            const { save } = harness({ bag: [{ itemId: 'iron', qty: 20 }] });
+            expect(await save.depositToStorage('iron', 20)).toBe(true);
+            expect((await save.getStorageUsage()).kangaskhan.used).toBe(1);
+
+            const slots = await save.getBagCap();
+            expect(await save.addToBag('power_band', slots - 19, { enforceCap: true })).toBe(true);
+            // 19 free slots: 20 do not fit, 19 do
+            expect(await save.withdrawFromStorage('iron', 20)).toBe(false);
+            expect(await totals(save)).toEqual({ iron: 20 });
+            expect(await save.withdrawFromStorage('iron', 19)).toBe(true);
+            expect(await totals(save)).toEqual({ iron: 1 });
+            expect((await save.getStorageUsage()).kangaskhan.used).toBe(1);
+        });
+
+        it('lets waiting copies in by themselves, none lost and none doubled', async () => {
+            const { save } = harness({
+                storage: [
+                    { itemId: 'calcium', qty: KANGASKHAN - 1, lockedQty: 40 },
+                    { itemId: 'zinc', qty: 1, lockedQty: 120 },
+                ],
+            });
+            await save.normalizeStorageOverflow();
+            expect(await totals(save)).toEqual({ calcium: KANGASKHAN + 39, zinc: 121 });
+            expect((await save.getStorageUsage()).kangaskhan).toEqual({
+                used: Math.ceil((KANGASKHAN + 39) / STACK) + 2, cap: KANGASKHAN, locked: 0,
+            });
+            const settled = await save.getStorage();
+            await save.normalizeStorageOverflow();
+            expect(await save.getStorage()).toEqual(settled);
+        });
     });
 
     it("moves furniture and materials off Kangaskhan's limit, each counted in stacks on its own", async () => {
@@ -376,11 +410,29 @@ describe('storage limits in the save (doc 57)', () => {
                 ],
                 leftover: { kangaskhan: 4 + 22, home: 0, materials: 0 },
                 sticky: 0,
+                kept: 0,
             });
             expect(await save.getBag()).toEqual([
                 { itemId: 'power_band', qty: 4, stickyQty: 0 },
                 { itemId: 'gravelerock', qty: 22, stickyQty: 0 },
             ]);
+        });
+
+        it('leaves the starred items in the bag when asked, whole, and stores them when not (owner 2026-12-29)', async () => {
+            const { save } = harness({
+                bag: [{ itemId: 'power_band', qty: 2 }, { itemId: 'gravelerock', qty: 22 }, { itemId: 'wood', qty: 4 }],
+            });
+            await save.setFavoriteItem('gravelerock', true);
+            await save.setFavoriteItem('wood', true);
+            const kept = await save.depositBagToStorage(undefined, { keepFavorites: true });
+            expect([kept.moves, kept.kept]).toEqual([[{ itemId: 'power_band', qty: 2 }], 26]);
+            expect((await save.getBag()).map(row => [row.itemId, row.qty])).toEqual([['gravelerock', 22], ['wood', 4]]);
+
+            // The chest counts only what it would have taken
+            expect((await save.depositBagToStorage(['home', 'materials'], { keepFavorites: true })).kept).toBe(4);
+            await save.depositBagToStorage();
+            expect(await save.getBag()).toEqual([]);
+            expect(await totals(save)).toEqual({ power_band: 2, gravelerock: 22, wood: 4 });
         });
 
         it("the home chest's unpack moves home items and materials and counts no dungeon item as left over", async () => {
@@ -400,6 +452,7 @@ describe('storage limits in the save (doc 57)', () => {
                 ],
                 leftover: { kangaskhan: 0, home: 0, materials: 0 },
                 sticky: 0,
+                kept: 0,
             });
             expect(await save.getBag()).toEqual([
                 { itemId: 'oran_berry', qty: 5, stickyQty: 0 },

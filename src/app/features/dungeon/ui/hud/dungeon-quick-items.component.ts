@@ -15,9 +15,9 @@ import {
 } from '@angular/core';
 import { Directionality } from '@angular/cdk/bidi';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective, LibGamepadButton, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
-import { QUICK_SLOT_COUNT, resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
+import { QUICK_SLOT_COUNT, resolveQuickSlots } from '../../../../shared/lib/quick-slots/quick-slots';
 import { QUICK_SLOTS_WHERE, QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -111,6 +111,8 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
  * - `row`: one slim row. The slots that hold an item scroll sideways (a
  *   swipe, the wheel, focus, and an arrow on a side with more), and Bag and
  *   Menu stand still at their right. Shift+n and R have all eight.
+ * - A phone on its side (`slim`): that button too, on top of Bag at half its
+ *   height, and no slot in the row (owner 2026-12-28).
  */
 @Component({
     selector: 'app-dungeon-quick-items',
@@ -128,10 +130,11 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
         // After the roving toolbar's own keydown (it is a descendant): the
         // strip's cross-page moves land here (onStripKeydownCapture).
         '(keydown)': 'settleStripFocus()',
-        '[class.slim]': 'slimSlots() !== null',
+        '[class.slim]': 'slim()',
         '[class.low]': "shape() !== 'roomy'",
         '[class.row]': 'row()',
-        '[class.panel]': 'panel()',
+        '[class.panel]': 'panel() || panelOpen()',
+        '[class.open]': 'panelOpen()',
         '(click)': 'onHostClick($event)',
         '(focusin)': 'onRowFocus($event)',
         '(document:pointerdown)': 'onAnyPointer($event)',
@@ -146,10 +149,10 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
             data-hud-group="items"
             appPmdPager
             (pmdPageTurn)="pageBy($event)"
-            [hidden]="slimSlots() === 0 || (panel() && !panelOpen()) || (row() && shownCells().length === 0)"
+            [hidden]="(panel() && !panelOpen()) || (row() && shownCells().length === 0)"
             id="dhud-quick-strip"
             (wheel)="onWheel($event)">
-            @if (slimSlots() === null && !row()) {
+            @if (!slim() && !row()) {
             <button
                 type="button"
                 libGameBtn
@@ -164,8 +167,7 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
                 <app-hud-icon class="chevron" name="chevron-left" />
             </button>
             }
-            <div class="slots" libRovingToolbar (scroll)="readScroll()" [attr.aria-label]="toolbarLabel()"
-                [attr.aria-describedby]="slimMore() > 0 ? 'dhud-more-slots' : null">
+            <div class="slots" libRovingToolbar (scroll)="readScroll()" [attr.aria-label]="toolbarLabel()">
             @for (cell of shownCells(); track $index) {
             <!-- One button per position, whatever it holds, so the focus a
                  page turn keeps survives the cell changing kind. A spent
@@ -219,15 +221,8 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
             <span class="slot gap" [attr.data-strip-cell]="$index + 1" aria-hidden="true"></span>
             }
             }
-            @if (slimMore() > 0) {
-            <!-- The slots the slim row leaves out, on its last cell's edge:
-                 "R +4", the button that opens them and how many hold an
-                 item. A mark, never a control: a tap goes to the cell. -->
-            <span class="more-slots" aria-hidden="true">{{ slimMoreMark() }}</span>
-            <span id="dhud-more-slots" class="sr-only">{{ t('dungeon.hud.items.more_slots', { count: slimMore() }) }}</span>
-            }
             </div>
-            @if (slimSlots() === null && !row()) {
+            @if (!slim() && !row()) {
             <button
                 type="button"
                 libGameBtn
@@ -281,7 +276,7 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
         <!-- Bag and Menu are ONE stop (doc 86 §2.1, §6 row 2): a roving
              toolbar of two, Left and Right between them (settleSystemStop
              keeps the one stop when an emptied bag disables Bag). -->
-        <div #system class="system" data-hud-group="system" [hidden]="slimSlots() !== null" libRovingToolbar [attr.aria-label]="t('dungeon.hud.items.system_aria')">
+        <div #system class="system" data-hud-group="system" libRovingToolbar [attr.aria-label]="t('dungeon.hud.items.system_aria')">
             @if (panel()) {
             <!-- Only where the bar has no room for the eight slots -->
             <button
@@ -314,6 +309,8 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
                 <app-hud-icon class="glyph" name="bag" />
                 <span class="label" aria-hidden="true">{{ t('dungeon.hud.items.bag') }}</span>
             </button>
+            <!-- A phone on its side has START beside the row for the menu -->
+            @if (!slim() || !deckShown()) {
             <button
                 type="button"
                 libGameBtn
@@ -326,11 +323,22 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
                 <app-hud-icon class="glyph" name="menu" />
                 <span class="label">{{ t('dungeon.hud.items.menu') }}</span>
             </button>
+            }
         </div>
     `,
     styles: [
         `
             @use './dungeon-hud-chrome' as chrome;
+
+            /* The word is the button's name still, out of sight */
+            @mixin sr-label {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+            }
 
             /* Design space: raw 1920x1080 px, fonts times --ui-font-scale,
                colors from the tokens. A cell of the bottom bar, which draws
@@ -597,12 +605,7 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
                 }
 
                 .label {
-                    position: absolute;
-                    width: 1px;
-                    height: 1px;
-                    overflow: hidden;
-                    clip: rect(0, 0, 0, 0);
-                    white-space: nowrap;
+                    @include sr-label;
                 }
             }
 
@@ -731,30 +734,18 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
                 display: none;
             }
 
-            /* A touch phone on its side (doc 69 §7): the first
-               quick slots beside the moves, the phone bar's one size, with
-               no arrows, count, Bag or Menu. R has all eight slots, and
-               START the bag. */
-            .slots:has(.more-slots) {
-                position: relative;
-            }
+            /* A touch phone on its side (doc 69 §7): the items button over
+               Bag, then the first quick slots beside the moves, the phone
+               bar's one size, with no arrows or count. The panel the button
+               opens has all eight. */
+            :host(.slim:not(.open)) {
+                .strip:not([hidden]) {
+                    display: block;
+                }
 
-            /* Half over the last cell's top edge, clear of its number and
-               its count */
-            .more-slots {
-                position: absolute;
-                right: calc(-2 * var(--ui-real-px, 1px));
-                top: calc(-14 * var(--ui-real-px, 1px));
-                padding: calc(2 * var(--ui-real-px, 1px)) calc(4 * var(--ui-real-px, 1px));
-                border: 1px solid var(--dhud-frame);
-                border-radius: 999px;
-                background: var(--dhud-panel-bg);
-                color: var(--pmd-gold);
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                font-size: calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1));
-                line-height: chrome.$line-height;
-                white-space: nowrap;
-                pointer-events: none;
+                .slots {
+                    display: flex;
+                }
             }
 
             :host(.slim) {
@@ -762,18 +753,50 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
                 height: auto;
                 padding: 0;
 
-                .strip:not([hidden]) {
-                    display: block;
-                }
+                gap: calc(3 * var(--ui-real-px, 1px));
 
                 .slots {
-                    position: relative;
-                    display: flex;
                     gap: calc(3 * var(--ui-real-px, 1px));
                 }
 
+                .system {
+                    display: grid;
+                    grid-auto-flow: column;
+                    grid-template-rows: auto auto;
+                    gap: calc(2 * var(--ui-real-px, 1px));
+                }
+
+                /* Two to a card's height, never under 24 real px (SC 2.5.8) */
+                .sys {
+                    justify-content: center;
+                    width: var(--quick-slot-size);
+                    min-width: 0;
+                    height: max(calc(24 * var(--ui-real-px, 1px)), calc(var(--quick-slot-size) / 2 - var(--ui-real-px, 1px)));
+                    min-height: 0;
+                    padding: 0;
+                }
+
+                .menu {
+                    grid-row: 1 / -1;
+                    height: auto;
+                }
+
+                .glyph {
+                    --hud-icon-size: calc(18 * var(--ui-real-px, 1px));
+                }
+
+                .quick .glyph {
+                    width: calc(22 * var(--ui-real-px, 1px));
+                    height: calc(22 * var(--ui-real-px, 1px));
+                }
+
+                .label {
+                    @include sr-label;
+                }
+
                 /* No panel behind it here: solid, for the numbers over snow */
-                .slot {
+                .slot,
+                .sys {
                     --lib-game-btn-bg: var(--dhud-panel-bg);
                 }
 
@@ -872,11 +895,11 @@ export class DungeonQuickItemsComponent {
     private settleSystemStop(): void {
         const box = this.system().nativeElement;
         const bag = box.querySelector<HTMLButtonElement>('.sys.bag');
-        const menu = box.querySelector<HTMLButtonElement>('.sys.menu');
-        if (!bag?.disabled || !menu) return;
-        bag.tabIndex = -1;
         // The panel's button is the stop where there is one.
-        if (!this.panel()) menu.tabIndex = 0;
+        const stop = this.panel() ? this.panelButton()?.nativeElement : box.querySelector<HTMLButtonElement>('.sys.menu');
+        if (!bag?.disabled || !stop) return;
+        if (!this.panel() || bag.tabIndex === 0) stop.tabIndex = 0;
+        bag.tabIndex = -1;
     }
 
     protected t(key: string, params?: object): string {
@@ -903,13 +926,13 @@ export class DungeonQuickItemsComponent {
     readonly rowCells = input(4);
 
     protected readonly row = computed(() => this.shape() === 'row');
-    /** The eight slots are behind one button. */
-    protected readonly panel = computed(() => this.shape() === 'cards' && this.inPanel());
+    /** The eight slots are behind one button, and only there. */
+    protected readonly panel = computed(() => this.slim() || (this.shape() === 'cards' && this.inPanel()));
 
     // ─── the panel ───
 
     private readonly panelAsked = signal(false);
-    protected readonly panelOpen = computed(() => this.panel() && this.panelAsked());
+    readonly panelOpen = computed(() => this.panel() && this.panelAsked());
     private readonly panelButton = viewChild<ElementRef<HTMLButtonElement>>('panelButton');
 
     /** Opened from the keyboard or a pad (the button holds focus), focus goes on to the first cell. */
@@ -1016,31 +1039,17 @@ export class DungeonQuickItemsComponent {
         return QUICK_SLOT_COUNT + 1 + this.rest().findIndex(stack => stack.bagIndex === bagIndex);
     }
 
-    /**
-     * The slim row of a touch phone on its side (doc 69 §7): how many quick
-     * slots, from the first, there is room for beside the moves. Null
-     * everywhere else: the strip and its pages.
-     */
-    readonly slimSlots = input<number | null>(null);
+    /** The slim row of a touch phone on its side (doc 69 §7): the slots are in the panel, and there is no second page. */
+    readonly slim = input(false);
 
-    /** How many quick slots that hold an item the slim row leaves out. */
-    protected readonly slimMore = computed(() => {
-        const slim = this.slimSlots();
-        return slim ? this.cells().slice(slim).filter(cell => cell.kind !== 'empty').length : 0;
-    });
+    /** The touch deck is up. */
+    protected readonly deckShown = computed(() =>
+        touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch(), this.uiSettings.touchButtonsHidden()),
+    );
 
-    /** "R +4" while the touch deck and its R are up; hidden, or on a pad, the pad's own button. */
-    protected slimMoreMark(): string {
-        const r = touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch(), this.uiSettings.touchButtonsHidden())
-            ? 'R'
-            : this.inputDevice.padGlyph(LibGamepadButton.RT);
-        return `${r} +${this.slimMore()}`;
-    }
-
-    /** Every page: the quick slots, then the rest of the bag. The slim row is one page, of its slots. */
+    /** Every page: the quick slots, then the rest of the bag. A slim row is one page, of its slots. */
     readonly pages = computed((): StripPage[] => {
-        const slim = this.slimSlots();
-        if (slim !== null) return [{ kind: 'quick', cells: stripPages(this.cells(), [], QUICK_SLOT_COUNT)[0].cells.slice(0, slim) }];
+        if (this.slim()) return stripPages(this.cells(), [], QUICK_SLOT_COUNT);
         if (this.row()) return stripPages(this.rowItems(), [], QUICK_SLOT_COUNT);
         return stripPages(this.cells(), this.rest(), QUICK_SLOT_COUNT);
     });
@@ -1137,11 +1146,16 @@ export class DungeonQuickItemsComponent {
         else this.useStack.emit({ cell: at, bagIndex: cell.stack.bagIndex });
     }
 
+    /** What stands for a slot the row has no room for, null without that button. */
+    private closedPanelButton(): HTMLElement | null {
+        return this.panelButton()?.nativeElement ?? null;
+    }
+
     /** Quick slot `slot`'s (0-based) button, when the page on show draws it. */
     quickSlotButton(slot: number): HTMLElement | null {
         // Behind their button, the button is what a closed menu hands focus back to.
-        if (this.panel() && !this.panelOpen()) return this.panelButton()?.nativeElement ?? null;
-        return this.host.querySelector<HTMLElement>(`button[data-quick-slot="${slot + 1}"]`);
+        if (this.panel() && !this.panelOpen()) return this.closedPanelButton();
+        return this.host.querySelector<HTMLElement>(`button[data-quick-slot="${slot + 1}"]`) ?? this.closedPanelButton();
     }
 
     /**
@@ -1151,9 +1165,9 @@ export class DungeonQuickItemsComponent {
      */
     cellNear(at: number): HTMLElement | null {
         const spots = focusablePositions(this.pages()[this.page()]);
-        if (this.panel() && !this.panelOpen()) return this.panelButton()?.nativeElement ?? null;
+        if (this.panel() && !this.panelOpen()) return this.closedPanelButton();
         const to = [...spots].reverse().find(spot => spot <= at) ?? spots[0];
-        return to === undefined ? null : this.cellButton(to);
+        return to === undefined ? this.closedPanelButton() : this.cellButton(to);
     }
 
     /**

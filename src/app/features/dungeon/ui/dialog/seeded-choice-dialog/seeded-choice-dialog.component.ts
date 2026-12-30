@@ -11,7 +11,8 @@ export type SeededChoice = 'rewarded' | 'practice' | 'retry';
 /** The question, and its answers in reading order. Words, already translated. */
 export interface SeededChoiceData {
     readonly title: string;
-    readonly body: string;
+    /** What the answers mean; absent where the words before it have said so. */
+    readonly body?: string;
     readonly choices: readonly { readonly id: SeededChoice; readonly label: string }[];
 }
 
@@ -33,7 +34,9 @@ export interface SeededChoiceData {
     template: `
         <app-pmd-dialog-frame [label]="data.title">
             <h2 class="title" pmdDialogHeader>{{ data.title }}</h2>
+            @if (data.body) {
             <p class="body" data-testid="seeded-choice-body">{{ data.body }}</p>
+            }
             <div class="actions" pmdDialogFooter>
                 @for (choice of data.choices; track choice.id; let first = $first) {
                 <button

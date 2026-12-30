@@ -63,7 +63,6 @@ import {
     type GameLanguage,
     isGameLanguage,
 } from '../../../../../shared/config/language.config';
-import { PhoneLayoutService } from '../../../../dungeon/services/phone-layout/phone-layout.service';
 import { SETTINGS_DIALOG } from '../../../../../core/dialogs/settings.dialog';
 import { injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
@@ -727,6 +726,29 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 {{ t('story.settings.controls.faceLayout.hint') }}
                             </p>
                         }
+                        <!-- A mouse click on the ground walks there (player request,
+                             owner 2026-12-29); off, only a click on somebody or
+                             something does. A finger walks either way. -->
+                        <label libGameChoice class="toggle-row">
+                            <input
+                                id="mouse-walk-toggle"
+                                type="checkbox"
+                                libGameCheckbox
+                                aria-describedby="mouse-walk-hint"
+                                [checked]="uiSettings.mouseWalk()"
+                                (change)="onMouseWalkToggle($event)" />
+                            <span class="toggle-label">{{ t('story.settings.controls.mouseWalk.label') }}</span>
+                            <span class="pct" aria-hidden="true">
+                                {{
+                                    uiSettings.mouseWalk()
+                                        ? t('story.settings.interface.motionOn')
+                                        : t('story.settings.interface.motionOff')
+                                }}
+                            </span>
+                        </label>
+                        <p id="mouse-walk-hint" class="chat-hint">
+                            {{ t('story.settings.controls.mouseWalk.hint') }}
+                        </p>
                         <!-- A dungeon HUD quick slot opens the stack's action list by
                              default; on, it uses the stack in one press (owner report
                              2026-12-04). Any device: Shift+1-8, a click and a tap all
@@ -751,31 +773,6 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                         <p id="quick-slots-instant-hint" class="chat-hint">
                             {{ t('story.settings.controls.quickSlotsInstant.hint') }}
                         </p>
-                        <!-- The dungeon's slim row on a touch phone on its side
-                             (doc 69 §7, owner 2026-12-23): off until asked for.
-                             Only a phone is offered it, held either way up. -->
-                        @if (touchDevice.isTouchDevice() && phoneLayout.phone()) {
-                        <label libGameChoice class="toggle-row">
-                            <input
-                                id="slim-bar-toggle"
-                                type="checkbox"
-                                libGameCheckbox
-                                aria-describedby="slim-bar-hint"
-                                [checked]="slimBarOn()"
-                                (change)="onSlimBarToggle($event)" />
-                            <span class="toggle-label">{{ t('story.settings.controls.slimBar.label') }}</span>
-                            <span class="pct" aria-hidden="true">
-                                {{
-                                    slimBarOn()
-                                        ? t('story.settings.interface.motionOn')
-                                        : t('story.settings.interface.motionOff')
-                                }}
-                            </span>
-                        </label>
-                        <p id="slim-bar-hint" class="chat-hint">
-                            {{ t('story.settings.controls.slimBar.hint') }}
-                        </p>
-                        }
                         <!-- A move that would catch a teammate asks first, once a
                              dungeon run; off, it never asks (owner request
                              2026-12-09). -->
@@ -1270,7 +1267,6 @@ export class SettingsDialogComponent {
     protected readonly cafeSlipsResetAnnounced = signal(false);
     /** Both screen rows are for touch screens: the deck, and full screen (a desktop has F11). */
     protected readonly touchDevice = inject(TouchDeviceService);
-    protected readonly phoneLayout = inject(PhoneLayoutService);
     /**
      * What the full-screen row is (`FullscreenService`): the toggle, the
      * "add it to your Home Screen" note where a page cannot go full screen,
@@ -1608,10 +1604,8 @@ export class SettingsDialogComponent {
         this.blip();
     }
 
-    protected readonly slimBarOn = computed(() => this.uiSettings.dungeonHudPrefs(true).slimBar === 'expanded');
-
-    protected onSlimBarToggle(event: Event): void {
-        this.uiSettings.setDungeonHud('slimBar', (event.target as HTMLInputElement).checked ? 'expanded' : 'collapsed');
+    protected onMouseWalkToggle(event: Event): void {
+        this.uiSettings.setMouseWalk((event.target as HTMLInputElement).checked);
         this.blip();
     }
 

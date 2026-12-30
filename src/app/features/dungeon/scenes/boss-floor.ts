@@ -147,7 +147,7 @@ import type { PhoneLayoutService } from '../services/phone-layout/phone-layout.s
 import type { ProgressService } from '../../../core/services/progress/progress.service';
 import type { RegistryService } from '../../../core/services/registry/registry.service';
 import type { RegisterListService } from '../services/register-list/register-list.service';
-import type { ReceiptAsk, RecruitJoin } from '../../../shared/lib/registry/waiting-receipts';
+import { newRecruitId, type ReceiptAsk, type RecruitJoin } from '../../../shared/lib/registry/waiting-receipts';
 import type { SaveService } from '../../../core/services/save/save.service';
 import type { StoryDirectorService } from '../../story/services/story-director.service';
 import type { StoryStateService } from '../../story/services/story-state.service';
@@ -165,6 +165,7 @@ import type {
     WitnessedSceneSkip,
 } from './boss-cutscene';
 import { offerBossRecruit, type BossAnswer } from './boss-recruit-offer';
+import { askRecruitNickname } from './recruit-nickname-ask';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
 import { loadStoryProp, storyPropTextureKey } from '../../story/scenes/story-backdrops';
 
@@ -300,9 +301,10 @@ export interface BossFloorHost {
     /**
      * With receipts on (doc 28 §3.1.16), this floor's boss or trial prize
      * joins through the kept yes, its mark in the same write, and this
-     * answers true. False, having done nothing, everywhere else.
+     * answers true. False, having done nothing, everywhere else. `id` is the
+     * roster id it joins under, made up when absent.
      */
-    joinBossOnce(recruit: RecruitJoin, member?: BossGroupMember): Promise<boolean>;
+    joinBossOnce(recruit: RecruitJoin, member?: BossGroupMember, id?: string): Promise<boolean>;
     /** The receipt this floor's boss gets if it joins, or undefined where the Guild Register files none. */
     bossReceipt(boss: Pick<RecruitJoin, 'species' | 'shiny'>, member?: BossGroupMember): ReceiptAsk | undefined;
     /** Did this floor's boss (or, of a group boss, the member in `slot`) already join on this run, or its Pit trial already pay? */
@@ -458,6 +460,8 @@ export class BossFloor {
     private waveStanding = 0;
     private waveTile: GridPosition | null = null;
     private waveHpBase = 1;
+    /** The crowd this arena's wall was scaled to (`bossCrowd`); null before its first build. */
+    private crowdAtBuild: number | null = null;
     private waveMercy: readonly number[] = [];
     private waveChange: Promise<void> | null = null;
     /**
@@ -1342,10 +1346,14 @@ export class BossFloor {
         // The wall scales with the crowd it faces: allies fielded plus the
         // run's other entrants (doc 50 §7a.5, `bossCrowd`), so a solo team of
         // three meets the wall a party of three players does.
-        const extraMembers = bossCrowd(
+        // Counted once, as the fight is first built: a floor rebuilt in the
+        // middle of it (a leader switch) keeps the wall it began with, also
+        // when a member has fainted or was sent home since.
+        const extraMembers = carry && this.crowdAtBuild !== null ? this.crowdAtBuild : bossCrowd(
             grid.getAllAllies().length,
             this.host.session.isActive() ? this.host.session.peers() : null,
         );
+        this.crowdAtBuild = extraMembers;
         const isRaid = this.host.run.isRaid();
         // An opening boss's EoS scale belongs to its dungeon's own run, not a
         // story descent through it (which has a level of its own).
@@ -3739,6 +3747,7 @@ export class BossFloor {
             },
         );
         await firstValueFrom(ref.closed);
+        await this.nameRecruit(entry.id);
         // Usually answered while that box was read. A slow answer never holds
         // the run's end up: its line comes when it comes, if this floor stands.
         const told = credit.then(paid => this.tellRaidCredit(paid));
@@ -3836,18 +3845,23 @@ export class BossFloor {
     }
 
     /**
-     * One boss's offer to join (`offerBossRecruit`), and the box that says it
-     * did. `member` names a group boss's shiny, for its own mark.
+     * One boss's offer to join (`offerBossRecruit`), its nickname, and the box
+     * that says it did. `member` names a group boss's shiny, for its own mark.
      */
     private async offerBoss(def: DungeonDef, shiny: boolean, member?: BossGroupMember): Promise<BossAnswer> {
+        let joinedAs = '';
         const answer = await offerBossRecruit(this.host, {
             species: def.boss.species,
             level: this.host.run.bossLevel(),
             shiny,
             receipt: this.host.bossReceipt({ species: def.boss.species, shiny }, member),
-            once: (handOver, recruit) => this.payBossOnce(handOver, recruit, member),
+            once: (handOver, recruit, id) => {
+                joinedAs = id;
+                return this.payBossOnce(handOver, recruit, member, id);
+            },
         });
         if (answer !== 'joined') return answer;
+        await this.nameRecruit(joinedAs);
         const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
             StoryTextDialogComponent,
             {
@@ -3860,6 +3874,11 @@ export class BossFloor {
         await firstValueFrom(ref.closed);
         await this.host.sayNoAccount?.();
         return 'joined';
+    }
+
+    /** A Pokémon the arena handed over: does it get a nickname? One that fails is reported and holds nothing up. */
+    private async nameRecruit(id: string): Promise<void> {
+        await askRecruitNickname(this.host, id).catch(this.host.crashReports.reportRejection('dungeon/recruit-nickname'));
     }
 
     /**
@@ -3876,8 +3895,8 @@ export class BossFloor {
      * (`joinBossOnce`), so a page that closes between the two loses neither,
      * and with what the Guild Register is asked for it (`bossReceiptAsk`).
      */
-    private async payBossOnce(handOver: () => Promise<unknown>, recruit: RecruitJoin, member?: BossGroupMember): Promise<void> {
-        if (await this.host.joinBossOnce(recruit, member)) return;
+    private async payBossOnce(handOver: () => Promise<unknown>, recruit: RecruitJoin, member?: BossGroupMember, id?: string): Promise<void> {
+        if (await this.host.joinBossOnce(recruit, member, id)) return;
         try {
             await this.host.noteBossTaken(true, member);
             await handOver();
@@ -3903,6 +3922,7 @@ export class BossFloor {
             this.enterScenePhase('done');
         }
         const def = this.host.run.dungeon();
+        let prizeId: string | null = null;
         const trial = Math.floor(this.host.dungeonTurnStore.floorNumber() / PIT_BOSS_INTERVAL);
         if (def && !(await this.host.bossTaken())) {
             const species = def.boss.species;
@@ -3921,10 +3941,14 @@ export class BossFloor {
             // raid prize is, so it gets the same deal: with no room it waits
             // on the register instead of evaporating into a full roster.
             if (await this.host.saveService.canAddToRoster()) {
+                const id = newRecruitId(species);
                 await this.payBossOnce(
-                    () => this.host.saveService.addToRoster(species, level, { ...prize, toStorage: true }),
+                    () => this.host.saveService.addToRoster(species, level, { ...prize, id, toStorage: true }),
                     recruit,
+                    undefined,
+                    id,
                 );
+                prizeId = id;
                 this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.trial-prize', {
                     trial,
                     name: species,
@@ -3938,13 +3962,18 @@ export class BossFloor {
             }
             this.host.sayPrizeRegisters?.(species);
             // Never while a party waits for this player on the next floor.
-            if (!this.host.session.isActive()) await this.host.sayNoAccount?.();
+            if (!this.host.session.isActive()) {
+                if (prizeId) await this.nameRecruit(prizeId);
+                await this.host.sayNoAccount?.();
+            }
         }
         const director = new CutsceneDirector(this.host.stage);
         await director.flashWhite(2);
         this.host.dungeonTurnStore.resumeDungeon();
         this.host.bossArena = undefined;
         await this.host.advanceFloor();
+        // In a party, once its next floor is up: nobody waits for the answer.
+        if (prizeId && this.host.session.isActive()) void this.nameRecruit(prizeId);
         return 'continue';
     }
 

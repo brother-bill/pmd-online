@@ -4,6 +4,7 @@ import type { ItemDef } from '../../../../shared/config/item-registry';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { chebyshev, DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import { exclusiveItemOfKind } from '../exclusive/exclusive-mechanics';
+import { isCalmShopkeeper } from './entity-queries';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { iqGapProber } from './iq-skills';
 import type { GridPosition } from '../../../../shared/types/grid';
@@ -81,7 +82,13 @@ export function itemThrowPath(
     context: ThrowContext,
     pierce = def.throwable?.pierce ?? false,
     flight: ThrowerFlight = {},
-): { path: GridPosition[]; targets: DungeonEntity[]; landing: GridPosition } {
+): {
+    path: GridPosition[];
+    targets: DungeonEntity[];
+    landing: GridPosition;
+    /** The calm shopkeeper stopped it: nothing hits him, so he is no target and the item lands at his feet. */
+    stoppedByShopkeeper: boolean;
+} {
     const range = throwRangeOf(def, flight);
     // Ammunition picks its target within the item's own range, so a Long Toss
     // never turns it towards a foe across the floor.
@@ -123,6 +130,7 @@ export function itemThrowPath(
 
     const path: GridPosition[] = [{ ...from }];
     const targets: DungeonEntity[] = [];
+    let stoppedByShopkeeper = false;
     for (let step = 1; step <= range; step++) {
         const pos = tileAt(aim, step);
         // A thrown ITEM is not its thrower: it stops at the first wall
@@ -138,10 +146,14 @@ export function itemThrowPath(
         const target = context.getEntityAt(pos);
         if (!target || target.id === throwerId) continue;
         if (passesTeam && (target.isAlly || target.isPlayer)) continue;
-        targets.push(target);
+        if (isCalmShopkeeper(target)) {
+            stoppedByShopkeeper = !pierce;
+        } else {
+            targets.push(target);
+        }
         if (!pierce) break;
     }
-    return { path, targets, landing: path[path.length - 1] };
+    return { path, targets, landing: path[path.length - 1], stoppedByShopkeeper };
 
     function tileAt(delta: GridPosition, step: number): GridPosition {
         return { x: from.x + Math.round(delta.x * step), y: from.y + Math.round(delta.y * step) };

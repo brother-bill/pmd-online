@@ -77,6 +77,8 @@ export interface ExpeditionResultsData {
     clearItem?: { itemId: string; qty: number };
     /** Repeatable boss-defeat drop (doc 03 §1) — paid on every clear. */
     bossDrop?: { itemId: string; qty: number };
+    /** The boss's own forme item, the first one this player got (doc 109 §3), and whose it is. */
+    formeItem?: { itemId: string; species: string };
     /**
      * The biome haul (doc 53 §2.1): crafting materials themed on the
      * dungeon, paid on every clear except the Pit's.
@@ -164,6 +166,10 @@ export interface ExpeditionResultsData {
                 @if (data.bossDrop; as drop) {
                 @let line = itemLine('story.results.boss-drop', drop.qty);
                 <li>{{ line.before }}<app-item-mention [itemId]="drop.itemId">{{ itemName(drop.itemId) }}{{ line.after }}</app-item-mention></li>
+                }
+                @if (data.formeItem; as treasure) {
+                @let line = itemLine('story.results.forme-item', 1, { species: treasure.species });
+                <li>{{ line.before }}<app-item-mention [itemId]="treasure.itemId">{{ itemName(treasure.itemId) }}{{ line.after }}</app-item-mention></li>
                 }
                 @if ((data.haul ?? []).length > 0) {
                 <li>
@@ -479,8 +485,8 @@ export class ExpeditionResultsDialogComponent {
     }
 
     /** A one-item line, cut around the item so its icon sits beside its name. */
-    protected itemLine(key: string, qty: number): ItemSentence {
-        return itemSentence(key, { qty }, (k, params) => this.t(k, params));
+    protected itemLine(key: string, qty: number, more: Record<string, string> = {}): ItemSentence {
+        return itemSentence(key, { qty, ...more }, (k, params) => this.t(k, params));
     }
 
     protected itemName(itemId: string): string {

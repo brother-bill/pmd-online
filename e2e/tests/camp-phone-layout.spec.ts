@@ -39,7 +39,7 @@ import { waitForPlayerControl } from '../helpers/walk';
  *   into the safe area, clear of the title (`reachFaults`), while sizes and
  *   overlaps are judged where the controls lie. The shelf takes what the
  *   screen has left (`fillBody="rest"`), so the first screen holds those
- *   rows AND "Deposit whole bag", with no scrolling.
+ *   rows AND "Store or refill", with no scrolling.
  *
  * The arithmetic is unit specs': the chat's side panel and icon
  * (`chat-widget.component.spec.ts`), the stacking scale
@@ -548,10 +548,10 @@ function reachFaults(page: Page, root: string, shape: Shape): Promise<string[]> 
 
 /**
  * The first screen, the column at its top: the rows of tiles wholly inside
- * the safe area and clear of the pinned title, and whether the unpack
- * button is wholly there too, a tap at its middle landing on it.
+ * the safe area and clear of the pinned title, and whether the
+ * "Store or refill" button is wholly there too, a tap at its middle landing on it.
  */
-function readFirstScreen(page: Page, shape: Shape): Promise<{ scrolled: number; rows: number; deposit: string }> {
+function readFirstScreen(page: Page, shape: Shape): Promise<{ scrolled: number; rows: number; pack: string }> {
     return page.evaluate(insets => {
         const frame = document.querySelector<HTMLElement>('app-storage-dialog app-pmd-dialog-frame')!;
         const column = frame.querySelector<HTMLElement>('.frame-column')!;
@@ -563,16 +563,16 @@ function readFirstScreen(page: Page, shape: Shape): Promise<{ scrolled: number; 
             const r = row.getBoundingClientRect();
             return r.height > 0 && r.top >= Math.max(top, grid.top) - 0.5 && r.bottom <= Math.min(bottom, grid.bottom) + 0.5;
         }).length;
-        const button = frame.querySelector<HTMLElement>('.deposit-bag');
-        let deposit = 'missing';
+        const button = frame.querySelector<HTMLElement>('.pack-bag');
+        let pack = 'missing';
         if (button) {
             const r = button.getBoundingClientRect();
             const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-            deposit = r.top < top - 0.5 || r.bottom > bottom + 0.5 || r.left < insets.left - 0.5 || r.right > innerWidth - insets.right + 0.5
+            pack = r.top < top - 0.5 || r.bottom > bottom + 0.5 || r.left < insets.left - 0.5 || r.right > innerWidth - insets.right + 0.5
                 ? `at ${r.top.toFixed(1)} to ${r.bottom.toFixed(1)}, the first screen is ${top.toFixed(1)} to ${bottom.toFixed(1)}`
                 : !!hit && button.contains(hit) ? 'in view' : 'covered';
         }
-        return { scrolled: column.scrollTop, rows, deposit };
+        return { scrolled: column.scrollTop, rows, pack };
     }, shape.insets);
 }
 
@@ -633,12 +633,12 @@ test('Kangaskhan Storage on its side: inside the safe area, 44 px controls, thre
             const want = shape.height >= 390 ? 3 : 2;
             expect(bagRows, `rows of tiles on the bag's shelf at ${shape.name}`).toBeGreaterThanOrEqual(want);
             // The first screen, as the dialog opens: those rows AND the
-            // unpack button, with no scrolling (the shelf takes what the
+            // "Store or refill" button, with no scrolling (the shelf takes what the
             // screen has left, the frame's fillBody="rest").
             const first = await readFirstScreen(page, shape);
             expect(first.scrolled, `the column opens at its top at ${shape.name}`).toBe(0);
             expect(first.rows, `rows of tiles on the first screen at ${shape.name}`).toBeGreaterThanOrEqual(want);
-            expect(first.deposit, `"Deposit whole bag" on the first screen at ${shape.name}`).toBe('in view');
+            expect(first.pack, `"Store or refill" on the first screen at ${shape.name}`).toBe('in view');
             const tile = (await dialog.locator('.pmd-item-tile').first().boundingBox())!;
             expect(tile.height, `a tile is a finger's at ${shape.name}`).toBeGreaterThanOrEqual(44 - 0.5);
             testInfo.annotations.push({ type: 'storage rows', description: `${shape.name}: ${bagRows} rows of tiles on the bag's shelf` });

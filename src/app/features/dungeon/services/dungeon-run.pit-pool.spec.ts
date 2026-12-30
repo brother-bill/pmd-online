@@ -152,8 +152,8 @@ describe('the Pit reads each segment dungeon\'s whole spawn table', () => {
 describe('rest floors in a run (doc 97 §1)', () => {
     const ON: PitRestRule = { ...BALANCE.pitRest, enabled: true };
     const EVERY_TEN: PitRestRule = { enabled: true, minGapFloors: 10, maxGapFloors: 10, foesAfterRest: 2 };
-    const DAY = '2026-12-28';
-    const WEEK = '2026-W53';
+    const DAY = '2027-01-04';
+    const WEEK = '2027-W01';
     let run: DungeonRunService;
 
     beforeEach(() => {
@@ -180,7 +180,7 @@ describe('rest floors in a run (doc 97 §1)', () => {
         for (const seeded of [seededRunFor(DAY), seededWeekFor(WEEK)]) {
             // After a Pit run, so a flag left standing would show
             run.startPitRun(7);
-            expect(run.startSeededRun(seeded!)).toBeNull();
+            expect(run.startSeededRun(seeded!, seeded!.generatorVersion)).toBeNull();
             expect(upTo(99).some(floor => run.isRestFloor(floor, EVERY_TEN))).toBe(false);
             expect(upTo(99).every(floor => run.foeScaleOn(floor, EVERY_TEN) === 1)).toBe(true);
         }
@@ -194,14 +194,15 @@ describe('rest floors in a run (doc 97 §1)', () => {
             for (const seeded of [seededRunFor(DAY), seededWeekFor(WEEK)]) {
                 run.startPitRun(7);
                 expect(any()).toBe(true);
-                expect(run.startSeededRun(seeded!)).toBeNull();
+                expect(run.startSeededRun(seeded!, seeded!.generatorVersion)).toBeNull();
                 expect(any()).toBe(false);
             }
         });
     });
 
     it('a seeded run reads the same pools with the rule on or off', async () => {
-        expect(run.startSeededRun(seededRunFor(DAY)!)).toBeNull();
+        const day = seededRunFor(DAY)!;
+        expect(run.startSeededRun(day, day.generatorVersion)).toBeNull();
         for (const floor of upTo(50)) {
             run.seededAdvanceTo(floor);
             expect(await run.buildEnemyPool(floor, EVERY_TEN)).toEqual(await run.buildEnemyPool(floor, { ...ON, enabled: false }));

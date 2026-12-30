@@ -24,6 +24,7 @@ const SUMMARY = {
     links: [{ room: 'party', peer: 'P1', samples: 6, medianMs: 420, jitterMs: 40, route: 'relayed', relayProtocol: 'tcp', session: null }],
     hostChanges: 0,
     desyncs: 0,
+    recentDesyncs: [],
     recoveries: 0,
     connectivity: { routes: [], relayProtocols: [], localCandidates: ['relay'], turn: true, rejoin: null },
     intentDelivery: null,

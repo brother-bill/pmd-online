@@ -1,7 +1,13 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { boostLimit, countedBoost, type PermanentBoosts } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { validNickname } from '../../../../shared/lib/team/pokemon-nickname';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import type { MinimapReveal } from '../../../../shared/config/item-registry';
+import { describeExclusiveEffectOnly } from '../../../../shared/config/exclusive-items/exclusive-effect-text';
+import { exclusiveBagEntries, type EggItemBinding } from '../../../../shared/lib/items/egg-item-binding';
+import type { SlotRow } from '../../../../shared/lib/items/item-stacking';
+import { exclusiveGrants, exclusiveItemsHelping } from '../exclusive/exclusive-bag-hook';
+import { applyExclusiveGrant } from '../exclusive/exclusive-grant';
 import { statLabel } from '../../../../shared/lib/log-line/stat-label';
 import { STATUS_META, statusNameLine } from '../turn-system/status-engine';
 import { createRosterStats } from '../turn-system/entity-stats-factory';
@@ -12,9 +18,11 @@ import {
     STAT_TRADE_UP,
     TIME_TRIPPER_SPEED_LEVELS,
 } from '../turn-system/iq-skills';
+import { FLAT_REGEN, stormHealingEffect, type NaturalRegenRule } from '../turn-system/natural-regen';
+import { chipImmune } from '../turn-system/weather-chip';
 import { weatherChipImmune } from '../turn-system/weather-rules';
 import { liveTypes } from '../turn-system/live-types';
-import type { EntityStatus } from '../turn-system/entity-types';
+import type { DungeonEntity, EntityStatus } from '../turn-system/entity-types';
 import { logLine } from '../../../../shared/lib/log-line/log-line';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 import {
@@ -101,6 +109,8 @@ export interface BaseStatRow {
      * this is the mark beside it, never a second number to add.
      */
     vitaminBoost: number;
+    /** The most vitamins can give this species in this stat; 0 when none can, or the boosts are not known. */
+    vitaminMost: number;
 }
 
 /** The stats a vitamin (or a Life Seed) can raise for good, doc 06 §4. */
@@ -172,6 +182,8 @@ export interface StatusReport {
     maxHp: number;
     /** What Life Seeds added to `maxHp` (already in it), 0 for none. */
     maxHpVitaminBoost: number;
+    /** The most max HP Life Seeds can give this species; 0 when the boosts are not known. */
+    maxHpVitaminMost: number;
     /** Always present — the stats this Pokémon fights with right now. */
     baseStats: BaseStatRow[];
     /** Empty when the subject carries no stage table (a town leader). */
@@ -181,6 +193,8 @@ export interface StatusReport {
     /** Null when the subject carries no travel speed (a town leader). */
     speed: ActionSpeedRow | null;
     modifiers: StatusModifierRow[];
+    /** The exclusive items in the bag that help this Pokémon; empty when none does. */
+    bagItems: StatusBagItemRow[];
     /**
      * Every IQ skill this Pokémon has unlocked, read-only, in the IQ table's
      * order; `null` when the subject has no IQ group to read them from.
@@ -189,6 +203,20 @@ export interface StatusReport {
      * at Chansey's desk, where they are changed).
      */
     iqSkills: StatusIqSkillRow[] | null;
+}
+
+/** An exclusive item that helps the subject from the bag. */
+export interface StatusBagItem {
+    itemId: string;
+    /** It is in another player's bag: in a party, everyone's items help everyone. */
+    lent?: true;
+}
+
+export interface StatusBagItemRow extends StatusBagItem {
+    /** What it adds to the numbers above, a line a stat; empty for any other effect. */
+    stats: LogLine[];
+    /** Any other effect in words, item text and so English (#5348); null for a stat item. */
+    effect: string | null;
 }
 
 /** One unlocked IQ skill: its registry name and its effect line, both data. */
@@ -221,6 +249,8 @@ export interface StatusSubjectStats {
     secondAbility?: string;
     types?: readonly string[];
     travelSpeed?: number;
+    /** `EntityStats.permanentBoosts`: what a live body has been given for good. */
+    permanentBoosts?: PermanentBoosts;
     statStages?: Readonly<Partial<Record<StageStat, number>>> | null;
 }
 
@@ -241,9 +271,13 @@ export interface StatusSubject {
      * The saved vitamin boosts, when the caller knows them (a roster member:
      * `PmdRosterEntry.statBoosts`). The stats above already include them;
      * this only says which part of each number came from a vitamin, so the
-     * panel can mark it. Absent = no marks, never "no vitamins".
+     * panel can mark it. Absent, the body's own record is read
+     * (`permanentBoosts`); with neither there are no marks, which is never
+     * "no vitamins".
      */
     statBoosts?: Readonly<Partial<Record<VitaminStat, number>>> | null;
+    /** The bag's exclusive items that help it, already in `stats` (`rosterStatusSubject`). */
+    bagItems?: readonly StatusBagItem[];
 }
 
 /** Weather tokens as the store spells them (`WeatherType`), or null for Clear. */
@@ -419,6 +453,24 @@ function heldItemRows(subject: StatusSubject): StatusModifierRow[] {
     return rows;
 }
 
+// ─── the bag's exclusive items ───
+
+/** One row an item, saying what it does: a stat as the held item's rows say it, the rest as the bag does. */
+function bagItemRow(item: StatusBagItem): StatusBagItemRow[] {
+    const facts = getItemDef(item.itemId)?.exclusive;
+    if (!facts) return [];
+    const { effect } = facts;
+    const line = (stat: string, amount: number | undefined) =>
+        amount ? [logLine('story.status.item.stat', { stat: statLabel(stat), amount })] : [];
+    const stats =
+        effect.kind === 'statBoost'
+            ? (['atk', 'def', 'spAtk', 'spDef'] as const).flatMap(stat => line(stat, effect[stat]))
+            : effect.kind === 'maxHpBoost'
+              ? line('maxHp', effect.amount)
+              : [];
+    return [{ ...item, stats, effect: stats.length > 0 ? null : describeExclusiveEffectOnly(facts) }];
+}
+
 // ─── statuses ───
 
 /**
@@ -544,6 +596,7 @@ function weatherParams(weather: StatusWeather): Record<string, string | number> 
 function weatherRows(
     subject: StatusSubject,
     weather: StatusWeather | null | undefined,
+    regen: NaturalRegenRule,
 ): StatusModifierRow[] {
     if (!weather) return [];
     const rows: StatusModifierRow[] = [
@@ -566,6 +619,17 @@ function weatherRows(
             id: `weather.${weather}.immune`,
             name: { key: `dungeon.hud.weather.${weather}` },
             effect: logLine('story.status.weather.immune'),
+        });
+    }
+    // What the storm does to the healing of whoever it hurts. The engine's own
+    // question, so an Overcoat or a Weather Band gets no such row.
+    const healing = chipImmune(subject as DungeonEntity, weather) ? null : stormHealingEffect(regen, subject.stats.maxHp);
+    if (healing) {
+        rows.push({
+            source: 'weather',
+            id: `weather.${weather}.healing`,
+            name: { key: `dungeon.hud.weather.${weather}` },
+            effect: logLine(healing === 'none' ? 'story.status.weather.noHealing' : 'story.status.weather.slowHealing'),
         });
     }
     return rows;
@@ -669,12 +733,18 @@ function iqSkillRows(stats: StatusSubjectStats): StatusIqSkillRow[] | null {
 
 // ─── vitamins ───
 
-/** A saved boost as a whole, positive number; anything else is no mark. */
+/** The boosts the subject is known to have; undefined when nobody said. */
+function knownBoosts(subject: StatusSubject): Readonly<PermanentBoosts> | undefined {
+    return subject.statBoosts ?? subject.stats.permanentBoosts;
+}
+
+/** How much of a boost counts (`countedBoost`); anything that is no boost is no mark. */
 function vitaminBoost(subject: StatusSubject, stat: VitaminStat): number {
-    const amount = subject.statBoosts?.[stat];
-    return typeof amount === 'number' && Number.isFinite(amount) && amount > 0
-        ? Math.floor(amount)
-        : 0;
+    return countedBoost(subject.speciesName, stat, knownBoosts(subject)?.[stat]);
+}
+
+function vitaminMost(subject: StatusSubject, stat: VitaminStat): number {
+    return knownBoosts(subject) ? boostLimit(subject.speciesName, stat) : 0;
 }
 
 // ─── the report ───
@@ -683,11 +753,15 @@ function vitaminBoost(subject: StatusSubject, stat: VitaminStat): number {
  * Everything the Status panel shows about one Pokémon, in one pure call.
  *
  * `weather` is the floor's (`DungeonTurnStore.currentWeather()`); pass `null`
- * in town, where there is none.
+ * in town, where there is none. `regen` is how the run heals the team
+ * (`DungeonRunService.naturalRegenRule`), for what a storm does to it.
+ * `bagItems` is a floor's list (`floorBagItems`); a roster subject carries its own.
  */
 export function describeStatus(
     subject: StatusSubject,
     weather: StatusWeather | null | undefined = null,
+    regen: NaturalRegenRule = FLAT_REGEN,
+    bagItems: readonly StatusBagItem[] = subject.bagItems ?? [],
 ): StatusReport {
     const stats = subject.stats;
     const stages = stageRows(stats);
@@ -698,11 +772,13 @@ export function describeStatus(
         hp: stats.hp,
         maxHp: stats.maxHp,
         maxHpVitaminBoost: vitaminBoost(subject, 'maxHp'),
+        maxHpVitaminMost: vitaminMost(subject, 'maxHp'),
         baseStats: BASE_STATS.map(stat => ({
             stat,
             label: statLabel(stat),
             value: stats[stat],
             vitaminBoost: vitaminBoost(subject, stat),
+            vitaminMost: vitaminMost(subject, stat),
         })),
         stages,
         stagesChanged: stages.some(row => !row.neutral),
@@ -713,10 +789,11 @@ export function describeStatus(
         modifiers: [
             ...heldItemRows(subject),
             ...statusRows(subject),
-            ...weatherRows(subject, weather),
+            ...weatherRows(subject, weather, regen),
             ...abilityRows(subject),
             ...iqRows(subject),
         ],
+        bagItems: bagItems.flatMap(bagItemRow),
         iqSkills: iqSkillRows(stats),
     };
 }
@@ -725,6 +802,8 @@ export function describeStatus(
 
 /** The roster fields the town panel reads. `PmdRosterEntry` satisfies it. */
 export interface RosterStatusEntry {
+    /** Its roster id, which an egg item is bound to. */
+    id?: string;
     species: string;
     nickname?: string;
     dexNo: number;
@@ -741,13 +820,24 @@ export interface RosterStatusEntry {
     forme?: string;
 }
 
+/** The town bag as the Status panel reads it: `SaveService.getBag` and `CarriedEgg.itemBindings`. */
+export interface RosterStatusBag {
+    rows: readonly SlotRow[];
+    bindings: readonly EggItemBinding[];
+}
+
 /**
  * A roster member as the Status panel sees it in TOWN — the stats it would
  * walk into a dungeon with, built the way dungeon entry builds them
  * (`dungeon.scene`: species + level, then the vitamins, then the IQ skills, in
  * that order, because the IQ trades are multiplicative and must land last).
  * A Pokémon kept in a forme (a Meloetta in Pirouette) shows that forme's
- * stats, types and ability, the forme it enters in (`entryFormeSpecies`).
+ * stats, types and ability, the forme it enters in (`entryFormeSpecies`), and
+ * so does one its held item puts in a forme (Origin Dialga, doc 109).
+ *
+ * `bag` is the town bag: its exclusive items that help this Pokémon are in the
+ * numbers and listed, by the dungeon's own bag hook (`exclusiveGrants`), as
+ * they will be on the floor. A sticky copy does not count there, nor here.
  *
  * The two floor-state fields are deliberately dropped rather than defaulted:
  * `statStages` and `travelSpeed` describe what happened to you on a FLOOR —
@@ -756,9 +846,16 @@ export interface RosterStatusEntry {
  * cannot be asking. Absent, `describeStatus` prints no stage table and no
  * speed rule, which is the whole of "no dungeon-only rows".
  */
-export function rosterStatusSubject(entry: RosterStatusEntry): StatusSubject {
-    const forme = entryFormeSpecies({ species: entry.species, moves: entry.moves ?? [], forme: entry.forme });
+export function rosterStatusSubject(entry: RosterStatusEntry, bag?: RosterStatusBag): StatusSubject {
+    const forme = entryFormeSpecies({ species: entry.species, moves: entry.moves ?? [], forme: entry.forme, heldItem: entry.heldItem });
     const stats = createRosterStats({ ...entry, xp: 0 }, forme);
+    const member = { id: 'member', species: entry.species, rosterId: entry.id ?? null };
+    const set = exclusiveBagEntries(
+        (bag?.rows ?? []).filter(row => row.qty > (row.stickyQty ?? 0)).map(row => row.itemId),
+        bag?.bindings ?? [],
+        entry.id ? [entry.id] : [],
+    );
+    applyExclusiveGrant(stats, exclusiveGrants(set, [member]).get(member.id) ?? {});
     const { statStages: _stages, travelSpeed: _speed, ...roster } = stats;
     return {
         speciesName: entry.species,
@@ -766,6 +863,7 @@ export function rosterStatusSubject(entry: RosterStatusEntry): StatusSubject {
         stats: roster,
         heldItem: entry.heldItem,
         heldItemSticky: entry.heldItemSticky,
-        statBoosts: entry.statBoosts ?? null,
+        statBoosts: entry.statBoosts ?? {},
+        bagItems: exclusiveItemsHelping(set, member).map(itemId => ({ itemId })),
     };
 }
