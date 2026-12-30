@@ -1,5 +1,5 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
-import { FACE_IN_PLACE_KEYS } from './dungeon-grid/dungeon.config';
+import { FACE_IN_PLACE_KEYS } from './dungeon-grid/face-in-place-keys';
 
 /**
  * The player's input bindings — the one place a key or a pad button is named
