@@ -403,7 +403,7 @@ export class LanternDialogComponent {
     }
 }
 
-/** `LANTERN_DIALOG` is this component (the square's wall and the Landing open it by key). Provided once, in `app.config.ts`. */
+/** `LANTERN_DIALOG` is this component (the Landing opens it by key). Provided once, in `app.config.ts`. */
 export function provideLanternDialog(): Provider {
     return provideDialog(LanternDialogComponent);
 }

@@ -20872,7 +20872,7 @@
             "wall": {
                 "title": "The lantern wall",
                 "prompt": "Lantern wall",
-                "look": "Paper lanterns hang on a timber frame across the road from the Old Well, one for every name the town floated.",
+                "look": "Paper lanterns hang at the water's edge, one for every name the town floated.",
                 "intro": "The water carries a lantern for one night. The town hangs a copy here, so it can be read all year.",
                 "list": "Lanterns on the wall",
                 "own": "Yours: {{word}}",
@@ -20896,7 +20896,7 @@
                 "refused": "That word can't be written any more."
             },
             "offer": {
-                "whiscash": "Ho ho. The water carries a lantern for one night, and the town hangs a copy in the square for the rest of the year. One name. Yours?"
+                "whiscash": "Ho ho. The water carries a lantern for one night, and the town hangs a copy here on the shore for the rest of the year. One name. Yours?"
             },
             "back": "Back",
             "close": "Close"

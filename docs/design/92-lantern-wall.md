@@ -17,13 +17,13 @@ build it (#6713, #6714, #6715; §9)._
 
 ## §0 In one screen
 
-- **Where (decided).** A wall of hung paper lanterns in the square, beside
-  the Old Well: the "lantern wall" that A4-7e's Pecharunt stands by (doc 71
-  §10). It goes up the night of the first festival (A2-4b, beat
-  `act2.jirachi-day-4`) and stays up all year.
+- **Where (the owner's decision, 2026-12-27).** A wall of hung paper lanterns
+  at the Landing, on the shore west of the pier, over the pond the festival's
+  own lanterns go out on. It goes up the night of the first festival (A2-4b,
+  beat `act2.jirachi-day-4`) and stays up all year.
 - **When a player writes (decided): both.** Once after each festival scene,
   at the pond (Whiscash offers it after the beat is already recorded), and
-  at the wall in the square on any later game day, once a game day.
+  at the wall on any later game day, once a game day.
 - **What a lantern says.** One word from a closed list of 40 keyed "names of
   forgotten things", drawn from the game's own nouns, in en, es and ja
   (§3). One of them is `blank`, Jirachi's lantern. Never free text, never a
@@ -89,25 +89,54 @@ build it (#6713, #6714, #6715; §9)._
 
 ### §2.1 The wall (decided)
 
-A timber frame strung with paper lanterns, against the plaza's edge a few
-steps from the Old Well. Its spot is the client block's to pick on the live
-map, held standable by `src/testing/station-reach.ts`, with one walk-up
-prompt at `BALANCE.walkUpPromptRadiusPx` like every other square station.
+The town's paper lanterns, hung on the Landing's west shore. One walk-up
+prompt at `BALANCE.walkUpPromptRadiusPx`, like every other station.
 
 - **It goes up with the first festival.** Before `act2.jirachi-day-4` there
-  is no wall. From that night it is in the square for good, lit at dusk and
+  is no wall. From that night it is on the shore for good, lit at dusk and
   night and dark by day.
-- **Its look** (the owner's pick, 2026-12-22): a round timber moon ring with
-  a wishing star on top, two paper lanterns over three, which light the
-  ground around them and sway slightly (`square-lantern-wall-ring.ts`,
-  `docs/reference/lantern-wall/`). While its sheet is not on the CDN, the
-  frame first drawn in code stands on the same foot.
+- **Its place** (the owner's decision, 2026-12-27, replacing the square):
+  `LANTERN_WALL_POINT`, feet at (126, 428) on `south.json`, at the water's
+  edge on the free grass between the hedge and the Wingull who watches the
+  tide. It is in nobody's way: `landing-lantern-wall-reach.spec.ts` walks the
+  shore, the pier and the ground behind it with its foot down, and asks every
+  prompt on the map. Two spots moved to make room: the Tide Line a little
+  toward Wingull, and the west Empty Plinth's prompt to the plinth's open
+  north side.
+- **Its look** (the owner, 2026-12-22: "something more like a ramadan moon,
+  and lanterns hanging off its crescent"): a gilded crescent moon on a stone
+  foot, with three paper lanterns on cords from its upper horn, which sway
+  slightly (`landing-lantern-wall-looks.ts`, `docs/reference/lantern-wall/`).
+  It is painted in the Landing's own colors, and its foot stands in worn
+  grass with a contact shadow. While its sheet is not on the CDN, a wall
+  drawn in code stands on the same spot, walked up to and lit the same way.
+- **Its light.** The Landing has no light map: its night is a darker, fainter
+  copy of its art (`DistrictLighting`). So the moon, its foot, the cords and
+  the unlit papers take that night like the ground does; what gives light
+  (the lit papers, their halos, a glimmer on the water) is drawn over it; and
+  the light they throw is `LightLiftLayer` (`shared/lib/lighting/`), which
+  multiplies what is on screen back up by the light map's own falloff and
+  colors. It falls on the moon, the grass, the shore, the water and whoever
+  stands there. The grass under it takes its day colors back as the light
+  falls on it, because the night's copy has little green left to light. By
+  day, and with Always daytime on, there is none of it.
+- **The two festivals.** A2-4b is told without the wall, also when it is told
+  again: it is the night before it. A4-4a is told with it, lit, and its bank
+  stands clear of it: Bidoof, Sableye, Zangoose and Nib gather behind it
+  (`ACT4_FESTIVAL_MARKS`).
+- **Two releases in one town.** A wall is each player's own drawing and
+  nothing about it is sent (§8). A player still on the release before the move
+  has it in their square and none on their Landing, so for them a newer
+  player walks across the spot where it stands, and may stand by a
+  bare shore; the newer player sees them stop at a bare corner of the square.
+  Nobody is blocked, and both read and write the same lanterns. It ends when
+  the older game updates.
 - **It is not a Charter row** (decided). A Charter feature has a keeper, an
   unlock scene and a gray state; the wall has none of those. The festival
   beat is its only gate.
 - **The fiction**, said once by Whiscash in the festival offer (§2.2):
-  the water carries a lantern for one night; the town hangs a copy in the
-  square so it can be read for the rest of the year.
+  the water carries a lantern for one night; the town hangs a copy on the
+  shore so it can be read for the rest of the year.
 
 ### §2.2 Writing at the festival
 
@@ -495,7 +524,7 @@ integration spec over Postgres (one row per account, the later `writtenAt`
 wins, the clamp, the caller's own row left out, retired words left out, the
 sweep, the cascade, the reset).
 
-**Block 14 (#6715), the client:** the wall's art and spot in the square, its gate on
+**Block 14 (#6715), the client:** the wall's art and spot, its gate on
 `act2.jirachi-day-4`, the canvas lanterns, the picker and panel dialogs, the
 post-festival offer in `LandingScene` after each festival's beat, the
 writer's lantern on the pond afterglow, `LANTERN_TOWNSFOLK`,
@@ -512,7 +541,7 @@ write belong in an existing square journey.
 Each of these is this doc's choice; merging the pull request approves them,
 and any one can be overruled:
 
-1. The wall stands in the square beside the Old Well, from the first
+1. The wall stands on the Landing's shore (§2.1 has its place), from the first
    festival on, all year; it is not a Charter row.
 2. A player writes both at the festival (once per festival, after the beat)
    and at the wall (once a game day).
