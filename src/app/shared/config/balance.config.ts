@@ -2119,8 +2119,8 @@ export const BALANCE = {
          */
         halo: { size: 30, alpha: 0.2, colour: 0xff8a4c, blankColour: 0xffb48c },
         glimmer: { dy: 24, width: 10, height: 34, alpha: 0.2, ripple: 0.25, rippleMs: 2600 },
-        spill: { dy: -10, radius: 116, strength: 0.4, colour: 0xe48890 },
-        pool: { dy: -12, radius: 66, strength: 0.45, colour: 0xf09494 },
+        spill: { dy: -10, radius: 116, strength: 0.4, colour: 0xf09850 },
+        pool: { dy: -12, radius: 96, strength: 0.6, colour: 0xffb070 },
         moon: { radius: 34, strength: 0.6, colour: 0xffccb0 },
         /** The lit ribbon on the player's own: the lamplight's color over its blue. */
         ribbonTint: 0xd8b48c,
@@ -2152,11 +2152,12 @@ export const BALANCE = {
      * The Landing's night (`LandingNight`), beside the square's numbers it
      * shares (`lampLights`, `lightMap`). `lamp` is what one street lamp lights:
      * a wide faint `pool` on the ground (`dy` under its flame) and a small
-     * `head` round the flame. Both are rosier than the square's lamps and run
-     * out further, because this map's grass is far yellower: under the square's
-     * orange it turned to hard yellow-green discs. The lantern wall's lights
-     * are colored for the same grass. `lantern` is the stone lantern on the
-     * spring's island and `spring` the faint glow of the spring itself.
+     * `head` round the flame. Both run out further than the square's lamps and
+     * fade evenly (`LightSource.soft`), because pale sand shows a pool's rim.
+     * `lantern` is the stone lantern on the spring's island and `spring` the
+     * faint glow of the spring itself: both are rose, because this map's
+     * grass is far yellower than the square's and turned to a yellow-green
+     * disc under a warm orange.
      * None of them reaches the sea: what a lamp does there is its `streak`,
      * one long soft reflection the ripples break (`strength`; `length` and
      * `width` in px, the lantern moon's its own), and the moon's is the
@@ -2166,11 +2167,14 @@ export const BALANCE = {
      */
     landingNight: {
         lamp: {
-            pool: { radius: 92, strength: 0.55, colour: 0xec8c8c, dy: 10 },
-            head: { radius: 38, strength: 0.4, colour: 0xffb0a8, dy: 0 },
+            pool: { radius: 104, strength: 0.72, colour: 0xffb070, dy: 12 },
+            head: { radius: 40, strength: 0.55, colour: 0xffd090, dy: 0 },
         },
-        lantern: { radius: 66, strength: 0.5, colour: 0xf09890, dy: 6 },
-        spring: { radius: 104, strength: 0.28, colour: 0xe88c90, dy: 0 },
+        lantern: {
+            pool: { radius: 100, strength: 0.75, colour: 0xff8cb0, dy: 8 },
+            head: { radius: 24, strength: 0.7, colour: 0xffd8b0, dy: 0 },
+        },
+        spring: { radius: 110, strength: 0.3, colour: 0xd890b0, dy: 0 },
         streak: { colour: 0xffbe70, strength: 0.8, length: 118, width: 3.2, moonLength: 96, moonWidth: 4.8 },
         moonlight: { colour: 0xbcd6ff, strength: 0.72 },
         sheet: { streakAlpha: 0.3, moonlightAlpha: 0.22 },

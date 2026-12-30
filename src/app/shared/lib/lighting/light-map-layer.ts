@@ -100,9 +100,10 @@ export function lightStampTexture(
     radius: number,
     colour: number,
     strength: number,
+    soft = false,
 ): string {
     const r = Math.max(1, Math.round(radius));
-    const key = `light-map:${r}:${colour.toString(16)}:${Math.round(strength * 100)}:smooth:${BALANCE.lightMap.falloffPower}:${BALANCE.lightMap.rimFade}`;
+    const key = `light-map:${r}:${colour.toString(16)}:${Math.round(strength * 100)}:${soft ? 'soft' : 'smooth'}:${BALANCE.lightMap.falloffPower}:${BALANCE.lightMap.rimFade}`;
     if (textures.exists(key)) return key;
     const size = r * 2;
     const canvas = textures.createCanvas(key, size, size);
@@ -112,7 +113,7 @@ export function lightStampTexture(
     const [cr, cg, cb] = [(colour >> 16) & 255, (colour >> 8) & 255, colour & 255];
     for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
-            const k = Math.min(1, lightFalloff(Math.hypot(x + 0.5 - r, y + 0.5 - r), r) * strength);
+            const k = Math.min(1, lightFalloff(Math.hypot(x + 0.5 - r, y + 0.5 - r), r, soft) * strength);
             // Laid over the ambient by its alpha: dst = dst × (1 − a) + rgb × a.
             image.data.set([cr, cg, cb, Math.round(k * 255)], (y * size + x) * 4);
         }
@@ -266,7 +267,7 @@ export class LightMapLayer {
             // with its flame (`BALANCE.lampLights.flickerReach`), and a
             // texture per quarter pixel of that would be a bake per redraw.
             const base = light.baseRadius ?? light.radius;
-            const stamp = lightStampTexture(this.scene.textures, base, light.colour, light.strength);
+            const stamp = lightStampTexture(this.scene.textures, base, light.colour, light.strength, light.soft);
             const scale = light.radius / Math.max(1, Math.round(base));
             rt.stamp(stamp, undefined, Math.round(light.x - this.ox), Math.round(light.y - this.oy), {
                 alpha: Math.min(1, level),

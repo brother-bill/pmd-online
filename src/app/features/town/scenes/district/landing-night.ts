@@ -26,13 +26,12 @@ export type LandingLightFeed = () => readonly LightSource[];
 /** How far past the map the night reaches: a tall phone shows the painting's mirrored margin (`district-letterbox.ts`). */
 const MARGIN_REACH = 4096;
 
-/** The lamps as lights in the map at their schedule's level and reach: a wide pool and a small head for a post, one pool for the stone lantern. */
+/** The lamps as lights in the map at their schedule's level and reach: a wide pool on the ground and a small head round the flame. */
 export function landingLampLights(lamps: readonly LandingLamp[], levels: readonly number[], reaches: readonly number[]): LightSource[] {
     const tuning = BALANCE.landingNight;
-    const lay = (part: 'pool' | 'head', lamp: LandingLamp, index: number): LightSource[] => {
-        if (lamp.kind === 'stone' && part === 'head') return [];
-        const { colour, dy, radius, strength } = lamp.kind === 'stone' ? tuning.lantern : tuning.lamp[part];
-        return [{
+    const lay = (part: 'pool' | 'head', lamp: LandingLamp, index: number): LightSource => {
+        const { colour, dy, radius, strength } = (lamp.kind === 'stone' ? tuning.lantern : tuning.lamp)[part];
+        return {
             id: `${lamp.light.id}:${part}`,
             x: lamp.light.light.x,
             y: lamp.light.light.y + dy,
@@ -41,9 +40,10 @@ export function landingLampLights(lamps: readonly LandingLamp[], levels: readonl
             colour,
             level: levels[index] ?? 0,
             strength,
-        }];
+            soft: true,
+        };
     };
-    return (['pool', 'head'] as const).flatMap(part => lamps.flatMap((lamp, index) => lay(part, lamp, index)));
+    return (['pool', 'head'] as const).flatMap(part => lamps.map((lamp, index) => lay(part, lamp, index)));
 }
 
 /** The festival's lanterns as lights in the map: each where it floats, as strong as its flame. The one light that lies on the sea itself. */
@@ -128,7 +128,7 @@ export class LandingNight {
         this.wallLevel = fed.find(light => light.id === LANTERN_WALL_POOL_LIGHT)?.level ?? 0;
         const { colour, dy, radius, strength } = BALANCE.landingNight.spring;
         this.lightMap.update(ambient, presentLights([
-            { id: 'landing-spring', x: LANDING_SPRING_LIGHT.x, y: LANDING_SPRING_LIGHT.y + dy, radius, colour, strength, level: 1 },
+            { id: 'landing-spring', x: LANDING_SPRING_LIGHT.x, y: LANDING_SPRING_LIGHT.y + dy, radius, colour, strength, level: 1, soft: true },
             ...landingLampLights(LANDING_LAMPS, levels, this.lampLayer.reaches()),
             ...fed,
         ], frame.duskMix), time);

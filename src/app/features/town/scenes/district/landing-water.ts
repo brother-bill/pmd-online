@@ -223,11 +223,15 @@ ${rows}
     float lane = exp(-mo * mo) * clamp((y - 498.0) / 70.0, 0.0, 1.0);
     float m = lane * (clamp((rp - 0.50) / 0.34, 0.0, 1.0) * 0.62 + 0.07) * ${float(moonlight.strength)} * uMoon * (1.0 - 0.6 * uGray);
 
-    float n2 = sea(4.0, p).g / 255.0;
+    vec3 noiseB = sea(4.0, p) / 255.0;
+    float n2 = noiseB.g;
+    float n5 = noiseB.b;
     float od = shore.b / 28.0;
+    float e = sd - edge.x;
     float fw = 1.8 + 2.0 * clamp(edge.y, 0.0, 1.0) + (n2 - 0.5) * 1.6;
-    bool foam = sd - edge.x < fw || (od > 0.0 && od <= 1.5 + 0.9 * sin(TAU * (uTime + nb * 1.5)));
-    float f = foam ? 0.45 * uDark : 0.0;
+    bool foam = e < fw || (od > 0.0 && od <= 1.5 + 0.9 * sin(TAU * (uTime + nb * 1.5)));
+    bool lace = e < fw + 9.0 && n5 + 0.25 * n2 > 0.66 + 0.03 * (e - fw) + 0.22 * clamp(-edge.y, -0.3, 1.0);
+    float f = (foam ? 0.75 : lace ? 0.6 : 0.0) * uDark;
 
     /* Foam, the lamps over it, the moon over both. */
     vec3 c = vec3(128.0, 166.0, 206.0) * f;

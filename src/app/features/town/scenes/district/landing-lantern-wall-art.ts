@@ -217,6 +217,6 @@ function wideLights(level: number): LightSource[] {
     const { x, y } = LANTERN_WALL_POINT;
     return (['spill', 'pool'] as const).map(id => {
         const { colour, dy, radius, strength } = { pool, spill }[id];
-        return { id: `lantern-wall:${id}`, x, y: y + dy, radius, colour, level, strength };
+        return { id: `lantern-wall:${id}`, x, y: y + dy, radius, colour, level, strength, soft: true };
     });
 }
