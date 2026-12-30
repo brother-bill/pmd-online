@@ -39,7 +39,7 @@ async function harness(storage: Record<string, number> = { max_elixir: 2 }) {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: db }] });
         const save = TestBed.inject(SaveService);
-        vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 64, home: 64, materials: 64 });
+        vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 64, home: 64, materials: 64, exclusive: 64 });
         return { db, save, escrow: TestBed.inject(RescueOfferEscrowService) };
     }
     const h = await boot();

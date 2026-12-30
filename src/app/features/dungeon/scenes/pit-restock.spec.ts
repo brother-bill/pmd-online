@@ -258,7 +258,7 @@ describe('the Pit restock', () => {
         it('a full storage takes in nothing new, unless what is taken makes the room', async () => {
             const s = setup();
             // 1 stack of Reviver Seeds, 3 of Oran Berries, 3 bands, 1 of Orbs and 1 of Elixirs
-            vi.spyOn(s.now().save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 9, home: 0, materials: 0 });
+            vi.spyOn(s.now().save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 9, home: 0, materials: 0, exclusive: 0 });
             const seeds = store({ itemId: 'sleep_seed', qty: 9 });
             expect(await s.restock(seeds)).toBeNull();
             untouched(s);
@@ -272,7 +272,7 @@ describe('the Pit restock', () => {
 
         it('a full storage still fills a stack it has open, as in town', async () => {
             const s = setup();
-            vi.spyOn(s.now().save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 9, home: 0, materials: 0 });
+            vi.spyOn(s.now().save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 9, home: 0, materials: 0, exclusive: 0 });
             expect(await s.restock(store({ itemId: 'max_elixir', qty: 7 }))).not.toBeNull();
             expect(s.stored()['max_elixir']).toBe(10);
         });

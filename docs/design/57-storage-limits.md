@@ -18,14 +18,15 @@ sections above it say where that changed them. **2026-12-06** (owner, dec7
 review): Kangaskhan counts the way the bag does, a stack of up to 99 as one
 space, and her rank ladder came down with the unit (§2). **2026-12-27**
 (owner): the ladder went up to 200 at Normal and 1,000 at Guildmaster (§2),
-and vitamins stack in storage, and only there (§9)._
+and vitamins stack in storage, and only there (§9). **2026-12-30** (owner):
+exclusive items count toward a shelf of their own (§10)._
 
 ---
 
 ## §1 Three limits on the same rows
 
 Storage is still one collection, `pmdStorage`, one row per item
-(`{itemId, qty, lockedQty?}`). There are now three limits on those rows, and
+(`{itemId, qty, lockedQty?}`). There are now four limits on those rows, and
 which one a row counts toward is **worked out from its item id every time,
 never stored** (`storagePoolFor`). A re-categorized item moves limits with no
 migration.
@@ -34,6 +35,7 @@ migration.
 |---|---|---|---|
 | `home` | category `furniture` or `tool` | `slotsForQty`: a stack of up to 99 is 1, a non-stackable piece is 1 | `BALANCE.homeStorageStacksByTier[clampHomeTier(tier)]` |
 | `materials` | category `material` (§7) | `slotsForQty`, as home | `BALANCE.materialShelfStacks` (999), flat |
+| `exclusive` | category `exclusive` (§10) | one space a copy: none of them stack | `BALANCE.exclusiveShelfSpaces` (2,000), flat |
 | `kangaskhan` | everything else, deposit boxes and evolution items included | `slotsForQty`, as the bag: 18 Apples are 1, 100 Gravelerocks are 2, three Power Bands are 3 (a Power Band does not stack), and 20 Irons are 1, though they are 20 bag slots (§9) | `rankForRp(rp).storageCap` (§2) |
 
 - **Only `qty` counts.** Locked copies (`lockedQty`) are by definition the
@@ -162,10 +164,11 @@ line, so the bag reads the same way as the two storage limits.
 `shared/lib/items/storage-pools.ts`, pure and the one place that knows these
 rules:
 
-- `StoragePool = 'kangaskhan' | 'home' | 'materials'`, `STORAGE_POOLS`,
+- `STORAGE_POOLS` (`kangaskhan`, `exclusive`, `home`, `materials`) and
+  `StoragePool`, read off it,
   `storagePoolFor(itemId)`, `perPool(value)` (a record with every pool),
-  `storageFirst(itemId)` (every pool but Kangaskhan's, the grant order of
-  doc 53 §1.5) and `STORAGE_COUNTER_KEYS` (each limit's counter keys, which
+  `storageFirst(itemId)` (the pools kept at home, `HOME_CHEST_POOLS`: the
+  grant order of doc 53 §1.5) and `STORAGE_COUNTER_KEYS` (each limit's counter keys, which
   the storage dialog, the make-room panel and the run results share).
 - `BASE_CATEGORIES`, what the home chest takes (furniture, materials,
   tools: `HOME_CHEST_POOLS`, the home limit and the shelf). The storage dialog no longer keeps its own copy: its
@@ -192,9 +195,9 @@ rules:
   cost by that many units: 51 of 150 Wood frees a stack) and
   `balanceStorage(rows, caps)`, the pure balancer of §5.
 
-`caps` is a `StorageCaps`, `{ kangaskhan, home, materials }`, each in its
-pool's own unit; `SaveService.getStorageCaps()` reads them (rank, `pmdHome`
-'main''s tier, and the shelf's flat number).
+`caps` is a `StorageCaps`, a number per pool, each in its pool's own unit;
+`SaveService.getStorageCaps()` reads them (rank, `pmdHome` 'main''s tier, and
+the two shelves' flat numbers).
 
 ## §5 Migration
 
@@ -370,9 +373,43 @@ setting out each copy still counts as one.
   (`kangaskhanSlotsUsed`) takes an item of category `drink` as stacking, so it
   already counts these four this way.
 
+## §10 The exclusive items' shelf (2026-12-30)
+
+**Owner:** exclusive items get a shelf of their own. Players said they filled
+about a third of their storage.
+
+- **The rule.** Every item of category `exclusive` (doc 88) counts toward its
+  own limit, `exclusive`, and toward nothing else. Like the others it is
+  worked out from the item id, so nothing in a save moves: no schema, contract
+  or migration change.
+- **The number, measured first.** There are 909 exclusive items and none
+  stack, so a copy is a space. `BALANCE.exclusiveShelfSpaces` is 2,000 at
+  every rank and home tier: two of each, and 182 more for Croagunk's Swap
+  Shop. `storage-pools.spec.ts` fails when two of each no longer fit.
+- **The save.** A storage row is one item id whatever it holds, so the limit
+  never adds a row: all 909 are 909 rows of `SAVE_LIMITS.storageMax`'s 6,144,
+  and 29,597 bytes (43,232 with 99 waiting copies on every row) of
+  `maxBodyBytes`'s 4,194,304.
+- **The bag first.** They work from the bag, so a grant still tries the bag
+  before the shelf (`storageFirst` is the pools kept at home, no longer every
+  pool but Kangaskhan's).
+- **The first visit.** The balancer (§5) runs per limit, so the exclusive
+  items leave Kangaskhan's, what waited over her limit takes the room, and the
+  exclusive items that waited come in too. `storage-pools.save.spec.ts` checks
+  that no copy is lost or doubled.
+- **Shown** as "Exclusive items", the name the Swap Shop and the wiki use: a
+  choice of its own in the filter, at the counter and at the Pit restock (they
+  were under Dungeon items), and a counter wherever limits are counted.
+- **A full limit says its own line** (`FULL_KEYS`, storage dialog). "Rank up,
+  and I'll find another shelf" was said for every limit, and only
+  Kangaskhan's grows with the rank: a full shelf now says "That shelf is
+  full.", and full home storage its own line.
+
+Pictures: `docs/design/previews/exclusive-shelf/`.
+
 ## Open items
 
 - none (nothing left undone: #1580's rules, numbers, library, balancer and
   counters are built, and so are the materials shelf (§7) and the
   2026-12-06, 2026-12-09 and 2026-12-27 Kangaskhan ladders (§2) and the
-  vitamins' storage stacks (§9))
+  vitamins' storage stacks (§9), and the exclusive items' shelf (§10))

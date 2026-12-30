@@ -7202,6 +7202,7 @@
                 "all": "Todo",
                 "dungeon": "Objetos de mazmorra",
                 "held": "Objetos equipables",
+                "exclusive": "Objetos exclusivos",
                 "base": "Base y jardín",
                 "home_all": "Todo del hogar",
                 "crafting": "Materiales y herramientas de artesanía",
@@ -7232,6 +7233,7 @@
                 "took": "Retiraste {{count}} {{item}}.",
                 "claimed": "Reclamaste {{count}} {{item}} de las entregas bloqueadas.",
                 "vaultFull": "Kangaskhan: “Lleno. Sube de rango y te buscaré otro estante.”",
+                "shelfFull": "Ese estante está lleno.",
                 "bagFull": "Kangaskhan: “Mm. Tu bolsa no tiene ningún hueco libre para eso.”"
             },
             "pack": {
@@ -22814,12 +22816,14 @@
     "capacity": {
         "bag": "Bolsa {{used}}/{{max}}",
         "kangaskhan": "Kangaskhan {{used}}/{{max}}",
+        "exclusive": "Objetos exclusivos {{used}}/{{max}}",
         "home": "Almacén de casa {{used}}/{{max}}",
         "materials": "Estante de materiales {{used}}/{{max}}",
         "locked": "🔒 {{n}} esperando por encima del límite",
         "aria": {
             "bag": "{{used}} de {{max}} huecos de la bolsa ocupados",
             "kangaskhan": "{{used}} de {{max}} espacios del almacén de Kangaskhan ocupados",
+            "exclusive": "{{used}} de {{max}} espacios de objetos exclusivos ocupados",
             "home": "{{used}} de {{max}} pilas del almacén de casa ocupadas",
             "materials": "{{used}} de {{max}} pilas del estante de materiales ocupadas"
         }

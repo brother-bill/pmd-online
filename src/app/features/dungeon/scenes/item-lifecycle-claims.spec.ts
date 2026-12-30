@@ -121,7 +121,7 @@ async function saveHarness() {
     TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: db }] });
     const save = TestBed.inject(SaveService);
     // The harness has no home row; the pools' own arithmetic is pinned below.
-    vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 64, home: 64, materials: 64 });
+    vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 64, home: 64, materials: 64, exclusive: 64 });
     await save.updateProfile({ money: 100, rankPoints: 0, storyFlags: {} });
     return { db, save };
 }
@@ -338,7 +338,7 @@ describe('rank caps and the storage limits', () => {
 
     it('doc 57 §4 (STALE TEXT, fixed): the storage dialog has no copy of BASE_CATEGORIES left, its "Base & garden" view is the home limits\' rows', () => {
         for (const id of Object.keys(ITEM_REGISTRY)) {
-            expect(matchesStorageKind(id, 'base'), id).toBe(storagePoolFor(id) !== 'kangaskhan');
+            expect(matchesStorageKind(id, 'base'), id).toBe(['home', 'materials'].includes(storagePoolFor(id)));
         }
     });
 
@@ -347,14 +347,14 @@ describe('rank caps and the storage limits', () => {
             { itemId: 'power_band', qty: 70, lockedQty: 0 },
             { itemId: 'tm_dig', qty: 10, lockedQty: 5 },
         ];
-        const once = balanceStorage(rows, { kangaskhan: 64, home: 500, materials: 500 });
+        const once = balanceStorage(rows, { kangaskhan: 64, home: 500, materials: 500, exclusive: 500 });
         expect(once.map(r => r.qty + r.lockedQty)).toEqual([70, 15]);
         expect(once.reduce((n, r) => n + r.qty, 0)).toBe(64);
-        expect(balanceStorage(once, { kangaskhan: 64, home: 500, materials: 500 })).toEqual(once);
+        expect(balanceStorage(once, { kangaskhan: 64, home: 500, materials: 500, exclusive: 500 })).toEqual(once);
     });
 
     it('doc 30 §1.4 "undepositable" / storage-pools.ts planPoolDeposit: stuck copies never leave the bag', () => {
-        const plan = planPoolDeposit([{ itemId: 'oran_berry', qty: 5, stickyQty: 2 }], [], { kangaskhan: 64, home: 500, materials: 500 });
+        const plan = planPoolDeposit([{ itemId: 'oran_berry', qty: 5, stickyQty: 2 }], [], { kangaskhan: 64, home: 500, materials: 500, exclusive: 500 });
         expect(plan.moves).toEqual([{ itemId: 'oran_berry', qty: 3 }]);
         expect(plan.sticky).toBe(2);
     });

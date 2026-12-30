@@ -106,7 +106,7 @@ describe('the party waits for an open move decision', () => {
             // Her writes are `pit-restock.spec.ts`'s: here they always land
             saveService: {
                 getStorage: async () => self.stored,
-                getStorageCaps: async () => ({ kangaskhan: 50, home: 50, materials: 50 }),
+                getStorageCaps: async () => ({ kangaskhan: 50, home: 50, materials: 50, exclusive: 50 }),
                 normalizeStorageOverflow: async () => undefined,
                 openPitRestock: async (_ref: unknown, moves: RestockMoves) => {
                     const after = new Map(storageAfter([], moves).map(({ itemId, qty }) => [itemId, qty]));

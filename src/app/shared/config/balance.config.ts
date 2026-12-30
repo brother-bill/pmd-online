@@ -8545,8 +8545,9 @@ export const BALANCE = {
      * Home storage limit per tier, in STACKS (doc 57): campsite, cabin,
      * house, extension, yard. Furniture and tools count here, a stack of up
      * to 99 as one and a non-stackable piece as one; crafting materials go
-     * on their own shelf (`materialShelfStacks`) and everything else counts
-     * toward Kangaskhan's `storageCap`. No home yet reads the campsite's
+     * on their own shelf (`materialShelfStacks`), exclusive items on theirs
+     * (`exclusiveShelfSpaces`), and everything else counts toward
+     * Kangaskhan's `storageCap`. No home yet reads the campsite's
      * number (`homeStorageCap`).
      */
     homeStorageStacksByTier: [500, 500, 1000, 2000, 2000],
@@ -8560,6 +8561,15 @@ export const BALANCE = {
      * runaway grant cannot grow the save without end.
      */
     materialShelfStacks: 999,
+    /**
+     * The exclusive items' shelf's limit, in spaces of one copy, for none of
+     * them stack (doc 57 §10): the same at every rank and home tier. Owner
+     * 2026-12-30. 2,000 is two of each of today's 909 and 182 more, twice
+     * all of a Guildmaster's storage, and still a number. The limit does not
+     * bound the save: a row is one item id whatever it holds, so the shelf is
+     * at most 909 rows (about 30 KB) at any limit.
+     */
+    exclusiveShelfSpaces: 2000,
     /**
      * How far the yard reaches from the door, in CELLS (doc 33 §3, W5a).
      *

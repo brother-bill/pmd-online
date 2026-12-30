@@ -9094,6 +9094,7 @@
                 "all": "Everything",
                 "dungeon": "Dungeon items",
                 "held": "Held items",
+                "exclusive": "Exclusive items",
                 "base": "Base & garden",
                 "home_all": "All home",
                 "crafting": "Crafting materials & tools",
@@ -9124,6 +9125,7 @@
                 "took": "Took back {{count}} {{item}}.",
                 "claimed": "Claimed {{count}} {{item}} from the locked deliveries.",
                 "vaultFull": "Kangaskhan: “Full. Rank up, and I'll find another shelf.”",
+                "shelfFull": "That shelf is full.",
                 "bagFull": "Kangaskhan: “Mm. Your bag has no free slot for that one.”"
             },
             "pack": {
@@ -23423,12 +23425,14 @@
     "capacity": {
         "bag": "Bag {{used}}/{{max}}",
         "kangaskhan": "Kangaskhan {{used}}/{{max}}",
+        "exclusive": "Exclusive items {{used}}/{{max}}",
         "home": "Home storage {{used}}/{{max}}",
         "materials": "Materials shelf {{used}}/{{max}}",
         "locked": "🔒 {{n}} waiting over the limit",
         "aria": {
             "bag": "{{used}} of {{max}} bag slots used",
             "kangaskhan": "{{used}} of {{max}} Kangaskhan storage spaces used",
+            "exclusive": "{{used}} of {{max}} exclusive item spaces used",
             "home": "{{used}} of {{max}} home storage stacks used",
             "materials": "{{used}} of {{max}} materials shelf stacks used"
         }

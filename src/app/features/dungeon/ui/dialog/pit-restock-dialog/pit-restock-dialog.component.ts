@@ -35,9 +35,11 @@ import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { isStackable, slotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import {
+    KANGASKHAN_KINDS,
     matchesStorageKind,
     poolUsage,
     STORAGE_COUNTER_KEYS,
+    STORAGE_KIND_KEYS,
     STORAGE_POOLS,
     storagePoolFor,
     type StorageKind,
@@ -502,14 +504,9 @@ export class PitRestockDialogComponent {
     ]);
 
     protected readonly kind = signal<StorageKind>('all');
-    protected readonly kinds = computed<{ kind: StorageKind; label: string }[]>(() => [
-        { kind: 'all', label: this.t('story.storage.filter.all') },
-        { kind: 'dungeon', label: this.t('story.storage.filter.dungeon') },
-        { kind: 'held', label: this.t('story.storage.filter.held') },
-        { kind: 'materials', label: this.t('story.storage.filter.materials') },
-        { kind: 'crafting', label: this.t('story.storage.filter.crafting') },
-        { kind: 'furniture', label: this.t('story.storage.filter.furniture') },
-    ]);
+    protected readonly kinds = computed<{ kind: StorageKind; label: string }[]>(() =>
+        KANGASKHAN_KINDS.map(kind => ({ kind, label: this.t(STORAGE_KIND_KEYS[kind]) })),
+    );
 
     /** Everything picked, both ways. */
     private readonly moves = signal<RestockMoves>(NO_MOVES);
