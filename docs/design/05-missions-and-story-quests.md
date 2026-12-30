@@ -255,7 +255,13 @@ Rules added 2026-07-11 (implemented):
 - **Accept & return.** When the job flips to `rescued`, the expedition
   board's row shows "Accept & return" — resuming the run at the collapse
   floor with its carried inventory intact (loaded into the run store, NOT
-  the bag).
+  the bag). Until then the run's row still says `awaiting-rescue`, so the
+  gate asks the board before it refuses a dungeon or the raid: with one of
+  the player's SOS calls answered it opens the expedition board instead
+  (player report 2026-12-29, `rescued-gate.spec.ts`). A row whose Release or
+  Give up finds the team already rescued turns into Accept & return where it
+  stands, and an open expedition board asks about its waiting rows again
+  every `BALANCE.expeditionBoardRereadMs`.
 - **Single-consumption inventory (anti-dupe).** A run's carried items live
   in exactly ONE place at a time: the live run store while playing, the
   runState doc while parked/awaiting rescue, the bag only after the single
@@ -420,6 +426,7 @@ older lines, which name no amount and do not call the purse safe
 | S35 | The thank-you gift before a resume: asked first, so it is paid from the 50 in the purse and then the bank, never from the held Poké | 50 | 700 | 200 | P |
 | S36 | The runs cannot be read while one holds the wallet: no cloud save is built, rather than one without that Poké | unchanged | | | C |
 | S37 | 45 random steps over three dungeons on each of ten seeds, with writes that fail before or after they land: the Poké of the save changes only by what a step earns, spends or states as lost | | | | W |
+| S38 | An all-clear for an SOS that is on the board too, cut short once the board took it down (the answer lost, the tab closed): the next visit finishes the thaw, and it is S04, never S09. The all-clear is noted in the save before the board is asked (`sosAllClearFlag`) | 50 | 700 | 200 | P, `all-clear-cut-short.spec.ts` |
 
 #### The wallet of a run that was left
 

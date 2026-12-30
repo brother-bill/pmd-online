@@ -45,6 +45,15 @@ export function sosWalletBackFlag(settlementId: string): string {
     return `sos.wallet.back.${settlementId}`;
 }
 
+/**
+ * Receipt: the player typed the all-clear for this frozen run, whose SOS is on
+ * the board too. Written before the board is asked to take the SOS down, so
+ * one it took down is never read as given up (`RescueCodeService.finishAllClear`).
+ */
+export function sosAllClearFlag(settlementId: string): string {
+    return `sos.allclear.${settlementId}`;
+}
+
 /** Is this run's wallet in the run and nowhere else: out of the purse, not back, not lost? */
 export function sosWalletIsAway(flags: PmdProfile['storyFlags'], settlementId: string): boolean {
     return flags[sosWalletHeldFlag(settlementId)] === true &&
@@ -53,9 +62,9 @@ export function sosWalletIsAway(flags: PmdProfile['storyFlags'], settlementId: s
         flags[`collapse.penalty.${settlementId}`] !== true;
 }
 
-/** Is `flag` a wallet receipt of a settlement id that no run in `live` carries? Nothing reads it again. */
+/** Is `flag` a receipt above of a settlement id that no run in `live` carries? Nothing reads it again. */
 export function isSpentSosReceipt(flag: string, live: ReadonlySet<string | undefined>): boolean {
-    const prefix = [sosWalletHeldFlag(''), sosWalletBackFlag('')].find(start => flag.startsWith(start));
+    const prefix = [sosWalletHeldFlag(''), sosWalletBackFlag(''), sosAllClearFlag('')].find(start => flag.startsWith(start));
     return prefix !== undefined && !live.has(flag.slice(prefix.length));
 }
 
