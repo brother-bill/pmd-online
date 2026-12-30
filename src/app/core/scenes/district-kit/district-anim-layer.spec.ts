@@ -1,15 +1,24 @@
 import { EventEmitter } from 'node:events';
 import Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import SOUTH from '../../../../../public/maps/south.json';
 import type { AssetService } from '../../services/asset.service';
 import { animLayerTextureKey, mountAnimLayer } from './district-anim-layer';
-import { readDistrictMap } from './district-map';
+import type { DistrictAnimLayer } from './district-map';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
 
-const layer = readDistrictMap(SOUTH).animLayers[0];
+/** A painted strip as a map carries it: the first Landing's sea. */
+const layer: DistrictAnimLayer = {
+    name: 'Water',
+    sheet: 'BeachWaves',
+    sheetSize: [504, 1440],
+    region: { x: 0, y: 432, w: 504, h: 144 },
+    texOffset: { dx: 0, dy: -432 },
+    frames: 10,
+    frameLength: 10,
+    image: 'feature/district/beach-waves.png',
+};
 const texture = animLayerTextureKey('south', layer);
 const assets = { getAssetUrl: (path: string) => path } as AssetService;
 const complete = Phaser.Loader.Events.COMPLETE;
