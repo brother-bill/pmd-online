@@ -9019,23 +9019,18 @@
             },
             "ownRules": {
                 "pit": {
-                    "wind": "El viento llega a los {{turns}} turnos en un piso, no a los {{usual}} habituales. Termina la expedición y cuenta como una derrota.",
-                    "boosts": "Todos entran a nivel {{level}}, pero las vitaminas, las Semillas Vida y el CI cuentan por completo.",
+                    "boosts": "Las vitaminas, las Semillas Vida y el CI cuentan por completo.",
                     "leader": "No puedes cambiar de líder durante la expedición.",
-                    "exp": "Un Pokémon con menos nivel que el enemigo vencido gana más EXP, y aún más cuanto más atrás esté.",
-                    "keeps": "Si sales sano y salvo, te llevas a casa tu bolsa y tus Poké.",
-                    "lasts": "Las vitaminas, las Semillas Vida y los Gumis tomados en el Pozo cuentan para siempre, igual que los puntos de rango que ganan tus movimientos. Una MT usada allí también enseña el movimiento a tu Pokémon de casa, si puede aprenderlo.",
-                    "leaves": "Lo que se queda en el Pozo: los niveles, la EXP y todo movimiento aprendido al subir de nivel o con Electivire.",
-                    "joins": "Un Pokémon que se une a ti en el Pozo va directo al almacén. No puede acompañarte en esa expedición."
+                    "exp": "Cuanto más bajo sea el nivel de un Pokémon respecto al del enemigo, más EXP gana.",
+                    "lasts": "Las vitaminas, las Semillas Vida, los Gumis y los puntos de rango de los movimientos conseguidos en el Pozo cuentan para siempre. También el movimiento de una MT, si tu Pokémon de casa puede aprenderlo.",
+                    "leaves": "Los movimientos aprendidos al subir de nivel o con Electivire se quedan en el Pozo."
                 },
                 "dojo": {
                     "exclusive": "Los objetos exclusivos no hacen nada en el tatami.",
-                    "ranks": "Todos los movimientos están a Rango 1, también en los combates en solitario.",
                     "belly": "Nadie pasa hambre, y el tatami no tiene clima propio.",
                     "walkOut": "Si abandonas un combate o te retiras de un amistoso, no recibes tiques por él."
                 },
                 "boss": {
-                    "where": "Esto vale para todos los jefes: al final de una mazmorra, en una prueba del Pozo o en la incursión semanal, y también para los minijefes del Pozo.",
                     "thrown": "Roar, Whirlwind y Fling fallan contra un jefe. Circle Throw y Dragon Tail le hacen daño, pero no lo mueven, y Vital Throw no puede lanzarlo.",
                     "curse": "Curse, usado por un Pokémon de tipo Fantasma, no quita más de 1/{{share}} de los PS máximos de un jefe, y solo una vez.",
                     "payDay": "Pay Day no hace que un jefe suelte Poké."

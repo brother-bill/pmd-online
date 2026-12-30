@@ -32,11 +32,12 @@ export const BALANCE = {
   // first row at or above it. Up to Lv 15 (the opening dungeons) stays 0.9.
   // Lv 51 and up stayed 0.9 at first (owner 2026-12-13, option B); the sims
   // asked for 2, and the owner met them halfway at 1.4 (2026-12-20).
+  // 2026-12-29 (owner): 1.2 / 1.5 / 1.4 → 1.4 / 1.8 / 1.8, after walking
+  // began to heal (docs/audit/walking-heal-built.md).
   enemyDamageScalarByLevel: [
     { maxLevel: 15, scalar: 0.9 },
-    { maxLevel: 35, scalar: 1.2 },
-    { maxLevel: 50, scalar: 1.5 },
-    { maxLevel: Infinity, scalar: 1.4 },
+    { maxLevel: 35, scalar: 1.4 },
+    { maxLevel: Infinity, scalar: 1.8 },
   ],
   // Extra multiplier when the attacking move's PMD range is beyond melee
   // (front-2, front-10, front-10-piercing, room). Compounds with the scalar.

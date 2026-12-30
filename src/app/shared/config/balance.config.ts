@@ -3395,6 +3395,10 @@ export const BALANCE = {
      * `pnpm sim:wild-moves`. Lv 51 and up stayed 0.9 at first (owner
      * 2026-12-13, option B), while the sims asked for ×2; on 2026-12-20 the
      * owner met them halfway at 1.4 rather than wait for a playtest.
+     * 2026-12-29 (owner): 1.2 / 1.5 / 1.4 → 1.4 / 1.8 / 1.8. Walking heals
+     * about 1/200 of max HP a turn since that day, which made long dungeons a
+     * lot easier; these rows take back about a third of it
+     * (docs/audit/walking-heal-built.md, "Wild Pokémon damage, measured again").
      * A row keys on the attacker's level rather
      * than the dungeon's so the damage calculator, which has no dungeon,
      * works a hit out the same way; a floor's level runs from its DL to
@@ -3402,9 +3406,8 @@ export const BALANCE = {
      */
     enemyDamageScalarByLevel: [
         { maxLevel: 15, scalar: 0.9 },
-        { maxLevel: 35, scalar: 1.2 },
-        { maxLevel: 50, scalar: 1.5 },
-        { maxLevel: Infinity, scalar: 1.4 },
+        { maxLevel: 35, scalar: 1.4 },
+        { maxLevel: Infinity, scalar: 1.8 },
     ] as readonly { readonly maxLevel: number; readonly scalar: number }[],
     /**
      * Extra multiplier when the attacking move's PMD range is beyond melee
