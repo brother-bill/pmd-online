@@ -19,7 +19,7 @@ import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-s
 import { DEFEAT_SOURCE, type DamageSource, type DamageSourceName, type FatalDamage } from './defeat-report';
 import { trapDef, trapDisplayName, trapIsHazard } from '../../../../shared/config/trap-table';
 import type { Scene } from 'phaser';
-import { emitMoveVfx, emitStrikeSfx, strikeSfxAtPace, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
+import { emitMoveVfx, emitStrikeSfx, strikeEndOf, strikeSfxAtPace, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import type { MoveVfxHit, StrikeSfx } from './combat-vfx';
 import { rollConfusedDirection } from './confusion-roll';
 import { hitDoesAnything, replicatedHitsFromResults } from './replicated-hits';
@@ -250,6 +250,7 @@ import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
 import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
 import type { CombatResult } from './combat-resolver';
 import { landedOnTarget } from './combat-result';
+import type { ShotEnd } from './combat-result';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import {
     DEFOG_MOVE,
@@ -970,9 +971,10 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * MP host: one enemy action resolved locally — replicate it to the
      * party. Attacks include the host-resolved hits (targets/damage/
-     * effects) so puppets apply identical numbers instead of re-rolling.
+     * effects) so puppets apply identical numbers instead of re-rolling, and
+     * where the attack ended (`strikeEndOf`), for drawing it.
      */
-    onEnemyActed?: (enemy: DungeonEntity, action: EntityAction, hits?: ReplicatedHit[]) => void;
+    onEnemyActed?: (enemy: DungeonEntity, action: EntityAction, hits?: ReplicatedHit[], end?: ShotEnd) => void;
     /**
      * One enemy strike and what it did to each target: resolved on this
      * client (solo, or the floor host), or the floor host's hits replayed
@@ -3014,7 +3016,7 @@ export class TurnEngine implements TurnEngineContext {
             // Two-turn release: PP was paid on the charge turn, so
             // no PP check/deduction — otherwise identical resolve
             await this.tracked('enemy-strikes', () => this.playCombatStrikes(enemy, action, animDone, results => {
-                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results), strikeEndOf(results));
             }));
             animationHandled = true;
         } else if (this.mustStruggle(enemy, action)) {
@@ -3022,7 +3024,7 @@ export class TurnEngine implements TurnEngineContext {
             // Replicate AFTER resolution so the event carries the
             // authoritative outcome (doc 10 §2) — puppets apply
             // these numbers, they never re-roll locally
-            this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults));
+            this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults), strikeEndOf(struggleResults));
             this.onEnemyStruck?.(enemy, struggleResults);
             await this.tracked('defeat', () => this.handleDefeatedEntities(struggleResults, enemy));
         } else if (action.moveName === undefined) {
@@ -3031,13 +3033,13 @@ export class TurnEngine implements TurnEngineContext {
             // no weather. It is announced with no move name, which a puppet
             // replays as the regular attack.
             await this.tracked('enemy-strikes', () => this.playCombatStrikes(enemy, action, animDone, results => {
-                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results), strikeEndOf(results));
             }));
             animationHandled = true;
         } else if (this.ppTracker.canUseMove(enemy.id, moveName)) {
             this.ppTracker.deductPP(enemy.id, moveName);
             await this.tracked('enemy-strikes', () => this.playCombatStrikes(enemy, action, animDone, results => {
-                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results), strikeEndOf(results));
             }));
             animationHandled = true;
             this.checkWeatherMove(moveName);
@@ -10819,12 +10821,13 @@ export class TurnEngine implements TurnEngineContext {
         direction: Direction8,
         moveName?: string,
         hits?: ReplicatedHit[],
+        end?: ShotEnd,
     ): Promise<void> {
         // Now, not when the replay runs: the trade's steps are ordered right
         // behind this attack and may be applied before its replay starts.
         if (moveName !== undefined && getMoveMechanics(moveName).swapsBehind) this.voltSwitchers.add(enemyId);
         const replay = this.replicatedEnemyAttackQueue.then(() =>
-            this.replayEnemyAttack(enemyId, direction, moveName, hits),
+            this.replayEnemyAttack(enemyId, direction, moveName, hits, end),
         );
         // A rejected replay is still reported to its caller, but must not
         // permanently poison the queue for subsequent host events.
@@ -10837,6 +10840,7 @@ export class TurnEngine implements TurnEngineContext {
         direction: Direction8,
         moveName?: string,
         hits?: ReplicatedHit[],
+        end?: ShotEnd,
     ): Promise<void> {
         const enemy = this.enemies.find(e => e.id === enemyId);
         if (!enemy || enemy.stats.hp <= 0) return;
@@ -10868,6 +10872,17 @@ export class TurnEngine implements TurnEngineContext {
             this.areaHits.beginStrike();
             try {
                 results = this.applyReplicatedHits(enemy, resolvedMove, hits, missesUs);
+                // Drawn to where the host's own strike ended, when there is
+                // no body here to draw it to: it reached nobody, or us on the
+                // tile we warped off, and not all the way to where we are now.
+                if (end) {
+                    for (const result of results) {
+                        if (!result.targetPosition) result.shotEnd = end;
+                        else if (missesUs && result.targetId === this.playerAdapter.id) {
+                            result.targetPosition = { x: end.x, y: end.y };
+                        }
+                    }
+                }
             } catch (error) {
                 this.areaHits.abortStrike();
                 throw error;

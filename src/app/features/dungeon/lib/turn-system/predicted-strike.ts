@@ -13,7 +13,7 @@ import { RangeResolver } from './range-resolver';
  * lands, and for how much, is the host's roll.
  *
  * One entry per body in range, or one aimed at nothing when the swing meets
- * nobody (a beam whiffs out along the facing, as a real miss does). Empty for
+ * nobody (it ends where the board stopped it, as a real miss does). Empty for
  * a move with nothing to draw. The fields match `vfxHitsFromResults` exactly,
  * so the same `emitMoveVfx` plays them.
  *
@@ -42,7 +42,7 @@ export function predictStrikeVfx(
         ...(move.vfxAnchor === 'user' ? { anchor: 'user' as const } : {}),
         attacker: { ...attacker.position },
     };
-    const targets = RangeResolver.findTargetsInRange(attacker, moveName, context, action.confused);
-    if (targets.length === 0) return [drawn];
+    const { targets, end } = RangeResolver.findStrikeReach(attacker, moveName, context, action.confused);
+    if (targets.length === 0) return [end ? { ...drawn, end } : drawn];
     return targets.map(target => ({ ...drawn, target: { ...target.position } }));
 }

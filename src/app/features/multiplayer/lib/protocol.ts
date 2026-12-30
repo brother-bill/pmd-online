@@ -470,6 +470,12 @@ export const MAX_SEAL_ATTESTATION_B64 =
 // ─── intents (non-host → host) ───
 
 
+/** Where a move that reached nobody ended (combat-result `ShotEnd`): a floor
+ *  tile, and `wall` when a wall let it go no further. */
+export interface PeerShotEnd extends GridPos {
+    wall?: true;
+}
+
 /** Serializable move-VFX geometry (grid tiles) riding attack intents/events
  *  so observers replay the attacker's real particles — see combat-vfx.ts. */
 export interface PeerVfxHit {
@@ -483,6 +489,8 @@ export interface PeerVfxHit {
     anchor?: 'user';
     attacker?: GridPos;
     target?: GridPos;
+    /** No `target`: where it ended. An older build sends none. */
+    end?: PeerShotEnd;
 }
 
 /**
@@ -1367,6 +1375,12 @@ export type FloorEventBody =
           at?: GridPos;
           /** Host-resolved outcome, one entry per target (attacks only). */
           hits?: ReplicatedHit[];
+          /**
+           * Where the attack ended on the host's board: its one target's
+           * tile, or where it stopped with nobody hit. Drawing only, for a
+           * replay with no body to draw it to. An older host sends none.
+           */
+          end?: PeerShotEnd;
           /**
            * The calm shopkeeper trading places with somebody who walked into
            * him (owner 2026-10-05) — a step the host's own sim never took,

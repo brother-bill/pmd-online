@@ -93,6 +93,7 @@ import type {
     PeerItemFlight,
     ReplicatedHit,
     PeerStrikeTiming,
+    PeerShotEnd,
     PeerVfxHit,
     SharedFloorWeather,
     StrikeRefusal,
@@ -1464,6 +1465,7 @@ export class FloorSyncService {
         moveName?: string;
         at?: GridPos;
         hits?: ReplicatedHit[];
+        end?: PeerShotEnd;
         swap?: boolean;
     }) => void | Promise<void>;
     /**
@@ -3466,10 +3468,11 @@ export class FloorSyncService {
         moveName?: string,
         at?: GridPos,
         hits?: ReplicatedHit[],
+        end?: PeerShotEnd,
     ): void {
         if (!this.host || !this.state) return;
         this.broadcastAndApply([
-            this.host.enemyActed(enemyId, action, direction, to, moveName, at, hits),
+            this.host.enemyActed(enemyId, action, direction, to, moveName, at, hits, end),
         ]);
     }
 
@@ -4448,6 +4451,7 @@ export class FloorSyncService {
                 moveName: event.body.moveName,
                 at: event.body.at,
                 hits: event.body.hits,
+                end: event.body.end,
                 swap: event.body.swap,
             }));
         }
