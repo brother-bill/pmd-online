@@ -28,6 +28,8 @@ export interface FloorPlayerSpec {
     dungeon: string;
     /** Another build's server; the config's `baseURL` without one. */
     baseURL?: string;
+    /** Run in the page before the game, on every load of it. */
+    init?: () => void;
 }
 
 const VIEWPORT = { width: 1280, height: 720 } as const;
@@ -41,6 +43,7 @@ export async function bootFloorPlayer(
     const context = await browser.newContext({ viewport: { ...VIEWPORT }, ...(spec.baseURL ? { baseURL: spec.baseURL } : {}) });
     await mirrorAssets(context);
     await context.addInitScript(recordPeerConnections);
+    if (spec.init) await context.addInitScript(spec.init);
     await signalling.route(context);
     await context.route('**/api/**', route => route.fulfill({ status: 503, body: '{}' }));
     const page = await context.newPage();
@@ -56,7 +59,7 @@ export async function bootFloorPlayer(
         await api.setStoryFlag('team-alakazam-intro');
         await api.markCleared(dungeon);
         await api.resetLevels(100);
-    }, spec);
+    }, { species: spec.species, dungeon: spec.dungeon });
     await playFromMenu(page, { starter: null });
     await useTurnRelay(page, relay);
     return { name: spec.name, page, close: () => context.close() };
@@ -164,7 +167,10 @@ export interface DesyncLine {
     detail: string;
 }
 
-/** Every desync, hash mismatch and resync this client has logged since it joined the party. */
+/**
+ * Every desync, hash mismatch and resync in this client's event log. The log
+ * keeps its last `BALANCE.mpEventLogCap` lines, so read it once a floor.
+ */
 export const desyncs = (page: Page): Promise<DesyncLine[]> =>
     page.evaluate(() => ((window as any).__pmdTestApi.mpLog() as { kind: string; detail?: string }[])
         .filter(entry => entry.kind === 'floor-desync' || entry.kind === 'floor-resync')

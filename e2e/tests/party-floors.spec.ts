@@ -9,8 +9,8 @@ import { test } from '../helpers/turn-relay';
 import EN from '../../public/i18n/en.json';
 
 /**
- * A party's shared floor on two real clients, at the two moments that used to
- * stop it (`coop-desync-causes.spec.ts` has the causes one by one):
+ * A party's shared floor on two real clients, at two moments that must not
+ * stop it (`coop-desync-causes.spec.ts` has the known causes one by one):
  *
  *   1. A Pitfall, with a wild Pokémon in range so every turn is a round. The
  *      player who falls waits for the party like one on the stairs, and the
@@ -19,7 +19,8 @@ import EN from '../../public/i18n/en.json';
  *      the vote's own timer takes the party down; then the guest falls, and
  *      the host's stairs do. Each time both land on one floor, in step.
  *   2. The floor host's page goes away in the middle of a round the other has
- *      already acted in: that round closes, and the one left plays on.
+ *      already acted in: that round closes, and the one left plays on. This
+ *      plain goodbye worked before #3806 as well; it is held here so it stays.
  *
  * What only two browsers show is the seam: the rounds, the vote and the
  * goodbye over a real link. COLD BOOT, twice, for `dojo-seal`'s reasons: two
@@ -132,7 +133,9 @@ test('a Pitfall takes the party down together, and nobody stops playing for it',
 
 test('the floor host goes in the middle of a round, and the other player plays on', async () => {
     test.skip(!a || !b, 'game asset CDN unreachable here');
-    const [host, guest] = await playOnTogether(3);
+    // Whichever floor they are on: this test also runs alone (`--grep`).
+    const floor = await a!.page.evaluate(() => (window as any).__pmdTestApi.dungeonState().floorNumber as number);
+    const [host, guest] = await playOnTogether(floor);
 
     // The guest has acted, and the round waits on the host, who never will.
     await guest.page.waitForFunction(() => (window as any).__pmdTestApi.playerPromptOpen() === true);
@@ -147,8 +150,6 @@ test('the floor host goes in the middle of a round, and the other player plays o
         const api = (window as any).__pmdTestApi;
         const { desync } = api.roundState();
         return { floor: api.dungeonState().floorNumber, hosts: api.isFloorHost(), peers: api.partyPeers().length, desync };
-    })).toEqual({ floor: 3, hosts: true, peers: 0, desync: null });
+    })).toEqual({ floor, hosts: true, peers: 0, desync: null });
     expect(await desyncs(guest.page), 'the one left lost step').toEqual([]);
-    /*DBG*/ console.log(JSON.stringify(await guest.page.evaluate(() => { const api = (window as any).__pmdTestApi; return [api.combatTrace().log, api.chatLog()?.slice(-5), api.mpLog().filter((e: any) => ['leave', 'host', 'turn', 'event', 'pc-state', 'ice-state', 'link'].includes(e.kind)).slice(-60).map((e: any) => `${e.t} ${e.kind} ${e.detail ?? ''}`)]; }), null, 1));
-    /*DBG*/ await guest.page.screenshot({ path: '/tmp/alone.png' });
 });
