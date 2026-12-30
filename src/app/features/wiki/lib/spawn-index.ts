@@ -27,7 +27,8 @@
  *    Spring (its `family`); the travel line says "only" when nothing else
  *    brings one;
  *  - the Friend Area it lives in, its name and its price from
- *    `friend-area-home.ts` (`habitatOf`, the zone registry, `friendAreaPrice`).
+ *    `friend-area-home.ts` (`habitatOf`, the zone registry, `friendAreaPrice`);
+ *  - its IQ group from `iq-groups.ts` (`iqGroupFor`).
  */
 import { RAID_SCHEDULE } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -47,6 +48,7 @@ import { tierWildlife } from '../../dungeon/lib/wildlife/wildlife-tiers';
 import { PARTNER_CANDIDATES } from '../../story/config/partner-registry';
 import { evolutionLine } from './evolution-line';
 import { friendAreaHome } from './friend-area-home';
+import { wikiIqGroup } from './iq-groups';
 import { REGION_JA, evolvesElsewhere, regionalForm, regionalFormNames } from './regional-forms';
 import { percentText } from './spawn-words';
 import { REGION_NAMES } from './region-names';
@@ -308,6 +310,7 @@ export function buildSpawnIndex(sources: SpawnIndexSources): SpawnIndex {
             otherLines: ways.map(otherSourceText),
             otherShort: ways.map(otherSourceShort),
             friendArea: friendAreaHome(name),
+            iqGroup: wikiIqGroup(name),
             starter: ways.some(source => source.kind === 'partner'),
         };
     });

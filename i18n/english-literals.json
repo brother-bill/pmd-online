@@ -622,6 +622,10 @@
             "count": 1,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/lib/iq-groups.ts": {
+            "count": 1,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/lib/move-facts.ts": {
             "count": 19,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"

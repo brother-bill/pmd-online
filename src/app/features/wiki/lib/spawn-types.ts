@@ -114,6 +114,8 @@ export interface SpeciesSpawns {
     readonly otherShort: readonly string[];
     /** The Friend Area it lives in once recruited (`habitatOf`), with its name and price: the home it needs to join the party. */
     readonly friendArea: FriendAreaHome;
+    /** Its IQ group, 'A' to 'J' (`wikiIqGroup`). */
+    readonly iqGroup: string;
     /** True when the partner list offers it, the one place the index says it can be a starter (always housed). */
     readonly starter: boolean;
 }
