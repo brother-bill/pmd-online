@@ -2161,7 +2161,7 @@ export const BALANCE = {
         },
         moonlight: { colour: 0xb4c8f8, strength: 0.7, swell: 0.16, swellMs: 6400 },
         shine: { width: 11, height: 36, alpha: 0.24, colour: 0xffb45a, ripple: 0.25, rippleMs: 2600 },
-        floating: { radius: 24, brightRadius: 40, strength: 0.85, colour: 0xffcf96 },
+        floating: { radius: 28, brightRadius: 44, strength: 0.55, colour: 0xffb4a0 },
     },
 
     /**

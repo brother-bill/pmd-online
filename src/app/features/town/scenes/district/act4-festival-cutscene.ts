@@ -636,6 +636,8 @@ export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4Fest
             pond: festivalPondLight(pond),
             expected: act4LanternCount(memory),
             reducedMotion: still,
+            // The bands brighten a night tint; a night of the map's own has none.
+            sky: !ctx.nightfall,
         });
         ctx.lanternLight?.(water);
 
