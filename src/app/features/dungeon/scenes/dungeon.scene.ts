@@ -530,7 +530,8 @@ import { createSceneEmoteStage } from '../../multiplayer/lib/emote/scene-emote-s
 import { ChatService } from '../../multiplayer/services/chat.service';
 import { HeldInputService } from '../../../core/services/input/held-input.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
-import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
+import { INPUT_ACTIONS, REST_CHORD } from '../../../shared/config/input-bindings.config';
+import { restRoutes } from '../lib/dungeon-player/rest-routes';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { keyName } from '../../../shared/lib/controls-labels/controls-labels';
 import { WalkUpPrompt } from '../../../shared/lib/walk-up-prompt/walk-up-prompt';
@@ -4545,9 +4546,12 @@ export class DungeonScene extends BaseScene {
         // live so a fresh entry's new walk hears them.
         this.player.onStepCounted = () => this.eggWalk?.step();
         // Ⓐ / Space facing a client or a keeper talks to them (walk-up prompt)
-        this.player.talkInstead = facing => this.talkFacing(facing);
+        this.player.talkInstead = (facing, by) => this.talkFacing(facing, by);
         // PMD's run: hold Sprint (Shift / pad Ⓑ, remappable in Controls).
         this.player.sprintHeld = pad => this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, pad);
+        // Rest: Sprint with the attack, or the player's own key or button.
+        this.player.restRoutes = pad =>
+            restRoutes(this.inputBindings.binding(INPUT_ACTIONS.DUNGEON_REST), this.heldInput, pad);
         // …which stops on arriving beside a wall with a buried item, as
         // Explorers of Sky's dash does (`run-stop.ts`). Read live: a wall
         // dug open holds no buried item any more.
@@ -9463,9 +9467,10 @@ export class DungeonScene extends BaseScene {
      * deck's A) facing a client or a keeper talks to them, and so does one
      * at nobody while the prompt names somebody, which is what the prompt's
      * `[Ⓐ]` promises from two tiles away. A body on the faced tile (a foe,
-     * a teammate) still takes the swing.
+     * a teammate) still takes the swing. The mouse's attack talks to the
+     * faced tile only: it never walks, and the prompt has its own click.
      */
-    private talkFacing(facing: Direction8): boolean {
+    private talkFacing(facing: Direction8, by?: 'mouse'): boolean {
         const pos = this.player?.currentGridPosition;
         if (!pos || !this.turnEngine) return false;
         const target = facedTarget(pos, facing, this.talkTargets());
@@ -9473,6 +9478,7 @@ export class DungeonScene extends BaseScene {
             void this.turnEngine.talkTo(target.at).catch(this.crashReports.reportRejection('dungeon/talk'));
             return true;
         }
+        if (by === 'mouse') return false;
         const prompted = this.talkPrompt?.prompted;
         if (!prompted) return false;
         const delta = dirToDelta(facing);
@@ -9537,6 +9543,7 @@ export class DungeonScene extends BaseScene {
             }),
             levelUpDismissible: () => this.dungeonTurnStore.levelUpDismissible(),
             mouseWalk: () => this.uiSettings.mouseWalk(),
+            mouseAttack: () => this.uiSettings.mouseAttack(),
         };
     }
 
@@ -16640,12 +16647,17 @@ export class DungeonScene extends BaseScene {
         );
     }
 
-    /** The player's Sprint binding as the tutorial's wait tip names it (`TipSprintBinding`). */
+    /** The player's Sprint binding, and Rest's own if it has one, as the tutorial's wait tip names them (`TipSprintBinding`). */
     private sprintBindingForTip(): TipSprintBinding {
         const sprintKey = this.inputBindings.keysFor(INPUT_ACTIONS.SPRINT)[0];
+        const restKey = this.inputBindings.keysFor(INPUT_ACTIONS.DUNGEON_REST)[0];
+        const restButton = this.inputBindings.buttonsFor(INPUT_ACTIONS.DUNGEON_REST)[0];
+        const t = (k: string, p?: object) => String(this.trans.instant(k, p));
         return {
-            key: sprintKey ? keyName(sprintKey, (k, p) => String(this.trans.instant(k, p))) : undefined,
+            key: sprintKey ? keyName(sprintKey, t) : undefined,
             button: this.inputBindings.buttonsFor(INPUT_ACTIONS.SPRINT)[0],
+            restKey: restKey && restKey !== REST_CHORD.KEY ? keyName(restKey, t) : undefined,
+            restButton: restButton === REST_CHORD.BUTTON ? undefined : restButton,
         };
     }
 

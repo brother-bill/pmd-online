@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
+import { TUTORIAL_TIPS, TUTORIAL_WAIT_OWN_TIP } from '../../../story/config/tutorial-lines';
 import type { TutorialTipId } from '../../../story/config/tutorial-lines';
 import { TutorialCoach, tipFocus, tutorialTipLine } from './tutorial-coach';
 import type { TipFocus, TutorialSnapshot } from './tutorial-coach';
@@ -219,6 +219,14 @@ describe('TutorialCoach', () => {
             params: { sprint: 'Ⓑ', attack: 'Ⓐ' },
         });
         expect(new Set(Object.values(TUTORIAL_TIPS.wait)).size).toBe(3);
+    });
+
+    it('names Rest\'s own key or button once it has one; touch keeps the deck\'s chord (owner 2026-12-30)', () => {
+        const own = { restKey: 'N', restButton: 10 };
+        expect(tutorialTipLine('wait', 'keyboard', 'xbox', own)).toEqual({ key: TUTORIAL_WAIT_OWN_TIP, params: { rest: 'N' } });
+        expect(tutorialTipLine('wait', 'gamepad', 'xbox', own)).toEqual({ key: TUTORIAL_WAIT_OWN_TIP, params: { rest: 'L3' } });
+        expect(tutorialTipLine('wait', 'gamepad', 'xbox', { restKey: 'N' }).key).toBe(TUTORIAL_TIPS.wait.gamepad);
+        expect(tutorialTipLine('wait', 'touch', 'xbox', own).key).toBe(TUTORIAL_TIPS.wait.touch);
     });
 
     it('names the player\'s own Sprint binding when it was remapped', () => {

@@ -67,6 +67,7 @@ function setup(opts: { known?: (x: number, y: number) => boolean } = {}) {
         blocked: null as ClickWalkCancelCause | null,
         levelUp: false,
         mouseWalk: true,
+        mouseAttack: true,
         snapshot: {
             visibleEnemyIds: [],
             leaderHp: 30,
@@ -88,6 +89,7 @@ function setup(opts: { known?: (x: number, y: number) => boolean } = {}) {
         snapshot: () => state.snapshot,
         levelUpDismissible: () => state.levelUp,
         mouseWalk: () => state.mouseWalk,
+        mouseAttack: () => state.mouseAttack,
     };
 
     const domTarget = new EventTarget();
@@ -155,6 +157,7 @@ function makeLeader(walls: (x: number, y: number) => boolean, bodies: Set<string
         faceToward: vi.fn((direction: Direction8) => {
             leader.facing = direction;
         }),
+        attackToward: vi.fn((_direction: Direction8 | null) => undefined),
         canWalkStep: (sx: number, sy: number, dx: number, dy: number, ignoreBodies = false) => {
             const tx = sx + dx;
             const ty = sy + dy;
@@ -368,11 +371,13 @@ describe('DungeonPointerWalk: the dungeon pointer (#4540)', () => {
             expect(t.leader.isFacePointerHeld?.()).toBe(false);
         });
 
-        it('a left click while the right button is held turns the leader and does not walk', () => {
+        it('with the attack turned off, a left click while the right button is held only turns the leader', () => {
             const t = setup();
+            t.state.mouseAttack = false;
             t.emit('pointerdown', t.at({ x: 6, y: 2 }, { button: 2, buttons: 2 }));
             t.emit('pointerdown', t.at({ x: 2, y: 0 }, { button: 0, buttons: 3 }));
             expect(t.leader.facing).toBe('up');
+            expect(t.leader.attackToward).not.toHaveBeenCalled();
             expect(t.walk.walk.active).toBe(false);
         });
 
@@ -389,6 +394,91 @@ describe('DungeonPointerWalk: the dungeon pointer (#4540)', () => {
             t.emit('pointerdown', t.at({ x: 7, y: 2 }));
             t.emit('pointerdown', t.at({ x: 2, y: 7 }, { button: 2, buttons: 2 }));
             expect(t.walk.walk.active).toBe(false);
+        });
+    });
+
+    describe('a left press while the right button is held: attack (owner 2026-12-30)', () => {
+        const aiming = () => {
+            const t = setup();
+            t.emit('pointerdown', t.at({ x: 6, y: 2 }, { button: 2, buttons: 2 }));
+            return t;
+        };
+        const left = { button: 0, buttons: 3 };
+
+        it('attacks toward the pointer, once, and never walks, whichever button is let go first', () => {
+            for (const first of ['left', 'right'] as const) {
+                const t = aiming();
+                t.emit('pointerdown', t.at({ x: 2, y: 6 }, left));
+                expect(t.leader.attackToward.mock.calls).toEqual([['down']]);
+                // Held, dragged, let go one at a time: nothing more.
+                t.emit('pointermove', t.at({ x: 7, y: 2 }, left));
+                t.emit('pointerup', t.at({ x: 7, y: 2 }, first === 'left' ? { button: 0, buttons: 2 } : { button: 2, buttons: 1 }));
+                expect(t.walk.rightHeld).toBe(first === 'left');
+                t.emit('pointermove', t.at({ x: 7, y: 3 }, { buttons: first === 'left' ? 2 : 1 }));
+                t.emit('pointerup', t.at({ x: 7, y: 3 }, { button: first === 'left' ? 2 : 0, buttons: 0, isDown: false }));
+                expect(t.leader.attackToward).toHaveBeenCalledTimes(1);
+                expect(t.walk.rightHeld).toBe(false);
+                expect(t.walk.walk.active).toBe(false);
+                expect(t.turn()).toBeNull();
+            }
+        });
+
+        it('over the leader’s own tile it attacks the way the leader faces', () => {
+            const t = aiming();
+            t.emit('pointerdown', t.at({ x: 2, y: 2 }, left));
+            expect(t.leader.attackToward.mock.calls).toEqual([[null]]);
+        });
+
+        it('does nothing while a dialog is open or the floor is not the player’s', () => {
+            for (const cause of ['menu', 'floor'] as const) {
+                const t = aiming();
+                t.state.blocked = cause;
+                t.emit('pointerdown', t.at({ x: 2, y: 6 }, left));
+                expect(t.leader.attackToward).not.toHaveBeenCalled();
+                expect(t.walk.walk.active).toBe(false);
+            }
+        });
+
+        it('a press on the HUD is the HUD’s', () => {
+            const t = aiming();
+            t.emit('pointerdown', t.at({ x: 2, y: 6 }, { ...left, downElement: document.createElement('button') }));
+            expect(t.leader.attackToward).not.toHaveBeenCalled();
+        });
+
+        it('still attacks when the right press itself was taken by something else', () => {
+            const t = setup();
+            t.walk.swallowBufferCancelPress();
+            t.emit('pointerdown', t.at({ x: 6, y: 2 }, { button: 2, buttons: 2 }));
+            expect(t.walk.rightHeld).toBe(false);
+            t.emit('pointerdown', t.at({ x: 6, y: 2 }, left));
+            expect(t.leader.attackToward.mock.calls).toEqual([['right']]);
+            expect(t.walk.walk.active).toBe(false);
+        });
+
+        it('the press that puts the level-up panel away is only that, with no pointerdown to say so', () => {
+            const t = aiming();
+            t.state.levelUp = true;
+            t.domTarget.dispatchEvent(new MouseEvent('mousedown', left));
+            t.emit('pointerdown', t.at({ x: 2, y: 6 }, left));
+            expect(t.leader.attackToward).not.toHaveBeenCalled();
+            expect(t.walk.walk.active).toBe(false);
+        });
+
+        it('a left click after a release nobody saw walks as ever', () => {
+            const t = aiming();
+            t.emit('pointerdown', t.at({ x: 5, y: 2 }));
+            expect(t.leader.attackToward).not.toHaveBeenCalled();
+            expect(t.walk.walk.active).toBe(true);
+        });
+
+        it('a one-button mouse and a finger attack nothing: their presses are what they were', () => {
+            const t = setup();
+            // macOS: Ctrl+click reaches Phaser as the left button with `buttons` 2.
+            t.emit('pointerdown', t.at({ x: 5, y: 2 }, { button: 0, buttons: 2 }));
+            expect(t.walk.walk.active).toBe(true);
+            t.emit('pointerdown', t.at({ x: 2, y: 5 }, { wasTouch: true, buttons: 0 }));
+            expect(t.walk.walk.goal?.tile).toEqual({ x: 2, y: 5 });
+            expect(t.leader.attackToward).not.toHaveBeenCalled();
         });
     });
 
@@ -577,6 +667,21 @@ describe('DungeonPointerWalk: the dungeon pointer (#4540)', () => {
         const menu = new MouseEvent('contextmenu', { cancelable: true });
         t.canvas.dispatchEvent(menu);
         expect(menu.defaultPrevented).toBe(true);
+    });
+
+    it('a right press that began on the canvas opens no menu where it ends; one on the HUD still may', () => {
+        const t = setup();
+        const press = (target: EventTarget) => {
+            const down = new MouseEvent('mousedown', { button: 2, buttons: 2 });
+            Object.defineProperty(down, 'target', { value: target });
+            t.domTarget.dispatchEvent(new Event('pointerdown'));
+            t.domTarget.dispatchEvent(down);
+            const menu = new MouseEvent('contextmenu', { button: 2, cancelable: true });
+            t.domTarget.dispatchEvent(menu);
+            return menu.defaultPrevented;
+        };
+        expect(press(t.canvas)).toBe(true);
+        expect(press(document.createElement('div'))).toBe(false);
     });
 
     it('a second visit adds no more listeners than the first', () => {

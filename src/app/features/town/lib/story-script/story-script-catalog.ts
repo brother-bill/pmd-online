@@ -62,7 +62,7 @@ import {
 import { MEW_QUESTIONS, mewQuestionKey } from '../../../dungeon/scenes/mew-encounter';
 import { GUARDIAN_NOTE_SLOTS, GUARDIAN_VOICES, guardianLineKey } from '../../../dungeon/config/guardian-voices.config';
 import type { BoundGuardianVoice, GuardianTemplateSlot, GuardianVoice } from '../../../dungeon/config/guardian-voices.config';
-import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
+import { TUTORIAL_LINES, TUTORIAL_TIPS, TUTORIAL_WAIT_OWN_TIP } from '../../../story/config/tutorial-lines';
 import { ACT1_DESK_LEADS, ACT1_LEADS, ACT1_TINY_WOODS_LEAD } from '../../../story/config/act1-leads.config';
 import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../story/config/tutorial.config';
 import { RETURN_TO_SENDER_QUEST_IDS, STORY_QUESTS } from '../../../story/config/story-quests';
@@ -899,6 +899,7 @@ const ACT1_OPENING: ScriptSection = {
                     partner(TUTORIAL_TIPS.wait.gamepad),
                     partner(TUTORIAL_TIPS.wait.touch),
                 ]),
+                when('instead, once the player gave Rest a key or a pad button of its own', [partner(TUTORIAL_WAIT_OWN_TIP)]),
                 {
                     choiceId: 'tutorial-journal',
                     promptKey: TUTORIAL_TIPS.journal,

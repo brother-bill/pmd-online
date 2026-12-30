@@ -1,4 +1,8 @@
+import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
+import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
+import type { InputAction } from '../../../../../shared/config/input-bindings.config';
+import { keyRouteNames, padRouteNames } from '../../../../../shared/lib/controls-labels/controls-labels';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
@@ -778,6 +782,29 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                         <p id="mouse-walk-hint" class="chat-hint">
                             {{ t('story.settings.controls.mouseWalk.hint') }}
                         </p>
+                        <!-- A left press while the right button aims attacks that way
+                             (owner 2026-12-30). A chord of two mouse buttons has no
+                             place in the key and pad bindings, so it is a switch. -->
+                        <label libGameChoice class="toggle-row">
+                            <input
+                                id="mouse-attack-toggle"
+                                type="checkbox"
+                                libGameCheckbox
+                                aria-describedby="mouse-attack-hint"
+                                [checked]="uiSettings.mouseAttack()"
+                                (change)="onMouseAttackToggle($event)" />
+                            <span class="toggle-label">{{ t('story.settings.controls.mouseAttack.label') }}</span>
+                            <span class="pct" aria-hidden="true">
+                                {{
+                                    uiSettings.mouseAttack()
+                                        ? t('story.settings.interface.motionOn')
+                                        : t('story.settings.interface.motionOff')
+                                }}
+                            </span>
+                        </label>
+                        <p id="mouse-attack-hint" class="chat-hint">
+                            {{ t('story.settings.controls.mouseAttack.hint') }}
+                        </p>
                         <!-- A dungeon HUD quick slot opens the stack's action list by
                              default; on, it uses the stack in one press (owner report
                              2026-12-04). Any device: Shift+1-8, a click and a tap all
@@ -826,7 +853,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                             {{ t('story.settings.controls.warnFriendlyFire.hint') }}
                         </p>
                         <ul class="controls" [attr.aria-label]="t('story.settings.controls.referenceAria')">
-                            @for (row of controlReference(); track row.label) {
+                            @for (row of controlReference; track row.label) {
                                 <li><span class="ctrl">{{ t(row.label) }}</span><span class="desc">{{ controlBinding(row) }}</span></li>
                             }
                         </ul>
@@ -1231,6 +1258,7 @@ export class SettingsDialogComponent {
     static readonly dialogKey = SETTINGS_DIALOG;
 
     protected readonly inputDevice = inject(InputDeviceService);
+    private readonly inputBindings = inject(InputBindingsService);
     protected readonly dialogRef = injectDialogRef(SETTINGS_DIALOG);
     private readonly tabMemory = inject(SettingsTabMemory);
 
@@ -1467,14 +1495,21 @@ export class SettingsDialogComponent {
     }
 
     /** The Controls reference: what each action is, and its binding on the device in hand. */
-    protected readonly controlReference = computed(() =>
-        CONTROL_REFERENCE.filter(row => !row.touchOnly || this.inputDevice.isTouch()),
-    );
+    protected readonly controlReference = CONTROL_REFERENCE;
 
     protected controlBinding(row: ControlReferenceRow): string {
-        const keyed = (key: string | null) => (key ? this.t(key) : '');
         const touch = this.uiSettings.touchPad() === 'dpad' ? (row.touchDpad ?? row.touch) : row.touch;
-        return this.inputDevice.choose(keyed(row.keyboard), keyed(row.gamepad), keyed(touch));
+        const key = { keyboard: row.keyboard, gamepad: row.gamepad, touch }[this.inputDevice.device()];
+        if (!key) return '';
+        if (!row.action || this.inputDevice.isTouch()) return this.t(key);
+        // A binding the player can change: the line names the one it has now.
+        const t = (k: string, params?: object) => String(this.trans.instant(k, params));
+        const map = this.inputBindings.bindings();
+        const routes =
+            this.inputDevice.device() === 'gamepad'
+                ? padRouteNames(map, row.action, t, this.inputDevice.padFamily())
+                : keyRouteNames(map, row.action, t);
+        return t(key, { route: routes.join(', ') || t('story.controls.none') });
     }
 
     /** "Read battle log aloud" choices (doc 69 §6.1), in order. */
@@ -1656,6 +1691,11 @@ export class SettingsDialogComponent {
         this.blip();
     }
 
+    protected onMouseAttackToggle(event: Event): void {
+        this.uiSettings.setMouseAttack((event.target as HTMLInputElement).checked);
+        this.blip();
+    }
+
     protected onWarnFriendlyFireToggle(event: Event): void {
         this.uiSettings.setWarnFriendlyFire((event.target as HTMLInputElement).checked);
         this.blip();
@@ -1802,8 +1842,8 @@ interface ControlReferenceRow {
     touch: string | null;
     /** The touch binding while the deck draws a D-pad, where it differs. */
     touchDpad?: string;
-    /** Listed only while the player is on touch. */
-    touchOnly?: true;
+    /** The binding a keyboard's and a pad's line name as `{{route}}`; touch keeps its own line. */
+    action?: InputAction;
 }
 
 const CONTROL_REFERENCE: readonly ControlReferenceRow[] = [
@@ -1871,15 +1911,15 @@ const CONTROL_REFERENCE: readonly ControlReferenceRow[] = [
         gamepad: 'story.settings.controls.ref.run.gamepad',
         touch: 'story.settings.controls.ref.run.touch',
     },
-    // Rest (player report 2026-12-27, `rest-hold.ts`): on touch only, the
-    // owner's call. A keyboard and a pad read it in Change controls, under
-    // "In a dungeon".
+    // Rest (`rest-hold.ts`): on touch since the player report of 2026-12-27,
+    // on every device since it can be changed (owner 2026-12-30), so a
+    // keyboard and a pad read the binding it has now.
     {
         label: 'story.settings.controls.ref.wait.label',
-        keyboard: null,
-        gamepad: null,
+        keyboard: 'story.settings.controls.ref.wait.bound',
+        gamepad: 'story.settings.controls.ref.wait.bound',
         touch: 'story.settings.controls.ref.wait.touch',
-        touchOnly: true,
+        action: INPUT_ACTIONS.DUNGEON_REST,
     },
     {
         label: 'story.settings.controls.ref.history.label',

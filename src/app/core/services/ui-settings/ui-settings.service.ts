@@ -63,6 +63,8 @@ interface StoredSettings {
     mouseWalk?: boolean;
     /** Written only while off — see `wildRecruits`. */
     wildRecruits?: boolean;
+    /** Written only while off — see `mouseAttack`. */
+    mouseAttack?: boolean;
 }
 
 /**
@@ -200,6 +202,7 @@ export class UiSettingsService {
     private readonly _warnFriendlyFire = signal(true);
     private readonly _mouseWalk = signal(true);
     private readonly _wildRecruits = signal(true);
+    private readonly _mouseAttack = signal(true);
     private readLogAloudChosen = false;
     /** Whether the stored blob carried an explicit choice (persist it back). */
     private motionChosen = false;
@@ -331,6 +334,14 @@ export class UiSettingsService {
      */
     readonly wildRecruits = this._wildRecruits.asReadonly();
 
+    /**
+     * Settings → Controls, "Hold right click to aim, left click to attack"
+     * (owner 2026-12-30). On, the default: on a dungeon floor a left press
+     * while the right button is held attacks toward the pointer. Off: it
+     * only turns the leader. Read by `DungeonPointerWalk`.
+     */
+    readonly mouseAttack = this._mouseAttack.asReadonly();
+
     constructor() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -386,6 +397,9 @@ export class UiSettingsService {
                 }
                 if (stored.wildRecruits === false) {
                     this._wildRecruits.set(false);
+                }
+                if (stored.mouseAttack === false) {
+                    this._mouseAttack.set(false);
                 }
             }
         } catch {
@@ -454,6 +468,11 @@ export class UiSettingsService {
 
     setWildRecruits(value: boolean): void {
         this._wildRecruits.set(value !== false);
+        this.persist();
+    }
+
+    setMouseAttack(value: boolean): void {
+        this._mouseAttack.set(value !== false);
         this.persist();
     }
 
@@ -592,6 +611,7 @@ export class UiSettingsService {
                     ...(this._warnFriendlyFire() ? {} : { warnFriendlyFire: false }),
                     ...(this._mouseWalk() ? {} : { mouseWalk: false }),
                     ...(this._wildRecruits() ? {} : { wildRecruits: false }),
+                    ...(this._mouseAttack() ? {} : { mouseAttack: false }),
                 } satisfies StoredSettings),
             );
         } catch {
