@@ -105,6 +105,7 @@ import type {
     PeerItemFlight,
     PeerStrikeSfx,
     PeerStrikeTiming,
+    PeerShotEnd,
     PeerVfxHit,
     PeerItemAction,
     GardenWaterPayload,
@@ -320,6 +321,14 @@ function tile(value: unknown): GridPos | null {
     return x === null || y === null ? null : { x, y };
 }
 
+/** Where a move that reached nobody ended (`PeerShotEnd`). */
+function shotEnd(value: unknown): PeerShotEnd | null {
+    const at = tile(value);
+    const wall = at && isRecord(value) ? optional(value['wall'], flag) : null;
+    if (!at || bad(wall)) return null;
+    return wall ? { ...at, wall: true } : at;
+}
+
 /** A collapsed move's path (doc 39 §2.5.1): floor tiles, at most `MOVE_VIA_MAX`. */
 function movePath(value: unknown): GridPos[] | null {
     return list(value, MOVE_VIA_MAX, tile);
@@ -424,7 +433,8 @@ function vfx(value: unknown): PeerVfxHit[] | null {
         const anchor = optional(entry['anchor'], v => oneOf(v, ['user'] as const));
         const attacker = optional(entry['attacker'], tile);
         const target = optional(entry['target'], tile);
-        if (bad(particleKey) || bad(animationType) || bad(attacker) || bad(target)) return null;
+        const end = optional(entry['end'], shotEnd);
+        if (bad(particleKey) || bad(animationType) || bad(attacker) || bad(target) || bad(end)) return null;
         if (bad(fallbackKey) || bad(beamKey) || bad(beamFallbackKey) || bad(beamShape) || bad(anchor)) return null;
         return {
             particleKey: particleKey ?? undefined,
@@ -436,6 +446,7 @@ function vfx(value: unknown): PeerVfxHit[] | null {
             ...(anchor ? { anchor } : {}),
             attacker: attacker ?? undefined,
             target: target ?? undefined,
+            ...(end ? { end } : {}),
         };
     });
 }
@@ -1665,9 +1676,10 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const moveName = optional(raw['moveName'], v => id(v));
             const at = optional(raw['at'], tile);
             const hits = optional(raw['hits'], replicatedHits);
+            const end = optional(raw['end'], shotEnd);
             const swap = optional(raw['swap'], flag);
             if (!enemyId || !action || !direction) return null;
-            if (bad(to) || bad(moveName) || bad(at) || bad(hits) || bad(swap)) return null;
+            if (bad(to) || bad(moveName) || bad(at) || bad(hits) || bad(end) || bad(swap)) return null;
             return {
                 kind: 'enemyActed',
                 enemyId,
@@ -1677,6 +1689,7 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 moveName: moveName ?? undefined,
                 at: at ?? undefined,
                 hits: hits ?? undefined,
+                ...(end ? { end } : {}),
                 swap: swap ?? undefined,
             };
         }
