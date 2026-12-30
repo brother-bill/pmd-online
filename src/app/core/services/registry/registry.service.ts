@@ -34,6 +34,7 @@ import {
     type RunEntryKind,
     type RunLoadout,
     type RunNumber,
+    RunNumberSchema,
 } from '@singularity/pmd-contracts';
 import { BALANCE, REGISTRY } from '../../../shared/config/balance.config';
 import { PIT_ID } from '../../../shared/config/pit-config';
@@ -69,7 +70,6 @@ import {
     rowRegistersReceipt,
 } from '../../../shared/lib/registry/acquisition-grant';
 import type { NoRunNumber } from '../../../shared/lib/registry/run-number';
-import { LateRunNumberSchema, lateRunNumberRoute } from '../../../shared/lib/registry/late-number-contract';
 import { idsWaitingToRegister, type WaitingRunBody } from '../../../shared/lib/registry/waiting-receipts';
 import { within } from '../../../shared/lib/util/within';
 import { registryPublicKeyFor, verifyAttestation } from '../../../shared/lib/registry/attestation';
@@ -1200,7 +1200,7 @@ export class RegistryService {
         if (dungeonId !== PIT_ID && !acquisitionDungeon(dungeonId)) return 'refused';
         const res = await this.acquisitionWrite(`${ACQUISITION_PATH}/numbers`, pmdRouteSend(
             this.http,
-            lateRunNumberRoute,
+            pmdRegister.pmdCreateRunNumber,
             {
                 body: {
                     protocolVersion: ACQUISITION_PROTOCOL_VERSION,
@@ -1212,7 +1212,7 @@ export class RegistryService {
             { headers: { 'Idempotency-Key': newIdempotencyKey() } },
         ));
         if ('miss' in res) return this.noNumberWhy(res.miss);
-        const parsed = LateRunNumberSchema.safeParse(res.data);
+        const parsed = RunNumberSchema.safeParse(res.data);
         if (!parsed.success || parsed.data.dungeonId !== dungeonId) return 'refused';
         // A server from before the field names no floor, and its number is as good
         return (parsed.data.fromFloor ?? fromFloor) === fromFloor ? parsed.data : 'refused';

@@ -1229,6 +1229,5 @@ Acceptance for both follows the house format (lint, both api-time tsconfigs + un
 - none (proposed 2026-12-30, no ticket yet: a new line needs the owner's yes) A line for the start of a run whose number was refused for a reason other than the day's runs (§3.1.17). It says nothing there today.
 - none (proposed 2026-12-30, no ticket yet: a new line needs the owner's yes) A word for a Pokémon whose receipt is refused for good after it joined (§3.1.17's table, last row).
 - none (proposed 2026-12-30, no ticket yet: a new line needs the owner's yes) A line in the log when a run gets its number on the way (§3.1.4). It says nothing today; the shiny line and the question to join tell the truth on either side of it.
-- none (waits for the pointer bump that brings it) Remove `shared/lib/registry/late-number-contract.ts` once `libs/pmd-shared` has `fromFloor` on the run number's request and answer (§3.1.4).
 - none (proposed in api-time's registering-pokemon.md §12, no ticket yet) A number for raids, so their resumes cost no run of the day.
 - #7976 done: a receipt for the shiny boss of a story descent (§3.1.16). The shared catalog lists the descents' floors, and the receipt names the floor of the fight.
