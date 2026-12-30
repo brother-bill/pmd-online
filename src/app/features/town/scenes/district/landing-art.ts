@@ -5,7 +5,7 @@ import { SEA_SHEET } from './landing-water';
  * `scripts/landing-v2/pack.py`; the painting is the map's own `image`).
  * Keyed under the map's own prefix, so they leave memory with the map.
  */
-const art = (name: string) => ({ key: `DistrictSouthScene:${name.replace(/\..*$/, '')}`, path: 'feature/landing/v2/${name}' });
+const art = (path: string) => ({ key: `DistrictSouthScene:${path.replace(/^.*\/|\..*$/g, '')}`, path });
 
 export const LANDING_GROUND = 'feature/landing/v2/ground.png';
 
