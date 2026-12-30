@@ -3850,6 +3850,7 @@ export class TurnEngine implements TurnEngineContext {
             return Promise.resolve();
         }
         const shopkeeper = !!occupant && isCalmShopkeeper(occupant);
+        let allyTo = oldPos;
         if (occupant && ((occupant.isAlly && !occupant.isPlayer) || shopkeeper)) {
             // The shopkeeper is a replicated enemy, so his half of the swap
             // is host-ordered (`FloorHost`, an `enemyActed` step) and the
@@ -3859,26 +3860,28 @@ export class TurnEngine implements TurnEngineContext {
                 this.shopkeeperSwapped = true;
             } else {
                 this.swappedAllies.add(occupant.id);
+                allyTo = this.tilePastClient(occupant, oldPos, target);
                 // A phasing leader in a wall trading places with a phasing
                 // ally pushes it into the rock, and it takes what is buried
                 // there (EoS); an ally with Item Gatherer takes what lies
                 // on the open tile. Never queued onto a trap: a swapped
                 // ally springs none the leader just stood on, as before.
-                if (!this.hasTrapAt(oldPos) && this.tileHandler.allyPicksUpAt(occupant, oldPos, this)) {
-                    this.queueTrapStep(occupant, oldPos);
+                if (!this.hasTrapAt(allyTo) && this.tileHandler.allyPicksUpAt(occupant, allyTo, this)) {
+                    this.queueTrapStep(occupant, allyTo);
                 }
             }
             this.entityGrid.swapEntities(this.playerAdapter, occupant);
+            if (allyTo !== oldPos) this.entityGrid.moveEntity(occupant, oldPos, allyTo);
             // The ally's half of the swap is a step onto the leader's old
             // tile, and that tile's terrain acts on it (a Water-type partner
             // traded back onto water is cured of a burn).
-            if (!shopkeeper) this.applyTerrainHazard(occupant, oldPos);
+            if (!shopkeeper) this.applyTerrainHazard(occupant, allyTo);
             this.recordShopCheckoutBoundary('movement-commit', 'swap');
             return occupant.executeAction(
                 {
                     type: 'move',
-                    direction: deltaToDir(oldPos.x - target.x, oldPos.y - target.y),
-                    targetPosition: oldPos,
+                    direction: deltaToDir(allyTo.x - target.x, allyTo.y - target.y),
+                    targetPosition: allyTo,
                 },
                 this,
             );
@@ -3886,6 +3889,46 @@ export class TurnEngine implements TurnEngineContext {
         const committed = this.entityGrid.moveEntity(this.playerAdapter, oldPos, target);
         this.recordShopCheckoutBoundary(committed ? 'movement-commit' : 'movement-rejected');
         return Promise.resolve();
+    }
+
+    /**
+     * Where an ally traded off `leaderTo` ends its walk: the leader's old
+     * tile, or, when a request client stands there, the free tile past the
+     * client (or a row of them) nearest the leader, straight on first. With
+     * none, the client's own tile: there is no other way through. No draws.
+     */
+    private tilePastClient(ally: DungeonEntity, vacated: GridPosition, leaderTo: GridPosition): GridPosition {
+        if (!this.isMissionClientAt(vacated)) return vacated;
+        const blocker = movementWallBlocker(ally, this);
+        const ahead = { x: vacated.x - leaderTo.x, y: vacated.y - leaderTo.y };
+        const clients = [vacated];
+        for (const client of clients) {
+            const open = ROW_MAJOR_OFFSETS.map(off => ({ x: client.x + off.x, y: client.y + off.y })).filter(
+                pos => this.isWalkableFor(ally, pos) && movementCornersClear(client, pos, blocker),
+            );
+            const straight = (pos: GridPosition) => (pos.x - client.x) * ahead.x + (pos.y - client.y) * ahead.y;
+            const free = open
+                .filter(
+                    pos =>
+                        !this.isMissionClientAt(pos) &&
+                        !this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasBazaarStall &&
+                        !this.hasTrapHazardAt(pos) &&
+                        !this.entityGrid.getAt(pos),
+                )
+                .sort((a, b) => chebyshev(a, leaderTo) - chebyshev(b, leaderTo) || straight(b) - straight(a));
+            if (free[0]) return free[0];
+            clients.push(
+                ...open.filter(
+                    pos => this.isMissionClientAt(pos) && !clients.some(seen => seen.x === pos.x && seen.y === pos.y),
+                ),
+            );
+        }
+        return vacated;
+    }
+
+    /** A request client stands on this tile (`TurnEngineContext.isMissionClientAt`). */
+    isMissionClientAt(pos: GridPosition): boolean {
+        return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasMissionClient;
     }
 
     /**
@@ -7554,9 +7597,11 @@ export class TurnEngine implements TurnEngineContext {
         if (!this.isWalkableFor(entity, pos) && !this.breaksInto(entity, pos)) return false;
         if (!movementCornersClear(entity.position, pos, movementWallBlocker(entity, this))) return false;
 
-        // Mission clients are solid (2026-07-15): characters never share a
-        // tile, so rescues trigger from an ADJACENT tile instead of by
-        // walking over the client (tile-interaction-handler)
+        // No step ends on a mission client (2026-07-15): characters never
+        // share a tile, so rescues trigger from an ADJACENT tile instead of
+        // by walking over the client (tile-interaction-handler). A party
+        // ally with no shorter way steps past one onto the tile beyond
+        // (`EnemyAI.stepPastClient`); wild Pokémon go round.
         const tile = this.dungeonState.getTileStateAt(pos.x, pos.y);
         if (tile?.hasMissionClient) return false;
         // A Secret Bazaar keeper is solid for the same reason (doc 30
