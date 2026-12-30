@@ -1,4 +1,4 @@
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { DUNGEON_ASSETS, assetsReachable, openApp, playFromMenu, waitForFloor } from './boot';
 import type { BootTurn } from './boot-turns';
 import { mirrorAssets } from './asset-mirror';
@@ -30,6 +30,8 @@ export interface FloorPlayerSpec {
     baseURL?: string;
     /** Run in the page before the game, on every load of it. */
     init?: () => void;
+    /** Its own routes, over the 503 every other `/api` call gets: an account, a register. */
+    routes?: (context: BrowserContext) => Promise<void>;
 }
 
 const VIEWPORT = { width: 1280, height: 720 } as const;
@@ -46,6 +48,7 @@ export async function bootFloorPlayer(
     if (spec.init) await context.addInitScript(spec.init);
     await signalling.route(context);
     await context.route('**/api/**', route => route.fulfill({ status: 503, body: '{}' }));
+    await spec.routes?.(context);
     const page = await context.newPage();
     await turn(() => openApp(page));
     if (!(await assetsReachable(page, DUNGEON_ASSETS))) {

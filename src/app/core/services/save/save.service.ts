@@ -192,6 +192,7 @@ import {
     type ShinyMet,
 } from '../../../shared/lib/boss-taken/boss-taken';
 import type { ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
+import { coatSaltOn } from '../../../shared/lib/registry/late-number';
 import { rowsToJoin, waitingRowsOf, withJoined } from '../../../shared/lib/registry/waiting-receipts';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 import { localRows } from '../database/local-rows';
@@ -1829,9 +1830,9 @@ export class SaveService {
      */
     private async settleAsksOf(ids: readonly string[]): Promise<void> {
         // (`?.`: some specs' doubles of the database have no parked runs.)
-        for (const { recruitAsks, dungeonId, runSeed, coatSalt } of (await this.db.listRunStates?.()) ?? []) {
+        for (const { recruitAsks, dungeonId, runSeed, ...salts } of (await this.db.listRunStates?.()) ?? []) {
             for (const { floor, draw, species } of recruitAsks ?? []) {
-                const met: ShinyMet = { dungeonId, runSeed, coatSalt: coatSalt ?? 0, floor, draw };
+                const met: ShinyMet = { dungeonId, runSeed, coatSalt: coatSaltOn(salts, floor) ?? 0, floor, draw };
                 const id = shinyRosterId(met, species);
                 if (ids.includes(id) && (await this.rosterHolds(id))) await this.noteShinyTaken(met);
             }

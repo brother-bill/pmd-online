@@ -26,6 +26,7 @@ import {
 import { SaveFileService, type SetAsideCopy } from '../../../services/save-file.service';
 import { localDay, type SaveFileRefusal } from '../../../lib/save-file';
 import { saveWithoutPokemon } from '../../../lib/save-without-pokemon';
+import { suspendedRunPlace } from '../../../../../shared/lib/suspended-run/suspended-run-place';
 import { openResetSaveDialog } from '../reset-save-dialog/reset-save-dialog.component';
 
 /** Why a switch is refused right now, as a sentence the player can act on. */
@@ -420,6 +421,7 @@ export class SaveSlotsSectionComponent {
         this.notice.set(this.t('saveSlots.file.notice.checking', { other }));
         const pick = ++this.picks;
         const held = await this.slots.heldByOtherSlot(read.blob);
+        const sosDungeons = await this.slots.sosRunDungeons();
         // Another file was picked meanwhile: that one is asked about.
         if (pick !== this.picks) return;
         const blob = saveWithoutPokemon(read.blob, held);
@@ -440,7 +442,10 @@ export class SaveSlotsSectionComponent {
         // Registered Pokémon whose seals stay on the account the file names
         // (player report 2026-12-12): said in the body, before the answer.
         const leftBehind = this.slots.registeredLeftBehind(blob);
-        const body = [this.t('saveSlots.file.confirm.body', params)];
+        const body = [
+            this.t('saveSlots.file.confirm.body', params),
+            ...sosDungeons.map(id => this.t('saveSlots.file.confirm.sosRun', { dungeon: suspendedRunPlace(id, key => this.t(key)) })),
+        ];
         if (held.size > 0) {
             body.push(this.t(held.size === 1 ? 'saveSlots.file.confirm.heldOne' : 'saveSlots.file.confirm.heldMany', { count: held.size, other }));
             const hero = read.blob.profile.heroRosterId;

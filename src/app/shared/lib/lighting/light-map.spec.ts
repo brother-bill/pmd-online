@@ -67,6 +67,14 @@ describe('lightFalloff', () => {
         }
     });
 
+    it('fades evenly from the middle when soft: half at half the way, and flat at both ends', () => {
+        expect(lightFalloff(0, 100, true)).toBe(1);
+        expect(lightFalloff(50, 100, true)).toBeCloseTo(0.5, 5);
+        expect(lightFalloff(100, 100, true)).toBe(0);
+        expect(lightFalloff(98, 100, true)).toBeLessThan(0.002);
+        expect(lightFalloff(2, 100, true)).toBeGreaterThan(0.998);
+    });
+
     it('is smooth: no flat bands, and no step between neighbouring texels a ring could show', () => {
         // The pool used to be eight flat bands (1/8 jumps), which drew rings
         // round every lamp (owner, 2026-10-24). Now every texel outward is

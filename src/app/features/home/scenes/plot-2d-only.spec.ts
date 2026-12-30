@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { PlotScene } from './plot.scene';
+import { plainCampTable } from './base-ground';
 import { DEFAULT_TERRAIN, terrainFor, type TerrainDef } from '../../../shared/config/terrain-registry';
 import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
@@ -27,13 +28,15 @@ function cabin(): RoomLayout {
     return { id: 'main', w: 12, h: 8, wallpaper: { tileset: 'wall', variant: 'stripes' }, floor: { tileset: 'floor', variant: 'oak' }, placed: [BED] };
 }
 
-function scene(opts: { camp?: boolean; room?: boolean; snapshot?: { terrain: string; rooms: RoomLayout[] } | null } = {}) {
+function scene(opts: { camp?: boolean; room?: boolean; table?: boolean; snapshot?: { terrain: string; rooms: RoomLayout[] } | null } = {}) {
     const plot = Object.assign(Object.create(PlotScene.prototype) as PlotScene, {
         view2d: { camp: () => opts.camp ?? false, room: () => opts.room ?? false },
         visits: { snapshot: () => opts.snapshot ?? null, readOnly: () => !!opts.snapshot },
         editor: { rooms: () => [yard(), cabin()], room: () => cabin() },
         terrains: { def: () => terrainFor('cliff') },
         visitedRoomId: () => 'main',
+        plainTable: plainCampTable({ w: 9, h: 9 }, new Set()),
+        ownsTable: () => opts.table ?? false,
     });
     const call = <T>(name: string, ...args: unknown[]): T => Reflect.get(PlotScene.prototype, name).call(plot, ...args) as T;
     return { call };
@@ -54,6 +57,27 @@ describe('PlotScene in 2D-only mode (owner 2026-12-21)', () => {
         expect(shown.placed).toEqual([]);
         expect({ w: shown.w, h: shown.h }, 'the yard keeps its size').toEqual({ w: 9, h: 9 });
         expect(call<RoomLayout>('savedYardRoom').placed, 'what a write builds on').toEqual([BENCH]);
+    });
+
+    it('stands the Crafting Table of a player who has one on it, for nothing else there can be crafted at, and nobody else\'s', () => {
+        const [table, ...rest] = scene({ camp: true, table: true }).call<RoomLayout>('yardRoom').placed;
+        expect(rest).toEqual([]);
+        expect(table).toMatchObject({ furnitureId: 'crafting_table' });
+        expect(scene({ camp: true, table: true }).call<RoomLayout>('savedYardRoom').placed, 'never in the save').toEqual([BENCH]);
+        expect(scene({ table: true }).call<RoomLayout>('yardRoom').placed, 'in 3D their own yard').toEqual([BENCH]);
+        const host = { terrain: 'cavestop', rooms: [yard(), cabin()] };
+        expect(scene({ camp: true, table: true, snapshot: host }).call<RoomLayout>('yardRoom').placed).toEqual([]);
+    });
+
+    it('finds the table ground near the door with room to stand before it, off the way out, or none', () => {
+        const size = { w: 7, h: 7 };
+        const at = (blocked: string[]) => plainCampTable(size, new Set(blocked));
+        const free = at([])!;
+        expect(Math.hypot(free.x + 0.5 - 3, free.y - 4)).toBeLessThan(2);
+        expect([free.x, free.x + 1]).not.toContain(3);
+        const moved = at([`${free.x},${free.y + 1}`])!;
+        expect([moved.x, moved.y]).not.toEqual([free.x, free.y]);
+        expect(at(Array.from({ length: 49 }, (_, i) => `${i % 7},${Math.floor(i / 7)}`))).toBeNull();
     });
 
     it('does the same on a visit: the host\'s camp is the default camp too, with none of its pieces', () => {

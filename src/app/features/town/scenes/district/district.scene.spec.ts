@@ -8,7 +8,6 @@ import NORTH from '../../../../../../public/maps/north.json';
 import SOUTH from '../../../../../../public/maps/south.json';
 import SQUARE from '../../../../../../public/maps/square.json';
 import {
-    animLayerPlacement,
     nearestWithin,
     PROMPT_LIFT_PX,
     promptPosition,
@@ -21,7 +20,7 @@ import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { zoneDescriptor } from '../../../../core/scenes/district-kit/zone-descriptor';
 import { committedZoneMaps, terrainMapJson, zoneMapJson } from '../../../../../testing/home-zone-maps';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
-import { PIER_DECK, SOUTH_DESCRIPTOR, SOUTH_STATIONS, pierPlankFrame } from './landing-stations';
+import { SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';
 import { HUB_DESCRIPTOR, SQUARE_ROADS } from '../hub-world/square-stations';
 import {
     ACTOR_TIE_BREAK,
@@ -606,29 +605,12 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         expect(mounted.spawn).toEqual(TILE_DESCRIPTOR.spawnDefault);
     });
 
-    it('the Landing carries its animated sea band, and H3 draws it', () => {
-        // `animLayers` is a map property (Tiled has no list type), so it is a
-        // stringified JSON array. H1 parses and exposes it; H3 mounts it.
+    it('the Landing is one still painting: its sea and what stands on it are drawn by the scene', () => {
         const map = readDistrictMap(SOUTH as unknown as TiledMapJson);
-        expect(map.animLayers).toHaveLength(1);
-        expect(map.animLayers[0]).toMatchObject({
-            name: 'Water',
-            sheet: 'BeachWaves',
-            frames: 10,
-            image: 'feature/district/beach-waves.png',
-        });
-        expect(map.animLayers[0].region).toEqual({ x: 0, y: 432, w: 504, h: 144 });
-        // …and the map itself is the district shape at 24px, 21×24 cells.
-        expect([map.widthPx, map.heightPx, map.tileWidth]).toEqual([504, 576, 24]);
-        expect(map.belowImage).toBe('feature/district/south.png');
-        expect(map.colliders).toHaveLength(49);
-        expect(map.stations).toHaveLength(13);
-
-        // The sea's ten 504×144 frames fill the sheet exactly, and land on
-        // the band they replace rather than beside it.
-        const placement = animLayerPlacement(map.animLayers[0]);
-        expect(placement.warnings).toEqual([]);
-        expect(placement).toMatchObject({ x: 0, y: 432, frameWidth: 504, frameHeight: 144 });
+        expect(map.animLayers).toEqual([]);
+        expect(map.decorations).toEqual([]);
+        expect([map.widthPx, map.heightPx, map.tileWidth]).toEqual([960, 704, 16]);
+        expect(map.stations).toHaveLength(17);
     });
 
     it('the Landing mounts its painting, colliders and the way home', () => {
@@ -643,23 +625,24 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         const images = scene.shapes.filter(shape => shape.kind === 'image');
         expect(images).toHaveLength(1);
         expect(images[0].texture).toBe(`${Scenes.DistrictSouth}-below`);
-        expect(scene.bounds).toEqual({ x: 0, y: 0, w: 504, h: 576 });
-        expect(scene.grouped).toHaveLength(49);
+        expect(scene.bounds).toEqual({ x: 0, y: 0, w: 960, h: 704 });
+        expect(scene.grouped).toHaveLength(mounted.data.colliders.length);
+        expect(mounted.data.colliders.length).toBeGreaterThan(100);
 
         // Down the square's south road → the top of the beach path, which is
-        // PMDO's own `entrance_north` marker and not the descriptor default.
-        expect(mounted.spawn).toEqual({ x: 252, y: 12 });
+        // the map's `entrance_north` marker and not the descriptor default.
+        expect(mounted.spawn).toEqual({ x: 480, y: 28 });
         expect(mounted.facing).toBe('down');
         expect(
             mountDistrictMap(fakeScene() as never, SOUTH_DESCRIPTOR, SOUTH as unknown as TiledMapJson)
                 .spawn,
         ).toEqual(SOUTH_DESCRIPTOR.spawnDefault);
 
-        // One wired exit, off the map's OWN rect — narrowed in `south.json`
-        // to the 56px gap the tree band leaves, because a full-width band at
+        // One wired exit, off the map's OWN rect: the gap
+        // the trees leave, because a full-width band at
         // the top edge would send a player home from anywhere along it.
         expect([...mounted.exits.keys()]).toEqual(['north_exit']);
-        expect(mounted.exits.get('north_exit')).toEqual({ x: 224, y: 0, w: 56, h: 16 });
+        expect(mounted.exits.get('north_exit')).toEqual({ x: 464, y: 0, w: 32, h: 16 });
         expect(SOUTH_DESCRIPTOR.exits['north_exit']).toMatchObject({
             to: Scenes.HubWorld,
             spawnOnArrival: 'south',
@@ -668,7 +651,6 @@ describe('a district scene reads its map (doc 32 §2)', () => {
 
         // The map's own set dressing, for the scene to stage.
         expect(mounted.data.npcs).toHaveLength(9);
-        expect(mounted.data.decorations).toHaveLength(19);
         // Every station's anchor is a point the map actually ships.
         for (const station of SOUTH_STATIONS) {
             expect(mounted.data.anchors.has(station.anchor), station.key).toBe(true);
@@ -769,9 +751,11 @@ describe('a district scene reads its map (doc 32 §2)', () => {
  * alone (`addPaintingFrame`), and the map draw names its frame (`BASE_FRAME`).
  */
 describe('a painted map survives re-entry', () => {
+    /** A piece of a painting, cut out of it to be drawn again. */
+    const CUT = { name: 'planks', slice: { x: 224, y: 432, w: 56, h: 8 } };
     const PAINTINGS = [
-        // The Landing: cuts a plank out of its own painting, and is the map
-        // that went black.
+        // The Landing: the map that went black, when it still cut a plank out
+        // of its own painting.
         {
             name: 'the Landing',
             descriptor: SOUTH_DESCRIPTOR,
@@ -794,7 +778,7 @@ describe('a painted map survives re-entry', () => {
     it.each(PAINTINGS)('$name draws its whole painting on both visits', entry => {
         const key = `${entry.descriptor.key}-below`;
         // The painting IS the map (doc 32 §2), so the loaded texture is the
-        // map's own size — the Landing 504×576, the Guild Grounds 912×696.
+        // map's own size.
         const { widthPx: width, heightPx: height } = readDistrictMap(
             entry.json as unknown as TiledMapJson,
         );
@@ -810,11 +794,11 @@ describe('a painted map survives re-entry', () => {
         mountDistrictMap(scene as never, entry.descriptor, json, { from: entry.from });
         expect(painting()?.frame).toMatchObject({ x: 0, y: 0, w: width, h: height });
         // …and the tail of `onDistrictCreate`, which is where the Landing
-        // borrows its planks — after the painting is on screen, which is why
+        // borrowed its planks — after the painting is on screen, which is why
         // the first visit always looked right.
         if (entry.cut) {
-            addPaintingFrame(textures.get(key) as never, pierPlankFrame(key), PIER_DECK.slice);
-            expect(textures.get(key).has(pierPlankFrame(key))).toBe(true);
+            addPaintingFrame(textures.get(key) as never, CUT.name, CUT.slice);
+            expect(textures.get(key).has(CUT.name)).toBe(true);
         }
         // Cutting a slice out of a painting must not redefine the painting.
         expect(textures.get(key).firstFrame).toBe('__BASE');
@@ -857,19 +841,19 @@ describe('a painted map survives re-entry', () => {
     });
 
     it('a cut frame is still cut, and is still the slice it names', () => {
-        // The deck boards are drawn from the frame BY NAME, so pinning
-        // `firstFrame` back must not cost the pier its planks.
+        // A cut is drawn BY NAME, so pinning `firstFrame` back must not cost
+        // the map its cut.
         const key = `${SOUTH_DESCRIPTOR.key}-below`;
         const textures = fakeTextures();
         const texture = textures.get(key);
         expect(texture.key).toBe('__MISSING'); // Phaser's own unloaded answer
 
         const painting = textures.addImage(key, 504, 576);
-        addPaintingFrame(painting as never, pierPlankFrame(key), PIER_DECK.slice);
+        addPaintingFrame(painting as never, CUT.name, CUT.slice);
         // Twice, the way a re-entry calls it: the second cut is a no-op.
-        addPaintingFrame(painting as never, pierPlankFrame(key), PIER_DECK.slice);
+        addPaintingFrame(painting as never, CUT.name, CUT.slice);
 
-        expect(painting.get(pierPlankFrame(key))).toMatchObject(PIER_DECK.slice);
+        expect(painting.get(CUT.name)).toMatchObject(CUT.slice);
         expect(painting.get()).toMatchObject({ name: '__BASE', w: 504, h: 576 });
     });
 });
@@ -1119,7 +1103,7 @@ describe('South viewport fit owns the base world zoom (#2257)', () => {
         return { scene, camera, listeners, resize: () => { for (const fn of listeners) fn(); } };
     }
 
-    it('fits real South native width at desktop and portrait while retaining the authored minimum', () => {
+    it("fits a narrow map's native width at desktop and portrait while retaining the authored minimum", () => {
         const r = rig();
         const changed = vi.fn();
         const release = installDistrictViewportFit(r.scene as never, 3, 504, changed);
@@ -1574,18 +1558,19 @@ describe('a South resize refits the camera and leaves the walker where it stood'
         await h.create();
         expect(h.steps).toEqual(['adopt', 'lighting', 'ambience', 'leader', 'walker']);
         expect(h.resizeListeners.size).toBe(1);
-        expect(h.camera.zoom).toBe(4); // a 1920-wide camera over the 504px painting
+        expect(h.camera.zoom).toBe(3); // a 1920-wide camera sees 640 of the map's 960 px
 
-        const sprite = { x: 252, y: 12, setPosition: vi.fn() };
+        const sprite = { x: 480, y: 28, setPosition: vi.fn() };
         const body = { reset: vi.fn(), setVelocity: vi.fn() };
         Object.assign(h.scene, { player: { sprite, body } });
         // Desktop FIT keeps the camera at 1920; a touch device's game width
-        // follows the viewport (2338 for either phone orientation).
-        for (const [width, zoom] of [[1920, 4], [2338, 5], [2338, 5], [1920, 4]] as const) {
+        // follows the viewport (2338 for either phone orientation). Only a
+        // camera wider than the map at its own zoom needs a nearer one.
+        for (const [width, zoom] of [[1920, 3], [2338, 3], [3840, 4], [1920, 3]] as const) {
             h.resize(width);
             expect(h.camera.zoom).toBe(zoom);
             expect(Reflect.get(h.scene, 'baseWorldZoom')).toBe(zoom);
-            expect({ x: sprite.x, y: sprite.y }).toEqual({ x: 252, y: 12 });
+            expect({ x: sprite.x, y: sprite.y }).toEqual({ x: 480, y: 28 });
         }
         expect(sprite.setPosition).not.toHaveBeenCalled();
         expect(body.reset).not.toHaveBeenCalled();

@@ -1736,6 +1736,39 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "The Landing's island, ruins, palms and beach grass (2026-12-30)"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, cleaned by hand"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "1 sheet"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "feature/landing/v2/sprites.png, beside art from other sources (docs/asset-attribution.md)"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "Starter tents, one per starter species"
                                 }
                             ],
@@ -3362,6 +3395,12 @@ export const CREDITS: CreditsData = {
             "names": [
                 "Mario's fan",
                 "MegaMinerd"
+            ]
+        },
+        {
+            "role": "sound designer",
+            "names": [
+                "amholma"
             ]
         },
         {

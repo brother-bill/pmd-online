@@ -175,6 +175,7 @@ describe('the installed Plot fade callback reports only unexpected welcome failu
             refreshYard: vi.fn(async () => undefined),
             watchYard: vi.fn(),
             watchYardPieces: vi.fn(), watchGateBanner: vi.fn(),
+            watchTable: vi.fn(),
             watchSpots: vi.fn(),
             watchYardDoor: vi.fn(),
             watchHomeSong: vi.fn(),
@@ -999,6 +1000,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             refreshYard: vi.fn(async () => undefined),
             watchYard: vi.fn(),
             watchYardPieces: vi.fn(), watchGateBanner: vi.fn(),
+            watchTable: vi.fn(),
             watchSpots: vi.fn(),
             watchYardDoor: vi.fn(),
             watchHomeSong: vi.fn(),
@@ -1469,7 +1471,7 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
             setPosition: (nx: number, ny: number) => Object.assign(sprite, { x: nx, y: ny }), setDepth: () => sprite, setVisible: () => sprite,
         });
         const face = vi.fn();
-        Object.assign(f.scene, { player: { sprite, face, direction: 'down' }, cameras: { main: { stopFollow: vi.fn(), startFollow: vi.fn() } }, leader: null, bodyAnimation: () => null });
+        Object.assign(f.scene, { player: { sprite, face, direction: 'down' }, cameras: { main: { stopFollow: vi.fn(), startFollow: vi.fn() } }, leader: null, bodyAnimation: () => null, roomAnnouncer: { announce: vi.fn(async () => undefined) }, inputDevice: { device: () => 'keyboard' }, storyText: (key: string) => key });
         const call = (name: string, ...args: unknown[]) => (Reflect.get(PlotScene.prototype, name) as (...all: unknown[]) => unknown).call(f.scene, ...args);
         const far = at(-3, 3.4);
         expect(call('yardUseAt', far.x, far.y)).toBeUndefined();
@@ -1483,6 +1485,37 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
         call('standUp');
         expect({ x: sprite.x, y: sprite.y }).toEqual(at(-3, 2));
         expect(call('leaderFrame')).not.toHaveProperty('lift');
+    });
+
+    it('hangs no prompt over whoever sits, says once how to get up, and offers the seat again the moment they stand', () => {
+        for (const [device, words] of [['keyboard', 'packRooms.use.seated'], ['touch', 'packRooms.tap.seated'], ['gamepad', 'packRooms.pad.seated X button']] as const) {
+            const bench = { minX: -3.5, minZ: 0.5, maxX: -2.5, maxZ: 1.5, seat: () => ({ x: -3, z: 1, faceX: 0, faceZ: 1, lift: 0.22 }) };
+            const f = propFixture({ walls: [bench] });
+            const { x, y } = Reflect.get(f.scene, 'yardOrigin') as { x: number; y: number };
+            const sprite = { x: x + 0.5 * 16, y: y + 5.5 * 16, depth: 1, visible: true, setPosition: (nx: number, ny: number) => Object.assign(sprite, { x: nx, y: ny }), setDepth: () => sprite, setVisible: () => sprite };
+            const prompt = { text: '', visible: false, setText: (text: string) => Object.assign(prompt, { text }), setVisible: (visible: boolean) => Object.assign(prompt, { visible }) };
+            const announce = vi.fn(async () => undefined);
+            Object.assign(f.scene, {
+                player: { sprite, face: vi.fn(), direction: 'down' }, cameras: { main: { stopFollow: vi.fn(), startFollow: vi.fn() } },
+                interactPrompt: prompt, roomAnnouncer: { announce }, promptTargets: () => [], nearestExitTarget: () => null, isUiCaptured: () => false, dialogBusy: false,
+                storyText: (key: string, params?: { use: string }) => (params?.use ? `${key} ${params.use}` : key),
+                inputDevice: { device: () => device, spokenBinding: () => 'X button', boundWorldPrompt: (label: string) => `[E] ${label}` },
+            });
+            const call = (name: string, ...args: unknown[]) => (Reflect.get(PlotScene.prototype, name) as (...all: unknown[]) => unknown).call(f.scene, ...args);
+            call('updatePrompt');
+            expect(prompt).toMatchObject({ visible: true, text: '[E] story.home.interact.verb.sit' });
+
+            call('sitOutside', bench);
+            for (let i = 0; i < 3; i++) call('updatePrompt');
+            expect(prompt.visible).toBe(false);
+            // The camp's and the room's 3D views draw what this says.
+            expect(call('promptFrameInput')).toMatchObject({ visible: false });
+            expect(announce).toHaveBeenCalledExactlyOnceWith(words, 'polite');
+
+            call('standUp');
+            call('updatePrompt');
+            expect(prompt).toMatchObject({ visible: true, text: '[E] story.home.interact.verb.sit' });
+        }
     });
 
     it('is exactly what the pure module answers for the same camp', () => {

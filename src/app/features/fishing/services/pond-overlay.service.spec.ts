@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { stubMediaElementPlayback } from '../../../../testing/fake-audio-context';
 import { AmbienceService } from '../../../core/services/ambience/ambience.service';
@@ -58,22 +58,30 @@ describe('PondOverlayService', () => {
         await expect(pond.close()).resolves.toBeUndefined();
     });
 
-    it('the lake bed is claimed while the pond is up, and let go when it closes (R21 point 33)', async () => {
+    it("leaves the beach's song and its waves playing as the lake opens and closes: one place, one sound (owner 2026-12-30)", async () => {
         const pond = service();
         const ambience = TestBed.inject(AmbienceService);
+        const music = TestBed.inject(MusicService);
+        ambience.play('beach-waves');
+        expect(music.current()).toBe(AMBIENCE_BGM.landingSea);
+        const play = vi.spyOn(music, 'play');
+        const before = ambience.probe();
         const opened = pond.open();
-        expect(ambience.isClaimed('pond-lake')).toBe(true);
+        expect(ambience.probe()).toEqual(before);
         await pond.close();
         await opened;
-        expect(ambience.isClaimed('pond-lake')).toBe(false);
+        expect(ambience.probe()).toEqual(before);
+        expect(music.current()).toBe(AMBIENCE_BGM.landingSea);
+        expect(play).not.toHaveBeenCalled();
     });
 
-    it('the lake\'s ambience track is the pond\'s music while it is up, and the Landing\'s comes back after (owner 2026-11-28)', async () => {
+    it('leaves the harbor theme alone while the sea is not heard yet', async () => {
         const pond = service();
         const music = TestBed.inject(MusicService);
         void music.play(SOUTH_BGM);
         const opened = pond.open();
-        expect(music.current()).toBe(AMBIENCE_BGM.pondLake);
+        expect(music.current()).toBe(SOUTH_BGM);
+        expect(TestBed.inject(AmbienceService).probe().claims).toEqual([]);
         await pond.close();
         await opened;
         expect(music.current()).toBe(SOUTH_BGM);

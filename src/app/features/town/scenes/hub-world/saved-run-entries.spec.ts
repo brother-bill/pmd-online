@@ -52,7 +52,7 @@ function square(rows: PmdRunState[], opts: { party?: Party; answer?: boolean; re
         layoutSeeds: { takeFresh: async () => ({ publicSeed: 5, layoutSeed: 5, layoutSource: 'offline' }) },
         seededAttempts: { sendPendingEnds: async () => undefined, releasedNow: async () => null, source: async () => ({ kind: 'public' }) },
         townRecords: { seededNow: async () => ({}), beginSeededAttempt: async () => true },
-        guildRegistry: { requestRunNumber: async () => null },
+        guildRegistry: { requestRunNumber: async () => 'no-answer' },
         gatheringLine: { during: (work: Promise<unknown>) => work },
         crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
         session: {
@@ -62,6 +62,7 @@ function square(rows: PmdRunState[], opts: { party?: Party; answer?: boolean; re
         startPartyRun: async (id: string) => void sent.push(id),
         bagExtras: { moveOnSetOut: async () => undefined },
         rejoin: { partyInRun: async () => null },
+        rescue: { listMine: async () => [{ id: 5, status: 'open' }] },
         scene: { isActive: () => true },
         claimedRescueSeed: async () => (opts.rescue ? { seeds: RESCUE_SEED, startJobIds: null, rewardGone: false, job: null } : null),
         pitPartyReady: async () => true,

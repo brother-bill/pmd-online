@@ -44,7 +44,9 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import type { PersonalityQuizSceneData } from '../../../story/scenes/personality-quiz/quiz-return';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
-import type { PmdRunState } from '../../../../core/services/database/database.service';
+import { sosStanding } from '../../../../core/services/save/parked-job';
+import { RescueService } from '../../../dungeon/services/rescue.service';
+import { GatheringLineService } from '../../services/gathering-line.service';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
@@ -132,6 +134,8 @@ export class GuildGroundsScene extends DistrictScene {
     private readonly facadeFrame = () => lightingAtTime(this.groundsClock.now(), this.facadeProfile);
     private readonly chat = inject(ChatService);
     private readonly db = inject(DatabaseService);
+    private readonly rescue = inject(RescueService);
+    private readonly gatheringLine = inject(GatheringLineService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly sheetLoader = inject(SheetLoaderService);
@@ -1103,16 +1107,18 @@ export class GuildGroundsScene extends DistrictScene {
     /**
      * Enter a bout. A team still awaiting rescue stays home — sparring while
      * your own team is down is the one thing Marowak would refuse to
-     * officiate. The level-sync brief runs LAST, immediately before the run
-     * starts: it is the only place the game says out loud that a capped copy
-     * fights with a derived moveset (doc 25 §5.1).
+     * officiate. One that has been rescued is not down (`sosStanding`). The
+     * level-sync brief runs LAST, immediately before the run starts: it is
+     * the only place the game says out loud that a capped copy fights with a
+     * derived moveset (doc 25 §5.1).
      */
     private async launchDojoBout(
         choice: DojoBoutChoice,
     ): Promise<'started' | 'declined' | 'blocked'> {
         const bout = getDojoBout(choice.boutId);
         if (!bout) return 'blocked';
-        const sos = await this.pendingSosState();
+        const sos = await this.teamStillDown();
+        if (!this.scene.isActive()) return 'blocked';
         if (sos) {
             await this.sayStory([
                 this.storyText('story.hub.sos.down.1', {
@@ -1162,9 +1168,19 @@ export class GuildGroundsScene extends DistrictScene {
         return (await firstValueFrom(ref.closed)) === true;
     }
 
-    private async pendingSosState(): Promise<PmdRunState | null> {
-        const states = await this.db.listRunStates();
-        return states.find(state => state.status === 'awaiting-rescue') ?? null;
+    /**
+     * The team still waiting for a rescue. With an SOS on the board this is a
+     * request, so nothing else on the grounds opens until it is answered.
+     */
+    private async teamStillDown() {
+        this.selectOpen = true;
+        try {
+            const states = await this.db.listRunStates();
+            const { waiting } = await sosStanding(states, () => this.gatheringLine.during(this.rescue.listMine()));
+            return waiting;
+        } finally {
+            this.selectOpen = false;
+        }
     }
 
     // ─── the Play Yard (doc 26 §6) ───

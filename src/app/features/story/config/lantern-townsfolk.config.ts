@@ -2,7 +2,7 @@ import type { LanternWord } from '@singularity/pmd-contracts';
 
 /**
  * The town's own lanterns on the lantern wall (doc 92 §4): the words the
- * festival scenes already say, hung in the square for the rest of the year.
+ * festival scenes already say, hung on the Landing's shore for the rest of the year.
  * Authored, so they may hold names the player's closed list never offers
  * (`LANTERN_TOWN_WORDS`); a word a townsperson shares with the list uses the
  * list's key. The server never knows this table.

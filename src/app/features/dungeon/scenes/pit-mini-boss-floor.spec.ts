@@ -296,7 +296,7 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
         const row = (await db.getRunState(PIT_ID))!;
         expect(row).toMatchObject({ dungeonId: PIT_ID, floorNumber: 10, bossTakenFloor: 10, money: 620 });
         expect(row.inventory.map(({ itemKey, count }) => [itemKey, count])).toEqual([['oran_berry', 3], ['sitrus_berry', 2]]);
-        expect(marked[0]).toEqual([{ dungeonId: PIT_ID, runSeed: run.runSeed(), coatSalt: run.coatSalt(), floor: 10 }, true]);
+        expect(marked[0]).toEqual([{ dungeonId: PIT_ID, runSeed: run.runSeed(), coatSalt: run.coatSalt(1), floor: 10 }, true]);
 
         const again = TestBed.runInInjectionContext(() => new DungeonRunService());
         again.startPitRun(row.runSeed, ORDER);

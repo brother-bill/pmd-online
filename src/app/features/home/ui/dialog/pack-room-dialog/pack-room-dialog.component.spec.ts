@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -233,6 +234,46 @@ describe('the furnished rooms dialog', () => {
         await settle();
         expect(seen()).toBe(`Sit down: ${input.padGlyph(0)}`);
         expect(said()).not.toContain('{{');
+    });
+
+    it('hangs nothing over whoever sits, says once how to get up, and the Use key still works', async () => {
+        const { root, stage, create, settle } = await mount();
+        const said = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
+        const input = TestBed.inject(InputDeviceService);
+        const device = (input as unknown as { current: WritableSignal<InputDevice> }).current;
+        const deps = create.mock.calls[0][0];
+        const walk = root.querySelector<HTMLButtonElement>('[data-testid="pack-room-walk"]')!;
+        const line = () => root.querySelector<HTMLElement>('[data-testid="pack-room-use"]')!;
+        const words = { keyboard: 'Get up: press Enter, or walk', touch: 'Get up: tap the floor', gamepad: expect.stringMatching(/^Get up: [^{]+, or walk$/) as string };
+        for (const each of ['keyboard', 'touch', 'gamepad'] as const) for (const near of ['seated', 'rise'] as const) {
+            device.set(each);
+            walk.focus();
+            said.mockClear();
+            deps.onHint(null);
+            deps.onNear!(near);
+            deps.onPrompt!(null);
+            await settle();
+            expect(root.querySelector('[data-testid="room-prompt"]')).toBeNull();
+            expect(line().hidden).toBe(true);
+            expect(said).toHaveBeenCalledExactlyOnceWith(words[each], 'polite');
+            // The tabs beside it leave the player's own key alone, which gets up.
+            expect(walk.hasAttribute('data-pmd-interact-owner')).toBe(true);
+            stage.use.mockClear();
+            walk.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true }));
+            walk.click();
+            expect(stage.use).toHaveBeenCalledTimes(2);
+            // A lamp pointed at is named, and said no more about the seat.
+            deps.onHint('lightOff');
+            await settle();
+            expect(line().hidden).toBe(false);
+            expect(line().textContent).toContain('Light off');
+            expect(said).toHaveBeenCalledOnce();
+            // Up again: what is in front is named at once.
+            deps.onNear!('sit');
+            deps.onPrompt!({ x: 0.5, y: 0.5 });
+            await settle();
+            expect(root.querySelector('[data-testid="room-prompt"]')!.textContent).toContain('Sit down');
+        }
     });
 
     it('lists every piece a page at a time with nothing typed, and passes the buttons on', async () => {
@@ -636,6 +677,31 @@ describe('the player\'s own home', () => {
         await none.click('[data-stay="decorate"]');
         await none.tab('Furniture');
         expect(shelf(none.root)).not.toContain('Crafting Table');
+    });
+
+    it('has a button for a Crafting Table that is not out: the editor, with it in hand and first in the list; none once it stands in the house or the yard', async () => {
+        const table = { ...CATALOG[0], ...CRAFTING_TABLE_PIECE, label: 'Crafting Table 1', kind: 'crafting table', picture: CRAFTING_TABLE_PIECE.name };
+        listed = [...CATALOG, table];
+        const owned = { '1/R1_Chair_1': 2, [CRAFTING_TABLE_WARE]: 1 };
+        const { root, stage, click, tab } = await mount(true, SHOWN, stay(), saved({ owned }));
+        expect(root.querySelector('[data-stay="table"]')!.textContent).toContain('Set up Crafting Table');
+        await click('[data-stay="table"]');
+        expect(stage.setDecorating).toHaveBeenLastCalledWith(true);
+        expect(stage.addPiece).toHaveBeenCalledExactlyOnceWith(CRAFTING_TABLE_PIECE.file, CRAFTING_TABLE_PIECE.name);
+        await tab('Furniture');
+        expect(root.querySelector('app-ware-aisles [data-piece]')!.getAttribute('data-piece')).toBe(CRAFTING_TABLE_PIECE.name);
+        for (const place of [BIG_HOME.id, YARD_ID]) {
+            TestBed.resetTestingModule();
+            document.body.innerHTML = '';
+            const out = { ...CHAIR, ...CRAFTING_TABLE_PIECE, id: 't' };
+            const home = await mount(true, SHOWN, stay(), saved({ owned: { ...owned, [CRAFTING_TABLE_WARE]: 2 }, rooms: { [place]: { pieces: [out] } } }));
+            if (place === BIG_HOME.id) {
+                home.stage.standing.mockReturnValue([out]);
+                home.create.mock.calls[0][0].onDecor?.({ ...DECOR_IDLE });
+                await home.settle();
+            }
+            expect(home.root.querySelector('[data-stay="table"]'), place).toBeNull();
+        }
     });
 
     it('furnishes the yard with what is left of theirs, nature pieces too', async () => {

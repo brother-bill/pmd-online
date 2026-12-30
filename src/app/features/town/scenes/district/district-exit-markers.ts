@@ -5,6 +5,7 @@ import { EXIT_MARKER_ART, EXIT_MARKER_TEXTURES } from '../../config/exit-marker-
 import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 import { SceneLoadVisit } from '../../../../core/scenes/base/scene-load-visit';
 import type { LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
+import type { MapRect } from '../../../../core/scenes/district-kit/district-map';
 import { registerDistrictArt } from '../../../../core/scenes/district-kit/district-lighting';
 import type { ExitDirection, ExitSign } from '../../../../core/scenes/district-kit/district-exit-signs';
 import { exitChevronLanes, exitChevronRows } from '../../../../core/scenes/district-kit/district-exit-signs';
@@ -12,7 +13,7 @@ import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-p
 
 /** `PMD_GOLD` as a number, for Graphics. */
 const GOLD = Number.parseInt(PMD_GOLD.slice(1), 16);
-/** The chevrons' and the trigger's halo: dark, so the gold reads on pale sand and on dark trees alike. */
+/** The chevrons' halo: dark, so the gold reads on pale sand and on dark trees alike. */
 const OUTLINE = 0x1a1208;
 
 /** Where the shipped arrow art points, and how far each way out turns it. */
@@ -40,19 +41,19 @@ export interface DistrictExitMarkerOptions {
  * gets it by having exits.
  *
  * Until the generated art ships (`EXIT_MARKER_ART`), each marker is the
- * UI's own wayfinding: a gold wash and outline of EXACTLY the trigger rect,
- * so what fires is what is drawn, a fainter wash over the road patch, and
- * rows of gold chevrons down it pointing the way out, in as many columns
- * as the road is wide (`exitChevronRows`). It has to read over a tree band
+ * UI's own wayfinding: a gold wash, strongest at the way out and gone where
+ * the road patch begins (`exitWash`), and rows of gold chevrons down it
+ * pointing the way out, in as many columns as the road is wide
+ * (`exitChevronRows`). No box and no outline (owner 2026-12-30: a mix of
+ * "softer" and "no box"): a hard edge across a plain road read as a stain. It has to read over a tree band
  * (the Guild Grounds' shipped painting, `north-v3.png`, paints trees right
- * over its road south) and over a pale sand road, so every chevron and the
- * outline carry a dark halo (Discord report 2026-12-05: "the exit arrow is
+ * over its road south) and over a pale sand road, so every chevron
+ * carries a dark halo (Discord report 2026-12-05: "the exit arrow is
  * hard to see"). The rows light up in turn toward the trigger and step that
  * way as they do, so the marker points by moving (`BALANCE.exitMarker`'s
  * chase); under reduced motion every row holds still at full strength.
  * With the art shipped, the road patch is the path tile and the trigger
- * carries the arrow, lit with the map like the painting under them; the
- * trigger outline stays, so the size still reads.
+ * carries the arrow, lit with the map like the painting under them.
  *
  * Depth `DISTRICT_DEPTHS.exitMarker`: on the ground, over the painting and
  * its ground light, under everything that stands.
@@ -76,20 +77,18 @@ export class DistrictExitMarkers {
     }
 
     /**
-     * One sign's guide: a ground layer (both washes and the trigger's
-     * outline, which hold still) and one layer per row of chevrons, so the
-     * rows can light up in turn toward the way out.
+     * One sign's guide: a ground layer (the wash, which holds still) and one
+     * layer per row of chevrons, so the rows can light up in turn toward the
+     * way out.
      */
     private drawGuide(sign: ExitSign): Phaser.GameObjects.Graphics[] {
         const tuning = BALANCE.exitMarker;
         const ground = this.scene.add.graphics().setDepth(DISTRICT_DEPTHS.exitMarker);
         ground.setName(`exit-marker:${sign.name}`);
-        const { trigger, path } = sign;
-        ground.fillStyle(GOLD, tuning.pathWashAlpha).fillRect(path.x, path.y, path.w, path.h);
-        ground.fillStyle(GOLD, tuning.triggerWashAlpha).fillRect(trigger.x, trigger.y, trigger.w, trigger.h);
-        const outline = { x: trigger.x + 0.5, y: trigger.y + 0.5, w: Math.max(0, trigger.w - 1), h: Math.max(0, trigger.h - 1) };
-        ground.lineStyle(tuning.haloWidthPx, OUTLINE, tuning.haloAlpha).strokeRect(outline.x, outline.y, outline.w, outline.h);
-        ground.lineStyle(1, GOLD, 1).strokeRect(outline.x, outline.y, outline.w, outline.h);
+        const { path } = sign;
+        for (const { rect, alpha } of exitWash(sign, tuning.washAlpha)) {
+            ground.fillStyle(GOLD, alpha).fillRect(rect.x, rect.y, rect.w, rect.h);
+        }
 
         const horizontal = sign.dir === 'left' || sign.dir === 'right';
         const lanes = exitChevronLanes(sign);
@@ -195,6 +194,32 @@ export function pathTiles(
         }
     }
     return cells;
+}
+
+/**
+ * The wash of one sign, a 1 px strip at a time from the way out inward: the
+ * trigger, then the road patch, each as wide as it is, `alpha` at the map's
+ * edge and falling evenly to nothing at the patch's far end.
+ */
+export function exitWash(
+    { dir, trigger, path }: Pick<ExitSign, 'dir' | 'trigger' | 'path'>,
+    alpha: number,
+): { rect: MapRect; alpha: number }[] {
+    const horizontal = dir === 'left' || dir === 'right';
+    const lengths = [trigger, path].map(rect => horizontal ? rect.w : rect.h);
+    const total = lengths[0] + lengths[1];
+    const strips: { rect: MapRect; alpha: number }[] = [];
+    [trigger, path].forEach((rect, part) => {
+        for (let at = 0; at < lengths[part]; at++) {
+            const size = Math.min(1, lengths[part] - at);
+            const near = dir === 'left' || dir === 'up' ? at : lengths[part] - at - size;
+            const strip = horizontal
+                ? { x: rect.x + near, y: rect.y, w: size, h: rect.h }
+                : { x: rect.x, y: rect.y + near, w: rect.w, h: size };
+            strips.push({ rect: strip, alpha: alpha * (1 - (at + (part ? lengths[0] : 0)) / total) });
+        }
+    });
+    return strips;
 }
 
 /** An arrowhead with its tip at (x, y), pointing `dir`: `half` across the road, `depth` along it. */

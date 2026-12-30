@@ -89,7 +89,7 @@ function buildEngine(
         grid,
         { getTileAt: () => ({ type: 1, roomIndex: 0 }) } as never,
         leader as never,
-        {} as never,
+        { getTileStateAt: () => undefined } as never,
     );
     vi.spyOn(engine, 'isWalkable').mockImplementation(p => p.x >= 0 && p.x < 5 && p.y >= 0 && p.y < 5);
     for (const e of others) {

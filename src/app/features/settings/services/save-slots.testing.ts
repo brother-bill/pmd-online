@@ -22,6 +22,8 @@ export function saveSlotsStub(
         registeredLeftBehind: number;
         /** Roster ids of a picked file the other slot already has (`heldByOtherSlot`). */
         heldByOtherSlot: readonly string[];
+        /** Dungeon ids of the runs that sent an SOS (`sosRunDungeons`). */
+        sosRunDungeons: string[];
     }> = {},
 ): Partial<SaveSlotsService> {
     const pointer = signal<SaveSlotPointer>(overrides.pointer ?? { active: 1, started: [1] });
@@ -34,6 +36,7 @@ export function saveSlotsStub(
         hasAccountBackup: () => overrides.accountBackup ?? false,
         resetsAccountCopy: () => overrides.account ?? false,
         heldByOtherSlot: () => Promise.resolve(new Set(overrides.heldByOtherSlot)),
+        sosRunDungeons: () => Promise.resolve(overrides.sosRunDungeons ?? []),
         registeredLeftBehind: () => overrides.registeredLeftBehind ?? 0,
         started: (slot: SaveSlotId) => slot === 1 || pointer().started.includes(slot),
         refresh: () => undefined,

@@ -6,8 +6,10 @@ import { HubWorldScene } from './hub-world.scene';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import { PIT_ID } from '../../../../shared/config/pit-config';
+import type { NoRunNumber } from '../../../../shared/lib/registry/run-number';
 import { offlineSeeds } from '../../../../shared/lib/run-seeds/run-seeds';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
+import { parseRunStart } from '../../../multiplayer/lib/parse';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { GatheringLineService } from '../../services/gathering-line.service';
 
@@ -45,7 +47,7 @@ describe('a run\'s number, from the square', () => {
         vi.restoreAllMocks();
     });
 
-    function square(opts: { party?: boolean; states?: PmdRunState[]; number?: () => Promise<RunNumber | 'signed-out' | null> } = {}) {
+    function square(opts: { party?: boolean; states?: PmdRunState[]; number?: () => Promise<RunNumber | NoRunNumber> } = {}) {
         const requestRunNumber = vi.fn(async (ask: { dungeonId: string }) => (opts.number ? opts.number() : answerFor(ask.dungeonId)));
         const told: Partial<RunStartPayload>[] = [];
         /** What the run stood at as the square was left: the first floor builds from it. */
@@ -83,7 +85,7 @@ describe('a run\'s number, from the square', () => {
             runDisplayName: (id: string) => id,
             storyText: (key: string) => key,
             changeScene: async () => {
-                left.push({ coats: run.coatSalt(), key: run.numberKey() });
+                left.push({ coats: run.coatSalt(1), key: run.numberKey(1) });
             },
         });
         const call = (name: string, ...args: unknown[]) =>
@@ -111,12 +113,13 @@ describe('a run\'s number, from the square', () => {
     });
 
     it('with no answer, or a failed one, the run sets out on its own coats', async () => {
-        for (const number of [async () => null, async () => { throw new Error('no chunk'); }]) {
+        for (const number of [async () => 'no-answer' as const, async () => { throw new Error('no chunk'); }]) {
             const s = square({ party: true, number });
             await s.call('launchRun', DUNGEON);
             expect(s.left).toEqual([{ coats: run.contentsSalt(), key: null }]);
             expect(s.told[0]).not.toHaveProperty('numberKey');
             expect(s.told[0]).not.toHaveProperty('coatSalt');
+            expect(run.noNumberWhy()).toBe('no-answer');
         }
     });
 
@@ -124,16 +127,41 @@ describe('a run\'s number, from the square', () => {
         const s = square({ party: true, number: async () => 'signed-out' });
         await s.call('launchRun', DUNGEON);
         expect(s.left).toEqual([{ coats: run.contentsSalt(), key: null }]);
-        expect(run.starterSignedOut()).toBe(true);
+        expect(run.noNumberWhy()).toBe('signed-out');
         expect(s.told[0]).toMatchObject({ noAccount: true });
+        expect(s.told[0]).not.toHaveProperty('noNumber');
         expect(run.describeForParty(1)).toMatchObject({ noAccount: true });
         run.endRun();
         const start: RunStartPayload = { dungeonId: DUNGEON.id, runSeed: 7, runId: 'r', contentsSalt: 5 };
         await square().call('followPartyRun', { ...start, noAccount: true });
-        expect(run.starterSignedOut()).toBe(true);
+        expect(run.noNumberWhy()).toBe('signed-out');
         run.endRun();
         await square().call('followPartyRun', start);
-        expect(run.starterSignedOut()).toBe(false);
+        expect(run.noNumberWhy()).toBeNull();
+    });
+
+    it.each([
+        ['launchRun', DUNGEON.id],
+        ['launchPit', PIT_ID],
+    ])('%s: why there is no number reaches every member as the starter was told it, a rejoiner too', async (launch, dungeonId) => {
+        for (const why of ['day-cap', 'refused', 'no-answer'] as const) {
+            const s = square({ party: true, number: async () => why });
+            await s.call(launch, DUNGEON);
+            expect(run.noNumberWhy()).toBe(why);
+            expect(s.told[0]).toMatchObject({ noNumber: why });
+            expect(run.describeForParty(1)).toMatchObject({ noNumber: why });
+            run.endRun();
+            const start = parseRunStart({ dungeonId, runSeed: 7, runId: 'r', contentsSalt: 5, noNumber: why });
+            await square().call('followPartyRun', start);
+            expect(run.noNumberWhy()).toBe(why);
+            run.endRun();
+        }
+    });
+
+    it('the host\'s number counts: a member under it has no reason to be told', async () => {
+        await square().call('followPartyRun', { dungeonId: DUNGEON.id, runSeed: 7, runId: 'r', contentsSalt: 5, coatSalt: COATS, numberKey: NUMBER, noNumber: 'day-cap' });
+        expect(run.numberKey(1)).toBe(NUMBER);
+        expect(run.noNumberWhy()).toBeNull();
     });
 
     it('an answer for a run that is no longer the one started is dropped', async () => {
@@ -144,8 +172,8 @@ describe('a run\'s number, from the square', () => {
             },
         });
         await s.call('launchRun', DUNGEON);
-        expect(run.numberKey()).toBeNull();
-        expect(run.coatSalt()).toBe(run.contentsSalt());
+        expect(run.numberKey(1)).toBeNull();
+        expect(run.coatSalt(1)).toBe(run.contentsSalt());
     });
 
     it('a parked run and a parked Pit run come back under theirs, and ask for none', async () => {

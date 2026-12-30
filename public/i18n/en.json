@@ -5623,9 +5623,12 @@
             "run": {
                 "no-number": "No connection to the Guild. You can still register Pokémon from this run later, but not a shiny.",
                 "host-signed-out": "Your host is not signed in. You can still register Pokémon from this run later, but not a shiny.",
+                "late-number": "The Guild answered. Shinies from the next floor on can be registered.",
                 "pit-no-number": "No connection to the Guild. Shinies you win in the Pit on this run can't be registered.",
                 "pit-host-signed-out": "Your host is not signed in. Shinies you win in the Pit on this run can't be registered.",
-                "pit-registers": "The shiny on every {{interval}}th floor can be registered. Next: {{name}}, floor {{floor}}."
+                "pit-registers": "The shiny on every {{interval}}th floor can be registered. Next: {{name}}, floor {{floor}}.",
+                "day-limit": "You have started a lot of runs today. A shiny from this run cannot be registered. This resets at 2 AM Eastern.",
+                "shiny-stays": "This shiny can stay with you, but it cannot be registered."
             },
             "list": {
                 "tab": "To register",
@@ -6860,7 +6863,6 @@
                     "pickup": "Gather",
                     "ring": "Ring"
                 },
-                "stand": "Stand up",
                 "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet. Flowers, and a can to water them with, are still to come.",
                 "sleep": {
                     "title": "Turn in for the night?",
@@ -19540,7 +19542,10 @@
             "form-confirm-title": "Change form for good?",
             "form-confirm-body": "{{species}} will become {{into}}. This is its one free change of form: after it, its form is permanent.",
             "form-confirm-yes": "Change form",
-            "form-confirm-no": "Not now"
+            "form-confirm-no": "Not now",
+            "move-learned": "{{name}} learned {{move}}!",
+            "move-replaced": "{{name}} forgot {{forgot}} and learned {{move}}!",
+            "move-kept": "{{name}} didn't learn {{move}}."
         },
         "quest-title": {
             "whismur-lost-sibling": "A Cry from Tiny Woods",
@@ -20872,7 +20877,7 @@
             "wall": {
                 "title": "The lantern wall",
                 "prompt": "Lantern wall",
-                "look": "Paper lanterns hang on a timber frame across the road from the Old Well, one for every name the town floated.",
+                "look": "Paper lanterns hang at the water's edge, one for every name the town floated.",
                 "intro": "The water carries a lantern for one night. The town hangs a copy here, so it can be read all year.",
                 "list": "Lanterns on the wall",
                 "own": "Yours: {{word}}",
@@ -20896,7 +20901,7 @@
                 "refused": "That word can't be written any more."
             },
             "offer": {
-                "whiscash": "Ho ho. The water carries a lantern for one night, and the town hangs a copy in the square for the rest of the year. One name. Yours?"
+                "whiscash": "Ho ho. The water carries a lantern for one night, and the town hangs a copy here on the shore for the rest of the year. One name. Yours?"
             },
             "back": "Back",
             "close": "Close"
@@ -23147,6 +23152,7 @@
             "rowsFullMany": "{{count}} Pokémon aren't backed up: your cloud roster is full ({{cap}}). They are safe on this device. Set some Pokémon free at the team desk to make room.",
             "unreadable": "Your cloud save can't be read by this version of the game, so this device has stopped backing up to the cloud. Your progress is safe on this device, and the Guild has been told.",
             "otherAccount": "You signed in to a different account, so this device now plays that account's cloud save. The other account's save is kept on this device for when it signs in again.",
+            "sosRunGone": "Your SOS expedition in {{dungeon}} and its bag are gone with the save that was here.",
             "unparked": "Welcome back! This device kept your save for you, and it is back now.",
             "paused": "Cloud save paused: your sign-in has ended. Your progress is safe on this device. Sign in again to back it up to the cloud.",
             "freshSetAside": "Your cloud save is back on this device. The new game started here was put aside: Settings → Save slots → Download set-aside save keeps it as a file.",
@@ -23294,6 +23300,7 @@
             "confirm": {
                 "title": "Load this save into Slot {{slot}}?",
                 "body": "{{team}} from the file (downloaded {{date}}) replaces {{current}}, the save in Slot {{slot}} on this device. The game then restarts.",
+                "sosRun": "If you load this file, your SOS expedition in {{dungeon}} and its bag will be gone.",
                 "heldOne": "1 Pokémon in this file is already in Slot {{other}}. It stays there, and this save loads without it.",
                 "heldMany": "{{count}} Pokémon in this file are already in Slot {{other}}. They stay there, and this save loads without them.",
                 "heldHero": "That includes the file's hero, so another Pokémon from the file becomes the hero.",
@@ -24220,8 +24227,7 @@
             "sit": "Sit down: tap",
             "lie": "Lie down: tap",
             "rise": "Get up: tap the floor",
-            "seated": "Look around: drag. Get up: tap the floor",
-            "face": "Look the other way: tap. Get up: tap the floor",
+            "seated": "Get up: tap the floor",
             "lightOn": "Light on: tap",
             "lightOff": "Light off: tap",
             "pick": "Choose it: tap",
@@ -24241,8 +24247,7 @@
             "sit": "Sit down: {{use}}",
             "lie": "Lie down: {{use}}",
             "rise": "Get up: {{use}}, or walk",
-            "seated": "Look around: left stick. Get up: {{use}}",
-            "face": "Look the other way: left stick. Get up: {{use}}",
+            "seated": "Get up: {{use}}, or walk",
             "lightOn": "Light on: {{use}}",
             "lightOff": "Light off: {{use}}",
             "pick": "Choose it: {{use}}",
@@ -24262,8 +24267,7 @@
             "sit": "Sit down: click, or press Enter",
             "lie": "Lie down: click, or press Enter",
             "rise": "Get up: press Enter, or walk",
-            "seated": "Look around: arrows or WASD. Get up: press Enter, or click the floor",
-            "face": "Look the other way: click, or use the arrows. Get up: press Enter",
+            "seated": "Get up: press Enter, or walk",
             "lightOn": "Light on: click, or press Enter",
             "lightOff": "Light off: click, or press Enter",
             "pick": "Choose it: click",
@@ -24610,7 +24614,6 @@
                 "lightOff": "Light off",
                 "rise": "Get up",
                 "seated": "Get up",
-                "face": "Look the other way",
                 "talk": "Talk",
                 "craft": "Craft"
             }
@@ -24779,6 +24782,8 @@
             "bare": "You have no furniture to put here. Sudowoodo Wares at the camp sells it.",
             "unread": "Your home could not be read from the save. Leave and come in again.",
             "decorate": "Decorate",
+            "setUpTable": "Set up Crafting Table",
+            "tableWaits": "You have a Crafting Table. In your house, choose {{act}} to put it out.",
             "finish": "Done",
             "keys": "Click the floor to walk there, and a door, a lamp, a seat or a Crafting Table to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Shift runs, Enter or your interact key uses what is in front, Z and X turn the view, plus and minus zoom. F opens the editor. Escape goes outside.",
             "out": "Go outside"
@@ -24813,6 +24818,7 @@
             "became": "{{old}} is now {{now}}",
             "refunded": "{{old}} has no new version, so you were paid back",
             "recipes": "Recipes you can no longer use: {{count}}. You were paid back for each.",
+            "table": "Here is a Crafting Table, so you can go on crafting. It is at your home.",
             "ok": "OK",
             "paid": {
                 "money": "You also got {{amount}} Poké.",
@@ -24904,6 +24910,7 @@
                 "kept": "Your expedition in {{dungeon}} (B{{floor}}F, items in its bag: {{items}}) stays on this device whichever save you choose, and you can rejoin it from town.",
                 "lost": "This device's save has an expedition in {{dungeon}} (B{{floor}}F, items in its bag: {{items}}). Using the cloud save ends it, and those items are lost. Keeping this device's save keeps it.",
                 "ended": "This device's save has an expedition in {{dungeon}} (B{{floor}}F) that has already ended on another device, as your cloud save shows. Using the cloud save ends it here too. Keeping this device's save keeps it.",
+                "sos": "If you use the cloud save, your SOS expedition in {{dungeon}} and its bag will be gone.",
                 "pit": "the Pit of 104 Trials",
                 "raid": "the weekly raid",
                 "unknown": "a dungeon"

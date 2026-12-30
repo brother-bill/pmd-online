@@ -3731,9 +3731,12 @@
             "run": {
                 "no-number": "Sin conexión con el gremio. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
                 "host-signed-out": "Tu anfitrión no ha iniciado sesión. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
+                "late-number": "El gremio ha respondido. Los variocolor a partir del próximo piso se pueden registrar.",
                 "pit-no-number": "Sin conexión con el gremio. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar.",
                 "pit-host-signed-out": "Tu anfitrión no ha iniciado sesión. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar.",
-                "pit-registers": "El variocolor de cada {{interval}} pisos se puede registrar. Próximo: {{name}}, piso {{floor}}."
+                "pit-registers": "El variocolor de cada {{interval}} pisos se puede registrar. Próximo: {{name}}, piso {{floor}}.",
+                "day-limit": "Hoy has empezado muchas expediciones. Un variocolor de esta expedición no se podrá registrar. Esto se reinicia a las 2:00 a. m., hora del este de EE. UU.",
+                "shiny-stays": "Este variocolor puede quedarse contigo, pero no se puede registrar."
             },
             "list": {
                 "tab": "Por registrar",
@@ -4968,7 +4971,6 @@
                     "pickup": "Recoger",
                     "ring": "Tocar"
                 },
-                "stand": "Levantarse",
                 "nothing-to-water": "Aquí nada tiene sed. Todavía no hay nada plantado. Las flores, y una regadera para regarlas, están por llegar.",
                 "sleep": {
                     "title": "¿Acostarse por esta noche?",
@@ -17872,7 +17874,10 @@
             "form-confirm-title": "¿Cambiar de forma para siempre?",
             "form-confirm-body": "{{species}} pasará a ser {{into}}. Es su único cambio de forma gratis: después, su forma será permanente.",
             "form-confirm-yes": "Cambiar de forma",
-            "form-confirm-no": "Ahora no"
+            "form-confirm-no": "Ahora no",
+            "move-learned": "¡{{name}} aprendió {{move}}!",
+            "move-replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}}!",
+            "move-kept": "{{name}} no aprendió {{move}}."
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",
@@ -19465,7 +19470,7 @@
             "wall": {
                 "title": "El muro de farolillos",
                 "prompt": "Muro de farolillos",
-                "look": "Farolillos de papel cuelgan de un marco de madera frente al Viejo Pozo, al otro lado del camino, uno por cada nombre que el pueblo soltó al agua.",
+                "look": "Farolillos de papel cuelgan a la orilla del agua, uno por cada nombre que el pueblo soltó en ella.",
                 "intro": "El agua lleva un farolillo una sola noche. El pueblo cuelga aquí una copia, para poder leerlo todo el año.",
                 "list": "Farolillos del muro",
                 "own": "El tuyo: {{word}}",
@@ -19489,7 +19494,7 @@
                 "refused": "Esa palabra ya no se puede escribir."
             },
             "offer": {
-                "whiscash": "Jo, jo. El agua lleva un farolillo una sola noche, y el pueblo cuelga una copia en la plaza el resto del año. Un nombre. ¿El tuyo?"
+                "whiscash": "Jo, jo. El agua lleva un farolillo una sola noche, y el pueblo cuelga una copia aquí, en la orilla, el resto del año. Un nombre. ¿El tuyo?"
             },
             "back": "Atrás",
             "close": "Cerrar"
@@ -22642,6 +22647,7 @@
             "rowsFullMany": "{{count}} Pokémon no están guardados en la nube: tu lista de la nube está llena ({{cap}}). Están a salvo en este dispositivo. Libera a algunos Pokémon en el mostrador del equipo para hacer sitio.",
             "unreadable": "Esta versión del juego no puede leer tu partida en la nube, así que este dispositivo ha dejado de guardarla en la nube. Tu progreso está a salvo en este dispositivo y el Gremio ya lo sabe.",
             "otherAccount": "Has iniciado sesión con otra cuenta, así que este dispositivo usa ahora la partida en la nube de esa cuenta. La partida de la otra cuenta se guarda en este dispositivo para cuando vuelva a iniciar sesión.",
+            "sosRunGone": "Tu expedición con SOS en {{dungeon}} y su bolsa se han perdido con la partida que había aquí.",
             "unparked": "¡Bienvenido de nuevo! Este dispositivo guardó tu partida y ya la tienes de vuelta.",
             "paused": "Guardado en la nube en pausa: tu sesión ha terminado. Tu progreso está a salvo en este dispositivo. Vuelve a iniciar sesión para guardarlo en la nube.",
             "slotReset": "Esta ranura de partida se reinició en otra pestaña, en otro dispositivo o por el equipo de soporte del Gremio, así que esta también ha empezado de nuevo.",
@@ -23844,8 +23850,7 @@
             "sit": "Sentarse: toca",
             "lie": "Acostarse: toca",
             "rise": "Levantarse: toca el suelo",
-            "seated": "Mirar alrededor: arrastra. Levantarse: toca el suelo",
-            "face": "Mirar a otro lado: toca. Levantarse: toca el suelo",
+            "seated": "Levantarse: toca el suelo",
             "lightOn": "Encender la luz: toca",
             "lightOff": "Apagar la luz: toca",
             "pick": "Elegir: toca",
@@ -23865,8 +23870,7 @@
             "sit": "Sentarse: {{use}}",
             "lie": "Acostarse: {{use}}",
             "rise": "Levantarse: {{use}}, o camina",
-            "seated": "Mirar alrededor: stick izquierdo. Levantarse: {{use}}",
-            "face": "Mirar a otro lado: stick izquierdo. Levantarse: {{use}}",
+            "seated": "Levantarse: {{use}}, o camina",
             "lightOn": "Encender la luz: {{use}}",
             "lightOff": "Apagar la luz: {{use}}",
             "pick": "Elegir: {{use}}",
@@ -23886,8 +23890,7 @@
             "sit": "Sentarse: haz clic o pulsa Intro",
             "lie": "Acostarse: haz clic o pulsa Intro",
             "rise": "Levantarse: pulsa Intro o camina",
-            "seated": "Mirar alrededor: flechas o WASD. Levantarse: pulsa Intro o haz clic en el suelo",
-            "face": "Mirar a otro lado: haz clic o usa las flechas. Levantarse: pulsa Intro",
+            "seated": "Levantarse: pulsa Intro o camina",
             "lightOn": "Encender la luz: haz clic o pulsa Intro",
             "lightOff": "Apagar la luz: haz clic o pulsa Intro",
             "pick": "Elegir: haz clic",
@@ -24234,7 +24237,6 @@
                 "lightOff": "Apagar la luz",
                 "rise": "Levantarse",
                 "seated": "Levantarse",
-                "face": "Mirar al otro lado",
                 "talk": "Hablar",
                 "craft": "Fabricar"
             }
@@ -24403,6 +24405,8 @@
             "bare": "No tienes muebles que colocar aquí. Los venden en el Bazar de Sudowoodo, en el campamento.",
             "unread": "No se pudo leer tu casa de la partida. Sal y vuelve a entrar.",
             "decorate": "Decorar",
+            "setUpTable": "Colocar la Mesa de trabajo",
+            "tableWaits": "Tienes una Mesa de trabajo. En tu casa, elige {{act}} para sacarla.",
             "finish": "Listo",
             "keys": "Haz clic en el suelo para caminar hasta allí, y en una puerta, una lámpara, un asiento o una Mesa de trabajo para usarlo. Teclas, con el botón de la esquina elegido: flechas o WASD caminan, Mayús corre, Intro o tu tecla de interactuar usa lo que hay delante, Z y X giran la vista, más y menos acercan o alejan. F abre el editor. Escape sale de la casa.",
             "out": "Salir"
@@ -24437,6 +24441,7 @@
             "became": "{{old}} ahora es {{now}}",
             "refunded": "{{old}} no tiene versión nueva, así que te lo hemos pagado",
             "recipes": "Recetas que ya no puedes usar: {{count}}. Te hemos pagado cada una.",
+            "table": "Aquí tienes una Mesa de trabajo para que puedas seguir fabricando. Está en tu casa.",
             "ok": "Aceptar",
             "paid": {
                 "money": "También recibes {{amount}} Poké.",
@@ -24534,6 +24539,7 @@
                 "kept": "Tu expedición en {{dungeon}} (S{{floor}}, objetos en su bolsa: {{items}}) se queda en este dispositivo elijas la partida que elijas, y puedes volver a ella desde el pueblo.",
                 "lost": "La partida de este dispositivo tiene una expedición en {{dungeon}} (S{{floor}}, objetos en su bolsa: {{items}}). Si usas la partida en la nube, la expedición termina y esos objetos se pierden. Si conservas la partida de este dispositivo, la expedición se queda.",
                 "ended": "La partida de este dispositivo tiene una expedición en {{dungeon}} (S{{floor}}) que ya terminó en otro dispositivo, como muestra tu partida en la nube. Si usas la partida en la nube, también termina aquí. Si conservas la partida de este dispositivo, la expedición se queda.",
+                "sos": "Si usas la partida en la nube, perderás tu expedición con SOS en {{dungeon}} y su bolsa.",
                 "pit": "la Sima de las 104 Pruebas",
                 "raid": "la incursión semanal",
                 "unknown": "una mazmorra"
@@ -24653,6 +24659,7 @@
             "confirm": {
                 "title": "¿Cargar esta partida en la Ranura {{slot}}?",
                 "body": "{{team}}, del archivo (descargado el {{date}}), sustituye a {{current}}, la partida de la Ranura {{slot}} en este dispositivo. Después el juego se reinicia.",
+                "sosRun": "Si cargas este archivo, perderás tu expedición con SOS en {{dungeon}} y su bolsa.",
                 "heldOne": "1 Pokémon de este archivo ya está en la Ranura {{other}}. Se queda allí, y esta partida se carga sin él.",
                 "heldMany": "{{count}} Pokémon de este archivo ya están en la Ranura {{other}}. Se quedan allí, y esta partida se carga sin ellos.",
                 "heldHero": "Eso incluye al héroe del archivo, así que otro Pokémon del archivo pasa a ser el héroe.",

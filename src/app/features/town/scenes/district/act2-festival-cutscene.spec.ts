@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { StoryScript } from '../../../story/lib/story-script';
 import { LANTERN, setLanterns } from '../../../story/scenes/story-lanterns';
+import { STORY_LIGHT_DEPTH } from '../../../story/scenes/story-staging';
 import {
     ACT2_FESTIVAL_CAST,
     ACT2_FESTIVAL_CROWD,
@@ -18,6 +19,7 @@ import {
     playLanternFestival,
     type FestivalLanternOwner,
 } from './act2-festival-cutscene';
+import { LANDING_FESTIVAL_POINT, LANDING_FESTIVAL_WHISCASH, landingWaterlineAt } from './landing-stations';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
 
 /**
@@ -30,8 +32,8 @@ import type { Act2LandingContext } from './act2-landing-cutscenes';
 
 const HERO = { species: 'Pikachu', dexNo: 25, name: 'Hero', shiny: true };
 const PARTNER = { species: 'Eevee', dexNo: 133, name: 'Pal' };
-const POND = { x: 252, y: 476 };
-const SPRING = { x: 252, y: 324 };
+const POND = LANDING_FESTIVAL_POINT;
+const SPRING = { x: 792, y: 342 };
 
 interface FakeObject {
     kind: string;
@@ -47,7 +49,8 @@ function fakeScene() {
     const tweens: Record<string, unknown>[] = [];
     const make = (kind: string) => (x = 0, y = 0) => {
         const obj: FakeObject = { kind, x, y, alpha: 1, destroy: vi.fn() };
-        for (const method of ['setScrollFactor', 'setDepth', 'setAngle', 'setScale', 'setOrigin']) obj[method] = () => obj;
+        for (const method of ['setScrollFactor', 'setAngle', 'setScale', 'setOrigin']) obj[method] = () => obj;
+        obj['setDepth'] = (depth: number) => ((obj['depth'] = depth), obj);
         obj['setAlpha'] = (alpha: number) => ((obj['alpha'] = alpha), obj);
         obj['setPosition'] = (nx: number, ny: number) => ((obj.x = nx), (obj.y = ny), obj);
         objects.push(obj);
@@ -143,6 +146,7 @@ function harness(opts: { still: boolean; failAtSay?: number; answer?: string } =
         fadeOut: vi.fn(async () => undefined),
         setPlayerVisible: vi.fn(),
         faceStation: vi.fn(),
+        placeStation: vi.fn(),
         bubbleOver: vi.fn((_body: unknown, text: string, speaker: string) => {
             const bubble = { text, speaker, destroy: vi.fn() };
             bubbles.push(bubble);
@@ -183,6 +187,17 @@ describe('A2-4b on stage: who stands on the pond', () => {
         expect(raw.setPlayerVisible).toHaveBeenLastCalledWith(true);
     });
 
+    it("floats the lanterns under the map's own light where it has a night of its own, and over the night tint where not", async () => {
+        const depths = async (own: object) => {
+            const { ctx, fake } = harness({ still: true });
+            Object.assign(ctx, own);
+            await playLanternFestival(ctx, { celebiMet: false });
+            return new Set(fake.objects.filter(obj => obj.kind === 'container').map(obj => obj['depth']));
+        };
+        expect(await depths({ nightfall: () => ({ destroy: vi.fn() }), floatingLanterns: { depth: 3.5 } })).toEqual(new Set([3.5]));
+        expect(await depths({})).toEqual(new Set([STORY_LIGHT_DEPTH + 2]));
+    });
+
     it('never stages Whiscash or Manaphy twice: their own keepers are turned and emoted over', async () => {
         const { ctx, actors, raw, director } = harness({ still: true });
         await playLanternFestival(ctx, { celebiMet: false });
@@ -190,8 +205,10 @@ describe('A2-4b on stage: who stands on the pond', () => {
         expect(actors.map(actor => actor.species)).not.toContain('Manaphy');
         expect(raw.faceStation).toHaveBeenCalledWith('pond', expect.objectContaining({ x: expect.any(Number) }));
         expect(raw.faceStation).toHaveBeenCalledWith('spring', POND);
-        expect(director.emote).toHaveBeenCalledWith(POND, '♪');
+        expect(director.emote).toHaveBeenCalledWith(LANDING_FESTIVAL_WHISCASH, '♪');
         expect(director.emote).toHaveBeenCalledWith(SPRING, '!');
+        // Whiscash is brought up from the end of the pier for it, and put back there.
+        expect(raw.placeStation.mock.calls).toEqual([['pond', LANDING_FESTIVAL_WHISCASH], ['pond', null]]);
         // …and back to their rest when the scene ends.
         expect(raw.faceStation).toHaveBeenCalledWith('pond', null);
         expect(raw.faceStation).toHaveBeenCalledWith('spring', null);
@@ -279,10 +296,10 @@ describe('A2-4b on stage: the lanterns', () => {
         owners.forEach((owner, i) => {
             const at = owner === 'manaphy' ? SPRING : mark(owner);
             const lantern = festivalLantern(owner, at, POND, i);
-            // On the water: below the bank's edge (y 432)…
-            expect(lantern.y, owner).toBeGreaterThan(436);
-            // …and never on the pier's boards (x 240 to 264), but off its end.
-            if (lantern.y < POND.y) expect(Math.abs(lantern.x - POND.x), owner).toBeGreaterThanOrEqual(26);
+            // On the water: below the beach's edge there…
+            expect(lantern.y, owner).toBeGreaterThan(landingWaterlineAt(lantern.x));
+            // …and never on the pier's boards.
+            expect(Math.abs(lantern.x - POND.x), owner).toBeGreaterThanOrEqual(27 + LANTERN.radius);
             expect(lantern.drift!.y, owner).toBeGreaterThan(0);
         });
     });
@@ -291,7 +308,7 @@ describe('A2-4b on stage: the lanterns', () => {
         ACT2_FESTIVAL_CROWD.forEach((id, i) => {
             const lantern = festivalLantern(id, mark(id), POND, i);
             expect(Math.sign(lantern.x - POND.x) || -1, id).toBe(Math.sign(mark(id).x - POND.x) || -1);
-            if (Math.abs(mark(id).x - POND.x) >= 26) expect(lantern.x, id).toBe(mark(id).x);
+            if (Math.abs(mark(id).x - POND.x) >= 34) expect(lantern.x, id).toBe(mark(id).x);
         });
     });
 
@@ -304,7 +321,7 @@ describe('A2-4b on stage: the lanterns', () => {
         expect(order.slice(-2)).toEqual(['jirachi', 'partner']);
     });
 
-    it("floats Jirachi's and the Partner's off the pier's end from where each actually stands, not from their marks", async () => {
+    it("floats Jirachi's and the Partner's off the pier's sides from where each actually stands, not from their marks", async () => {
         const { ctx, stage, fake } = harness({ still: false });
         // The ground moves both off their marks (`StageGround`): Jirachi 10px
         // further out over the water, the Partner 6px along the boards.
@@ -319,18 +336,17 @@ describe('A2-4b on stage: the lanterns', () => {
         const lanterns = fake.objects.filter(obj => obj.kind === 'container');
         expect(lanterns).toHaveLength(ACT2_FESTIVAL_CROWD.length + 3);
         const [jirachiLantern, partnerLantern] = lanterns.slice(-2);
-        expect([jirachiLantern.x, jirachiLantern.y]).toEqual([mark('jirachi').x - 10, POND.y + 12]);
-        expect([partnerLantern.x, partnerLantern.y]).toEqual([mark('partner').x + 6, POND.y + 12]);
+        expect([jirachiLantern.x, jirachiLantern.y]).toEqual([Math.min(mark('jirachi').x - 10, POND.x - 54), POND.y - 8]);
+        expect([partnerLantern.x, partnerLantern.y]).toEqual([POND.x + 54, POND.y - 8]);
         // Each on its owner's side of the pier, so the two never touch.
         expect(partnerLantern.x - jirachiLantern.x).toBeGreaterThanOrEqual(24);
     });
 
-    it("keeps a blank lantern 12px off the pier's middle, on its owner's side, wherever they stand", () => {
-        expect(festivalLantern('jirachi', POND, POND).x).toBe(POND.x - 12);
-        expect(festivalLantern('partner', POND, POND).x).toBe(POND.x + 12);
-        expect(festivalLantern('partner', { x: POND.x + 4, y: POND.y }, POND).x).toBe(POND.x + 12);
-        expect(festivalLantern('jirachi', { x: POND.x + 20, y: POND.y }, POND).x).toBe(POND.x + 20);
-        expect(festivalLantern('jirachi', mark('jirachi'), POND).x).toBe(mark('jirachi').x);
+    it("keeps a blank lantern clear of the pier's boards and posts, on its owner's side, wherever they stand", () => {
+        expect(festivalLantern('jirachi', POND, POND).x).toBe(POND.x - 54);
+        expect(festivalLantern('partner', POND, POND).x).toBe(POND.x + 54);
+        expect(festivalLantern('partner', { x: POND.x + 4, y: POND.y }, POND).x).toBe(POND.x + 54);
+        expect(festivalLantern('jirachi', { x: POND.x + 70, y: POND.y }, POND).x).toBe(POND.x + 70);
     });
 
     it('lights each from dark, raises the light over the pond and the sky with them, and resolves once lit', async () => {
@@ -403,7 +419,7 @@ describe('A2-4b after the scene: the lanterns stay on the pond (owner, R14 point
     });
 
     it('keeps every one on the water', () => {
-        for (const lantern of act2AfterglowLanterns(POND, SPRING)) expect(rest(lantern)[1]).toBeGreaterThan(436);
+        for (const lantern of act2AfterglowLanterns(POND, SPRING)) expect(rest(lantern)[1]).toBeGreaterThan(landingWaterlineAt(rest(lantern)[0]));
         // With no spring on the map, Manaphy's is still set (from the pier).
         expect(act2AfterglowLanterns(POND, null)).toHaveLength(ACT2_FESTIVAL_CROWD.length + 3);
     });

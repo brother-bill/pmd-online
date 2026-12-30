@@ -60,7 +60,7 @@ images on the CDN under `feature/district/`):**
 | District | Source | Playable px | Grid | Exits | Why |
 |---|---|---|---|---|---|
 | **North — the Guild Grounds** | `base_camp_2` / `TownBase` | 912×696 (dead rows below 696 dropped) | 114×87 @8px | west (y 504–608), north (x 112–208), **south x 112–208 carved** to meet the square's north road | A full town: the guild tree-hut at the top, a circular plaza, hedge-lined avenues, a commercial row at the bottom with four staffed stalls and a notice board, lawns fenced for a yard. 174 rects, 13 interactables, 29 NPC placements |
-| **South — the Landing** | `base_camp` / `BaseCamp` + `BeachWaves` | 504×576 | 21×24 @24px | north (x 224–280, matches the square's south road), west/east (y 248–280) | The only map with real water: a 10-frame animated sea filling the bottom band, a **ferry dock**, palms, three statue plinths, a fork north. 49 rects, 13 interactables |
+| **South — the Landing** (redrawn on 2026-12-30, §8) | `base_camp` / `BaseCamp` + `BeachWaves` | 504×576 | 21×24 @24px | north (x 224–280, matches the square's south road), west/east (y 248–280) | The only map with real water: a 10-frame animated sea filling the bottom band, a **ferry dock**, palms, three statue plinths, a fork north. 49 rects, 13 interactables |
 
 Both are the PMDO family the square is painted in, so nothing is repainted.
 
@@ -167,8 +167,8 @@ scene), and the tree-hut door stays a station on the Guild Grounds.
   tell how to return to the pokemon square ... the hitbox is hard to tell
   since its invisible"). `district-exit-signs.ts` turns the exit rects the
   overlap fires on into signs; `DistrictScene` draws each one
-  (`district-exit-markers.ts`: the trigger outlined exactly, gold chevrons
-  down a 40 px road patch leading in) and, nearest-wins with the stations (measured to the trigger),
+  (`district-exit-markers.ts`: a gold wash that fades in from the map's
+  edge, with no box, and gold chevrons down a 40 px road patch leading in) and, nearest-wins with the stations (measured to the trigger),
   offers "[E] To Pokémon Square →" over it, the place named by the loading
   curtain's own row. Pressing leaves exactly as walking in does (same
   gates), and a screen reader hears it once per approach. The plot hands
@@ -379,7 +379,53 @@ marquee is out of shot for most of a walk round the map — and when the
 reduced-motion opt-out is on, where it is drawn once and parked. What still
 runs on a skipped frame is one comparison: is the walker behind the arch.
 
-## 8. Open items
+## 8. The Landing, redrawn (2026-12-30)
+
+The owner approved a map of our own for the south, in place of the converted
+`base_camp`. `public/maps/south.json` is 960×704, as wide as the square and
+drawn at its zoom, so a Pokémon is as tall on both.
+
+- **Where it comes from.** `scripts/landing-v2/pack.py` reads the approved art
+  folder (kept with the maintainers, never in this public repository) and
+  writes the map, `landing-art.generated.ts` and six files for the CDN under
+  `feature/landing/v2/` ([list](../reference/landing-v2/upload-allowlist.json)):
+  the ground, one sheet of everything that stands on it, and the water. The
+  old `feature/district/south.png` stays on the CDN for older games.
+- **Its ground.** 299 rectangles, one road in from the north. The west path is
+  closed. The old map's points keep their names (`sign`, `ferry`,
+  `statue_center`), each at what stands for it now, because players' stories
+  are written with them (`map-stage-anchors.ts`).
+- **What stands on it** (`landing-scenery.ts`) is sorted by its foot, so a
+  walker passes behind a palm, a pillar and a rock. A palm sways for a second
+  and a half and rests for one to two, never in step with its neighbors
+  (`BALANCE.landingPalms`); the plants take the square's sway. All of it is
+  still under reduced motion.
+- **Its sea** (`landing-water.ts`, `landing-water-layer.ts`) is computed on the
+  graphics card on whole pixels, one loop in three seconds. The Canvas
+  renderer and a weak device get the same loop as twelve pictures; reduced
+  motion gets one still.
+- **The sea wakes in two steps.** While the pond is shut it is gray and still,
+  day and night, and the harbor theme plays. `square.pond` gives it its color
+  and its movement back over `BALANCE.landingSea.wakeMs`, and the beach its
+  song, under the line "The gray lifts off the water" (the picture is a cut
+  under reduced motion). `act2.sea-sound`
+  then adds the waves under the song, here and at the lake; the song does
+  not start again. `landing-sea-stages.ts` is the one place that says which
+  step has what. Whether the sea is gray asks the pond's own door
+  (`FeatureGateService.isRemembered('pond')`), so nobody fishes over gray
+  water: a pond opened by rank has a blue sea too. Only the arrival that plays
+  `square.pond` starts gray with the door open. A save that has heard the sea,
+  or that cannot be read, always shows it blue.
+- **The pier** has the two arms of doc 108, six places a side, with Whiscash
+  at the east tip and Lapras, the ferry, in the water beside it. Two boards
+  step down from its planks to the beach, and two more lie half under the
+  sand. Other players who are fishing stand at those places
+  (`landing-peers.ts`).
+- **Two releases in one town.** Positions are shared as they are, so a player
+  on the older map can be told to stand in the sea. Whoever is drawn here is
+  drawn on the nearest ground to where they say they are.
+
+## 9. Open items
 
 The six tickets of §6 (H1-H4, W1, W2) all shipped; what is left was parked by
 the owner.

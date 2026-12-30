@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/lib/mission-ledger/run-missions';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { hasFloorBoosts, type FloorBoostOffer } from '../../../../shared/lib/items/exclusive-floor-boosts';
+import { noRunNumberExtra } from '../../../../shared/lib/registry/run-number';
 import type { StoryDirectorService } from '../../../story/services/story-director.service';
 import type { GatheringLineService } from '../../services/gathering-line.service';
 import { storyRun } from '../../../story/config/story-runs.config';
@@ -16,7 +17,7 @@ export interface PartyRunStartDeps {
     session: Pick<PartySessionService, 'collectMissionOffers' | 'broadcastRunStart' | 'supportsPartyVotes'>;
     answer: Pick<MissionPlanAnswerService, 'acceptedMissions' | 'isCleared'>;
     run: Pick<DungeonRunService, 'runSeed' | 'runInstanceId' | 'setMissionPlan' | 'setHostFirstClear' | 'setPartyVotesEnabled'> &
-        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'coatSalt' | 'numberKey' | 'starterSignedOut' | 'seedRecord' | 'floorBoosts' | 'floorTakenOn' | 'miniBossDown' | 'setShortcutWord' | 'shortcutsTold'>>;
+        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'coatSalt' | 'numberKey' | 'noNumberWhy' | 'numberOnTheWay' | 'seedRecord' | 'floorBoosts' | 'floorTakenOn' | 'miniBossDown' | 'setShortcutWord' | 'shortcutsTold'>>;
     /**
      * Story in a party (doc 68 §3.8): the boss beat this save plays on the
      * dungeon's boss floor, which the run start carries so every follower
@@ -118,7 +119,7 @@ export async function startPartyRun(
     if (resume) Object.assign(extras, { floor: resume.floor }, floorTakenExtra(deps.run, resume.floor));
     // Every run rolls its own contents on the seed's layout
     // (`floor-contents.ts`); the starter's salt is the party's.
-    Object.assign(extras, saltExtras(deps.run), floorBoostExtra(deps.run));
+    Object.assign(extras, saltExtras(deps.run, resume?.floor), floorBoostExtra(deps.run));
     // The run's public seed beside its layout seed (doc 87 §9.2.3): a
     // follower plays `runSeed` as it is and shares the party's seed line.
     const seeds = deps.run.seedRecord?.();
@@ -174,7 +175,7 @@ async function startPartyStoryRun(
     const extras: Omit<RunStartPayload, 'dungeonId' | 'runSeed'> = { missionPlan, runId: deps.run.runInstanceId() };
     if (partyVotesEnabled) extras.partyVoteVersion = 1;
     if (resume) Object.assign(extras, { floor: resume.floor }, floorTakenExtra(deps.run, resume.floor));
-    Object.assign(extras, saltExtras(deps.run), floorBoostExtra(deps.run));
+    Object.assign(extras, saltExtras(deps.run, resume?.floor), floorBoostExtra(deps.run));
     // No director (a spec): the run start says nothing of the story, as an
     // expedition's does not.
     if (deps.story?.dueBeat) {
@@ -192,20 +193,24 @@ async function startPartyStoryRun(
  * contents salt, and the coat salt when it is another one (the run's number,
  * or a resume's kept coats, owner 2026-12-19), so every member rolls the
  * starter's items and coats. With it the number's key, when the run has one, or the
- * word that its starter has no account to ask for one with.
+ * word on why it has none (`noRunNumberExtra`), and the number that came on
+ * its way or the day it may ask for one (`numberOnTheWay`).
+ * `floor` is the one the party starts on.
  * Nothing when the run replays its contents.
  */
 export function saltExtras(
-    run: Partial<Pick<DungeonRunService, 'contentsSalt' | 'coatSalt' | 'numberKey' | 'starterSignedOut'>>,
-): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt' | 'numberKey' | 'noAccount'> {
+    run: Partial<Pick<DungeonRunService, 'contentsSalt' | 'coatSalt' | 'numberKey' | 'noNumberWhy' | 'numberOnTheWay'>>,
+    floor = 1,
+): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt' | 'numberKey' | 'noAccount' | 'noNumber' | 'lateNumber' | 'numberAskDay'> {
     const contentsSalt = run.contentsSalt?.() ?? null;
-    const coatSalt = run.coatSalt?.() ?? null;
-    const numberKey = run.numberKey?.() ?? null;
+    const coatSalt = run.coatSalt?.(floor) ?? null;
+    const numberKey = run.numberKey?.(floor) ?? null;
     return {
         ...(contentsSalt !== null ? { contentsSalt } : {}),
         ...(coatSalt !== null && coatSalt !== contentsSalt ? { coatSalt } : {}),
         ...(numberKey !== null ? { numberKey } : {}),
-        ...(run.starterSignedOut?.() ? { noAccount: true as const } : {}),
+        ...noRunNumberExtra(run.noNumberWhy?.() ?? null),
+        ...run.numberOnTheWay?.(),
     };
 }
 

@@ -130,6 +130,12 @@ describe('the festival lanterns: art', () => {
         water.destroy();
     });
 
+    it("draws the glow in the place's own color where it is given one", async () => {
+        const { scene, objects } = fakeScene({ art: true });
+        await setLanterns(scene, { reducedMotion: true, sky: false, glowColor: 0xff4a28 }).launch([{ x: 10, y: 20 }]);
+        expect(objects.filter(obj => obj.args[0] === LANTERN_ART.glowTexture).map(obj => obj.tint)).toEqual([0xff4a28]);
+    });
+
     it('falls back to the paper shapes over a plain glow where the art does not come', async () => {
         const { scene, objects } = fakeScene();
         const water = setLanterns(scene, { reducedMotion: true });

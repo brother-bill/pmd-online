@@ -1,4 +1,5 @@
 import type { BerryGuardTurns } from '../../../../shared/lib/berry-guards/berry-guards';
+import type { ParkedCharge } from '../../../../shared/lib/parked-charge/parked-charge';
 
 /**
  * One team member's saved vitals laid over the fresh spawn of a resumed run
@@ -14,7 +15,8 @@ import type { BerryGuardTurns } from '../../../../shared/lib/berry-guards/berry-
  * (player reports, 2026-12-03: "an endless loop of dying and being
  * rescued"). Status conditions need nothing here: the resumed floor spawns
  * every member without one, and the scene puts a parked run's berry guards
- * back (`TurnEngine.restoreBerryGuards`). The belly is the floor engine's
+ * (`TurnEngine.restoreBerryGuards`) and a charge in flight (`restoreCharge`)
+ * back. The belly is the floor engine's
  * (`TurnEngine.fillBellyOnFloorEntry`), since only it knows the run's max.
  */
 export function applyResumedVitals(
@@ -64,6 +66,8 @@ interface SavedVitals {
     pp: number[];
     /** A cure berry's guard (doc 07 §6): a parked run keeps it, a rescued team fainted and has none. */
     guards?: BerryGuardTurns;
+    /** The two-turn move it was charging: a parked run releases it as aimed, a rescued team fainted and has none. */
+    charge?: ParkedCharge;
 }
 
 /**
@@ -88,6 +92,7 @@ export function vitalsStillWaiting(
         maxHp: saved.maxHp,
         pp: [...saved.pp],
         ...(saved.guards ? { guards: saved.guards } : {}),
+        ...(saved.charge ? { charge: saved.charge } : {}),
     };
 }
 
@@ -114,7 +119,7 @@ export function entrySaveVitals<M extends SavedVitals, G extends SavedVitals = S
 ): { party: M[]; turnsOnFloor: number; storyGuest: G | null } {
     const rested = <T extends SavedVitals>(member: T): T => {
         if (!resumed?.rescued) return { ...member };
-        const { guards: _guards, ...vitals } = member;
+        const { guards: _guards, charge: _charge, ...vitals } = member;
         return { ...vitals, hp: member.maxHp, pp: [] } as unknown as T;
     };
     const party = (resumed?.party ?? []).map(rested);

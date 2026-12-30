@@ -53,7 +53,7 @@ export interface LampLightState {
 /**
  * The numbers a schedule runs on: `BALANCE.lampLights` for lamps,
  * `BALANCE.windowLights` for lit windows (square v5),
- * `BALANCE.lanternWall.candles` for the square's lantern wall, or a map's own.
+ * `BALANCE.lanternWall.candles` for the Landing's lantern wall, or a map's own.
  */
 export type LampTuning = typeof BALANCE.lampLights | typeof BALANCE.windowLights | typeof BALANCE.lanternWall.candles;
 

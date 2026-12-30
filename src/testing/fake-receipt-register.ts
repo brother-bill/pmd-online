@@ -55,6 +55,10 @@ export function fakeReceiptRegister() {
     const calls: { path: string; key: string | null; body: Record<string, unknown> }[] = [];
     const state = {
         online: true,
+        /** Open every run without the number it names, as a late one on a Pit run of another day. */
+        dropsNumber: false,
+        /** The coat number given out next, or null for no answer. */
+        coatNumber: null as number | null,
         /** Refuse every run with this body. */
         runRefusal: null as Record<string, unknown> | null,
         /** The code an item is refused with, or null for its receipt. */
@@ -127,6 +131,13 @@ export function fakeReceiptRegister() {
             if (lost()) return 'offline';
             return { status: 201, body: { protocolVersion: 1, results, places: places() } };
         }
+        if (path === 'numbers') {
+            if (state.coatNumber === null) return { status: 503, body: {} };
+            return { status: 201, body: {
+                protocolVersion: 1, numberKey: crypto.randomUUID(), dungeonId: body['dungeonId'], coatNumber: state.coatNumber,
+                issuedAt: new Date().toISOString(), ...(body['fromFloor'] ? { fromFloor: body['fromFloor'] } : {}),
+            } };
+        }
         if (path === 'runs') {
             if (state.runRefusal) return { status: 400, body: { statusCode: 400, ...state.runRefusal } };
             const runKey = runs.get(key!) ?? crypto.randomUUID();
@@ -136,6 +147,7 @@ export function fakeReceiptRegister() {
                 protocolVersion: 1, catalogVersion: body['catalogVersion'] ?? ACQUISITION_CATALOG_VERSION, runKey,
                 dungeonId: body['dungeonId'], floors: 3, grantedAt: new Date().toISOString(),
                 slotsUntil: new Date(Date.now() + 12 * HOUR).toISOString(),
+                ...(body['numberKey'] && !state.dropsNumber ? { numberKey: body['numberKey'] } : {}),
             } };
         }
         if (path === 'receipts') {
@@ -172,7 +184,7 @@ export function fakeReceiptRegister() {
         issued,
         rows,
         runsOpened: () => runs.size,
-        asked: (path: 'runs' | 'receipts' | 'register') => calls.filter(call => call.path === path),
+        asked: (path: 'numbers' | 'runs' | 'receipts' | 'register') => calls.filter(call => call.path === path),
         items: () => calls.filter(call => call.path === 'receipts' && call.body['items']).map(call => call.body['items'] as ReceiptRequestItem[]),
         calls,
     };

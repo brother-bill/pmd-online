@@ -20,8 +20,9 @@ import type { PmdRunState } from '../../../core/services/database/database.servi
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from './dungeon-run.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
-import { teamAwaitingRescue } from '../../../core/services/save/parked-job';
+import { sosStanding, teamAwaitingRescue } from '../../../core/services/save/parked-job';
 import { SaveService } from '../../../core/services/save/save.service';
+import { sosAllClearFlag } from '../../../core/services/save/sos-wallet';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { RescueOfferEscrowService } from '../../../core/services/save/rescue-offer-escrow.service';
@@ -134,7 +135,7 @@ export type MissionRunRefusal =
     /** The live scene cannot launch a run — only the square's gate can. */
     | 'not-in-town'
     | 'locked'
-    /** A frozen run waits for rescue — the hub refuses every new run. */
+    /** A team still waits for rescue (`sosStanding`) — the hub refuses every new run. */
     | 'sos'
     /** A parked expedition here would be resumed instead, on ITS seed. */
     | 'parked'
@@ -408,15 +409,41 @@ export class RescueCodeService {
      * escrow, exactly as a withdrawal returns it, and the run thaws only
      * once it no longer holds one: a run resumed with an offer still in it
      * would lose the item.
+     *
+     * The all-clear is noted in the save first (`sosAllClearFlag`): with the
+     * job down and the run not yet thawed, a lost answer or a closed tab
+     * would otherwise leave an SOS the square settles as given up.
      */
     private async redeemBoardSos(frozen: PmdRunState, jobId: number): Promise<RedeemAokOutcome> {
         const account = this.auth.accountVersion;
         const sameAccount = () => this.auth.accountVersion === account;
+        if (frozen.collapseSettlementId) await this.save.setStoryFlag(sosAllClearFlag(frozen.collapseSettlementId));
         const job = await this.rescue.cancel(jobId);
         if (job?.status === 'rescued') return 'board-rescued';
         if (!job || (job.status !== 'cancelled' && job.status !== 'expired') || !sameAccount()) {
             return 'board-unreachable';
         }
+        return this.thawBoardSos(frozen, jobId, sameAccount);
+    }
+
+    /**
+     * An SOS whose board job is down (withdrawn or run out), asked before it
+     * is settled as a loss: if its all-clear was typed in, the thaw that was
+     * cut short is finished here. `none` is an SOS with no all-clear,
+     * `waiting` one that cannot thaw yet and is asked again next visit.
+     */
+    async finishAllClear(frozen: PmdRunState): Promise<'none' | 'revived' | 'waiting'> {
+        const { collapseSettlementId, rescueJobId } = frozen;
+        if (!collapseSettlementId || rescueJobId == null) return 'none';
+        const account = this.auth.accountVersion;
+        if (!(await this.save.getStoryFlag(sosAllClearFlag(collapseSettlementId)))) return 'none';
+        const outcome = await this.thawBoardSos(frozen, rescueJobId, () => this.auth.accountVersion === account);
+        return outcome === 'revived' ? 'revived' : 'waiting';
+    }
+
+    /** Thaw a run whose board job is down: its offer comes home first. */
+    private async thawBoardSos(frozen: PmdRunState, jobId: number, sameAccount: () => boolean): Promise<RedeemAokOutcome> {
+        if (!sameAccount()) return 'board-unreachable';
         if (frozen.rescueRewardItem) {
             await this.rescueOffers.setOffer(frozen, null, sameAccount);
         }
@@ -443,6 +470,10 @@ export class RescueCodeService {
      * `claimedRescueSeed` passes to `startRun` explicitly. The lock is the
      * one the hub does NOT make — its world map only lists open dungeons —
      * so a code must not be a way round it (doc 05 §4 rule 2, as for SOS).
+     *
+     * A team the board has already seen rescued is not waiting: the hub's
+     * launch answers it as the gate does, with the expedition board and its
+     * Accept & return.
      */
     async missionRunRefusal(dungeon: DungeonDef): Promise<MissionRunRefusal | null> {
         if (this.run.isActive()) return 'in-run';
@@ -453,7 +484,7 @@ export class RescueCodeService {
             this.db.listRunStates(),
             this.save.getMissions(),
         ]);
-        if (states.some(s => s.status === 'awaiting-rescue')) return 'sos';
+        if ((await sosStanding(states, () => this.rescue.listMine())).waiting) return 'sos';
         if (states.some(s => s.dungeonId === dungeon.id)) return 'parked';
         const rescueHere = missions.some(
             m =>

@@ -11,10 +11,12 @@ import {
 } from '@singularity/pmd-contracts';
 import { runItemRows, runItemRowsBeyond } from '../../../shared/lib/items/run-item-rows';
 import { readBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
+import { readParkedCharge } from '../../../shared/lib/parked-charge/parked-charge';
 import { pitOrderToPark, pitRunOrderOf } from '../../../shared/lib/pit-order/pit-order';
 import { recruitAsksOf } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { runNumberKeyOf } from '../../../shared/lib/registry/run-number';
+import { lateNumberOf, numberAskDayOf } from '../../../shared/lib/registry/late-number';
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import {
     TUTORIAL_SKIP_ACTIVITY,
@@ -204,6 +206,27 @@ export interface SuspendedRunNote {
      * `suspendedRunFate`'s `ended`), so its bag is not this device's to lose.
      */
     readonly endedElsewhere?: true;
+    /**
+     * The team fell here and sent an SOS (`sosRuns`), still waiting or already
+     * rescued on the board: "Use the cloud save" ends it, bag and all, whoever
+     * the save belongs to.
+     */
+    readonly sos?: true;
+}
+
+/**
+ * The runs an SOS holds (`awaiting-rescue`), rescued on the board or not: the
+ * board's rescue is only written into the run when the player accepts it. No
+ * save blob carries one and no restore keeps one, so every import that
+ * replaces the save on the device ends them.
+ */
+export function sosRuns<T extends PmdRunState>(local: readonly T[]): T[] {
+    return local.filter(row => row.status === 'awaiting-rescue');
+}
+
+/** What the sync prompt says about a run of `sosRuns`. */
+export function sosRunNote(row: PmdRunState): SuspendedRunNote {
+    return { ...suspendedRunNote(row, false), sos: true };
 }
 
 export function suspendedRunNote(row: PmdRunState, keptOnCloudChoice: boolean, endedElsewhere = false): SuspendedRunNote {
@@ -404,6 +427,8 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         ...optional('storyGuest', storyGuestOf(value['storyGuest'])),
         ...optional('coatSalt', wholeIn(value['coatSalt'], 1, 0x7fffffff)),
         ...optional('numberKey', runNumberKeyOf(value['numberKey'])),
+        ...optional('lateNumber', lateNumberOf(value['lateNumber'])),
+        ...optional('numberAskDay', numberAskDayOf(value['numberAskDay'])),
         ...optional('coatsTaken', coatsTakenOf(value['coatsTaken'])),
         ...optional('bossTakenFloor', wholeIn(value['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
         ...optional('shortcuts', shortcutsOf(value['shortcuts'])),
@@ -507,6 +532,8 @@ function detailsSmallestLast(row: PmdRunState): ParkedRunDetail[] {
         storyGuest: row.storyGuest,
         coatSalt: row.coatSalt,
         numberKey: row.numberKey,
+        lateNumber: row.lateNumber,
+        numberAskDay: row.numberAskDay,
         coatsTaken: row.coatsTaken,
         bossTakenFloor: row.bossTakenFloor,
         shortcuts: row.shortcuts,
@@ -547,6 +574,8 @@ type ParkedRunDetail = Partial<
         | 'storyGuest'
         | 'coatSalt'
         | 'numberKey'
+        | 'lateNumber'
+        | 'numberAskDay'
         | 'coatsTaken'
         | 'bossTakenFloor'
         | 'shortcuts'
@@ -607,6 +636,8 @@ export function parkedRunOf(record: SuspendedRunRecord): Omit<PmdRunState, 'id' 
         // A record with no seed of its own rebuilds other floors: their coats are new too.
         ...optional('coatSalt', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['coatSalt'], 1, 0x7fffffff)),
         ...optional('numberKey', finite(detail['runSeed']) === undefined ? undefined : runNumberKeyOf(detail['numberKey'])),
+        ...optional('lateNumber', finite(detail['runSeed']) === undefined ? undefined : lateNumberOf(detail['lateNumber'])),
+        ...optional('numberAskDay', finite(detail['runSeed']) === undefined ? undefined : numberAskDayOf(detail['numberAskDay'])),
         ...optional('coatsTaken', finite(detail['runSeed']) === undefined ? undefined : coatsTakenOf(detail['coatsTaken'])),
         ...optional('bossTakenFloor', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
         // Floors not walked stay not walked, also where a record with no seed rebuilds others
@@ -655,6 +686,7 @@ function partyOf(value: unknown): PmdRunPartyMember[] | undefined {
         party.push({
             rosterId: member['rosterId'], hp, maxHp, pp,
             ...optional('guards', readBerryGuards(member['guards'])),
+            ...optional('charge', readParkedCharge(member['charge'])),
             // The mark without its item would empty a hand that holds one
             ...(member['handLive'] === true && (typeof held === 'string' || held === null) ? { heldItem: held, handLive: true } : {}),
         });

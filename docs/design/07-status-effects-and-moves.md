@@ -191,6 +191,36 @@ Board rules implemented in `RangeResolver`:
   player and the AI alike. Orbs follow it too: an orb is a move in EoS
   (`MOVE_TOTTER`, `MOVE_PETRIFY`, ...) and shares the resolver here.
 
+### Where a move that hits nobody is drawn (owner, 2026-12-30)
+
+A shot, a beam or a swing that reaches nobody ends where the rule stopped
+it, on every screen. `RangeResolver.findStrikeReach` returns that tile with
+the target search (`ShotEnd`), the result carries it (`CombatResult.shotEnd`),
+and the wire takes it to the other players (`PeerVfxHit.end`,
+`enemyActed.end`). The drawing never works out an end of its own.
+
+| What stopped it | Where the drawing ends |
+|---|---|
+| A wall, or the wall's corner for a move the corner rule stops | The face of that wall, half a tile past the last tile it entered |
+| A body that takes nothing from it (a partner, a calm shopkeeper) | That body |
+| Nothing, within its range | The last tile of its range |
+
+These really pass a wall or a body in the rules, and are drawn passing it:
+
+- **Walls:** the room moves and the floor moves; the areas around the user
+  and the wide arcs, for a body inside a wall they cover; a lobbed item
+  (`arc`: Gravelerock, Geo Pebble, Gone Pebble); and, for the first tile
+  only, a Ghost that attacks from or into the rock. No line passes a wall,
+  piercing or not, whoever fires it.
+- **Bodies:** a piercing line (Bonemerang, Oblivion Wing); a piercing throw
+  (Iron Thorn, Silver Spike, Golden Thorn, any throw with Pierce Hurler or a
+  Pierce Band); teammates, for a line or a throw with Gap Prober or the
+  Slip Scarf's and Virtual Bow's effect, and for a 2-tile move aimed at a
+  foe; and a body out of view (mid-Fly, mid-Dig), for every move that does
+  not reach its place.
+
+Spec: `shot-end.spec.ts`.
+
 ### Area moves resolve one target at a time (2026-10-30, #3268)
 
 An area move (Powder Snow, Surf, Earthquake, every `around-*`, `room`,

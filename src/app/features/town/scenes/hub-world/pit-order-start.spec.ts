@@ -137,7 +137,7 @@ describe('with the order of the day on', () => {
         const m = member({ rows: [row], party });
         await m.launch();
         expect(m.run.pitOrder()).toEqual(EARLIER);
-        expect(m.run.numberKey()).toBe(NUMBER);
+        expect(m.run.numberKey(1)).toBe(NUMBER);
         expect(m.numbered).toEqual([]);
         expect(m.run.dungeon()!.id).toBe(pitDungeonOn(EARLIER, 1));
         expect(m.sent).toHaveLength(party ? 1 : 0);

@@ -2,7 +2,7 @@ import { districtArtVisit, registerDistrictArt } from '../../../../core/scenes/d
 import type { LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
 import type Phaser from 'phaser';
 import type { DistrictObject, MapPoint } from '../../../../core/scenes/district-kit/district-map';
-import { DISTRICT_DEPTHS, districtPropDepth, sortMonByFeet } from '../../../../core/scenes/district-kit/district-plumbing';
+import { DISTRICT_DEPTHS, districtActorDepth, districtPropDepth, sortMonByFeet } from '../../../../core/scenes/district-kit/district-plumbing';
 import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import {
     animatedPropHandle,
@@ -291,16 +291,22 @@ export async function mountAmbientNpcs(
         if (!alive()) break;
         try {
             const info = getPMDSpriteInfo(String(placement.props['species']));
+            // A resident who sleeps (the map's `anim`) sleeps on, whoever talks to them.
+            const asleep = placement.props['anim'] === 'Sleep';
             const manager = await pokemon.loadPokemon(scene, info.spriteId, info.name, {
-                animations: HUB_STATION_ANIMATIONS,
+                animations: asleep ? [...HUB_STATION_ANIMATIONS, 'Sleep'] : HUB_STATION_ANIMATIONS,
             });
             if (!manager || !alive()) continue;
             const driver = new PMDAnimationDriver(scene, manager);
             const sprites = driver.initSprites(placement.x, placement.y);
             driver.ensureAnimations();
             const facing = facingFor(placement.props['dir']);
+            if (asleep) driver.setAsleep(true);
             driver.setIdle(facing);
             sortMonByFeet(sprites.sprite, sprites.shadow);
+            // One who sits on top of something (`sortY`) sorts by that thing's foot.
+            const onTop = Number(placement.props['sortY']);
+            if (Number.isFinite(onTop)) sprites.sprite.setDepth(districtActorDepth(onTop));
             npcs.push({
                 placement,
                 ...sprites,

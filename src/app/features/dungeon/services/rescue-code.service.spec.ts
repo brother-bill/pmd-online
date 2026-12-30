@@ -58,6 +58,8 @@ function harness(
         runActive?: boolean;
         /** What the board answers a withdrawal with (null: unreachable). */
         cancelAnswer?: Partial<RescueJob> | null;
+        /** The player's own rescues, as the board lists them. */
+        mine?: Pick<RescueJob, 'id' | 'status'>[];
         /** Whether taking an offer back actually brings it home. */
         offerComesBack?: boolean;
         /** What the server says about a salted code: its layout seed (the default), or a refusal. */
@@ -88,6 +90,7 @@ function harness(
         getMissions: async () => [...(seed.carried ?? [])],
         /** A wallet on its way into an SOS goes the rest of the way before the thaw. */
         holdSosWallets: vi.fn(async () => { statusAtHold.push(...states.map(s => s.status)); }),
+        setStoryFlag: async () => undefined,
     };
     const progress = {
         whenLoaded: async () => undefined,
@@ -124,6 +127,7 @@ function harness(
     const dialogs = { closeAll: vi.fn() };
     // The board's side of an SOS that is also on the Rescue Post.
     const rescue = {
+        listMine: async () => seed.mine ?? [],
         cancel: vi.fn(async (id: number) =>
             seed.cancelAnswer === null ? null : ({ id, status: 'cancelled', ...seed.cancelAnswer } as RescueJob),
         ),
@@ -603,6 +607,17 @@ describe('mission codes: a run on a shared seed', () => {
         // A rescue carried somewhere ELSE does not stand in the way.
         const elsewhere = harness({ carried: [carried('player-rescue-42', 'tiny-woods')] });
         expect(await elsewhere.codes.startMissionRun(missionReading(elsewhere))).toBe('started');
+    });
+
+    it('a team the board has seen rescued is not waiting: the square is asked, and only its own dungeon still refuses', async () => {
+        const fallen = (dungeonId: string) => runState({ id: dungeonId, dungeonId, rescueJobId: 7 });
+        for (const status of ['open', 'claimed', 'rescued'] as const) {
+            const kit = harness({ states: [fallen('tiny-woods')], mine: [{ id: 7, status }] });
+            expect(await kit.codes.startMissionRun(missionReading(kit))).toBe(status === 'rescued' ? 'started' : 'sos');
+            expect(kit.launches).toHaveLength(status === 'rescued' ? 1 : 0);
+        }
+        const same = harness({ states: [fallen(MT_THUNDER.id)], mine: [{ id: 7, status: 'rescued' }] });
+        expect(await same.codes.startMissionRun(missionReading(same))).toBe('parked');
     });
 
     it('refuses to start a run from a code that is not a mission', async () => {

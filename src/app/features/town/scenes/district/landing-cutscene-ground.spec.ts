@@ -9,8 +9,9 @@ import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-
 import type { ColliderSpec, MapPoint } from '../../../../core/scenes/district-kit/district-map';
 import { StoryScript } from '../../../story/lib/story-script';
 import { poiSolidRects } from './district-poi';
+import { lanternWallFootprint } from './landing-lantern-wall';
 import { LANDING_POIS } from './landing-pois';
-import { SOUTH_DESCRIPTOR } from './landing-stations';
+import { LANDING_FESTIVAL_POINT, LANDING_FESTIVAL_WHISCASH, SOUTH_DESCRIPTOR, landingWaterlineAt } from './landing-stations';
 import {
     ACT2_FESTIVAL_CAST,
     ACT2_FESTIVAL_CROWD,
@@ -35,13 +36,14 @@ import {
  * (`district-cutscene-ground.spec.ts`) do (owner report 2026-11-06). The
  * Landing is a `DistrictScene`, so its stage stands its cast on the same
  * `StageGround`: `south.json`'s colliders (`south-obstacles.json`, the
- * fixture `district-station-reach.spec.ts` floods) plus the dock's crate
- * and barrel the scene stands up (`LANDING_POIS`).
+ * fixture `district-station-reach.spec.ts` floods), with the lamps, the
+ * palms and the pier's rails in it.
  *
  * Two scenes stage a cast here: A2-4b, the Lantern Festival
  * (`act2-festival-cutscene.ts`), and A4-4a, the second one
  * (`act4-festival-cutscene.ts`, registered by its `stage-audit` marker),
- * whose bank stands on A2-4b's marks. Nobody in either walks. The crowd, the hero and
+ * whose bank stands on A2-4b's marks but for the gang, who gather behind the
+ * lantern wall that stands there by then. Nobody in either walks. The crowd, the hero and
  * the Partner are walkers set down on the bank and the pier (`footing:
  * 'ground'`), so each must stand where the player could walk, near the mark
  * the scene gave it (a mark in the sea would be moved, silently, to the
@@ -67,11 +69,14 @@ const COLLIDERS: ColliderSpec[] = [
     ...FIXTURE.colliders,
     ...poiSolidRects(LANDING_POIS, ANCHORS).map(rect => ({ kind: 'rect' as const, ...rect })),
 ];
-/** Whiscash at the pier's end, and Manaphy's plinth (`SOUTH_STATIONS`, anchored on the map's points). */
-const POND = marker('ferry');
-const SPRING = marker('statue_center');
-/** Where the sea starts, under the bank (`south.json`'s water colliders). */
-const WATER_EDGE_Y = 432;
+/** …and the lantern wall's foot, which stands from the night of A2-4b on: A4-4a is told with it there. */
+const WITH_WALL: ColliderSpec[] = [...COLLIDERS, { kind: 'rect', ...lanternWallFootprint() }];
+/** The water every mark is measured from, and Whiscash's and Manaphy's own places on the map. */
+const POND = LANDING_FESTIVAL_POINT;
+const WHISCASH = marker('pond');
+const SPRING = marker('spring');
+/** Where the sea starts under the beach, there. */
+const waterEdge = (at: StagePoint): number => landingWaterlineAt(at.x);
 
 /** Every arrival: the square's road (`entrance_north`), and the default spawn. */
 const ARRIVALS: MapPoint[] = [marker(SOUTH_DESCRIPTOR.spawns!['hub']), SOUTH_DESCRIPTOR.spawnDefault];
@@ -84,7 +89,7 @@ function festivalContext({ scene, stage, director }: StageRunParts, player: MapP
         script: new StoryScript({ instant: (key: string) => key }, { hero: HERO, partner: PARTNER }),
         speciesName: species => species,
         say: async () => ({ [BLANK_LANTERN_CHOICE.id]: 'song' }),
-        stationAt: key => (key === 'pond' ? POND : key === 'spring' ? SPRING : null),
+        stationAt: key => (key === 'pond' ? WHISCASH : key === 'spring' ? SPRING : null),
         playerSprite: { x: player.x, y: player.y },
         reducedMotion: () => true,
         restoreCamera: () => undefined,
@@ -112,8 +117,10 @@ const FULL_MEMORY: Act4FestivalMemory = {
     ribbon: true,
 };
 
+const act4Grid = reachGrid({ mapWidth: FIXTURE.mapWidth, mapHeight: FIXTURE.mapHeight, colliders: WITH_WALL }, ARRIVALS[0]);
+
 async function act4Run(player: MapPoint, memory: Act4FestivalMemory = FULL_MEMORY): Promise<StagedCast[]> {
-    const ground = stageGround({ width: FIXTURE.mapWidth, height: FIXTURE.mapHeight, colliders: COLLIDERS, home: player });
+    const ground = stageGround({ width: FIXTURE.mapWidth, height: FIXTURE.mapHeight, colliders: WITH_WALL, home: player });
     return stageRun(ground, parts => playAct4Festival(festivalContext(parts, player), memory));
 }
 
@@ -173,11 +180,11 @@ describe('Landing scenes keep to the ground', () => {
         }
         for (const id of ACT2_FESTIVAL_CROWD) {
             // On the bank, north of the sea, either side of the pier.
-            expect(markOf(id).y, id).toBeLessThan(WATER_EDGE_Y);
+            expect(markOf(id).y, id).toBeLessThan(waterEdge(markOf(id)));
         }
         // The pair on the pier's boards, out over the water line.
-        expect(markOf('hero').y).toBeGreaterThan(WATER_EDGE_Y);
-        expect(markOf('partner').y).toBeGreaterThan(WATER_EDGE_Y);
+        expect(markOf('hero').y).toBeGreaterThan(waterEdge(markOf('hero')));
+        expect(markOf('partner').y).toBeGreaterThan(waterEdge(markOf('partner')));
         expect(take('Jirachi', markOf('jirachi')).footing).toBe('air');
         expect(take('Celebi', markOf('celebi')).footing).toBe('air');
     });
@@ -202,7 +209,7 @@ describe('Landing scenes keep to the ground', () => {
                 ].sort(),
             );
             for (const actor of cast) expect(actor.walks, `${actor.species} walked`).toEqual([]);
-            problems.push(...faults(grid, cast).map(line => `player at ${fmt(arrival)}: ${line}`));
+            problems.push(...faults(act4Grid, cast).map(line => `player at ${fmt(arrival)}: ${line}`));
         }
         expect(problems).toEqual([]);
     });
@@ -219,14 +226,22 @@ describe('Landing scenes keep to the ground', () => {
                 continue;
             }
             expect(actor?.footing, id).toBe('ground');
-            expect(onGround(grid, asked), `${id}'s mark ${fmt(asked)} is not ground`).toBe(true);
+            expect(onGround(act4Grid, asked), `${id}'s mark ${fmt(asked)} is not ground`).toBe(true);
             // On the bank, north of the sea.
-            expect(asked.y, id).toBeLessThan(WATER_EDGE_Y);
+            expect(asked.y, id).toBeLessThan(waterEdge(asked));
         }
         expect(at(act4MarkOf('hero'))?.species).toBe(HERO.species);
         expect(at(act4MarkOf('partner'))?.species).toBe(PARTNER.species);
-        expect(act4MarkOf('hero').y).toBeGreaterThan(WATER_EDGE_Y);
+        expect(act4MarkOf('hero').y).toBeGreaterThan(waterEdge(act4MarkOf('hero')));
         expect(at(act4MarkOf('celebi'))?.footing).toBe('air');
+    });
+
+    it('floats Whiscash in open water beside the pair, off the pier and the beach', () => {
+        const solid = FIXTURE.colliders.some(rect => rect.kind === 'rect'
+            && WHISCASH_AT.x >= rect.x && WHISCASH_AT.x < rect.x + rect.w && WHISCASH_AT.y >= rect.y && WHISCASH_AT.y < rect.y + rect.h);
+        expect(solid).toBe(true); // The sea is solid ground to nobody.
+        expect(WHISCASH_AT.y).toBeGreaterThan(waterEdge(WHISCASH_AT) + 8);
+        expect(Math.hypot(WHISCASH_AT.x - markOf('partner').x, WHISCASH_AT.y - markOf('partner').y)).toBeGreaterThan(32);
     });
 
     it('stages no Celebi for a team that never met it', async () => {
@@ -235,4 +250,5 @@ describe('Landing scenes keep to the ground', () => {
     });
 });
 
+const WHISCASH_AT = LANDING_FESTIVAL_WHISCASH;
 type FestivalMark = keyof typeof ACT2_FESTIVAL_MARKS;

@@ -252,12 +252,11 @@ describe('setting out on a claimed rescue (pmdStartRescue)', () => {
         const sayStory = vi.fn(async () => (answer === undefined ? {} : { 'rescue-reward-gone': answer }));
         const refreshAcceptedMission = vi.fn(async () => true);
         const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
-            pendingSosState: async () => null,
             db: { listRunStates: async () => [] },
             claimedRescueSeed: async () => claim,
-            guildRegistry: { requestRunNumber: async () => null },
+            guildRegistry: { requestRunNumber: async () => 'no-answer' },
             gatheringLine: new GatheringLineService(),
-            run: { startRun, runSeed: () => 1, runInstanceId: () => 'run', rerollFloorContents: vi.fn(), applyStoryDescent: vi.fn(), hasPinnedSeed: () => false },
+            run: { startRun, setCoatSalt: vi.fn(), runSeed: () => 1, runInstanceId: () => 'run', rerollFloorContents: vi.fn(), applyStoryDescent: vi.fn(), hasPinnedSeed: () => false },
             layoutSeeds: { takeFresh },
             storyDirector: { bossBeatAt: async () => null },
             session: { isActive: () => false },

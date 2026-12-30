@@ -3,15 +3,10 @@ import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.conf
 import { chebyshev, deltaToDir, dirToDelta } from '../../../../shared/lib/grid/grid-util';
 import { columnSource } from '../sheets/column-vfx';
 import { BEAM_HOLD_MS, BEAM_WHIFF_TILES } from '../../config/beam-vfx.config';
+import type { ShotEnd } from './combat-result';
 import { resultImpactDelayMs, type CombatResult } from './combat-resolver';
 import type { PMDBeamShape } from '../../../../shared/lib/pokemon-data';
 import type { Direction8 } from '../../../../shared/types/grid';
-
-/** The tile one step from `from` along `dir`. */
-function aheadOf(from: { x: number; y: number }, dir: Direction8): { x: number; y: number } {
-    const delta = dirToDelta(dir);
-    return { x: from.x + delta.x, y: from.y + delta.y };
-}
 
 /** The tile `tiles` steps from `from` along `dir`. */
 function alongFrom(
@@ -21,6 +16,25 @@ function alongFrom(
 ): { x: number; y: number } {
     const delta = dirToDelta(dir);
     return { x: from.x + delta.x * tiles, y: from.y + delta.y * tiles };
+}
+
+/** From the last tile a shot entered to the face of the wall that stopped it, in tiles. */
+const WALL_FACE_TILES = 0.5;
+
+/**
+ * Where a move that reached nobody is drawn, in grid tiles: where the range
+ * rule ended it (`ShotEnd`), or at the face of the wall that did. Only a hit
+ * with no end is drawn `fallbackTiles` down the facing: a room move wearing
+ * a shot's particle, or a teammate on a build from before `end`.
+ */
+function whiffPoint(
+    hit: Pick<MoveVfxHit, 'attacker' | 'end'>,
+    attackerDir: Direction8 | undefined,
+    fallbackTiles: number,
+): { x: number; y: number } | null {
+    const { attacker, end } = hit;
+    if (end) return end.wall && attackerDir ? alongFrom(end, attackerDir, WALL_FACE_TILES) : { x: end.x, y: end.y };
+    return attacker && attackerDir ? alongFrom(attacker, attackerDir, fallbackTiles) : null;
 }
 
 /**
@@ -70,6 +84,9 @@ export interface MoveVfxHit {
     anchor?: 'user';
     attacker?: { x: number; y: number };
     target?: { x: number; y: number };
+    /** No `target`: where the move ended (`CombatResult.shotEnd`). On the
+     *  wire, so a teammate's screen ends the shot where ours did. */
+    end?: ShotEnd;
 }
 
 /** Extract the replayable VFX geometry from resolved combat results. */
@@ -86,7 +103,18 @@ export function vfxHitsFromResults(results: CombatResult[]): MoveVfxHit[] {
             ...(r.vfxAnchor === 'user' ? { anchor: 'user' as const } : {}),
             attacker: r.attackerPosition ? { ...r.attackerPosition } : undefined,
             target: r.targetPosition ? { ...r.targetPosition } : undefined,
+            ...(r.shotEnd && !r.targetPosition ? { end: { ...r.shotEnd } } : {}),
         }));
+}
+
+/**
+ * Where an enemy's strike ended, for the wire (`enemyActed.end`): the tile
+ * of the one body it was resolved against, or where it stopped with nobody
+ * reached. A strike at several bodies has no one end.
+ */
+export function strikeEndOf(results: readonly CombatResult[]): ShotEnd | undefined {
+    if (results.length !== 1) return undefined;
+    return results[0].shotEnd ?? results[0].targetPosition;
 }
 
 /**
@@ -168,22 +196,20 @@ export function emitStrikeSfx(sfx: StrikeSfx, moveName?: string): void {
 /**
  * Where a hit's beam is drawn, in grid tiles, or null when there is nothing
  * to aim at. A `column` shape ignores the attacker entirely — Thunder falls
- * on the victim from above — while a `line` runs attacker → impact, and
- * whiffs out along the facing so a missed beam still reads as one.
+ * on the victim from above — while a `line` runs attacker → impact. With
+ * nobody hit, both land where the move ended (`whiffPoint`).
  */
 export function beamGeometryFor(
-    hit: Pick<MoveVfxHit, 'attacker' | 'target' | 'beamShape'>,
+    hit: Pick<MoveVfxHit, 'attacker' | 'target' | 'beamShape' | 'end'>,
     attackerDir?: Direction8,
 ): { from: { x: number; y: number }; to: { x: number; y: number }; column: boolean } | null {
-    const landing = hit.target ?? (hit.attacker && attackerDir ? aheadOf(hit.attacker, attackerDir) : null);
     if (hit.beamShape === 'column') {
+        const landing = hit.target ?? whiffPoint(hit, attackerDir, 1);
         if (!landing) return null;
         return { from: columnSource(landing), to: landing, column: true };
     }
     if (!hit.attacker) return null;
-    const to =
-        hit.target ??
-        (attackerDir ? alongFrom(hit.attacker, attackerDir, BEAM_WHIFF_TILES) : null);
+    const to = hit.target ?? whiffPoint(hit, attackerDir, BEAM_WHIFF_TILES);
     if (!to) return null;
     return { from: { ...hit.attacker }, to: { ...to }, column: false };
 }
@@ -225,8 +251,8 @@ function emitBeamVolley(hits: MoveVfxHit[], attackerDir?: Direction8): void {
     const struck = hits.map(h => h.target).filter((t): t is { x: number; y: number } => !!t);
 
     if (lead.beamKey && attacker) {
-        // A whiffed beam has no struck tile at all — cast it down the facing
-        // rather than rendering nothing (the lesson melee and projectile
+        // A whiffed beam has no struck tile at all — cast it to where it
+        // ended rather than rendering nothing (the lesson melee and projectile
         // both had to learn separately).
         const furthest =
             struck.length > 0
@@ -235,7 +261,7 @@ function emitBeamVolley(hits: MoveVfxHit[], attackerDir?: Direction8): void {
                   )
                 : null;
         const shaft = beamGeometryFor(
-            { attacker, target: furthest ?? undefined, beamShape: lead.beamShape },
+            { attacker, target: furthest ?? undefined, beamShape: lead.beamShape, end: lead.end },
             attackerDir,
         );
         if (shaft) {
@@ -277,7 +303,7 @@ function emitBeamVolley(hits: MoveVfxHit[], attackerDir?: Direction8): void {
 /**
  * Emit PLAY_PARTICLE events for resolved move VFX. The ONE implementation
  * of the animation-type branching (melee at target / projectile travelling
- * attacker→target with a 3-tile whiff / special cast once at the attacker
+ * attacker→target, or to where it ended / special cast once at the attacker
  * and played on every target / status at
  * target-or-attacker / beam down the hit line) — the local combat path and
  * the peer replay both go through here, so observers see the same class of
@@ -328,11 +354,11 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8, pace =
         switch (hit.animationType) {
             case 'melee': {
                 // Land the swing on the target; on a whiff (nothing in range)
-                // burst on the tile we swung AT, so a missed Tackle still
+                // burst where the swing ended, so a missed Tackle still
                 // reads as an attack. Projectiles already had this fallback —
                 // melee silently rendered nothing at all, which is why a whiffed
                 // basic attack looked like the game had ignored the input.
-                const pos = tgtPos ?? (atkPos && attackerDir ? aheadOf(atkPos, attackerDir) : null);
+                const pos = tgtPos ?? whiffPoint(hit, attackerDir, 1);
                 if (!pos) break;
                 EventBus.emit(AppEvents.PLAY_PARTICLE, {
                     key: hit.particleKey,
@@ -348,10 +374,13 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8, pace =
 
             case 'projectile': {
                 if (!atkPos) break;
-                if (!tgtPos) {
-                    // Whiff: the shot still flies out along the facing
-                    // and fizzles (it used to silently not render, so a
-                    // missed Ember looked like nothing happened)
+                // A shot at nobody flies to where the rule ended it: the
+                // wall's face, the partner in the way, its last tile.
+                const landing = tgtPos ?? (hit.end ? whiffPoint(hit, attackerDir, 0) : null);
+                if (!landing) {
+                    // No end known (`whiffPoint`): it still flies out along
+                    // the facing and fizzles (it used to silently not render,
+                    // so a missed Ember looked like nothing happened)
                     if (!attackerDir) break;
                     EventBus.emit(AppEvents.PLAY_PARTICLE, {
                         key: hit.particleKey,
@@ -366,6 +395,20 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8, pace =
                     });
                     break;
                 }
+                if (!tgtPos && landing.x === atkPos.x && landing.y === atkPos.y) {
+                    // It failed before it was aimed (an empty Spit Up): a
+                    // fizzle on its user, not a flight of no length.
+                    EventBus.emit(AppEvents.PLAY_PARTICLE, {
+                        key: hit.particleKey,
+                        fallbackKey: hit.fallbackKey,
+                        beamFallback,
+                        ...facing,
+                        mode: 'once' as const,
+                        worldX: tileToWorld(atkPos.x),
+                        worldY: tileToWorld(atkPos.y),
+                    });
+                    break;
+                }
                 // Travel from attacker to target, facing the line it flies
                 EventBus.emit(AppEvents.PLAY_PARTICLE, {
                     key: hit.particleKey,
@@ -376,8 +419,8 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8, pace =
                     ...(pace !== 1 ? { pace } : {}),
                     worldX: tileToWorld(atkPos.x),
                     worldY: tileToWorld(atkPos.y),
-                    targetWorldX: tileToWorld(tgtPos.x),
-                    targetWorldY: tileToWorld(tgtPos.y),
+                    targetWorldX: tileToWorld(landing.x),
+                    targetWorldY: tileToWorld(landing.y),
                 });
                 break;
             }
