@@ -5623,6 +5623,7 @@
             "run": {
                 "no-number": "No connection to the Guild. You can still register Pokémon from this run later, but not a shiny.",
                 "host-signed-out": "Your host is not signed in. You can still register Pokémon from this run later, but not a shiny.",
+                "late-number": "The Guild answered. Shinies from the next floor on can be registered.",
                 "pit-no-number": "No connection to the Guild. Shinies you win in the Pit on this run can't be registered.",
                 "pit-host-signed-out": "Your host is not signed in. Shinies you win in the Pit on this run can't be registered.",
                 "pit-registers": "The shiny on every {{interval}}th floor can be registered. Next: {{name}}, floor {{floor}}.",

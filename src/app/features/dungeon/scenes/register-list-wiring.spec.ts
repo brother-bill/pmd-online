@@ -82,6 +82,29 @@ describe('the end of a run', () => {
     });
 });
 
+describe('a number that came on the way says so', () => {
+    const say = ({ signedIn = true, kind = 'expedition', id = 'tiny-woods' } = {}) => {
+        const log: string[] = [];
+        const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
+            auth: { isSignedIn: () => signedIn },
+            run: { dungeon: () => ({ id }), isActive: () => true, capRunKind: () => kind },
+            dungeonTurnStore: { addMessage: (key: string) => log.push(key) },
+        }) as unknown as DungeonScene;
+        scene['sayLateNumber']();
+        return log;
+    };
+
+    it('on an expedition the register takes shinies from', () => {
+        expect(say()).toEqual(['story.register.run.late-number']);
+    });
+
+    it('not to a guest, in the Pit, or where nothing can be registered', () => {
+        expect(say({ signedIn: false })).toEqual([]);
+        expect(say({ kind: 'pit' })).toEqual([]);
+        expect(say({ id: 'secret-room' })).toEqual([]);
+    });
+});
+
 describe('a run with no number says so at its start', () => {
     const say = ({ signedIn = true, numberKey = null as string | null, why = 'no-answer' as NoRunNumber | null, kind = 'expedition', id = 'tiny-woods' } = {}) => {
         const log: string[] = [];

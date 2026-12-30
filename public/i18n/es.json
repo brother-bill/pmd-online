@@ -3731,6 +3731,7 @@
             "run": {
                 "no-number": "Sin conexión con el gremio. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
                 "host-signed-out": "Tu anfitrión no ha iniciado sesión. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
+                "late-number": "El gremio ha respondido. Los variocolor a partir del próximo piso se pueden registrar.",
                 "pit-no-number": "Sin conexión con el gremio. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar.",
                 "pit-host-signed-out": "Tu anfitrión no ha iniciado sesión. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar.",
                 "pit-registers": "El variocolor de cada {{interval}} pisos se puede registrar. Próximo: {{name}}, piso {{floor}}.",

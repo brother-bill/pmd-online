@@ -12435,6 +12435,7 @@ export class DungeonScene extends BaseScene {
             }),
             send: (message, toPeerId) => this.session.sendLateNumber(message, toPeerId),
             keep: number => {
+                this.sayLateNumber();
                 const id = this.parkedRowId();
                 if (id === null) return;
                 void this.db.noteRunLateNumber(id, this.run.runSeed(), number)
@@ -12528,6 +12529,17 @@ export class DungeonScene extends BaseScene {
         } else if (why === 'no-answer') {
             this.dungeonTurnStore.addMessage(pit ? 'story.register.run.pit-no-number' : 'story.register.run.no-number');
         }
+    }
+
+    /**
+     * The number came on the way: a signed-in player's expedition says that
+     * its shinies count from the next floor on. The Pit says it at each prize
+     * instead (`sayPrizeRegisters`), as only every few of them can be registered.
+     */
+    private sayLateNumber(): void {
+        if (!BALANCE.recruitReceipts || !this.auth.isSignedIn() || !this.mayAskAcquisition()) return;
+        const id = this.run.dungeon()?.id;
+        if (id && acquisitionDungeon(id)) this.dungeonTurnStore.addMessage('story.register.run.late-number');
     }
 
     /**
