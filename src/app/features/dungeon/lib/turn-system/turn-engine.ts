@@ -115,7 +115,9 @@ import {
     getMoveMechanics,
     moveRankKey,
     moveRankStep,
+    speciesGenders,
 } from '../../../../shared/lib/pokemon-data';
+import { drawsFemaleArt } from '../../../../shared/lib/sprites/sprite-variant';
 import {
     abilityBellyDrainSteps,
     abilityCommandedPartner,
@@ -222,6 +224,7 @@ import type { AllyTactic } from './ally-tactics';
 import { takesMoveSwitches } from './ally-move-switch';
 import { extendLeaderRoute } from './leader-route';
 import { EnemyAI } from './enemy-ai';
+import { genderOf } from './gender';
 import { shieldedBlast } from './explosion-blast';
 import { EscortFollowTargets } from './escort-follow-target';
 import { alliesFrontToBack } from './ally-order';
@@ -597,6 +600,15 @@ export class TurnEngine implements TurnEngineContext {
 
     private itemOnWire = false;
 
+    /**
+     * Our goods may not reach another player (`ACCOUNT_RESTRICTION`, doc 100
+     * §4.4): a throw that would hand a teammate player an item is refused,
+     * and nothing of ours is laid on another floor. Set by the scene.
+     */
+    set goodsClosed(closed: () => boolean) {
+        this.itemHandler.goodsClosed = closed;
+    }
+
     configurePartyItems(
         send: ItemUseHandler['sendUse'],
         enabled: () => boolean,
@@ -755,6 +767,8 @@ export class TurnEngine implements TurnEngineContext {
         shiny?: boolean;
         /** The fallen wild Spinda's spot seed (`DungeonEntity.spotSeed`) — the recruit keeps it. */
         spotSeed?: number;
+        /** The gender it was drawn and fought in (`genderOf`; null = none), so the recruit is the one the player saw. */
+        gender?: 'M' | 'F' | null;
         /** Which shiny of the run this is, so its question is answered once and a resume can ask it again. */
         coat?: ShinyCoat;
     }) => Promise<'party' | 'storage' | null>;
@@ -2112,13 +2126,15 @@ export class TurnEngine implements TurnEngineContext {
             .loadPokemon(scene, DecoyEntity.SPRITE_ID, DecoyEntity.SPECIES, { animations: DECOY_ANIMATIONS })
             .catch(() => undefined);
         const ahead = isPhoneDevice() ? likeliestSpawns(pool, BALANCE.phoneSpawnPrewarm) : pool;
-        for (const species of ahead) {
-            void loader
-                .loadPokemon(scene, species.id, species.name, {
-                    animations: DUNGEON_ACTOR_ANIMATIONS,
-                })
-                .catch(() => undefined);
-        }
+        const warm = async ({ id, name }: PokemonConfig): Promise<void> => {
+            const manager = await loader.loadPokemon(scene, id, name, { animations: DUNGEON_ACTOR_ANIMATIONS });
+            // Its females' sheets too, where they are drawn apart: half of its
+            // reinforcements wear those, and ask against a deadline.
+            const manifest = manager?.getManifest();
+            if (!manifest || !drawsFemaleArt(manifest) || !speciesGenders(name).includes('F')) return;
+            await loader.loadPokemon(scene, id, name, { female: true, animations: DUNGEON_ACTOR_ANIMATIONS });
+        };
+        for (const species of ahead) void warm(species).catch(() => undefined);
     }
 
     setEnemies(enemies: DungeonEntity[]): void {
@@ -2471,6 +2487,17 @@ export class TurnEngine implements TurnEngineContext {
                     if (!this.roundSpannedFrame(roundFrame)) await this.yieldFrame();
                     continue;
                 }
+            }
+
+            // A throw a restricted account may not make is refused the same way.
+            if (this.throwGivesToTeammate(playerAction)) {
+                this.addMessage('dungeon.log.mp.restricted-throw', {
+                    item: getItemDef(playerAction.itemKey ?? '')?.name ?? '',
+                });
+                if (pickedStack) this.store.clearChosenStack();
+                this.holdLeaderSlot = true;
+                if (!this.roundSpannedFrame(roundFrame)) await this.yieldFrame();
+                continue;
             }
 
             // Handle useItem action
@@ -3389,11 +3416,12 @@ export class TurnEngine implements TurnEngineContext {
      * Lay what a wild held on the host's board for a teammate player's
      * strike, to be ordered behind that strike (`HostStrikeOutcome.drops`).
      * False, with nothing moved, when no tile is free, or for goods a trade
-     * refuses, which cannot change hands on the floor either.
+     * refuses, which cannot change hands on the floor either, as none of ours
+     * can while our account is restricted.
      */
     private layForPeer(loser: DungeonEntity, itemKey: string, from: GridPosition, catcher?: string): boolean {
         const goods = this.carriesGoods.has(loser);
-        if (goods && !isTradeable(itemKey)) return false;
+        if (goods && (!isTradeable(itemKey) || this.itemHandler.goodsClosed?.())) return false;
         const at = this.layHostedItem(itemKey, from);
         if (!at) return false;
         this.hostedItems.drops.push({
@@ -8827,6 +8855,23 @@ export class TurnEngine implements TurnEngineContext {
         return this.canEntityUseMove(entity.id, locked) ? locked : null;
     }
 
+    /** `ask` with the leader facing the way `action` aims, then facing as before. */
+    private aimedAs(action: EntityAction, ask: () => boolean): boolean {
+        const leader = this.playerAdapter;
+        const facing = leader.direction;
+        if (action.direction) leader.direction = action.direction;
+        const answer = ask();
+        leader.direction = facing;
+        return answer;
+    }
+
+    /** Would this throw hand an item to a teammate player while our goods are closed (`goodsClosed`)? */
+    private throwGivesToTeammate(action: EntityAction): boolean {
+        const { itemKey } = action;
+        if (action.type !== 'throwItem' || !itemKey || action.synthetic) return false;
+        return this.aimedAs(action, () => this.itemHandler.throwGivesToTeammate(itemKey, this.playerAdapter, this));
+    }
+
     /**
      * Does the leader's attack or throw reach the calm shopkeeper and nobody
      * else (owner 2026-12-29)? Asked of the move it will really use: an
@@ -8839,11 +8884,7 @@ export class TurnEngine implements TurnEngineContext {
         if (action.synthetic || action.deferredSwing) return false;
         if (!this.enemies.some(enemy => enemy.stats.hp > 0 && isCalmShopkeeper(enemy))) return false;
         if (action.type === 'throwItem' && action.itemKey) {
-            const facing = leader.direction;
-            if (action.direction) leader.direction = action.direction;
-            const stops = this.itemHandler.throwStopsAtShopkeeper(action.itemKey, leader, this);
-            leader.direction = facing;
-            return stops;
+            return this.aimedAs(action, () => this.itemHandler.throwStopsAtShopkeeper(action.itemKey ?? '', leader, this));
         }
         if (action.type !== 'attack') return false;
         const move = action.moveName && !this.mustStruggle(leader, action)
@@ -9288,6 +9329,11 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     private fatalDamage: FatalDamage | null = null;
+
+    /** The blow that put the leader down, for a run that ends some turns after it (a party that fell together). */
+    get leaderBlow(): FatalDamage | null {
+        return this.fatalDamage;
+    }
 
     recordFatalDamage(target: DungeonEntity, hit: DamageSource): void {
         if (!target.isPlayer || target.stats.hp <= 0 || hit.damage < target.stats.hp) return;
@@ -11704,7 +11750,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!target.isPlayer) return false;
         const seed = this.nextReviverSeed();
         if (!seed) return false;
-        this.store.removeFromInventory(seed.itemKey);
+        this.store.removeFromInventory(seed.itemKey, 1, { used: true });
         this.applyRevive(target, seed.full);
         this.refillBellyOnRevive();
         this.addMessage(REVIVED, { item: seed.name, name: who(target) });
@@ -12915,7 +12961,7 @@ export class TurnEngine implements TurnEngineContext {
             this.onPlayerInput?.({ kind: 'choice', prompt: 'ally-revive', answer: useIt });
             const seed = useIt ? this.nextReviverSeed() : null;
             if (seed) {
-                this.store.removeFromInventory(seed.itemKey);
+                this.store.removeFromInventory(seed.itemKey, 1, { used: true });
                 this.applyRevive(defeated, seed.full);
                 this.addMessage(REVIVED, { item: seed.name, name: who(defeated) });
                 this.store.syncEntities(this.snapshotEntities());
@@ -12957,6 +13003,7 @@ export class TurnEngine implements TurnEngineContext {
             isEnemy: wasEnemy,
             shiny: defeated.isShiny === true,
             ...(defeated.spotSeed !== undefined ? { spotSeed: defeated.spotSeed } : {}),
+            gender: genderOf(defeated),
             ...(defeated.isShiny && defeated.coatDraw !== undefined
                 ? { coat: { floor: this.store.floorNumber(), draw: defeated.coatDraw } }
                 : {}),
@@ -13036,6 +13083,8 @@ export class TurnEngine implements TurnEngineContext {
         shiny: boolean;
         /** The fallen wild Spinda's spot seed: the recruit keeps it. */
         spotSeed?: number;
+        /** The gender it was drawn in: the recruit keeps it. */
+        gender?: 'M' | 'F' | null;
         coat?: ShinyCoat;
     }): Promise<void> {
         if (candidate.isBoss) return;

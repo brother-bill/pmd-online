@@ -2206,7 +2206,8 @@ export class SaveService {
                 id: grant.acquisitionKey,
                 acquisitionKey: grant.acquisitionKey,
                 ...(grant.shiny ? { shiny: true } : {}),
-                ...(grant.gender ? { gender: grant.gender } : {}),
+                // Evolved since into a species with no gender (Shedinja): it has none.
+                ...(grant.gender && speciesGenders(rest.species).length > 0 ? { gender: grant.gender } : {}),
             };
             await pmdRoster.insert(entry);
         }
@@ -2409,7 +2410,7 @@ export class SaveService {
      */
     async joinShiny(
         met: ShinyMet,
-        recruit: { species: string; level: number; moves: string[]; spotSeed?: number },
+        recruit: { species: string; level: number; moves: string[]; spotSeed?: number; gender?: 'M' | 'F' | null },
         toStorage = false,
     ): Promise<PmdRosterEntry | null> {
         const id = shinyRosterId(met, recruit.species);
@@ -2419,6 +2420,7 @@ export class SaveService {
             moves: recruit.moves,
             shiny: true,
             ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
+            ...(recruit.gender !== undefined ? { gender: recruit.gender } : {}),
             ...(toStorage ? { toStorage } : {}),
             origin: 'wild',
         });
@@ -2685,6 +2687,27 @@ export class SaveService {
     }
 
     /**
+     * Give one of the team's Pokémon a gender: the Mirror Ribbon's write (doc
+     * 111 §4), and nothing else about it changes. Who may change, and a
+     * registered one's yes from the server first, are the caller's
+     * (`GenderItemService`); a gender its species cannot have is refused here
+     * all the same. False when the member is not on the roster.
+     *
+     * A female may be drawn in art of her own, so a change is announced on
+     * `RosterIdentityService`, as a look is. The caller marks the save dirty.
+     */
+    async setGender(id: string, gender: 'M' | 'F'): Promise<boolean> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        if (!doc) return false;
+        const before = doc.toJSON() as PmdRosterEntry;
+        if (!speciesGenders(before.species).includes(gender)) return false;
+        const after = (await doc.incrementalModify(current => ({ ...current, gender }))).toJSON() as PmdRosterEntry;
+        if (before.gender !== after.gender) this.rosterIdentity.publish({ before, after });
+        return true;
+    }
+
+    /**
      * Switch one of a Pokémon's IQ skills on or off (schema v15, owner
      * 2026-12-10). Off adds the name to `iqSkillsOff`; on takes it out. When
      * the last one comes back on the EMPTY list stays, because another device
@@ -2807,6 +2830,10 @@ export class SaveService {
      * else — id, slot, level, xp, moves, held item — is preserved. Stats
      * recompute from the new species at spawn time by construction.
      *
+     * A species with no gender has none on the roster either: a Nincada's
+     * does not outlive it in a Shedinja. For a registered one, api-time takes
+     * the save that drops it (`registerGender` there, api-time#1043).
+     *
      * A species with a lower limit on permanent boosts gives the extra ones
      * back as items (`boost-return.ts`), and the boost comes down in the write
      * that changes the species.
@@ -2839,20 +2866,27 @@ export class SaveService {
             `${id}:${target.name}`,
             await this.unlockLedger.snapshot(await this.getProfile()),
         );
-        // The form it arrived as belongs to the species it was: a
-        // Flabébé-Blue's "Blue" says nothing about the Floette it became,
-        // and the travel core clears it on any species change too.
-        const { arrivedAs: _formerForm, ...rest } = before;
+        const genderless = speciesGenders(target.name).length === 0;
         const returns = boostReturns(target.name, before.statBoosts, before.species);
         // No longer the save it was asked for: nothing is stored, so the boost stays up.
         const stored = returns.length > 0 && (await this.storageMutation(() => this.storeBoostReturns(before.id, returns)));
         const statBoosts = stored ? { statBoosts: withReturnsTaken(before.statBoosts, returns) } : {};
-        const after: PmdRosterEntry = { ...rest, species: target.name, dexNo: target.num, ...statBoosts };
-        if (before.arrivedAs) {
-            await doc.incrementalModify(stored => {
-                const { arrivedAs: _dropped, ...kept } = stored;
-                return { ...kept, species: after.species, dexNo: after.dexNo, ...statBoosts };
-            });
+        const evolved = (row: PmdRosterEntry): PmdRosterEntry => {
+            // The form it arrived as belongs to the species it was: a
+            // Flabébé-Blue's "Blue" says nothing about the Floette it became,
+            // and the travel core clears it on any species change too.
+            const { arrivedAs: _formerForm, gender, ...rest } = row;
+            return {
+                ...rest,
+                ...(gender && !genderless ? { gender } : {}),
+                species: target.name,
+                dexNo: target.num,
+                ...statBoosts,
+            };
+        };
+        const after = evolved(before);
+        if (before.arrivedAs || (genderless && before.gender)) {
+            await doc.incrementalModify(evolved);
         } else {
             await doc.incrementalPatch({ species: after.species, dexNo: after.dexNo, ...statBoosts });
         }

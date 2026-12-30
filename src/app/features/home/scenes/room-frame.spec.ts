@@ -55,6 +55,8 @@ describe('a ghost in a 3D frame', () => {
         expect(ghost.dir).toBe('down');
         expect(ghost.moving).toBe(false);
         expect(peerGhostFrame(peer({ mega: 'Mega', tm: 'Mega-Y' })).variant).toEqual({ mega: 'Mega-Y' });
+        // The 3D view loads by dex number, so the form has to be in the coat.
+        expect(peerGhostFrame(peer({ species: 'Marowak-Alola' })).variant).toEqual({ form: '0001' });
     });
 
     it('carries what it plays only when it plays something', () => {

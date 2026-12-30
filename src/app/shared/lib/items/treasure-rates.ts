@@ -30,7 +30,7 @@ import {
 import { BALANCE } from '../../config/balance.config';
 import { DEPOSIT_BOXES, depositBox } from '../../config/deposit-box.config';
 import type { DepositBoxTier } from '../../config/deposit-box.config';
-import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID } from '../../config/item-registry';
+import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID, isHeldBackItem } from '../../config/item-registry';
 import { RANK_TIERS } from '../../config/rank.config';
 import { EVOLUTION_STALL_DUNGEONS } from '../../config/shops/evolution-stall.config';
 import { dungeonStallCandidates } from '../../config/shops/kecleon-shop.config';
@@ -42,7 +42,7 @@ import {
     shopStaples,
 } from '../../config/shops/shop.config';
 import { CHAMBER_TIER_WEIGHTS, depositBoxPrizesFor, tier2BoxWeightsAt } from './deposit-box';
-import { evolutionItemsInBand } from './evolution-bands';
+import { evolutionItemsInBand, itemsInBand } from './evolution-bands';
 import { DUNGEON_REGISTRY } from '../../config/dungeon-registry';
 import { LOOKALIKE_LOOT } from '../../config/lookalike-loot';
 import { TREASURE_SUBPOOL, floorLootPool, isFloorTreasure, lookalikeShare, lookalikesFor } from './floor-loot-pool';
@@ -238,7 +238,7 @@ export function evolutionStallMeanStock(): number {
  * length. Zero for an item of another band (or none).
  */
 export function evolutionStallShelfOdds(itemId: string, band: StallBand): number {
-    const pool = evolutionItemsInBand(band);
+    const pool = itemsInBand(band);
     if (!pool.includes(itemId)) return 0;
     return Math.min(1, evolutionStallMeanStock() / pool.length);
 }
@@ -252,9 +252,10 @@ export function evolutionStallOdds(itemId: string, band: StallBand): number {
     return BALANCE.evolutionItems.stallShare * evolutionStallShelfOdds(itemId, band);
 }
 
-/** The band of stall that can sell `itemId`, or null (not an evolution item, or treasure band). */
+/** The band of stall that can sell `itemId`, or null (treasure band, or no band's item). */
 function stallBandOf(itemId: string): StallBand | null {
-    const band = ITEM_REGISTRY[itemId]?.evolutionBand;
+    const item = ITEM_REGISTRY[itemId];
+    const band = item && !isHeldBackItem(item) ? item.evolutionBand : undefined;
     return band && (STALL_BANDS as readonly string[]).includes(band) ? (band as StallBand) : null;
 }
 
@@ -530,11 +531,11 @@ function computeTreasureRates() {
             /** Distinct items on one evolution stall's shelf (a uniform count), and its mean. */
             stockSize: { ...BALANCE.evolutionItems.stallStockSize, mean: evolutionStallMeanStock() },
             /** How many items each band's shelf draws from. */
-            poolSize: byStallBand(band => evolutionItemsInBand(band).length),
+            poolSize: byStallBand(band => itemsInBand(band).length),
             /** One item of the band is on one evolution stall's shelf. */
-            perItemPerEvolutionStall: byStallBand(band => evolutionStallShelfOdds(evolutionItemsInBand(band)[0], band)),
+            perItemPerEvolutionStall: byStallBand(band => evolutionStallShelfOdds(itemsInBand(band)[0], band)),
             /** One item of the band is on one Kecleon stall in a dungeon that sells the band. */
-            perItemPerStall: byStallBand(band => evolutionStallOdds(evolutionItemsInBand(band)[0], band)),
+            perItemPerStall: byStallBand(band => evolutionStallOdds(itemsInBand(band)[0], band)),
         },
         boxPrizes: {
             /** How many prizes each box draws from (uniformly): a tier-2 box its own bands. */

@@ -37,7 +37,7 @@ export function fixturePage(overrides: Partial<SitePage> = {}): SitePage {
 export const FIXTURE_NAVIGATION_URLS = [
     { positive: true, regex: '^\\/.*$' },
     { positive: false, regex: '^\\/(?:.+\\/)?[^/]*\\.[^/]*$' },
-    ...['about', 'guide', 'es', 'ja'].flatMap(section => [
+    ...['about', 'privacy', 'guide', 'es', 'ja'].flatMap(section => [
         { positive: false, regex: `^\\/${section}$` },
         { positive: false, regex: `^\\/${section}\\/.*$` },
     ]),

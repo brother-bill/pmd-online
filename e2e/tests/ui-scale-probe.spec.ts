@@ -1559,7 +1559,9 @@ async function expectSidewaysLog(page: Page, where: string): Promise<void> {
     const sheet = page.locator('app-hud-dock .chat-panel.over-picture');
     const over = (selector: string) =>
         page.evaluate(sel => {
-            const box = document.querySelector(sel)!.getBoundingClientRect();
+            // A resting line can fade between the caller's look and this one: say so, and the poll looks again.
+            const box = document.querySelector(sel)?.getBoundingClientRect();
+            if (!box) return [`${sel} is not drawn`];
             return Array.from(document.querySelectorAll('.bottom-bar, app-dungeon-vitals, #dhud-side-panel, app-touch-controls :is(button, .stick-base)'))
                 .filter(el => {
                     const r = el.getBoundingClientRect();

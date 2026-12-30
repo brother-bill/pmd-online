@@ -149,7 +149,7 @@ describe('leader down → collapse state machine (doc 03 §4)', () => {
         ).handlePlayerDown();
 
         expect(survived).toBe(true);
-        expect(store.removeFromInventory).toHaveBeenCalledWith('reviver_seed');
+        expect(store.removeFromInventory).toHaveBeenCalledWith('reviver_seed', 1, { used: true });
         expect(playerAdapter.stats.hp).toBe(playerAdapter.stats.maxHp);
         expect(store.setEndReason).not.toHaveBeenCalled();
         expect(store.messages.join('\n')).toContain('Reviver Seed activated');
@@ -167,7 +167,7 @@ describe('leader down → collapse state machine (doc 03 §4)', () => {
         ).handlePlayerDown();
 
         expect(survived).toBe(true);
-        expect(store.removeFromInventory).toHaveBeenCalledExactlyOnceWith('reviver_seed');
+        expect(store.removeFromInventory).toHaveBeenCalledExactlyOnceWith('reviver_seed', 1, { used: true });
         expect(store.inventoryItems).toEqual([
             ...Array.from({ length: 7 }, (_, i) => ({ itemKey: `filler-${i}`, count: 1 })),
             { itemKey: 'reviver_seed', count: 1 },

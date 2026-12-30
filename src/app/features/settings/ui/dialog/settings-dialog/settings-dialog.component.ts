@@ -23,6 +23,7 @@ import { AudioSettingsService } from '../../../../../core/services/audio-setting
 import { RhythmCalibrationService } from '../../../../rhythm/services/rhythm-calibration.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { UiSettingsService, type ChatUi, type OnScreenControls, type ReadLogAloud, type TouchFaceLayout, type TouchPad } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { PlayDataSharingService } from '../../../../../core/services/play-numbers/play-data-sharing.service';
 import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
 import { ChatService } from '../../../../multiplayer/services/chat.service';
@@ -158,6 +159,34 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                         <!-- Account first (owner, 2026-11-10): signed in or
                              not, at a glance, and first in focus order. -->
                         <app-account-settings-section />
+
+                        <!-- Player numbers (owner 2026-12-29), on until turned off. The hint says
+                             no more than this on purpose: what is counted is the privacy
+                             page's to list. Not in the community build, which sends nothing. -->
+                        @if (online) {
+                        <label libGameChoice class="toggle-row">
+                            <input
+                                id="share-play-data-toggle"
+                                type="checkbox"
+                                libGameCheckbox
+                                aria-describedby="share-play-data-hint"
+                                [checked]="playData.sharing()"
+                                (change)="onSharePlayDataToggle($event)" />
+                            <span class="toggle-label">{{ t('story.settings.playData.label') }}</span>
+                            <span class="pct" aria-hidden="true">
+                                {{ playData.sharing() ? t('story.settings.playData.on') : t('story.settings.playData.off') }}
+                            </span>
+                        </label>
+                        <p id="share-play-data-hint" class="chat-hint account-hint">
+                            {{ auth.isSignedIn() ? t('story.settings.playData.hint') : t('story.settings.playData.hintGuest') }}
+                        </p>
+                        <p class="chat-hint account-hint">
+                            <a class="privacy-link" href="/privacy/" hreflang="en" target="_blank" rel="noopener"
+                                data-testid="settings-privacy-link"
+                                >{{ t('story.settings.playData.privacy') }}<span class="sr-only"> {{ t('story.settings.credits.newTab') }}</span></a
+                            >
+                        </p>
+                        }
 
                         <!-- Sign-in methods, Twitch and Minecraft all need the server: the
                              community build (no server) has none of them, and the
@@ -1123,6 +1152,18 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                 line-height: 1.5;
             }
 
+            /* The static page beside the game: a plain link, with a tap floor and room for the inset focus ring. */
+            .privacy-link {
+                display: inline-flex;
+                align-items: center;
+                box-sizing: border-box;
+                min-width: var(--ui-target-min, 24px);
+                min-height: var(--ui-target-min, 24px);
+                padding: calc(6px * var(--ui-chrome, 1)) calc(8px * var(--ui-chrome, 1));
+                color: var(--pmd-info);
+                text-decoration: underline;
+            }
+
             .identity-list {
                 list-style: none;
                 padding: 0;
@@ -1258,6 +1299,7 @@ export class SettingsDialogComponent {
     protected readonly rhythmTimingMax = BALANCE.stadiumClock.calibrationMaxMs;
     protected readonly rhythmTimingStep = BALANCE.stadiumClock.calibrationStepMs;
     protected readonly uiSettings = inject(UiSettingsService);
+    protected readonly playData = inject(PlayDataSharingService);
     protected readonly fullscreen = inject(FullscreenService);
     /** The browser turned down the last full-screen request; the row says why. */
     protected readonly fullScreenRefused = signal(false);
@@ -1591,6 +1633,11 @@ export class SettingsDialogComponent {
 
     protected onReduceMotionToggle(event: Event): void {
         this.uiSettings.setReduceMotion((event.target as HTMLInputElement).checked);
+        this.blip();
+    }
+
+    protected onSharePlayDataToggle(event: Event): void {
+        this.playData.setSharing((event.target as HTMLInputElement).checked);
         this.blip();
     }
 

@@ -41,6 +41,36 @@ are met and evolves them on confirm.
 - **Uniqueness guard**: a boss recruit evolving is fine (Kubfu → Urshifu is
   the only legendary chain in range and stays unique by species-line).
 
+## Gender
+
+An evolution only one gender has is offered to that gender alone. The
+Explorers of Sky table says which for generations 1 to 4 (Wormadam and
+Mothim, Vespiquen, Gallade, Froslass). For the newer ones the target decides
+(`fallbackGender` in `evolution.ts`):
+
+| Pokémon | Female | Male |
+|---|---|---|
+| Salandit | Salazzle, level 33 | does not evolve |
+| Espurr | Meowstic-F, level 25 | Meowstic, level 25 |
+| Lechonk | Oinkologne-F, level 18 | Oinkologne, level 18 |
+| Basculin-White-Striped | Basculegion-F, Luminous Ribbon | Basculegion, Luminous Ribbon |
+
+- An edge the gender rules out is not listed as something to work toward.
+- **No gender on record** (a save from before genders were kept): the last
+  three still take the male form, as they always could. A Salandit does not
+  evolve, as a Combee does not.
+- **What already evolved stays.** A male Salazzle or a female Meowstic keeps
+  its species and gender, and its save is accepted: the Guild Register checks
+  the step by species alone, so the gender rule is the game's to keep.
+- **Shedinja has no gender.** `SaveService.applyEvolution` clears it whenever
+  the new species has none. A Shedinja from before keeps the one it has until
+  the server's copy is cleared too.
+- **The Guild Register** accepts the three female forms through
+  `EVOLUTION_EDGES`, and a Shedinja without its Nincada's gender through
+  api-time#1043. **Both must be on the server before the game that needs
+  them:** an older server refuses the whole save of a player whose registered
+  Pokémon took one of these steps.
+
 ## The hour: Rockruff and Lycanroc
 
 A few evolutions depend on the hour on the town clock, the clock the town
@@ -126,6 +156,8 @@ is Explorers of Sky's own shop lists:
   Deluxe deep. Every box stays possible at every depth, so a jackpot can
   turn up early (owner, 2026-12-04); a ribbon-type item is about 0.8% of
   tier-2 boxes in the shallowest dungeons and about 4.7% in the deepest.
+  Both places will also hold the Mirror Ribbon, which evolves nothing
+  ([doc 111](111-gender-item.md)), once its switch is on.
 - **5-star daily board notices**: a small chance of a treasure-band item on
   top of the notice's reward.
 
@@ -161,6 +193,9 @@ a Substitute leader.
 
 ## Open items
 
-- none (nothing left undone: all four Definition of done boxes shipped by
+- api-time#1043: a registered Shedinja saves without its Nincada's gender; the
+  server goes live with it, and with the new `EVOLUTION_EDGES` (pull request 235
+  of pmd-shared), before the game does (Gender, above).
+- none (nothing else left undone: all four Definition of done boxes shipped by
   2026-09-21, and the later rulings, the item bands of #5498 and the
   Lycanroc hour swap of #6651, are built as described above)

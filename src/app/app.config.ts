@@ -65,6 +65,7 @@ import { providePlayerStoryShelf } from './features/player-stories/services/play
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { provideFloorChat } from './features/multiplayer/services/floor-chat';
 import { provideGuildRoster } from './features/town/services/guild-roll/guild-roster.provider';
+import { provideGuildGateBanner } from './features/town/services/guild-roll/guild-gate-banner';
 import { provideGuildNightReport } from './features/town/services/guild-roll/guild-night-report.service';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideDungeonFishing } from './features/fishing/services/dungeon-fishing.service';
@@ -75,6 +76,8 @@ import { provideCarriedEgg } from './features/town/services/egg.service';
 import { providePieceHome } from './features/home/services/prize-home.lazy';
 import { provideTradeFurniture } from './features/home/services/trade-furniture.lazy';
 import { providePlayedBeats } from './features/story/services/played-beats';
+import { provideMinigameVisits } from './core/services/play-numbers/minigame-visits.service';
+import { provideRunNotes } from './core/services/play-numbers/play-numbers.service';
 import { provideRunInPlay } from './features/dungeon/services/dungeon-run.service';
 import { providePlayerNotices } from './features/player-notices/services/player-notices.service';
 import { provideAllyOrdersSave } from './features/dungeon/services/ally-orders-save.service';
@@ -237,6 +240,8 @@ export const appConfig: ApplicationConfig = {
         provideGuildNightReport(),
         // The minutes spent with somebody on one plot, which that report counts for a home visit.
         provideHomeCompany(),
+        // The Guild's banner at the gate of its home of the week, which the town knows.
+        provideGuildGateBanner(),
         // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).
         provideUiText(),
         // The bag menus and quick items follow a language switch while open (`PAGE_LANGUAGE`).
@@ -258,6 +263,9 @@ export const appConfig: ApplicationConfig = {
         providePieceHome(),
         // Furniture of that home on the trade table (`TRADE_FURNITURE`).
         provideTradeFurniture(),
+        // How runs end is noted and sent from town (`RUN_NOTES`).
+        provideRunNotes(),
+        provideMinigameVisits(),
         // The cloud save's background checkpoint waits out a run in play (`RUN_IN_PLAY`).
         provideRunInPlay(),
         // The roster's changes go up as rows beside the save, on a server that keeps them (`ROSTER_ROWS_SYNC`, doc 96).

@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { MINIGAME_VISITS } from '../../../../../core/services/play-numbers/minigame-visits';
 import {
     DEFAULT_RPS_OPPONENT,
     getRpsOpponent,
@@ -307,6 +308,8 @@ export class RpsDialogComponent {
     private readonly data = inject<RpsDialogData | undefined>(DIALOG_DATA, { optional: true });
     private readonly trans = inject(TranslationService);
     private readonly serverClock = inject(ServerClock);
+    /** This talk with the opponent, for the player numbers. A round of it is a whole set. */
+    private readonly visit = inject(MINIGAME_VISITS).open('rock-paper-scissors');
 
     protected readonly throws = RPS_THROWS;
     protected readonly revealMs = BALANCE.rpsRevealMs;
@@ -364,12 +367,17 @@ export class RpsDialogComponent {
         return `${this.line(this.opponentKey(reaction))} ${this.line(this.opponentKey('taunt'))}`;
     });
 
+    constructor() {
+        inject(DestroyRef).onDestroy(() => this.visit.close());
+    }
+
     protected throwHand(option: RpsThrow): void {
         const next = playRound(this.match(), option);
         this.match.set(next);
 
         const round = next.rounds[next.rounds.length - 1];
         if (!round) return;
+        this.visit.roundStarted();
         const opponentName = this.line(this.opponentKey('name'));
         // One sentence, everything in it: both hands, the round's result and
         // the running score. A live region that only says "you win" leaves a
@@ -393,6 +401,7 @@ export class RpsDialogComponent {
 
         if (isDecided(next)) {
             const won = next.playerScore >= next.winsNeeded;
+            this.visit.roundEnded(won ? 'won' : 'lost');
             parts.push(
                 this.t(won ? 'story.rps.ui.set-win' : 'story.rps.ui.set-loss', {
                     you: next.playerScore,

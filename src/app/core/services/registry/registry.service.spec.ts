@@ -994,6 +994,48 @@ describe("RegistryService — an Egg's 409s (doc 91 §2.1, doc 93 §5.3)", () =>
     });
 });
 
+describe('RegistryService: a gender the player changes (doc 111 §4)', () => {
+    const ID = '6b0a8f4e-2c1d-4e3f-9a8b-7c6d5e4f3a2b';
+    const changed = (over: Partial<RegisteredPokemon> = {}) => ({
+        body: { pokemon: pokemon(ID, { species: 'Combee', dexNo: 415, gender: 'F', ...over }), alreadyChanged: false },
+    });
+
+    it('names the gender it wants to the row’s route', async () => {
+        const handler = serve(apiMock(async () => changed()));
+        const { registry } = setup([]);
+        expect(await registry.changeGender(ID, 'F')).toEqual({ kind: 'changed' });
+        const [request] = handler.mock.calls[0];
+        expect([request.method, new URL(request.url, 'http://x').pathname.endsWith(`/pmd/registry/${ID}/gender`), request.body]).toEqual(['POST', true, { gender: 'F' }]);
+    });
+
+    it.each<[string, PmdApiReply, unknown]>([
+        ['a repeat', { body: { ...changed().body, alreadyChanged: true } }, { kind: 'changed' }],
+        ['not on the team', { status: 409, body: { code: 'register.gender.not-on-team' } }, { kind: 'refused', why: 'not-on-team' }],
+        ['one gender', { status: 409, body: { code: 'register.gender.one-gender' } }, { kind: 'refused', why: 'one-gender' }],
+        ['been in another game', { status: 409, body: { code: 'register.gender.travelled' } }, { kind: 'refused', why: 'travelled' }],
+        ['a code from a newer server', { status: 409, body: { code: 'register.gender.new' } }, { kind: 'refused', why: 'unknown' }],
+        ['a server without the route', { status: 404, body: {} }, { kind: 'refused', why: 'unknown' }],
+        ['no session', { status: 401, body: {} }, { kind: 'signed-out' }],
+        ['an outage', { status: 503, body: {} }, { kind: 'unreachable' }],
+        ['too many asks', { status: 429, body: {} }, { kind: 'unreachable' }],
+        ['offline', 'offline', { kind: 'unreachable' }],
+        ['a row with the other gender', changed({ gender: 'M' }), { kind: 'unreachable' }],
+        ['another row', { body: { pokemon: pokemon('other', { gender: 'F' }), alreadyChanged: false } }, { kind: 'unreachable' }],
+        ['an answer it cannot read', { body: { ok: true } }, { kind: 'unreachable' }],
+    ])('reads %s', async (_what, reply, outcome) => {
+        serve(async () => reply);
+        const { registry } = setup([]);
+        expect(await registry.changeGender(ID, 'F')).toEqual(outcome);
+    });
+
+    it('asks nothing signed out', async () => {
+        const handler = serve(apiMock(async () => changed()));
+        const { registry } = setup([], { signedIn: false });
+        expect(await registry.changeGender(ID, 'F')).toEqual({ kind: 'signed-out' });
+        expect(handler).not.toHaveBeenCalled();
+    });
+});
+
 describe('RegistryService — presence seal flag (doc 28 §2)', () => {
 
     it('is 1 only when the LEADER carries the seal', async () => {

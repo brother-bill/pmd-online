@@ -19,6 +19,7 @@ import { loadedAtlasFrames, sheetDirections } from './sheet-directions';
 import { isSpotSeed } from '../sprites/spot-seed';
 import { foldAtlasTexture } from '../rendering/fold-sheet';
 import { removeAnimation } from '../rendering/remove-animation';
+import { keepShadowMarks } from './shadow-art';
 import { nextPaintTask, paintSpottedAtlas, spindaCoatOfVariant, spottedAtlasKey, stockAtlasKey } from './spotted-atlas';
 
 // The looping rule lives in its own Phaser-free file, so a 3D chunk reads it too.
@@ -346,10 +347,12 @@ export class PokemonSpriteManager {
         return load;
     }
 
-    private queueResource(type: 'json' | 'xml' | 'atlas', key: string, queue: () => void, required = true, awaited = false): void {
+    private queueResource(type: 'json' | 'xml' | 'atlas', key: string, queue: () => void, required = true, awaited = false): SpriteResourceRequest {
         const present = () => type === 'atlas' ? this.scene.textures.exists(key)
             : !!this.scene.cache[type].get(key);
-        this.queuedRequests.push({ request: this.retainResource(queueSpriteResource(this.scene, type, key, present, queue)), required, awaited });
+        const request = this.retainResource(queueSpriteResource(this.scene, type, key, present, queue));
+        this.queuedRequests.push({ request, required, awaited });
+        return request;
     }
 
     private retainResource(request: SpriteResourceRequest): SpriteResourceRequest {
@@ -736,9 +739,15 @@ export class PokemonSpriteManager {
             if (shadow) {
                 const key = this.getShadowKey(animName, source);
                 this.hold('tex', key);
-                if (!this.scene.textures.exists(key)) this.queueResource('atlas', key, () => {
-                    this.scene.load.atlas(key, this.url(`${rel}${shadow.image}`), this.url(`${rel}${shadow.json}`));
-                });
+                const { textures } = this.scene;
+                if (!textures.exists(key)) {
+                    const { result } = this.queueResource('atlas', key, () => {
+                        this.scene.load.atlas(key, this.url(`${rel}${shadow.image}`), this.url(`${rel}${shadow.json}`));
+                    });
+                    // Each sheet as it lands, so a load never holds all of its
+                    // shadow pictures at once. A failed one is the pass's to report.
+                    void result.then(() => keepShadowMarks(textures, key), () => {});
+                }
             }
             if (animData.files.offset_data) {
                 const key = this.getOffsetKey(animName, source);
@@ -845,7 +854,9 @@ export class PokemonSpriteManager {
             const atlasKey = this.bodyKey(animName, source);
             const shadowAtlasKey = this.getShadowKey(animName, source);
             const bodyFits = this.drawableAtlas(atlasKey);
-            const shadowFits = this.drawableAtlas(shadowAtlasKey);
+            // Never drawn, only played for its marks (`keepShadowMarks`), so any
+            // size will do; but a body that cannot be drawn casts none.
+            const shadowFits = bodyFits && this.scene.textures.exists(shadowAtlasKey);
 
             this.getAvailableDirections(animName, variantId).forEach(direction => {
                 const dirIndex = pmdDirIndex(direction);

@@ -17,6 +17,7 @@ import { translateLine } from '../../../../../shared/lib/log-line/log-line';
 import { statLabel } from '../../../../../shared/lib/log-line/stat-label';
 import { TownItemUseService, type TownUseOutcome } from '../../../services/item-use/town-item-use.service';
 import { townUseKind, townUseRows, type TownItemSource, type TownUseRow } from '../../../services/item-use/town-item-use';
+import { GENDER_REFUSAL_LINES, genderWord, type GenderBlocks } from '../../../services/item-use/gender-use';
 import { GummiQtyComponent } from '../../../../dungeon/ui/gummi-qty/gummi-qty.component';
 import { describeGummiFeed } from '../../../../dungeon/services/gummi-feed/gummi-feed.service';
 import { megaHoldHintForEntry, megaHoldTownLine } from '../../../../dungeon/lib/mega-floor-hint';
@@ -28,18 +29,18 @@ export interface TownItemUseData {
 }
 
 /**
- * "Use the Gummi on…" in town: a Gummi, a TM or a vitamin from the bag
- * or storage, used on any Pokémon on the roster, or a held item given to one
- * to hold (`TownItemUseService`, which also says why only those four kinds
- * and whose rules they follow).
+ * "Use the Gummi on…" in town: a Gummi, a TM, a vitamin or the Mirror Ribbon
+ * from the bag or storage, used on any Pokémon on the roster, or a held item
+ * given to one to hold (`TownItemUseService`, which also says why only those
+ * five kinds and whose rules they follow).
  *
  * One `lib-game-menu`, the roster in `townUseOrder` (the party first, then
  * everyone else by name, so typeahead reaches a name in a big register).
  * Each row says the one fact that decides the pick: the IQ this Gummi gives
  * that Pokémon, whether it can learn the TM, how far the vitamin's
- * stat has been raised so far, or what it holds now. A row
- * that cannot apply (a TM already known or not in the learnset, a held
- * item stuck fast or the same item) is REFUSED rather than disabled, so a
+ * stat has been raised so far, its gender, or what it holds now. A row
+ * that cannot apply (a TM already known or not in the learnset, a species
+ * with one gender, a held item stuck fast or the same item) is REFUSED rather than disabled, so a
  * press still says why, the rule the bag's picker follows (doc 29 §3.2).
  *
  * Keyboard, pad and touch are the menu's: arrows, Home/End and typeahead,
@@ -67,7 +68,7 @@ export interface TownItemUseData {
     imports: [ItemIconComponent, PmdDialogFrameComponent, LibGameMenuComponent, GummiQtyComponent, WikiMoveButtonComponent],
     host: { '(keydown)': 'onListKey($event)' },
     template: `
-        <app-pmd-dialog-frame [label]="title()" [quietFooter]="!teaches">
+        <app-pmd-dialog-frame [label]="title()">
             <h2 class="title" pmdDialogHeader><app-item-icon class="item-art" [class.missing]="iconMissing()" [itemId]="itemId" (failed)="iconFailed.set(true)" />{{ title() }}</h2>
             <p class="hint">{{ hint() }}</p>
             <p class="left">{{ leftLine() }}</p>
@@ -81,7 +82,8 @@ export interface TownItemUseData {
             <div class="list" data-pmd-arrow-owner>
                 <lib-game-menu
                     [options]="options()"
-                    [(activeIndex)]="cursor"
+                    [activeIndex]="cursor()"
+                    (activeIndexChange)="onCursor($event)"
                     [ariaLabel]="title()"
                     [gamepadEnabled]="false"
                     [crossAxisNav]="false"
@@ -89,12 +91,17 @@ export interface TownItemUseData {
                     (back)="onMenuBack()" />
             </div>
 
-            @if (notice()) {
-            <p class="notice" role="status">{{ notice() }}</p>
-            }
-
-            <!-- A TM's move in the wiki (doc 101 §8, ticket 13). -->
+            <!-- In the footer, which a long list never scrolls away: what
+                 the last press did, else the fact of the row the cursor is
+                 on (the menu draws a label only; a screen reader hears the
+                 fact in the row's own name). Then a TM's move in the wiki
+                 (doc 101 §8, ticket 13). -->
             <div pmdDialogFooter class="foot">
+                @if (shownNotice(); as words) {
+                <p class="notice" role="status">{{ words }}</p>
+                } @else {
+                <p class="fact" aria-hidden="true">{{ cursorFact() }}</p>
+                }
                 @if (teaches) {
                 <app-wiki-move-button [move]="teaches" />
                 }
@@ -145,10 +152,24 @@ export interface TownItemUseData {
                 font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
             }
 
-            .notice {
-                margin: 8px 0 0;
+            .foot {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                width: 100%;
+            }
+
+            .notice,
+            .fact {
+                flex: 1 1 auto;
+                margin: 0;
+                /* Two lines, so a longer answer never moves the list. */
+                min-height: 2.8em;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.4;
+            }
+
+            .notice {
                 color: var(--pmd-gold);
             }
         `,
@@ -175,6 +196,11 @@ export class TownItemUseDialogComponent {
     /** Copies left where this was opened from; null until the first read. */
     protected readonly left = signal<number | null>(null);
     protected readonly notice = signal('');
+    /** The notice, or that the Guild Register is being asked. */
+    protected readonly shownNotice = computed(() =>
+        this.kind === 'gender' && this.use.asking() ? this.t('story.register.list.sending') : this.notice(),
+    );
+    private readonly genderBlocks = signal<GenderBlocks>({});
     protected readonly cursor = signal(0);
     /** Gummis or vitamins a press feeds (the stepper's); always 1 for a TM or a give. */
     protected readonly qty = signal(1);
@@ -207,6 +233,7 @@ export class TownItemUseDialogComponent {
             return this.t('story.restaurant.juice_bar.hint.stat', { stat: this.t(statLabel(effect.stat).key) });
         }
         if (this.kind === 'give') return this.t('story.town_use.hint.give');
+        if (this.kind === 'gender') return this.t('story.town_use.gender.hint');
         return this.t('story.town_use.hint.gummi');
     });
 
@@ -220,7 +247,7 @@ export class TownItemUseDialogComponent {
     private readonly rows = computed<TownUseRow[]>(() => {
         const def = this.def;
         if (!def || !townUseKind(def)) return [];
-        return townUseRows(def, this.roster(), entry => this.use.gainFor(entry, def.id), this.learnable(), this.feedQty(), id => this.nameOf(id));
+        return townUseRows(def, this.roster(), entry => this.use.gainFor(entry, def.id), this.learnable(), this.feedQty(), id => this.nameOf(id), this.genderBlocks());
     });
 
     protected readonly options = computed<LibGameMenuOption<string>[]>(() => {
@@ -249,6 +276,16 @@ export class TownItemUseDialogComponent {
         });
     });
 
+    /** The fact of the row the cursor is on. */
+    protected readonly cursorFact = computed(() => this.options()[this.cursor()]?.description ?? '');
+
+    /** Another row: the last press's answer gives way to that row's fact. */
+    protected onCursor(index: number): void {
+        if (index === this.cursor()) return;
+        this.cursor.set(index);
+        this.notice.set('');
+    }
+
     /** The stepper's count, held to the pile: a feed never asks for more than is left. */
     private readonly feedQty = computed(() =>
         this.byTheHandful ? Math.max(1, Math.min(this.qty(), this.left() ?? 1)) : 1,
@@ -259,6 +296,8 @@ export class TownItemUseDialogComponent {
             this.save.getRoster(),
             this.use.available(this.data.itemId, this.data.source),
         ]);
+        // Before the rows are drawn: a row that offers what it then refuses is worse than a late one.
+        if (this.def && this.kind === 'gender') this.genderBlocks.set(await this.use.genderBlocks(this.def, roster));
         this.roster.set(roster);
         this.left.set(left);
         if (this.def?.effect.kind === 'teach-move') {
@@ -304,9 +343,13 @@ export class TownItemUseDialogComponent {
             await this.reload();
             // A smaller pile holds the stepper to what is left.
             if (this.qty() > (this.left() ?? 1)) this.qty.set(Math.max(1, this.left() ?? 1));
+            if (outcome.kind === 'declined') {
+                this.notice.set('');
+                return outcome;
+            }
             const said = this.withMegaNote(this.say(outcome), outcome, memberId);
             this.notice.set(
-                outcome.kind !== 'refused' && this.left() === 0
+                outcome.kind !== 'refused' && outcome.kind !== 'gender-refused' && this.left() === 0
                     ? `${said} ${this.t('story.town_use.none-left', { item: this.nameOf(this.itemId) })}`
                     : said,
             );
@@ -316,7 +359,7 @@ export class TownItemUseDialogComponent {
         }
     }
 
-    private say(outcome: TownUseOutcome): string {
+    private say(outcome: Exclude<TownUseOutcome, { kind: 'declined' }>): string {
         const item = this.nameOf(this.itemId);
         const t = (key: string, params?: Record<string, string | number>) => this.t(key, params);
         switch (outcome.kind) {
@@ -344,6 +387,13 @@ export class TownItemUseDialogComponent {
                 return outcome.swapped
                     ? this.t('story.town_use.done.swapped', { name: outcome.name, item, old: this.nameOf(outcome.swapped) })
                     : this.t('story.town_use.done.given', { name: outcome.name, item });
+            case 'gender-changed':
+                return this.t('story.town_use.gender.done', { name: outcome.name, gender: translateLine(genderWord(outcome.gender), t), item });
+            case 'gender-refused':
+                return [
+                    this.t('story.bag.target.refused', { name: outcome.name, reason: translateLine(GENDER_REFUSAL_LINES[outcome.why], t) }),
+                    this.t('story.town_use.gender.unused', { item }),
+                ].join(' ');
             case 'learned':
                 return outcome.forgot
                     ? this.t('story.town_use.done.replaced', { name: outcome.name, move: outcome.move, forgot: outcome.forgot })

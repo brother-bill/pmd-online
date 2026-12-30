@@ -19,7 +19,7 @@ import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { HOME_TIER_COUNT } from '../../../shared/config/home.config';
 import { cellKey, exteriorSize, yardDoorCell } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
-import type { MapPoint, MapRect } from '../../../core/scenes/district-kit/district-map';
+import type { ColliderSpec, MapPoint, MapRect } from '../../../core/scenes/district-kit/district-map';
 import { blockedYardCells, houseSolidBox, yardOrigin } from './base-ground';
 import {
     fitHouseModel,
@@ -549,6 +549,23 @@ describe('the camp\'s campfire (owner 2026-11-04)', () => {
         // friend area from before then) dresses nothing.
         const off: TerrainId[] = ['sacred-field' as TerrainId, ...(CAMP_IDS as readonly TerrainId[]).filter(terrain => !hasPlotPropColliders(terrain))];
         for (const terrain of off) expect(campDressingItems(terrain, exteriorSize(1))).toEqual([]);
+    });
+});
+
+describe('a round wall on the map', () => {
+    it('closes the ground it covers, and not the corners of the square around it', () => {
+        const wall = { cx: 100, cy: 100, r: 40 };
+        const walks = (collider: ColliderSpec, spot: MapPoint): boolean => reachesDoor({
+            door: { x: 20, y: 20 }, house: null, placed: [], origin: { x: 0, y: 0 }, spawn: { x: 20, y: 36 }, stations: [],
+            map: { colliders: [collider], widthPx: 200, heightPx: 200 },
+        }, { colliders: [] }, spot);
+        const corner = { x: 62, y: 54 };
+        expect(walks({ kind: 'circle', ...wall }, corner)).toBe(true);
+        expect(walks({ kind: 'rect', x: 60, y: 60, w: 80, h: 80 }, corner)).toBe(false);
+        expect(walks({ kind: 'circle', ...wall }, { x: 100, y: 92 })).toBe(false);
+        // Its edge, on the side.
+        expect(walks({ kind: 'circle', ...wall }, { x: 60, y: 92 })).toBe(false);
+        expect(walks({ kind: 'circle', ...wall }, { x: 48, y: 92 })).toBe(true);
     });
 });
 

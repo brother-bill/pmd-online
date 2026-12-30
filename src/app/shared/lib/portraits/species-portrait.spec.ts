@@ -205,17 +205,18 @@ describe('a species portrait', () => {
 
 describe('portraitOf / speciesPortrait', () => {
     it("reads a Pokémon's coat however its source spells it, and a species as the base coat", () => {
-        expect(portraitOf({ species: 'Groudon', shiny: true })).toEqual({ species: 'Groudon', shiny: true, arrivedAs: null, look: null, spotSeed: null });
+        expect(portraitOf({ species: 'Groudon', shiny: true })).toEqual({ species: 'Groudon', shiny: true, arrivedAs: null, look: null, spotSeed: null, female: false });
         // A peer's presence says 1, not true.
-        expect(portraitOf({ species: 'Groudon', shiny: 1 })).toEqual({ species: 'Groudon', shiny: true, arrivedAs: null, look: null, spotSeed: null });
-        expect(portraitOf({ species: 'Groudon', shiny: 0 })).toEqual({ species: 'Groudon', shiny: false, arrivedAs: null, look: null, spotSeed: null });
+        expect(portraitOf({ species: 'Groudon', shiny: 1 })).toEqual({ species: 'Groudon', shiny: true, arrivedAs: null, look: null, spotSeed: null, female: false });
+        expect(portraitOf({ species: 'Groudon', shiny: 0 })).toEqual({ species: 'Groudon', shiny: false, arrivedAs: null, look: null, spotSeed: null, female: false });
         expect(portraitOf({ species: 'Unown', shiny: null, arrivedAs: { name: 'Unown-B' } })).toEqual({
             species: 'Unown',
             shiny: false,
             arrivedAs: { name: 'Unown-B' },
             look: null,
             spotSeed: null,
+            female: false,
         });
-        expect(speciesPortrait('Groudon')).toEqual({ species: 'Groudon', shiny: false, arrivedAs: null, look: null, spotSeed: null });
+        expect(speciesPortrait('Groudon')).toEqual({ species: 'Groudon', shiny: false, arrivedAs: null, look: null, spotSeed: null, female: false });
     });
 });

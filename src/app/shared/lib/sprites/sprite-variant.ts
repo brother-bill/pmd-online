@@ -1,10 +1,10 @@
 import {
     ALTCOLOR_LOOK_MAX,
     arrivedFormVariant,
-    battleFormeSpecies,
+    currentFormeSpecies,
     entryFormeSpecies,
+    femaleVariantOf,
     formeFormVariant,
-    isBattleFormeOf,
     isPrimalForme,
     lookForm,
     megaEligibility,
@@ -72,6 +72,14 @@ export interface SpriteVariant {
      * so each Spinda gets a loader manager and a ghost identity of its own.
      */
     spots?: number;
+    /**
+     * A female: drawn from the female drawing of its form or look
+     * (SpriteCollab's gender segment, '0000/0000/0002') where the manifest
+     * has one, else from the usual one. Absent for a male, for no gender and
+     * for one nobody knows, which all draw the usual art. Part of
+     * `spriteVariantKey`.
+     */
+    female?: boolean;
 }
 
 /**
@@ -125,6 +133,8 @@ export interface SpriteVariantSource {
     spotSeed?: number | null;
     /** Its roster id, which an unseeded Spinda's spots derive from (`spotSeedOf`). */
     id?: string;
+    /** Its gender (`PmdRosterEntry.gender`): 'F' draws the female art where there is any. */
+    gender?: string | null;
 }
 
 /** The mega forme `entry` fights and renders in under `rule`, if any. */
@@ -173,7 +183,7 @@ export function speciesFormVariant(species: string, arrivedAs?: ArrivedFormName 
  * forme's, and for a Pokémon kept in a forme, `entry.forme`, that forme's:
  * a Meloetta kept in Pirouette walks the town as Pirouette, owner playtest
  * 2026-12-10). A Mega is never a form here, whatever `rule` says, since PMD
- * plays it as its species.
+ * plays it as its species. A female draws her own art (`SpriteVariant.female`).
  */
 export function spriteVariantFor(
     entry: SpriteVariantSource | null | undefined,
@@ -188,6 +198,7 @@ export function spriteVariantFor(
         ...megaCoat(entry?.species, megaFormeFor(entry, rule)?.forme),
         ...(look ? { look } : {}),
         ...(spots !== null ? { spots } : {}),
+        ...(entry?.gender === 'F' ? { female: true } : {}),
     };
 }
 
@@ -232,7 +243,7 @@ export interface PeerCoatSource {
     tf?: string;
     /** The forme a move put the peer in, dungeon only (`PeerPresence.fm`). */
     fm?: string;
-    /** The peer's species, when known: a `fm` that is not one of its formes is ignored. */
+    /** The peer's species: its own form, and what `fm` and `tf` are read on (one that is not its forme is ignored). */
     species?: string;
     /**
      * The peer's look (`PeerPresence.lk`, alt n, 0 = usual colors), read on
@@ -246,6 +257,16 @@ export interface PeerCoatSource {
      * town and in a dungeon alike, since it is cosmetic.
      */
     sp?: number;
+    /** The peer's gender (`PeerPresence.gd`, `PRESENCE_GENDER`; 0 = none, or not known), drawn in town and in a dungeon alike. */
+    gd?: number;
+}
+
+/** A gender as presence spells it (`PeerPresence.gd`): SpriteCollab's own gender numbers. 0 is none, or not known. */
+export const PRESENCE_GENDER = { M: 1, F: 2 } as const;
+
+/** `PeerPresence.gd` for a stored gender. */
+export function presenceGenderOf(gender: string | null | undefined): number {
+    return gender === 'M' || gender === 'F' ? PRESENCE_GENDER[gender] : 0;
 }
 
 /**
@@ -256,30 +277,32 @@ export interface PeerCoatSource {
  * `'held-stone'`), and `.tf`, the Primal or Origin forme its item shows, and
  * never `.mega` or `.fm`: presence keeps the last forme
  * a peer fought in after the run, and a move's forme is a battle state.
+ *
+ * In none of those formes, a peer draws in its species' own form
+ * (`speciesFormVariant`: a Marowak-Alola is form 0001), as `spriteVariantFor`
+ * answers for a roster entry. The 3D views and the kitchen load a sprite by
+ * dex number, which a form shares with its base species, so nothing after
+ * this can tell them apart.
  */
 export function peerSpriteVariant(peer: PeerCoatSource, where: 'dungeon' | 'town'): SpriteVariant {
     const mega = megaCoat(peer.species, where === 'dungeon' ? peer.mega : peer.tm);
-    const form = where === 'dungeon' ? peerFormeForm(peer) : peerTownForm(peer);
+    const species = peer.species ?? '';
+    const form = speciesFormVariant(
+        where === 'dungeon' ? currentFormeSpecies(species, peer.fm) : (townFormeSpecies(species, peer.tf) ?? species),
+    );
     const look =
         peer.species !== undefined && typeof peer.lk === 'number' && peer.lk > 0 && peer.lk <= ALTCOLOR_LOOK_MAX
             ? lookOf(peer.species, peer.shiny === 1, peer.lk)
             : null;
     const spots = hasSpotPattern(peer.species) && isSpotSeed(peer.sp) ? peer.sp : null;
-    return { ...(peer.shiny === 1 ? { shiny: true } : {}), ...(form ? { form } : {}), ...mega, ...(look ? { look } : {}), ...(spots !== null ? { spots } : {}) };
-}
-
-/** The SpriteCollab form of what a peer's held item shows in town (`PeerCoatSource.tf`), or null. */
-function peerTownForm(peer: PeerCoatSource): string | null {
-    const forme = townFormeSpecies(peer.species, peer.tf);
-    return forme ? formeFormVariant(forme) : null;
-}
-
-/** The SpriteCollab form of a peer's move forme (`PeerCoatSource.fm`), or null for the base. */
-function peerFormeForm(peer: PeerCoatSource): string | null {
-    const forme = battleFormeSpecies(peer.fm);
-    if (!forme) return null;
-    if (peer.species !== undefined && !isBattleFormeOf(peer.species, forme)) return null;
-    return speciesFormVariant(forme);
+    return {
+        ...(peer.shiny === 1 ? { shiny: true } : {}),
+        ...(form ? { form } : {}),
+        ...mega,
+        ...(look ? { look } : {}),
+        ...(spots !== null ? { spots } : {}),
+        ...(peer.gd === PRESENCE_GENDER.F ? { female: true } : {}),
+    };
 }
 
 /**
@@ -297,13 +320,13 @@ export function peerSpriteIdentity(
 /**
  * The coat as a key suffix: '' for the base coat, else `:shiny`,
  * `:mega:<forme>` or `:shiny:mega:<forme>`, then `:v:<id>`,
- * `:form:<form>`, `:look:<form>` and `:spots:<seed>` when set. It is the loader's cache-key
+ * `:form:<form>`, `:look:<form>`, `:female` and `:spots:<seed>` when set. It is the loader's cache-key
  * suffix (a shiny and a normal manager must never be shared — a manager's
  * variant is mutable and every sprite on it repaints) and the ghost
  * signature a changed coat rebuilds on.
  */
 export function spriteVariantKey(variant: SpriteVariant | undefined): string {
-    return `${variant?.shiny ? ':shiny' : ''}${variant?.mega ? `:mega:${variant.mega}` : ''}${variant?.variantId ? `:v:${variant.variantId}` : ''}${variant?.form ? `:form:${variant.form}` : ''}${variant?.look ? `:look:${variant.look}` : ''}${variant?.spots ? `:spots:${variant.spots}` : ''}`;
+    return `${variant?.shiny ? ':shiny' : ''}${variant?.mega ? `:mega:${variant.mega}` : ''}${variant?.variantId ? `:v:${variant.variantId}` : ''}${variant?.form ? `:form:${variant.form}` : ''}${variant?.look ? `:look:${variant.look}` : ''}${variant?.female ? ':female' : ''}${variant?.spots ? `:spots:${variant.spots}` : ''}`;
 }
 
 /** What a manifest variant IS, read off its name (see `variantTraits`). */
@@ -316,6 +339,9 @@ export interface SpriteVariantTraits {
     /** Any other form: Alternate, Gigantamax, Libre, Shadow, Cutscene… */
     otherForm: boolean;
 }
+
+/** SpriteCollab's number for a species' own form. */
+const BASE_FORM = '0000';
 
 /** Name tokens that describe a coat or a mega; anything else is a form. */
 const COAT_TOKENS = new Set(['shiny', 'mega', 'x', 'y', 'female', 'normal']);
@@ -354,8 +380,14 @@ export function variantTraits(variant: Pick<PokemonVariant, 'name'>): SpriteVari
  * "Charizardite Y draws Mega Y"). SpriteCollab has no Mega Charizard Y or
  * Mega Mewtwo X sprite yet, so those two draw the base forme until it does,
  * as every Mega without art does (Mega Gyarados, Mega Blastoise, Mega Scizor
- * #6994; `mega-sprite-sets.spec.ts` lists them all). Gendered
- * and other-form variants are never picked: a coat is not a form change.
+ * #6994; `mega-sprite-sets.spec.ts` lists them all). Other-form variants
+ * are never picked by name: a coat is not a form change.
+ *
+ * A female (`want.female`) takes the female drawing of whatever is picked by
+ * number (the base, her form, her look; `femaleVariantOf`), and that same
+ * variant when SpriteCollab draws no female of it. Her coat comes first: a
+ * shiny with no shiny female sheet wears the usual shiny. No Mega has a
+ * female drawing.
  *
  * The one form that is picked is the one it ARRIVED as (`want.form`), by
  * SpriteCollab's form number, which is the manifest key ('0001',
@@ -377,12 +409,15 @@ export function pickSpriteVariant(
         const exact = variants.find(variant => variant.id === want.variantId);
         if (exact) return exact;
     }
-    if (!want?.shiny && !want?.mega && !want?.form && !want?.look) return undefined;
+    if (!want?.shiny && !want?.mega && !want?.form && !want?.look && !want?.female) return undefined;
     const plain = variants
         .map(variant => ({ variant, traits: variantTraits(variant) }))
         .filter(({ traits }) => !traits.female && !traits.otherForm);
     const find = (mega: boolean, shiny: boolean, from = plain) =>
         from.find(({ traits }) => traits.mega === mega && traits.shiny === shiny)?.variant;
+    const byId = (id: string | null) => variants.find(variant => variant.id === id);
+    const femaleOf = (id: string) => (want.female ? byId(femaleVariantOf(id)) : undefined);
+    const drawn = (id: string) => femaleOf(id) ?? byId(id);
 
     if (want.mega) {
         const letter = want.mega.toLowerCase().replace(/^mega-?/, '');
@@ -396,8 +431,7 @@ export function pickSpriteVariant(
         if (mega) return mega;
     }
     if (want.form) {
-        const byId = (id: string) => variants.find(variant => variant.id === id);
-        const form = (want.shiny ? byId(portraitShinyOf(want.form)) : undefined) ?? byId(want.form);
+        const form = (want.shiny ? drawn(portraitShinyOf(want.form)) : undefined) ?? drawn(want.form);
         if (form) return form;
     }
     // The look on its own only where no mega or form was asked for: a form
@@ -405,10 +439,11 @@ export function pickSpriteVariant(
     // It keeps its coat, so a shiny draws `<look>/0001` and never the plain
     // recolor; a coat the recolor lacks draws as if no look.
     if (want.look && !want.mega && !want.form) {
-        const look = variants.find(variant => variant.id === (want.shiny ? `${want.look}/0001` : want.look));
+        const look = drawn(want.shiny ? `${want.look}/0001` : want.look);
         if (look) return look;
     }
-    return want.shiny ? find(false, true) : undefined;
+    const shiny = want.shiny ? (femaleOf(portraitShinyOf(BASE_FORM)) ?? find(false, true)) : undefined;
+    return shiny ?? femaleOf(BASE_FORM);
 }
 
 /**
@@ -529,6 +564,11 @@ export function drawsMegaArt(
     const id = drawnVariantId(manifest, { mega: want.mega, ...(want.shiny ? { shiny: true } : {}) });
     const drawn = id === undefined ? undefined : manifest.variants[id];
     return drawn !== undefined && variantTraits(drawn.metadata).mega;
+}
+
+/** Whether `manifest` draws the species' females apart, from sheets of their own. */
+export function drawsFemaleArt(manifest: SpriteVariantManifest): boolean {
+    return drawnVariantId(manifest, { female: true }) !== drawnVariantId(manifest);
 }
 
 /**

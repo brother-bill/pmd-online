@@ -23,6 +23,7 @@ import type { ColosseumMatchup, ColosseumSide, ConsumableId, ConsumableUse } fro
 import { COLOSSEUM_CONSUMABLES, CONSUMABLE_IDS, orbReach } from '../lib/colosseum-consumables';
 import { AssetService } from '../../../core/services/asset.service';
 import { MusicService } from '../../../core/services/music/music.service';
+import { MINIGAME_VISITS, type MinigameVisit } from '../../../core/services/play-numbers/minigame-visits';
 import {
     ColosseumRunService,
     planBout,
@@ -176,6 +177,9 @@ interface HostBody {
 
 export class ColosseumScene extends BaseScene {
     private readonly runService = inject(ColosseumRunService);
+    private readonly visits = inject(MINIGAME_VISITS);
+    /** This stay in the arena, for the player numbers. A bout of the run is a round; an exhibition is none. */
+    private playVisit: MinigameVisit | null = null;
     private readonly renown = inject(ColosseumRenownService);
     private readonly hud = inject(ColosseumHudStore);
     private readonly placement = inject(ColosseumPlacementStore);
@@ -294,6 +298,7 @@ export class ColosseumScene extends BaseScene {
 
     protected override async onCreate(): Promise<void> {
         const visit = ++this.visitId;
+        this.playVisit = this.visits.open('colosseum');
         this.reducedMotion = prefersReducedMotion();
         this.speed = this.speedChoice.choice();
         this.particleLoader.initFromCache(this);
@@ -428,6 +433,8 @@ export class ColosseumScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.playVisit?.close();
+        this.playVisit = null;
         // The scene's clock has stopped, so the hold's timer never fires now.
         this.cutHold?.();
         this.cutHold = null;
@@ -1260,6 +1267,7 @@ export class ColosseumScene extends BaseScene {
         const live = this.runService.openLiveBout();
         const title = this.boutTitle(record.bout);
         let end: BoutEnd | null;
+        this.playVisit?.roundStarted();
         if (live) {
             this.liveBout = live;
             this.pendingItem = this.itemAtBell;
@@ -1282,6 +1290,7 @@ export class ColosseumScene extends BaseScene {
         const fought = this.runService.openBoutPlan();
         const saving = this.runService.settle(record.seed);
         if (end) {
+            this.playVisit?.roundEnded(end.winner === ARMY ? 'won' : end.winner === null ? 'drawn' : 'lost');
             await this.holdOnWinners(end.winner, saving);
             // Left during the hold: the overlay is another scene's by now.
             if (!this.visitActive(visit)) return;

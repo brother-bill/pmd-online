@@ -78,6 +78,7 @@ import { EmoteWheelComponent } from '../../features/multiplayer/ui/emote-wheel/e
 import { PartyRejoinBannerComponent } from '../../features/multiplayer/ui/party-rejoin/party-rejoin-banner.component';
 import { PartySceneWaitComponent } from '../../features/multiplayer/ui/scene-wait/party-scene-wait.component';
 import { TransferNoticeBannerComponent } from '../../shared/components/overlays/transfer-notice/transfer-notice-banner.component';
+import { ChatUnlockNoticeComponent } from '../../features/town/ui/chat-unlock-notice/chat-unlock-notice.component';
 import { GiftPromptComponent } from '../../features/town/ui/gift-prompt/gift-prompt.component';
 import { PlayerCardComponent } from '../../features/town/ui/player-card/player-card.component';
 import { MapPreviewBannerComponent } from '../../features/dev-tools/ui/map-preview/map-preview-banner.component';
@@ -167,6 +168,7 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
         PartyRejoinBannerComponent,
         PartySceneWaitComponent,
         TransferNoticeBannerComponent,
+        ChatUnlockNoticeComponent,
         GiftPromptComponent,
         PlayerCardComponent,
         MapPreviewBannerComponent,

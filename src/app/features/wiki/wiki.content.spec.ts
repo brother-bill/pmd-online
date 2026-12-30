@@ -13,7 +13,7 @@ import {
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     bagSlotSentence, itemTable, lookalikeTable, setOutStackBullets, storageStackSentence,
-    FOOD_TABLE, formeItemTopics, PRIMAL_REVERSION_ROW, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
+    FOOD_TABLE, formeItemTopics, genderItemTopics, PRIMAL_REVERSION_ROW, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_TYPE_LINKS, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     RANK_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
@@ -60,6 +60,7 @@ import { DUNGEON_SPAWN_TABLES } from '../dungeon/config/dungeon-spawn-tables.gen
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
 import { DEFAULT_PMD_STAT_STAGES, type PMDDamageContext } from '../../shared/lib/pokemon-data/pmd-types';
+import { EVOLUTION_STALL_DUNGEONS } from '../../shared/config/shops/evolution-stall.config';
 import { HELD_FORMES } from '../../shared/lib/pokemon-data/held-formes';
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
@@ -163,7 +164,7 @@ describe('player wiki structure', () => {
             expect(s.sources.length, s.id).toBeGreaterThan(0);
             for (const topic of s.topics) {
                 const hasBody = !!(topic.paragraphs?.length || topic.bullets?.length || topic.table
-                    || topic.extraTable || topic.links?.length || topic.note || topic.difference || topic.finder);
+                    || topic.extraTable || topic.keyedBullets?.length || topic.links?.length || topic.note || topic.difference || topic.finder);
                 expect(hasBody, `${s.id} / ${topic.title}`).toBe(true);
                 for (const table of [topic.table, topic.extraTable]) {
                     if (!table) continue;
@@ -743,8 +744,9 @@ describe('player wiki derived tables', () => {
             // not a row in an item table. Exclusive items have a section of their
             // own, `exclusive-items` (`wiki-exclusive.content.ts`), which
             // lists them by type and by line of Pokémon. The items that give
-            // a form have theirs too, once they drop (`formeItemTopics`).
-            Object.values(ITEM_REGISTRY).filter(i => !['furniture', 'egg', 'exclusive'].includes(i.category) && !i.retired && !i.formeFor).length,
+            // a form have theirs too, once they drop (`formeItemTopics`), and
+            // so has the Mirror Ribbon (`genderItemTopics`).
+            Object.values(ITEM_REGISTRY).filter(i => !['furniture', 'egg', 'exclusive'].includes(i.category) && !i.retired && !i.formeFor && !i.genderItem).length,
         );
         // Heat Wave's disc was the first retired item, and is sold again.
         expect(listed).toContain('TM Heat Wave');
@@ -1049,23 +1051,17 @@ const CHECKED_AGAINST_EXPLORERS: Readonly<Record<string, string>> = {
     golden_seed: `Raises the eater's level by 5.${ATE_BELLY}`,
     warp_seed: `Warps the user to a random spot on the floor.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
     totter_seed: `Inflicts confusion on the target.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
-    blinker_seed: `Inflicts blinker on the target.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
     heal_seed: `Cures every status condition.${ATE_BELLY} Thrown: applies its effect to whoever it hits; flies straight and stops at walls (range 10).`,
     // Timed since 2026-10-06 (`travel-speed.ts`), as Explorers of Sky times
     // every item speed-up; the text said "the rest of the floor" until the
     // item effects audit (2026-12-03).
     quick_seed: `Gives the eater double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.${ATE_BELLY}`,
-    life_seed: `Permanently raises max HP by 5.${ATE_BELLY}`,
     escape_orb: 'Whisks the team out of the dungeon, ending the expedition safely.',
-    petrify_orb: 'Petrifies every foe in the room in place.',
     totter_orb: 'Confuses every foe in the room.',
     slumber_orb: 'Puts every foe in the room to sleep — until something wakes them.',
     luminous_orb: 'Reveals the whole floor layout.',
     all_mach_orb: `Gives the whole team double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.`,
     cleanse_orb: 'Frees every sticky item in the bag and on the team.',
-    invisify_orb: 'Hides the whole team — enemies stop picking you out to chase.',
-    gravelerock: 'Deals 10 damage. Thrown: deals 10 damage; lobbed in an arc over walls and teammates (range 5).',
-    geo_pebble: 'Deals 6 damage. Thrown: deals 6 damage; lobbed in an arc over walls and teammates (range 5).',
 };
 
 describe('items compared with Explorers of Sky', () => {
@@ -1086,6 +1082,28 @@ describe('items compared with Explorers of Sky', () => {
             expect(line.includes('Same as in Explorers of Sky.'), id).toBe(!!EXPLORERS_SAME[id]);
             if (EXPLORERS_DIFFERENT[id]) expect(line, id).toContain(EXPLORERS_DIFFERENT[id]);
         }
+    });
+
+    it('says how the six items doc 110 found different work, each by its own number', () => {
+        const rows = new Map([SEED_ORB_TABLE, THROWABLE_TM_TABLE].flatMap(t => t.rows).map(r => [r[0], r[1]]));
+        for (const [name, here, sky] of [
+            ['Life Seed', `max HP by ${BALANCE.lifeSeedMaxHp}`, 'gives +3'],
+            ['Blinker Seed', `lasts ${BALANCE.blinkerTurns} turns`, 'lasts 10'],
+            ['Petrify Orb', 'after 10 turns', 'only a hit ends it'],
+            ['Invisify Orb', `lasts ${BALANCE.invisibleTurns} turns`, '20 to 29'],
+            ['Gravelerock', 'deals 10 damage', 'Explorers of Sky deals 20'],
+            ['Geo Pebble', 'deals 6 damage', 'Explorers of Sky deals 10'],
+        ]) {
+            expect(rows.get(name), name).toContain(here);
+            expect(rows.get(name), name).toContain(sky);
+        }
+    });
+
+    it('prices recoil by the user’s own max HP, and says an item does show unfound traps', () => {
+        const recoil = section('moves').topics.find(t => t.title === 'Recoil, weather heals and Growth')!.bullets![0];
+        expect(recoil).toContain('costs its user 1/8 of its own max HP, and Head Smash 1/4');
+        expect(prose('gaps')).not.toContain('unfound traps');
+        expect(prose('statuses')).toContain('costs it half of the HP it has left');
     });
 
     it('links each compared group once, to Bulbapedia', () => {
@@ -1686,6 +1704,26 @@ describe('wiki: the items that change a form (doc 109)', () => {
         expect(page().table!.rows.map(row => [row[0], row[1], row[4]])).toEqual(HELD_FORMES.map(row => [
             row.itemName, row.species, DUNGEON_REGISTRY.find(def => def.boss.species === row.species)!.displayName,
         ]));
+    });
+});
+
+describe('wiki: the Mirror Ribbon (doc 111)', () => {
+    it('is on the page only while it can be found', () => {
+        expect(genderItemTopics(false)).toEqual([]);
+        const [page] = genderItemTopics(true);
+        const topics = WIKI_SECTIONS.flatMap(section => section.topics).map(topic => topic.title);
+        expect(topics.includes(page.title)).toBe(BALANCE.genderItem.dropsEnabled);
+        const tables = [HELD_TABLE, STONE_TABLE].flatMap(table => table.rows.map(row => row[0]));
+        expect(tables).not.toContain('Mirror Ribbon');
+    });
+
+    it('says where it is found from the tables the game reads', () => {
+        const text = genderItemTopics(true)[0].paragraphs!.join(' ');
+        const stalls = Object.entries(EVOLUTION_STALL_DUNGEONS).filter(([, band]) => band === 'special');
+        expect(stalls.length).toBeGreaterThan(0);
+        for (const [id] of stalls) expect(text).toContain(DUNGEON_REGISTRY.find(def => def.id === id)!.displayName);
+        expect(text).toContain('from 1,000 Poké');
+        expect(text).toContain('in a Shiny Box or a Deluxe Box');
     });
 });
 

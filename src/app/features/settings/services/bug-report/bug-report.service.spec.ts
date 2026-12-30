@@ -100,7 +100,7 @@ describe('BugReportService (#6342)', () => {
                         reportRejection: (where: string) => (error: unknown) => reported.push({ where, error }),
                     },
                 },
-                { provide: IssueSummaryService, useValue: { bugReportConnection: () => connection() } },
+                { provide: IssueSummaryService, useValue: { bugReportConnection: () => connection(), chat: () => ({ unlocked: false, ui: 'show' }) } },
                 { provide: MpEventLogService, useValue: { snapshot: () => eventLog } },
                 { provide: SceneService, useValue: { getCurrentScene: () => ({ scene: { key: runActive ? 'DungeonScene' : 'HubWorldScene' } }) } },
                 { provide: SyncService, useValue: { pendingLocalChanges: () => true } },
@@ -167,7 +167,7 @@ describe('BugReportService (#6342)', () => {
         recentErrors = [{ at: '2026-12-12T10:00:00.000Z', where: 'save-sync', message: 'Error: GET /pmd/save?token=SENTINEL by me@example.com' }];
         const report = await setup().prepare('bug', 'x');
         expect(report.request.diagnostics.run).toEqual({ dungeonId: 'tiny-woods', floor: 2, runId: 'run-abc', itemsCarried: 6, inParty: false });
-        expect(report.request.diagnostics.screen).toEqual({ scene: 'DungeonScene', location: 'dungeon' });
+        expect(report.request.diagnostics.screen).toEqual({ scene: 'DungeonScene (chat locked, chat and log show)', location: 'dungeon' });
         expect(report.request.diagnostics.errors[0].message).toBe('Error: GET /pmd/save by [email]');
         expect(row(report.preview, 'errors')).not.toContain('SENTINEL');
     });

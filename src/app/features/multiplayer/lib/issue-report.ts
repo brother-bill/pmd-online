@@ -33,6 +33,7 @@ import {
     type BugReportRound,
     type BugReportWorld,
 } from '@singularity/pmd-contracts';
+import type { ChatUi } from '../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PRESENCE_LOCATIONS, type PresenceLocation } from '../../../shared/config/scene-registry';
 import {
@@ -101,6 +102,17 @@ export interface IssueReportConnectivity {
     rejoin: string | null;
 }
 
+/**
+ * What the player could see of the chat and the log ("log/chat not visible",
+ * in-game report 8108).
+ */
+export interface IssueReportChat {
+    /** `ChatService.chatEnabled`: the guild induction gave it, or a party opened it. */
+    unlocked: boolean;
+    /** Settings → Chat, one switch for the chat and the dungeon log. */
+    ui: ChatUi;
+}
+
 export interface IssueReportInput {
     /** `BuildVersionService.version()`. */
     build: string;
@@ -111,6 +123,8 @@ export interface IssueReportInput {
     /** Our own presence (`PartySessionService.localWhereabouts()`). */
     location: PresenceLocation;
     floor: number;
+    /** `IssueSummaryService.chat()`. */
+    chat: IssueReportChat;
     log: IssueReportLogFacts;
     /** The party's links, or null outside a party or when they could not be read. */
     diagnostics: Pick<PartyConnectionDiagnostics, 'peers'> | null;
@@ -230,6 +244,7 @@ export interface IssueReportSummary {
     floor: number | null;
     /** Whether this device referees the floor; null off a floor (the town has no host). */
     isHost: boolean | null;
+    chat: IssueReportChat;
     links: IssueReportLink[];
     hostChanges: number;
     desyncs: number;
@@ -686,6 +701,7 @@ export function buildIssueReportSummary(input: IssueReportInput): IssueReportSum
         location: PRESENCE_LOCATIONS.includes(input.location) ? input.location : 'unknown',
         floor: onFloor ? count(input.floor) : null,
         isHost: onFloor && host !== null ? host === 'me' : null,
+        chat: { unlocked: input.chat.unlocked, ui: input.chat.ui },
         links,
         hostChanges: count(input.log.hostChanges),
         desyncs: count(input.log.desyncs),
@@ -784,6 +800,8 @@ export function issueReportTags(summary: IssueReportSummary): Record<string, str
         'party.size': String(summary.party.size),
         in_world: String(summary.inWorld),
         location: summary.location,
+        'chat.unlocked': String(summary.chat.unlocked),
+        'chat.ui': summary.chat.ui,
         'floor.host': summary.isHost === null ? 'none' : summary.isHost ? 'me' : 'teammate',
         desyncs: String(summary.desyncs),
         'route.worst': worstRoute(summary),

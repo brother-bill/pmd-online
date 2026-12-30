@@ -26,7 +26,7 @@ function playerNotice(over: Partial<PlayerNotice> = {}): PlayerNotice {
 }
 
 function data(over: Partial<PlayerNoticeDialogData> = {}): PlayerNoticeDialogData {
-    return { notice: playerNotice(), ban: null, appealUrl: 'https://discord.gg/example', acknowledge: null, ...over };
+    return { notice: playerNotice(), ban: null, restricted: false, appealUrl: 'https://discord.gg/example', acknowledge: null, ...over };
 }
 
 async function render(dialogData: PlayerNoticeDialogData) {
@@ -165,5 +165,38 @@ describe('PlayerNoticeDialogComponent', () => {
         fixture.detectChanges();
         expect(close).not.toHaveBeenCalled();
         expect(button('player-notice-later')).not.toBeNull();
+    });
+
+    describe('a restriction', () => {
+        const restricted = (over: Partial<PlayerNoticeDialogData> = {}) =>
+            data({ restricted: true, notice: playerNotice({ summary: 'A value the game cannot give.', changes: [] }), ...over });
+
+        it('says the reason, what is closed, what stays open and where to write, with the appeal link', async () => {
+            const { el } = await render(restricted());
+            expect(el.querySelector('h2')?.textContent).toContain('Your account is restricted');
+            expect(el.querySelector('[data-testid="player-notice-summary"]')?.textContent).toBe('A value the game cannot give.');
+            const closed = el.querySelector('[data-testid="player-notice-closed"]');
+            expect([...(closed?.querySelectorAll('p') ?? [])].map(p => p.textContent)).toEqual([
+                'Until you accept a correction, these are closed to you: rankings, Spar, the market, prizes, guild changes, and gifts, sends and trades to others.',
+                'You can still play, save, chat, rescue and join friends. Nothing was deleted.',
+                'To accept a correction, or to appeal, write to us on Discord.',
+            ]);
+            const link = el.querySelector('[data-testid="player-notice-appeal"]');
+            expect(el.querySelector(`#${link?.getAttribute('aria-describedby')}`)?.textContent).toContain('write to us on Discord');
+            expect(el.querySelector('.appeal-hint')).toBeNull();
+        });
+
+        it('reads the reason and what is closed out with the button focus lands on', async () => {
+            const { el, button } = await render(restricted({ acknowledge: async () => true }));
+            const ids = button('player-notice-acknowledge')?.getAttribute('aria-describedby')?.split(' ') ?? [];
+            expect(ids.map(id => el.querySelector(`#${id}`)?.getAttribute('data-testid')))
+                .toEqual(['player-notice-summary', 'player-notice-closed']);
+        });
+
+        it('set without a notice, still says what is closed', async () => {
+            const { el, button } = await render(restricted({ notice: null }));
+            expect(el.querySelector('h2')?.textContent).toContain('Your account is restricted');
+            expect(button('player-notice-close')?.getAttribute('aria-describedby')).toBe('player-notice-closed');
+        });
     });
 });

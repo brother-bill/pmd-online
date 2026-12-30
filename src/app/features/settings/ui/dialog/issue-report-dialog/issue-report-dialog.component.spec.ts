@@ -54,6 +54,7 @@ const BASE_INPUT: BugReportInput = {
     revision: 'a1b2c3d',
     sceneKey: 'DungeonScene',
     location: 'dungeon',
+    chat: { unlocked: true, ui: 'show' },
     run: { dungeonId: 'tiny-woods', floor: 4, runId: 'run-7f3a', itemsCarried: 12, inParty: true },
     signedIn: true,
     lastSyncedAt: '2026-12-12T17:00:00.000Z',

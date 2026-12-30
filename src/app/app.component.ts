@@ -1,6 +1,7 @@
 import { AccountElsewhereService } from './core/services/auth/account-elsewhere.service';
 import { AuthFlowHostService } from './core/services/auth/auth-flow-host.service';
 import { InputDeviceService } from './core/services/input/input-device.service';
+import { PlayNumbersService } from './core/services/play-numbers/play-numbers.service';
 import { PlaytimeService } from './core/services/playtime/playtime.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
@@ -116,6 +117,8 @@ export class AppComponent {
         // title screen.
         inject(InstallIdService).start();
         inject(PresenceHeartbeatService).start();
+        // How runs end, sent from town (Settings → Account, "Share play data").
+        inject(PlayNumbersService).start();
         // What admins told this player (the online standing) and the values the
         // server corrected in a pushed save, put in front of them past the title.
         inject(PlayerNoticesHostService).installHost();

@@ -533,11 +533,18 @@ export interface ItemDef {
     /** An evolution item (doc 16): consumed at the Luminous Spring, not equippable. */
     evolutionItem?: boolean;
     /**
+     * Changes a Pokémon's gender to the other one its species can have (doc
+     * 111): the Mirror Ribbon. Used in town (`GenderItemService`), never on a
+     * floor. It is found where the special evolution items are, and only
+     * while `BALANCE.genderItem.dropsEnabled` is on (`isHeldBackItem`).
+     */
+    genderItem?: true;
+    /**
      * How rare an evolution item is (owner 2026-12-04), set on every row
-     * with `evolutionItem` and on no other. It decides where the item can
-     * come from (an evolution stall, the tier-2 deposit box, a 5-star
-     * notice); see `EvolutionBand`, and `evolutionItemsInBand` for a band's
-     * list.
+     * with `evolutionItem` or `genderItem` and on no other. It decides where
+     * the item can come from (an evolution stall, the tier-2 deposit box, a
+     * 5-star notice); see `EvolutionBand`, `evolutionItemsInBand` for a band's
+     * evolution items and `itemsInBand` for all it hands out.
      */
     evolutionBand?: EvolutionBand;
     /**
@@ -1836,6 +1843,9 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // Evolution catch-all (design doc 12): stands in for stones/trade/
         // friendship conditions at the Luminous Spring; consumed on use
         def({ id: 'luminous_ribbon', name: 'Luminous Ribbon', category: 'held', texture: 'Bow_Silver.None', buyPrice: 5000, sellPrice: 1500, effect: { kind: 'none' }, shopWeight: 1 }),
+        // Mirror Ribbon (doc 111): priced and found like a special evolution
+        // item. It wears the CDN's blue bow, which no other row does.
+        def({ id: 'mirror_ribbon', name: 'Mirror Ribbon', category: 'held', texture: 'Bow_Blue.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'none' }, shopWeight: 0, stallWeight: 0, vaultEligible: false, genderItem: true, evolutionBand: 'special' }),
 
         // ─── the Key, and the boxes it buys you (doc 30 §1.3.3–§1.3.4) ───
         // Two item kinds that are USED somewhere other than the bag, which
@@ -2237,6 +2247,18 @@ export function isFormeItem(itemId: string | null | undefined): boolean {
     return !!itemId && ITEM_REGISTRY[itemId]?.formeFor !== undefined;
 }
 
+/** The item that changes a Pokémon's gender (doc 111). */
+export const MIRROR_RIBBON_ID = 'mirror_ribbon';
+
+/**
+ * In the registry, but handed out by nothing until its switch is on: the
+ * Mirror Ribbon (`BALANCE.genderItem`). Every source and every public list of
+ * items leaves such a row out; a copy somebody holds all the same still works.
+ */
+export function isHeldBackItem(item: Pick<ItemDef, 'genderItem'>): boolean {
+    return item.genderItem === true && !BALANCE.genderItem.dropsEnabled;
+}
+
 // ─── The Specs: two rules, two predicates, read nowhere else (doc 06 §3.7–§3.8) ───
 
 /**
@@ -2604,6 +2626,10 @@ const formeItemText = (species: string, boosts: readonly string[] | undefined): 
 const LUMINOUS_RIBBON_TEXT =
     'Spent at the Luminous Spring in town to evolve a Pokémon whose evolution needs no item of its own: a trade or friendship evolution, or an IQ evolution that also calls for a Sun or Lunar Ribbon. It never replaces a stone or another evolution item. It works from the bag or held by the Pokémon. The Spring lists what each Pokémon needs.';
 
+/** The Mirror Ribbon's whole rule (doc 111). Short: the bag's Info box shows four lines. */
+const GENDER_ITEM_TEXT =
+    'Used in town, from the bag or storage: a Pokémon whose species can be male or female becomes the other. Nothing else about it changes, and the ribbon is used up.';
+
 const EVOLUTION_ITEM_TEXT =
     'An evolution item. Spent at the Luminous Spring in town to evolve a Pokémon that needs it, from the bag or held by that Pokémon. The Spring lists which Pokémon need which item.';
 
@@ -2625,6 +2651,7 @@ export function describeItem(itemId: string): string {
     if (def.id === 'luminous_ribbon') return LUMINOUS_RIBBON_TEXT;
     if (KEEPSAKE_ROWS.some(row => row.id === def.id)) return KEEPSAKE_TEXT;
     if (def.evolutionItem) return EVOLUTION_ITEM_TEXT;
+    if (def.genderItem) return GENDER_ITEM_TEXT;
     if (def.lookalike) return lookalikeInfoText(def);
     if (def.id === PLAIN_SEED_ITEM_ID) return PLAIN_SEED_TEXT;
     if (def.exclusive) return describeExclusiveItem(def.exclusive);

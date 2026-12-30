@@ -541,8 +541,8 @@ describe('the ground rides the snapshot (doc 33 §3, MP-1)', () => {
     });
 
     it('keeps the ground when the wire budget forces furniture overboard', () => {
-        // `boundHomeSnapshot` drops pieces, yard first, to fit the 12 KB
-        // party-layer budget — but a visitor arriving at the wrong CAMP is a
+        // `boundHomeSnapshot` drops pieces, yard first, off a home too large
+        // to send — but a visitor arriving at the wrong CAMP is a
         // worse failure than one arriving at a bare yard, and the two ids
         // cost eleven bytes between them.
         const stuffed = snapshot({
@@ -552,7 +552,7 @@ describe('the ground rides the snapshot (doc 33 §3, MP-1)', () => {
                     w: 12,
                     h: 8,
                     placed: Array.from({ length: 40 }, (_, index) => ({
-                        instanceId: `crate-${index}`,
+                        instanceId: `crate-${index}`.repeat(1000),
                         furnitureId: 'crate',
                         x: index % 12,
                         y: 1 + (index % 6),
@@ -564,6 +564,7 @@ describe('the ground rides the snapshot (doc 33 §3, MP-1)', () => {
             ],
         });
         const bounded = boundHomeSnapshot(stuffed);
+        expect(bounded.rooms[0].placed.length).toBeLessThan(40);
         expect(bounded.terrain).toBe('spring');
         expect(bounded.house).toBe('house');
         expect(homeSnapshotBytes(bounded)).toBeLessThanOrEqual(BALANCE.homeSnapshotMaxBytes);

@@ -1869,7 +1869,8 @@
                 "nothing": "You have nothing to give right now, and that's all right. Your rescuer still earns the board's rescue reward.",
                 "nothing-offered": "Your SOS offer, {{item}}, already went to your rescuer. There's nothing else to give right now, and that's all right.",
                 "nothing-ok": "OK",
-                "held": "You've already taken {{max}} items from other players today, the most in one day. Thank-you gifts still waiting for you: {{count}}. They'll arrive on a later day."
+                "held": "You've already taken {{max}} items from other players today, the most in one day. Thank-you gifts still waiting for you: {{count}}. They'll arrive on a later day.",
+                "restricted": "You can't send a thank-you while your account is restricted. Nothing was taken. Your rescuer still earns the board's rescue reward."
             },
             "sos": {
                 "title": "Send an SOS?",
@@ -1896,7 +1897,8 @@
                 "none": "No item",
                 "none-detail": "Post the SOS without an offer",
                 "from-bag": "{{count}} in your bag",
-                "from-storage": "{{count}} in storage"
+                "from-storage": "{{count}} in storage",
+                "restricted": "You can't offer an item while your account is restricted. Your SOS can still go up without one."
             },
             "ended": {
                 "expired-title": "No rescue came…",
@@ -5072,7 +5074,8 @@
                 "blocked-unsynced": "Chansey turns back a page of her ledger. \"Oh! Your fighter has changed since the Guild last saw them. Let the Guild see them again, then come back to spar!\"",
                 "blocked-seal-unavailable": "Chansey closes her ledger gently. \"Sparring with other players needs a team filed with the Guild. The training mazes are open to you any time!\"",
                 "aborted-refused": "The match was called off before it began: a seat could not confirm its fighter in Chansey's ledger. The ticket was refunded, and nothing was recorded.",
-                "offline": "The signal is down, so a party cannot be formed. Everything else here still works."
+                "offline": "The signal is down, so a party cannot be formed. Everything else here still works.",
+                "restricted": "Spar is closed while your account is restricted. You can still watch."
             },
             "rules": {
                 "title": "Match rules",
@@ -8173,6 +8176,14 @@
                     }
                 }
             },
+            "playData": {
+                "label": "Share play data",
+                "hint": "Helps us find what is too hard or broken. Linked to your account for 90 days.",
+                "hintGuest": "Helps us find what is too hard or broken. Not linked to you.",
+                "on": "On",
+                "off": "Off",
+                "privacy": "Privacy"
+            },
             "navHint": "↑↓ choose a setting · ←→ change it",
             "interface": {
                 "title": "Interface",
@@ -10825,6 +10836,25 @@
                 "unlock": "Dungeons grow longer along the main quest, so the more of them your team has reached, the deeper the jobs on its board. The deepest go down to {{deepest}}.",
                 "pay": "Deeper jobs pay more: each floor below the first adds {{percent}}% of the job’s base pay, in Poké and in rank points. Before the random change, a {{stars}}-star job pays {{nearMoney}} Poké and {{nearRp}} points on {{near}}, and {{farMoney}} Poké and {{farRp}} points on {{far}}."
             },
+            "ownRules": {
+                "pit": {
+                    "boosts": "Vitamins, Life Seeds and IQ count in full.",
+                    "leader": "You can't switch leaders during a run.",
+                    "exp": "The further a Pokémon's level is below its foe's, the more EXP it gets.",
+                    "lasts": "Vitamins, Life Seeds, Gummis and move rank points gained in the Pit count for good. So does a TM's move, if your Pokémon at home can learn it.",
+                    "leaves": "Moves learned by leveling up or from Electivire stay in the Pit."
+                },
+                "dojo": {
+                    "exclusive": "Exclusive items do nothing on the mat.",
+                    "belly": "Nobody gets hungry, and the mat has no weather of its own.",
+                    "walkOut": "If you walk out of a bout or bow out of a spar, you get no tickets for it."
+                },
+                "boss": {
+                    "thrown": "Roar, Whirlwind and Fling fail on a boss. Circle Throw and Dragon Tail hurt it but don't move it, and Vital Throw can't throw it.",
+                    "curse": "A Ghost's Curse takes no more than 1/{{share}} of a boss's max HP, and only once.",
+                    "payDay": "Pay Day drops no Poké from a boss."
+                }
+            },
             "floorGeneration": {
                 "intro": "Every floor is built fresh from its seed when you arrive. This table is read from the game's own floor generator, so it changes when the game does. A dungeon's level is its recommended level.",
                 "caption": "Floor settings by dungeon level (every count is per floor)",
@@ -12911,7 +12941,8 @@
                 "trading": "You already have a trade open.",
                 "pendingFull": "{{max}} hand-overs are still waiting. One has to finish before you can start another.",
                 "notStarted": "Trading is still getting ready. Try again in a moment.",
-                "absent": "{{name}} isn't in the party any more."
+                "absent": "{{name}} isn't in the party any more.",
+                "restricted": "Trades are closed while your account is restricted."
             },
             "request": {
                 "title": "Trade request",
@@ -12976,7 +13007,8 @@
                     "unknown": "Your game can't take a piece of furniture on the other side. Reload the game to get the newest version, or have it taken off the table.",
                     "full": "Your home can't keep any more kinds of furniture. Have the new ones taken off the table before you press Ready."
                 }
-            }
+            },
+            "restrictedAsk": "{{name}} asked to trade. Trades are closed while your account is restricted."
         },
         "tradeSummary": {
             "heading": "Trade summary",
@@ -19529,6 +19561,38 @@
             "origin": {
                 "fits": "{{name}} is in its Origin Forme for as long as it holds the {{stone}}.",
                 "other": "Only {{species}} changes with the {{stone}}."
+            },
+            "gender": {
+                "hint": "Who uses it? A Pokémon whose species can be male or female becomes the other. Nothing else about it changes.",
+                "male": "male",
+                "female": "female",
+                "fact": {
+                    "becomes": "{{now}}, becomes {{next}}",
+                    "unrecorded": "its gender was never recorded, so you choose"
+                },
+                "ask": {
+                    "title": "Make {{name}} {{gender}}?",
+                    "body": "It is {{now}} now. Nothing else about it changes. The {{item}} is used up.",
+                    "body-unrecorded": "Its gender was never recorded, so you choose: female first, then male. The {{item}} is used up once you say yes.",
+                    "yes": "Yes",
+                    "no": "No"
+                },
+                "done": "{{name}} is now {{gender}}. The {{item}} was used up.",
+                "unused": "The {{item}} wasn't used.",
+                "refused": {
+                    "no-gender": "its species has no gender",
+                    "male-only": "its species is always male",
+                    "female-only": "its species is always female",
+                    "away": "it's out on a saved run",
+                    "waiting": "its registration with the Guild is still waiting",
+                    "travelled": "it has been in Minecraft or came from Twitch, where its gender stays as it is",
+                    "can-register": "you can still register it with the Guild, so do that first at Chansey's desk",
+                    "signed-out": "sign in to your account first, because the Guild keeps a record of it",
+                    "offline": "the Guild can't be reached right now, so try again when you're online",
+                    "not-on-team": "the Guild Register doesn't have it on your team",
+                    "not-accepted": "the Guild Register didn't accept the change",
+                    "changed": "something changed while you were choosing, so try again"
+                }
             }
         },
         "boss-reward": {
@@ -22013,7 +22077,9 @@
                 },
                 "own-floor": "Only you can see the {{item}} here. It can't be handed to a teammate.",
                 "goods-limit": "You've already taken {{max}} items from other players today, so the {{item}} stays on the floor.",
-                "goods-limit-room": "The {{item}} stays on the floor: there are {{count}} here, and today you can still take {{room}} from other players."
+                "goods-limit-room": "The {{item}} stays on the floor: there are {{count}} here, and today you can still take {{room}} from other players.",
+                "restricted-throw": "You can't throw the {{item}} to a teammate while your account is restricted. You still have it.",
+                "restricted-floor": "Only you can see the {{item}} here. Teammates can't take your items while your account is restricted."
             },
             "rescue": {
                 "unavailable": "The guild could not be reached to confirm it. It will be confirmed and turned in for you when the guild answers.",
@@ -24816,7 +24882,8 @@
                 "warning": "A warning from the Guild",
                 "rollback": "Your save was rolled back",
                 "reset": "Your save was reset",
-                "ban": "Online play suspended"
+                "ban": "Online play suspended",
+                "restricted": "Your account is restricted"
             },
             "sent": "Sent {{date}}",
             "changes_caption": "What changed in your save",
@@ -24856,6 +24923,12 @@
                 "bag_qty": "{{name}} in the bag",
                 "storage_qty": "{{name}} in storage"
             }
+        },
+        "restriction": {
+            "closed": "Until you accept a correction, these are closed to you: rankings, Spar, the market, prizes, guild changes, and gifts, sends and trades to others.",
+            "open": "You can still play, save, chat, rescue and join friends. Nothing was deleted.",
+            "appeal": "To accept a correction, or to appeal, write to us on Discord.",
+            "why": "Why is this closed?"
         }
     },
     "online_consent": {
@@ -25061,6 +25134,7 @@
             "scope_lens": "Scope Lens",
             "weather_band": "Weather Band",
             "luminous_ribbon": "Luminous Ribbon",
+            "mirror_ribbon": "Mirror Ribbon",
             "key": "Key",
             "link_box": "Link Box",
             "box_nifty": "Nifty Box",

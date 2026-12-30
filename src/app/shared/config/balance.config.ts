@@ -1625,6 +1625,20 @@ export const BALANCE = {
         certainByWin: 10,
     },
     /**
+     * The Mirror Ribbon, which changes a Pokémon's gender (doc 111).
+     *
+     * - `dropsEnabled`: the switch, on since 2026-12-29. Off,
+     *   no evolution stall sells one, no deposit box holds one, and the wiki
+     *   says nothing of it. Two things come first: a released api-time that
+     *   has `POST /pmd/registry/{id}/gender` and knows the item
+     *   (pmd-contracts' lists), or it flags every save that holds one. A
+     *   stall's wares are part of a seeded floor, so turning it on also bumps
+     *   `GENERATOR_VERSION`.
+     */
+    genderItem: {
+        dropsEnabled: true as boolean,
+    },
+    /**
      * The Pit's dungeons in another order every day (doc 106).
      *
      * - `enabled`: the switch, on since 2026-12-27. It says which order a NEW
@@ -5810,7 +5824,7 @@ export const BALANCE = {
          * #5498 option 2). A box draws uniformly from its bands' items, so
          * its name tells the player what kind of find it is: a Pretty Box
          * holds a common item, a Shiny Box a special one, and a Deluxe Box a
-         * special or treasure one (3 of its 19 items are ribbon-type).
+         * special or treasure one (3 of its 20 items are ribbon-type).
          */
         tier2BoxBands: {
             box_pretty: ['common'],
@@ -5825,7 +5839,7 @@ export const BALANCE = {
          * `deepLevel` and above. Every box stays possible at every depth:
          * jackpots can turn up early (owner, 2026-12-04), they are just
          * likelier deep. Per tier-2 box that is a ribbon-type item about
-         * 0.8% of the time at the shallow end and about 4.7% at the deep end.
+         * 0.75% of the time at the shallow end and about 4.5% at the deep end.
          */
         tier2BoxByDepth: {
             shallowLevel: 10,
@@ -8699,12 +8713,15 @@ export const BALANCE = {
     },
     // ─── Home visiting (doc 22 §6, T2c) ───
     /**
-     * Party-layer snapshot budget in bytes (doc 22 §6.1: "≤ 12 KB … no
-     * compression needed"). A full home serialises well under this; the cap
-     * exists so `homeSnap` can stay a plain JSON send with no chunking
-     * protocol of its own, and so a corrupt local doc cannot flood a peer.
+     * The most a home may weigh on its way to a visitor, all of it, in UTF-8
+     * bytes: the upload and a live visit's `homeSnap` alike (doc 22 §6.1).
+     * Under api-time's 256 KiB for `PUT /pmd/homes/mine`
+     * (`PMD_HOME_MAX_BODY_BYTES`) and far under `partyMaxInboundBytes`;
+     * Trystero sends it in frames. The largest home the game writes, every
+     * list at its `HOME_LIMITS` cap, fits (`home-snapshot.spec.ts`), so
+     * nothing a player built is ever left out.
      */
-    homeSnapshotMaxBytes: 12 * 1024,
+    homeSnapshotMaxBytes: 240 * 1024,
     /** Directory page size for `GET /pmd/homes?cursor&limit` (doc 22 §6.2). */
     homeDirectoryPageSize: 12,
     /**

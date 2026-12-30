@@ -105,13 +105,14 @@ describe('StoryStateService.cast()', () => {
         expect(cast.current.partner.shiny).toBe(false);
     });
 
-    it("carries everything a cast member's body is drawn from: form, forme, look and spots", async () => {
+    it("carries everything a cast member's body is drawn from: form, forme, look, spots and gender", async () => {
         const looks: Partial<PmdRosterEntry>[] = [
             { species: 'Marowak-Alola', dexNo: 105 },
             { species: 'Unown', dexNo: 201, arrivedAs: { id: 'unownb', name: 'Unown-B' } },
             { species: 'Meloetta', dexNo: 648, forme: 'Pirouette', moves: ['Relic Song'] },
             { look: 1 },
             { species: 'Spinda', dexNo: 327, spotSeed: 0x2c5e91a7 },
+            { species: 'Combusken', dexNo: 256, gender: 'F' },
             // Saved before seeds: its spots derive from its roster id.
             { species: 'Spinda', dexNo: 327 },
         ];

@@ -144,6 +144,11 @@ test('the evolution line is the game’s: forward through evolutionTargets, back
     });
     assert.deepEqual(evolutionLine('Pikachu')!.members, ['Pichu', 'Pikachu', 'Raichu', 'Raichu-Alola']);
     assert.equal(evolutionLine('Eevee')!.steps.length, 8, 'every branch');
+    assert.deepEqual(evolutionLine('Meowstic-F')!.steps, [
+        { from: 'Espurr', to: 'Meowstic', condition: 'at level 25 (male only)' },
+        { from: 'Espurr', to: 'Meowstic-F', condition: 'at level 25 (female only)' },
+    ]);
+    assert.equal(evolutionLine('Salandit')!.steps[0].condition, 'at level 33 (female only)');
     assert.equal(evolutionLine('Farfetch’d'), null);
     assert.equal(evolutionLine('Wormadam-Sandy'), null, 'Burmy evolves into the base forme only in the game');
     assert.equal(requirementText({ to: 'Gallade', toDexNo: 475, method: 'item', item: 'dawn_stone', gender: 'M' }), 'with a Dawn Stone (male only)');

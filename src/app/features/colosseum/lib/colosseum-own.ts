@@ -61,7 +61,7 @@ export interface OwnPick {
 }
 
 /** The parts of a roster entry the rules and the copy read. */
-export type OwnEntry = Pick<PmdRosterEntry, 'id' | 'species' | 'moves' | 'shiny' | 'nickname' | 'arrivedAs' | 'look' | 'spotSeed'>;
+export type OwnEntry = Pick<PmdRosterEntry, 'id' | 'species' | 'moves' | 'shiny' | 'nickname' | 'arrivedAs' | 'look' | 'spotSeed' | 'gender'>;
 
 /** The most moves a fighter carries. */
 const OWN_MOVES_MAX = 4;
@@ -115,7 +115,7 @@ export function ownRefusal(entry: OwnEntry, { bout, army, card }: OwnPick): OwnR
  * read back is left off. Level, held item, IQ and vitamins stay home.
  */
 export function ownOffer(entry: OwnEntry): ArmyOffer {
-    const { nickname, arrivedAs, look } = entry;
+    const { nickname, arrivedAs, look, gender } = entry;
     const spotSeed = spotSeedOf(entry);
     const own: OwnCopy = {
         id: entry.id,
@@ -124,6 +124,7 @@ export function ownOffer(entry: OwnEntry): ArmyOffer {
         ...(isText(arrivedAs?.id) && isText(arrivedAs.name) ? { arrivedAs: { id: arrivedAs.id, name: arrivedAs.name } } : {}),
         ...(isLook(look) ? { look } : {}),
         ...(spotSeed !== null ? { spotSeed } : {}),
+        ...(isGender(gender) ? { gender } : {}),
     };
     return { species: entry.species, from: 'own', ...(entry.shiny ? { shiny: true as const } : {}), own };
 }
@@ -135,9 +136,10 @@ const TEXT_MAX = 100;
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= TEXT_MAX;
 const isLook = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= ALTCOLOR_LOOK_MAX;
+const isGender = (v: unknown): v is 'M' | 'F' => v === 'M' || v === 'F';
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-const COPY_KEYS: ReadonlySet<string> = new Set<keyof OwnCopy>(['id', 'moves', 'nickname', 'arrivedAs', 'look', 'spotSeed']);
+const COPY_KEYS: ReadonlySet<string> = new Set<keyof OwnCopy>(['id', 'moves', 'nickname', 'arrivedAs', 'look', 'spotSeed', 'gender']);
 
 function isArrivedAs(v: unknown): boolean {
     return isObj(v) && Object.keys(v).every(k => k === 'id' || k === 'name') && isText(v['id']) && isText(v['name']);
@@ -158,5 +160,6 @@ export function isOwnCopy(v: unknown): v is OwnCopy {
     if (v['nickname'] !== undefined && !isText(v['nickname'])) return false;
     if (v['arrivedAs'] !== undefined && !isArrivedAs(v['arrivedAs'])) return false;
     if (v['look'] !== undefined && !isLook(v['look'])) return false;
+    if (v['gender'] !== undefined && !isGender(v['gender'])) return false;
     return v['spotSeed'] === undefined || isSpotSeed(v['spotSeed']);
 }

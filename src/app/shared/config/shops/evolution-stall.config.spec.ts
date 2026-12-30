@@ -10,7 +10,7 @@ import {
     floorStallStock,
 } from './evolution-stall.config';
 import { dungeonBuyPrice, dungeonShopStock } from './kecleon-shop.config';
-import { evolutionItemsInBand } from '../../lib/items/evolution-bands';
+import { itemsInBand } from '../../lib/items/evolution-bands';
 
 /**
  * The evolution stall, which sells the common and special bands (owner
@@ -73,7 +73,7 @@ describe('evolutionStallStock — the shelf', () => {
     it('stocks the tuned number of distinct items, one each, all of its band', () => {
         const { min, max } = BALANCE.evolutionItems.stallStockSize;
         for (const band of ['common', 'special'] as const) {
-            const pool = new Set(evolutionItemsInBand(band));
+            const pool = new Set(itemsInBand(band));
             for (const seed of SEEDS.slice(0, 500)) {
                 const stock = evolutionStallStock(seed, 40, band);
                 expect(stock.length).toBeGreaterThanOrEqual(min);
@@ -94,7 +94,7 @@ describe('evolutionStallStock — the shelf', () => {
             for (const seed of SEEDS.slice(0, 2000)) {
                 for (const entry of evolutionStallStock(seed, 40, band)) seen.add(entry.itemKey);
             }
-            expect([...seen].sort()).toEqual(evolutionItemsInBand(band));
+            expect([...seen].sort()).toEqual(itemsInBand(band));
         }
     });
 

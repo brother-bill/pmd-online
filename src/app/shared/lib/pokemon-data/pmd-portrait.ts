@@ -3,6 +3,8 @@ import { PORTRAIT_FORMS } from './portrait-forms.generated';
 
 /** SpriteCollab's variant path is form / shiny / gender; this is the shiny segment. */
 const SHINY = '0001';
+/** …and the gender segment of a female drawing ('0000/0000/0002'). */
+const FEMALE = '0002';
 const BASE_VARIANT = '0000';
 
 /** Where a species' portrait is: its dex directory, and the variants to try in order. */
@@ -33,6 +35,8 @@ export interface PortraitVariantOptions {
      * as, or its own forme's, wins over it.
      */
     look?: string | null;
+    /** A female: each form's female drawing is tried before its usual one (`femaleVariantOf`). */
+    female?: boolean;
 }
 
 /** Cobblemon spellings of a forme SpriteCollab names in words. */
@@ -98,7 +102,9 @@ export function arrivedFormVariant(
  * for each one's recolour before its plain coat, so a shiny
  * Squawkabilly-Blue with no blue recolour is still blue. A look
  * (`options.look`, an altcolor) comes first when no form does, then the
- * usual face.
+ * usual face. A female (`options.female`) asks for each one's female
+ * drawing first, and the coat outranks it: a shiny with no shiny female
+ * face wears the usual shiny one, never the plain female.
  *
  * By dex number, whatever the sprites: portrait coverage is not sprite
  * coverage (`getPMDSpriteInfo` says Substitute for 931, which HAS
@@ -121,12 +127,18 @@ export function portraitVariantsFor(
         const variants = options.shiny
             ? [portraitShinyOf(look), portraitShinyOf(BASE_VARIANT), BASE_VARIANT]
             : [look, BASE_VARIANT];
-        return { dexId, variants };
+        return { dexId, variants: withFemale(variants, options.female) };
     }
     const forme = formed ?? BASE_VARIANT;
     const plains = forme === BASE_VARIANT ? [forme] : [forme, BASE_VARIANT];
     const variants = plains.flatMap(plain => (options.shiny ? [portraitShinyOf(plain), plain] : [plain]));
-    return { dexId, variants };
+    return { dexId, variants: withFemale(variants, options.female) };
+}
+
+/** `variants` with each one's female drawing before it, for a female. */
+export function withFemale(variants: readonly string[], female: boolean | undefined): string[] {
+    if (!female) return [...variants];
+    return [...new Set(variants.flatMap(variant => [femaleVariantOf(variant) ?? variant, variant]))];
 }
 
 /**
@@ -148,4 +160,14 @@ export function formeFormVariant(speciesName: string, genNum = 9): string | null
 export function portraitShinyOf(variant: string): string {
     const [form, , ...rest] = variant.split('/');
     return [form, SHINY, ...rest].join('/');
+}
+
+/**
+ * The female drawing of a variant, SpriteCollab's form / shiny / gender path:
+ * '0000' → '0000/0000/0002', '0001/0001' → '0001/0001/0002'. Null for one
+ * that names a gender already (Meowstic-F's '0000/0000/0002').
+ */
+export function femaleVariantOf(variant: string): string | null {
+    const [form, shiny = BASE_VARIANT, gender] = variant.split('/');
+    return gender === undefined ? [form, shiny, FEMALE].join('/') : null;
 }

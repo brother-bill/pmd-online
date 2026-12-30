@@ -53,8 +53,9 @@ const sink = () => {
 test('the real pages build into a fixture build and pass the check, leaving the app untouched', async () => {
     const outDir = build();
     // The app's real index.html and llms.txt, so the check also proves every
-    // link they make into the static pages resolves (one real build: a second
-    // in this file outgrows Node's default heap).
+    // link they make into the static pages resolves. This is the file's one
+    // real build: it takes over a minute and gigabytes, so every other test
+    // passes a pages folder of its own.
     const index = readFileSync(join(APP_ROOT, 'src/index.html'), 'utf8');
     const llms = readFileSync(join(APP_ROOT, 'public/llms.txt'), 'utf8');
     writeFileSync(join(outDir, 'index.html'), index);
@@ -280,9 +281,11 @@ test('main: 0 and a summary on a pass, 1 with no build, 2 on a bad argument', as
     const out = sink();
     const err = sink();
     const outDir = build();
+    const site = { pagesDir: pagesDir({ one: ['/wiki/one/', '/wiki/two/'] }), sitemapSeed: null, spaTargets: { '/': [] }, pageDates: null };
     // The `--` is what `pnpm run site:pages -- --dist <dir>` hands over.
-    assert.equal(await main(['--', '--dist', outDir], { out: out.stream, err: err.stream }), 0, err.text());
-    assert.match(out.text(), /\[site-pages\] .*: \d+ page\(s\), \/static\/site\.[0-9a-f]+\.css, sitemap.xml \(\d+ URLs\); check OK/);
+    assert.equal(await main(['--', '--dist', outDir], { out: out.stream, err: err.stream, site }), 0, err.text());
+    assert.match(out.text(), /\[site-pages\] .*: 2 page\(s\), \/static\/site\.[0-9a-f]+\.css, sitemap.xml \(3 URLs\); check OK/);
+    assert.ok(existsSync(join(outDir, 'wiki/two/index.html')), '--dist is where the pages went');
     assert.equal(await main(['--dist', tmp()], { out: out.stream, err: err.stream }), 1);
     assert.match(err.text(), /no build at .* run ng build first/);
     assert.equal(await main(['--nope'], { out: out.stream, err: err.stream }), 2);

@@ -520,13 +520,103 @@ W1, P1 and C1 share no file, so they start together.
   its rule: the plot has no click walk (`PlotScene.clickWalkEnabled`), and
   a visitor's tap in a walked 2D room does nothing.
 
+## §7 The house and the shop, placed as finely as furniture (2026-12-29)
+
+**Status: release 1 of two is built, and nothing writes a finer place yet**
+(plan approved by the owner, 2026-12-29). The owner asked on 2026-12-27 for
+the house and Sudowoodo's shop to be placed as finely as the furniture
+outdoors. A place between two cells broke the server and the game of that day
+(§7.1), so it takes two releases (§7.2).
+
+### §7.1 What read a stored place before release 1
+
+A place is `{ x, y }`, yard cells (1 m) from where the camp puts the
+house or the shop. It is kept in the save (`pmdHome.placed`, the `pack-home`
+record's `spots`) and sent to visitors (`spots` in the home upload and in a
+live visit). It was whole cells only. The table is what each reader did with a
+house at `x: 2.3`, run against `main` on 2026-12-29.
+
+| Reader | What happens |
+|---|---|
+| api-time, `PUT /pmd/homes/mine` (`CellsAwaySchema`: whole numbers, strict) | **The whole home is refused**, not only the place. Visitors keep the last copy, and a change from public to friends-only goes out in the same request, so it does not land either |
+| The same, with the finer part in a new key inside `house` | Refused too: the object is strict |
+| The same, with a new key beside `spots` | Accepted, and the new key is dropped |
+| A visitor's game from before (`sanitizeHomeSnapshot`) | The home opens, without `spots`: house and shop both stand where the camp puts them |
+| The owner's game from before (`readCells`), on a second device or in an old tab | The finer place is dropped and the house stands in the middle. **The next change to the home writes the save back without it**, so the place is lost everywhere |
+| The save's own schema on the server | Accepts it: the home is a free record there |
+
+A new key beside the whole cells would avoid the refusal, but every reader
+would then need two places for one house, for good, and an older game would
+still erase the finer one. So the plan widens the field that is there.
+
+### §7.2 Two releases
+
+1. **Everything reads it, nothing writes it.**
+   - pmd-contracts: `CellsAwaySchema` takes any number within
+     `HOME_LIMITS.cellsAway`. api-time ships with that first.
+   - The game: `readCells` takes the same, rounded to a hundredth, and what
+     §7.4 lists works between cells. The editor still moves by whole cells,
+     so a player sees no difference.
+2. **The editor writes it**, once api-time runs release 1 and the game's
+   release 1 has been live long enough that few open tabs are older. The
+   update prompt never reloads by itself, so an older tab can still erase a
+   finer place. That costs the player one more move of the house, no more.
+
+Whole cells are valid numbers under the wider rule, so every place kept today
+is read as the same place, and nothing is migrated.
+
+### §7.3 Behavior (decided; the first bullet and the line come with release 2)
+
+- **House and shop:** the furniture's own steps, 0.1 m a press and 0.01 m with
+  Shift. A drag and the stick follow the hand and settle on 0.01 m.
+- **Garden beds stay on whole cells.** Flowers breed with the beds that touch
+  them, and a seedling takes a free cell beside its parents (`flowersTouch`).
+  Between cells, "touching" has no answer a player could see.
+- **No turning.** The house's walls are a box square to the map, its doorstep
+  is straight below the door, and the shop is bought from at its front. A turn
+  needs new rules for all three, and for the guard against locking a player
+  in.
+- **The 2D camp** stays the default one, with nothing moved, as now.
+- **Player lines.** One changes, `packRooms.yard.move.keys`, in en, es and ja.
+  Old: "Arrow keys or the left stick: move it one step. Enter: set it down.
+  Escape: put it back where it was." New: "Arrow keys or the left stick: move
+  it. Shift with the arrows: a small step. Enter: set it down. Escape: put it
+  back where it was."
+
+### §7.4 What works between cells since release 1
+
+- **The readers.** `CellsAwaySchema` takes any number within
+  `HOME_LIMITS.cellsAway`. `readSpots` rounds it to a hundredth, for the save
+  and for a visitor's copy alike, so the owner and a visitor see one place. A
+  change to something else of the home keeps it.
+- **The guard (`camp-spots-check.ts`)** works in pixels and needed no new
+  rule. `camp-spots-check.spec.ts` asks it about places between the cells for
+  every house there is (42 different grounds) and for the shop, on all four
+  camps, and walks to some of what it allows on the finer 2 px reach map.
+  Forty places a house and a hundred for the shop held on 2026-12-29; the test
+  walks four and eight. One thing it allows is no better than on whole cells:
+  on the spring, the dome or the hut at the largest size may stand against the
+  front of the shop's counter. The shop is then served from its side. A
+  stricter rule would move houses that stand there now.
+- **The guard's memory of answers (`known`)** starts again after 500 places.
+- **The ground at the door** that furniture keeps off is a box
+  (`doorwayGround`), no longer two named cells, which a door between cells
+  never matched.
+- **`YardMover`** still moves by whole cells. From between two cells it goes
+  on between two cells.
+
 ## Open items
 
 Checked against the code on 2026-12-12. A1–A5 (§2.2), B1, C1, C2, W1, W2 and
-P1 are built, and #4403's part (a) is closed (the status line). Nothing the
-plan filed is left undone.
+P1 are built, and #4403's part (a) is closed (the status line). Nothing that
+plan filed is left undone. §7 is a later plan, and is open.
 
 - #6478 superseded by #1674 **A visitor's tapped cell as their next
   interact's target** (§6, taps in walk mode). Closed by the owner on
   2026-12-14: in 3D, a tap on a piece already walks the leader to it and
   uses it, for a visitor too, and 2D keeps its no-tap rule.
+- none (ships with the job that built it) **§7 release 1: the readers.** Built
+  2026-12-29. api-time has to run the wider `CellsAwaySchema` before release 2.
+- none (filed as a proposal with release 1; waits for it to be live on api-time
+  and in the game) **§7 release 2: the editor.** `YardMover`'s steps, rounded
+  to a hundredth, Shift, and the one line in en, es and ja.

@@ -8,6 +8,7 @@ import {
     setVirtualButton,
     setVirtualPadEnabled,
 } from '../../../shared/lib/input/virtual-pad';
+import { hearVisits } from '../../../../testing/heard-visits';
 import { MusicService } from '../../../core/services/music/music.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { RhythmService } from './rhythm.service';
@@ -49,12 +50,14 @@ const ONE_PERFECT = RHYTHM.payout.perfect + RHYTHM.payout.fullComboBonus;
 describe('RhythmService: leaving a run (doc 26 §10.4)', () => {
     let service: RhythmService;
     let seams: RhythmSeams;
+    let hears: ReturnType<typeof hearVisits>;
     const earnMoney = vi.fn(async () => undefined);
     const stop = vi.fn(async () => undefined);
     const play = vi.fn();
 
     beforeEach(async () => {
         earnMoney.mockClear();
+        hears = hearVisits();
         stop.mockClear();
         play.mockClear();
         setVirtualPadEnabled(false);
@@ -63,6 +66,7 @@ describe('RhythmService: leaving a run (doc 26 §10.4)', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: SaveService, useValue: { earnMoney } },
+                hears.provider,
                 {
                     provide: MusicService,
                     useValue: {
@@ -155,6 +159,15 @@ describe('RhythmService: leaving a run (doc 26 §10.4)', () => {
 
         expect(service.phase()).toBe('idle');
         expect(service.active()).toBe(false);
+    });
+
+    it('a song danced alone and left early is one visit left, paid as before', async () => {
+        hitTheNote();
+        await service.abandon();
+        service.closeDiscovery();
+        service.closeDiscovery();
+        expect(hears.heard).toEqual([{ game: 'rhythm', end: 'left', rounds: 0, players: 1 }]);
+        expect(earnMoney).toHaveBeenCalledExactlyOnceWith(ONE_PERFECT);
     });
 
     it('settles and closes when the room itself goes away', async () => {

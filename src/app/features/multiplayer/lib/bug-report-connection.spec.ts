@@ -166,6 +166,7 @@ function offline(patch: Partial<IssueReportInput> = {}): IssueReportInput {
         inWorld: false,
         location: 'hub',
         floor: 0,
+        chat: { unlocked: true, ui: 'show' },
         log: facts(),
         diagnostics: null,
         alias: () => 'P1',
@@ -182,6 +183,7 @@ function partyOnFloor(): IssueReportInput {
         inWorld: true,
         location: 'dungeon',
         floor: 4,
+        chat: { unlocked: true, ui: 'show' },
         log: facts({
             entries: 40,
             traffic: { party: { send: 10, recv: 12 }, world: { send: 2, recv: 3 } },

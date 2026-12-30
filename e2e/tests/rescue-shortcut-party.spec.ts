@@ -294,7 +294,10 @@ test('a member who is down is not asked, and is carried along', async () => {
     await a!.page.waitForFunction(() => (window as any).__pmdTestApi.downedTeammates().length === 1);
     await takeShortcut(a!.page, 81);
     await togetherOn(party, 81, { skipped: 21, landing: 81 });
-    expect(await b!.page.evaluate(() => (window as any).__pmdTestApi.dungeonState().player.stats.hp as number)).toBe(1);
+    // Wakes with 1 HP and heals about 1/200 of its maximum a turn, so a turn or two may have passed by now.
+    const woken = await b!.page.evaluate(() => (window as any).__pmdTestApi.dungeonState().player.stats as { hp: number; maxHp: number });
+    expect(woken.hp).toBeGreaterThanOrEqual(1);
+    expect(woken.hp).toBeLessThanOrEqual(Math.ceil(woken.maxHp * 0.05));
 });
 
 test('the rescue is turned in at home, and pays in full', async () => {

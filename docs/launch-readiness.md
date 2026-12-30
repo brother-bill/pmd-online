@@ -131,6 +131,7 @@ That is arithmetic on the rule, **not measured**.
 | `POST /pmd/installs` (install id, once per device) and `POST /pmd/presence/heartbeat` | once after the title screen, then a heartbeat every 60 s (`BALANCE.presence.heartbeatIntervalMs`) while the tab is visible, stopping 2 min after it is hidden |
 | `GET /pmd/population` (title footer, square badge) | once, then every 60 s while it is on screen |
 | `GET /pmd/daily` (server clock) | at boot, then every 30 min |
+| `POST /pmd/play-numbers` (how runs ended, the last hit, common items used; how a visit to a minigame ended, and its rounds) | once after a dungeon run, from town or the title, and once as a player leaves a minigame they played, up to 10 messages a request; never during a run, and not at all with "Share play data" off |
 | `/api/pmd/issues` (Sentry tunnel) | only on a crash report |
 
 That makes **about 2 api calls a minute per idle guest** (heartbeat +

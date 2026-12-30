@@ -11,7 +11,7 @@ import {
     afterNextRender,
     viewChild,
 } from '@angular/core';
-import type { TemplateRef } from '@angular/core';
+import type { OnInit, TemplateRef } from '@angular/core';
 import { DOCUMENT, NgOptimizedImage } from '@angular/common';
 import { LibGameButtonDirective, LibGameRangeDirective, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -42,6 +42,7 @@ import { CasinoCardComponent } from './casino-card.component';
 import { CoinTossComponent } from './coin-toss.component';
 import { UI_SFX_VOLUME } from '../../../../../shared/config/ui-sfx.config';
 import { AssetService } from '../../../../../core/services/asset.service';
+import { MINIGAME_VISITS, type MinigameVisit } from '../../../../../core/services/play-numbers/minigame-visits';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
 /**
@@ -489,7 +490,7 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
         `,
     ],
 })
-export class CasinoTableComponent {
+export class CasinoTableComponent implements OnInit {
     readonly game = input<'coin' | 'blackjack'>('blackjack');
     private readonly casino = inject(CasinoService);
     private readonly trans = inject(TranslationService);
@@ -506,6 +507,9 @@ export class CasinoTableComponent {
     /** Where the commands actually are (the footer), for focus restoration. */
     private readonly actionRow = viewChild<ElementRef<HTMLElement>>('actionRow');
     private readonly destroyRef = inject(DestroyRef);
+    private readonly visits = inject(MINIGAME_VISITS);
+    /** This stay at the table, for the player numbers. */
+    private visit: MinigameVisit | null = null;
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
     protected readonly moneyIcon = inject(AssetService).getAssetUrl('item/Money_Yellow.None.png');
@@ -624,7 +628,12 @@ export class CasinoTableComponent {
     });
 
     constructor() {
+        this.destroyRef.onDestroy(() => this.visit?.close());
         void this.refresh();
+    }
+
+    ngOnInit(): void {
+        this.visit = this.visits.open(this.game() === 'coin' ? 'coin-toss' : 'blackjack');
     }
 
     async refresh(): Promise<void> {
@@ -735,6 +744,16 @@ export class CasinoTableComponent {
         await this.run(() => this.casino.act(round.id, round.revision, action));
     }
 
+    /**
+     * Tell the player numbers of a toss, or of a hand dealt or played on. The
+     * receipt is the result, so one left in mid-animation is still over; a
+     * hand with no outcome yet is a round under way.
+     */
+    private noteRound({ outcome }: CasinoRound): void {
+        this.visit?.roundStarted();
+        if (outcome) this.visit?.roundEnded(outcome === 'loss' ? 'lost' : outcome === 'push' ? 'drawn' : 'won');
+    }
+
     private async run(work: () => Promise<CasinoResult>, choice?: CoinSide): Promise<void> {
         const restoreFocus = this.owns(document.activeElement);
         this.busy.set(true);
@@ -748,6 +767,7 @@ export class CasinoTableComponent {
             const coin = result.ok && result.round?.game === 'coin';
             // A hand dealt (or played) in this visit stays on the felt once it settles.
             if (result.ok) this.feltLive = true;
+            if (result.ok && result.round) this.noteRound(result.round);
             if (!coin) this.setState(result);
             if (result.ok && result.round) await this.present(result.round, choice);
             else this.showSaved(result.round);

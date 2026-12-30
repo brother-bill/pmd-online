@@ -7,13 +7,14 @@ import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CasinoTableComponent } from './casino-table.component';
 import { CasinoDialogComponent } from './casino-dialog.component';
 import { CasinoService } from '../../../services/casino.service';
 import type { CasinoSnapshot } from '../../../services/casino.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import type { CasinoResult } from '../../../services/casino.service';
+import { hearVisits } from '../../../../../../testing/heard-visits';
 import { blackjackRound, coinRound, playBlackjack } from '../../../../../shared/lib/minigames/casino';
 
 /**
@@ -33,6 +34,7 @@ class TableHost {
 
 async function render(state: CasinoSnapshot, game: 'coin' | 'blackjack' = 'blackjack') {
     TestBed.resetTestingModule();
+    const hears = hearVisits();
     const play = vi.fn();
     const snapshot = vi.fn(async () => state);
     const start = vi.fn<() => Promise<CasinoResult>>(async () => ({ ...state, ok: true }));
@@ -41,6 +43,7 @@ async function render(state: CasinoSnapshot, game: 'coin' | 'blackjack' = 'black
         imports: [TableHost],
         providers: [
             { provide: CasinoService, useValue: { snapshot, start, act } },
+            hears.provider,
             { provide: LibSoundFxService, useValue: { play } },
             {
                 provide: TranslationService,
@@ -57,7 +60,7 @@ async function render(state: CasinoSnapshot, game: 'coin' | 'blackjack' = 'black
     await fixture.whenStable();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    return { fixture, el, start, act, play, snapshot };
+    return { fixture, el, start, act, play, snapshot, heard: hears.heard };
 }
 
 afterEach(() => {
@@ -556,5 +559,72 @@ describe('arriving at the blackjack table deals nothing (owner, 2026-09-29)', ()
         expect(el.querySelectorAll('app-casino-card').length).toBeGreaterThan(0);
         expect(el.querySelector('.idle')).toBeNull();
         expect(el.querySelector('.turn')?.textContent).toContain('settled');
+    });
+});
+
+describe('the visit, for the player numbers', () => {
+    type Table = Awaited<ReturnType<typeof render>>;
+    const HAND = blackjackRound(1, 100, [10, 10, 8, 6, 5]);
+
+    beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined })));
+
+    async function press({ el, fixture }: Table, button: number): Promise<void> {
+        el.querySelectorAll<HTMLButtonElement>('.footer button')[button].click();
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(el.querySelector('.footer button:not([disabled])')).not.toBeNull();
+        }, { timeout: 5_000 });
+    }
+
+    it('coin toss: any number of tosses is one visit, won or lost by the most of them', async () => {
+        const table = await render({ money: 1000, round: null }, 'coin');
+        for (const [id, side] of [[1, 'heads'], [2, 'tails'], [3, 'heads']] as const) {
+            table.start.mockResolvedValueOnce({ money: 1000, round: coinRound(id, 100, 'heads', side), ok: true });
+            await press(table, 0);
+        }
+        table.fixture.destroy();
+        expect(table.heard).toEqual([{ game: 'coin-toss', end: 'won', rounds: 3, players: 1 }]);
+    });
+
+    it('coin toss: leaving while the coin is in the air, the paid toss counts', async () => {
+        const table = await render({ money: 1000, round: null }, 'coin');
+        table.start.mockResolvedValueOnce({ money: 900, round: coinRound(1, 100, 'heads', 'tails'), ok: true });
+        table.el.querySelectorAll<HTMLButtonElement>('.footer button')[0].click();
+        await Promise.resolve();
+        await Promise.resolve();
+        table.fixture.destroy();
+        expect(table.heard).toEqual([{ game: 'coin-toss', end: 'lost', rounds: 1, players: 1 }]);
+    });
+
+    it('blackjack: a hand played out', async () => {
+        const table = await render({ money: 900, round: HAND });
+        const settled = playBlackjack(HAND, 'stand');
+        table.act.mockResolvedValueOnce({ money: 900, round: settled, ok: true });
+        await press(table, 1);
+        table.fixture.destroy();
+        const end = settled.outcome === 'loss' ? 'lost' : settled.outcome === 'push' ? 'drawn' : 'won';
+        expect(table.heard).toEqual([{ game: 'blackjack', end, rounds: 1, players: 1 }]);
+    });
+
+    it('blackjack: left with a hand on the table', async () => {
+        const table = await render({ money: 1000, round: null });
+        table.start.mockResolvedValueOnce({ money: 900, round: HAND, ok: true });
+        await press(table, 0);
+        table.fixture.destroy();
+        expect(table.heard).toEqual([{ game: 'blackjack', end: 'left', rounds: 0, players: 1 }]);
+    });
+
+    it.each([['no toss', 'coin', null], ['an old hand only looked at', 'blackjack', HAND]] as const)('%s is no visit', async (_, game, round) => {
+        const table = await render({ money: 1000, round }, game);
+        table.fixture.destroy();
+        expect(table.heard).toEqual([]);
+    });
+
+    it('a bet the save refused is no round', async () => {
+        const table = await render({ money: 1000, round: null }, 'coin');
+        table.start.mockResolvedValueOnce({ money: 1000, round: null, ok: false });
+        await press(table, 0);
+        table.fixture.destroy();
+        expect(table.heard).toEqual([]);
     });
 });

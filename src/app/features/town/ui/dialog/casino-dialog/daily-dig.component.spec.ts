@@ -14,6 +14,7 @@ import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { DAILY_DIG } from '../../../../../shared/config/daily-dig.config';
 import { digSchedule, tierTargets } from '../../../../../shared/lib/minigames/whack-a-mole';
+import { hearVisits } from '../../../../../../testing/heard-visits';
 import { enText } from '../../../../../../testing/en-pack';
 
 /**
@@ -85,6 +86,7 @@ function render(harness: Partial<Harness> = {}) {
     const drain = vi.fn(async () => undefined);
     const earnMoney = vi.fn(async () => 0);
     const markDirty = vi.fn();
+    const hears = hearVisits();
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -119,13 +121,14 @@ function render(harness: Partial<Harness> = {}) {
             { provide: SaveService, useValue: { earnMoney } },
             { provide: ItemGrantService, useValue: { grant, drain } },
             { provide: SyncService, useValue: { markDirty } },
+            hears.provider,
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
             { provide: TranslationService, useValue: transStub },
         ],
     });
     const fixture = TestBed.createComponent(DailyDigComponent);
     fixture.detectChanges();
-    return { fixture, recordDailyDig, grant, drain, earnMoney, markDirty };
+    return { fixture, recordDailyDig, grant, drain, earnMoney, markDirty, heard: hears.heard };
 }
 
 type Fixture = ReturnType<typeof render>['fixture'];
@@ -425,5 +428,32 @@ describe('DailyDigComponent — the accessibility promises in the stylesheet', (
         expect(SOURCE).toMatch(
             /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.mole\s*\{\s*animation:\s*none;/,
         );
+    });
+});
+
+describe('DailyDigComponent — the visit, for the player numbers', () => {
+    it('is one round with no winner once the clock runs out', async () => {
+        const { fixture, heard } = render();
+        await settle(fixture);
+        await play(fixture, DAILY_DIG.durationMs + 100);
+        await settle(fixture);
+        expect(heard).toEqual([]);
+        fixture.destroy();
+        expect(heard).toEqual([{ game: 'daily-dig', end: 'done', rounds: 1, players: 1 }]);
+    });
+
+    it('is left when the tab closes in the middle of the round', async () => {
+        const { fixture, heard } = render();
+        await settle(fixture);
+        await play(fixture, 1_000);
+        fixture.destroy();
+        expect(heard).toEqual([{ game: 'daily-dig', end: 'left', rounds: 0, players: 1 }]);
+    });
+
+    it('is none when nothing was dug', async () => {
+        const { fixture, heard } = render();
+        await settle(fixture);
+        fixture.destroy();
+        expect(heard).toEqual([]);
     });
 });
