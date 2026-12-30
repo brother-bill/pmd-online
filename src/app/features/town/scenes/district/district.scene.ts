@@ -789,7 +789,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private districtLighting?: DistrictLighting;
     protected readonly ambienceSettings = inject(UiSettingsService);
     /** Video settings: Low and the software row draw the zone ambience Light. */
-    private readonly ambienceGraphics = inject(GraphicsSettingsService);
+    protected readonly ambienceGraphics = inject(GraphicsSettingsService);
     private districtAmbience?: DistrictAmbience;
 
     /** Initialise the settings bridge, then retain its untouched OS fallback. */

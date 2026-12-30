@@ -47,6 +47,8 @@ const ORIGINAL_TRACK_FILES: Readonly<Record<string, string>> = {
     'custom/realm-of-sovereign-grimoire': 'sound/custom/realm-of-sovereign-grimoire.mp3',
     // Olde World Melodies' song (`CAMP_BGM`), for the same reason.
     'custom/wayfarers-rest': 'sound/custom/wayfarers-rest.mp3',
+    // The beach's song (`AMBIENCE_BGM.landingSea`), for the same reason.
+    'custom/beach-at-dusk-long': 'sound/custom/beach-at-dusk-long.mp3',
 };
 
 /**
@@ -121,6 +123,7 @@ export interface LoopPoint {
  */
 export function loopPoint(track: string): LoopPoint | null {
     if (track === NIGHT_BGM) return BALANCE.musicLoop.sovereignGrimoire;
+    if (track === AMBIENCE_BGM.landingSea) return BALANCE.musicLoop.beachAtDusk;
     const row = MUSIC_LOOP_ROWS[track];
     return row ? { startS: row[0], endS: row[1] } : null;
 }
@@ -179,9 +182,8 @@ export const NORTH_BGM = 'explorers_of_sky/1-8-wigglytuff-s-guild';
  * A port with a ferry dock, a postmaster and the sea moving behind all of
  * it, so the track is EoS's own harbour theme: Pelipper Island is the game's
  * "somebody will carry this across the water for you" music, and Pelipper is
- * standing right there. Deliberately NOT `On the Beach at Dusk` — that one is
- * A1-1's, and a story beat's leitmotif playing on a shopping trip spends it
- * (doc 13 §12). Verified on the CDN
+ * standing right there. It is the beach before the story lets the sea be
+ * heard; from then on the beach has its own song (`AMBIENCE_BGM.landingSea`). Verified on the CDN
  * (`sound/explorers_of_sky/1-102-pelipper-island.mp3`, 62s).
  */
 export const SOUTH_BGM = 'explorers_of_sky/1-102-pelipper-island';
@@ -191,14 +193,17 @@ export const SOUTH_BGM = 'explorers_of_sky/1-102-pelipper-island';
  * owner 2026-11-28: "#5114 ticket ambient sound can use our new music
  * data"). Each is a track the owner's listening pass named as ambience
  * (`ambienceTracks` in `music-catalog.ts`), and it REPLACES the place's
- * own track while the bed is claimed, with the generated noise loop under
- * it.
+ * own track while the bed is claimed, with the place's loop under it.
  */
 export const AMBIENCE_BGM = {
-    /** The Landing once A2-0a has let the sea be heard: "water splashing on coast and wind ambience". */
-    landingSea: 'rescue_team_dx/1-69-friend-area-southern-island',
-    /** Whiscash Pond while it is up: "trickling river water ambience". */
-    pondLake: 'rescue_team_dx/1-75-friend-area-healing-forest',
+    /**
+     * The Landing once A2-0a has let the sea be heard, its fishing lake with
+     * it: one song for both, so a cast does not start it again (owner
+     * 2026-12-30, in place of Southern Island and Healing Forest). On the
+     * Beach at Dusk and its other arrangement, joined into one longer loop
+     * (`BALANCE.musicLoop.beachAtDusk`).
+     */
+    landingSea: 'custom/beach-at-dusk-long',
     /** The Vast Ice Mountain summit in A3-7e, "only the wind": "windy ambient music" (calm, tense, lonely). */
     summitWind: 'rescue_team_dx/1-66-friend-area-rainbow-peak',
 } as const;

@@ -5461,6 +5461,27 @@
 ],
 "usesNote": "by hand: Olde World Melodies' song, picked by the owner on 2026-12-26 as the base camp's music by day",
 "inGame": true
+},
+{
+"n": 303,
+"id": "custom/beach-at-dusk-long",
+"title": "On the Beach at Dusk (both arrangements)",
+"source": "custom",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy",
+"sea"
+],
+"vibe": "",
+"uses": [
+"sea",
+"ambience"
+],
+"usesNote": "by hand: On the Beach at Dusk and its alternate arrangement as one longer loop, picked by the owner on 2026-12-30 as the beach's music and its fishing's",
+"ambience": "sea",
+"inGame": true
 }
 ]
 }

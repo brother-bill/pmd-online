@@ -117,7 +117,7 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
     'act2.sea-sound': {
         kind: 'scene',
         plays: [AMBIENCE_BGM.landingSea],
-        why: 'The first time the sea is heard: the Landing claims its sea bed, "water splashing on coast and wind ambience".',
+        why: 'The first time the sea is heard: the Landing claims its sea bed, and On the Beach at Dusk\'s other arrangement comes in with it.',
     },
     'act2.team-alakazam': {
         kind: 'scene',

@@ -10,10 +10,8 @@ import { SOUTH_DESCRIPTOR } from './landing-stations';
  * where every lantern is read as text and the player writes theirs once a
  * game day.
  *
- * **Where.** The west shore, at the water's edge, on the free grass between
- * the hedge and the Wingull who watches the tide (the owner's decision,
- * 2026-12-27): over the pond the festival's own lanterns go out on. It stood
- * in the square before. `landing-lantern-wall-reach.spec.ts` holds the shore,
+ * **Where.** The shore west of the pier, at the water's edge (the owner's
+ * decision, 2026-12-27): by the bay the festival's own lanterns go out on. `landing-lantern-wall-reach.spec.ts` holds the shore,
  * the pier, the paths and every prompt open with it there.
  *
  * What is drawn is `landing-lantern-wall-looks.ts`; how it is lit,
@@ -23,8 +21,11 @@ import { SOUTH_DESCRIPTOR } from './landing-stations';
  * Phaser-free: the reach spec reads it.
  */
 
-/** The wall's feet line, centered: map px. The sea starts on row 432. */
-export const LANTERN_WALL_POINT: MapPoint = { x: 126, y: 428 };
+/** The wall's feet line, centered: map px. The sea starts a few px under it. */
+export const LANTERN_WALL_POINT: MapPoint = { x: 334, y: 406 };
+
+/** The light by which the night knows how brightly the wall burns (`LandingNight`). */
+export const LANTERN_WALL_POOL_LIGHT = 'lantern-wall:pool';
 
 /** Its interactable key: a landmark, so the prompt names it. */
 export const LANTERN_WALL_KEY = interactableKey('poi', SOUTH_DESCRIPTOR.key, 'lantern-wall');
@@ -37,8 +38,8 @@ export const LANTERN_WALL_LABEL_KEY = 'story.lanterns.wall.prompt';
 export const LANTERN_WALL_LINES = ['story.lanterns.wall.look'] as const;
 
 /**
- * Its foot: the walker bumps into it rather than through it. Only as deep as
- * the stone, so there is still a way between it and the bare plinth behind.
+ * Its foot: the walker bumps into it rather than through it, only as deep as
+ * the stone.
  */
 export function lanternWallFootprint(): MapRect {
     return { x: LANTERN_WALL_POINT.x - 22, y: LANTERN_WALL_POINT.y - 4, w: 44, h: 4 };

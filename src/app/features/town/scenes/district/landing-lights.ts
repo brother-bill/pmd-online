@@ -1,68 +1,77 @@
-import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
+import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
 import { DISTRICT_LIGHTING_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
-import { guildLampLayout, type GuildLampLayout, type GuildLampSpot } from './guild-grounds-lamps';
+import type { LampLightDef } from '../../../../shared/lib/lighting/lamp-lights';
+import { LANDING_OBJECTS, type LandingObject } from './landing-art.generated';
+import type { SeaStreak } from './landing-water';
 
 /**
- * What lights the Landing at night, as data: the one table to move when the
- * map's picture changes. `LandingNight` draws it.
+ * What lights the Landing at night, as data. `LandingNight` draws it.
  *
- * The lantern wall is the one light that is not a row here: it is a feature
- * with a place of its own (`LANTERN_WALL_POINT`), and hands the night its
- * lights itself. So do the festival's lanterns while they are on the water.
+ * The posts are the map's own art (`landing-art.generated.ts`), so a lamp's
+ * light is read off its post: moving the post moves the light. The lantern
+ * wall is a feature with a place of its own (`LANTERN_WALL_POINT`) and hands
+ * the night its lights itself; so do the festival's lanterns while they are
+ * on the water.
  *
- * Phaser-free: `landing-lights.spec.ts` floods the map with it.
+ * Phaser-free.
  */
-
-/** A street lamp of the Landing: the square's own post (`GUILD_LAMP_SHEETS`), so the town has one lamp. */
-export interface LandingLampSpot extends GuildLampSpot {
-    /** It hangs over the sea: its light runs down the water from this row. */
-    readonly shineY?: number;
-    /** The map is solid under its foot already: it adds no collider. */
-    readonly onSolid?: true;
-}
-
-/** A pool of moonlight on the sea. They overlap, so together they are one soft band and no spot. */
-export interface LandingMoonlight extends MapPoint {
-    readonly id: string;
-    readonly radius: number;
-    /** Its share of the moon's strength: the band is brightest in its middle. */
-    readonly share: number;
-}
-
-export interface LandingLights {
-    readonly lamps: readonly LandingLampSpot[];
-    readonly moonlight: readonly LandingMoonlight[];
-}
 
 /** A light's shine on the sea: over the night, under what gives the light. */
 export const LANDING_SHINE_DEPTH = DISTRICT_LIGHTING_DEPTHS.emissive - 0.1;
 
-export const LANDING_LIGHTS: LandingLights = {
-    lamps: [
-        // The road down from the square, on its east side.
-        { id: 'landing-road', x: 292, y: 170, hang: 'left' },
-        // Where the road opens: on the old assembly square, which the map keeps solid.
-        { id: 'landing-camp-west', x: 180, y: 220, hang: 'right' },
-        // The east road's corner, against the hedge.
-        { id: 'landing-camp-east', x: 412, y: 300, hang: 'left' },
-        // The pier's two outer posts, past the boards a player walks, each lantern out over the water.
-        { id: 'landing-pier-west', x: 227, y: 470, hang: 'left', shineY: 470, onSolid: true },
-        { id: 'landing-pier-east', x: 277, y: 470, hang: 'right', shineY: 470, onSolid: true },
-    ],
-    moonlight: [
-        { id: 'moon-1', x: 326, y: 504, radius: 64, share: 0.4 },
-        { id: 'moon-2', x: 362, y: 512, radius: 66, share: 0.7 },
-        { id: 'moon-3', x: 400, y: 508, radius: 66, share: 0.7 },
-        { id: 'moon-4', x: 434, y: 514, radius: 62, share: 0.4 },
-        { id: 'moon-5', x: 80, y: 512, radius: 62, share: 0.35 },
-    ],
+/** Where the flame is on each post's picture. */
+const FLAME: Readonly<Record<string, MapPoint>> = {
+    'lamp-left': { x: 0, y: 20 },
+    'lamp-right': { x: 20, y: 20 },
+    'spring-lantern': { x: 8, y: 13 },
 };
 
-export interface LandingLampLayout extends GuildLampLayout {
-    readonly spot: LandingLampSpot;
+export interface LandingLamp {
+    readonly object: LandingObject;
+    readonly light: LampLightDef;
+    /** A street lamp of the pier, or the stone lantern by the spring. */
+    readonly kind: 'post' | 'stone';
 }
 
-/** What the lamps add to the map's colliders. */
-export const landingLampSolids = (lamps: readonly LandingLampLayout[]): MapRect[] => lamps.filter(lamp => !lamp.spot.onSolid).map(lamp => lamp.solid);
+export const LANDING_LAMPS: readonly LandingLamp[] = LANDING_OBJECTS.flatMap(object => {
+    const flame = FLAME[object.art];
+    if (!flame) return [];
+    return [{
+        object,
+        kind: object.kind === 'lantern' ? 'stone' as const : 'post' as const,
+        light: {
+            id: `landing-${object.id}`,
+            x: object.x + 10,
+            y: object.footY,
+            light: { x: object.x + flame.x, y: object.y + flame.y },
+        },
+    }];
+});
 
-export const LANDING_LAMP_LAYOUTS: readonly LandingLampLayout[] = LANDING_LIGHTS.lamps.map(spot => ({ ...guildLampLayout(spot), spot }));
+/** Manaphy's spring glows a little too. */
+export const LANDING_SPRING_LIGHT: MapPoint = { x: 792, y: 348 };
+
+/**
+ * The first row of the sea under each post, where its reflection starts. The
+ * two in the middle of the arm have boards under them, and theirs shows past
+ * the arm's edge.
+ */
+const WATER_ROW: Readonly<Record<string, number>> = {
+    'lamp-left-1': 421,
+    'lamp-right-1': 429,
+    'lamp-left-2': 505,
+    'lamp-right-2': 505,
+    'lamp-left-3': 597,
+    'lamp-right-3': 597,
+    'lamp-left-4': 592,
+    'lamp-right-4': 592,
+};
+
+/** The posts whose light runs down the water, in the streaks' order. */
+export const LANDING_STREAK_LAMPS: readonly LandingLamp[] = LANDING_LAMPS.filter(lamp => WATER_ROW[lamp.object.id] !== undefined);
+
+/** Every reflection on the water: the posts', then the lantern moon's. */
+export const LANDING_STREAKS: readonly SeaStreak[] = [
+    ...LANDING_STREAK_LAMPS.map(lamp => ({ x: lamp.light.light.x, waterY: WATER_ROW[lamp.object.id], moon: false })),
+    { x: 334, waterY: 411, moon: true },
+];

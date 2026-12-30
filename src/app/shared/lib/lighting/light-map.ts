@@ -47,6 +47,8 @@ export interface LightSource {
      * reach): the stamp is baked once at this and drawn scaled. Absent, `radius`.
      */
     readonly baseRadius?: number;
+    /** It lies on the water itself: laid after the map's `shade`, which keeps every other light off it. */
+    readonly overWater?: true;
 }
 
 export interface Rgb {

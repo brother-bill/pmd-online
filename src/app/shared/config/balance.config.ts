@@ -2155,20 +2155,62 @@ export const BALANCE = {
      * `head` round the flame. Both are rosier than the square's lamps and run
      * out further, because this map's grass is far yellower: under the square's
      * orange it turned to hard yellow-green discs. The lantern wall's lights
-     * are colored for the same grass. `moonlight` is the moon on the sea, each pool
-     * sinking by `swell` of itself and back every `swellMs`; `shine` a
-     * lamp's light down the water; `floating` what one of the festival's
-     * lanterns lights round it, its glow's own strength followed.
+     * are colored for the same grass. `lantern` is the stone lantern on the
+     * spring's island and `spring` the faint glow of the spring itself.
+     * None of them reaches the sea: what a lamp does there is its `streak`,
+     * one long soft reflection the ripples break (`strength`; `length` and
+     * `width` in px, the lantern moon's its own), and the moon's is the
+     * `moonlight` lane. `sheet` is both on a device without the shader.
+     * `floating` is what one of the festival's lanterns lights round it, its
+     * glow's own strength followed.
      */
     landingNight: {
         lamp: {
             pool: { radius: 92, strength: 0.55, colour: 0xec8c8c, dy: 10 },
             head: { radius: 38, strength: 0.4, colour: 0xffb0a8, dy: 0 },
         },
-        moonlight: { colour: 0xb4c8f8, strength: 0.7, swell: 0.16, swellMs: 6400 },
-        shine: { width: 11, height: 36, alpha: 0.24, colour: 0xffb45a, ripple: 0.25, rippleMs: 2600 },
+        lantern: { radius: 66, strength: 0.5, colour: 0xf09890, dy: 6 },
+        spring: { radius: 104, strength: 0.28, colour: 0xe88c90, dy: 0 },
+        streak: { colour: 0xffbe70, strength: 0.8, length: 118, width: 3.2, moonLength: 96, moonWidth: 4.8 },
+        moonlight: { colour: 0xbcd6ff, strength: 0.72 },
+        sheet: { streakAlpha: 0.3, moonlightAlpha: 0.22 },
         floating: { radius: 28, brightRadius: 44, strength: 0.55, colour: 0xffb4a0 },
     },
+
+    /**
+     * The Landing's sea (`landing-water.ts`). It repeats every `loopMs`,
+     * drawn anew `steps` times in that; `stillAt` is the one moment of it
+     * (0 to 1) shown when nothing may move: reduced motion, and the gray sea
+     * before the story lets it be heard. `wakeMs` is how long its color and
+     * its movement take to come back in that scene, and `lookMs` the camera's
+     * walk down to it. `swashPx` is how far a wave runs up the sand; `bands`
+     * are the water's colors by their depth (px from the shore).
+     */
+    landingSea: {
+        loopMs: 3000,
+        steps: 48,
+        stillAt: 1 / 6,
+        wakeMs: 2000,
+        lookMs: 1200,
+        swashPx: 9,
+        bands: [
+            { from: 0, colour: 0xc0f8c8 },
+            { from: 13, colour: 0xa0f8c8 },
+            { from: 30, colour: 0x70f8d0 },
+            { from: 58, colour: 0x40e4e2 },
+            { from: 92, colour: 0x18d4f0 },
+            { from: 136, colour: 0x00c4f8 },
+            { from: 196, colour: 0x00b4f2 },
+            { from: 262, colour: 0x00a8ec },
+        ],
+    },
+
+    /**
+     * The Landing's palms (`landing-scenery.ts`): each sways through its
+     * frames once, `frameMs` a frame, then rests for a time of its own
+     * inside `restMs`.
+     */
+    landingPalms: { frameMs: 125, restMs: { min: 1000, max: 2000 } },
 
     /**
      * The player's issue report (doc 51 §6): the most characters the message
@@ -3187,6 +3229,13 @@ export const BALANCE = {
         duckMs: 900,
         /** …and the loop comes back up over this long, ms, once that music ends. */
         riseMs: 2_500,
+        /**
+         * A loop with a `seamMs` starts its next pass under the end of this
+         * one, on a second element: an element's own `loop` goes silent for
+         * 26 ms at the wrap (recorded in Chromium, 2026-12-30), which is a
+         * tick in a steady wash. The beach's waves cross over this long, ms.
+         */
+        wavesSeamMs: 1_500,
     },
 
     /**
@@ -3242,6 +3291,8 @@ export const BALANCE = {
          * same samples. These two points (`loopPoint`) sit inside that copy.
          */
         sovereignGrimoire: { startS: 31.283, endS: 188.786 },
+        /** The beach's song (125.92 s): the opening comes back at 109.12 s, and the two points are the same music (correlation 0.993). */
+        beachAtDusk: { startS: 7.8, endS: 116.92 },
         /** The next pass is warmed (a second element buffering the file) this long before its seam. */
         warmMs: 10_000,
         /**

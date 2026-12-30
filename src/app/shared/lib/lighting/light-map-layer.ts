@@ -27,6 +27,14 @@ export interface LightMapLayerOptions {
      * drawn by the `flat` fallback, which has no shape to cut.
      */
     readonly fullBright?: readonly LightMapRegion[];
+    /**
+     * Ground no light reaches (the Landing's open sea, which mirrors a lamp
+     * rather than being lit by it): a white picture of it, laid over the
+     * lights in the ambient's own colour. A light marked `overWater` goes on
+     * after it. WebGL only: the Canvas renderer cannot tint a stamp, so
+     * there the lights fall on it too.
+     */
+    readonly shade?: { readonly texture: string; readonly x: number; readonly y: number };
 }
 
 /** What a probe reads back (`__pmdTestApi.squareV5`). */
@@ -244,7 +252,13 @@ export class LightMapLayer {
         this.redraws++;
         rt.clear();
         rt.fill(this.ambient, 1);
-        for (const light of lights) {
+        const shade = this.opts.shade && this.canShade() ? this.opts.shade : undefined;
+        const ordered = shade ? [...lights.filter(light => !light.overWater), null, ...lights.filter(light => light.overWater)] : lights;
+        for (const light of ordered) {
+            if (!light) {
+                rt.stamp(shade!.texture, undefined, shade!.x - this.ox, shade!.y - this.oy, { tint: this.ambient, originX: 0, originY: 0 });
+                continue;
+            }
             const level = quantiseLevel(light.level);
             if (!(level > 0) || !(light.radius > 0)) continue;
             // One stamp per light at its BASE radius, drawn scaled to the
@@ -267,6 +281,11 @@ export class LightMapLayer {
         if (this.bright && (this.ox !== 0 || this.oy !== 0)) rt.draw(this.bright, -this.ox, -this.oy);
         else if (this.bright) rt.draw(this.bright);
         rt.render();
+    }
+
+    private canShade(): boolean {
+        const gl = (this.scene.game?.renderer as { gl?: unknown } | undefined)?.gl;
+        return !!gl && this.scene.textures.exists(this.opts.shade!.texture);
     }
 
     /** What the map holds at world `x, y` now (the maths, not a GPU read). */

@@ -3,10 +3,11 @@ import { inject } from '@angular/core';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from './district.scene';
-import type { AmbientNpcSet, DistrictPropSet } from './district-props';
-import { mountAmbientNpcs, mountMapDecorations } from './district-props';
-import type { MountedAnimLayer } from '../../../../core/scenes/district-kit/district-anim-layer';
-import { createLandingPierDeck, mountLandingSea } from './landing-lighting';
+import type { AmbientNpcSet } from './district-props';
+import { mountAmbientNpcs } from './district-props';
+import { LANDING_ART } from './landing-art';
+import { LandingScenery } from './landing-scenery';
+import { LandingWater } from './landing-water-layer';
 import { districtArtVisit } from '../../../../core/scenes/district-kit/district-lighting';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { COURIER_LINES, type SouthStationKey } from './landing-stations';
@@ -14,14 +15,15 @@ import { cycleLineIndex } from '../../../../core/scenes/district-kit/district-in
 import type { DistrictPoi } from './district-poi';
 import { LANDING_POIS } from './landing-pois';
 import {
-    POND_WASH_REGION,
+    LANDING_FESTIVAL_POINT,
     SOUTH_DESCRIPTOR,
-    SOUTH_SEA_PROPS,
     SOUTH_STATIONS,
 } from './landing-stations';
-import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
-import { GraypatchWash } from '../../../story/lib/graypatch-wash';
-import { belowTextureKey } from '../../../../core/scenes/district-kit/district-descriptor';
+import { LandingPeers } from './landing-peers';
+import { DISTRICT_DEPTHS, sortMonByFeet } from '../../../../core/scenes/district-kit/district-plumbing';
+import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
+import { bounded } from '../../../../core/scenes/base/camera-fade';
+import type { RustleBody } from '../../lib/ambient/ambient-anims';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { isLakeOpen } from '../../../fishing/lib/pier/pier-anglers';
 import { FishingService } from '../../../fishing/services/fishing.service';
@@ -63,7 +65,6 @@ import { LANTERN_DIALOG } from '../../../../core/dialogs/lantern.dialog';
 import { LANTERN_WALL_KEY } from './landing-lantern-wall';
 import { LandingLanternWall } from './landing-lantern-wall-stand';
 import { LandingNight, floatingLanternLights } from './landing-night';
-import { GUILD_LAMP_SHEETS } from './guild-grounds-lamps';
 import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock';
 import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
 import { loadLanternArt } from '../../../story/scenes/story-lantern-art';
@@ -91,8 +92,8 @@ const ACT4_FESTIVAL_BEAT = 'act4.festival';
 /** A festival's night, whatever the hour it is told at: the town's own, as it is at nine. */
 const FESTIVAL_NIGHT: LightingFrame = lightingAtMinute(21 * 60);
 
-/** The pond's colour coming back, during (or instead of) its scene. */
-const POND_HEAL_MS = 3000;
+/** What A2-0a looks at while the sea wakes: the bay, with Whiscash and Manaphy at its edges. */
+const SEA_VIEW: StagePoint = { x: 600, y: 455 };
 
 /**
  * The festival's lanterns left on the water (`festival-afterglow.ts`): over
@@ -103,12 +104,12 @@ const POND_HEAL_MS = 3000;
 const AFTERGLOW_DEPTH = DISTRICT_DEPTHS.patch + 0.5;
 
 /**
- * The player's own lantern on the pond (doc 92 §2.2): set off the pier's
- * end, past Whiscash, into open water, clear of the crowd's (theirs go in
- * from the bank and the pier's sides). Blank paper for `blank`, Jirachi's.
+ * The player's own lantern (doc 92 §2.2): set off the pier's west side, out
+ * past the crowd's (theirs go in from the bank). Blank paper for `blank`,
+ * Jirachi's.
  */
 export function ownFestivalLantern(pond: StagePoint, blank: boolean): LanternLaunch {
-    return { x: pond.x, y: pond.y + 12, drift: { x: 0, y: 30 }, ...(blank ? { blank: true } : {}) };
+    return { x: pond.x - 78, y: pond.y + 34, drift: { x: -4, y: 30 }, ...(blank ? { blank: true } : {}) };
 }
 
 /** Whiscash makes the festival's lantern offer (doc 92 §2.2). */
@@ -117,19 +118,16 @@ const LANTERN_OFFER_LINE = 'story.lanterns.offer.whiscash';
 /**
  * The Landing — the town's south district (doc 32 §2–§4, H3).
  *
- * Doc 32 §3 sends water, mail and leisure south, onto PMDO's `base_camp`: a
- * beach camp with a ferry dock, palms at the corners, three plinths up the
- * path, and the one thing no other map in town has — real water, a ten-frame
- * sea filling the bottom band (`animLayers`, doc 32 §2). Whiscash's pond is a
- * pier over it now, and Manaphy's spring is the centre plinth. Pelipper sorted
- * the mail here until the Pelipper Post Office opened on the Guild Grounds
- * (doc 87 §2); a Wingull courier on the pier says so.
+ * Doc 32 §3 sends water, mail and leisure south: a beach with a pier the
+ * shape of a T, where Whiscash's pond is, and an island of old stones for
+ * Manaphy's spring. A Wingull courier by the signpost says where the mail
+ * went (doc 87 §2).
  *
  * Everything an outdoor map needs — the painting, the colliders, the camera,
  * the walker, the stations, the `[E]` prompt, the exits, presence and ghosts,
  * the story-scene host and the chatter layer — is `DistrictScene`'s. What is
- * in this file is what the Landing IS: two counters and a courier, a sea, a pier with its
- * boards laid back on, and the road home.
+ * in this file is what the Landing IS: two counters and a courier, a sea, a pier,
+ * and the road home.
  */
 export class LandingScene extends DistrictScene {
     private readonly chat = inject(ChatService);
@@ -143,9 +141,13 @@ export class LandingScene extends DistrictScene {
     private readonly afterglowRead = inject(FestivalAfterglowService);
     private readonly lanternWall = inject(LanternWallService);
 
-    private decorations?: DistrictPropSet;
     private ambientNpcs?: AmbientNpcSet;
-    private sea?: MountedAnimLayer;
+    private sea?: LandingWater;
+    private scenery?: LandingScenery;
+    /** Has the story let the sea be heard (`act2.sea-sound`)? Until then it is gray and still. */
+    private seaHeard = true;
+    /** Where other players are drawn: fishing at the pier's places, and never off this map's ground. */
+    private peerPlaces?: LandingPeers;
     /**
      * The pond's town-feature row (doc 19 §3.1 row 2), resolved per visit
      * through the read the Charter page renders: the door, the gray tint and
@@ -154,12 +156,6 @@ export class LandingScene extends DistrictScene {
     private pondUnlocked = false;
     /** How many times the courier has spoken, and in which visit. */
     private courierTalks = { visit: -1, talks: 0 };
-    /**
-     * The pond's water, gray while its scene (`square.pond`) has not played
-     * — a real desaturation over the patch of sea round the pier's end,
-     * healed during that scene.
-     */
-    private pondWash?: GraypatchWash;
     /** Last fishing phase seen by the update poll — emotes fire on edges. */
     private lastFishingPhase = 'idle';
     /**
@@ -193,21 +189,32 @@ export class LandingScene extends DistrictScene {
     }
 
     protected override onDistrictPreload(): void {
-        // icon/objects/bg/beam registries (doc 30 §3), 404-tolerant — the
-        // map's own flower beds come from `objects/`.
+        // icon/bg/beam registries (doc 30 §3), 404-tolerant.
         this.sheetLoader.preloadManifests(this);
-        // The street lamps' posts, up with the painting (`landing-lights.ts`).
-        for (const sheet of Object.values(GUILD_LAMP_SHEETS)) {
-            if (!this.textures.exists(sheet.key)) this.load.image(sheet.key, this.assetService.getAssetUrl(sheet.path));
-        }
+        const weak = this.drawsSheetSea();
+        const load = (art: { key: string; path: string }) => {
+            if (!this.textures.exists(art.key)) this.load.image(art.key, this.assetService.getAssetUrl(art.path));
+        };
+        load(LANDING_ART.sprites);
+        load(LANDING_ART.seaMask);
+        if (weak) {
+            const { key, path, frame } = LANDING_ART.seaSheet;
+            if (!this.textures.exists(key)) this.load.spritesheet(key, this.assetService.getAssetUrl(path), frame);
+        } else load(LANDING_ART.sea);
+    }
+
+    /** The Canvas renderer and a device drawing in software play the painted sheet; the shader is for the rest. */
+    private drawsSheetSea(): boolean {
+        return !(this.game.renderer as { gl?: unknown } | null)?.gl || this.ambienceGraphics.preset() === 'software';
     }
 
     protected override resetVisitState(): void {
         this.sheetLoader.initFromCache(this);
-        this.decorations = undefined;
         this.ambientNpcs = undefined;
         this.sea = undefined;
-        this.pondWash = undefined; // the last visit's shut down with it
+        this.scenery = undefined;
+        this.seaHeard = true;
+        this.peerPlaces = undefined;
         this.lastFishingPhase = 'idle';
         this.afterglow = undefined; // …and so did its lanterns
         this.festivalNight = false;
@@ -233,7 +240,7 @@ export class LandingScene extends DistrictScene {
         return SOUTH_STATIONS;
     }
 
-    /** The dock, the palms, the plinths, the tide line (`landing-pois.ts`). */
+    /** The freight, the palms, the tide line (`landing-pois.ts`). */
     protected override districtPois(): readonly DistrictPoi[] {
         return LANDING_POIS;
     }
@@ -265,20 +272,21 @@ export class LandingScene extends DistrictScene {
         // The pond's Gate (doc 27 §1), re-read per visit: a clear or a rank-up
         // since the last one can open it.
         this.pondUnlocked = await this.isPondOpen();
-        // The water stays forgotten until the pond's scene has played — the
-        // door can open first (that is when the scene is due, on arrival)
-        const remembered = await this.hasPondBeat();
         if (!this.scene.isActive()) return;
-        if (!remembered) this.washPond();
         await this.createStations();
-        this.createPierDeck();
         this.night = new LandingNight(this, {
             width: this.map.widthPx,
             height: this.map.heightPx,
             frame: () => this.outdoorLightingFrame(),
             reducedMotion: () => this.effectiveReducedMotion(),
-            addSolid: rect => this.addSolidRect(rect),
         });
+        this.createSea();
+        this.scenery = new LandingScenery(this, {
+            reducedMotion: () => this.effectiveReducedMotion(),
+            bodies: () => this.rustlingBodies(),
+            current: this.currentVisit(),
+        });
+        this.peerPlaces = new LandingPeers(() => this.stageGround());
         // Not awaited: its sheet is a CDN fetch, and the shore is whole without it.
         void this.lanternStand.refresh();
     }
@@ -298,12 +306,8 @@ export class LandingScene extends DistrictScene {
         this.installStationInput();
         this.installFishingFeedback();
 
-        // The sea and the scenery LAST and un-awaited: the painting already
-        // has frame 0 of the water composited and the camp reads as a camp
-        // without a flower in it, so holding the fade-in on two CDN fetches
-        // would trade a visible delay for a ripple.
-        void this.createSea();
-        void this.createSetDressing();
+        // Not awaited: they are the beach being busy.
+        void this.createAmbientNpcs();
         // A festival played today still has its lanterns on the water.
         void this.mountFestivalAfterglow();
         // …and the arrival's story moment, whose one beat here (the pond's
@@ -357,9 +361,6 @@ export class LandingScene extends DistrictScene {
             return;
         }
         await this.maybePlayPondUnlock(due);
-        // An open pond whose scene could not play (no script to tell it with)
-        // still gets its colour back rather than staying gray and open
-        if (this.pondUnlocked && this.scene.isActive()) await this.healPond(POND_HEAL_MS);
     }
 
     /** Act 2's Landing scenes (`act2-landing-cutscenes.ts`): the sea sound, and Saltlight. */
@@ -370,11 +371,6 @@ export class LandingScene extends DistrictScene {
             if (!script || !this.scene.isActive()) return;
             const seaSound = due.beat.id === SEA_SOUND_BEAT;
             const play = seaSound ? playSeaSound : playSaltlight;
-            // A2-0a opens on "Waves come in, and go out… You can hear them":
-            // the bed swells in with that line and stays for the visit, the
-            // sea's own track (`AMBIENCE_BGM.landingSea`) taking over from
-            // the harbor theme with it.
-            if (seaSound) this.placeSound.play('landing-sea');
             await this.playingBeat(due.beat.id, () =>
                 this.runStoryScene(script, [...ACT2_LANDING_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
                     play({ ...this.act2LandingContext(script), playScoreCue: undefined, restoreTheme: undefined }),
@@ -467,8 +463,8 @@ export class LandingScene extends DistrictScene {
         const alive = () => currentVisit() && this.scene.isActive() && !this.afterglow;
         try {
             const festival = await this.afterglowRead.current();
-            const pond = this.stationAt('pond');
-            if (!festival || !pond || !alive()) return;
+            const pond = LANDING_FESTIVAL_POINT;
+            if (!festival || !alive()) return;
             const lanterns =
                 festival === 'act2'
                     ? act2AfterglowLanterns(pond, this.stationAt('spring'))
@@ -516,8 +512,7 @@ export class LandingScene extends DistrictScene {
             const written = await firstValueFrom(ref.closed, { defaultValue: null });
             if (!written || !this.scene.isActive()) return;
             void this.lanternStand.refresh();
-            const pond = this.stationAt('pond');
-            if (pond) await this.afterglow?.launch([ownFestivalLantern(pond, written === 'blank')]);
+            await this.afterglow?.launch([ownFestivalLantern(LANDING_FESTIVAL_POINT, written === 'blank')]);
         } catch (error) {
             this.crashReports.reportRejection('landing/lantern-offer')(error);
         }
@@ -557,6 +552,8 @@ export class LandingScene extends DistrictScene {
             },
             lanternLight: water => this.lightFrom(water),
             setPlayerVisible: visible => this.setPlayerVisible(visible),
+            placeStation: (key, at) => this.placeStationKeeper(key, at),
+            wakeSea: () => this.wakeSea(),
             map: this.storyMap,
             faceStation: (key, toward) => {
                 const npc = this.stationNpcs.get(key);
@@ -628,68 +625,75 @@ export class LandingScene extends DistrictScene {
         }
     }
 
-    // ─── the pond's graypatch ───
+    /** Stand a keeper elsewhere for a scene, and put it back on its post after. */
+    private placeStationKeeper(key: string, at: StagePoint | null): void {
+        const npc = this.stationNpcs.get(key);
+        const post = at ?? this.stationAt(key);
+        if (!npc?.sprite.active || !post) return;
+        const lift = { x: npc.shadow.x - npc.sprite.x, y: npc.shadow.y - npc.sprite.y };
+        npc.sprite.setPosition(post.x, post.y);
+        npc.shadow.setPosition(post.x + lift.x, post.y + lift.y);
+        sortMonByFeet(npc.sprite, npc.shadow);
+    }
 
-    private washPond(): void {
-        if (this.pondWash) return;
-        this.pondWash = new GraypatchWash(this, {
-            region: POND_WASH_REGION,
-            // The fallback overlay sits on the water, under the pier's boards
-            overlayDepth: DISTRICT_DEPTHS.animLayer + 0.5,
+    // ─── the sea ───
+
+    /** The sea (`LandingWater`): gray and still until the story lets it be heard. */
+    private createSea(): void {
+        const night = this.night!;
+        this.sea = new LandingWater(this, {
+            night: () => night.onWater(),
+            reducedMotion: () => this.effectiveReducedMotion(),
+            weak: () => this.drawsSheetSea(),
+            heard: this.seaHeard,
         });
-        void this.pondWash.wash(1, 0);
+        this.loadNightSea();
     }
 
-    /** Give the water its colour back over `ms`, then take the wash down. */
-    private async healPond(ms: number): Promise<void> {
-        const wash = this.pondWash;
-        if (!wash) return;
-        await wash.heal(ms);
-        wash.destroy();
-        if (this.pondWash === wash) this.pondWash = undefined;
+    /** What shines on the water is a picture of its own, fetched when it first gets dark. */
+    private loadNightSea(): void {
+        const { key, path } = LANDING_ART.seaNight;
+        if (this.drawsSheetSea() || this.textures.exists(key)) return;
+        const stop = this.onFrame('update', () => {
+            if (this.outdoorLightingFrame().duskMix <= 0) return;
+            stop();
+            this.load.image(key, this.assetService.getAssetUrl(path));
+            this.load.start();
+        });
     }
-
-    // ─── the sea (doc 32 §2 `animLayers`) ───
 
     /**
-     * The ten-frame sea, over the bottom band of the beach.
-     *
-     * This is `animLayers`' first consumer: the map declares the sheet, the
-     * region and the rate, and `mountAnimLayer` draws it below the player.
-     * Under the reduced-motion opt-out it holds frame 0 — which is the frame
-     * the painting already has composited, so the opt-out and an unreachable
-     * CDN look identical, and neither leaves a hole.
+     * A2-0a: "Waves come in, and go out… You can hear them." The camera goes
+     * down to the water, and then the bed swells, its song takes over from
+     * the harbor theme, and the sea has its color and its movement again, all
+     * at once and softly. Under reduced motion both are cuts.
      */
-    private async createSea(): Promise<void> {
-        const currentVisit = districtArtVisit(this);
-        for (const layer of this.map.animLayers) {
-            const mounted = await mountLandingSea(
-                this, this.assetService, this.descriptor.key, layer, prefersReducedMotion(),
-            );
-            if (!mounted) continue;
-            if (!currentVisit() || !this.scene.isActive()) {
-                mounted.destroy();
-                return;
-            }
-            this.sea = mounted;
+    private async wakeSea(): Promise<void> {
+        const camera = this.cameras.main;
+        if (this.effectiveReducedMotion()) {
+            camera.stopFollow();
+            camera.centerOn(SEA_VIEW.x, SEA_VIEW.y);
+        } else {
+            await bounded(this.sceneDirector!.panTo(SEA_VIEW, BALANCE.landingSea.lookMs));
         }
+        if (!this.scene.isActive()) return;
+        this.placeSound.play('beach-waves');
+        this.seaHeard = true;
+        void this.sea?.wake();
     }
 
-    /**
-     * Lay the pier's missing boards (see `PIER_DECK`).
-     *
-     * The deck is cut from the painting itself — a strip of the pier's own
-     * planks, added as a frame on the map texture — so it cannot drift from
-     * the art around it. Above the sea, because the sea carries the same gap;
-     * below everything that walks on it.
-     *
-     * Stacked copies of the slice rather than one `TileSprite`: a tile sprite
-     * redraws a non-power-of-two frame into a POT fill canvas, so this 56×8
-     * strip would be stretched to 64 wide and stop lining up with the posts
-     * it is cut from. Four images at 1:1 have no such opinion.
-     */
-    private createPierDeck(): void {
-        createLandingPierDeck(this, belowTextureKey(this.descriptor));
+    /** Whose feet rustle a bush: the walker's, and every ghost's. */
+    private rustlingBodies(): RustleBody[] {
+        const sprite = this.player?.sprite;
+        const box = sprite?.body as Phaser.Physics.Arcade.Body | null | undefined;
+        if (!sprite?.visible || !box) return [];
+        return [{ id: 'leader', x: box.center.x, y: box.center.y, halfW: box.halfWidth, halfH: box.halfHeight }];
+    }
+
+    /** Everyone else here, where this map can draw them (`LandingPeers`). */
+    protected override peersHere(): PeerPresence[] {
+        const peers = super.peersHere();
+        return this.peerPlaces?.place(peers) ?? peers;
     }
 
     // ─── the stations (doc 32 §3) ───
@@ -812,13 +816,13 @@ export class LandingScene extends DistrictScene {
      * is this visit's), and the sea's track with it.
      */
     protected override async beforeDistrictMusic(): Promise<void> {
-        let heard: boolean;
         try {
-            heard = await this.storyState.hasBeat(SEA_SOUND_BEAT);
+            this.seaHeard = await this.storyState.hasBeat(SEA_SOUND_BEAT);
         } catch {
-            return; // an unreadable save keeps the old, quiet Landing
+            this.seaHeard = true; // An unreadable save never locks the sea gray…
+            return; // …and keeps the harbor theme.
         }
-        if (heard && this.scene.isActive()) this.placeSound.play('landing-sea');
+        if (this.seaHeard && this.scene.isActive()) this.placeSound.play('beach-waves');
     }
 
     /**
@@ -872,8 +876,8 @@ export class LandingScene extends DistrictScene {
      * It used to fire on hub entry, staging Whiscash at a station that is no
      * longer in the square — so it fires on arrival HERE instead, which is
      * also where the scene reads best: the elder surfaces at the end of the
-     * pier the player is standing on, and the grudge he nods at (Manaphy's
-     * spring, "next door") is genuinely next door, 152px up the path.
+     * pier, and the grudge (Manaphy's spring, "next door") is the island
+     * across the water.
      *
      * It plays when the pond's DOOR is open and the scene has not played yet
      * — the door being the pond's town-feature row (first graypatch + Tiny
@@ -904,12 +908,11 @@ export class LandingScene extends DistrictScene {
                         script,
                         speciesName: species => this.storyState.speciesName(species),
                         say: lines => this.sayStory(lines),
-                        pondPoint: this.stationAt('pond') ?? { x: 252, y: 476 },
+                        pondPoint: this.stationAt('pond') ?? SOUTH_STATIONS.find(row => row.key === 'pond')!,
                         springPoint: this.stationAt('spring'),
                         playerSprite: this.player.sprite,
                         playSfx: (key, volume) => void this.battleSfx.play(key, { volume }),
                         restoreCamera: () => this.restoreCameraFollow(),
-                        healPond: ms => this.healPond(ms),
                     }),
                 pondCutsceneAnimations(),
             ));
@@ -919,8 +922,6 @@ export class LandingScene extends DistrictScene {
         } catch (error) {
             // A cutscene failure must never gate the feature behind it.
             this.crashReports.reportRejection('landing/pond-unlock')(error);
-            // …and the water does not stay half-healed: the caller heals it
-            // when the pond is open, and an unrecorded scene is due again
         }
     }
 
@@ -979,30 +980,7 @@ export class LandingScene extends DistrictScene {
         }
     }
 
-    // ─── set dressing: the map's own NPCs and decorations (doc 32 §2) ───
-
-    /**
-     * Nineteen tropical flower beds and nine neighbours, straight off the map
-     * — including the Lapras PMDO parks at the dock, which is the ferry this
-     * whole district is named for — plus the two shimmer rings that came
-     * south with the pond.
-     */
-    private async createSetDressing(): Promise<void> {
-        const reducedMotion = prefersReducedMotion();
-        const currentVisit = districtArtVisit(this);
-        const alive = () => currentVisit() && this.scene.isActive();
-
-        const seaProps = SOUTH_SEA_PROPS.map(prop => ({ ...prop, props: {} }));
-        const decorations = await mountMapDecorations(
-            this,
-            this.sheetLoader,
-            [...this.map.decorations, ...seaProps],
-            { reducedMotion, stillAlive: alive },
-        );
-        if (!alive()) { decorations.destroy(); return; }
-        this.decorations = decorations;
-        await this.createAmbientNpcs();
-    }
+    // ─── the map's own NPCs (doc 32 §2) ───
 
     /** The map's own townsfolk, talkable where they have a row (#1887). */
     private async createAmbientNpcs(): Promise<void> {
@@ -1033,10 +1011,10 @@ export class LandingScene extends DistrictScene {
         this.lanternStand.takeDown();
         this.sea?.destroy();
         this.sea = undefined;
+        this.scenery?.destroy();
+        this.scenery = undefined;
         this.ambientNpcs?.destroy();
         this.ambientNpcs = undefined;
-        this.decorations?.destroy();
-        this.decorations = undefined;
         super.onShutdown();
     }
 }

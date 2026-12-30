@@ -226,9 +226,9 @@ export const TOWNSFOLK_ROWS: Readonly<Record<string, TownsfolkRow>> = {
 
     // ─── the Landing (south.json) ───
 
-    // Noctowl, on the west log pile. A night owl, and it is daytime.
+    // Noctowl, asleep on the log pile by the west road. A night owl.
     'south:Noctowl': emote('emoji.zzz'),
-    // Lapras, the ferry, out on the water past the pier's end. Every spot
+    // Lapras, the ferry, on the water off the pier's left arm. Every spot
     // a player can stand within reach of her is nearer Whiscash's pond.
     'south:Lapras': {
         response: null,
@@ -240,7 +240,7 @@ export const TOWNSFOLK_ROWS: Readonly<Record<string, TownsfolkRow>> = {
         'story.townsfolk.south.NPC_Entrance.2',
         'story.townsfolk.south.NPC_Entrance.3',
     ]),
-    // Meowth, unlucky, on the east side of the camp.
+    // Meowth, unlucky, on the sand east of the pier.
     'south:NPC_Unlucky': talk(
         [
             'story.townsfolk.south.NPC_Unlucky.1',

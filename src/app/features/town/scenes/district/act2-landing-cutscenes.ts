@@ -5,6 +5,7 @@ import type {
     StoryLine,
     StoryTextResult,
 } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { bounded } from '../../../../core/scenes/base/camera-fade';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop } from '../../../story/scenes/story-backdrops';
@@ -117,6 +118,14 @@ export interface Act2LandingContext {
     lanternLight?(water: LanternWater): void;
     /** Hide the walker while a staged hero stands in for it, and show it again. */
     setPlayerVisible?(visible: boolean): void;
+    /** Stand a station's own keeper somewhere else for a scene, or (null) back at its post. */
+    placeStation?(key: string, at: StagePoint | null): void;
+    /**
+     * A2-0a: look down at the sea, and give it its sound, its color and its
+     * movement together. Resolves once the camera is there and they have
+     * begun; absent (a spec's stand-in), the scene is told where it stands.
+     */
+    wakeSea?(): Promise<void>;
     /** Turn a station's own keeper toward a point, or (null) back to its rest. */
     faceStation?(key: string, toward: StagePoint | null): void;
     /**
@@ -144,6 +153,7 @@ export async function playSeaSound(ctx: Act2LandingContext): Promise<void> {
     const L = ACT2_LANDING_LINES.seaSound;
     const light = lightScene(ctx.scene, 'dawn');
     try {
+        await bounded(ctx.wakeSea?.() ?? Promise.resolve());
         await ctx.say(say(L.open));
         const pond = ctx.stationAt('pond');
         const spring = ctx.stationAt('spring');
