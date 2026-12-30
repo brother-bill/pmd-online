@@ -121,13 +121,15 @@ test('the spawn finder fetches its tables on demand and finds Gabite by keyboard
     await test.info().attach('finder: Gabite on a desktop', { body: await finder.screenshot({ style: HIDE_BANNER }), contentType: 'image/png' });
 
     // Tab from the search through the filters (type, recruitable) to the
-    // card's Friend Area link (#2602), with its ring drawn, then on to the
-    // first dungeon, and Enter opens its table.
+    // card's Friend Area link (#2602), with its ring drawn, then its IQ skills
+    // link and the first dungeon, and Enter opens its table.
     await search.focus();
     for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
     const friendArea = card.locator('.home a');
     await expect(friendArea).toBeFocused();
     expect(await friendArea.evaluate(node => getComputedStyle(node).outlineStyle)).not.toBe('none');
+    await page.keyboard.press('Tab');
+    await expect(card.locator('.iq a')).toBeFocused();
     await page.keyboard.press('Tab');
     const firstDungeon = card.locator('tbody th button').first();
     await expect(firstDungeon).toBeFocused();

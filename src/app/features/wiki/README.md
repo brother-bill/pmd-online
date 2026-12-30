@@ -135,6 +135,13 @@ Spanish and Japanese names are `lib/species-names.generated.ts`
 static section page draws the same index as tables, and the static dungeon
 and Pokémon pages read their "How common" column from it.
 
+Each card names the Pokémon's IQ group and links to the IQ skills table
+(owner, 2026-12-30), and so does each static species page. The one list by
+group is `IQ_GROUP_TABLE`, folded under "Gummis and IQ". All three read
+`wikiIqGroup` (`lib/iq-groups.ts`), the game's own `iqGroupFor`. The IQ skills
+topic has an `id`, so `/wiki#iq-skills` lands on its heading, the same id the
+static page makes from the title.
+
 Every Pokédex row and card also says how that Pokémon evolves
 (`evolutionShort` in `lib/spawn-words.ts`, over its `evolutionLine`), and
 the static species pages link their Evolution section to the evolution
