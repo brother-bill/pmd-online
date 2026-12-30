@@ -352,7 +352,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
         ...['less', 'more'].flatMap(way => [`${way}.wide`, `${way}.deep`]), ...['add', 'side'].flatMap(what => HOME_SIDES.map(side => `${what}.${side}`)),
         ...new Set([...HOME_WAYS.outside, ...HOME_WAYS.between].map(kind => `way.${kind}`)), ...['wall', 'floor', 'window'].map(what => `nth.${what}`), 'short.between', 'short.outside',
     ]),
-    'packRooms.menu.act.*': one(['open', 'close', 'turn', 'sit', 'lie', 'rise', 'seated', 'face', 'talk', 'lightOn', 'lightOff']),
+    'packRooms.menu.act.*': one(['open', 'close', 'turn', 'sit', 'lie', 'rise', 'seated', 'talk', 'lightOn', 'lightOff']),
     'packRooms.home.nth.*': one(['wall', 'floor']),
     'story.trade.furniture.*': one(['wall', 'floor']),
     'story.trade.furniture.stop.*': one(members<TradeFurnitureStop>()(['unknown', 'full'])),

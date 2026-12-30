@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -28,6 +29,7 @@ import { InputBindingsService } from '../../../../../core/services/input/input-b
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { PageOwnerService } from '../../../../../core/services/input/page-owner.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { roomActionWords } from '../../../lib/room-action-words';
 import type { StageTime } from '../../../../../shared/lib/three/stage-time';
 import { activeGamepad, padButtonPressed } from '../../../../../shared/lib/input/gamepad-poll';
 import { PACK_ROOM_LOCAL_GAME, type PackRoomAction, type PackRoomSet, type PackRoomStage, type RoomSpot } from '../../../view-3d/rooms/pack-room';
@@ -143,7 +145,7 @@ const PAD_BACK = 1;
                 aria-describedby="pack-room-keys"
                 (focus)="keyed.set(true)"
                 (blur)="keyed.set(false)"
-                [attr.data-pmd-interact-owner]="prompt() ? '' : null"
+                [attr.data-pmd-interact-owner]="near() ? '' : null"
                 (keydown)="onInteract($event)"
                 (click)="stage?.use()">
                 {{ nearText() || keysLabel() }}
@@ -257,9 +259,9 @@ export class RoomViewComponent {
     protected readonly keyed = signal(false);
     protected readonly hanging = computed(() => this.keyed() || this.touch());
     protected readonly promptText = computed(() => (this.touch() ? this.t('packRooms.tapTo', { act: this.nearText() }) : this.nearText()));
-    protected readonly hintText = computed(() => this.hintFor(button => this.device.padGlyph(button)));
+    protected readonly hintText = computed(() => this.wordsFor(this.hint(), button => this.device.padGlyph(button)));
     /** The hint as a screen reader should say it: a pad's buttons by name. */
-    protected readonly hintSpoken = computed(() => this.hintFor(button => this.device.spokenShortcut([], [button], (key, params) => this.t(key, { ...params }))));
+    protected readonly hintSpoken = computed(() => this.wordsFor(this.hint(), this.spoken));
     protected readonly shown = computed(() => this.status().kind === 'shown');
     /** How the room on show, or the next one, is coming along. */
     readonly state = computed(() => this.status().kind);
@@ -297,16 +299,13 @@ export class RoomViewComponent {
     private destroyed = false;
     private pick = 0;
 
-    /** What can be done under the pointer or in front, in the words of the device in hand. */
-    private hintFor(name: (button: number) => string): string {
-        const hint = this.hint();
-        if (!hint) return '';
-        switch (this.device.device()) {
-            case 'touch': return this.t(`packRooms.tap.${hint}`);
-            case 'gamepad': return this.t(`packRooms.pad.${hint}`, { use: name(PAD_USE), back: name(PAD_BACK) });
-            default: return this.t(`packRooms.use.${hint}`);
-        }
+    /** What can be done, in the words of the device in hand. */
+    private wordsFor(action: PackRoomAction | null, name: (button: number) => string): string {
+        return action ? roomActionWords(action, this.device.device(), () => ({ use: name(PAD_USE), back: name(PAD_BACK) }), (key, params) => this.t(key, params)) : '';
     }
+
+    /** A pad's button by name, as a screen reader should say it. */
+    private readonly spoken = (button: number): string => this.device.spokenShortcut([], [button], (key, params) => this.t(key, { ...params }));
 
     /**
      * Auto's watch, as the camp's (`GraphicsAutoRun`): a furnished room is
@@ -328,6 +327,12 @@ export class RoomViewComponent {
         effect(() => {
             const settings = this.graphics.settings();
             untracked(() => this.stage?.setGraphics(settings));
+        });
+        // How to get up is drawn nowhere, and said once to a screen reader (owner 2026-12-30).
+        const announcer = inject(LiveAnnouncer);
+        effect(() => {
+            const near = this.near();
+            if (near === 'rise' || near === 'seated') untracked(() => void announcer.announce(this.wordsFor(near, this.spoken), 'polite'));
         });
         // Whatever 3D the game has behind this rests while it is up.
         const uncover = this.graphics.cover();
