@@ -242,6 +242,7 @@ export function roundEngine() {
             prompt = undefined;
             return true;
         },
+        beginChainedAttack: () => undefined,
         lockInput: () => {
             prompt?.({ type: 'wait', synthetic: true });
             prompt = undefined;

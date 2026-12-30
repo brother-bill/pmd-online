@@ -890,6 +890,19 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
     | A strike out of its own turn (Snore's answer, a Dancer's copy) | Yes, for that strike, which has an aim of its own. The body then turns back |
     | A cutscene | It may, for its staging. The release turns the body back |
 
+  - **A body that cannot act keeps the charge** (2026-12-30), and it goes off
+    the way it was aimed on the first turn the body can act
+    (`TurnEngine.releaseOrEncore`, on `canAct`'s answer). One rule for the
+    leader, a partner, a guest's leader, a wild Pokémon and a boss. A wild
+    Pokémon or a boss used to fire asleep, frozen or flinching, because the
+    release replaced the turn `canAct` had just taken from it. This is not
+    Explorers' rule: "A charge whose user cannot act" below has the two side
+    by side.
+  - **The leader swings when it goes off** (2026-12-30). A prompt is what
+    starts the leader's swing, and a release has none, so the move went off
+    with the leader standing in its idle pose, alone and as a guest. The
+    engine starts it now (`beginChainedAttack`). Everybody else's swing was
+    always drawn.
   - **A parked run** keeps the charge and its aim on the member's row
     (`PmdRunPartyMember.charge`, beside the berry guards). The row's members
     are opaque objects in the schema, so it needed no version. The resumed
@@ -941,6 +954,35 @@ partner offers no place-swap.
 | Beak Blast | Not in the game | One turn, a plain hit | Nothing to hold | No |
 | Hyper Beam, Giga Impact, Blast Burn, Frenzy Plant, Hydro Cannon, Rock Wrecker, Roar of Time | The strike, then a Paused turn (`IsHyperBeamVariant`) | The strike, then a lost turn | The strike has gone off, so the aim is free: the leader may turn in place on the lost turn | No |
 | Prismatic Laser, Eternabeam, Meteor Assault | Not in the game | As Hyper Beam | As Hyper Beam | No |
+
+#### A charge whose user cannot act
+
+Read on 2026-12-30 from the same decompilation (pret/pmd-sky). **Explorers of
+Sky takes the charge away.** Every Pokémon's turn, the leader's included, goes
+through `ExecuteMonsterAction` (`asm/overlay_29_022FE4BC.s`), and the first
+thing it does is this: when `MonsterCannotAttack(entity, FALSE)`
+(`src/dungeon_capabilities_3.c`) says yes and the Pokémon is in the middle of
+one of the ten two-turn moves (`IsChargingAnyTwoTurnMove`), it calls
+`EndTwoTurnMove`, and nothing goes off. The check is made as the turn comes,
+not when the condition lands, so a condition that is over by then costs
+nothing.
+
+| The user is | Explorers of Sky | Here, for everybody |
+|---|---|---|
+| Asleep, napping or in a nightmare | Loses the charge | Keeps it |
+| Frozen | Loses it | Keeps it |
+| Petrified | Loses it | Keeps it |
+| Flinching (cringe) | Loses it | Keeps it, for the one turn |
+| Paused | Loses it | Keeps it |
+| Paralyzed | Loses it: paralysis there stops every attack while it lasts | Keeps it on a turn paralysis takes, and it goes off on a turn it spares |
+| Infatuated | Loses it, for the same reason | As paralysis |
+| Held by Wrap (the user or the target) | Loses it | It goes off: a hold stops walking only |
+| Terrified, or running away (`ShouldMonsterRunAway`) | Loses it | Not a lost turn. A terrified leader's move is refused and the charge goes with it (`lockRefusalKey`); anybody else's goes off |
+| Confused | The leader loses it (above) | It goes off, the way it was aimed |
+| Charging Bide, Revenge or Avalanche | `EndTwoTurnMove` leaves Bide alone and its turns go on counting (`src/overlay_29_02311010.c`). If the user cannot attack on the turn they run out, nothing is paid back | Waits like any other charge, and what hits the user meanwhile is added |
+
+So the leader's rule here, which every body now shares, is kinder than the
+original's to whoever charges. It was reported and not changed (Open items).
 
 ### 3.9 Trapping (rider)
 
@@ -2181,10 +2223,21 @@ commit or branch in this checkout on 2026-12-03, so both are **in flight**:
 
 ## Open items
 
-- none (new on 2026-12-30, no ticket yet: a foe that is asleep, frozen or
-  flinching on its release turn still fires its two-turn move, because the
-  release replaces the turn `canAct` took from it. The leader and a partner
-  keep the charge until they can act. §3.8)
+- none (new on 2026-12-30, no ticket yet, the owner's call: a charge outlasts
+  sleep, freeze, petrification, a flinch, a pause and paralysis here, and
+  Explorers of Sky takes it away. §3.8, "A charge whose user cannot act")
+- none (new on 2026-12-30, no ticket yet: what shuts a move rather than a turn
+  (Terrified, Disable, Torment, Throat Chop) refuses the leader's release and
+  spends its charge, and a partner's or a foe's still goes off. Read in the
+  code, not played. §3.8)
+- none (new on 2026-12-30, no ticket yet: in the Colosseum a fighter with extra
+  speed loses its two-turn move. `ColosseumSim.decide` spends the charge in the
+  movement-only pass, which then turns the release into a wait. Read in the
+  code, not played. §3.8)
+- none (new on 2026-12-30, no ticket yet: the leader's second swing from Quick
+  Striker, a weather ability or Parental Bond starts no animation of its own,
+  for the reason a release had none. Read in the code, not seen on screen.
+  §3.8)
 - none (new on 2026-12-30, no ticket yet: a story guest's charge is not kept
   when a run is parked. Its saved record is a closed schema, so it needs a
   save version of its own. What a member's Bide had stored is not kept

@@ -576,6 +576,14 @@ interface ExclusiveSeen {
     readonly team: readonly ExclusiveSeenBody[];
 }
 
+/** What a foe does this turn, and whether its statuses let it act at all. */
+interface FoeDecision {
+    readonly enemy: DungeonEntity;
+    action: EntityAction;
+    readonly canAct: boolean;
+    readonly oldPos: GridPosition;
+}
+
 /** One strike out of its user's own turn, waiting for the strike that set it off to resolve (`answerTraps`). */
 interface OutOfTurnAnswer {
     readonly holder: DungeonEntity;
@@ -2435,6 +2443,9 @@ export class TurnEngine implements TurnEngineContext {
             } else if (this.playerAdapter.stats.charging) {
                 // Mid two-turn move: the stored release consumes this turn
                 playerAction = this.chargedRelease(this.playerAdapter)!;
+                // No prompt opened, and the prompt is what starts a swing: the
+                // move went off with the leader standing still (2026-12-30).
+                this.playerAdapter.beginChainedAttack(playerAction.moveName!);
             } else {
                 // Confusion is rolled inside the prompt (playerConfusionRedirect),
                 // before the sprite commits to a step or a swing.
@@ -2835,17 +2846,10 @@ export class TurnEngine implements TurnEngineContext {
 
             // Decide all enemy actions with position claiming to prevent overlap
             const enemyActions = await this.tracked('enemy-decide', () => this.decideEnemyActions(activeEnemies));
-            // Charging enemies auto-fire their stored move instead; an
-            // Encored one is rewritten into its lock (a charged release is
-            // exempt — its PP was paid last turn and it is already committed).
-            for (const ea of enemyActions) {
-                const release = this.chargedRelease(ea.enemy);
-                if (release) ea.action = release;
-                ea.action = this.applyEncore(ea.enemy, ea.action);
-            }
+            this.releaseOrEncore(enemyActions);
 
             // Batch 1: Execute movers/waiters — include player animation for simultaneous movement
-            const movers = enemyActions.filter(
+            const movers: Omit<FoeDecision, 'canAct'>[] = enemyActions.filter(
                 ea => ea.action.type === 'move' || ea.action.type === 'wait',
             );
 
@@ -4751,6 +4755,21 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * The foes' decisions, before any is carried out. A charging foe fires its
+     * stored move instead, but only on a turn it can act (`canAct`): asleep,
+     * frozen or flinching it keeps the charge, the rule the leader and the
+     * partners have (ticket 2026-12-30, doc 83 §3.8). An Encored one is
+     * rewritten into its lock (a charged release is exempt: its PP was paid
+     * last turn and it is already committed).
+     */
+    private releaseOrEncore(decided: readonly FoeDecision[]): void {
+        for (const foe of decided) {
+            const release = foe.canAct ? this.chargedRelease(foe.enemy) : null;
+            foe.action = release ?? this.applyEncore(foe.enemy, foe.action);
+        }
+    }
+
+    /**
      * Run `strike` with `body`'s aim held, start to end (owner 2026-12-30).
      * Every strike is worked out from the live facing, and the leader is the
      * one body whose player can turn it between two of them: the links of a
@@ -5009,11 +5028,7 @@ export class TurnEngine implements TurnEngineContext {
         const enemyActions = fastEnemies.length > 0
             ? await this.tracked('speed-enemy-decide', () => this.decideEnemyActions(fastEnemies, this.enemies))
             : [];
-        for (const decided of enemyActions) {
-            const release = this.chargedRelease(decided.enemy);
-            if (release) decided.action = release;
-            decided.action = this.applyEncore(decided.enemy, decided.action);
-        }
+        this.releaseOrEncore(enemyActions);
         for (const { enemy, action, oldPos } of enemyActions) {
             if (action.type !== 'move' && action.type !== 'wait') continue;
             if (action.type === 'move' && action.targetPosition) {
@@ -12653,7 +12668,7 @@ export class TurnEngine implements TurnEngineContext {
     private async decideEnemyActions(
         enemies: DungeonEntity[],
         standing: readonly DungeonEntity[] = [],
-    ): Promise<{ enemy: DungeonEntity; action: EntityAction; oldPos: GridPosition }[]> {
+    ): Promise<FoeDecision[]> {
         this.rouseWildSleepers();
         const claimed = new Set<string>();
 
@@ -12662,8 +12677,7 @@ export class TurnEngine implements TurnEngineContext {
             claimed.add(`${enemy.position.x},${enemy.position.y}`);
         }
 
-        const enemyActions: { enemy: DungeonEntity; action: EntityAction; oldPos: GridPosition }[] =
-            [];
+        const enemyActions: FoeDecision[] = [];
 
         for (const enemy of enemies) {
             if (!this.running) break;
@@ -12674,14 +12688,13 @@ export class TurnEngine implements TurnEngineContext {
 
             // Pass context with claimed positions
             const claimedContext = this.withClaimedPositions(claimed);
-            let action: EntityAction;
-            if (sleepsUntilRoused(enemy)) {
-                // Nobody has come near it: no line a turn for a Pokémon that
-                // may be on the other side of the floor.
-                action = { type: 'wait' };
-            } else if (!this.statusEngine.canAct(enemy, (key, params) => this.addMessage(key, params))) {
-                action = { type: 'wait' };
-            } else {
+            let action: EntityAction = { type: 'wait' };
+            // One asleep since the floor began: nobody has come near it, so no
+            // line a turn for a Pokémon that may be on the other side of the
+            // floor.
+            const canAct = !sleepsUntilRoused(enemy)
+                && this.statusEngine.canAct(enemy, (key, params) => this.addMessage(key, params));
+            if (canAct) {
                 try {
                     action = this.redirectIfConfused(
                         enemy,
@@ -12695,7 +12708,7 @@ export class TurnEngine implements TurnEngineContext {
                     action = { type: 'wait' };
                 }
             }
-            enemyActions.push({ enemy, action, oldPos: { ...enemy.position } });
+            enemyActions.push({ enemy, action, canAct, oldPos: { ...enemy.position } });
 
             // Claim the target position (or re-claim current if not moving)
             if (action.type === 'move' && action.targetPosition) {

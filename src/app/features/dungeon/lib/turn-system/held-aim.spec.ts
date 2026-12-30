@@ -16,12 +16,16 @@ import { DungeonTurnStore } from './dungeon-turn.store';
 import { EnemyEntity } from './enemy-entity';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
+import { PlayerEntityAdapter } from './player-entity-adapter';
 import { applyCombatSheet } from './remote-peer-entity';
+import { STATUS_ACTIONS } from './status-engine';
 import { resolvePartyStrike } from './party-strike-resolver';
 import { faceHeldAim, heldAim, restoreCharge, takeChargedRelease } from './held-aim';
 import type { IDungeonAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { resetGameplayRng, seedGameplayRng } from '../../../../shared/lib/util/rng';
 import type { DungeonEntity, EntityAction, EntityStatus, TurnEngineContext } from './entity-types';
+import type { StatusType } from '../../../../shared/types/status';
+import type { DungeonPlayer } from '../dungeon-player/dungeon-player';
 import type { Direction8, GridPosition } from '../../../../shared/types/grid';
 
 /**
@@ -60,7 +64,7 @@ function body(id: string, role: Role, at: GridPosition, species: string, script:
         },
         destroy: () => undefined,
     } as DungeonEntity;
-    if (role === 'leader') Object.assign(it, { setConfusionRedirect: vi.fn(), tickIdleWait: () => false, lockInput: vi.fn() });
+    if (role === 'leader') Object.assign(it, { setConfusionRedirect: vi.fn(), tickIdleWait: () => false, lockInput: vi.fn(), beginChainedAttack: vi.fn() });
     return it;
 }
 
@@ -187,6 +191,101 @@ describe('the release goes the way the move was charged', () => {
         expect(hurt(leader)).toBe(true);
         expect(hurt(partner)).toBe(false);
         expect(wild.direction).toBe('right');
+    });
+});
+
+describe('a body that cannot act keeps its charge until it can', () => {
+    /** Everything that takes a whole turn (`STATUS_ACTIONS`); the coin-flip states are the last case. */
+    const HELD: StatusType[] = ['sleep', 'napping', 'nightmare', 'freeze', 'petrified', 'paused', 'cringe', 'recharging', 'paralysis', 'infatuation'];
+    const WHO: [string, Role][] = [['the leader', 'leader'], ['a partner', 'ally'], ['a wild Pokémon', 'foe'], ['a boss', 'foe']];
+
+    it.each(HELD.flatMap(status => WHO.map(([name, role]) => [status, name, role] as const)))(
+        '%s: %s', async (status, name, role) => {
+            const charger = body('charger', role, AT, 'Venusaur');
+            if (name === 'a boss') Object.assign(charger, { isBoss: true });
+            const target = body('target', role === 'foe' ? 'leader' : 'foe', AIMED, 'Blissey');
+            const everyone = role === 'ally' ? [body('player', 'leader', { x: 0, y: 6 }, 'Snorlax'), charger, target] : [charger, target];
+            charger.stats.charging = { moveName: 'Solar Beam', direction: 'right' };
+            charger.statuses = [{ ...SURE }, { type: status, turnsLeft: 9 }];
+            const said: string[] = [];
+            const listen = (engine: TurnEngine) => {
+                // The coin-flip states: this one always comes up "loses the turn".
+                Object.assign((engine as unknown as { statusEngine: object }).statusEngine, { rng: () => 0 });
+                vi.spyOn(engine, 'addMessage').mockImplementation(line => void said.push(typeof line === 'string' ? line : line.key));
+            };
+
+            await floor(everyone, 1, () => undefined, listen);
+            expect(said).toContain(STATUS_ACTIONS[status].refusedKey);
+            expect(said).not.toContain('dungeon.log.combat.unleashed');
+            expect(hurt(target)).toBe(false);
+            expect(heldAim(charger)).toBe('right');
+
+            charger.statuses = [{ ...SURE }];
+            await floor(everyone, 1, () => undefined, listen);
+            expect(said).toContain('dungeon.log.combat.unleashed');
+            expect(hurt(target)).toBe(true);
+            expect(heldAim(charger)).toBeNull();
+        });
+
+    it('a fast foe, in the extra action its speed gives it', async () => {
+        const leader = body('player', 'leader', AIMED, 'Blissey');
+        const wild = body('wild', 'foe', AT, 'Venusaur');
+        wild.stats.travelSpeed = 2;
+        wild.stats.charging = { moveName: 'Solar Beam', direction: 'right' };
+        wild.statuses = [{ ...SURE }, { type: 'freeze', turnsLeft: 9 }];
+        await floor([leader, wild], 1, () => undefined);
+        expect([hurt(leader), heldAim(wild)]).toEqual([false, 'right']);
+    });
+});
+
+describe('the leader swings when its charged move goes off', () => {
+    /** The real adapter over a stand-in walker, and what the walker was told to play. */
+    function leaderWithWalker() {
+        const played: string[] = [];
+        const walker = {
+            currentGridPosition: { ...AT }, direction: 'right' as Direction8, turnLocked: false,
+            onTurnActionComplete: undefined as (() => void) | undefined,
+            releaseStaleActionLock: () => false, getAttackHitDelayMs: () => 0, getAttackAnimMs: () => 0,
+            face: (way: Direction8) => void (walker.direction = way),
+            useMove: (move: string) => {
+                played.push(`${move} ${walker.direction}`);
+                queueMicrotask(() => walker.onTurnActionComplete?.());
+            },
+        };
+        const leader = new PlayerEntityAdapter(walker as unknown as DungeonPlayer, 'Venusaur', '0003', 40);
+        Object.assign(leader, { moves: ['Solar Beam'], statuses: [{ ...SURE }], playDamageFlash: () => Promise.resolve() });
+        leader.stats.charging = { moveName: 'Solar Beam', direction: 'up' };
+        return { leader, played };
+    }
+
+    it('alone, and as a floor host: once, the way it was aimed', async () => {
+        const { leader, played } = leaderWithWalker();
+        const aimed = body('aimed', 'foe', TURNED, 'Blissey');
+        await floor([leader, aimed], 1, () => undefined);
+        expect(played).toEqual(['Solar Beam up']);
+        expect(hurt(aimed)).toBe(true);
+    });
+
+    it('a guest, whose strike the floor host resolves', async () => {
+        const { leader, played } = leaderWithWalker();
+        const sent: string[] = [];
+        await floor([leader, body('aimed', 'foe', TURNED, 'Blissey')], 1, () => undefined, engine => {
+            engine.strikesViaHost = () => true;
+            engine.onHostStrike = ({ action }: HostStrikeRequest) => {
+                sent.push(`${action.moveName} ${action.direction} after ${played.length}`);
+                return { settled: Promise.resolve(true), swungTo: () => undefined };
+            };
+        });
+        expect(played).toEqual(['Solar Beam up']);
+        expect(sent).toEqual(['Solar Beam up after 1']);
+    });
+
+    it('not while it is frozen', async () => {
+        const { leader, played } = leaderWithWalker();
+        leader.statuses = [{ type: 'freeze', turnsLeft: 9 }];
+        await floor([leader, body('aimed', 'foe', TURNED, 'Blissey')], 1, () => undefined);
+        expect(played).toEqual([]);
+        expect(heldAim(leader)).toBe('up');
     });
 });
 

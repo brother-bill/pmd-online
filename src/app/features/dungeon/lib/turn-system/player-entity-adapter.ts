@@ -509,8 +509,9 @@ export class PlayerEntityAdapter implements DungeonEntity {
     }
 
     /**
-     * Re-arm the attack animation for one MORE cast inside the same turn —
-     * the second and later moves of a linked chain (doc 30 §1.6).
+     * Start the attack animation of a cast no prompt started: one MORE cast
+     * inside the same turn (the second and later moves of a linked chain, doc
+     * 30 §1.6), or the release of a two-turn move, whose turn has no prompt.
      *
      * `waitForAction` sets the first cast's animation up when the input
      * commits, and `executeAction` awaits whatever is armed. Without this a
