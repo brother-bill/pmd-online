@@ -7203,6 +7203,7 @@
                 "all": "すべて",
                 "dungeon": "ダンジョンのどうぐ",
                 "held": "もちもの",
+                "exclusive": "せんようどうぐ",
                 "base": "ベースとにわ",
                 "home_all": "家のもの すべて",
                 "crafting": "素材と 道具",
@@ -7233,6 +7234,7 @@
                 "took": "{{item}}を {{count}}こ ひきだした。",
                 "claimed": "ロックされた おとどけものから {{item}}を {{count}}こ うけとった。",
                 "vaultFull": "ガルーラ「いっぱいよ。ランクを あげたら、たなを もうひとつ さがしてあげる。」",
+                "shelfFull": "その たなは いっぱい。",
                 "bagFull": "ガルーラ「うーん。どうぐばこに それを いれる あきが ないわね。」"
             },
             "pack": {
@@ -22818,12 +22820,14 @@
     "capacity": {
         "bag": "どうぐばこ {{used}}/{{max}}",
         "kangaskhan": "ガルーラ {{used}}/{{max}}",
+        "exclusive": "せんようどうぐ {{used}}/{{max}}",
         "home": "いえの 倉庫 {{used}}/{{max}}",
         "materials": "そざいの たな {{used}}/{{max}}",
         "locked": "🔒 {{n}}こ じょうげんを こえて まっている",
         "aria": {
             "bag": "どうぐばこ {{max}}スロット ちゅう {{used}}スロット しよう",
             "kangaskhan": "ガルーラの 倉庫 {{max}} ちゅう {{used}} しよう",
+            "exclusive": "せんようどうぐの たな {{max}} ちゅう {{used}} しよう",
             "home": "いえの 倉庫 {{max}}スタック ちゅう {{used}}スタック しよう",
             "materials": "そざいの たな {{max}}スタック ちゅう {{used}}スタック しよう"
         }

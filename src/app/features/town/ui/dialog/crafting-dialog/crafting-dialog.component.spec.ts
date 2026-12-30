@@ -104,7 +104,7 @@ describe('CraftingDialogComponent', () => {
                         getBag: async () => bag,
                         getStorage: async () => storage,
                         getBagCap: async () => bagCap,
-                        getStorageCaps: async () => ({ kangaskhan: storageCap, home: storageCap, materials: storageCap }),
+                        getStorageCaps: async () => ({ kangaskhan: storageCap, home: storageCap, materials: storageCap, exclusive: storageCap }),
                     },
                 },
                 { provide: CrashReportService, useValue: { reportRejection: (where: string) => (error: unknown) => reported(where, error) } },

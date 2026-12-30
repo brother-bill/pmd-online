@@ -6,7 +6,7 @@ import { ItemCategory, itemConfigOf } from '../../types/dungeon-item-types';
 import { stackCapFor } from './item-stacking';
 
 /**
- * The three storage limits (doc 57) — the ONE place that knows which limit an
+ * The four storage limits (doc 57) — the ONE place that knows which limit an
  * item counts toward and what a row of it costs there. Pure, so the counter
  * a dialog shows, the room a picker offers and the overflow the balancer
  * locks are the same numbers.
@@ -25,6 +25,10 @@ import { stackCapFor } from './item-stacking';
  *   (category `material`) and nothing else. Its limit is flat and high
  *   (`BALANCE.materialShelfStacks`; owner 2026-12-04: "it should have a
  *   cap, but a high cap").
+ * - `exclusive` — the exclusive items' shelf (doc 57 §10): category
+ *   `exclusive` and nothing else, one space a copy, since none of them
+ *   stack. Its limit is flat and high too (`BALANCE.exclusiveShelfSpaces`;
+ *   owner 2026-12-30).
  * - `home` — furniture and tools: what you keep at home. The limit grows
  *   with the home tier.
  * - `kangaskhan` — everything else, deposit boxes and evolution items
@@ -34,14 +38,14 @@ import { stackCapFor } from './item-stacking';
  * definition, so they count toward neither. Wardrobe pieces are not item
  * rows at all (they live in `pmdTownRecords.wardrobe`).
  */
-export type StoragePool = 'kangaskhan' | 'home' | 'materials';
+export type StoragePool = (typeof STORAGE_POOLS)[number];
 
-/** Every pool, in the order a counter lists them. */
-export const STORAGE_POOLS: readonly StoragePool[] = ['kangaskhan', 'home', 'materials'];
+/** Every pool, in the order a counter lists them. The type is read off this list, so neither can miss one. */
+export const STORAGE_POOLS = ['kangaskhan', 'exclusive', 'home', 'materials'] as const;
 
 /** A value per pool, every pool present: the zeroed tallies the planners start from. */
 export function perPool<T>(value: T): Record<StoragePool, T> {
-    return { kangaskhan: value, home: value, materials: value };
+    return { kangaskhan: value, exclusive: value, home: value, materials: value };
 }
 
 /**
@@ -61,7 +65,26 @@ export const BASE_CATEGORIES: ReadonlySet<ItemCategory> = new Set<ItemCategory>(
 export const HOME_CHEST_POOLS: readonly StoragePool[] = ['home', 'materials'];
 
 /** UI views over the same rows; `base` is the home chest's All home view. */
-export type StorageKind = 'all' | 'base' | 'dungeon' | 'held' | 'crafting' | 'materials' | 'furniture';
+export type StorageKind = 'all' | 'base' | 'dungeon' | 'held' | 'exclusive' | 'crafting' | 'materials' | 'furniture';
+
+/** The views Kangaskhan offers, in filter order: her counter's and her Pit restock's. */
+export const KANGASKHAN_KINDS: readonly StorageKind[] =
+    ['all', 'dungeon', 'held', 'exclusive', 'materials', 'crafting', 'furniture'];
+
+/** The views the home chest offers, in filter order. */
+export const HOME_CHEST_KINDS: readonly StorageKind[] = ['base', 'materials', 'crafting', 'furniture'];
+
+/** Each view's name in a filter. Written out, never built from the kind, so the key checks can read them. */
+export const STORAGE_KIND_KEYS: Readonly<Record<StorageKind, string>> = {
+    all: 'story.storage.filter.all',
+    base: 'story.storage.filter.home_all',
+    dungeon: 'story.storage.filter.dungeon',
+    held: 'story.storage.filter.held',
+    exclusive: 'story.storage.filter.exclusive',
+    crafting: 'story.storage.filter.crafting',
+    materials: 'story.storage.filter.materials',
+    furniture: 'story.storage.filter.furniture',
+};
 
 const HELD_CATEGORIES: ReadonlySet<ItemCategory> = new Set([
     ItemCategory.Held, ItemCategory.Band, ItemCategory.Scarf,
@@ -85,21 +108,27 @@ export function matchesStorageKind(itemId: string, kind: StorageKind): boolean {
         case 'materials': return category === ItemCategory.Material;
         case 'furniture': return category === ItemCategory.Furniture || itemId === WATERING_CAN_ID;
         case 'held': return category !== undefined && HELD_CATEGORIES.has(category);
-        case 'dungeon': return category === undefined || (!BASE_CATEGORIES.has(category) && !HELD_CATEGORIES.has(category));
+        case 'exclusive': return category === ItemCategory.Exclusive;
+        case 'dungeon':
+            return category === undefined ||
+                (!BASE_CATEGORIES.has(category) && !HELD_CATEGORIES.has(category) && category !== ItemCategory.Exclusive);
     }
 }
 
 /**
  * The limits a view counts, in counter order, independent of the number of
- * matching rows. The materials view is exactly the shelf; crafting stock
- * spans all three (materials, tools, and cross-category inputs such as the
- * Reviver Seed).
+ * matching rows. The materials and exclusive views are exactly their
+ * shelves; crafting stock spans the other three limits (materials, tools,
+ * and cross-category inputs such as the Reviver Seed).
  */
 export function storagePoolsForKind(kind: StorageKind): readonly StoragePool[] {
     switch (kind) {
         case 'all':
-        case 'crafting':
             return STORAGE_POOLS;
+        case 'crafting':
+            return ['kangaskhan', 'home', 'materials'];
+        case 'exclusive':
+            return ['exclusive'];
         case 'base':
             return HOME_CHEST_POOLS;
         case 'materials':
@@ -127,6 +156,7 @@ export interface StorageRow {
  */
 export const STORAGE_COUNTER_KEYS: Readonly<Record<StoragePool, { label: string; aria: string }>> = {
     kangaskhan: { label: 'capacity.kangaskhan', aria: 'capacity.aria.kangaskhan' },
+    exclusive: { label: 'capacity.exclusive', aria: 'capacity.aria.exclusive' },
     home: { label: 'capacity.home', aria: 'capacity.aria.home' },
     materials: { label: 'capacity.materials', aria: 'capacity.aria.materials' },
 };
@@ -138,16 +168,19 @@ export type StorageCaps = Readonly<Record<StoragePool, number>>;
 export function storagePoolFor(itemId: string): StoragePool {
     const category = itemConfigOf(itemId)?.category;
     if (category === ItemCategory.Material) return 'materials';
+    if (category === ItemCategory.Exclusive) return 'exclusive';
     return category !== undefined && BASE_CATEGORIES.has(category) ? 'home' : 'kangaskhan';
 }
 
 /**
  * Whether a grant of this item tries storage before the bag (doc 53 §1.5):
  * everything kept at home — furniture, tools and the materials shelf.
- * Nothing in a dungeon uses them, and the bag rides into the run.
+ * Nothing in a dungeon uses them, and the bag rides into the run. An
+ * exclusive item has a shelf too, but it works from the bag, so it goes to
+ * the bag first like the rest of what Kangaskhan keeps.
  */
 export function storageFirst(itemId: string): boolean {
-    return storagePoolFor(itemId) !== 'kangaskhan';
+    return HOME_CHEST_POOLS.includes(storagePoolFor(itemId));
 }
 
 /** Whether an item stacks in storage and nowhere else (`ItemDef.stacksInStorage`): the vitamins. */
@@ -210,6 +243,11 @@ export function homeStorageCap(tier: number | undefined): number {
  */
 export function materialShelfCap(): number {
     return BALANCE.materialShelfStacks;
+}
+
+/** The exclusive items' shelf's limit, in spaces: one flat number for every save, as the materials shelf's. */
+export function exclusiveShelfCap(): number {
+    return BALANCE.exclusiveShelfSpaces;
 }
 
 /**

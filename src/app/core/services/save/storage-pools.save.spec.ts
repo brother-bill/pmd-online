@@ -14,7 +14,7 @@ import { treasureBoxIdFrom } from '../../../shared/config/treasure-box.config';
 import { rankForRp } from '../../../features/dungeon/lib/progression';
 
 /**
- * The three storage limits as the save service keeps them (doc 57, ticket
+ * The four storage limits as the save service keeps them (doc 57, ticket
  * #1580 part 2): every deposit and grant is charged `storageCost` against
  * the item's OWN limit, and the balancer settles each limit on its own.
  *
@@ -27,6 +27,8 @@ describe('storage limits in the save (doc 57)', () => {
     const HOME_BY_TIER = BALANCE.homeStorageStacksByTier;
     /** The materials shelf: one flat number of stacks (doc 57 §7). */
     const SHELF = BALANCE.materialShelfStacks;
+    /** The exclusive items' shelf: one flat number of spaces, a copy each (doc 57 §10). */
+    const EXCLUSIVES = BALANCE.exclusiveShelfSpaces;
     const STACK = BALANCE.itemStackCap;
     /** A piece of furniture: not stackable, so every piece is one stack. */
     const CHAIR = Object.values(ITEM_REGISTRY).find(d => d.category === 'furniture' && !d.stackable)!.id;
@@ -140,6 +142,7 @@ describe('storage limits in the save (doc 57)', () => {
             // Three chairs are three stacks at home; 150 Wood is two on the shelf
             home: { used: 3, cap: HOME_BY_TIER[0], locked: 0 },
             materials: { used: 2, cap: SHELF, locked: 0 },
+            exclusive: { used: 0, cap: EXCLUSIVES, locked: 0 },
         });
         // A full Kangaskhan turns a Power Band away and takes a whole stack of wood.
         expect(await save.storeGranted('power_band', 1)).toBe(false);
@@ -262,6 +265,7 @@ describe('storage limits in the save (doc 57)', () => {
                 kangaskhan: { used: 1 + 1, cap: KANGASKHAN, locked: 0 },
                 home: { used: 30, cap: HOME_BY_TIER[0], locked: 0 },
                 materials: { used: 0, cap: SHELF, locked: 0 },
+                exclusive: { used: 0, cap: EXCLUSIVES, locked: 0 },
             });
         });
 
@@ -283,6 +287,7 @@ describe('storage limits in the save (doc 57)', () => {
                 kangaskhan: { used: 0, cap: KANGASKHAN, locked: 0 },
                 home: { used: HOME_BY_TIER[0] - 80, cap: HOME_BY_TIER[0], locked: 0 },
                 materials: { used: 100, cap: SHELF, locked: 0 },
+                exclusive: { used: 0, cap: EXCLUSIVES, locked: 0 },
             });
         });
 
@@ -316,8 +321,8 @@ describe('storage limits in the save (doc 57)', () => {
         ] as const;
         const HERS = Object.keys(ITEM_REGISTRY).filter(id => storagePoolFor(id) === 'kangaskhan' && !isEggItem(id));
 
-        /** One of every kind she takes, a stack where it stacks: more than any limit, old or new. */
-        const everything = () => HERS.map(itemId => ({ itemId, qty: isStackable(itemId) ? STACK : 1 }));
+        /** Three of every kind she takes, a stack where it stacks: more than any limit, old or new. */
+        const everything = () => HERS.map(itemId => ({ itemId, qty: isStackable(itemId) ? STACK : 3 }));
 
         it.each(LADDER.map(([before, after], i) => [RANK_TIERS[i].name, before, after, RANK_TIERS[i].rpNeeded] as const))(
             '%s: %i spaces become %i, the waiting items come in by themselves, and no copy is lost or doubled',
@@ -392,6 +397,63 @@ describe('storage limits in the save (doc 57)', () => {
         });
     });
 
+    describe("the first visit after exclusive items got their shelf (2026-12-30)", () => {
+        const EXCLUSIVE = Object.values(ITEM_REGISTRY).filter(def => def.category === 'exclusive').map(def => def.id);
+        /** The limits as they were: no shelf, so an exclusive item waited over Kangaskhan's. */
+        const waitingExclusives = EXCLUSIVE.map(itemId => ({ itemId, qty: 0, lockedQty: 1 }));
+
+        it('a full save gets every waiting item back by itself, and no copy is lost or doubled', async () => {
+            const third = Math.floor(KANGASKHAN / 3);
+            const { save } = harness({
+                storage: [
+                    // As the last release left it: the spaces full, a third of them with exclusive items
+                    ...waitingExclusives.map((row, i) => (i < third ? { ...row, qty: 1, lockedQty: 0 } : row)),
+                    { itemId: 'tm_dig', qty: KANGASKHAN - third, lockedQty: third },
+                ],
+            });
+            const owned = await totals(save);
+
+            await TestBed.inject(ItemGrantService).drain();
+
+            expect(await totals(save)).toEqual(owned);
+            expect((await save.getStorage()).every(row => row.lockedQty === 0)).toBe(true);
+            const usage = await save.getStorageUsage();
+            expect(usage.exclusive).toEqual({ used: EXCLUSIVE.length, cap: EXCLUSIVES, locked: 0 });
+            // The third of her spaces they held went to the TMs that waited
+            expect(usage.kangaskhan).toEqual({ used: KANGASKHAN, cap: KANGASKHAN, locked: 0 });
+
+            const settled = await save.getStorage();
+            await TestBed.inject(ItemGrantService).drain();
+            expect(await save.getStorage()).toEqual(settled);
+        });
+
+        it('a save over the shelf keeps every copy, the rest waiting, and room lets them in', async () => {
+            const [first, second] = EXCLUSIVE;
+            const { save } = harness({ storage: [{ itemId: first, qty: EXCLUSIVES }, { itemId: second, qty: 5 }] });
+            const owned = await totals(save);
+            await save.normalizeStorageOverflow();
+            expect(await totals(save)).toEqual(owned);
+            expect((await save.getStorageUsage()).exclusive).toEqual({ used: EXCLUSIVES, cap: EXCLUSIVES, locked: 5 });
+            // A full shelf turns away one more, and nothing of Kangaskhan's
+            expect(await save.storeGranted(second, 1)).toBe(false);
+            expect(await save.storeGranted('power_band', 1)).toBe(true);
+
+            expect(await save.withdrawFromStorage(first, 5)).toBe(true);
+            await save.normalizeStorageOverflow();
+            expect((await save.getStorageUsage()).exclusive).toEqual({ used: EXCLUSIVES, cap: EXCLUSIVES, locked: 0 });
+        });
+
+        it('a full Kangaskhan still stores one, at every rank', async () => {
+            const { save } = harness({
+                bag: [{ itemId: EXCLUSIVE[0], qty: 1 }],
+                storage: [{ itemId: 'tm_dig', qty: KANGASKHAN }],
+            });
+            expect(await save.depositToStorage(EXCLUSIVE[0], 1)).toBe(true);
+            const master = harness({ profile: [{ ...PROFILE, rankPoints: 1_000_000 }] });
+            expect((await master.save.getStorageCaps()).exclusive).toBe(EXCLUSIVES);
+        });
+    });
+
     describe('depositing the whole bag', () => {
         it('fills each limit on its own: a full Kangaskhan still takes the wood home', async () => {
             const { save } = harness({
@@ -408,7 +470,7 @@ describe('storage limits in the save (doc 57)', () => {
                     { itemId: 'power_band', qty: 1 },
                     { itemId: 'wood', qty: 40 },
                 ],
-                leftover: { kangaskhan: 4 + 22, home: 0, materials: 0 },
+                leftover: { kangaskhan: 4 + 22, home: 0, materials: 0, exclusive: 0 },
                 sticky: 0,
                 kept: 0,
             });
@@ -450,7 +512,7 @@ describe('storage limits in the save (doc 57)', () => {
                     { itemId: 'wood', qty: 40 },
                     { itemId: CHAIR, qty: 1 },
                 ],
-                leftover: { kangaskhan: 0, home: 0, materials: 0 },
+                leftover: { kangaskhan: 0, home: 0, materials: 0, exclusive: 0 },
                 sticky: 0,
                 kept: 0,
             });

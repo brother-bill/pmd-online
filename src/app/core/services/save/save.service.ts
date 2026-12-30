@@ -116,6 +116,7 @@ import { bagOverflow, rowsFit, setOutExtras, type ItemStack } from '../../../sha
 import {
     balanceStorage,
     homeStorageCap,
+    exclusiveShelfCap,
     materialShelfCap,
     perPool,
     planPoolDeposit,
@@ -3482,8 +3483,8 @@ export class SaveService {
     /**
      * Every storage limit (doc 57 §1): Kangaskhan's is the rank tier's
      * `storageCap` (doc 04), home storage's follows the home tier, read off
-     * `pmdHome` 'main' the way `growHome` reads it, and the materials shelf's
-     * is one flat number (§7).
+     * `pmdHome` 'main' the way `growHome` reads it, and the two shelves' are
+     * one flat number each: materials (§7) and exclusive items (§10).
      */
     async getStorageCaps(): Promise<StorageCaps> {
         const [profile, home] = await Promise.all([this.getProfile(), this.readHome()]);
@@ -3491,6 +3492,7 @@ export class SaveService {
             kangaskhan: rankForRp(profile.rankPoints).storageCap,
             home: homeStorageCap(home.tier),
             materials: materialShelfCap(),
+            exclusive: exclusiveShelfCap(),
         };
     }
 

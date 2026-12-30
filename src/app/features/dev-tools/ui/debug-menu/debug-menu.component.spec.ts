@@ -563,7 +563,7 @@ describe('the Dev tools hub: the exclusive items grant (doc 88 EX-1g, #7091)', (
         const stored: string[] = [];
         const save = {
             getStorage: async () => [],
-            getStorageCaps: async () => ({ kangaskhan: 1000, home: 1000, materials: 1000 }),
+            getStorageCaps: async () => ({ kangaskhan: 1000, home: 1000, materials: 1000, exclusive: 1000 }),
             storeGranted: vi.fn(async (itemId: string, qty: number) => {
                 expect(qty).toBe(1);
                 stored.push(itemId);

@@ -55,8 +55,11 @@ import {
 } from '../../../../../shared/lib/items/storage-quantity';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import {
+    HOME_CHEST_KINDS,
     HOME_CHEST_POOLS,
+    KANGASKHAN_KINDS,
     STORAGE_COUNTER_KEYS,
+    STORAGE_KIND_KEYS,
     STORAGE_POOLS,
     perPool,
     storageCost,
@@ -65,6 +68,7 @@ import {
     planPoolDeposit,
     storagePoolFor,
     storageRoomFor,
+    type PoolDepositPlan,
     type StorageCaps,
     type StoragePool,
     type StorageUsage,
@@ -106,16 +110,14 @@ type ItemSide = 'bag' | 'vault';
 
 /**
  * The lines that say who minds the counter, per door. Written out rather
- * than built from the scope, for the same reason as `kindLabel`. A chest
- * does not speak in Kangaskhan's voice, and its limit grows with the house,
- * not the rank, so "rank up for more room" would be a lie there.
+ * than built from the scope, so the key checks can read them. A chest
+ * does not speak in Kangaskhan's voice.
  */
 const VOICE: Readonly<
     Record<
         StorageScope,
         Readonly<
             Record<
-                | 'vaultFull'
                 | 'bagFull'
                 | 'stuck'
                 | 'bagEmpty'
@@ -131,7 +133,6 @@ const VOICE: Readonly<
     >
 > = {
     kangaskhan: {
-        vaultFull: 'story.storage.notice.vaultFull',
         bagFull: 'story.storage.notice.bagFull',
         stuck: 'story.bag.sticky.cantDeposit',
         bagEmpty: 'story.storage.bagEmpty',
@@ -143,7 +144,6 @@ const VOICE: Readonly<
         bulkLeftover: 'story.storage.bulk.leftover',
     },
     home: {
-        vaultFull: 'story.storage.home.full',
         bagFull: 'story.storage.home.bagFull',
         stuck: 'story.storage.home.stuck',
         bagEmpty: 'story.storage.home.bagEmpty',
@@ -155,6 +155,23 @@ const VOICE: Readonly<
         bulkLeftover: 'story.storage.home.bulk.leftover',
     },
 };
+
+/**
+ * What a full limit says, per limit: Kangaskhan's grows with the rank and
+ * home storage with the house, so "rank up" would be a lie for the others,
+ * and the two shelves grow with nothing.
+ */
+const FULL_KEYS: Readonly<Record<StoragePool, string>> = {
+    kangaskhan: 'story.storage.notice.vaultFull',
+    exclusive: 'story.storage.notice.shelfFull',
+    home: 'story.storage.home.full',
+    materials: 'story.storage.notice.shelfFull',
+};
+
+/** What to say when none of a whole bag fits: the first limit that turned something away. */
+function fullKey(leftover: PoolDepositPlan['leftover']): string {
+    return FULL_KEYS[STORAGE_POOLS.find(pool => leftover[pool] > 0) ?? 'kangaskhan'];
+}
 
 /** The lines of a refill that has nothing to refill for, and of one with nothing missing. */
 interface RefillWords {
@@ -479,8 +496,9 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 </h3>
                 } @else {
                 <!-- Only the limits the filter is showing: crafting can
-                     use every pool, materials the shelf, furniture home
-                     storage, and "Everything" counts all three. -->
+                     use three of them, materials and exclusive items their
+                     shelves, furniture home storage, and "Everything"
+                     counts them all. -->
                 <h3 class="section">
                     {{ t('story.storage.vault') }}
                     @for (counter of storageCounters(); track counter.pool) {
@@ -980,7 +998,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 color: var(--pmd-gold-bright);
             }
 
-            /* Up to three limits side by side in one header line. A narrow
+            /* Up to four limits side by side in one header line. A narrow
                line wraps BETWEEN counters, never inside one, so a number
                is never split from its name. */
             .counter {
@@ -1317,9 +1335,7 @@ export class StorageDialogComponent {
      * the filter splits by KIND and not by the ten registry categories.
      */
     protected readonly kinds: readonly StorageKind[] =
-        this.scope === 'home'
-            ? ['base', 'materials', 'crafting', 'furniture']
-            : ['all', 'dungeon', 'held', 'materials', 'crafting', 'furniture'];
+        this.scope === 'home' ? HOME_CHEST_KINDS : KANGASKHAN_KINDS;
     protected readonly kind = signal<StorageKind>(this.kinds[0]);
     /** The kind filter: an item tab with more than one kind to pick. */
     protected readonly filterShown = computed(() => this.kinds.length > 1);
@@ -1354,30 +1370,8 @@ export class StorageDialogComponent {
         return this.trans.instant(key, params) as string;
     }
 
-    /**
-     * Written out rather than built from the value. `validate:story-keys`
-     * reads the SOURCE for the keys a component uses, and a key assembled by
-     * concatenation is one it cannot check — which is the whole point of the
-     * validator: a missing key renders as the key (doc 14 §3), so nothing
-     * fails at runtime and the UI quietly says "story.storage.filter.base".
-     */
     protected kindLabel(kind: StorageKind): string {
-        switch (kind) {
-            case 'dungeon':
-                return this.t('story.storage.filter.dungeon');
-            case 'held':
-                return this.t('story.storage.filter.held');
-            case 'base':
-                return this.t('story.storage.filter.home_all');
-            case 'crafting':
-                return this.t('story.storage.filter.crafting');
-            case 'materials':
-                return this.t('story.storage.filter.materials');
-            case 'furniture':
-                return this.t('story.storage.filter.furniture');
-            default:
-                return this.t('story.storage.filter.all');
-        }
+        return this.t(STORAGE_KIND_KEYS[kind]);
     }
 
     protected selectKind(event: Event): void {
@@ -1658,14 +1652,14 @@ export class StorageDialogComponent {
         const keep = this.keepStarred() ? (this.favorites() ?? undefined) : undefined;
         const { moves, leftover, kept } = planPoolDeposit(this.depositable(), this.storage(), this.caps(), keep);
         const room = moves.reduce((sum, move) => sum + move.qty, 0);
-        return { room, loose: room + STORAGE_POOLS.reduce((sum, pool) => sum + leftover[pool], 0), kept };
+        return { room, loose: room + STORAGE_POOLS.reduce((sum, pool) => sum + leftover[pool], 0), kept, leftover };
     });
 
     /** That in words, before the press: how many go, what stays and why. */
     private readonly unpackLine = computed(() => {
-        const { room, loose, kept } = this.unpack();
+        const { room, loose, kept, leftover } = this.unpack();
         if (loose <= 0) return this.t(kept > 0 ? 'story.storage.pack.onlyStarred' : 'story.storage.pack.nothing');
-        if (room <= 0) return this.t(this.voice.vaultFull);
+        if (room <= 0) return this.t(fullKey(leftover));
         const line =
             loose > room
                 ? this.t(this.voice.bulkBodyPartial, { count: loose, room })
@@ -2268,7 +2262,7 @@ export class StorageDialogComponent {
         this.notice.set(
             moved
                 ? this.t('story.storage.notice.stored', { count: qty, item: cell.name })
-                : this.t(this.voice.vaultFull),
+                : this.t(FULL_KEYS[storagePoolFor(cell.itemId)]),
         );
         if (moved) await this.moved();
         await this.refresh();
@@ -2371,7 +2365,7 @@ export class StorageDialogComponent {
             const parts = [
                 stored > 0
                     ? this.t('story.storage.bulk.stored', { count: stored })
-                    : this.t(this.voice.vaultFull),
+                    : this.t(fullKey(result.leftover)),
             ];
             const leftover = STORAGE_POOLS.reduce((sum, pool) => sum + result.leftover[pool], 0);
             if (stored > 0 && leftover > 0) {

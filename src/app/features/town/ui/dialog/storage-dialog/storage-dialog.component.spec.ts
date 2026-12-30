@@ -113,12 +113,13 @@ describe('StorageDialogComponent', () => {
                             kangaskhan: { used: 47, cap: 200, locked: 4 },
                             home: { used: 0, cap: 500, locked: 0 },
                             materials: { used: 0, cap: 999, locked: 0 },
+                            exclusive: { used: 0, cap: 2000, locked: 0 },
                         }),
                         getBagCap: async () => 40,
                         depositToStorage: async () => true,
                         depositBagToStorage: async () => ({
                             moves: [{ itemId: 'oran-berry', qty: 12 }],
-                            leftover: { kangaskhan: 0, home: 0, materials: 0 },
+                            leftover: { kangaskhan: 0, home: 0, materials: 0, exclusive: 0 },
                             sticky: 3,
                             kept: 0,
                         }),
@@ -739,10 +740,11 @@ describe('StorageDialogComponent', () => {
                 kangaskhan: { used: 47, cap: 52, locked: 4 },
                 home: { used: 0, cap: 500, locked: 0 },
                 materials: { used: 0, cap: 999, locked: 0 },
+                exclusive: { used: 0, cap: 2000, locked: 0 },
             });
             vi.spyOn(save, 'depositBagToStorage').mockResolvedValue({
                 moves: [{ itemId: 'oran-berry', qty: 5 }],
-                leftover: { kangaskhan: 7, home: 0, materials: 0 },
+                leftover: { kangaskhan: 7, home: 0, materials: 0, exclusive: 0 },
                 sticky: 3,
                 kept: 0,
             });
@@ -766,7 +768,7 @@ describe('StorageDialogComponent', () => {
             it('is on at first: the starred items are not counted, said to stay, and kept by the save', async () => {
                 const save = starred('apple');
                 const bulk = vi.spyOn(save, 'depositBagToStorage').mockResolvedValue({
-                    moves: [{ itemId: 'oran-berry', qty: 12 }], leftover: { kangaskhan: 0, home: 0, materials: 0 }, sticky: 1, kept: 2,
+                    moves: [{ itemId: 'oran-berry', qty: 12 }], leftover: { kangaskhan: 0, home: 0, materials: 0, exclusive: 0 }, sticky: 1, kept: 2,
                 });
                 const panel = await openPack(await render());
                 expect(keepSwitch(panel).checked).toBe(true);
@@ -997,7 +999,7 @@ describe('StorageDialogComponent', () => {
         const el = await render();
         expect(cells(el)).toHaveLength(2);
         const filter = el.querySelector<HTMLSelectElement>('.filter-input')!;
-        expect([...filter.options].map(o => o.value)).toEqual(['all', 'dungeon', 'held', 'materials', 'crafting', 'furniture']);
+        expect([...filter.options].map(o => o.value)).toEqual(['all', 'dungeon', 'held', 'exclusive', 'materials', 'crafting', 'furniture']);
 
         filter.value = 'furniture';
         filter.dispatchEvent(new Event('change'));
@@ -1433,6 +1435,7 @@ describe('StorageDialogComponent', () => {
                 kangaskhan: { used: 47, cap: 200, locked: 0 },
                 home: { used: 12, cap: 500, locked: 0 },
                 materials: { used: 30, cap: 999, locked: 0 },
+                exclusive: { used: 95, cap: 2000, locked: 0 },
             });
             const el = await render();
             await openSide(el, 'vault');
@@ -1440,6 +1443,11 @@ describe('StorageDialogComponent', () => {
                 pool: 'kangaskhan',
                 shown: logText('capacity.kangaskhan', { used: 47, max: 200 }),
                 read: logText('capacity.aria.kangaskhan', { used: 47, max: 200 }),
+            };
+            const exclusive = {
+                pool: 'exclusive',
+                shown: logText('capacity.exclusive', { used: 95, max: 2000 }),
+                read: logText('capacity.aria.exclusive', { used: 95, max: 2000 }),
             };
             const home = {
                 pool: 'home',
@@ -1451,7 +1459,7 @@ describe('StorageDialogComponent', () => {
                 shown: logText('capacity.materials', { used: 30, max: 999 }),
                 read: logText('capacity.aria.materials', { used: 30, max: 999 }),
             };
-            expect(counters(el)).toEqual([kangaskhan, home, materials]);
+            expect(counters(el)).toEqual([kangaskhan, exclusive, home, materials]);
             expect(el.querySelector('h3.section')!.textContent).toContain(logText('story.storage.vault'));
 
             filterTo(el, 'furniture');
@@ -1462,8 +1470,12 @@ describe('StorageDialogComponent', () => {
             expect(counters(el)).toEqual([kangaskhan]);
             filterTo(el, 'held');
             expect(counters(el)).toEqual([kangaskhan]);
-            filterTo(el, 'all');
+            filterTo(el, 'exclusive');
+            expect(counters(el)).toEqual([exclusive]);
+            filterTo(el, 'crafting');
             expect(counters(el)).toEqual([kangaskhan, home, materials]);
+            filterTo(el, 'all');
+            expect(counters(el)).toEqual([kangaskhan, exclusive, home, materials]);
         });
 
         it('gives each limit its own locked note, through the language pack', async () => {
@@ -1471,6 +1483,7 @@ describe('StorageDialogComponent', () => {
                 kangaskhan: { used: 47, cap: 200, locked: 4 },
                 home: { used: 500, cap: 500, locked: 2 },
                 materials: { used: 0, cap: 999, locked: 0 },
+                exclusive: { used: 0, cap: 2000, locked: 0 },
             });
             const el = await render();
             await openSide(el, 'vault');
@@ -1483,7 +1496,7 @@ describe('StorageDialogComponent', () => {
                 { pool: 'kangaskhan', text: `· ${logText('story.storage.lockedNote', { n: 4 })}` },
                 { pool: 'home', text: `· ${logText('story.storage.lockedNote', { n: 2 })}` },
             ]);
-            const [kangaskhan, home] = counters(el);
+            const [kangaskhan, , home] = counters(el);
             expect(kangaskhan.read).toContain(logText('capacity.locked', { n: 4 }));
             expect(home.read).toContain(logText('capacity.locked', { n: 2 }));
 
@@ -1499,6 +1512,7 @@ describe('StorageDialogComponent', () => {
                 kangaskhan: { used: 47, cap: 200, locked: 4 },
                 home: { used: 12, cap: 500, locked: 0 },
                 materials: { used: 0, cap: 999, locked: 0 },
+                exclusive: { used: 0, cap: 2000, locked: 0 },
             });
             const el = await render();
             await openSide(el, 'vault');
@@ -1568,13 +1582,41 @@ describe('StorageDialogComponent', () => {
                     if (side === 'vault') {
                         const pools = [...el.querySelectorAll<HTMLElement>('.counter[data-pool]')].map(node => node.dataset['pool']);
                         expect(pools).toEqual(
-                            kind === 'all' || kind === 'crafting' ? ['kangaskhan', 'home', 'materials']
+                            kind === 'all' ? ['kangaskhan', 'exclusive', 'home', 'materials']
+                                : kind === 'crafting' ? ['kangaskhan', 'home', 'materials']
                                 : kind === 'furniture' ? ['home']
                                     : kind === 'materials' ? ['materials']
                                         : ['kangaskhan'],
                         );
                     }
                 }
+            }
+        });
+
+        it('lists exclusive items in a view of their own, and a full shelf does not say to rank up', async () => {
+            const save = TestBed.inject(SaveService);
+            vi.spyOn(save, 'getBag').mockResolvedValue([
+                { itemId: 'joy_globe', qty: 1, stickyQty: 0 },
+                { itemId: 'power_band', qty: 1, stickyQty: 0 },
+            ]);
+            vi.spyOn(save, 'depositToStorage').mockResolvedValue(false);
+            const el = await render();
+            filter(el, 'exclusive');
+            expect(shownIds()).toEqual(['joy_globe']);
+            filter(el, 'dungeon');
+            expect(shownIds()).toEqual([]);
+            const dialog = fixture.componentInstance as unknown as {
+                deposit(cell: { itemId: string; name: string; qty: number; stickyQty: number }): Promise<void>;
+                notice(): string;
+            };
+            for (const [itemId, line] of [
+                ['joy_globe', 'story.storage.notice.shelfFull'],
+                ['wood', 'story.storage.notice.shelfFull'],
+                ['stump_chair', 'story.storage.home.full'],
+                ['power_band', 'story.storage.notice.vaultFull'],
+            ]) {
+                await dialog.deposit({ itemId, name: itemId, qty: 1, stickyQty: 0 });
+                expect(dialog.notice(), itemId).toContain(line);
             }
         });
 
@@ -2433,7 +2475,7 @@ describe('StorageDialogComponent', () => {
             expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('story.storage.kangaskhan.title');
             expect(el.querySelectorAll('[role="tab"]')).toHaveLength(3);
             expect([...el.querySelector<HTMLSelectElement>('.filter-input')!.options].map(o => o.value)).toEqual([
-                'all', 'dungeon', 'held', 'materials', 'crafting', 'furniture',
+                'all', 'dungeon', 'held', 'exclusive', 'materials', 'crafting', 'furniture',
             ]);
             expect(ids(el)).toEqual(MIXED_BAG.map(row => row.itemId));
             expect(el.querySelector('.elsewhere')).toBeNull();
@@ -2451,7 +2493,7 @@ describe('StorageDialogComponent', () => {
             const pools = [...el.querySelectorAll<HTMLElement>('h3.section .counter')].map(
                 counter => counter.dataset['pool'],
             );
-            expect(pools).toEqual(['kangaskhan', 'home', 'materials']);
+            expect(pools).toEqual(['kangaskhan', 'exclusive', 'home', 'materials']);
         });
     });
 });

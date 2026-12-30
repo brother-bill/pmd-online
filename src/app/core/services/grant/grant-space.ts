@@ -21,9 +21,9 @@ import {
  * The caps are counted in different units, which is the whole reason this
  * is a struct and not a boolean: the BAG is capped in SLOTS (doc 04
  * `bagSlots`, laid out by `item-stacking.ts` — a 99-stack is full, a second
- * scarf is a second slot), while STORAGE has three limits on the same rows
- * (doc 57): Kangaskhan's counts copies (throwables by the stack), and home
- * storage and the materials shelf count stacks. Which one an item lands in is its own
+ * scarf is a second slot), while STORAGE has four limits on the same rows
+ * (doc 57), each counted in stacks: Kangaskhan's, home storage's, the
+ * materials shelf's and the exclusive items' shelf's. Which one an item lands in is its own
  * (`storagePoolFor`), so a full home never turns a berry away — and the
  * same pool decides which side is tried first (`grantDestination`).
  *
@@ -41,7 +41,7 @@ export interface GrantSpace {
     bagCap: number;
     /** Every storage row; only `qty` counts (the locked over-cap bin does NOT). */
     storage: readonly StorageRow[];
-    /** Kangaskhan's limit, home storage's and the materials shelf's, each in its own unit. */
+    /** Every storage limit, each in its own unit. */
     storageCaps: StorageCaps;
 }
 
@@ -101,7 +101,8 @@ export function landedAt(split: GrantSplit): 'bag' | 'storage' | null {
  *   this is nearly always where they land; a full one spills into the bag.
  * - everything else goes to the bag first: it is where a player looks for
  *   something they were just handed, and the only one of the two they can
- *   use items out of.
+ *   use items out of. Exclusive items are here, shelf or not: they work from
+ *   the bag.
  *
  * `first` is for what is not a grant: a purchase, or a run's own bag coming
  * home, goes to the bag first whatever the item is.

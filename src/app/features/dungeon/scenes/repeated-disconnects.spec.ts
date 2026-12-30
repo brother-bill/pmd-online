@@ -74,7 +74,7 @@ async function harness() {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: db }] });
     const save = TestBed.inject(SaveService);
-    vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 500, home: 500, materials: 500 });
+    vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 500, home: 500, materials: 500, exclusive: 500 });
     await save.updateProfile({ money: 100, rankPoints: 0, storyFlags: {} });
     const store = TestBed.inject(DungeonTurnStore);
 
