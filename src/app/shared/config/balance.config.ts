@@ -9984,15 +9984,13 @@ export const BALANCE = {
         chevronHalfWidthPx: 9,
         chevronDepthPx: 8,
         /**
-         * The dark halo round every chevron and the trigger's outline, world
-         * px wide: gold alone vanishes on the pale sand roads, and the halo
+         * The dark halo round every chevron, world px wide: gold alone vanishes on the pale sand roads, and the halo
          * is what separates it from them (and from a dark tree band).
          */
         haloWidthPx: 3,
         haloAlpha: 0.85,
-        /** The gold wash over the road patch and over the trigger (which reads stronger: it is the edge). */
-        pathWashAlpha: 0.22,
-        triggerWashAlpha: 0.4,
+        /** The gold wash at the map's edge. It fades to nothing down the trigger and the road patch. */
+        washAlpha: 0.4,
         /**
          * The chase: each row of chevrons brightens in turn, the one nearest
          * the trigger last, and steps `chaseNudgePx` the way out as it does,
