@@ -21502,6 +21502,7 @@
                 "revive-refunded": "No hacía falta la {{item}}: {{name}} no está esperando ninguna. Vuelve a tu bolsa.",
                 "revive-refund-full": "No hacía falta la {{item}}, ¡pero tu mochila está demasiado llena para recuperarla!",
                 "left-run": "{{name}} salió de la mazmorra con el encargo hecho.",
+                "left-game": "{{name}} salió del juego.",
                 "claim-out-of-reach": "Estaba demasiado lejos para recogerlo. Sigue en el suelo.",
                 "move-wait": "Esperando a que {{name}} elija un movimiento.",
                 "move-wait-names": "{{a}}, {{b}}",
