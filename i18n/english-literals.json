@@ -879,12 +879,12 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {
-            "count": 235,
+            "count": 234,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-chosen-ranges.ts": {
-            "count": 41,
-            "reason": "internal 41: why each move range was chosen (ChosenMoveRange.reason); read by developers, never rendered"
+            "count": 59,
+            "reason": "internal 59: why each move range was chosen (ChosenMoveRange.reason); read by developers, never rendered"
         },
         "src/app/shared/lib/pokemon-data/pmd-damage.ts": {
             "count": 18,

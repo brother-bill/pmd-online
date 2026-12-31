@@ -1858,15 +1858,25 @@ mechanically.
   179 EoS moves it did not name fell to the classifier (Psychic and Thunder
   as lines, Leer and Tail Whip room-wide). Each was read off its Bulbapedia
   Explorers row on 2026-12-05: 177 are the default (`EOS_FRONT_DEFAULT`),
-  Dream Eater cuts corners, and Vital Throw is used on the user (its row
+  Dream Eater cut corners there, and Vital Throw is used on the user (its row
   since 2026-12-25, §3.15). On 2026-12-30 every row was checked against the
-  games' own move tables: the default is right for all of them, and only
-  Dream Eater's corners are not in the game
+  games' own move tables: the default is right for all of them, Dream Eater
+  too, whose corners are the wiki's mistake
   ([the check](../audit/move-ranges-against-the-games.md)).
 - **Behavior (decided, owner 2026-12-30):** Hyper Voice hits every foe on the
   8 tiles around the user, as in Gates to Infinity and Super Mystery Dungeon.
   Explorers and Rescue Team hit the tile in front, so it is a
   `CHOSEN_MOVE_RANGES` row, over its Explorers row.
+- **Behavior (decided, owner 2026-12-31):** everything that check proposed.
+  Snore and Eruption hit all around too, over their Explorers rows. Forest's
+  Curse reaches a foe and not a teammate, and Topsy-Turvy anyone in front.
+  Baby-Doll Eyes, Clear Smog, Draining Kiss, Final Gambit, Hex, Icicle Crash,
+  Infestation, Leaf Tornado, Play Nice, Quash, Smack Down, Stored Power,
+  Tearful Look and Venoshock no longer cut corners. These are
+  `CHOSEN_MOVE_RANGES` rows. Five `CANON_MOVE_RANGES` rows were wrong and are
+  corrected: Dream Eater and Thrash cut no corners, Mimic and Ice Shard do
+  (Ice Shard's only changes where the AI aims it), and Geomancy helps its user
+  too.
 - **Behavior (decided, owner 2026-12-24):** 40 moves EoS never had do not
   take the rules' range. `CHOSEN_MOVE_RANGES`
   (`pokemon-data/pmd-chosen-ranges.ts`) holds each one with its reason, and
@@ -1912,7 +1922,7 @@ and its gender test is `needsOppositeGender`.
 | Smelling Salts | ×2 on a paralyzed target, then cures it | `DoMoveSmellingSalt` |
 | False Swipe | leaves the target at 1 HP | `ApplyDamage`'s flag |
 | Last Resort | the main series': fails until each other move has been used on this floor; its own 140 power | owner 2026-12-25 |
-| Snore | used by a sleeper, by itself, on the foe that strikes it; fails awake | `DoMoveSnore` |
+| Snore | used by a sleeper, by itself, when a foe strikes it; hits every foe beside it (owner 2026-12-31; Explorers: only the one that struck); fails awake | `DoMoveSnore` |
 | Skull Bash | one Defense step on the charge turn | §3.8 |
 | Captivate (2026-12-29) | Sp. Atk down two steps, only on the opposite gender: no effect on the same gender, with a genderless Pokémon on either side, or on a target with Oblivious | `DoMoveCaptivate` |
 
@@ -1946,7 +1956,8 @@ and its gender test is `needsOppositeGender`.
   game wakes it too. A nap ended by a Wake-Up Slap pays no heal.
 - **Snore strikes out of turn**, on Shell Trap's path
   (`TurnEngine.answerTraps`): once the strike that hurt the sleeper has
-  resolved, if it is still asleep and the foe is beside it, for one PP.
+  resolved, if it is still asleep and the foe is beside it, for one PP. It
+  turns to that foe and hits every foe beside it.
   **Behavior (decided):** where nothing can strike out of turn (a party
   floor, the Colosseum: `trapsSpring`), Snore stays the plain strike on its
   user's own turn, as Shell Trap does there (§3.15).

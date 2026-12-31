@@ -271,8 +271,8 @@ export interface EntityAction {
      */
     sprungTrap?: boolean;
     /**
-     * A sleeper's Snore (doc 83 §3.18): used out of its turn on the foe that
-     * struck it (`TurnEngine.answerTraps`). Never sent, for `sprungTrap`'s
+     * A sleeper's Snore (doc 83 §3.18): used out of its turn, turned to the
+     * foe that struck it (`TurnEngine.answerTraps`). Never sent, for `sprungTrap`'s
      * reason.
      */
     asleep?: boolean;

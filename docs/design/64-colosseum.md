@@ -4368,6 +4368,10 @@ Checked against the code on 2026-12-12. The #3120 children are built
   went physical-only** (§11.6, 2026-12-25): five of its 110 rows are off, two
   of them by 11 to 12 points. It wants `pnpm sim:colosseum bank`, then the
   level check of §13.2 on the new bank.
+- none (left with the ticket on the Colosseum's charged moves) **The bank still
+  has the odds from before Snore and Eruption hit all around** (2026-12-31): 12
+  of its 105 rows play differently, one of them by 17 points
+  ([measured](../audit/move-ranges-against-the-games.md)).
 - #6473 frozen **A co-op army** (§8 M3), for the same reason (owner,
   2026-12-22).
 - none (noted, not planned, §8 M4) Versus: army against army, or an async

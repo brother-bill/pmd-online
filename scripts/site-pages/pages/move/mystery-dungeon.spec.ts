@@ -65,6 +65,7 @@ test('the conditions name every Explorers move that lays them', () => {
 test('a sentence about range says the range the page shows', () => {
     const ranges: Record<string, MoveFacts['range']> = {
         surf: 'room', muddywater: 'room', sacredfire: 'room', lusterpurge: 'around-1', waterspout: 'around-1',
+        hypervoice: 'around-1', eruption: 'around-1', snore: 'around-1', mimic: 'front-1',
         psychoboost: 'front-10', vinewhip: 'front-2', feint: 'front-2', bonemerang: 'front-10-piercing', thrash: 'front-1',
         hyperspacefury: 'front-10', hyperspacehole: 'front-10', precipiceblades: 'front-10', technoblast: 'front-10',
         toxicthread: 'front-10', venomdrench: 'front-10',

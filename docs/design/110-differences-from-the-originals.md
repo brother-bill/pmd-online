@@ -103,6 +103,7 @@ The game adds one before it starts counting.
 | Growth | Sp. Atk alone. **R** doc 83 §3.18 | Attack and Sp. Atk, twice as much in sun | As in the newer games | Owner, 2026-12-10 |
 | Protect again and again | Another move resets it. **R** doc 83 §3.14 | So do 2 turns without a guard (`BALANCE.protectStreakResetTurns`) | Walking away gives it back | Doc 83 |
 | Surf and some 20 others | Mostly the tile in front. **R** doc 83 §3.17 | The reach of a later Mystery Dungeon game | Copied from the later lists | No decision found |
+| Hyper Voice, Snore, Eruption | The tile in front. **D** `waza_p.bin` | All 8 tiles around | As in Super Mystery Dungeon, and for Hyper Voice Gates to Infinity | Owner, 2026-12-30 and 2026-12-31 |
 | Move ranks | None: a move grows only with Ginseng. **D** `struct move` | Grow with use, five ranks (`BALANCE.moveRanks.powerPercent`) | Asked for on Discord; Rescue Team DX has it | Owner, 2026-12-12 |
 | Moves since then | None | Held to its shapes: chances to 30% (`BALANCE.nonEosStatusChanceCap`), 5 strikes (`BALANCE.moveRules.hitCap`), stages (`BALANCE.nonEosStages.singleStatCap`) | So a new move is not stronger than an old one | Doc 83 §4, 2026-12-05 |
 | Moves left out | All of its own | Some, each with its reason (`WITHHELD_MOVE_REASONS`): Skill Swap, Stealth Rock, Snatch | The game cannot play them right | Doc 06 §3.10 |

@@ -401,6 +401,19 @@ describe('stat changes the dex hides in a hook (MOVE_BOOSTS and friends)', () =>
         expect(ally.stats.statStages.spAtk).toBe(10 + (MOVE_BOOSTS['Helping Hand']?.['spa'] ?? NaN));
     });
 
+    it('Geomancy raises the user and the room’s teammates, not the foe (Super, owner 2026-12-31)', () => {
+        const { leader, ally, foe, context } = team();
+        // The charge turn raises nobody; the release raises them all.
+        cast(leader, 'Geomancy', context);
+        expect(ally.stats.statStages.spAtk).toBe(10);
+        CombatResolver.resolve(leader, { type: 'attack', moveName: 'Geomancy', direction: 'right', chargedRelease: true }, context);
+        for (const body of [leader, ally]) {
+            expect(body.stats.statStages, body.id).toMatchObject({ spAtk: 11, spDef: 11 });
+            expect(body.stats.travelSpeed, body.id).toBe(2);
+        }
+        expect(foe.stats.statStages).toMatchObject({ spAtk: 10, spDef: 10 });
+    });
+
     it('Gear Up and Magnetic Flux reach only a Plus or Minus holder', () => {
         const { leader, ally, context } = team();
         ally.stats.ability = 'Plus';
