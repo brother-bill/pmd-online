@@ -53,7 +53,7 @@ const EFFECTS: readonly EffectRow[] = [
     ['Crush Grip', 'melee', 'Crush_Grip'],
     ['Wring Out', 'projectile', 'Wring_Out'],
     ['Trump Card', 'projectile', 'Trump_Card'],
-    ['Eruption', 'projectile', 'Eruption'],
+    ['Eruption', 'special', 'Eruption'],
     ['Water Spout', 'special', 'Water_Spout'],
     ['Assurance', 'melee', 'Assurance'],
     ['Facade', 'melee', 'Facade'],

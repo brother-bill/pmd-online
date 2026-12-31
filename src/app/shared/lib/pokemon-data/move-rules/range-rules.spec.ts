@@ -73,7 +73,7 @@ describe('§4.2: priority to the dash', () => {
     });
 
     it('a status move with priority is not a dash', () => {
-        // Spotlight (+3) and Baby-Doll Eyes (+1) stay the classifier's front tile.
+        // Spotlight (+3) and Baby-Doll Eyes (+1) are the classifier's front tile.
         expect(priorityReach(move('spotlight'))).toBeUndefined();
         expect(classifyMove(move('spotlight')).range).toBe('front-1');
         expect(classifyMove(move('babydolleyes')).range).toBe('front-1');

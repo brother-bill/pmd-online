@@ -1,7 +1,7 @@
 import type { CanonMoveRange } from './pmd-canon-ranges';
 
 /**
- * The ranges the owner chose by hand, 41 moves.
+ * The ranges the owner chose by hand, 59 moves.
  *
  * Forty are from 2026-12-24 (page row w234, "All four groups"): moves whose
  * range did not fit Mystery Dungeon. The report they come from is
@@ -11,14 +11,18 @@ import type { CanonMoveRange } from './pmd-canon-ranges';
  * later games' plain "enemy in front". So a rule (`move-rules/range.ts`,
  * `classifyMove`) used to answer for them, and got them wrong.
  *
- * Hyper Voice is from 2026-12-30 (w524), and is a choice between games:
- * Explorers and Rescue Team hit the tile in front (its `CANON_MOVE_RANGES`
- * row, which their own data confirms), and the later games the 8 tiles around
- * the user. The owner chose the later games' reach.
+ * Hyper Voice (2026-12-30, w524), Snore and Eruption (2026-12-31) are a choice
+ * between games: Explorers and Rescue Team hit the tile in front (the
+ * `CANON_MOVE_RANGES` row, which their own data confirms), and the later games
+ * the 8 tiles around the user. The owner chose the later games' reach.
+ *
+ * The other 16 are from 2026-12-31 too: moves Explorers never had, whose range
+ * here no game backed (docs/audit/move-ranges-against-the-games.md, "What I
+ * would change"). The rules let most of them cut corners.
  *
  * This is the one place these ranges live. The adapter reads it before the
  * canon table, and everything that shows or plays a range reads the adapter
- * (`getPMDMove`). `pmd-chosen-ranges.spec.ts` holds all 41.
+ * (`getPMDMove`). `pmd-chosen-ranges.spec.ts` holds all 59.
  */
 export interface ChosenMoveRange extends CanonMoveRange {
     /** Why this range: the game that has it, or the nearest move that does. */
@@ -30,6 +34,7 @@ const TWO_TILES: CanonMoveRange = { range: 'front-2', target: 'enemy', cutsCorne
 const FRONT: CanonMoveRange = { range: 'front-1', target: 'enemy', cutsCorners: false };
 const FRONT_CUTS_CORNERS: CanonMoveRange = { range: 'front-1', target: 'enemy', cutsCorners: true };
 const AROUND: CanonMoveRange = { range: 'around-1', target: 'enemy', cutsCorners: true };
+const ANYONE_IN_FRONT: CanonMoveRange = { range: 'front-1', target: 'all', cutsCorners: false };
 /** Floral Healing's reach (`PMD_MOVE_OVERRIDES`). */
 const TEAMMATE_IN_FRONT: CanonMoveRange = { range: 'front-1', target: 'ally', cutsCorners: true };
 
@@ -85,6 +90,28 @@ export const CHOSEN_MOVE_RANGES: Readonly<Record<string, ChosenMoveRange>> = {
 
     // Owner, 2026-12-30 (w524): the later games' reach, over the Explorers row.
     hypervoice: { ...AROUND, reason: 'Gates to Infinity and Super Mystery Dungeon: all 8 tiles around the user. Explorers and Rescue Team: tile in front' },
+
+    // Owner, 2026-12-31: the same case as Hyper Voice.
+    snore: { ...AROUND, reason: 'Super Mystery Dungeon: all 8 tiles around the user, a sound attack as Hyper Voice. Explorers and Rescue Team: tile in front' },
+    eruption: { ...AROUND, reason: 'Super Mystery Dungeon: all 8 tiles around the user, as its twin, Water Spout. Explorers and Rescue Team: tile in front' },
+
+    // Owner, 2026-12-31: what every game that has the move does.
+    forestscurse: { ...FRONT, reason: 'Super Mystery Dungeon: the foe in front, not a teammate' },
+    topsyturvy: { ...ANYONE_IN_FRONT, reason: 'Super Mystery Dungeon: anyone in front, a teammate too' },
+    babydolleyes: { ...FRONT, reason: 'Super Mystery Dungeon: tile in front, no corners' },
+    clearsmog: { ...FRONT, reason: 'Gates to Infinity and Super Mystery Dungeon: tile in front, no corners' },
+    drainingkiss: { ...FRONT, reason: 'Super Mystery Dungeon: tile in front, no corners' },
+    finalgambit: { ...FRONT, reason: 'Gates to Infinity and Super Mystery Dungeon: tile in front, no corners' },
+    hex: { ...FRONT, reason: 'Gates to Infinity and Super Mystery Dungeon: tile in front, no corners' },
+    iciclecrash: { ...FRONT, reason: 'Gates to Infinity and Super Mystery Dungeon: tile in front, no corners' },
+    infestation: { ...FRONT, reason: 'Super Mystery Dungeon: tile in front, no corners' },
+    leaftornado: { ...FRONT, reason: 'Gates to Infinity and Super Mystery Dungeon: tile in front, no corners' },
+    playnice: { ...FRONT, reason: 'Super Mystery Dungeon: tile in front, no corners' },
+    quash: { ...FRONT, reason: 'Super Mystery Dungeon: tile in front, no corners' },
+    smackdown: { ...FRONT, reason: 'Gates to Infinity and Super Mystery Dungeon: tile in front, no corners' },
+    storedpower: { ...FRONT, reason: 'Gates to Infinity and Super Mystery Dungeon: tile in front, no corners' },
+    tearfullook: { ...FRONT, reason: 'Rescue Team DX: tile in front, no corners' },
+    venoshock: { ...FRONT, reason: 'Gates to Infinity and Super Mystery Dungeon: tile in front, no corners' },
 };
 
 /** The chosen range of a dex move id, if it has one. */

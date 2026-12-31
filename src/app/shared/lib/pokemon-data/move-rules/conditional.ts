@@ -72,7 +72,7 @@ export function needsOppositeGender(moveIdOrName: string): boolean {
     return NEEDS_OPPOSITE_GENDER.has(toMoveId(moveIdOrName));
 }
 
-/** Is the move used by a sleeper, on whoever strikes it (Snore)? */
+/** Is the move used by a sleeper, when somebody strikes it (Snore)? */
 export function answersAsleep(moveIdOrName: string): boolean {
     return ANSWERS_ASLEEP.has(toMoveId(moveIdOrName));
 }

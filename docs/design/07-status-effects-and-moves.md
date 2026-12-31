@@ -123,9 +123,10 @@ Every move resolves to a PMD range/target/corner triple, in this order:
    Beam is a line because we have no charge mechanic; Thunder Wave/Toxic/
    Confuse Ray stay aimed projectiles).
 2. **`CHOSEN_MOVE_RANGES`** (`pmd-chosen-ranges.ts`) — the owner's hand
-   choices, 41 moves: Hyper Voice at a later game's reach instead of
-   Explorers' (2026-12-30), and 40 moves the classifier got wrong
-   (2026-12-24).
+   choices, 59 moves: Hyper Voice (2026-12-30), Snore and Eruption
+   (2026-12-31) at a later game's reach instead of Explorers', and 56 moves
+   the classifier or the wiki's list got wrong (40 on 2026-12-24, 16 on
+   2026-12-31).
 3. **`CANON_MOVE_RANGES`** (`pmd-canon-ranges.ts`) — ~370 moves transcribed
    from the mainline games' range tables (Bulbapedia "List of moves by
    range"). Era precedence: Explorers > Rescue Team > GtI > Super. This is

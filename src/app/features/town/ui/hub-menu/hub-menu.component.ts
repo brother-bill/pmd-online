@@ -1708,8 +1708,11 @@ export class HubMenuComponent {
         this.gamepad.registerAction(PAD_ACTIONS.DOWN, {
             gamepad: { buttons: [LibGamepadButton.DPAD_DOWN] },
         });
+        // One press, one row, as Enter and Space are here (`LibKeyActivation`):
+        // a held A would go on through the page the first press opened.
         this.gamepad.registerAction(PAD_ACTIONS.CONFIRM, {
             gamepad: { buttons: [LibGamepadButton.A] },
+            repeat: false,
         });
         this.gamepad.registerAction(PAD_ACTIONS.BACK, {
             gamepad: { buttons: [LibGamepadButton.B] },

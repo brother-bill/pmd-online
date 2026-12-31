@@ -1,4 +1,4 @@
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject, type Observable } from 'rxjs';
 import { LibGamepadButton, LibGamepadService, pressActivationKey, type LibGamepadPressInterceptor } from '@singularity/ngx-ui';
@@ -96,11 +96,16 @@ function radio(label: string): HTMLInputElement {
     const row = [...document.querySelectorAll<HTMLLabelElement>('label.option')].find(l => l.textContent?.includes(label));
     return row!.querySelector('input')!;
 }
-/** The gamepad service, as far as the dialogs and the drag handle use it. */
-function fakeGamepad(events: Observable<unknown>, intercept: { current: LibGamepadPressInterceptor | null } = { current: null }) {
+const NOTHING_HELD = { keys: new Set<string>(), buttons: new Set<number>(), sticks: new Set<string>() };
+/** The gamepad service, as far as the dialogs, the Adjust tab and the drag handle use it. */
+function fakeGamepad(
+    events: Observable<unknown>,
+    intercept: { current: LibGamepadPressInterceptor | null } = { current: null },
+    heldInputs = signal(NOTHING_HELD),
+) {
     return {
         registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => events,
-        heldInputs: () => ({ keys: new Set(), buttons: new Set(), sticks: new Set() }),
+        heldInputs,
         interceptPresses: (onPress: LibGamepadPressInterceptor) => {
             intercept.current = onPress;
             return () => { if (intercept.current === onPress) intercept.current = null; };
@@ -113,6 +118,8 @@ describe('wardrobe input and saving', () => {
     let pad: Subject<{ type: string; action: string }>;
     /** What claims the pad's presses: the large picture, while it is held. */
     const intercept: { current: LibGamepadPressInterceptor | null } = { current: null };
+    /** What the pad holds down. */
+    const padHeld = signal(NOTHING_HELD);
     let set: ReturnType<typeof vi.fn>;
     let setLook: ReturnType<typeof vi.fn>;
     let markDirty: ReturnType<typeof vi.fn>;
@@ -141,7 +148,7 @@ describe('wardrobe input and saving', () => {
             // The key, then its params, so a nested line shows what it was given.
             { provide: TranslationService, useValue: { instant: (value: string, params?: Record<string, unknown>) =>
                 params ? `${value} ${Object.values(params).join(' ')}` : value } },
-            { provide: LibGamepadService, useValue: fakeGamepad(pad, intercept) },
+            { provide: LibGamepadService, useValue: fakeGamepad(pad, intercept, padHeld) },
         ] });
         TestBed.inject(DialogService).open(WardrobeDialogComponent, { data: { rosterId: 'member-a', species: 'Pikachu' } });
         TestBed.inject(ApplicationRef).tick();
@@ -153,6 +160,8 @@ describe('wardrobe input and saving', () => {
         restoreVisibility();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         TestBed.resetTestingModule();
+        padHeld.set(NOTHING_HELD);
+        vi.restoreAllMocks();
         owned = new Set();
         saved = { ids: ['straw-hat'], fit: {} };
     });
@@ -540,7 +549,66 @@ describe('wardrobe input and saving', () => {
         expect(where()).toContain('story.wardrobe.adjust.default');
     });
 
-    it('stops at the contract limits and says so', async () => {
+    it('speeds up while an arrow key is held, and is one pixel again once it is let go', async () => {
+        await openTab('adjust');
+        stage().focus();
+        pressActivationKey(stage(), 'Enter');
+        await settle();
+        let now = 1000;
+        vi.spyOn(performance, 'now').mockImplementation(() => now);
+        const up = () => stage().dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowUp', bubbles: true }));
+        const y = () => Number(/y_(?:up|down) (\d+)/.exec(where())?.[1] ?? 0);
+        // Quick taps stay exact, however many.
+        for (let i = 0; i < 4; i++) {
+            key(stage(), 'ArrowUp');
+            up();
+            now += 400;
+        }
+        await settle();
+        expect(y()).toBe(4);
+        key(stage(), 'ArrowDown');
+        now += BALANCE.wardrobeHeldNudge.slowMs;
+        key(stage(), 'ArrowDown');
+        await settle();
+        expect(y()).toBe(2);
+        now += BALANCE.wardrobeHeldNudge.rampMs;
+        key(stage(), 'ArrowDown');
+        await settle();
+        expect(where()).toContain(`story.wardrobe.adjust.y_down ${BALANCE.wardrobeHeldNudge.maxPx - 2}`);
+        stage().dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowDown', bubbles: true }));
+        now += 50;
+        key(stage(), 'ArrowDown');
+        await settle();
+        expect(where()).toContain(`story.wardrobe.adjust.y_down ${BALANCE.wardrobeHeldNudge.maxPx - 1}`);
+    });
+
+    it('speeds up while the d-pad is held, and is one pixel again once it is let go', async () => {
+        await openTab('adjust');
+        stage().focus();
+        pad.next({ type: 'down', action: 'pmdDialogConfirm' });
+        await settle();
+        let now = 1000;
+        vi.spyOn(performance, 'now').mockImplementation(() => now);
+        const right = LibGamepadButton.DPAD_RIGHT;
+        const press = () => intercept.current!({ kind: 'button', button: right });
+        padHeld.set({ ...NOTHING_HELD, buttons: new Set([right]) });
+        await settle();
+        press();
+        now += BALANCE.wardrobeHeldNudge.slowMs + BALANCE.wardrobeHeldNudge.rampMs;
+        press();
+        await settle();
+        // Past the ±6 there is with no picture: it went as far as it goes in one step.
+        expect(where()).toContain(`story.wardrobe.adjust.x_right ${ACCESSORY_FIT_RULES.x.max}`);
+        padHeld.set(NOTHING_HELD);
+        await settle();
+        now += 50;
+        intercept.current!({ kind: 'button', button: LibGamepadButton.DPAD_LEFT });
+        intercept.current!({ kind: 'button', button: LibGamepadButton.B });
+        await settle();
+        expect(where()).toContain(`story.wardrobe.adjust.x_right ${ACCESSORY_FIT_RULES.x.max - 1}`);
+    });
+
+    it('stops at the contract limits while the game has drawn no frame, and says so', async () => {
         await openTab('adjust');
         const { x, y, rotation } = ACCESSORY_FIT_RULES;
         for (let i = 0; i < x.max + 2; i++) arrow('right').click();
@@ -648,6 +716,23 @@ describe('wardrobe input and saving', () => {
         expect(where()).toContain('story.wardrobe.adjust.y_up 1');
     });
 
+    describe('a look saved far off its seat, and no frame to hold it to', () => {
+        beforeAll(() => { saved = { ids: ['straw-hat'], fit: { hat: hatFit({ x: 20, y: 30 }) } }; });
+
+        it('is never pulled in: shown, turned and saved where it is', async () => {
+            await openTab('adjust');
+            expect(where()).toContain('story.wardrobe.adjust.x_right 20');
+            tool('rotate-right').click();
+            arrow('left').click();
+            await settle();
+            saveButton().click();
+            await settle();
+            expect(setLook).toHaveBeenCalledExactlyOnceWith('member-a', ['straw-hat'], {
+                hat: hatFit({ x: 19, y: 30, rotation: ACCESSORY_FIT_RULES.rotation.step }),
+            });
+        });
+    });
+
     describe('a look saved with sides that differ', () => {
         beforeAll(() => {
             saved = { ids: ['straw-hat'], fit: { hat: hatFit({ facings: { right: { x: 0, y: -2, rotation: 0, layer: 'auto' } } }) } };
@@ -678,16 +763,18 @@ function figure(name: string): FigurePicture {
 
 describe('wardrobe pictures', () => {
     let snapshot: ReturnType<typeof vi.fn>;
+    let setLook: ReturnType<typeof vi.fn>;
 
     beforeEach(async () => {
         snapshot = vi.fn(async (request: { facing: string }) => figure(request.facing));
+        setLook = vi.fn(async (_id: string, ids: string[], fit: AccessoryFit) => ({ ids, fit }));
         const offsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent')!;
         Object.defineProperty(HTMLElement.prototype, 'offsetParent', { configurable: true, get() { return this.parentElement; } });
         restore = () => Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
         TestBed.configureTestingModule({ providers: [
             { provide: AppearanceService, useValue: {
                 getLook: async () => ({ ids: ['straw-hat'], fit: { hat: hatFit({ x: 1 }) } }),
-                setLook: vi.fn(),
+                setLook,
             } },
             { provide: WardrobeOwnershipService, useValue: { load: async () => new Set() } },
             { provide: SyncService, useValue: { markDirty: vi.fn() } },
@@ -763,6 +850,63 @@ describe('wardrobe pictures', () => {
         }
         await debounce();
         expect(snapshot).toHaveBeenCalledTimes(WARDROBE_FACINGS.length);
+    });
+
+    /** The game's picture for a frame that lets the hat go `x` and `y`, its ink as far as the hat went. */
+    const framed = async (request: { facing: string; fit?: AccessoryFit }): Promise<FigurePicture> => {
+        const hat = request.fit?.hat;
+        const nudge = hat?.facings?.[request.facing as 'down'] ?? hat;
+        const x = Math.min(nudge?.x ?? 0, 20);
+        const top = Math.min(-8, -8 + (nudge?.y ?? 0));
+        const ink = { x: -6, y: top, width: 12 + Math.max(0, x), height: 6 - top };
+        return {
+            url: `data:image/png;base64,${request.facing}`, ...ink, ink,
+            reaches: { hat: { x: { min: -12, max: 20, step: 1 }, y: { min: -30, max: 18, step: 1 } } },
+        };
+    };
+    /** Where the large picture's drawing lies in its square, in percent. */
+    const placed = () => {
+        const { left, top, width } = document.querySelector<HTMLImageElement>('.picture img')!.style;
+        return { left: parseFloat(left), top: parseFloat(top), width: parseFloat(width) };
+    };
+
+    it('lets the piece go to the edge of the frame the game drew, and saves it inside that', async () => {
+        snapshot.mockImplementation(framed);
+        await debounce();
+        await settle();
+        await openTab('adjust');
+        for (let i = 0; i < 25; i++) arrow('right').click();
+        await settle();
+        expect(where()).toContain('story.wardrobe.adjust.limit');
+        for (let i = 0; i < 40; i++) arrow('up').click();
+        await settle();
+        saveButton().click();
+        await settle();
+        expect(setLook).toHaveBeenCalledExactlyOnceWith('member-a', ['straw-hat'], { hat: hatFit({ x: 20, y: -30 }) });
+    });
+
+    it('widens the view in the middle of a drag, so the piece never leaves it', async () => {
+        snapshot.mockImplementation(framed);
+        await debounce();
+        await settle();
+        await openTab('adjust');
+        const before = placed().width;
+        pointer('pointerdown', 100, 300);
+        for (let px = 1; px <= 30; px++) {
+            pointer('pointermove', 100, 300 - px * PIXEL_PX);
+            await settle();
+            expect(placed().top).toBeGreaterThanOrEqual(0);
+            expect(placed().left).toBeGreaterThanOrEqual(0);
+            expect(placed().left + placed().width).toBeLessThanOrEqual(100);
+        }
+        // Still held, and the body is drawn smaller to make the room.
+        expect(placed().width).toBeLessThan(before);
+        pointer('pointerup', 100, 60);
+        // Back on its seat, the view is close again: 12 px of ink and 3 clear, in a square of 20.
+        tool('reset').click();
+        await debounce();
+        await settle();
+        expect(placed().width).toBe(60);
     });
 
     it('keeps the newest picture when an older one comes back late', async () => {

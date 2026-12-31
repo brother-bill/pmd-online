@@ -888,6 +888,16 @@ describe('CrashReportService (pmd-online)', () => {
             expect(message.mock.calls[1][1]).toEqual({ tags: { where: 'x' }, level: 'error' });
         });
 
+        it('the save this tab let go of for a newer build is counted the same way, tagged with how', () => {
+            quiet();
+            const reports = withLoader(deferredLoader().load);
+            const degradation = vi.spyOn(reports, 'captureDegradation');
+            reports.reportSaveClosed('handover', { collection: 'pmdRoster' });
+            expect(TestBed.inject(SaveDatabaseClosedService).isLost()).toBe(true);
+            expect(degradation).toHaveBeenCalledWith(SAVE_CLOSED_BY_VERSIONCHANGE_REPORT.where, SAVE_CLOSED_BY_VERSIONCHANGE_REPORT.message,
+                expect.objectContaining({ via: 'handover', collection: 'pmdRoster' }), 'info');
+        });
+
         it('the save closed by a versionchange (a deploy retired it) is counted and a breadcrumb, never an event (2026-12-12)', () => {
             quiet();
             const random = vi.spyOn(Math, 'random').mockReturnValue(0);

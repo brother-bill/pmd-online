@@ -1,3 +1,4 @@
+import { HOLD_READS_ON_ATTR } from '../../../../../shared/lib/input/confirm-hold';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -243,6 +244,8 @@ describe('the story box never rebuilds what it can update', () => {
             const [only, ...rest] = stops(box.host);
             expect(rest).toEqual([]);
             expect(only.classList.contains('advance-hint')).toBe(true);
+            // A held press reads on into the next box (`HOLD_READS_ON_ATTR`).
+            expect(only.getAttribute(HOLD_READS_ON_ATTR)).toBe('story');
             // Named, so it is announced and so the pad's single-control
             // branch has something real to click.
             expect(only.getAttribute('aria-label')).toBe('story.box.advance');

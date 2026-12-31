@@ -50,6 +50,12 @@ describe('the v2 card on the shipped bank', () => {
         }
     });
 
+    it('deals the side a row names over the one its odds would: a row measured again keeps its opponent', () => {
+        const even = row(0, 'even', ['Pidgey'], ['Zubat'], { red: 0.49, blue: 0.51 });
+        expect(opponentSide(even)).toBe('blue');
+        expect(opponentSide({ ...even, opponent: 'red' })).toBe('red');
+    });
+
     it('is deterministic in the run seed, and different seeds deal different cards', () => {
         expect(drawOpponents(bank, 42)).toEqual(drawOpponents(bank, 42));
         const finals = new Set(Array.from({ length: 40 }, (_, s) => drawOpponents(bank, s)![FINAL_BOUT]!.id));

@@ -6,6 +6,7 @@ import type { GameObjects, Scene } from 'phaser';
 import { PokemonSpriteManager, isLoopingAnimation } from './pokemon-sprite-manager';
 import { selectAccessories } from '../../config/accessories.config';
 import { PokemonAccessoryRig, sameAccessoryFit, wornAccessoryFit } from './pokemon-accessory-rig';
+import type { AccessoryReaches } from './pokemon-accessory-rig';
 import type { AccessoryFit } from '@singularity/pmd-contracts';
 import type { AccessoryDefinition, OffsetData } from '../sprites/accessory-pose';
 import { hasLiveAnimationFrames, hasLiveTextureFrame } from './animation-lifetime';
@@ -560,6 +561,11 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         return this.accessoryRig?.images ?? [];
     }
 
+    /** How far each worn piece may be nudged in the facing on screen (`PokemonAccessoryRig.reaches`). */
+    accessoryReaches(): AccessoryReaches {
+        return this.accessoryRig?.reaches ?? {};
+    }
+
     private mountAccessories(): void {
         if (!this.sprite?.scene || !this.accessoryDefinitions.length) return;
         this.accessoryRig = new PokemonAccessoryRig(
@@ -567,6 +573,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
             (animation, texture) => this.manager?.getFrameOffsetData(animation, texture),
             undefined,
             this.accessoryFit,
+            () => this.manager?.restCell(),
         );
     }
 

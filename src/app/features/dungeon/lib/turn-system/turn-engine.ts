@@ -4813,7 +4813,7 @@ export class TurnEngine implements TurnEngineContext {
      * log says so: Explorers of Sky's rule, asked where it asks it, as the
      * turn comes (owner 2026-12-30, doc 83 §3.8). The one gate for the leader,
      * a guest, a partner, a wild Pokémon and a boss. The Colosseum has its own
-     * (`ColosseumSim.decide`), where a charge is kept: sealed bouts replay.
+     * (`ColosseumSim.decide`), with the same rule for a bout sealed since.
      */
     private canTakeTurn(entity: DungeonEntity): boolean {
         if (this.statusEngine.canAct(entity, (key, params) => this.addMessage(key, params))) return true;
@@ -6718,8 +6718,9 @@ export class TurnEngine implements TurnEngineContext {
      * (`sparesShopkeeper`). Reads no RNG of its own.
      *
      * A sleeper's Snore goes the same way (doc 83 §3.18, `answerAsleep`):
-     * asleep, it turns on the foe that struck it and strikes, and stays
-     * asleep. No cast paid for that one, so it pays its own PP.
+     * asleep, it turns on the foe that struck it and hits every foe around
+     * it (its `around-1`, owner 2026-12-31), and stays asleep. No cast paid
+     * for that one, so it pays its own PP.
      */
     private async answerTraps(): Promise<void> {
         while (this.sprungTraps.length > 0) {

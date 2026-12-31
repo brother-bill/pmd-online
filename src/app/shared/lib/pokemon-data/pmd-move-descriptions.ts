@@ -145,7 +145,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     energyball:
         "Hits a target from range. It may also lower the target's Special Defense by one stage.",
     eruption:
-        'Hits the target. The more HP the user has left, the harder it hits. A frozen Pokémon it hits is thawed.',
+        'Hits every foe next to the user. The more HP the user has left, the harder it hits. A frozen Pokémon it hits is thawed.',
     explosion:
         'The user explodes, even with nobody near. Every Pokémon within two tiles of it, the user too, is caught: a teammate loses half its HP, any other Pokémon a set 80 HP, and a Fire type half that. Items on the ground there are destroyed and breakable walls break. Damp anywhere on the floor, or rain, stops it.',
     extrasensory: 'Hits the target. Sometimes makes it cringe, wasting its next action.',
@@ -298,7 +298,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     meteormash: "Hits a target from range. It may also raise the user's Attack by one stage.",
     metronome: 'Uses a random move picked from almost every move a Pokémon can learn.',
     milkdrink: 'Heals the user and every teammate on the floor by half their maximum HP.',
-    mimic: 'Uses the last move the foe in front of the user used. A few moves cannot be copied.',
+    mimic: 'Uses the last move the Pokémon in front of the user used. A few moves cannot be copied.',
     mindreader:
         "The user reads the foe's movements (Sure Shot), so its moves and attacks cannot miss.",
     minimize: "Raises the user's evasion by one stage.",
@@ -455,7 +455,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     smog: 'Hits the target. Sometimes poisons it.',
     smokescreen: 'Blinds the target with smoke (Whiffer), so nearly all of its moves miss.',
     snatch: 'Readies a Snatch: the user steals the effects of the moves used by Pokémon on the floor.',
-    snore: 'While the user sleeps, it hits back at an attacker and may make it cringe. It does nothing while the user is awake.',
+    snore: 'While the user sleeps and is attacked, it hits every foe next to the user and may make them cringe. It does nothing while the user is awake.',
     softboiled: 'Heals the user and every teammate in the room by half their maximum HP.',
     solarbeam:
         'The user soaks up light for a turn, then fires the next. In sunshine it fires at once. It cannot be part of a linked move.',

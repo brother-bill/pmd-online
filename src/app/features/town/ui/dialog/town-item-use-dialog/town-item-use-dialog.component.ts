@@ -79,7 +79,7 @@ export interface TownItemUseData {
             <!-- The list owns Up/Down, on the keys and the pad; Left/Right
                  hand focus to the dialog's walk, which reaches what stands
                  beside it (Electivire's counter does the same). -->
-            <div class="list" data-pmd-arrow-owner>
+            <div class="list" data-pmd-arrow-owner [attr.data-pmd-hold-subject]="options()[cursor()]?.value">
                 <lib-game-menu
                     [options]="options()"
                     [activeIndex]="cursor()"

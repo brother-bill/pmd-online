@@ -721,6 +721,19 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
         }
     });
 
+    it('takes A once a press: held, it went on into the page it opened and took a held item off there', () => {
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld) });
+        try {
+            expect(TestBed.inject(LibGamepadService).registerAction).toHaveBeenCalledWith(
+                'hubMenuConfirm',
+                expect.objectContaining({ repeat: false }),
+            );
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
     it('names every item in the language on screen, and follows a switch with the Bag open (#7288)', async () => {
         const pack = switchablePack('es');
         const fixture = harness({

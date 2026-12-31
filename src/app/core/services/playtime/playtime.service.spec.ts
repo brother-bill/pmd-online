@@ -38,8 +38,9 @@ class FakeLocks {
 describe('PlaytimeService', () => {
     let listeners: ((at: number) => void)[];
     let records: PmdTownRecords;
-    let db: Pick<DatabaseService, 'ready' | 'onSaveReplaced' | 'withSaveMutation'> & { saveGeneration: number };
+    let db: Pick<DatabaseService, 'ready' | 'onSaveReplaced' | 'onSaveLetGo' | 'withSaveMutation'> & { saveGeneration: number };
     let replaceListeners: Set<() => void>;
+    let letGo: Set<() => Promise<unknown>>;
     /** What a save write asked for now waits on: the database of a page that went away. */
     let gate: Promise<void>;
     let mutate: ReturnType<typeof vi.fn>;
@@ -99,12 +100,17 @@ describe('PlaytimeService', () => {
         });
         gate = Promise.resolve();
         replaceListeners = new Set();
+        letGo = new Set();
         db = {
             saveGeneration: 0,
             ready: Promise.resolve(),
             onSaveReplaced: listener => {
                 replaceListeners.add(listener);
                 return () => replaceListeners.delete(listener);
+            },
+            onSaveLetGo: write => {
+                letGo.add(write);
+                return () => letGo.delete(write);
             },
             withSaveMutation: (async (generation, active, write) => {
                 await gate;
@@ -292,6 +298,17 @@ describe('PlaytimeService', () => {
         hide(); // nothing unsaved: no empty write
         await settle();
         expect(mutate).toHaveBeenCalledTimes(2);
+    });
+
+    it('writes the counted seconds when a newer build asks for the save, and resolves once they are in it', async () => {
+        const counter = TestBed.inject(PlaytimeService);
+        counter.start();
+        input();
+        await play(8);
+        expect(letGo.size).toBe(1);
+        await Promise.all([...letGo].map(write => write()));
+        expect(mutate).toHaveBeenCalledTimes(1);
+        expect(written()).toBe(8);
     });
 
     it('saveNow writes the counted seconds and resolves once they are written, a failed write included (PMD-ONLINE-7)', async () => {

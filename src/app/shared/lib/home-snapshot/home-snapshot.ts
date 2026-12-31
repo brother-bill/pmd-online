@@ -1,5 +1,6 @@
 import {
-    ACCESSORY_FIT_SLOTS,
+    ACCESSORY_FIT_MAX_TOKENS,
+    ACCESSORY_FIT_REACH,
     HOME_LAYOUT_RULES_MAX,
     HOME_LIMITS,
     HomePackSchema,
@@ -88,8 +89,8 @@ export interface HomeResidentSnap {
  */
 export const MAX_RESIDENT_ACCESSORIES = ACCESSORY_SLOTS.length;
 
-/** The most nudge tokens a resident's look may carry: one per slot a nudge is kept for. */
-export const MAX_RESIDENT_FIT_TOKENS = ACCESSORY_FIT_SLOTS.length;
+/** The most nudge tokens a resident's look may carry: all that one look's nudges take. */
+export const MAX_RESIDENT_FIT_TOKENS = ACCESSORY_FIT_MAX_TOKENS;
 
 /**
  * A resident as a snapshot carries it: the species, its coat and its worn
@@ -105,7 +106,7 @@ export function homeResidentSnap(
     fit: AccessoryFit = {},
 ): HomeResidentSnap {
     const look = parseAccessoryLook(formatAccessoryLook(accessories, fit));
-    const tokens = formatAccessoryFitTokens(look.fit);
+    const tokens = formatAccessoryFitTokens(look.fit, ACCESSORY_FIT_REACH);
     return {
         species: entry.species,
         shiny: !!entry.shiny,
@@ -364,7 +365,7 @@ function sanitizeResidentAccessories(value: unknown): string[] {
 
 /**
  * A resident's nudges, read by the contract's own parser
- * (`parseAccessoryFitTokens`): at most one token a slot is read, anything
+ * (`parseAccessoryFitTokens`): at most `MAX_RESIDENT_FIT_TOKENS` are read, anything
  * that is not a token is dropped, values are clamped and snapped. Anything
  * that is not a list is no nudge, never an error. `homeResidentSnap` then
  * keeps only the nudges of slots the resident wears.

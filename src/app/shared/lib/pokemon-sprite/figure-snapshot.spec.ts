@@ -3,6 +3,8 @@ import type Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
 import type { FakeSprite } from '../../../../testing/phaser-scene.fake';
+import { selectAccessories } from '../../config/accessories.config';
+import { accessoryReach } from '../sprites/accessory-pose';
 import { HUB_NPC_ANIMATIONS } from '../../config/sprite-animation-sets';
 import { snapshotFigure, snapshotFigurePicture } from './figure-snapshot';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
@@ -280,6 +282,20 @@ describe('snapshotFigure', () => {
         }
         await expect(lacks.picture({ species: 'Pikachu', facing: 'left' })).resolves.not.toBeNull();
         expect((lacks.sprites[1].frame as unknown as { name: string }).name).toBe('Idle-Anim_007_000.png');
+    });
+
+    it('says how far each piece may be moved in the facing it drew, and nothing before the sheet can tell', async () => {
+        const f = await setup();
+        const pictureOf = (facing: 'right' | 'left') => f.picture({ species: 'Pikachu', accessories: ['straw-hat'], facing });
+        const hat = selectAccessories(['straw-hat'])[0];
+        const cell = { width: FRAME_PX, height: FRAME_PX, offsets: idleOffsets };
+        for (const facing of ['right', 'left'] as const) {
+            expect((await pictureOf(facing))?.reaches).toEqual({ hat: accessoryReach(hat, facing, cell, undefined) });
+        }
+
+        const unread = await setup();
+        unread.fake.seedJson('Idle_Offsets_0025_0000', undefined);
+        expect((await unread.picture({ species: 'Pikachu', accessories: ['straw-hat'] }))?.reaches).toEqual({});
     });
 
     it('says where the picture lies from the body\'s origin, so a nudge moves nothing but the piece', async () => {

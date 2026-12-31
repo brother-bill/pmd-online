@@ -910,7 +910,8 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
       A plain wait does not: a slow guest's off turn keeps the charge. Without
       it a flinching guest stayed in the air on the host's floor, and its next
       Fly went off uncharged.
-    - The Colosseum keeps the rule it had, a charge that waits (Open items).
+    - The Colosseum has the same rule for every bout sealed since 2026-12-31
+      (doc 64 §11.7). One sealed before keeps the charge until it can act.
   - **A state that shuts the move takes the charge with it** (2026-12-30).
     When the release comes and the move is sealed, or shut by Terrified,
     Taunt, Torment or Disable (`moveLockReason`), nothing goes off: the log
@@ -923,8 +924,8 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
     cannot: no two-turn move is a sound move or a heal move. A guest's refused release also clears the
     charge the floor host kept on its mirror (`DungeonScene.takePeerAttack`),
     where it would have left a flying guest out of reach and let its next
-    Solar Beam go off uncharged. The Colosseum still fires a shut release
-    (Open items).
+    Solar Beam go off uncharged. The Colosseum has the same
+    rule for every bout sealed since 2026-12-31 (doc 64 §11.7).
   - **The leader swings when it goes off** (2026-12-30). A prompt is what
     starts the leader's swing, and a release has none, so the move went off
     with the leader standing in its idle pose, alone and as a guest. The
@@ -1858,15 +1859,25 @@ mechanically.
   179 EoS moves it did not name fell to the classifier (Psychic and Thunder
   as lines, Leer and Tail Whip room-wide). Each was read off its Bulbapedia
   Explorers row on 2026-12-05: 177 are the default (`EOS_FRONT_DEFAULT`),
-  Dream Eater cuts corners, and Vital Throw is used on the user (its row
+  Dream Eater cut corners there, and Vital Throw is used on the user (its row
   since 2026-12-25, §3.15). On 2026-12-30 every row was checked against the
-  games' own move tables: the default is right for all of them, and only
-  Dream Eater's corners are not in the game
+  games' own move tables: the default is right for all of them, Dream Eater
+  too, whose corners are the wiki's mistake
   ([the check](../audit/move-ranges-against-the-games.md)).
 - **Behavior (decided, owner 2026-12-30):** Hyper Voice hits every foe on the
   8 tiles around the user, as in Gates to Infinity and Super Mystery Dungeon.
   Explorers and Rescue Team hit the tile in front, so it is a
   `CHOSEN_MOVE_RANGES` row, over its Explorers row.
+- **Behavior (decided, owner 2026-12-31):** everything that check proposed.
+  Snore and Eruption hit all around too, over their Explorers rows. Forest's
+  Curse reaches a foe and not a teammate, and Topsy-Turvy anyone in front.
+  Baby-Doll Eyes, Clear Smog, Draining Kiss, Final Gambit, Hex, Icicle Crash,
+  Infestation, Leaf Tornado, Play Nice, Quash, Smack Down, Stored Power,
+  Tearful Look and Venoshock no longer cut corners. These are
+  `CHOSEN_MOVE_RANGES` rows. Five `CANON_MOVE_RANGES` rows were wrong and are
+  corrected: Dream Eater and Thrash cut no corners, Mimic and Ice Shard do
+  (Ice Shard's only changes where the AI aims it), and Geomancy helps its user
+  too.
 - **Behavior (decided, owner 2026-12-24):** 40 moves EoS never had do not
   take the rules' range. `CHOSEN_MOVE_RANGES`
   (`pokemon-data/pmd-chosen-ranges.ts`) holds each one with its reason, and
@@ -1912,7 +1923,7 @@ and its gender test is `needsOppositeGender`.
 | Smelling Salts | ×2 on a paralyzed target, then cures it | `DoMoveSmellingSalt` |
 | False Swipe | leaves the target at 1 HP | `ApplyDamage`'s flag |
 | Last Resort | the main series': fails until each other move has been used on this floor; its own 140 power | owner 2026-12-25 |
-| Snore | used by a sleeper, by itself, on the foe that strikes it; fails awake | `DoMoveSnore` |
+| Snore | used by a sleeper, by itself, when a foe strikes it; hits every foe beside it (owner 2026-12-31; Explorers: only the one that struck); fails awake | `DoMoveSnore` |
 | Skull Bash | one Defense step on the charge turn | §3.8 |
 | Captivate (2026-12-29) | Sp. Atk down two steps, only on the opposite gender: no effect on the same gender, with a genderless Pokémon on either side, or on a target with Oblivious | `DoMoveCaptivate` |
 
@@ -1946,7 +1957,8 @@ and its gender test is `needsOppositeGender`.
   game wakes it too. A nap ended by a Wake-Up Slap pays no heal.
 - **Snore strikes out of turn**, on Shell Trap's path
   (`TurnEngine.answerTraps`): once the strike that hurt the sleeper has
-  resolved, if it is still asleep and the foe is beside it, for one PP.
+  resolved, if it is still asleep and the foe is beside it, for one PP. It
+  turns to that foe and hits every foe beside it.
   **Behavior (decided):** where nothing can strike out of turn (a party
   floor, the Colosseum: `trapsSpring`), Snore stays the plain strike on its
   user's own turn, as Shell Trap does there (§3.15).
@@ -2298,34 +2310,9 @@ commit or branch in this checkout on 2026-12-03, so both are **in flight**:
 
 ## Open items
 
-- none (new on 2026-12-30, no ticket yet: in the Colosseum a fighter that
-  cannot act still keeps its charge, where a dungeon's loses it. Bouts already
-  sealed must play as they were. Played: of 168 bouts of the shipped bank with
-  a two-turn move in them (28 rows, six seeds each), 11 lose a charge under
-  the new rule, 7 end differently and 3 change winner. `simVersion` would stay
-  `ff55c1c2`, so it belongs with the next two items. §3.8)
 - none (new on 2026-12-30, no ticket yet: a lost charge borrows the line of a
   strike lost on the wire. Its own words are proposed: "{{name}} lost its
   charged {{move}}!" §3.8)
-- none (new on 2026-12-30, no ticket yet, the owner's call: in the Colosseum a
-  fighter with extra speed never releases a two-turn move. Its extra steps are
-  movement only, and `ColosseumSim.decide` spends the charge in that pass and
-  turns the release into a wait. Played: at double speed a Venusaur's ten
-  Solar Beams are ten charges and no hit, where at normal speed every second
-  turn hits. Not fixed, because the fix changes bouts already sealed. Leaving
-  a charging fighter out of the movement pass fixes it, but of 27 bouts of the
-  shipped bank that lose a charge (seven rows, ten seeds each) 23 then play
-  out differently and 2 change winner, while the 43 that lose none stay
-  identical. `simVersion` stays `ff55c1c2`, because its probe has no two-turn
-  move, so a run open across the deploy would replay its bout to another
-  result in silence. Two ways: ship it with a rebuilt bank, which calls off
-  every open run and pays it back (doc 64 R12), or mark each bout sealed from
-  then on and play an unmarked one by the old rule. §3.8)
-- none (new on 2026-12-30, no ticket yet: a Colosseum fighter's release still
-  goes off when its move is sealed or shut by Terrified, Taunt, Torment or
-  Disable (`ColosseumSim.strike` asks `canUseMove` of every other cast).
-  Played: a disabled Solar Beam still hits. It moves sealed bouts too, so it belongs with the
-  item above. §3.8)
 - none (new on 2026-12-30, no ticket yet: a leader's weather or Parental Bond
   repeat asks the locks a second time, so Torment refuses it as the same move
   twice in a row. A partner's repeat does not ask. Played with Swift Swim's

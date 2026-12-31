@@ -2891,6 +2891,26 @@ export const BALANCE = {
     },
 
     /**
+     * A newer build asking the other tabs for the save before it migrates it
+     * (`save-handover.ts`).
+     */
+    saveHandover: {
+        /**
+         * How long the opening tab listens for an answer. Every returning
+         * player waits it once per deploy that bumps a schema, most with no
+         * other tab, so it is short. A tab too busy to answer in it is told
+         * by the delete of its database instead, as before.
+         */
+        answerMs: 400,
+        /**
+         * How long a tab that answered may take to write what it holds and
+         * close: a handful of IndexedDB writes, so well under a second unless
+         * the tab's timers are throttled in the background.
+         */
+        letGoMs: 4_000,
+    },
+
+    /**
      * The save deleted by the browser while the game opens it
      * (`save-database-deleted.ts`). Its queries and its close may never
      * settle once the storage is gone, so the open bounds both rather than
@@ -7655,7 +7675,7 @@ export const BALANCE = {
          * target passes, and `colosseum-levels-checked.spec.ts` fails while
          * it names other opponents than the shipped ones (doc 64 §13.2).
          */
-        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'e5111062' },
+        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'b9233062' },
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).
@@ -9768,6 +9788,15 @@ export const BALANCE = {
      * adjusted does not wait: it is drawn at once, one picture at a time.
      */
     wardrobePreviewDebounceMs: 200,
+    /**
+     * A held direction in the wardrobe's Adjust tab (`heldPixels`): one pixel
+     * a repeat for the first `slowMs`, then faster over `rampMs` up to
+     * `pxPerSecond`, and never more than `maxPx` in one repeat, which is what
+     * a pad's 4 repeats a second come to. Most sprites' frames are 24 to 64 px
+     * across, so a long way is a second or two. `shiftPx` is Shift with an
+     * arrow key.
+     */
+    wardrobeHeldNudge: { slowMs: 500, rampMs: 1000, pxPerSecond: 60, maxPx: 8, shiftPx: 8 },
     /**
      * How long a gesture `anim` emote (a nod, a flinch) holds before the
      * sprite returns to idle. `playGhostEmote`'s move flourish holds 900 ms

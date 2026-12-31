@@ -591,6 +591,7 @@ export type StoryTextResult = Record<string, string>;
                             type="button"
                             class="advance-hint"
                             [class.ready]="advanceReady()"
+                            data-pmd-hold-reads-on="story"
                             [attr.data-prompt]="currentChoice() && !vowPage() ? '' : null"
                             [attr.aria-label]="t('story.box.advance')"
                             (click)="advance(); $event.stopPropagation()">

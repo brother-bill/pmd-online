@@ -1738,6 +1738,7 @@ export class StorageDialogComponent {
         const cell = this.selected();
         if (!cell) return null;
         return {
+            rowKey: cellKey(cell),
             label: this.panelLabel(cell),
             title: cell.name,
             sub: this.cellDetail(cell),

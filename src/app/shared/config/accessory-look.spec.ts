@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
     ACCESSORY_FIT_FACINGS,
+    ACCESSORY_FIT_MAX_TOKENS,
+    ACCESSORY_FIT_REACH,
     ACCESSORY_FIT_RULES,
     ACCESSORY_FIT_SLOTS,
     WORLD_PRESENCE_LIMITS,
@@ -21,7 +23,7 @@ import type { AccessoryDefinition, AccessorySlot } from '../lib/sprites/accessor
 
 /**
  * The look string with a cosmetic nudge in it (parent #7316): catalog ids,
- * then one fit token per nudged slot (pmd-contracts `accessory-fit.ts`). The
+ * then the nudges' fit tokens (pmd-contracts `accessory-fit.ts`). The
  * rules and token grammar are that file's and its spec's; this pins the
  * client's half and what an older client makes of the new string.
  */
@@ -43,9 +45,9 @@ function longestPerSlot(): AccessoryDefinition[] {
 }
 
 const CORNER: AccessoryNudge = {
-    x: ACCESSORY_FIT_RULES.x.min,
-    y: ACCESSORY_FIT_RULES.y.min,
-    rotation: ACCESSORY_FIT_RULES.rotation.min,
+    x: ACCESSORY_FIT_REACH.x.max,
+    y: ACCESSORY_FIT_REACH.y.max,
+    rotation: ACCESSORY_FIT_RULES.rotation.max,
     layer: 'behind',
 };
 
@@ -115,9 +117,9 @@ describe('the accessory look with a nudge (parent #7316)', () => {
         }
     });
 
-    it('takes the whole catalog with a packed token a slot, the longest string there is', () => {
+    it('takes the whole catalog with every nudge at its furthest, the longest string there is', () => {
         const ids = ACCESSORIES.map(def => def.id);
-        const tokens = formatAccessoryLook(ids, MAXIMAL_FIT).split(',').slice(-ACCESSORY_SLOTS.length);
+        const tokens = formatAccessoryLook(ids, MAXIMAL_FIT).split(',').slice(-ACCESSORY_FIT_MAX_TOKENS);
         expect(parseAccessoryLook([...ids, ...tokens].join(',')).fit).toEqual(MAXIMAL_FIT);
         expect(parseAccessoryLook([...ids, ...tokens, 'x'].join(','))).toEqual({ ids: [], fit: {} });
     });
@@ -152,17 +154,28 @@ describe('the accessory look with a nudge (parent #7316)', () => {
     it('reads a new string on an older client as the same ids', () => {
         const ids = longestPerSlot().map(def => def.id);
         const look = formatAccessoryLook(ids, MAXIMAL_FIT);
-        expect(look.split(',')).toHaveLength(ids.length * 2);
+        expect(look.split(',')).toHaveLength(ids.length + ACCESSORY_FIT_MAX_TOKENS);
         expect(olderClientIds(look)).toEqual(ids);
         expect(parseAccessoryIds(look)).toEqual(ids);
         expect(parseAccessoryLook(look).ids).toEqual(ids);
     });
 
-    it('stays at most two entries a slot, whatever it is given', () => {
+    it('keeps a nudge past ±6 and ±8, and writes one inside them as it always was', () => {
+        const fit: AccessoryFit = {
+            hat: { x: 2, y: -1, rotation: 0, layer: 'auto' },
+            neck: { x: -20, y: 31, rotation: 5, layer: 'front', facings: { left: { x: 14, y: -9, rotation: 0, layer: 'auto' } } },
+        };
+        const look = formatAccessoryLook(['straw-hat', 'gold-pendant'], fit);
+        expect(look).toMatch(/^straw-hat,gold-pendant,hat_2_-1,[0-9a-z]_[0-9a-z]*$/);
+        expect(parseAccessoryLook(look)).toEqual({ ids: ['straw-hat', 'gold-pendant'], fit });
+        expect(normalizeAccessoryLook(look)).toBe(look);
+    });
+
+    it('stays at most an id a slot and the contract\'s most tokens, whatever it is given', () => {
         const everything = ACCESSORIES.map(def => def.id);
         const look = formatAccessoryLook([...everything, ...everything], MAXIMAL_FIT);
         const entries = look.split(',');
-        expect(entries.length).toBeLessThanOrEqual(2 * ACCESSORY_SLOTS.length);
+        expect(entries.length).toBeLessThanOrEqual(ACCESSORY_SLOTS.length + ACCESSORY_FIT_MAX_TOKENS);
         expect(entries.length).toBeLessThanOrEqual(WORLD_PRESENCE_LIMITS.accessoriesMax);
         for (const entry of entries) expect(entry.length).toBeLessThanOrEqual(WORLD_PRESENCE_LIMITS.accessoryIdMaxChars);
         expect(parseAccessoryLook(look)).toEqual({ ids: selectAccessories(everything).map(def => def.id), fit: MAXIMAL_FIT });
