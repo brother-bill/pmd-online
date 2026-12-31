@@ -1,6 +1,6 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
-import { INPUT_ACTIONS, PAD_STICK } from '../../config/input-bindings.config';
-import type { FloorPadUse, InputAction, InputActionGroupId } from '../../config/input-bindings.config';
+import { INPUT_ACTIONS, PAD_STICK, REST_CHORD } from '../../config/input-bindings.config';
+import type { FloorPadUse, InputAction, InputActionGroupId, InputBindingMap } from '../../config/input-bindings.config';
 import type { PadFamily } from '../../../core/services/input/pad-glyphs';
 
 /**
@@ -80,6 +80,7 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.DUNGEON_TALK]: 'story.controls.action.dungeonTalk',
     [INPUT_ACTIONS.DUNGEON_MAP_WALK]: 'story.controls.action.dungeonMapWalk',
     [INPUT_ACTIONS.DUNGEON_BAG]: 'story.controls.action.dungeonBag',
+    [INPUT_ACTIONS.DUNGEON_REST]: 'story.controls.action.dungeonRest',
 };
 
 export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {
@@ -134,9 +135,9 @@ export const GROUP_INTRO_KEYS: Readonly<Partial<Record<InputActionGroupId, reado
     home3d: ['story.controls.intro.home3d', 'story.controls.intro.home3dCampTurn'],
     camp3d: ['story.controls.intro.camp3d'],
     // The pointer's routes in a dungeon (#4540): click or tap to walk, the
-    // right button held to turn, and what stops a walk. Then Wait: Sprint
-    // held with the attack press (owner 2026-12-02), a chord of two bindings
-    // rather than an action of its own, so it has no row to remap.
+    // right button held to turn (and the left one to attack that way), and
+    // what stops a walk. Then Wait: its keys are its own row (owner
+    // 2026-12-30), and this line says what it does and what ends a rest.
     // The minimap's walk (owner 2026-12-04): a click or a tap on the map, or
     // its cursor by keyboard and pad.
     dungeon: ['story.controls.intro.dungeon', 'story.controls.intro.dungeonWait', 'story.controls.intro.dungeonMap'],
@@ -274,6 +275,28 @@ export function padButtonName(button: number, t: Translate, family: PadFamily = 
         PAD_NAME_KEYS[button] ??
         STICK_NAME_KEYS[button];
     return named ? t(named) : t('story.controls.pad.other', { n: button + 1 });
+}
+
+/**
+ * An action's keys in words, Rest's shipped chord (`REST_CHORD`) spelled out
+ * with the Sprint key it goes with: "Shift + Space".
+ */
+export function keyRouteNames(map: InputBindingMap, action: InputAction, t: Translate): string[] {
+    return map[action].keys.flatMap(key =>
+        key === REST_CHORD.KEY
+            ? map[INPUT_ACTIONS.SPRINT].keys.map(sprint => keyName(`${sprint}+space`, t))
+            : [keyName(key, t)],
+    );
+}
+
+/** An action's pad buttons in words, as `keyRouteNames`: "B button + A button". */
+export function padRouteNames(map: InputBindingMap, action: InputAction, t: Translate, family: PadFamily = 'xbox'): string[] {
+    const name = (button: number) => padButtonName(button, t, family);
+    return map[action].buttons.flatMap(button =>
+        button === REST_CHORD.BUTTON
+            ? map[INPUT_ACTIONS.SPRINT].buttons.map(sprint => `${name(sprint)} + ${name(LibGamepadButton.A)}`)
+            : [name(button)],
+    );
 }
 
 /** Two routes to one action, said as one ("L1 button or R1 button"). */

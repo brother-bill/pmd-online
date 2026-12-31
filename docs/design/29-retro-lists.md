@@ -57,7 +57,7 @@ adding any need to scroll)". So:
   `src/styles.scss`). The menus drawn in design space keep doc 59 §3.6's 24px
   minimum, and 44 on a coarse pointer.
 - **The frame stands it in the footer** (`foot-pager.ts`): the rail's own
-  element moves above the footer's row while the dialog has one rail with
+  element moves into the footer while the dialog has one rail with
   pages to turn, a footer that is always drawn, and room under the footer's
   cap for both. The row leaves the body as it enters the footer, so no list
   gets shorter and nothing new scrolls. When one of those stops holding it goes
@@ -65,6 +65,22 @@ adding any need to scroll)". So:
   with a notice (`quietFooter`: the Trade Post, Kangaskhan Storage held
   sideways), in a frame that is not a dialog's (the home editor's palette), and on a phone's filled screen when the footer is a scroll below
   the list. `inPlace` keeps a rail where it is written.
+- **One row, and only as tall as it** (owner, 2026-12-31: "the pagination
+  footer takes up way too much height. should be slimmed down, perhaps the
+  refresh button can be in the same row?"). The pager and the dialog's own
+  buttons share a row, the pager centered in what the buttons leave, and wrap
+  only where both do not fit. A line that comes and goes (a notice) is marked
+  `data-pmd-foot-line` and has a row of its own under them, so it never moves
+  a button. The Kecleon shop's footer went from 133 to 69 px at 1366x768, and
+  from 105 to 54 on a phone held upright.
+- **One page, no pager.** In a dialog a rail with one page is not drawn and
+  keeps no room. The exception is a list that had pages and got shorter while
+  the dialog was open (the last item of page 2 sold, a filter typed): it keeps
+  "Page 1 / 1", because taking the row away would move the footer under the
+  finger. A footer left with nothing in it draws no band.
+- **On a phone's filled screen the title's and the footer's color go on to the
+  screen's edges**, over the notch and the home bar, while their controls stay
+  in the safe area (`PmdDialogFrameComponent`, "Filling a phone's screen").
 - **A list that pages itself** hands the rail a `PmdCursorRailHost` (the Trade
   Post Market, the Guild Roll, the run log), and `appPmdPager` gives it LT/RT
   and PgUp/PgDn.

@@ -955,6 +955,7 @@ export class ParcelsCounterComponent {
             about.push(this.t('story.market.parcels.detail.pokemon'));
         }
         return {
+            rowKey: parcel.id,
             label: this.t(
                 incoming ? 'story.market.parcels.detail.label.incoming' : 'story.market.parcels.detail.label.outgoing',
                 { who },
@@ -1007,6 +1008,7 @@ export class ParcelsCounterComponent {
         }
         if (this.frozen()) parts.push(this.t('story.market.detail.frozen'));
         return {
+            rowKey: pick.key,
             label: this.t('story.market.detail.label', { good }),
             title: good,
             sub: parts.join(' '),
@@ -1031,6 +1033,7 @@ export class ParcelsCounterComponent {
         const { friend } = row;
         const who = friend.teamName || this.player(friend.userId);
         return {
+            rowKey: row.key,
             label: this.t('story.market.detail.label', { good: who }),
             title: who,
             sub: this.t('story.market.parcels.friend.sub', { id: friend.userId, alias: friend.alias }),

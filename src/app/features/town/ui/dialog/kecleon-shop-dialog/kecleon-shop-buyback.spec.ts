@@ -31,6 +31,7 @@ describe('KecleonShopDialogComponent — Buy back', () => {
         town = { id: 'main' } as PmdTownRecords;
         roomInBag = true;
         profileChanges = () => NEVER;
+        getFavoriteItems = async () => new Set<string>();
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
         getTownLook = async () => ({});
         getBag = async () => this.bag.filter(row => row.qty > 0).map(row => ({ ...row }));
@@ -129,7 +130,7 @@ describe('KecleonShopDialogComponent — Buy back', () => {
         cellButtons(el)[0].click();
         fixture.detectChanges();
         await fixture.whenStable();
-        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
         await settle();
     }
 

@@ -62,7 +62,7 @@ import {
 import { MEW_QUESTIONS, mewQuestionKey } from '../../../dungeon/scenes/mew-encounter';
 import { GUARDIAN_NOTE_SLOTS, GUARDIAN_VOICES, guardianLineKey } from '../../../dungeon/config/guardian-voices.config';
 import type { BoundGuardianVoice, GuardianTemplateSlot, GuardianVoice } from '../../../dungeon/config/guardian-voices.config';
-import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
+import { TUTORIAL_LINES, TUTORIAL_TIPS, TUTORIAL_WAIT_OWN_TIP } from '../../../story/config/tutorial-lines';
 import { ACT1_DESK_LEADS, ACT1_LEADS, ACT1_TINY_WOODS_LEAD } from '../../../story/config/act1-leads.config';
 import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../story/config/tutorial.config';
 import { RETURN_TO_SENDER_QUEST_IDS, STORY_QUESTS } from '../../../story/config/story-quests';
@@ -899,6 +899,7 @@ const ACT1_OPENING: ScriptSection = {
                     partner(TUTORIAL_TIPS.wait.gamepad),
                     partner(TUTORIAL_TIPS.wait.touch),
                 ]),
+                when('instead, once the player gave Rest a key or a pad button of its own', [partner(TUTORIAL_WAIT_OWN_TIP)]),
                 {
                     choiceId: 'tutorial-journal',
                     promptKey: TUTORIAL_TIPS.journal,
@@ -1148,12 +1149,13 @@ const SQUARE: ScriptSection = {
             where: 'The Landing (south road), on arrival once the pond is open (the first graypatch and Tiny Woods, or Bronze rank) and Frosty Forest has fallen (pond-cutscene.ts).',
             beatId: 'square.pond',
             entries: [
+                stage('The sea is gray and still until here. Under the first line its color and its movement come back, over two seconds, and the beach\'s song comes in.'),
                 narrator('story.square.pond.unlock.narrator'),
                 as('Whiscash')('story.square.pond.unlock.1'),
                 as('Whiscash')('story.square.pond.unlock.2'),
                 stage('Whiscash looks at the spring.'),
                 as('Whiscash')('story.square.pond.unlock.3'),
-                stage('The rod changes hands, and the water remembers its color.'),
+                stage('The rod changes hands.'),
                 as('Whiscash')('story.square.pond.unlock.4'),
                 as('Whiscash')('story.square.pond.unlock.5'),
             ],
@@ -1793,11 +1795,11 @@ const ACT2: ScriptSection = {
             where: 'The Landing at dawn, the first visit after Lugia (A2-0a; act2-landing-cutscenes.ts).',
             beatId: 'act2.sea-sound',
             entries: [
-                stage('Dawn tint over the Landing.'),
+                stage('Dawn tint over the Landing. The camera goes down to the water, which is blue already, and the waves come in under the song.'),
                 ...table(L_SEA.open, ACT2_LANDING_CAST),
                 stage('A note over Whiscash on the pier.'),
                 ...table(L_SEA.credit.slice(0, 2), ACT2_LANDING_CAST),
-                stage('A "!" over Manaphy on the spring plinth.'),
+                stage('A "!" over Manaphy on its island at the spring.'),
                 ...table(L_SEA.credit.slice(2), ACT2_LANDING_CAST),
                 ...table(L_SEA.flat, ACT2_LANDING_CAST),
             ],

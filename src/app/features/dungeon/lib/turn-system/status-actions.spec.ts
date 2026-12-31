@@ -378,6 +378,8 @@ describe("the leader's refused step (DungeonPlayer → adapter)", () => {
             sprite: undefined,
             movementRooted: undefined as (() => boolean) | undefined,
             onRootedStep: undefined as (() => void) | undefined,
+            aimHeldBy: undefined as (() => 'charge' | 'strike' | null) | undefined,
+            onTurnRefused: undefined as (() => void) | undefined,
             tileOccupiedCheck: undefined as unknown,
         };
         const adapter = new PlayerEntityAdapter(
@@ -408,6 +410,30 @@ describe("the leader's refused step (DungeonPlayer → adapter)", () => {
 
         actions$.next({ type: 'useItem', itemKey: 'oran_berry' });
         await expect(prompt).resolves.toMatchObject({ type: 'useItem', itemKey: 'oran_berry' });
+    });
+
+    it('a charging leader holds its aim and says why it cannot turn, once a charge', () => {
+        const { adapter, player, lines, ctx } = leader();
+        void adapter.waitForAction(ctx);
+        expect(player.aimHeldBy?.()).toBeNull();
+        adapter.striking = true;
+        expect(player.aimHeldBy?.()).toBe('strike');
+
+        const charge = (moveName: string) => {
+            adapter.stats.charging = { moveName, direction: 'down' };
+            expect(player.aimHeldBy?.()).toBe('charge');
+            // A held key asks every frame.
+            player.onTurnRefused?.();
+            player.onTurnRefused?.();
+        };
+        charge('Solar Beam');
+        expect(lines).toEqual(["Pikachu can't turn while charging Solar Beam!"]);
+        charge('Solar Beam');
+        charge('Bide');
+        expect(lines.slice(1)).toEqual(["Pikachu can't turn while charging Solar Beam!", 'Pikachu is storing energy!']);
+
+        adapter.destroy();
+        expect([player.aimHeldBy, player.onTurnRefused]).toEqual([undefined, undefined]);
     });
 
     it('a free leader walks: nothing refuses the step', () => {

@@ -916,6 +916,24 @@ app-hud-dock-lane {
     --lib-game-btn-border-width: max(1px, 0.03em);
 }
 
+// A docked button's words are one line, and on a phone they stop at a width:
+// a longer label (the home's song button, as long as its song's name) ends in
+// an ellipsis instead of taking the row. The whole label is still the
+// button's text, so still its name to a screen reader. 13em holds the longest
+// song name of today whole, in every language, beside Decorate and "3D view"
+// in one row of a 667px or a 390px screen; 100% is the row's own room, at a
+// large interface size. The chat's icon has no words, and its count stands
+// out of its corner. The query is a phone's (UI_PHONE_LAYOUT_QUERY).
+@media (hover: none) and (pointer: coarse) and (max-height: 500px), (hover: none) and (pointer: coarse) and (max-width: 500px) {
+    app-hud-dock > .hud-dock-item > .lib-game-btn:not(.chat-icon) {
+        box-sizing: border-box;
+        max-width: min(13em, 100%);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
 // The dock's lane inside a full view (hud-dock-lane.component.ts): what docks
 // there is screen space, sized in em off one magnified font, so the view's own
 // zoom comes off it, or it would be magnified twice.

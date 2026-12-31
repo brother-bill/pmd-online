@@ -21,6 +21,8 @@ export interface PanelPlacementSource {
     /** Where it wants to stand, or null while it does not float. */
     layout(): PanelLayout | null;
     frame(panel: HTMLElement | null): PanelFrame;
+    /** Its place, when that is not where the layout's fractions put it (`panel-corner.ts`), and the pieces that give way to it there. */
+    home?(layout: PanelLayout, frame: PanelFrame): { readonly rect: NoticeRect; yields(piece: Element): boolean } | null;
     /** More elements whose size moves it (the room it stands in, its own content). */
     alsoWatch?(): readonly (Element | null)[];
 }
@@ -56,10 +58,12 @@ export class FloatingPanelPlacement {
         }
         const panel = this.source.panel();
         const frame = this.source.frame(panel);
+        const home = this.source.home?.(layout, frame);
         const rect = solveFloatingRect(layout, {
             ...frame,
             margin: this.source.margin,
-            obstacles: readHudObstacles(this.source.document, panel),
+            home: home?.rect,
+            obstacles: readHudObstacles(this.source.document, panel, undefined, home?.yields),
         });
         const had = this.at();
         const viewportHeight = frame.viewport.height;

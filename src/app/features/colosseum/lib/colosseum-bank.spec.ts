@@ -5,6 +5,7 @@ import { bankFileName, bankMatchesSim, bankRowsFor, cardRepeats, drawBankRow, dr
 import { favouriteShare } from './colosseum-odds';
 import { colosseumSimVersion } from './colosseum-fingerprint';
 import { copiesCap } from './colosseum-generator';
+import { COLOSSEUM_RULES } from './colosseum-rules';
 
 const C = BALANCE.colosseum;
 
@@ -82,6 +83,13 @@ describe('parseColosseumBank', () => {
         expect(bank?.rows.map(r => r.matchup.id)).toEqual(['ok']);
     });
 
+    it('keeps the rules its odds were measured by, and a side a row names; what it cannot read it leaves out', () => {
+        const read = parseColosseumBank({ simVersion: 'abc', rules: 2, rows: [{ ...row(0, 'a'), opponent: 'red' }, { ...row(0, 'b'), opponent: 'green' }] });
+        expect(read?.rules).toBe(2);
+        expect(read?.rows.map(r => r.opponent)).toEqual(['red', undefined]);
+        for (const rules of [undefined, 99, '2']) expect(parseColosseumBank({ simVersion: 'abc', rules, rows: [] })).toEqual({ simVersion: 'abc', rows: [] });
+    });
+
     it('refuses a file that is not a bank', () => {
         expect(parseColosseumBank(null)).toBeNull();
         expect(parseColosseumBank({ rows: [] })).toBeNull();
@@ -128,6 +136,11 @@ describe('the shipped bank and the sim fingerprint', () => {
 
     it('is pinned: a combat change that moves it must regenerate the bank', () => {
         expect(version).toBe(SIM_VERSION);
+    });
+
+    it('ships odds measured by the rules a new bout is fought by: new rules mean `pnpm sim:colosseum odds`', () => {
+        const file = join(process.cwd(), 'public/colosseum', bankFileName(version));
+        expect(parseColosseumBank(JSON.parse(readFileSync(file, 'utf8')))?.rules).toBe(COLOSSEUM_RULES);
     });
 
     it('ships a bank for this fingerprint, every bout inside its band', () => {

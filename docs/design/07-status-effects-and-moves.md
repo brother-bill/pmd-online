@@ -122,14 +122,19 @@ Every move resolves to a PMD range/target/corner triple, in this order:
    only for *deliberate* deviations from canon, each with a comment (Solar
    Beam is a line because we have no charge mechanic; Thunder Wave/Toxic/
    Confuse Ray stay aimed projectiles).
-2. **`CANON_MOVE_RANGES`** (`pmd-canon-ranges.ts`) — ~370 moves transcribed
+2. **`CHOSEN_MOVE_RANGES`** (`pmd-chosen-ranges.ts`) — the owner's hand
+   choices, 59 moves: Hyper Voice (2026-12-30), Snore and Eruption
+   (2026-12-31) at a later game's reach instead of Explorers', and 56 moves
+   the classifier or the wiki's list got wrong (40 on 2026-12-24, 16 on
+   2026-12-31).
+3. **`CANON_MOVE_RANGES`** (`pmd-canon-ranges.ts`) — ~370 moves transcribed
    from the mainline games' range tables (Bulbapedia "List of moves by
    range"). Era precedence: Explorers > Rescue Team > GtI > Super. This is
    why Thunderbolt/Dark Pulse are around-1 bursts, Ember/Water Gun are
    corner-cutting front spits, and Flamethrower/Ice Beam are 10-tile lines.
    Unrepresentable mechanics are approximated and documented in the module
    (charge moves → release shape; move-callers → self; walls → front-1).
-3. **`classifyMove()`** (`pmd-move-adapter.ts`) — dex-signal classifier for
+4. **`classifyMove()`** (`pmd-move-adapter.ts`) — dex-signal classifier for
    moves PMD never shipped (gen 7+). Rules: contact physical → front-1;
    priority physical → front-2 dash; non-contact physical → front-1 with
    corner cutting; special ≥ 70 BP → front-10 line; weaker special →
@@ -190,6 +195,36 @@ Board rules implemented in `RangeResolver`:
   a larger room the tiles farthest from the user were missed, for the
   player and the AI alike. Orbs follow it too: an orb is a move in EoS
   (`MOVE_TOTTER`, `MOVE_PETRIFY`, ...) and shares the resolver here.
+
+### Where a move that hits nobody is drawn (owner, 2026-12-30)
+
+A shot, a beam or a swing that reaches nobody ends where the rule stopped
+it, on every screen. `RangeResolver.findStrikeReach` returns that tile with
+the target search (`ShotEnd`), the result carries it (`CombatResult.shotEnd`),
+and the wire takes it to the other players (`PeerVfxHit.end`,
+`enemyActed.end`). The drawing never works out an end of its own.
+
+| What stopped it | Where the drawing ends |
+|---|---|
+| A wall, or the wall's corner for a move the corner rule stops | The face of that wall, half a tile past the last tile it entered |
+| A body that takes nothing from it (a partner, a calm shopkeeper) | That body |
+| Nothing, within its range | The last tile of its range |
+
+These really pass a wall or a body in the rules, and are drawn passing it:
+
+- **Walls:** the room moves and the floor moves; the areas around the user
+  and the wide arcs, for a body inside a wall they cover; a lobbed item
+  (`arc`: Gravelerock, Geo Pebble, Gone Pebble); and, for the first tile
+  only, a Ghost that attacks from or into the rock. No line passes a wall,
+  piercing or not, whoever fires it.
+- **Bodies:** a piercing line (Bonemerang, Oblivion Wing); a piercing throw
+  (Iron Thorn, Silver Spike, Golden Thorn, any throw with Pierce Hurler or a
+  Pierce Band); teammates, for a line or a throw with Gap Prober or the
+  Slip Scarf's and Virtual Bow's effect, and for a 2-tile move aimed at a
+  foe; and a body out of view (mid-Fly, mid-Dig), for every move that does
+  not reach its place.
+
+Spec: `shot-end.spec.ts`.
 
 ### Area moves resolve one target at a time (2026-10-30, #3268)
 

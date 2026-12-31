@@ -1277,6 +1277,7 @@
                 }
             },
             "sos": {
+                "checking": "Comprobando el rescate de tu equipo…",
                 "down": {
                     "1": "¡Tu equipo sigue caído en {{dungeon}}, esperando un rescate!"
                 },
@@ -1424,7 +1425,8 @@
                     "wait": {
                         "keyboard": "Mantén {{sprint}} y pulsa {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo.",
                         "gamepad": "Mantén {{sprint}} y pulsa {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo.",
-                        "touch": "Mantén pulsado el botón {{sprint}} de la pantalla y toca {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo."
+                        "touch": "Mantén pulsado el botón {{sprint}} de la pantalla y toca {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo.",
+                        "own": "Pulsa {{rest}} para esperar un turno sin moverte ni atacar. Si mantienes pulsado, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo."
                     }
                 },
                 "room": {
@@ -3731,9 +3733,12 @@
             "run": {
                 "no-number": "Sin conexión con el gremio. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
                 "host-signed-out": "Tu anfitrión no ha iniciado sesión. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
+                "late-number": "El gremio ha respondido. Los variocolor a partir del próximo piso se pueden registrar.",
                 "pit-no-number": "Sin conexión con el gremio. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar.",
                 "pit-host-signed-out": "Tu anfitrión no ha iniciado sesión. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar.",
-                "pit-registers": "El variocolor de cada {{interval}} pisos se puede registrar. Próximo: {{name}}, piso {{floor}}."
+                "pit-registers": "El variocolor de cada {{interval}} pisos se puede registrar. Próximo: {{name}}, piso {{floor}}.",
+                "day-limit": "Hoy has empezado muchas expediciones. Un variocolor de esta expedición no se podrá registrar. Esto se reinicia a las 2:00 a. m., hora del este de EE. UU.",
+                "shiny-stays": "Este variocolor puede quedarse contigo, pero no se puede registrar."
             },
             "list": {
                 "tab": "Por registrar",
@@ -4895,7 +4900,6 @@
                     "pickup": "Recoger",
                     "ring": "Tocar"
                 },
-                "stand": "Levantarse",
                 "nothing-to-water": "Aquí nada tiene sed. Todavía no hay nada plantado. Las flores, y una regadera para regarlas, están por llegar.",
                 "sleep": {
                     "title": "¿Acostarse por esta noche?",
@@ -6386,7 +6390,8 @@
                     },
                     "wait": {
                         "label": "Esperar / Descansar",
-                        "touch": "Mantén B → toca A · mantén ambos para descansar turno tras turno"
+                        "touch": "Mantén B → toca A · mantén ambos para descansar turno tras turno",
+                        "bound": "{{route}} · mantén para descansar turno tras turno"
                     },
                     "mute": {
                         "label": "Silenciar",
@@ -6444,6 +6449,10 @@
                 "mouseWalk": {
                     "label": "Caminar al hacer clic en el suelo",
                     "hint": "Sí: en una mazmorra o en el pueblo, haz clic en el suelo con el ratón para caminar hasta allí. No: un clic en el suelo, en un camino o en las escaleras no hace nada. Hacer clic en un Pokémon, un objeto, el minimapa o un menú sigue funcionando, y tocar con el dedo también."
+                },
+                "mouseAttack": {
+                    "label": "Clic derecho para apuntar, clic izquierdo para atacar",
+                    "hint": "Sí: en una mazmorra, mantén pulsado el botón derecho del ratón para girarte hacia el puntero y haz clic con el izquierdo para atacar en esa dirección. No: el clic izquierdo no hace nada mientras mantienes pulsado el derecho."
                 }
             },
             "version": {
@@ -7117,6 +7126,7 @@
                 "all": "Todo",
                 "dungeon": "Objetos de mazmorra",
                 "held": "Objetos equipables",
+                "exclusive": "Objetos exclusivos",
                 "base": "Base y jardín",
                 "home_all": "Todo del hogar",
                 "crafting": "Materiales y herramientas de artesanía",
@@ -7147,6 +7157,7 @@
                 "took": "Retiraste {{count}} {{item}}.",
                 "claimed": "Reclamaste {{count}} {{item}} de las entregas bloqueadas.",
                 "vaultFull": "Kangaskhan: “Lleno. Sube de rango y te buscaré otro estante.”",
+                "shelfFull": "Ese estante está lleno.",
                 "bagFull": "Kangaskhan: “Mm. Tu bolsa no tiene ningún hueco libre para eso.”"
             },
             "pack": {
@@ -7524,6 +7535,8 @@
             "action": {
                 "buy_aria": "Comprar {{item}} por {{price}} Pokés",
                 "sell_aria": "Vender {{item}} por {{price}} Pokés",
+                "sell_all": "Vender todo ×{{count}}",
+                "sell_all_aria": "Vender todo: {{count}} × {{item}} por {{price}} Pokés",
                 "buyback": "Recomprar",
                 "buyback_aria": "Recomprar {{item}} por {{price}} Pokés"
             },
@@ -7557,6 +7570,16 @@
             "tm-tutor": {
                 "info": "¿Buscas un movimiento concreto? Electivire, en el Recinto del Gremio, enseña el movimiento de cualquier MT sin disco, a cambio de materiales fabricados."
             }
+        },
+        "many": {
+            "sell": "¿Vender {{count}} objetos por {{price}} Pokés?",
+            "sell_item": "¿Vender {{item}} ×{{count}} por {{price}} Pokés?",
+            "buy": "¿Comprar {{count}} objetos por {{price}} Pokés?",
+            "buy_item": "¿Comprar {{item}} ×{{count}} por {{price}} Pokés?",
+            "give_title": "Dar",
+            "give": "¿Dar {{item}} ×{{count}} a {{name}}? No se puede recuperar.",
+            "craft": "¿Fabricar {{item}} ×{{count}}? Se gastan {{used}} materiales.",
+            "swap": "¿Cambiar {{count}} objetos por {{item}}? No podrás recuperarlos."
         },
         "dungeon": {
             "status": {
@@ -8771,8 +8794,7 @@
                 "town_shop": "La tienda de Kecleon en la Plaza Pokémon: los objetos del día en dos columnas, cada uno con su precio en Poké, y los detalles del objeto elegido a la derecha.",
                 "play_together": "La ventana Jugar juntos sobre la Plaza Pokémon, con un botón para crear un grupo y un campo para escribir el código del grupo de un amigo junto a un botón para unirse.",
                 "square_players": "La Plaza Pokémon de día: un Eevee, un Squirtle y un Bulbasaur alrededor de Pikachu, cada uno con el nombre de su jugador encima, y Pikachu dice ¡Hola! en un bocadillo.",
-                "base_camp": "Una base en 2D: una casa redonda en lo alto de un campamento de hierba rodeado de árboles, un puesto cerca de la parte de abajo y, en la esquina, botones para decorar y para cambiar a la vista 3D.",
-                "home_room": "El interior de la casa en 2D con el editor abierto: un reloj de pared, una silla de madera y una mesa en la habitación, Pikachu junto a la puerta y un botón de vista 3D arriba del editor."
+                "base_camp": "Una base en 2D: una casa redonda en lo alto de un campamento de hierba rodeado de árboles, un puesto cerca de la parte de abajo y, en la esquina, botones para decorar y para cambiar a la vista 3D."
             },
             "calculator": {
                 "loading": "Cargando la calculadora de daño…",
@@ -8933,6 +8955,11 @@
                 "reach": "Un encargo diario puede llevarte a cualquier piso de su mazmorra, desde el {{first}} hasta el último antes del jefe. Más o menos el {{percent}}% te lleva a la mitad más profunda.",
                 "unlock": "Las mazmorras son cada vez más largas a lo largo de la misión principal, así que cuantas más haya alcanzado tu equipo, más profundos serán los encargos de su tablón. Los más profundos llegan al {{deepest}}.",
                 "pay": "Los encargos más profundos pagan más: cada piso por debajo del primero añade un {{percent}}% de la paga base del encargo, en Pokés y en puntos de rango. Antes del cambio al azar, un encargo de {{stars}} estrellas paga {{nearMoney}} Pokés y {{nearRp}} puntos en el {{near}}, y {{farMoney}} Pokés y {{farRp}} puntos en el {{far}}."
+            },
+            "iqGroup": {
+                "label": "Grupo de CI",
+                "skills": "Habilidades de CI por grupo",
+                "list": "Abre la lista al final de este apartado para ver todos los Pokémon de cada grupo. Para consultar un solo Pokémon, búscalo en «Where Pokémon live». La tabla de habilidades de CI, más abajo, dice qué grupos aprenden cada habilidad."
             },
             "ownRules": {
                 "pit": {
@@ -10386,6 +10413,7 @@
             "sharedNoteBelow": "También usa {{actions}}, configurado abajo.",
             "keyboard": "Teclado: {{keys}}",
             "controller": "Mando: {{buttons}}",
+            "touchRest": "Táctil: mantén {{sprint}} y toca {{attack}} (no se puede cambiar)",
             "none": "ninguno",
             "change": "Cambiar",
             "cancel": "Cancelar",
@@ -10499,6 +10527,7 @@
                 "dungeonMove4": "Usar movimiento 4",
                 "dungeonMapWalk": "Caminar a un punto del mapa",
                 "dungeonBag": "Abrir la bolsa",
+                "dungeonRest": "Esperar un turno / Descansar (mantener)",
                 "bagSort": "Ordenar la bolsa",
                 "audioMute": "Silenciar o activar todo el sonido",
                 "performanceOverlay": "Mostrar u ocultar el rendimiento",
@@ -10575,8 +10604,8 @@
                 "home3d": "Con el ratón o con el dedo: señala la habitación para apuntar, haz clic o toca para colocar (con la colocación libre activada, mantén pulsada la pieza, arrástrala y quedará donde la sueltes), arrastra con el botón derecho o con dos dedos para deslizar la habitación de lado, y usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también acercan y alejan.",
                 "home3dCampTurn": "Cuando el patio se dibuja sobre el campamento en 3D, la cámara gira allí igual que en el campamento: con los giros de la cámara del campamento, configurados abajo, o con los botones de cámara de arriba a la izquierda.",
                 "camp3d": "El campamento se recorre igual que en 2D. Con el ratón o con el dedo: usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también giran, acercan y centran la cámara.",
-                "dungeon": "Con el ratón o con el dedo: haz clic o toca una casilla explorada para caminar hasta ella, o un Pokémon para colocarte a su lado mirándolo. Mantén pulsado el botón izquierdo para guiar la marcha. Mantén pulsado el botón derecho del ratón para girarte hacia el puntero sin moverte. La marcha se detiene cuando aparece un enemigo, pierdes PS, recoges algo, encuentras una trampa, te entra hambre o pulsas cualquier tecla o botón. Para que los clics del ratón en el suelo no te hagan caminar, desactiva Caminar al hacer clic en el suelo en Ajustes → Controles.",
-                "dungeonWait": "Esperar un turno sin actuar: mantén Correr y pulsa Espacio (Ⓐ en un mando). Mantén ambos pulsados para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado.",
+                "dungeon": "Con el ratón o con el dedo: haz clic o toca una casilla explorada para caminar hasta ella, o un Pokémon para colocarte a su lado mirándolo. Mantén pulsado el botón izquierdo para guiar la marcha. Mantén pulsado el botón derecho del ratón para girarte hacia el puntero sin moverte. Con él pulsado, haz clic con el izquierdo para atacar en esa dirección (puedes desactivarlo en Ajustes → Controles). La marcha se detiene cuando aparece un enemigo, pierdes PS, recoges algo, encuentras una trampa, te entra hambre o pulsas cualquier tecla o botón. Para que los clics del ratón en el suelo no te hagan caminar, desactiva Caminar al hacer clic en el suelo en Ajustes → Controles.",
+                "dungeonWait": "Esperar un turno sin actuar: pulsa lo que tengas en Esperar un turno / Descansar, más abajo. Si no lo has cambiado, es Correr mantenido y luego Espacio (Ⓐ en un mando). Mantén pulsado para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado.",
                 "dungeonWaitTouch": "Esperar un turno sin actuar: mantén {{sprint}} en la pantalla y toca {{attack}}. Mantén ambos pulsados para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado.",
                 "dungeonMap": "El minimapa también te lleva: haz clic o toca un punto para caminar hasta allí. Con teclado o mando, pulsa Mayús+M (L3 en el mando) para poner un cursor en el mapa, muévelo con las flechas o la cruceta y pulsa Intro o Ⓐ para caminar hasta allí. F6 (R3) también llega al mapa, después de la barra de herramientas.",
                 "walkingTurn": "Gira sin dar un paso: mantén pulsada Z, C o R (Ⓨ en un mando, o Y en los botones táctiles) y pulsa una dirección. Funciona en el pueblo y en las mazmorras. En tu campamento, donde Ⓨ abre el editor y C tiene su propia función, mantén Z o R."
@@ -19385,7 +19414,7 @@
             "wall": {
                 "title": "El muro de farolillos",
                 "prompt": "Muro de farolillos",
-                "look": "Farolillos de papel cuelgan de un marco de madera frente al Viejo Pozo, al otro lado del camino, uno por cada nombre que el pueblo soltó al agua.",
+                "look": "Farolillos de papel cuelgan a la orilla del agua, uno por cada nombre que el pueblo soltó en ella.",
                 "intro": "El agua lleva un farolillo una sola noche. El pueblo cuelga aquí una copia, para poder leerlo todo el año.",
                 "list": "Farolillos del muro",
                 "own": "El tuyo: {{word}}",
@@ -19409,7 +19438,7 @@
                 "refused": "Esa palabra ya no se puede escribir."
             },
             "offer": {
-                "whiscash": "Jo, jo. El agua lleva un farolillo una sola noche, y el pueblo cuelga una copia en la plaza el resto del año. Un nombre. ¿El tuyo?"
+                "whiscash": "Jo, jo. El agua lleva un farolillo una sola noche, y el pueblo cuelga una copia aquí, en la orilla, el resto del año. Un nombre. ¿El tuyo?"
             },
             "back": "Atrás",
             "close": "Cerrar"
@@ -20695,6 +20724,7 @@
             "combat": {
                 "multihit": "¡Golpeó {{count}} veces!",
                 "charging": "¡{{name}} empezó a acumular energía!",
+                "charge-held": "¡{{name}} no puede girarse mientras carga {{move}}!",
                 "used-move": "¡{{name}} Nv.{{level}} usó {{move}}!",
                 "used-move-on": "¡{{name}} Nv.{{level}} usó {{move}} contra {{target}} Nv.{{targetLevel}}!",
                 "used-move-on-ranged": "¡{{name}} Nv.{{level}} usó {{move}} contra {{target}} Nv.{{targetLevel}} desde {{distance}} casillas!",
@@ -21401,6 +21431,7 @@
                 "revive-refunded": "No hacía falta la {{item}}: {{name}} no está esperando ninguna. Vuelve a tu bolsa.",
                 "revive-refund-full": "No hacía falta la {{item}}, ¡pero tu mochila está demasiado llena para recuperarla!",
                 "left-run": "{{name}} salió de la mazmorra con el encargo hecho.",
+                "left-game": "{{name}} salió del juego.",
                 "claim-out-of-reach": "Estaba demasiado lejos para recogerlo. Sigue en el suelo.",
                 "move-wait": "Esperando a que {{name}} elija un movimiento.",
                 "move-wait-names": "{{a}}, {{b}}",
@@ -21856,12 +21887,18 @@
                     "power_aria": "potencia {{power}}",
                     "linked_next": "enlazado con el siguiente movimiento",
                     "linked_previous": "enlazado con el movimiento anterior"
-                }
+                },
+                "more": "Más",
+                "more_aria": "Más movimientos: abrir la rueda de movimientos",
+                "charging": "Cargando",
+                "queued": "En cola"
             },
             "party": {
                 "online": "En línea",
                 "status": "Estado",
                 "status_hint": "Características, movimientos y estados de este miembro.",
+                "recruits": "Nuevos reclutas",
+                "recruits_hint": "No: los Pokémon vencidos no piden unirse. Los variocolor y los jefes sí.",
                 "connection_hint": "HP, estados y ping de tus compañeros en línea, diagnóstico de la conexión y enviar un informe.",
                 "open_menu": "Abrir el menú de {{name}}"
             },
@@ -21956,6 +21993,15 @@
                 "copied": "Copiado. Pégalo donde lo quieras compartir.",
                 "copy_failed": "No se pudo acceder al portapapeles. Selecciona el texto de arriba y cópialo tú.",
                 "close": "Cerrar"
+            },
+            "bar": {
+                "resize": "Cambiar el ancho de la barra de movimientos",
+                "hint": "Cambiar el ancho de la barra de movimientos: arrástralo, o púlsalo y usa las flechas o la cruceta",
+                "shown": "Movimientos a la vista: {{count}}",
+                "reset": {
+                    "label": "Restablecer ancho de la barra de movimientos",
+                    "done": "La barra de movimientos vuelve a su ancho habitual."
+                }
             }
         },
         "swap": {
@@ -22350,6 +22396,12 @@
             "hint": "Todos los objetos de este piso han venido a ti. Quédate con uno. El resto desaparece.",
             "none": "No quedarse con ninguno",
             "none_hint": "No te llevas nada y todos los objetos de aquí desaparecen."
+        },
+        "floor-wait": {
+            "title-pitfall": "¡Caíste por un agujero!",
+            "title-stairs": "¡Bajaste por las escaleras!",
+            "body": "Tu equipo sigue en el piso de arriba. El siguiente piso empieza cuando hayan bajado todos.",
+            "up": "Aún arriba: {{names}}"
         }
     },
     "title": {
@@ -22561,6 +22613,7 @@
             "rowsFullMany": "{{count}} Pokémon no están guardados en la nube: tu lista de la nube está llena ({{cap}}). Están a salvo en este dispositivo. Libera a algunos Pokémon en el mostrador del equipo para hacer sitio.",
             "unreadable": "Esta versión del juego no puede leer tu partida en la nube, así que este dispositivo ha dejado de guardarla en la nube. Tu progreso está a salvo en este dispositivo y el Gremio ya lo sabe.",
             "otherAccount": "Has iniciado sesión con otra cuenta, así que este dispositivo usa ahora la partida en la nube de esa cuenta. La partida de la otra cuenta se guarda en este dispositivo para cuando vuelva a iniciar sesión.",
+            "sosRunGone": "Tu expedición con SOS en {{dungeon}} y su bolsa se han perdido con la partida que había aquí.",
             "unparked": "¡Bienvenido de nuevo! Este dispositivo guardó tu partida y ya la tienes de vuelta.",
             "paused": "Guardado en la nube en pausa: tu sesión ha terminado. Tu progreso está a salvo en este dispositivo. Vuelve a iniciar sesión para guardarlo en la nube.",
             "slotReset": "Esta ranura de partida se reinició en otra pestaña, en otro dispositivo o por el equipo de soporte del Gremio, así que esta también ha empezado de nuevo.",
@@ -22728,12 +22781,14 @@
     "capacity": {
         "bag": "Bolsa {{used}}/{{max}}",
         "kangaskhan": "Kangaskhan {{used}}/{{max}}",
+        "exclusive": "Objetos exclusivos {{used}}/{{max}}",
         "home": "Almacén de casa {{used}}/{{max}}",
         "materials": "Estante de materiales {{used}}/{{max}}",
         "locked": "🔒 {{n}} esperando por encima del límite",
         "aria": {
             "bag": "{{used}} de {{max}} huecos de la bolsa ocupados",
             "kangaskhan": "{{used}} de {{max}} espacios del almacén de Kangaskhan ocupados",
+            "exclusive": "{{used}} de {{max}} espacios de objetos exclusivos ocupados",
             "home": "{{used}} de {{max}} pilas del almacén de casa ocupadas",
             "materials": "{{used}} de {{max}} pilas del estante de materiales ocupadas"
         }
@@ -23763,8 +23818,7 @@
             "sit": "Sentarse: toca",
             "lie": "Acostarse: toca",
             "rise": "Levantarse: toca el suelo",
-            "seated": "Mirar alrededor: arrastra. Levantarse: toca el suelo",
-            "face": "Mirar a otro lado: toca. Levantarse: toca el suelo",
+            "seated": "Levantarse: toca el suelo",
             "lightOn": "Encender la luz: toca",
             "lightOff": "Apagar la luz: toca",
             "pick": "Elegir: toca",
@@ -23784,8 +23838,7 @@
             "sit": "Sentarse: {{use}}",
             "lie": "Acostarse: {{use}}",
             "rise": "Levantarse: {{use}}, o camina",
-            "seated": "Mirar alrededor: stick izquierdo. Levantarse: {{use}}",
-            "face": "Mirar a otro lado: stick izquierdo. Levantarse: {{use}}",
+            "seated": "Levantarse: {{use}}, o camina",
             "lightOn": "Encender la luz: {{use}}",
             "lightOff": "Apagar la luz: {{use}}",
             "pick": "Elegir: {{use}}",
@@ -23805,8 +23858,7 @@
             "sit": "Sentarse: haz clic o pulsa Intro",
             "lie": "Acostarse: haz clic o pulsa Intro",
             "rise": "Levantarse: pulsa Intro o camina",
-            "seated": "Mirar alrededor: flechas o WASD. Levantarse: pulsa Intro o haz clic en el suelo",
-            "face": "Mirar a otro lado: haz clic o usa las flechas. Levantarse: pulsa Intro",
+            "seated": "Levantarse: pulsa Intro o camina",
             "lightOn": "Encender la luz: haz clic o pulsa Intro",
             "lightOff": "Apagar la luz: haz clic o pulsa Intro",
             "pick": "Elegir: haz clic",
@@ -24153,7 +24205,6 @@
                 "lightOff": "Apagar la luz",
                 "rise": "Levantarse",
                 "seated": "Levantarse",
-                "face": "Mirar al otro lado",
                 "talk": "Hablar",
                 "craft": "Fabricar"
             }
@@ -24456,6 +24507,7 @@
                 "kept": "Tu expedición en {{dungeon}} (S{{floor}}, objetos en su bolsa: {{items}}) se queda en este dispositivo elijas la partida que elijas, y puedes volver a ella desde el pueblo.",
                 "lost": "La partida de este dispositivo tiene una expedición en {{dungeon}} (S{{floor}}, objetos en su bolsa: {{items}}). Si usas la partida en la nube, la expedición termina y esos objetos se pierden. Si conservas la partida de este dispositivo, la expedición se queda.",
                 "ended": "La partida de este dispositivo tiene una expedición en {{dungeon}} (S{{floor}}) que ya terminó en otro dispositivo, como muestra tu partida en la nube. Si usas la partida en la nube, también termina aquí. Si conservas la partida de este dispositivo, la expedición se queda.",
+                "sos": "Si usas la partida en la nube, perderás tu expedición con SOS en {{dungeon}} y su bolsa.",
                 "pit": "la Sima de las 104 Pruebas",
                 "raid": "la incursión semanal",
                 "unknown": "una mazmorra"
@@ -24575,6 +24627,7 @@
             "confirm": {
                 "title": "¿Cargar esta partida en la Ranura {{slot}}?",
                 "body": "{{team}}, del archivo (descargado el {{date}}), sustituye a {{current}}, la partida de la Ranura {{slot}} en este dispositivo. Después el juego se reinicia.",
+                "sosRun": "Si cargas este archivo, perderás tu expedición con SOS en {{dungeon}} y su bolsa.",
                 "heldOne": "1 Pokémon de este archivo ya está en la Ranura {{other}}. Se queda allí, y esta partida se carga sin él.",
                 "heldMany": "{{count}} Pokémon de este archivo ya están en la Ranura {{other}}. Se quedan allí, y esta partida se carga sin ellos.",
                 "heldHero": "Eso incluye al héroe del archivo, así que otro Pokémon del archivo pasa a ser el héroe.",

@@ -178,6 +178,7 @@ import {
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver, liveMoveReach } from './range-resolver';
+import type { StrikeReach } from './range-resolver';
 import { allyHoldsForShopkeeper } from './spare-shopkeeper';
 import { addTimedTravelSpeed } from './travel-speed';
 import { floorConditionDamageScale, isAloft, isGrounded } from './floor-conditions';
@@ -591,8 +592,8 @@ export class CombatResolver {
         // Stance Change (#6486, part 18): the forme is taken before the
         // first strike is worked out, so its stats are the ones that hit.
         this.switchStance(attacker, action, context);
-        const single = (strikeTargets?: DungeonEntity[]) => () => {
-            const results = this.resolveStrike(attacker, action, context, strikeTargets);
+        const single = (reach?: StrikeReach) => () => {
+            const results = this.resolveStrike(attacker, action, context, reach);
             recordMoveOutcome(attacker, action, moveUseFailed(results));
             return results;
         };
@@ -603,11 +604,10 @@ export class CombatResolver {
         }
         // Lock the original targets: a KO must not retarget the next body
         // down a projectile's line. Bodyguard can still intercept each hit.
-        const targets = RangeResolver.findTargetsInRange(
-            attacker, action.moveName!, context, action.confused,
-        );
+        const reach = RangeResolver.findStrikeReach(attacker, action.moveName!, context, action.confused);
+        const { targets } = reach;
         if (targets.length === 0) {
-            yield single(targets);
+            yield single(reach);
             return;
         }
         // Skill Link: the most strikes the move can make, with no draw.
@@ -648,7 +648,7 @@ export class CombatResolver {
             const factor = strikeDamageFactor(hits, strike);
             const strikeAction = factor === 1 ? action : { ...action, damageScale: (action.damageScale ?? 1) * factor };
             yield () => {
-                const results = this.resolveStrike(attacker, strikeAction, context, living);
+                const results = this.resolveStrike(attacker, strikeAction, context, { targets: living });
                 const hurt = results.filter(result => result.hit && result.damage > 0).length;
                 landed += hurt;
                 ended = hits.untilMiss === true && hurt === 0;
@@ -700,7 +700,8 @@ export class CombatResolver {
         attacker: DungeonEntity,
         action: EntityAction,
         context: TurnEngineContext,
-        strikeTargets?: DungeonEntity[],
+        /** What a multi-hit use locked in before its first strike. */
+        locked?: StrikeReach,
     ): CombatResult[] {
         // No moveName = the REGULAR attack (spacebar/A): always plain
         // Tackle, the PMD standard-attack analog. It used to fall back to
@@ -921,6 +922,8 @@ export class CombatResolver {
                     targetDefeated: false,
                     ...moveVfx(moveData),
                     attackerPosition: { ...attacker.position },
+                    // Never aimed, so it never left its user.
+                    shotEnd: { ...attacker.position },
                 },
             ];
         }
@@ -989,12 +992,8 @@ export class CombatResolver {
         // Find all valid targets using RangeResolver. Bodyguard IQ then swaps a
         // low-HP victim for an adjacent ally shielding it (host-authoritative in
         // MP, like the other on-hit IQ reactions).
-        const targets = (strikeTargets ?? RangeResolver.findTargetsInRange(
-            attacker,
-            moveName,
-            context,
-            action.confused,
-        )).map(t => this.redirectBodyguard(t, attacker, context));
+        const reach = locked ?? RangeResolver.findStrikeReach(attacker, moveName, context, action.confused);
+        const targets = reach.targets.map(t => this.redirectBodyguard(t, attacker, context));
 
         console.debug(
             `[Combat] ${attacker.speciesName} used ${moveName} (${
@@ -1048,6 +1047,7 @@ export class CombatResolver {
                     targetDefeated: false,
                     ...moveVfx(moveData),
                     attackerPosition: { ...attacker.position },
+                    shotEnd: reach.end,
                 },
             ];
         }

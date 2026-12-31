@@ -1,4 +1,5 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
+import { FACE_IN_PLACE_KEYS } from './dungeon-grid/face-in-place-keys';
 
 /**
  * The player's input bindings — the one place a key or a pad button is named
@@ -236,6 +237,13 @@ export const INPUT_ACTIONS = {
      * in `DUNGEON_ACTIONS` (see `DUNGEON_MENU_ACTIONS`).
      */
     DUNGEON_BAG: 'dhud.bag',
+    /**
+     * Wait a turn, and rest while it is held (`rest-hold.ts`, owner
+     * 2026-12-30: listed and changeable like the others). HELD, and read by
+     * the leader every frame, so it is in `HELD_ACTIONS` and not in
+     * `DUNGEON_ACTIONS`. It ships as a chord (`REST_CHORD`).
+     */
+    DUNGEON_REST: 'dhud.rest',
 } as const;
 
 export type InputAction = (typeof INPUT_ACTIONS)[keyof typeof INPUT_ACTIONS];
@@ -256,6 +264,17 @@ export const PAD_STICK = {
     /** …and pulled down (`HOME_SONG`'s default). */
     RIGHT_DOWN: 35,
 } as const;
+
+/**
+ * Rest's shipped route: Sprint held with the attack press (Shift+Space, pad
+ * Ⓑ+Ⓐ). Spelled as one key token and one pad "button" of its own, past
+ * `PAD_STICK`'s, rather than as the four controls it is made of: it follows
+ * the player's Sprint wherever that is bound, as it did before it had a row.
+ * No real key or button produces either, so a capture can only replace them
+ * and Reset is what puts them back. `restRoutes` reads them, and
+ * `keyRouteNames` / `padRouteNames` spell them out.
+ */
+export const REST_CHORD = { KEY: 'sprint-attack', BUTTON: 48 } as const;
 
 /** One action's routes: keyboard tokens (see `keyToken`) and pad indices. */
 export interface InputBinding {
@@ -504,6 +523,10 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // the bar's Bag. A button bound here in Change controls works (the
     // ground menu registers the binding, so a remap is live at once).
     [INPUT_ACTIONS.DUNGEON_BAG]: { keys: ['i', 'b'], buttons: [] },
+    // Sprint held with the attack press, as the original games have it
+    // (owner 2026-12-02). The touch deck always answers to its own Ⓑ+Ⓐ,
+    // whatever a pad's button is changed to (`restRoutes`).
+    [INPUT_ACTIONS.DUNGEON_REST]: { keys: [REST_CHORD.KEY], buttons: [REST_CHORD.BUTTON] },
 };
 
 export const ALL_INPUT_ACTIONS: readonly InputAction[] = Object.values(INPUT_ACTIONS);
@@ -656,6 +679,9 @@ export const DUNGEON_ACTIONS: readonly InputAction[] = [
  */
 export const DUNGEON_MENU_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.DUNGEON_BAG];
 
+/** The leader's own bindable action on a floor: Rest, polled by `DungeonPlayer`, never by the HUD's matcher. */
+export const DUNGEON_LEADER_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.DUNGEON_REST];
+
 /**
  * Actions live on EVERY surface at once. Each is listed in its own Controls
  * section, and a remap is checked against every group, both ways: neither
@@ -677,7 +703,7 @@ export const WALK_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.SPRINT];
  * captures them as one bare key, and takes a lone Shift as that key —
  * every other surface waits for the key a modifier modifies.
  */
-export const HELD_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.SPRINT];
+export const HELD_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.SPRINT, INPUT_ACTIONS.DUNGEON_REST];
 
 export type InputActionGroupId =
     | 'walking'
@@ -771,7 +797,7 @@ export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
     // action first.
     // The bag key is the ground menu's, not the overlay's, but live on the
     // same floor, so it is checked against the HUD's keys here.
-    { id: 'dungeon', actions: [...DUNGEON_ACTIONS, ...DUNGEON_MENU_ACTIONS, ...WALK_ACTIONS] },
+    { id: 'dungeon', actions: [...DUNGEON_ACTIONS, ...DUNGEON_MENU_ACTIONS, ...DUNGEON_LEADER_ACTIONS, ...WALK_ACTIONS] },
     { id: 'global', actions: GLOBAL_ACTIONS },
 ];
 
@@ -833,6 +859,28 @@ export function floorPadUse(button: number): FloorPadUse | null {
     return DUNGEON_FLOOR_PAD_BUTTONS.find(entry => entry.button === button)?.use ?? null;
 }
 
+/**
+ * The keys a floor reads outside the binding map, as `DUNGEON_FLOOR_PAD_BUTTONS`
+ * lists its buttons. Refused to Rest alone: it is read as a key HELD, so on
+ * one of these the leader would rest and walk, swing or turn at once.
+ */
+const DUNGEON_FLOOR_KEYS: Readonly<Partial<Record<FloorPadUse, readonly string[]>>> = {
+    // `DungeonPlayer`'s space key, cursors and WASD, and its face-in-place hold.
+    attack: ['space'],
+    walk: ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'],
+    aim: FACE_IN_PLACE_KEYS.map(key => key.toLowerCase()),
+    // `DungeonMoveWheelComponent`, `EmoteWheelComponent`, `ChatWidgetComponent`.
+    moveWheel: ['q'],
+    emote: ['v'],
+    chat: ['t', 'y', '/'],
+};
+
+/** What a floor does with the bare key `token` outside the binding map, or null when it is free. */
+export function floorKeyUse(token: string): FloorPadUse | null {
+    const uses = Object.entries(DUNGEON_FLOOR_KEYS) as [FloorPadUse, readonly string[]][];
+    return uses.find(([, keys]) => keys.includes(token))?.[0] ?? null;
+}
+
 /** The dungeon group's actions: the ones a floor's fixed buttons are refused to. */
 function dungeonGroupActions(): readonly InputAction[] {
     return INPUT_ACTION_GROUPS.find(group => group.id === 'dungeon')?.actions ?? [];
@@ -873,16 +921,19 @@ export interface InputActionConflict {
     readonly group: InputActionGroupId;
 }
 
-/** A dungeon floor uses the pad button itself (`DUNGEON_FLOOR_PAD_BUTTONS`). */
-export interface FloorPadConflict {
-    readonly floor: FloorPadUse;
-    readonly button: number;
-}
+/** A dungeon floor uses the pad button itself (`DUNGEON_FLOOR_PAD_BUTTONS`), or the key (`floorKeyUse`). */
+export type FloorPadConflict = { readonly floor: FloorPadUse } & InputRoute;
 
-function routeIn(binding: InputBinding, route: InputRoute): boolean {
-    return 'key' in route
-        ? binding.keys.includes(keyToken(route.key))
-        : binding.buttons.includes(route.button);
+function routeIn(map: InputBindingMap, action: InputAction, route: InputRoute): boolean {
+    const binding = map[action];
+    if (!('key' in route)) return binding.buttons.includes(route.button);
+    const token = keyToken(route.key);
+    if (binding.keys.includes(token)) return true;
+    // Rest's chord is a press another action could be given: Shift+Space.
+    return (
+        binding.keys.includes(REST_CHORD.KEY) &&
+        map[INPUT_ACTIONS.SPRINT].keys.some(sprint => keyToken(`${sprint}+space`) === token && token !== 'space')
+    );
 }
 
 /**
@@ -895,7 +946,8 @@ function routeIn(binding: InputBinding, route: InputRoute): boolean {
  *
  * A `dungeon`-group action is also refused a pad button the floor uses
  * outside the binding map (`DUNGEON_FLOOR_PAD_BUTTONS`): binding RT to a
- * quick slot would open the item wheel and use the slot on one press.
+ * quick slot would open the item wheel and use the slot on one press. Rest is
+ * refused the floor's own keys the same way (`floorKeyUse`).
  *
  * `exists` says which actions there are at all: one whose feature is switched off
  * holds nothing, so no player is refused a key by an action they cannot see.
@@ -912,16 +964,20 @@ export function findBindingConflict(
             return { floor, button: route.button };
         }
     }
+    if ('key' in route && action === INPUT_ACTIONS.DUNGEON_REST) {
+        const floor = floorKeyUse(keyToken(route.key));
+        if (floor) return { floor, key: route.key };
+    }
     const global = GLOBAL_ACTIONS.includes(action);
     for (const group of INPUT_ACTION_GROUPS) {
         if (!global && !group.actions.includes(action)) continue;
         // A global action is live beside this group's, so they compete.
         const live = [...group.actions, ...GLOBAL_ACTIONS.filter(a => !group.actions.includes(a))];
         for (const other of live) {
-            if (other === action || !exists(other) || !routeIn(map[other], route)) continue;
+            if (other === action || !exists(other) || !routeIn(map, other, route)) continue;
             const shipped =
-                routeIn(DEFAULT_INPUT_BINDINGS[other], route) &&
-                routeIn(DEFAULT_INPUT_BINDINGS[action], route);
+                routeIn(DEFAULT_INPUT_BINDINGS, other, route) &&
+                routeIn(DEFAULT_INPUT_BINDINGS, action, route);
             if (shipped) continue;
             const owner = group.actions.includes(other) ? group.id : 'global';
             return { action: other, group: owner };

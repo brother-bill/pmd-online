@@ -33,6 +33,12 @@ export interface PanelLayout {
     readonly widthEm: number;
     /** The resting panel's height in its `em`. */
     readonly heightEm: number;
+    /**
+     * The player put it in the bottom-left corner (`panel-corner.ts`): it is
+     * drawn there at its size, and `x` and `y` only say about where that is.
+     * Written only while it is.
+     */
+    readonly corner?: true;
 }
 
 /**
@@ -54,7 +60,7 @@ export function parsePanelLayout(raw: unknown): PanelLayout | undefined {
     const { x, y, widthEm, heightEm } = raw;
     if (!isFiniteNumber(x) || !isFiniteNumber(y)) return undefined;
     if (!isSize(widthEm) || !isSize(heightEm)) return undefined;
-    return { x: clamp01(x), y: clamp01(y), widthEm, heightEm };
+    return { x: clamp01(x), y: clamp01(y), widthEm, heightEm, ...(raw['corner'] === true ? { corner: true as const } : {}) };
 }
 
 function isFiniteNumber(value: unknown): value is number {

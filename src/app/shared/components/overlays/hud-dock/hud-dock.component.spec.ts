@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { UI_PHONE_LAYOUT_QUERY } from '../../../config/ui-scale.config';
 import { HudDockComponent, hudDockClearance, hudDockEndInlineReach, hudDockFloorReach, hudDockReach } from './hud-dock.component';
 import { UprightLayoutService } from '../../../../core/services/touch-device/upright-layout.service';
 import { HudDockItemDirective } from './hud-dock-item.directive';
@@ -834,5 +835,34 @@ describe('hudInlineEnd / hudBlockEnd — the edges the floor log docks between (
         expect(hudInlineEnd({ left: 900, right: 990, width: 90 }, box)).toBeNull();
         expect(hudBlockEnd({ top: 0, bottom: 0, height: 0 }, box)).toBeNull();
         expect(hudBlockEnd({ top: 400, bottom: 430, height: 30 }, box)).toBeNull();
+    });
+});
+
+describe('HudDockComponent — a long label on a phone (nightly 2026-12-30)', () => {
+    const globalStyles = read('src/styles.scss').replace(/^\s*\/\/.*$/gm, '');
+    const rule = /@media ([^{]+)\{\s*app-hud-dock > \.hud-dock-item > \.lib-game-btn:not\(\.chat-icon\) \{([^}]*)\}/.exec(globalStyles);
+
+    it('cuts any docked button\'s label on one line, at a width of its own or the row\'s', () => {
+        expect(rule, 'styles.scss has the dock\'s rule for a long label').not.toBeNull();
+        expect(rule![2]).toMatch(/max-width:\s*min\(\d+em, 100%\);/);
+        expect(rule![2]).toMatch(/overflow:\s*hidden;/);
+        expect(rule![2]).toMatch(/text-overflow:\s*ellipsis;/);
+        expect(rule![2]).toMatch(/white-space:\s*nowrap;/);
+    });
+
+    it('is a phone\'s alone: a desktop, a tablet and a small window keep the whole label', () => {
+        const queries = rule![1].split(',').map(query => query.trim());
+        expect(queries.map(query => query.replace('(hover: none) and (pointer: coarse) and ', '')).join(', ')).toBe(UI_PHONE_LAYOUT_QUERY);
+        for (const query of queries) expect(query).toMatch(/^\(hover: none\) and \(pointer: coarse\) and /);
+    });
+
+    it('keeps the end row out of the chat icon\'s corner on a screen on its side', () => {
+        const source = read('src/app/shared/components/overlays/hud-dock/hud-dock.component.ts');
+        const styles = source.slice(source.indexOf('styles: [')).replace(/\/\*[\s\S]*?\*\//g, '');
+        expect(styles).toMatch(
+            /@media \(hover: none\) and \(pointer: coarse\) and \(orientation: landscape\) \{\s*:host\(:has\(\.hud-dock-start \.chat-icon\)\) \{\s*padding-left:\s*calc\(44px \+ 0\.5em\);/,
+        );
+        // The icon's own width, which the padding stands for.
+        expect(styles).toMatch(/\.hud-dock-start:has\(\.chat-icon\) \{\s*width:\s*44px;/);
     });
 });

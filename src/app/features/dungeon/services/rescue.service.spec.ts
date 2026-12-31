@@ -392,6 +392,17 @@ describe('rescue transport boundary', () => {
             .toEqual({ kind: 'gone' });
     });
 
+    // The one 403 a save push can cure (production, 2026-12-31). api-time sends no code for it, only this message.
+    it('tells a claim past the synced unlocks from every other refusal', async () => {
+        const CLAIM = '/api/pmd/rescues/42/claim';
+        const message = 'rescue dungeon is beyond your synced unlocks';
+        const refused = (status: number, body: unknown) => answered(service.claimOutcome(42), 'POST', CLAIM, { status, body });
+        expect(await refused(403, { statusCode: 403, message, error: 'Forbidden' })).toEqual({ kind: 'gone', beyondUnlocks: true });
+        expect(await refused(403, { statusCode: 403, message: 'online play is closed' })).toEqual({ kind: 'gone' });
+        expect(await refused(403, null)).toEqual({ kind: 'gone' });
+        expect(await refused(400, { statusCode: 400, message })).toEqual({ kind: 'gone' });
+    });
+
     it('signals set-out once, and reads a 404 as a route not deployed rather than a failure', async () => {
         const START = '/api/pmd/rescues/42/start';
         const started = job({ status: 'claimed', startedAt: '2026-07-04T01:00:00.000Z', claimExpiresAt: '2026-07-04T07:00:00.000Z' });

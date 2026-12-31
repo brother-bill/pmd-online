@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { TUTORIAL_LINES, TUTORIAL_TIPS } from './tutorial-lines';
+import { TUTORIAL_LINES, TUTORIAL_TIPS, TUTORIAL_WAIT_OWN_TIP } from './tutorial-lines';
 import { TUTORIAL_JOURNAL_CHOICE_KEYS } from './tutorial.config';
 
 interface KeyTree {
@@ -26,7 +26,7 @@ function resolve(pack: KeyTree, key: string): KeyTree | string | undefined {
     return value;
 }
 
-const keys = [...leafValues(TUTORIAL_LINES), ...leafValues(TUTORIAL_TIPS), ...Object.values(TUTORIAL_JOURNAL_CHOICE_KEYS)];
+const keys = [...leafValues(TUTORIAL_LINES), ...leafValues(TUTORIAL_TIPS), ...Object.values(TUTORIAL_JOURNAL_CHOICE_KEYS), TUTORIAL_WAIT_OWN_TIP];
 
 describe('tutorial rescue dialogue', () => {
     for (const lang of ['en', 'es', 'ja']) {

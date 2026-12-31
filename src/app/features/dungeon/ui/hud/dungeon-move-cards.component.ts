@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
 import { floorMoveReach } from '../../lib/turn-system/floor-conditions';
@@ -73,6 +73,9 @@ export interface MoveRestorePress {
     readonly moveName: string;
 }
 
+/** What a move out of sight can be doing, on the button for those moves. */
+const HIDDEN_STATE_KEYS = { charging: 'dungeon.hud.moves.charging', queued: 'dungeon.hud.moves.queued' } as const;
+
 /** One card's model: the slot and the facts the card prints. */
 interface MoveCard {
     readonly index: number;
@@ -127,8 +130,9 @@ interface MoveCard {
         TypeIconComponent,
         HudIconComponent,
         MoveRankMeterComponent,
+        LibToolTipDirective,
     ],
-    host: { '[class.slim]': 'slim()', '[class.tall]': "shape() === 'cards'", '[class.in-row]': "shape() === 'row'" },
+    host: { '[class.slim]': 'slim()', '[class.tall]': "shape() === 'cards' || narrowed()", '[class.in-row]': "shape() === 'row'", '[style.--cards]': 'shown()', '[class.fewer]': 'outOfSight().length > 0' },
     template: `
         <div class="cards" data-hud-obstacle data-screen-notice-avoid libRovingToolbar [attr.aria-label]="t('dungeon.hud.moves.aria')">
             @for (card of shownCards(); track card.index) {
@@ -223,7 +227,28 @@ interface MoveCard {
                 <span class="name">{{ t('dungeon.hud.moves.empty') }}</span>
             </div>
             } }
+            @if (outOfSight().length > 0) {
+            <!-- The moves the player's narrow bar leaves out: their keys and
+                 buttons still use them, and this opens the wheel of all four.
+                 One of them queued or charging is said on it. -->
+            @let waiting = hiddenState();
+            <button
+                type="button"
+                libGameBtn
+                variant="card"
+                libRovingToolbarItem
+                class="card more"
+                [attr.data-state]="waiting?.state ?? null"
+                [attr.aria-label]="moreLabel()"
+                [libTooltip]="moreLabel()" libTooltipPosition="above" libTooltipPassEscape
+                (mousedown)="$event.preventDefault()"
+                (click)="store.requestMoveWheel()">
+                <app-hud-icon class="more-glyph" name="wheel" />
+                <span class="more-word" aria-hidden="true">{{ t(waiting ? hiddenStateKeys[waiting.state] : 'dungeon.hud.moves.more') }}</span>
+            </button>
+            }
         </div>
+        <ng-content />
     `,
     styles: [
         `
@@ -250,6 +275,8 @@ interface MoveCard {
                the button's own colour tokens to its type's tint). */
             :host {
                 display: block;
+                /* The bar's handle stands on its left edge */
+                position: relative;
                 height: 100%;
                 pointer-events: none;
             }
@@ -473,6 +500,41 @@ interface MoveCard {
                 font-size: calc(11px * var(--ui-font-scale, 1));
             }
 
+            /* Opens the wheel, for the moves a narrow bar leaves out
+               (NARROW_CARDS.more is its width) */
+            :host(.tall) .card.card.more {
+                display: flex;
+                flex: none;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                width: auto;
+                min-width: 0;
+                padding: 4px 2px;
+                box-shadow: none;
+            }
+
+            .more-glyph {
+                --hud-icon-size: calc(16px * var(--ui-font-scale, 1));
+            }
+
+            .more-word {
+                max-width: 100%;
+                text-align: center;
+                overflow-wrap: anywhere;
+                font-size: max(calc(12 * var(--ui-real-px, 1px)), calc(8px * var(--ui-font-scale, 1)));
+                line-height: 1;
+            }
+
+            .more[data-state] {
+                --lib-game-btn-border-color: var(--pmd-gold-bright);
+            }
+
+            .more[data-state] .more-word {
+                color: var(--pmd-gold-bright);
+            }
+
             /* Low on space (HudBarShape 'cards'): four in one row, the name a
                line of its own, fitted to its card. */
             :host(.tall) {
@@ -495,10 +557,14 @@ interface MoveCard {
 
                 .cards {
                     display: grid;
-                    grid-template-columns: repeat(4, minmax(0, 270px));
+                    grid-template-columns: repeat(var(--cards, 4), minmax(0, 270px));
                     grid-template-rows: minmax(0, 1fr);
                     gap: 6px;
                     padding: 6px;
+                }
+
+                &.fewer .cards {
+                    grid-template-columns: repeat(var(--cards, 4), minmax(0, 270px)) 80px;
                 }
 
                 .name {
@@ -806,8 +872,41 @@ export class DungeonMoveCardsComponent {
     /** A slim row's button: the name over the type and PP. */
     protected readonly small = computed(() => this.slim() || this.shape() === 'row');
 
+    /** How many slots are in sight, from the first: fewer than four only in a bar the player made narrow (`BarSizer`). */
+    readonly shown = input(4);
+
+    /** The player made the bar narrower than its own: the compact card, whose name keeps a line of its own. */
+    readonly narrowed = input(false);
+
     /** The cards drawn: all four, or on a slim row the moves there are. */
-    protected readonly shownCards = computed(() => (this.small() ? this.cards().filter(card => card.slot !== null) : this.cards()));
+    protected readonly shownCards = computed(() =>
+        this.small() ? this.cards().filter(card => card.slot !== null) : this.cards().slice(0, this.shown()),
+    );
+
+    /** The moves a narrow bar leaves out. */
+    protected readonly outOfSight = computed(() =>
+        this.small() ? [] : this.cards().slice(this.shown()).flatMap(card => card.slot?.name ?? []),
+    );
+
+    protected readonly hiddenStateKeys = HIDDEN_STATE_KEYS;
+
+    /** One of those the leader is charging (its aim is held with it), or that waits for the turn. */
+    protected readonly hiddenState = computed((): { move: string; state: keyof typeof HIDDEN_STATE_KEYS } | null => {
+        const hidden = this.outOfSight();
+        const charging = this.store.playerEntity()?.stats.charging?.moveName;
+        if (charging && hidden.includes(charging)) return { move: charging, state: 'charging' };
+        const queued = this.actions.buffered();
+        return queued?.type === 'attack' && queued.moveName && hidden.includes(queued.moveName)
+            ? { move: queued.moveName, state: 'queued' }
+            : null;
+    });
+
+    /** "More moves", with the hidden move that is on its way: "Fly: Charging". */
+    protected moreLabel(): string {
+        const waiting = this.hiddenState();
+        const label = this.t('dungeon.hud.moves.more_aria');
+        return waiting ? `${label}. ${waiting.move}: ${this.t(HIDDEN_STATE_KEYS[waiting.state])}` : label;
+    }
 
     protected readonly cards = computed((): MoveCard[] => {
         const player = this.store.playerEntity();

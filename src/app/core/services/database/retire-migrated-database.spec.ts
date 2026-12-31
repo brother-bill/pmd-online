@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addRxPlugin, createRxDatabase, removeRxDatabase, type RxCollectionCreator } from 'rxdb';
+import { addRxPlugin, createRxDatabase, removeRxDatabase, type RxCollectionCreator, type RxStorage, type RxStorageInstanceCreationParams } from 'rxdb';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { saveCollections } from './database.service';
 import { openSaveDatabase } from './open-save-database';
@@ -91,6 +91,41 @@ describe('the version a migration empties is deleted', () => {
         const { retired, error } = await openRetiring(name, bumped);
         expect(error).toMatchObject({ collection: PROFILE });
         expect(retired).toEqual([]);
+    });
+});
+
+describe('a delete another tab holds up', () => {
+    /** A storage whose `remove()` ends as `remove` does, in place of the real one. */
+    function removing(remove: () => Promise<void>) {
+        const outlived: string[] = [];
+        const removed: string[] = [];
+        const retired: string[] = [];
+        const storage = retireMigratedStorage(
+            { ...saveTestStorage(), createStorageInstance: async () => ({ remove }) } as unknown as RxStorage<unknown, unknown>,
+            { [PROFILE]: 99 },
+            async name => retired.push(name),
+            name => removed.push(name),
+            name => outlived.push(name),
+            40,
+        );
+        const instance = (collectionName: string) =>
+            storage.createStorageInstance({ databaseName: 'held', collectionName, schema: creators()[PROFILE].schema } as unknown as RxStorageInstanceCreationParams<unknown, unknown>);
+        return { outlived, removed, retired, instance };
+    }
+
+    it('is waited for once and then left queued, for the old version and the bookkeeping alike', async () => {
+        const { outlived, removed, retired, instance } = removing(() => new Promise(() => undefined));
+        await (await instance(PROFILE)).remove();
+        await (await instance(`rx-migration-state-meta-${PROFILE}-7`)).remove();
+        expect(outlived).toHaveLength(2);
+        expect(removed).toEqual(outlived);
+        expect(retired).toEqual([]);
+    });
+
+    it('still fails when the delete itself fails', async () => {
+        const { outlived, instance } = removing(() => Promise.reject(new Error('disk')));
+        await expect((await instance(PROFILE)).remove()).rejects.toThrow('disk');
+        expect(outlived).toEqual([]);
     });
 });
 

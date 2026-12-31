@@ -9,9 +9,11 @@ import {
     COLOSSEUM_ARMY_RUN_KEY,
     COLOSSEUM_DISCARDED_RUN_KEYS,
     readArmyReceipt,
+    writeArmyReceipt,
 } from '../lib/colosseum-army-receipt';
 import { COLOSSEUM_DAILY_KEY, dailyBoutSeed, dailyRunSeed, markDailySent, readDailyRecord, writeDailyRecord, type DailyRecord } from '../lib/colosseum-daily';
 import { COLOSSEUM_RENOWN_KEY, readRenown, writeRenown } from '../lib/colosseum-renown';
+import { COLOSSEUM_RULES } from '../lib/colosseum-rules';
 import { frontColumn } from '../lib/colosseum-sim';
 import type { ColosseumSide } from '../lib/colosseum-types';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -948,6 +950,44 @@ describe('ColosseumRunService (doc 64 v2)', () => {
             expect(third.openBoutPlan()!.turns).toEqual(plan.turns);
             expect(await third.settle(third.receipt()!.boutRecord!.seed)).toBe(true);
             expect(third.receipt()!.last!.winner).toBe(plan.result.winner);
+        });
+
+        /**
+         * Owner 2026-12-31: only new bouts take the new two-turn rules (doc 64
+         * §11.7). On this seed the opponent puts a charging Oddish to sleep,
+         * and the two rules end the bout for different sides.
+         */
+        it('replays and settles a bout sealed before the update by the rules it was sealed under, and the next by today\'s', async () => {
+            drawn = 4;
+            roster = [entry('o', 'Oddish', { moves: ['Solar Beam'] })];
+            const service = await open();
+            expect(await service.chooseOwn('o')).toBe(true);
+            expect(await service.startBout()).toBe(true);
+            expect(service.receipt()!.boutRecord!.rules).toBe(COLOSSEUM_RULES);
+            expect(service.openBoutPlan()!.result.winner).toBe('blue');
+
+            // The same bout as the build before the update wrote it: no number.
+            const receipt = readArmyReceipt(profile.settings)!;
+            const { rules: _numbered, ...boutRecord } = receipt.boutRecord!;
+            profile = { ...profile, settings: { ...profile.settings, [COLOSSEUM_ARMY_RUN_KEY]: writeArmyReceipt({ ...receipt, boutRecord }) } };
+            const money = profile.money;
+            const again = await reloaded();
+            // Not called off, and nothing taken: it is still the open bout.
+            expect(again.phase()).toBe('bout');
+            expect(profile.money).toBe(money);
+            const plan = again.openBoutPlan()!;
+            expect(plan.result.winner).toBe('red');
+            // The bout stepped live (hop-in) is the same one.
+            const live = again.openLiveBout()!;
+            const turns = [];
+            while (!live.sim.result) turns.push(live.step());
+            expect(turns).toEqual(plan.turns);
+            expect(await again.settle(boutRecord.seed)).toBe(true);
+            expect(again.receipt()!.last!.winner).toBe('red');
+
+            await toPlacement(again);
+            expect(await again.startBout()).toBe(true);
+            expect(again.receipt()!.boutRecord!.rules).toBe(COLOSSEUM_RULES);
         });
 
         it('says whether the pick has a seat for one, without reading the roster', async () => {

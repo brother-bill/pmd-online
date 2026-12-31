@@ -21,6 +21,7 @@ import { HUD_OBSTACLE_ATTR } from '../../../../shared/lib/hud-obstacle/hud-obsta
 import { NO_INSETS, type NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 import { HudDockComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock.component';
 import { ChatWidgetComponent } from './chat-widget.component';
+import { chatFooterWidth, chatMinWidth } from '../../../../shared/lib/floating-panel/panel-corner';
 import { layoutToRect, movedRect, resizedRect, type PanelFrame } from '../../../../shared/lib/floating-panel/panel-geometry';
 // Loaded while the file is collected, as chat-widget.component.spec does:
 // the widget imports this dialog lazily.
@@ -38,8 +39,12 @@ vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock'
  */
 
 const VIEW = { width: 1280, height: 800 };
-/** The docked panel's box: the dock's bottom-left corner. */
-const DOCKED: NoticeRect = { left: 16, top: 584, right: 376, bottom: 784 };
+/** The docked panel's box at an `em`: the dock's bottom-left corner, the HUD's gutter (16 design px) in. */
+function dockedAt(emPx: number): NoticeRect {
+    const gutter = (16 / 36) * emPx;
+    return { left: gutter, top: 600 - gutter, right: 360 + gutter, bottom: 800 - gutter };
+}
+let DOCKED = dockedAt(12);
 /** A panel with no height written stands as tall as its content: expanded, folded, or faded to its footer. */
 const CONTENT_HEIGHT = { expanded: DOCKED.bottom - DOCKED.top, folded: 64, idle: 40 } as const;
 
@@ -255,7 +260,7 @@ async function setup({ touch = false, layout }: { touch?: boolean; layout?: Chat
                 viewport: VIEW,
                 insets: NO_INSETS,
                 emPx,
-                minSize: { width: BALANCE.chatFloat.minWidthEm * emPx, height: BALANCE.chatFloat.minHeightEm * emPx },
+                minSize: { width: chatMinWidth(emPx), height: BALANCE.chatFloat.minHeightEm * emPx },
             };
         },
         /** Run the frames the widget asked for. */
@@ -277,6 +282,7 @@ async function setup({ touch = false, layout }: { touch?: boolean; layout?: Chat
 }
 
 afterEach(() => {
+    DOCKED = dockedAt(12);
     document.querySelectorAll(`[${HUD_OBSTACLE_ATTR}]`).forEach(el => el.remove());
     TestBed.resetTestingModule();
     vi.unstubAllGlobals();
@@ -416,7 +422,7 @@ describe('ChatWidgetComponent — moved and resized (#6128)', () => {
         const { minSize } = ui.frame();
         expect(ui.drawn().right - ui.drawn().left).toBeCloseTo(minSize.width, 1);
         expect(ui.drawn().bottom - ui.drawn().top).toBeCloseTo(minSize.height, 1);
-        expect(ui.settings.chatLayout()!.widthEm).toBeCloseTo(BALANCE.chatFloat.minWidthEm, 3);
+        expect(ui.settings.chatLayout()!.widthEm * 12).toBeCloseTo(chatMinWidth(12), 1);
         expect(ui.settings.chatLayout()!.heightEm).toBeCloseTo(BALANCE.chatFloat.minHeightEm, 3);
     });
 
@@ -794,6 +800,7 @@ describe('ChatWidgetComponent — moved and resized while collapsed (#6941 bug 1
             const at = await collapsed(place, 'folded');
             (at.ui.root.querySelector('app-chat-widget') as HTMLElement).style.fontSize = `${EM}px`;
             expect(at.ui.frame().emPx).toBe(EM);
+            DOCKED = dockedAt(EM);
             expect(MIN).toBeGreaterThan(CONTENT_HEIGHT.folded + STEP);
             const expandedHeight = place === 'docked' ? CONTENT_HEIGHT.expanded : FLOAT.heightEm * EM;
             return { ...at, expandedHeight };
@@ -1003,5 +1010,82 @@ describe('ChatWidgetComponent — moved and resized while collapsed (#6941 bug 1
         expect(ui.panel()!.classList).toContain('idle');
         expect(ui.drawn().bottom).toBeCloseTo(start.bottom - STEP, 1);
         expectContentSized(ui, CONTENT_HEIGHT.idle);
+    });
+});
+
+/** Narrow, and in the corner beside the dungeon's bar (owner 2026-12-31). */
+describe('ChatWidgetComponent — made narrow, and put in the corner', () => {
+    const EM = 12;
+    const NARROW = { x: 0.5, y: 0.2, widthEm: chatMinWidth(EM) / EM, heightEm: 14 };
+    const shown = (ui: Awaited<ReturnType<typeof setup>>, selector: string) => ui.root.querySelector(`.chat-panel ${selector}`) !== null;
+
+    it('gives its field up for the button that opens the composer, which is wider than the log until it closes', async () => {
+        const ui = await setup({ layout: NARROW });
+        await ui.flushFrames();
+        expect(ui.panel()!.classList).toContain('narrow');
+        expect(['.talk-input', '.send-btn', '.narrow-chat', '.quick-btn'].map(s => shown(ui, s))).toEqual([false, false, true, true]);
+        const width = () => ui.drawn().right - ui.drawn().left;
+        expect(width()).toBeCloseTo(chatMinWidth(EM), 1);
+        ui.root.querySelector<HTMLButtonElement>('.narrow-chat')!.click();
+        await ui.detect();
+        await ui.flushFrames();
+        expect(ui.panel()!.classList).not.toContain('narrow');
+        expect(shown(ui, '.talk-input')).toBe(true);
+        expect(width()).toBeCloseTo(chatFooterWidth(EM, false), 1);
+        ui.chat.panelOpen.set(false);
+        await ui.detect();
+        await ui.flushFrames();
+        expect(width()).toBeCloseTo(chatMinWidth(EM), 1);
+        expect(ui.settings.chatLayout(), 'and what was saved stays').toEqual(NARROW);
+    });
+
+    it.each([
+        ['left wide is squeezed only so far', 30, BALANCE.chatFloat.squeezeWidthEm],
+        ['made narrow is not squeezed at all', 9, 9],
+    ])('a log the player %s by a HUD piece, then moved aside', async (_, widthEm, leastEm) => {
+        const em = 20;
+        const ui = await setup({ layout: { x: 0, y: 1, widthEm, heightEm: 10 } });
+        ui.root.querySelector<HTMLElement>('app-chat-widget')!.style.fontSize = `${em}px`;
+        const piece = document.createElement('div');
+        piece.setAttribute(HUD_OBSTACLE_ATTR, '');
+        for (const free of [leastEm * em + 1, leastEm * em - 1]) {
+            // The bar's row, but for the first `free` px of it.
+            piece.setAttribute('data-test-rect', [free + BALANCE.chatFloat.marginPx, VIEW.height - 200, VIEW.width, VIEW.height].join());
+            document.body.append(piece);
+            window.dispatchEvent(new Event('resize'));
+            await ui.flushFrames();
+            const { left, right, bottom } = ui.drawn();
+            expect(right - left).toBeGreaterThanOrEqual(leastEm * em - 0.1);
+            expect(bottom > VIEW.height - 200, `${free}px free`).toBe(free > leastEm * em);
+        }
+    });
+
+    it('keeps the log\'s own width when its open composer is made taller', async () => {
+        const ui = await setup({ layout: NARROW });
+        ui.root.querySelector<HTMLButtonElement>('.narrow-chat')!.click();
+        await ui.detect();
+        await ui.flushFrames();
+        ui.key(ui.resize()!, 'ArrowUp');
+        await ui.detect();
+        expect(ui.settings.chatLayout()!.widthEm).toBeCloseTo(NARROW.widthEm, 3);
+        expect(ui.settings.chatLayout()!.heightEm).toBeCloseTo(NARROW.heightEm + BALANCE.chatFloat.stepPx / EM, 2);
+    });
+
+    it('dropped near the corner it stands in it, and a step out of it is not pulled back', async () => {
+        const ui = await setup({ layout: NARROW });
+        await ui.flushFrames();
+        const at = ui.drawn();
+        const handle = ui.move()!;
+        handle.dispatchEvent(pointer('pointerdown', 500, 300));
+        handle.dispatchEvent(pointer('pointermove', 500 + 30 - at.left, 300 + VIEW.height - 20 - at.bottom));
+        handle.dispatchEvent(pointer('pointerup', 500 + 30 - at.left, 300 + VIEW.height - 20 - at.bottom));
+        await ui.detect();
+        expect(ui.settings.chatLayout()!.corner).toBe(true);
+        expect(ui.drawn().left).toBeCloseTo(DOCKED.left, 1);
+        expect(ui.drawn().bottom).toBeCloseTo(DOCKED.bottom, 1);
+        ui.key(ui.move()!, 'ArrowRight');
+        await ui.detect();
+        expect(ui.settings.chatLayout()!.corner).toBeUndefined();
+        expect(ui.drawn().left).toBeCloseTo(DOCKED.left + BALANCE.chatFloat.stepPx, 0);
     });
 });

@@ -31,41 +31,36 @@ function context(withElder = true) {
         springPoint: { x: 252, y: 324 },
         playerSprite: { x: 252, y: 450 },
         playSfx: vi.fn((key: string) => void log.push(`sfx:${key}`)),
+        wakeSea: vi.fn(() => void log.push('wakeSea')),
         restoreCamera: vi.fn(() => void log.push('restoreCamera')),
-        healPond: vi.fn(async (ms: number) => void log.push(`heal:${ms}`)),
     };
     return { ctx, log };
 }
 
-describe('playPondUnlock — the water remembers', () => {
-    it('heals the pond over ~3s as the rod changes hands, before the camera comes back', async () => {
+describe('playPondUnlock', () => {
+    it('hands the rod over in six lines, and gives the camera back last', async () => {
         const { ctx, log } = context();
         await playPondUnlock(ctx);
-        expect(ctx.healPond).toHaveBeenCalledExactlyOnceWith(3000);
-        expect(log.indexOf('heal:3000')).toBeGreaterThan(log.indexOf('say:story.square.pond.unlock.3'));
-        expect(log.indexOf('heal:3000')).toBeLessThan(log.indexOf('say:story.square.pond.unlock.5'));
-        expect(log.at(-1)).toBe('restoreCamera');
+        expect(log.filter(entry => entry.startsWith('say:'))).toEqual([2, 3, 5].map(n => `say:story.square.pond.unlock.${n}`));
+        expect(log.slice(-2)).toEqual(['destroyAll', 'restoreCamera']);
     });
 
-    it('heals in the dialog-only fallback too', async () => {
+    it('is told in one box when Whiscash cannot be staged', async () => {
         const { ctx, log } = context(false);
         await playPondUnlock(ctx);
-        expect(ctx.healPond).toHaveBeenCalledExactlyOnceWith(3000);
-        expect(log.indexOf('heal:3000')).toBeLessThan(log.indexOf('destroyAll'));
+        expect(log.filter(entry => entry.startsWith('say:'))).toEqual(['say:story.square.pond.unlock.4']);
+        expect(log.slice(-2)).toEqual(['destroyAll', 'restoreCamera']);
     });
 
-    it('plays unchanged for a host without a pond wash', async () => {
-        const { ctx } = context();
-        delete ctx.healPond;
-        await expect(playPondUnlock(ctx)).resolves.toBeUndefined();
-        expect(ctx.playSfx).not.toHaveBeenCalledWith(GRAYPATCH_REVEAL_SFX.key, expect.anything());
-    });
-
-    it.each([true, false])('plays the graypatch reveal cue once, as the water starts healing (elder staged: %s)', async withElder => {
+    it.each([true, false])('gives the sea its color under the line that says the gray lifts (Whiscash staged: %s)', async withElder => {
         const { ctx, log } = context(withElder);
         await playPondUnlock(ctx);
-        expect(ctx.playSfx).toHaveBeenCalledWith(GRAYPATCH_REVEAL_SFX.key, GRAYPATCH_REVEAL_SFX.volume);
-        expect(log.filter(entry => entry === `sfx:${GRAYPATCH_REVEAL_SFX.key}`)).toHaveLength(1);
-        expect(log.indexOf(`sfx:${GRAYPATCH_REVEAL_SFX.key}`)).toBe(log.indexOf('heal:3000') - 1);
+        const woken = log.indexOf('wakeSea');
+        expect(log.filter(entry => entry === 'wakeSea')).toHaveLength(1);
+        // Right before the box whose first line is the narrator's.
+        expect(log[woken + 1]).toBe(log.find(entry => entry.startsWith('say:')));
+        expect(vi.mocked(ctx.say).mock.calls[0]![0][0]).toMatchObject({ text: 'story.square.pond.unlock.narrator' });
+        expect(log[woken - 1]).toBe(`sfx:${GRAYPATCH_REVEAL_SFX.key}`);
+        expect(vi.mocked(ctx.playSfx).mock.calls).toEqual([['EVT_CH01_Transition'], [GRAYPATCH_REVEAL_SFX.key, GRAYPATCH_REVEAL_SFX.volume]]);
     });
 });

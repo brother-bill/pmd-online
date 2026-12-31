@@ -1,15 +1,18 @@
-import { ACCESSORY_FIT_FACINGS, normalizeAccessorySlotFit } from '@singularity/pmd-contracts';
-import type { AccessoryFit, AccessoryNudge } from '@singularity/pmd-contracts';
+import { ACCESSORY_FIT_FACINGS, ACCESSORY_FIT_REACH, normalizeAccessorySlotFit } from '@singularity/pmd-contracts';
+import type { AccessoryFit, AccessoryFitReach, AccessoryNudge } from '@singularity/pmd-contracts';
 import type Phaser from 'phaser';
 import { ACCESSORIES, ACCESSORY_PALETTE } from '../../config/accessories.config';
 import { registerOutdoorPokemon } from '../lighting/town-lighting';
 import type { LightingRegistration } from '../lighting/lighting.types';
-import { accessoryFrame, resolveAccessoryPose } from '../sprites/accessory-pose';
-import type { AccessoryDefinition, AccessoryFrame, AccessoryPose, CosmeticBodyFit, OffsetData } from '../sprites/accessory-pose';
+import { accessoryFrame, accessoryReach, resolveAccessoryPose } from '../sprites/accessory-pose';
+import type { AccessoryCell, AccessoryDefinition, AccessoryFrame, AccessoryPose, AccessorySlot, CosmeticBodyFit, OffsetData } from '../sprites/accessory-pose';
 import { cosmeticFitFor } from '../sprites/cosmetic-fit';
 import { accessoryArt, accessoryArts } from '../sprites/eyewear-lenses';
 
 const TEXTURE_KEY = 'pmd-accessories-v1';
+
+/** How far each worn slot's piece may be nudged in one facing (`accessoryReach`). */
+export type AccessoryReaches = Readonly<Partial<Record<AccessorySlot, AccessoryFitReach>>>;
 
 /**
  * One tiny shared atlas per game; no per-species assets or extra animation clocks.
@@ -47,13 +50,15 @@ function ensureTexture(scene: Phaser.Scene): void {
  * A look's nudges held to the contract's rules (clamped, snapped, an unknown
  * layer `auto`), slot by slot, each facing's own included; a slot left out
  * stays out. What the parser hands over already is; a caller building one by
- * hand gets the same.
+ * hand gets the same. Moves are held to all a look can hold, not to one
+ * sprite: a look goes from one body to the next (an evolution, a Mega), and
+ * each draws it inside its own frame (`accessoryReach`).
  */
 export function normalizeAccessoryFit(fit: AccessoryFit | undefined): AccessoryFit {
     const kept: AccessoryFit = {};
     if (!fit) return kept;
     for (const [slot, slotFit] of Object.entries(fit) as [keyof AccessoryFit, AccessoryFit[keyof AccessoryFit]][]) {
-        if (slotFit) kept[slot] = normalizeAccessorySlotFit(slotFit);
+        if (slotFit) kept[slot] = normalizeAccessorySlotFit(slotFit, ACCESSORY_FIT_REACH);
     }
     return kept;
 }
@@ -144,6 +149,7 @@ export class PokemonAccessoryRig {
     private frame: AccessoryFrame | null = null;
     private lastOffsets?: OffsetData;
     private lastFit?: CosmeticBodyFit;
+    private lastCell?: AccessoryCell;
     /** The look's player nudges (`resolveAccessoryPose`'s `nudge`), normalized. */
     private nudge: AccessoryFit;
     /** Set when the nudge changed, so the next update re-resolves every pose. */
@@ -169,6 +175,8 @@ export class PokemonAccessoryRig {
          * Absent is no nudge. `setFit` changes it on a live rig.
          */
         fit?: AccessoryFit,
+        /** The body's resting frame, once loaded (`accessoryReach`). Until then a nudge draws within ±6 and ±8. */
+        private readonly restCell: () => AccessoryCell | undefined = () => undefined,
     ) {
         this.nudge = normalizeAccessoryFit(fit);
         ensureTexture(scene);
@@ -221,6 +229,15 @@ export class PokemonAccessoryRig {
         return { ...this.nudge };
     }
 
+    /** How far each piece may be nudged in the facing on screen; empty until the resting frame is loaded. */
+    get reaches(): AccessoryReaches {
+        const cell = this.restCell();
+        const direction = this.frame?.direction;
+        if (!cell || !direction) return {};
+        return Object.fromEntries(this.attachments.map(({ definition }) =>
+            [definition.slot, accessoryReach(definition, direction, cell, this.lastFit)]));
+    }
+
     /**
      * Draw the look with other nudges (absent: none). Every pose is resolved
      * again at once, on the frame it already shows; the same nudges again do
@@ -263,13 +280,16 @@ export class PokemonAccessoryRig {
         const offsets = frame ? this.offsetsFor(frame.animation, body.texture.key) : undefined;
         // The fit table is a lazy chunk: a body drawn before it arrived is re-seated the frame it does.
         const fit = this.fitFor(body.texture.key);
-        if (changed || offsets !== this.lastOffsets || fit !== this.lastFit || this.nudgeChanged) {
+        // Only a nudge is held to the resting frame, so a look without one never asks for it.
+        const cell = Object.keys(this.nudge).length > 0 ? this.restCell() : undefined;
+        if (changed || offsets !== this.lastOffsets || fit !== this.lastFit || cell !== this.lastCell || this.nudgeChanged) {
             this.lastFrame = body.frame;
             this.lastOffsets = offsets;
             this.lastFit = fit;
+            this.lastCell = cell;
             this.nudgeChanged = false;
             for (const attachment of this.attachments) {
-                attachment.pose = frame ? resolveAccessoryPose(attachment.definition, frame, offsets, fit, this.nudge) : null;
+                attachment.pose = frame ? resolveAccessoryPose(attachment.definition, frame, offsets, fit, this.nudge, cell) : null;
             }
         }
         const cos = Math.cos(body.rotation);

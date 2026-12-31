@@ -49,7 +49,7 @@ function render(profile: { money?: number; bankMoney?: number } | null | 'fails'
             { provide: DungeonActionService, useValue: { submitAction: vi.fn(), cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false } },
-            { provide: DungeonRunService, useValue: { isActive: () => false } },
+            { provide: DungeonRunService, useValue: { isActive: () => false, isPit: () => false, isDojo: () => false } },
             { provide: SaveService, useValue: { findProfile } },
             { provide: TranslationService, useValue: {
                 instant: (key: string, params?: Record<string, unknown>) => {

@@ -93,6 +93,7 @@ import type {
     PeerItemFlight,
     ReplicatedHit,
     PeerStrikeTiming,
+    PeerShotEnd,
     PeerVfxHit,
     SharedFloorWeather,
     StrikeRefusal,
@@ -417,6 +418,12 @@ export class FloorSyncService {
      * as the host ordered it; never ourselves.
      */
     onPeerLeftRun?: (peerId: string) => void;
+    /**
+     * The host's presence sweep took a teammate off the floor; never
+     * ourselves. The order does not say why: their page closed, or they are
+     * in town or on another floor. `PartySessionService` knows which.
+     */
+    onPeerSwept?: (peerId: string) => void;
     /** Host-ordered escort movement, vitals and defeat fan out to the scene. */
     onEscortMoved?: (escortId: string, to: GridPos, direction: string) => void;
     onEscortHpSet?: (escortId: string, hp: number) => void;
@@ -1464,6 +1471,7 @@ export class FloorSyncService {
         moveName?: string;
         at?: GridPos;
         hits?: ReplicatedHit[];
+        end?: PeerShotEnd;
         swap?: boolean;
     }) => void | Promise<void>;
     /**
@@ -1531,6 +1539,8 @@ export class FloorSyncService {
         moveName?: string;
         vfx?: PeerVfxHit[];
     } & PeerStrikeTiming) => void;
+    /** A teammate lost its turn, and the two-turn move it was charging with it (`peerWaited.chargeLost`). */
+    onPeerChargeLost?: (peerId: string) => void;
     /**
      * The round completed — every client runs exactly ONE world tick
      * (enemy + world phases). The host's tick also simulates enemy AI and
@@ -2221,6 +2231,7 @@ export class FloorSyncService {
         this.onItemIntent = undefined;
         this.onItemUsed = undefined;
         this.onPeerHit = undefined;
+        this.onPeerChargeLost = undefined;
         this.onPeerCue = undefined;
         this.onRoundAdvanced = undefined;
         this.onRoundRebased = undefined;
@@ -2234,6 +2245,7 @@ export class FloorSyncService {
         this.onScenePhase = undefined;
         this.onMissionCompleted = undefined;
         this.onPeerLeftRun = undefined;
+        this.onPeerSwept = undefined;
         this.onEscortMoved = undefined;
         this.onEscortHpSet = undefined;
         this.onEscortDefeated = undefined;
@@ -3466,10 +3478,11 @@ export class FloorSyncService {
         moveName?: string,
         at?: GridPos,
         hits?: ReplicatedHit[],
+        end?: PeerShotEnd,
     ): void {
         if (!this.host || !this.state) return;
         this.broadcastAndApply([
-            this.host.enemyActed(enemyId, action, direction, to, moveName, at, hits),
+            this.host.enemyActed(enemyId, action, direction, to, moveName, at, hits, end),
         ]);
     }
 
@@ -4407,11 +4420,11 @@ export class FloorSyncService {
         }
         if (
             event.body.kind === 'peerLeftFloor' &&
-            event.body.reason === 'leftRun' &&
             event.body.peerId !== this.session.selfId &&
             before.peers[event.body.peerId]
         ) {
-            this.onPeerLeftRun?.(event.body.peerId);
+            if (event.body.reason === 'leftRun') this.onPeerLeftRun?.(event.body.peerId);
+            else this.onPeerSwept?.(event.body.peerId);
         }
         if (event.body.kind === 'missionCompleted') {
             const wasDone = (before.completedMissions ?? []).includes(event.body.missionId);
@@ -4448,6 +4461,7 @@ export class FloorSyncService {
                 moveName: event.body.moveName,
                 at: event.body.at,
                 hits: event.body.hits,
+                end: event.body.end,
                 swap: event.body.swap,
             }));
         }
@@ -4544,6 +4558,10 @@ export class FloorSyncService {
                 animMs: event.body.animMs,
                 sfx: event.body.sfx,
             });
+        }
+
+        if (event.body.kind === 'peerWaited' && event.body.chargeLost && event.body.peerId !== this.session.selfId) {
+            this.onPeerChargeLost?.(event.body.peerId);
         }
 
         const body = event.body;

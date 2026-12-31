@@ -196,7 +196,7 @@ ${list([
 <li><strong>Messages to friends</strong> go through our server, which does not save them. Your own browser keeps up to ${historyLinesPerFriend} lines for each of ${historyMaxConversations} friends. So does your friend’s.</li>
 <li><strong>Guild chat</strong> goes through our server and is not saved.</li>
 </ul>
-<p>If you report a chat line, our server’s log keeps who reported it, who said it and a fingerprint of the line. The fingerprint is not the words. It lets us check a screenshot.</p>
+<p>If you report a chat line or a café name, we keep those words for 90 days, with who wrote them, who reported them, and where and when. Only staff can read them. We keep them for the full 90 days even if an account is deleted. We never keep the lines around them. Our server’s log also keeps a fingerprint of the words.</p>
 <p>If you report a player, we keep who reported whom, the reason and your note. Only staff can read it, and the player is not told. These reports have no end date, and we keep them even if an account is deleted. We also keep warnings and bans.</p>
 </section>
 <section aria-labelledby="parties">

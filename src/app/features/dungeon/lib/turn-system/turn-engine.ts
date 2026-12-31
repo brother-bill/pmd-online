@@ -19,7 +19,7 @@ import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-s
 import { DEFEAT_SOURCE, type DamageSource, type DamageSourceName, type FatalDamage } from './defeat-report';
 import { trapDef, trapDisplayName, trapIsHazard } from '../../../../shared/config/trap-table';
 import type { Scene } from 'phaser';
-import { emitMoveVfx, emitStrikeSfx, strikeSfxAtPace, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
+import { emitMoveVfx, emitStrikeSfx, strikeEndOf, strikeSfxAtPace, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import type { MoveVfxHit, StrikeSfx } from './combat-vfx';
 import { rollConfusedDirection } from './confusion-roll';
 import { hitDoesAnything, replicatedHitsFromResults } from './replicated-hits';
@@ -248,8 +248,10 @@ import { isConvertedFurniture } from '../../../../shared/config/furniture-old.co
 import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isFormeItem, isExclusiveItem } from '../../../../shared/config/item-registry';
 import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
 import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
+import { dropCharge, faceHeldAim, heldAim, takeChargedRelease } from './held-aim';
 import type { CombatResult } from './combat-resolver';
 import { landedOnTarget } from './combat-result';
+import type { ShotEnd } from './combat-result';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import {
     DEFOG_MOVE,
@@ -575,6 +577,13 @@ interface ExclusiveSeen {
     readonly team: readonly ExclusiveSeenBody[];
 }
 
+/** What a foe does this turn. */
+interface FoeDecision {
+    readonly enemy: DungeonEntity;
+    action: EntityAction;
+    readonly oldPos: GridPosition;
+}
+
 /** One strike out of its user's own turn, waiting for the strike that set it off to resolve (`answerTraps`). */
 interface OutOfTurnAnswer {
     readonly holder: DungeonEntity;
@@ -781,6 +790,13 @@ export class TurnEngine implements TurnEngineContext {
     onlyShiniesJoin = false;
 
     /**
+     * May a plain wild that would join ask to (the player's own switch,
+     * `UiSettingsService.wildRecruits`)? Asked after the draw, so a run draws
+     * the same either way. A shiny never asks this, and a boss never rolls here.
+     */
+    plainWildsMayJoin: () => boolean = () => true;
+
+    /**
      * The floor stands and the HUD shows it, and nobody has acted: asked
      * once a floor build, and the first turn waits for it. Unset, nothing is
      * awaited.
@@ -970,9 +986,10 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * MP host: one enemy action resolved locally — replicate it to the
      * party. Attacks include the host-resolved hits (targets/damage/
-     * effects) so puppets apply identical numbers instead of re-rolling.
+     * effects) so puppets apply identical numbers instead of re-rolling, and
+     * where the attack ended (`strikeEndOf`), for drawing it.
      */
-    onEnemyActed?: (enemy: DungeonEntity, action: EntityAction, hits?: ReplicatedHit[]) => void;
+    onEnemyActed?: (enemy: DungeonEntity, action: EntityAction, hits?: ReplicatedHit[], end?: ShotEnd) => void;
     /**
      * One enemy strike and what it did to each target: resolved on this
      * client (solo, or the floor host), or the floor host's hits replayed
@@ -2381,6 +2398,7 @@ export class TurnEngine implements TurnEngineContext {
             let roundFrame = this.playerAdapter.frameNumber?.() ?? null;
 
             let playerAction: EntityAction;
+            const wasCharging = heldAim(this.playerAdapter) !== null;
             /** The partner's half of a place-swap, walked with the round's batch. */
             let swapWalk: Promise<void> | undefined;
             if (this.pendingExternalTicks.length > 0) {
@@ -2399,15 +2417,11 @@ export class TurnEngine implements TurnEngineContext {
                 this.endRoundWatch();
                 await this.waitForTurnGate();
                 continue;
-            } else if (
-                !this.statusEngine.canAct(this.playerAdapter, (key, params) =>
-                    this.addMessage(key, params),
-                )
-            ) {
+            } else if (!this.canTakeTurn(this.playerAdapter)) {
                 // Sleep, freeze, cringe … (`STATUS_ACTIONS` rows with a
                 // `turn`). A hold is not one: an immobilized leader gets the
                 // prompt, and only a step is refused (`walkBlocker`).
-                playerAction = { type: 'wait' };
+                playerAction = { type: 'wait', ...(wasCharging ? { chargeLost: true as const } : {}) };
                 this.store.syncEntities(this.snapshotEntities());
                 await this.delayMs(STATUS_SKIP_DELAY_MS);
             } else if (!this.actsThisTurn(this.playerAdapter)) {
@@ -2434,6 +2448,9 @@ export class TurnEngine implements TurnEngineContext {
             } else if (this.playerAdapter.stats.charging) {
                 // Mid two-turn move: the stored release consumes this turn
                 playerAction = this.chargedRelease(this.playerAdapter)!;
+                // No prompt opened, and the prompt is what starts a swing: the
+                // move went off with the leader standing still (2026-12-30).
+                this.playerAdapter.beginChainedAttack(playerAction.moveName!);
             } else {
                 // Confusion is rolled inside the prompt (playerConfusionRedirect),
                 // before the sprite commits to a step or a swing.
@@ -2714,7 +2731,8 @@ export class TurnEngine implements TurnEngineContext {
                 // === Attack branch, host-combat floor (doc 55 §4.4) ===
                 // The floor host resolves it; nothing about it is rolled here.
                 playerAction = this.applyEncore(this.playerAdapter, playerAction);
-                strikeOnWire = await this.tracked('player-host-strike', () => this.executeHostStrike(playerAction, send));
+                strikeOnWire = await this.tracked('player-host-strike', () =>
+                    this.holdingAim(this.playerAdapter, () => this.executeHostStrike(playerAction, send)));
                 hostCastRefused = !strikeOnWire;
             } else if (playerAction.type === 'attack') {
                 // === Attack branch ===
@@ -2722,9 +2740,10 @@ export class TurnEngine implements TurnEngineContext {
                 // picked a move, the lock decides which one actually goes.
                 playerAction = this.applyEncore(this.playerAdapter, playerAction);
                 this.attackMirror = { action: playerAction, sent: false };
-                const cast = await this.tracked('player-strike', () => this.executeLinkedChain(playerAction));
-
-                await this.tracked('player-extra-strike', () => this.executeExtraSwing(playerAction, cast));
+                await this.holdingAim(this.playerAdapter, async () => {
+                    const cast = await this.tracked('player-strike', () => this.executeLinkedChain(playerAction));
+                    await this.tracked('player-extra-strike', () => this.executeExtraSwing(playerAction, cast));
+                });
             } else if (playerAction.synthetic && this.carriedLeaderStep) {
                 // The world round a carried step completed: the leader's walk
                 // is the adapter's armed animation, and awaiting it here would
@@ -2832,17 +2851,10 @@ export class TurnEngine implements TurnEngineContext {
 
             // Decide all enemy actions with position claiming to prevent overlap
             const enemyActions = await this.tracked('enemy-decide', () => this.decideEnemyActions(activeEnemies));
-            // Charging enemies auto-fire their stored move instead; an
-            // Encored one is rewritten into its lock (a charged release is
-            // exempt — its PP was paid last turn and it is already committed).
-            for (const ea of enemyActions) {
-                const release = this.chargedRelease(ea.enemy);
-                if (release) ea.action = release;
-                ea.action = this.applyEncore(ea.enemy, ea.action);
-            }
+            this.releaseOrEncore(enemyActions);
 
             // Batch 1: Execute movers/waiters — include player animation for simultaneous movement
-            const movers = enemyActions.filter(
+            const movers: FoeDecision[] = enemyActions.filter(
                 ea => ea.action.type === 'move' || ea.action.type === 'wait',
             );
 
@@ -3010,11 +3022,16 @@ export class TurnEngine implements TurnEngineContext {
 
         const moveName = action.moveName ?? enemy.moves[0] ?? 'Tackle';
 
-        if (action.chargedRelease) {
+        if (this.releaseRefused(enemy, action)) {
+            // Shut since it charged: the swing is all there is, and the party
+            // hears of it as the regular attack reaching nobody, as it does
+            // of a leader's refused cast (`refuseMirroredCast`).
+            this.onEnemyActed?.(enemy, { ...action, moveName: undefined }, []);
+        } else if (action.chargedRelease) {
             // Two-turn release: PP was paid on the charge turn, so
             // no PP check/deduction — otherwise identical resolve
             await this.tracked('enemy-strikes', () => this.playCombatStrikes(enemy, action, animDone, results => {
-                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results), strikeEndOf(results));
             }));
             animationHandled = true;
         } else if (this.mustStruggle(enemy, action)) {
@@ -3022,7 +3039,7 @@ export class TurnEngine implements TurnEngineContext {
             // Replicate AFTER resolution so the event carries the
             // authoritative outcome (doc 10 §2) — puppets apply
             // these numbers, they never re-roll locally
-            this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults));
+            this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults), strikeEndOf(struggleResults));
             this.onEnemyStruck?.(enemy, struggleResults);
             await this.tracked('defeat', () => this.handleDefeatedEntities(struggleResults, enemy));
         } else if (action.moveName === undefined) {
@@ -3031,13 +3048,13 @@ export class TurnEngine implements TurnEngineContext {
             // no weather. It is announced with no move name, which a puppet
             // replays as the regular attack.
             await this.tracked('enemy-strikes', () => this.playCombatStrikes(enemy, action, animDone, results => {
-                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results), strikeEndOf(results));
             }));
             animationHandled = true;
         } else if (this.ppTracker.canUseMove(enemy.id, moveName)) {
             this.ppTracker.deductPP(enemy.id, moveName);
             await this.tracked('enemy-strikes', () => this.playCombatStrikes(enemy, action, animDone, results => {
-                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
+                this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results), strikeEndOf(results));
             }));
             animationHandled = true;
             this.checkWeatherMove(moveName);
@@ -3847,6 +3864,7 @@ export class TurnEngine implements TurnEngineContext {
             return Promise.resolve();
         }
         const shopkeeper = !!occupant && isCalmShopkeeper(occupant);
+        let allyTo = oldPos;
         if (occupant && ((occupant.isAlly && !occupant.isPlayer) || shopkeeper)) {
             // The shopkeeper is a replicated enemy, so his half of the swap
             // is host-ordered (`FloorHost`, an `enemyActed` step) and the
@@ -3856,26 +3874,28 @@ export class TurnEngine implements TurnEngineContext {
                 this.shopkeeperSwapped = true;
             } else {
                 this.swappedAllies.add(occupant.id);
+                allyTo = this.tilePastClient(occupant, oldPos, target);
                 // A phasing leader in a wall trading places with a phasing
                 // ally pushes it into the rock, and it takes what is buried
                 // there (EoS); an ally with Item Gatherer takes what lies
                 // on the open tile. Never queued onto a trap: a swapped
                 // ally springs none the leader just stood on, as before.
-                if (!this.hasTrapAt(oldPos) && this.tileHandler.allyPicksUpAt(occupant, oldPos, this)) {
-                    this.queueTrapStep(occupant, oldPos);
+                if (!this.hasTrapAt(allyTo) && this.tileHandler.allyPicksUpAt(occupant, allyTo, this)) {
+                    this.queueTrapStep(occupant, allyTo);
                 }
             }
             this.entityGrid.swapEntities(this.playerAdapter, occupant);
+            if (allyTo !== oldPos) this.entityGrid.moveEntity(occupant, oldPos, allyTo);
             // The ally's half of the swap is a step onto the leader's old
             // tile, and that tile's terrain acts on it (a Water-type partner
             // traded back onto water is cured of a burn).
-            if (!shopkeeper) this.applyTerrainHazard(occupant, oldPos);
+            if (!shopkeeper) this.applyTerrainHazard(occupant, allyTo);
             this.recordShopCheckoutBoundary('movement-commit', 'swap');
             return occupant.executeAction(
                 {
                     type: 'move',
-                    direction: deltaToDir(oldPos.x - target.x, oldPos.y - target.y),
-                    targetPosition: oldPos,
+                    direction: deltaToDir(allyTo.x - target.x, allyTo.y - target.y),
+                    targetPosition: allyTo,
                 },
                 this,
             );
@@ -3883,6 +3903,46 @@ export class TurnEngine implements TurnEngineContext {
         const committed = this.entityGrid.moveEntity(this.playerAdapter, oldPos, target);
         this.recordShopCheckoutBoundary(committed ? 'movement-commit' : 'movement-rejected');
         return Promise.resolve();
+    }
+
+    /**
+     * Where an ally traded off `leaderTo` ends its walk: the leader's old
+     * tile, or, when a request client stands there, the free tile past the
+     * client (or a row of them) nearest the leader, straight on first. With
+     * none, the client's own tile: there is no other way through. No draws.
+     */
+    private tilePastClient(ally: DungeonEntity, vacated: GridPosition, leaderTo: GridPosition): GridPosition {
+        if (!this.isMissionClientAt(vacated)) return vacated;
+        const blocker = movementWallBlocker(ally, this);
+        const ahead = { x: vacated.x - leaderTo.x, y: vacated.y - leaderTo.y };
+        const clients = [vacated];
+        for (const client of clients) {
+            const open = ROW_MAJOR_OFFSETS.map(off => ({ x: client.x + off.x, y: client.y + off.y })).filter(
+                pos => this.isWalkableFor(ally, pos) && movementCornersClear(client, pos, blocker),
+            );
+            const straight = (pos: GridPosition) => (pos.x - client.x) * ahead.x + (pos.y - client.y) * ahead.y;
+            const free = open
+                .filter(
+                    pos =>
+                        !this.isMissionClientAt(pos) &&
+                        !this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasBazaarStall &&
+                        !this.hasTrapHazardAt(pos) &&
+                        !this.entityGrid.getAt(pos),
+                )
+                .sort((a, b) => chebyshev(a, leaderTo) - chebyshev(b, leaderTo) || straight(b) - straight(a));
+            if (free[0]) return free[0];
+            clients.push(
+                ...open.filter(
+                    pos => this.isMissionClientAt(pos) && !clients.some(seen => seen.x === pos.x && seen.y === pos.y),
+                ),
+            );
+        }
+        return vacated;
+    }
+
+    /** A request client stands on this tile (`TurnEngineContext.isMissionClientAt`). */
+    isMissionClientAt(pos: GridPosition): boolean {
+        return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasMissionClient;
     }
 
     /**
@@ -4738,19 +4798,72 @@ export class TurnEngine implements TurnEngineContext {
      * auto-fired release action (PP-free — paid on the charge turn).
      */
     private chargedRelease(entity: DungeonEntity): EntityAction | null {
-        const charging = entity.stats.charging;
-        if (!charging) return null;
-        entity.stats.charging = undefined;
+        const release = takeChargedRelease(entity);
+        if (!release) return null;
         this.addMessage('dungeon.log.combat.unleashed', {
             name: who(entity),
-            move: charging.moveName,
+            move: release.moveName!,
         });
-        return {
-            type: 'attack',
-            moveName: charging.moveName,
-            direction: charging.direction,
-            chargedRelease: true,
-        };
+        return release;
+    }
+
+    /**
+     * Whether `entity` may act this turn (`StatusEngine.canAct`). When its
+     * statuses take the turn, a two-turn move it was charging is lost and the
+     * log says so: Explorers of Sky's rule, asked where it asks it, as the
+     * turn comes (owner 2026-12-30, doc 83 §3.8). The one gate for the leader,
+     * a guest, a partner, a wild Pokémon and a boss. The Colosseum has its own
+     * (`ColosseumSim.decide`), with the same rule for a bout sealed since.
+     */
+    private canTakeTurn(entity: DungeonEntity): boolean {
+        if (this.statusEngine.canAct(entity, (key, params) => this.addMessage(key, params))) return true;
+        if (dropCharge(entity)) this.addMessage('dungeon.log.party.strike-lost', { name: who(entity) });
+        return false;
+    }
+
+    /**
+     * The foes' decisions, before any is carried out. A charging foe fires its
+     * stored move instead; one that could not act has lost it by now
+     * (`canTakeTurn`). An Encored one is rewritten into its lock (a charged
+     * release is exempt: its PP was paid last turn and it is already
+     * committed).
+     */
+    private releaseOrEncore(decided: readonly FoeDecision[]): void {
+        for (const foe of decided) {
+            foe.action = this.chargedRelease(foe.enemy) ?? this.applyEncore(foe.enemy, foe.action);
+        }
+    }
+
+    /**
+     * Run `strike` with `body`'s aim held, start to end (owner 2026-12-30).
+     * Every strike is worked out from the live facing, and the leader is the
+     * one body whose player can turn it between two of them: the links of a
+     * chain, a second swing, the strikes of a Rollout. Nobody else is held.
+     */
+    private async holdingAim<T>(body: DungeonEntity, strike: () => Promise<T>): Promise<T> {
+        if (body !== this.playerAdapter) return strike();
+        const outer = this.playerAdapter.striking;
+        this.playerAdapter.striking = true;
+        try {
+            return await strike();
+        } finally {
+            this.playerAdapter.striking = outer;
+        }
+    }
+
+    /**
+     * A strike outside its holder's own turn (a sprung trap, Snore's answer,
+     * a Dancer's copy). It has an aim of its own, so a holder in the middle
+     * of a charge goes back to facing the way it is charging.
+     */
+    private async strikeOutOfTurn(holder: DungeonEntity, action: EntityAction): Promise<void> {
+        await this.holdingAim(holder, async () => {
+            const { animation: animDone, hitDelayMs } = this.startSwing(holder, action);
+            if (hitDelayMs > 0) await this.delayMs(hitDelayMs);
+            await this.playCombatStrikes(holder, action, animDone);
+        });
+        // The leader's own setter turns its sprite; an AI body's idle does.
+        if (faceHeldAim(holder) && holder !== this.playerAdapter) await holder.executeAction({ type: 'wait' }, this);
     }
 
     /**
@@ -4980,11 +5093,7 @@ export class TurnEngine implements TurnEngineContext {
         const enemyActions = fastEnemies.length > 0
             ? await this.tracked('speed-enemy-decide', () => this.decideEnemyActions(fastEnemies, this.enemies))
             : [];
-        for (const decided of enemyActions) {
-            const release = this.chargedRelease(decided.enemy);
-            if (release) decided.action = release;
-            decided.action = this.applyEncore(decided.enemy, decided.action);
-        }
+        this.releaseOrEncore(enemyActions);
         for (const { enemy, action, oldPos } of enemyActions) {
             if (action.type !== 'move' && action.type !== 'wait') continue;
             if (action.type === 'move' && action.targetPosition) {
@@ -5457,12 +5566,10 @@ export class TurnEngine implements TurnEngineContext {
         // Read before anything is paid: what this cast fires.
         const chain = this.castableChainFor(playerAction);
         if (moveName) {
-            const lockRefusal = this.lockRefusalKey(adapter, moveName);
+            const shut = this.castRefusal(adapter, moveName);
             let refused = true;
-            if (this.isMoveSealed(adapter.id, moveName)) {
-                this.addMessage('dungeon.log.move.sealed', { move: moveName });
-            } else if (lockRefusal) {
-                this.addMessage(lockRefusal, { name: who(adapter), move: moveName });
+            if (shut) {
+                this.addMessage(shut.key, shut.params);
             } else if (this.mustStruggle(adapter, playerAction)) {
                 this.addMessage('dungeon.log.move.struggle', { name: who(adapter) });
                 action = { ...playerAction, moveName: undefined };
@@ -5625,18 +5732,12 @@ export class TurnEngine implements TurnEngineContext {
             // `canEntityUseMove` merges the two because every gate downstream
             // only needs a yes or a no; this is the one place that needs to
             // know which. Torment, Disable and Heal Block refuse here the same
-            // way (dungeon moves 2/2), each by name (`lockRefusalKey`); the
+            // way (dungeon moves 2/2), each by name (`castRefusal`); the
             // menus already gray those slots and say why.
-            const lockRefusal = this.lockRefusalKey(this.playerAdapter, moveName);
-            if (this.isMoveSealed(this.playerAdapter.id, moveName)) {
+            const shut = this.castRefusal(this.playerAdapter, moveName);
+            if (shut) {
                 this.refuseMirroredCast();
-                this.addMessage('dungeon.log.move.sealed', { move: moveName });
-            } else if (lockRefusal) {
-                this.refuseMirroredCast();
-                this.addMessage(lockRefusal, {
-                    name: who(this.playerAdapter),
-                    move: moveName,
-                });
+                this.addMessage(shut.key, shut.params);
             } else if (!repeat && !laterLink && this.mustStruggle(this.playerAdapter, playerAction)) {
                 this.refuseMirroredCast();
                 this.addMessage('dungeon.log.move.struggle', {
@@ -5760,7 +5861,7 @@ export class TurnEngine implements TurnEngineContext {
             const strikeChance = iqExtraStrikeChance(adapter);
             if (strikeChance > 0 && chance(strikeChance)) {
                 this.addMessage('dungeon.log.iq.extra-strike', { name: who(adapter) });
-                await this.executeAttackStrike(playerAction, false);
+                await this.swingAgain(playerAction);
                 return;
             }
         }
@@ -5771,7 +5872,7 @@ export class TurnEngine implements TurnEngineContext {
                 name: who(adapter),
                 ability: doubleStrike,
             });
-            await this.executeAttackStrike(playerAction, false, true);
+            await this.swingAgain(playerAction, true);
             return;
         }
         // Parental Bond (#6486, part 14): a move that strikes once strikes
@@ -5782,7 +5883,17 @@ export class TurnEngine implements TurnEngineContext {
             name: who(adapter),
             ability: abilityNamed(adapter, 'moveStrikesAgain'),
         });
-        await this.executeAttackStrike({ ...playerAction, damageScale: (playerAction.damageScale ?? 1) * scale }, false, true);
+        await this.swingAgain({ ...playerAction, damageScale: (playerAction.damageScale ?? 1) * scale }, true);
+    }
+
+    /**
+     * The second swing itself. The prompt started the first one's animation
+     * and nothing had started this one's (2026-12-30): it takes as long as a
+     * partner's second swing, its own hit frame and the rest of its animation.
+     */
+    private async swingAgain(action: EntityAction, repeat = false): Promise<void> {
+        this.playerAdapter.beginChainedAttack(action.moveName ?? REGULAR_ATTACK_MOVE);
+        await this.executeAttackStrike(action, false, repeat);
     }
 
     /** Whether an attack action deals damage (basic attack or a non-Status move). */
@@ -6311,10 +6422,12 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * Start one swing of a strike that may be a partner phase's: its
      * animation, and how long until its hit frame, both at the phase's pace.
-     * The leader's own swing (a Dancer's copy) is driven by the player's
-     * body and keeps its usual speed.
+     * The leader's own swing (a later strike of a Double Kick, a Dancer's
+     * copy) is driven by the player's body and keeps its usual speed. No
+     * prompt starts it, so it is started here.
      */
     private startSwing(attacker: DungeonEntity, action: EntityAction): { animation: Promise<void>; hitDelayMs: number } {
+        if (attacker === this.playerAdapter) this.playerAdapter.beginChainedAttack(action.moveName ?? REGULAR_ATTACK_MOVE);
         const pace = attacker === this.playerAdapter ? 1 : this.partnerPace.rate();
         const animation = attacker.executeAction(pace === 1 ? action : { ...action, pace }, this);
         return { animation, hitDelayMs: (attacker.getAttackHitDelayMs?.() ?? 0) / pace };
@@ -6329,7 +6442,8 @@ export class TurnEngine implements TurnEngineContext {
      * every attacker swinging simultaneously reads as a blur.
      *
      * Returns the action as paid (a move gone dry is the regular attack),
-     * or null for a partner's Struggle, which nothing repeats. `laterLink`
+     * or null for a partner's Struggle or refused release, which nothing
+     * repeats. `laterLink`
      * is `executeAttackStrike`'s: a chain's later move never Struggles.
      */
     private async performEntityAttack(
@@ -6346,6 +6460,10 @@ export class TurnEngine implements TurnEngineContext {
         const { animation: animDone, hitDelayMs } = this.startSwing(entity, action);
         if (hitDelayMs > 0) {
             await this.delayMs(hitDelayMs);
+        }
+        if (this.releaseRefused(entity, action)) {
+            await this.awaitAnimation(animDone, 'entity-attack');
+            return null;
         }
 
         await this.playCombatStrikes(entity, action, animDone, results => {
@@ -6600,8 +6718,9 @@ export class TurnEngine implements TurnEngineContext {
      * (`sparesShopkeeper`). Reads no RNG of its own.
      *
      * A sleeper's Snore goes the same way (doc 83 §3.18, `answerAsleep`):
-     * asleep, it turns on the foe that struck it and strikes, and stays
-     * asleep. No cast paid for that one, so it pays its own PP.
+     * asleep, it turns on the foe that struck it and hits every foe around
+     * it (its `around-1`, owner 2026-12-31), and stays asleep. No cast paid
+     * for that one, so it pays its own PP.
      */
     private async answerTraps(): Promise<void> {
         while (this.sprungTraps.length > 0) {
@@ -6626,9 +6745,7 @@ export class TurnEngine implements TurnEngineContext {
                 holder.direction = direction;
                 this.payEntityMovePp(holder, blast);
             }
-            const { animation: animDone, hitDelayMs } = this.startSwing(holder, blast);
-            if (hitDelayMs > 0) await this.delayMs(hitDelayMs);
-            await this.playCombatStrikes(holder, blast, animDone);
+            await this.strikeOutOfTurn(holder, blast);
         }
     }
 
@@ -6661,9 +6778,7 @@ export class TurnEngine implements TurnEngineContext {
             this.dancedThisTurn.add(holder.id);
             holder.direction = direction;
             this.addMessage('dungeon.log.ability.dancer', { name: who(holder), ability, move: moveName });
-            const { animation: animDone, hitDelayMs } = this.startSwing(holder, copy);
-            if (hitDelayMs > 0) await this.delayMs(hitDelayMs);
-            await this.playCombatStrikes(holder, copy, animDone);
+            await this.strikeOutOfTurn(holder, copy);
         }
     }
 
@@ -6826,7 +6941,7 @@ export class TurnEngine implements TurnEngineContext {
         this.syncExclusiveGrants();
         // Never act while fainted (removal may still be pending this phase)
         if (entity.stats.hp <= 0) return;
-        if (!this.statusEngine.canAct(entity, (key, params) => this.addMessage(key, params))) {
+        if (!this.canTakeTurn(entity)) {
             this.store.syncEntities(this.snapshotEntities());
             return;
         }
@@ -7529,9 +7644,11 @@ export class TurnEngine implements TurnEngineContext {
         if (!this.isWalkableFor(entity, pos) && !this.breaksInto(entity, pos)) return false;
         if (!movementCornersClear(entity.position, pos, movementWallBlocker(entity, this))) return false;
 
-        // Mission clients are solid (2026-07-15): characters never share a
-        // tile, so rescues trigger from an ADJACENT tile instead of by
-        // walking over the client (tile-interaction-handler)
+        // No step ends on a mission client (2026-07-15): characters never
+        // share a tile, so rescues trigger from an ADJACENT tile instead of
+        // by walking over the client (tile-interaction-handler). A party
+        // ally with no shorter way steps past one onto the tile beyond
+        // (`EnemyAI.stepPastClient`); wild Pokémon go round.
         const tile = this.dungeonState.getTileStateAt(pos.x, pos.y);
         if (tile?.hasMissionClient) return false;
         // A Secret Bazaar keeper is solid for the same reason (doc 30
@@ -8153,7 +8270,7 @@ export class TurnEngine implements TurnEngineContext {
     private applyPitfall(entity: DungeonEntity): boolean {
         if (entity.isPlayer && !this.stairsGuard?.()) {
             const floor = this.store.floorNumber() + 1;
-            EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor });
+            EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor, fell: true });
             return true;
         }
         if (!entity.id.startsWith('enemy-')) {
@@ -8755,7 +8872,32 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * The line the leader's cast prints when a status refuses it, by
+     * The line that turns `entity`'s cast of `moveName` away (a seal, or a
+     * state that shuts the move), or null when it may go off. The leader's
+     * casts ask it, and so does everybody's two-turn release: a move shut
+     * between its two turns does not go off and its charge is spent, for the
+     * leader, a guest, a partner, a wild Pokémon and a boss alike (doc 83
+     * §3.8). An AI body's other casts never get this far, because its choice
+     * already asked `canEntityUseMove`. A move the player switched off for a
+     * partner is not a refusal: that is what its AI may pick, not a state.
+     */
+    private castRefusal(entity: DungeonEntity, moveName: string): { key: string; params: LogParams } | null {
+        if (this.isMoveSealed(entity.id, moveName)) {
+            return { key: 'dungeon.log.move.sealed', params: { move: moveName } };
+        }
+        const key = this.lockRefusalKey(entity, moveName);
+        return key ? { key, params: { name: who(entity), move: moveName } } : null;
+    }
+
+    /** `castRefusal` for a two-turn release, said in the log. False for any other action. */
+    private releaseRefused(entity: DungeonEntity, action: EntityAction): boolean {
+        const shut = action.chargedRelease && action.moveName ? this.castRefusal(entity, action.moveName) : null;
+        if (shut) this.addMessage(shut.key, shut.params);
+        return shut !== null;
+    }
+
+    /**
+     * The line a cast prints when a status refuses it, by
      * `moveLockReason`, or null. Encore is not a refusal: `applyEncore` has
      * already rewritten the cast to the locked move by the time it gets here.
      */
@@ -10819,12 +10961,13 @@ export class TurnEngine implements TurnEngineContext {
         direction: Direction8,
         moveName?: string,
         hits?: ReplicatedHit[],
+        end?: ShotEnd,
     ): Promise<void> {
         // Now, not when the replay runs: the trade's steps are ordered right
         // behind this attack and may be applied before its replay starts.
         if (moveName !== undefined && getMoveMechanics(moveName).swapsBehind) this.voltSwitchers.add(enemyId);
         const replay = this.replicatedEnemyAttackQueue.then(() =>
-            this.replayEnemyAttack(enemyId, direction, moveName, hits),
+            this.replayEnemyAttack(enemyId, direction, moveName, hits, end),
         );
         // A rejected replay is still reported to its caller, but must not
         // permanently poison the queue for subsequent host events.
@@ -10837,6 +10980,7 @@ export class TurnEngine implements TurnEngineContext {
         direction: Direction8,
         moveName?: string,
         hits?: ReplicatedHit[],
+        end?: ShotEnd,
     ): Promise<void> {
         const enemy = this.enemies.find(e => e.id === enemyId);
         if (!enemy || enemy.stats.hp <= 0) return;
@@ -10868,6 +11012,17 @@ export class TurnEngine implements TurnEngineContext {
             this.areaHits.beginStrike();
             try {
                 results = this.applyReplicatedHits(enemy, resolvedMove, hits, missesUs);
+                // Drawn to where the host's own strike ended, when there is
+                // no body here to draw it to: it reached nobody, or us on the
+                // tile we warped off, and not all the way to where we are now.
+                if (end) {
+                    for (const result of results) {
+                        if (!result.targetPosition) result.shotEnd = end;
+                        else if (missesUs && result.targetId === this.playerAdapter.id) {
+                            result.targetPosition = { x: end.x, y: end.y };
+                        }
+                    }
+                }
             } catch (error) {
                 this.areaHits.abortStrike();
                 throw error;
@@ -11834,6 +11989,9 @@ export class TurnEngine implements TurnEngineContext {
     ): EntityAction {
         if (action.type !== 'attack' && action.type !== 'move') return action;
         if (entity.isPlayer) return action;
+        // A foe in the middle of a charge releases it this turn instead of
+        // what it decided, along the aim it holds: nothing to send astray.
+        if (heldAim(entity)) return action;
 
         const dir = this.rollConfusedDirection(entity, action.type);
         if (dir === null) return action;
@@ -12625,7 +12783,7 @@ export class TurnEngine implements TurnEngineContext {
     private async decideEnemyActions(
         enemies: DungeonEntity[],
         standing: readonly DungeonEntity[] = [],
-    ): Promise<{ enemy: DungeonEntity; action: EntityAction; oldPos: GridPosition }[]> {
+    ): Promise<FoeDecision[]> {
         this.rouseWildSleepers();
         const claimed = new Set<string>();
 
@@ -12634,8 +12792,7 @@ export class TurnEngine implements TurnEngineContext {
             claimed.add(`${enemy.position.x},${enemy.position.y}`);
         }
 
-        const enemyActions: { enemy: DungeonEntity; action: EntityAction; oldPos: GridPosition }[] =
-            [];
+        const enemyActions: FoeDecision[] = [];
 
         for (const enemy of enemies) {
             if (!this.running) break;
@@ -12646,14 +12803,11 @@ export class TurnEngine implements TurnEngineContext {
 
             // Pass context with claimed positions
             const claimedContext = this.withClaimedPositions(claimed);
-            let action: EntityAction;
-            if (sleepsUntilRoused(enemy)) {
-                // Nobody has come near it: no line a turn for a Pokémon that
-                // may be on the other side of the floor.
-                action = { type: 'wait' };
-            } else if (!this.statusEngine.canAct(enemy, (key, params) => this.addMessage(key, params))) {
-                action = { type: 'wait' };
-            } else {
+            let action: EntityAction = { type: 'wait' };
+            // One asleep since the floor began: nobody has come near it, so no
+            // line a turn for a Pokémon that may be on the other side of the
+            // floor.
+            if (!sleepsUntilRoused(enemy) && this.canTakeTurn(enemy)) {
                 try {
                     action = this.redirectIfConfused(
                         enemy,
@@ -13141,7 +13295,7 @@ export class TurnEngine implements TurnEngineContext {
         // fainting and being rescued on the same seed. The draw is still
         // spent, so the stream after a shiny KO is the one it always was.
         const roll = gameplayRng();
-        if (!candidate.shiny && roll >= chance) return;
+        if (!candidate.shiny && (roll >= chance || !this.plainWildsMayJoin())) return;
         await this.offerRecruit(candidate);
     }
 

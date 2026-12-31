@@ -142,6 +142,8 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
                     margin-left: max(0px, calc(var(--pmd-touch-bar-left, 0px) / var(--ui-scale, 1) - #{$gutter}));
                     margin-right: max(0px, calc(var(--pmd-touch-bar-right, 0px) / var(--ui-scale, 1) - #{$gutter}));
                     margin-bottom: max(0px, calc(var(--pmd-touch-bar-bottom, 0px) / var(--ui-scale, 1) - #{$gutter}));
+                    /* Made narrow by its left edge, its right edge stays */
+                    padding-left: var(--dhud-bar-given, 0px);
                     justify-content: center;
                 }
 

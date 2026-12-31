@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { GatheringLineService } from '../../services/gathering-line.service';
-import { GATHERING_LINE_KEY, GatheringLineComponent } from './gathering-line.component';
+import { GatheringLineComponent, SQUARE_WAIT_KEYS } from './gathering-line.component';
 
 /**
  * What reaches the screen and the screen reader while the square's gate
@@ -10,6 +10,11 @@ import { GATHERING_LINE_KEY, GatheringLineComponent } from './gathering-line.com
  */
 
 const DELAY = BALANCE.sceneLoading.indicatorAfterMs;
+const RESCUE_DELAY = BALANCE.sceneLoading.rescueCheckAfterMs;
+const WORDS: Record<string, string> = {
+    [SQUARE_WAIT_KEYS.party]: 'Gathering the party…',
+    [SQUARE_WAIT_KEYS.rescue]: "Checking on your team's rescue…",
+};
 
 function deferred() {
     let resolve!: () => void;
@@ -26,7 +31,7 @@ describe('GatheringLineComponent', () => {
         vi.useFakeTimers();
         await TestBed.configureTestingModule({
             imports: [GatheringLineComponent],
-            providers: [{ provide: TranslationService, useValue: { instant: (key: string) => (key === GATHERING_LINE_KEY ? 'Gathering the party…' : key) } }],
+            providers: [{ provide: TranslationService, useValue: { instant: (key: string) => WORDS[key] ?? key } }],
         }).compileComponents();
         line = TestBed.inject(GatheringLineService);
         const fixture = TestBed.createComponent(GatheringLineComponent);
@@ -86,6 +91,38 @@ describe('GatheringLineComponent', () => {
         await b;
         detect();
         expect(spoken()).toEqual(['']);
+    });
+
+    it('says it is checking on the rescue, to a screen reader once a visit', async () => {
+        const ask = async () => {
+            const answer = deferred();
+            const held = line.during(answer.promise, 'rescue');
+            await vi.advanceTimersByTimeAsync(RESCUE_DELAY);
+            detect();
+            return async () => {
+                answer.resolve();
+                await held;
+                detect();
+            };
+        };
+        const heard = () => regions()[0].querySelector('.text:not([aria-hidden])')?.textContent;
+
+        const answered = await ask();
+        expect(spoken()).toEqual(["Checking on your team's rescue…"]);
+        expect(heard()).toBe("Checking on your team's rescue…");
+        await answered();
+        expect(spoken()).toEqual(['']);
+
+        // Asked again on the same visit: on screen, and not read out again.
+        const answeredAgain = await ask();
+        expect(spoken()).toEqual(["Checking on your team's rescue…"]);
+        expect(heard()).toBeUndefined();
+        await answeredAgain();
+
+        // The next visit is news again.
+        line.clear();
+        await ask();
+        expect(heard()).toBe("Checking on your team's rescue…");
     });
 
     it('goes the moment the handoff starts', async () => {

@@ -38,7 +38,9 @@ import {
     GROUP_LABEL_KEYS,
     TOUCH_INTRO_KEYS,
     keyName,
+    keyRouteNames,
     padButtonName,
+    padRouteNames,
 } from '../../../../../shared/lib/controls-labels/controls-labels';
 import { CONTROLS_DIALOG } from '../../../../../core/dialogs/controls.dialog';
 import { injectDialogData, provideDialog } from '../../../../../core/services/dialog/dialog-key';
@@ -148,6 +150,10 @@ interface ControlsSection {
                                         } @else {
                                             <span class="route">{{ t('story.controls.keyboard', { keys: keysText(action) }) }}</span>
                                             <span class="route">{{ t('story.controls.controller', { buttons: buttonsText(action) }) }}</span>
+                                            @if (action === restAction) {
+                                                <!-- The touch deck's chord is fixed, so it is said, not set. -->
+                                                <span class="route">{{ t('story.controls.touchRest', deckGlyphs()) }}</span>
+                                            }
                                         }
                                     </span>
                                     @if (floorClashNote(action); as note) {
@@ -326,6 +332,7 @@ export class ControlsDialogComponent {
     private readonly inputDevice = inject(InputDeviceService);
     private readonly document = inject(DOCUMENT);
 
+    protected readonly restAction = INPUT_ACTIONS.DUNGEON_REST;
     protected readonly groupLabelKeys = GROUP_LABEL_KEYS;
     protected readonly groupIntroKeys = GROUP_INTRO_KEYS;
     private readonly data = injectDialogData(CONTROLS_DIALOG);
@@ -438,11 +445,16 @@ export class ControlsDialogComponent {
     protected introText(key: string): string {
         const touchKey = this.inputDevice.isTouch() ? TOUCH_INTRO_KEYS[key] : undefined;
         if (!touchKey) return this.t(key);
+        return this.t(touchKey, this.deckGlyphs());
+    }
+
+    /** The touch deck's two buttons a rest is made of, as the deck prints them. */
+    protected deckGlyphs(): { sprint: string; attack: string } {
         const sprint = this.bindings.buttonsFor(INPUT_ACTIONS.SPRINT)[0] ?? LibGamepadButton.B;
-        return this.t(touchKey, {
+        return {
             sprint: padGlyph(sprint, TOUCH_DECK_FAMILY),
             attack: padGlyph(LibGamepadButton.A, TOUCH_DECK_FAMILY),
-        });
+        };
     }
 
     protected actionName(action: InputAction): string {
@@ -450,22 +462,25 @@ export class ControlsDialogComponent {
     }
 
     protected keysText(action: InputAction): string {
-        const keys = this.bindings.keysFor(action);
-        if (keys.length === 0) return this.t('story.controls.none');
-        return keys.map(key => keyName(key, this.t.bind(this))).join(', ');
+        const names = keyRouteNames(this.bindings.bindings(), action, this.t.bind(this));
+        return names.length === 0 ? this.t('story.controls.none') : names.join(', ');
     }
 
     protected buttonsText(action: InputAction): string {
-        const names = this.bindings.buttonsFor(action).map(button => padButtonName(button, this.t.bind(this), this.inputDevice.padFamily()));
-        if (names.length === 0) return this.t('story.controls.none');
-        return names.join(', ');
+        const names = padRouteNames(this.bindings.bindings(), action, this.t.bind(this), this.inputDevice.padFamily());
+        return names.length === 0 ? this.t('story.controls.none') : names.join(', ');
     }
 
     /** "RT opens the quick-item wheel on a dungeon floor.", in the pad in hand's printing. */
-    private floorUseText(use: FloorPadUse, button: number): string {
-        return this.t(FLOOR_USE_KEYS[use], {
-            button: padButtonName(button, this.t.bind(this), this.inputDevice.padFamily()),
-        });
+    private floorUseText(use: FloorPadUse, route: InputRoute): string {
+        return this.t(FLOOR_USE_KEYS[use], { button: this.routeName(route) });
+    }
+
+    /** One key or pad button in words, the button in the pad in hand's printing. */
+    private routeName(route: InputRoute): string {
+        return 'key' in route
+            ? keyName(route.key, this.t.bind(this))
+            : padButtonName(route.button, this.t.bind(this), this.inputDevice.padFamily());
     }
 
     /**
@@ -476,7 +491,7 @@ export class ControlsDialogComponent {
     protected floorClashNote(action: InputAction): string {
         const clash = floorPadClash(this.bindings.bindings(), action);
         if (!clash) return '';
-        return this.t('story.controls.floorClash', { reason: this.floorUseText(clash.use, clash.button) });
+        return this.t('story.controls.floorClash', { reason: this.floorUseText(clash.use, clash) });
     }
 
     protected sharedNote(section: ControlsSection): string {
@@ -568,14 +583,11 @@ export class ControlsDialogComponent {
      * press is the next try.
      */
     private commit(action: InputAction, route: InputRoute, button?: number): void {
-        const routeName =
-            'key' in route
-                ? keyName(route.key, this.t.bind(this))
-                : padButtonName(route.button, this.t.bind(this), this.inputDevice.padFamily());
+        const routeName = this.routeName(route);
         const conflict = findBindingConflict(this.bindings.bindings(), action, route, this.offered);
         if (conflict && 'floor' in conflict) {
             this.notice.set(
-                this.t('story.controls.refusedFloor', { reason: this.floorUseText(conflict.floor, conflict.button) }),
+                this.t('story.controls.refusedFloor', { reason: this.floorUseText(conflict.floor, conflict) }),
             );
             return;
         }

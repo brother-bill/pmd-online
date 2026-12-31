@@ -7,6 +7,7 @@ import { CombatResolver, type CombatResult } from '../../dungeon/lib/turn-system
 import { rollConfusedDirection } from '../../dungeon/lib/turn-system/confusion-roll';
 import { EnemyAI } from '../../dungeon/lib/turn-system/enemy-ai';
 import { EntityGrid } from '../../dungeon/lib/turn-system/entity-grid';
+import { dropCharge, heldAim, takeChargedRelease } from '../../dungeon/lib/turn-system/held-aim';
 import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import { noteStageRaises } from '../../dungeon/lib/turn-system/stats-rose';
 import type { LogLine, LogParams } from '../../../shared/lib/log-line/log-line';
@@ -39,6 +40,7 @@ import {
     type ConsumableRefusal,
 } from './colosseum-consumables';
 import { applyKitToFighter, kitEffects, kitTotals } from './colosseum-kit';
+import { COLOSSEUM_RULES, type ColosseumRules } from './colosseum-rules';
 import { kittedMatchup, teraTypeFor } from './colosseum-kit-effects';
 import { otherSide } from './colosseum-types';
 import type {
@@ -85,6 +87,8 @@ const NO_MESSAGE = (): void => undefined;
 
 export interface ColosseumSimOptions {
     seed: number;
+    /** The rules it is fought by: a sealed bout's own (`rulesOf`), else today's. */
+    rules?: ColosseumRules;
     kits?: ColosseumKits;
     /** Collect the event log (the presenter wants it; a bulk estimate does not). */
     record?: boolean;
@@ -369,6 +373,7 @@ export class ColosseumSim {
     /** The strike being resolved, while a sash is in the pit (`holdSash`). */
     private sashes: SashWatch | null = null;
     private readonly seed: number;
+    private readonly rules: ColosseumRules;
     /** Seeds and orbs accepted, resolved and not: the cap counts both. */
     private readonly uses: QueuedUse[] = [];
     /**
@@ -385,6 +390,7 @@ export class ColosseumSim {
         const matchup = kittedMatchup(base, options.kits);
         this.matchup = matchup;
         this.seed = options.seed | 0;
+        this.rules = options.rules ?? COLOSSEUM_RULES;
         this.stream = mulberry32(this.seed);
         this.status = new StatusEngine(() => this.stream());
         // The team veils look for a holder's teammates among the fighters
@@ -561,7 +567,7 @@ export class ColosseumSim {
         // first (the engine's Quad/Double/Triple order, collapsed).
         const extra = Math.max(...acting.map(f => this.extraSteps(f.entity)), 0);
         for (let sub = 1; sub <= extra; sub++) {
-            const movers = acting.filter(f => this.extraSteps(f.entity) >= sub && this.alive(f));
+            const movers = acting.filter(f => this.extraSteps(f.entity) >= sub && this.alive(f) && !this.standsCharging(f));
             this.applyMoves(this.decide(movers, true));
         }
 
@@ -589,6 +595,15 @@ export class ColosseumSim {
 
     private extraSteps(entity: DungeonEntity): number {
         return Math.max(0, Math.floor(entity.stats.travelSpeed ?? 1) - 1);
+    }
+
+    /**
+     * A fighter in the middle of a two-turn move takes no extra steps: its
+     * turn is the release. By rules 1 it did, and the first step spent the
+     * charge on nothing.
+     */
+    private standsCharging(f: Fighter): boolean {
+        return this.rules >= 2 && heldAim(f.entity) !== null;
     }
 
     /** Travel speed first, then a seeded shuffle drawn fresh every turn. */
@@ -619,6 +634,9 @@ export class ColosseumSim {
             let action: EntityAction;
             const ordered = this.orders.get(entity.id);
             if (!this.status.canAct(entity, NO_MESSAGE)) {
+                // The charge goes with the lost turn, as a dungeon's does
+                // (`TurnEngine.canTakeTurn`). By rules 1 it waited.
+                if (this.rules >= 2) dropCharge(entity);
                 action = { type: 'wait' };
             } else {
                 // A hop-in order is the fighter's one action of the turn: it
@@ -632,7 +650,7 @@ export class ColosseumSim {
                           : EnemyAI.decide(entity, this.context, movementOnly)
                     : EnemyAI.decide(entity, this.context, movementOnly);
                 action = this.redirectIfConfused(entity, chosen);
-                const release = this.chargedRelease(entity);
+                const release = takeChargedRelease(entity);
                 if (release) action = release;
                 action = this.applyEncore(entity, action);
                 action = this.applyChoiceLock(fighter, action);
@@ -683,6 +701,10 @@ export class ColosseumSim {
         const entity = fighter.entity;
         if (action.direction) entity.direction = action.direction;
         const moveName = action.moveName ?? entity.moves[0] ?? 'Tackle';
+        // Shut since it charged (Disable, Torment ...): nothing goes off, and
+        // the charge and the turn are spent (`TurnEngine.releaseRefused`). By
+        // rules 1 it went off anyway.
+        if (this.rules >= 2 && action.chargedRelease && this.moveShut(entity, moveName)) return;
         let results: CombatResult[];
         const sashes = this.anySash ? (this.sashes = { before: this.hpBefore(), held: new Map() }) : null;
         const watch = this.record ? (this.watch = { attacker: entity, before: null, byResult: new Map() }) : null;
@@ -1024,13 +1046,6 @@ export class ColosseumSim {
 
     // ─── The engine's small rules, mirrored ────────────────────────────────
 
-    private chargedRelease(entity: DungeonEntity): EntityAction | null {
-        const charging = entity.stats.charging;
-        if (!charging) return null;
-        entity.stats.charging = undefined;
-        return { type: 'attack', moveName: charging.moveName, direction: charging.direction, chargedRelease: true };
-    }
-
     /** A Choice item: the move a fighter used first is the move it uses, while it has PP. */
     private applyChoiceLock(fighter: Fighter, action: EntityAction): EntityAction {
         const locked = fighter.locked;
@@ -1083,22 +1098,25 @@ export class ColosseumSim {
 
     private canUseMove(id: string, moveName: string): boolean {
         const entity = this.byId.get(id)?.entity;
-        if (!entity) return false;
-        if (entity.stats.sealedMoves?.includes(moveName)) return false;
-        if (tormentBlocksMove(entity, moveName) || disabledMove(entity) === moveName) return false;
-        if (repeatLockoutBlocksMove(entity, moveName)) return false;
-        if ((firstMoveLock(entity) ?? moveName) !== moveName) return false;
+        return !!entity && !this.moveShut(entity, moveName) && this.pp.canUseMove(id, moveName);
+    }
+
+    /** Does a state shut `moveName` to this fighter? PP is not asked: a release paid on its charge turn. */
+    private moveShut(entity: DungeonEntity, moveName: string): boolean {
+        if (entity.stats.sealedMoves?.includes(moveName)) return true;
+        if (tormentBlocksMove(entity, moveName) || disabledMove(entity) === moveName) return true;
+        if (repeatLockoutBlocksMove(entity, moveName)) return true;
+        if ((firstMoveLock(entity) ?? moveName) !== moveName) return true;
         // Throat Chop shuts the sound moves, as the dungeon's gate does
         // (`TurnEngine.moveLockReason`, doc 83 §3.11).
-        if (isThroatChopped(entity) && isSoundMove(moveName)) return false;
+        if (isThroatChopped(entity) && isSoundMove(moveName)) return true;
         let category: string | undefined;
         try {
             category = getPMDMove(moveName).category;
         } catch {
             category = undefined;
         }
-        if (category && (tauntBlocksMove(entity, category) || terrifiedBlocksMove(entity, category))) return false;
-        return this.pp.canUseMove(id, moveName);
+        return !!category && (tauntBlocksMove(entity, category) || terrifiedBlocksMove(entity, category));
     }
 
     // ─── The board the shipped parts see ───────────────────────────────────

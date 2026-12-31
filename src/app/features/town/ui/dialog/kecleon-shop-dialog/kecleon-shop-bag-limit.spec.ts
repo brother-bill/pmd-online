@@ -32,7 +32,7 @@ const ROCKS = bagLimitFor(ROCK)!;
 
 interface Counter {
     buy(entry: { itemKey: string; buyPrice: number; qty: number; bundle?: number }): Promise<void>;
-    buyBack(row: { itemId: string; price: number }): Promise<void>;
+    buyBack(row: { itemId: string; qty: number; price: number; prices: number[] }): Promise<void>;
     notice(): string;
     cellDetail(row: { key: string; price: number; qty: number; showQty: boolean; stickyQty: number }): string;
     tab: { set(tab: string): void };
@@ -89,7 +89,7 @@ describe('the Kecleon counter and a full stack', () => {
             await shop.buy({ itemKey: SEED, buyPrice: 100, qty: 1, bundle: 5 });
             expect(await s.seeds()).toEqual({ bag: LIMIT + 5, storage: 0, locked: 0 });
             expect(shop.notice()).toBe('Bought Reviver Seed ×5!');
-            await shop.buyBack({ itemId: SEED, price: 50 });
+            await shop.buyBack({ itemId: SEED, qty: 1, price: 50, prices: [50] });
             expect(await s.seeds()).toEqual({ bag: LIMIT + 6, storage: 0, locked: 0 });
             expect(await s.money()).toBe(850);
             expect(s.offerRoomFor).not.toHaveBeenCalled();
@@ -98,7 +98,7 @@ describe('the Kecleon counter and a full stack', () => {
         it('with no slot for all of it, asks for room and charges nothing', async () => {
             const s = setup([{ itemId: SEED, qty: LIMIT - 1 }, bands(1)]);
             await s.shop().buy({ itemKey: SEED, buyPrice: 100, qty: 1, bundle: 5 });
-            await s.shop().buyBack({ itemId: 'oran_berry', price: 50 });
+            await s.shop().buyBack({ itemId: 'oran_berry', qty: 1, price: 50, prices: [50] });
             expect(s.offerRoomFor).toHaveBeenCalledTimes(2);
             expect(await s.seeds()).toEqual({ bag: LIMIT - 1, storage: 0, locked: 0 });
             expect(await s.money()).toBe(1_000);

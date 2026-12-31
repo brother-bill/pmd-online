@@ -128,6 +128,149 @@ describe('who lives in a home', () => {
     });
 });
 
+describe('whoever sits or lies in a room', () => {
+    /** Beside a seat, with a lamp to point at. */
+    function beside(seat: 'sit' | 'lie' = 'sit') {
+        const { stage, inside } = start();
+        const [onNear, onPrompt, onSpot] = [vi.fn(), vi.fn(), vi.fn()];
+        const deps = (stage as unknown as { deps: Record<string, unknown> & PackRoomStageDeps }).deps;
+        Object.assign(deps, { onNear, onPrompt, onSpot, onAnchor: vi.fn(), using: (pad: Gamepad | null) => !!pad?.buttons[2]?.pressed });
+        const thing = (action: string, kind: 'sit' | 'lie' | null) => ({ box: new THREE.Box3(new THREE.Vector3(1.5, 0, 1.5), new THREE.Vector3(2.5, 0.5, 2.5)), ringed: () => new THREE.Group(), action: () => action, act: vi.fn(() => null), seat: kind });
+        const chair = thing(seat, seat);
+        const lamp = thing('lightOff', null);
+        const pointedAt = vi.fn((): { use: typeof chair | typeof lamp; at: FloorPoint } | null => null);
+        inside.set = {
+            ...inside.set, inReach: () => chair, pointedAt, pieceOf: () => 'chair', raised: new Map(), seated: new Map(), group: new THREE.Group(),
+            keepInSight: () => undefined, underfoot: () => 0,
+        } as unknown as Partial<PackSet>;
+        const inner = stage as unknown as {
+            rest: unknown; pointer: object | null;
+            walk(dt: number): void; look(dt: number): void; readPad(pad: Gamepad | null, dt: number): void; onKey(event: KeyboardEvent): string; pressOn(event: PointerEvent): void;
+        };
+        Object.assign(stage, { aim: () => true, spotAt: () => null, headToFloor: vi.fn(), seatFor: () => ({ x: 2, y: 0.4, z: 2, faceX: 0, faceZ: 1 }), showHandles: () => undefined, showPrices: () => undefined });
+        const { lens } = stage as unknown as { lens: THREE.PerspectiveCamera };
+        lens.position.set(2, 3, 8);
+        lens.lookAt(2, 0, 1);
+        lens.updateMatrixWorld();
+        const frame = (pad: Gamepad | null = null): void => {
+            inner.readPad(pad, 0.02);
+            inner.walk(0.02);
+            inner.look(0.02);
+        };
+        const key = (type: 'keydown' | 'keyup', name: string, repeat = false): void => {
+            deps.keys.addEventListener(type, event => (type === 'keydown' ? inner.onKey(event) : (stage as unknown as { held: Set<string> }).held.clear()), { once: true });
+            deps.keys.dispatchEvent(new KeyboardEvent(type, { key: name, repeat }));
+        };
+        const tilt = (x: number, y: number, pressed = -1) => ({ axes: [x, y, 0, 0], buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === pressed, value: 0 })) }) as unknown as Gamepad;
+        const press = (): void => inner.pressOn(new PointerEvent('pointerup', { clientX: 5, clientY: 5 }));
+        const sit = (): void => {
+            stage.use();
+            frame();
+        };
+        return { stage, inside, inner, deps, chair, lamp, pointedAt, onNear, onPrompt, frame, key, tilt, press, sit };
+    }
+
+    it('has nothing over it and no line about itself, sitting or lying, and the words are back once it is up', () => {
+        for (const [kind, near] of [['sit', 'seated'], ['lie', 'rise']] as const) {
+            const { stage, inner, deps, onNear, onPrompt, sit, frame, pointedAt, chair } = beside(kind);
+            frame();
+            frame();
+            expect(onPrompt).toHaveBeenLastCalledWith(expect.objectContaining({ x: expect.any(Number) }));
+            expect(deps.onHint).toHaveBeenLastCalledWith(kind);
+            sit();
+            // The pointer is still on the seat that was clicked.
+            pointedAt.mockReturnValue({ use: chair, at: { x: 2, z: 2 } });
+            inner.pointer = { x: 5, y: 5 };
+            frame();
+            frame();
+            expect(onNear).toHaveBeenLastCalledWith(near);
+            expect(onPrompt).toHaveBeenLastCalledWith(null);
+            expect(deps.onHint).toHaveBeenLastCalledWith(null);
+            stage.use();
+            frame();
+            frame();
+            expect(inner.rest).toBeNull();
+            expect(onNear).toHaveBeenLastCalledWith(kind);
+            expect(onPrompt).toHaveBeenLastCalledWith(expect.objectContaining({ x: expect.any(Number) }));
+        }
+    });
+
+    it('still names another thing that is pointed at', () => {
+        const { inner, deps, sit, frame, pointedAt, lamp } = beside();
+        sit();
+        pointedAt.mockReturnValue({ use: lamp, at: { x: 2, z: 2 } });
+        inner.pointer = { x: 5, y: 5 };
+        frame();
+        expect(deps.onHint).toHaveBeenLastCalledWith('lightOff');
+        expect(inner.rest).not.toBeNull();
+    });
+
+    it('gets up by any key that walks, and walks on with it; the camera\'s keys leave it there', () => {
+        for (const kind of ['sit', 'lie'] as const) for (const name of ['ArrowLeft', 'ArrowUp', 'w', 'd']) {
+            const { inside, inner, sit, frame, key } = beside(kind);
+            sit();
+            key('keydown', 'z');
+            frame();
+            key('keyup', 'z');
+            expect(inner.rest).not.toBeNull();
+            key('keydown', name);
+            expect(inner.rest).toBeNull();
+            expect(inside.leader).toEqual({ x: 2, z: 1 });
+            frame();
+            expect(inside.leader).not.toEqual({ x: 2, z: 1 });
+        }
+    });
+
+    it('gets up by the left stick, but not by a tilt or a key held since before it sat down', () => {
+        for (const kind of ['sit', 'lie'] as const) {
+            const { inner, stage, frame, tilt } = beside(kind);
+            stage.use();
+            for (let i = 0; i < 5; i++) frame(tilt(0, -1));
+            expect(inner.rest).not.toBeNull();
+            frame(tilt(0, 0));
+            frame(tilt(-1, 0));
+            expect(inner.rest).toBeNull();
+        }
+        const { inner, stage, frame, key } = beside();
+        key('keydown', 'ArrowUp');
+        stage.use();
+        key('keydown', 'ArrowUp', true);
+        frame();
+        expect(inner.rest).not.toBeNull();
+    });
+
+    it('gets up by the pad\'s own button to use things', () => {
+        const { inner, sit, frame, tilt } = beside();
+        sit();
+        frame(tilt(0, 0, 2));
+        expect(inner.rest).toBeNull();
+    });
+
+    it('gets up by a click or a tap on the floor, and on its own seat, which it does not go back to', () => {
+        const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+        try {
+            for (const kind of ['sit', 'lie'] as const) for (const on of ['floor', 'seat']) {
+                const { stage, inner, sit, press, pointedAt, chair } = beside(kind);
+                now.mockReturnValue(1000);
+                sit();
+                if (on === 'seat') {
+                    pointedAt.mockReturnValue({ use: chair, at: { x: 2, z: 2 } });
+                    // A double click's second one is not a wish to get up.
+                    now.mockReturnValue(1200);
+                    press();
+                    expect(inner.rest).not.toBeNull();
+                }
+                now.mockReturnValue(2000);
+                press();
+                expect(inner.rest).toBeNull();
+                expect((stage as unknown as { errand: unknown }).errand).toBeNull();
+            }
+        } finally {
+            now.mockRestore();
+        }
+    });
+});
+
 describe('choosing several pieces in the view', () => {
     function decorating() {
         const { stage, inside } = start();

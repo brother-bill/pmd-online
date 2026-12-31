@@ -22,6 +22,8 @@ export interface PitMiniBossAskHost extends BossOfferHost {
     joinOnce(id: string, recruit: RecruitJoin): Promise<boolean>;
     /** With no account, what that means for a Pokémon that joined, once per save (`RegisterListService.sayNoAccount`). */
     sayNoAccount(): Promise<void>;
+    /** Said of a shiny one that joined: that it can't be registered, where `receipt` says it can't. */
+    sayShinyStays(receipt: ReceiptAsk | undefined): void;
     /** It joined: on the save, then the question closed (`settleJoinedShiny`). */
     settle(): Promise<void>;
     /** Its nickname, asked once it is settled (`recruit-nickname-ask.ts`). */
@@ -48,11 +50,12 @@ export async function askPitMiniBoss(host: PitMiniBossAskHost, met: ShinyMet, { 
     }
     const id = shinyRosterId(met, species);
     const shiny = pitMiniBossShiny(met, met.floor);
+    const receipt = host.receipt({ species, shiny });
     const answer = await offerBossRecruit(host, {
         species,
         level,
         shiny,
-        receipt: host.receipt({ species, shiny }),
+        receipt,
         joinsAs: { id, toStorage: true },
         once: async (handOver, recruit) => {
             if (!(await host.joinOnce(id, recruit))) await handOver();
@@ -64,4 +67,5 @@ export async function askPitMiniBoss(host: PitMiniBossAskHost, met: ShinyMet, { 
     host.dungeonTurnStore.addMessage('dungeon.log.recruit.stored', { name: entityRef('neutral', species) });
     await host.name(id);
     await host.sayNoAccount();
+    if (shiny) host.sayShinyStays(receipt);
 }

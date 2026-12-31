@@ -10,6 +10,7 @@ import { createEntityStats, getDefaultMoveset } from './entity-stats-factory';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
 import { STATUS_ACTIONS, showsSleepPose, walkBlocker } from './status-engine';
 import { isCalmShopkeeper } from './entity-queries';
+import { isStoringMove } from '../../../../shared/lib/pokemon-data';
 import type { DungeonActionService } from '../../services/dungeon-action.service';
 import { hitBlinksAt } from '../hit-flash';
 import { who } from './log-ref';
@@ -77,6 +78,10 @@ export class PlayerEntityAdapter implements DungeonEntity {
     onTeammateBump?: (teammate: DungeonEntity, at: GridPosition) => void;
     /** Engine-owned confusion roll, asked at commit time (doc 07 §1). */
     private confusionRedirect?: ConfusionRedirect;
+    /** Engine-owned: a strike of the leader's is playing out, and holds its aim (`TurnEngine.holdingAim`). */
+    striking = false;
+    /** The charge `reportHeldAim` last spoke for: one line a charge, however long the key is held. */
+    private aimRefusedFor?: EntityStats['charging'];
     /** Scene-owned: may the leader swing now (doc 55 §4.4)? Unset = always. */
     private swingGate?: () => SwingGate;
 
@@ -225,10 +230,12 @@ export class PlayerEntityAdapter implements DungeonEntity {
      *   would walk through Ursaring while every AI on the floor went round
      *   him (`TurnEngine.canMoveTo` already refuses them).
      *
-     *   Deliberately NOT extended to mission clients, whose tile the engine
-     *   also refuses: they spawn on any free tile, corridors included, and
-     *   making one solid for the LEADER could wall off the only route to the
-     *   stairs. A bazaar keeper cannot — the hall is built around its aisle.
+     *   Deliberately NOT extended to mission clients, on whose tile the
+     *   engine lets no other body end a step: they spawn on any free tile,
+     *   corridors included, and making one solid for the LEADER could wall
+     *   off the only route to the stairs. His allies step past one
+     *   (`EnemyAI.stepPastClient`). A bazaar keeper cannot — the hall is
+     *   built around its aisle.
      */
     wireEntityGrid(entityGrid: EntityGrid, solidTile?: (x: number, y: number) => boolean): void {
         this.player.tileOccupiedCheck = (x, y) => {
@@ -259,6 +266,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
         // the Phaser commit instead.
         this.player.movementRooted = () => walkBlocker(this) !== null;
         this.player.onRootedStep = () => this.reportRefusedStep();
+        this.player.aimHeldBy = () => (this.stats.charging ? 'charge' : this.striking ? 'strike' : null);
+        this.player.onTurnRefused = () => this.reportHeldAim();
     }
 
     /** Wire the engine's check on a buffered action (see `bufferedActionCheck`). */
@@ -502,8 +511,11 @@ export class PlayerEntityAdapter implements DungeonEntity {
     }
 
     /**
-     * Re-arm the attack animation for one MORE cast inside the same turn —
-     * the second and later moves of a linked chain (doc 30 §1.6).
+     * Start the attack animation of a swing no prompt started: one MORE
+     * inside the same turn (a linked chain's later moves, doc 30 §1.6; Quick
+     * Striker's, a weather ability's or Parental Bond's second swing; the
+     * later strikes of a Double Kick), one out of turn (a Dancer's copy), or
+     * the release of a two-turn move, whose turn has no prompt.
      *
      * `waitForAction` sets the first cast's animation up when the input
      * commits, and `executeAction` awaits whatever is armed. Without this a
@@ -675,6 +687,23 @@ export class PlayerEntityAdapter implements DungeonEntity {
         this.promptEngine.addMessage(key, { name: who(this) });
     }
 
+    /**
+     * The player tried to turn a leader in the middle of a two-turn move,
+     * which keeps the aim it was charged with (owner 2026-12-30, doc 83
+     * §3.8). The log says so by the move's name; a Bide repeats its own wait
+     * line.
+     */
+    private reportHeldAim(): void {
+        const { charging } = this.stats;
+        if (!charging || charging === this.aimRefusedFor || !this.promptEngine) return;
+        this.aimRefusedFor = charging;
+        if (isStoringMove(charging.moveName)) {
+            this.promptEngine.addMessage('dungeon.log.combat.bide-storing', { name: who(this) });
+        } else {
+            this.promptEngine.addMessage('dungeon.log.combat.charge-held', { name: who(this), move: charging.moveName });
+        }
+    }
+
     destroy(): void {
         this.lockInput();
         this.badges?.destroy();
@@ -682,6 +711,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
         this.player.tileOccupiedCheck = undefined;
         this.player.movementRooted = undefined;
         this.player.onRootedStep = undefined;
+        this.player.aimHeldBy = undefined;
+        this.player.onTurnRefused = undefined;
         this.player.onBodyBlocked = undefined;
         this.onTeammateBump = undefined;
     }

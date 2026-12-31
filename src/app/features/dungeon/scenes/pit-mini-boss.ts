@@ -39,7 +39,8 @@ export interface PitMiniBossHost {
     floor(): number;
     dungeonLevel(): number;
     runSeed(): number;
-    coatSalt(): number;
+    /** The salt that floor's coats roll on. */
+    coatSalt(floor: number): number;
     /** Every body beyond one player alone (`bossCrowd`). */
     crowd(): number;
     /** What the floor makes of its wild Pokémon, which the mini boss is one of. */
@@ -229,7 +230,7 @@ export class PitMiniBoss {
 
     private pay(guard: Guard): void {
         const { host } = this;
-        const run = { runSeed: host.runSeed(), coatSalt: host.coatSalt() };
+        const run = { runSeed: host.runSeed(), coatSalt: host.coatSalt(guard.floor) };
         const { poke } = BALANCE.pitMiniBoss;
         // The mark first: the one save below holds it and all that is paid
         host.markDown();
@@ -260,7 +261,7 @@ export class PitMiniBoss {
         const id = pitMiniBossId(floor);
         const moves = await getDefaultMoveset(species, level);
         const { spriteId } = getPMDSpriteInfo(species);
-        const shiny = pitMiniBossShiny({ runSeed: this.host.runSeed(), coatSalt: this.host.coatSalt() }, floor);
+        const shiny = pitMiniBossShiny({ runSeed: this.host.runSeed(), coatSalt: this.host.coatSalt(floor) }, floor);
         const manager = await loadSpawnSprite(
             () => this.host.pokemonLoader.loadPokemon(this.host.stage, spriteId, species, { shiny, animations: animationsForMoves(moves) }),
             spawnArtDeadline(),

@@ -3,6 +3,19 @@ import type { ExclusiveType } from '../../../../shared/config/exclusive-items/ex
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 
 /**
+ * Where a move that reached nobody ended, as the range rule resolved it
+ * (`RangeResolver.findStrikeReach`): the tile of the body in its way, or the
+ * last tile it covered. The drawing ends here (`emitMoveVfx`), on every
+ * screen, and never works out an end of its own.
+ */
+export interface ShotEnd {
+    x: number;
+    y: number;
+    /** A wall, or a wall's corner, let it go no further: it is drawn up to that wall's face. */
+    wall?: true;
+}
+
+/**
  * What one strike did to one target. Its own file, apart from the resolver
  * that builds it, so the engine's context type (`entity-types.ts`) can name
  * it without importing the resolver.
@@ -30,6 +43,8 @@ export interface CombatResult {
     vfxAnchor?: PMDVfxAnchor;
     attackerPosition?: { x: number; y: number };
     targetPosition?: { x: number; y: number };
+    /** Nobody was reached: where the move ended. Absent for a room or a floor move, which has no line to end. */
+    shotEnd?: ShotEnd;
     /** Multiplayer replication (doc 10 §2): what this resolution actually
      *  applied, so the host can broadcast identical numbers to puppets. */
     isCritical?: boolean;

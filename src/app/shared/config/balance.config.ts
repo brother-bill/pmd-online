@@ -2101,26 +2101,30 @@ export const BALANCE = {
      * `GET /pmd/lanterns`: past it the wall is the town's and yours, as with
      * no answer at all. `writeTimeoutMs` bounds the queued
      * `PUT /pmd/lanterns/mine`, which stays pending when it runs out.
-     * `dayGlow` is how strongly the square's wall lanterns glow in full
-     * daylight, as a share of their night strength: the town's own night
-     * (`LightingFrame.emissiveStrength`) carries them the rest of the way,
-     * so they are lit at dusk and night and dark by day (doc 92 §2.1).
      * Give-up bounds and a look, not balance.
      */
     lanternWall: {
         readTimeoutMs: 10_000,
         writeTimeoutMs: 10_000,
-        dayGlow: 0.1,
         /**
-         * The wall's light (`LanternWallScenery`), at full night. The
-         * halo is added over the night, map px across. `pool` is the wall's
-         * one wide light in the square's light map (the frame and the ground
-         * in front of it), `core` each lantern's small one, near white so its
-         * paper keeps its own colors.
+         * The wall's light (`LanternWallScenery`), at full night; by day
+         * there is none. The halo is added over the night, map px across.
+         * `pool` is the wall's light over the Landing (the frame, the grass
+         * and the shore) and `spill` the last of it, wide and faint, so it
+         * runs out into the night with no edge. `moon` is the light the
+         * lanterns throw on the crescent they hang from, and `core` each
+         * lantern's small one.
+         * `glimmer` is each lantern's reflection on the water, `dy` under the
+         * wall's feet line, breathing by `ripple` of itself every `rippleMs`.
          */
-        halo: { size: 30, alpha: 0.2, colour: 0xff9a3c, blankColour: 0xffd8a0 },
-        pool: { dy: -10, radius: 74, strength: 0.72, colour: 0xf0a458 },
-        core: { radius: 9, strength: 0.9, colour: 0xffe8c4 },
+        halo: { size: 30, alpha: 0.2, colour: 0xff8a4c, blankColour: 0xffb48c },
+        glimmer: { dy: 24, width: 10, height: 34, alpha: 0.2, ripple: 0.25, rippleMs: 2600 },
+        spill: { dy: -10, radius: 136, strength: 0.4, colour: 0xf09850 },
+        pool: { dy: -12, radius: 96, strength: 0.6, colour: 0xffb070 },
+        moon: { radius: 34, strength: 0.6, colour: 0xffccb0 },
+        /** The lit ribbon on the player's own: the lamplight's color over its blue. */
+        ribbonTint: 0xd8b48c,
+        core: { radius: 12, strength: 0.5, colour: 0xffb8a0 },
         /** How long one swing of a lantern on its hook takes (`lanternSway`). None under reduced motion. */
         swayPeriodMs: 4200,
         /**
@@ -2143,6 +2147,76 @@ export const BALANCE = {
             colour: 0xffd27f,
         },
     },
+
+    /**
+     * The Landing's night (`LandingNight`), beside the square's numbers it
+     * shares (`lampLights`, `lightMap`). `lamp` is what one street lamp lights:
+     * a wide faint `pool` on the ground (`dy` under its flame) and a small
+     * `head` round the flame. Both run out further than the square's lamps and
+     * fade evenly (`LightSource.soft`), because pale sand shows a pool's rim.
+     * `lantern` is the stone lantern on the spring's island and `spring` the
+     * faint glow of the spring itself: both are rose, because this map's
+     * grass is far yellower than the square's and turned to a yellow-green
+     * disc under a warm orange.
+     * None of them reaches the sea: what a lamp does there is its `streak`,
+     * one long soft reflection the ripples break (`strength`; `length` and
+     * `width` in px, the lantern moon's its own), and the moon's is the
+     * `moonlight` lane. `sheet` is both on a device without the shader.
+     * `floating` is what one of the festival's lanterns lights round it, its
+     * glow's own strength followed: red on the sea, because a warm light with
+     * any green in it turns blue water green, and a small warm one (`paper`)
+     * on the lantern itself. `glow` is the soft halo drawn behind the paper.
+     */
+    landingNight: {
+        lamp: {
+            pool: { radius: 104, strength: 0.72, colour: 0xffb070, dy: 12 },
+            head: { radius: 40, strength: 0.55, colour: 0xffd090, dy: 0 },
+        },
+        lantern: {
+            pool: { radius: 100, strength: 0.75, colour: 0xff8cb0, dy: 8 },
+            head: { radius: 24, strength: 0.7, colour: 0xffd8b0, dy: 0 },
+        },
+        spring: { radius: 110, strength: 0.3, colour: 0xd890b0, dy: 0 },
+        streak: { colour: 0xffbe70, strength: 0.8, length: 118, width: 3.2, moonLength: 96, moonWidth: 4.8 },
+        moonlight: { colour: 0xbcd6ff, strength: 0.72 },
+        sheet: { streakAlpha: 0.3, moonlightAlpha: 0.22 },
+        floating: { radius: 28, brightRadius: 44, strength: 0.4, colour: 0xff343c, glow: 0xff4a28, paper: { radius: 7, strength: 0.95, colour: 0xff8058 } },
+    },
+
+    /**
+     * The Landing's sea (`landing-water.ts`). It repeats every `loopMs`,
+     * drawn anew `steps` times in that; `stillAt` is the one moment of it
+     * (0 to 1) shown when nothing may move: reduced motion, and the gray sea
+     * before the pond opens. `wakeMs` is how long its color and its movement
+     * take to come back when Whiscash wakes (`square.pond`), and `lookMs` the
+     * camera's walk down to it when it is first heard (`act2.sea-sound`). `swashPx` is how far a wave runs up the sand; `bands`
+     * are the water's colors by their depth (px from the shore).
+     */
+    landingSea: {
+        loopMs: 3000,
+        steps: 48,
+        stillAt: 1 / 6,
+        wakeMs: 2000,
+        lookMs: 1200,
+        swashPx: 9,
+        bands: [
+            { from: 0, colour: 0xc0f8c8 },
+            { from: 13, colour: 0xa0f8c8 },
+            { from: 30, colour: 0x70f8d0 },
+            { from: 58, colour: 0x40e4e2 },
+            { from: 92, colour: 0x18d4f0 },
+            { from: 136, colour: 0x00c4f8 },
+            { from: 196, colour: 0x00b4f2 },
+            { from: 262, colour: 0x00a8ec },
+        ],
+    },
+
+    /**
+     * The Landing's palms (`landing-scenery.ts`): each sways through its
+     * frames once, `frameMs` a frame, then rests for a time of its own
+     * inside `restMs`.
+     */
+    landingPalms: { frameMs: 125, restMs: { min: 1000, max: 2000 } },
 
     /**
      * The player's issue report (doc 51 §6): the most characters the message
@@ -2817,6 +2891,26 @@ export const BALANCE = {
     },
 
     /**
+     * A newer build asking the other tabs for the save before it migrates it
+     * (`save-handover.ts`).
+     */
+    saveHandover: {
+        /**
+         * How long the opening tab listens for an answer. Every returning
+         * player waits it once per deploy that bumps a schema, most with no
+         * other tab, so it is short. A tab too busy to answer in it is told
+         * by the delete of its database instead, as before.
+         */
+        answerMs: 400,
+        /**
+         * How long a tab that answered may take to write what it holds and
+         * close: a handful of IndexedDB writes, so well under a second unless
+         * the tab's timers are throttled in the background.
+         */
+        letGoMs: 4_000,
+    },
+
+    /**
      * The save deleted by the browser while the game opens it
      * (`save-database-deleted.ts`). Its queries and its close may never
      * settle once the storage is gone, so the open bounds both rather than
@@ -3161,6 +3255,13 @@ export const BALANCE = {
         duckMs: 900,
         /** …and the loop comes back up over this long, ms, once that music ends. */
         riseMs: 2_500,
+        /**
+         * A loop with a `seamMs` starts its next pass under the end of this
+         * one, on a second element: an element's own `loop` goes silent for
+         * 26 ms at the wrap (recorded in Chromium, 2026-12-30), which is a
+         * tick in a steady wash. The beach's waves cross over this long, ms.
+         */
+        wavesSeamMs: 1_500,
     },
 
     /**
@@ -3216,6 +3317,8 @@ export const BALANCE = {
          * same samples. These two points (`loopPoint`) sit inside that copy.
          */
         sovereignGrimoire: { startS: 31.283, endS: 188.786 },
+        /** The beach's song (125.92 s): the opening comes back at 109.12 s, and the two points are the same music (correlation 0.993). */
+        beachAtDusk: { startS: 7.8, endS: 116.92 },
         /** The next pass is warmed (a second element buffering the file) this long before its seam. */
         warmMs: 10_000,
         /**
@@ -3680,6 +3783,13 @@ export const BALANCE = {
      * … especially multiples"). Arrows and −/+ move it by one.
      */
     storageQtyBigStep: 10,
+    /**
+     * A held minus or plus (`PmdHoldStepsDirective`, owner 2026-12-31): its
+     * first step by itself comes `delayMs` after the press, the next
+     * `firstMs` later, and each wait after that is `fasterBy` of the one
+     * before, down to `leastMs`. From 1 to 99 takes under 6 seconds.
+     */
+    holdSteps: { delayMs: 400, firstMs: 160, fasterBy: 0.9, leastMs: 50 },
     /**
      * How far one arrow or −/+ press moves Persian Bank's amount, to the next
      * round multiple (owner 2026-12-23). Any exact amount can be typed.
@@ -6170,6 +6280,8 @@ export const BALANCE = {
     sceneLoading: {
         /** A load shorter than this is a plain cut to black and back: no progress line (owner, 2026-10-28). */
         indicatorAfterMs: 500,
+        /** The square's "Checking on your team's rescue…" line waits this long: nobody pressed anything for it (owner, 2026-12-30). */
+        rescueCheckAfterMs: 1_000,
         /** From here the card says the connection is slow, whatever the health signal says. */
         slowAfterMs: 5_000,
         /**
@@ -7570,7 +7682,7 @@ export const BALANCE = {
          * target passes, and `colosseum-levels-checked.spec.ts` fails while
          * it names other opponents than the shipped ones (doc 64 §13.2).
          */
-        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'e5111062' },
+        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'b9233062' },
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).
@@ -7826,6 +7938,13 @@ export const BALANCE = {
      * `RegistryService.requestRunNumber`) before it sets out without one.
      */
     runNumberWaitMs: 3_000,
+    /**
+     * How often a floor host looks again at a run number that came on the way
+     * (`LateRunNumber`): whether every member can take it, and who has not
+     * said so. Short next to `stairsVoteMs`, since it is settled before the
+     * party leaves the floor.
+     */
+    lateRunNumberTickMs: 1_000,
     /**
      * A run's acquisition run that got no answer (offline, a timeout, a 5xx,
      * a 429) is asked again after each of these waits (`askRunGrant`), under
@@ -8455,8 +8574,9 @@ export const BALANCE = {
      * Home storage limit per tier, in STACKS (doc 57): campsite, cabin,
      * house, extension, yard. Furniture and tools count here, a stack of up
      * to 99 as one and a non-stackable piece as one; crafting materials go
-     * on their own shelf (`materialShelfStacks`) and everything else counts
-     * toward Kangaskhan's `storageCap`. No home yet reads the campsite's
+     * on their own shelf (`materialShelfStacks`), exclusive items on theirs
+     * (`exclusiveShelfSpaces`), and everything else counts toward
+     * Kangaskhan's `storageCap`. No home yet reads the campsite's
      * number (`homeStorageCap`).
      */
     homeStorageStacksByTier: [500, 500, 1000, 2000, 2000],
@@ -8470,6 +8590,15 @@ export const BALANCE = {
      * runaway grant cannot grow the save without end.
      */
     materialShelfStacks: 999,
+    /**
+     * The exclusive items' shelf's limit, in spaces of one copy, for none of
+     * them stack (doc 57 §10): the same at every rank and home tier. Owner
+     * 2026-12-30. 2,000 is two of each of today's 909 and 182 more, twice
+     * all of a Guildmaster's storage, and still a number. The limit does not
+     * bound the save: a row is one item id whatever it holds, so the shelf is
+     * at most 909 rows (about 30 KB) at any limit.
+     */
+    exclusiveShelfSpaces: 2000,
     /**
      * How far the yard reaches from the door, in CELLS (doc 33 §3, W5a).
      *
@@ -9534,19 +9663,32 @@ export const BALANCE = {
      * The desktop chat moved or resized by its handles (#6128 items 1 and 2,
      * `floating-panel/panel-geometry.ts`).
      *
-     * - `minWidthEm` / `minHeightEm`: the smallest panel, in the widget's own
-     *   `em` (12px times the UI magnification), so it holds the footer (Quick
-     *   Chat folded to its icon, the field's 120px, three icons) and two lines
-     *   of the log at every UI size. A drag stops there, and a re-solve
-     *   shrinks the panel no further before it moves it instead.
+     * - `minWidthPx` / `minWidthEm`: the narrowest panel, the larger of the two
+     *   (`chatMinWidth`, the only floor there is; owner 2026-12-31: "resized
+     *   real small"). 160 CSS px holds the strip's four 24px buttons; 4.5 of
+     *   the widget's own `em` (12px times the UI magnification) is 162px at
+     *   1920x1080 and holds a twelve-letter name on one line at every UI size.
+     * - `squeezeWidthEm`: how narrow a HUD piece in its way may squeeze a panel
+     *   the player left wider, before it is moved aside instead.
+     * - `minHeightEm`: the shortest, two lines of the log and the footer. A drag
+     *   stops at both, and a re-solve shrinks the panel no further before it
+     *   moves it instead.
+     * - `cornerSnapPx`: a panel dropped this near the bottom-left corner stands
+     *   in it (`panel-corner.ts`), and `cornerMaxShare` is the most of the
+     *   picture's height it takes there on a floor, so the party panel over it
+     *   keeps the rest.
      * - `marginPx`: the gap, real CSS px, a floating panel keeps from every
      *   marked HUD piece (`data-hud-obstacle`), the composer's own gap.
      * - `stepPx` / `largeStepPx`: one arrow press or pad nudge on a handle,
      *   and one with Shift held, real CSS px.
      */
     chatFloat: {
-        minWidthEm: 12,
+        minWidthPx: 160,
+        minWidthEm: 4.5,
+        squeezeWidthEm: 12,
         minHeightEm: 4.5,
+        cornerSnapPx: 48,
+        cornerMaxShare: 0.6,
         marginPx: 16,
         stepPx: 16,
         largeStepPx: 64,
@@ -9666,6 +9808,15 @@ export const BALANCE = {
      * adjusted does not wait: it is drawn at once, one picture at a time.
      */
     wardrobePreviewDebounceMs: 200,
+    /**
+     * A held direction in the wardrobe's Adjust tab (`heldPixels`): one pixel
+     * a repeat for the first `slowMs`, then faster over `rampMs` up to
+     * `pxPerSecond`, and never more than `maxPx` in one repeat, which is what
+     * a pad's 4 repeats a second come to. Most sprites' frames are 24 to 64 px
+     * across, so a long way is a second or two. `shiftPx` is Shift with an
+     * arrow key.
+     */
+    wardrobeHeldNudge: { slowMs: 500, rampMs: 1000, pxPerSecond: 60, maxPx: 8, shiftPx: 8 },
     /**
      * How long a gesture `anim` emote (a nod, a flinch) holds before the
      * sprite returns to idle. `playGhostEmote`'s move flourish holds 900 ms
@@ -9894,15 +10045,13 @@ export const BALANCE = {
         chevronHalfWidthPx: 9,
         chevronDepthPx: 8,
         /**
-         * The dark halo round every chevron and the trigger's outline, world
-         * px wide: gold alone vanishes on the pale sand roads, and the halo
+         * The dark halo round every chevron, world px wide: gold alone vanishes on the pale sand roads, and the halo
          * is what separates it from them (and from a dark tree band).
          */
         haloWidthPx: 3,
         haloAlpha: 0.85,
-        /** The gold wash over the road patch and over the trigger (which reads stronger: it is the edge). */
-        pathWashAlpha: 0.22,
-        triggerWashAlpha: 0.4,
+        /** The gold wash at the map's edge. It fades to nothing down the trigger and the road patch. */
+        washAlpha: 0.4,
         /**
          * The chase: each row of chevrons brightens in turn, the one nearest
          * the trigger last, and steps `chaseNudgePx` the way out as it does,
@@ -11635,6 +11784,13 @@ export const BOARD = {
      * the server refuses as out of its window must not pay here either.
      */
     completeTimeoutMs: 8_000,
+    /**
+     * How long a pressed Claim waits for the save push that a rescue in a
+     * just-opened dungeon needs first (`claimRescue`). Past this the board
+     * says the claim did not go through; the push goes on behind it, so the
+     * next press usually finds the server up to date.
+     */
+    claimPushWaitMs: 20_000,
 } as const;
 
 /**
@@ -11700,8 +11856,8 @@ export const SAVE_SYNC = {
      */
     checkpointWindowMs: 5 * 60_000,
     /**
-     * A change to what the player owns, at a shop counter or in storage
-     * (`markDirty({ soon: true })`), goes up this long after the LAST such
+     * A change to what the player owns, at a shop counter or in storage, or
+     * a dungeon that opened (`markDirty({ soon: true })`), goes up this long after the LAST such
      * change rather than at the end of the window. A run's exit push starts a
      * window, and the shop visit after a run is where the window used to
      * hold the sale back for up to five minutes. A checkpoint whose save

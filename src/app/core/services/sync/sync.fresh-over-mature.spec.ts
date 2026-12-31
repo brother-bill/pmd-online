@@ -467,6 +467,22 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
             expect(puts()).toHaveLength(1);
         });
 
+        it('names the new game\'s run that sent an SOS, which the cloud save ends', async () => {
+            matureLandsFirst();
+            const sync = makeService();
+            Object.assign(TestBed.inject(DatabaseService), {
+                listRunStates: () => Promise.resolve([
+                    { dungeonId: 'tiny-woods', floorNumber: 2, inventory: [{ itemKey: 'apple', count: 3 }], status: 'awaiting-rescue' },
+                    { dungeonId: 'thunderwave-cave', floorNumber: 1, inventory: [], status: 'active' },
+                ]),
+            });
+            await signIn(sync);
+            expect(sync.conflict()?.freshOverProgress).toBe(true);
+            expect(sync.conflict()?.suspendedRuns).toEqual([
+                { dungeonId: 'tiny-woods', floor: 2, items: 3, keptOnCloudChoice: false, sos: true },
+            ]);
+        });
+
         it('refuses "keep this device\'s save": a fork is the same refusal, so nothing is sent', async () => {
             matureLandsFirst();
             const sync = makeService();

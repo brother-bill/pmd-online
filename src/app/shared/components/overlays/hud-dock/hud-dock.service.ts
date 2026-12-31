@@ -145,6 +145,13 @@ export const HUD_BAR_INLINE_START_VAR = '--hud-bar-inline-start';
  */
 export const HUD_BAR_BLOCK_SIZE_VAR = '--hud-bar-block-size';
 
+/**
+ * Where what rides the bar's top edge (Face) starts, screen px from the
+ * canvas box's left edge: the end of the room for the log's line over a bar
+ * the player made narrow. Unset while the bar is as wide as it wants.
+ */
+export const HUD_BAR_TOOLS_START_VAR = '--hud-bar-tools-start';
+
 /** `HUD_BAR_BLOCK_SIZE_VAR`'s value: the bar's top from the box's bottom edge, whole px; null off the box. */
 export function hudBarBlockSize(
     bar: Pick<DOMRectReadOnly, 'top' | 'bottom' | 'height'>,

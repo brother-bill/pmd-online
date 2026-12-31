@@ -23,9 +23,10 @@ import { BEACH_STAGE } from '../../../story/scenes/beach-intro/beach-stage';
  *
  * Every outdoor map draws that prompt at the same 12 world px
  * (`DistrictScene`'s `interactPrompt`), so what differed was the camera:
- * the Landing's width fit (`fitViewportWidth`) takes its 504 px painting to
+ * the Landing's width fit (`fitViewportWidth`) took its old 504 px painting to
  * zoom 5 on a phone's 2338-wide game, while the Guild Grounds' 912 px
- * painting is covered at its authored 3. Below are the base zooms as
+ * painting is covered at its authored 3. (The new Landing is as wide as the
+ * square, and drawn at its zoom, since 2026-12-30.) Below are the base zooms as
  * `DistrictScene` picks them, and the prompt's on-screen glyph box before
  * (the plain raster) and after (the readable rule) on each screen.
  */
@@ -99,7 +100,9 @@ describe('the walk-up prompt reads on both sides of town, on every screen', () =
     it('reproduces the report: on a phone the north prompt was the small one', () => {
         const phone = SCREENS[0];
         const north = promptOn(phone, MAPS[1]);
-        const south = promptOn(phone, MAPS[2]);
+        const old: DistrictDescriptor = { ...SOUTH_DESCRIPTOR, fitViewportWidth: true };
+        const south = promptOn(phone, { name: 'the old Landing', descriptor: old, map: { width: 504, height: 576 } });
+        expect(promptOn(phone, MAPS[2]).zoom).toBe(promptOn(phone, MAPS[0]).zoom);
         expect(north.zoom).toBe(3);
         expect(south.zoom).toBe(5);
         expect(north.plain).toBeLessThan(MIN);

@@ -19,9 +19,11 @@
 export const BEAM_HOLD_MS = 360;
 
 /**
- * A beam that hit nothing still fires, this many tiles down the attacker's
- * facing. Same reasoning as the whiffed projectile next to it in
- * `combat-vfx.ts`: a cast with no visual reads as dropped input, and the
- * player needs to see the shot go wide.
+ * A beam that hit nothing ends where the range rule stopped it
+ * (`CombatResult.shotEnd`). One with no end to read (a teammate on an older
+ * build) still fires, this many tiles down the attacker's facing. Same
+ * reasoning as the whiffed projectile next to it in `combat-vfx.ts`: a cast
+ * with no visual reads as dropped input, and the player needs to see the
+ * shot go wide.
  */
 export const BEAM_WHIFF_TILES = 4;

@@ -149,6 +149,10 @@ export class PlaytimeService {
             this.endStretch();
             void (this.keepUnsaved() ? this.settle() : this.flush());
         };
+        const offLetGo = this.db.onSaveLetGo(() => {
+            this.endStretch();
+            return this.flush();
+        });
         const offReplaced = this.db.onSaveReplaced(() => forgetUnsavedPlaytime(this.slot));
         // What the last page here could not save. Asked for once the save is
         // open: a write queued before that would hold the queue a failed
@@ -159,6 +163,7 @@ export class PlaytimeService {
         this.destroyRef.onDestroy(() => {
             offInput();
             offReplaced();
+            offLetGo();
             this.document.removeEventListener('visibilitychange', visibility);
             win.removeEventListener('pagehide', pagehide);
             this.endStretch();

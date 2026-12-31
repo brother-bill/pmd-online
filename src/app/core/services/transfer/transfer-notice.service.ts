@@ -17,6 +17,18 @@ export interface TransferNotice {
     action?: TransferNoticeAction;
 }
 
+/** The dungeon ids of `lostSosRuns`, kept until dismissed: a restore past the title reloads the page. */
+export const LOST_SOS_RUNS_KEY = 'pmd.sync.lostSosRuns';
+
+function readLostSosRuns(): readonly string[] {
+    try {
+        const ids: unknown = JSON.parse(localStorage.getItem(LOST_SOS_RUNS_KEY) ?? '[]');
+        return Array.isArray(ids) ? ids.filter(id => typeof id === 'string') : [];
+    } catch {
+        return [];
+    }
+}
+
 /**
  * The one line the travelling-Pokémon banner shows (doc 46 §5).
  *
@@ -29,11 +41,39 @@ export interface TransferNotice {
  *
  * A key, not a sentence: the banner resolves it at render time, so a
  * language switch while it is up re-translates it.
+ *
+ * Beside that line, `lostSosRuns`: the expeditions an SOS held that went with
+ * a save replaced here without a question (`SyncService`), one sentence each,
+ * whichever line is up.
  */
 @Injectable({ providedIn: 'root' })
 export class TransferNoticeService {
     private readonly _notice = signal<TransferNotice | null>(null);
     readonly notice = this._notice.asReadonly();
+
+    private readonly _lostSosRuns = signal(readLostSosRuns());
+    /** Dungeon ids, until the player dismisses them. */
+    readonly lostSosRuns = this._lostSosRuns.asReadonly();
+
+    tellLostSosRuns(dungeonIds: readonly string[]): void {
+        if (dungeonIds.length === 0) return;
+        const ids = [...new Set([...this._lostSosRuns(), ...dungeonIds])];
+        this._lostSosRuns.set(ids);
+        try {
+            localStorage.setItem(LOST_SOS_RUNS_KEY, JSON.stringify(ids));
+        } catch {
+            /* storage full or disabled: told on this page only */
+        }
+    }
+
+    dismissLostSosRuns(): void {
+        this._lostSosRuns.set([]);
+        try {
+            localStorage.removeItem(LOST_SOS_RUNS_KEY);
+        } catch {
+            /* storage disabled: nothing was kept */
+        }
+    }
 
     show(key: string, params?: Record<string, string | number>, action?: TransferNoticeAction): void {
         this._notice.set({ key, ...(params ? { params } : {}), ...(action ? { action } : {}) });

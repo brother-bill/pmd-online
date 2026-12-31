@@ -104,7 +104,7 @@
                         }
                     }
                     @for (topic of section.topics; track topic.title) {
-                        <h3 [attr.lang]="embedded() && topic.title === 'Co-op turns' ? journalLanguage() : null">{{ embedded() && topic.title === 'Co-op turns' ? t('story.journal.coop_title') : topic.title }}</h3>
+                        <h3 [attr.id]="topic.id ?? null" tabindex="-1" data-lib-focus-target [attr.lang]="embedded() && topic.title === 'Co-op turns' ? journalLanguage() : null">{{ embedded() && topic.title === 'Co-op turns' ? t('story.journal.coop_title') : topic.title }}</h3>
                         @if (embedded() && topic.title === 'Co-op turns') {
                             <div [attr.lang]="journalLanguage()">
                             <p>{{ t('story.journal.coop_danger') }}</p>

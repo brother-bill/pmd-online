@@ -21,7 +21,7 @@ import { accessoryPreview } from '../../../lib/wardrobe/accessory-preview';
 import type { AccessoryPreview } from '../../../lib/wardrobe/accessory-preview';
 import { ACCESSORY_SLOTS } from '../../../lib/sprites/accessory-pose';
 import type { AccessoryDefinition } from '../../../lib/sprites/accessory-pose';
-import { fitAfterChoice, wornFitSlots } from '../../../lib/wardrobe/accessory-nudge';
+import { fitAfterChoice, fitWithin, wornFitSlots } from '../../../lib/wardrobe/accessory-nudge';
 import { portraitOf } from '../../../lib/portraits/species-portrait';
 import { spriteVariantFor } from '../../../lib/sprites/sprite-variant';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -130,7 +130,7 @@ interface WardrobeChoice {
             }
             </div>
             <div class="actions" pmdDialogFooter>
-                <p role="status" aria-live="polite">{{ notice() }}</p>
+                <p role="status" aria-live="polite" data-pmd-foot-line>{{ notice() }}</p>
                 <button type="button" libGameBtn variant="secondary" [disabled]="busy() || !loaded()" (click)="save()">{{ t('save') }}</button>
                 <button type="button" libGameBtn variant="secondary" (click)="dialogRef.close()">{{ t('cancel') }}</button>
             </div>
@@ -173,6 +173,7 @@ export class WardrobeDialogComponent {
     private readonly sync = inject(SyncService);
     private readonly saves = inject(SaveService);
     private readonly trans = inject(TranslationService);
+    private readonly pictures = inject(WardrobePictures);
     protected readonly ids = signal<string[]>([]);
     /** The DRAFT nudges (parent #7316): saved with the ids on Save, dropped on Cancel. */
     protected readonly fit = signal<AccessoryFit>({});
@@ -200,7 +201,7 @@ export class WardrobeDialogComponent {
     ]);
 
     constructor() {
-        inject(WardrobePictures).follow(this.figure, this.ids, this.fit);
+        this.pictures.follow(this.figure, this.ids, this.fit);
         void this.load();
         void this.loadFigure();
     }
@@ -276,7 +277,8 @@ export class WardrobeDialogComponent {
         this.saving = true;
         this.notice.set('');
         try {
-            const look = await this.appearance.setLook(this.data.rosterId, this.ids(), this.fit());
+            const fit = fitWithin(this.fit(), (slot, facing) => this.pictures.reach(slot, facing));
+            const look = await this.appearance.setLook(this.data.rosterId, this.ids(), fit);
             this.sync.markDirty();
             this.saving = false;
             this.dialogRef.close(look);

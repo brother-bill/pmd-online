@@ -2,7 +2,8 @@ import { isWalkPress, pressWalksGround, suppressCanvasContextMenu } from '../../
 import { tileToWorld, worldToTile } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { activeGamepad } from '../../../shared/lib/input/gamepad-poll';
 import { PadPressEdge } from '../../../shared/lib/input/pad-press-edge';
-import type { GridPosition } from '../../../shared/types/grid';
+import { isChordedPress } from '../../../shared/lib/input/chorded-press';
+import type { Direction8, GridPosition } from '../../../shared/types/grid';
 import {
     besideGoal,
     DungeonClickWalk,
@@ -22,7 +23,11 @@ import type { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
  * The dungeon's pointer (#4540): a left click or a tap on the bare canvas
  * walks the leader there, the left button held steers the walk, and the
  * right button held turns the leader toward the pointer without moving.
- * The browser's context menu stays shut over the canvas.
+ * A left press while the right button is held is the regular attack toward
+ * the pointer and never a walk (owner 2026-12-30), or with
+ * `PointerWalkHost.mouseAttack` off only a turn. The browser's context menu
+ * stays shut over the canvas, and wherever a right press that began on it is
+ * let go.
  *
  * This is the glue between the scene's pointer and two Phaser-free pieces:
  * `DungeonClickWalk` (where a click goes, the path, when a walk stops) and
@@ -109,7 +114,7 @@ export interface PointerWalkScene {
 /** The leader's hooks this wires and reads. */
 export type PointerWalkLeader = Pick<
     DungeonPlayer,
-    'autoStep' | 'onStepLanded' | 'isFacePointerHeld' | 'faceToward' | 'canWalkStep' | 'isRotationLocked' | 'currentGridPosition'
+    'autoStep' | 'onStepLanded' | 'isFacePointerHeld' | 'faceToward' | 'attackToward' | 'canWalkStep' | 'isRotationLocked' | 'currentGridPosition'
 >;
 
 /** What the floor looks like to a click (`dungeonClickGrid` builds the planner's grid from it). */
@@ -140,6 +145,8 @@ export interface PointerWalkHost {
     levelUpDismissible(): boolean;
     /** Whether a mouse click on the bare floor walks (`UiSettingsService.mouseWalk`). */
     mouseWalk(): boolean;
+    /** Whether a left press while the right button is held attacks (`UiSettingsService.mouseAttack`). */
+    mouseAttack(): boolean;
 }
 
 export interface PointerWalkOptions {
@@ -182,6 +189,8 @@ export class DungeonPointerWalk {
     /** The pointer that started the walk, while its button (or finger) stays down. */
     private steering: WalkPointer | null = null;
     private rightDown = false;
+    /** The last right press began on the canvas: the menu it would open stays shut wherever it ends. */
+    private quietMenu = false;
     /** The press being handled was the one that put the level-up panel away. */
     private swallowPress = false;
     /**
@@ -221,6 +230,8 @@ export class DungeonPointerWalk {
         input.on('pointerupoutside', this.onPointerUp);
         this.domTarget?.addEventListener('keydown', this.onKeyDown);
         this.domTarget?.addEventListener('pointerdown', this.onDomPointerDown, { capture: true });
+        this.domTarget?.addEventListener('mousedown', this.onDomMouseDown, { capture: true });
+        this.domTarget?.addEventListener('contextmenu', this.onContextMenu, { capture: true });
     }
 
     /**
@@ -327,6 +338,8 @@ export class DungeonPointerWalk {
         input.off('pointerupoutside', this.onPointerUp);
         this.domTarget?.removeEventListener('keydown', this.onKeyDown);
         this.domTarget?.removeEventListener('pointerdown', this.onDomPointerDown, { capture: true });
+        this.domTarget?.removeEventListener('mousedown', this.onDomMouseDown, { capture: true });
+        this.domTarget?.removeEventListener('contextmenu', this.onContextMenu, { capture: true });
     }
 
     private cancel(cause: ClickWalkCancelCause): void {
@@ -374,13 +387,28 @@ export class DungeonPointerWalk {
         return { x: point.x, y: point.y };
     }
 
-    /** Turn the leader toward the pointer (nothing while it is over the leader's own tile). */
-    private face(pointer: WalkPointer): void {
-        const leader = this.leader;
-        if (!leader) return;
+    /** The way from the leader to the pointer, or null while it is over the leader's own tile. */
+    private facingTo(leader: PointerWalkLeader, pointer: WalkPointer): Direction8 | null {
         const at = leader.currentGridPosition;
-        const facing = faceTowardPointer({ x: tileToWorld(at.x), y: tileToWorld(at.y) }, this.worldPoint(pointer));
-        if (facing) leader.faceToward(facing);
+        return faceTowardPointer({ x: tileToWorld(at.x), y: tileToWorld(at.y) }, this.worldPoint(pointer));
+    }
+
+    /** Turn the leader toward the pointer. */
+    private face(pointer: WalkPointer): void {
+        const facing = this.leader && this.facingTo(this.leader, pointer);
+        if (facing) this.leader?.faceToward(facing);
+    }
+
+    /**
+     * A left press with the right button held as well. Read off the buttons
+     * down now, not off `rightDown` alone: a right press that something else
+     * took (it put the level-up panel away) is still held, and a release
+     * nobody saw is not.
+     */
+    private isAimedPress(pointer: WalkPointer): boolean {
+        if (pointer.wasTouch || pointer.button !== 0 || (pointer.buttons & RIGHT) === 0) return false;
+        // macOS reports a Ctrl+click, a one-button mouse's, as the right button alone.
+        return this.rightDown || (pointer.buttons & LEFT) !== 0;
     }
 
     private leftOrFingerDown(pointer: WalkPointer): boolean {
@@ -413,6 +441,14 @@ export class DungeonPointerWalk {
             this.face(pointer);
             return;
         }
+        if (this.isAimedPress(pointer)) {
+            this.cancel('input');
+            this.rightDown = true;
+            if (this.host.mouseAttack()) leader.attackToward(this.facingTo(leader, pointer));
+            else this.face(pointer);
+            return;
+        }
+        if (!pointer.wasTouch) this.rightDown = false;
         // Facing in place by any route turns the leader instead of walking.
         if (this.rightDown || leader.isRotationLocked) {
             this.face(pointer);
@@ -453,6 +489,18 @@ export class DungeonPointerWalk {
      */
     private readonly onDomPointerDown = (): void => {
         this.swallowPress = this.host.levelUpDismissible();
+        this.quietMenu = false;
+    };
+
+    /** The same for a second mouse button, which has no `pointerdown`; and where a right press began. */
+    private readonly onDomMouseDown = (event: Event): void => {
+        if (isChordedPress(event)) this.swallowPress = this.host.levelUpDismissible();
+        if ((event as MouseEvent).button === 2) this.quietMenu = event.target === this.scene.game?.canvas;
+    };
+
+    /** Some systems open the menu on the release, which may be over the HUD. */
+    private readonly onContextMenu = (event: Event): void => {
+        if (this.quietMenu && (event as MouseEvent).button === 2) event.preventDefault();
     };
 
     /** A pad button or the stick went down since last frame. */

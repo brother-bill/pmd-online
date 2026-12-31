@@ -164,6 +164,13 @@ Routes covered (from the spec):
   so a screen reader hears the words once as they arrive. A starter who
   carries a rescue claim AND waits on members gets the line twice when the
   two waits each run long, once per wait.
+  The same corner says "Checking on your team's rescue…"
+  (`story.hub.sos.checking`, owner 2026-12-30) while an arrival, a reload's
+  included, asks the board whether a team awaiting rescue was brought home
+  (`during(work, 'rescue')`), once that has lasted `rescueCheckAfterMs`
+  (1 s). One line is up at a time: the one that came up first stays until its
+  wait settles. A screen reader hears this one once a visit; a later showing
+  in the same visit is drawn only.
 - **Pop-in after the card lifts: closed for the Stadium (2026-12-19).** The
   Stadium draws its room synchronously and loads its cast a sheet at a time,
   so the curtain used to lift before the cast arrived. Its `onCreate` now

@@ -198,14 +198,82 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
         try {
             service.startRun(def(), 4242);
             const a = service.floorContentsSeed(1);
-            const aRun = service.contentsRunSeed();
+            const aRun = service.contentsRunSeed(1);
             service.startRun(def(), 4242);
             expect(service.floorContentsSeed(1)).not.toBe(a);
-            expect(service.contentsRunSeed()).not.toBe(aRun);
-            expect(service.contentsRunSeed()).not.toBe(service.runSeed());
+            expect(service.contentsRunSeed(1)).not.toBe(aRun);
+            expect(service.contentsRunSeed(1)).not.toBe(service.runSeed());
         } finally {
             random.mockRestore();
         }
+    });
+
+    describe('a number that comes on the way (doc 28 §3.1.4)', () => {
+        const lateNumber = { numberKey: '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02', coatSalt: 1000, fromFloor: 3 }; // gitleaks:allow (a fixture run number, not a secret)
+        /** A run that got no answer at its start, then its number. */
+        const given = () => {
+            service.startRun(def(), 4242);
+            service.setCoatSalt(null, null, 'no-answer');
+            const coats = [1, 2, 3, 4].map(floor => service.floorCoatSeed(floor));
+            service.setLateNumber(lateNumber);
+            return coats;
+        };
+
+        it('changes the coats of the floors from its first on, and nothing else', () => {
+            const before = given();
+            const items = [2, 3].map(floor => service.floorContentsSeed(floor));
+            expect([1, 2].map(floor => service.floorCoatSeed(floor))).toEqual(before.slice(0, 2));
+            expect([3, 4].map(floor => service.floorCoatSeed(floor))).not.toEqual(before.slice(2));
+            expect(service.contentsRunSeed(2)).not.toBe(service.contentsRunSeed(3));
+            expect(items).toEqual([2, 3].map(floor => service.floorContentsSeed(floor)));
+            expect(service.numberAskDay()).toBeNull();
+            // The first one it is given stands
+            service.setLateNumber({ ...lateNumber, coatSalt: 5 });
+            expect(service.coatSalt(3)).toBe(1000);
+        });
+
+        it('is parked beside the salt it had, and the resume rolls the same floors, before its first and after', () => {
+            given();
+            const salt = service.coatSalt(1)!;
+            const coats = [2, 3].map(floor => service.floorCoatSeed(floor));
+            const row = { ...service.coatRecord(2) };
+            expect(row).toMatchObject({ coatSalt: salt, lateNumber });
+            expect(row).not.toHaveProperty('numberKey');
+            for (const floor of [2, 5]) {
+                service.startRun(def(), 4242);
+                service.setResume(parkedRunResume({ ...row, floorNumber: floor, runSeed: 4242, inventory: [] } as unknown as PmdRunState, floor));
+                expect([2, 3].map(each => service.floorCoatSeed(each))).toEqual(coats);
+                expect([2, 3].map(each => service.numberKey(each))).toEqual([null, lateNumber.numberKey]);
+            }
+        });
+
+        it('a run parked with none keeps from when it may ask; a new run forgets both', () => {
+            service.startRun(def(), 4242);
+            service.setCoatSalt(null, null, 'no-answer');
+            const day = service.numberAskDay();
+            expect(day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+            const row = service.coatRecord(2);
+            expect(row).toMatchObject({ numberAskDay: day });
+            service.startRun(def(), 7);
+            expect(service.numberAskDay()).toBeNull();
+            service.setResume(parkedRunResume({ ...row, floorNumber: 2, runSeed: 7, inventory: [] } as unknown as PmdRunState, 2));
+            expect(service.numberAskDay()).toBe(day);
+            given();
+            service.endRun();
+            expect(service.lateNumber()).toBeNull();
+            // One parked before the field, or whose starter had no account, never asks
+            service.startRun(def(), 7);
+            service.setCoatSalt(null, null, 'signed-out');
+            expect(service.coatRecord(2)).not.toHaveProperty('numberAskDay');
+        });
+
+        it('a rejoiner is told it on either side of its first floor, in words an older build rolls the same floor by', () => {
+            given();
+            const before = service.describeForParty(2)!;
+            expect(before).toMatchObject({ lateNumber });
+            for (const field of ['coatSalt', 'numberKey']) expect(before).not.toHaveProperty(field);
+            expect(service.describeForParty(3)).toMatchObject({ coatSalt: 1000, numberKey: lateNumber.numberKey, lateNumber });
+        });
     });
 
     it('every mode a player can share a seed of is salted: expedition, Pit, raid, story run', () => {
@@ -221,7 +289,7 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
         service.startTutorialRun(42);
         expect(service.contentsSalt()).toBeNull();
         for (const floor of [1, 2]) expect(service.floorContentsSeed(floor)).toBe(service.floorSeed(floor));
-        expect(service.contentsRunSeed()).toBe(service.runSeed());
+        expect(service.contentsRunSeed(1)).toBe(service.runSeed());
         expect(service.startDojoBout('marowak-first', 42)).toBe(true);
         expect(service.contentsSalt()).toBeNull();
         expect(service.floorContentsSeed(1)).toBe(service.floorSeed(1));
@@ -248,7 +316,7 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
         follower.startRun(def(), 4242);
         follower.setContentsSalt(salt);
         for (const floor of [1, 3, 7]) expect(follower.floorContentsSeed(floor)).toBe(service.floorContentsSeed(floor));
-        expect(follower.contentsRunSeed()).toBe(service.contentsRunSeed());
+        expect(follower.contentsRunSeed(1)).toBe(service.contentsRunSeed(1));
     });
 
     describe('a resume keeps the coats (owner 2026-12-19, epic #85)', () => {
@@ -266,7 +334,7 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
 
         it('a fresh run rolls its coats on its contents salt, and parks that salt', () => {
             service.startRun(def(), 4242);
-            expect(service.coatSalt()).toBe(service.contentsSalt());
+            expect(service.coatSalt(1)).toBe(service.contentsSalt());
             for (const floor of floors) expect(service.floorCoatSeed(floor)).toBe(service.floorContentsSeed(floor));
             expect(service.coatRecord(3)).toEqual({ coatSalt: service.contentsSalt(), coatsTaken: [] });
             expect(service.describeForParty(3)?.coatSalt).toBeUndefined();
@@ -287,9 +355,9 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
 
         it('the resume rolls the items again and the coats on the parked salt', () => {
             service.startRun(def(), 4242);
-            const parkedSalt = service.coatSalt()!;
+            const parkedSalt = service.coatSalt(1)!;
             const coats = floors.map(floor => service.floorCoatSeed(floor));
-            const boss = service.contentsRunSeed();
+            const boss = service.contentsRunSeed(1);
             const items = floors.map(floor => service.floorContentsSeed(floor));
             service.noteCoatTaken(3, 5);
             const row = parkedRow({ ...service.coatRecord(3) });
@@ -300,9 +368,9 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
             service.rerollFloorContents();
             service.setResume(parkedRunResume(row, 3));
             expect(floors.map(floor => service.floorCoatSeed(floor))).toEqual(coats);
-            expect(service.contentsRunSeed()).toBe(boss);
+            expect(service.contentsRunSeed(1)).toBe(boss);
             expect(floors.map(floor => service.floorContentsSeed(floor))).not.toEqual(items);
-            expect(service.coatSalt()).toBe(parkedSalt);
+            expect(service.coatSalt(1)).toBe(parkedSalt);
             expect(service.coatsTakenOn(3)).toEqual([5]);
             expect(service.coatsTakenOn(4)).toEqual([]);
             // The party is told both, so every member rolls the same coats
@@ -318,10 +386,10 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
 
             it('its coats roll from the number, and the party and the park hear of both', () => {
                 service.startRun(def(), 4242);
-                expect(service.numberKey()).toBeNull();
+                expect(service.numberKey(1)).toBeNull();
                 expect(service.describeForParty(3)).not.toHaveProperty('numberKey');
                 service.setCoatSalt(987654, NUMBER);
-                expect(service.coatSalt()).toBe(987654);
+                expect(service.coatSalt(1)).toBe(987654);
                 expect(service.contentsSalt()).not.toBe(987654);
                 expect(service.describeForParty(3)).toMatchObject({ coatSalt: 987654, numberKey: NUMBER });
                 expect(service.coatRecord(3)).toEqual({ coatSalt: 987654, numberKey: NUMBER, coatsTaken: [] });
@@ -334,15 +402,15 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
                 let row = parkedRow({ ...service.coatRecord(3) });
                 for (let park = 0; park < 2; park++) {
                     service.startRun(def(), 4242);
-                    expect(service.numberKey()).toBeNull();
+                    expect(service.numberKey(1)).toBeNull();
                     service.rerollFloorContents();
                     service.setResume(parkedRunResume(row, 3));
-                    expect(service.numberKey()).toBe(NUMBER);
+                    expect(service.numberKey(1)).toBe(NUMBER);
                     expect(floors.map(floor => service.floorCoatSeed(floor))).toEqual(coats);
                     row = parkedRow({ ...service.coatRecord(3) });
                 }
                 service.endRun();
-                expect(service.numberKey()).toBeNull();
+                expect(service.numberKey(1)).toBeNull();
             });
 
             it('a Pit run keeps its number too', () => {
@@ -351,14 +419,14 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
                 const row = parkedRow({ id: 'the-pit', dungeonId: 'the-pit', runSeed: 77, floorNumber: 130, ...service.coatRecord(130) });
                 service.startPitRun(77);
                 service.setResume(parkedRunResume(row, 130));
-                expect(service.numberKey()).toBe(NUMBER);
+                expect(service.numberKey(1)).toBe(NUMBER);
             });
 
             it('a run parked without one has none to its end', () => {
                 service.startRun(def(), 4242);
                 service.setResume(parkedRunResume(parkedRow({ coatSalt: 0x51a7 }), 3));
-                expect(service.coatSalt()).toBe(0x51a7);
-                expect(service.numberKey()).toBeNull();
+                expect(service.coatSalt(1)).toBe(0x51a7);
+                expect(service.numberKey(1)).toBeNull();
             });
         });
 
@@ -368,7 +436,7 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
             service.startRun(def(), 4242);
             service.rerollFloorContents();
             service.setResume(parkedRunResume(parkedRow(), 3));
-            expect(service.coatSalt()).toBe(service.contentsSalt());
+            expect(service.coatSalt(1)).toBe(service.contentsSalt());
             expect(service.floorCoatSeed(3)).not.toBe(before);
             expect(service.coatsTakenOn(3)).toEqual([]);
         });
@@ -387,7 +455,7 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
             service.noteCoatTaken(3, 0);
             service.endRun();
             expect(service.coatsTakenOn(3)).toEqual([]);
-            expect(service.coatSalt()).toBeNull();
+            expect(service.coatSalt(1)).toBeNull();
         });
 
         it('a boss already taken is parked and resumed, until the run is past its floor (owner 2026-12-23)', () => {
@@ -430,7 +498,7 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
             follower.setContentsSalt(service.contentsSalt());
             follower.setCoatSalt(0x51a7);
             for (const floor of floors) expect(follower.floorCoatSeed(floor)).toBe(service.floorCoatSeed(floor));
-            expect(follower.contentsRunSeed()).toBe(service.contentsRunSeed());
+            expect(follower.contentsRunSeed(1)).toBe(service.contentsRunSeed(1));
             service.startTutorialRun(42);
             expect(service.coatRecord(1)).toEqual({});
         });

@@ -1,7 +1,7 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
-import { TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
+import { TUTORIAL_TIPS, TUTORIAL_WAIT_OWN_TIP } from '../../../story/config/tutorial-lines';
 import type { TutorialTipId } from '../../../story/config/tutorial-lines';
 import { padGlyph } from '../../../../core/services/input/input-device.service';
 import type { InputDevice, PadFamily } from '../../../../core/services/input/input-device.service';
@@ -176,6 +176,9 @@ export class TutorialCoach {
 export interface TipSprintBinding {
     key?: string;
     button?: number;
+    /** Rest's own key or pad button, once the player gave it one: no Sprint and no attack then. */
+    restKey?: string;
+    restButton?: number;
 }
 
 /** Sprint's first shipped key as `keyName` prints it (`DEFAULT_INPUT_BINDINGS` holds the token, `shift`). */
@@ -196,6 +199,12 @@ function waitTipLine(
     sprint: TipSprintBinding,
 ): { key: string; params: Record<string, string> } {
     const shipped = DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.SPRINT];
+    if (device === 'keyboard' && sprint.restKey !== undefined) {
+        return { key: TUTORIAL_WAIT_OWN_TIP, params: { rest: sprint.restKey } };
+    }
+    if (device === 'gamepad' && sprint.restButton !== undefined) {
+        return { key: TUTORIAL_WAIT_OWN_TIP, params: { rest: padGlyph(sprint.restButton, family) } };
+    }
     if (device === 'keyboard') {
         return {
             key: TUTORIAL_TIPS.wait.keyboard,

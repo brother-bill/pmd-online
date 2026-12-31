@@ -23,6 +23,7 @@ import { exclusiveItemHelps } from '../../../../../shared/lib/items/exclusive-it
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { manyQuestion } from '../../../../../core/services/dialog/many-question';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -84,11 +85,14 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
  *
  * ## Controls: the crafting dialog's model (doc 29 §7a)
  *
+ * A mouse passing over a row selects nothing (`pick`).
+ *
  * The list is an `appPmdCursorList` of one button per row: moving the cursor
  * shows the row in the detail pane, pressing it moves focus to Swap, and
- * pressing Swap swaps. Two presses, so a mis-tap never spends an item, and a
- * held A, Enter or Space counts as one (`DialogService.ignoreHeldConfirm`):
- * it neither runs on into Swap nor swaps twice. The any-five picker's
+ * pressing Swap asks (`manyQuestion`: two or five exclusive items go for
+ * good) and swaps on Yes. A held A, Enter or Space counts as one press
+ * (`DialogService.ignoreHeldConfirm`): it neither runs on into Swap nor
+ * answers the question. The any-five picker's
  * buttons, and Swap, sit outside the list in the dialog walk.
  *
  * ## WCAG 2.2 AA
@@ -153,7 +157,6 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                                     libGameBtn variant="secondary" class="swap-row"
                                     [attr.aria-current]="slot.active ? 'true' : null"
                                     [attr.tabindex]="slot.active ? 0 : -1"
-                                    (pointerenter)="hoverRow($event, list, slot.index)"
                                     (focus)="list.pointTo(slot.index)"
                                     (click)="pick(list, slot.index)">
                                     <span class="swap-name">{{ itemName(row.outputId) }}</span>
@@ -684,13 +687,12 @@ export class SwapShopDialogComponent {
         this.list()?.moveTo(0);
     }
 
-    /** Mouse hover moves the cursor; a tap does not (doc 29 §3.4). */
-    protected hoverRow(event: PointerEvent, list: { pointTo(i: number): void }, index: number): void {
-        if (event.pointerType !== 'mouse') return;
-        list.pointTo(index);
-    }
-
-    /** A row pressed: select it and put the player on Swap. */
+    /**
+     * A row pressed: select it and put the player on Swap. Pressing is the
+     * only thing a mouse selects with here: the way from a row to its Swap
+     * button crosses other rows, and a hover that selected them spent the
+     * player's items on the wrong swap.
+     */
     protected pick(list: { pointTo(i: number): void }, index: number): void {
         list.pointTo(index);
         this.swapButton()?.nativeElement.focus();
@@ -765,10 +767,17 @@ export class SwapShopDialogComponent {
         // Focus stays on Swap while the pane may move on to the next recipe:
         // each swap takes its own press.
         this.dialogs.ignoreHeldConfirm();
+        const picks = this.pickList();
+        // Two exclusive items or five leave for good, so the swap itself is asked about.
+        const count = row.kind === 'any' ? row.count : row.inputs.length;
+        if (count > 1) {
+            const sure = await this.dialogs.confirm(manyQuestion((key, params) => this.t(key, params), { way: 'swap', count, item: this.itemName(row.outputId) }));
+            if (!sure || this.busy()) return;
+        }
         this.busy.set(true);
         this.announcement.set('');
         try {
-            const result = await this.shop.swap(row.outputId, { picks: this.pickList(), interactive: true });
+            const result = await this.shop.swap(row.outputId, { picks, interactive: true });
             await this.refreshCounts();
             if (result.ok) this.picks.set(new Map());
             this.announcement.set(this.resultSentence(result));

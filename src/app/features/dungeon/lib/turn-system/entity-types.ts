@@ -173,6 +173,13 @@ export interface EntityAction {
      *  charge turn, so every PP check/deduction is skipped. */
     chargedRelease?: boolean;
     /**
+     * A `wait` that is a lost turn, and a two-turn move lost with it
+     * (`TurnEngine.canTakeTurn`). The floor host's copy of a guest holds that
+     * charge too, and no other wait says it is gone: a slow guest's off turn
+     * keeps it.
+     */
+    chargeLost?: true;
+    /**
      * The party member this action lands on ('player' or an ally id):
      * giveItem's receiver, takeItem's HOLDER (whose held item comes back to
      * the bag), and useItem's EATER for the items that take a
@@ -264,8 +271,8 @@ export interface EntityAction {
      */
     sprungTrap?: boolean;
     /**
-     * A sleeper's Snore (doc 83 §3.18): used out of its turn on the foe that
-     * struck it (`TurnEngine.answerTraps`). Never sent, for `sprungTrap`'s
+     * A sleeper's Snore (doc 83 §3.18): used out of its turn, turned to the
+     * foe that struck it (`TurnEngine.answerTraps`). Never sent, for `sprungTrap`'s
      * reason.
      */
     asleep?: boolean;
@@ -963,6 +970,12 @@ export interface TurnEngineContext {
      * nobody breaks walls.
      */
     breaksInto?(entity: DungeonEntity, pos: GridPosition): boolean;
+    /**
+     * A request client stands here. `canMoveTo` refuses the tile, since no
+     * step may end on it; a party ally's pathing steps past it
+     * (`EnemyAI.stepPastClient`). Absent → nobody does.
+     */
+    isMissionClientAt?(pos: GridPosition): boolean;
     /**
      * A trap record sits on this tile, Wonder Tile included: whether a step
      * here gets a trap check. Partner pathing reads `hasTrapHazardAt`.

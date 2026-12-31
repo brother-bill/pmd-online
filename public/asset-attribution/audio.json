@@ -36,6 +36,27 @@
       }
     },
     {
+      "path": "sound/ambience/beach-waves.mp3",
+      "title": "Gentle Waves - Quiet Beach",
+      "kind": "sfx",
+      "contributors": [
+        {
+          "role": "sound designer",
+          "credit": "amholma"
+        }
+      ],
+      "missingRoles": [
+        "ripper"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "c4dbc957f2b62ff9917da1bcdaceef7f9e98256c7043c0465919882dabde2c1c",
+        "use": "The waves on the Landing, once the story lets the sea be heard, its fishing lake with it (src/app/core/services/ambience/ambience-registry.ts, 'beach-waves')",
+        "note": "\"Gentle Waves - Quiet Beach\" by amholma, freesound.org/s/376795, CC0 1.0. A real recording; looped and with low rumble removed for this game. 90 s, no embedded tags. sha256 of the file prepared for upload."
+      }
+    },
+    {
       "path": "sound/ambience/clocks-out-of-step.mp3",
       "title": "Clocks Out of Step",
       "kind": "sfx",
@@ -3035,6 +3056,42 @@
         "tags": {},
         "id3Sha256": "e54303d2ffe6b184be161d2dd7283cefc258782d175f94fcc898835e836f5a86",
         "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
+      }
+    },
+    {
+      "path": "sound/custom/beach-at-dusk-long.mp3",
+      "title": "On the Beach at Dusk (both arrangements)",
+      "kind": "music",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "artist",
+          "credit": "Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda"
+        },
+        {
+          "role": "album artist",
+          "credit": "The Pokémon Company"
+        },
+        {
+          "role": "encoder",
+          "credit": "Rat +_+"
+        }
+      ],
+      "missingRoles": [
+        "arranger",
+        "performer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "1b590530f8f2053108ab970d45bb1930915ec9857dffaa2e6d18921906033393",
+        "use": "The Landing's music once the story lets the sea be heard, its fishing lake with it (src/app/shared/config/music-registry.ts, AMBIENCE_BGM.landingSea)",
+        "note": "On the Beach at Dusk and its alternate arrangement, Pokémon Mystery Dungeon: Explorers of Sky soundtrack, joined into one longer loop for this game. 125.92 s, no embedded tags; credits as tagged in the two source files: composers Arata Iiyoshi/Hideki Sakamoto/Keisuke Ito/Ken-ichi Saito/Yoshihiro Maeda, album artist The Pokémon Company, encoded by Rat +_+. sha256 of the file prepared for upload. A credit is not a license."
       }
     },
     {

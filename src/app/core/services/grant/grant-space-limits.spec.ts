@@ -14,7 +14,7 @@ const space = (held: number, over: Partial<GrantSpace> = {}): GrantSpace => ({
     bag: held > 0 ? [{ itemId: SEED, qty: held }] : [],
     bagCap: 1,
     storage: [],
-    storageCaps: { kangaskhan: 5, home: 5, materials: 5 },
+    storageCaps: { kangaskhan: 5, home: 5, materials: 5, exclusive: 5 },
     ...over,
 });
 /** Kangaskhan at its limit, with a partial Reviver Seed stack that has room for `room` more. */
@@ -67,7 +67,7 @@ describe('splitGrant with bag limits on', () => {
     it('plans a haul with each part counted against what came before', () => {
         const items = [{ itemId: SEED, qty: LIMIT }, { itemId: SEED, qty: 2 }, { itemId: SEED, qty: 1 }];
         expect(planGrants(space(0, nearlyFull(2)), items)).toEqual(['bag', 'storage', null]);
-        expect(storageShortfall(space(0, nearlyFull(2)), items)).toEqual({ kangaskhan: 1, home: 0, materials: 0 });
+        expect(storageShortfall(space(0, nearlyFull(2)), items)).toEqual({ kangaskhan: 1, home: 0, materials: 0, exclusive: 0 });
     });
 
     it('leaves the space each part took', () => {

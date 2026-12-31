@@ -17,9 +17,8 @@ import { stageFraction } from '../../shared/lib/garden/garden-growth';
 import { scrollRecipesFor } from '../../shared/lib/material-haul/material-haul';
 import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { EVOLUTION_STALL_DUNGEONS } from '../../shared/config/shops/evolution-stall.config';
-import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
+import type { FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
-import { packsOn } from '../../shared/config/pack-switch';
 import { CAMPS } from '../../shared/config/terrain-registry';
 import type { ItemCategoryId, ItemDef, MinimapReveal } from '../../shared/config/item-registry';
 import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef, isHeldBackItem, isLookalike, lookalikeLooksLike } from '../../shared/config/item-registry';
@@ -83,6 +82,7 @@ import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { boardDepthLines } from './lib/board-depth';
 import { bossMoveLines, dojoRuleLines, pitRuleLines } from './lib/own-rules';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
+import { IQ_GROUP_TABLE, IQ_GROUP_TEXT, IQ_SKILLS_TOPIC_ID } from './lib/iq-groups';
 import { evolutionLine } from './lib/evolution-line';
 import { blockedReason, MOVE_TYPES } from './lib/move-facts';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
@@ -1647,17 +1647,6 @@ export const FURNITURE_SET_EFFECTS: Readonly<Record<FurnitureSetId, string>> = {
     ember: 'the room glows by candlelight, and everyone lingers by the fire now',
 };
 
-export const FURNITURE_SET_TABLE: WikiTable = {
-    caption: 'Furniture sets',
-    headings: ['Set', 'Pieces', 'To finish it', 'A finished room'],
-    rows: FURNITURE_SETS.map(set => [
-        FURNITURE_SET_NAMES[set.id],
-        set.members.map(id => getItemDef(id)?.name ?? id).join(', '),
-        `Any ${set.minPieces} of the ${set.members.length} in one room`,
-        `${sentenceCase(FURNITURE_SET_EFFECTS[set.id])}.`,
-    ]),
-};
-
 // ─── Player trade ───
 
 const CATEGORY_PHRASE: Readonly<Record<ItemCategoryId, string>> = {
@@ -2243,14 +2232,15 @@ export const ZOSMA_TABLE: WikiTable = {
 
 // ─── Home ───
 
-/** Each home tier: Persian’s loan for it and the home storage it gives (`HOME_TIERS`, `BALANCE`). */
+/** Each home tier: Persian’s loan for it, and the home storage and rooms it gives (`HOME_TIERS`, `BALANCE`). */
 export const HOME_TIER_TABLE: WikiTable = {
     caption: 'Home tiers',
-    headings: ['Tier', 'Persian’s loan', 'Home storage'],
+    headings: ['Tier', 'Persian’s loan', 'Home storage', 'Rooms'],
     rows: HOME_TIERS.map(tier => [
         tier.tier === 0 ? `${sentenceCase(tier.id)} (the tent)` : sentenceCase(tier.id),
         tier.loanPoke > 0 ? `${commas(tier.loanPoke)} Poké` : 'Free',
         `${commas(BALANCE.homeStorageStacksByTier[tier.tier])} stacks`,
+        String(BALANCE.packHomeRoomsByTier[tier.tier]),
     ]),
 };
 
@@ -2715,8 +2705,8 @@ export const POST_TABLE: WikiTable = {
     ],
 };
 
-/** The home as it is with the art packs. */
-const NEW_HOME_TOPICS: readonly WikiTopic[] = packsOn() ? [
+/** The home, room by room. */
+const HOME_TOPICS: readonly WikiTopic[] = [
     { title: 'Furniture', paragraphs: [
         'Buy furniture in Sudowoodo Wares, the shop on your camp beside the west road. Everything standing in the shop is for sale. New rooms come in every day, and every room comes back.',
         'In the showrooms you can look at every furnished room there is. Track a piece, or a whole room, and the shop marks it when it is for sale.',
@@ -2725,11 +2715,7 @@ const NEW_HOME_TOPICS: readonly WikiTopic[] = packsOn() ? [
     { title: 'Rooms', paragraphs: [
         'Build rooms next to each other on the floor plan, and give each its own size, walls and floor. A wall between two rooms can hold a doorway or a wide arch, or be left open.',
         `Persian’s loans pay for each bigger tier: ${[BALANCE.homeLoanTier1, BALANCE.homeLoanTier2, BALANCE.homeLoanTier3, BALANCE.homeLoanTier4].map(commas).join(', ')} Poké. Each tier adds rooms and home storage.`,
-    ], table: {
-        ...HOME_TIER_TABLE,
-        headings: [...HOME_TIER_TABLE.headings, 'Rooms'],
-        rows: HOME_TIER_TABLE.rows.map((row, tier) => [...row, String(BALANCE.packHomeRoomsByTier[tier])]),
-    } },
+    ], table: HOME_TIER_TABLE },
     { title: 'Your design rooms', paragraphs: [
         'Two rooms are only for trying things out. Every piece the shop has is free to use there, and only you can see them.',
     ] },
@@ -2739,25 +2725,6 @@ const NEW_HOME_TOPICS: readonly WikiTopic[] = packsOn() ? [
     { title: '3D', paragraphs: [
         'Your camp and your home are in 3D. On a slow device, Settings → Video has a simple camp instead. It runs faster but cannot be decorated. Nothing you placed is lost, and you can switch back to 3D there at any time. A device that cannot draw 3D shows the simple camp by itself.',
     ] },
-] : [];
-
-const OLD_HOME_TOPICS: readonly WikiTopic[] = [
-    { title: 'Furniture', paragraphs: [
-        'Buy furniture at Sudowoodo’s Wares, his stall on your own camp beside the west road, or craft it, then place it with the home editor. A placed piece leaves your bag. Sudowoodo buys pieces back.',
-        'Wallpaper and floors are chosen in the editor.',
-    ] },
-    { title: 'Growing the house', paragraphs: [
-        `Your plot starts as a tent, your starter’s own. Persian’s loans pay for each bigger tier: ${[BALANCE.homeLoanTier1, BALANCE.homeLoanTier2, BALANCE.homeLoanTier3, BALANCE.homeLoanTier4].map(commas).join(', ')} Poké. Each tier adds room inside and out, and more home storage.`,
-        'A tent cannot be decorated.',
-    ], table: HOME_TIER_TABLE },
-    { title: 'The 3D view', paragraphs: [
-        'On a device that can draw it, rooms in your house open in 3D. Everything works the same as in 2D. The yard and the tent stay 2D. Your choice of 2D or 3D is kept on this device.',
-    ], figure: { kind: 'capture', media: 'home-room',
-        caption: 'A room in 2D with the home editor open. Its 3D view button shows the same room in 3D.' },
-    note: '3D needs WebGL 2. Without it, the house stays 2D and says why.' },
-    { title: 'Furniture sets', paragraphs: [
-        'Place enough pieces of one set in a room to finish it, and the room takes on its mood. Sets are only for looks. The editor’s Sets tab shows what is missing.',
-    ], table: FURNITURE_SET_TABLE },
 ];
 
 export const WIKI_SECTIONS: readonly WikiSection[] = [
@@ -3263,6 +3230,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 storageOnlyStackSentence(),
                 `Furniture and tools go to home storage instead, one per stack: ${HOME_STORAGE_BY_TIER} stacks.`,
                 `Crafting materials have a shelf of their own, ${commas(BALANCE.materialShelfStacks)} stacks at every rank and home, so wood and stone never crowd out a chair.`,
+                `Exclusive items have a shelf of their own too, ${commas(BALANCE.exclusiveShelfSpaces)} spaces at every rank and home, one per copy.`,
                 'Loot that arrives when storage is full waits, locked, until you make room.',
             ] },
             { title: 'Food, berries and drinks', paragraphs: [
@@ -3383,6 +3351,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Recruiting', paragraphs: [
                 'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. If you say yes, it joins at once when your team has an open place, and goes to Kangaskhan Storage when it has none. It can join the party only once you own its Friend Area, and until then it waits in storage. Then you can give it a nickname.',
                 'In a dungeon, Send home in the Team menu sends one of your own team to Kangaskhan Storage with its level, moves and held item. It cannot come back on that expedition. The leader cannot go: switch to another member first. The Pit, the Daily, the Weekly and the dojo do not offer it.',
+                'To stop these questions, open Team in the dungeon menu and switch New recruits off. Shiny Pokémon and bosses still ask. In a party, your switch changes only your own recruits.',
                 `Chance = the species’ base rate + the leader level bonus + your rank bonus + held items (the Friend Bow adds ${percent(getItemDef('friend_bow')?.held?.recruitBonus ?? 0)}) + Fast Friend (${percent(FAST_FRIEND_RECRUIT_BONUS)}), from 0 to 100%. Some species start below zero and need bonuses before they can join.`,
                 `A beaten boss that is not shiny can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss. A shiny boss always asks.`,
                 'Solo, a boss beaten on a later visit can ask to join even if you already have one, regular or shiny, in either order. You do not need to release the one you have.',
@@ -3407,10 +3376,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'IQ belongs to each Pokémon, up to 999. A Gummi of the eater’s type gives +5 IQ. Otherwise it gives +4 if its type is super effective on the eater, +3 neutral, +2 resisted and +1 immune. A dual type takes the better result.',
                 `A Wonder Gummi gives +${flatIq('wonder_gummi')} and Nectar +${flatIq('nectar')}. In a dungeon each of them also restores ${GUMMI_DUNGEON_BELLY} Belly.`,
                 `A Rainbow Gummi counts as every type, so it gives any Pokémon the +5 of its own type. In a dungeon it restores ${rainbowGummiBelly()} Belly.`,
-                'A Pokémon’s IQ group decides which skills it can ever learn. The first 492 Pokémon have their Explorers of Sky groups. Arceus and every later legendary or mythical have a group picked for how they fight, the same in a family: sturdy ones like Zamazenta are in group E, healers like Xerneas in H, fast ones like Zacian in D, and heavy hitters like Zekrom in C. Every other later Pokémon takes its group from its Egg Group.',
                 'Outside a dungeon, the juice bar at Spinda’s Café blends Gummis into juice for any Pokémon on your team, as many at once as you like. Berries that cure one condition go in too, a few a day (see Spinda’s Café).',
-            ] },
-            { title: 'IQ skills', paragraphs: [
+                'A Pokémon’s IQ group decides which skills it can ever learn. The first 492 Pokémon have their Explorers of Sky groups. Arceus and every later legendary or mythical have a group picked for how they fight, the same in a family. Every other later Pokémon takes its group from its Egg Group.',
+            ], keyedBullets: [IQ_GROUP_TEXT.list], more: { table: IQ_GROUP_TABLE } },
+            { id: IQ_SKILLS_TOPIC_ID, title: 'IQ skills', paragraphs: [
                 iqGapSentence(),
                 'Every skill a Pokémon learns starts on. You can switch any of them off, and back on, from IQ skills in its menu at Chansey’s desk. A skill switched off stays learned but does nothing in dungeons, which helps with ones that get in the way, like Gap Prober and Item Catcher when you pass items around. The Pokémon keeps the choice, and it holds in a party run too.',
             ], table: IQ_TABLE },
@@ -3689,14 +3658,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Build, decorate and sleep in your own place, and invite friends over.',
         inShort: [
             'Your base is a camp on your plot, beside the west road. Persian’s loans grow it from a tent into a bigger house.',
-            packsOn()
-                ? 'Build it room by room, and furnish it from Sudowoodo Wares.'
-                : 'On a device that can draw it, rooms open in 3D. Everything works the same in 2D, and your choice is kept on this device.',
+            'Build it room by room, and furnish it from Sudowoodo Wares.',
         ],
         sources: [
-            'src/app/features/home/services/home-editor.store.ts',
+            'src/app/features/home/ui/dialog/pack-room-dialog/pack-room-dialog.component.ts',
             'src/app/shared/config/home.config.ts',
-            'src/app/features/home/config/furniture-sets.config.ts',
+            'src/app/features/home/view-3d/rooms/pack-sets.ts',
         ],
         topics: [
             { title: 'Your base', paragraphs: [
@@ -3705,7 +3672,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Visitors see your home but cannot change it.',
             ], links: [section(FRIEND_AREAS_SECTION_ID, 'Friend Areas: where your recruits live, and what each costs')], figure: { kind: 'capture', media: 'base-camp',
                 caption: 'A base on its camp in 2D, with the house and the yard around it.' } },
-            ...(packsOn() ? NEW_HOME_TOPICS : OLD_HOME_TOPICS),
+            ...HOME_TOPICS,
             { title: 'Sleeping', paragraphs: [
                 `Sleep in a bed at home once a game day to be well rested. Your next expedition, started that day or the next, has a Belly ${BALANCE.home.restedMaxBellyBonus} bigger.`,
                 'The Pit, the raid, the dojo and spars do not use it up.',
@@ -3715,9 +3682,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Your plot gives ${BALANCE.homeCrops.harvestsPerGameDay === 1 ? 'one harvest' : `${BALANCE.homeCrops.harvestsPerGameDay} harvests`} a game day.`,
             ] },
             { title: 'Home storage', paragraphs: [
-                packsOn()
-                    ? 'The At home tab opens home storage, where materials and tools are kept. Your furniture waits in your home’s own list.'
-                    : 'Any chest, dresser, wardrobe or fridge in your house opens home storage, where furniture, materials and tools are kept.',
+                'The At home tab opens home storage, where materials and tools are kept. Your furniture waits in your home’s own list.',
             ] },
         ],
     },

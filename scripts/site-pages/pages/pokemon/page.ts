@@ -17,7 +17,8 @@
  * opens its own page (`moveLink`), and nothing is folded, so each is one
  * click away. Its "Friend Area" is where it lives once recruited and what
  * that home costs (`features/wiki/lib/friend-area-home.ts`, the finder's own
- * words, #6139).
+ * words, #6139). Its IQ group is the game's (`features/wiki/lib/iq-groups.ts`)
+ * and links to the IQ skills table.
  */
 import { itemListNode } from '../../core/head.ts';
 import { html, join, type Html } from '../../core/html.ts';
@@ -42,6 +43,7 @@ import {
 } from '../dungeons/wiki-data.ts';
 import { categoryPath } from '../items/page.ts';
 import { moveLink } from '../moves/page.ts';
+import { englishWords } from '../wiki-sections/page.ts';
 import { WHERE_POKEMON_LIVE_PATH, howCommon } from '../dungeons/page.ts';
 
 /** The wiki's "Shiny Pokémon" section page. */
@@ -50,6 +52,7 @@ export const SHINY_PATH = '/wiki/shiny/';
 export const EVOLUTION_PATH = '/wiki/evolution/';
 import { evolutionLine, type EvolutionLine } from '../../../../src/app/features/wiki/lib/evolution-line.ts';
 import { learnedMoves, MOVE_TYPES, speciesMoves, type Learnset, type MoveFacts, type SpeciesMove } from '../../../../src/app/features/wiki/lib/move-facts.ts';
+import { IQ_GROUP_TEXT, IQ_SKILLS_PAGE_HREF, wikiIqGroup } from '../../../../src/app/features/wiki/lib/iq-groups.ts';
 import { friendAreaHome } from '../../../../src/app/features/wiki/lib/friend-area-home.ts';
 import {
     FRIEND_AREAS_PAGE_PATH,
@@ -340,6 +343,7 @@ ${portrait(species)}<table>
 <tr><th scope="row">Boss of</th><td>${bossOfText(species, site)}</td></tr>
 <tr><th scope="row">Story partner</th><td>${species.partner ? 'Yes' : 'No'}</td></tr>
 <tr><th scope="row">Friend Area</th><td>${friendAreaCell(species, site)}</td></tr>
+<tr><th scope="row">${englishWords(IQ_GROUP_TEXT.label)}</th><td>${wikiIqGroup(species.name)}. ${site.link(IQ_SKILLS_PAGE_HREF, englishWords(IQ_GROUP_TEXT.skills))}</td></tr>
 </tbody>
 </table>
 ${whereSection(species, site)}${recruitSection(species, site)}${evolutionSection(species, line, site)}${movesSection(species, learnset, moves, site)}<p>${site.link(POKEMON_PATH, 'Every Pokémon in the wiki')}</p>

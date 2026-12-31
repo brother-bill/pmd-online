@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { vi } from 'vitest';
+import { onTestFinished, vi } from 'vitest';
 
 import { MoveRelearnerDialogComponent } from './move-relearner-dialog.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -14,6 +14,8 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { linkBoxRequiredAt } from '../../../../dungeon/lib/progression';
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
 import { moveRowAriaLabel, moveRowFacts } from '../../../../../shared/components/move-row/move-row-label';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { holdKey, rendered } from '../../../../../../testing/hold-confirm';
 import { EN_PACK, enInstant, enText } from '../../../../../../testing/en-pack';
 import { switchablePack } from '../../../../../../testing/switchable-pack';
 
@@ -915,5 +917,34 @@ describe("the TM page names who else could learn the move (Discord 12-11, 2026-1
         ui.component.goBack();
         await ui.pick('relearn');
         expect(await othersLine(ui)).toBeNull();
+    });
+});
+
+describe('a held Enter', () => {
+    it('turns one page: the menu draws every page on the same rows, and the last of them pays', async () => {
+        const save = makeSave();
+        await open(save);
+        vi.useFakeTimers();
+        vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(() => document.body);
+        const dialogs = TestBed.inject(DialogService);
+        onTestFinished(() => {
+            dialogs.closeAll();
+            vi.restoreAllMocks();
+            vi.useRealTimers();
+        });
+        const ref = dialogs.open(MoveRelearnerDialogComponent);
+        await rendered();
+        await rendered();
+        const ui = ref.componentInstance as unknown as Internals;
+        document.querySelector<HTMLElement>('cdk-dialog-container lib-game-menu button')!.focus();
+
+        await holdKey('Enter');
+        expect(ui.step()).toBe('page');
+        await holdKey('Enter');
+        await ui.stockLoad;
+        await rendered();
+        expect(ui.step()).toBe('move');
+        expect(save.state.money).toBe(10_000);
+        expect(save.patches).toEqual([]);
     });
 });

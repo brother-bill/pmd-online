@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Injectable, isDevMode, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, isDevMode, inject, signal } from '@angular/core';
 import { from, map, switchMap, type Observable } from 'rxjs';
 import type { RxDatabase, RxCollection, RxCollectionCreator, RxStorage } from 'rxdb';
 import { addRxPlugin, removeRxDatabase } from 'rxdb';
@@ -19,6 +19,7 @@ import type { WaitingRow } from '../../../shared/lib/registry/waiting-receipts';
 import { LoggerService } from '../logger/logger.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { BerryGuardTurns } from '../../../shared/lib/berry-guards/berry-guards';
+import type { ParkedCharge } from '../../../shared/lib/parked-charge/parked-charge';
 import { getDungeonById, parkedFloorFor } from '../../../shared/config/dungeon-registry';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import {
@@ -32,6 +33,7 @@ import {
     type ResetMigration,
 } from './open-save-database';
 import { deleteRetiredDatabase, retireMigratedStorage } from './retire-migrated-database';
+import { answerHandover, askTabsToLetGo, openHandoverChannel } from './save-handover';
 import { slotRosterIds } from './slot-roster-ids';
 import { TEST_SCHEMA_BUMP_GLOBAL, withTestSchemaBump } from './test-schema-bump';
 import { environment } from '../../../../environments/environment';
@@ -59,6 +61,7 @@ import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import type { ParkedPitOrder } from '../../../shared/lib/pit-order/pit-order';
 import type { FoodRestockRecord } from '../../../shared/lib/records/food-restock';
 import type { ShopBuybackRecord } from '../../../shared/lib/records/shop-buyback';
+import type { LateNumber } from '../../../shared/lib/registry/late-number';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
 import { SaveOpenPutAwayService } from './save-open-put-away';
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
@@ -69,7 +72,9 @@ import { storedDocOnConflict } from './stored-doc-on-conflict';
 import { repairDexNumbers, type DexNoRepair } from './dex-no-repair';
 import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCapRepair } from './level-cap-repair';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
+import { mintId } from '../../../shared/lib/util/mint-id';
 import { RunStateEvents } from './run-state-events';
+import { UnlockEvents } from './unlock-events';
 export type {
     PmdFurnitureTransfer,
     PmdFurnitureTransferDirection,
@@ -455,6 +460,8 @@ export interface PmdRunPartyMember {
     pp: number[];
     /** Turns left on each cure berry's guard (doc 07 §6). Absent = none up. */
     guards?: BerryGuardTurns;
+    /** The two-turn move it was charging, and its aim (doc 83 §3.8). Absent = none. */
+    charge?: ParkedCharge;
     /** What it holds, while `handLive`. The Pit says it on its copies (`PmdPitPartyMember`). */
     heldItem?: string | null;
     /**
@@ -704,6 +711,17 @@ export interface PmdRunState {
      * it. Absent = a row parked before v25, or a run that has none.
      */
     numberKey?: string;
+    /**
+     * The number a run that started with none was given on its way (v29, doc
+     * 28 §3.1.4): the floors from its `fromFloor` on roll on its `coatSalt`,
+     * the ones before on the row's own. Absent = none came.
+     */
+    lateNumber?: LateNumber;
+    /**
+     * The first game day such a run may ask for a number on its way (v29).
+     * Absent = it does not ask: it has one, or a row parked before v29.
+     */
+    numberAskDay?: string;
     /**
      * Coat draws on the parked floor whose shiny was knocked out (v20), so
      * the resume brings them back plain. Absent = none.
@@ -1155,6 +1173,9 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // row says, `parkedPitOrder`)
             // v28 added optional sentHome (the members sent home on the run:
             // absent means none, which no older run could do)
+            // v29 added optional lateNumber + numberAskDay (a run number that
+            // came on the way, doc 28 §3.1.4: absent means none did, and that
+            // the run does not ask)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1184,6 +1205,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 26: (d: unknown) => d,
                 27: (d: unknown) => d,
                 28: (d: unknown) => d,
+                29: (d: unknown) => d,
             },
         },
     };
@@ -1238,8 +1260,11 @@ export class DatabaseService {
     private readonly openPutAway = inject(SaveOpenPutAwayService);
     /** A parked run written or removed (`run-state-events.ts`). */
     private readonly runStateEvents = inject(RunStateEvents);
+    /** Told when `saveUnlocks` has opened a door. Absent on a service a spec builds without its constructor. */
+    private readonly unlockEvents? = inject(UnlockEvents);
     /** A spec's own IndexedDB and name (`save-indexed-db.ts`); null in the app. */
     private readonly indexedDbSeam = inject(SAVE_INDEXED_DB);
+    private readonly destroyRef = inject(DestroyRef);
 
     private database: MyDatabase | null = null;
     /**
@@ -1298,6 +1323,20 @@ export class DatabaseService {
         const operation = (this.saveOperations ?? Promise.resolve()).then(replace);
         this.saveOperations = operation.then(() => undefined, () => undefined);
         return operation;
+    }
+
+    /** What each holder of unwritten progress does before the tab lets go of the save (`onSaveLetGo`). */
+    private readonly letGoListeners = new Set<() => Promise<unknown>>();
+
+    /**
+     * Write what is held only in memory, when a newer build has asked this
+     * tab for the save (`save-handover.ts`): the last moment a write of this
+     * tab is kept. Waited for, but not for long
+     * (`BALANCE.saveHandover.letGoMs`). Returns the unsubscribe.
+     */
+    onSaveLetGo(write: () => Promise<unknown>): () => void {
+        this.letGoListeners.add(write);
+        return () => { this.letGoListeners.delete(write); };
     }
 
     /**
@@ -1371,6 +1410,11 @@ export class DatabaseService {
             saveStorageVersions(this.collectionCreators),
             name => this.retireDatabase(name),
             name => this.reopen.connectionRemoved(name),
+            name => {
+                // Its delete is still queued, so this is still this tab's own doing.
+                this.retiringDatabases.add(name);
+                this.logger.warn(`Another tab still holds ${name}: its delete waits, the migration goes on`);
+            },
         ),
         () => this.closedSave.writable(),
         (instance, unguarded) => this.reopen.track(instance, unguarded),
@@ -1459,6 +1503,7 @@ export class DatabaseService {
                     storage: this.storage,
                     collections: this.collectionCreators,
                     folds: saveFolds(),
+                    beforeMigrations: versions => this.askOtherTabs(versions),
                     onMigrationReset: reset => this.reportMigrationReset(reset),
                     onFoldOrphan: orphan => this.reportFoldOrphan(orphan),
                 }),
@@ -1483,6 +1528,7 @@ export class DatabaseService {
             // too (COL21 on every call after); say so at once, not on the
             // next read.
             watchSaveCollections(database.collections, (via, detail) => this.saveConnectionClosed(via, detail));
+            this.answerNewerBuilds();
             // Before `ready`, so nothing reads the save first: a Pokémon
             // above level 100 fails the save contract and stops the whole
             // save uploading (level-cap-repair.ts), and one saved with dex
@@ -1574,6 +1620,70 @@ export class DatabaseService {
                 }, BALANCE.saveDeletedMidOpen.openGraceMs);
             });
         });
+    }
+
+    /**
+     * This build is about to migrate the save: the tabs still on an older
+     * one write what they hold and let go of it first (`save-handover.ts`).
+     * Never rejects, and goes on without the ones that do not.
+     */
+    private async askOtherTabs(versions: Record<string, number>): Promise<void> {
+        const channel = openHandoverChannel(this.DB_NAME);
+        if (!channel) return;
+        const outcome = await askTabsToLetGo(channel, mintId('ask'), versions, BALANCE.saveHandover);
+        channel.close();
+        if (outcome.answered > 0) this.logger.info('Asked the other tabs for the save before migrating it:', outcome);
+    }
+
+    /** True once this tab answers the builds that ask for the save (`answerNewerBuilds`). */
+    private answering = false;
+
+    /** From the first open on, let go of the save when a newer build asks (`save-handover.ts`). */
+    private answerNewerBuilds(): void {
+        if (this.answering) return;
+        const channel = openHandoverChannel(this.DB_NAME);
+        if (!channel) return;
+        this.answering = true;
+        const own = Object.fromEntries(Object.entries(this.collectionCreators).map(([name, creator]) => [name, creator.schema.version]));
+        answerHandover(channel, mintId('tab'), own, collection => this.letGoOfSave(collection));
+        this.destroyRef.onDestroy(() => channel.close());
+    }
+
+    /**
+     * A newer build is about to migrate `collection`. Every write waiting
+     * lands (`landWaitingWrites`), then the save is closed for good, as a
+     * `versionchange` closes it: no write starts after it, and the
+     * save-closed prompt asks for the reload. A tab that cannot finish in
+     * time closes all the same, because the migration does not wait longer.
+     */
+    private async letGoOfSave(collection: string): Promise<void> {
+        const database = this.database;
+        if (!database || this.closedSave.isLost() || this.closedSave.replacing()) return;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const late = new Promise<void>(resolve => (timer = setTimeout(resolve, BALANCE.saveHandover.letGoMs)));
+        await Promise.race([this.landWaitingWrites(database).catch(() => undefined), late]);
+        clearTimeout(timer);
+        // Replaced while the writes landed: this is no longer the save that was asked for.
+        if (this.database !== database) return;
+        this.saveConnectionClosed('handover', { collection });
+        this.reopen.closeAll();
+    }
+
+    /**
+     * Everything this tab has not written yet, written: what its services
+     * hold in memory (`onSaveLetGo`), the queued save operations, and what
+     * RxDB has under way. Again while more came in meanwhile. A save that is
+     * reopening is waited for first; its writes are waiting on that too.
+     */
+    private async landWaitingWrites(database: MyDatabase): Promise<void> {
+        if (!(await this.closedSave.writable())) return;
+        await Promise.allSettled([...this.letGoListeners].map(write => write()));
+        let seen: Promise<unknown>;
+        do {
+            seen = this.saveOperations;
+            await seen;
+            await database.requestIdlePromise();
+        } while (seen !== this.saveOperations);
     }
 
     /**
@@ -1992,6 +2102,7 @@ export class DatabaseService {
             updatedAt: new Date().toISOString(),
         };
         await (await this.collections()).pmdProgress.upsert(updated);
+        this.unlockEvents?.emit();
         return updated;
     }
 
@@ -2132,6 +2243,20 @@ export class DatabaseService {
             return true;
         });
         return wrote === true;
+    }
+
+    /**
+     * This run was given its number on its way: on its row at once, so a
+     * reload before the next floor's save does not ask for another.
+     */
+    async noteRunLateNumber(dungeonId: string, runSeed: number, lateNumber: LateNumber): Promise<void> {
+        await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
+            if (!owned()) return;
+            const { pmdRunState } = await this.collections();
+            const doc = await pmdRunState.findOne(dungeonId).exec();
+            if (!doc || doc.status !== 'active' || doc.runSeed !== runSeed || doc.numberKey !== undefined) return;
+            await doc.incrementalModify(({ numberAskDay: _day, ...row }) => ({ ...row, lateNumber: { ...lateNumber } }));
+        });
     }
 
     /**

@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { ACCESSORY_FIT_REACH, ACCESSORY_FIT_RULES } from '@singularity/pmd-contracts';
 import type { AccessoryFit } from '@singularity/pmd-contracts';
 import type Phaser from 'phaser';
 import { vi } from 'vitest';
@@ -6,7 +7,7 @@ import { ACCESSORIES } from '../../config/accessories.config';
 import { DISTRICT_DEPTHS, districtActorDepth, districtPropDepth } from '../../../core/scenes/district-kit/district-plumbing';
 import { dungeonActorDepth, dungeonPropDepth } from './dungeon-depth';
 import { PokemonAccessoryRig, accessoryDepth, normalizeAccessoryFit, sameAccessoryFit, wornAccessoryFit } from './pokemon-accessory-rig';
-import type { CosmeticBodyFit, OffsetData } from '../sprites/accessory-pose';
+import type { AccessoryCell, CosmeticBodyFit, OffsetData } from '../sprites/accessory-pose';
 import { PMDAnimationDriver } from './pmd-animation-driver';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import walkOffsets from '../../../../testing/fixtures/sprite-0025-walk-offsets.json';
@@ -41,11 +42,14 @@ function rigScene() {
     const readOffsets = vi.fn(() => offsets);
     let fit: CosmeticBodyFit | undefined;
     const readFit = vi.fn(() => fit);
+    let cell: AccessoryCell | undefined;
+    const readCell = vi.fn(() => cell);
     const mount = (defs = [ACCESSORIES[0]], nudge?: AccessoryFit) => new PokemonAccessoryRig(
-        scene as unknown as Phaser.Scene, body as unknown as Phaser.GameObjects.Sprite, defs, readOffsets, readFit, nudge,
+        scene as unknown as Phaser.Scene, body as unknown as Phaser.GameObjects.Sprite, defs, readOffsets, readFit, nudge, readCell,
     );
     return {
-        scene, body, events, images, mount, readOffsets, readFit,
+        scene, body, events, images, mount, readOffsets, readFit, readCell,
+        setCell: (value: AccessoryCell | undefined) => { cell = value; },
         setOffsets: (value: OffsetData | undefined) => { offsets = value; },
         setFit: (value: CosmeticBodyFit | undefined) => { fit = value; },
     };
@@ -329,11 +333,39 @@ describe('PokemonAccessoryRig with a player nudge (parent #7316)', () => {
 
     it('holds a nudge to the contract\'s rules, and does nothing for the same nudge again', () => {
         const f = rigScene();
-        const rig = f.mount([ACCESSORIES[0]], { hat: { x: 40, y: -0.4, rotation: 7, layer: 'sideways' as 'auto' } });
-        expect(rig.fit).toEqual({ hat: { x: 6, y: 0, rotation: 5, layer: 'auto' } });
+        const rig = f.mount([ACCESSORIES[0]], { hat: { x: 999, y: -0.4, rotation: 7, layer: 'sideways' as 'auto' } });
+        const held = { hat: { x: ACCESSORY_FIT_REACH.x.max, y: 0, rotation: 5, layer: 'auto' as const } };
+        expect(rig.fit).toEqual(held);
         const calls = f.images[0].setPosition.mock.calls.length;
-        rig.setFit({ hat: { x: 6, y: 0, rotation: 5, layer: 'auto' } });
+        rig.setFit(held);
         expect(f.images[0].setPosition.mock.calls.length).toBe(calls);
+    });
+
+    it('draws a far nudge inside the body\'s frame, within ±6 until that is loaded, and keeps the nudge itself', () => {
+        const f = rigScene();
+        const far: AccessoryFit = { hat: { x: 200, y: 200, rotation: 0, layer: 'auto' } };
+        const rig = f.mount([ACCESSORIES[0]], far);
+        // Seated at (98, 178) with body scale 2: 6 and 8 px on.
+        expect(f.images[0].setPosition).toHaveBeenLastCalledWith(98 + 2 * ACCESSORY_FIT_RULES.x.max, 178 + 2 * ACCESSORY_FIT_RULES.y.max);
+        expect(rig.reaches).toEqual({});
+        f.setCell({ width: 32, height: 40, offsets: walkOffsets });
+        f.events.emit('postupdate');
+        // The far corner of the 32x40 cell, whose middle (16, 20) is at (100, 200).
+        expect(f.images[0].setPosition).toHaveBeenLastCalledWith(132, 240);
+        expect(rig.fit).toEqual(far);
+        // The hat's seat facing down is (15, 9) in the cell.
+        expect(rig.reaches.hat).toMatchObject({ x: { min: -15, max: 17 }, y: { min: -9, max: 31 } });
+        // The next facing has its own.
+        f.body.frame = { name: 'Walk-Anim_002_000.png' };
+        f.events.emit('postupdate');
+        expect(f.images[0].setPosition).toHaveBeenLastCalledWith(132, 240);
+    });
+
+    it('never asks for the frame of a body with no nudge', () => {
+        const f = rigScene();
+        f.mount();
+        f.events.emit('postupdate');
+        expect(f.readCell).not.toHaveBeenCalled();
     });
 
     it('keeps the rig when only the nudge changes, and hands the nudge to the next driver\'s pieces', () => {
@@ -401,8 +433,10 @@ describe('PokemonAccessoryRig with a nudge of a facing\'s own (owner 2026-12-23)
     });
 
     it('keeps the facings through the normalizers, held to the rules, for worn slots only', () => {
-        const wild = { x: 40, y: -40, rotation: 7, layer: 'sideways' as 'auto' };
-        const held = { hat: { x: 0, y: 0, rotation: 0, layer: 'auto', facings: { left: { x: 6, y: -8, rotation: 5, layer: 'auto' } } } };
+        const wild = { x: 999, y: -999, rotation: 7, layer: 'sideways' as 'auto' };
+        const held = { hat: { x: 0, y: 0, rotation: 0, layer: 'auto', facings: {
+            left: { x: ACCESSORY_FIT_REACH.x.max, y: ACCESSORY_FIT_REACH.y.min, rotation: 5, layer: 'auto' },
+        } } };
         expect(normalizeAccessoryFit(hatFit({ left: wild }))).toEqual(held);
         expect(wornAccessoryFit([ACCESSORIES[0]], { ...hatFit({ left: wild }), neck: { ...own(1), facings: { up: own(2) } } })).toEqual(held);
     });

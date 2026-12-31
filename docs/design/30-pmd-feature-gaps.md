@@ -258,7 +258,10 @@ same line. The LEADER's own walk needed one more thing —
 because a keeper is a sprite and not a grid entity, and without it the player
 would have walked through Ursaring while every AI on the floor went round
 him. Deliberately NOT extended to mission clients, who spawn in corridors and
-could wall off the stairs.
+could wall off the stairs. The leader walks over a client, and since
+2026-12-30 his partners, escorts and guests step past one onto the tile
+beyond, in one turn (`EnemyAI.stepPastClient`): before, a client in a
+corridor left them behind for the floor. Wild Pokémon still go round.
 
 **MP.** Authority bucket 1 (doc 10 §2.1), like the Kecleon shop: the
 destination roll, the keeper row, the prices and Ursaring's shelf are all

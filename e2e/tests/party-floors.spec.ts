@@ -18,9 +18,12 @@ import EN from '../../public/i18n/en.json';
  *      so each of those rounds was a desync. The floor host falls first, and
  *      the vote's own timer takes the party down; then the guest falls, and
  *      the host's stairs do. Each time both land on one floor, in step.
+ *      Whoever fell has the waiting screen until then, with the menu and the
+ *      chat still theirs, and the other never does.
  *   2. The floor host's page goes away in the middle of a round the other has
  *      already acted in: that round closes, and the one left plays on. This
  *      plain goodbye worked before #3806 as well; it is held here so it stays.
+ *      Their log says who left.
  *
  * What only two browsers show is the seam: the rounds, the vote and the
  * goodbye over a real link. COLD BOOT, twice, for `dojo-seal`'s reasons: two
@@ -34,6 +37,8 @@ import EN from '../../public/i18n/en.json';
 const DUNGEON = 'northwind-field';
 /** What a teammate's stairs vote says to everyone else, up to its countdown. */
 const VOTE_LINE = EN.dungeon.log.party['stairs-vote'].split('{{')[0];
+/** What the log says of a teammate whose page closed. */
+const leftLine = (name: string) => EN.dungeon.log.party['left-game'].replace('{{name}}', name);
 
 test.describe.configure({ mode: 'serial' });
 
@@ -95,6 +100,7 @@ const turnOf = ({ page }: FloorPlayer) =>
  */
 async function fallsWhileTheOtherPlays(faller: FloorPlayer, other: FloorPlayer, rounds: number): Promise<void> {
     await fallDown(faller);
+    await waitsInTheDark(faller, other);
     // The step was the faller's action in this round; the other's closes it.
     await other.page.waitForFunction(line => {
         const api = (window as any).__pmdTestApi;
@@ -106,9 +112,28 @@ async function fallsWhileTheOtherPlays(faller: FloorPlayer, other: FloorPlayer, 
     await faller.page.waitForFunction(turn => (window as any).__pmdTestApi.dungeonState().turnNumber >= turn, from + rounds);
 }
 
+const waitScreen = ({ page }: FloorPlayer) => page.getByTestId('floor-wait');
+
+/** `faller` waits in the dark and is told why; `other` goes on seeing the floor. The menu and the chat answer meanwhile. */
+async function waitsInTheDark(faller: FloorPlayer, other: FloorPlayer): Promise<void> {
+    const words = EN.dungeon['floor-wait'];
+    const screen = waitScreen(faller);
+    await expect(screen.getByRole('heading', { name: words['title-pitfall'] })).toBeVisible();
+    await expect(screen).toContainText(words.body);
+    await expect(screen).toContainText(words.up.split('{{')[0].trim());
+    await expect(screen).toContainText(/The team leaves in \d+s either way\./);
+    await expect(waitScreen(other)).toHaveCount(0);
+    const menu = faller.page.locator('app-dungeon-ground-menu lib-game-menu');
+    await faller.page.keyboard.press('Escape');
+    await expect(menu).toBeVisible();
+    await faller.page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+}
+
 /** Both stand on `floor`, on one map, and go on playing rounds there in step. */
 async function playOnTogether(floor: number): Promise<[FloorPlayer, FloorPlayer]> {
     await allOnFloor([a!, b!], floor);
+    for (const player of [a!, b!]) await expect(waitScreen(player)).toHaveCount(0);
     expect(await floorMap(b!.page), 'both built the same floor').toBe(await floorMap(a!.page));
     const [host, guest] = await hostAndGuest(a!, b!);
     await bringFoe(host);
@@ -137,6 +162,8 @@ test('the floor host goes in the middle of a round, and the other player plays o
     const floor = await a!.page.evaluate(() => (window as any).__pmdTestApi.dungeonState().floorNumber as number);
     const [host, guest] = await playOnTogether(floor);
 
+    const hostName = await guest.page.evaluate(() => (window as any).__pmdTestApi.partyPeers()[0].name as string);
+
     // The guest has acted, and the round waits on the host, who never will.
     await guest.page.waitForFunction(() => (window as any).__pmdTestApi.playerPromptOpen() === true);
     const from = await turnOf(guest);
@@ -152,4 +179,6 @@ test('the floor host goes in the middle of a round, and the other player plays o
         return { floor: api.dungeonState().floorNumber, hosts: api.isFloorHost(), peers: api.partyPeers().length, desync };
     })).toEqual({ floor, hosts: true, peers: 0, desync: null });
     expect(await desyncs(guest.page), 'the one left lost step').toEqual([]);
+    const log = await guest.page.evaluate(() => (window as any).__pmdTestApi.combatTrace().log as string[]);
+    expect(log.filter(said => said === leftLine(hostName)), `who left, said once in: ${log.join(' | ')}`).toHaveLength(1);
 });

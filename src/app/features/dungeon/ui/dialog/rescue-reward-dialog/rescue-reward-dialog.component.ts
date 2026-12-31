@@ -192,7 +192,7 @@ const OUTCOME_KEYS = {
 
             <!-- ONE footer element, outside every control-flow block: content
                  inside an if block cannot reach the frame's footer slot. -->
-            <div class="footer" pmdDialogFooter>
+            <div class="footer" pmdDialogFooter data-pmd-foot-line>
                 <div class="info" [class.moves]="offersTm">
                     <p>{{ infoText() }}</p>
                     @if (cursorMove(); as move) {

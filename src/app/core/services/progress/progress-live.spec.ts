@@ -13,6 +13,7 @@ import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
 import { validatedSaveStorage } from '../database/save-validation';
 import { DatabaseService, type PmdProgress } from '../database/database.service';
 import { pmdProgressSchema } from '../database/database.schema';
+import { UnlockEvents } from '../database/unlock-events';
 import { ProgressService } from './progress.service';
 
 /**
@@ -58,13 +59,14 @@ async function boot(seed?: Omit<PmdProgress, 'id' | 'updatedAt'>) {
     open = db;
     if (seed) await db.pmdProgress.insert({ id: 'main', updatedAt: stamp(), ...seed });
 
+    const unlockEvents = new UnlockEvents();
     // The real service without its constructor, which would open Dexie.
     const database = Object.create(DatabaseService.prototype) as DatabaseService;
-    Object.assign(database, { database: db, ready: Promise.resolve(), saveEpoch: signal(0), saveOperations: Promise.resolve() });
+    Object.assign(database, { database: db, ready: Promise.resolve(), saveEpoch: signal(0), saveOperations: Promise.resolve(), unlockEvents });
     TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: database }] });
     const progress = TestBed.inject(ProgressService);
     await progress.whenLoaded();
-    return { db, database, progress };
+    return { db, database, progress, unlockEvents };
 }
 
 const stamp = () => new Date().toISOString();
@@ -155,5 +157,25 @@ describe('ProgressService — the cleared set is live', () => {
         await progress.reset();
         expect(progress.clearedIds().size).toBe(0);
         expect(progress.isUnlocked('tiny-woods')).toBe(true);
+    });
+});
+
+describe('ProgressService: a door that opens is announced (UnlockEvents)', () => {
+    it('once per door, after it is written, and never for a refresh that opens nothing or a restore', async () => {
+        const { db, progress, unlockEvents } = await boot({ highestUnlockedIndex: 1, clearedIds: [], unlockedIds: ['tiny-woods'], arrivedRegionIds: [] });
+        const heard: Promise<number | undefined>[] = [];
+        unlockEvents.listen(() => { heard.push(db.pmdProgress.findOne('main').exec().then(doc => doc?.highestUnlockedIndex)); });
+
+        expect(await progress.applyUnlocks(['tiny-woods'], [])).toBe(false);
+        expect(heard).toHaveLength(0);
+
+        expect(await progress.applyUnlocks(['tiny-woods', 'thunderwave-cave'], [])).toBe(true);
+        expect(heard).toHaveLength(1);
+        expect(await heard[0]).toBe(progress.highestUnlockedIndex());
+        expect(progress.highestUnlockedIndex()).toBeGreaterThan(1);
+
+        await restore(db, { highestUnlockedIndex: 9, clearedIds: [], updatedAt: stamp() });
+        await until(() => progress.highestUnlockedIndex() === 9);
+        expect(heard).toHaveLength(1);
     });
 });

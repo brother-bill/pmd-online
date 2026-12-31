@@ -6,6 +6,7 @@ import { LibGameMenuComponent, type LibGameMenuOption, type LibGameMenuSelectEve
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { manyQuestion } from '../../../../../core/services/dialog/many-question';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { WikiMoveButtonComponent } from '../../../../../shared/components/wiki-move-button/wiki-move-button.component';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
@@ -18,7 +19,7 @@ import { statLabel } from '../../../../../shared/lib/log-line/stat-label';
 import { TownItemUseService, type TownUseOutcome } from '../../../services/item-use/town-item-use.service';
 import { townUseKind, townUseRows, type TownItemSource, type TownUseRow } from '../../../services/item-use/town-item-use';
 import { GENDER_REFUSAL_LINES, genderWord, type GenderBlocks } from '../../../services/item-use/gender-use';
-import { GummiQtyComponent } from '../../../../dungeon/ui/gummi-qty/gummi-qty.component';
+import { PmdQtyComponent } from '../../../../../shared/components/qty/pmd-qty.component';
 import { describeGummiFeed } from '../../../../dungeon/services/gummi-feed/gummi-feed.service';
 import { megaHoldHintForEntry, megaHoldTownLine } from '../../../../dungeon/lib/mega-floor-hint';
 
@@ -52,7 +53,7 @@ export interface TownItemUseData {
  * ## Gummis by the handful (owner, 2026-12-06)
  *
  * A Gummi pile gets a "How many" stepper and an All button over the list
- * (`GummiQtyComponent`), and a row press feeds that many: one write, one
+ * (`PmdQtyComponent`), and a row press feeds that many: one write, one
  * summary line (IQ gained, any IQ skill learned), never a line per Gummi
  * (`GummiFeedService`). Each row's fact then says where that many takes
  * its IQ. A feed stops at the IQ cap rather than spend copies for nothing.
@@ -65,7 +66,7 @@ export interface TownItemUseData {
     selector: 'app-town-item-use-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ItemIconComponent, PmdDialogFrameComponent, LibGameMenuComponent, GummiQtyComponent, WikiMoveButtonComponent],
+    imports: [ItemIconComponent, PmdDialogFrameComponent, LibGameMenuComponent, PmdQtyComponent, WikiMoveButtonComponent],
     host: { '(keydown)': 'onListKey($event)' },
     template: `
         <app-pmd-dialog-frame [label]="title()">
@@ -73,13 +74,13 @@ export interface TownItemUseData {
             <p class="hint">{{ hint() }}</p>
             <p class="left">{{ leftLine() }}</p>
             @if (byTheHandful && (left() ?? 0) > 1) {
-            <app-gummi-qty class="qty" [max]="left() ?? 1" [(value)]="qty" />
+            <app-pmd-qty class="qty" [max]="left() ?? 1" [(value)]="qty" />
             }
 
             <!-- The list owns Up/Down, on the keys and the pad; Left/Right
                  hand focus to the dialog's walk, which reaches what stands
                  beside it (Electivire's counter does the same). -->
-            <div class="list" data-pmd-arrow-owner>
+            <div class="list" data-pmd-arrow-owner [attr.data-pmd-hold-subject]="options()[cursor()]?.value">
                 <lib-game-menu
                     [options]="options()"
                     [activeIndex]="cursor()"
@@ -331,7 +332,20 @@ export class TownItemUseDialogComponent {
             }));
             return;
         }
-        void this.useOn(id);
+        // One press is one use: a held Enter or A does not feed on.
+        this.dialogs.ignoreHeldConfirm();
+        void this.askAndUse(row.name, id);
+    }
+
+    /** Several at once are asked about first; one is not. */
+    private async askAndUse(name: string, id: string): Promise<void> {
+        const count = this.feedQty();
+        if (this.busy) return;
+        if (count > 1) {
+            const sure = await this.dialogs.confirm(manyQuestion((key, params) => this.t(key, params), { way: 'give', count, item: this.nameOf(this.itemId), name }));
+            if (!sure) return;
+        }
+        await this.useOn(id);
     }
 
     /** Use one copy on this member, say what happened, and read everything again. */

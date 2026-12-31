@@ -66,6 +66,7 @@ import type { CombatResult } from '../../app/features/dungeon/lib/turn-system/co
 import { EnemyAI } from '../../app/features/dungeon/lib/turn-system/enemy-ai';
 import { alliesFrontToBack } from '../../app/features/dungeon/lib/turn-system/ally-order';
 import { EntityGrid } from '../../app/features/dungeon/lib/turn-system/entity-grid';
+import { dropCharge, takeChargedRelease } from '../../app/features/dungeon/lib/turn-system/held-aim';
 import { createEntityStats, getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from '../../app/features/dungeon/lib/turn-system/entity-types';
 import type { AllyTactic } from '../../app/features/dungeon/lib/turn-system/ally-tactics';
@@ -911,12 +912,13 @@ export class PartnerFightSim {
             // The team keeps walking with nothing left to fight (a walk-away); a foe stops with no one to fight.
             if (!entity.isPlayer && !entity.isAlly && this.living('team').length === 0) break;
             if (!this.status.canAct(entity)) {
+                dropCharge(entity);
                 if (entity === this.partner) this.m.actions.none++;
                 continue;
             }
             let action: SimAction = entity === this.leader
                 ? this.leaderAction()
-                : this.chargedRelease(entity) ?? EnemyAI.decide(entity, this.context, false);
+                : takeChargedRelease(entity) ?? EnemyAI.decide(entity, this.context, false);
             if (entity.isAlly && this.options.watch?.decided) action = this.options.watch.decided(entity, action);
             if (action.type === 'trade') this.trade(entity, action.withId);
             else this.act(entity, action);
@@ -969,7 +971,7 @@ export class PartnerFightSim {
 
     private leaderAction(): SimAction {
         const leader = this.leader;
-        const charged = this.chargedRelease(leader);
+        const charged = takeChargedRelease(leader);
         if (charged) return charged;
         const swing = this.leaderSwing();
         const policy = this.scenario.policy;
@@ -1079,13 +1081,6 @@ export class PartnerFightSim {
             if (cornersClear) best ??= { score: 0, action: { type: 'attack', direction: dir as Direction8 } };
         }
         return best?.action ?? null;
-    }
-
-    private chargedRelease(entity: DungeonEntity): EntityAction | null {
-        const charging = entity.stats.charging;
-        if (!charging) return null;
-        entity.stats.charging = undefined;
-        return { type: 'attack', moveName: charging.moveName, direction: charging.direction, chargedRelease: true };
     }
 
     // ─── Resolution ───

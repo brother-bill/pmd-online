@@ -61,8 +61,9 @@ export function ladderRowFor(bout: number): number {
     return C.cardRows[Math.max(0, Math.min(FINAL_BOUT, bout))]!;
 }
 
-/** The side of a row that fights the army: the larger, ties to the favourite (and to red on even odds). */
+/** The side of a row that fights the army: the row's own word, else the larger, ties to the favourite (and to red on even odds). */
 export function opponentSide(row: ColosseumBankRow): ColosseumSide {
+    if (row.opponent) return row.opponent;
     const { red, blue } = row.matchup;
     if (red.length !== blue.length) return red.length > blue.length ? 'red' : 'blue';
     return row.odds.blue > row.odds.red ? 'blue' : 'red';

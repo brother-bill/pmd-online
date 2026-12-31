@@ -12,6 +12,7 @@ import type {
     PeerHit,
     PeerItemFlight,
     PeerSelfEffect,
+    PeerShotEnd,
     PeerVfxHit,
     ReplicatedHit,
     ResolvedStrike,
@@ -614,7 +615,12 @@ export class FloorHost {
             case 'wait': {
                 if (this.allowanceSpent(state, from, intent.spd)) return [];
                 return this.spendAndMaybeAdvance(state, [
-                    this.emit({ kind: 'peerWaited', peerId: from, spd: intent.spd }),
+                    this.emit({
+                        kind: 'peerWaited',
+                        peerId: from,
+                        spd: intent.spd,
+                        ...(intent.chargeLost ? { chargeLost: true as const } : {}),
+                    }),
                 ]);
             }
 
@@ -1745,8 +1751,11 @@ export class FloorHost {
         moveName?: string,
         at?: { x: number; y: number },
         hits?: ReplicatedHit[],
+        end?: PeerShotEnd,
     ): FloorEvent {
-        return this.emit({ kind: 'enemyActed', enemyId, action, direction, to, moveName, at, hits });
+        return this.emit({
+            kind: 'enemyActed', enemyId, action, direction, to, moveName, at, hits, ...(end ? { end } : {}),
+        });
     }
 
     /** Authoritative enemy HP after host-applied damage (any peer's hit). */

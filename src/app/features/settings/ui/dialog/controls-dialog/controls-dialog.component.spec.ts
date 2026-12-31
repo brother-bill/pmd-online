@@ -292,6 +292,8 @@ describe('ControlsDialogComponent', () => {
                 'Walk to a spot on the map',
                 // The ground menu's bag key (#6105), listed by itself after the HUD's keys.
                 'Open the bag',
+                // The leader's own: Rest (owner 2026-12-30).
+                'Wait a turn / Rest (hold)',
             ]);
             // Sprint is live in a dungeon too: named in the section's note, listed under Walking.
             // (The section's first line is its pointer intro, #4540.)
@@ -403,6 +405,60 @@ describe('ControlsDialogComponent', () => {
             }
             // Outside the dungeon group a floor's button is the surface's own business.
             expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.COLOSSEUM_ITEM, { button: LibGamepadButton.RT })).toBeNull();
+        });
+
+        describe('Rest (owner 2026-12-30)', () => {
+            const REST = INPUT_ACTIONS.DUNGEON_REST;
+            const name = enText('story.controls.action.dungeonRest');
+            const routes = () => [...h!.row(name).querySelectorAll('.route')].map(route => route.textContent?.trim());
+
+            it('is listed under In a dungeon with its chord on each device, following Sprint', () => {
+                h = render();
+                expect(h.row(name).closest('section')?.dataset['group']).toBe('dungeon');
+                expect(routes()).toEqual([
+                    'Keyboard: Shift + Space',
+                    'Controller: B button + A button',
+                    "Touch: hold Ⓑ, then tap Ⓐ (can't be changed)",
+                ]);
+                h.bindings.setBinding(INPUT_ACTIONS.SPRINT, { keys: ['k'] });
+                h.fixture.detectChanges();
+                expect(routes()[0]).toBe('Keyboard: K + Space');
+            });
+
+            it('takes one bare key, leaves the pad alone, and Reset puts the chord back', () => {
+                h = render();
+                startCapture(h, name);
+                h.press('N', { shiftKey: true });
+                expect(h.bindings.keysFor(REST)).toEqual(['n']);
+                expect(routes().slice(0, 2)).toEqual(['Keyboard: N', 'Controller: B button + A button']);
+                h.reset(name).click();
+                h.fixture.detectChanges();
+                expect(h.bindings.binding(REST)).toEqual(DEFAULT_INPUT_BINDINGS[REST]);
+                expect(routes()[0]).toBe('Keyboard: Shift + Space');
+            });
+
+            it('refuses what the floor reads itself and what another action holds, by name', () => {
+                h = render();
+                startCapture(h, name);
+                h.press(' ');
+                expect(h.notice()).toContain('Space attacks and talks on a dungeon floor.');
+                h.press('w');
+                expect(h.notice()).toContain('W walks on a dungeon floor.');
+                h.press('m');
+                expect(h.notice()).toContain(enText('story.controls.action.dungeonMinimap'));
+                h.press('Shift', { shiftKey: true });
+                expect(h.notice()).toContain(enText('story.controls.action.sprint'));
+                h.pad(LibGamepadButton.L3);
+                expect(h.notice()).toContain(enText('story.controls.action.dungeonMapWalk'));
+                expect(h.bindings.binding(REST)).toEqual(DEFAULT_INPUT_BINDINGS[REST]);
+            });
+
+            it('keeps Shift+Space from another dungeon action while it is Rest\'s', () => {
+                const route = { key: 'shift+space' };
+                expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.DUNGEON_BAG, route)).toEqual({ action: REST, group: 'dungeon' });
+                const moved = { ...DEFAULT_INPUT_BINDINGS, [REST]: { keys: ['n'], buttons: [] } };
+                expect(findBindingConflict(moved, INPUT_ACTIONS.DUNGEON_BAG, route)).toBeNull();
+            });
         });
 
         it('gives B to a quick slot once Sprint is moved off it: B, L3 and R3 are bindings on a floor', () => {

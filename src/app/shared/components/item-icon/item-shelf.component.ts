@@ -37,6 +37,14 @@ export interface ItemShelfDetail {
      * Absent changes nothing.
      */
     readonly itemId?: string | null;
+    /**
+     * Which row the pane is showing, where two rows can be of one item or
+     * share a name (two listings, two Pikachu). The pane's buttons are the
+     * same buttons for every row, so a press held on one must be able to
+     * tell that the row under it has changed (`HOLD_SUBJECT_ATTR`). Absent:
+     * the item, or the pane's name, tells rows apart.
+     */
+    readonly rowKey?: string | number;
     /** A sentence in the page's own language that ends the description (a TM's pane, after its move and `note`). Absent draws nothing. */
     readonly descriptionEnd?: string;
     /**
@@ -113,6 +121,8 @@ export interface ItemShelfDetail {
  * The press that moves focus between the shelf and the pane does nothing
  * where it lands: A, Enter and Space have to be let go and pressed again
  * (owner 2026-12-29). It is the shelf's own rule, so no consumer arms it.
+ * A press held on one of the pane's buttons goes on for copies of the same
+ * row and stops when the pane shows another (`HOLD_SUBJECT_ATTR`).
  */
 @Component({
     selector: 'app-pmd-item-shelf',
@@ -138,6 +148,7 @@ export interface ItemShelfDetail {
             thin
             [class.compact]="compact()"
             [class.pictured]="under() && preview()"
+            [attr.data-pmd-hold-subject]="row.rowKey ?? row.itemId ?? row.label"
             (keydown)="onPanelKeydown($event)">
             <!-- Named by reference: appPmdDialogScroll owns this host's role
                  and label (a region only while it overflows) and reads its
@@ -254,13 +265,15 @@ export interface ItemShelfDetail {
                cursor changes its words and never its width (a pane sized to
                each description would re-measure the grid on every arrow
                press, doc 29 §6.1). It scrolls when a long description
-               outgrows a short screen, through its scroll shell's bar. */
+               outgrows a short screen, through its scroll shell's bar. A
+               consumer with a longer row of buttons states its own width
+               (--pmd-shelf-panel-w). */
             .panel {
                 /* The frame hands its padding to a scroll shell as bleed so
                    a body's bar sits on its border; this shell is inside the
                    dialog's body, and bleeding would push its border off it. */
                 --pmd-scroll-shell-bleed: 0px;
-                flex: 0 0 clamp(180px, 36%, 280px);
+                flex: 0 0 var(--pmd-shelf-panel-w, clamp(180px, 36%, 280px));
                 min-height: 0;
                 box-sizing: border-box;
                 padding: var(--ui-space-4) calc(10px * var(--ui-chrome, 1));
@@ -280,11 +293,12 @@ export interface ItemShelfDetail {
 
             /* Under the shelf: its own height, with a floor that holds the
                usual description, so most cursor moves do not resize the
-               shelf above it; a cap keeps the shelf a shelf. */
+               shelf above it; a cap keeps the shelf a shelf. A consumer
+               with more to press states its own (--pmd-shelf-panel-max). */
             :host(.stacked) .panel {
                 flex: 0 0 auto;
                 min-height: 128px;
-                max-height: 50%;
+                max-height: var(--pmd-shelf-panel-max, 50%);
             }
 
             /* In a panel the shelf is what is short of room. */
@@ -579,6 +593,31 @@ export interface ItemShelfDetail {
                 flex-wrap: wrap;
                 align-items: center;
                 gap: var(--ui-space-3);
+            }
+
+            /* The largest text on a phone held upright, for a consumer with
+               several buttons that asks for it (class="words-last"): they
+               come straight after the name and the facts, as on a short
+               screen, and the description under them. Pinned to the foot
+               they covered the name of an item with a long description. */
+            :host(.words-last.stacked) {
+                container-type: inline-size;
+            }
+
+            @container (max-width: 240px) {
+                :host(.words-last.stacked) .panel-foot {
+                    position: static;
+                    margin-top: 0;
+                    padding-top: 0;
+                }
+
+                :host(.words-last.stacked) :is(.panel-desc, .panel-who, .panel-move, .panel-note) {
+                    order: 1;
+                }
+
+                :host(.words-last.stacked) .thumb {
+                    display: none;
+                }
             }
 
             /* Under the buttons, one line high whether or not there is a

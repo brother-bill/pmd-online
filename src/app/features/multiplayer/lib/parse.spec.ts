@@ -7,6 +7,7 @@ import {
     parseFloorIntent,
     parseFloorSnapshot,
     parseIntentEnvelope,
+    parseLateNumber,
     parsePresence,
     parseRunStart,
     parsePartyEscape,
@@ -103,6 +104,9 @@ describe('parse gate — move VFX', () => {
             },
             { beamKey: 'Beam', beamShape: 'line', attacker: { x: 1, y: 1 } },
             { particleKey: 'Ember', fallbackKey: 'fire' },
+            // Nobody hit: where it ended, at a partner and at a wall.
+            { particleKey: 'Ember', attacker: { x: 1, y: 1 }, end: { x: 2, y: 1 } },
+            { particleKey: 'Ember', attacker: { x: 1, y: 1 }, end: { x: 4, y: 1, wall: true } },
             { particleKey: 'Thunder', beamFallbackKey: 'Lightning_RSE' },
             // Older clients omit every beam/fallback field.
             { particleKey: 'normal', attacker: { x: 1, y: 1 }, target: { x: 2, y: 1 } },
@@ -144,6 +148,17 @@ describe('parse gate — floor intents', () => {
         for (const via of [path(MOVE_VIA_MAX + 1), [{ x: -1, y: 0 }], [{ x: 1 }], 'path', {}, null]) {
             expect(parseFloorIntent({ ...intent, via })).toBeNull();
             expect(parseFloorEvent({ ...event, body: { ...event.body, via } })).toBeNull();
+        }
+    });
+
+    it("carries where an enemy's attack ended, and refuses a malformed end", () => {
+        const body = { kind: 'enemyActed', enemyId: 'enemy-0', action: 'attack', direction: 'left', hits: [] };
+        const event = (end: unknown) => ({ seq: 1, floor: 1, body: { ...body, end } });
+        for (const end of [{ x: 4, y: 1 }, { x: 4, y: 1, wall: true }]) {
+            expect(parseFloorEvent(JSON.parse(JSON.stringify(event(end))))).toEqual(event(end));
+        }
+        for (const end of [{ x: -1, y: 1 }, { x: 1.5, y: 1 }, { x: 1 }, { x: 1, y: 1, wall: 'yes' }, 'wall', 3]) {
+            expect(parseFloorEvent(event(end)), JSON.stringify(end)).toBeNull();
         }
     });
 
@@ -276,6 +291,7 @@ describe('parse gate — floor intents', () => {
             },
             { kind: 'breakWall', at: { x: 14, y: 3 } },
             { kind: 'wait', spd: 2 },
+            { kind: 'wait', spd: 2, chargeLost: true },
         ];
         for (const intent of intents) {
             // Through JSON, exactly as Trystero delivers it.
@@ -508,6 +524,7 @@ describe('parse gate — floor events', () => {
                 hitDelayMs: 250, animMs: 600, sfx: { outcome: 'hit', eff: 0.7, impactMs: 145 },
             },
             { kind: 'peerWaited', peerId: 'p', spd: 1 },
+            { kind: 'peerWaited', peerId: 'p', spd: 1, chargeLost: true },
             { kind: 'roundAdvanced', round: 4 },
             {
                 kind: 'itemClaimed',
@@ -968,7 +985,31 @@ describe('parse gate — runStart', () => {
         expect(said(true)).toMatchObject({ noAccount: true });
         expect(said(false)).not.toHaveProperty('noAccount');
         expect(said('yes')).toBeNull();
+        // …or any other reason; one only a newer build knows is still an answer that was no
+        const why = (noNumber: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, noNumber });
+        for (const word of ['day-cap', 'refused', 'no-answer']) expect(why(word)).toMatchObject({ noNumber: word });
+        expect(why('a-newer-reason')).toMatchObject({ noNumber: 'refused' });
+        expect(why(undefined)).not.toHaveProperty('noNumber');
+        for (const bad of [true, 7, {}, null]) expect(why(bad)).toBeNull();
         for (const bad of ['', 'number-1', 7, {}, null]) expect(parse(bad)).toBeNull();
+    });
+
+    it('passes a number that came on the way, and refuses a run start whose one does not read (doc 28 §3.1.4)', () => {
+        const lateNumber = { numberKey: '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02', coatSalt: 1000, fromFloor: 5 }; // gitleaks:allow (a fixture run number, not a secret)
+        const parse = (extra: object) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 5, ...extra });
+        expect(parse({ lateNumber: { ...lateNumber, more: 1 } })?.lateNumber).toEqual(lateNumber);
+        expect(parse({})).not.toHaveProperty('lateNumber');
+        for (const bad of [true, null, {}, { ...lateNumber, fromFloor: 1 }, { ...lateNumber, numberKey: 'n' }]) expect(parse({ lateNumber: bad })).toBeNull();
+        // When to ask is no floor's business: one that does not read costs only that
+        expect(parse({ numberAskDay: '2027-01-04' })?.numberAskDay).toBe('2027-01-04');
+        for (const bad of [7, 'soon', null]) expect(parse({ numberAskDay: bad })).not.toHaveProperty('numberAskDay');
+        // The steps the party agrees by
+        for (const step of ['offer', 'ready', 'go', 'armed'] as const) {
+            expect(parseLateNumber({ step, runId: 'r', ...lateNumber, more: 1 })).toEqual({ step, runId: 'r', ...lateNumber });
+        }
+        for (const bad of [null, 'go', { step: 'maybe', runId: 'r', ...lateNumber }, { step: 'go', ...lateNumber }, { step: 'go', runId: 'r', ...lateNumber, coatSalt: 0 }]) {
+            expect(parseLateNumber(bad)).toBeNull();
+        }
     });
 
     it('passes the run\'s floor boosts, each a real true or absent (doc 88 §8, EX-6d)', () => {
@@ -1566,6 +1607,12 @@ describe('parse gate — presence', () => {
         for (const scv of [0, 1, 2]) expect(parsePresence({ ...minimal, scv })?.scv).toBe(scv);
         expect(parsePresence(minimal)).not.toHaveProperty('scv');
         for (const scv of [-1, 256, 1.5, '1', null]) expect(parsePresence({ ...minimal, scv }), String(scv)).toBeNull();
+    });
+
+    it('reads whether a peer can take a number on the way, a later version included, and assumes not (doc 28 §3.1.4)', () => {
+        for (const lnv of [0, 1, 2]) expect(parsePresence({ ...minimal, lnv })?.lnv).toBe(lnv);
+        expect(parsePresence(minimal)).not.toHaveProperty('lnv');
+        for (const lnv of [-1, 256, 1.5, '1', null]) expect(parsePresence({ ...minimal, lnv }), String(lnv)).toBeNull();
     });
 
     it('reads which Pit orders a peer lays, a later number included, and assumes none (doc 106 §5.3)', () => {

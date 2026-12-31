@@ -39,6 +39,8 @@ import { saveFileStub, saveSlotsStub } from '../../../services/save-slots.testin
 import { SaveFileService } from '../../../services/save-file.service';
 import { provideCommunityLinksStub } from '../../../services/community-links/community-links.testing';
 import { enText } from '../../../../../../testing/en-pack';
+import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
+import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { HomeEditorStore } from '../../../../home/services/home-editor.store';
 import { SettingsTabMemory } from '../../../services/settings-tab-memory';
@@ -71,7 +73,7 @@ const touchPadStrings = en.story.settings.controls.touchPad;
 class MinecraftLinkRowStubComponent {}
 
 /** The Audio and Controls rows read as the English that ships (a dropped key fails here). */
-const SHIPPED_ENGLISH = /^story\.settings\.(playData\.|audio\.(title|master|music|sfx|background(Label|Hint|On|Off))|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.|warnFriendlyFire\.|mouseWalk\.))/;
+const SHIPPED_ENGLISH = /^story\.settings\.(playData\.|audio\.(title|master|music|sfx|background(Label|Hint|On|Off))|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.|warnFriendlyFire\.|mouse(Walk|Attack)\.))|^story\.controls\.(pad|key)\./;
 
 /** The pack the stubbed TranslationService reports as running. */
 let activeLanguage = 'en';
@@ -84,6 +86,9 @@ function configureSettings(
     TestBed.configureTestingModule({
         providers: [
             { provide: TranslationService, useValue: { instant: (key: string, params?: { provider?: string }) => {
+                if (key === 'story.settings.controls.ref.wait.bound') {
+                    return enText(key).replace('{{route}}', (params as { route?: string }).route ?? '');
+                }
                 if (SHIPPED_ENGLISH.test(key)) return enText(key);
                 if (key.startsWith('accountMethods.discord.')) return enText(key);
                 if (key.startsWith('accountMethods.')) return en.accountMethods[key.split('.').at(-1)!]?.replace('{{provider}}', params?.provider ?? '');
@@ -418,6 +423,19 @@ describe('Settings Walk by clicking the ground', () => {
         box.click();
         expect(settings.mouseWalk()).toBe(true);
     });
+
+    it('has the mouse attack under it: on by default, named, and the store follows (owner 2026-12-30)', () => {
+        const attack = document.querySelector<HTMLInputElement>('#mouse-attack-toggle')!;
+        expect(nameFromLabel(attack)).toBe(enText('story.settings.controls.mouseAttack.label'));
+        expect(document.getElementById(attack.getAttribute('aria-describedby')!)?.textContent?.trim())
+            .toBe(enText('story.settings.controls.mouseAttack.hint'));
+        expect(attack.checked).toBe(true);
+        attack.click();
+        expect(settings.mouseAttack()).toBe(false);
+        expect(settings.mouseWalk()).toBe(true);
+        attack.click();
+        expect(settings.mouseAttack()).toBe(true);
+    });
 });
 
 /**
@@ -682,6 +700,26 @@ describe('Settings Reset chat position and size', () => {
         expect(settings.chatLayout(), 'the chat keeps its own').toBeDefined();
         expect([slips().disabled, said()]).toEqual([true, 'story.restaurant.hud.slips.reset.done']);
         expect(document.activeElement).toBe(document.querySelector('input[name="pmd-chat-ui"]:checked'));
+    });
+
+    it('the dungeon’s move bar has its own way back beside it, off until it is made narrow, whether the chat shows or not', async () => {
+        await open();
+        const bar = () => document.querySelector<HTMLButtonElement>('button.move-bar-reset')!;
+        const said = () => document.querySelector('.move-bar-reset-status[role="status"]')?.textContent?.trim();
+        expect([bar().disabled, said()]).toEqual([true, '']);
+        settings.setChatUi('hide');
+        settings.setHudPiece('move-bar', { widthEm: 9 });
+        settings.setChatLayout({ x: 0.25, y: 0.5, widthEm: 34, heightEm: 20 });
+        await stable();
+        bar().click();
+        await stable();
+        expect(settings.hudPiece('move-bar')).toBeUndefined();
+        expect(settings.chatLayout(), 'the chat keeps its own').toBeDefined();
+        expect(bar().disabled).toBe(true);
+        expect(said()).toBeTruthy();
+        expect(document.activeElement).toBe(document.querySelector('input[name="pmd-chat-ui"]:checked'));
+        settings.resetChatLayout();
+        settings.setChatUi('show');
     });
 
     it('is not offered while the chat is hidden: there is no panel to put back', async () => {
@@ -2060,6 +2098,7 @@ describe('Settings tabs', () => {
             ['Menu / Items', 'Esc · I or B opens the bag'],
             ['Aim / target', 'Hold Z / C / R'],
             ['Run', 'Shift'],
+            ['Wait / Rest', 'Shift + Space · keep holding to rest turn after turn'],
             ['Message history', 'T'],
             ['Mute', 'Ctrl + M (⌘ Cmd + M on a Mac)'],
             ['Show performance', 'Ctrl + Shift + F'],
@@ -2076,6 +2115,7 @@ describe('Settings tabs', () => {
             'START / Ⓧ',
             'Ⓨ',
             'Ⓑ',
+            'B button + A button · keep holding to rest turn after turn',
             '',
             'No button until you set one in Change controls',
             'Settings → Video → Show performance',
@@ -2087,12 +2127,19 @@ describe('Settings tabs', () => {
             ['Quick moves', 'L → tap a move'],
             ['Quick items', 'Hold R → tap an item, or tap a slot · swipe the bar for the rest of the bag'],
         ]);
-        // How to rest, on touch only (player report 2026-12-27): under Run,
-        // whose button it holds. The two lists above have no such row.
+        // How to rest (player report 2026-12-27), under Run, whose button it
+        // holds. On touch the deck's own two buttons, whatever is bound.
+        TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.DUNGEON_REST, { keys: ['n'] });
+        await TestBed.inject(ApplicationRef).whenStable();
         expect(rows().slice(8, 10)).toEqual([
             ['Run', 'B'],
             ['Wait / Rest', 'Hold B → tap A · keep holding both to rest turn after turn'],
         ]);
+        // A keyboard reads the key it was changed to (owner 2026-12-30).
+        TestBed.inject(InputDeviceService).use('keyboard');
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(rows()[9]).toEqual(['Wait / Rest', 'N · keep holding to rest turn after turn']);
+        TestBed.inject(InputBindingsService).reset();
     });
 });
 

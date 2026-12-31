@@ -31,7 +31,7 @@ interface Media {
 const TRACK = 'explorers_of_sky/theme';
 const OTHER = 'explorers_of_sky/other';
 const LOOP: readonly AmbienceTrack[] = [
-    { id: 'landing-sea', file: 'sound/ambience/landing-sea.mp3', shipped: true, level: 1 } as AmbienceTrack,
+    { id: 'beach-waves', file: 'sound/ambience/beach-waves.mp3', shipped: true, level: 1 } as AmbienceTrack,
 ];
 
 describe('the game in the background', () => {
@@ -131,7 +131,7 @@ describe('the game in the background', () => {
         void film.prepare({ video: 'intro' });
         await music.play(TRACK);
         await film.play();
-        TestBed.inject(AmbienceService).play('landing-sea');
+        TestBed.inject(AmbienceService).play('beach-waves');
         await flush();
         expect(sounding()).toHaveLength(3);
 
@@ -144,7 +144,7 @@ describe('the game in the background', () => {
 
     it('comes back with the context first, then the same elements from where they stopped, at the player\'s level', async () => {
         await music.play(TRACK);
-        TestBed.inject(AmbienceService).play('landing-sea');
+        TestBed.inject(AmbienceService).play('beach-waves');
         await vi.advanceTimersByTimeAsync(BALANCE.ambience.fadeInMs);
         const before = sounding();
         before[0].currentTime = 42;

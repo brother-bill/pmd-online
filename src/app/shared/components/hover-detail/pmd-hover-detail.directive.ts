@@ -723,12 +723,18 @@ export class PmdHoverDetailDirective {
         this.releaseClaim = null;
     }
 
+    /**
+     * No repeats: one press is one move. `padHeld` alone could not promise
+     * that, because the grid a move rebuilds starts with none held.
+     */
     private registerPad(): void {
         this.gamepad.registerAction(PAD.PRIMARY, {
             gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_DETAIL_PRIMARY)] },
+            repeat: false,
         });
         this.gamepad.registerAction(PAD.ACTIONS, {
             gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_DETAIL_ACTIONS)] },
+            repeat: false,
         });
     }
 

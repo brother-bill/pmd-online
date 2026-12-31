@@ -101,6 +101,8 @@ import {
 import {
     blobSuspendedRunKeys,
     blobSuspendedRuns,
+    sosRunNote,
+    sosRuns,
     cloudRunsToAdopt,
     parkedRunOf,
     suspendedRecordKey,
@@ -116,6 +118,7 @@ import { withSettledHands } from '../save/parked-hands';
 import { storageWithRestocksBack } from '../save/pit-restock';
 import { sosWalletAway, sosWalletHeldFlag, sosWalletIsAway } from '../save/sos-wallet';
 import { RunStateEvents } from '../database/run-state-events';
+import { UnlockEvents } from '../database/unlock-events';
 import {
     markOf,
     readSuspendedRunLedger,
@@ -237,7 +240,9 @@ export interface SaveConflict {
      * with its floor and how many items its bag holds, and whether "Use the
      * cloud save" keeps it (`SuspendedRunNote.keptOnCloudChoice`). The cloud
      * copy never holds one, so the dialog says what becomes of each, plainly
-     * (Discord report 2026-12-09). Absent with none.
+     * (Discord report 2026-12-09). First the runs that sent an SOS, which the
+     * cloud save always ends (`SuspendedRunNote.sos`); with
+     * `freshOverProgress`, only those. Absent with none.
      */
     readonly suspendedRuns?: readonly SuspendedRunNote[];
     /**
@@ -514,6 +519,8 @@ export class SyncService {
     private putsOut = 0;
     /** A parked run rewritten or removed: the server's copy of it is over (`runStateTouched`). */
     private readonly runStateEvents = inject(RunStateEvents);
+    /** A dungeon or region opened: the save is owed a push, run or no run. */
+    private readonly unlockEvents = inject(UnlockEvents);
 
     /** Imports into the local save so far (`restoreFromServer`, `unpark`): did a pass replace it? */
     private imports = 0;
@@ -766,6 +773,7 @@ export class SyncService {
         const onVisibility = () => this.pageVisibilityChanged();
         if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
         const runStates = this.runStateEvents.listen(dungeonId => this.runStateTouched(dungeonId));
+        const unlocks = this.unlockEvents.listen(() => this.markDirty({ soon: true }));
         const rosterRows = this.rosterRows.listen({
             superseded: () => this.rosterSuperseded(),
             pulling: () => this.rosterPulling(),
@@ -777,6 +785,7 @@ export class SyncService {
             signedOut.unsubscribe();
             followed.unsubscribe();
             runStates();
+            unlocks();
             rosterRows();
             if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
             if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
@@ -1108,7 +1117,8 @@ export class SyncService {
      * checkpoints (run end, a save slot switch).
      *
      * `soon` is for a change to what the player owns, at a shop counter or in
-     * storage (Discord, owner 2026-12-09: progress that never reached the
+     * storage, and for a dungeon or region that opened (`UnlockEvents`: the
+     * server judges an SOS claim by the save it holds) (Discord, owner 2026-12-09: progress that never reached the
      * server was lost to an older cloud copy). It goes up
      * `SAVE_SYNC.progressCheckpointMs` after the last such change, no sooner
      * than `progressCheckpointGapMs` after the last PUT, and never later than
@@ -2099,6 +2109,7 @@ export class SyncService {
             : refusal?.blob
               ? this.withAnswerStamp(oneSlot(refusal.blob), body, this.userId())
               : await this.pullSnapshot();
+        const suspendedRuns = (await this.localSosRuns()).map(sosRunNote);
         if (session !== this.session) return;
         if (server && refusal?.blob) this.noteRosterRead(server, body);
         if (!server) {
@@ -2114,6 +2125,7 @@ export class SyncService {
             deviceKept,
             localPlayedAt: this.onServerClock(local.profile.updatedAt),
             freshOverProgress: true,
+            ...(suspendedRuns.length > 0 ? { suspendedRuns } : {}),
             ...(refusal?.blob ? { serverRevision: responseRevision(refusal) } : {}),
         });
     }
@@ -2173,10 +2185,25 @@ export class SyncService {
             const accepted = acceptedRunKeys(stampForUser(readLastSynced(), userId));
             if (sameAccount) await this.adoptCloudRuns(serverRuns, accepted);
             const context = { sameAccount, server: serverRuns, accepted };
-            return suspendedRunsToKeep(await this.db.listRunStates()).map(row => {
+            const rows = await this.db.listRunStates();
+            const parked = suspendedRunsToKeep(rows).map(row => {
                 const fate = suspendedRunFate(row, context);
                 return suspendedRunNote(row, fate === 'kept', fate === 'ended');
             });
+            return [...sosRuns(rows).map(sosRunNote), ...parked];
+        } catch {
+            return [];
+        }
+    }
+
+    /**
+     * This device's runs that sent an SOS (`sosRuns`), read before a save is
+     * replaced, which ends them. Empty when they cannot be read: a restore
+     * never waits on what it would say.
+     */
+    private async localSosRuns(): Promise<PmdRunState[]> {
+        try {
+            return sosRuns(await this.db.listRunStates());
         } catch {
             return [];
         }
@@ -3512,9 +3539,11 @@ export class SyncService {
             this.crashReports.reportRejection('sync/unpark')(misfit);
             return false;
         }
+        const sos = await this.localSosRuns();
         if (!this.beginRestore(parked.userId)) return false;
         this.imports++;
         await this.save.importBlob(parsed.data);
+        this.notices.tellLostSosRuns(sos.map(run => run.dungeonId));
         // The lineage stamp it was parked with, when it is this slot's.
         this.adoptStampOf(parsed.data);
         if (parked.stamp) writeLastSynced(parked.stamp);
@@ -3756,7 +3785,8 @@ export class SyncService {
             await (pending.freshOverProgress
                 ? this.setAsideCurrentSave('fresh-over-mature', true)
                 : this.setAsideCurrentSave('chose-cloud'));
-            await this.restoreFromServer(pending.server);
+            const told = (pending.suspendedRuns ?? []).filter(note => note.sos).map(note => note.dungeonId);
+            await this.restoreFromServer(pending.server, this.userId(), told);
             // The account's own cloud save is what this device holds now.
             this.claimOwnership();
             // At the revision the refusal that raised the question named.
@@ -3866,14 +3896,19 @@ export class SyncService {
      * this device counted; a merge that raised the restored record queues a
      * push the same way. So do move links and switched-off IQ skills the
      * snapshot left out and this device had (`withRosterLocal`).
+     *
+     * A run that sent an SOS ends here, bag and all. Most restores ask
+     * nothing, so the banner says which ended (`lostSosRuns`), except those
+     * the prompt already named (`told`, dungeon ids).
      */
-    async restoreFromServer(blob: PmdSaveBlob, userId: number | null = this.userId()): Promise<void> {
+    async restoreFromServer(blob: PmdSaveBlob, userId: number | null = this.userId(), told: readonly string[] = []): Promise<void> {
         const misfit = saveMisfit(blob);
         if (misfit) {
             this.cloudSaveUnreadable(misfit);
             throw misfit;
         }
         const sameAccount = this.keepsLocalOnRestore(userId);
+        const sos = await this.localSosRuns();
         if (userId !== null) this.beginRestore(userId);
         this.imports++;
         const kept = await this.save.importBlob(blob, {
@@ -3890,6 +3925,7 @@ export class SyncService {
             // the move links and IQ switches of an entry saved without them.
             ...(sameAccount ? { rosterLocal: 'device' as const } : {}),
         });
+        this.notices.tellLostSosRuns(sos.map(run => run.dungeonId).filter(id => !told.includes(id)));
         // The server's stamp, which `withAnswerStamp` put in the blob.
         this.adoptStampOf(blob);
         if (userId !== null) writeSaveOwner(userId);

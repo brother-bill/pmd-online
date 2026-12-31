@@ -130,7 +130,6 @@ describe('the square entry: where the turn-in step sits', () => {
                 },
             },
             refreshOldWell: vi.fn(async () => { order.push('old-well'); }),
-            refreshLanternWall: vi.fn(async () => {}),
             refreshJirachiSleeper: vi.fn(async () => {}),
             refreshChalkStar: vi.fn(async () => {}),
             refreshSquareWeather: vi.fn(async () => {}),

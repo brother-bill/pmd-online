@@ -89,13 +89,14 @@ import {
     REGISTERED_SEAL_EMOJI,
 } from '../../../../shared/config/registry.config';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
+import { noRunNumberTold } from '../../../../shared/lib/registry/run-number';
 import { RecruitReceiptsService } from '../../../../core/services/registry/recruit-receipts.service';
 import { OpenReceiptsService } from '../../../../core/services/registry/open-receipts.service';
 import { RegisterListService } from '../../../dungeon/services/register-list/register-list.service';
 import { within } from '../../../../shared/lib/util/within';
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
 import { ParkedRunParty } from './parked-run-party';
-import { classifyRejoinFollow, followedNumberKey, squareRunStartWay } from './rejoin-follow';
+import { classifyRejoinFollow, followedCoats, squareRunStartWay } from './rejoin-follow';
 import { parkedRunResume } from '../../../dungeon/services/parked-resume';
 import { floorBoostExtra, floorTakenExtra, saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
 import { startingFloorBoosts } from './starting-floor-boosts';
@@ -275,23 +276,7 @@ import {
 } from './square-old-well';
 import type { SleeperIdentity } from './square-sleeper';
 import { CHALK_STAR_BEAT, CHALK_STAR_KEY, chalkStarInteractable, chalkStarShown, mountChalkStar } from './square-chalk-star';
-import {
-    LANTERN_WALL_KEY,
-    LANTERN_WALL_ART,
-    lanternWallFootprint,
-    lanternWallGlow,
-    lanternWallInteractable,
-    lanternWallSlots,
-    mountLanternWall,
-    type LanternWallArt,
-} from './square-lantern-wall';
-import { LanternWallScenery } from './square-lantern-wall-art';
-import { LANTERN_WALL_SHEET, hungLanterns } from './square-lantern-wall-ring';
-import { loadStoryImage } from '../../../story/scenes/story-backdrops';
-import { LanternWallService } from '../../../story/services/lantern-wall.service';
-import { lanternWallRows, type LanternWallRow } from '../../../story/lib/lantern-wall';
 import { DISPLAY_NAME_DIALOG } from '../../../../core/dialogs/display-name.dialog';
-import { LANTERN_DIALOG } from '../../../../core/dialogs/lantern.dialog';
 import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import {
     JIRACHI,
@@ -378,6 +363,7 @@ import type { StoryScript } from '../../../story/lib/story-script';
 import type { DungeonDef } from '../../../../shared/config/dungeon-registry';
 import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../../../core/services/database/database.service';
+import { sosStanding } from '../../../../core/services/save/parked-job';
 import { parkedRunPoke, sosPokeAtStake } from '../../../../core/services/save/sos-wallet';
 import type { PmdRosterEntry, PmdRunState } from '../../../../core/services/database/database.service';
 import type { RescueJob } from '../../../dungeon/services/rescue.service';
@@ -467,19 +453,21 @@ const SEED_REFUSAL_LINES: Record<LayoutSeedRefusal, string> = {
  */
 export type SquareStutterOutcome = 'none' | 'armed' | 'skipped' | 'over' | 'playing' | 'played' | 'interrupted' | 'cancelled';
 
-type FollowBlock = 'sos' | 'stayed' | 'unknown-dungeon' | 'raid-week' | 'raid-unreachable' | 'left-run';
+type FollowBlock = 'sos' | 'run-active' | 'left-square' | 'stayed' | 'unknown-dungeon' | 'raid-week' | 'raid-unreachable' | 'left-run';
 
 /**
  * What the gate's Join says when the follow refuses (doc 50 §7a.5). Every
  * refusal is said on that path, since the player asked to go; null where
  * `followPartyRun` has already said it (the SOS block and the raid's two),
- * so it is not said twice.
+ * so it is not said twice, or where the player is already elsewhere.
  */
 const GATE_JOIN_REFUSAL_LINES: Record<FollowBlock, string | null> = {
     'left-run': 'story.hub.party.join.left_run',
     stayed: 'story.hub.party.join.stayed',
     'unknown-dungeon': 'story.hub.party.join.unknown_dungeon',
     sos: null,
+    'run-active': null,
+    'left-square': null,
     'raid-week': null,
     'raid-unreachable': null,
 };
@@ -651,7 +639,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      */
     private hubVisitId = 0;
     private readonly auth = inject(PmdAuthService);
-    private readonly lanternWall = inject(LanternWallService);
     private frozenRunReview?: { visit: number; account: number; promise: Promise<void> };
     /**
      * Who each townsfolk was stood up as this visit, by row id: a line set
@@ -692,17 +679,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private crackedBell?: Phaser.GameObjects.Image;
     /** The chalk star on the crossroads stone after Act 4's epilogue (`square-chalk-star.ts`, A4-7e). */
     private chalkStar?: Phaser.GameObjects.Graphics;
-    /**
-     * The lantern wall from the first festival on (`square-lantern-wall.ts`,
-     * doc 92 §2.1): its art, its posts' collider, the frame listener that
-     * lights it at night, and the lanterns it was drawn with.
-     */
-    private lanternWallArt?: LanternWallArt;
-    private lanternWallSolid?: Phaser.GameObjects.Rectangle;
-    private lanternWallGlowOff?: () => void;
-    private lanternWallDrawn?: string;
-    /** The wall's art, when its sheet is here; `lanternWallArt` is the one drawn in code without it. */
-    private lanternWallScenery?: LanternWallScenery;
     /** The line the mounted Jirachi mumbles (it is remounted when the Week moves on). */
     private jirachiSleeperLine?: string;
     /** The square visit (`hubVisitId`) that last pushed the Lantern Festival (`maybePushFestival`). */
@@ -1050,7 +1026,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.jirachiSleeperLine = undefined;
         this.chalkStar?.destroy();
         this.chalkStar = undefined;
-        this.takeDownLanternWall();
         this.oldWell?.destroy();
         this.oldWell = undefined;
         this.oldWellLook = undefined;
@@ -1765,33 +1740,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.jirachiSleeper.answer();
             return Promise.resolve(true);
         }
-        if (key === LANTERN_WALL_KEY && (this.lanternWallArt || this.lanternWallScenery)) {
-            if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return Promise.resolve(false);
-            void this.openLanternWall();
-            return Promise.resolve(true);
-        }
         if (key !== SQUARE_MAILBOX_KEY || !this.gifts.signedIn()) return super.interactWith(key);
         if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return Promise.resolve(false);
         void this.openGifts({ mode: 'mailbox' });
         return Promise.resolve(true);
-    }
-
-    /**
-     * The lantern wall's panel (doc 92 §2.4), holding the square's input
-     * until it closes; the wall is drawn again after, with the lantern just
-     * written and the day's sample the panel read.
-     */
-    private async openLanternWall(): Promise<void> {
-        this.dialogBusy = true;
-        try {
-            const ref = this.dialogService.openDialog(LANTERN_DIALOG, { data: { mode: 'wall' } });
-            await firstValueFrom(ref.closed, { defaultValue: null });
-        } catch (error) {
-            this.crashReports.reportRejection('hub/lantern-wall')(error);
-        } finally {
-            this.dialogBusy = false;
-        }
-        if (this.scene.isActive()) void this.refreshLanternWall();
     }
 
     /** The gifts dialog, holding the square's input until it closes. */
@@ -2394,7 +2346,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             lanterns: this.v5Lanterns.map(hung => hung.lantern),
             spills: v5Spills(v5.contract, this.v5Lanterns.map(hung => hung.lantern)),
             guildGlow: () => this.guildLight?.light() ?? null,
-            sceneLights: () => this.lanternWallScenery?.lights() ?? [],
             frame: () => this.outdoorLightingFrame(),
             reducedMotion,
             current,
@@ -3821,9 +3772,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // look (Team Alakazam's map lists it).
         await this.refreshOldWell();
         if (!alive()) return;
-        // The lantern wall too: Pecharunt's epilogue line stands by it.
-        await this.refreshLanternWall();
-        if (!alive()) return;
         const beat = await this.maybePlayStoryCutscenes();
         // Jirachi sleeps on the crossroads stone while the Week runs, which
         // includes the entry whose day-scene just put it there.
@@ -3833,8 +3781,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (alive()) void this.refreshChalkStar();
         // The Old Well in the plaza's corner: gray from Team Alakazam's map, its colour back on day 7.
         if (alive()) void this.refreshOldWell();
-        // The lantern wall, up from the first festival's night on (doc 92 §2.1).
-        if (alive()) void this.refreshLanternWall();
         // Movement 3's two weathers, rain or sun by game day, until the Clash
         // (and redrawn at once when the dev tools pin a weather).
         if (alive()) void this.refreshSquareWeather();
@@ -4935,82 +4881,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /**
-     * The lantern wall (`square-lantern-wall.ts`, doc 92 §2.1): up from the
-     * first festival's beat (`act2.jirachi-day-4`) on, with this save's own
-     * lantern first, the town's, and the day's sample of other players' when
-     * the panel has read it this game day (the square never reads it on
-     * entry: doc 92 §5.4's one read a day is the panel's). Drawn again only
-     * when what it shows changed; taken down when the beat is gone (the dev
-     * tools' story reset).
-     */
-    private async refreshLanternWall(): Promise<void> {
-        const visitId = this.hubVisitId;
-        const current = () => this.scene.isActive() && visitId === this.hubVisitId;
-        try {
-            if (!(await this.lanternWall.wallStands())) {
-                if (current()) this.takeDownLanternWall();
-                return;
-            }
-            const [own, townsfolk] = await Promise.all([this.lanternWall.own(), this.lanternWall.townsfolk()]);
-            if (!current()) return;
-            const rows = lanternWallRows({ own, townsfolk, server: this.lanternWall.cachedWall() });
-            const { texture, path } = LANTERN_WALL_SHEET;
-            const art = await loadStoryImage(this, texture, path, BALANCE.lanternWall.readTimeoutMs);
-            if (!current()) return;
-            const drawn = JSON.stringify([art, rows]);
-            if (this.lanternWallDrawn === drawn) return;
-            this.takeDownLanternWall();
-            if (art) this.standLanternWall(rows);
-            else this.drawLanternWall(rows);
-            // The frame's foot: the walker bumps into it rather than through it.
-            this.lanternWallSolid = this.addSolidRect(lanternWallFootprint());
-            this.addInteractable(lanternWallInteractable(art ? LANTERN_WALL_SHEET.frame.h : LANTERN_WALL_ART.h));
-            this.lanternWallDrawn = drawn;
-        } catch (error) {
-            this.crashReports.reportRejection('hub/lantern-wall')(error);
-        }
-    }
-
-    /** The wall as its art: the moon ring and its lanterns, lit by the town's dusk and lighting the square. */
-    private standLanternWall(rows: readonly LanternWallRow[]): void {
-        const scenery = new LanternWallScenery(this, {
-            lanterns: hungLanterns(rows),
-            // With the street lamps' own glow: under the crowns, over every walker.
-            haloDepth: DISTRICT_DEPTHS.above - 0.25,
-            duskMix: () => this.outdoorLightingFrame().duskMix,
-            reducedMotion: () => this.effectiveReducedMotion(),
-        });
-        for (const sprite of scenery.images()) this.registerLightingArt({ sprite, kind: 'surface' });
-        this.lanternWallScenery = scenery;
-        this.lanternWallGlowOff = this.onFrame('update', (time: number) => scenery.update(time));
-    }
-
-    /** The wall drawn in code, while its sheet is not here. */
-    private drawLanternWall(rows: readonly LanternWallRow[]): void {
-        this.lanternWallArt = mountLanternWall(this, lanternWallSlots(rows));
-        const day = BALANCE.lanternWall.dayGlow;
-        const light = () => this.lanternWallArt?.glow.setAlpha(lanternWallGlow(this.outdoorLightingFrame().emissiveStrength, day));
-        light();
-        this.lanternWallGlowOff = this.onFrame('update', light);
-    }
-
-    /** Take the wall down: its art, collider, light and prompt. */
-    private takeDownLanternWall(): void {
-        if (!this.lanternWallArt && !this.lanternWallScenery) return;
-        this.lanternWallGlowOff?.();
-        this.lanternWallGlowOff = undefined;
-        this.lanternWallArt?.frame.destroy();
-        this.lanternWallArt?.glow.destroy();
-        this.lanternWallArt = undefined;
-        this.lanternWallScenery?.destroy();
-        this.lanternWallScenery = undefined;
-        this.lanternWallDrawn = undefined;
-        this.lanternWallSolid?.destroy();
-        this.lanternWallSolid = undefined;
-        this.interactables.remove(LANTERN_WALL_KEY);
-    }
-
-    /**
      * Jirachi on the crossroads stone between the Week's scenes: up while
      * the Week runs (day 1 played, day 7 not), gone otherwise. Re-read on
      * every square entry, after the entry's story beat.
@@ -5387,7 +5257,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 states = await this.db.listRunStates();
             }
             if (!alive()) return;
-            const mine = sosOpen ? await this.rescue.listMine() : [];
+            const mine = sosOpen ? await this.gatheringLine.during(this.rescue.listMine(), 'rescue') : [];
             if (!alive()) return;
             const retired: string[] = [];
             for (const state of states) {
@@ -5449,18 +5319,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 // never for a code rescue — it has no job for a gift to ride.
                 const answered = rows.find(row => row.state === result.state);
                 const rescued = answered?.rescueStatus === 'rescued' || result.rescuedBy !== undefined;
-                if (rescued && result.state.rescueJobId != null) {
-                    try {
-                        // The SOS offer already went to the rescuer with the
-                        // rescue; the picker says so and offers one more gift.
-                        await this.rescueThanks.offer(
-                            result.state.rescueJobId,
-                            result.rescuedBy ?? answered?.rescueJob?.claimedByName ?? null,
-                            result.state.rescueRewardItem ?? null,
-                        );
-                    } catch (error) {
-                        this.crashReports.reportRejection('hub/rescue-thanks-offer')(error);
-                    }
+                if (rescued) {
+                    await this.thankRescuer(result.state, result.rescuedBy ?? answered?.rescueJob?.claimedByName ?? null);
                     if (!alive()) return;
                 }
                 this.resumeParkedRun(result.state, rescued);
@@ -5476,6 +5336,18 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             // STORAGE (other parked runs keep their own carried items) and
             // its locked money is finally credited
             await this.retireParkedRun(result.state);
+        }
+    }
+
+    /** The thank-you before a rescued run goes on. A rescue by code has no job for a gift to ride. */
+    private async thankRescuer(state: PmdRunState, rescuer: string | null): Promise<void> {
+        if (state.rescueJobId == null) return;
+        try {
+            // The SOS offer already went to the rescuer with the
+            // rescue; the picker says so and offers one more gift.
+            await this.rescueThanks.offer(state.rescueJobId, rescuer, state.rescueRewardItem ?? null);
+        } catch (error) {
+            this.crashReports.reportRejection('hub/rescue-thanks-offer')(error);
         }
     }
 
@@ -5688,7 +5560,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // the only honest answer, and "Give up" on the expedition board is
         // how the player ends it.
         if (state.rescueCode && state.rescueJobId == null) return 'waiting';
-        const jobs = mine ?? await this.rescue.listMine();
+        const jobs = mine ?? await this.gatheringLine.during(this.rescue.listMine(), 'rescue');
         const job = jobs.find(j => j.id === state.rescueJobId);
         if (job && (job.status === 'open' || job.status === 'claimed')) {
             return 'waiting';
@@ -5754,7 +5626,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
-                ...this.floorExtras(),
+                ...this.floorExtras(state.floorNumber),
                 ...floorTakenExtra(this.run, state.floorNumber),
                 ...this.run.pitOrder(),
                 // The trial it is still owed: everybody builds its arena
@@ -5773,7 +5645,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      */
     private async settleTrialPaid(floor: number): Promise<void> {
         if (!this.run.owesTrial(floor)) return;
-        const coatSalt = this.run.coatSalt();
+        const coatSalt = this.run.coatSalt(floor);
         if (coatSalt === null) return;
         const paid = await this.save
             .wasBossTaken({ dungeonId: PIT_ID, runSeed: this.run.runSeed(), coatSalt, floor })
@@ -5832,22 +5704,24 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     /**
      * Ask the server for the number of the fresh run just started (doc 28
      * §3.1.4), and roll its coats from it when the answer comes in time: the
-     * run starts without one otherwise, and rolls its own to its end. Asked
+     * run starts without one otherwise, rolls its own, and may ask again on
+     * its way (`LateRunNumber`). Asked
      * once the run has its floors' seed, and settled before the first floor
      * is built or the party told. Only a fresh start asks: a resume keeps
      * the number it was parked with, and a follower takes the starter's.
-     * Never rejects.
+     * With none, the run keeps why. Never rejects.
      */
     private async takeRunNumber(dungeonId: string): Promise<void> {
+        const runId = this.run.runInstanceId();
         try {
-            const runId = this.run.runInstanceId();
             const number = await this.gatheringLine.during(
                 this.guildRegistry.requestRunNumber({ dungeonId, layoutSeed: this.run.runSeed() }),
             );
-            if (!number || this.run.runInstanceId() !== runId) return;
-            if (number === 'signed-out') this.run.setCoatSalt(null, null, true);
+            if (this.run.runInstanceId() !== runId) return;
+            if (typeof number === 'string') this.run.setCoatSalt(null, null, number);
             else this.run.setCoatSalt(number.coatNumber, number.numberKey);
         } catch (error) {
+            if (this.run.runInstanceId() === runId) this.run.setCoatSalt(null, null, 'no-answer');
             this.crashReports.reportRejection('hub/run-number')(error);
         }
     }
@@ -5860,8 +5734,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * run's number when it has one, and its floor boosts (`floorBoostExtra`),
      * so every member builds the starter's floors.
      */
-    private floorExtras(): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt' | 'numberKey' | 'noAccount' | 'floorBoosts'> {
-        return { ...saltExtras(this.run), ...floorBoostExtra(this.run) };
+    private floorExtras(floor = 1): ReturnType<typeof saltExtras> & Pick<RunStartPayload, 'floorBoosts'> {
+        return { ...saltExtras(this.run, floor), ...floorBoostExtra(this.run) };
     }
 
     /**
@@ -6355,7 +6229,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
         // Our team is down awaiting rescue: story follows are blocked, and
         // the pit follow is fine (copies never touch the collapsed team).
-        if (!resuming && payload.dungeonId !== PIT_ID && (await this.pendingSosState())) {
+        // One the board has seen rescued waits for nobody: it is a parked
+        // run like any other below.
+        const visit = this.hubVisitId;
+        const sos = resuming || payload.dungeonId === PIT_ID ? null : await this.sosCalls();
+        if (sos?.waiting || sos?.rescued.length) {
+            // The board was asked: the square may have moved on meanwhile.
+            if (this.run.isActive()) return 'run-active';
+            if (visit !== this.hubVisitId || !this.scene.isActive()) return 'left-square';
+        }
+        if (sos?.waiting) {
             this.closeGateUi();
             await this.sayStory([
                 this.storyText('story.hub.party.sos.1', { dungeon: dungeonName }),
@@ -6417,8 +6300,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.closeGateUi();
             if (await this.sentHomeLeads(ownRun.parked)) return 'stayed';
         }
-        // Our own run, rescued by a code and rejoined through the party: the
-        // same way back in as the board's Resume.
+        // Our own run, rescued by another team or by a code, and rejoined
+        // through the party: the same way back in as the board's Resume,
+        // rested, with the rescuer thanked first.
+        const answered = ownRun && sos?.rescued.find(({ run }) => run.dungeonId === ownRun.parked.dungeonId);
+        const rescued = !!ownRun && (!!answered || !!resuming?.rescued || thawedByAllClear(ownRun.parked));
+        if (answered) {
+            this.closeGateUi();
+            await this.thankRescuer(answered.run, answered.job.claimedByName ?? null);
+            if (this.run.isActive()) return 'run-active';
+            if (visit !== this.hubVisitId || !this.scene.isActive()) return 'left-square';
+        }
         if (ownRun?.parked.walletAtCollapse && !(await this.sosWallet.handBack(ownRun.parked))) return 'stayed';
         this.closeGateUi();
         if (payload.dungeonId === PIT_ID) {
@@ -6459,7 +6351,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Our own run comes back through the resume instead, which carries
         // that same floor and wins over a join floor in the scene.
         if (ownRun) {
-            this.run.setResume(resuming?.rescued ? { ...ownRun.resume, rescued: true } : ownRun.resume);
+            this.run.setResume(rescued ? { ...ownRun.resume, rescued: true } : ownRun.resume);
             if (resuming) this.run.takeUpFrom(ownRun.parked);
         } else {
             if (payload.floor && payload.floor > 1) this.run.setJoinFloor(payload.floor);
@@ -6492,7 +6384,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.run.setContentsSalt(payload.contentsSalt ?? null);
         // …and the starter's coat salt, when it is another one, with the
         // run's number: our own run names the party's.
-        this.run.setCoatSalt(payload.coatSalt ?? null, followedNumberKey(payload, ownRun?.parked), payload.noAccount === true);
+        const { coatSalt, numberKey, lateNumber } = followedCoats(payload, ownRun?.parked);
+        this.run.setCoatSalt(coatSalt, numberKey, noRunNumberTold(payload), { lateNumber, numberAskDay: payload.numberAskDay });
         // …and what its shortcuts are worked out from, with the floors they
         // have skipped (doc 105 §7), for a member with no copy of the run too.
         this.run.followShortcuts(payload);
@@ -6519,37 +6412,42 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /**
-     * The SOS run keeping new story expeditions blocked (doc 05 §4): the
-     * team is down in that dungeon until rescued or the job expires. The
-     * pit is exempt — level-5 copies never touch the collapsed team.
+     * The player's SOS calls, as the board answers them (`sosStanding`). A
+     * team still waiting blocks new story expeditions (doc 05 §4): it is down
+     * in that dungeon until rescued or the job expires. The pit is exempt —
+     * level-5 copies never touch the collapsed team.
      */
-    private async pendingSosState(): Promise<PmdRunState | null> {
+    private async sosCalls() {
         const states = await this.db.listRunStates();
-        return states.find(s => s.status === 'awaiting-rescue') ?? null;
+        return sosStanding(states, () => this.gatheringLine.during(this.rescue.listMine()));
     }
 
     /**
-     * Has the board already answered one of the player's SOS calls? Then the
-     * way on is Accept & return, so the gate opens the expedition board
-     * instead of saying the team still waits: until it is resumed, a rescued
-     * run's row says `awaiting-rescue` like any other (player report
-     * 2026-12-29). No answer from the guild leaves the refusal.
+     * The gate, before a new expedition: with one of the player's SOS calls
+     * answered the way on is Accept & return, so it opens the expedition
+     * board instead of saying the team still waits (player report
+     * 2026-12-29). With a team still down it says so, `then` last. True when
+     * the entry does not go ahead.
      *
      * The board opens on its own: it waits for an arrival's turn-ins, and an
      * arrival that brought its Set Out choice along waits for the caller.
      */
-    private async answeredSosOpened(): Promise<boolean> {
-        const posted = (await this.db.listRunStates())
-            .filter(s => s.status === 'awaiting-rescue' && s.rescueJobId != null).map(s => s.rescueJobId);
-        if (posted.length === 0) return false;
+    private async heldBySos(then: () => string): Promise<boolean> {
         const visit = this.hubVisitId;
-        const mine = await this.gatheringLine.during(this.rescue.listMine());
-        if (!mine.some(job => job.status === 'rescued' && posted.includes(job.id))) return false;
-        if (visit === this.hubVisitId && this.scene.isActive()) {
-            // A reload's rejoin holds the board back, up to its whole window: say something is coming
-            void this.gatheringLine.during(this.rejoin.whenFollowSettled());
-            void this.resolveFrozenRun().catch(this.crashReports.reportRejection('hub/rescued-at-gate'));
+        const { waiting, rescued } = await this.sosCalls();
+        if (rescued.length > 0) {
+            if (visit === this.hubVisitId && this.scene.isActive()) {
+                // A reload's rejoin holds the board back, up to its whole window: say something is coming
+                void this.gatheringLine.during(this.rejoin.whenFollowSettled());
+                void this.resolveFrozenRun().catch(this.crashReports.reportRejection('hub/rescued-at-gate'));
+            }
+            return true;
         }
+        if (!waiting) return false;
+        await this.sayStory([
+            this.storyText('story.hub.sos.down.1', { dungeon: this.runDisplayName(waiting.dungeonId) }),
+            then(),
+        ]);
         return true;
     }
 
@@ -6623,17 +6521,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * only the same parked-run and SOS rules every other run obeys.
      */
     private async launchRaid(): Promise<void> {
-        const sos = await this.pendingSosState();
-        if (sos) {
-            if (await this.answeredSosOpened()) return;
-            await this.sayStory([
-                this.storyText('story.hub.sos.down.1', {
-                    dungeon: this.runDisplayName(sos.dungeonId),
-                }),
-                this.storyText('story.hub.sos.raid.2'),
-            ]);
-            return;
-        }
+        if (await this.heldBySos(() => this.storyText('story.hub.sos.raid.2'))) return;
         const parked = (await this.db.listRunStates()).find(s => s.dungeonId === RAID_ID);
         if (parked) {
             await this.launchFrozenRaid(parked);
@@ -6660,17 +6548,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     private async launchRun(def: DungeonDef): Promise<void> {
-        const sos = await this.pendingSosState();
-        if (sos) {
-            if (await this.answeredSosOpened()) return;
-            await this.sayStory([
-                this.storyText('story.hub.sos.down.1', {
-                    dungeon: this.runDisplayName(sos.dungeonId),
-                }),
-                this.storyText('story.hub.sos.run.2', { pit: pitName(key => this.storyText(key)) }),
-            ]);
-            return;
-        }
+        if (await this.heldBySos(() => this.storyText('story.hub.sos.run.2', { pit: pitName(key => this.storyText(key)) }))) return;
         // A parked expedition here would be clobbered by a fresh run's
         // first quicksave (same doc id) — resume it instead.
         const parked = (await this.db.listRunStates()).find(s => s.dungeonId === def.id);

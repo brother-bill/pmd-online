@@ -320,6 +320,12 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
             const total = Number((await quick.locator('[data-testid="quick-total"]').textContent())!.replace(/\D/g, ''));
             await quick.locator('[data-testid="quick-pay"]').focus();
             await page.keyboard.press('Enter');
+            // Two things for one press: asked first, on No, and nothing is paid yet.
+            const question = page.getByRole('alertdialog');
+            await expect(question).toContainText(`Buy 2 items for ${total.toLocaleString('en')} Poké?`);
+            await expect(question.getByRole('button', { name: 'Not now' })).toBeFocused();
+            expect(await money()).toBe(before);
+            await question.getByRole('button', { name: 'Buy' }).click();
             await expect(quick.locator('[data-testid="quick-notice"]')).toHaveText('Bought: 2.');
             expect(await money()).toBe(before - total);
             await quick.getByRole('tab', { name: EN.packRooms.wares.quick.furniture }).click();

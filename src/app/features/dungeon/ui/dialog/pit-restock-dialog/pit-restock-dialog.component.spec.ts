@@ -37,7 +37,7 @@ const SHEET: PitRestockSheet = {
         { itemId: 'max_elixir', qty: 7 },
         { itemId: 'oran_berry', qty: 99 },
     ],
-    caps: { kangaskhan: 20, home: 5, materials: 5 },
+    caps: { kangaskhan: 20, home: 5, materials: 5, exclusive: 5 },
 };
 
 const text = (key: string, params: Record<string, unknown> = {}) =>
@@ -111,7 +111,7 @@ describe('PitRestockDialogComponent', () => {
         const irons = Array.from({ length: 3 }, () => ({ itemKey: 'iron', count: 1 }));
         // Her storage is full, and Iron still goes onto its own stack
         await open({
-            bag: irons, storable: storableItems(irons), slotCap: 5, caps: { kangaskhan: 2, home: 5, materials: 5 },
+            bag: irons, storable: storableItems(irons), slotCap: 5, caps: { kangaskhan: 2, home: 5, materials: 5, exclusive: 5 },
             stored: [{ itemId: 'iron', qty: 20 }, { itemId: 'power_band', qty: 1 }],
         });
         expect(label('Iron')).toBe('Iron, 20 in storage, 3 in your bag, Stacks only in storage, up to 99');
@@ -215,7 +215,7 @@ describe('PitRestockDialogComponent', () => {
 
     it('a full storage takes in only what fills an open stack, until something is taken out', async () => {
         // 1 stack of Reviver Seeds, 3 bands, 1 of Elixirs and 1 of Berries
-        await open({ caps: { kangaskhan: 6, home: 5, materials: 5 } });
+        await open({ caps: { kangaskhan: 6, home: 5, materials: 5, exclusive: 5 } });
         await toStore();
         expect(label('Sleep Seed')).toContain('Storage is full');
         expect(label('Reviver Seed')).not.toContain('Storage is full');

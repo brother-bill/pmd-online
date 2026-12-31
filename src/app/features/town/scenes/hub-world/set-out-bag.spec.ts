@@ -55,7 +55,7 @@ function square(states: PmdRunState[] = []) {
         session: { isActive: () => true, hasCompany: () => true, supportsPitOrder: () => true, broadcastRunStart: () => { order.push('party told'); } },
         storyClock: { gameDay: () => '2027-01-04' },
         startPartyRun: log('party told'),
-        guildRegistry: { requestRunNumber: async () => null },
+        guildRegistry: { requestRunNumber: async () => 'no-answer' },
         gatheringLine: { during: (work: Promise<unknown>) => work },
         settleFloorBoosts: vi.fn(async () => undefined),
         floorExtras: () => ({}),

@@ -25,7 +25,7 @@ function build() {
     const column = find('.column');
     const layout = { cap: '100px', own: 30, columnShown: true };
     Object.defineProperty(rail, 'offsetHeight', { get: () => RAIL_PX });
-    Object.defineProperty(foot, 'scrollHeight', { get: () => (find('.own') ? layout.own : 0) + (foot.contains(rail) ? RAIL_PX : 0) });
+    Object.defineProperty(foot, 'scrollHeight', { configurable: true, get: () => (find('.own') ? layout.own : 0) + (foot.contains(rail) ? RAIL_PX : 0) });
     column.getClientRects = () => (layout.columnShown ? [new DOMRect(0, 0, 10, 10)] : []) as unknown as DOMRectList;
     const open = signal(true);
     const shown = signal(true);
@@ -90,6 +90,14 @@ describe('FootPager', () => {
         view.place();
         expect(inFoot()).toBe(false);
         expect(view.column.contains(view.rail)).toBe(true);
+    });
+
+    it('once in, what the two really take is what counts: they share a row', () => {
+        view.place();
+        Object.defineProperty(view.foot, 'scrollHeight', { configurable: true, get: () => 30 });
+        view.layout.cap = '40px';
+        view.place();
+        expect(inFoot()).toBe(true);
     });
 
     it('has all the room there is where the footer has no cap (a phone’s filled screen)', () => {

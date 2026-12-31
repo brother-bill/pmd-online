@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -14,6 +15,7 @@ import { CRAFTING_TABLE_PIECE, CRAFTING_TABLE_WARE } from '../../../../../shared
 import { DialogService, type DialogInputClaim } from '../../../../../core/services/dialog/dialog.service';
 import { InputDeviceService, type InputDevice } from '../../../../../core/services/input/input-device.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { floorOf } from '../../../view-3d/rooms/home-plan';
 import { BIG_HOME, DESIGN_ROOMS, PACK_ROOM_SETS, planOf, type PackRoomResult, type PackRoomSet } from '../../../view-3d/rooms/pack-room';
 import { PACK_ROOM_EXTRAS } from '../../../view-3d/rooms/pack-room-extras';
 import { NO_LOOKS } from '../../../view-3d/rooms/home-looks';
@@ -235,6 +237,46 @@ describe('the furnished rooms dialog', () => {
         expect(said()).not.toContain('{{');
     });
 
+    it('hangs nothing over whoever sits, says once how to get up, and the Use key still works', async () => {
+        const { root, stage, create, settle } = await mount();
+        const said = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
+        const input = TestBed.inject(InputDeviceService);
+        const device = (input as unknown as { current: WritableSignal<InputDevice> }).current;
+        const deps = create.mock.calls[0][0];
+        const walk = root.querySelector<HTMLButtonElement>('[data-testid="pack-room-walk"]')!;
+        const line = () => root.querySelector<HTMLElement>('[data-testid="pack-room-use"]')!;
+        const words = { keyboard: 'Get up: press Enter, or walk', touch: 'Get up: tap the floor', gamepad: expect.stringMatching(/^Get up: [^{]+, or walk$/) as string };
+        for (const each of ['keyboard', 'touch', 'gamepad'] as const) for (const near of ['seated', 'rise'] as const) {
+            device.set(each);
+            walk.focus();
+            said.mockClear();
+            deps.onHint(null);
+            deps.onNear!(near);
+            deps.onPrompt!(null);
+            await settle();
+            expect(root.querySelector('[data-testid="room-prompt"]')).toBeNull();
+            expect(line().hidden).toBe(true);
+            expect(said).toHaveBeenCalledExactlyOnceWith(words[each], 'polite');
+            // The tabs beside it leave the player's own key alone, which gets up.
+            expect(walk.hasAttribute('data-pmd-interact-owner')).toBe(true);
+            stage.use.mockClear();
+            walk.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true }));
+            walk.click();
+            expect(stage.use).toHaveBeenCalledTimes(2);
+            // A lamp pointed at is named, and said no more about the seat.
+            deps.onHint('lightOff');
+            await settle();
+            expect(line().hidden).toBe(false);
+            expect(line().textContent).toContain('Light off');
+            expect(said).toHaveBeenCalledOnce();
+            // Up again: what is in front is named at once.
+            deps.onNear!('sit');
+            deps.onPrompt!({ x: 0.5, y: 0.5 });
+            await settle();
+            expect(root.querySelector('[data-testid="room-prompt"]')!.textContent).toContain('Sit down');
+        }
+    });
+
     it('lists every piece a page at a time with nothing typed, and passes the buttons on', async () => {
         const { root, stage, create, settle, click } = await mount();
         const button = (act: string) => root.querySelector<HTMLButtonElement>(`[data-act="${act}"]`)!;
@@ -359,6 +401,33 @@ describe('the furnished rooms dialog', () => {
         await click('[data-act="save"]');
         expect(kept().rooms).toHaveLength(before);
         expect(root.querySelector('[data-testid="pack-room-unsaved"]')!.textContent).not.toContain('not saved');
+    });
+
+    it('asks before a room goes with the furniture in it, and on No the room stays the chosen one', async () => {
+        const { root, stage, click, pick } = await mount();
+        await pick(BIG_HOME.id);
+        const plan = () => planOf(stage.reshape.mock.lastCall![0])!;
+        const rooms = () => root.querySelectorAll('.room').length;
+        const before = rooms();
+        await click('[data-add]');
+        const added = plan().rooms.at(-1)!;
+        const { minX, maxX, minZ, maxZ } = floorOf(plan(), added);
+        const [x, z] = [(minX + maxX) / 2, (minZ + maxZ) / 2];
+        stage.pieces.mockReturnValue(['a', 'b'].map((id): DecorPiece => ({ id, file: 1, name: 'R1_Chair_1', x, y: 0, z, turn: 0, on: null })));
+        confirm.mockReset().mockResolvedValue(true).mockResolvedValueOnce(false);
+        stage.reshape.mockClear();
+        await click('[data-testid="home-remove"]');
+        expect(confirm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'Put 2 pieces away?', defaultTo: 'cancel' }));
+        expect([rooms(), stage.reshape.mock.calls.length]).toEqual([before + 1, 0]);
+        await click('[data-testid="home-remove"]');
+        expect(rooms()).toBe(before);
+        expect(plan().rooms.map(({ id }) => id)).not.toContain(added.id);
+        // An empty room goes without a question.
+        await click('[data-add]');
+        stage.pieces.mockReturnValue([]);
+        await click('[data-testid="home-remove"]');
+        expect(rooms()).toBe(before);
+        expect(confirm).toHaveBeenCalledTimes(2);
     });
 
     it('shows a pressed wall in the panel, over nothing, and Escape lets go of it and not the dialog', async () => {
@@ -539,6 +608,39 @@ describe('the player\'s own home', () => {
         expect(planOf(shown())!.rooms.length).toBeGreaterThan(1);
         await click('[data-testid="home-finish"]');
         expect(shown().id).toBe(BIG_HOME.id);
+    });
+
+    describe('clearing much at once', () => {
+        const at = (id: string, x: number): DecorPiece => ({ ...CHAIR, id, x, z: 0 });
+        async function decorating(pieces: readonly DecorPiece[], more: Parameters<typeof stay>[0] = {}) {
+            const home = await mount(true, SHOWN, stay(more), saved());
+            await home.click('[data-stay="decorate"]');
+            home.stage.pieces.mockReturnValue(pieces);
+            home.create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, changed: true });
+            await home.settle();
+            confirm.mockReset().mockResolvedValue(true);
+            home.stage.decorate.mockClear();
+            return home;
+        }
+
+        it('Start over asks before it puts everything in the home away', async () => {
+            const { stage, tab, click } = await decorating([at('a', 0), at('b', 1), at('c', 2)]);
+            await tab('View');
+            confirm.mockResolvedValueOnce(false);
+            await click('[data-act="startOver"]');
+            expect(confirm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'Put 3 pieces away?', defaultTo: 'cancel' }));
+            expect(stage.decorate).not.toHaveBeenCalled();
+            await click('[data-act="startOver"]');
+            expect(stage.decorate).toHaveBeenCalledExactlyOnceWith('startOver');
+        });
+
+        it('Start over does not ask over a single piece', async () => {
+            const { stage, tab, click } = await decorating([at('a', 0)]);
+            await tab('View');
+            await click('[data-act="startOver"]');
+            expect(confirm).not.toHaveBeenCalled();
+            expect(stage.decorate).toHaveBeenCalledExactlyOnceWith('startOver');
+        });
     });
 
     it('counts the furniture sets of each room, and says when one is finished', async () => {

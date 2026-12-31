@@ -1,3 +1,4 @@
+import { DialogRef } from '@angular/cdk/dialog';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Component, signal } from '@angular/core';
@@ -175,8 +176,16 @@ describe('the cursor rail’s page arrows', () => {
  * Market) cannot say "of N" at all.
  */
 describe('the cursor rail’s page count', () => {
+    it('gives way before the pager is wider than its pane, unless a dialog names what the count needs', () => {
+        const counter = rule('.counter');
+        expect(counter['flex']).toBe('0 1 var(--pmd-rail-counter, 8em)');
+        // A fixed floor here once made the rail 74px wider than the list over it.
+        expect(counter['min-width']).toBe('var(--pmd-rail-counter-min, 0)');
+    });
+
     const pageIndex = signal(0);
     const pageCount = signal(1);
+    const total = signal(12);
     const openEnded = signal(false);
     const hideSingle = signal(true);
 
@@ -188,7 +197,7 @@ describe('the cursor rail’s page count', () => {
     class CountHostComponent {
         readonly hideSingle = hideSingle;
         readonly list: PmdCursorRailHost = {
-            total: signal(12),
+            total,
             pageIndex,
             pageCount,
             atStart: signal(true),
@@ -246,6 +255,61 @@ describe('the cursor rail’s page count', () => {
         const rail = await render();
         expect(rail.host.style.display).toBe('');
         expect(rail.counter()).toBe(say('list_nav.page', { page: 1, pages: 1 }));
+    });
+
+    describe('in a dialog, where one page draws no rail unless asked otherwise', () => {
+        const inDialog = () => TestBed.configureTestingModule({ providers: [{ provide: DialogRef, useValue: { close: () => undefined } }] });
+        beforeEach(() => {
+            hideSingle.set(false);
+            total.set(12);
+            inDialog();
+        });
+
+        it('is not there for one page, and the list still has its description', async () => {
+            const rail = await render();
+            expect(rail.host.style.display).toBe('none');
+            expect(rail.description()).toContain('list_nav.description');
+        });
+
+        it('goes when the same list turns out to fit: measured, or the screen turned', async () => {
+            pageCount.set(3);
+            const rail = await render();
+            expect(rail.host.style.display).toBe('');
+            pageCount.set(1);
+            await rail.settle();
+            expect(rail.host.style.display).toBe('none');
+            // One sold after that is no reason to come back.
+            total.set(11);
+            await rail.settle();
+            expect(rail.host.style.display).toBe('none');
+        });
+
+        it('stays for a list that shrank to one page while it was open, so nothing under the finger moves', async () => {
+            pageCount.set(2);
+            const rail = await render();
+            total.set(9);
+            pageCount.set(1);
+            await rail.settle();
+            expect(rail.host.style.display).toBe('');
+            expect(rail.counter()).toBe(say('list_nav.page', { page: 1, pages: 1 }));
+            total.set(8);
+            await rail.settle();
+            expect(rail.host.style.display).toBe('');
+            // Whole again and on one page: a screen turned meanwhile.
+            total.set(12);
+            await rail.settle();
+            expect(rail.host.style.display).toBe('none');
+        });
+
+        it('goes even then where the list asks for it (hideSingle)', async () => {
+            hideSingle.set(true);
+            pageCount.set(2);
+            const rail = await render();
+            total.set(9);
+            pageCount.set(1);
+            await rail.settle();
+            expect(rail.host.style.display).toBe('none');
+        });
     });
 
     it('says the page and never a total while the list is open-ended', async () => {

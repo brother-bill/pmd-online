@@ -34,15 +34,16 @@ const FRONT_THERE = 'there it hits only the foe in front, and here it hits';
 
 /** What differs from Explorers of Sky: the end of "Explorers of Sky has this move, but ...". */
 export const SKY_DIFFERENCES: Readonly<Record<string, string>> = {
-    // ── Where it reaches (the ten doc 83 §3.17 and the range report name, and five corners) ──
+    // ── Where it reaches (the ten doc 83 §3.17 and the range report name, Hyper Voice, Eruption, Mimic, and three corners) ──
     ...each('surf muddywater', `${FRONT_THERE} every other Pokémon in the room, teammates too`),
     sacredfire: `${FRONT_THERE} every foe in the room`,
-    ...each('lusterpurge waterspout', `${FRONT_THERE} every foe next to the user`),
+    ...each('eruption hypervoice lusterpurge waterspout', `${FRONT_THERE} every foe next to the user`),
     psychoboost: 'there it reaches only the foe in front, and here it flies up to ten tiles in a line',
     ...each('vinewhip feint', 'there it reaches only the foe in front, and here it reaches two tiles'),
     bonemerang: 'there each of its two throws stops at the first Pokémon in the line, and here both go through every foe in it',
-    ...each('copycat mudslap payday spitup twister', 'here it also reaches diagonally past the corner of a wall'),
+    ...each('payday spitup twister', 'here it also reaches diagonally past the corner of a wall'),
     ...each('bulletseed pinmissile twineedle', 'there the shots left when the target faints go on to the next Pokémon, and here they stop'),
+    mimic: 'there it copies only the foe in front, and here it copies whoever is in front, a teammate too, even diagonally past the corner of a wall',
     thrash: 'there each of its three strikes goes in a random direction and can hit a teammate, and here all three hit the foe in front, with less power',
 
     // ── What it does, changed on purpose or by the main games' rule ──
@@ -68,7 +69,7 @@ export const SKY_DIFFERENCES: Readonly<Record<string, string>> = {
     strength: 'there it throws the foe in front across the room, and here it just hits that foe',
     rocksmash: 'there it only breaks walls, and here it also hits a foe in front',
     gravity: 'there it also stops Fly, Bounce, High Jump Kick and Magnet Rise, and here those still work',
-    snore: 'there it works by itself when a sleeping user is attacked, and here it does so only in a solo run, and elsewhere it is an attack the user makes while awake',
+    snore: 'there it hits only the foe in front, by itself when a sleeping user is attacked, and here it hits every foe next to the user, by itself only in a solo run, and elsewhere as an attack the user makes while awake',
     lastresort: 'there it fails unless one of the user’s moves is out of PP, and here it fails until the user has used each of its other moves on the floor',
     knockoff: 'there it knocks the target’s held item away and deals no damage, and here it hits as well',
     secretpower: 'there its extra effect depends on the dungeon, and here it is always paralysis',

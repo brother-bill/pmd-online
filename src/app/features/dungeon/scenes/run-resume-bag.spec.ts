@@ -83,7 +83,7 @@ async function harness(rankPoints = 0) {
     TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: db }] });
     const save = TestBed.inject(SaveService);
     // The harness has no home row; the storage pools' arithmetic is not the subject.
-    vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 500, home: 500, materials: 500 });
+    vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 500, home: 500, materials: 500, exclusive: 500 });
     await save.updateProfile({ money: 100, rankPoints, storyFlags: {} });
     // A fresh root store, as after a page load: its cap is Normal's default.
     const store = TestBed.inject(DungeonTurnStore);

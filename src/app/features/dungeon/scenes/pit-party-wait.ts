@@ -109,6 +109,13 @@ export class PitPartyWait {
         return this.asked !== null;
     }
 
+    /** Whose open choices the party waits for now, a line for each kind: none until the vote is over. */
+    waitingFor(): LogLine[] {
+        if (!this.holding()) return [];
+        const self = this.host.selfId();
+        return this.lines(this.host.sync.partyExit().deciding.filter(peerId => peerId !== self));
+    }
+
     /**
      * Our copy of the stairs vote is over. True: the wait owns the
      * departure and calls `leave`. False: the rule does not hold here, or
@@ -229,11 +236,16 @@ export class PitPartyWait {
         for (const peerId of news) this.named.add(peerId);
         if (ownNews) this.named.add(self);
         if (ownNews) this.sayOwn(NOTE_WAITING);
-        for (const restock of [false, true]) {
-            const [first, ...rest] = news
+        for (const line of this.lines(news)) this.host.say(line);
+    }
+
+    /** "Waiting for ...", with those choosing a move and those restocking in a line each. */
+    private lines(peerIds: readonly string[]): LogLine[] {
+        return [false, true].flatMap(restock => {
+            const [first, ...rest] = peerIds
                 .filter(peerId => this.host.sync.peerRestocks(peerId) === restock)
                 .map(peerId => this.host.nameOf(peerId));
-            if (first !== undefined) this.host.say(partyWaitLine([first, ...rest], restock));
-        }
+            return first === undefined ? [] : [partyWaitLine([first, ...rest], restock)];
+        });
     }
 }

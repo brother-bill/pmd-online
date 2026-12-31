@@ -322,10 +322,6 @@
             "count": 1,
             "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
         },
-        "src/app/features/dungeon/ui/gummi-qty/gummi-qty.component.ts": {
-            "count": 1,
-            "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
-        },
         "src/app/features/fishing/view-3d/lakeside-tackle.ts": {
             "count": 1,
             "reason": "internal 1: canvas font spec"
@@ -523,7 +519,7 @@
             "reason": "internal 8: sidecar validator problems; logged/tested only"
         },
         "src/app/features/town/lib/story-script/story-script-catalog.ts": {
-            "count": 713,
+            "count": 715,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-script/story-script-repeats.ts": {
@@ -622,6 +618,10 @@
             "count": 1,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/lib/iq-groups.ts": {
+            "count": 1,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/lib/move-facts.ts": {
             "count": 19,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
@@ -683,8 +683,12 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1661,
+            "count": 1647,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/shared/components/qty/pmd-qty.component.ts": {
+            "count": 1,
+            "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
         },
         "src/app/shared/config/balance.config.ts": {
             "count": 13,
@@ -819,7 +823,7 @@
             "reason": "data-known: generated registry data"
         },
         "src/app/shared/lib/credits/credits.generated.ts": {
-            "count": 342,
+            "count": 347,
             "reason": "data-known: credits and licence notices"
         },
         "src/app/shared/lib/credits/notice-packages.ts": {
@@ -875,12 +879,12 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {
-            "count": 235,
+            "count": 234,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-chosen-ranges.ts": {
-            "count": 40,
-            "reason": "internal 40: why each move range was chosen (ChosenMoveRange.reason); read by developers, never rendered"
+            "count": 59,
+            "reason": "internal 59: why each move range was chosen (ChosenMoveRange.reason); read by developers, never rendered"
         },
         "src/app/shared/lib/pokemon-data/pmd-damage.ts": {
             "count": 18,

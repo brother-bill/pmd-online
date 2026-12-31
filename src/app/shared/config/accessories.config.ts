@@ -1,9 +1,12 @@
 import {
+    ACCESSORY_FIT_FACINGS,
+    ACCESSORY_FIT_REACH,
+    ACCESSORY_FIT_RULES,
     ACCESSORY_FIT_SLOTS,
-    DEFAULT_ACCESSORY_SLOT_FIT,
     formatAccessoryFitTokens,
     parseAccessoryFitTokens,
     type AccessoryFit,
+    type AccessoryNudge,
     type PlayerBadge,
 } from '@singularity/pmd-contracts';
 import { DEFAULT_SLOT_SEATS } from '../lib/sprites/accessory-pose';
@@ -1228,13 +1231,18 @@ export function parseAccessoryLook(value: unknown): AccessoryLook {
 
 /**
  * The look string for `ids` wearing `fit`: the worn ids (as
- * `selectAccessories` keeps them), then a token per nudged slot. The nudge of
+ * `selectAccessories` keeps them), then the nudges' tokens. The nudge of
  * a slot with no worn piece is dropped, so emptying a slot clears its nudge
- * while swapping the piece in it keeps it. At most two entries a slot.
+ * while swapping the piece in it keeps it. At most an id a slot and
+ * `ACCESSORY_FIT_MAX_TOKENS`.
+ *
+ * A nudge is written as far as a look can hold it (`ACCESSORY_FIT_REACH`): a
+ * look string knows no sprite. The wardrobe saves it, and every body draws it,
+ * inside the sprite's own frame (`accessoryReach`).
  */
 export function formatAccessoryLook(ids: readonly string[], fit: AccessoryFit): string {
     const worn = selectAccessories(ids);
-    return [...worn.map(def => def.id), ...formatAccessoryFitTokens(wornFit(worn, fit))].join(',');
+    return [...worn.map(def => def.id), ...formatAccessoryFitTokens(wornFit(worn, fit), ACCESSORY_FIT_REACH)].join(',');
 }
 
 /**
@@ -1266,21 +1274,26 @@ function wornFit(worn: readonly AccessoryDefinition[], fit: AccessoryFit): Acces
     return kept;
 }
 
-/**
- * The longest fit tokens there are: a slot with a facing of its own writes a
- * packed token, longer than any plain one and the same length whatever it holds.
- */
+/** The far corner of all a nudge can hold: the largest number a wide token writes. */
+const FAR_CORNER: AccessoryNudge = {
+    x: ACCESSORY_FIT_REACH.x.max,
+    y: ACCESSORY_FIT_REACH.y.max,
+    rotation: ACCESSORY_FIT_RULES.rotation.max,
+    layer: 'behind',
+};
+
+/** The longest fit tokens there are: every slot, and every facing of it, in the far corner. */
 const LONGEST_FIT_TOKENS = formatAccessoryFitTokens(
     Object.fromEntries(
         ACCESSORY_FIT_SLOTS.map(slot => [
             slot,
-            { ...DEFAULT_ACCESSORY_SLOT_FIT, facings: { down: DEFAULT_ACCESSORY_SLOT_FIT } },
+            { ...FAR_CORNER, facings: Object.fromEntries(ACCESSORY_FIT_FACINGS.map(facing => [facing, FAR_CORNER])) },
         ]),
     ),
+    ACCESSORY_FIT_REACH,
 );
 
-// The whole catalogue is an upper bound even for duplicate-slot input; a
-// nudged look adds at most one token per slot.
+// The whole catalogue is an upper bound even for duplicate-slot input.
 const ACCESSORY_WIRE_MAX_LENGTH = [...ACCESSORIES.map(def => def.id), ...LONGEST_FIT_TOKENS].join(',').length;
 
 export function accessorySettingsKey(rosterId: string): string {

@@ -282,8 +282,13 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
             }
 
             .hud-dock-start:has(.chat-panel.over-bar) {
-                width: max(calc(140px + 4.5em), 48%);
-                left: max(0px, calc(var(--hud-bar-inline-start, 12px) - 12px));
+                /* Over a bar the player made narrow it ends at the Face
+                   button, its two buttons before that, and starts left of
+                   the bar where that is less than its footer needs. */
+                --line-least: calc(140px + 4.5em);
+                --line-end: calc(var(--hud-bar-tools-start, 100000px) - 12px - 64px);
+                left: max(0px, min(calc(var(--hud-bar-inline-start, 12px) - 12px), calc(var(--line-end) - var(--line-least))));
+                width: max(var(--line-least), min(48%, calc(var(--line-end) - max(0px, calc(var(--hud-bar-inline-start, 12px) - 12px)))));
             }
 
             /* The float lane (owner 2026-12-09), out of the flow like the
@@ -430,6 +435,17 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                     right: max(0px, calc(var(--pmd-touch-end-band, 0px) - 12px - env(safe-area-inset-right)));
                     bottom: auto;
                     align-items: start;
+                }
+            }
+
+            /* On its side the chat's icon shares the end row's line, from
+               the other end. The row keeps out of the icon's 44px and wraps
+               instead: the start lane is out of the flow, so nothing else
+               would stop a wide row over it. Padding, which the lane's own
+               left edge does not move with. */
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+                :host(:has(.hud-dock-start .chat-icon)) {
+                    padding-left: calc(44px + 0.5em);
                 }
             }
 

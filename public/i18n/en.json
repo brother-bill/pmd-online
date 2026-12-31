@@ -2590,6 +2590,7 @@
                 }
             },
             "sos": {
+                "checking": "Checking on your team's rescue…",
                 "down": {
                     "1": "Your team is still down in {{dungeon}}, waiting for a rescue!"
                 },
@@ -2737,7 +2738,8 @@
                     "wait": {
                         "keyboard": "Hold {{sprint}} and press {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view.",
                         "gamepad": "Hold {{sprint}} and press {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view.",
-                        "touch": "Hold the {{sprint}} button on screen and tap {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view."
+                        "touch": "Hold the {{sprint}} button on screen and tap {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view.",
+                        "own": "Press {{rest}} to wait a turn without moving or attacking. Keep it held to rest turn after turn, until your HP is full or an enemy comes into view."
                     }
                 },
                 "room": {
@@ -5623,9 +5625,12 @@
             "run": {
                 "no-number": "No connection to the Guild. You can still register Pokémon from this run later, but not a shiny.",
                 "host-signed-out": "Your host is not signed in. You can still register Pokémon from this run later, but not a shiny.",
+                "late-number": "The Guild answered. Shinies from the next floor on can be registered.",
                 "pit-no-number": "No connection to the Guild. Shinies you win in the Pit on this run can't be registered.",
                 "pit-host-signed-out": "Your host is not signed in. Shinies you win in the Pit on this run can't be registered.",
-                "pit-registers": "The shiny on every {{interval}}th floor can be registered. Next: {{name}}, floor {{floor}}."
+                "pit-registers": "The shiny on every {{interval}}th floor can be registered. Next: {{name}}, floor {{floor}}.",
+                "day-limit": "You have started a lot of runs today. A shiny from this run cannot be registered. This resets at 2 AM Eastern.",
+                "shiny-stays": "This shiny can stay with you, but it cannot be registered."
             },
             "list": {
                 "tab": "To register",
@@ -6787,7 +6792,6 @@
                     "pickup": "Gather",
                     "ring": "Ring"
                 },
-                "stand": "Stand up",
                 "nothing-to-water": "Nothing here is thirsty. There is nothing planted yet. Flowers, and a can to water them with, are still to come.",
                 "sleep": {
                     "title": "Turn in for the night?",
@@ -8376,7 +8380,8 @@
                     },
                     "wait": {
                         "label": "Wait / Rest",
-                        "touch": "Hold B → tap A · keep holding both to rest turn after turn"
+                        "touch": "Hold B → tap A · keep holding both to rest turn after turn",
+                        "bound": "{{route}} · keep holding to rest turn after turn"
                     },
                     "history": {
                         "label": "Message history",
@@ -8448,6 +8453,10 @@
                 "mouseWalk": {
                     "label": "Walk by clicking the ground",
                     "hint": "On: in a dungeon or a town, click the ground with the mouse to walk there. Off: a click on the ground, a road or the stairs does nothing. Clicking a Pokémon, an item, the minimap or a menu still works, and so does tapping with a finger."
+                },
+                "mouseAttack": {
+                    "label": "Hold right click to aim, left click to attack",
+                    "hint": "On: in a dungeon, hold the right mouse button to turn toward the pointer, then click the left button to attack that way. Off: the left click does nothing while you hold the right button."
                 }
             },
             "version": {
@@ -9009,6 +9018,7 @@
                 "all": "Everything",
                 "dungeon": "Dungeon items",
                 "held": "Held items",
+                "exclusive": "Exclusive items",
                 "base": "Base & garden",
                 "home_all": "All home",
                 "crafting": "Crafting materials & tools",
@@ -9039,6 +9049,7 @@
                 "took": "Took back {{count}} {{item}}.",
                 "claimed": "Claimed {{count}} {{item}} from the locked deliveries.",
                 "vaultFull": "Kangaskhan: “Full. Rank up, and I'll find another shelf.”",
+                "shelfFull": "That shelf is full.",
                 "bagFull": "Kangaskhan: “Mm. Your bag has no free slot for that one.”"
             },
             "pack": {
@@ -9416,6 +9427,8 @@
             "action": {
                 "buy_aria": "Buy {{item}} for {{price}} Poké",
                 "sell_aria": "Sell {{item}} for {{price}} Poké",
+                "sell_all": "Sell all ×{{count}}",
+                "sell_all_aria": "Sell all {{count}} {{item}} for {{price}} Poké",
                 "buyback": "Buy back",
                 "buyback_aria": "Buy back {{item}} for {{price}} Poké"
             },
@@ -9449,6 +9462,16 @@
             "tm-tutor": {
                 "info": "Looking for one move? Electivire on the Guild Grounds teaches any TM's move, no disc needed, for crafted materials."
             }
+        },
+        "many": {
+            "sell": "Sell {{count}} items for {{price}} Poké?",
+            "sell_item": "Sell {{item}} ×{{count}} for {{price}} Poké?",
+            "buy": "Buy {{count}} items for {{price}} Poké?",
+            "buy_item": "Buy {{item}} ×{{count}} for {{price}} Poké?",
+            "give_title": "Give",
+            "give": "Give {{name}} {{item}} ×{{count}}? You can't take it back.",
+            "craft": "Craft {{item}} ×{{count}}? It uses up {{used}} materials.",
+            "swap": "Swap {{count}} items for {{item}}? You can't get them back."
         },
         "dungeon": {
             "status": {
@@ -10673,8 +10696,7 @@
                 "town_shop": "Kecleon’s shop in Pokémon Square: the day’s items in two columns, each with its price in Poké, and the chosen item’s details on the right.",
                 "play_together": "The Play Together window over Pokémon Square, with a Create a party button, and a box to type a friend’s party code next to a Join button.",
                 "square_players": "Pokémon Square by day: an Eevee, a Squirtle and a Bulbasaur stand around Pikachu, each with its player’s name above it, and Pikachu says Hello! in a speech bubble.",
-                "base_camp": "A base in 2D: a round house at the top of a grassy camp ringed by trees, a stall near the bottom, and buttons in the corner to decorate and to switch to the 3D view.",
-                "home_room": "Inside the house in 2D with the home editor open: a wall clock, a wooden chair and a table in the room, Pikachu by the door, and a 3D view button at the top of the editor."
+                "base_camp": "A base in 2D: a round house at the top of a grassy camp ringed by trees, a stall near the bottom, and buttons in the corner to decorate and to switch to the 3D view."
             },
             "calculator": {
                 "loading": "Loading the damage calculator…",
@@ -10835,6 +10857,11 @@
                 "reach": "A daily job can point at any floor of its dungeon from {{first}} down to the last one before the boss. About {{percent}}% of them point into the deeper half.",
                 "unlock": "Dungeons grow longer along the main quest, so the more of them your team has reached, the deeper the jobs on its board. The deepest go down to {{deepest}}.",
                 "pay": "Deeper jobs pay more: each floor below the first adds {{percent}}% of the job’s base pay, in Poké and in rank points. Before the random change, a {{stars}}-star job pays {{nearMoney}} Poké and {{nearRp}} points on {{near}}, and {{farMoney}} Poké and {{farRp}} points on {{far}}."
+            },
+            "iqGroup": {
+                "label": "IQ group",
+                "skills": "IQ skills by group",
+                "list": "Open the list under this part to see every Pokémon of each group. To check a single Pokémon, look it up under “Where Pokémon live”. The IQ skills table below says which groups learn each skill."
             },
             "ownRules": {
                 "pit": {
@@ -12295,6 +12322,7 @@
             "sharedNoteBelow": "Also uses {{actions}}, set below.",
             "keyboard": "Keyboard: {{keys}}",
             "controller": "Controller: {{buttons}}",
+            "touchRest": "Touch: hold {{sprint}}, then tap {{attack}} (can't be changed)",
             "none": "none",
             "change": "Change",
             "cancel": "Cancel",
@@ -12408,6 +12436,7 @@
                 "dungeonTalk": "Talk to who the prompt names",
                 "dungeonMapWalk": "Walk to a spot on the map",
                 "dungeonBag": "Open the bag",
+                "dungeonRest": "Wait a turn / Rest (hold)",
                 "bagSort": "Sort the bag",
                 "audioMute": "Mute or unmute all sound",
                 "performanceOverlay": "Show or hide performance",
@@ -12484,8 +12513,8 @@
                 "home3d": "With a mouse or a finger: point at the room to aim, click or tap to place (with Free placement on, hold the piece and drag it, and it goes down where you let go), drag with the right button or two fingers to slide the room sideways, and scroll or pinch to zoom. The camera buttons at the top left zoom in and out too.",
                 "home3dCampTurn": "When the yard is drawn on the 3D camp, the camera turns there as it does on the camp: with the camp camera's turns, set below, or the camera buttons at the top left.",
                 "camp3d": "The camp is walked as in 2D. With a mouse or a finger: scroll or pinch to zoom. The camera buttons at the top left turn, zoom and recenter the camera too.",
-                "dungeon": "With a mouse or a finger: click or tap an explored tile to walk there, or a Pokémon to walk up beside it and face it. Hold the left button to steer the walk. Hold the right mouse button to turn toward the pointer without moving. A walk stops when an enemy comes into view, you lose HP, you pick something up, you find a trap, you get hungry, or you press any key or button. To stop mouse clicks on the ground from walking, turn off Walk by clicking the ground in Settings → Controls.",
-                "dungeonWait": "Wait a turn without acting: hold Sprint and press Space (Ⓐ on a pad). Keep both held to rest turn after turn. The rest stops when your HP is full, an enemy comes into view, you are hurt or a status lands.",
+                "dungeon": "With a mouse or a finger: click or tap an explored tile to walk there, or a Pokémon to walk up beside it and face it. Hold the left button to steer the walk. Hold the right mouse button to turn toward the pointer without moving. With it held, click the left button to attack that way (you can turn this off in Settings → Controls). A walk stops when an enemy comes into view, you lose HP, you pick something up, you find a trap, you get hungry, or you press any key or button. To stop mouse clicks on the ground from walking, turn off Walk by clicking the ground in Settings → Controls.",
+                "dungeonWait": "Wait a turn without acting: press what is set for Wait a turn / Rest below. Until you change it, that is Sprint held, then Space (Ⓐ on a pad). Keep holding to rest turn after turn. The rest stops when your HP is full, an enemy comes into view, you are hurt or a status lands.",
                 "dungeonWaitTouch": "Wait a turn without acting: hold {{sprint}} on screen and tap {{attack}}. Keep both held to rest turn after turn. The rest stops when your HP is full, an enemy comes into view, you are hurt or a status lands.",
                 "dungeonMap": "The minimap walks you too: click or tap a spot on it to walk there. With a keyboard or a pad, press Shift+M (L3 on a pad) to put a cursor on the map, move it with the arrow keys or the d-pad, and press Enter or Ⓐ to walk there. F6 (R3) reaches the map too, after the toolbar.",
                 "walkingTurn": "Turn without taking a step: hold Z, C or R (Ⓨ on a pad, or Y on the touch buttons) and press a direction. It works in town and in a dungeon. On your camp, where Ⓨ opens the editor and C has a job of its own, hold Z or R."
@@ -20792,7 +20821,7 @@
             "wall": {
                 "title": "The lantern wall",
                 "prompt": "Lantern wall",
-                "look": "Paper lanterns hang on a timber frame across the road from the Old Well, one for every name the town floated.",
+                "look": "Paper lanterns hang at the water's edge, one for every name the town floated.",
                 "intro": "The water carries a lantern for one night. The town hangs a copy here, so it can be read all year.",
                 "list": "Lanterns on the wall",
                 "own": "Yours: {{word}}",
@@ -20816,7 +20845,7 @@
                 "refused": "That word can't be written any more."
             },
             "offer": {
-                "whiscash": "Ho ho. The water carries a lantern for one night, and the town hangs a copy in the square for the rest of the year. One name. Yours?"
+                "whiscash": "Ho ho. The water carries a lantern for one night, and the town hangs a copy here on the shore for the rest of the year. One name. Yours?"
             },
             "back": "Back",
             "close": "Close"
@@ -21305,6 +21334,7 @@
             "combat": {
                 "multihit": "Hit {{count}} times!",
                 "charging": "{{name}} began charging power!",
+                "charge-held": "{{name}} can't turn while charging {{move}}!",
                 "used-move": "Lv{{level}} {{name}} used {{move}}!",
                 "used-move-on": "Lv{{level}} {{name}} used {{move}} on Lv{{targetLevel}} {{target}}!",
                 "used-move-on-ranged": "Lv{{level}} {{name}} used {{move}} on Lv{{targetLevel}} {{target}} from {{distance}} tiles away!",
@@ -22011,6 +22041,7 @@
                 "revive-refunded": "The {{item}} wasn't needed: {{name}} isn't waiting on one. It's back in your bag.",
                 "revive-refund-full": "The {{item}} wasn't needed, but your bag is too full to take it back!",
                 "left-run": "{{name}} left the dungeon with the request done.",
+                "left-game": "{{name}} left the game.",
                 "claim-out-of-reach": "That was too far away to pick up. It is still on the floor.",
                 "move-wait": "Waiting for {{name}} to choose a move.",
                 "move-wait-names": "{{a}}, {{b}}",
@@ -22422,7 +22453,11 @@
                     "power_aria": "power {{power}}",
                     "linked_next": "linked to the next move",
                     "linked_previous": "linked to the move before"
-                }
+                },
+                "more": "More",
+                "more_aria": "More moves: open the move wheel",
+                "charging": "Charging",
+                "queued": "Queued"
             },
             "items": {
                 "aria": "Quick items",
@@ -22494,6 +22529,8 @@
             "party": {
                 "status": "Status",
                 "status_hint": "Stats, moves and conditions for this member.",
+                "recruits": "New recruits",
+                "recruits_hint": "Off: a beaten Pokémon doesn't ask to join. Shiny Pokémon and bosses still do.",
                 "connection_hint": "Your online teammates' HP, conditions and ping, plus connection diagnostics and reports.",
                 "online": "Online",
                 "open_menu": "Open {{name}}'s menu"
@@ -22566,6 +22603,15 @@
                 "copied": "Copied. Paste it wherever you're sharing it.",
                 "copy_failed": "Couldn't reach the clipboard. Select the text above and copy it yourself.",
                 "close": "Close"
+            },
+            "bar": {
+                "resize": "Resize the moves bar",
+                "hint": "Resize the moves bar: drag it, or press it, then use the arrow keys or the d-pad",
+                "shown": "Moves shown: {{count}}",
+                "reset": {
+                    "label": "Reset moves bar width",
+                    "done": "The moves bar is back to its usual width."
+                }
             }
         },
         "swap": {
@@ -22854,6 +22900,12 @@
             "hint": "Every item on this floor came to you. Keep one. The rest are gone.",
             "none": "Keep none",
             "none_hint": "You take nothing, and every item here is gone."
+        },
+        "floor-wait": {
+            "title-pitfall": "You fell through a hole!",
+            "title-stairs": "You took the stairs!",
+            "body": "Your team is still on the floor above. The next floor starts when everyone comes down.",
+            "up": "Still up there: {{names}}"
         }
     },
     "title": {
@@ -23066,6 +23118,7 @@
             "rowsFullMany": "{{count}} Pokémon aren't backed up: your cloud roster is full ({{cap}}). They are safe on this device. Set some Pokémon free at the team desk to make room.",
             "unreadable": "Your cloud save can't be read by this version of the game, so this device has stopped backing up to the cloud. Your progress is safe on this device, and the Guild has been told.",
             "otherAccount": "You signed in to a different account, so this device now plays that account's cloud save. The other account's save is kept on this device for when it signs in again.",
+            "sosRunGone": "Your SOS expedition in {{dungeon}} and its bag are gone with the save that was here.",
             "unparked": "Welcome back! This device kept your save for you, and it is back now.",
             "paused": "Cloud save paused: your sign-in has ended. Your progress is safe on this device. Sign in again to back it up to the cloud.",
             "freshSetAside": "Your cloud save is back on this device. The new game started here was put aside: Settings → Save slots → Download set-aside save keeps it as a file.",
@@ -23213,6 +23266,7 @@
             "confirm": {
                 "title": "Load this save into Slot {{slot}}?",
                 "body": "{{team}} from the file (downloaded {{date}}) replaces {{current}}, the save in Slot {{slot}} on this device. The game then restarts.",
+                "sosRun": "If you load this file, your SOS expedition in {{dungeon}} and its bag will be gone.",
                 "heldOne": "1 Pokémon in this file is already in Slot {{other}}. It stays there, and this save loads without it.",
                 "heldMany": "{{count}} Pokémon in this file are already in Slot {{other}}. They stay there, and this save loads without them.",
                 "heldHero": "That includes the file's hero, so another Pokémon from the file becomes the hero.",
@@ -23336,12 +23390,14 @@
     "capacity": {
         "bag": "Bag {{used}}/{{max}}",
         "kangaskhan": "Kangaskhan {{used}}/{{max}}",
+        "exclusive": "Exclusive items {{used}}/{{max}}",
         "home": "Home storage {{used}}/{{max}}",
         "materials": "Materials shelf {{used}}/{{max}}",
         "locked": "🔒 {{n}} waiting over the limit",
         "aria": {
             "bag": "{{used}} of {{max}} bag slots used",
             "kangaskhan": "{{used}} of {{max}} Kangaskhan storage spaces used",
+            "exclusive": "{{used}} of {{max}} exclusive item spaces used",
             "home": "{{used}} of {{max}} home storage stacks used",
             "materials": "{{used}} of {{max}} materials shelf stacks used"
         }
@@ -24139,8 +24195,7 @@
             "sit": "Sit down: tap",
             "lie": "Lie down: tap",
             "rise": "Get up: tap the floor",
-            "seated": "Look around: drag. Get up: tap the floor",
-            "face": "Look the other way: tap. Get up: tap the floor",
+            "seated": "Get up: tap the floor",
             "lightOn": "Light on: tap",
             "lightOff": "Light off: tap",
             "pick": "Choose it: tap",
@@ -24160,8 +24215,7 @@
             "sit": "Sit down: {{use}}",
             "lie": "Lie down: {{use}}",
             "rise": "Get up: {{use}}, or walk",
-            "seated": "Look around: left stick. Get up: {{use}}",
-            "face": "Look the other way: left stick. Get up: {{use}}",
+            "seated": "Get up: {{use}}, or walk",
             "lightOn": "Light on: {{use}}",
             "lightOff": "Light off: {{use}}",
             "pick": "Choose it: {{use}}",
@@ -24181,8 +24235,7 @@
             "sit": "Sit down: click, or press Enter",
             "lie": "Lie down: click, or press Enter",
             "rise": "Get up: press Enter, or walk",
-            "seated": "Look around: arrows or WASD. Get up: press Enter, or click the floor",
-            "face": "Look the other way: click, or use the arrows. Get up: press Enter",
+            "seated": "Get up: press Enter, or walk",
             "lightOn": "Light on: click, or press Enter",
             "lightOff": "Light off: click, or press Enter",
             "pick": "Choose it: click",
@@ -24529,7 +24582,6 @@
                 "lightOff": "Light off",
                 "rise": "Get up",
                 "seated": "Get up",
-                "face": "Look the other way",
                 "talk": "Talk",
                 "craft": "Craft"
             }
@@ -24826,6 +24878,7 @@
                 "kept": "Your expedition in {{dungeon}} (B{{floor}}F, items in its bag: {{items}}) stays on this device whichever save you choose, and you can rejoin it from town.",
                 "lost": "This device's save has an expedition in {{dungeon}} (B{{floor}}F, items in its bag: {{items}}). Using the cloud save ends it, and those items are lost. Keeping this device's save keeps it.",
                 "ended": "This device's save has an expedition in {{dungeon}} (B{{floor}}F) that has already ended on another device, as your cloud save shows. Using the cloud save ends it here too. Keeping this device's save keeps it.",
+                "sos": "If you use the cloud save, your SOS expedition in {{dungeon}} and its bag will be gone.",
                 "pit": "the Pit of 104 Trials",
                 "raid": "the weekly raid",
                 "unknown": "a dungeon"

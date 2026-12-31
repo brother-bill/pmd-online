@@ -146,6 +146,16 @@ export class SaveReopen {
     }
 
     /**
+     * Close every connection for good: the tab has let go of the save
+     * (`save-handover.ts`). A transaction already running still finishes, as
+     * IndexedDB's `close()` has it.
+     */
+    closeAll(): void {
+        for (const connection of this.connections) connection.close({ disableAutoOpen: true });
+        this.closed.clear();
+    }
+
+    /**
      * TEST API ONLY (`__pmdTestApi.closeSaveLikeTheBrowser`). Close every
      * open connection the way the browser does (iOS with the tab in the
      * background): the IndexedDB connection closes under Dexie, which is not

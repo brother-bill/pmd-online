@@ -2491,7 +2491,7 @@ export class TestApiService implements TestApiHookSink {
             /** Deliver everything owed — the same call hub entry makes. */
             drainGrants: (interactive = true) => this.grants.drain({ interactive }),
             bagContents: () => this.save.getBag(),
-            /** Every storage limit, `{ kangaskhan, home, materials }`, each `{ used, cap, locked }` (doc 57). */
+            /** Every storage limit by its pool, each `{ used, cap, locked }` (doc 57). */
             storageUsage: () => this.save.getStorageUsage(),
             acceptMission: (mission: Mission) => this.save.acceptMission(mission),
             /**

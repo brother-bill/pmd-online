@@ -27,10 +27,10 @@ describe('shop buyback record', () => {
             { itemId: 'apple', paid: 18 },
         ]);
         expect(buybackRows(record, DAY, 'items')).toEqual([
-            { itemId: 'apple', qty: 2, price: 36 },
-            { itemId: 'oran_berry', qty: 1, price: 20 },
+            { itemId: 'apple', qty: 2, price: 36, prices: [36, 30] },
+            { itemId: 'oran_berry', qty: 1, price: 20, prices: [20] },
         ]);
-        expect(buybackRows(record, DAY, 'tms')).toEqual([{ itemId: 'tm-01', qty: 1, price: 800 }]);
+        expect(buybackRows(record, DAY, 'tms')).toEqual([{ itemId: 'tm-01', qty: 1, price: 800, prices: [800] }]);
         expect(buybackRows(record, DAY, 'megas')).toEqual([]);
     });
 
@@ -74,10 +74,21 @@ describe('shop buyback record', () => {
             { itemId: 'apple', paid: 15 },
             { itemId: 'oran_berry', paid: 10 },
         ]);
-        expect(buybackRows(record, DAY, 'items')[0]).toEqual({ itemId: 'oran_berry', qty: 1, price: 20 });
+        expect(buybackRows(record, DAY, 'items')[0]).toEqual({ itemId: 'oran_berry', qty: 1, price: 20, prices: [20] });
         // Nothing to take: unchanged, and so is another day's record.
         expect(withBuyback(record, DAY, 'items', 'tm-01')).toBe(record);
         expect(withBuyback(record, '2026-12-08', 'items', 'apple')).toBe(record);
+    });
+
+    it('takes several copies back at once, the newest first, and leaves the other items', () => {
+        let record: ShopBuybackRecord | undefined;
+        for (const [itemId, paid] of [['apple', 1], ['apple', 2], ['oran_berry', 3], ['apple', 4]] as const) {
+            record = withSaleToShop(record, DAY, 'items', itemId, paid);
+        }
+        expect(withBuyback(record, DAY, 'items', 'apple', 2)!.sold.items).toEqual([
+            { itemId: 'apple', paid: 1 },
+            { itemId: 'oran_berry', paid: 3 },
+        ]);
     });
 
     it('reads a stored record defensively', () => {

@@ -1549,8 +1549,8 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
         when the district's painting will not load.
     - **The lantern wall's closed vocabulary** (item 8): the lanterns are
       still the authored set. The wall is designed in
-      [doc 92](92-lantern-wall.md) (#6712, 2026-12-14): beside the Old
-      Well, one lantern per account, one word from a closed list of 40.
+      [doc 92](92-lantern-wall.md) (#6712, 2026-12-14): on the Landing's
+      shore, one lantern per account, one word from a closed list of 40.
       Its contract is in pmd-contracts (#6713, `lanterns.ts`), api-time's
       half (#6714) and the client's (#6715) landed by 2026-12-16. The
       festival's choral oath box (every portrait in a row, letter by
@@ -1633,7 +1633,7 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       party. Pecharunt stays in the square since 2026-12-15: a
       `SQUARE_TOWNSFOLK` row (`square-pois.ts`) whose one line set holds
       on `act4.epilogue.complete`, with no fallback, so it is not there
-      before. There is no lantern wall, so it stands by the Old Well
+      before. The lantern wall is at the Landing, so it stands by the Old Well
       (§21 item 18), on the grass between the well and the plaza's
       lantern post on v5, and cycles three lines with the lantern it
       holds wrong told in each. It is not recruitable. Cubchoo's board
@@ -2175,14 +2175,12 @@ the green one at the Kecleon shop first:
     small" (§17 Q1).
 18. **Pecharunt stands by the Old Well, not at a lantern wall** (A4-7e,
     2026-12-15). §10 puts it "in the square, by the lantern wall", but the
-    server-backed wall of doc 20 §6 was not built then (designed in doc 92,
-    which puts it beside the Old Well too; its client, #6715, landed
-    2026-12-16). So it stands on
+    server-backed wall of doc 20 §6 was not built then, and it now stands at
+    the Landing (doc 92 §2.1, 2026-12-27). So Pecharunt stands on
     the verge beside the Old Well
     (`OLD_WELL_POINT`): on v5, the grass between the well and the plaza's
     lantern post, and the lantern it holds is told in the words of each
-    line ("(holding a lantern upside down) Is it mine?"), not drawn. When a
-    lantern wall exists, moving the row there is a change of its point.
+    line ("(holding a lantern upside down) Is it mine?"), not drawn.
 
 
 ## §22 The owner's dialogue pass (#5072 R30, R31, R60, R61; 2026-11-29)
@@ -2784,7 +2782,7 @@ Eleven pieces closed #6496, each its own ticket and pull request; §15 item
   `STORY_BACKDROPS` and its allowlist (the CDN keeps the file), and the
   painting-px staging for the two scenes went with it. Under Reduce motion
   there are no walks and no fades.
-- **The lantern wall is doc 92's.** Its choices (beside the Old Well, one
+- **The lantern wall is doc 92's.** Its choices (at the Landing, one
   lantern per account, one word from a closed list, anonymous to others)
   are that doc's §10, approved by merging it.
 
@@ -2941,9 +2939,9 @@ the owner kept it on 2026-12-19 (doc 68's Open items, #5072).
 - #6714 #6715 done **The lantern wall's build** (item 8, A4-4a, A4-7e):
   [doc 92](92-lantern-wall.md)'s blocks 12 to 14. Block 12, the contract
   (#6713), is in pmd-contracts; block 13, api-time's table, routes and
-  sweep (#6714, `pmd-lantern.entity.ts`), and block 14, the wall in the
-  square, its picker and panel and the festival's offer (#6715,
-  2026-12-16, `square-lantern-wall.ts`, `lantern-dialog.component.ts`),
+  sweep (#6714, `pmd-lantern.entity.ts`), and block 14, the wall (at the
+  Landing since 2026-12-27), its picker and panel and the festival's offer
+  (#6715, `landing-lantern-wall.ts`, `lantern-dialog.component.ts`),
   have landed.
 - #6497 **The ambient epilogue** (A4-7e, §10): the Loyal Three at
   Lastlight (Okidogi guarding Kirlia's door). The chalk star, Mewtwo's

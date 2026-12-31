@@ -12,14 +12,12 @@ import { AMBIENCE_REGISTRY } from './ambience-registry';
 import type { AmbienceId, AmbienceTrack } from './ambience-registry';
 
 /**
- * A place's ambient sound: the sea at the Landing, the lake while Whiscash
- * Pond is up (owner R21 point 33; owner 2026-11-28 on how it sits with the
+ * A place's ambient sound: the waves at the Landing (owner R21 point 33; owner 2026-11-28 on how it sits with the
  * music, `ambience-registry.ts`).
  *
  * Who asks: `play(id)` claims a place's bed and `stop(id)` lets it go, and
- * the most recent claim still held is THE PLACE. The pond's lake therefore
- * replaces the Landing's sea while the pond is up and gives it back when the
- * pond closes, with no caller knowing about the other. Claims are
+ * the most recent claim still held is THE PLACE, and the one under it comes
+ * back when it goes, with no caller knowing about the other. Claims are
  * idempotent: a second `play` of a held bed moves it to the top, a `stop` of
  * a bed nobody holds does nothing.
  *
@@ -61,8 +59,7 @@ import type { AmbienceId, AmbienceTrack } from './ambience-registry';
  * its row's `level` × master × music, on the same footing as every track,
  * so at master 10% it is a tenth of its gain at 100%, and a muted music
  * slider (or master) silences it, live. A `level` of 1 adds nothing over a
- * track: the loop then sits under the music by its own mastering (the sea
- * at -25.3 LUFS and the lake at -27.4, against a library near -14.6).
+ * track: the loop then sits under the music by its own mastering.
  *
  * Under any OTHER music (a theme, a cutscene's track, a stinger) the loop
  * does not cut: it ducks to `BALANCE.ambience.duckLevel` of its level over
@@ -121,9 +118,13 @@ export class AmbienceService implements OnDestroy {
         this.releaseVisitHook?.();
         this.releaseGestureRetry?.();
         for (const bed of this.beds.values()) {
-            if (bed.playing) this.graph.pause(bed.el);
-            bed.el.src = '';
-            this.graph.release(bed.el);
+            if (bed.timer !== null) clearTimeout(bed.timer);
+            for (const el of [bed.el, bed.spare?.el]) {
+                if (!el) continue;
+                if (bed.playing) this.graph.pause(el);
+                el.src = '';
+                this.graph.release(el);
+            }
         }
         this.beds.clear();
     }
@@ -292,6 +293,51 @@ export class AmbienceService implements OnDestroy {
         });
     }
 
+    /**
+     * A `timeupdate` on a bed with a seam: buffer the other element when the
+     * end is near, and time the crossing. A crossing that comes too late
+     * finds the element wrapped by its own `loop`, and the next pass tries again.
+     */
+    private nearSeam(row: AmbienceTrack, bed: Bed, el: HTMLAudioElement): void {
+        const seamMs = row.seamMs ?? 0;
+        if (el !== bed.el || !bed.playing || el.paused) return;
+        const left = (el.duration - el.currentTime) * 1000;
+        const { warmMs, armMs } = BALANCE.musicLoop;
+        if (!Number.isFinite(left) || el.duration * 1000 <= seamMs * 2) return;
+        if (!bed.spare && left <= seamMs + warmMs) bed.spare = this.pass(row, bed);
+        if (bed.timer === null && left <= seamMs + armMs) {
+            bed.timer = setTimeout(() => this.crossSeam(row, bed), Math.max(0, left - seamMs));
+        }
+    }
+
+    /** The next pass comes up from the top as this one goes down; the two elements take turns. */
+    private crossSeam(row: AmbienceTrack, bed: Bed): void {
+        bed.timer = null;
+        const next = bed.spare;
+        const old = { el: bed.el, level: bed.level };
+        const seamMs = row.seamMs ?? 0;
+        const left = (old.el.duration - old.el.currentTime) * 1000;
+        if (!next || !bed.playing || this.audible !== row.id || old.el.paused || left > seamMs + BALANCE.musicLoop.armMs) return;
+        if (next.el.currentTime > 0) next.el.currentTime = 0;
+        next.level.set(0);
+        this.graph.play(next.el).then(
+            () => {
+                // Let go, or held in the background, while it was starting: this pass goes on.
+                if (bed.el !== old.el || !bed.playing || this.audible !== row.id) return this.graph.pause(next.el);
+                bed.el = next.el;
+                bed.level = next.level;
+                bed.spare = old;
+                const over = Math.max(1, Math.min(seamMs, (old.el.duration - old.el.currentTime) * 1000));
+                this.retarget(row.id, over);
+                old.level.cancel();
+                void old.level.fadeTo(0, over).then(() => {
+                    if (bed.el !== old.el) this.graph.pause(old.el);
+                });
+            },
+            () => undefined, // Refused or not buffered: the element's own loop carries it round.
+        );
+    }
+
     private startElement(bed: Bed): void {
         const refused = (error: unknown) => {
             // A loop's file that fails (offline, a decode error) is silence,
@@ -355,15 +401,31 @@ export class AmbienceService implements OnDestroy {
         const existing = this.beds.get(row.id);
         if (existing) return existing;
         if (!row.file) return undefined;
+        const bed: Bed = { ...this.element(row.file), playing: false, generation: 0, spare: null, timer: null };
+        if (row.seamMs) this.watchSeam(row, bed, bed.el);
+        this.beds.set(row.id, bed);
+        return bed;
+    }
+
+    /** A bed's other element, for its seam. */
+    private pass(row: AmbienceTrack, bed: Bed): Pass {
+        const made = this.element(row.file!);
+        this.watchSeam(row, bed, made.el);
+        return made;
+    }
+
+    private watchSeam(row: AmbienceTrack, bed: Bed, el: HTMLAudioElement): void {
+        el.addEventListener('timeupdate', () => this.nearSeam(row, bed, el));
+    }
+
+    private element(file: string): Pass {
         const el = new Audio();
         // Before `src`: a tainted element outputs silence through the graph.
         el.crossOrigin = 'anonymous';
         el.loop = true;
         el.preload = 'auto';
-        el.src = this.assets.getAssetUrl(row.file);
-        const bed: Bed = { el, level: this.graph.volumeFor(el), playing: false, generation: 0 };
-        this.beds.set(row.id, bed);
-        return bed;
+        el.src = this.assets.getAssetUrl(file);
+        return { el, level: this.graph.volumeFor(el) };
     }
 }
 
@@ -396,9 +458,18 @@ export interface AmbienceLoopProbe {
     readonly level: number;
 }
 
-interface Bed {
+interface Pass {
     readonly el: HTMLAudioElement;
     readonly level: MediaVolume;
+}
+
+interface Bed {
+    el: HTMLAudioElement;
+    level: MediaVolume;
+    /** The other element of a loop with a seam, once it was needed. */
+    spare: Pass | null;
+    /** The seam's crossing, once it is close. */
+    timer: ReturnType<typeof setTimeout> | null;
     /** True from a swell until its ebb has paused it. */
     playing: boolean;
     /** Bumped by every ramp and ebb; a fade that lands to find it moved was overtaken. */

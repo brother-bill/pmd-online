@@ -18,6 +18,8 @@ import { evolutionLine, requirementText } from '../../../../src/app/features/wik
 import { EVOLUTION_PATH, pages, portraitAlt } from './page.ts';
 import { pages as sectionPages } from '../wiki-sections/page.ts';
 import { friendAreaFor } from '../../../../src/app/shared/config/zones/friend-area.ts';
+import { IQ_SKILLS_PAGE_HREF, IQ_SKILLS_TOPIC_ID, wikiIqGroup } from '../../../../src/app/features/wiki/lib/iq-groups.ts';
+import { iqGroupFor } from '../../../../src/app/shared/lib/pokemon-data/pmd-iq.ts';
 import { friendAreaHome } from '../../../../src/app/features/wiki/lib/friend-area-home.ts';
 import {
     FRIEND_AREAS_PAGE_PATH, STARTER_HOUSED_NOTE, friendAreaPriceText,
@@ -205,6 +207,24 @@ test('a species page names its Friend Area and price, linked to the Friend Areas
     const gabite = friendAreaHome('Gabite');
     assert.equal(wikiData().speciesByName.get('Gabite')!.partner, false);
     assert.deepEqual(cell('Gabite'), { text: `${gabite.name}, ${friendAreaPriceText(gabite)}.`, href: FRIEND_AREAS_PAGE_PATH, link: gabite.name });
+});
+
+test('a species page names its IQ group, the game’s own, linked to the IQ skills table (owner 2026-12-30)', () => {
+    const site = createSiteContext([...all(), ...sectionPages()], {});
+    const recruitment = parseHtml(renderPage(site.page('/wiki/recruitment/')!, site, { stylesheet: '/s.css' }));
+    assert.equal(recruitment.querySelector(`section[aria-labelledby="${IQ_SKILLS_TOPIC_ID}"] caption`)!.textContent, 'IQ skills', 'the link lands on the table');
+    releaseHtml(recruitment);
+    for (const species of wikiData().species) {
+        const info = getPMDSpecies(species.name)!;
+        assert.equal(wikiIqGroup(species.name), iqGroupFor(info.num, info.eggGroups), species.name);
+    }
+    for (const name of ['Pikachu', 'Gabite']) {
+        const doc = parseHtml(renderPage(pokemon.find(p => p.h1 === name)!, site, { stylesheet: '/s.css' }));
+        const td = [...doc.querySelectorAll('main tr')].find(tr => tr.querySelector('th')?.textContent === 'IQ group')!.querySelector('td')!;
+        assert.equal(td.textContent, `${wikiIqGroup(name)}. IQ skills by group`);
+        assert.equal(td.querySelector('a')!.getAttribute('href'), IQ_SKILLS_PAGE_HREF);
+        releaseHtml(doc);
+    }
 });
 
 test('a species page names every move a TM teaches it and every egg move, by type, each opening the move’s page', async () => {

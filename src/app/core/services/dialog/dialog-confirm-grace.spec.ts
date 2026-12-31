@@ -208,6 +208,7 @@ describe('DialogService.confirm — safe default and input grace', () => {
         await settle();
         buttonsInPane()[0].focus();
         now = OPENED + 1;
+        expect(key('keydown', 'Enter').defaultPrevented).toBe(false);
         expect(key('keydown', 'Enter', true).defaultPrevented).toBe(false);
     });
 });

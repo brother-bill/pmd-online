@@ -89,7 +89,7 @@ let nextDetailsId = 0;
             <div class="counter" [class.with-details]="shownMove() !== null">
                 <!-- The list owns Up/Down; Left/Right hand focus to the
                      dialog's walk, so the pad reaches Back. -->
-                <div class="list" data-pmd-arrow-owner [appMoveColumns]="rows()">
+                <div class="list" data-pmd-arrow-owner [attr.data-pmd-hold-subject]="step()" [appMoveColumns]="rows()">
                     <lib-game-menu
                         [options]="options()"
                         [ariaLabel]="hint()"

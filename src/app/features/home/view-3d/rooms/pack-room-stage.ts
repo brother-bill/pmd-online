@@ -86,9 +86,9 @@ export interface PackRoomStageDeps {
     readonly onContextLost: () => void;
     /** What a press would do now, on what the pointer or the Pokémon is at; null with nothing there. */
     readonly onHint: (action: PackRoomAction | null) => void;
-    /** What the Use key would do, on what the Pokémon is at. */
+    /** What the Use key would do, on what the Pokémon is at; `rise` or `seated` while it lies or sits. */
     readonly onNear?: (action: PackRoomAction | null) => void;
-    /** Where in the view, 0 to 1 across and down, the words for that go: over the thing. Null with nothing there. */
+    /** Where in the view, 0 to 1 across and down, the words for that go: over the thing. Null with nothing there, and over nobody who sits or lies. */
     readonly onPrompt?: (at: { readonly x: number; readonly y: number } | null) => void;
     /** The Pokémon lies or sits where a night can be slept, or no longer does. */
     readonly onRest?: (canSleep: boolean) => void;
@@ -161,6 +161,8 @@ const FILL = { wait: 400, every: 110, goes: 3, most: 900 } as const;
 const BLOCKED = '#ff3b30';
 /** A press that moves less than this is a click, CSS px. */
 const CLICK = 6;
+/** A press on one's own seat gets up only this long after sitting down, ms. */
+const SAT_DOWN = 400;
 /** A finger held still this long asks what can be done, ms. */
 const LONG_PRESS = 500;
 /** Furnishing a room after another: this much of the other must find a place, and this many are tried for it. */
@@ -231,6 +233,10 @@ interface Rest {
     readonly on: PackUse;
     readonly from: FloorPoint;
     readonly lying: boolean;
+    /** When it got onto it, ms. */
+    readonly since: number;
+    /** The walk was let go of since: what was held on the way to the seat does not get it up again. */
+    settled: boolean;
 }
 
 class LivePackRoomStage implements PackRoomStage {
@@ -1513,8 +1519,8 @@ class LivePackRoomStage implements PackRoomStage {
         if (meaning) {
             this.held.add(meaning);
             this.stop();
-            // On a chair the arrows look round; a sleeper gets up.
-            if (meaning !== 'turnLeft' && meaning !== 'turnRight' && this.rest?.lying) this.getUp();
+            // Walking gets up, off a chair as out of a bed; the camera's keys only look round.
+            if (meaning !== 'turnLeft' && meaning !== 'turnRight' && !event.repeat) this.getUp();
         } else if (event.key.toLowerCase() === 'r') {
             this.reset();
         } else {
@@ -1576,22 +1582,24 @@ class LivePackRoomStage implements PackRoomStage {
 
     private walk(dt: number): void {
         const { held } = this;
+        const across = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0) || this.stick.x;
+        const along = (held.has('up') ? 1 : 0) - (held.has('down') ? 1 : 0) || -this.stick.y;
+        const steers = across !== 0 || along !== 0;
+        if (this.rest?.settled && steers) this.getUp();
+        else if (this.rest && !steers) this.rest.settled = true;
         this.orbit.turn(((held.has('turnRight') ? 1 : 0) - (held.has('turnLeft') ? 1 : 0)) * 1.8 * dt, 0);
         const floor = this.set?.floor;
         const { x: fromX, z: fromZ } = this.leader;
         this.runs = !!this.deps.running?.(this.deps.pad?.() ?? null) || (this.runs && this.way.length > 0) || this.wayLength() > RUN.far;
         const pace = WALK_SPEED * (this.runs ? RUN.times : 1);
         if (floor) {
-            const across = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0) || this.stick.x;
-            const along = (held.has('up') ? 1 : 0) - (held.has('down') ? 1 : 0) || -this.stick.y;
-            if (across || along) {
+            if (steers && !this.rest) {
                 const { az } = this.orbit.goal;
                 const x = across * Math.cos(az) - along * Math.sin(az);
                 const z = -across * Math.sin(az) - along * Math.cos(az);
                 const step = (pace * dt) / Math.max(1, Math.hypot(across, along));
-                if (this.rest) this.turnTo(x, z);
-                else this.leader = floor.slide(this.leader, x * step, z * step);
-            } else {
+                this.leader = floor.slide(this.leader, x * step, z * step);
+            } else if (!steers) {
                 this.leader = this.followWay(pace * dt);
                 if (this.errand && !this.way.length) this.arrive(this.errand);
             }
@@ -2090,9 +2098,9 @@ class LivePackRoomStage implements PackRoomStage {
         }
         const on = this.filling ? null : set.pointedAt(this.ray);
         this.stop();
-        if (on && this.rest && !this.rest.lying && on.use === this.rest.on) {
-            const { x, z } = this.face;
-            this.turnTo((x - z) * Math.SQRT1_2, (x + z) * Math.SQRT1_2);
+        if (on && on.use === this.rest?.on) {
+            // Its own seat: up, and not onto it again. The second click of a double one is still the press that sat down.
+            if (performance.now() - this.rest.since > SAT_DOWN) this.getUp();
             return;
         }
         this.getUp();
@@ -2166,12 +2174,10 @@ class LivePackRoomStage implements PackRoomStage {
         this.tellNear(this.nearHint(set));
         const near = this.rest || this.moving ? null : set.inReach(this.leader, this.face, AT_HAND);
         const use = this.pointed ?? near;
-        set.ringed = use?.ringed() ?? null;
-        const { rest } = this;
-        const hint = this.pointed && this.pointed !== rest?.on ? this.pointed.action()
-            : rest ? (rest.lying ? 'rise' : this.pointed ? 'face' : 'seated')
-                : near?.action() ?? null;
-        this.tellHint(hint);
+        // Whoever sits or lies does so in peace (owner 2026-12-30): only another thing that is pointed at is ringed and named.
+        const other = use === this.rest?.on ? null : use;
+        set.ringed = other?.ringed() ?? null;
+        this.tellHint(other?.action() ?? null);
     }
 
     /** Look down from higher up while a wall of the shop is before whoever walks, and as before once none is. */
@@ -2285,13 +2291,13 @@ class LivePackRoomStage implements PackRoomStage {
         this.deps.onNear?.(near);
     }
 
-    /** Where the words for the Use key go: over the keeper, the thing, or whoever sits. */
+    /** Where the words for the Use key go: over the keeper or the thing. Over whoever sits or lies there are none. */
     private tellPrompt(set: PackSet): void {
         let told = '';
         let at: { readonly x: number; readonly y: number } | null = null;
-        if (this.near && this.aim(0, 0)) {
-            const met = this.rest ? null : this.speakerNear();
-            const box = this.rest || met ? null : set.inReach(this.leader, this.face, AT_HAND)?.box;
+        if (this.near && !this.rest && this.aim(0, 0)) {
+            const met = this.speakerNear();
+            const box = met ? null : set.inReach(this.leader, this.face, AT_HAND)?.box;
             const over = met ? new THREE.Vector3(met.at.x, met.high, met.at.z)
                 : box ? box.getCenter(new THREE.Vector3()).setY(Math.min(box.max.y, PROMPT_HIGH))
                     : new THREE.Vector3(this.leader.x, (set.raised.get('leader') ?? 0) + 1.3, this.leader.z);
@@ -2313,7 +2319,7 @@ class LivePackRoomStage implements PackRoomStage {
             this.turnTo(x - this.leader.x, z - this.leader.z);
             return;
         }
-        this.rest = { on: use, from: this.leader, lying: use.seat === 'lie' };
+        this.rest = { on: use, from: this.leader, lying: use.seat === 'lie', since: performance.now(), settled: false };
         this.leader = spot;
         this.set?.raised.set('leader', spot.y);
         if (spot.faceX || spot.faceZ) this.set?.seated.set('leader', { x: spot.faceX, z: spot.faceZ });

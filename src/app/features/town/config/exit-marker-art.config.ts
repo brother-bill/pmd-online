@@ -7,7 +7,7 @@
  * so the road is an overlay drawn over the painting at the exit. Its two
  * pieces are generated art (PixelLab, the café art style guide), and until a
  * row is `shipped` nothing is requested for it: the marker stands in with the
- * UI's own gold wayfinding chevrons and trigger outline, which are interface,
+ * UI's own gold wayfinding chevrons and wash, which are interface,
  * not a painting of a road. Flip a row to `shipped` only once its file is on
  * the CDN at `file`.
  *

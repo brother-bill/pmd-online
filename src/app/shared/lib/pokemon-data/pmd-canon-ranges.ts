@@ -14,7 +14,7 @@ import type { PMDMoveRange, PMDMoveTarget } from './pmd-types';
  *  - charge moves (Dig, Fly, Solar Beam…) → their release shape, no charge turn
  *  - move-callers (Metronome, Assist…)   → self (no-op until modeled)
  *  - "targets a wall" (Rock Smash)       → front-1
- *  - random-adjacent (Thrash)            → front-1, cuts corners
+ *  - random-adjacent (Thrash)            → front-1
  *
  * Every Explorers of Sky move has a row: the wiki's list leaves out the
  * default "enemy in front, no corners", so an EoS move it does not name gets
@@ -22,8 +22,16 @@ import type { PMDMoveRange, PMDMoveTarget } from './pmd-types';
  * for a move EoS never had.
  *
  * Resolution order in the adapter: PMD_MOVE_OVERRIDES (our game's explicit
- * tuning) → CANON_MOVE_RANGES (this table) → CHOSEN_MOVE_RANGES (the owner's
- * hand choices, pmd-chosen-ranges.ts) → classifier inference (new moves).
+ * tuning) → CHOSEN_MOVE_RANGES (the owner's hand choices,
+ * pmd-chosen-ranges.ts) → CANON_MOVE_RANGES (this table) → classifier
+ * inference (new moves). A row here stays the games' own when the owner chose
+ * another reach for the move: Hyper Voice, Snore and Eruption are Explorers'
+ * tile in front below, and play the 8 tiles around the user.
+ *
+ * Every row was checked against the games' own move tables (pret/pmd-sky,
+ * pret/pmd-red) on 2026-12-30: docs/audit/move-ranges-against-the-games.md.
+ * The rows that differed from every game were corrected on 2026-12-31: Dream
+ * Eater, Thrash, Ice Shard, Mimic and Geomancy.
  */
 export interface CanonMoveRange {
     range: PMDMoveRange;
@@ -65,9 +73,6 @@ const FRONT_CUTS_CORNERS = [
     'Brave Bird', 'Charge Beam', 'Copycat', 'Dragon Pulse', 'Drain Punch',
     'Flash Cannon', 'Mirror Shot', 'Mud Bomb', 'Power Gem', 'Psycho Cut', 'Seed Bomb',
     'Wood Hammer',
-    // Not in the wiki's range list; its Explorers row is Front, Enemy, cuts
-    // corners (Bulbapedia, Dream_Eater_(move), read 2026-12-05).
-    'Dream Eater',
 ];
 
 /** "Facing Pokémon" (any side), no corners. */
@@ -78,7 +83,7 @@ const FRONT_ANY_CORNERS = [
     'Gastro Acid', 'Guard Swap', 'Heart Swap', 'Power Swap', 'Skill Swap', 'Switcheroo',
 ];
 
-/** Random adjacent tile (Thrash) — approximated as front, cuts corners. */
+/** Random adjacent tile (Thrash) — approximated as front. No game cuts corners with it. */
 const RANDOM_ADJACENT = ['Thrash'];
 
 /**
@@ -89,9 +94,16 @@ const RANDOM_ADJACENT = ['Thrash'];
  */
 const FRONT_2 = [
     'Quick Attack', 'Extreme Speed', 'Mach Punch', 'Fake Out', 'Volt Tackle',
-    'Aqua Jet', 'Bullet Punch', 'Ice Shard', 'Shadow Sneak', 'Sucker Punch',
-    'U-turn', 'Vacuum Wave',
+    'Aqua Jet', 'Bullet Punch', 'Shadow Sneak', 'Sucker Punch', 'U-turn',
+    'Vacuum Wave',
 ];
+
+/**
+ * "Enemy up to 2 tiles away, cuts corners" (EoS's `RANGE_FRONT_2_WITH_CORNER_
+ * CUTTING`, `0x90`). Used, it reaches what a row above does; the AI also aims
+ * it past a wall corner.
+ */
+const FRONT_2_CORNERS = ['Ice Shard'];
 
 /** "Enemies within 1-tile range" — bursts centered on the user. */
 const AROUND_1_ENEMIES = [
@@ -162,9 +174,10 @@ const FRONT_NO_CORNERS = ['Snore', 'Rock Smash', 'Me First'];
  * Checked move by move on 2026-12-05: each of the 179 EoS moves (a
  * `PMD_MOVE_DATA` row) with no row above, read off its Bulbapedia page's
  * "Pokémon Mystery Dungeon series" table, Explorers row. 177 are Front,
- * Enemy, no corners. Dream Eater cuts corners and is in
- * `FRONT_CUTS_CORNERS` now. Vital Throw, whose Explorers range is the user,
- * is in `SELF` since its state is played (2026-12-25, doc 83 §3.15).
+ * Enemy, no corners. The page has Dream Eater cutting corners, but the game's
+ * own data does not (`0x00`), so it takes the default too (2026-12-31). Vital
+ * Throw, whose Explorers range is the user, is in `SELF` since its state is
+ * played (2026-12-25, doc 83 §3.15).
  */
 
 /**
@@ -208,10 +221,12 @@ const GTI_FRONT_CORNERS = [
 ];
 
 const GTI_FRONT_ANY_NO_CORNERS = [
-    'Mimic', 'Seismic Toss', 'Pain Split', 'Sketch', 'Role Play', 'Trick', 'Bestow',
-    'Entrainment', 'Soak', 'Telekinesis', "Forest's Curse", 'Trick-or-Treat',
-    'Guard Split', 'Power Split',
+    'Seismic Toss', 'Pain Split', 'Sketch', 'Role Play', 'Trick', 'Bestow',
+    'Entrainment', 'Soak', 'Telekinesis', 'Trick-or-Treat', 'Guard Split',
+    'Power Split',
 ];
+
+const GTI_FRONT_ANY_CORNERS = ['Mimic'];
 
 /**
  * Fan / 5×5 area in front. Not Fling: Gates to Infinity made it a fan, but
@@ -253,10 +268,10 @@ const GTI_ROOM_ENEMIES = [
 
 const GTI_ROOM_PARTY = [
     'Quick Guard', 'Wide Guard', 'Crafty Shield', 'Flower Shield', 'Magnetic Flux',
-    'Mat Block', 'Rototiller',
+    'Mat Block', 'Rototiller', 'Geomancy',
 ];
 
-const GTI_ROOM_ALLIES_ONLY = ['Aromatic Mist', 'Geomancy'];
+const GTI_ROOM_ALLIES_ONLY = ['Aromatic Mist'];
 
 const GTI_ROOM_ALL_EXCEPT_USER = ['Surf', 'Muddy Water', 'Boomburst'];
 
@@ -283,8 +298,9 @@ function buildCanon(): Record<string, CanonMoveRange> {
     group(FRONT_CUTS_CORNERS, 'front-1', 'enemy', true, canon);
     group(FRONT_ANY_NO_CORNERS, 'front-1', 'all', false, canon);
     group(FRONT_ANY_CORNERS, 'front-1', 'all', true, canon);
-    group(RANDOM_ADJACENT, 'front-1', 'enemy', true, canon);
+    group(RANDOM_ADJACENT, 'front-1', 'enemy', false, canon);
     group(FRONT_2, 'front-2', 'enemy', false, canon);
+    group(FRONT_2_CORNERS, 'front-2', 'enemy', true, canon);
     group(AROUND_1_ENEMIES, 'around-1', 'enemy', true, canon);
     group(AROUND_1_ALL, 'around-1', 'all', true, canon);
     group(AROUND_2_ALL, 'around-2', 'all', true, canon);
@@ -305,6 +321,7 @@ function buildCanon(): Record<string, CanonMoveRange> {
 
     group(GTI_FRONT_CORNERS, 'front-1', 'enemy', true, canon);
     group(GTI_FRONT_ANY_NO_CORNERS, 'front-1', 'all', false, canon);
+    group(GTI_FRONT_ANY_CORNERS, 'front-1', 'all', true, canon);
     group(GTI_FRONT_AREA, 'front-area', 'enemy', true, canon);
     group(GTI_FRONT_2, 'front-2', 'enemy', false, canon);
     group(GTI_FRONT_2_CORNERS, 'front-2', 'enemy', true, canon);

@@ -1,6 +1,9 @@
 import type { CDPSession, Locator, Page } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
 import { waitForPlayerControl } from '../helpers/walk';
+import EN from '../../public/i18n/en.json';
+import ES from '../../public/i18n/es.json';
+import JA from '../../public/i18n/ja.json';
 
 /**
  * The base camp and the West Road's own plot on a PHONE, upright
@@ -20,7 +23,9 @@ import { waitForPlayerControl } from '../helpers/walk';
  *
  * What a browser has to say, in numbers:
  * - no two HUD controls overlap, none stands under an inset, and every one
- *   is a 44 px target;
+ *   is a 44 px target, with the longest song name of each language on the
+ *   home's song button and with one longer than any, which ends in an
+ *   ellipsis (here at 667x375 on its side too);
  * - the chat, opened by touch, has a usable height, its transcript at least
  *   `MIN_LOG_PX` tall (`MIN_LOG_SIDEWAYS_PX` on its side), on top where it
  *   stands; on its side it opens where its icon was, over none of the deck's
@@ -65,6 +70,17 @@ const SIDEWAYS: readonly Shape[] = [
     { name: '844x300 notch left', width: 844, height: 300, insets: { top: 0, right: 0, bottom: 21, left: 47 } },
 ];
 const SHAPES: readonly Shape[] = [UPRIGHT, ...SIDEWAYS];
+/** A small phone on its side, where the dock's row has the least room. */
+const SMALL_SIDEWAYS: readonly Shape[] = [
+    { name: '667x375 notch left', width: 667, height: 375, insets: { top: 0, right: 0, bottom: 21, left: 47 } },
+    { name: '667x375 notch right', width: 667, height: 375, insets: { top: 0, right: 47, bottom: 21, left: 0 } },
+];
+
+/** Every label the home's song button can have, a list per language, as `HomeSongService.buttonLabel` writes them. */
+const SONG_LABELS: readonly (readonly string[])[] = [EN, ES, JA].map(({ story: { home: { song } } }) =>
+    [song.title, ...Object.values(song.name).map(name => song.button.replace('{{song}}', name))]);
+/** Longer than any song: what the dock does with a label it has no room for. */
+const ENDLESS_LABEL = SONG_LABELS[0].join(' ');
 
 /** The open chat's transcript, the room it has at the least: four lines of the log. */
 const MIN_LOG_PX = 96;
@@ -167,6 +183,38 @@ async function setShape(page: Page, cdp: CDPSession, shape: Shape): Promise<void
     })).toEqual([shape.insets.left, shape.insets.top]);
 }
 
+/**
+ * The HUD with the widest of `labels` on the song button, and how the button
+ * wears it. Which song plays goes by the hour and the player's choice, and a
+ * language is a boot, so the words are put in the button here: it is their
+ * width that is measured (nightly 2026-12-30). Written again until they hold,
+ * since a song that starts meanwhile writes its own.
+ */
+async function withWidestSong(page: Page, labels: readonly string[]): Promise<{ boxes: Box[]; label: string; height: number; cut: boolean }> {
+    const song = page.getByTestId('home-song');
+    let boxes: Box[] = [];
+    let label = '';
+    await expect.poll(async () => {
+        label = await song.evaluate((button, words) => {
+            const node = [...button.childNodes].find(n => n.nodeType === Node.TEXT_NODE)!;
+            const range = document.createRange();
+            const widths = words.map(text => {
+                node.textContent = text;
+                range.selectNodeContents(node);
+                return range.getBoundingClientRect().width;
+            });
+            return node.textContent = words[widths.indexOf(Math.max(...widths))];
+        }, labels);
+        boxes = await settled(page);
+        return (await song.textContent()) === label;
+    }, { message: 'the song button wears the widest label' }).toBe(true);
+    const worn = await song.evaluate(button => ({
+        height: button.getBoundingClientRect().height,
+        cut: button.scrollWidth > button.clientWidth && getComputedStyle(button).textOverflow === 'ellipsis',
+    }));
+    return { boxes, label, ...worn };
+}
+
 /** What is wrong with these boxes on this screen, in words; empty is right. */
 function faults(boxes: readonly Box[], shape: Shape, { size = true, place = true } = {}): string[] {
     const { width: vw, height: vh, insets } = shape;
@@ -221,14 +269,20 @@ test('the base camp on a phone: no HUD control overlaps another or stands under 
     const cdp = await page.context().newCDPSession(page);
     try {
         await phoneAtCamp(page, cdp);
-        for (const shape of SHAPES) {
+        for (const shape of [...SHAPES, ...SMALL_SIDEWAYS]) {
             await setShape(page, cdp, shape);
             const boxes = await settled(page);
             // The deck and the chat's way in, at least, on every screen.
             expect(boxes.some(b => b.name.startsWith('app-touch-controls')), `the deck is up at ${shape.name}`).toBe(true);
             expect(boxes.some(b => b.name.startsWith('app-hud-dock')), `the dock is up at ${shape.name}`).toBe(true);
-            expect(faults(boxes, shape), `the camp's HUD at ${shape.name}`).toEqual([]);
             if (shape === SIDEWAYS[0]) await testInfo.attach('landscape-idle', { body: await page.screenshot(), contentType: 'image/png' });
+            for (const labels of [...SONG_LABELS, [ENDLESS_LABEL]]) {
+                const { boxes: worn, label, height, cut } = await withWidestSong(page, labels);
+                expect(faults(worn, shape), `the camp's HUD at ${shape.name} with "${label}"`).toEqual([]);
+                await expect(page.getByRole('button', { name: label, exact: true }), 'the whole label is the button\'s name').toBeVisible();
+                expect(height, `"${label}" is on one line at ${shape.name}`).toBeLessThan(44 + 1);
+                expect(cut, `"${label}" ends in an ellipsis at ${shape.name}`).toBe(label === ENDLESS_LABEL);
+            }
         }
     } finally {
         await phoneOff(page, cdp, restore);

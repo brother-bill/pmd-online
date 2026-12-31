@@ -7,6 +7,7 @@
  *
  *   bench      sim cost per bout and per turn, 1v1 to 6v6 in the run's pits and the 30v30 exhibition (one process)
  *   bank       generate the matchup bank → public/colosseum/bank.v<simVersion>.json
+ *   odds       re-measure the shipped bank's rows by today's rules, the fighters kept (doc 64 §11.7)
  *   calibrate  re-measure the bank on fresh seeds + mirror fairness
  *   items      report: what one seed or orb stack, and one kit piece, adds to an army's win share, per bout
  *   runs       the army bots over whole runs through the receipt, every bout really simulated;
@@ -52,7 +53,7 @@ const killAll = () => {
 process.on('exit', killAll);
 const command = args.find((a, i) => !a.startsWith('--') && (shardFlag < 0 || i !== shardFlag + 1)) ?? 'bench';
 
-const SHARDED = new Set(['bank', 'calibrate', 'items', 'runs', 'curve']);
+const SHARDED = new Set(['bank', 'odds', 'calibrate', 'items', 'runs', 'curve']);
 const resume = args.includes('--resume');
 const check = args.includes('--check');
 

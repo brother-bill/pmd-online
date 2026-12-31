@@ -536,6 +536,7 @@ export class VaultCounterComponent {
             parts.push(this.t('story.market.vault.detail.cap', { max: this.maxQty() }));
         }
         return {
+            rowKey: row.key,
             label: this.t('story.market.detail.label', { good }),
             title: good,
             sub: parts.join(' '),

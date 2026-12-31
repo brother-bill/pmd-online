@@ -32,7 +32,8 @@ import type {
     TableSnapshotRequestPayload,
 } from '../services/party-session.service';
 import { normalizeShareCode } from '../../../shared/lib/net/share-code';
-import { runNumberKeyOf } from '../../../shared/lib/registry/run-number';
+import { lateNumberOf, numberAskDayOf } from '../../../shared/lib/registry/late-number';
+import { noRunNumberWordOf, runNumberKeyOf } from '../../../shared/lib/registry/run-number';
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import { pitRunOrderOf } from '../../../shared/lib/pit-order/pit-order';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
@@ -104,6 +105,7 @@ import type {
     PeerItemFlight,
     PeerStrikeSfx,
     PeerStrikeTiming,
+    PeerShotEnd,
     PeerVfxHit,
     PeerItemAction,
     GardenWaterPayload,
@@ -111,6 +113,7 @@ import type {
     PartyLeave,
     ReplicatedHit,
     ResolvedStrike,
+    LateNumberMessage,
     RunShortcuts,
     RunStartPayload,
     SharedFloorWeather,
@@ -127,6 +130,7 @@ import {
     PEER_CUES,
     PEER_ITEM_ACTIONS,
     landsBelow,
+    LATE_NUMBER_STEPS,
     peerHitOf,
     STRIKE_REFUSALS,
 } from './protocol';
@@ -317,6 +321,14 @@ function tile(value: unknown): GridPos | null {
     return x === null || y === null ? null : { x, y };
 }
 
+/** Where a move that reached nobody ended (`PeerShotEnd`). */
+function shotEnd(value: unknown): PeerShotEnd | null {
+    const at = tile(value);
+    const wall = at && isRecord(value) ? optional(value['wall'], flag) : null;
+    if (!at || bad(wall)) return null;
+    return wall ? { ...at, wall: true } : at;
+}
+
 /** A collapsed move's path (doc 39 §2.5.1): floor tiles, at most `MOVE_VIA_MAX`. */
 function movePath(value: unknown): GridPos[] | null {
     return list(value, MOVE_VIA_MAX, tile);
@@ -421,7 +433,8 @@ function vfx(value: unknown): PeerVfxHit[] | null {
         const anchor = optional(entry['anchor'], v => oneOf(v, ['user'] as const));
         const attacker = optional(entry['attacker'], tile);
         const target = optional(entry['target'], tile);
-        if (bad(particleKey) || bad(animationType) || bad(attacker) || bad(target)) return null;
+        const end = optional(entry['end'], shotEnd);
+        if (bad(particleKey) || bad(animationType) || bad(attacker) || bad(target) || bad(end)) return null;
         if (bad(fallbackKey) || bad(beamKey) || bad(beamFallbackKey) || bad(beamShape) || bad(anchor)) return null;
         return {
             particleKey: particleKey ?? undefined,
@@ -433,6 +446,7 @@ function vfx(value: unknown): PeerVfxHit[] | null {
             ...(anchor ? { anchor } : {}),
             attacker: attacker ?? undefined,
             target: target ?? undefined,
+            ...(end ? { end } : {}),
         };
     });
 }
@@ -1115,7 +1129,7 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
         case 'wait': {
             const spd = optional(raw['spd'], num);
             if (bad(spd)) return null;
-            return { kind: 'wait', spd: spd ?? undefined };
+            return { kind: 'wait', spd: spd ?? undefined, ...(raw['chargeLost'] === true ? { chargeLost: true as const } : {}) };
         }
         case 'completeMission': {
             const missionId = id(raw['missionId']);
@@ -1436,6 +1450,7 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 peerId,
                 spd: spd ?? undefined,
                 ...(raw['timedOut'] === true ? { timedOut: true as const } : {}),
+                ...(raw['chargeLost'] === true ? { chargeLost: true as const } : {}),
             };
         }
         case 'roundAdvanced': {
@@ -1662,9 +1677,10 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const moveName = optional(raw['moveName'], v => id(v));
             const at = optional(raw['at'], tile);
             const hits = optional(raw['hits'], replicatedHits);
+            const end = optional(raw['end'], shotEnd);
             const swap = optional(raw['swap'], flag);
             if (!enemyId || !action || !direction) return null;
-            if (bad(to) || bad(moveName) || bad(at) || bad(hits) || bad(swap)) return null;
+            if (bad(to) || bad(moveName) || bad(at) || bad(hits) || bad(end) || bad(swap)) return null;
             return {
                 kind: 'enemyActed',
                 enemyId,
@@ -1674,6 +1690,7 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 moveName: moveName ?? undefined,
                 at: at ?? undefined,
                 hits: hits ?? undefined,
+                ...(end ? { end } : {}),
                 swap: swap ?? undefined,
             };
         }
@@ -2558,7 +2575,9 @@ function runShortcuts(raw: unknown): RunShortcuts | null {
  * other contents than the party's would play a different floor. So is
  * `coatSalt` (the run's own coats), on the same rule, with the key of the
  * number it is (`numberKey`, a uuid when present) or the word that there is
- * none for want of an account (`noAccount`), and `floorBoosts`
+ * none for want of an account (`noAccount`) or for another reason
+ * (`noNumber`), and `lateNumber`, the number for its later floors. So are
+ * `floorBoosts`
  * (doc 88 §8, EX-6d), which decide which floors have a shop or a hidden
  * staircase, `floorTaken`, which decides what still lies on the first,
  * `shortcuts` (doc 105 §7), which decides where the party is offered one, and
@@ -2582,6 +2601,8 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const coatSalt = optional(raw['coatSalt'], v => int(v, 1, 0x7fffffff));
     const numberKey = optional(raw['numberKey'], v => runNumberKeyOf(v) ?? null);
     const noAccount = optional(raw['noAccount'], flag);
+    const noNumber = optional(raw['noNumber'], noRunNumberWordOf);
+    const lateNumber = optional(raw['lateNumber'], v => lateNumberOf(v) ?? null);
     const boosts = optional(raw['floorBoosts'], floorBoosts);
     const taken = optional(raw['floorTaken'], floorTaken);
     const miniBossDown = optional(raw['miniBossDown'], flag);
@@ -2598,7 +2619,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (dungeonId === null || runSeed === null) return null;
     if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
     if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(numberKey) || bad(noAccount) || bad(boosts) || bad(taken) || bad(miniBossDown) || bad(shortcuts) || pitOrder === null || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(numberKey) || bad(noAccount) || bad(noNumber) || bad(lateNumber) || bad(boosts) || bad(taken) || bad(miniBossDown) || bad(shortcuts) || pitOrder === null || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
@@ -2609,6 +2630,11 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (coatSalt !== undefined) payload.coatSalt = coatSalt;
     if (numberKey !== undefined) payload.numberKey = numberKey;
     if (noAccount === true) payload.noAccount = true;
+    if (noNumber !== undefined) payload.noNumber = noNumber;
+    if (lateNumber !== undefined) payload.lateNumber = lateNumber;
+    // Only when to ask: one that does not read costs that, not the run
+    const askDay = numberAskDayOf(raw['numberAskDay']);
+    if (askDay !== undefined) payload.numberAskDay = askDay;
     if (boosts !== undefined) payload.floorBoosts = boosts;
     if (taken !== undefined) payload.floorTaken = taken;
     if (miniBossDown === true) payload.miniBossDown = true;
@@ -2627,6 +2653,15 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (storyBeat !== undefined) payload.storyBeat = storyBeat;
     if (storyFloors !== undefined) payload.storyFloors = storyFloors;
     return payload;
+}
+
+/** A step of the party's agreement on a number that came on the way (`lateNumber`). */
+export function parseLateNumber(raw: unknown): LateNumberMessage | null {
+    if (!isRecord(raw)) return null;
+    const step = LATE_NUMBER_STEPS.find(known => known === raw['step']);
+    const runId = id(raw['runId']);
+    const number = lateNumberOf(raw);
+    return step && runId && number ? { step, runId, ...number } : null;
 }
 
 /** A run start's mid-run story encounters: one dungeon holds a handful at most. */
@@ -3194,6 +3229,8 @@ const PRESENCE_OPTIONAL: {
     scv: v => int(v, 0, 255),
     // The Pit's orders (`PeerPresence.pov`), a range for the same reason.
     pov: v => int(v, 0, 255),
+    // A run number that came on the way (`PeerPresence.lnv`), a range too.
+    lnv: v => int(v, 0, 255),
     // The Pit gate's move picker (`PeerPresence.md`, doc 97 §5.4).
     md: v => int(v, 0, 2),
     mn: v => int(v, 0, 0xffff),

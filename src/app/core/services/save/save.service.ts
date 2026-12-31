@@ -116,6 +116,7 @@ import { bagOverflow, rowsFit, setOutExtras, type ItemStack } from '../../../sha
 import {
     balanceStorage,
     homeStorageCap,
+    exclusiveShelfCap,
     materialShelfCap,
     perPool,
     planPoolDeposit,
@@ -192,6 +193,7 @@ import {
     type ShinyMet,
 } from '../../../shared/lib/boss-taken/boss-taken';
 import type { ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
+import { coatSaltOn } from '../../../shared/lib/registry/late-number';
 import { rowsToJoin, waitingRowsOf, withJoined } from '../../../shared/lib/registry/waiting-receipts';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 import { localRows } from '../database/local-rows';
@@ -1829,9 +1831,9 @@ export class SaveService {
      */
     private async settleAsksOf(ids: readonly string[]): Promise<void> {
         // (`?.`: some specs' doubles of the database have no parked runs.)
-        for (const { recruitAsks, dungeonId, runSeed, coatSalt } of (await this.db.listRunStates?.()) ?? []) {
+        for (const { recruitAsks, dungeonId, runSeed, ...salts } of (await this.db.listRunStates?.()) ?? []) {
             for (const { floor, draw, species } of recruitAsks ?? []) {
-                const met: ShinyMet = { dungeonId, runSeed, coatSalt: coatSalt ?? 0, floor, draw };
+                const met: ShinyMet = { dungeonId, runSeed, coatSalt: coatSaltOn(salts, floor) ?? 0, floor, draw };
                 const id = shinyRosterId(met, species);
                 if (ids.includes(id) && (await this.rosterHolds(id))) await this.noteShinyTaken(met);
             }
@@ -3481,8 +3483,8 @@ export class SaveService {
     /**
      * Every storage limit (doc 57 §1): Kangaskhan's is the rank tier's
      * `storageCap` (doc 04), home storage's follows the home tier, read off
-     * `pmdHome` 'main' the way `growHome` reads it, and the materials shelf's
-     * is one flat number (§7).
+     * `pmdHome` 'main' the way `growHome` reads it, and the two shelves' are
+     * one flat number each: materials (§7) and exclusive items (§10).
      */
     async getStorageCaps(): Promise<StorageCaps> {
         const [profile, home] = await Promise.all([this.getProfile(), this.readHome()]);
@@ -3490,6 +3492,7 @@ export class SaveService {
             kangaskhan: rankForRp(profile.rankPoints).storageCap,
             home: homeStorageCap(home.tier),
             materials: materialShelfCap(),
+            exclusive: exclusiveShelfCap(),
         };
     }
 

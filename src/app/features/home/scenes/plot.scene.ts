@@ -169,6 +169,7 @@ import {
     moodBehaviour,
 } from '../../../shared/config/room-effects.config';
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
+import { roomActionWords } from '../lib/room-action-words';
 import { ambienceEmitterCells, sameRoomEffects } from '../lib/room-effects';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 // `idleResident` has named this type since D3 and never imported it — a
@@ -3508,7 +3509,7 @@ export class PlotScene extends DistrictScene {
 
     /**
      * The plot's three extra prompt states, around the shared walk-up pass:
-     * seated, inside the house, and standing in the yard. Each one either
+     * seated (no prompt at all), inside the house, and standing in the yard. Each one either
      * replaces that pass (the first two are not walk-ups at all) or extends it
      * (the yard answers only when no anchor is in reach).
      *
@@ -3528,12 +3529,10 @@ export class PlotScene extends DistrictScene {
         // Carrying a dug-up flower, the key plants it in front of the walker.
         if (this.updateDigPrompt()) return;
 
-        // Seated, the only thing on offer is standing up again, and every
-        // input does it — so say that and nothing else.
+        // Seated, every input stands the leader up again, so nothing hangs
+        // over them (owner 2026-12-30); a screen reader heard how (`sitAt`).
         if (this.sitting) {
-            this.interactPrompt
-                .setText(this.interactionPrompt(this.storyText('story.home.interact.stand')))
-                .setVisible(true);
+            this.interactPrompt.setVisible(false);
             return;
         }
 
@@ -4597,6 +4596,10 @@ export class PlotScene extends DistrictScene {
         // Out of the screen is `down` everywhere in this game, and in an
         // interior it is also toward the door (`roomDoor` is on the bottom).
         this.player.face('down');
+        // Said once, and drawn nowhere.
+        const pad = (action: InputAction) => this.inputDevice.spokenBinding(action, (key, params) => this.storyText(key, { ...params }));
+        const how = roomActionWords('seated', this.inputDevice.device(), () => ({ use: pad(INPUT_ACTIONS.HOME_INTERACT), back: '' }), (key, params) => this.storyText(key, params));
+        void this.roomAnnouncer.announce(how, 'polite');
     }
 
     /**

@@ -147,6 +147,7 @@ The credit here is given anyway.
 | Furniture: the 2026-10-04 collection (fifteen themed sets, extras and large pieces), its second batch, the crafted pieces and the long rug | PixelLab, styled from PMDO objects | 154 | `objects/` on the CDN, listed in `src/app/shared/config/furniture-registry.ts` |
 | Furniture that used to draw a labeled square (aquarium, bed, bookshelf, lamps, paintings, window and 24 more) | PixelLab, styled from PMDO objects | 30 | `objects/` |
 | Crafting stations (workbench, anvil, spinning wheel, loom, sewing machine, potter's wheel, tool rack) | PixelLab | 7 | `objects/` |
+| The Landing's island, ruins, palms and beach grass (2026-12-30) | PixelLab, cleaned by hand | 1 sheet | `feature/landing/v2/sprites.png`, beside art from other sources (`docs/asset-attribution.md`) |
 | Starter tents, one per starter species | PixelLab | 16 | `objects/Tent_*` |
 | Crafting v2 furniture (2026-11-18): stone statues, rank trophies and guild and dungeon decorations | PixelLab, styled from PMDO objects | 33 | `objects/` on the CDN, listed in `docs/art/orders/2026-11-18-crafting-art-order.md` |
 | Turnaround sheets for the 3D home walk | PixelLab, from each piece's own 2D sheet | 22 | `objects/Turn2_*`, `Turn4_*`, `Turn8_*` |

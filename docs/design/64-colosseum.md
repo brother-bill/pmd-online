@@ -440,7 +440,9 @@ bump**, and v1's and v2's receipts are discarded (§9.3). It holds:
   offers are re-derived from `runSeed` and the bout. `starter` is the pick
   a run opens on, and the only one with no army. A reload therefore shows the same
   offers, as v1's Spoils did;
-- `boutRecord`, the open bout: `{ seed, formation, hop, uses, finalBet? }`.
+- `boutRecord`, the open bout: `{ seed, rules, formation, hop, uses, finalBet? }`.
+  `rules` is the number of the rules it was sealed under, and is replayed and
+  settled by; none is a bout from before 2026-12-31 (§11.7).
   `seed` is crypto-drawn when Start is pressed (the Daily Card's is derived,
   §16.3). `formation` is v1's sealed tiles, `hop` v1's `ColosseumHop`, and
   `uses` the consumable orders (§4.3).
@@ -2937,6 +2939,51 @@ that a bank ships for it.
 - v2 adds one probe case with two item uses (§4.3 S7). That lands in
   recalibration, which regenerates the bank anyway.
 
+### §11.7 The rules a bout is fought by (2026-12-31)
+
+A sealed bout is replayed from its seed, by a reload and by the settle, so a
+combat change can end an open bout for the other side. Where `simVersion`
+moves, the run is called off and paid back (R12). Two-turn moves are not in
+the fingerprint's probe, so for them a bout says which rules it was sealed
+under instead (`boutRecord.rules`, `colosseum-rules.ts`). Owner, 2026-12-31:
+only new battles get the fix.
+
+- **Rules 2, every bout sealed since.** Two-turn moves as in the dungeon (doc
+  83 §3.8):
+  - a fighter with extra speed takes no extra steps while it charges, and
+    releases on its turn. Its first extra step used to spend the charge on
+    nothing: at double speed a Venusaur's ten Solar Beams were ten charges
+    and no hit;
+  - a fighter that cannot act on its turn loses the charge;
+  - a move sealed, or shut by Disable, Torment, Taunt or Terrified since it
+    charged, does not go off, and the charge and the turn are spent.
+- **Rules 1, a bout with no number.** It replays as it did, to the blow. 1,260
+  bouts of the shipped bank (every row, six seeds, also with its two-turn
+  fighters at double speed) gave the same log before and after the change.
+- **An open run is not called off.** Its sealed bout plays out by its own
+  rules, with its bet, its items and its orders, and the next bout it seals
+  is by rules 2. A Daily Card open across the update can so hold bouts of
+  both, under one card code.
+- **What it changes.** Of 630 bouts of the shipped bank (every row, six
+  seeds), 27 play out differently and 3 change winner.
+- **The bank** says the rules its odds were measured by (`rules`), and
+  `colosseum-bank.spec.ts` holds that to today's. `pnpm sim:colosseum odds`
+  measured the 28 rows with a two-turn move again, each on the seed it was
+  built from: 19 moved, all inside their bands. The two that moved most,
+  `4-typeClash-d17872e1` (32% to 37%) and `6-typeClash-d990f4cc` (55% to 43%),
+  measure the same by rules 1 to within a point: older combat changes had
+  moved them and the odds had missed it (Open items, #7240). The fighters and their order are
+  as they were. `8-spectacle-748f95a9` went from 50.2% to 48.5%, which would
+  have dealt its other side to an army, so the row names the side it had
+  (`opponent`). 5,000 run seeds deal the same cards on both files.
+- **The levels** were checked on it with rules 2: all 15 targets pass with
+  §9.13's gaps. `steady` reaches the Final in 38.6% of runs, wins 15.3% and
+  nets 728 Poké a run.
+- **The server is not involved.** api-time keeps the save as it is sent, and
+  of a Daily Card only the outcomes, how it ended and what it paid.
+- **A save from a newer build** with a rules number this one does not know is
+  refused as unreadable, not replayed by the wrong rules.
+
 ---
 
 ## §12 Arena, art and life (v1, kept)
@@ -3097,7 +3144,7 @@ pouchSlots: 4, itemsPerBout: 2,
 orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 35, healSeedPct: 40,     // #3137 (was 25 and 20: the weakest tokens, §9.4)
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
-opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'e5111062' }, // the opponents the gaps were last checked on (§13.2)
+opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'b9233062' }, // the opponents the gaps were last checked on (§13.2)
 ownPokemonOpen: true, ownPerRun: 1, ownSizeBelow: { small: 340, mid: 470 }, // 2026-12-24, your own Pokémon (§15); switched on the same day (§15.10)
 // opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.13)
 ```
@@ -3127,6 +3174,7 @@ under vitest; a shard is about 1.5 GB, at most 10; on the build machine's
 |---|---|
 | `bench` | 1v1, 3v3 and 6v6 in the run's pits, and the exhibitions' 10v10 and 30v30 |
 | `bank` | **unchanged** (v1-shaped rows; not regenerated, §9.4), less the honest-price filter |
+| `odds` | **new** (2026-12-31): the shipped rows that field a two-turn move, measured again by today's rules, the fighters and the sides dealt kept, so no open run is called off (§11.7) |
 | `calibrate` | the bank's rows re-measured on fresh seeds; the mirror ladder, with a 6v6 added |
 | `items` | **report only**: what one pouch of each token (used by the spender's rule) and one kit piece of each template and rarity add to steady's army, per bout; no generated file |
 | `runs` | **army bots** play whole runs through the receipt (below); `--check` lists the missed targets and exits 1, or prints the line that records the pass |
@@ -3185,9 +3233,8 @@ again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 | ~~median run length~~ | ~~8–12 minutes at 3×~~ reported, not checked: the bouts' own time is measured, the menus' is an assumption (30 s a bout) |
 | ~~calibration~~ | ~~\|realized − bank\| ≤ 2pp per band~~ `calibrate` still reports it, but the army run reads cut sides, whose odds the bank never measured |
 
-Last measured on 2026-12-25 (§9.13), on `simVersion ff55c1c2`, after
-`opponentLevelGap` was re-tuned: every target passes, so `runs --check`
-exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
+Last measured on 2026-12-31 (§11.7), on `simVersion ff55c1c2` by rules 2,
+with the levels of §9.13: every target passes, so `runs --check` exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
 starter rules move.
 
 **After rebuilding the bank** (2026-12-24, finding 5 of the
@@ -4367,7 +4414,14 @@ Checked against the code on 2026-12-12. The #3120 children are built
 - #7240 **The bank still has the odds from before Rough Skin and Iron Barbs
   went physical-only** (§11.6, 2026-12-25): five of its 110 rows are off, two
   of them by 11 to 12 points. It wants `pnpm sim:colosseum bank`, then the
-  level check of §13.2 on the new bank.
+  level check of §13.2 on the new bank. On 2026-12-31 the rows with a two-turn move
+  were measured again (§11.7). Of the first 19 of the others, 2 no longer give
+  their stored odds (by 1 and 3 points). A new bank calls off every open run
+  whose card it does not deal, with the purse and the fee paid back.
+- #7240 **The bank still
+  has the odds from before Snore and Eruption hit all around** (2026-12-31): 12
+  of its 105 rows play differently, one of them by 17 points
+  ([measured](../audit/move-ranges-against-the-games.md)).
 - #6473 frozen **A co-op army** (§8 M3), for the same reason (owner,
   2026-12-22).
 - none (noted, not planned, §8 M4) Versus: army against army, or an async

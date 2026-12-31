@@ -326,6 +326,7 @@ interface VisitRow {
                 <div
                     class="row-actions"
                     role="group"
+                    [attr.data-pmd-hold-subject]="row.key"
                     [attr.aria-label]="t('story.home.visit.friends.actions', { team: row.teamName })">
                     @if (row.kind === 'blocked') {
                     <button
@@ -440,7 +441,7 @@ interface VisitRow {
                 }
                 }
 
-                <p class="notice" role="status">{{ notice() }}</p>
+                <p class="notice" role="status" data-pmd-foot-line>{{ notice() }}</p>
 
                 @if (visiting() && !friendsFace) {
                 <div class="actions">

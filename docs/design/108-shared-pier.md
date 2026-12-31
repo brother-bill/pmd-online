@@ -81,7 +81,9 @@ price is that two screens do not match: the friend on your left may see you on
 
 **The beach shows it too.** On the Landing, the pond's prompt says how many are
 fishing, as the café's sign says how many are inside. That is what brings the
-second player.
+second player. Since 2026-12-30 its pier has the two arms as well, six places a
+side, and everybody this player sees fishing stands at one of them, in the order
+of the lake's own places (`landing-peers.ts`).
 
 ## §4 What you see and hear
 

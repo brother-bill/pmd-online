@@ -82,7 +82,12 @@ describe('canon PMD move ranges', () => {
             // EoS moves the wiki's range list leaves out (its default row),
             // which the classifier used to send down a line or round the room
             ['Air Slash', 'front-1', false],
-            ['Dream Eater', 'front-1', true],
+            // Its Bulbapedia row cuts corners; the game's own data does not (2026-12-30)
+            ['Dream Eater', 'front-1', false],
+            // Three strikes in random directions there; no game cuts corners
+            ['Thrash', 'front-1', false],
+            // EoS's corner-cutting 2-tile range (0x90): it only changes the AI's aim
+            ['Ice Shard', 'front-2', true],
             ['Extrasensory', 'front-1', false],
             ['Giga Drain', 'front-1', false],
             ['Magma Storm', 'front-1', false],
@@ -110,8 +115,8 @@ describe('canon PMD move ranges', () => {
          * Discord pass dec7 (owner 2026-12-06: "check Baby-Doll Eyes vs Growl
          * against the EoS range table"). Growl is Explorers of Sky's "all
          * enemies in the room". Baby-Doll Eyes came in generation 6, so EoS
-         * has no row for it, and it is the classifier's tile in front (a
-         * status move's +1 priority is not a dash, `range-rules.spec.ts`).
+         * has no row for it, and it is the tile in front, as in Super (the
+         * owner's choice since 2026-12-31, `pmd-chosen-ranges.ts`).
          * The two differing is not a transcription slip, and the move
          * tutor's details panel says each one's range before it is paid for.
          */

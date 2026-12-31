@@ -1,4 +1,30 @@
-# The lantern wall in the square: the moon ring (2026-12-22)
+# The lantern wall on the Landing
+
+## The crescent moon (2026-12-27), waiting on the owner's look and then the upload
+
+The owner turned the ring below down on 2026-12-22 ("doesn't look like a moon
+at all. Something more like a ramadan moon, and lanterns hanging off its
+crescent?"), said the crescent as drawn is right on 2026-12-27, and moved the
+wall out of the square: it stands on the Landing's west shore, at the water's
+edge. It is held out of the release until it looks right there. The code
+draws `feature/lantern-wall/crescent.png` once that sheet is on the CDN
+([`upload-allowlist.json`](upload-allowlist.json)); until then a wall drawn in
+code stands on the same spot, lit the same way.
+
+- `scripts/lantern-wall/build-crescent.cjs` draws the sheet pixel by pixel, in
+  colors read off the Landing's own painting: no black lines, the pier's
+  timber, the rocks' stone, the sand's yellows for the gold. Under the moon,
+  as a piece of its own, is the ground it stands on: grass worn short and the
+  shadow the stone throws.
+- `scripts/capture-lantern-wall.cjs` shoots it in the game, and checks the
+  prompt and the panel by key, click, tap and pad.
+- The code is `src/app/features/town/scenes/district/landing-lantern-wall*.ts`:
+  the place, the two looks, the drawing and its light, and when it stands. The
+  night it is lit in is `landing-night.ts` and `landing-lights.ts` there.
+
+The rest of this page is the record of the ring, which no code draws now.
+
+# The moon ring (2026-12-22), turned down
 
 The owner, 2026-12-22: "the lantern wall is really ugly looking in the hub,
 the lanterns dont even lightup that well, and it just looks really bad." Three
@@ -7,10 +33,8 @@ a moon ring), and the owner picked the ring: "a moon ring is nice", with one
 fix. The first drawing ran off its canvas, so it "abruptly flattens" at the
 left and right by the grass edge.
 
-**Status: built, waiting on the owner seeing the pictures below and then on
-the upload** of [`feature/lantern-wall/moon.png`](staging/feature/lantern-wall/moon.png)
-([`upload-allowlist.json`](upload-allowlist.json)). Until that key answers,
-the square draws the first wall in code, as before.
+**Status: turned down, never uploaded.** Its sheet stays here as
+[`moon.png`](staging/feature/lantern-wall/moon.png).
 
 ## The pictures
 
@@ -29,8 +53,7 @@ moon ring on the right.
 - **A full circle.** 44 px across, every pixel whose center lies between two
   radii. Its edge runs 8 px straight at the left, right, top and bottom
   alike, and the outline is whole. `build-sheet.cjs` refuses to write a ring
-  whose sides run flatter than its top, and `square-lantern-wall-ring.spec.ts`
-  holds the committed sheet to it.
+  whose sides run flatter than its top.
 - **Ground beside it.** The ring starts 3 px in from where the sand does.
 - **The same walkable space.** Both feet stand inside the first wall's
   collider, which has not changed (`square-v5-reach.spec.ts`).
@@ -57,8 +80,5 @@ Under reduced motion the lanterns neither sway nor flicker. The numbers are
 
 ## Making it again
 
-- `scripts/lantern-wall/build-sheet.cjs` draws the sheet pixel by pixel. The three looks'
-  frames were PixelLab's; this ring is drawn by hand after the one picked.
-- `scripts/capture-lantern-wall.cjs` shoots it in the game (`moon`, and
-  `drawn` for the wall drawn in code), and `scripts/lantern-wall/build-previews.cjs` lays
-  the shots out.
+`scripts/lantern-wall/build-sheet.cjs` draws the sheet pixel by pixel. The three
+looks' frames were PixelLab's; this ring is drawn by hand after the one picked.

@@ -27,7 +27,7 @@ describe('grant space — routing per storage limit (doc 57)', () => {
     /** A bag with no free slot (16 rank-1 slots of filler). */
     const FULL_BAG = Array.from({ length: 16 }, (_, i) => ({ itemId: `filler_${i}`, qty: 1 }));
 
-    function space(storage: GrantSpace['storage'], caps = { kangaskhan: 10, home: 3, materials: 3 }): GrantSpace {
+    function space(storage: GrantSpace['storage'], caps = { kangaskhan: 10, home: 3, materials: 3, exclusive: 3 }): GrantSpace {
         return { bag: FULL_BAG, bagCap: FULL_BAG.length, storage, storageCaps: caps };
     }
 
@@ -50,6 +50,15 @@ describe('grant space — routing per storage limit (doc 57)', () => {
             expect(grantDestination(roomy, CHAIR, 1)).toBe('bag');
             // The shelf is its own limit: a full home still takes wood
             expect(grantDestination(roomy, 'wood', 30)).toBe('storage');
+        });
+
+        it('sends an exclusive item to the bag first, then to its own shelf, however full Kangaskhan is (§10)', () => {
+            const herFull = space([{ itemId: 'tm_dig', qty: 10 }]);
+            expect(grantDestination({ ...herFull, bagCap: FULL_BAG.length + 1 }, 'joy_globe', 1)).toBe('bag');
+            expect(grantDestination(herFull, 'joy_globe', 3)).toBe('storage');
+            expect(grantDestination(herFull, 'power_band', 1)).toBeNull();
+            expect(storageShortfall(herFull, [{ itemId: 'joy_globe', qty: 5 }]))
+                .toEqual({ kangaskhan: 0, home: 0, materials: 0, exclusive: 2 });
         });
 
         it('falls back to the bag when the materials shelf is full', () => {
@@ -113,7 +122,7 @@ describe('grant space — routing per storage limit (doc 57)', () => {
 
     describe('planGrants', () => {
         it('plans each limit on its own, cumulatively', () => {
-            const plan = planGrants(space([{ itemId: CHAIR, qty: 2 }], { kangaskhan: 1, home: 3, materials: 1 }), [
+            const plan = planGrants(space([{ itemId: CHAIR, qty: 2 }], { kangaskhan: 1, home: 3, materials: 1, exclusive: 1 }), [
                 { itemId: CHAIR, qty: 1 },
                 { itemId: CHAIR, qty: 1 },
                 { itemId: 'oran_berry', qty: 1 },
@@ -148,19 +157,21 @@ describe('grant space — routing per storage limit (doc 57)', () => {
                 kangaskhan: 4,
                 home: 0,
                 materials: 0,
+                exclusive: 0,
             });
             // 450 Wood is two stacks over the shelf's three, home untouched
             expect(storageShortfall(full, [{ itemId: 'wood', qty: 4 * STACK + 54 }])).toEqual({
                 kangaskhan: 0,
                 home: 0,
                 materials: 2,
+                exclusive: 0,
             });
             expect(
                 storageShortfall(full, [
                     { itemId: 'tm_dig', qty: 1 },
                     { itemId: CHAIR, qty: 1 },
                 ]),
-            ).toEqual({ kangaskhan: 1, home: 1, materials: 0 });
+            ).toEqual({ kangaskhan: 1, home: 1, materials: 0, exclusive: 0 });
         });
 
         it('counts what the plan already placed in storage', () => {
@@ -172,11 +183,11 @@ describe('grant space — routing per storage limit (doc 57)', () => {
                     { itemId: 'power_band', qty: 2 },
                     { itemId: 'tm_dig', qty: 3 },
                 ]),
-            ).toEqual({ kangaskhan: 3, home: 0, materials: 0 });
+            ).toEqual({ kangaskhan: 3, home: 0, materials: 0, exclusive: 0 });
         });
 
         it('is nothing once the batch fits', () => {
-            expect(storageShortfall(space([]), [{ itemId: CHAIR, qty: 3 }])).toEqual({ kangaskhan: 0, home: 0, materials: 0 });
+            expect(storageShortfall(space([]), [{ itemId: CHAIR, qty: 3 }])).toEqual({ kangaskhan: 0, home: 0, materials: 0, exclusive: 0 });
         });
     });
 });

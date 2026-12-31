@@ -69,6 +69,8 @@
             {"kind":"line","depth":1,"speaker":"partner","key":"story.act1.tutorial.tips.wait.keyboard"},
             {"kind":"line","depth":1,"speaker":"partner","key":"story.act1.tutorial.tips.wait.gamepad"},
             {"kind":"line","depth":1,"speaker":"partner","key":"story.act1.tutorial.tips.wait.touch"},
+            {"kind":"condition","depth":0,"text":"Instead, once the player gave Rest a key or a pad button of its own"},
+            {"kind":"line","depth":1,"speaker":"partner","key":"story.act1.tutorial.tips.wait.own"},
             {"kind":"prompt","depth":0,"speaker":"partner","key":"story.act1.tutorial.tips.journal"},
             {"kind":"option","depth":1,"key":"story.act1.tutorial.journal-choice.keep-going"},
             {"kind":"option","depth":1,"key":"story.act1.tutorial.journal-choice.read"},
@@ -277,12 +279,13 @@
             {"kind":"direction","depth":0,"text":"The camera pans back to the hero."}
         ]},
         {"id": "square-pond", "title": "Whiscash Pond opens", "where": "The Landing (south road), on arrival once the pond is open (the first graypatch and Tiny Woods, or Bronze rank) and Frosty Forest has fallen (pond-cutscene.ts).", "rows": [
+            {"kind":"direction","depth":0,"text":"The sea is gray and still until here. Under the first line its color and its movement come back, over two seconds, and the beach's song comes in."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.square.pond.unlock.narrator"},
             {"kind":"line","depth":0,"speaker":"Whiscash","key":"story.square.pond.unlock.1"},
             {"kind":"line","depth":0,"speaker":"Whiscash","key":"story.square.pond.unlock.2"},
             {"kind":"direction","depth":0,"text":"Whiscash looks at the spring."},
             {"kind":"line","depth":0,"speaker":"Whiscash","key":"story.square.pond.unlock.3"},
-            {"kind":"direction","depth":0,"text":"The rod changes hands, and the water remembers its color."},
+            {"kind":"direction","depth":0,"text":"The rod changes hands."},
             {"kind":"line","depth":0,"speaker":"Whiscash","key":"story.square.pond.unlock.4"},
             {"kind":"line","depth":0,"speaker":"Whiscash","key":"story.square.pond.unlock.5"}
         ]},
@@ -1905,12 +1908,12 @@
     ]},
     {"id": "act2", "title": "Act 2 · The Toll", "scenes": [
         {"id": "act2-sea-sound", "title": "The sea sound", "where": "The Landing at dawn, the first visit after Lugia (A2-0a; act2-landing-cutscenes.ts).", "rows": [
-            {"kind":"direction","depth":0,"text":"Dawn tint over the Landing."},
+            {"kind":"direction","depth":0,"text":"Dawn tint over the Landing. The camera goes down to the water, which is blue already, and the waves come in under the song."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act2.sea.open.1"},
             {"kind":"direction","depth":0,"text":"A note over Whiscash on the pier."},
             {"kind":"line","depth":0,"speaker":"Whiscash","key":"story.act2.sea.whiscash.1"},
             {"kind":"line","depth":0,"speaker":"Whiscash","key":"story.act2.sea.whiscash.2"},
-            {"kind":"direction","depth":0,"text":"A \"!\" over Manaphy on the spring plinth."},
+            {"kind":"direction","depth":0,"text":"A \"!\" over Manaphy on its island at the spring."},
             {"kind":"line","depth":0,"speaker":"Manaphy","key":"story.act2.sea.manaphy.1"},
             {"kind":"line","depth":0,"speaker":"Whiscash","key":"story.act2.sea.whiscash.3"},
             {"kind":"line","depth":0,"speaker":"Manaphy","key":"story.act2.sea.manaphy.2"},
