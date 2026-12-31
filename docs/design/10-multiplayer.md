@@ -449,6 +449,12 @@ This ticket provisions neither.
 >    39's generic intent sequence: that later work
 >    must absorb the guarantee rather than layering a second stairs retry on
 >    top. Host re-election on the next floor is as described.
+>    A Pitfall opens (or joins) the same vote. A player who has left the
+>    board, by either way, still plays the floor's rounds until the floor is
+>    torn down, the fade after the vote included (`DungeonScene.doneWithFloor`,
+>    2026-12-31): the last player the vote waits for ends it inside their own
+>    step, and an engine that stopped there refused the round that step
+>    closed, which was reported as a desync. `pitfall-party.spec.ts` holds it.
 >    **In the Pit** the vote's end does not move the party by itself: it
 >    leaves on the floor host's word, which waits for a player whose move
 >    decision is open, until they have been away for two minutes (doc 97

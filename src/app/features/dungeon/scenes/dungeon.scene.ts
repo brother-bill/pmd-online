@@ -1317,6 +1317,12 @@ export class DungeonScene extends BaseScene {
      */
     private waitingAtStairs = false;
     /**
+     * The engine of a floor WE were done with when the party left it, until
+     * the advance is over. The floor stands through the fade, and the round
+     * our own step closed can still land on it (`doneWithFloor`).
+     */
+    private departingEngine: TurnEngine | null = null;
+    /**
      * One object per visit of this scene, replaced at `onInit` and at
      * `onShutdown`. A floor advance holds the one it started under across
      * its fade: a scene shut down (or restarted) while it waited is no
@@ -5898,9 +5904,7 @@ export class DungeonScene extends BaseScene {
             // An escape on our feet carries the floor's fallen out (doc 10 §5)
             engine.onRunEscaped = () => this.carryFallenOut();
             // Waiting on the stairs = done with the floor: idle safely aside
-            engine.mpFloorDone = () =>
-                this.waitingAtStairs || this.floorSync.isSpectator() ||
-                this.floorSync.isEliminated(this.session.selfId);
+            engine.mpFloorDone = () => this.doneWithFloor(engine);
             engine.onEnemyActed = (enemy, action, hits, end) => {
                 if (!this.floorSync.isHosting()) return;
                 if (action.type === 'move' && action.targetPosition) {
@@ -7139,6 +7143,18 @@ export class DungeonScene extends BaseScene {
         this.floorSync.reportStairsWait(true);
     }
 
+    /**
+     * Is this player done with the floor `engine` plays, while the party's
+     * rounds on it go on? On the stairs (or down a Pitfall), and from the
+     * vote's end until the floor is torn down: the last player the vote
+     * waited for ends it inside their own step, and an engine that stopped
+     * there refused the round that step closed, which read as a desync.
+     */
+    private doneWithFloor(engine: TurnEngine): boolean {
+        return this.waitingAtStairs || this.departingEngine === engine || this.floorSync.isSpectator() ||
+            this.floorSync.isEliminated(this.session.selfId);
+    }
+
     private markStairsReady(peerId: string): void {
         const vote = this.stairsVote;
         if (!vote) return;
@@ -7204,7 +7220,10 @@ export class DungeonScene extends BaseScene {
         // "reading 'fadeEffect'" of undefined in fadeToBlack).
         if (!this.scene.isActive()) return;
         // Reset before the rebuild so the fresh floor's presence isn't
-        // still flagged atStairs (the new adapter is a live combatant)
+        // still flagged atStairs (the new adapter is a live combatant).
+        // This floor's engine is still off the board until it is torn down.
+        const engine = this.waitingAtStairs ? this.turnEngine ?? null : null;
+        this.departingEngine = engine;
         this.waitingAtStairs = false;
         this.session.updateLocalStatus({ atStairs: 0 });
         if (landing === undefined) this.dungeonTurnStore.addMessage('dungeon.log.party.onward');
@@ -7212,7 +7231,11 @@ export class DungeonScene extends BaseScene {
             this.detourPending = undefined;
             this.shortcutPending = { from: this.dungeonTurnStore.floorNumber(), landing };
         }
-        await this.performFloorAdvance();
+        try {
+            await this.performFloorAdvance();
+        } finally {
+            if (this.departingEngine === engine) this.departingEngine = null;
+        }
     }
 
     /**
