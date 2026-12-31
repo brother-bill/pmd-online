@@ -9769,6 +9769,15 @@ export const BALANCE = {
      */
     wardrobePreviewDebounceMs: 200,
     /**
+     * A held direction in the wardrobe's Adjust tab (`heldPixels`): one pixel
+     * a repeat for the first `slowMs`, then faster over `rampMs` up to
+     * `pxPerSecond`, and never more than `maxPx` in one repeat, which is what
+     * a pad's 4 repeats a second come to. Most sprites' frames are 24 to 64 px
+     * across, so a long way is a second or two. `shiftPx` is Shift with an
+     * arrow key.
+     */
+    wardrobeHeldNudge: { slowMs: 500, rampMs: 1000, pxPerSecond: 60, maxPx: 8, shiftPx: 8 },
+    /**
      * How long a gesture `anim` emote (a nod, a flinch) holds before the
      * sprite returns to idle. `playGhostEmote`'s move flourish holds 900 ms
      * and is the gesture this one sits beside; an emote gets a beat longer

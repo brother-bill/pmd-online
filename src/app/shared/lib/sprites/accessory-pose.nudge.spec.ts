@@ -1,8 +1,8 @@
 import type { AccessoryFit, AccessoryNudge, AccessorySlotFit } from '@singularity/pmd-contracts';
 import { ACCESSORY_FIT_RULES } from '@singularity/pmd-contracts';
 import { ACCESSORIES } from '../../config/accessories.config';
-import { accessoryFrame, resolveAccessoryPose } from './accessory-pose';
-import type { AccessoryDefinition, AccessoryPose, CosmeticBodyFit, OffsetData } from './accessory-pose';
+import { accessoryFrame, accessoryReach, resolveAccessoryPose } from './accessory-pose';
+import type { AccessoryCell, AccessoryDefinition, AccessoryPose, CosmeticBodyFit, OffsetData } from './accessory-pose';
 import { PMD_DIRECTIONS } from '../grid/grid-util';
 import walkOffsets from '../../../../testing/fixtures/sprite-0025-walk-offsets.json';
 
@@ -217,5 +217,64 @@ describe('resolveAccessoryPose with a nudge of a facing\'s own (owner 2026-12-23
         expect(resolveAccessoryPose(pendant, facing('up'), walkOffsets, undefined, fit)).toBeNull();
         expect(resolveAccessoryPose(pendant, { ...facing('down'), animation: 'Sleep' }, walkOffsets, undefined, fit)).toBeNull();
         expect(resolveAccessoryPose(pendant, facing('down'), walkOffsets, undefined, fit)).not.toBeNull();
+    });
+});
+
+describe('how far a piece may go: the sprite\'s own frame (owner 2026-12-30)', () => {
+    /** Pikachu's Walk sheet as a resting frame: 32x40, the dots its own. */
+    const cell: AccessoryCell = { width: 32, height: 40, offsets: walkOffsets };
+    const FAR = 200;
+
+    it('lets every piece reach every edge of the frame, in all 8 facings, and no further', () => {
+        for (const def of ACCESSORIES) {
+            for (const direction of PMD_DIRECTIONS) {
+                const frame = frameAt(PMD_DIRECTIONS.indexOf(direction));
+                const seat = resolveAccessoryPose(def, frame, walkOffsets);
+                if (!seat) continue;
+                const reach = accessoryReach(def, direction, cell, undefined);
+                const at = (x: number, y: number) => resolveAccessoryPose(def, frame, walkOffsets, undefined, {
+                    [def.slot]: nudge({ facings: { [direction]: { x, y, rotation: 0, layer: 'auto' } } }),
+                }, cell)!;
+                const low = at(-FAR, -FAR);
+                const high = at(FAR, FAR);
+                // Never short of an edge; past one only by what ±6 and ±8 always allowed.
+                expect(low.x, `${def.id} ${direction}`).toBeLessThan(1);
+                expect(low.y).toBeLessThan(1);
+                expect(high.x).toBeGreaterThan(cell.width - 1);
+                expect(high.y).toBeGreaterThan(cell.height - 1);
+                expect(low.x).toBeGreaterThanOrEqual(Math.min(0, seat.x + ACCESSORY_FIT_RULES.x.min));
+                expect(low.y).toBeGreaterThanOrEqual(Math.min(0, seat.y + ACCESSORY_FIT_RULES.y.min));
+                expect(high.x).toBeLessThanOrEqual(Math.max(cell.width, seat.x + ACCESSORY_FIT_RULES.x.max));
+                expect(high.y).toBeLessThanOrEqual(Math.max(cell.height, seat.y + ACCESSORY_FIT_RULES.y.max));
+                // What Adjust is told is what is drawn.
+                expect({ x: high.x - seat.x, y: low.y - seat.y }).toEqual({ x: reach.x.max, y: reach.y.min });
+            }
+        }
+    });
+
+    it('counts from the body\'s measured seat', () => {
+        const seats: CosmeticBodyFit = { hat: Array.from({ length: 8 }, () => ({ x: 4, y: -7 })) };
+        const plain = accessoryReach(hat, 'down', cell, undefined);
+        const seated = accessoryReach(hat, 'down', cell, seats);
+        expect(seated.x).toMatchObject({ min: plain.x.min - 4, max: plain.x.max - 4 });
+    });
+
+    it('is ±6 and ±8 while the frame is not loaded, or has no dot, and never less', () => {
+        expect(accessoryReach(hat, 'down', undefined, undefined)).toBe(ACCESSORY_FIT_RULES);
+        expect(accessoryReach(hat, 'down', { ...cell, offsets: [] }, undefined)).toBe(ACCESSORY_FIT_RULES);
+        const tiny = accessoryReach(hat, 'down', { width: 2, height: 2, offsets: [{ direction: 0, frames: [{ black: [{ x: 1, y: 1 }] }] }] }, undefined);
+        for (const axis of ['x', 'y'] as const) {
+            expect(tiny[axis].min).toBeLessThanOrEqual(ACCESSORY_FIT_RULES[axis].min);
+            expect(tiny[axis].max).toBeGreaterThanOrEqual(ACCESSORY_FIT_RULES[axis].max);
+        }
+    });
+
+    it('holds one limit through an animation, so a piece at the edge does not shake with the head', () => {
+        const fit: AccessoryFit = { hat: nudge({ x: FAR, y: 0 }) };
+        const moves = [0, 1, 2, 3].map(index => {
+            const frame = frameAt(0, index);
+            return resolveAccessoryPose(hat, frame, walkOffsets, undefined, fit, cell)!.x - resolveAccessoryPose(hat, frame, walkOffsets)!.x;
+        });
+        expect(new Set(moves).size).toBe(1);
     });
 });

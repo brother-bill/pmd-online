@@ -1,12 +1,23 @@
-import { ACCESSORY_FIT_RULES, DEFAULT_ACCESSORY_SLOT_FIT, type AccessorySlotFit } from '@singularity/pmd-contracts';
+import {
+    ACCESSORY_FIT_REACH,
+    ACCESSORY_FIT_RULES,
+    DEFAULT_ACCESSORY_SLOT_FIT,
+    type AccessoryFitReach,
+    type AccessorySlotFit,
+} from '@singularity/pmd-contracts';
+import { BALANCE } from '../../config/balance.config';
 import {
     describeSlotFit,
     fitAfterChoice,
+    fitWithin,
     hasOwnNudge,
+    heldPixels,
     moveStep,
     nextLayer,
     nudgeAt,
     nudgeStep,
+    nudgeWithin,
+    reachAround,
     rotateStep,
     sidesMirrored,
     slotFitOf,
@@ -77,7 +88,7 @@ describe('accessory nudge drafts', () => {
     });
 
     it('stores a slot normalized, and a default nudge as no entry at all', () => {
-        expect(withSlotFit({}, 'hat', { x: 99 })).toEqual({ hat: fit({ x: ACCESSORY_FIT_RULES.x.max }) });
+        expect(withSlotFit({}, 'hat', { x: 999 })).toEqual({ hat: fit({ x: ACCESSORY_FIT_REACH.x.max }) });
         expect(withSlotFit({ hat: fit({ x: 2 }), neck: fit({ y: 1 }) }, 'hat', DEFAULT_ACCESSORY_SLOT_FIT)).toEqual({ neck: fit({ y: 1 }) });
     });
 
@@ -144,6 +155,67 @@ describe('one direction\'s own nudge', () => {
         expect(moveStep(fit({ rotation: 5 }), 3, -4)).toEqual({ fit: fit({ x: 3, y: -4, rotation: 5 }), changed: true });
         expect(moveStep(fit(), 99, -99).fit).toEqual(fit({ x: ACCESSORY_FIT_RULES.x.max, y: ACCESSORY_FIT_RULES.y.min }));
         expect(moveStep(fit({ x: 3 }), 3, 0).changed).toBe(false);
+    });
+});
+
+describe('the sprite\'s own frame as the limit (owner 2026-12-30)', () => {
+    const reach = (left: number, right: number): AccessoryFitReach => ({
+        x: { min: -left, max: right, step: 1 },
+        y: { min: -10, max: 30, step: 1 },
+    });
+
+    it('steps and drags to the edge it is given, each side its own', () => {
+        expect(moveStep(fit(), 99, 99, reach(15, 17)).fit).toEqual(fit({ x: 17, y: 30 }));
+        expect(moveStep(fit(), -99, -99, reach(15, 17)).fit).toEqual(fit({ x: -15, y: -10 }));
+        expect(nudgeStep(fit({ x: 16 }), 'right', reach(15, 17)).fit.x).toBe(17);
+        expect(nudgeStep(fit({ x: 17 }), 'right', reach(15, 17)).changed).toBe(false);
+    });
+
+    it('is ±6 and ±8 with no frame, stretched to a nudge already past them so nothing pulls it in', () => {
+        expect(reachAround(undefined, fit())).toEqual({ x: ACCESSORY_FIT_RULES.x, y: ACCESSORY_FIT_RULES.y });
+        const far = fit({ x: 20, y: -30 });
+        const unknown = reachAround(undefined, far);
+        expect(rotateStep(far, 1).fit).toEqual({ ...far, rotation: 5 });
+        expect(nudgeStep(far, 'right', unknown).changed).toBe(false);
+        expect(nudgeStep(far, 'left', unknown).fit).toEqual({ ...far, x: 19 });
+        expect(reachAround(reach(1, 2), far)).toEqual(reach(1, 2));
+    });
+
+    it('saves each facing inside its own frame, and leaves one with no frame as it was', () => {
+        const own = (x: number) => ({ x, y: 0, rotation: 0, layer: 'auto' as const });
+        const draft = { hat: fit({ x: 50, facings: { right: own(50), left: own(-50), up: own(50) } }), neck: fit({ x: 50 }) };
+        const saved = fitWithin(draft, (slot, facing) =>
+            slot === 'neck' || facing === 'up' ? undefined : facing === 'down' ? reach(16, 16) : reach(8, 24));
+        expect(saved).toEqual({ hat: fit({ x: 16, facings: { right: own(24), left: own(-8), up: own(50) } }), neck: fit({ x: 50 }) });
+        expect(fitWithin({}, () => reach(1, 1))).toEqual({});
+        expect(nudgeWithin(own(50), undefined)).toEqual(own(50));
+    });
+
+    it('still knows two sides for mirror images when one was saved short at its own edge', () => {
+        const reachOf = (facing: string) => (facing === 'right' ? reach(22, 10) : reach(8, 24));
+        const drawn = withNudgeAt(fit(), 'right', { x: -22, y: 0, rotation: 0, layer: 'auto' }, true);
+        const { hat } = fitWithin({ hat: { ...drawn, facings: { ...drawn.facings, left: { x: 40, y: 0, rotation: 0, layer: 'auto' }, right: { x: -40, y: 0, rotation: 0, layer: 'auto' } } } },
+            (_slot, facing) => reachOf(facing));
+        expect(hat!.facings).toMatchObject({ right: { x: -22 }, left: { x: 24 } });
+        expect(sidesMirrored(hat!)).toBe(false);
+        expect(sidesMirrored(hat!, reachOf)).toBe(true);
+    });
+
+    it('moves a held direction one pixel at first, then faster, on a keyboard and a pad alike', () => {
+        const { slowMs, maxPx } = BALANCE.wardrobeHeldNudge;
+        /** The pixels a direction held for `ms` has moved, repeating every `every`. */
+        const travel = (ms: number, delay: number, every: number) => {
+            let px = 1;
+            for (let at = delay, last = 0; at <= ms; last = at, at += every) px += heldPixels(at, at - last);
+            return px;
+        };
+        expect(heldPixels(slowMs, 250)).toBe(1);
+        expect(heldPixels(60_000, 250)).toBe(maxPx);
+        for (const [delay, every] of [[500, 33], [250, 250]]) {
+            expect(travel(slowMs, delay, every)).toBeLessThanOrEqual(3);
+            // Across a 48 px frame, the middle size, in under three seconds.
+            expect(travel(3000, delay, every)).toBeGreaterThan(48);
+        }
     });
 });
 

@@ -125,19 +125,27 @@ describe('saved nudges (parent #7316)', () => {
         const { appearance, profiles } = setup();
         const saved = await appearance.setLook('a', ['straw-hat', 'gold-pendant'], {
             hat: HAT_FIT,
-            neck: { x: -40, y: 4.4, rotation: 12, layer: 'auto' },
+            neck: { x: -5, y: 4.4, rotation: 12, layer: 'auto' },
             face: { x: 1, y: 1, rotation: 0, layer: 'front' },
         });
         const expected = {
             ids: ['straw-hat', 'gold-pendant'],
-            fit: { hat: HAT_FIT, neck: { x: -6, y: 4, rotation: 10, layer: 'auto' } },
+            fit: { hat: HAT_FIT, neck: { x: -5, y: 4, rotation: 10, layer: 'auto' } },
         };
         expect(saved).toEqual(expected);
-        expect(profiles.rows[0].settings['accessories:a']).toBe('straw-hat,gold-pendant,hat_2_-1_b_r15,neck_-6_4_r10');
+        expect(profiles.rows[0].settings['accessories:a']).toBe('straw-hat,gold-pendant,hat_2_-1_b_r15,neck_-5_4_r10');
         const reloaded = TestBed.runInInjectionContext(() => new AppearanceService());
         expect(await reloaded.getLook('a')).toEqual(expected);
         expect(await reloaded.get('a')).toEqual(['straw-hat', 'gold-pendant']);
         expect(await reloaded.getLook('b')).toEqual({ ids: [], fit: {} });
+    });
+
+    it('keeps a nudge past ±6 and ±8, which `set` and a reload read back whole', async () => {
+        const { appearance } = setup();
+        const far = { x: -18, y: 25, rotation: 0, layer: 'auto' as const };
+        expect((await appearance.setLook('a', ['straw-hat'], { hat: far })).fit).toEqual({ hat: far });
+        await appearance.set('a', ['ribbon-hat']);
+        expect(await appearance.getLook('a')).toEqual({ ids: ['ribbon-hat'], fit: { hat: far } });
     });
 
     it('keeps the ownership filter, and drops the nudge of a refused piece', async () => {

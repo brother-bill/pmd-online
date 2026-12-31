@@ -1,4 +1,6 @@
 import {
+    ACCESSORY_FIT_FACINGS,
+    ACCESSORY_FIT_REACH,
     ACCESSORY_FIT_RULES,
     ACCESSORY_FIT_SLOTS,
     DEFAULT_ACCESSORY_SLOT_FIT,
@@ -8,21 +10,25 @@ import {
     type AccessoryFit,
     type AccessoryFitFacing,
     type AccessoryFitLayer,
+    type AccessoryFitReach,
     type AccessoryFitSlot,
     type AccessoryNudge,
     type AccessorySlotFit,
 } from '@singularity/pmd-contracts';
 import { selectAccessories } from '../../config/accessories.config';
+import { BALANCE } from '../../config/balance.config';
+import { clamp, clamp01 } from '../util/clamp';
 
 /**
  * The wardrobe's Adjust controls as pure steps over a DRAFT nudge (parent
  * #7316): one pixel a press, one rotation step a press, the next layer, the
  * words for a slot's nudge, and what choosing a piece does to the draft.
  *
- * Every limit and step is read from `ACCESSORY_FIT_RULES` (pmd-contracts
- * `accessory-fit.ts`), never copied: the owner changes them there. A step
- * past a limit is refused (`changed: false`), so the dialog can say so
- * instead of moving nothing in silence.
+ * How far a piece may go is the sprite's own frame (`accessoryReach`), handed
+ * in by the dialog. Every step, and the turn's limit, is read from
+ * `ACCESSORY_FIT_RULES` (pmd-contracts `accessory-fit.ts`), never copied: the
+ * owner changes them there. A step past a limit is refused (`changed:
+ * false`), so the dialog can say so instead of moving nothing in silence.
  *
  * A step works on ONE nudge: the slot's "all directions" one or one
  * facing's own (`FitTarget`, `nudgeAt`, `withNudgeAt`). Of an "all
@@ -43,6 +49,53 @@ export interface FitStep {
 
 /** What an adjustment acts on: every direction with no nudge of its own, or one direction. */
 export type FitTarget = 'all' | AccessoryFitFacing;
+
+/** How far `slot`'s piece may go in one facing; undefined until the sprite's frame is known. */
+export type ReachOf = (slot: AccessoryFitSlot, facing: AccessoryFitFacing) => AccessoryFitReach | undefined;
+
+/** The facing whose frame limits `target`: All directions is stored, and shown, as seen from the front. */
+export function facingOf(target: FitTarget): AccessoryFitFacing {
+    return target === 'all' ? 'down' : target;
+}
+
+/**
+ * The limit an edit of `nudge` works to: `known`, or ±6 and ±8 before the
+ * sprite's frame is. Those then stretch to where the nudge already is, so a
+ * saved nudge further out is never pulled in by a frame that is not there.
+ */
+export function reachAround(known: AccessoryFitReach | undefined, nudge: AccessoryNudge): AccessoryFitReach {
+    if (known) return known;
+    const { x, y } = ACCESSORY_FIT_RULES;
+    return {
+        x: { ...x, min: Math.min(x.min, nudge.x), max: Math.max(x.max, nudge.x) },
+        y: { ...y, min: Math.min(y.min, nudge.y), max: Math.max(y.max, nudge.y) },
+    };
+}
+
+/** `nudge` where its sprite draws it: inside `reach`, or as it is while that is unknown. */
+export function nudgeWithin(nudge: AccessoryNudge, reach: AccessoryFitReach | undefined): AccessoryNudge {
+    const { x, y, rotation, layer } = normalizeAccessorySlotFit(nudge, reach ?? ACCESSORY_FIT_REACH);
+    return { x, y, rotation, layer };
+}
+
+/** `fit` as it is saved: every nudge inside its own facing's frame, one whose frame is unknown left alone. */
+export function fitWithin(fit: AccessoryFit, reachOf: ReachOf): AccessoryFit {
+    const kept: AccessoryFit = {};
+    for (const slot of ACCESSORY_FIT_SLOTS) {
+        const slotFit = fit[slot];
+        if (!slotFit) continue;
+        const facings: Partial<Record<AccessoryFitFacing, AccessoryNudge>> = {};
+        for (const facing of ACCESSORY_FIT_FACINGS) {
+            const own = slotFit.facings?.[facing];
+            if (own) facings[facing] = nudgeWithin(own, reachOf(slot, facing));
+        }
+        kept[slot] = {
+            ...nudgeWithin(slotFit, reachOf(slot, facingOf('all'))),
+            ...(slotFit.facings ? { facings } : {}),
+        };
+    }
+    return kept;
+}
 
 /** Each side-facing direction's mirror image. Front and back have none. */
 export const FACING_TWIN: Readonly<Partial<Record<AccessoryFitFacing, AccessoryFitFacing>>> = {
@@ -72,6 +125,11 @@ export function mirrorNudge(nudge: AccessoryNudge): AccessoryNudge {
     return { ...nudge, x: 0 - nudge.x, rotation: 0 - nudge.rotation };
 }
 
+/** A slot's nudge as a look can hold it. How far this sprite lets it go is the step's to say. */
+function held(fit: Partial<AccessorySlotFit>): AccessorySlotFit {
+    return normalizeAccessorySlotFit(fit, ACCESSORY_FIT_REACH);
+}
+
 /**
  * `fit` with `target` set to `nudge`. "All directions" changes the slot's
  * shared nudge only: a facing with one of its own keeps it
@@ -79,9 +137,9 @@ export function mirrorNudge(nudge: AccessoryNudge): AccessoryNudge {
  * `mirror` its twin gets the mirror image, whatever it had.
  */
 export function withNudgeAt(fit: AccessorySlotFit, target: FitTarget, nudge: AccessoryNudge, mirror: boolean): AccessorySlotFit {
-    if (target === 'all') return normalizeAccessorySlotFit({ ...nudge, facings: fit.facings });
+    if (target === 'all') return held({ ...nudge, facings: fit.facings });
     const twin = mirror ? FACING_TWIN[target] : undefined;
-    return normalizeAccessorySlotFit({
+    return held({
         ...fit,
         facings: { ...fit.facings, [target]: nudge, ...(twin ? { [twin]: mirrorNudge(nudge) } : {}) },
     });
@@ -93,15 +151,26 @@ export function withoutOwnNudge(fit: AccessorySlotFit, facing: AccessoryFitFacin
     delete facings[facing];
     const twin = FACING_TWIN[facing];
     if (mirror && twin) delete facings[twin];
-    return normalizeAccessorySlotFit({ ...fit, facings });
+    return held({ ...fit, facings });
 }
 
-/** Whether every own nudge on one side has its mirror image on the other, so mirroring an edit overwrites nothing. */
-export function sidesMirrored(fit: AccessorySlotFit): boolean {
+/**
+ * Whether every own nudge on one side has its mirror image on the other, so
+ * mirroring an edit overwrites nothing. A body is rarely the same number of
+ * pixels from both edges of its frame, so one side's image may have been
+ * saved short, at the edge (`fitWithin`): that is still its mirror image.
+ */
+export function sidesMirrored(
+    fit: AccessorySlotFit,
+    reachOf: (facing: AccessoryFitFacing) => AccessoryFitReach | undefined = () => undefined,
+): boolean {
+    const images = (own: AccessoryNudge, twin: AccessoryNudge, facing: AccessoryFitFacing) =>
+        sameFit(nudgeWithin(mirrorNudge(own), reachOf(facing)), twin);
     return (Object.keys(FACING_TWIN) as AccessoryFitFacing[]).every(facing => {
+        const other = FACING_TWIN[facing]!;
         const own = fit.facings?.[facing];
-        const twin = fit.facings?.[FACING_TWIN[facing]!];
-        return own && twin ? sameFit(mirrorNudge(own), twin) : !own && !twin;
+        const twin = fit.facings?.[other];
+        return own && twin ? images(own, twin, other) || images(twin, own, facing) : !own && !twin;
     });
 }
 
@@ -113,7 +182,7 @@ export function slotFitOf(draft: AccessoryFit, slot: AccessoryFitSlot): Accessor
 /** `draft` with `slot` set to `fit` (normalized); a default nudge leaves the slot out. */
 export function withSlotFit(draft: AccessoryFit, slot: AccessoryFitSlot, fit: Partial<AccessorySlotFit>): AccessoryFit {
     const next: AccessoryFit = { ...draft };
-    const normalized = normalizeAccessorySlotFit(fit);
+    const normalized = held(fit);
     if (isDefaultAccessorySlotFit(normalized)) delete next[slot];
     else next[slot] = normalized;
     return next;
@@ -124,36 +193,48 @@ function sameFit(a: AccessoryNudge, b: AccessoryNudge): boolean {
 }
 
 /** One nudge changed: a facing's own never comes along, `withNudgeAt` puts the result where it belongs. */
-function step(from: AccessoryNudge, to: Partial<AccessoryNudge>): FitStep {
-    const { x, y, rotation, layer } = from;
-    const before = normalizeAccessorySlotFit({ x, y, rotation, layer });
-    const fit = normalizeAccessorySlotFit({ ...before, ...to });
+function step(from: AccessoryNudge, to: Partial<AccessoryNudge>, reach: AccessoryFitReach): FitStep {
+    const before = nudgeWithin(from, reach);
+    const fit = nudgeWithin({ ...before, ...to }, reach);
     return { fit, changed: !sameFit(fit, before) };
 }
 
-/** One pad press: a step of `ACCESSORY_FIT_RULES.x` / `.y`, clamped to its range. */
-export function nudgeStep(fit: AccessoryNudge, direction: NudgeDirection): FitStep {
+/** One press: a step of `ACCESSORY_FIT_RULES.x` / `.y`, inside `reach`. */
+export function nudgeStep(fit: AccessoryNudge, direction: NudgeDirection, reach: AccessoryFitReach = ACCESSORY_FIT_RULES): FitStep {
     const { x, y } = ACCESSORY_FIT_RULES;
     switch (direction) {
         case 'left':
-            return step(fit, { x: fit.x - x.step });
+            return step(fit, { x: fit.x - x.step }, reach);
         case 'right':
-            return step(fit, { x: fit.x + x.step });
+            return step(fit, { x: fit.x + x.step }, reach);
         case 'up':
-            return step(fit, { y: fit.y - y.step });
+            return step(fit, { y: fit.y - y.step }, reach);
         case 'down':
-            return step(fit, { y: fit.y + y.step });
+            return step(fit, { y: fit.y + y.step }, reach);
     }
 }
 
-/** A drag to `x`, `y`: whole pixels, clamped to `ACCESSORY_FIT_RULES`. */
-export function moveStep(fit: AccessoryNudge, x: number, y: number): FitStep {
-    return step(fit, { x, y });
+/** A move to `x`, `y`: whole pixels, inside `reach`. */
+export function moveStep(fit: AccessoryNudge, x: number, y: number, reach: AccessoryFitReach = ACCESSORY_FIT_RULES): FitStep {
+    return step(fit, { x, y }, reach);
+}
+
+/**
+ * How many pixels one repeat of a direction held for `heldMs` moves, `sinceMs`
+ * after the move before it (`BALANCE.wardrobeHeldNudge`): one at first, so a
+ * tap and a short hold stay exact, then more. Counted by the clock, so a
+ * keyboard repeating 30 times a second and a pad repeating 4 cross a sprite
+ * in much the same time.
+ */
+export function heldPixels(heldMs: number, sinceMs: number): number {
+    const { slowMs, rampMs, pxPerSecond, maxPx } = BALANCE.wardrobeHeldNudge;
+    const speed = pxPerSecond * clamp01((heldMs - slowMs) / rampMs);
+    return clamp(Math.round((speed * sinceMs) / 1000), 1, maxPx);
 }
 
 /** One rotate press: clockwise (1) or counter-clockwise (-1) by `ACCESSORY_FIT_RULES.rotation.step`, clamped. */
 export function rotateStep(fit: AccessoryNudge, turn: 1 | -1): FitStep {
-    return step(fit, { rotation: fit.rotation + turn * ACCESSORY_FIT_RULES.rotation.step });
+    return step(fit, { rotation: fit.rotation + turn * ACCESSORY_FIT_RULES.rotation.step }, ACCESSORY_FIT_REACH);
 }
 
 /** The layer after `layer` in `ACCESSORY_FIT_RULES.layers`, wrapping (`-1`: the one before). */
@@ -205,7 +286,7 @@ export type FitTranslate = (key: string, params?: Record<string, unknown>) => st
  * `target` is whose nudge it is: one direction's is not "always" in front.
  */
 export function describeSlotFit(fit: AccessoryNudge, t: FitTranslate, target: FitTarget = 'all'): string {
-    const n = normalizeAccessorySlotFit(fit);
+    const n = held(fit);
     const parts: string[] = [];
     if (n.x !== 0) parts.push(t(n.x > 0 ? 'story.wardrobe.adjust.x_right' : 'story.wardrobe.adjust.x_left', { n: Math.abs(n.x) }));
     if (n.y !== 0) parts.push(t(n.y > 0 ? 'story.wardrobe.adjust.y_down' : 'story.wardrobe.adjust.y_up', { n: Math.abs(n.y) }));
