@@ -9510,6 +9510,8 @@
             "action": {
                 "buy_aria": "Buy {{item}} for {{price}} Poké",
                 "sell_aria": "Sell {{item}} for {{price}} Poké",
+                "sell_all": "Sell all ×{{count}}",
+                "sell_all_aria": "Sell all {{count}} {{item}} for {{price}} Poké",
                 "buyback": "Buy back",
                 "buyback_aria": "Buy back {{item}} for {{price}} Poké"
             },
@@ -9543,6 +9545,16 @@
             "tm-tutor": {
                 "info": "Looking for one move? Electivire on the Guild Grounds teaches any TM's move, no disc needed, for crafted materials."
             }
+        },
+        "many": {
+            "sell": "Sell {{count}} items for {{price}} Poké?",
+            "sell_item": "Sell {{item}} ×{{count}} for {{price}} Poké?",
+            "buy": "Buy {{count}} items for {{price}} Poké?",
+            "buy_item": "Buy {{item}} ×{{count}} for {{price}} Poké?",
+            "give_title": "Give",
+            "give": "Give {{name}} {{item}} ×{{count}}? You can't take it back.",
+            "craft": "Craft {{item}} ×{{count}}? It uses up {{used}} materials.",
+            "swap": "Swap {{count}} items for {{item}}? You can't get them back."
         },
         "dungeon": {
             "status": {
@@ -10767,8 +10779,7 @@
                 "town_shop": "Kecleon’s shop in Pokémon Square: the day’s items in two columns, each with its price in Poké, and the chosen item’s details on the right.",
                 "play_together": "The Play Together window over Pokémon Square, with a Create a party button, and a box to type a friend’s party code next to a Join button.",
                 "square_players": "Pokémon Square by day: an Eevee, a Squirtle and a Bulbasaur stand around Pikachu, each with its player’s name above it, and Pikachu says Hello! in a speech bubble.",
-                "base_camp": "A base in 2D: a round house at the top of a grassy camp ringed by trees, a stall near the bottom, and buttons in the corner to decorate and to switch to the 3D view.",
-                "home_room": "Inside the house in 2D with the home editor open: a wall clock, a wooden chair and a table in the room, Pikachu by the door, and a 3D view button at the top of the editor."
+                "base_camp": "A base in 2D: a round house at the top of a grassy camp ringed by trees, a stall near the bottom, and buttons in the corner to decorate and to switch to the 3D view."
             },
             "calculator": {
                 "loading": "Loading the damage calculator…",
@@ -22113,6 +22124,7 @@
                 "revive-refunded": "The {{item}} wasn't needed: {{name}} isn't waiting on one. It's back in your bag.",
                 "revive-refund-full": "The {{item}} wasn't needed, but your bag is too full to take it back!",
                 "left-run": "{{name}} left the dungeon with the request done.",
+                "left-game": "{{name}} left the game.",
                 "claim-out-of-reach": "That was too far away to pick up. It is still on the floor.",
                 "move-wait": "Waiting for {{name}} to choose a move.",
                 "move-wait-names": "{{a}}, {{b}}",
@@ -22524,7 +22536,11 @@
                     "power_aria": "power {{power}}",
                     "linked_next": "linked to the next move",
                     "linked_previous": "linked to the move before"
-                }
+                },
+                "more": "More",
+                "more_aria": "More moves: open the move wheel",
+                "charging": "Charging",
+                "queued": "Queued"
             },
             "items": {
                 "aria": "Quick items",
@@ -22670,6 +22686,15 @@
                 "copied": "Copied. Paste it wherever you're sharing it.",
                 "copy_failed": "Couldn't reach the clipboard. Select the text above and copy it yourself.",
                 "close": "Close"
+            },
+            "bar": {
+                "resize": "Resize the moves bar",
+                "hint": "Resize the moves bar: drag it, or press it, then use the arrow keys or the d-pad",
+                "shown": "Moves shown: {{count}}",
+                "reset": {
+                    "label": "Reset moves bar width",
+                    "done": "The moves bar is back to its usual width."
+                }
             }
         },
         "swap": {
@@ -22958,6 +22983,12 @@
             "hint": "Every item on this floor came to you. Keep one. The rest are gone.",
             "none": "Keep none",
             "none_hint": "You take nothing, and every item here is gone."
+        },
+        "floor-wait": {
+            "title-pitfall": "You fell through a hole!",
+            "title-stairs": "You took the stairs!",
+            "body": "Your team is still on the floor above. The next floor starts when everyone comes down.",
+            "up": "Still up there: {{names}}"
         }
     },
     "title": {

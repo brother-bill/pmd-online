@@ -89,6 +89,7 @@ function render(
                 provide: DialogService,
                 useValue: {
                     hasOpenDialogs: () => false,
+                    ignoreHeldConfirm: vi.fn(),
                     handledPadPress: () => false,
                     drivesInput: () => true,
                     claimInput: () => () => undefined,

@@ -3784,6 +3784,13 @@ export const BALANCE = {
      */
     storageQtyBigStep: 10,
     /**
+     * A held minus or plus (`PmdHoldStepsDirective`, owner 2026-12-31): its
+     * first step by itself comes `delayMs` after the press, the next
+     * `firstMs` later, and each wait after that is `fasterBy` of the one
+     * before, down to `leastMs`. From 1 to 99 takes under 6 seconds.
+     */
+    holdSteps: { delayMs: 400, firstMs: 160, fasterBy: 0.9, leastMs: 50 },
+    /**
      * How far one arrow or −/+ press moves Persian Bank's amount, to the next
      * round multiple (owner 2026-12-23). Any exact amount can be typed.
      */
@@ -9656,19 +9663,32 @@ export const BALANCE = {
      * The desktop chat moved or resized by its handles (#6128 items 1 and 2,
      * `floating-panel/panel-geometry.ts`).
      *
-     * - `minWidthEm` / `minHeightEm`: the smallest panel, in the widget's own
-     *   `em` (12px times the UI magnification), so it holds the footer (Quick
-     *   Chat folded to its icon, the field's 120px, three icons) and two lines
-     *   of the log at every UI size. A drag stops there, and a re-solve
-     *   shrinks the panel no further before it moves it instead.
+     * - `minWidthPx` / `minWidthEm`: the narrowest panel, the larger of the two
+     *   (`chatMinWidth`, the only floor there is; owner 2026-12-31: "resized
+     *   real small"). 160 CSS px holds the strip's four 24px buttons; 4.5 of
+     *   the widget's own `em` (12px times the UI magnification) is 162px at
+     *   1920x1080 and holds a twelve-letter name on one line at every UI size.
+     * - `squeezeWidthEm`: how narrow a HUD piece in its way may squeeze a panel
+     *   the player left wider, before it is moved aside instead.
+     * - `minHeightEm`: the shortest, two lines of the log and the footer. A drag
+     *   stops at both, and a re-solve shrinks the panel no further before it
+     *   moves it instead.
+     * - `cornerSnapPx`: a panel dropped this near the bottom-left corner stands
+     *   in it (`panel-corner.ts`), and `cornerMaxShare` is the most of the
+     *   picture's height it takes there on a floor, so the party panel over it
+     *   keeps the rest.
      * - `marginPx`: the gap, real CSS px, a floating panel keeps from every
      *   marked HUD piece (`data-hud-obstacle`), the composer's own gap.
      * - `stepPx` / `largeStepPx`: one arrow press or pad nudge on a handle,
      *   and one with Shift held, real CSS px.
      */
     chatFloat: {
-        minWidthEm: 12,
+        minWidthPx: 160,
+        minWidthEm: 4.5,
+        squeezeWidthEm: 12,
         minHeightEm: 4.5,
+        cornerSnapPx: 48,
+        cornerMaxShare: 0.6,
         marginPx: 16,
         stepPx: 16,
         largeStepPx: 64,
@@ -11764,6 +11784,13 @@ export const BOARD = {
      * the server refuses as out of its window must not pay here either.
      */
     completeTimeoutMs: 8_000,
+    /**
+     * How long a pressed Claim waits for the save push that a rescue in a
+     * just-opened dungeon needs first (`claimRescue`). Past this the board
+     * says the claim did not go through; the push goes on behind it, so the
+     * next press usually finds the server up to date.
+     */
+    claimPushWaitMs: 20_000,
 } as const;
 
 /**
@@ -11829,8 +11856,8 @@ export const SAVE_SYNC = {
      */
     checkpointWindowMs: 5 * 60_000,
     /**
-     * A change to what the player owns, at a shop counter or in storage
-     * (`markDirty({ soon: true })`), goes up this long after the LAST such
+     * A change to what the player owns, at a shop counter or in storage, or
+     * a dungeon that opened (`markDirty({ soon: true })`), goes up this long after the LAST such
      * change rather than at the end of the window. A run's exit push starts a
      * window, and the shop visit after a run is where the window used to
      * hold the sale back for up to five minutes. A checkpoint whose save

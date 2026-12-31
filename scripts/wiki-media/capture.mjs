@@ -253,33 +253,6 @@ function makeKit(page) {
             if (!(await api(() => window.__pmdTestApi.openPlot()))) throw new Error('the square would not open the plot');
             await waitFor(() => window.__pmdTestApi.currentScene() === 'PlotScene' && !!window.__pmdTestApi.playerPos(), 'the plot');
         },
-        async placePiece(id, x, y) {
-            const result = await api(
-                async ([id, x, y]) => {
-                    const api = window.__pmdTestApi;
-                    await api.addToBag(id, 1);
-                    const editor = api.homeEditor;
-                    if (!(await editor.open())) return 'the editor refused to open';
-                    editor.room(0);
-                    editor.select(id);
-                    editor.cursor(x, y);
-                    const placed = await editor.place();
-                    const note = editor.state().announcement;
-                    editor.close();
-                    return placed ? null : note ?? 'refused';
-                },
-                [id, x, y],
-            );
-            if (result) throw new Error(`${id} at ${x},${y}: ${result}`);
-        },
-        async enterHouse() {
-            const deadline = Date.now() + 60_000;
-            while (!(await api(() => window.__pmdTestApi.openPlotHouse()))) {
-                if (Date.now() > deadline) throw new Error('the house never opened onto a room');
-                await sleep(500);
-            }
-            await waitFor(() => window.__pmdTestApi.currentScene() === 'HomeRoomScene', 'the room');
-        },
     };
     if (!process.env.WIKI_MEDIA_TRACE) return kit;
     // WIKI_MEDIA_TRACE=1: every staging step logged as it starts, to find the one that hangs.

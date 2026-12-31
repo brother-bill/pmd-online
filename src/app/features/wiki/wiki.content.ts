@@ -17,9 +17,8 @@ import { stageFraction } from '../../shared/lib/garden/garden-growth';
 import { scrollRecipesFor } from '../../shared/lib/material-haul/material-haul';
 import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { EVOLUTION_STALL_DUNGEONS } from '../../shared/config/shops/evolution-stall.config';
-import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
+import type { FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
-import { packsOn } from '../../shared/config/pack-switch';
 import { CAMPS } from '../../shared/config/terrain-registry';
 import type { ItemCategoryId, ItemDef, MinimapReveal } from '../../shared/config/item-registry';
 import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef, isHeldBackItem, isLookalike, lookalikeLooksLike } from '../../shared/config/item-registry';
@@ -1648,17 +1647,6 @@ export const FURNITURE_SET_EFFECTS: Readonly<Record<FurnitureSetId, string>> = {
     ember: 'the room glows by candlelight, and everyone lingers by the fire now',
 };
 
-export const FURNITURE_SET_TABLE: WikiTable = {
-    caption: 'Furniture sets',
-    headings: ['Set', 'Pieces', 'To finish it', 'A finished room'],
-    rows: FURNITURE_SETS.map(set => [
-        FURNITURE_SET_NAMES[set.id],
-        set.members.map(id => getItemDef(id)?.name ?? id).join(', '),
-        `Any ${set.minPieces} of the ${set.members.length} in one room`,
-        `${sentenceCase(FURNITURE_SET_EFFECTS[set.id])}.`,
-    ]),
-};
-
 // ─── Player trade ───
 
 const CATEGORY_PHRASE: Readonly<Record<ItemCategoryId, string>> = {
@@ -2244,14 +2232,15 @@ export const ZOSMA_TABLE: WikiTable = {
 
 // ─── Home ───
 
-/** Each home tier: Persian’s loan for it and the home storage it gives (`HOME_TIERS`, `BALANCE`). */
+/** Each home tier: Persian’s loan for it, and the home storage and rooms it gives (`HOME_TIERS`, `BALANCE`). */
 export const HOME_TIER_TABLE: WikiTable = {
     caption: 'Home tiers',
-    headings: ['Tier', 'Persian’s loan', 'Home storage'],
+    headings: ['Tier', 'Persian’s loan', 'Home storage', 'Rooms'],
     rows: HOME_TIERS.map(tier => [
         tier.tier === 0 ? `${sentenceCase(tier.id)} (the tent)` : sentenceCase(tier.id),
         tier.loanPoke > 0 ? `${commas(tier.loanPoke)} Poké` : 'Free',
         `${commas(BALANCE.homeStorageStacksByTier[tier.tier])} stacks`,
+        String(BALANCE.packHomeRoomsByTier[tier.tier]),
     ]),
 };
 
@@ -2716,8 +2705,8 @@ export const POST_TABLE: WikiTable = {
     ],
 };
 
-/** The home as it is with the art packs. */
-const NEW_HOME_TOPICS: readonly WikiTopic[] = packsOn() ? [
+/** The home, room by room. */
+const HOME_TOPICS: readonly WikiTopic[] = [
     { title: 'Furniture', paragraphs: [
         'Buy furniture in Sudowoodo Wares, the shop on your camp beside the west road. Everything standing in the shop is for sale. New rooms come in every day, and every room comes back.',
         'In the showrooms you can look at every furnished room there is. Track a piece, or a whole room, and the shop marks it when it is for sale.',
@@ -2726,11 +2715,7 @@ const NEW_HOME_TOPICS: readonly WikiTopic[] = packsOn() ? [
     { title: 'Rooms', paragraphs: [
         'Build rooms next to each other on the floor plan, and give each its own size, walls and floor. A wall between two rooms can hold a doorway or a wide arch, or be left open.',
         `Persian’s loans pay for each bigger tier: ${[BALANCE.homeLoanTier1, BALANCE.homeLoanTier2, BALANCE.homeLoanTier3, BALANCE.homeLoanTier4].map(commas).join(', ')} Poké. Each tier adds rooms and home storage.`,
-    ], table: {
-        ...HOME_TIER_TABLE,
-        headings: [...HOME_TIER_TABLE.headings, 'Rooms'],
-        rows: HOME_TIER_TABLE.rows.map((row, tier) => [...row, String(BALANCE.packHomeRoomsByTier[tier])]),
-    } },
+    ], table: HOME_TIER_TABLE },
     { title: 'Your design rooms', paragraphs: [
         'Two rooms are only for trying things out. Every piece the shop has is free to use there, and only you can see them.',
     ] },
@@ -2740,25 +2725,6 @@ const NEW_HOME_TOPICS: readonly WikiTopic[] = packsOn() ? [
     { title: '3D', paragraphs: [
         'Your camp and your home are in 3D. On a slow device, Settings → Video has a simple camp instead. It runs faster but cannot be decorated. Nothing you placed is lost, and you can switch back to 3D there at any time. A device that cannot draw 3D shows the simple camp by itself.',
     ] },
-] : [];
-
-const OLD_HOME_TOPICS: readonly WikiTopic[] = [
-    { title: 'Furniture', paragraphs: [
-        'Buy furniture at Sudowoodo’s Wares, his stall on your own camp beside the west road, or craft it, then place it with the home editor. A placed piece leaves your bag. Sudowoodo buys pieces back.',
-        'Wallpaper and floors are chosen in the editor.',
-    ] },
-    { title: 'Growing the house', paragraphs: [
-        `Your plot starts as a tent, your starter’s own. Persian’s loans pay for each bigger tier: ${[BALANCE.homeLoanTier1, BALANCE.homeLoanTier2, BALANCE.homeLoanTier3, BALANCE.homeLoanTier4].map(commas).join(', ')} Poké. Each tier adds room inside and out, and more home storage.`,
-        'A tent cannot be decorated.',
-    ], table: HOME_TIER_TABLE },
-    { title: 'The 3D view', paragraphs: [
-        'On a device that can draw it, rooms in your house open in 3D. Everything works the same as in 2D. The yard and the tent stay 2D. Your choice of 2D or 3D is kept on this device.',
-    ], figure: { kind: 'capture', media: 'home-room',
-        caption: 'A room in 2D with the home editor open. Its 3D view button shows the same room in 3D.' },
-    note: '3D needs WebGL 2. Without it, the house stays 2D and says why.' },
-    { title: 'Furniture sets', paragraphs: [
-        'Place enough pieces of one set in a room to finish it, and the room takes on its mood. Sets are only for looks. The editor’s Sets tab shows what is missing.',
-    ], table: FURNITURE_SET_TABLE },
 ];
 
 export const WIKI_SECTIONS: readonly WikiSection[] = [
@@ -3692,14 +3658,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Build, decorate and sleep in your own place, and invite friends over.',
         inShort: [
             'Your base is a camp on your plot, beside the west road. Persian’s loans grow it from a tent into a bigger house.',
-            packsOn()
-                ? 'Build it room by room, and furnish it from Sudowoodo Wares.'
-                : 'On a device that can draw it, rooms open in 3D. Everything works the same in 2D, and your choice is kept on this device.',
+            'Build it room by room, and furnish it from Sudowoodo Wares.',
         ],
         sources: [
-            'src/app/features/home/services/home-editor.store.ts',
+            'src/app/features/home/ui/dialog/pack-room-dialog/pack-room-dialog.component.ts',
             'src/app/shared/config/home.config.ts',
-            'src/app/features/home/config/furniture-sets.config.ts',
+            'src/app/features/home/view-3d/rooms/pack-sets.ts',
         ],
         topics: [
             { title: 'Your base', paragraphs: [
@@ -3708,7 +3672,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Visitors see your home but cannot change it.',
             ], links: [section(FRIEND_AREAS_SECTION_ID, 'Friend Areas: where your recruits live, and what each costs')], figure: { kind: 'capture', media: 'base-camp',
                 caption: 'A base on its camp in 2D, with the house and the yard around it.' } },
-            ...(packsOn() ? NEW_HOME_TOPICS : OLD_HOME_TOPICS),
+            ...HOME_TOPICS,
             { title: 'Sleeping', paragraphs: [
                 `Sleep in a bed at home once a game day to be well rested. Your next expedition, started that day or the next, has a Belly ${BALANCE.home.restedMaxBellyBonus} bigger.`,
                 'The Pit, the raid, the dojo and spars do not use it up.',
@@ -3718,9 +3682,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Your plot gives ${BALANCE.homeCrops.harvestsPerGameDay === 1 ? 'one harvest' : `${BALANCE.homeCrops.harvestsPerGameDay} harvests`} a game day.`,
             ] },
             { title: 'Home storage', paragraphs: [
-                packsOn()
-                    ? 'The At home tab opens home storage, where materials and tools are kept. Your furniture waits in your home’s own list.'
-                    : 'Any chest, dresser, wardrobe or fridge in your house opens home storage, where furniture, materials and tools are kept.',
+                'The At home tab opens home storage, where materials and tools are kept. Your furniture waits in your home’s own list.',
             ] },
         ],
     },

@@ -93,7 +93,7 @@ interface CampRow {
             </div>
 
             <div class="footer" pmdDialogFooter>
-                <p class="notice" role="status" data-testid="camp-notice">{{ notice() }}</p>
+                <p class="notice" role="status" data-testid="camp-notice" data-pmd-foot-line>{{ notice() }}</p>
                 @if (mode === 'shop') {
                 <p class="money">{{ t('story.camp.list.money', { money: money() }) }}</p>
                 }

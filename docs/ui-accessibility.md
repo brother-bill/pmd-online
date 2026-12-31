@@ -149,8 +149,10 @@ and the next Tab comes back in at the start.
 2. The minimap's button (Enter opts in to its cursor, doc 86 §2.3), then
    the requests.
 3. The bottom bar, left to right: the view toolbar (one stop), the move
-   cards (one stop), the quick items (one stop), then Bag and Menu (one
-   stop, Left and Right between them).
+   cards (one stop, the button for the moves out of sight with them), the
+   handle that sizes the bar (the arrows size it; on a pad, Down from a move
+   card reaches it and A grabs it), the quick items (one stop), then Bag and
+   Menu (one stop, Left and Right between them).
 4. The chat panel (below).
 
 **In town**, the scene draws no HUD of its own, so it starts at the dock:
@@ -167,7 +169,8 @@ move handle, the fold arrow, the resize handle), the log (ONE stop, a scrollable
 `role="log"`: while composing, Up and Down walk its rows' mute toggles and
 Reports, Home and End go to the oldest and the newest), Quick Chat, the field
 (its focus opens the composer, as a click does), the on-screen keyboard and
-Send.
+Send. A log made too narrow for the field has one button there instead, which
+opens the composer.
 
 **The game keeps its keys.** Focus on the canvas or the page is the game's:
 the walker's arrows, Escape for the menu, the HUD's direct keys. Keyboard
@@ -216,6 +219,11 @@ dialog and every panel that claims the pad (`ConfirmHold`,
   buttons, so the element alone cannot tell. `app-pmd-item-shelf` sets it from
   its detail (`rowKey`, else `itemId`, else `label`): give a `rowKey` where two
   rows can be of one item.
+- **A press that sells, pays or uses something up counts once.** Copies of one
+  thing go on while a button is held only where they can be put back
+  (Deposit). Everywhere else the action calls
+  `DialogService.ignoreHeldConfirm`, and several at once is a button of its
+  own that asks first (`docs/audit/bulk-actions.md`).
 - **Reading on is the exception**: the story box's button carries
   `data-pmd-hold-reads-on`, so a held press reads line after line, and stops at
   a choice and at whatever comes after the story.

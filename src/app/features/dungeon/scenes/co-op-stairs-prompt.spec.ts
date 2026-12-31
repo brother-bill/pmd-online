@@ -6,6 +6,7 @@ import { TurnEngine } from '../lib/turn-system/turn-engine';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { GridPosition } from '../../../shared/types/grid';
+import { FloorWaitService } from '../services/floor-wait/floor-wait.service';
 import { enNode } from '../../../../testing/en-pack';
 
 /**
@@ -151,7 +152,7 @@ function party(specs: { id: string; hp?: number; at?: GridPosition; stubborn?: b
             supportsPartyVotes: () => true,
             peersIn: () => peersOf(client),
         };
-        const floorSync = { reportStairsWait: vi.fn(), reportSelfFainted: vi.fn(), isSparringFloor: () => false };
+        const floorSync = { reportStairsWait: vi.fn(), reportSelfFainted: vi.fn(), isSparringFloor: () => false, isDownedShared: () => false, isAtStairsShared: () => false };
         const playerAdapter = {
             get position() {
                 return client.position;
@@ -186,6 +187,7 @@ function party(specs: { id: string; hp?: number; at?: GridPosition; stubborn?: b
             entityGrid: { remove: vi.fn() },
             stairsVote: null,
             waitingAtStairs: false,
+            floorWaitScreen: new FloorWaitService(),
             leavingQuestion: null,
             leavingQuestionBuild: 0,
             missionsLeft: [] as { type: string; client: string; target?: string }[],

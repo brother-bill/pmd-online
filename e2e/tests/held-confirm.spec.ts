@@ -3,11 +3,11 @@ import { test, expect } from '../helpers/fixtures';
 import { nextFrame } from '../helpers/walk';
 
 /**
- * A held Enter sells copies of ONE thing.
+ * A held Enter sells ONE thing, and Sell all asks before it sells the rest.
  *
- * Selling the last copy takes the item off the shelf and focus moves to the
- * next one. A held key goes on repeating there, and it used to open that item
- * and sell it, and the one after it, until the bag was empty.
+ * A held key used to sell copy after copy; the last one takes the item off
+ * the shelf and focus moves to the next, where the key went on repeating and
+ * sold that too, until the bag was empty.
  *
  * A BROWSER test because the click is the browser's: Chromium clicks the
  * focused button on every repeat of a held Enter, on whichever button focus
@@ -16,7 +16,7 @@ import { nextFrame } from '../helpers/walk';
  */
 
 const KINDS = ['oran_berry', 'apple', 'pecha_berry', 'cheri_berry', 'sleep_seed'];
-const COPIES = 2;
+const COPIES = 3;
 /** Four repeats for every copy in the bag: enough to empty it. */
 const REPEATS = 40;
 
@@ -34,7 +34,7 @@ async function hold(page: Page, key: string): Promise<void> {
     await page.keyboard.up(key);
 }
 
-test('a held Enter, Space or F at the Sell shelf never goes on to the next item', async ({ game }) => {
+test('a held Enter, Space or F at the Sell shelf sells one, and Sell all asks', async ({ game }) => {
     await game.skipWithoutAssets();
     const { page } = game;
     await page.evaluate(async ({ kinds, copies }) => {
@@ -51,16 +51,34 @@ test('a held Enter, Space or F at the Sell shelf never goes on to the next item'
 
     // Held on the item: it opens, and nothing is sold.
     await hold(page, 'Enter');
-    const sell = shop.getByRole('button', { name: /^sell /i });
+    const sell = shop.getByRole('button', { name: /^sell (?!all )/i });
     await expect(sell).toBeFocused();
     expect(await bagOf(page)).toEqual(before);
 
-    // Held on Sell: every copy of that one kind, and no other.
+    // Held on Sell: one copy.
     await hold(page, 'Enter');
-    const after = await bagOf(page);
-    const touched = Object.keys(before).filter(kind => after[kind] !== before[kind]);
+    const one = await bagOf(page);
+    const touched = Object.keys(before).filter(kind => one[kind] !== before[kind]);
     expect(touched).toHaveLength(1);
-    expect(after[touched[0]]).toBeUndefined();
+    expect(one[touched[0]]).toBe(before[touched[0]] - 1);
+
+    // Held on Sell all: the question, on No, which the held key does not answer.
+    const all = shop.getByRole('button', { name: /^sell all /i });
+    const question = page.getByRole('alertdialog');
+    const no = question.getByRole('button', { name: 'Not now' });
+    await all.focus();
+    await hold(page, 'Enter');
+    await expect(question).toContainText(`×${one[touched[0]]} for `);
+    await expect(no).toBeFocused();
+    expect(await bagOf(page)).toEqual(one);
+    // No, by a new press: nothing sold. Yes: every copy of that kind, and no other.
+    await page.keyboard.press('Enter');
+    await expect(question).toBeHidden();
+    expect(await bagOf(page)).toEqual(one);
+    await all.click();
+    await question.getByRole('button', { name: 'Sell' }).click();
+    await expect.poll(() => bagOf(page)).toEqual(Object.fromEntries(Object.entries(one).filter(([kind]) => kind !== touched[0])));
+    const after = await bagOf(page);
 
     // Space presses once, on its release; F is one press, one sale.
     await cell.focus();

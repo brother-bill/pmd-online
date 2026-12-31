@@ -7618,6 +7618,8 @@
             "action": {
                 "buy_aria": "Comprar {{item}} por {{price}} Pokés",
                 "sell_aria": "Vender {{item}} por {{price}} Pokés",
+                "sell_all": "Vender todo ×{{count}}",
+                "sell_all_aria": "Vender todo: {{count}} × {{item}} por {{price}} Pokés",
                 "buyback": "Recomprar",
                 "buyback_aria": "Recomprar {{item}} por {{price}} Pokés"
             },
@@ -7651,6 +7653,16 @@
             "tm-tutor": {
                 "info": "¿Buscas un movimiento concreto? Electivire, en el Recinto del Gremio, enseña el movimiento de cualquier MT sin disco, a cambio de materiales fabricados."
             }
+        },
+        "many": {
+            "sell": "¿Vender {{count}} objetos por {{price}} Pokés?",
+            "sell_item": "¿Vender {{item}} ×{{count}} por {{price}} Pokés?",
+            "buy": "¿Comprar {{count}} objetos por {{price}} Pokés?",
+            "buy_item": "¿Comprar {{item}} ×{{count}} por {{price}} Pokés?",
+            "give_title": "Dar",
+            "give": "¿Dar {{item}} ×{{count}} a {{name}}? No se puede recuperar.",
+            "craft": "¿Fabricar {{item}} ×{{count}}? Se gastan {{used}} materiales.",
+            "swap": "¿Cambiar {{count}} objetos por {{item}}? No podrás recuperarlos."
         },
         "dungeon": {
             "status": {
@@ -8865,8 +8877,7 @@
                 "town_shop": "La tienda de Kecleon en la Plaza Pokémon: los objetos del día en dos columnas, cada uno con su precio en Poké, y los detalles del objeto elegido a la derecha.",
                 "play_together": "La ventana Jugar juntos sobre la Plaza Pokémon, con un botón para crear un grupo y un campo para escribir el código del grupo de un amigo junto a un botón para unirse.",
                 "square_players": "La Plaza Pokémon de día: un Eevee, un Squirtle y un Bulbasaur alrededor de Pikachu, cada uno con el nombre de su jugador encima, y Pikachu dice ¡Hola! en un bocadillo.",
-                "base_camp": "Una base en 2D: una casa redonda en lo alto de un campamento de hierba rodeado de árboles, un puesto cerca de la parte de abajo y, en la esquina, botones para decorar y para cambiar a la vista 3D.",
-                "home_room": "El interior de la casa en 2D con el editor abierto: un reloj de pared, una silla de madera y una mesa en la habitación, Pikachu junto a la puerta y un botón de vista 3D arriba del editor."
+                "base_camp": "Una base en 2D: una casa redonda en lo alto de un campamento de hierba rodeado de árboles, un puesto cerca de la parte de abajo y, en la esquina, botones para decorar y para cambiar a la vista 3D."
             },
             "calculator": {
                 "loading": "Cargando la calculadora de daño…",
@@ -21503,6 +21514,7 @@
                 "revive-refunded": "No hacía falta la {{item}}: {{name}} no está esperando ninguna. Vuelve a tu bolsa.",
                 "revive-refund-full": "No hacía falta la {{item}}, ¡pero tu mochila está demasiado llena para recuperarla!",
                 "left-run": "{{name}} salió de la mazmorra con el encargo hecho.",
+                "left-game": "{{name}} salió del juego.",
                 "claim-out-of-reach": "Estaba demasiado lejos para recogerlo. Sigue en el suelo.",
                 "move-wait": "Esperando a que {{name}} elija un movimiento.",
                 "move-wait-names": "{{a}}, {{b}}",
@@ -21958,7 +21970,11 @@
                     "power_aria": "potencia {{power}}",
                     "linked_next": "enlazado con el siguiente movimiento",
                     "linked_previous": "enlazado con el movimiento anterior"
-                }
+                },
+                "more": "Más",
+                "more_aria": "Más movimientos: abrir la rueda de movimientos",
+                "charging": "Cargando",
+                "queued": "En cola"
             },
             "party": {
                 "online": "En línea",
@@ -22060,6 +22076,15 @@
                 "copied": "Copiado. Pégalo donde lo quieras compartir.",
                 "copy_failed": "No se pudo acceder al portapapeles. Selecciona el texto de arriba y cópialo tú.",
                 "close": "Cerrar"
+            },
+            "bar": {
+                "resize": "Cambiar el ancho de la barra de movimientos",
+                "hint": "Cambiar el ancho de la barra de movimientos: arrástralo, o púlsalo y usa las flechas o la cruceta",
+                "shown": "Movimientos a la vista: {{count}}",
+                "reset": {
+                    "label": "Restablecer ancho de la barra de movimientos",
+                    "done": "La barra de movimientos vuelve a su ancho habitual."
+                }
             }
         },
         "swap": {
@@ -22454,6 +22479,12 @@
             "hint": "Todos los objetos de este piso han venido a ti. Quédate con uno. El resto desaparece.",
             "none": "No quedarse con ninguno",
             "none_hint": "No te llevas nada y todos los objetos de aquí desaparecen."
+        },
+        "floor-wait": {
+            "title-pitfall": "¡Caíste por un agujero!",
+            "title-stairs": "¡Bajaste por las escaleras!",
+            "body": "Tu equipo sigue en el piso de arriba. El siguiente piso empieza cuando hayan bajado todos.",
+            "up": "Aún arriba: {{names}}"
         }
     },
     "title": {

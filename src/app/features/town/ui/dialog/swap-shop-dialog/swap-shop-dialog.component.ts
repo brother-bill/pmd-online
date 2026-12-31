@@ -23,6 +23,7 @@ import { exclusiveItemHelps } from '../../../../../shared/lib/items/exclusive-it
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { manyQuestion } from '../../../../../core/services/dialog/many-question';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -88,9 +89,10 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
  *
  * The list is an `appPmdCursorList` of one button per row: moving the cursor
  * shows the row in the detail pane, pressing it moves focus to Swap, and
- * pressing Swap swaps. Two presses, so a mis-tap never spends an item, and a
- * held A, Enter or Space counts as one (`DialogService.ignoreHeldConfirm`):
- * it neither runs on into Swap nor swaps twice. The any-five picker's
+ * pressing Swap asks (`manyQuestion`: two or five exclusive items go for
+ * good) and swaps on Yes. A held A, Enter or Space counts as one press
+ * (`DialogService.ignoreHeldConfirm`): it neither runs on into Swap nor
+ * answers the question. The any-five picker's
  * buttons, and Swap, sit outside the list in the dialog walk.
  *
  * ## WCAG 2.2 AA
@@ -765,10 +767,17 @@ export class SwapShopDialogComponent {
         // Focus stays on Swap while the pane may move on to the next recipe:
         // each swap takes its own press.
         this.dialogs.ignoreHeldConfirm();
+        const picks = this.pickList();
+        // Two exclusive items or five leave for good, so the swap itself is asked about.
+        const count = row.kind === 'any' ? row.count : row.inputs.length;
+        if (count > 1) {
+            const sure = await this.dialogs.confirm(manyQuestion((key, params) => this.t(key, params), { way: 'swap', count, item: this.itemName(row.outputId) }));
+            if (!sure || this.busy()) return;
+        }
         this.busy.set(true);
         this.announcement.set('');
         try {
-            const result = await this.shop.swap(row.outputId, { picks: this.pickList(), interactive: true });
+            const result = await this.shop.swap(row.outputId, { picks, interactive: true });
             await this.refreshCounts();
             if (result.ok) this.picks.set(new Map());
             this.announcement.set(this.resultSentence(result));

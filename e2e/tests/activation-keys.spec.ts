@@ -86,6 +86,16 @@ async function installLedger(page: Page): Promise<void> {
  * element matching `root`, and return the ones that did not click.
  */
 async function walk(page: Page, surface: string, root: string, skip?: string): Promise<{ tested: number; misses: Miss[] }> {
+    // The pane can be up a render or two before its buttons are, so count them once they stand still.
+    await page.waitForFunction(selector => {
+        const w = window as unknown as { __buttonsSeen?: string };
+        const host = [...document.querySelectorAll(selector)].pop();
+        const boxes = [...(host?.querySelectorAll('button, [role="option"], [role="tab"]') ?? [])].map(el => el.getBoundingClientRect());
+        const now = boxes.filter(box => box.width > 0 && box.height > 0).map(box => [box.x, box.y, box.width].map(Math.round).join()).join(';');
+        const still = now !== '' && now === w.__buttonsSeen;
+        w.__buttonsSeen = still ? undefined : now;
+        return still;
+    }, root, { polling: 50 });
     const count = await page.evaluate(({ selector, skip }) => {
         const ledger = (window as unknown as { __activation: Ledger }).__activation;
         const host = [...document.querySelectorAll(selector)].pop();

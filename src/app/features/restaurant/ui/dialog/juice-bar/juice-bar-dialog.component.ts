@@ -28,6 +28,8 @@ import { PokemonIconComponent, type PokemonIconHeld } from '../../../../../share
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import { portraitOf } from '../../../../../shared/lib/portraits/species-portrait';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { manyQuestion, type ManyThings } from '../../../../../core/services/dialog/many-question';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { logLine, translateLine, type LogLine } from '../../../../../shared/lib/log-line/log-line';
@@ -38,7 +40,7 @@ import {
     StatItemFeedService,
     type StatItemFeedOutcome,
 } from '../../../../dungeon/services/stat-item-feed/stat-item-feed.service';
-import { GummiQtyComponent } from '../../../../dungeon/ui/gummi-qty/gummi-qty.component';
+import { PmdQtyComponent } from '../../../../../shared/components/qty/pmd-qty.component';
 import { GummiFeedService, type GummiFeedOutcome } from '../../../../dungeon/services/gummi-feed/gummi-feed.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { MAX_IQ } from '../../../../../shared/lib/pokemon-data';
@@ -109,7 +111,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
  *    to. A seed for a Pokémon already at Lv. 100 is a BLOCKED tile (dashed,
  *    dimmed, "already at Lv. 100" in its words), still reachable so the pane
  *    can say why. A press puts focus on the pane's Give button, after the
- *    Gummi feed's "how many" stepper (`GummiQtyComponent`) when a vitamin or
+ *    Gummi feed's "how many" stepper (`PmdQtyComponent`) when a vitamin or
  *    Life Seed pile holds more than one; Escape or B there comes back to the
  *    tile. "Other items" in the footer goes back to step one.
  *
@@ -160,7 +162,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
         PmdItemShelfComponent,
         ItemIconComponent,
         PokemonIconComponent,
-        GummiQtyComponent,
+        PmdQtyComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="title()" size="full" scroll="none">
@@ -243,7 +245,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
                 <div class="moves" pmdShelfActions>
                     @if (memberRow(); as row) {
                     @if (stepperShown()) {
-                    <app-gummi-qty class="qty" [max]="chosen.count" [(value)]="qty" />
+                    <app-pmd-qty class="qty" [max]="chosen.count" [(value)]="qty" />
                     }
                     <!-- aria-disabled, never disabled: a blocked Give stays
                          a stop, and its press says why in the live line. -->
@@ -311,7 +313,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
                 <div class="moves" pmdShelfActions>
                     @if (berryTile(); as shown) {
                     @if (berryRoom() > 0) {
-                    <app-gummi-qty
+                    <app-pmd-qty
                         class="qty"
                         groupKey="story.restaurant.juice_bar.berry.mix.qty"
                         aboveKey="story.restaurant.juice_bar.berry.mix.above"
@@ -388,7 +390,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
                  wherever the cursor is; the region is always there, so a
                  screen reader hears the first line too. -->
             <div class="actions" pmdDialogFooter>
-                <p class="notice" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
+                <p class="notice" role="status" aria-live="polite" aria-atomic="true" data-pmd-foot-line>{{ notice() }}</p>
                 @if (pile() || mixing()) {
                 <button type="button" libGameBtn variant="secondary" class="other" (click)="back()">
                     {{ t(pile()?.source === 'mixed' ? 'story.restaurant.juice_bar.berry.member.change' : 'story.restaurant.juice_bar.other') }}
@@ -513,6 +515,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
 export class JuiceBarDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
+    private readonly dialogs = inject(DialogService);
     private readonly feeder = inject(StatItemFeedService);
     private readonly gummis = inject(GummiFeedService);
     private readonly berryJuice = inject(BerryJuiceService);
@@ -1029,7 +1032,7 @@ export class JuiceBarDialogComponent {
         if (!pile) return;
         if (pile.source === 'mixed') {
             if (row.refused) this.notice.set(this.berryCapped(row));
-            else void this.feedTo(row.id);
+            else this.feedOnce(row.id);
             return;
         }
         const item = this.itemName(pile.itemId);
@@ -1042,7 +1045,22 @@ export class JuiceBarDialogComponent {
             this.notice.set(this.t('story.restaurant.juice_bar.refused.missing', { item }));
             return;
         }
-        void this.feedTo(row.id);
+        const count = this.feedQty();
+        if (count > 1) void this.askAndFeed({ way: 'give', count, item, name: row.name }, row.id);
+        else this.feedOnce(row.id);
+    }
+
+    /** Several at once are asked about first; one is not. */
+    private async askAndFeed(asked: ManyThings, memberId: string): Promise<void> {
+        if (this.busy) return;
+        const sure = await this.dialogs.confirm(manyQuestion((key, params) => this.t(key, params), asked));
+        if (sure) await this.feedTo(memberId);
+    }
+
+    /** One press is one feed: a held Enter or A does not feed on. */
+    private feedOnce(memberId: string): void {
+        this.dialogs.ignoreHeldConfirm();
+        void this.feedTo(memberId);
     }
 
     /** Feed the chosen pile to this member, say what happened, and read everything again. */

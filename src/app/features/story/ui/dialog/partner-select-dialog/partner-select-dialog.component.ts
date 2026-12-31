@@ -127,7 +127,7 @@ interface PartnerCard {
             <button
                 #confirmButton
                 type="button"
-                pmdDialogFooter
+                pmdDialogFooter data-pmd-foot-line
                 libGameBtn class="confirm"
                 [class.blocked]="!selected()"
                 [attr.aria-disabled]="selected() ? null : 'true'"

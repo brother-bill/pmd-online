@@ -21,6 +21,7 @@ build's. The e2e and community builds do not run the generator.
 | Path | What it is |
 |---|---|
 | `core/build.ts` | The entry: finds the page modules, renders, writes, then checks what it wrote |
+| `core/shipped-game.ts` | Switches the art packs on, as the production build does, before the game's tables are built |
 | `core/page.ts` | The page contract (`SitePage`, `SiteContext`) |
 | `core/html.ts` | The `html` tagged template (escapes every hole) and `raw()` |
 | `core/head.ts` | The `<head>` and the JSON-LD builders (`itemListNode`, `articleNode`, `faqPageNode`, …) |
@@ -124,6 +125,9 @@ A page ticket owns `pages/<name>/**` and never edits `core/`.
    (`../../../../src/app/shared/config/dungeon-registry.ts`). They load in
    plain Node under `ts-extension-resolver.mjs`, which
    `core/data-sources.spec.ts` holds for the modules the page tickets use.
+   They read as the shipped game's, art packs on: `core/shipped-game.ts` sets
+   the switches from `environment.prod.ts` before any of them loads. Run a
+   spec here with `test:site-pages` or `test:dir`, which load it first.
    Never read the network at build time.
 7. Add `pages/<name>/page.spec.ts` for what your page decides. Run
    `pnpm run test:site-pages`, then `pnpm run site:pages -- --dist <dir>`

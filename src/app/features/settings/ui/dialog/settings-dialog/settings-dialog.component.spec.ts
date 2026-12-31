@@ -702,6 +702,26 @@ describe('Settings Reset chat position and size', () => {
         expect(document.activeElement).toBe(document.querySelector('input[name="pmd-chat-ui"]:checked'));
     });
 
+    it('the dungeon’s move bar has its own way back beside it, off until it is made narrow, whether the chat shows or not', async () => {
+        await open();
+        const bar = () => document.querySelector<HTMLButtonElement>('button.move-bar-reset')!;
+        const said = () => document.querySelector('.move-bar-reset-status[role="status"]')?.textContent?.trim();
+        expect([bar().disabled, said()]).toEqual([true, '']);
+        settings.setChatUi('hide');
+        settings.setHudPiece('move-bar', { widthEm: 9 });
+        settings.setChatLayout({ x: 0.25, y: 0.5, widthEm: 34, heightEm: 20 });
+        await stable();
+        bar().click();
+        await stable();
+        expect(settings.hudPiece('move-bar')).toBeUndefined();
+        expect(settings.chatLayout(), 'the chat keeps its own').toBeDefined();
+        expect(bar().disabled).toBe(true);
+        expect(said()).toBeTruthy();
+        expect(document.activeElement).toBe(document.querySelector('input[name="pmd-chat-ui"]:checked'));
+        settings.resetChatLayout();
+        settings.setChatUi('show');
+    });
+
     it('is not offered while the chat is hidden: there is no panel to put back', async () => {
         await open();
         settings.setChatUi('hide');

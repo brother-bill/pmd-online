@@ -455,14 +455,6 @@ let nextId = 0;
                 display: flex;
                 flex-direction: column;
                 gap: 4px;
-                margin-top: 8px;
-            }
-
-            /* Nothing to say: no band and no line (the frame's quietFooter
-               drops the band), so the shelves and their panes get its
-               height. */
-            .footer.quiet {
-                margin-top: 0;
             }
 
             .notice {

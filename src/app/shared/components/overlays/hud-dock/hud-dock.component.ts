@@ -282,8 +282,13 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
             }
 
             .hud-dock-start:has(.chat-panel.over-bar) {
-                width: max(calc(140px + 4.5em), 48%);
-                left: max(0px, calc(var(--hud-bar-inline-start, 12px) - 12px));
+                /* Over a bar the player made narrow it ends at the Face
+                   button, its two buttons before that, and starts left of
+                   the bar where that is less than its footer needs. */
+                --line-least: calc(140px + 4.5em);
+                --line-end: calc(var(--hud-bar-tools-start, 100000px) - 12px - 64px);
+                left: max(0px, min(calc(var(--hud-bar-inline-start, 12px) - 12px), calc(var(--line-end) - var(--line-least))));
+                width: max(var(--line-least), min(48%, calc(var(--line-end) - max(0px, calc(var(--hud-bar-inline-start, 12px) - 12px)))));
             }
 
             /* The float lane (owner 2026-12-09), out of the flow like the

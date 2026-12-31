@@ -441,7 +441,7 @@ interface VisitRow {
                 }
                 }
 
-                <p class="notice" role="status">{{ notice() }}</p>
+                <p class="notice" role="status" data-pmd-foot-line>{{ notice() }}</p>
 
                 @if (visiting() && !friendsFace) {
                 <div class="actions">

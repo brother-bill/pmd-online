@@ -23,12 +23,13 @@ $dock-reach: calc(var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
    from the left and up from the bottom, in design px. The bar
    keeps right of the first; the team column stops above the
    second (less the bar row's own height, which it already
-   leaves). A touch screen on its side docks the log along the
+   leaves). A log the player put in the corner is out of the dock
+   and says how far up it reaches itself. A touch screen on its side docks the log along the
    TOP-left instead while its touch buttons are up (owner
    2026-12-09), where neither reserve applies: its media block
    below sets them aside. */
 $log-inline: calc(var(--hud-dock-start-inline-size, 0px) / var(--ui-scale, 1));
-$log-block: calc(var(--hud-dock-start-block-size, 0px) / var(--ui-scale, 1));
+$log-block: max(calc(var(--hud-dock-start-block-size, 0px) / var(--ui-scale, 1)), var(--dhud-corner-log, 0px));
 /* Where the bar's row begins, right of the log. */
 $bar-start: max(0px, #{$log-inline} - #{$gutter} + 10px);
 /* A touch phone on its side (doc 69 §7): how far the bar keeps in

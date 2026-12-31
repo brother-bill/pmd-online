@@ -487,6 +487,8 @@ import { bazaarStall, bazaarWares } from '../config/secret-bazaar.config';
 import type { KeeperKind } from '../config/secret-bazaar.config';
 import { chamberTreasure } from '../../../shared/lib/items/deposit-box';
 import { PitPartyWait } from './pit-party-wait';
+import { FloorWaitWatch } from './floor-wait-watch';
+import { FloorWaitService, type FloorWaitWay } from '../services/floor-wait/floor-wait.service';
 import { ShortcutParty, type OwnShortcut } from './shortcut-party';
 import { PitRestockCounter } from './pit-restock-counter';
 import { PitTutorCounter } from './pit-tutor-counter';
@@ -1019,6 +1021,7 @@ export class DungeonScene extends BaseScene {
     private readonly heldInput = inject(HeldInputService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly moveWaitNotice = inject(MoveWaitNoticeService);
+    private readonly floorWaitScreen = inject(FloorWaitService);
     private readonly pitGate = inject(PitGateWaitService);
     private readonly inputBindings = inject(InputBindingsService);
     private readonly talkAnnouncer = inject(LiveAnnouncer);
@@ -1317,6 +1320,12 @@ export class DungeonScene extends BaseScene {
      */
     private waitingAtStairs = false;
     /**
+     * The engine of a floor WE were done with when the party left it, until
+     * the advance is over. The floor stands through the fade, and the round
+     * our own step closed can still land on it (`doneWithFloor`).
+     */
+    private departingEngine: TurnEngine | null = null;
+    /**
      * One object per visit of this scene, replaced at `onInit` and at
      * `onShutdown`. A floor advance holds the one it started under across
      * its fade: a scene shut down (or restarted) while it waited is no
@@ -1445,6 +1454,8 @@ export class DungeonScene extends BaseScene {
     private pitRestock?: PitRestockCounter;
     /** The party waiting for an open move decision (doc 97 §5.1), once this scene needs it (`moveWait`). */
     private pitWait?: PitPartyWait;
+    /** The waiting screen while we are off the board and teammates are not. */
+    private floorWait?: FloorWaitWatch;
     /** The party being asked about a shortcut (doc 105 §7), once this scene needs it (`shortcutQuestion`). */
     private partyShortcut?: ShortcutParty;
     /** The bazaar's keepers while one is the detour (doc 30 §1.3.2), or a rest floor's one or two. */
@@ -4199,6 +4210,19 @@ export class DungeonScene extends BaseScene {
         if (this.run.shortcutWord() && !this.run.missionPlan() && !this.run.isFollowingParty()) this.shareOpenJobs();
     }
 
+    /**
+     * The sweep took a teammate off the floor because their page is gone
+     * (owner 2026-12-31). One it took off for being in town or on another
+     * floor is still in the party, so there is nothing to say; and a spar
+     * has its own word for a seat that goes, the forfeit.
+     */
+    private sayLeftGame(peerId: string): void {
+        if (this.floorSync.isSparringFloor()) return;
+        const gone = this.session.departedPeers().find(({ presence }) => presence.peerId === peerId);
+        if (!gone) return;
+        this.dungeonTurnStore.addMessage('dungeon.log.party.left-game', { name: gone.presence.name || A_TEAMMATE });
+    }
+
     /** A client waiting out this floor with no body (`holdBack`) is listed as a party's is: `bodilessEscorts`. */
     private listHeldEscort(escortId: string): void {
         const mission = this.activeMissions.find(entry => `escort-${entry.mission.id}` === escortId)?.mission;
@@ -4271,6 +4295,7 @@ export class DungeonScene extends BaseScene {
             const name = this.session.peers().find(p => p.peerId === peerId)?.name;
             this.dungeonTurnStore.addMessage('dungeon.log.party.left-run', { name: name ?? A_TEAMMATE });
         };
+        this.floorSync.onPeerSwept = peerId => this.sayLeftGame(peerId);
         // Round lockstep roster: every expected party member is seeded
         // at their deterministic spawn tile BEFORE anyone can act, so a
         // fast-loading client can't advance rounds solo while teammates
@@ -5898,9 +5923,7 @@ export class DungeonScene extends BaseScene {
             // An escape on our feet carries the floor's fallen out (doc 10 §5)
             engine.onRunEscaped = () => this.carryFallenOut();
             // Waiting on the stairs = done with the floor: idle safely aside
-            engine.mpFloorDone = () =>
-                this.waitingAtStairs || this.floorSync.isSpectator() ||
-                this.floorSync.isEliminated(this.session.selfId);
+            engine.mpFloorDone = () => this.doneWithFloor(engine);
             engine.onEnemyActed = (enemy, action, hits, end) => {
                 if (!this.floorSync.isHosting()) return;
                 if (action.type === 'move' && action.targetPosition) {
@@ -6996,9 +7019,11 @@ export class DungeonScene extends BaseScene {
      * FLOOR_ADVANCED: the stairs (or a pitfall). In a party, stairs open a
      * wait-for-party window first (doc 10 §3).
      */
-    private async leaveFloorByStairs(): Promise<void> {
-        if (this.waitForShortcutAnswer(this.shortcutPending?.landing)) return;
-        if (this.maybeStartStairsVote()) return;
+    private async leaveFloorByStairs(fell = false): Promise<void> {
+        if (this.waitForShortcutAnswer(this.shortcutPending?.landing) || this.maybeStartStairsVote()) {
+            this.showFloorWait(fell ? 'pitfall' : 'stairs');
+            return;
+        }
         await this.performFloorAdvance();
     }
 
@@ -7012,9 +7037,9 @@ export class DungeonScene extends BaseScene {
      * floor). So does one taken while the party is asked about a shortcut.
      */
     private async leaveByDetour(destination: DungeonDetour): Promise<void> {
-        if (this.waitForShortcutAnswer()) return;
+        if (this.waitForShortcutAnswer()) return this.showFloorWait('stairs');
         if (!this.stairsVote) this.detourPending = destination;
-        if (this.maybeStartStairsVote(this.detourPending)) return;
+        if (this.maybeStartStairsVote(this.detourPending)) return this.showFloorWait('stairs');
         await this.performFloorAdvance();
     }
 
@@ -7139,6 +7164,40 @@ export class DungeonScene extends BaseScene {
         this.floorSync.reportStairsWait(true);
     }
 
+    /**
+     * The waiting screen, for a player who left the floor before their team
+     * (`FloorWaitWatch`). Not for one whose own step ended the vote: they are
+     * already leaving.
+     */
+    private showFloorWait(way: FloorWaitWay): void {
+        if (!this.waitingAtStairs) return;
+        this.floorWait ??= new FloorWaitWatch({
+            mates: () => (this.session.isActive() ? this.session.peersOnFloor(this.dungeonTurnStore.floorNumber()) : [])
+                .map(({ peerId, name, hp, atStairs }) => ({
+                    name: name || A_TEAMMATE,
+                    // A fainted teammate comes along at once (`followStairsVoteDowned`)
+                    awaited: hp > 0 && atStairs !== 1 && !this.stairsVote?.ready.has(peerId) &&
+                        !this.floorSync.isDownedShared(peerId) && !this.floorSync.isAtStairsShared(peerId),
+                })),
+            choosing: () => this.pitWait?.waitingFor() ?? [],
+            secondsLeft: () => this.stairsVoteSecondsLeft(),
+            show: wait => this.floorWaitScreen.show(wait),
+        });
+        this.floorWait.start(way);
+    }
+
+    /**
+     * Is this player done with the floor `engine` plays, while the party's
+     * rounds on it go on? On the stairs (or down a Pitfall), and from the
+     * vote's end until the floor is torn down: the last player the vote
+     * waited for ends it inside their own step, and an engine that stopped
+     * there refused the round that step closed, which read as a desync.
+     */
+    private doneWithFloor(engine: TurnEngine): boolean {
+        return this.waitingAtStairs || this.departingEngine === engine || this.floorSync.isSpectator() ||
+            this.floorSync.isEliminated(this.session.selfId);
+    }
+
     private markStairsReady(peerId: string): void {
         const vote = this.stairsVote;
         if (!vote) return;
@@ -7204,15 +7263,25 @@ export class DungeonScene extends BaseScene {
         // "reading 'fadeEffect'" of undefined in fadeToBlack).
         if (!this.scene.isActive()) return;
         // Reset before the rebuild so the fresh floor's presence isn't
-        // still flagged atStairs (the new adapter is a live combatant)
+        // still flagged atStairs (the new adapter is a live combatant).
+        // This floor's engine is still off the board until it is torn down.
+        const engine = this.waitingAtStairs ? this.turnEngine ?? null : null;
+        this.departingEngine = engine;
         this.waitingAtStairs = false;
+        this.floorWait?.leaving();
         this.session.updateLocalStatus({ atStairs: 0 });
         if (landing === undefined) this.dungeonTurnStore.addMessage('dungeon.log.party.onward');
         else {
             this.detourPending = undefined;
             this.shortcutPending = { from: this.dungeonTurnStore.floorNumber(), landing };
         }
-        await this.performFloorAdvance();
+        try {
+            await this.performFloorAdvance();
+        } finally {
+            if (this.departingEngine === engine) this.departingEngine = null;
+            // The floor's teardown took it down, unless the run ended there
+            if (!this.waitingAtStairs) this.floorWait?.stop();
+        }
     }
 
     /**
@@ -7230,6 +7299,7 @@ export class DungeonScene extends BaseScene {
     private clearStairsVote(): void {
         if (this.stairsVote?.timer) clearTimeout(this.stairsVote.timer);
         this.stairsVote = null;
+        this.floorWait?.stop();
         if (this.waitingAtStairs) {
             this.waitingAtStairs = false;
             // Presence resets on the next floor build's status push; clear
@@ -8035,7 +8105,7 @@ export class DungeonScene extends BaseScene {
             }
         });
 
-        this.onBus(AppEvents.FLOOR_ADVANCED, () => this.leaveFloorByStairs());
+        this.onBus(AppEvents.FLOOR_ADVANCED, ({ fell }) => this.leaveFloorByStairs(fell));
 
         // A hidden staircase came into view — draw it (gold), in place.
         this.onBus(AppEvents.HIDDEN_STAIRS_REVEALED, data => {

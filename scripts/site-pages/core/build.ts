@@ -22,6 +22,9 @@
  * llms.txt make into it) and exits 1 on any problem. It never writes
  * the app's own files: `check.ts` fails the build if it did.
  */
+// First: the game's tables read its switches as they are built.
+import './shipped-game.ts';
+
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';

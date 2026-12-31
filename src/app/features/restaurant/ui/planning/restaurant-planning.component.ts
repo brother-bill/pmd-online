@@ -1021,6 +1021,8 @@ export class RestaurantPlanningComponent {
     // ─── host actions ───
 
     protected buy(row: ShopRow): void {
+        // One press buys one level: a held Enter or A does not go on paying.
+        this.dialogs.ignoreHeldConfirm();
         if (!this.planning.isHost() || row.status !== 'buy') return;
         this.planning.act({ kind: 'buy', u: row.id });
     }

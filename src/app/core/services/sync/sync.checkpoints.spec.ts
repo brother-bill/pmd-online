@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
+import { UnlockEvents } from '../database/unlock-events';
 import { SaveService } from '../save/save.service';
 import { LAST_USER_HINT_KEY, PmdAuthService } from '../auth/pmd-auth.service';
 import { startPmdAuth } from '../auth/pmd-auth.providers';
@@ -248,6 +249,35 @@ describe('SyncService: checkpoints (Discord, owner 2026-12-09)', () => {
             await earn(500);
             sync.markDirty({ soon: true });
             playing = true;
+            await vi.advanceTimersByTimeAsync(20 * MINUTE);
+            expect(puts()).toHaveLength(1);
+            playing = false;
+            expect(await sync.pushSnapshot()).toBe(true);
+            await vi.advanceTimersByTimeAsync(20 * MINUTE);
+            expect(puts()).toHaveLength(2);
+        });
+    });
+
+    describe('a dungeon that opens with no run behind it', () => {
+        it('owes a push by itself, soon after the last one', async () => {
+            const sync = await boot();
+            const pushedAt = puts()[0].at;
+            await vi.advanceTimersByTimeAsync(2 * MINUTE);
+            // A door opened in town: something in the save changed, and only the database said so.
+            await earn(500);
+            TestBed.inject(UnlockEvents).emit();
+            expect(sync.pendingLocalChanges()).toBe(true);
+
+            await vi.advanceTimersByTimeAsync(SAVE_SYNC.progressCheckpointMs);
+            await vi.waitFor(() => expect(puts()).toHaveLength(2));
+            expect(puts()[1].at - pushedAt).toBeLessThan(SAVE_SYNC.checkpointWindowMs);
+        });
+
+        it('not during floor play: a clear\'s own unlock rides the run\'s exit push', async () => {
+            const sync = await boot();
+            playing = true;
+            await earn(500);
+            TestBed.inject(UnlockEvents).emit();
             await vi.advanceTimersByTimeAsync(20 * MINUTE);
             expect(puts()).toHaveLength(1);
             playing = false;

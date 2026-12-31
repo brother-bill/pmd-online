@@ -92,7 +92,7 @@ async function mount(allowed = true, save = homeSave(), show: Show = async () =>
             { provide: RoomSyncService, useValue: { attach } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             { provide: UiSettingsService, useValue: { reduceMotion: () => true, touchButtonsHidden: () => false, scale: () => 1 } },
-            { provide: DialogService, useValue: { walkFocus: vi.fn(), claimInput: () => () => undefined, open } },
+            { provide: DialogService, useValue: { walkFocus: vi.fn(), ignoreHeldConfirm: vi.fn(), claimInput: () => () => undefined, open } },
             { provide: StorySayService, useValue: { say } },
             { provide: LibGamepadService, useValue: { deviceFamily: signal('xbox'), registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad } },
             { provide: TranslationService, useValue: enTranslation() },

@@ -375,7 +375,7 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
             <div class="footer" pmdDialogFooter>
                 <!-- Always in the DOM: a live region speaks only what changes
                      inside it. Beside Ready, which it describes. -->
-                <p class="limit" role="status" [id]="limitId">{{ limitText() }}</p>
+                <p class="limit" role="status" data-pmd-foot-line [id]="limitId">{{ limitText() }}</p>
                 <div class="foot-row">
                     @if (stage() === 'negotiate') {
                     <button
@@ -401,7 +401,7 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                     </button>
                     }
                 </div>
-                <p class="live" role="status" aria-live="polite" aria-atomic="true">
+                <p class="live" role="status" aria-live="polite" aria-atomic="true" data-pmd-foot-line>
                     @for (line of live(); track line.seq) {
                     <span>{{ line.text }}</span>
                     }

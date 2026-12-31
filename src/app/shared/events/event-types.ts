@@ -376,7 +376,11 @@ export interface EventMap {
          *  up. `blast`: an explosion destroyed them. */
         cause: 'pickup' | 'unseen-pickup' | 'reinforcement' | 'blast';
     };
-    [AppEvents.FLOOR_ADVANCED]: { floor: number };
+    [AppEvents.FLOOR_ADVANCED]: {
+        floor: number;
+        /** Down a Pitfall, not by the stairs. */
+        fell?: true;
+    };
     /** Arrival on a floor: the name and depth the card announces. */
     [AppEvents.FLOOR_CARD]: { dungeonName: string; floor: number };
     [AppEvents.SCREEN_FLASH]: { preset: ScreenFlashPreset };

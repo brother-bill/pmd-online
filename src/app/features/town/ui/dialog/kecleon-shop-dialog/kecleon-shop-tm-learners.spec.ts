@@ -44,6 +44,7 @@ describe('KecleonShopDialogComponent — who can learn a TM', () => {
         roster: PmdRosterEntry[] = [];
         town = { id: 'main' } as PmdTownRecords;
         profileChanges = () => NEVER;
+        getFavoriteItems = async () => new Set<string>();
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
         getTownLook = async () => ({});
         getRoster = vi.fn(async () => this.roster.map(entry => ({ ...entry })));

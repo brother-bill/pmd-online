@@ -85,8 +85,8 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
 
         it('charges and pays every Kecleon and Wares counter in carried Poké', () => {
             // One till for every bag row, emote, Wardrobe piece and scroll; a sale pays into the same purse.
-            expect(dialog.match(/await this\.save\.spendMoney\(entry\.buyPrice\)/g)?.length).toBeGreaterThanOrEqual(4);
-            expect(dialog).toMatch(/await this\.save\.earnMoney\(row\.sellPrice\)/);
+            expect(dialog.match(/await this\.save\.spendMoney\((?:entry\.buyPrice|price)\)/g)?.length).toBeGreaterThanOrEqual(4);
+            expect(dialog).toMatch(/await this\.save\.earnMoney\(price\)/);
             expect(source(SAVE)).toMatch(/async spendMoney\(amount: number\)[\s\S]{0,300}patch: \{ money: current\.money - amount \}/);
             for (const id of ['kecleon-items', 'kecleon-tms', 'kecleon-megas', 'wares']) expect(row(id).pays).toBe('carried');
         });

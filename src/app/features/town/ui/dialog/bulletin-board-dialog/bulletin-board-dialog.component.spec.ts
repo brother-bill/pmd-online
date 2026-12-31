@@ -1491,6 +1491,126 @@ describe('BulletinBoardDialogComponent', () => {
         expect(noticeOf()).toBe(enInstant('story.board.notice.claim-failed'));
     });
 
+    // ─── A rescue in a dungeon that opened since the last cloud save (production, 2026-12-31) ───
+
+    describe('a claim the server refuses because its save is older than the unlock', () => {
+        const BEYOND = { kind: 'gone', beyondUnlocks: true };
+        const CLAIMED = { kind: 'claimed', job: { ...rescueJob({ id: 77 }) } };
+
+        /** The Rescues tab with one open SOS (77), and what the claim and the push answer. */
+        async function board(pushSnapshot: () => Promise<boolean>) {
+            const h = rescueProviders([]);
+            openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
+            const push = vi.fn(pushSnapshot);
+            const acceptMission = vi.fn().mockResolvedValue('accepted');
+            TestBed.overrideProvider(SyncService, { useValue: { markDirty: vi.fn(), pushSnapshot: push } });
+            TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs,
+                expireBoardMissions: async () => [], acceptMission } });
+            allUnlocked();
+            const el = await render();
+            clickTab(el, 'Rescues');
+            const press = () => [...el.querySelectorAll<HTMLButtonElement>('.missions button')]
+                .find(button => button.getAttribute('aria-label')?.includes('Team Fallen'))!.click();
+            return { ...h, push, acceptMission, press };
+        }
+
+        it('pushes the save once, claims once more, and takes the rescue on', async () => {
+            const h = await board(async () => true);
+            h.claimOutcome.mockResolvedValueOnce(BEYOND).mockResolvedValueOnce(CLAIMED);
+            h.press();
+            await settle();
+            expect(h.push).toHaveBeenCalledOnce();
+            expect(h.claimOutcome.mock.calls).toEqual([[77], [77]]);
+            expect(h.push.mock.invocationCallOrder[0]).toBeGreaterThan(h.claimOutcome.mock.invocationCallOrder[0]);
+            expect(h.push.mock.invocationCallOrder[0]).toBeLessThan(h.claimOutcome.mock.invocationCallOrder[1]);
+            expect(h.acceptMission).toHaveBeenCalledOnce();
+            expect(noticeOf()).toBe(enInstant('story.board.notice.rescue-claimed', { dungeon: 'Tiny Woods' }));
+        });
+
+        it('says nothing changed when the push does not land, and sends no second claim', async () => {
+            const h = await board(async () => false);
+            h.claimOutcome.mockResolvedValue(BEYOND);
+            h.press();
+            await settle();
+            expect(h.push).toHaveBeenCalledOnce();
+            expect(h.claimOutcome).toHaveBeenCalledOnce();
+            expect(h.acceptMission).not.toHaveBeenCalled();
+            expect(noticeOf()).toBe('story.rescue.release-unavailable');
+        });
+
+        it('gives up on a push with no answer after claimPushWaitMs, and Claim works again', async () => {
+            const h = await board(() => new Promise<boolean>(() => undefined));
+            h.claimOutcome.mockResolvedValue(BEYOND);
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            onTestFinished(() => { vi.useRealTimers(); });
+            h.press();
+            await vi.advanceTimersByTimeAsync(BOARD.claimPushWaitMs - 1);
+            expect(noticeOf()).toBe('');
+            await vi.advanceTimersByTimeAsync(1);
+            expect(noticeOf()).toBe('story.rescue.release-unavailable');
+            h.press();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(h.claimOutcome).toHaveBeenCalledTimes(2);
+        });
+
+        it.each([
+            ['the same refusal', BEYOND, 'claim-failed'],
+            ['gone', { kind: 'gone' }, 'claim-failed'],
+            ['no answer', { kind: 'unavailable' }, 'claim-failed'],
+        ])('a second claim answered with %s ends there: no second push, no third claim', async (_what, second, line) => {
+            const h = await board(async () => true);
+            h.claimOutcome.mockResolvedValueOnce(BEYOND).mockResolvedValue(second);
+            h.press();
+            await settle();
+            expect(h.push).toHaveBeenCalledOnce();
+            expect(h.claimOutcome).toHaveBeenCalledTimes(2);
+            expect(h.acceptMission).not.toHaveBeenCalled();
+            expect(noticeOf()).toBe(enInstant(`story.board.notice.${line}`));
+        });
+
+        it.each([
+            ['taken or closed', { kind: 'gone' }],
+            ['barred', { kind: 'gone', barred: true }],
+            ['no answer', { kind: 'unavailable' }],
+        ])('any other refusal (%s) pushes nothing and is not retried', async (_what, answer) => {
+            const h = await board(async () => true);
+            h.claimOutcome.mockResolvedValue(answer);
+            h.press();
+            await settle();
+            expect(h.push).not.toHaveBeenCalled();
+            expect(h.claimOutcome).toHaveBeenCalledOnce();
+        });
+
+        it('a double press sends one claim, and so does a press while the push is out', async () => {
+            let land!: (landed: boolean) => void;
+            const h = await board(() => new Promise<boolean>(resolve => { land = resolve; }));
+            h.claimOutcome.mockResolvedValueOnce(BEYOND).mockResolvedValueOnce(CLAIMED);
+            h.press();
+            h.press();
+            await settle();
+            h.press();
+            await settle();
+            expect(h.claimOutcome).toHaveBeenCalledOnce();
+            expect(h.push).toHaveBeenCalledOnce();
+            land(true);
+            await settle();
+            expect(h.claimOutcome).toHaveBeenCalledTimes(2);
+            expect(h.acceptMission).toHaveBeenCalledOnce();
+        });
+
+        it('takes no claim once the board was closed during the push', async () => {
+            let land!: (landed: boolean) => void;
+            const h = await board(() => new Promise<boolean>(resolve => { land = resolve; }));
+            h.claimOutcome.mockResolvedValue(BEYOND);
+            h.press();
+            await settle();
+            h.closed.next();
+            land(true);
+            await settle();
+            expect(h.claimOutcome).toHaveBeenCalledOnce();
+        });
+    });
+
     it.each([
         ['the Pit', 'the-pit', 1],
         ['another dungeon', 'mt-thunder', 1],

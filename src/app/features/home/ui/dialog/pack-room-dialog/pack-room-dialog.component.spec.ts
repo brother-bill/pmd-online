@@ -15,6 +15,7 @@ import { CRAFTING_TABLE_PIECE, CRAFTING_TABLE_WARE } from '../../../../../shared
 import { DialogService, type DialogInputClaim } from '../../../../../core/services/dialog/dialog.service';
 import { InputDeviceService, type InputDevice } from '../../../../../core/services/input/input-device.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { floorOf } from '../../../view-3d/rooms/home-plan';
 import { BIG_HOME, DESIGN_ROOMS, PACK_ROOM_SETS, planOf, type PackRoomResult, type PackRoomSet } from '../../../view-3d/rooms/pack-room';
 import { PACK_ROOM_EXTRAS } from '../../../view-3d/rooms/pack-room-extras';
 import { NO_LOOKS } from '../../../view-3d/rooms/home-looks';
@@ -402,6 +403,33 @@ describe('the furnished rooms dialog', () => {
         expect(root.querySelector('[data-testid="pack-room-unsaved"]')!.textContent).not.toContain('not saved');
     });
 
+    it('asks before a room goes with the furniture in it, and on No the room stays the chosen one', async () => {
+        const { root, stage, click, pick } = await mount();
+        await pick(BIG_HOME.id);
+        const plan = () => planOf(stage.reshape.mock.lastCall![0])!;
+        const rooms = () => root.querySelectorAll('.room').length;
+        const before = rooms();
+        await click('[data-add]');
+        const added = plan().rooms.at(-1)!;
+        const { minX, maxX, minZ, maxZ } = floorOf(plan(), added);
+        const [x, z] = [(minX + maxX) / 2, (minZ + maxZ) / 2];
+        stage.pieces.mockReturnValue(['a', 'b'].map((id): DecorPiece => ({ id, file: 1, name: 'R1_Chair_1', x, y: 0, z, turn: 0, on: null })));
+        confirm.mockReset().mockResolvedValue(true).mockResolvedValueOnce(false);
+        stage.reshape.mockClear();
+        await click('[data-testid="home-remove"]');
+        expect(confirm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'Put 2 pieces away?', defaultTo: 'cancel' }));
+        expect([rooms(), stage.reshape.mock.calls.length]).toEqual([before + 1, 0]);
+        await click('[data-testid="home-remove"]');
+        expect(rooms()).toBe(before);
+        expect(plan().rooms.map(({ id }) => id)).not.toContain(added.id);
+        // An empty room goes without a question.
+        await click('[data-add]');
+        stage.pieces.mockReturnValue([]);
+        await click('[data-testid="home-remove"]');
+        expect(rooms()).toBe(before);
+        expect(confirm).toHaveBeenCalledTimes(2);
+    });
+
     it('shows a pressed wall in the panel, over nothing, and Escape lets go of it and not the dialog', async () => {
         const { root, stage, create, settle, click, pick, close, tab } = await mount();
         await pick(BIG_HOME.id);
@@ -580,6 +608,39 @@ describe('the player\'s own home', () => {
         expect(planOf(shown())!.rooms.length).toBeGreaterThan(1);
         await click('[data-testid="home-finish"]');
         expect(shown().id).toBe(BIG_HOME.id);
+    });
+
+    describe('clearing much at once', () => {
+        const at = (id: string, x: number): DecorPiece => ({ ...CHAIR, id, x, z: 0 });
+        async function decorating(pieces: readonly DecorPiece[], more: Parameters<typeof stay>[0] = {}) {
+            const home = await mount(true, SHOWN, stay(more), saved());
+            await home.click('[data-stay="decorate"]');
+            home.stage.pieces.mockReturnValue(pieces);
+            home.create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, changed: true });
+            await home.settle();
+            confirm.mockReset().mockResolvedValue(true);
+            home.stage.decorate.mockClear();
+            return home;
+        }
+
+        it('Start over asks before it puts everything in the home away', async () => {
+            const { stage, tab, click } = await decorating([at('a', 0), at('b', 1), at('c', 2)]);
+            await tab('View');
+            confirm.mockResolvedValueOnce(false);
+            await click('[data-act="startOver"]');
+            expect(confirm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'Put 3 pieces away?', defaultTo: 'cancel' }));
+            expect(stage.decorate).not.toHaveBeenCalled();
+            await click('[data-act="startOver"]');
+            expect(stage.decorate).toHaveBeenCalledExactlyOnceWith('startOver');
+        });
+
+        it('Start over does not ask over a single piece', async () => {
+            const { stage, tab, click } = await decorating([at('a', 0)]);
+            await tab('View');
+            await click('[data-act="startOver"]');
+            expect(confirm).not.toHaveBeenCalled();
+            expect(stage.decorate).toHaveBeenCalledExactlyOnceWith('startOver');
+        });
     });
 
     it('counts the furniture sets of each room, and says when one is finished', async () => {

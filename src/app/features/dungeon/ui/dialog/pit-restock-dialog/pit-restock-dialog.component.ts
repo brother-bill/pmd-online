@@ -262,7 +262,7 @@ interface RestockRow {
             </div>
             <ng-template #foot>
                 <!-- The spaces keep the counts apart where the gap is not drawn. -->
-                <p class="count" role="status">
+                <p class="count" role="status" data-pmd-foot-line>
                     <span>{{ t('story.pit-restock.slots', { free: freeSlots(), cap: data.slotCap }) }}</span>
                     @for (counter of storageCounters(); track counter.pool) {
                     <span>

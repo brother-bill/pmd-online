@@ -8270,7 +8270,7 @@ export class TurnEngine implements TurnEngineContext {
     private applyPitfall(entity: DungeonEntity): boolean {
         if (entity.isPlayer && !this.stairsGuard?.()) {
             const floor = this.store.floorNumber() + 1;
-            EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor });
+            EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor, fell: true });
             return true;
         }
         if (!entity.id.startsWith('enemy-')) {

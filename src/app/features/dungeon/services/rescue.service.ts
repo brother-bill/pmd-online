@@ -131,12 +131,15 @@ export type RescuePostResult =
  * Claiming a job. `gone` is the server's word that this caller cannot have
  * it (not open any more, beyond their unlocks, no such job); `barred` on it
  * is api-time's `claim-barred`: the caller gave this SOS up before
- * (`drop`), and its last claimer may never take it again. `unavailable` is
- * offline, signed out, throttled or a server fault, worth trying again.
+ * (`drop`), and its last claimer may never take it again. `beyondUnlocks`
+ * on it is the one refusal a save push can cure: the SOS's dungeon is past
+ * the `highestUnlockedIndex` of the last save the server stored
+ * (`RESCUE_BEYOND_UNLOCKS`). `unavailable` is offline, signed out, throttled
+ * or a server fault, worth trying again.
  */
 export type RescueClaimResult =
     | { kind: 'claimed'; job: RescueJob }
-    | { kind: 'gone'; barred?: true }
+    | { kind: 'gone'; barred?: true; beyondUnlocks?: true }
     | { kind: 'unavailable' };
 
 /**
@@ -186,6 +189,14 @@ export type LapsedClaimState = 'claimable' | 'gone' | 'unreachable';
  * open further down, so only a short page proves it gone.
  */
 const OPEN_RESCUE_PAGE = 50;
+
+/**
+ * api-time's 403 for a claim past the caller's synced unlocks
+ * (`checkRescueEligibility`). It carries no code, so its message is what tells
+ * it from any other 403. If that text ever changes, the claim reads as a
+ * plain `gone` and nothing is pushed or retried.
+ */
+export const RESCUE_BEYOND_UNLOCKS = 'rescue dungeon is beyond your synced unlocks';
 
 /** A Nest refusal's code, read from `code` (an object body) or `message` (a string one). */
 function refusalCode<T extends string>(body: unknown, codes: readonly T[]): T | null {
@@ -396,7 +407,10 @@ export class RescueService {
         );
         if (answer?.ok) return answer.data.status === 'claimed' ? { kind: 'claimed', job: answer.data } : { kind: 'unavailable' };
         if (answer && (answer.status === 400 || answer.status === 403 || answer.status === 404)) {
-            return refusalCode(answer.body, ['claim-barred'] as const) ? { kind: 'gone', barred: true } : { kind: 'gone' };
+            if (refusalCode(answer.body, ['claim-barred'] as const)) return { kind: 'gone', barred: true };
+            return answer.status === 403 && refusalCode(answer.body, [RESCUE_BEYOND_UNLOCKS])
+                ? { kind: 'gone', beyondUnlocks: true }
+                : { kind: 'gone' };
         }
         return { kind: 'unavailable' };
     }

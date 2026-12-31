@@ -40,6 +40,7 @@ import { hudBarCover, hudTopCover, hudTopLane } from '../../../../shared/lib/ren
 import {
     HUD_BAR_BLOCK_SIZE_VAR,
     HUD_BAR_INLINE_START_VAR,
+    HUD_BAR_TOOLS_START_VAR,
     HUD_PARTY_BLOCK_END_VAR,
     HUD_PARTY_INLINE_END_VAR,
     HUD_PILL_BLOCK_END_VAR,
@@ -76,12 +77,17 @@ import { BufferedActionIndicatorComponent } from './buffered-action-indicator.co
 import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.component';
 import { DungeonFloorCardComponent } from './dungeon-floor-card.component';
 import { CutsceneLoadingCueComponent } from './cutscene-loading-cue.component';
+import { FloorWaitService } from '../../services/floor-wait/floor-wait.service';
+import { FloorWaitScreenComponent } from './floor-wait-screen.component';
 import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
 import { DungeonFloorPillComponent } from './dungeon-floor-pill.component';
 import { DungeonVitalsComponent } from './dungeon-vitals.component';
 import { DungeonMoveCardsComponent, type MoveRestorePress } from './dungeon-move-cards.component';
 import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
 import { hudTopRow, itemRow, rowHeight, slotsFitBar, type TopRow } from './hud-fit';
+import { logRoom } from './bar-size';
+import { BarSizer } from './bar-sizer';
+import { DungeonBarHandleComponent } from './dungeon-bar-handle.component';
 import { slimBarControlPx, slimRowShort } from './quick-items';
 import { DungeonBarLayoutsComponent } from './dungeon-bar-layouts.component';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
@@ -105,6 +111,8 @@ import {
     INPUT_ACTIONS,
     type InputAction,
 } from '../../../../shared/config/input-bindings.config';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { HUD_EM_DESIGN_PX } from '../../../../core/services/ui-settings/hud-piece-prefs';
 import { UI_TARGET_MIN_PX } from '../../../../shared/config/ui-scale.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import { PARTY_FITS, firstPartyFit, nextPartyFit, partyColumnSpan } from './party-fit';
@@ -163,10 +171,12 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
         DungeonMissionTrackerComponent,
         DungeonFloorCardComponent,
         CutsceneLoadingCueComponent,
+        FloorWaitScreenComponent,
         DungeonFloorBannerComponent,
         DungeonFloorPillComponent,
         DungeonVitalsComponent,
         DungeonMoveCardsComponent,
+        DungeonBarHandleComponent,
         DungeonBarLayoutsComponent,
         DungeonQuickItemsComponent,
         DungeonHudToolbarComponent,
@@ -203,6 +213,9 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
              (PhoneLayoutService.hudFolded); the bar also folds for any
              scene, since the story box sits over it. -->
         <app-dungeon-bar-layouts />
+        <!-- Off the board before the team: the picture is dark, and the
+             HUD stays up over it (what folds for it: FloorWaitFold). -->
+        <app-floor-wait-screen />
         <div
             class="hud-frame lib-game-focus-strong"
             [class.phone]="layout.phone()"
@@ -218,9 +231,11 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             [style.--quick-slot-size.px]="slotSize()"
             [style.--bar-button-size.px]="buttonSize()"
             [style.--row-height.px]="rowHigh()"
+            [style.--dhud-corner-log.px]="cornerLog()"
+            [style.--dhud-bar-given.px]="corners() ? bar.given() : null"
             [class.requests-open]="requestsOpen()"
             [class.deck-corners]="corners()">
-            <div class="hud-region party-region" [class.folded]="layout.hudFolded()">
+            <div class="hud-region party-region" [class.folded]="layout.hudFolded() || waitFold() > 0">
                 <!-- The party panel (owner 2026-11-04: the team "should move
                      to the top left in the same container as in combat /
                      status"): what is going on, then the leader's row, then
@@ -291,7 +306,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                  floor pill and level with the party panel's Exploring /
                  In combat line (owner, dec7 review 2026-12-06): a player who
                  keeps the party panel collapsed never found them there. -->
-            <div class="hud-region pill-slot">
+            <div class="hud-region pill-slot" [class.folded]="waitFold() > 1">
                 <app-dungeon-vitals />
                 <app-dungeon-floor-pill />
             </div>
@@ -299,13 +314,13 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             <div class="hud-region banner-slot">
                 <app-dungeon-floor-banner />
             </div>
-            <div class="hud-region map-slot" [class.folded]="layout.hudFolded()">
+            <div class="hud-region map-slot" [class.folded]="layout.hudFolded() || waitFold() > 0">
                 <app-dungeon-minimap
                     [size]="minimapSize()"
                     [secondaryTerrain]="secondaryTerrain()"
                     (walk)="onMapWalk($event)" />
             </div>
-            <div class="hud-region requests-slot" [class.folded]="layout.hudFolded() || (layout.sideways() && pictureLog.open())">
+            <div class="hud-region requests-slot" [class.folded]="layout.hudFolded() || waitFold() > 0 || (layout.sideways() && pictureLog.open())">
                 <app-dungeon-mission-tracker data-hud-group="requests" />
             </div>
             <div class="hud-region bar-slot" [class.folded]="barFolded()"
@@ -331,9 +346,16 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                         [short]="slimShort()"
                         [twoLines]="rowTall()"
                         [shape]="layout.barShape() ?? 'roomy'"
+                        [shown]="bar.fit().shown"
+                        [narrowed]="bar.fit().width !== null"
+                        [style.width.px]="bar.fit().width"
                         data-hud-group="moves"
                         (restore)="onMoveRestore($event)"
-                        (click)="onMovesClick($event)" />
+                        (click)="onMovesClick($event)">
+                        @if (bar.sizable()) {
+                        <app-dungeon-bar-handle [sizer]="bar" />
+                        }
+                    </app-dungeon-move-cards>
                     <app-hud-divider class="bar-divider" axis="y" />
                     <app-dungeon-quick-items
                         class="bar-cell"
@@ -1070,6 +1092,8 @@ export class DungeonHudOverlayComponent {
     /** The touch buttons are up over the bottom corners: the dock and the log are along the top. */
     protected readonly corners = inject(TouchDeckService).corners;
     protected readonly pictureLog = inject(PictureLogService);
+    /** How much of the HUD gives way to the waiting screen (`FloorWaitFold`). */
+    protected readonly waitFold = inject(FloorWaitService).fold.asReadonly();
     private readonly ui = inject(UiSettingsService);
     private readonly run = inject(DungeonRunService);
     private readonly bindings = inject(InputBindingsService);
@@ -1177,6 +1201,24 @@ export class DungeonHudOverlayComponent {
 
     /** The width the bar's row has, design px (0 until measured). */
     private readonly barRoom = signal(0);
+    /** What the bar holds beside the moves, design px. */
+    private readonly barRest = signal(0);
+    /** The bar's width as the player set it, by its left edge. */
+    protected readonly bar = new BarSizer({
+        settings: this.ui,
+        shape: computed(() => {
+            const shape = this.layout.barShape();
+            return shape === null || shape === 'row' || this.layout.phone() ? null : shape;
+        }),
+        filled: computed(() => [0, 1, 2, 3].map(slot => !!this.store.playerEntity()?.moveSlots?.[slot]), {
+            equal: (a, b) => a.join() === b.join(),
+        }),
+        realPx: this.realPx,
+        // A roomy bar always has the width its cards want.
+        room: computed(() => (this.low() ? Math.max(0, this.barRoom() - this.barRest()) : 0)),
+    });
+    /** How far up the log in the bar's corner reaches, design px: the party panel stops over it, as over a docked one. */
+    protected readonly cornerLog = computed(() => this.layout.cornerLogPx() * this.realPx() || null);
     protected readonly barFolded = computed(() => this.layout.hudFolded() || this.store.cutsceneActive());
 
     /** The group HUD focus mode is on, while it is on. */
@@ -1229,6 +1271,9 @@ export class DungeonHudOverlayComponent {
         const start = panelRect ? hudBarInlineStart(panelRect, boxRect) : null;
         if (start === null) box.style.removeProperty(HUD_BAR_INLINE_START_VAR);
         else box.style.setProperty(HUD_BAR_INLINE_START_VAR, `${start}px`);
+        const face = this.bar.given() > 0 ? bar?.querySelector('.toolbar')?.getBoundingClientRect() : undefined;
+        if (face && face.width > 0) box.style.setProperty(HUD_BAR_TOOLS_START_VAR, `${Math.floor(face.left - boxRect.left)}px`);
+        else box.style.removeProperty(HUD_BAR_TOOLS_START_VAR);
         // The log on the picture stands clear of what rides the bar's top edge
         // too (Skip tutorial).
         const tools = this.pictureLog.placed()
@@ -1239,6 +1284,32 @@ export class DungeonHudOverlayComponent {
             edge && start !== null ? hudBarBlockSize({ ...edge, height: edge.bottom - edge.top }, boxRect) : null;
         if (reach === null) box.style.removeProperty(HUD_BAR_BLOCK_SIZE_VAR);
         else box.style.setProperty(HUD_BAR_BLOCK_SIZE_VAR, `${reach}px`);
+    }
+
+    /**
+     * The room left of the bar, for a log the player put in that corner
+     * (`PhoneLayoutService.logBesideBar`). The bar as wide as it wants to be,
+     * not as it is drawn: the log gives way to it, so nothing the log does
+     * may change the answer.
+     */
+    private publishLogRoom(): void {
+        const frame = this.host.querySelector<HTMLElement>('.hud-frame');
+        const bar = frame?.querySelector<HTMLElement>('.bottom-bar');
+        const moves = bar?.querySelector<HTMLElement>('app-dungeon-move-cards');
+        if (!frame || !bar || !moves || !this.store.dungeonActive()) {
+            this.layout.setLogRoom(null);
+            return;
+        }
+        if (bar.offsetWidth > 0) this.barRest.set(bar.offsetWidth - moves.offsetWidth);
+        const width = this.bar.width();
+        const at = { frame: frame.clientWidth, bar: width + this.barRest(), realPx: this.realPx(), gap: BALANCE.chatFloat.marginPx };
+        this.layout.setLogRoom(width > 0 ? { px: Math.floor(logRoom(at)), emPx: this.logEm() } : null);
+    }
+
+    /** The chat panel's `em`, CSS px: its host's font size. */
+    private logEm(): number {
+        const chat = this.document.querySelector('app-chat-widget');
+        return (chat && parseFloat(getComputedStyle(chat).fontSize)) || HUD_EM_DESIGN_PX / this.realPx();
     }
 
     /**
@@ -1478,6 +1549,7 @@ export class DungeonHudOverlayComponent {
             const scale = this.host.getBoundingClientRect().width / (this.host.clientWidth || 1);
             if (this.layout.sideways()) this.slimShort.set(slimRowShort(slimBarControlPx(scale)));
             if (bar) this.barRoom.set(bar.clientWidth);
+            this.publishLogRoom();
             const was = this.store.hudBarCover();
             const camera = Math.max(0, cover - this.sideLogCover());
             if (Math.abs(camera - was) > 0.002 || (camera === 0 && was !== 0)) {
@@ -1514,6 +1586,7 @@ export class DungeonHudOverlayComponent {
                 this.rowFit();
                 this.rowHigh();
                 this.slotsInPanel();
+                this.bar.width();
                 const log = this.layout.logOnPicture();
                 untracked(() => {
                     const bar = this.host.querySelector('.bar-slot');
@@ -1554,6 +1627,7 @@ export class DungeonHudOverlayComponent {
                 for (const edge of [
                     HUD_BAR_INLINE_START_VAR,
                     HUD_BAR_BLOCK_SIZE_VAR,
+                    HUD_BAR_TOOLS_START_VAR,
                     HUD_PARTY_BLOCK_END_VAR,
                     HUD_PARTY_INLINE_END_VAR,
                     HUD_PILL_INLINE_START_VAR,
@@ -1817,11 +1891,12 @@ export class DungeonHudOverlayComponent {
      * A click in the move cards (a pointer, or Enter / Space / A on a
      * focused card) is a cast, which ends the mode. A dry card's click
      * (`data-restore`) was answered by `onMoveRestore`, which already left
-     * the mode or kept it on that card, so it is left alone here.
+     * the mode or kept it on that card, so it is left alone here. The bar's
+     * handle keeps the mode: a press grabs it for the arrows and the d-pad.
      */
     protected onMovesClick(event: MouseEvent): void {
         const target = event.target;
-        if (target instanceof Element && target.closest('[data-restore]')) return;
+        if (target instanceof Element && target.closest('[data-restore], .bar-handle')) return;
         this.leaveFocusAfterAction();
     }
 
