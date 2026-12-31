@@ -37,6 +37,14 @@ export interface ItemShelfDetail {
      * Absent changes nothing.
      */
     readonly itemId?: string | null;
+    /**
+     * Which row the pane is showing, where two rows can be of one item or
+     * share a name (two listings, two Pikachu). The pane's buttons are the
+     * same buttons for every row, so a press held on one must be able to
+     * tell that the row under it has changed (`HOLD_SUBJECT_ATTR`). Absent:
+     * the item, or the pane's name, tells rows apart.
+     */
+    readonly rowKey?: string | number;
     /** A sentence in the page's own language that ends the description (a TM's pane, after its move and `note`). Absent draws nothing. */
     readonly descriptionEnd?: string;
     /**
@@ -113,6 +121,8 @@ export interface ItemShelfDetail {
  * The press that moves focus between the shelf and the pane does nothing
  * where it lands: A, Enter and Space have to be let go and pressed again
  * (owner 2026-12-29). It is the shelf's own rule, so no consumer arms it.
+ * A press held on one of the pane's buttons goes on for copies of the same
+ * row and stops when the pane shows another (`HOLD_SUBJECT_ATTR`).
  */
 @Component({
     selector: 'app-pmd-item-shelf',
@@ -138,6 +148,7 @@ export interface ItemShelfDetail {
             thin
             [class.compact]="compact()"
             [class.pictured]="under() && preview()"
+            [attr.data-pmd-hold-subject]="row.rowKey ?? row.itemId ?? row.label"
             (keydown)="onPanelKeydown($event)">
             <!-- Named by reference: appPmdDialogScroll owns this host's role
                  and label (a region only while it overflows) and reads its

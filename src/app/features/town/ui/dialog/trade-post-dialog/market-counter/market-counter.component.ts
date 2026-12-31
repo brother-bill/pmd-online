@@ -707,6 +707,7 @@ export class MarketCounterComponent {
         if (!listing) return null;
         const good = this.listingLabel(listing);
         return {
+            rowKey: listing.id,
             label: this.t('story.market.detail.label', { good }),
             title: good,
             sub: this.detailSub(listing),

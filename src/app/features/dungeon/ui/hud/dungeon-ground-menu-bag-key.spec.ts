@@ -204,6 +204,11 @@ describe('ground menu — the bag key (dhud.bag, #6105)', () => {
         expect(view.state()).toBe('closed');
     });
 
+    it('takes A once a press, so a held A does not go on through the page it opened', () => {
+        const confirm = render().gamepad.registerAction.mock.calls.find(([action]) => action === 'dungeonGroundMenuConfirm')?.[1];
+        expect(confirm).toEqual({ gamepad: { buttons: [LibGamepadButton.A] }, repeat: false });
+    });
+
     it('registers the bound pad buttons, none by default, and a remap re-registers them live', () => {
         const view = render();
         const registered = () =>
