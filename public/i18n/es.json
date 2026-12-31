@@ -7618,6 +7618,8 @@
             "action": {
                 "buy_aria": "Comprar {{item}} por {{price}} Pokés",
                 "sell_aria": "Vender {{item}} por {{price}} Pokés",
+                "sell_all": "Vender todo ×{{count}}",
+                "sell_all_aria": "Vender todo: {{count}} × {{item}} por {{price}} Pokés",
                 "buyback": "Recomprar",
                 "buyback_aria": "Recomprar {{item}} por {{price}} Pokés"
             },
@@ -7651,6 +7653,16 @@
             "tm-tutor": {
                 "info": "¿Buscas un movimiento concreto? Electivire, en el Recinto del Gremio, enseña el movimiento de cualquier MT sin disco, a cambio de materiales fabricados."
             }
+        },
+        "many": {
+            "sell": "¿Vender {{count}} objetos por {{price}} Pokés?",
+            "sell_item": "¿Vender {{item}} ×{{count}} por {{price}} Pokés?",
+            "buy": "¿Comprar {{count}} objetos por {{price}} Pokés?",
+            "buy_item": "¿Comprar {{item}} ×{{count}} por {{price}} Pokés?",
+            "give_title": "Dar",
+            "give": "¿Dar {{item}} ×{{count}} a {{name}}? No se puede recuperar.",
+            "craft": "¿Fabricar {{item}} ×{{count}}? Se gastan {{used}} materiales.",
+            "swap": "¿Cambiar {{count}} objetos por {{item}}? No podrás recuperarlos."
         },
         "dungeon": {
             "status": {

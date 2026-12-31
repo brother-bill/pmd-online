@@ -49,6 +49,7 @@ import { getEmoteDef } from '../../../../../shared/config/emotes/emote-registry'
 import { EmoteService } from '../../../../multiplayer/services/emote.service';
 import type { ShopStockEntry } from '../../../../../shared/config/shops/shop.config';
 import type { ShopKind } from '../../../../../shared/types/records/shop-sales';
+import { manyQuestion } from '../../../../../core/services/dialog/many-question';
 import { SHOP_DIALOG } from '../../../../../core/dialogs/shop.dialog';
 import type { ShopDialogData } from '../../../../../core/dialogs/shop.dialog';
 import { injectDialogData } from '../../../../../core/services/dialog/dialog-key';
@@ -1084,16 +1085,43 @@ export abstract class ShopCounter {
     }
 
     /**
-     * The copy just sold goes on today's Buy back tab with what was paid for
-     * it (the Haggler's bonus included), and buying it back costs twice that
-     * (`buybackPrice`). Only the counter's last five sales are kept.
+     * Every loose copy of one item, sold at once, after the question
+     * (`manyQuestion`). The copies leave the bag in one write, so it is all
+     * of them or none; stuck ones stay.
      */
-    protected async recordSaleToShop(itemId: string, paid: number): Promise<void> {
+    protected async sellAll(row: BagRow): Promise<boolean> {
+        const count = row.qty - row.stickyQty;
+        const item = this.rowName(row.itemId);
+        const price = row.sellPrice * count;
+        const sure = await this.dialogs.confirm(manyQuestion((key, params) => this.t(key, params), { way: 'sell', count, price, item }));
+        if (!sure || this.destroyRef.destroyed) return false;
+        const removed = await this.save.removeFromBag(row.itemId, count);
+        if (removed) {
+            await this.save.earnMoney(price);
+            await this.recordSaleToShop(row.itemId, row.sellPrice, count);
+            this.notice.set(this.t('story.shop.notice.sold', { item: `${item} ×${count}`, price: this.number(price) }));
+        }
+        await this.refresh();
+        return removed;
+    }
+
+    /** A number as the player's language writes it. */
+    protected number(value: number): string {
+        return value.toLocaleString(documentLocale());
+    }
+
+    /**
+     * The copies just sold go on today's Buy back tab with what was paid for
+     * each (the Haggler's bonus included), and buying one back costs twice
+     * that (`buybackPrice`). Only the counter's last five sales are kept.
+     */
+    protected async recordSaleToShop(itemId: string, paid: number, copies = 1): Promise<void> {
         const { dayKey } = await this.daily.resolve();
         const kind = this.kind;
         await this.save.mutateTownRecords(current => {
             const before = shopBuybackOf(current.shopRefreshes);
-            const buyback = withSaleToShop(before, dayKey, kind, itemId, paid);
+            let buyback = before;
+            for (let copy = 0; copy < Math.min(copies, BALANCE.shopBuyback.keep); copy++) buyback = withSaleToShop(buyback, dayKey, kind, itemId, paid);
             if (!buyback || buyback === before) return { patch: {}, result: undefined };
             const refreshes = current.shopRefreshes ?? { dateUtc: '', counts: {} };
             return { patch: { shopRefreshes: { ...refreshes, buyback } }, result: undefined };

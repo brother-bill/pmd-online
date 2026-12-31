@@ -42,6 +42,9 @@ const why = () => document.querySelector('.why')!.textContent!.trim();
 const live = () => document.querySelector('.announce[role="status"]')!.textContent!.trim();
 const detail = () => document.querySelector('.detail')!.textContent!.replace(/\s+/g, ' ');
 
+const question = () => document.querySelector('app-confirm-dialog .body')?.textContent!.trim();
+const answer = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('app-confirm-dialog button')].find(button => button.textContent!.trim() === label)!;
+
 /** The first any-five item this build offers, and a species it helps (a family with no 1★ and 2★ chain). */
 const ANY_FIVE = offeredSwaps().find((r): r is AnySwap => r.kind === 'any' && 'species' in r.output.appliesTo)!;
 const ANY_FIVE_SPECIES = 'species' in ANY_FIVE.output.appliesTo ? ANY_FIVE.output.appliesTo.species[0] : '';
@@ -74,7 +77,12 @@ describe('SwapShopDialogComponent', () => {
                 return this.parentElement;
             },
         });
-        restoreVisibility = () => Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
+        // The question puts its focus on the safe answer only where that is on screen; jsdom lays nothing out.
+        const rects = vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+        restoreVisibility = () => {
+            rects.mockRestore();
+            Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
+        };
         TestBed.configureTestingModule({
             providers: [
                 { provide: SwapShopService, useValue: { swap } },
@@ -185,12 +193,24 @@ describe('SwapShopDialogComponent', () => {
 
             swapButton().click();
             await settle();
+            expect(question()).toBe("Swap 2 items for Steel Charm? You can't get them back.");
+            // No holds the focus, and spends nothing.
+            expect(document.activeElement).toBe(answer('Not now'));
+            answer('Not now').click();
+            await settle();
+            expect(swap).not.toHaveBeenCalled();
+
+            swapButton().click();
+            await settle();
+            answer('Swap').click();
+            await settle();
+            await settle();
             expect(swap).toHaveBeenCalledWith('steel_charm', { picks: [], interactive: true });
             expect(live()).toBe('Swapped for Steel Charm.');
         });
     });
 
-    /** An item spent here is an exclusive one, and Swap asks nothing first. */
+    /** An item spent here is an exclusive one: the press that reaches Swap, and the one held on it, never answer the question. */
     describe('a held press', () => {
         beforeEach(() => {
             // The real pad service: its repeat of a held button is the subject.
@@ -204,7 +224,7 @@ describe('SwapShopDialogComponent', () => {
         });
 
         for (const press of HELD_CONFIRMS) {
-            it(`${press.name} on a row stops at Swap, and each swap takes a press of its own`, async () => {
+            it(`${press.name} on a row stops at Swap, and held on Swap it stops at the question`, async () => {
                 // Enough for two Steel Charms; the row stays after the first.
                 bag = [{ itemId: 'scizor_wing', qty: 2 }, { itemId: 'scizor_card', qty: 2 }];
                 await open();
@@ -216,13 +236,12 @@ describe('SwapShopDialogComponent', () => {
                 await press.letGo();
 
                 await press.hold();
-                expect(swap).toHaveBeenCalledTimes(1);
-                expect(live()).toBe('Swapped for Steel Charm.');
+                expect(question()).toContain('Steel Charm');
+                expect(document.activeElement).toBe(answer('Not now'));
+                expect(swap).not.toHaveBeenCalled();
                 await press.letGo();
-
-                await press.hold();
-                expect(swap).toHaveBeenCalledTimes(2);
-                await press.letGo();
+                expect(question()).toContain('Steel Charm');
+                expect(swap).not.toHaveBeenCalled();
             });
         }
     });
@@ -280,6 +299,10 @@ describe('SwapShopDialogComponent', () => {
             expect(swapButton().getAttribute('aria-disabled')).toBeNull();
 
             swapButton().click();
+            await settle();
+            expect(question()).toMatch(/^Swap 5 items for /);
+            answer('Swap').click();
+            await settle();
             await settle();
             expect(swap).toHaveBeenCalledTimes(1);
             const [outputId, opts] = swap.mock.calls[0] as [string, { picks: string[]; interactive: boolean }];

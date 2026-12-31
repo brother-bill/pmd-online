@@ -15,12 +15,12 @@ import type { PmdTownRecords } from '../../../../../core/services/database/datab
 import { holdKey, holdPad, rendered } from '../../../../../../testing/hold-confirm';
 
 /**
- * A confirm held at the counter trades copies of ONE thing, through the real
- * dialog, the real `DialogService` and the real pad service. Selling the last
- * copy used to put focus on the next item, where the same held key opened it
- * and sold it, and so on through the bag.
+ * A confirm held at the counter makes ONE trade, through the real dialog, the
+ * real `DialogService` and the real pad service. A held key used to sell copy
+ * after copy, and then the next item, and so on through the bag. Every copy
+ * at once is Sell all's, which asks first.
  */
-describe('KecleonShopDialogComponent — a held confirm never goes on to the next item', () => {
+describe('KecleonShopDialogComponent — one press, one trade, and Sell all asks', () => {
     const KINDS = ['apple', 'cheri_berry', 'oran_berry', 'pecha_berry', 'sleep_seed'];
     const COPIES = 3;
 
@@ -78,6 +78,8 @@ describe('KecleonShopDialogComponent — a held confirm never goes on to the nex
             ],
         }).compileComponents();
         vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(() => document.body);
+        // The question puts its focus on the safe answer only where that is on screen; jsdom lays nothing out.
+        vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
         TestBed.inject(DialogService).open(KecleonShopDialogComponent, { data: { kind: 'items' } as never });
         await rendered();
         await rendered();
@@ -92,6 +94,9 @@ describe('KecleonShopDialogComponent — a held confirm never goes on to the nex
 
     const all = (selector: string) => [...document.querySelectorAll<HTMLButtonElement>(`cdk-dialog-container ${selector}`)];
     const cells = () => all('.grid [role="gridcell"] button');
+    const sellAll = () => document.querySelector<HTMLButtonElement>('[data-testid="sell-all"]');
+    const question = () => document.querySelector('app-confirm-dialog');
+    const answers = () => [...document.querySelectorAll<HTMLButtonElement>('app-confirm-dialog .actions button')];
     const action = () => all('.panel-actions button')[0];
 
     async function openTab(name: string): Promise<void> {
@@ -110,7 +115,7 @@ describe('KecleonShopDialogComponent — a held confirm never goes on to the nex
         ['the pad’s A', () => holdPad(LibGamepadButton.A)],
     ];
     for (const [name, hold] of holds) {
-        it(`Sell, ${name}: the press that opens an item sells nothing, and the next sells every copy of it alone`, async () => {
+        it(`Sell, ${name}: the press that opens an item sells nothing, and the next sells one copy`, async () => {
             await openTab('sell');
             const before = new Map(bag);
             cells()[0].focus();
@@ -119,6 +124,34 @@ describe('KecleonShopDialogComponent — a held confirm never goes on to the nex
             expect(document.activeElement).toBe(action());
 
             await hold();
+            expect(Object.values(traded(before))).toEqual([-1]);
+            // Still on Sell, for a new press to sell the next.
+            expect(document.activeElement).toBe(action());
+            await hold();
+            expect(Object.values(traded(before))).toEqual([-2]);
+        });
+
+        it(`Sell all, ${name}: a held press opens the question, on No, and never answers it`, async () => {
+            await openTab('sell');
+            const before = new Map(bag);
+            cells()[0].click();
+            await rendered();
+            sellAll()!.focus();
+            await hold();
+            expect(question()!.textContent).toContain('story.many.sell_item');
+            expect(document.activeElement).toBe(answers()[1]);
+            expect(traded(before)).toEqual({});
+
+            // A new press takes the answer in focus, which is No: nothing sold, and back on Sell all.
+            await hold();
+            expect(question()).toBeNull();
+            expect(traded(before)).toEqual({});
+            expect(document.activeElement).toBe(sellAll());
+
+            await hold();
+            answers()[0].focus();
+            await hold();
+            expect(question()).toBeNull();
             expect(Object.values(traded(before))).toEqual([-COPIES]);
             expect(cells()).toHaveLength(KINDS.length - 1);
             // On the item that came next, for a new press to open.
@@ -127,22 +160,28 @@ describe('KecleonShopDialogComponent — a held confirm never goes on to the nex
 
         it(`Sell, ${name}: stops at the item's end even where focus never left the button`, async () => {
             await openTab('sell');
-            const before = new Map(bag);
             cells()[0].click();
             await rendered();
+            // Down to the last copy, which Sell sells by itself.
+            for (let copy = 1; copy < COPIES; copy++) {
+                action().click();
+                await rendered();
+            }
+            const before = new Map(bag);
+            expect(sellAll()).toBeNull();
             // The pane shows the next item before focus is back on the shelf:
             // the same button, on another item.
             vi.spyOn(KecleonShopDialogComponent.prototype as unknown as { returnToShelf(): void }, 'returnToShelf').mockImplementation(() => undefined);
             await hold();
-            expect(Object.values(traded(before))).toEqual([-COPIES]);
+            expect(Object.values(traded(before))).toEqual([-1]);
         });
 
-        it(`Buy, ${name}: buys one ware`, async () => {
+        it(`Buy, ${name}: buys one copy of one ware`, async () => {
             const before = new Map(bag);
             cells()[0].click();
             await rendered();
             await hold();
-            expect(Object.keys(traded(before))).toHaveLength(1);
+            expect(Object.values(traded(before))).toEqual([1]);
         });
 
         it(`Buy back, ${name}: takes back one item`, async () => {

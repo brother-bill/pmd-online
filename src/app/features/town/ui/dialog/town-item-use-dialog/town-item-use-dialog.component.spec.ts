@@ -179,6 +179,30 @@ describe('town item use dialog — a Gummi', () => {
         );
     });
 
+    it('asks before a pick feeds several, and one is fed without asking', async () => {
+        const ui = open(
+            { itemId: 'grass_gummi', source: 'bag' },
+            { roster, left: 13, outcome: { kind: 'fed', name: 'Bulbasaur', eaten: 1, asked: 1, gain: 5, iq: 45, atCap: false, skills: [] } },
+        );
+        await ui.ready();
+        const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValueOnce(false).mockResolvedValue(true);
+        const pick = async () => {
+            const index = ui.component.options().findIndex(option => option.value === 'partner');
+            ui.component.onSelected({ index, option: ui.component.options()[index] });
+            await ui.fixture.whenStable();
+        };
+        ui.component.qty.set(12);
+        await pick();
+        expect(confirm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ body: "Give Bulbasaur Grass Gummi ×12? You can't take it back.", defaultTo: 'cancel' }));
+        expect(ui.use.use).not.toHaveBeenCalled();
+        await pick();
+        await vi.waitFor(() => expect(ui.use.use).toHaveBeenCalledExactlyOnceWith('grass_gummi', 'bag', 'partner', undefined, 12));
+
+        ui.component.qty.set(1);
+        await vi.waitFor(async () => { await pick(); expect(ui.use.use).toHaveBeenCalledTimes(2); });
+        expect(confirm).toHaveBeenCalledTimes(2);
+    });
+
     it('says where a feed stopped short at the IQ cap, and holds the count to what is left', async () => {
         const ui = open(
             { itemId: 'grass_gummi', source: 'bag' },

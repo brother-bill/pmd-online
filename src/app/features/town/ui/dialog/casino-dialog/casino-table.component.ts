@@ -42,6 +42,7 @@ import { CasinoCardComponent } from './casino-card.component';
 import { CoinTossComponent } from './coin-toss.component';
 import { UI_SFX_VOLUME } from '../../../../../shared/config/ui-sfx.config';
 import { AssetService } from '../../../../../core/services/asset.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { MINIGAME_VISITS, type MinigameVisit } from '../../../../../core/services/play-numbers/minigame-visits';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
@@ -493,6 +494,7 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 export class CasinoTableComponent implements OnInit {
     readonly game = input<'coin' | 'blackjack'>('blackjack');
     private readonly casino = inject(CasinoService);
+    private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
     private readonly soundFx = inject(LibSoundFxService);
     protected readonly rules = BALANCE.casino;
@@ -756,6 +758,9 @@ export class CasinoTableComponent implements OnInit {
 
     private async run(work: () => Promise<CasinoResult>, choice?: CoinSide): Promise<void> {
         const restoreFocus = this.owns(document.activeElement);
+        // One press is one bet or one play: focus comes back to a bet button,
+        // and a held Enter or A would go on staking there.
+        this.dialogs.ignoreHeldConfirm();
         this.busy.set(true);
         this.error.set('');
         try {

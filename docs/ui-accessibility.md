@@ -216,6 +216,11 @@ dialog and every panel that claims the pad (`ConfirmHold`,
   buttons, so the element alone cannot tell. `app-pmd-item-shelf` sets it from
   its detail (`rowKey`, else `itemId`, else `label`): give a `rowKey` where two
   rows can be of one item.
+- **A press that sells, pays or uses something up counts once.** Copies of one
+  thing go on while a button is held only where they can be put back
+  (Deposit). Everywhere else the action calls
+  `DialogService.ignoreHeldConfirm`, and several at once is a button of its
+  own that asks first (`docs/audit/bulk-actions.md`).
 - **Reading on is the exception**: the story box's button carries
   `data-pmd-hold-reads-on`, so a held press reads line after line, and stops at
   a choice and at whatever comes after the story.

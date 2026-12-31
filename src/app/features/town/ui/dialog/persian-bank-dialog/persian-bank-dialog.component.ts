@@ -643,6 +643,8 @@ export class PersianBankDialogComponent {
 
     /** Buy the yard size on offer; Persian says the line either way (#4606). */
     protected async buyYard(offer: YardPlotOffer): Promise<void> {
+        // The same button then offers the next size: a held press buys one.
+        this.dialogs.ignoreHeldConfirm();
         if (this.buying()) return;
         this.buying.set(true);
         try {

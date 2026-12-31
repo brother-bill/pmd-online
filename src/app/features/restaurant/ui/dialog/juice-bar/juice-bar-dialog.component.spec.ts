@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { JuiceBarDialogComponent } from './juice-bar-dialog.component';
 import type { JuiceBarPile } from './juice-bar.model';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService, type BagRow } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
@@ -577,6 +578,12 @@ describe('juice bar dialog — Gummis', () => {
         ui.pointAt('partner');
         ui.component.qty.set(3);
         ui.fixture.detectChanges();
+        // Several at once are asked about, and No spends none of them.
+        const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValueOnce(false).mockResolvedValue(true);
+        ui.give()!.click();
+        await ui.fixture.whenStable();
+        expect(confirm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ body: "Give Bulbasaur Grass Gummi ×3? You can't take it back.", defaultTo: 'cancel' }));
+        expect(ui.feedGummis).not.toHaveBeenCalled();
         ui.give()!.click();
         await vi.waitFor(() => expect(ui.component.notice()).not.toBe(''));
         ui.fixture.detectChanges();

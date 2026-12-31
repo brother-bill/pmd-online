@@ -10,10 +10,12 @@ import { homeSave } from '../../../../../../testing/fakes/home-save';
 import { enTranslation } from '../../../../../../testing/fakes/translation';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { HomeService } from '../../../../home/services/home.service';
 import { PackHomeService } from '../../../../home/services/pack-home.service';
+import type { ConfirmData } from '../../../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { emptyPackHome } from '../../../../home/view-3d/rooms/pack-home';
 import type { CatalogPiece } from '../../../../home/view-3d/rooms/pack-room-decor';
 import { ROLLED_ROOMS, waresRoom } from '../../../../home/view-3d/rooms/pack-room-wares';
@@ -37,7 +39,8 @@ const [WALL, FLOOR] = [WARE_ROOM_TABLE.walls[0], WARE_ROOM_TABLE.floors[0]];
 const ALL = 2_400 + 3 * 260;
 
 const check = vi.fn<(request: WaresPurchaseCheckRequest) => Promise<WaresCheckResult>>();
-beforeEach(() => { check.mockReset().mockResolvedValue('ok'); });
+const confirm = vi.fn(async (_data: ConfirmData) => true);
+beforeEach(() => { check.mockReset().mockResolvedValue('ok'); confirm.mockReset().mockResolvedValue(true); });
 afterEach(() => { TestBed.resetTestingModule(); document.body.innerHTML = ''; });
 
 async function mount({ money = 10_000, owned = {}, file = SOLD }: { money?: number; owned?: Record<string, number>; file?: number } = {}) {
@@ -54,6 +57,7 @@ async function mount({ money = 10_000, owned = {}, file = SOLD }: { money?: numb
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: ServerClock, useValue: { gameDay: day, now: () => new Date(`${day()}T12:00:00Z`), ensureSynced: async () => undefined } },
             { provide: WaresStockService, useValue: { check } },
+            { provide: DialogService, useValue: { confirm } },
             { provide: TranslationService, useValue: enTranslation() },
         ],
     });
@@ -146,6 +150,19 @@ describe('the list of a room\'s furniture', () => {
         expect(text('money')).toBe('You have 6,820 Poké');
     });
 
+    it('asks before it pays for several, with how many and for how much, and pays nothing on No', async () => {
+        const { save, press, click, count } = await mount();
+        confirm.mockResolvedValueOnce(false);
+        await press('buy');
+        expect(confirm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ body: `Buy 4 items for ${ALL.toLocaleString('en')} Poké?`, confirmLabel: 'Buy', defaultTo: 'cancel' }));
+        expect(check).not.toHaveBeenCalled();
+        expect([save.state.money, count(LAMP)]).toEqual([10_000, 3]);
+        await click(`[data-ware="${SOFA}"] input`);
+        confirm.mockResolvedValueOnce(false);
+        await press('buy');
+        expect(confirm.mock.lastCall![0].body).toBe('Buy Lamp 1 ×3 for 780 Poké?');
+    });
+
     it('buys a wall and a floor once', async () => {
         const { save, click, press, row, box, text, kept } = await mount();
         await press('none');
@@ -153,6 +170,8 @@ describe('the list of a room\'s furniture', () => {
         expect(row(`Wall/${WALL}`).querySelector('lib-game-stepper')).toBeNull();
         await press('buy');
         await vi.waitFor(() => expect(text('notice')).toContain('Bought: 1'));
+        // One thing for one press is not asked about.
+        expect(confirm).not.toHaveBeenCalled();
         expect(kept()).toEqual({ [`Wall/${WALL}`]: 1 });
         expect(save.state.money).toBe(9_700);
         expect(box(`Wall/${WALL}`)).toBeNull();
