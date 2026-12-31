@@ -4418,6 +4418,10 @@ Checked against the code on 2026-12-12. The #3120 children are built
   were measured again (§11.7). Of the first 19 of the others, 2 no longer give
   their stored odds (by 1 and 3 points). A new bank calls off every open run
   whose card it does not deal, with the purse and the fee paid back.
+- #7240 **The bank still
+  has the odds from before Snore and Eruption hit all around** (2026-12-31): 12
+  of its 105 rows play differently, one of them by 17 points
+  ([measured](../audit/move-ranges-against-the-games.md)).
 - #6473 frozen **A co-op army** (§8 M3), for the same reason (owner,
   2026-12-22).
 - none (noted, not planned, §8 M4) Versus: army against army, or an async

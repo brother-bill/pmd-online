@@ -4,7 +4,9 @@
 question of that day (w524): Hyper Voice should hit all around the user, so
 were other moves like it missed, and where did the range table come from?
 
-Only Hyper Voice was changed. Every row in the table below is a proposal.
+**Built on 2026-12-31.** The owner said yes to everything under "What I would
+change", and those rows are in the game. They are marked **built** in both
+tables. "Today" means before that change. Nothing else moved.
 
 ## The answer
 
@@ -31,16 +33,16 @@ in none. Of the 623, **109 differ from at least one game**:
 
 ### What I would change
 
-| Move | Today | Change to | Why |
-| --- | --- | --- | --- |
-| Snore | Tile in front | All 8 tiles around | Super. A sound attack, like Hyper Voice |
-| Eruption | Tile in front, cuts corners | All 8 tiles around | Super. Its twin, Water Spout, already does that here |
-| Geomancy | Teammates in the room, not the user | The user too | Super |
-| Forest's Curse | Anyone in front | Foe in front | Super |
-| Topsy-Turvy | Foe in front, cuts corners | Anyone in front | Super |
-| Mimic | Anyone in front | The same, cutting corners | Super |
-| Ice Shard | 2 tiles | The same, cutting corners | Every game. It only changes where the computer aims it |
-| Dream Eater, Thrash and 14 moves of group 3 | Tile in front, cuts corners | No corner cutting | No game cuts corners with them |
+| Move | Today | Change to | Why | State |
+| --- | --- | --- | --- | --- |
+| Snore | Tile in front | All 8 tiles around | Super. A sound attack, like Hyper Voice | Built 2026-12-31 |
+| Eruption | Tile in front, cuts corners | All 8 tiles around | Super. Its twin, Water Spout, already does that here | Built 2026-12-31 |
+| Geomancy | Teammates in the room, not the user | The user too | Super | Built 2026-12-31 |
+| Forest's Curse | Anyone in front | Foe in front | Super | Built 2026-12-31 |
+| Topsy-Turvy | Foe in front, cuts corners | Anyone in front | Super | Built 2026-12-31 |
+| Mimic | Anyone in front | The same, cutting corners | Super | Built 2026-12-31 |
+| Ice Shard | 2 tiles | The same, cutting corners | Every game. It only changes where the computer aims it | Built 2026-12-31 |
+| Dream Eater, Thrash and 14 moves of group 3 | Tile in front, cuts corners | No corner cutting | No game cuts corners with them | Built 2026-12-31 |
 
 Three more are close calls I would leave alone, because Explorers comes first in
 our table: **Frenzy Plant** (the whole room in both later games), **Solar Beam** (a
@@ -76,10 +78,10 @@ Sorted by group, and inside each group the bigger differences first.
 | 1 | Surf | room, anyone | front | front `0x00` | room, anyone | room, anyone | — | keep: both later games |
 | 1 | Vine Whip | 2 tiles, corners | front | front `0x00` | front | 2 tiles, corners | — | keep, but it is the weakest of these: three games of four say front |
 | 1 | Water Spout | around 1 | front | front `0x00` | — | around 1 | — | keep: Super |
-| 1 | Dream Eater | front, corners | front | front `0x00` | front | front | — | **front** (no corners): no game cuts them |
-| 1 | Ice Shard | 2 tiles | — | 2 tiles, corners `0x90` | 2 tiles, corners | 2 tiles, corners | — | **2 tiles, corners**: every game. It only changes where the AI aims |
+| 1 | Dream Eater | front, corners | front | front `0x00` | front | front | — | **front** (no corners): no game cuts them. **Built** |
+| 1 | Ice Shard | 2 tiles | — | 2 tiles, corners `0x90` | 2 tiles, corners | 2 tiles, corners | — | **2 tiles, corners**: every game. It only changes where the AI aims. **Built** |
 | 1 | Lunar Dance † | room, own team | — | room, teammates only `0x36` | — | room, teammates only | — | **room, teammates only** before it is offered |
-| 1 | Mimic | front, anyone | front | front `0x00` | — | front, anyone, corners | — | **front, anyone, corners** (Super), or Explorers’ front |
+| 1 | Mimic | front, anyone | front | front `0x00` | — | front, anyone, corners | — | **front, anyone, corners** (Super), or Explorers’ front. **Built** |
 | 1 | Pain Split | front, anyone | front | front `0x00` | front, anyone | front, anyone | — | keep: both later games |
 | 1 | Pay Day | front, corners | front | front `0x00` | — | front, corners | — | keep: Super |
 | 1 | Role Play † | front, anyone | front | front `0x00` | front, anyone | front, anyone | — | keep: both later games |
@@ -88,7 +90,7 @@ Sorted by group, and inside each group the bigger differences first.
 | 1 | Skill Swap † | front, anyone, corners | front | front, corners `0x80` | — | front, anyone | — | match one game before it is offered: Super’s is front, anyone |
 | 1 | Spit Up | front, corners | front | front `0x00` | front, corners | front, corners | — | keep: both later games |
 | 1 | Switcheroo † | front, anyone, corners | — | front, corners `0x80` | — | front, anyone | — | match one game before it is offered: Super’s is front, anyone |
-| 1 | Thrash | front, corners | front, anyone | front, anyone `0x02` | front | front | — | **front** (no corners): no game cuts them. In Explorers its strikes go in random directions and hit anyone |
+| 1 | Thrash | front, corners | front, anyone | front, anyone `0x02` | front | front | — | **front** (no corners): no game cuts them. In Explorers its strikes go in random directions and hit anyone. **Built** |
 | 1 | Trick † | front, anyone | front | front `0x00` | — | front, anyone | — | keep: Super |
 | 1 | Twister | front, corners | front | front `0x00` | — | front, corners | — | keep: Super |
 | 2 | Aeroblast | line | line, anyone | line, anyone `0x52` | “Others” | piercing line | — | keep: Explorers |
@@ -100,7 +102,7 @@ Sorted by group, and inside each group the bigger differences first.
 | 2 | Doom Desire | user | user | user `0x73` | — | room, foes | — | keep: Explorers |
 | 2 | Dragon Rage | front, corners | front, corners | front, corners `0x80` | front, corners | grows with level | — | keep: Explorers |
 | 2 | Ember | front, corners | front, corners | front, corners `0x80` | front, corners | 2 tiles, corners | — | keep: Explorers |
-| 2 | Eruption | front, corners | front, corners | front, corners `0x80` | — | around 1 | — | **around 1**: its twin, Water Spout, already plays that here |
+| 2 | Eruption | front, corners | front, corners | front, corners `0x80` | — | around 1 | — | **around 1**: its twin, Water Spout, already plays that here. **Built** |
 | 2 | Fling | front | — | front `0x00` | “Others” | front area | — | keep: Explorers |
 | 2 | Frenzy Plant | front, corners | front, corners | front, corners `0x80` | room, foes | room, foes | — | keep. Close call: both later games hit the room |
 | 2 | Future Sight | user | user | user `0x73` | front | front | — | keep: Explorers |
@@ -126,7 +128,7 @@ Sorted by group, and inside each group the bigger differences first.
 | 2 | Shadow Force | front | — | charges, then front `0x74` | — | piercing line | — | keep: Explorers |
 | 2 | Shock Wave | line | line, anyone | line, anyone `0x52` | around 1 | around 1 | — | keep. Close call: around 1 in both later games |
 | 2 | Sky Attack | front, corners | charges, then front, corners | charges, then front, corners `0x74` | — | piercing line | — | keep: Explorers |
-| 2 | Snore | front | front | front `0x00` | — | around 1 | — | **around 1**: a sound attack, as Hyper Voice |
+| 2 | Snore | front | front | front `0x00` | — | around 1 | — | **around 1**: a sound attack, as Hyper Voice. **Built** |
 | 2 | Solar Beam | front, corners | charges, then front, corners | charges, then front, corners `0x74` | line | line | — | keep. Close call: a line in both later games |
 | 2 | Sonic Boom | line | line, anyone | line, anyone `0x52` | — | front, corners | front, corners | keep: Explorers |
 | 2 | Substitute | front, anyone | front, anyone | front, anyone `0x02` | user | user | — | keep: Explorers |
@@ -154,28 +156,28 @@ Sorted by group, and inside each group the bigger differences first.
 | 3 | Ally Switch † | front, teammates only | — | — | — | floor, own team | — | match Super before it is offered |
 | 3 | Parting Shot † | room, foes | — | — | — | front | — | **front** before it is offered |
 | 3 | Sticky Web † | room, foes | — | — | — | front | — | **front** before it is offered |
-| 3 | Baby-Doll Eyes | front, corners | — | — | — | front | — | **front** (no corners): every game |
-| 3 | Clear Smog | front, corners | — | — | front | front | — | **front** (no corners): every game |
-| 3 | Draining Kiss | front, corners | — | — | — | front | — | **front** (no corners): every game |
-| 3 | Final Gambit | front, corners | — | — | front | front | — | **front** (no corners): every game |
-| 3 | Forest's Curse | front, anyone | — | — | — | front | — | **front** (foes only) |
-| 3 | Geomancy | room, teammates only | — | — | — | room, own team | — | **room, own team**: the user should get it too |
+| 3 | Baby-Doll Eyes | front, corners | — | — | — | front | — | **front** (no corners): every game. **Built** |
+| 3 | Clear Smog | front, corners | — | — | front | front | — | **front** (no corners): every game. **Built** |
+| 3 | Draining Kiss | front, corners | — | — | — | front | — | **front** (no corners): every game. **Built** |
+| 3 | Final Gambit | front, corners | — | — | front | front | — | **front** (no corners): every game. **Built** |
+| 3 | Forest's Curse | front, anyone | — | — | — | front | — | **front** (foes only). **Built** |
+| 3 | Geomancy | room, teammates only | — | — | — | room, own team | — | **room, own team**: the user should get it too. **Built** |
 | 3 | Guard Split † | front, anyone | — | — | front, anyone, corners | front, anyone, corners | — | **front, anyone, corners** before it is offered |
 | 3 | Heal Pulse | line, teammates only | — | — | line, anyone | line, anyone | — | keep: the games’ also heals a foe it hits |
-| 3 | Hex | front, corners | — | — | front | front | — | **front** (no corners): every game |
-| 3 | Icicle Crash | front, corners | — | — | front | front | — | **front** (no corners): every game |
-| 3 | Infestation | front, corners | — | — | — | front | — | **front** (no corners): every game |
-| 3 | Leaf Tornado | front, corners | — | — | front | front | — | **front** (no corners): every game |
-| 3 | Play Nice | front, corners | — | — | — | front | — | **front** (no corners): every game |
+| 3 | Hex | front, corners | — | — | front | front | — | **front** (no corners): every game. **Built** |
+| 3 | Icicle Crash | front, corners | — | — | front | front | — | **front** (no corners): every game. **Built** |
+| 3 | Infestation | front, corners | — | — | — | front | — | **front** (no corners): every game. **Built** |
+| 3 | Leaf Tornado | front, corners | — | — | front | front | — | **front** (no corners): every game. **Built** |
+| 3 | Play Nice | front, corners | — | — | — | front | — | **front** (no corners): every game. **Built** |
 | 3 | Power Split † | front, anyone | — | — | front, anyone, corners | front, anyone, corners | — | **front, anyone, corners** before it is offered |
-| 3 | Quash | front, corners | — | — | — | front | — | **front** (no corners): every game |
+| 3 | Quash | front, corners | — | — | — | front | — | **front** (no corners): every game. **Built** |
 | 3 | Reflect Type † | front, corners | — | — | — | front | — | **front** before it is offered |
-| 3 | Smack Down | front, corners | — | — | front | front | — | **front** (no corners): every game |
+| 3 | Smack Down | front, corners | — | — | front | front | — | **front** (no corners): every game. **Built** |
 | 3 | Spotlight † | front, corners | — | — | — | — | front, anyone | **front, anyone** before it is offered |
-| 3 | Stored Power | front, corners | — | — | front | front | — | **front** (no corners): every game |
-| 3 | Tearful Look | front, corners | — | — | — | — | front | **front** (no corners): every game |
-| 3 | Topsy-Turvy | front, corners | — | — | — | front, anyone | — | **front, anyone** (no corners) |
-| 3 | Venoshock | front, corners | — | — | front | front | — | **front** (no corners): every game |
+| 3 | Stored Power | front, corners | — | — | front | front | — | **front** (no corners): every game. **Built** |
+| 3 | Tearful Look | front, corners | — | — | — | — | front | **front** (no corners): every game. **Built** |
+| 3 | Topsy-Turvy | front, corners | — | — | — | front, anyone | — | **front, anyone** (no corners). **Built** |
+| 3 | Venoshock | front, corners | — | — | front | front | — | **front** (no corners): every game. **Built** |
 
 ## One difference that covers every line move
 
@@ -192,7 +194,7 @@ Explorers.
 
 ## Different on purpose
 
-**The owner's choices** (`pmd-chosen-ranges.ts`), 41 moves:
+**The owner's choices** (`pmd-chosen-ranges.ts`), 41 moves when this was measured:
 
 -   **Hyper Voice** (2026-12-30): around 1. Rescue Team and Explorers: front,
     corners (`0x80`). Gates and Super: around 1.
@@ -200,6 +202,10 @@ Explorers.
     [the earlier report](move-ranges-without-md.md). Explorers has none of them.
     17 are in a later game, and each still matches it. That includes Moonblast,
     which Super gives the tile in front.
+-   **18 more since 2026-12-31**, from "What I would change": Snore, Eruption,
+    Forest's Curse, Topsy-Turvy and the 14 moves of group 3. The other five
+    (Dream Eater, Thrash, Ice Shard, Mimic and Geomancy) are rows of our copy of
+    the games' table, `pmd-canon-ranges.ts`, and were corrected there.
 
 **Set by hand** (`PMD_MOVE_OVERRIDES`), 4 moves:
 
@@ -261,14 +267,31 @@ either. (Gates also lets Freeze Shock hit anyone.)
     Bulbapedia alone. On Explorers it was wrong about 3 moves.
 -   Rescue Team DX has rows for 21 moves only, mostly new ones, so a range that
     game changed could be missing.
--   How each change would play (win rates, damage) was not measured.
+-   How each change plays in a dungeon (win rates, damage) was not measured. The
+    Colosseum was: see below.
+
+## What it does to the Colosseum's shipped bouts
+
+Measured on 2026-12-31. Each of the 105 shipped bouts was played before and
+after the change on the same 24 seeds, and compared turn by turn.
+
+-   **12 of the 105 bouts change.** All 12 have a fighter with Snore or Eruption.
+    There a Snore is a plain attack its user makes while awake, so it now hits
+    everyone around.
+-   **The corner changes move no bout:** the pits have no walls inside.
+-   **One bout is clearly off its listed odds:** `8-spectacle-ab882bcd`, whose
+    blue side has two Typhlosion with Eruption. Red won 43% before and 26%
+    after (120 seeds). The other 11 moved by 0 to 7 points, and at 120 seeds a
+    move that small is mostly noise.
+-   The opponents were not rebuilt, and `simVersion` is still `ff55c1c2`: its
+    probe has none of these moves.
 
 ## Open items
 
--   none (the owner's to choose): the changes under "What I would change", and the
-    three close calls.
--   none (the owner's to choose): whether a line should hit a teammate in its way.
--   none (no ticket filed): three sentences on the wiki's move pages, "Compared
-    with Mystery Dungeon", follow Bulbapedia's mistakes. Copycat and Mud-Slap say
-    only ours cuts corners, and Explorers does too. Dream Eater says there is no
-    difference, and there is one.
+-   none (kept by the owner, 2026-12-31): the three close calls, Frenzy Plant,
+    Solar Beam and Shock Wave, and that a line does not hit a teammate in its way.
+-   none (left with the ticket on the Colosseum's charged moves): how a bout from
+    before these ranges is told from one after, and the rebuilt opponent list.
+-   none (no ticket filed): the wiki says "no difference" from Explorers for Pain
+    Split and Seismic Toss, which here also reach a teammate in front.
+-   none (only when one is offered): the ranges of the moves marked †.

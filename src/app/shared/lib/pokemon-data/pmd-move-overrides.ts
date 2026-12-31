@@ -566,7 +566,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     decorate: { pmdDescription: "Raises the target's Attack and Special Attack by one stage." },
     geomancy: {
         pmdDescription:
-            'The user charges for a turn, then raises the Special Attack, Special Defense and speed of its teammates in the room by one stage.',
+            'The user charges for a turn, then raises the Special Attack, Special Defense and speed of the user and every teammate in the room by one stage.',
     },
     shiftgear: { pmdDescription: "Raises the user's speed and Attack by one stage." },
     // The dungeon keeps no weight that a move can lighten.

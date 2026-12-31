@@ -640,7 +640,8 @@ describe('wall-embedded targets (Ghost phasing)', () => {
  * through a wall or inside one.
  */
 describe('changed range rows, on the board', () => {
-    it('Hyper Voice hits every foe next to the user, one tile out and no further (owner 2026-12-30)', () => {
+    // Hyper Voice since 2026-12-30, Snore and Eruption since 2026-12-31 (owner).
+    it.each(['Hyper Voice', 'Snore', 'Eruption'])('%s hits every foe next to the user, one tile out and no further', moveName => {
         const user = makeEntity('user', 5, 5, 'player');
         const beside = [
             makeEntity('ahead', 6, 5, 'enemy'),
@@ -651,9 +652,25 @@ describe('changed range rows, on the board', () => {
         const twoAway = makeEntity('twoAway', 7, 5, 'enemy');
         const context = makeContext([user, ...beside, partner, twoAway], { roomIndex: () => 0 });
 
-        const hit = RangeResolver.findTargetsInRange(user, 'Hyper Voice', context).map(e => e.id);
+        const hit = RangeResolver.findTargetsInRange(user, moveName, context).map(e => e.id);
 
         expect(hit.sort()).toEqual(['ahead', 'behind', 'corner']);
+        // The AI counts the same bodies when it aims, and nobody on its own side.
+        expect(RangeResolver.findAiTargetsInRange(user, moveName, context).map(e => e.id).sort()).toEqual(hit);
+    });
+
+    it('Topsy-Turvy and Mimic reach a teammate in front, Forest’s Curse only a foe (Super, owner 2026-12-31)', () => {
+        const reach = (moveName: string, side: 'ally' | 'enemy') => {
+            const user = makeEntity('user', 5, 5, 'player');
+            const front = makeEntity('front', 6, 5, side);
+            return RangeResolver.findTargetsInRange(user, moveName, makeContext([user, front])).map(e => e.id);
+        };
+        for (const moveName of ['Topsy-Turvy', 'Mimic']) {
+            expect(reach(moveName, 'ally'), moveName).toEqual(['front']);
+            expect(reach(moveName, 'enemy'), moveName).toEqual(['front']);
+        }
+        expect(reach("Forest's Curse", 'ally')).toEqual([]);
+        expect(reach("Forest's Curse", 'enemy')).toEqual(['front']);
     });
 
     it('Rock Slide hits the foe in front, not every foe in the room (Explorers: Front, no corners)', () => {

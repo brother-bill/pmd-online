@@ -6718,8 +6718,9 @@ export class TurnEngine implements TurnEngineContext {
      * (`sparesShopkeeper`). Reads no RNG of its own.
      *
      * A sleeper's Snore goes the same way (doc 83 §3.18, `answerAsleep`):
-     * asleep, it turns on the foe that struck it and strikes, and stays
-     * asleep. No cast paid for that one, so it pays its own PP.
+     * asleep, it turns on the foe that struck it and hits every foe around
+     * it (its `around-1`, owner 2026-12-31), and stays asleep. No cast paid
+     * for that one, so it pays its own PP.
      */
     private async answerTraps(): Promise<void> {
         while (this.sprungTraps.length > 0) {
