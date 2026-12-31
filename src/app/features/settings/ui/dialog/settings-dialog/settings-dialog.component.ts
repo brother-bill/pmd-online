@@ -584,6 +584,20 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                             <p class="chat-layout-reset-status" role="status" aria-live="polite">{{ chatLayoutResetAnnounced() && uiSettings.chatLayout() === undefined ? t('story.chat.layoutReset.done') : '' }}</p>
                         }
 
+                        <!-- The dungeon's move bar, made narrow by its left edge (owner
+                             2026-12-31): the same way back. -->
+                        <div class="scale-actions chat-layout-actions">
+                            <button
+                                type="button"
+                                libGameBtn variant="secondary"
+                                class="move-bar-reset"
+                                [disabled]="uiSettings.hudPiece('move-bar') === undefined"
+                                (click)="onResetMoveBar()">
+                                {{ t('dungeon.hud.bar.reset.label') }}
+                            </button>
+                        </div>
+                        <p class="move-bar-reset-status" role="status" aria-live="polite">{{ moveBarResetAnnounced() && uiSettings.hudPiece('move-bar') === undefined ? t('dungeon.hud.bar.reset.done') : '' }}</p>
+
                         <!-- The café's order slips, moved and sized the same way
                              (owner 2026-12-25), so their way back is beside the chat's. -->
                         <div class="scale-actions chat-layout-actions">
@@ -1210,6 +1224,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                role already names the account section's notice line. */
             .language-pending,
             .chat-layout-reset-status,
+            .move-bar-reset-status,
             .cafe-slips-reset-status {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
@@ -1218,6 +1233,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
 
             .language-pending:empty,
             .chat-layout-reset-status:empty,
+            .move-bar-reset-status:empty,
             .cafe-slips-reset-status:empty {
                 margin: 0;
             }
@@ -1335,6 +1351,7 @@ export class SettingsDialogComponent {
     protected readonly chatLayoutResetAnnounced = signal(false);
     /** The café's order slips were put back in this dialog (the status line above). */
     protected readonly cafeSlipsResetAnnounced = signal(false);
+    protected readonly moveBarResetAnnounced = signal(false);
     /** Both screen rows are for touch screens: the deck, and full screen (a desktop has F11). */
     protected readonly touchDevice = inject(TouchDeviceService);
     /**
@@ -1812,6 +1829,12 @@ export class SettingsDialogComponent {
     protected onResetCafeSlips(): void {
         this.uiSettings.resetPanels();
         this.cafeSlipsResetAnnounced.set(true);
+        this.afterPanelReset();
+    }
+
+    protected onResetMoveBar(): void {
+        this.uiSettings.resetHudPiece('move-bar');
+        this.moveBarResetAnnounced.set(true);
         this.afterPanelReset();
     }
 

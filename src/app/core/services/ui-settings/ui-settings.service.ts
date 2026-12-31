@@ -19,6 +19,7 @@ import {
     type SnugHudFolds,
 } from './dungeon-hud-prefs';
 import { type ChatLayout, parseChatLayout } from './chat-layout-prefs';
+import { type HudPieceId, type HudPiecePrefs, type HudPiecePrefsMap, parseHudPiecePrefs } from './hud-piece-prefs';
 import { type FloatingPanelId, type PanelPrefs, type PanelPrefsMap, parsePanelPrefs } from './panel-prefs';
 import type { PanelLayout } from '../../../shared/lib/floating-panel/panel-layout';
 
@@ -53,6 +54,8 @@ interface StoredSettings {
     chatLayout?: ChatLayout;
     /** Written only while the player has moved, resized or folded one — see `panel`. */
     panels?: PanelPrefsMap;
+    /** Written only once a piece is sized, see `hud-piece-prefs.ts`. */
+    hudPieces?: HudPiecePrefsMap;
     /** Written only while Xbox — see `touchFaceLayout`. */
     touchFaceLayout?: TouchFaceLayout;
     /** Written only while D-pad — see `touchPad`. */
@@ -197,6 +200,7 @@ export class UiSettingsService {
     private readonly _chatLogFilter = signal<ChatLogFilter>(CHAT_LOG_FILTER_DEFAULT);
     private readonly _chatLayout = signal<ChatLayout | undefined>(undefined);
     private readonly _panels = signal<PanelPrefsMap>({});
+    private readonly _hudPieces = signal<HudPiecePrefsMap>({});
     private readonly _touchFaceLayout = signal<TouchFaceLayout>(TOUCH_FACE_LAYOUT_DEFAULT);
     private readonly _touchPad = signal<TouchPad>(TOUCH_PAD_DEFAULT);
     private readonly _warnFriendlyFire = signal(true);
@@ -383,6 +387,7 @@ export class UiSettingsService {
                 }
                 this._chatLayout.set(parseChatLayout(stored.chatLayout));
                 this._panels.set(parsePanelPrefs(stored.panels));
+                this._hudPieces.set(parseHudPiecePrefs(stored.hudPieces));
                 if (isTouchFaceLayout(stored.touchFaceLayout)) {
                     this._touchFaceLayout.set(stored.touchFaceLayout);
                 }
@@ -528,6 +533,33 @@ export class UiSettingsService {
         this.persist();
     }
 
+    /** What the player chose for a HUD piece; undefined for its own size. */
+    hudPiece(id: HudPieceId): HudPiecePrefs | undefined {
+        return this._hudPieces()[id];
+    }
+
+    /** Remember a sized HUD piece; a width that cannot be one is ignored. */
+    setHudPiece(id: HudPieceId, prefs: HudPiecePrefs): void {
+        const parsed = parseHudPiecePrefs({ [id]: prefs })[id];
+        if (!parsed) return;
+        this._hudPieces.update(pieces => ({ ...pieces, [id]: parsed }));
+        this.persist();
+    }
+
+    /** A HUD piece back to its own size. */
+    resetHudPiece(id: HudPieceId): void {
+        const { [id]: _dropped, ...kept } = this._hudPieces();
+        this._hudPieces.set(kept);
+        this.persist();
+    }
+
+    /** The resting log over the dungeon's bar back to its one line. */
+    foldSnugLog(): void {
+        const { log: _opened, ...kept } = this._dungeonHudSnug();
+        this._dungeonHudSnug.set(kept);
+        this.persist();
+    }
+
     setTouchFaceLayout(value: TouchFaceLayout): void {
         if (!isTouchFaceLayout(value)) return;
         this._touchFaceLayout.set(value);
@@ -604,6 +636,7 @@ export class UiSettingsService {
                     ...(this._chatLogFilter() === CHAT_LOG_FILTER_DEFAULT ? {} : { chatLogFilter: this._chatLogFilter() }),
                     ...(this._chatLayout() ? { chatLayout: this._chatLayout() } : {}),
                     ...(this.panelsChosen() ? { panels: this._panels() } : {}),
+                    ...(Object.keys(this._hudPieces()).length > 0 ? { hudPieces: this._hudPieces() } : {}),
                     ...(this._touchFaceLayout() === TOUCH_FACE_LAYOUT_DEFAULT
                         ? {}
                         : { touchFaceLayout: this._touchFaceLayout() }),

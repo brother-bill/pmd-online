@@ -240,6 +240,8 @@ export interface FloatingSolveInput extends PanelFrame {
     readonly margin: number;
     /** What the panel must stay off (`readHudObstacles`). */
     readonly obstacles: readonly NoticeRect[];
+    /** Where it wants to stand, when that is not what the layout's fractions say. */
+    readonly home?: NoticeRect | null;
 }
 
 /**
@@ -247,7 +249,7 @@ export interface FloatingSolveInput extends PanelFrame {
  * rectangle. Shrinks in place before it moves, and never under the minimum.
  */
 export function solveFloatingRect(layout: PanelLayout, input: FloatingSolveInput): NoticeRect {
-    const preferred = layoutToRect(layout, input);
+    const preferred = input.home ?? layoutToRect(layout, input);
     return placeFloatingPanel({
         viewport: input.viewport,
         insets: input.insets,

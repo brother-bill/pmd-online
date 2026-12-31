@@ -45,10 +45,12 @@ interface Gates {
 function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
     TestBed.resetTestingModule();
     const submitAction = vi.fn();
+    const buffered = signal<unknown>(null);
+    const requestMoveWheel = vi.fn();
     // The friendly-fire prompt (`FriendlyFireDialogComponent`), answered at once.
     const confirm = vi.fn(() => ({ closed: of({ go: gates.answer ?? false, snooze: false }) }));
     const play = vi.fn();
-    const player = signal({ id: 'player', moveSlots: slots, stats: { types: gates.types ?? ['Grass'] } });
+    const player = signal<Record<string, unknown>>({ id: 'player', moveSlots: slots, stats: { types: gates.types ?? ['Grass'] } });
     TestBed.configureTestingModule({
         imports: [DungeonMoveCardsComponent],
         providers: [
@@ -56,6 +58,7 @@ function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
                 provide: DungeonTurnStore,
                 useValue: {
                     playerEntity: player,
+                    requestMoveWheel,
                     floorConditions: signal((gates.floor ?? []).map(type => ({ type, remainingTurns: 5 }))),
                     dungeonActive: () => gates.active ?? true,
                     groundMenuOpen: () => gates.groundMenu ?? false,
@@ -63,7 +66,7 @@ function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
                     cutsceneActive: () => gates.cutscene ?? false,
                 },
             },
-            { provide: DungeonActionService, useValue: { submitAction } },
+            { provide: DungeonActionService, useValue: { submitAction, buffered } },
             // The blips go through the one UI-sound guard, which never throws.
             { provide: UiSfxService, useValue: { play } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => gates.dialog ?? false, open: confirm } },
@@ -81,7 +84,7 @@ function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const card = (slot: number) => host.querySelector<HTMLElement>(`[data-slot="${slot}"]`)!;
-    return { fixture, host, card, submitAction, confirm, play, cmp: fixture.componentInstance };
+    return { fixture, host, card, player, buffered, requestMoveWheel, submitAction, confirm, play, cmp: fixture.componentInstance };
 }
 
 const TACKLE: MoveSlotSnapshot = { name: 'Tackle', currentPp: 12, maxPp: 35 };
@@ -415,5 +418,62 @@ describe('the cards low on space (HudBarShape)', () => {
         expect(view.host.classList).toContain('tall');
         expect(names()).toEqual(before);
         expect(view.card(2).querySelector('.state')?.textContent).toBe('No PP');
+    });
+});
+
+describe('a bar the player made narrow (owner 2026-12-31)', () => {
+    const SLOTS = ['Tackle', 'Growl', 'Ember', 'Fly'].map(name => ({ ...TACKLE, name }));
+
+    function narrow(slots: MoveSlotSnapshot[] = SLOTS, shown = 2, shape: 'roomy' | 'cards' | 'row' = 'cards') {
+        const view = render(slots);
+        view.fixture.componentRef.setInput('shown', shown);
+        view.fixture.componentRef.setInput('shape', shape);
+        view.fixture.detectChanges();
+        const more = () => view.host.querySelector<HTMLButtonElement>('.more');
+        const cards = () => [...view.host.querySelectorAll('[data-slot]')].map(card => card.getAttribute('data-slot'));
+        return { ...view, more, cards };
+    }
+
+    it.each(['roomy', 'cards'] as const)('%s: shows the first moves with their own numbers, and one button for the rest that opens the wheel', shape => {
+        const view = narrow(SLOTS, 2, shape);
+        expect(view.cards()).toEqual(['1', '2']);
+        expect(view.more()!.getAttribute('aria-label')).toBe('More moves: open the move wheel');
+        view.more()!.click();
+        expect(view.requestMoveWheel).toHaveBeenCalledTimes(1);
+        view.fixture.componentRef.setInput('shown', 3);
+        view.fixture.detectChanges();
+        expect(view.cards()).toEqual(['1', '2', '3']);
+        view.fixture.componentRef.setInput('shown', 4);
+        view.fixture.detectChanges();
+        expect([view.cards().length, view.more()]).toEqual([4, null]);
+    });
+
+    it('still casts a move out of sight by its key', () => {
+        const view = narrow();
+        expect(view.cmp.cast(3)).toBe('cast');
+        expect(view.submitAction).toHaveBeenCalledWith({ type: 'attack', moveName: 'Fly' });
+    });
+
+    it('says on the button that a move out of sight is charging or queued, and nothing for one in sight', () => {
+        const view = narrow();
+        const said = () => {
+            view.fixture.detectChanges();
+            return [view.more()!.querySelector('.more-word')!.textContent!.trim(), view.more()!.getAttribute('aria-label')];
+        };
+        view.buffered.set({ type: 'attack', moveName: 'Ember' });
+        expect(said()).toEqual(['Queued', 'More moves: open the move wheel. Ember: Queued']);
+        view.player.update(player => ({ ...player, stats: { types: ['Fire'], charging: { moveName: 'Fly', direction: 'down' } } }));
+        expect(said()).toEqual(['Charging', 'More moves: open the move wheel. Fly: Charging']);
+        view.player.update(player => ({ ...player, stats: { types: ['Fire'], charging: { moveName: 'Growl', direction: 'down' } } }));
+        view.buffered.set({ type: 'attack', moveName: 'Tackle' });
+        expect(said()[0]).toBe('More');
+        view.buffered.set({ type: 'useItem', itemKey: 'apple' });
+        expect(said()[0]).toBe('More');
+    });
+
+    it('draws no button for empty slots, and leaves the slim row alone', () => {
+        expect(narrow(SLOTS.slice(0, 2)).more()).toBeNull();
+        const row = narrow(SLOTS, 2, 'row');
+        expect([row.cards().length, row.more()]).toEqual([4, null]);
     });
 });

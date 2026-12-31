@@ -22524,7 +22524,11 @@
                     "power_aria": "power {{power}}",
                     "linked_next": "linked to the next move",
                     "linked_previous": "linked to the move before"
-                }
+                },
+                "more": "More",
+                "more_aria": "More moves: open the move wheel",
+                "charging": "Charging",
+                "queued": "Queued"
             },
             "items": {
                 "aria": "Quick items",
@@ -22670,6 +22674,15 @@
                 "copied": "Copied. Paste it wherever you're sharing it.",
                 "copy_failed": "Couldn't reach the clipboard. Select the text above and copy it yourself.",
                 "close": "Close"
+            },
+            "bar": {
+                "resize": "Move bar width",
+                "hint": "Move bar width: drag it, or press it, then use the arrow keys or the d-pad",
+                "shown": "Moves shown: {{count}}",
+                "reset": {
+                    "label": "Reset move bar width",
+                    "done": "The move bar is back to its usual width."
+                }
             }
         },
         "swap": {
