@@ -40,7 +40,7 @@ import {
     StatItemFeedService,
     type StatItemFeedOutcome,
 } from '../../../../dungeon/services/stat-item-feed/stat-item-feed.service';
-import { GummiQtyComponent } from '../../../../dungeon/ui/gummi-qty/gummi-qty.component';
+import { PmdQtyComponent } from '../../../../../shared/components/qty/pmd-qty.component';
 import { GummiFeedService, type GummiFeedOutcome } from '../../../../dungeon/services/gummi-feed/gummi-feed.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { MAX_IQ } from '../../../../../shared/lib/pokemon-data';
@@ -111,7 +111,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
  *    to. A seed for a Pokémon already at Lv. 100 is a BLOCKED tile (dashed,
  *    dimmed, "already at Lv. 100" in its words), still reachable so the pane
  *    can say why. A press puts focus on the pane's Give button, after the
- *    Gummi feed's "how many" stepper (`GummiQtyComponent`) when a vitamin or
+ *    Gummi feed's "how many" stepper (`PmdQtyComponent`) when a vitamin or
  *    Life Seed pile holds more than one; Escape or B there comes back to the
  *    tile. "Other items" in the footer goes back to step one.
  *
@@ -162,7 +162,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
         PmdItemShelfComponent,
         ItemIconComponent,
         PokemonIconComponent,
-        GummiQtyComponent,
+        PmdQtyComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="title()" size="full" scroll="none">
@@ -245,7 +245,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
                 <div class="moves" pmdShelfActions>
                     @if (memberRow(); as row) {
                     @if (stepperShown()) {
-                    <app-gummi-qty class="qty" [max]="chosen.count" [(value)]="qty" />
+                    <app-pmd-qty class="qty" [max]="chosen.count" [(value)]="qty" />
                     }
                     <!-- aria-disabled, never disabled: a blocked Give stays
                          a stop, and its press says why in the live line. -->
@@ -313,7 +313,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
                 <div class="moves" pmdShelfActions>
                     @if (berryTile(); as shown) {
                     @if (berryRoom() > 0) {
-                    <app-gummi-qty
+                    <app-pmd-qty
                         class="qty"
                         groupKey="story.restaurant.juice_bar.berry.mix.qty"
                         aboveKey="story.restaurant.juice_bar.berry.mix.above"

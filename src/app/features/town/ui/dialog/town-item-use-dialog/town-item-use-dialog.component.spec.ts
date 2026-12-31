@@ -131,7 +131,7 @@ describe('town item use dialog — a Gummi', () => {
         const status = (ui.fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
         expect(status?.textContent).toContain('IQ +5');
         // One copy: nothing to count, so no stepper.
-        expect((ui.fixture.nativeElement as HTMLElement).querySelector('app-gummi-qty')).toBeNull();
+        expect((ui.fixture.nativeElement as HTMLElement).querySelector('app-pmd-qty')).toBeNull();
     });
 
     /**
@@ -158,12 +158,12 @@ describe('town item use dialog — a Gummi', () => {
         );
         await ui.ready();
         const el = ui.fixture.nativeElement as HTMLElement;
-        const stepper = el.querySelector('app-gummi-qty');
+        const stepper = el.querySelector('app-pmd-qty');
         expect(stepper).not.toBeNull();
         expect(stepper?.querySelector('[role="spinbutton"]')?.getAttribute('aria-valuemax')).toBe('30');
 
         // All is every copy on hand.
-        el.querySelector<HTMLButtonElement>('app-gummi-qty button.all')!.click();
+        el.querySelector<HTMLButtonElement>('app-pmd-qty button.all')!.click();
         expect(ui.component.qty()).toBe(30);
 
         ui.component.qty.set(12);
@@ -240,7 +240,7 @@ describe('town item use dialog — a vitamin (owner, 2026-12-22)', () => {
             `Sp. Def boost: 0 of ${boostLimit('Charmander', 'spDef')}`,
             `Sp. Def boost: 2 of ${boostLimit('Bulbasaur', 'spDef')}`,
         ]);
-        expect(el.querySelector('app-gummi-qty')).not.toBeNull();
+        expect(el.querySelector('app-pmd-qty')).not.toBeNull();
 
         ui.component.qty.set(3);
         await ui.component.useOn('partner');
@@ -276,7 +276,7 @@ describe('town item use dialog — a held item (Give, owner 2026-12-06)', () => 
         const el = ui.fixture.nativeElement as HTMLElement;
         expect(el.textContent).toContain('Give the Special Band to…');
         expect(el.textContent).toContain('Whatever it holds now goes back into the bag.');
-        expect(el.querySelector('app-gummi-qty')).toBeNull();
+        expect(el.querySelector('app-pmd-qty')).toBeNull();
         const byId = new Map(ui.component.options().map(option => [option.value, option]));
         expect(byId.get('leader')).toMatchObject({ description: 'holding nothing', refused: false });
         expect(byId.get('partner')).toMatchObject({ description: 'holding the Power Band', refused: false });

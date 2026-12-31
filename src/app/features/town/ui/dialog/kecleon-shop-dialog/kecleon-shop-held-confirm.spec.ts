@@ -44,6 +44,7 @@ describe('KecleonShopDialogComponent — one press, one trade, and Sell all asks
                     provide: SaveService,
                     useValue: {
                         profileChanges: () => NEVER,
+                        getFavoriteItems: async () => new Set<string>(),
                         getProfile: async () => ({ money, rankPoints: 0 }),
                         getTownLook: async () => ({}),
                         getRoster: async () => [],
@@ -97,7 +98,7 @@ describe('KecleonShopDialogComponent — one press, one trade, and Sell all asks
     const sellAll = () => document.querySelector<HTMLButtonElement>('[data-testid="sell-all"]');
     const question = () => document.querySelector('app-confirm-dialog');
     const answers = () => [...document.querySelectorAll<HTMLButtonElement>('app-confirm-dialog .actions button')];
-    const action = () => all('.panel-actions button')[0];
+    const action = () => all('.panel-actions button.action')[0];
 
     async function openTab(name: string): Promise<void> {
         all('.tab').find(tab => tab.textContent!.trim() === `story.shop.tab.${name}`)!.click();

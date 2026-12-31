@@ -291,11 +291,12 @@ export interface ItemShelfDetail {
 
             /* Under the shelf: its own height, with a floor that holds the
                usual description, so most cursor moves do not resize the
-               shelf above it; a cap keeps the shelf a shelf. */
+               shelf above it; a cap keeps the shelf a shelf. A consumer
+               with more to press states its own (--pmd-shelf-panel-max). */
             :host(.stacked) .panel {
                 flex: 0 0 auto;
                 min-height: 128px;
-                max-height: 50%;
+                max-height: var(--pmd-shelf-panel-max, 50%);
             }
 
             /* In a panel the shelf is what is short of room. */

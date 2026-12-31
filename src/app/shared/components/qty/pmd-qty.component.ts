@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, inject, input, model } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     LibGameButtonDirective,
@@ -6,7 +6,9 @@ import {
     type LibGameStepperCorrection,
     type LibGameStepperValueText,
 } from '@singularity/ngx-ui';
-import { BALANCE } from '../../../../shared/config/balance.config';
+import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { BALANCE } from '../../config/balance.config';
+import { PmdHoldStepsDirective } from './pmd-hold-steps.directive';
 
 const CORRECTION_KEYS: Readonly<Record<LibGameStepperCorrection['reason'], string>> = {
     invalid: 'story.gummi_feed.correct.invalid',
@@ -15,27 +17,31 @@ const CORRECTION_KEYS: Readonly<Record<LibGameStepperCorrection['reason'], strin
 };
 
 /**
- * How many Gummis to feed in one go (owner, 2026-12-06: "having to eat
- * hundreds of gummies… just takes too long"): ngx-ui's stepper, editable
- * so a count in the hundreds is typed rather than stepped to, and an All
- * button that sets it to `max`. The town's item use and Spinda's Café
- * juice bar show it (the bar for its berry mix too); the feed itself, and the
- * one summary line after it, are `GummiFeedService`'s.
+ * How many: a minus, the number and a plus (ngx-ui's stepper), for feeding
+ * Gummis, the juice bar and the Kecleon counters.
+ *
+ * Feeding (owner, 2026-12-06: "having to eat hundreds of gummies… just takes
+ * too long") has the number typed in too, and an All button that sets it to
+ * `max`. The feed itself, and the one summary line after it, are
+ * `GummiFeedService`'s. `stepOnly` leaves out both, for a counter.
  *
  * Keys are the stepper's: Up/Down by one, PageUp/PageDown by
  * `BALANCE.storageQtyBigStep`, Home/End to the ends, digits typed in. The
- * dialog walk leaves Up/Down to the number (`data-pmd-arrow-owner`).
+ * dialog walk leaves Up/Down to the number (`data-pmd-arrow-owner`), and
+ * Left/Right walk on to the minus, the plus and what is beside them. A held
+ * minus or plus goes on (`PmdHoldStepsDirective`).
  */
 @Component({
-    selector: 'app-gummi-qty',
+    selector: 'app-pmd-qty',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameStepperComponent, LibGameButtonDirective],
+    imports: [LibGameStepperComponent, LibGameButtonDirective, PmdHoldStepsDirective],
     template: `
-        <div class="row" role="group" [attr.aria-label]="t(groupKey())">
+        <div class="row" [attr.role]="stepOnly() ? null : 'group'" [attr.aria-label]="stepOnly() ? null : t(groupKey())">
             <lib-game-stepper
                 class="qty"
-                editable
+                appPmdHoldSteps
+                [editable]="!stepOnly()"
                 [(value)]="value"
                 [min]="min()"
                 [max]="max()"
@@ -45,7 +51,9 @@ const CORRECTION_KEYS: Readonly<Record<LibGameStepperCorrection['reason'], strin
                 [increaseLabel]="t('story.storage.qty.more')"
                 [valueText]="qtyText"
                 [correctionText]="correctionText"
-                [spinbuttonAttrs]="spinbuttonAttrs" />
+                [spinbuttonAttrs]="spinbuttonAttrs"
+                (keydown)="onKeydown($event)" />
+            @if (!stepOnly()) {
             <button
                 type="button"
                 libGameBtn
@@ -55,6 +63,7 @@ const CORRECTION_KEYS: Readonly<Record<LibGameStepperCorrection['reason'], strin
                 (click)="value.set(max())">
                 {{ t('story.gummi_feed.all') }}
             </button>
+            }
         </div>
     `,
     styles: [
@@ -68,15 +77,18 @@ const CORRECTION_KEYS: Readonly<Record<LibGameStepperCorrection['reason'], strin
         `,
     ],
 })
-export class GummiQtyComponent {
+export class PmdQtyComponent {
     private readonly trans = inject(TranslationService);
+    private readonly dialogs = inject(DialogService);
 
-    /** How many to feed; kept within `min`..`max` by the stepper. */
+    /** How many; kept within `min`..`max` by the stepper. */
     readonly value = model(1);
-    /** The most that can be fed: the copies on hand. */
+    /** The most there can be: the copies on hand. */
     readonly max = input.required<number>();
     /** The fewest: 0 for the berry juice's mix, where a pile may stay out. */
     readonly min = input(1);
+    /** No typing and no All: the number between its minus and its plus. */
+    readonly stepOnly = input(false, { transform: booleanAttribute });
     /** The group's name, and what a typed count above `max` is told. */
     readonly groupKey = input('story.gummi_feed.qty_group');
     readonly aboveKey = input(CORRECTION_KEYS.above);
@@ -86,6 +98,22 @@ export class GummiQtyComponent {
         'data-pmd-arrow-owner': true,
         'aria-keyshortcuts': 'PageUp PageDown Home End',
     } as const;
+
+    /**
+     * The number owns the arrows and has no use for Left/Right, so they go
+     * back to the dialog's walk, as in storage: a pad could not leave the
+     * number sideways otherwise. In the typed field a key moves the caret;
+     * only the pad's press, which the dialog sends as a key, walks on.
+     */
+    protected onKeydown(event: KeyboardEvent): void {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        const { target } = event;
+        if (!(target instanceof Element) || target.getAttribute('role') !== 'spinbutton') return;
+        if (target instanceof HTMLInputElement && event.isTrusted) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.dialogs.walkFocus(event.key === 'ArrowRight' ? 1 : -1);
+    }
 
     protected t(key: string, params?: Record<string, string | number>): string {
         return String(this.trans.instant(key, params));

@@ -3784,6 +3784,13 @@ export const BALANCE = {
      */
     storageQtyBigStep: 10,
     /**
+     * A held minus or plus (`PmdHoldStepsDirective`, owner 2026-12-31): its
+     * first step by itself comes `delayMs` after the press, the next
+     * `firstMs` later, and each wait after that is `fasterBy` of the one
+     * before, down to `leastMs`. From 1 to 99 takes under 6 seconds.
+     */
+    holdSteps: { delayMs: 400, firstMs: 160, fasterBy: 0.9, leastMs: 50 },
+    /**
      * How far one arrow or −/+ press moves Persian Bank's amount, to the next
      * round multiple (owner 2026-12-23). Any exact amount can be typed.
      */
