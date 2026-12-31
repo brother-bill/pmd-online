@@ -66,6 +66,17 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  * dialog may also project a rail into the footer itself (the register, the
  * Guild Roll).
  *
+ * The rail and what the dialog projects share ONE row (owner, 2026-12-31: the
+ * footer "takes up way too much height ... perhaps the refresh button can be in
+ * the same row?"): the rail in the middle of what is left, the buttons at the
+ * end, on two rows only where they do not fit on one. A line that comes and
+ * goes (a notice) would push the buttons about, so it says `data-pmd-foot-line`
+ * and is a row of its own under them; so is a footer that is one paragraph.
+ *
+ * A footer with nothing to see in it, such as a rail of one page over an empty
+ * notice, draws no band (`bare-foot`), as `quietFooter` does when the dialog
+ * knows it beforehand.
+ *
  * ## The X: the one Close
  *
  * Inside a CDK dialog the frame draws its own close button, an X in the
@@ -299,6 +310,9 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  *   top, and the scrollbar runs between the two, so both are the screen's
  *   full width. The column's scroll padding is their two heights, measured
  *   (`trackPinned`), so what takes focus stops clear of both.
+ *   Both bands go on past the safe area to the screen's own edges, under a
+ *   notch, a round corner and the home bar, while what is in them stays
+ *   inside it (`::before` and `::after`).
  *   The exception is a screen too short for it: where the title and the
  *   footer would take more than `PINNED_MAX_SHARE` of the height between
  *   them (Set Out's two rows on a phone held sideways), the footer comes
@@ -399,6 +413,7 @@ export const PINNED_MAX_SHARE = 0.5;
         '[class.classic]': "variant() === 'classic'",
         '[class.quiet-foot]': 'quietFooter()',
         '[class.foot-pager]': 'lists.footPager()',
+        '[class.foot-shared]': 'lists.footPager() || (lists.multiple() && lists.pageCount() > 1)',
         // A phone's screen, filled (UI_DIALOG_FILL_QUERY): see "Filling a
         // phone's screen". styles.scss keys the overlay wrapper's gutter on it.
         '[class.pmd-frame-fill]': 'filled()',
@@ -591,6 +606,7 @@ export const PINNED_MAX_SHARE = 0.5;
                 height: calc(var(--pmd-dialog-room-h, 92dvh) * var(--ui-dialog-zoom-inv, 0.3333));
                 --pmd-frame-pad-y: calc(6px * var(--ui-chrome, 1));
                 --pmd-dialog-pad-x: calc(8px * var(--ui-chrome, 1));
+                --pmd-frame-foot-pad: var(--ui-space-2, 4px);
             }
 
             /* The column and its shell are no boxes at all here: their
@@ -737,15 +753,16 @@ export const PINNED_MAX_SHARE = 0.5;
 
             /* The footer band: the same wash and divider, above it, bled to
                the frame's bottom corners. An empty footer collapses and
-               draws nothing. */
+               draws nothing. It is as tall as its row of buttons and a
+               little air: the rest of the height is the list's. */
             .frame-foot {
                 grid-area: foot;
             }
 
             .frame-foot:not(:empty) {
-                margin: var(--ui-space-4, 8px) calc(-1 * var(--pmd-dialog-pad-x))
+                margin: var(--pmd-frame-foot-pad, var(--ui-space-3, 6px)) calc(-1 * var(--pmd-dialog-pad-x))
                     calc(-1 * var(--pmd-frame-pad-y));
-                padding: var(--ui-space-4, 8px) var(--pmd-dialog-pad-x) var(--pmd-frame-pad-y);
+                padding: var(--pmd-frame-foot-pad, var(--ui-space-3, 6px)) var(--pmd-dialog-pad-x);
                 border-top: var(--pmd-frame-edge) solid rgba(168, 192, 255, 0.28);
                 border-radius: 0 0 calc(var(--pmd-frame-radius) - var(--pmd-frame-edge))
                     calc(var(--pmd-frame-radius) - var(--pmd-frame-edge));
@@ -756,11 +773,53 @@ export const PINNED_MAX_SHARE = 0.5;
                gives the body its height; what it projects stays in place
                (a live region must be in the DOM before its text arrives). The
                classic frame has no footer band either. */
-            :host(:is(.quiet-foot, .classic)) .frame-foot:not(:empty) {
+            :host(:is(.quiet-foot, .bare-foot, .classic)) .frame-foot:not(:empty) {
                 margin: 0;
                 padding: 0;
                 border: 0;
                 background: none;
+            }
+
+            /* The page rail and the dialog's own buttons on one row (see
+               "The pager in the footer"). The rail takes nearly all the room
+               there is over, so it is centered in it; alone on a row, either
+               takes the whole of it. */
+            :host(.foot-shared) .frame-foot {
+                flex-flow: row wrap;
+                align-items: center;
+                gap: var(--ui-space-2, 4px) var(--ui-space-4, 8px);
+                --pmd-rail-gap: 0px;
+                --pmd-rail-counter: auto;
+                --pmd-rail-counter-min: 5em;
+            }
+
+            :host(.foot-shared) .frame-foot ::ng-deep > * {
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+
+            :host(.foot-shared) .frame-foot ::ng-deep > app-pmd-cursor-rail {
+                flex-grow: 1000;
+            }
+
+            :host(.foot-shared) .frame-foot ::ng-deep > :is(p, :has(app-pmd-cursor-rail)),
+            :host(.foot-shared) .frame-foot ::ng-deep [data-pmd-foot-line] {
+                flex-basis: 100%;
+            }
+
+            /* A live region stays in the DOM with nothing in it: no gap for it then. */
+            :host(.foot-shared) .frame-foot ::ng-deep :is(p, [data-pmd-foot-line]):empty {
+                margin-top: calc(-1 * var(--ui-space-2, 4px));
+            }
+
+            /* What holds such a line gives up its box, so the line and the
+               buttons beside it are each the footer's own. */
+            :host(.foot-shared) .frame-foot ::ng-deep > :has(> [data-pmd-foot-line]) {
+                display: contents;
+            }
+
+            :host(.foot-shared) .frame-foot ::ng-deep > * > [data-pmd-foot-line] {
+                order: 1;
             }
 
             /* The classic frame keeps its old flat chrome: no bands. */
@@ -921,23 +980,44 @@ export const PINNED_MAX_SHARE = 0.5;
                 background: rgb(22, 33, 68);
                 box-shadow: 0 0 0 100vmax rgb(22, 33, 68);
                 position: relative;
+                /* For the footer's band, which is behind what is in it. */
+                isolation: isolate;
+                --pmd-frame-foot-pad: var(--ui-space-2, 4px);
                 grid-template-columns: minmax(0, 1fr) auto;
                 grid-template-rows: minmax(0, 1fr);
                 grid-template-areas: none;
                 column-gap: 0;
             }
 
-            /* The title row's band, on past the safe area to both edges. */
+            /* The title row's band, on past the safe area to the screen's
+               top and both sides: further than any phone's inset, and what
+               is off the screen is not drawn. */
             :host(.pmd-frame-fill:not(.size-place, .size-panel))::before {
                 content: '';
                 position: absolute;
-                top: 0;
+                top: -100px;
                 left: -100px;
                 right: -100px;
-                height: var(--pmd-frame-pin-h);
+                height: calc(var(--pmd-frame-pin-h) + 100px);
                 box-sizing: border-box;
                 background: var(--pmd-dialog-frame-pin-bg, rgb(36, 50, 92));
                 border-bottom: var(--pmd-frame-edge) solid rgba(168, 192, 255, 0.28);
+            }
+
+            /* ...and the footer's, to the bottom and both sides: as tall as
+               what shows of the footer (trackPinned), which is all of it but
+               where it scrolls with the content. */
+            :host(.pmd-frame-fill.foot-band:not(.size-place, .size-panel))::after {
+                content: '';
+                position: absolute;
+                z-index: -1;
+                bottom: -100px;
+                left: -100px;
+                right: -100px;
+                height: calc(var(--pmd-frame-foot-seen, 0px) + 100px);
+                box-sizing: border-box;
+                background: var(--pmd-dialog-frame-pin-bg, rgb(36, 50, 92));
+                border-top: var(--pmd-frame-edge) solid rgba(168, 192, 255, 0.28);
             }
 
             /* The column is the ONE scroller: the header's extras (a money
@@ -1068,12 +1148,12 @@ export const PINNED_MAX_SHARE = 0.5;
                (appPmdDialogFootRow). Opaque like the pinned title, since the
                content goes under it. Its box is the same pinned or not, so
                pinning it never changes the height that decides it. */
-            :host(.pmd-frame-fill:not(.quiet-foot)) > .frame-column-shell > .frame-column > .frame-foot:not(:empty),
+            :host(.pmd-frame-fill:not(.quiet-foot, .bare-foot)) > .frame-column-shell > .frame-column > .frame-foot:not(:empty),
             :host(.pmd-frame-fill) .frame-body ::ng-deep .pmd-frame-foot-row {
                 flex: 0 0 auto;
                 margin: auto calc(-1 * var(--pmd-frame-pad-end)) calc(-1 * var(--pmd-frame-pad-y))
                     calc(-1 * var(--pmd-dialog-pad-x));
-                padding: var(--ui-space-3, 6px) var(--pmd-frame-pad-end) var(--ui-space-3, 6px) var(--pmd-dialog-pad-x);
+                padding: var(--pmd-frame-foot-pad) var(--pmd-frame-pad-end) var(--pmd-frame-foot-pad) var(--pmd-dialog-pad-x);
                 border-top: var(--pmd-frame-edge) solid rgba(168, 192, 255, 0.28);
                 border-radius: 0;
                 background: var(--pmd-dialog-frame-pin-bg, rgb(36, 50, 92));
@@ -1082,7 +1162,7 @@ export const PINNED_MAX_SHARE = 0.5;
             /* The gap above it is the body's here, since an auto margin is 0
                once the column scrolls. A windowed list whose pager moved into
                the footer ends flush on it. */
-            :host(.pmd-frame-fill:not(.quiet-foot))
+            :host(.pmd-frame-fill:not(.quiet-foot, .bare-foot))
                 > .frame-column-shell
                 > .frame-column
                 > .frame-body-shell:has(+ .frame-foot:not(:empty)) {
@@ -1371,6 +1451,15 @@ export class PmdDialogFrameComponent {
      */
     readonly pinFooter = input(false);
 
+    /**
+     * On a phone's filled screen, the least height (the pane's own px) the
+     * content needs between the title and the footer. With less, the footer
+     * goes with the content, as on any screen too short for it: for a dialog
+     * whose rows have to be on screen together (the Kecleon counter's item,
+     * its number and its buttons, held sideways at the largest size).
+     */
+    readonly pinRoom = input(0);
+
     /** True from the first time the footer went quiet: it comes and goes, so no pager moves into it. */
     private readonly fleetingFooter = linkedSignal<boolean, boolean>({
         source: this.quietFooter,
@@ -1381,6 +1470,7 @@ export class PmdDialogFrameComponent {
     protected readonly footRow = contentChild(PmdDialogFootRowDirective, { descendants: true });
     /** The column, a scroll region in fill mode only. */
     private readonly columnRegion = viewChild.required('column', { read: PmdDialogScrollDirective });
+    private readonly column = viewChild.required<ElementRef<HTMLElement>>('column');
 
     private readonly regionName = inject(PmdDialogFrameName);
     protected readonly motion = inject(PmdDialogFrameMotion);
@@ -1446,21 +1536,40 @@ export class PmdDialogFrameComponent {
      * subtracts it in. The class is written here, not bound: it has to be on
      * before the dialog takes its first focus, which would scroll a footer
      * that is not pinned yet into view.
+     *
+     * `--pmd-frame-foot-seen` is how much of the footer is on screen, for its
+     * band beside and under the safe area: all of a pinned one, and what has
+     * scrolled into view of one that goes with the content.
      */
     private trackPinned(row: HTMLElement | null, foot: HTMLElement): void {
         this.stopPinned();
         const style = this.host.style;
+        const column = this.column().nativeElement;
+        const see = () => {
+            const height = foot.offsetHeight;
+            const drawn = foot.getBoundingClientRect();
+            const scale = height > 0 ? drawn.height / height : 0;
+            const pinned = this.host.classList.contains('pin-foot');
+            const below = pinned || !scale ? 0 : (drawn.bottom - this.host.getBoundingClientRect().bottom) / scale;
+            const seen = Math.min(height, Math.max(0, height - below));
+            style.setProperty('--pmd-frame-foot-seen', `${seen}px`);
+            this.host.classList.toggle('foot-band', seen > 0);
+        };
         const write = () => {
             const title = row?.offsetHeight ?? 0;
             const height = foot.offsetHeight;
-            const fits = height > 0 && title + height <= this.host.offsetHeight * PINNED_MAX_SHARE;
+            const screen = this.host.offsetHeight;
+            const fits = height > 0 && title + height <= screen * PINNED_MAX_SHARE && screen - title - height >= this.pinRoom();
             const pinned = this.pinFooter() || fits;
             if (row) style.setProperty('--pmd-frame-pin-h', `${title}px`);
             style.setProperty('--pmd-frame-foot-h', pinned ? `${height}px` : '0px');
             this.host.classList.toggle('pin-foot', pinned);
             this.columnRegion().remeasure();
+            see();
         };
         write();
+        column.addEventListener('scroll', see, { passive: true });
+        this.unseeFoot = () => column.removeEventListener('scroll', see);
         if (typeof ResizeObserver === 'undefined') return;
         this.pinObserver = new ResizeObserver(write);
         for (const el of [row, foot, this.host]) if (el) this.pinObserver.observe(el, { box: 'border-box' });
@@ -1469,6 +1578,10 @@ export class PmdDialogFrameComponent {
     private stopPinned(): void {
         this.pinObserver?.disconnect();
         this.pinObserver = null;
+        this.unseeFoot?.();
+        this.unseeFoot = null;
+        this.host.style.removeProperty('--pmd-frame-foot-seen');
+        this.host.classList.remove('foot-band');
         this.host.style.removeProperty('--pmd-frame-pin-h');
         this.host.style.removeProperty('--pmd-frame-foot-h');
         this.host.classList.remove('pin-foot');
@@ -1489,6 +1602,8 @@ export class PmdDialogFrameComponent {
 
     /** Measures the title row and the footer in fill mode (`trackPinned`). */
     private pinObserver: ResizeObserver | null = null;
+    /** Stops following the column's scroll for the footer's band. */
+    private unseeFoot: (() => void) | null = null;
 
     constructor() {
         // Fill mode: the windowed body is sized to the screen under the
@@ -1499,6 +1614,7 @@ export class PmdDialogFrameComponent {
             this.upright();
             const foot = this.footRow()?.element ?? this.foot().nativeElement;
             this.pinFooter();
+            this.pinRoom();
             if (!this.filled()) {
                 untracked(() => this.stopPinned());
                 return;
@@ -1521,6 +1637,16 @@ export class PmdDialogFrameComponent {
             untracked(() => pager.place());
         });
         inject(DestroyRef).onDestroy(() => footPager?.destroy());
+
+        // A footer that holds nothing to see draws no band. Its content box,
+        // which its own padding is no part of, so the answer never moves itself.
+        if (typeof ResizeObserver !== 'undefined') {
+            const contents = new ResizeObserver(([entry]) => {
+                if (entry) this.host.classList.toggle('bare-foot', entry.contentRect.height <= 0);
+            });
+            afterNextRender(() => contents.observe(this.foot().nativeElement));
+            inject(DestroyRef).onDestroy(() => contents.disconnect());
+        }
 
         // An effect, not a one-shot: the name is usually an i18n lookup or a
         // signal (a match outcome), and it has to follow them.

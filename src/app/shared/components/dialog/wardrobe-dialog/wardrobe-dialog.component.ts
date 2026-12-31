@@ -130,7 +130,7 @@ interface WardrobeChoice {
             }
             </div>
             <div class="actions" pmdDialogFooter>
-                <p role="status" aria-live="polite">{{ notice() }}</p>
+                <p role="status" aria-live="polite" data-pmd-foot-line>{{ notice() }}</p>
                 <button type="button" libGameBtn variant="secondary" [disabled]="busy() || !loaded()" (click)="save()">{{ t('save') }}</button>
                 <button type="button" libGameBtn variant="secondary" (click)="dialogRef.close()">{{ t('cancel') }}</button>
             </div>

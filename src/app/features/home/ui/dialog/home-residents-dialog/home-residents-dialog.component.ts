@@ -269,12 +269,12 @@ type ResidentSide = 'here' | 'waiting';
                      in portrait the line moves above the grid and the row
                      goes with it. -->
                 @if (!nearDetail()) {
-                <div class="foot-row">
+                <div class="foot-row" data-pmd-foot-line>
                     <p class="info" role="note">{{ infoText() }}</p>
                 </div>
                 }
                 @if (notice()) {
-                <p class="notice" role="status">{{ notice() }}</p>
+                <p class="notice" role="status" data-pmd-foot-line>{{ notice() }}</p>
                 }
             </div>
         </app-pmd-dialog-frame>

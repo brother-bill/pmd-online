@@ -140,6 +140,7 @@ describe('KecleonShopDialogComponent — one press, one trade, and Sell all asks
             sellAll()!.focus();
             await hold();
             expect(question()!.textContent).toContain('story.many.sell_item');
+            expect(question()!.querySelector('h2')!.textContent).toContain('story.shop.action.sell_all');
             expect(document.activeElement).toBe(answers()[1]);
             expect(traded(before)).toEqual({});
 

@@ -37,7 +37,7 @@ place, `manyQuestion` (`src/app/core/services/dialog/many-question.ts`,
 | Action | Before | Now | Can it be undone | The worst it could do |
 | --- | --- | --- | --- | --- |
 | Shop, Sell | a held press sold every copy of the item | sells as many as How many says, which starts at 1; asks for 2 or more | the last 5 sold that day, at twice the price | a whole stack of a rare item sold |
-| Shop, Sell all (new button) | was not there | asks: "Sell Oran Berry ×12 for 180 Poké?"; not there for a starred item | as Sell | the same, and now on purpose |
+| Shop, Sell all (new button, a red icon) | was not there | asks, under the heading "Sell all ×12": "Sell Oran Berry ×12 for 180 Poké?"; not there for a starred item | as Sell | the same, and now on purpose |
 | Shop, Buy and Buy back | a held press bought copy after copy | buys as many as How many says; asks for 2 or more | sell it, at a loss | the purse spent on one item |
 | Quick shop, Sell | no question | asks for 2 or more | as Sell | every loose piece of furniture in the bag sold |
 | Quick shop, Buy and Buy back | no question | asks for 2 or more | no | most of the purse |

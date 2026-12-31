@@ -31,10 +31,11 @@ function layoutParent(element: Element | null): Element | null {
  *
  * The rail's own element moves, and a comment holds its place, so there is one
  * pager in the dialog wherever it stands, and its focus, its announcements and
- * the description its list points at are untouched. It is a row above what the
- * dialog projects into the footer, where the shared pager of a dialog with two
- * lists stands already. That row leaves the body as it enters the footer, so
- * the list keeps its height and nothing new scrolls.
+ * the description its list points at are untouched. It shares a row with what
+ * the dialog projects into the footer where both fit (owner, 2026-12-31; the
+ * frame's `foot-shared`), as the shared pager of a dialog with two lists does.
+ * Its own row leaves the body as it enters the footer, so the list only gains
+ * height and nothing new scrolls.
  *
  * It moves only while all of these hold, and goes home when one stops:
  *
@@ -44,8 +45,9 @@ function layoutParent(element: Element | null): Element | null {
  * - the footer is drawn, with something of the dialog's own in it. A footer
  *   that comes and goes with a notice (`quietFooter`) never takes it: the
  *   pager would jump at every notice;
- * - the footer has room under its cap for the rail as well (`max-height`), so
- *   neither it nor the footer's own words are ever clipped;
+ * - the footer has room under its cap for the rail as well (`max-height`), on
+ *   a row of its own if it comes to that, so neither it nor the footer's own
+ *   words are ever clipped;
  * - on a phone's filled screen, the footer is on the screen the list is on. A
  *   windowed body there is the whole screen and the footer is scrolled to, so
  *   its pager stays with the list;
@@ -97,7 +99,7 @@ export class FootPager {
         if (!home || home.getClientRects().length === 0) return false;
         const limit = getComputedStyle(this.foot).maxHeight;
         const cap = limit === 'none' ? Infinity : parseFloat(limit);
-        // Read off the content, so the answer is the same from both sides of the move.
+        // On its way in it asks for a row of its own; once there, for what the two really take.
         return this.foot.scrollHeight + (this.moved ? 0 : height) <= cap;
     }
 

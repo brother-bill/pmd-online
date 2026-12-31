@@ -390,7 +390,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
                  wherever the cursor is; the region is always there, so a
                  screen reader hears the first line too. -->
             <div class="actions" pmdDialogFooter>
-                <p class="notice" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
+                <p class="notice" role="status" aria-live="polite" aria-atomic="true" data-pmd-foot-line>{{ notice() }}</p>
                 @if (pile() || mixing()) {
                 <button type="button" libGameBtn variant="secondary" class="other" (click)="back()">
                     {{ t(pile()?.source === 'mixed' ? 'story.restaurant.juice_bar.berry.member.change' : 'story.restaurant.juice_bar.other') }}

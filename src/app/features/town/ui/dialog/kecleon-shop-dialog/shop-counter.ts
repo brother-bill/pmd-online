@@ -775,10 +775,11 @@ export abstract class ShopCounter {
         );
     }
 
-    /** Several at once ask first (`manyQuestion`), with No in focus; one never does. */
-    private async sure(way: 'sell' | 'buy', count: number, price: number, item: string): Promise<boolean> {
+    /** Several at once ask first (`manyQuestion`), with No in focus; one never does. `title`: the question's heading, where its button had no words. */
+    private async sure(way: 'sell' | 'buy', count: number, price: number, item: string, title?: string): Promise<boolean> {
         if (count < 2) return true;
-        const yes = await this.dialogs.confirm(manyQuestion((key, params) => this.t(key, params), { way, count, price, item }));
+        const question = manyQuestion((key, params) => this.t(key, params), { way, count, price, item });
+        const yes = await this.dialogs.confirm(title ? { ...question, title } : question);
         return yes && !this.destroyRef.destroyed;
     }
 
@@ -1129,7 +1130,7 @@ export abstract class ShopCounter {
      * Sell `count` copies of one item. They leave the bag in one write, so
      * it is all of them or none; stuck ones stay.
      */
-    protected async sell(row: BagRow, count = 1): Promise<boolean> {
+    protected async sell(row: BagRow, count = 1, title?: string): Promise<boolean> {
         // A stuck pile can't be sold either (doc 30 §1.4). `removeFromBag`
         // already refuses it — this is so the refusal is SAID, instead of
         // the Sell button appearing broken.
@@ -1139,7 +1140,7 @@ export abstract class ShopCounter {
         }
         const item = this.rowName(row.itemId);
         const price = row.sellPrice * count;
-        if (!(await this.sure('sell', count, price, item))) return false;
+        if (!(await this.sure('sell', count, price, item, title))) return false;
         const removed = await this.save.removeFromBag(row.itemId, count);
         if (removed) {
             await this.save.earnMoney(price);

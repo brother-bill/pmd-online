@@ -18,6 +18,7 @@ import { SHOP_PRICING, dailyShopStock } from '../../../../../shared/config/shops
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { buybackPrice } from '../../../../../shared/lib/records/shop-buyback';
 import { rankForRp } from '../../../../dungeon/lib/progression';
+import { HUD_ICON_PATHS } from '../../../../../shared/components/hud-icon/hud-icon.component';
 import { holdKey, holdPad, rendered } from '../../../../../../testing/hold-confirm';
 
 const DAY = '2026-12-07';
@@ -280,6 +281,42 @@ describe('KecleonShopDialogComponent — how many', () => {
         expect(has(BERRY)).toBe(9);
         expect(qty()).toBe(1);
         expect(document.activeElement).toBe(action());
+    });
+
+    it('Sell all is an icon with its whole sentence for a name and a tooltip, beside Sell in one box', async () => {
+        await open('sell');
+        await choose(BERRY);
+        const sellAll = all('[data-testid="sell-all"]')[0];
+        const says = `story.shop.action.sell_all_aria {"item":"${itemNameText(BERRY, instant)}","count":12,"price":"${SELL * 12}"}`;
+        expect(sellAll.textContent!.trim()).toBe('');
+        expect(sellAll.querySelector('app-hud-icon path')!.getAttribute('d')).toBe(HUD_ICON_PATHS['sell-all']);
+        expect(sellAll.getAttribute('aria-label')).toBe(says);
+        // They wrap together or not at all, so neither is ever alone on a third row.
+        expect(sellAll.parentElement).toBe(action().parentElement);
+        expect(sellAll.parentElement!.children).toHaveLength(2);
+        sellAll.focus();
+        await vi.advanceTimersByTimeAsync(500);
+        await rendered();
+        expect(document.querySelector('lib-tooltip-content')?.textContent).toBe(says);
+
+        // The words it used to wear head its question; Sell's own keeps its own.
+        await press(sellAll);
+        expect(question()!.querySelector('h2')!.textContent!.trim()).toBe('story.shop.action.sell_all {"count":12}');
+        await press(answers()[1]);
+        await set(2);
+        await press(action());
+        expect(question()!.querySelector('h2')!.textContent!.trim()).toBe('story.market.action.sell');
+    });
+
+    it('Sell is as wide as its longest label from the start, so a held plus moves nothing', async () => {
+        await open('sell');
+        await choose(BERRY);
+        const longest = `story.market.action.sell ×12 · story.shop.grid.price {"price":"${(SELL * 12).toLocaleString('en')}"}`;
+        expect(action().dataset['longest']).toBe(longest);
+        await press(plus());
+        expect(action().dataset['longest']).toBe(longest);
+        await set(12);
+        expect(action().textContent!.trim()).toBe(longest);
     });
 
     it('one trades at once; two ask first, with the total and No in focus', async () => {

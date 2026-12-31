@@ -22,6 +22,7 @@ import { furnitureSetOf } from '../../../../home/lib/furniture-sets';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { LibGameButtonDirective, LibToolTipDirective } from '@singularity/ngx-ui';
+import { HudIconComponent } from '../../../../../shared/components/hud-icon/hud-icon.component';
 import { EmotePreviewComponent } from '../../../../multiplayer/ui/emote-preview/emote-preview.component';
 import { FurniturePictureComponent } from '../../../../../shared/components/item-icon/furniture-picture.component';
 import { FlowerPictureComponent } from '../../../../../shared/components/item-icon/flower-picture.component';
@@ -386,6 +387,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '[class.beside]': 'beside' },
     imports: [LibToolTipDirective,
+        HudIconComponent,
         OnlineUnavailableComponent,
         LibGameButtonDirective,
         PmdDialogFrameComponent,
@@ -408,7 +410,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
         FlowerPictureComponent,
     ],
     template: `
-        <app-pmd-dialog-frame [class.many]="sellsMany" [label]="title" [size]="beside ? 'panel' : 'full'" fillBody="rest" [quietFooter]="beside && !notice()" [scroll]="closedShort() ? 'body' : 'none'">
+        <app-pmd-dialog-frame [class.many]="sellsMany" [label]="title" [size]="beside ? 'panel' : 'full'" fillBody="rest" [pinRoom]="sellsMany ? TRADE_ROOM : 0" [quietFooter]="beside && !notice()" [scroll]="closedShort() ? 'body' : 'none'">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <!-- Sudowoodo's day (#4598): the server's weekday set, or
                  the season's line on a seasonal day, and when the stock next
@@ -659,24 +661,34 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                         [max]="row.most"
                         (keydown)="onAmountKeydown($event)" />
                     }
+                    <!-- The buttons go to the next row together. The first
+                         keeps the width of its longest label, so a held
+                         plus never moves them or the number. -->
+                    <div class="trades">
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action"
                         [disabled]="row.disabled"
+                        [attr.data-longest]="actionLabel(row, row.most)"
                         [attr.aria-label]="actionAria(row)"
                         (click)="act(row)">
                         {{ actionLabel(row) }}
                     </button>
                     @if (sellAllCount(row); as count) {
+                    <!-- An icon (owner, 2026-12-31): its question says what it is. -->
+                    @let sellAll = t('story.shop.action.sell_all_aria', { item: row.name, count, price: number(row.price * count) });
                     <button
                         type="button"
-                        libGameBtn variant="secondary" class="action"
+                        libGameBtn variant="secondary" class="action sell-all"
                         data-testid="sell-all"
-                        [attr.aria-label]="t('story.shop.action.sell_all_aria', { item: row.name, count, price: number(row.price * count) })"
+                        [attr.aria-label]="sellAll"
+                        [libTooltip]="sellAll"
+                        libTooltipPosition="above"
                         (click)="act(row, true)">
-                        {{ t('story.shop.action.sell_all', { count }) }}
+                        <app-hud-icon name="sell-all" />
                     </button>
                     }
+                    </div>
                     @if (reduceMotion() && isEmote(row.key)) {
                     <button
                         type="button"
@@ -724,7 +736,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 </div>
                 }
                 @if (notice() || tableNote(); as line) {
-                <p class="notice" role="status">{{ line }}</p>
+                <p class="notice" role="status" data-pmd-foot-line>{{ line }}</p>
                 }
             </div>
         </app-pmd-dialog-frame>
@@ -737,15 +749,22 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
-            /* A phone at the largest sizes: the number, its two buttons and
-               the words over them, with one row of tiles above, are taller
-               than the screen has left. So the body is as high as they are
+            /* A phone at the largest sizes: the number, the row of its two
+               buttons and the words over them, with one row of tiles above,
+               are taller than the screen has left. So the body is as high as they are
                and the column scrolls, rather than the pane's own foot
                covering the item's name. */
             app-pmd-dialog-frame.many {
-                --shop-pane: 252px;
+                --shop-pane: 226px;
                 --pmd-frame-fill-body-min: max(calc((100% - var(--pmd-frame-pin-h)) / 2), calc(var(--shop-pane) + 58px));
                 --pmd-shelf-panel-max: max(50%, min(var(--shop-pane), calc(100% - 58px)));
+            }
+
+            /* A computer: the number and both buttons on one row. */
+            @media (min-width: 701px) and (min-height: 501px) {
+                app-pmd-dialog-frame.many {
+                    --pmd-shelf-panel-w: clamp(180px, 42%, 322px);
+                }
             }
 
             /* Held sideways the pane is beside the tiles. */
@@ -1018,6 +1037,36 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 padding: var(--ui-space-3) var(--ui-space-5);
             }
 
+            /* What it does with every copy, on one line whatever the number. */
+            .trades {
+                display: flex;
+                gap: var(--ui-space-3);
+                min-width: 0;
+            }
+
+            .trades .action:not(.sell-all) {
+                --lib-game-btn-display: inline-grid;
+                gap: 0;
+            }
+
+            .trades .action[data-longest]::after {
+                content: attr(data-longest);
+                height: 0;
+                overflow: hidden;
+                visibility: hidden;
+            }
+
+            /* The game's red, for the one press that empties the pile. Its
+               icon and its question say so too: never the color alone. */
+            .action.sell-all {
+                --hud-icon-size: max(1em, calc(20 * var(--ui-real-px, 1px)));
+                flex: 0 0 auto;
+                padding: var(--ui-space-3);
+                border-color: var(--dhud-hp-low);
+                background: color-mix(in srgb, var(--dhud-hp-low) 28%, rgb(12, 18, 38));
+                color: var(--dhud-pp-out);
+            }
+
             .amount {
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.2;
@@ -1110,7 +1159,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
             }
 
             .notice {
-                margin: var(--ui-space-4) 0 0;
+                margin: var(--ui-space-2) 0 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 color: var(--pmd-info);
@@ -1150,6 +1199,8 @@ export class KecleonShopDialogComponent extends ShopCounter {
     protected readonly reduceMotion = inject(UiSettingsService).reduceMotion;
     /** The emote the player asked to see move, where nothing moves by itself. */
     protected readonly playing = signal<string | null>(null);
+    /** An item's name, its number and its two buttons, one under the other: what a phone's fixed footer must leave. */
+    protected readonly TRADE_ROOM = 140;
     protected readonly TILE_MIN = ITEM_TILE_MIN_WIDTH;
     protected readonly TILE_BESIDE = 106;
     protected readonly tileHeight = this.beside ? ITEM_TILE_SHORT_HEIGHT : ITEM_TILE_HEIGHT;
@@ -1906,7 +1957,7 @@ export class KecleonShopDialogComponent extends ShopCounter {
         const fromPanel = this.panelHoldsFocus();
         const count = all ? this.sellAllCount(row) : Math.max(1, this.qty());
         try {
-            if (await this.trade(row, count)) this.picked.set(1);
+            if (await this.trade(row, count, all)) this.picked.set(1);
         } finally {
             this.acting = false;
             if (fromPanel && !this.destroyRef.destroyed) {
@@ -1919,10 +1970,11 @@ export class KecleonShopDialogComponent extends ShopCounter {
     }
 
     /** True when it was made: all `count` of them, or none. */
-    private async trade(row: ShopRow, count: number): Promise<boolean> {
+    private async trade(row: ShopRow, count: number, all: boolean): Promise<boolean> {
         if (this.tab() === 'sell') {
             const bagRow = this.pricedBag().find(r => r.itemId === row.key);
-            return !!bagRow && this.sell(bagRow, count);
+            // Sell all is an icon: its question is headed with its words.
+            return !!bagRow && this.sell(bagRow, count, all ? this.t('story.shop.action.sell_all', { count }) : undefined);
         }
         if (this.tab() === 'buyback') {
             const lot = this.buyback().find(r => r.itemId === row.key);
@@ -1954,9 +2006,8 @@ export class KecleonShopDialogComponent extends ShopCounter {
     }
 
     /** What the press does: "Sell ×3 · 180 Poké". */
-    protected actionLabel(row: ShopRow): string {
+    protected actionLabel(row: ShopRow, count = this.qty()): string {
         if (!this.sellsMany || row.disabled) return row.action;
-        const count = this.qty();
         const price = row.prices ? costOf(row.prices, count) : row.price * count;
         return `${this.counted(row.action, count)} · ${this.t('story.shop.grid.price', { price: this.total(price, count) })}`;
     }
