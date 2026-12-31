@@ -213,17 +213,6 @@ export const SESSIONS = [
                     await kit.settle(2.0);
                 },
             },
-            {
-                id: 'home-room',
-                kind: 'still',
-                async stage(kit) {
-                    for (const [id, x, y] of HOME_PIECES) await kit.placePiece(id, x, y);
-                    await kit.enterHouse();
-                    await kit.api(() => window.__pmdTestApi.homeEditor.open());
-                    await kit.page.getByRole('button', { name: '3D view', exact: true }).waitFor({ state: 'visible', timeout: 30_000 });
-                    await kit.settle(1.5);
-                },
-            },
         ],
     },
 ];
@@ -237,13 +226,6 @@ export const SQUARE_CROWD = [
     { name: 'Mika', species: 'Eevee', dx: -72, dy: 8, dir: 'right' },
     { name: 'Tomo', species: 'Squirtle', dx: 64, dy: -6, dir: 'left' },
     { name: 'Ana', species: 'Bulbasaur', dx: 24, dy: 52, dir: 'up' },
-];
-
-/** The furniture in the room picture: a chair, a table and a wall clock (home-3d.spec.ts's three kinds). */
-export const HOME_PIECES = [
-    ['chair_wood', 1, 2],
-    ['table', 4, 2],
-    ['clock', 2, 0],
 ];
 
 /** Every shot, in capture order. */
