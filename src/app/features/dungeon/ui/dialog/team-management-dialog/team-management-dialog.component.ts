@@ -1129,7 +1129,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     }
                 </div>
 
-                <p class="live" role="status" aria-live="polite">{{ announcement() }}</p>
+                <p class="live sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
                 <p class="notice" role="status" [class.empty]="!registryNotice() && !notice()">
                     {{ registryNotice() || notice() }}
                 </p>
@@ -1956,19 +1956,6 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                notice, which is always the player's own action answering. */
             .notice.empty {
                 display: none;
-            }
-
-            .live,
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                margin: -1px;
-                padding: 0;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-                border: 0;
             }
         `,
     ],

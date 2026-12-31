@@ -336,18 +336,6 @@ import type { JoinablePartyRun } from './party-runs';
                 font-size: max(var(--ui-text-floor, 0px), 11px);
             }
 
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                padding: 0;
-                margin: -1px;
-                overflow: hidden;
-                clip: rect(0, 0, 0, 0);
-                white-space: nowrap;
-                border: 0;
-            }
-
             @media (pointer: coarse) {
                 .action {
                     min-height: 44px;

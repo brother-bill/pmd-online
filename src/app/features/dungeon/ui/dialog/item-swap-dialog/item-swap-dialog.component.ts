@@ -107,15 +107,6 @@ export interface ItemSwapData {
                 white-space: nowrap;
             }
 
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-            }
-
             .body {
                 margin: 0 0 8px;
                 font-size: calc(13px * var(--ui-font-scale, 1));

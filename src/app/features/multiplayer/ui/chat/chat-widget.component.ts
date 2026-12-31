@@ -1157,9 +1157,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 text-align: left;
             }
 
-            /* '.sr-only' is styles.scss's one global rule (every declaration
-               '!important'), so it is not restated here. */
-
             /*
              * ── The footer: the chat input ──────────────────────────────
              */

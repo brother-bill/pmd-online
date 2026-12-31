@@ -111,14 +111,6 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
             app-pmd-dialog-frame {
                 width: min(500px, calc(94vw * var(--ui-dialog-zoom-inv, 1)));
             }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip-path: inset(50%);
-                white-space: nowrap;
-            }
             .cafe-name {
                 margin: 0 0 2px;
                 font-size: 12px;

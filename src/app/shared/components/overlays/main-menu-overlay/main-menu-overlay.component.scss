@@ -39,15 +39,3 @@
     // Never a click target: taps go through to the menu and canvas.
     pointer-events: none;
 }
-
-.sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-}
