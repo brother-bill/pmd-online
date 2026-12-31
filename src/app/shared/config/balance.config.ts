@@ -11764,6 +11764,13 @@ export const BOARD = {
      * the server refuses as out of its window must not pay here either.
      */
     completeTimeoutMs: 8_000,
+    /**
+     * How long a pressed Claim waits for the save push that a rescue in a
+     * just-opened dungeon needs first (`claimRescue`). Past this the board
+     * says the claim did not go through; the push goes on behind it, so the
+     * next press usually finds the server up to date.
+     */
+    claimPushWaitMs: 20_000,
 } as const;
 
 /**
@@ -11829,8 +11836,8 @@ export const SAVE_SYNC = {
      */
     checkpointWindowMs: 5 * 60_000,
     /**
-     * A change to what the player owns, at a shop counter or in storage
-     * (`markDirty({ soon: true })`), goes up this long after the LAST such
+     * A change to what the player owns, at a shop counter or in storage, or
+     * a dungeon that opened (`markDirty({ soon: true })`), goes up this long after the LAST such
      * change rather than at the end of the window. A run's exit push starts a
      * window, and the shop visit after a run is where the window used to
      * hold the sale back for up to five minutes. A checkpoint whose save
