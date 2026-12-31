@@ -54,7 +54,7 @@ test.describe('hub stations (doc 08)', () => {
         const ware = shop.getByRole('gridcell').getByRole('button').first();
         await expect(ware).toBeVisible();
         await ware.click();
-        const buyRow = shop.getByRole('button', { name: /^buy .+ for \d+/i }).first();
+        const buyRow = shop.getByRole('button', { name: /^buy · \d+ Poké, .+/i }).first();
         await expect(buyRow).toBeVisible();
         await buyRow.click();
         await expect(shop.getByText(/^Bought .+!/)).toBeVisible();
@@ -81,7 +81,7 @@ test.describe('hub stations (doc 08)', () => {
             .getByRole('gridcell')
             .getByRole('button', { name: /^Oran Berry,/ })
             .click();
-        await shop.getByRole('button', { name: /^sell oran berry/i }).click();
+        await shop.getByRole('button', { name: /^sell · \d+ Poké, oran berry/i }).click();
         await expect(shop.getByText(/^Sold Oran Berry/)).toBeVisible();
 
         const afterSell = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
@@ -120,7 +120,7 @@ test.describe('hub stations (doc 08)', () => {
         expect(labels.filter(name => !/^TM /i.test(name))).toEqual([]);
 
         await cells.first().click();
-        await tmShop.getByRole('button', { name: /^buy .+ for \d+/i }).first().click();
+        await tmShop.getByRole('button', { name: /^buy · \d+ Poké, .+/i }).first().click();
         await expect(tmShop.getByText(/^Bought TM .+!/)).toBeVisible();
         const tmBag = await page.evaluate(() => (window as any).__pmdTestApi.getBag());
         expect(tmBag.some((e: { itemId: string }) => e.itemId.startsWith('tm_'))).toBe(true);
