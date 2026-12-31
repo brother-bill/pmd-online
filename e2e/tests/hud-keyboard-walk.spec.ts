@@ -68,7 +68,7 @@ const STOP_NAMES: readonly (readonly [string, string])[] = [
     ['chat.log', '.chat-panel [role="log"]'],
     ['chat.quick', '.chat-panel .quick-btn'],
     ['chat.field', '.chat-panel .talk-input'],
-    ['chat.open', '.chat-panel .talk-open'],
+    ['chat.open', '.chat-panel :is(.talk-open, .narrow-chat)'],
     ['chat.keyboard', '.chat-panel .keyboard-toggle'],
     ['chat.send', '.chat-panel .send-btn'],
     // The fixture's save is past Lugia, so entering the square can teach that
@@ -84,6 +84,7 @@ const STOP_NAMES: readonly (readonly [string, string])[] = [
     ['requests', 'app-dungeon-mission-tracker button'],
     ['toolbar', 'app-dungeon-hud-toolbar .tool'],
     ['moves', 'app-dungeon-move-cards .card'],
+    ['bar.resize', 'app-dungeon-move-cards .bar-handle'],
     ['items', 'app-dungeon-quick-items .slot'],
     ['bag', 'app-dungeon-quick-items .sys.bag'],
     ['menu', 'app-dungeon-quick-items .sys.menu'],
@@ -286,7 +287,7 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
         // right, then the log. Bag and Menu are one stop (§6 row 2): Bag,
         // or Menu while an empty bag disables Bag.
         const system = count(forward, 'bag') === 1 ? 'bag' : 'menu';
-        expectInOrder(forward, ['party.status', 'map', 'requests', 'toolbar', 'moves', 'items', system, 'chat.fold', 'chat.log']);
+        expectInOrder(forward, ['party.status', 'map', 'requests', 'toolbar', 'moves', 'bar.resize', 'items', system, 'chat.fold', 'chat.log']);
         for (const roving of ['party.status', 'toolbar', 'moves', 'items']) {
             expect(count(forward, roving), `${roving} is ONE tab stop with roving focus`).toBe(1);
         }

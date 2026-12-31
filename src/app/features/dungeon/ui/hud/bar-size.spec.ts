@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
-import { BAR_CARDS, LEAST_MOVES, fitMoves, logRoom, movesRange, type BarMoves, type SizedBarShape } from './bar-size';
+import { LEAST_MOVES, NARROW_CARDS, fitMoves, logRoom, movesRange, type BarMoves, type SizedBarShape } from './bar-size';
 import { BarSizer } from './bar-sizer';
 
 const FOUR = [true, true, true, true];
@@ -9,8 +9,8 @@ const roomy = (filled = FOUR): BarMoves => ({ shape: 'roomy', filled, room: 0 })
 const low = (room: number, filled = FOUR): BarMoves => ({ shape: 'cards', filled, room });
 
 /** What a card gets: the width less the gaps, the pads and the button for the rest. */
-function cardWidth(width: number, shown: number, { shape, filled }: BarMoves): number {
-    const at = BAR_CARDS[shape];
+function cardWidth(width: number, shown: number, { filled }: BarMoves): number {
+    const at = NARROW_CARDS;
     const more = filled.slice(shown).some(Boolean) ? at.more + at.gap : 0;
     return (width - at.pads - more - (shown - 1) * at.gap) / shown;
 }
@@ -26,7 +26,7 @@ describe('the move bar made narrower by its left edge (owner 2026-12-31)', () =>
         for (let width = most - 1; width >= least; width--) {
             const fit = fitMoves(width, moves);
             expect(fit.width).toBe(width);
-            expect(cardWidth(width, fit.shown, moves), `${width}`).toBeGreaterThanOrEqual(BAR_CARDS[moves.shape].leastCard - 0.01);
+            expect(cardWidth(width, fit.shown, moves), `${width}`).toBeGreaterThanOrEqual(NARROW_CARDS.card - 0.01);
             if (steps.at(-1) !== fit.shown) steps.push(fit.shown);
         }
         expect(steps).toEqual([4, 3, 2]);
@@ -54,9 +54,9 @@ describe('the move bar made narrower by its left edge (owner 2026-12-31)', () =>
 
     it('needs no button for empty slots left out', () => {
         const two = [true, true, false, false];
-        const at = BAR_CARDS.roomy;
-        expect(movesRange(roomy(two)).least).toBe(2 * at.leastCard + at.gap + at.pads);
-        expect(movesRange(roomy()).least).toBe(2 * at.leastCard + 2 * at.gap + at.pads + at.more);
+        const at = NARROW_CARDS;
+        expect(movesRange(roomy(two)).least).toBe(2 * at.card + at.gap + at.pads);
+        expect(movesRange(roomy()).least).toBe(2 * at.card + 2 * at.gap + at.pads + at.more);
     });
 
     it('leaves the log what is left of the bar, less the gap, in CSS px', () => {

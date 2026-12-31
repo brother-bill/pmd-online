@@ -373,7 +373,9 @@ over the deck. On a tall phone the icon stands over the L / START / R row. On
 a dungeon floor the log has no band there: it rests as two lines on the picture
 and opens as a panel over the picture and that row, by one button in the row's
 middle (owner 2026-12-27, `docs/reference/dungeon-upright-phone/index.md`). The footer's field never goes under 120px: Quick Chat folds to
-its icon first (polish pass 2026-11-22).
+its icon first (polish pass 2026-11-22). A log the player makes narrower than
+that has a button in the field's place, which opens the composer (doc 69 §3 [F],
+owner 2026-12-31).
 The input remains native so the platform keyboard can open.
 
 **Announcements.** The labeled, keyboard-focusable transcript uses

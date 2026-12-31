@@ -3867,7 +3867,14 @@ export class ChatWidgetComponent {
         margin: BALANCE.chatFloat.marginPx,
         panel: () => this.panelBox()?.nativeElement ?? null,
         layout: () => this.floatLayout(),
-        frame: panel => this.panelFrame(panel),
+        frame: panel => {
+            const frame = this.panelFrame(panel);
+            // A HUD piece in its way squeezes a log only so far, and then moves
+            // it aside: only the player makes it narrower than that.
+            const widthEm = Math.min(this.floatLayout()?.widthEm ?? 0, BALANCE.chatFloat.squeezeWidthEm);
+            const width = Math.max(frame.minSize.width, widthEm * frame.emPx);
+            return { ...frame, minSize: { ...frame.minSize, width } };
+        },
         home: (layout, frame) => {
             if (!layout.corner) return null;
             const corner = this.corner(frame.emPx);

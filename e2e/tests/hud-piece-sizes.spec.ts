@@ -1,14 +1,15 @@
 import type { Page } from '@playwright/test';
+import { BALANCE } from '@pmd-app/shared/config/balance.config';
 import { UI_TARGET_MIN_PX } from '@pmd-app/shared/config/ui-scale.config';
 import { DUNGEON_ASSETS, enterDungeon, openApp, playFromMenu, waitForHub } from '../helpers/boot';
 import { takeTurn, waitForPointerReady } from '../helpers/dungeon-turn';
 import { expect, test } from '../helpers/fixtures';
-import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
+import { installVirtualPad, pressPadButton, restoreVirtualPad } from '../helpers/kitchen-input';
 
 /**
  * The dungeon's log and move bar made narrow by the player (owner 2026-12-31):
  * by the mouse on a small laptop, where the log then leaves its line over the
- * bar for the corner beside it, and by the keyboard at 1920x1080. A move left
+ * bar for the corner beside it, and by the pad and the keyboard at 1920x1080. A move left
  * out of sight still works, the sizes outlive a reload, and Settings puts both
  * back.
  *
@@ -98,6 +99,32 @@ async function stepHandle(page: Page, selector: string, key: string, presses: nu
     await expect(page.locator(selector)).toHaveAttribute('aria-pressed', 'false');
 }
 
+/** The pad's standard mapping (`LibGamepadButton`). */
+const PAD = { A: 0, B: 1, R3: 11, DOWN: 13, RIGHT: 15 } as const;
+
+/**
+ * The bar's handle by a pad alone: R3 to the move cards, down to the handle, A
+ * grabs it and the d-pad steps it; B puts it back, a second A keeps it.
+ */
+async function sizeByPad(page: Page, keep: boolean): Promise<void> {
+    // Two frames: seen by the poller, and short of the handle's repeat.
+    const press = (button: number) => pressPadButton(page, button, 2);
+    const focusOn = (selector: string) => page.evaluate(s => !!document.activeElement?.matches(s), selector);
+    for (let i = 0; i < 8 && !(await focusOn('.bottom-bar .card')); i++) await press(PAD.R3);
+    await press(PAD.DOWN);
+    await expect.poll(() => focusOn('.bar-handle'), { message: 'down from a move card is the handle' }).toBe(true);
+    const handle = page.locator('.bar-handle');
+    await press(PAD.A);
+    await expect(handle).toHaveAttribute('aria-pressed', 'true');
+    const from = (await read(page)).bar.left;
+    await press(PAD.RIGHT);
+    await expect.poll(async () => (await read(page)).bar.left).toBeCloseTo(from + BALANCE.chatFloat.stepPx, 0);
+    await press(keep ? PAD.A : PAD.B);
+    await expect(handle).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(async () => (await read(page)).bar.left).toBeCloseTo(from + (keep ? BALANCE.chatFloat.stepPx : 0), 0);
+    await press(PAD.B);
+}
+
 async function floorUp(page: Page): Promise<void> {
     await enterDungeon(page);
     await page.evaluate(() => (window as any).__pmdTestApi.clearEnemies());
@@ -112,14 +139,12 @@ function expectBesideBar(at: Awaited<ReturnType<typeof read>>): void {
     expect(at.log.right).toBeLessThan(at.bar.left - 8);
 }
 
-/** Back to the square, and Settings → Interface's two resets, as a player finds them. */
+/** Settings → Interface's two resets, from the floor's own menu. */
 async function resetSizes(page: Page): Promise<void> {
-    if (await page.evaluate(() => (window as any).__pmdTestApi.leaveDungeon())) {
-        await waitForHub(page);
-        await page.evaluate(() => (window as any).__pmdTestApi.clearRunState());
-    }
-    await openHubMenu(page);
-    await hubMenuRow(page, 'Settings').click();
+    await waitForPointerReady(page);
+    const menu = page.locator('app-dungeon-ground-menu .ground-menu');
+    await page.keyboard.press('Escape');
+    await menu.getByText('Options', { exact: true }).click();
     const settings = page.getByRole('dialog', { name: 'Settings' });
     await settings.getByRole('tab', { name: 'Interface', exact: true }).press('Enter');
     for (const name of ['Reset chat position and size', 'Reset move bar width']) {
@@ -129,6 +154,8 @@ async function resetSizes(page: Page): Promise<void> {
     }
     await settings.getByRole('button', { name: 'Close', exact: true }).press('Enter');
     await expect(settings).toHaveCount(0);
+    if (await menu.isVisible()) await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
 }
 
 test.describe('the log and the move bar made narrow', () => {
@@ -148,7 +175,8 @@ test.describe('the log and the move bar made narrow', () => {
     });
 
     test.afterEach(async ({ game }) => {
-        await resetSizes(game.page);
+        const sized = await game.page.evaluate(key => /"(chatLayout|hudPieces)"/.test(localStorage.getItem(key) ?? ''), SETTINGS);
+        if (sized) await resetSizes(game.page);
         await game.page.evaluate(([key, value]) => (value === null ? localStorage.removeItem(key!) : localStorage.setItem(key!, value!)), [SETTINGS, stored]);
         await game.page.setViewportSize(viewport);
     });
@@ -160,7 +188,16 @@ test.describe('the log and the move bar made narrow', () => {
         const own = await read(page);
         expect(own.slots).toBe('1234');
 
-        await stepHandle(page, '.bar-handle', 'Shift+ArrowRight', 6);
+        await installVirtualPad(page);
+        try {
+            await sizeByPad(page, false);
+            await sizeByPad(page, true);
+        } finally {
+            await restoreVirtualPad(page);
+        }
+
+        await stepHandle(page, '.bar-handle', 'Shift+ArrowRight', 7);
+        await stepHandle(page, '.bar-handle', 'ArrowRight', 1);
         const three = await read(page);
         expect([three.slots, three.wrong]).toEqual(['123', []]);
         await stepHandle(page, '.bar-handle', 'Shift+ArrowRight', 8);
@@ -221,6 +258,10 @@ test.describe('the log and the move bar made narrow', () => {
         await expect(page.locator('.chat-panel.floating')).toBeVisible();
         expect(await read(page)).toEqual(narrow);
 
+        // Off the floor first: a reload in the middle of a run would come back to it.
+        await page.evaluate(() => (window as any).__pmdTestApi.leaveDungeon());
+        await waitForHub(page);
+        await page.evaluate(() => (window as any).__pmdTestApi.clearRunState());
         await openApp(page);
         await playFromMenu(page);
         await floorUp(page);
@@ -228,7 +269,6 @@ test.describe('the log and the move bar made narrow', () => {
         expect([kept.slots, kept.log, kept.bar]).toEqual([narrow.slots, narrow.log, narrow.bar]);
 
         await resetSizes(page);
-        await floorUp(page);
         const again = await read(page);
         expect([again.slots, again.bar, again.log]).toEqual([own.slots, own.bar, own.log]);
     });

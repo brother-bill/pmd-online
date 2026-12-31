@@ -132,7 +132,7 @@ interface MoveCard {
         MoveRankMeterComponent,
         LibToolTipDirective,
     ],
-    host: { '[class.slim]': 'slim()', '[class.tall]': "shape() === 'cards'", '[class.in-row]': "shape() === 'row'", '[style.--cards]': 'shown()', '[class.fewer]': 'outOfSight().length > 0' },
+    host: { '[class.slim]': 'slim()', '[class.tall]': "shape() === 'cards' || narrowed()", '[class.in-row]': "shape() === 'row'", '[style.--cards]': 'shown()', '[class.fewer]': 'outOfSight().length > 0' },
     template: `
         <div class="cards" data-hud-obstacle data-screen-notice-avoid libRovingToolbar [attr.aria-label]="t('dungeon.hud.moves.aria')">
             @for (card of shownCards(); track card.index) {
@@ -501,18 +501,17 @@ interface MoveCard {
             }
 
             /* Opens the wheel, for the moves a narrow bar leaves out
-               (BAR_CARDS.more is its width) */
-            .card.card.more {
+               (NARROW_CARDS.more is its width) */
+            :host(.tall) .card.card.more {
                 display: flex;
                 flex: none;
                 flex-direction: column;
                 align-items: center;
                 justify-content: center;
                 gap: 8px;
-                width: 88px;
+                width: auto;
                 min-width: 0;
-                height: 100%;
-                padding: 4px;
+                padding: 4px 2px;
                 box-shadow: none;
             }
 
@@ -525,7 +524,7 @@ interface MoveCard {
                 text-align: center;
                 overflow-wrap: anywhere;
                 font-size: max(calc(12 * var(--ui-real-px, 1px)), calc(8px * var(--ui-font-scale, 1)));
-                line-height: 0.75;
+                line-height: 1;
             }
 
             .more[data-state] {
@@ -566,12 +565,6 @@ interface MoveCard {
 
                 &.fewer .cards {
                     grid-template-columns: repeat(var(--cards, 4), minmax(0, 270px)) 80px;
-                }
-
-                .card.card.more {
-                    display: flex;
-                    width: auto;
-                    padding: 4px 2px;
                 }
 
                 .name {
@@ -881,6 +874,9 @@ export class DungeonMoveCardsComponent {
 
     /** How many slots are in sight, from the first: fewer than four only in a bar the player made narrow (`BarSizer`). */
     readonly shown = input(4);
+
+    /** The player made the bar narrower than its own: the compact card, whose name keeps a line of its own. */
+    readonly narrowed = input(false);
 
     /** The cards drawn: all four, or on a slim row the moves there are. */
     protected readonly shownCards = computed(() =>

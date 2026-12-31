@@ -347,6 +347,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                         [twoLines]="rowTall()"
                         [shape]="layout.barShape() ?? 'roomy'"
                         [shown]="bar.fit().shown"
+                        [narrowed]="bar.fit().width !== null"
                         [style.width.px]="bar.fit().width"
                         data-hud-group="moves"
                         (restore)="onMoveRestore($event)"

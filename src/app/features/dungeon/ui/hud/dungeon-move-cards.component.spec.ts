@@ -427,6 +427,7 @@ describe('a bar the player made narrow (owner 2026-12-31)', () => {
     function narrow(slots: MoveSlotSnapshot[] = SLOTS, shown = 2, shape: 'roomy' | 'cards' | 'row' = 'cards') {
         const view = render(slots);
         view.fixture.componentRef.setInput('shown', shown);
+        view.fixture.componentRef.setInput('narrowed', true);
         view.fixture.componentRef.setInput('shape', shape);
         view.fixture.detectChanges();
         const more = () => view.host.querySelector<HTMLButtonElement>('.more');
@@ -437,6 +438,7 @@ describe('a bar the player made narrow (owner 2026-12-31)', () => {
     it.each(['roomy', 'cards'] as const)('%s: shows the first moves with their own numbers, and one button for the rest that opens the wheel', shape => {
         const view = narrow(SLOTS, 2, shape);
         expect(view.cards()).toEqual(['1', '2']);
+        expect(view.host.classList, 'the card whose name has its own line').toContain('tall');
         expect(view.more()!.getAttribute('aria-label')).toBe('More moves: open the move wheel');
         view.more()!.click();
         expect(view.requestMoveWheel).toHaveBeenCalledTimes(1);

@@ -91,7 +91,8 @@ const read = (page: Page): Promise<Reading> =>
             }
             // The bar's own controls, inside the bar: a card squeezed past its room would run out of the plate.
             const bar = document.querySelector('.bottom-bar')!.getBoundingClientRect();
-            for (const control of document.querySelectorAll('.bottom-bar button, .bottom-bar .card')) {
+            // Its handle alone stands astride the left edge, off the cards.
+            for (const control of document.querySelectorAll('.bottom-bar button:not(.bar-handle), .bottom-bar .card')) {
                 const r = control.getBoundingClientRect();
                 if (r.left < bar.left - 1 || r.right > bar.right + 1 || r.top < bar.top - 1 || r.bottom > bar.bottom + 1) {
                     wrong.push(`${control.className} is outside the bar`);

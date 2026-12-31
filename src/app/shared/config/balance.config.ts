@@ -9661,6 +9661,8 @@ export const BALANCE = {
      *   real small"). 160 CSS px holds the strip's four 24px buttons; 4.5 of
      *   the widget's own `em` (12px times the UI magnification) is 162px at
      *   1920x1080 and holds a twelve-letter name on one line at every UI size.
+     * - `squeezeWidthEm`: how narrow a HUD piece in its way may squeeze a panel
+     *   the player left wider, before it is moved aside instead.
      * - `minHeightEm`: the shortest, two lines of the log and the footer. A drag
      *   stops at both, and a re-solve shrinks the panel no further before it
      *   moves it instead.
@@ -9676,6 +9678,7 @@ export const BALANCE = {
     chatFloat: {
         minWidthPx: 160,
         minWidthEm: 4.5,
+        squeezeWidthEm: 12,
         minHeightEm: 4.5,
         cornerSnapPx: 48,
         cornerMaxShare: 0.6,

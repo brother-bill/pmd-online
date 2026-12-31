@@ -21959,10 +21959,10 @@
                     "linked_next": "つぎの わざと れんけつ",
                     "linked_previous": "まえの わざと れんけつ"
                 },
-                "more": "ほかの わざ",
+                "more": "ほか",
                 "more_aria": "ほかの わざ：わざホイールを ひらく",
-                "charging": "ためている",
-                "queued": "よやく中"
+                "charging": "ため中",
+                "queued": "よやく"
             },
             "party": {
                 "online": "オンライン",

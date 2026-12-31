@@ -1039,6 +1039,27 @@ describe('ChatWidgetComponent — made narrow, and put in the corner', () => {
         expect(ui.settings.chatLayout(), 'and what was saved stays').toEqual(NARROW);
     });
 
+    it.each([
+        ['left wide is squeezed only so far', 30, BALANCE.chatFloat.squeezeWidthEm],
+        ['made narrow is not squeezed at all', 9, 9],
+    ])('a log the player %s by a HUD piece, then moved aside', async (_, widthEm, leastEm) => {
+        const em = 20;
+        const ui = await setup({ layout: { x: 0, y: 1, widthEm, heightEm: 10 } });
+        ui.root.querySelector<HTMLElement>('app-chat-widget')!.style.fontSize = `${em}px`;
+        const piece = document.createElement('div');
+        piece.setAttribute(HUD_OBSTACLE_ATTR, '');
+        for (const free of [leastEm * em + 1, leastEm * em - 1]) {
+            // The bar's row, but for the first `free` px of it.
+            piece.setAttribute('data-test-rect', [free + BALANCE.chatFloat.marginPx, VIEW.height - 200, VIEW.width, VIEW.height].join());
+            document.body.append(piece);
+            window.dispatchEvent(new Event('resize'));
+            await ui.flushFrames();
+            const { left, right, bottom } = ui.drawn();
+            expect(right - left).toBeGreaterThanOrEqual(leastEm * em - 0.1);
+            expect(bottom > VIEW.height - 200, `${free}px free`).toBe(free > leastEm * em);
+        }
+    });
+
     it('keeps the log\'s own width when its open composer is made taller', async () => {
         const ui = await setup({ layout: NARROW });
         ui.root.querySelector<HTMLButtonElement>('.narrow-chat')!.click();
