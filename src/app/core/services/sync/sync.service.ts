@@ -118,6 +118,7 @@ import { withSettledHands } from '../save/parked-hands';
 import { storageWithRestocksBack } from '../save/pit-restock';
 import { sosWalletAway, sosWalletHeldFlag, sosWalletIsAway } from '../save/sos-wallet';
 import { RunStateEvents } from '../database/run-state-events';
+import { UnlockEvents } from '../database/unlock-events';
 import {
     markOf,
     readSuspendedRunLedger,
@@ -518,6 +519,8 @@ export class SyncService {
     private putsOut = 0;
     /** A parked run rewritten or removed: the server's copy of it is over (`runStateTouched`). */
     private readonly runStateEvents = inject(RunStateEvents);
+    /** A dungeon or region opened: the save is owed a push, run or no run. */
+    private readonly unlockEvents = inject(UnlockEvents);
 
     /** Imports into the local save so far (`restoreFromServer`, `unpark`): did a pass replace it? */
     private imports = 0;
@@ -770,6 +773,7 @@ export class SyncService {
         const onVisibility = () => this.pageVisibilityChanged();
         if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
         const runStates = this.runStateEvents.listen(dungeonId => this.runStateTouched(dungeonId));
+        const unlocks = this.unlockEvents.listen(() => this.markDirty({ soon: true }));
         const rosterRows = this.rosterRows.listen({
             superseded: () => this.rosterSuperseded(),
             pulling: () => this.rosterPulling(),
@@ -781,6 +785,7 @@ export class SyncService {
             signedOut.unsubscribe();
             followed.unsubscribe();
             runStates();
+            unlocks();
             rosterRows();
             if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
             if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
@@ -1112,7 +1117,8 @@ export class SyncService {
      * checkpoints (run end, a save slot switch).
      *
      * `soon` is for a change to what the player owns, at a shop counter or in
-     * storage (Discord, owner 2026-12-09: progress that never reached the
+     * storage, and for a dungeon or region that opened (`UnlockEvents`: the
+     * server judges an SOS claim by the save it holds) (Discord, owner 2026-12-09: progress that never reached the
      * server was lost to an older cloud copy). It goes up
      * `SAVE_SYNC.progressCheckpointMs` after the last such change, no sooner
      * than `progressCheckpointGapMs` after the last PUT, and never later than

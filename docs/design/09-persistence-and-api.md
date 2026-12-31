@@ -63,6 +63,11 @@ Snapshot-based, coarse, conflict-simple:
 - `PUT /api/pmd/save` — body: `{profile, roster, bag, storage, missions,
   savedAt, schemaVersion}` (one JSON blob, server stores latest + previous).
   Sent: on hub checkpoint, dungeon clear/fail, logout, and max 1/5min timer.
+  A dungeon or region that opens with no run behind it (a story beat in town,
+  then a dialog that re-reads the gates) owes a push too (`UnlockEvents`),
+  because api-time judges an SOS claim by the stored save's
+  `highestUnlockedIndex`. A claim refused for that alone pushes once and is
+  sent once more (`BulletinBoardDialogComponent.claimRescue`).
 - `GET /api/pmd/save` — on every account session, before any push, the
   server's `savedAt` is compared with the one this device last agreed with
   (`last-synced.ts`; `decideSyncAction` in `sync-decision.ts`):

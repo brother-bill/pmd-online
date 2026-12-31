@@ -30,12 +30,14 @@ import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { portraitCoatKey, portraitCoatOf } from '../../../../../shared/lib/portraits/portrait-face';
 import { spriteVariantFor } from '../../../../../shared/lib/sprites/sprite-variant';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
+import { within } from '../../../../../shared/lib/util/within';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import type { NewEgg } from '../../../../../shared/lib/records/egg-records';
 import { noticeEgg } from '../../../lib/eggs/board-egg';
 import { EggService, type EggReceipt } from '../../../services/egg.service';
 import { DungeonSpawnTablesService } from '../../../../dungeon/services/dungeon-spawn-tables.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { TEAM_AWAITING_RESCUE_KEY, parkedRunBlocksJob, teamAwaitingRescue } from '../../../../../core/services/save/parked-job';
 import type { PmdMissionDoc, PmdRosterEntry, PmdRunState } from '../../../../../core/services/database/database.service';
 import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
@@ -72,7 +74,7 @@ import {
     rescueRewardRp,
     rescueTargetFloor,
 } from '../../../../dungeon/services/rescue.service';
-import type { RescueCompletionResult, RescueJob } from '../../../../dungeon/services/rescue.service';
+import type { RescueClaimResult, RescueCompletionResult, RescueJob } from '../../../../dungeon/services/rescue.service';
 import { rescueFromGuildmate, rescueRewardClaimed, rescuersOnTheWay, rescueSosTimeLeft, sortRescueJobs } from '../../../../dungeon/services/rescue-board-order';
 import { GuildRollService } from '../../../services/guild-roll/guild-roll.service';
 import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
@@ -1039,6 +1041,7 @@ export class BulletinBoardDialogComponent {
     private readonly db = inject(DatabaseService);
     private readonly rescueService = inject(RescueService);
     private readonly rescueConfirm = inject(RescueConfirmService);
+    private readonly sync = inject(SyncService);
     private readonly payout = inject(MissionPayoutService);
     private readonly recruitOffers = inject(BoardRecruitOfferService);
     private readonly turnIns = inject(MissionTurnInService);
@@ -1064,6 +1067,8 @@ export class BulletinBoardDialogComponent {
     private readonly releasing = new Set<number>();
     /** Rescue mission ids being given up right now: the double-press guard. */
     private readonly givingUp = new Set<string>();
+    /** Is a Claim on an SOS out? One at a time, whichever row: a press meanwhile does nothing. */
+    private claimingRescue = false;
 
     private ownsSos(job: RescueJob): boolean {
         return job.postedByMe === true || (job.postedByMe === undefined &&
@@ -2221,6 +2226,36 @@ export class BulletinBoardDialogComponent {
 
     /** Claim locks the job server-side, then rides the mission runtime. */
     protected async claimRescue(job: RescueJob): Promise<void> {
+        if (this.claimingRescue) return;
+        this.claimingRescue = true;
+        try {
+            await this.settleRescueClaim(job);
+        } finally {
+            this.claimingRescue = false;
+        }
+    }
+
+    /**
+     * Ask the server for the claim. It judges the dungeon by the last save it
+     * stored, so an SOS in a dungeon that opened since then is refused until
+     * the next push (production, 2026-12-31: ten presses, ten 403s). On that
+     * refusal alone the save is pushed once and the claim sent once more; the
+     * second answer stands, whatever it is. `unsynced`: the push did not land
+     * in time, so nothing more was sent. Null: the board closed, or the
+     * account changed, during the push, and a claim nobody is waiting for is
+     * not taken.
+     */
+    private async claimOnSyncedSave(jobId: number): Promise<RescueClaimResult | { kind: 'unsynced' } | null> {
+        const account = this.auth.accountVersion;
+        const first = await this.rescueService.claimOutcome(jobId);
+        if (first.kind !== 'gone' || !first.beyondUnlocks) return first;
+        const landed = await within(this.sync.pushSnapshot(), BOARD.claimPushWaitMs, false);
+        if (this.closed() || this.auth.accountVersion !== account) return null;
+        return landed ? this.rescueService.claimOutcome(jobId) : { kind: 'unsynced' };
+    }
+
+    /** One claim, start to finish. Re-entered only via `claimRescue`. */
+    private async settleRescueClaim(job: RescueJob): Promise<void> {
         // Check the team, the expedition and capacity BEFORE locking the job for everyone else
         const parked = await this.db.listRunStates();
         if (teamAwaitingRescue(parked)) {
@@ -2240,7 +2275,13 @@ export class BulletinBoardDialogComponent {
             this.notice.set(this.rescuesFullNotice());
             return;
         }
-        const outcome = await this.rescueService.claimOutcome(job.id);
+        const outcome = await this.claimOnSyncedSave(job.id);
+        if (outcome === null) return;
+        if (outcome.kind === 'unsynced') {
+            // "The guild could not be reached, so nothing changed. Try again."
+            this.notice.set(this.t('story.rescue.release-unavailable'));
+            return;
+        }
         if (outcome.kind !== 'claimed') {
             // A rescuer who gave this SOS up is its barred last claimer.
             this.notice.set(this.t(outcome.kind === 'gone' && outcome.barred ? 'story.rescue.claim-barred' : 'story.board.notice.claim-failed'));

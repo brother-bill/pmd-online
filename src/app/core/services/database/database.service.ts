@@ -74,6 +74,7 @@ import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCa
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
 import { mintId } from '../../../shared/lib/util/mint-id';
 import { RunStateEvents } from './run-state-events';
+import { UnlockEvents } from './unlock-events';
 export type {
     PmdFurnitureTransfer,
     PmdFurnitureTransferDirection,
@@ -1259,6 +1260,8 @@ export class DatabaseService {
     private readonly openPutAway = inject(SaveOpenPutAwayService);
     /** A parked run written or removed (`run-state-events.ts`). */
     private readonly runStateEvents = inject(RunStateEvents);
+    /** Told when `saveUnlocks` has opened a door. Absent on a service a spec builds without its constructor. */
+    private readonly unlockEvents? = inject(UnlockEvents);
     /** A spec's own IndexedDB and name (`save-indexed-db.ts`); null in the app. */
     private readonly indexedDbSeam = inject(SAVE_INDEXED_DB);
     private readonly destroyRef = inject(DestroyRef);
@@ -2099,6 +2102,7 @@ export class DatabaseService {
             updatedAt: new Date().toISOString(),
         };
         await (await this.collections()).pmdProgress.upsert(updated);
+        this.unlockEvents?.emit();
         return updated;
     }
 
