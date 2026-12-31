@@ -3176,6 +3176,7 @@ export class TeamManagementDialogComponent {
         try {
             // Over the whole roster, not the view: a mark may be from another one.
             const spares = await this.save.spareDuplicates(defaultRosterFilters());
+            if (this.destroyRef.destroyed) return;
             const spareIds = new Set(spares.map(member => member.id));
             const members = [...this.selected().values()];
             if (members.length === 0) return;
@@ -3204,6 +3205,8 @@ export class TeamManagementDialogComponent {
             this.crashReports.reportRejection('team/spare-thanks-preview')(error);
             return null;
         });
+        // The window closed before the question was asked: nobody is set free.
+        if (this.destroyRef.destroyed) return;
         const confirmed = await confirmRelease(
             this.dialogs,
             members.map(member => ({
@@ -3228,11 +3231,16 @@ export class TeamManagementDialogComponent {
             this.selected.set(new Map());
             this.selectMode.set(false);
             // Set free (n) goes with the mode, and it held focus: hand focus
-            // to the Select toggle beside it, never to the page body.
-            afterNextRender(
-                () => this.host.nativeElement.querySelector<HTMLElement>('.select-toggle')?.focus(),
-                { injector: this.injector },
-            );
+            // to the Select toggle beside it, never to the page body. Closed
+            // during the save, there is no toggle, and asking a destroyed view
+            // for a render throws NG0911, which skipped the seal and the
+            // Gummis below (PMD-ONLINE-93).
+            if (!this.destroyRef.destroyed) {
+                afterNextRender(
+                    () => this.host.nativeElement.querySelector<HTMLElement>('.select-toggle')?.focus(),
+                    { injector: this.injector },
+                );
+            }
         }
         // Only the register can un-seal a released Pokémon; queued offline.
         await this.registry.release(outcome.freed);
