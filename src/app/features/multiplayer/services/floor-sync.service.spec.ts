@@ -3371,6 +3371,23 @@ describe('FloorSyncService — the co-op turn timeout (owner report 2026-09-30)'
     const timedOut = (sent: FloorEvent[]) =>
         sent.filter(e => e.body.kind === 'peerWaited' && e.body.timedOut === true);
 
+    it('a charge lost with a turn is told to every other screen, and a plain wait is not (doc 83 §3.8)', () => {
+        const net = new FakeNet();
+        const { host, guest } = party(net);
+        const lost: string[] = [];
+        host.sync.onPeerChargeLost = peerId => void lost.push(`host hears ${peerId}`);
+        guest.sync.onPeerChargeLost = peerId => void lost.push(`guest hears ${peerId}`);
+        host.sync.submitIntent({ kind: 'wait' });
+        guest.sync.submitIntent({ kind: 'wait', spd: 1, chargeLost: true });
+        net.flush();
+        expect(host.sync.round()).toBe(1);
+        expect(lost).toEqual([`host hears ${GUEST}`]);
+        guest.sync.submitIntent({ kind: 'wait', spd: 1 });
+        host.sync.submitIntent({ kind: 'wait', spd: 1, chargeLost: true });
+        net.flush();
+        expect(lost).toEqual([`host hears ${GUEST}`, `guest hears ${HOST_ID}`]);
+    });
+
     it('skips the stalled player’s turn once, at 25s, and the round goes on on both clients', async () => {
         const net = new FakeNet();
         const { host, guest } = party(net);

@@ -620,6 +620,9 @@ export class ColosseumSim {
             let action: EntityAction;
             const ordered = this.orders.get(entity.id);
             if (!this.status.canAct(entity, NO_MESSAGE)) {
+                // A charge outlasts the lost turn here, where a dungeon's is
+                // lost with it (`TurnEngine.canTakeTurn`): bouts already
+                // sealed must play as they were (doc 83 §3.8).
                 action = { type: 'wait' };
             } else {
                 // A hop-in order is the fighter's one action of the turn: it

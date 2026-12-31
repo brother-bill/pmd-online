@@ -81,6 +81,14 @@ describe('an attack press near somebody to talk to', () => {
         expect(s.talkToTarget).toHaveBeenCalledWith(CLIENT.key);
     });
 
+    it('the mouse attack talks to the one it faces, and never walks to one the prompt names', () => {
+        const beside = scene({ player: { currentGridPosition: { x: 9, y: 10 } } });
+        expect(talkFacing.call(beside, 'right', 'mouse')).toBe(true);
+        const s = scene();
+        expect(talkFacing.call(s, 'up', 'mouse')).toBe(false);
+        expect(s.talkToTarget).not.toHaveBeenCalled();
+    });
+
     it('still swings at a body in the way, or with no prompt up', () => {
         expect(talkFacing.call(scene({ entityGrid: { getAt: () => ({ id: 'foe' }) } }), 'up')).toBe(false);
         expect(talkFacing.call(scene({ talkPrompt: { prompted: null } }), 'up')).toBe(false);

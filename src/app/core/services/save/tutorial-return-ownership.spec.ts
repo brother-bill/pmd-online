@@ -139,7 +139,7 @@ describe('ordinary tutorial return writer ownership', () => {
     it('refuses a held storage destination after refresh401', async () => {
         const h = await harness();
         vi.spyOn(h.save, 'getBagCap').mockResolvedValue(0);
-        vi.spyOn(h.save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 64, home: 64, materials: 64 });
+        vi.spyOn(h.save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 64, home: 64, materials: 64, exclusive: 64 });
         await h.collections.pmdStorage.insert({ itemId: 'oran_berry', qty: 1 });
         const gate = holdRead(h.collections.pmdStorage);
         const work = h.save.returnLootToBag([{ itemId: 'oran_berry', qty: 2 }], 'owned-run', () => true);
@@ -151,7 +151,7 @@ describe('ordinary tutorial return writer ownership', () => {
     it('does not enqueue an overflow grant from a captured owner retired during the real ledger read', async () => {
         const h = await harness();
         vi.spyOn(h.save, 'getBagCap').mockResolvedValue(0);
-        vi.spyOn(h.save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 0, home: 0, materials: 0 });
+        vi.spyOn(h.save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 0, home: 0, materials: 0, exclusive: 0 });
         const gate = holdRead(h.collections.pmdLocal);
         const work = h.save.returnLootToBag([{ itemId: 'oran_berry', qty: 2 }], 'owned-run', () => true);
         await gate.entered; await h.refresh(); gate.release(); await work;

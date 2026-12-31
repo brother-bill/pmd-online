@@ -104,6 +104,7 @@ async function duel(opts: { leader: Side; foe: Side; rounds: number }) {
         setConfusionRedirect: vi.fn(),
         tickIdleWait: () => false,
         lockInput: vi.fn(),
+        beginChainedAttack: vi.fn(),
         waitForAction: () => {
             prompted = true;
             atPrompt = (leader.statuses ?? []).map(status => status.type);

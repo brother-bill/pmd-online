@@ -209,10 +209,11 @@ export function dexMoveAccuracy(move: Pick<Move, 'id' | 'accuracy'>): number {
  *
  * Range/target/corner resolution order (doc 07):
  *   1. PMD_MOVE_OVERRIDES — this game's explicit tuning
- *   2. CANON_MOVE_RANGES — the mainline PMD games' data (wiki transcription),
+ *   2. CHOSEN_MOVE_RANGES — the owner's hand choices (pmd-chosen-ranges.ts):
+ *      a later game's range over Explorers' (Hyper Voice), and moves the
+ *      rules got wrong
+ *   3. CANON_MOVE_RANGES — the mainline PMD games' data (wiki transcription),
  *      which holds every Explorers of Sky move
- *   3. CHOSEN_MOVE_RANGES — the owner's hand choices for moves the rules got
- *      wrong (pmd-chosen-ranges.ts)
  *   4. classifyMove — doc 83's range rules (move-rules/range.ts), then
  *      dex-signal heuristics, for moves PMD never shipped
  */
@@ -220,8 +221,7 @@ function adaptMove(move: Move): PMDMove {
     // Generated EoS import (PP / sure-hit accuracy, facts only) is the base
     // layer; a hand-authored override for the same move always wins.
     const override = { ...PMD_MOVE_DATA[move.id], ...PMD_MOVE_OVERRIDES[move.id] };
-    const canon = getCanonMoveRange(move.id);
-    const inferred = canon ?? getChosenMoveRange(move.id) ?? classifyMove(move);
+    const inferred = getChosenMoveRange(move.id) ?? getCanonMoveRange(move.id) ?? classifyMove(move);
 
     const range = override?.range ?? inferred.range;
     const target = override?.target ?? inferred.target;

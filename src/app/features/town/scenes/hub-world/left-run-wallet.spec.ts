@@ -89,7 +89,7 @@ async function harness(money = 200, bankMoney = 700) {
         const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
             db, save, run, sosWallet, hubVisitId: 1, auth, scene: { isActive: () => true }, crashReports,
             awaitRejoinFollow: async () => undefined, rescueOffers: { reconcile: async () => undefined },
-            rescue: { listMine: async () => [] }, rescueThanks: { offer: async () => undefined },
+            gatheringLine: { during: (work: Promise<unknown>) => work }, rescue: { listMine: async () => [] }, rescueThanks: { offer: async () => undefined },
             session: { isActive: () => false }, settleFloorBoosts: async () => undefined, closeGateUi: vi.fn(),
             storyDirector: { bossBeatAt: async () => null }, storyState: { hasBeat: async () => false },
             raidSchedule: { resolve: async () => ({ weekKey: '2026-W53', raid: { boss: 'Kyogre' } }) },

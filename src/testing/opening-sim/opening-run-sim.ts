@@ -79,7 +79,7 @@ import { NATURAL_REGEN, naturalRegenPerTurn, takeWholeHp, type NaturalRegenRule 
 import { chipImmune } from '../../app/features/dungeon/lib/turn-system/weather-chip';
 import { isDamagingWeather } from '../../app/features/dungeon/lib/turn-system/weather-rules';
 import { EntityGrid } from '../../app/features/dungeon/lib/turn-system/entity-grid';
-import { takeChargedRelease } from '../../app/features/dungeon/lib/turn-system/held-aim';
+import { dropCharge, takeChargedRelease } from '../../app/features/dungeon/lib/turn-system/held-aim';
 import { applyPermanentBoosts, createEntityStats, getDefaultMoveset, getWildMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import { wildMovesetRng } from '../../app/features/dungeon/lib/wild-moveset';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from '../../app/features/dungeon/lib/turn-system/entity-types';
@@ -647,7 +647,10 @@ export class OpeningRunSim {
             if (entity.stats.hp <= 0 || !this.grid.isIndexed(entity)) continue;
             if (this.living(body.side === 'team' ? 'wild' : 'team').length === 0) return;
             if (body.side === 'wild' && this.staysAsleep(entity)) continue;
-            if (!this.status.canAct(entity)) continue;
+            if (!this.status.canAct(entity)) {
+                dropCharge(entity);
+                continue;
+            }
             if (body.leader && this.eat(body)) continue;
             this.claimed = new Set(this.living().filter(e => e !== entity).map(e => `${e.position.x},${e.position.y}`));
             const decided = takeChargedRelease(entity) ?? EnemyAI.decide(entity, this.context, false);

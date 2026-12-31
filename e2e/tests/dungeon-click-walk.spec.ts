@@ -6,7 +6,9 @@ import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
 
 /**
  * The dungeon's pointer with a real mouse (#4540): a left click walks the
- * leader to a tile, and the right button held turns it without a step.
+ * leader to a tile, and the right button held turns it without a step; a left
+ * press meanwhile attacks that way (owner 2026-12-30). The browser sends that
+ * second button no `pointerdown`, only a `mousedown`, which no unit spec shows.
  *
  * What only a browser can say is the seam: a `page.mouse` press is a real
  * mousedown on the real canvas, read by Phaser's own window and canvas
@@ -200,7 +202,7 @@ test.describe('dungeon pointer: real mouse input', () => {
         expect(after.turn).toBe(turnAfter);
     });
 
-    test('the right button held turns the leader toward the pointer, and opens no context menu', async ({ game }) => {
+    test('the right button held turns the leader toward the pointer, a left press then attacks, and no context menu opens', async ({ game }) => {
         const { page } = game;
         await page.evaluate(() => {
             const w = window as any;
@@ -217,7 +219,7 @@ test.describe('dungeon pointer: real mouse input', () => {
             window.addEventListener('contextmenu', w.__pmdContextMenuProbe);
         });
         try {
-            await turnByRightButton(page);
+            await turnAndAttackByRightButton(page);
         } finally {
             await page.evaluate(() => {
                 const w = window as any;
@@ -237,10 +239,12 @@ test.describe('dungeon pointer: real mouse input', () => {
 });
 
 /**
- * Right button down on one side of the leader, across to the other, up: the
- * facing follows the pointer, and the leader neither steps nor spends a turn.
+ * Right button down on one side of the leader, across to the other: the facing
+ * follows the pointer, and the leader neither steps nor spends a turn. Then a
+ * left press there, held: one attack, one turn, no step. Right up first, then
+ * left: nothing more.
  */
-async function turnByRightButton(page: Page): Promise<void> {
+async function turnAndAttackByRightButton(page: Page): Promise<void> {
     const before = await leaderState(page);
     expect(before.facing, 'no live leader facing').not.toBeNull();
 
@@ -269,7 +273,6 @@ async function turnByRightButton(page: Page): Promise<void> {
     await waitForFacing(page, from.name);
     await page.mouse.move(far.x, far.y, { steps: 4 });
     await waitForFacing(page, opposite.name);
-    await page.mouse.up({ button: 'right' });
 
     // Nothing walked: given frames to take a step, the leader took none.
     await framesLater(page, STILL_FRAMES);
@@ -278,4 +281,15 @@ async function turnByRightButton(page: Page): Promise<void> {
     expect(after.facing).not.toBe(before.facing);
     expect(after.at).toEqual(before.at);
     expect(after.turn).toBe(before.turn);
+
+    await page.mouse.down({ button: 'left' });
+    await page.waitForFunction(turn => (window as any).__pmdTestApi.dungeonState().turnNumber > turn, before.turn);
+    await framesLater(page, STILL_FRAMES);
+    await page.mouse.up({ button: 'right' });
+    await page.mouse.up({ button: 'left' });
+    await framesLater(page, STILL_FRAMES);
+    const attacked = await leaderState(page);
+    expect(attacked.turn - before.turn, 'turns the held left button spent').toBe(1);
+    expect(attacked.at).toEqual(before.at);
+    expect(attacked.facing).toBe(opposite.name);
 }

@@ -2590,6 +2590,7 @@
                 }
             },
             "sos": {
+                "checking": "Checking on your team's rescue…",
                 "down": {
                     "1": "Your team is still down in {{dungeon}}, waiting for a rescue!"
                 },
@@ -2737,7 +2738,8 @@
                     "wait": {
                         "keyboard": "Hold {{sprint}} and press {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view.",
                         "gamepad": "Hold {{sprint}} and press {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view.",
-                        "touch": "Hold the {{sprint}} button on screen and tap {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view."
+                        "touch": "Hold the {{sprint}} button on screen and tap {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view.",
+                        "own": "Press {{rest}} to wait a turn without moving or attacking. Keep it held to rest turn after turn, until your HP is full or an enemy comes into view."
                     }
                 },
                 "room": {
@@ -8461,7 +8463,8 @@
                     },
                     "wait": {
                         "label": "Wait / Rest",
-                        "touch": "Hold B → tap A · keep holding both to rest turn after turn"
+                        "touch": "Hold B → tap A · keep holding both to rest turn after turn",
+                        "bound": "{{route}} · keep holding to rest turn after turn"
                     },
                     "history": {
                         "label": "Message history",
@@ -8533,6 +8536,10 @@
                 "mouseWalk": {
                     "label": "Walk by clicking the ground",
                     "hint": "On: in a dungeon or a town, click the ground with the mouse to walk there. Off: a click on the ground, a road or the stairs does nothing. Clicking a Pokémon, an item, the minimap or a menu still works, and so does tapping with a finger."
+                },
+                "mouseAttack": {
+                    "label": "Hold right click to aim, left click to attack",
+                    "hint": "On: in a dungeon, hold the right mouse button to turn toward the pointer, then click the left button to attack that way. Off: the left click does nothing while you hold the right button."
                 }
             },
             "version": {
@@ -9094,6 +9101,7 @@
                 "all": "Everything",
                 "dungeon": "Dungeon items",
                 "held": "Held items",
+                "exclusive": "Exclusive items",
                 "base": "Base & garden",
                 "home_all": "All home",
                 "crafting": "Crafting materials & tools",
@@ -9124,6 +9132,7 @@
                 "took": "Took back {{count}} {{item}}.",
                 "claimed": "Claimed {{count}} {{item}} from the locked deliveries.",
                 "vaultFull": "Kangaskhan: “Full. Rank up, and I'll find another shelf.”",
+                "shelfFull": "That shelf is full.",
                 "bagFull": "Kangaskhan: “Mm. Your bag has no free slot for that one.”"
             },
             "pack": {
@@ -10921,6 +10930,11 @@
                 "unlock": "Dungeons grow longer along the main quest, so the more of them your team has reached, the deeper the jobs on its board. The deepest go down to {{deepest}}.",
                 "pay": "Deeper jobs pay more: each floor below the first adds {{percent}}% of the job’s base pay, in Poké and in rank points. Before the random change, a {{stars}}-star job pays {{nearMoney}} Poké and {{nearRp}} points on {{near}}, and {{farMoney}} Poké and {{farRp}} points on {{far}}."
             },
+            "iqGroup": {
+                "label": "IQ group",
+                "skills": "IQ skills by group",
+                "list": "Open the list under this part to see every Pokémon of each group. To check a single Pokémon, look it up under “Where Pokémon live”. The IQ skills table below says which groups learn each skill."
+            },
             "ownRules": {
                 "pit": {
                     "boosts": "Vitamins, Life Seeds and IQ count in full.",
@@ -12380,6 +12394,7 @@
             "sharedNoteBelow": "Also uses {{actions}}, set below.",
             "keyboard": "Keyboard: {{keys}}",
             "controller": "Controller: {{buttons}}",
+            "touchRest": "Touch: hold {{sprint}}, then tap {{attack}} (can't be changed)",
             "none": "none",
             "change": "Change",
             "cancel": "Cancel",
@@ -12493,6 +12508,7 @@
                 "dungeonTalk": "Talk to who the prompt names",
                 "dungeonMapWalk": "Walk to a spot on the map",
                 "dungeonBag": "Open the bag",
+                "dungeonRest": "Wait a turn / Rest (hold)",
                 "bagSort": "Sort the bag",
                 "audioMute": "Mute or unmute all sound",
                 "performanceOverlay": "Show or hide performance",
@@ -12569,8 +12585,8 @@
                 "home3d": "With a mouse or a finger: point at the room to aim, click or tap to place (with Free placement on, hold the piece and drag it, and it goes down where you let go), drag with the right button or two fingers to slide the room sideways, and scroll or pinch to zoom. The camera buttons at the top left zoom in and out too.",
                 "home3dCampTurn": "When the yard is drawn on the 3D camp, the camera turns there as it does on the camp: with the camp camera's turns, set below, or the camera buttons at the top left.",
                 "camp3d": "The camp is walked as in 2D. With a mouse or a finger: scroll or pinch to zoom. The camera buttons at the top left turn, zoom and recenter the camera too.",
-                "dungeon": "With a mouse or a finger: click or tap an explored tile to walk there, or a Pokémon to walk up beside it and face it. Hold the left button to steer the walk. Hold the right mouse button to turn toward the pointer without moving. A walk stops when an enemy comes into view, you lose HP, you pick something up, you find a trap, you get hungry, or you press any key or button. To stop mouse clicks on the ground from walking, turn off Walk by clicking the ground in Settings → Controls.",
-                "dungeonWait": "Wait a turn without acting: hold Sprint and press Space (Ⓐ on a pad). Keep both held to rest turn after turn. The rest stops when your HP is full, an enemy comes into view, you are hurt or a status lands.",
+                "dungeon": "With a mouse or a finger: click or tap an explored tile to walk there, or a Pokémon to walk up beside it and face it. Hold the left button to steer the walk. Hold the right mouse button to turn toward the pointer without moving. With it held, click the left button to attack that way (you can turn this off in Settings → Controls). A walk stops when an enemy comes into view, you lose HP, you pick something up, you find a trap, you get hungry, or you press any key or button. To stop mouse clicks on the ground from walking, turn off Walk by clicking the ground in Settings → Controls.",
+                "dungeonWait": "Wait a turn without acting: press what is set for Wait a turn / Rest below. Until you change it, that is Sprint held, then Space (Ⓐ on a pad). Keep holding to rest turn after turn. The rest stops when your HP is full, an enemy comes into view, you are hurt or a status lands.",
                 "dungeonWaitTouch": "Wait a turn without acting: hold {{sprint}} on screen and tap {{attack}}. Keep both held to rest turn after turn. The rest stops when your HP is full, an enemy comes into view, you are hurt or a status lands.",
                 "dungeonMap": "The minimap walks you too: click or tap a spot on it to walk there. With a keyboard or a pad, press Shift+M (L3 on a pad) to put a cursor on the map, move it with the arrow keys or the d-pad, and press Enter or Ⓐ to walk there. F6 (R3) reaches the map too, after the toolbar.",
                 "walkingTurn": "Turn without taking a step: hold Z, C or R (Ⓨ on a pad, or Y on the touch buttons) and press a direction. It works in town and in a dungeon. On your camp, where Ⓨ opens the editor and C has a job of its own, hold Z or R."
@@ -21390,6 +21406,7 @@
             "combat": {
                 "multihit": "Hit {{count}} times!",
                 "charging": "{{name}} began charging power!",
+                "charge-held": "{{name}} can't turn while charging {{move}}!",
                 "used-move": "Lv{{level}} {{name}} used {{move}}!",
                 "used-move-on": "Lv{{level}} {{name}} used {{move}} on Lv{{targetLevel}} {{target}}!",
                 "used-move-on-ranged": "Lv{{level}} {{name}} used {{move}} on Lv{{targetLevel}} {{target}} from {{distance}} tiles away!",
@@ -22579,6 +22596,8 @@
             "party": {
                 "status": "Status",
                 "status_hint": "Stats, moves and conditions for this member.",
+                "recruits": "New recruits",
+                "recruits_hint": "Off: a beaten Pokémon doesn't ask to join. Shiny Pokémon and bosses still do.",
                 "connection_hint": "Your online teammates' HP, conditions and ping, plus connection diagnostics and reports.",
                 "online": "Online",
                 "open_menu": "Open {{name}}'s menu"
@@ -23423,12 +23442,14 @@
     "capacity": {
         "bag": "Bag {{used}}/{{max}}",
         "kangaskhan": "Kangaskhan {{used}}/{{max}}",
+        "exclusive": "Exclusive items {{used}}/{{max}}",
         "home": "Home storage {{used}}/{{max}}",
         "materials": "Materials shelf {{used}}/{{max}}",
         "locked": "🔒 {{n}} waiting over the limit",
         "aria": {
             "bag": "{{used}} of {{max}} bag slots used",
             "kangaskhan": "{{used}} of {{max}} Kangaskhan storage spaces used",
+            "exclusive": "{{used}} of {{max}} exclusive item spaces used",
             "home": "{{used}} of {{max}} home storage stacks used",
             "materials": "{{used}} of {{max}} materials shelf stacks used"
         }

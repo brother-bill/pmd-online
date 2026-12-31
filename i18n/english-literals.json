@@ -523,7 +523,7 @@
             "reason": "internal 8: sidecar validator problems; logged/tested only"
         },
         "src/app/features/town/lib/story-script/story-script-catalog.ts": {
-            "count": 714,
+            "count": 715,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-script/story-script-repeats.ts": {
@@ -622,6 +622,10 @@
             "count": 1,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/lib/iq-groups.ts": {
+            "count": 1,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/lib/move-facts.ts": {
             "count": 19,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
@@ -683,7 +687,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1661,
+            "count": 1663,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -879,8 +883,8 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-chosen-ranges.ts": {
-            "count": 40,
-            "reason": "internal 40: why each move range was chosen (ChosenMoveRange.reason); read by developers, never rendered"
+            "count": 41,
+            "reason": "internal 41: why each move range was chosen (ChosenMoveRange.reason); read by developers, never rendered"
         },
         "src/app/shared/lib/pokemon-data/pmd-damage.ts": {
             "count": 18,

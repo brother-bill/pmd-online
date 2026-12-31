@@ -27,6 +27,9 @@ export class HeldKeys {
     /** `KeyboardEvent.code` (or `key` when a synthetic event has none) → token. */
     private readonly down = new Map<string, string>();
 
+    /** Token → how many times it has gone down (an auto-repeat is not one). */
+    private readonly presses = new Map<string, number>();
+
     constructor(private readonly target: EventTarget) {
         target.addEventListener('keydown', this.onKeydown, true);
         target.addEventListener('keyup', this.onKeyup, true);
@@ -40,6 +43,15 @@ export class HeldKeys {
     isDown(token: string): boolean {
         const held = new Set(this.down.values());
         return token.split('+').every(part => held.has(part));
+    }
+
+    /**
+     * How often this one-key token has been pressed so far. A poll that kept
+     * the last answer sees a press even when it was let go again before the
+     * next frame, which `isDown` cannot show it.
+     */
+    pressCount(token: string): number {
+        return this.presses.get(token) ?? 0;
     }
 
     /** Forget every key — the page lost focus, or a test wants a clean slate. */
@@ -57,7 +69,9 @@ export class HeldKeys {
     private readonly onKeydown = (event: Event): void => {
         if (!(event instanceof KeyboardEvent) || event.isComposing) return;
         if (acceptsTypedText(event.target)) return;
-        this.down.set(slot(event), heldKeyToken(event));
+        const token = heldKeyToken(event);
+        this.down.set(slot(event), token);
+        if (!event.repeat) this.presses.set(token, this.pressCount(token) + 1);
     };
 
     private readonly onKeyup = (event: Event): void => {

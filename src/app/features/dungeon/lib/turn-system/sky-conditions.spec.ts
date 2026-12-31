@@ -52,6 +52,7 @@ function makeEntity(
         statuses: [],
         waitForAction: () => Promise.resolve({ type: 'wait' as const }),
         executeAction: () => Promise.resolve(),
+        ...{ beginChainedAttack: () => undefined },
         destroy: () => undefined,
         ...overrides,
     };

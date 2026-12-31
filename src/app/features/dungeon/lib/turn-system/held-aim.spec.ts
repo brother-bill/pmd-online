@@ -16,12 +16,22 @@ import { DungeonTurnStore } from './dungeon-turn.store';
 import { EnemyEntity } from './enemy-entity';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
+import { PlayerEntityAdapter } from './player-entity-adapter';
 import { applyCombatSheet } from './remote-peer-entity';
+import { STATUS_ACTIONS } from './status-engine';
 import { resolvePartyStrike } from './party-strike-resolver';
+import { RangeResolver } from './range-resolver';
+import type { PPTracker } from './pp-tracker';
 import { faceHeldAim, heldAim, restoreCharge, takeChargedRelease } from './held-aim';
 import type { IDungeonAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import { getMoveMechanics, getPMDMove, isStoringMove } from '../../../../shared/lib/pokemon-data';
+import { PMD_MOVE_DATA } from '../../../../shared/lib/pokemon-data/pmd-move-data.generated';
+import { PMD_MOVE_OVERRIDES } from '../../../../shared/lib/pokemon-data/pmd-move-overrides';
+import { isHealBlockedMove, isSoundMove } from './move-support';
 import { resetGameplayRng, seedGameplayRng } from '../../../../shared/lib/util/rng';
 import type { DungeonEntity, EntityAction, EntityStatus, TurnEngineContext } from './entity-types';
+import type { StatusType } from '../../../../shared/types/status';
+import type { DungeonPlayer } from '../dungeon-player/dungeon-player';
 import type { Direction8, GridPosition } from '../../../../shared/types/grid';
 
 /**
@@ -45,6 +55,9 @@ const AT = { x: 3, y: 3 };
 const AIMED = { x: 4, y: 3 };
 const TURNED = { x: 3, y: 2 };
 
+/** The line a lost charge prints, after the one that says why the turn is lost. */
+const LOST = 'dungeon.log.party.strike-lost';
+
 type Role = 'leader' | 'ally' | 'foe';
 
 /** A scripted body. An AI body faces the way it acts, as `EnemyEntity` does; the leader's walker does not. */
@@ -60,7 +73,7 @@ function body(id: string, role: Role, at: GridPosition, species: string, script:
         },
         destroy: () => undefined,
     } as DungeonEntity;
-    if (role === 'leader') Object.assign(it, { setConfusionRedirect: vi.fn(), tickIdleWait: () => false, lockInput: vi.fn() });
+    if (role === 'leader') Object.assign(it, { setConfusionRedirect: vi.fn(), tickIdleWait: () => false, lockInput: vi.fn(), beginChainedAttack: vi.fn() });
     return it;
 }
 
@@ -190,6 +203,289 @@ describe('the release goes the way the move was charged', () => {
     });
 });
 
+describe('a body that cannot act loses its charge (owner 2026-12-30, as in Explorers of Sky)', () => {
+    /** Everything that takes a whole turn (`STATUS_ACTIONS`): `MonsterCannotAttack`'s list, as this game has it. */
+    const HELD: StatusType[] = ['sleep', 'napping', 'nightmare', 'freeze', 'petrified', 'paused', 'cringe', 'recharging', 'paralysis', 'infatuation'];
+    const WHO: [string, Role][] = [['the leader', 'leader'], ['a partner', 'ally'], ['a wild Pokémon', 'foe'], ['a boss', 'foe']];
+
+    /** A real engine's log keys, its coin flips set: 0 always loses the turn, 1 never does. */
+    const listen = (said: string[], roll = 0) => (engine: TurnEngine) => {
+        Object.assign((engine as unknown as { statusEngine: object }).statusEngine, { rng: () => roll });
+        vi.spyOn(engine, 'addMessage').mockImplementation(line => void said.push(typeof line === 'string' ? line : line.key));
+    };
+
+    it('the list is every state that takes a turn', () => {
+        const takers = Object.entries(STATUS_ACTIONS).filter(([, rule]) => rule.turn).map(([type]) => type);
+        expect([...HELD].sort()).toEqual(takers.sort());
+    });
+
+    it.each(HELD.flatMap(status => WHO.map(([name, role]) => [status, name, role] as const)))(
+        '%s: %s', async (status, name, role) => {
+            const charger = body('charger', role, AT, 'Venusaur');
+            if (name === 'a boss') Object.assign(charger, { isBoss: true });
+            const target = body('target', role === 'foe' ? 'leader' : 'foe', AIMED, 'Blissey');
+            const everyone = role === 'ally' ? [body('player', 'leader', { x: 0, y: 6 }, 'Snorlax'), charger, target] : [charger, target];
+            charger.stats.charging = { moveName: 'Solar Beam', direction: 'right' };
+            charger.statuses = [{ ...SURE }, { type: status, turnsLeft: 9 }];
+            const said: string[] = [];
+
+            await floor(everyone, 1, () => undefined, listen(said));
+            expect(said.filter(key => key === STATUS_ACTIONS[status].refusedKey || key === LOST)).toEqual([STATUS_ACTIONS[status].refusedKey, LOST]);
+            expect(heldAim(charger)).toBeNull();
+
+            // Free again: nothing is left to go off, and it is said once.
+            charger.statuses = [{ ...SURE }];
+            await floor(everyone, 1, () => undefined, listen(said));
+            expect(said).not.toContain('dungeon.log.combat.unleashed');
+            expect(said.filter(key => key === LOST)).toHaveLength(1);
+            expect(hurt(target)).toBe(false);
+        });
+
+    it.each(['paralysis', 'infatuation'] as const)('%s: a turn it spares lets the move go off', async status => {
+        const wild = body('wild', 'foe', AT, 'Venusaur');
+        const leader = body('player', 'leader', AIMED, 'Blissey');
+        wild.stats.charging = { moveName: 'Solar Beam', direction: 'right' };
+        wild.statuses = [{ ...SURE }, { type: status, turnsLeft: 9 }];
+        const said: string[] = [];
+        await floor([leader, wild], 1, () => undefined, listen(said, 1));
+        expect(said).toContain('dungeon.log.combat.unleashed');
+        expect(said).not.toContain(LOST);
+        expect(hurt(leader)).toBe(true);
+    });
+
+    it('a body held in place or confused can still attack, so its move goes off', async () => {
+        for (const type of ['immobilized', 'confusion'] as const) {
+            const leader = body('player', 'leader', AT, 'Venusaur');
+            const target = body('target', 'foe', AIMED, 'Blissey');
+            leader.stats.charging = { moveName: 'Solar Beam', direction: 'right' };
+            leader.statuses = [{ ...SURE }, { type, turnsLeft: 9 }];
+            const said: string[] = [];
+            await floor([leader, target], 1, () => undefined, listen(said));
+            expect([type, hurt(target), said.includes(LOST)]).toEqual([type, true, false]);
+        }
+    });
+
+    it('a body with no charge loses its turn as before, and nothing is said of a move', async () => {
+        const leader = body('player', 'leader', AT, 'Venusaur');
+        leader.statuses = [{ type: 'sleep', turnsLeft: 9 }];
+        const said: string[] = [];
+        await floor([leader], 1, () => undefined, listen(said));
+        expect(said).toContain('dungeon.log.status.sleep.blocked');
+        expect(said).not.toContain(LOST);
+    });
+
+    it('a slow body sits a turn out awake, and keeps its charge', async () => {
+        const wild = body('wild', 'foe', AT, 'Venusaur');
+        wild.stats.travelSpeed = 0.5;
+        wild.stats.charging = { moveName: 'Solar Beam', direction: 'right' };
+        const said: string[] = [];
+        const held: (Direction8 | null)[] = [];
+        const leader = body('player', 'leader', AIMED, 'Blissey');
+        await floor([leader, wild], 2, () => held.push(heldAim(wild)), listen(said));
+        expect(held).toContain('right');
+        expect(said).not.toContain(LOST);
+        expect(hurt(leader)).toBe(true);
+    });
+
+    it('a fast foe, in the extra action its speed gives it', async () => {
+        const leader = body('player', 'leader', AIMED, 'Blissey');
+        const wild = body('wild', 'foe', AT, 'Venusaur');
+        wild.stats.travelSpeed = 2;
+        wild.stats.charging = { moveName: 'Solar Beam', direction: 'right' };
+        wild.statuses = [{ ...SURE }, { type: 'freeze', turnsLeft: 9 }];
+        const said: string[] = [];
+        await floor([leader, wild], 1, () => undefined, listen(said));
+        expect([hurt(leader), heldAim(wild)]).toEqual([false, null]);
+        expect(said.filter(key => key === LOST)).toHaveLength(1);
+    });
+
+    it.each(['Fly', 'Dig'])('%s: the body is back in reach before the next foe strikes', async moveName => {
+        const wild = body('wild', 'foe', AT, 'Venusaur');
+        wild.stats.charging = { moveName, direction: 'right' };
+        const reach = () => RangeResolver.findTargetsInRange(
+            { ...body('player', 'leader', AIMED, 'Blissey'), direction: 'left' } as DungeonEntity, 'Tackle',
+            { getEntityAt: (at: GridPosition) => (at.x === AT.x && at.y === AT.y ? wild : undefined), isWalkable: () => true } as unknown as TurnEngineContext,
+        );
+        expect(reach()).toEqual([]);
+        wild.statuses = [{ type: 'cringe', turnsLeft: 1 }];
+        await floor([body('player', 'leader', AIMED, 'Blissey'), wild], 1, () => undefined);
+        expect(reach()).toEqual([wild]);
+    });
+
+    it('Bide drops what it stored, and the PP the charge cost stays spent', async () => {
+        const leader = body('player', 'leader', AT, 'Venusaur', [cast('Bide')]);
+        leader.stats.lastDamageTaken = { physical: 7 };
+        let left = 0;
+        let engine!: TurnEngine;
+        const pp = () => (engine as unknown as { ppTracker: PPTracker }).ppTracker.getMoveSlotsForEntity('player')!.find(slot => slot.name === 'Bide')!;
+        await floor([leader, body('target', 'foe', AIMED, 'Blissey')], 2, round => {
+            if (round !== 1) return;
+            left = pp().currentPp;
+            expect(heldAim(leader)).toBe('right');
+            leader.stats.lastDamageTaken = { physical: 7, bide: 30 };
+            leader.statuses = [{ type: 'sleep', turnsLeft: 9 }];
+        }, it => (engine = it));
+        expect(heldAim(leader)).toBeNull();
+        expect(leader.stats.lastDamageTaken).toEqual({ physical: 7 });
+        expect(left).toBe(pp().maxPp - 1);
+        expect(pp().currentPp).toBe(left);
+    });
+});
+
+describe('a state that shuts the move takes the charge with it', () => {
+    const WHO: [string, Role][] = [['the leader', 'leader'], ['a partner', 'ally'], ['a wild Pokémon', 'foe'], ['a boss', 'foe']];
+    /** What shuts the charged move, and the line that says so. Throat Chop and Heal Block are not here (below). */
+    const SHUT: [string, string, EntityStatus[], Partial<DungeonEntity['stats']>, string][] = [
+        ['Terrified', 'Solar Beam', [{ type: 'terrified', turnsLeft: 9 }], {}, 'dungeon.log.status.terrified.blocked'],
+        ['Disable', 'Fly', [{ type: 'disable', turnsLeft: 9, data: { moveName: 'Fly' } }], {}, 'dungeon.log.move.disabled'],
+        ['Torment', 'Dig', [{ type: 'torment', turnsLeft: 9 }], { lastMoveUsed: 'Dig' }, 'dungeon.log.move.tormented'],
+        ['Taunt', 'Geomancy', [{ type: 'taunt', turnsLeft: 9 }], {}, 'dungeon.log.move.taunted'],
+        ['a seal', 'Solar Beam', [], { sealedMoves: ['Solar Beam'] }, 'dungeon.log.move.sealed'],
+    ];
+
+    it.each(SHUT.flatMap(shut => WHO.map(([name, role]) => [shut[0], name, role, shut] as const)))(
+        '%s: %s', async (_state, name, role, [, moveName, statuses, stats, line]) => {
+            const charger = body('charger', role, AT, 'Venusaur');
+            if (name === 'a boss') Object.assign(charger, { isBoss: true });
+            Object.assign(charger.stats, { charging: { moveName, direction: 'right' } }, stats);
+            charger.statuses = [{ ...SURE }, ...statuses];
+            const target = body('target', role === 'foe' ? 'leader' : 'foe', AIMED, 'Blissey');
+            const everyone = role === 'ally' ? [body('player', 'leader', { x: 0, y: 6 }, 'Snorlax'), charger, target] : [charger, target];
+            const said: string[] = [];
+            const stages = { ...charger.stats.statStages };
+            await floor(everyone, 1, () => undefined, engine => {
+                // The stairs free a seal, and this floor starts with one.
+                vi.spyOn(engine as unknown as { clearFloorScopedPartyState(): void }, 'clearFloorScopedPartyState').mockReturnValue();
+                vi.spyOn(engine, 'addMessage').mockImplementation(text => void said.push(typeof text === 'string' ? text : text.key));
+            });
+            expect(said.filter(key => key === 'dungeon.log.combat.unleashed' || key === line)).toEqual(['dungeon.log.combat.unleashed', line]);
+            expect(hurt(target)).toBe(false);
+            expect(charger.stats.statStages).toEqual(stages);
+            expect(heldAim(charger)).toBeNull();
+        });
+
+    it('no two-turn move is a sound move or a heal move, so Throat Chop and Heal Block never meet a charge', () => {
+        const charging = [...Object.keys(PMD_MOVE_DATA), ...Object.keys(PMD_MOVE_OVERRIDES)]
+            .map(id => getPMDMove(id).name)
+            .filter(name => getMoveMechanics(name).charge || isStoringMove(name));
+        expect(charging).toContain('Solar Beam');
+        expect(charging.filter(name => isSoundMove(name) || isHealBlockedMove(name))).toEqual([]);
+    });
+
+    it('a move the player switched off mid-charge still goes off: the switch is the AI\'s, not a state', async () => {
+        const partner = body('mate', 'ally', AT, 'Venusaur');
+        partner.stats.charging = { moveName: 'Solar Beam', direction: 'right' };
+        const target = body('target', 'foe', AIMED, 'Blissey');
+        await floor([body('player', 'leader', { x: 0, y: 6 }, 'Snorlax'), partner, target], 1, () => undefined, engine => {
+            vi.spyOn(engine, 'isMoveSwitchedOff').mockReturnValue(true);
+            Object.assign(engine, { switchedOffFor: () => true });
+        });
+        expect(hurt(target)).toBe(true);
+    });
+
+    it('a party floor hears of a foe\'s refused release as a swing that reached nobody', async () => {
+        const wild = body('wild', 'foe', AT, 'Venusaur');
+        wild.stats.charging = { moveName: 'Solar Beam', direction: 'right' };
+        wild.statuses = [{ type: 'terrified', turnsLeft: 9 }];
+        const told: unknown[] = [];
+        await floor([body('player', 'leader', AIMED, 'Blissey'), wild], 1, () => undefined, engine => {
+            engine.onEnemyActed = (enemy, action, hits) => {
+                if (enemy === wild) told.push([action.type, action.moveName, action.direction, hits]);
+            };
+        });
+        expect(told).toEqual([['attack', undefined, 'right', []]]);
+    });
+});
+
+describe('the leader swings when its charged move goes off', () => {
+    /** The real adapter over a stand-in walker, and what the walker was told to play. */
+    function leaderWithWalker() {
+        const played: string[] = [];
+        const walker = {
+            currentGridPosition: { ...AT }, direction: 'right' as Direction8, turnLocked: false,
+            onTurnActionComplete: undefined as (() => void) | undefined,
+            releaseStaleActionLock: () => false, getAttackHitDelayMs: () => 0, getAttackAnimMs: () => 0,
+            face: (way: Direction8) => void (walker.direction = way),
+            useMove: (move: string) => {
+                played.push(`${move} ${walker.direction}`);
+                queueMicrotask(() => walker.onTurnActionComplete?.());
+            },
+        };
+        const leader = new PlayerEntityAdapter(walker as unknown as DungeonPlayer, 'Venusaur', '0003', 40);
+        Object.assign(leader, { moves: ['Solar Beam'], statuses: [{ ...SURE }], playDamageFlash: () => Promise.resolve() });
+        leader.stats.charging = { moveName: 'Solar Beam', direction: 'up' };
+        return { leader, played };
+    }
+
+    it('alone, and as a floor host: once, the way it was aimed', async () => {
+        const { leader, played } = leaderWithWalker();
+        const aimed = body('aimed', 'foe', TURNED, 'Blissey');
+        await floor([leader, aimed], 1, () => undefined);
+        expect(played).toEqual(['Solar Beam up']);
+        expect(hurt(aimed)).toBe(true);
+    });
+
+    it('a guest, whose strike the floor host resolves', async () => {
+        const { leader, played } = leaderWithWalker();
+        const sent: string[] = [];
+        await floor([leader, body('aimed', 'foe', TURNED, 'Blissey')], 1, () => undefined, engine => {
+            engine.strikesViaHost = () => true;
+            engine.onHostStrike = ({ action }: HostStrikeRequest) => {
+                sent.push(`${action.moveName} ${action.direction} after ${played.length}`);
+                return { settled: Promise.resolve(true), swungTo: () => undefined };
+            };
+        });
+        expect(played).toEqual(['Solar Beam up']);
+        expect(sent).toEqual(['Solar Beam up after 1']);
+    });
+
+    /** One turn of the real loop, the leader's prompt answered with `action`; the prompt starts the first swing, as the walker's keys do. */
+    async function turn(action: EntityAction, set: (leader: PlayerEntityAdapter) => void, weather?: 'rain') {
+        const { leader, played } = leaderWithWalker();
+        leader.stats.charging = undefined;
+        leader.stats.ability = 'Overgrow';
+        leader.stats.secondAbility = undefined;
+        leader.direction = 'up';
+        set(leader);
+        if (action.moveName) leader.moves = [action.moveName];
+        leader.waitForAction = () => (leader.beginChainedAttack(action.moveName ?? 'Tackle'), Promise.resolve({ ...action, direction: 'up' }));
+        const aimed = body('aimed', 'foe', TURNED, 'Blissey');
+        let strikes = 0;
+        aimed.playDamageFlash = () => (strikes++, Promise.resolve());
+        await floor([leader, aimed], 1, () => undefined, engine => {
+            if (weather) vi.spyOn(engine, 'getWeather').mockReturnValue(weather);
+        });
+        return { played, strikes };
+    }
+    const regular: EntityAction = { type: 'attack' };
+
+    it.each<[string, EntityAction, (leader: PlayerEntityAdapter) => void, 'rain' | undefined]>([
+        ['Quick Striker\'s second regular attack', regular, leader => void (leader.stats.iqSkills = ['Quick Striker']), undefined],
+        ['Swift Swim\'s in the rain', cast('Pound'), leader => void (leader.stats.ability = 'Swift Swim'), 'rain'],
+        ['Swift Swim\'s of the regular attack', regular, leader => void (leader.stats.ability = 'Swift Swim'), 'rain'],
+        ['Parental Bond\'s', cast('Pound'), leader => void (leader.stats.ability = 'Parental Bond'), undefined],
+    ])('a second swing in one turn too: %s', async (_name, action, set, weather) => {
+        const name = action.moveName ?? 'Tackle';
+        const { played, strikes } = await turn(action, set, weather);
+        expect(strikes).toBe(2);
+        expect(played).toEqual([`${name} up`, `${name} up`]);
+    });
+
+    it('and every strike of a move that hits more than once', async () => {
+        const { played, strikes } = await turn(cast('Double Kick'), () => undefined);
+        expect(strikes).toBe(2);
+        expect(played).toEqual(['Double Kick up', 'Double Kick up']);
+    });
+
+    it('not while it is frozen', async () => {
+        const { leader, played } = leaderWithWalker();
+        leader.statuses = [{ type: 'freeze', turnsLeft: 9 }];
+        await floor([leader, body('aimed', 'foe', TURNED, 'Blissey')], 1, () => undefined);
+        expect(played).toEqual([]);
+        expect(heldAim(leader)).toBeNull();
+    });
+});
+
 it('holds the leader for a whole strike, every hit of a Rollout, and lets go after it', async () => {
     const leader = body('player', 'leader', AT, 'Venusaur', [cast('Rollout')]) as DungeonEntity & { striking?: boolean };
     const aimed = body('aimed', 'foe', AIMED, 'Blissey');
@@ -252,6 +548,72 @@ describe('a two-client party', () => {
         expect(host.mirror.direction).toBe('right');
         expect(hurt(beside)).toBe(true);
         expect(hurt(above)).toBe(false);
+    });
+
+    it('a guest whose release is refused sends no strike, and the host\'s mirror of it lets the charge go', async () => {
+        const guest = body('player', 'leader', AT, 'Venusaur');
+        guest.stats.charging = { moveName: 'Fly', direction: 'right' };
+        guest.statuses = [{ type: 'disable', turnsLeft: 9, data: { moveName: 'Fly' } }];
+        const sent = vi.fn();
+        const told: EntityAction[] = [];
+        await floor([guest, body('aimed', 'foe', AIMED, 'Blissey')], 1, () => undefined, engine => {
+            engine.strikesViaHost = () => true;
+            engine.onHostStrike = sent;
+            engine.onPlayerActionCommitted = action => void told.push(action as EntityAction);
+        });
+        expect(sent).not.toHaveBeenCalled();
+        expect(heldAim(guest)).toBeNull();
+        expect(told.map(action => [action.type, action.moveName])).toEqual([['attack', undefined]]);
+
+        // That attack, as the floor host hears of it (`peerActed`).
+        const { mirror } = partyStrikeWorld();
+        mirror.stats.charging = { moveName: 'Fly', direction: 'right' };
+        const renderPeerAttack = vi.fn();
+        (DungeonScene.prototype as unknown as { takePeerAttack(...args: unknown[]): void }).takePeerAttack.call(
+            { peerMirrors: new Map([['guest', mirror]]), renderPeerAttack }, { peerId: 'guest', direction: 'right' },
+        );
+        expect(heldAim(mirror)).toBeNull();
+        expect(renderPeerAttack).toHaveBeenCalledOnce();
+    });
+
+    it('a guest that cannot act tells the host its charge is gone, and only then', async () => {
+        const told = async (set: (guest: DungeonEntity, engine: TurnEngine) => void) => {
+            const guest = body('player', 'leader', AT, 'Venusaur');
+            guest.stats.charging = { moveName: 'Fly', direction: 'right' };
+            const actions: EntityAction[] = [];
+            await floor([guest], 1, () => undefined, engine => {
+                set(guest, engine);
+                engine.strikesViaHost = () => true;
+                engine.onHostStrike = () => null;
+                engine.onPlayerActionCommitted = action => void actions.push(action);
+            });
+            return [actions, heldAim(guest)];
+        };
+        expect(await told(guest => void (guest.statuses = [{ type: 'cringe', turnsLeft: 1 }]))).toEqual([[{ type: 'wait', chargeLost: true }], null]);
+        // A slow guest's off turn is a wait too, and it is still in the air.
+        expect(await told((guest, engine) => {
+            vi.spyOn(engine as unknown as { actsThisTurn(entity: DungeonEntity): boolean }, 'actsThisTurn').mockImplementation(it => it !== guest);
+        })).toEqual([[{ type: 'wait' }], 'right']);
+
+        // What the scene sends for each, and what every other screen's body of it does.
+        const submitIntent = vi.fn();
+        const scene = DungeonScene.prototype as unknown as {
+            mirrorActionToParty(action: EntityAction): void;
+            takePeerChargeLoss(peerId: string): void;
+        };
+        const guestScene = {
+            session: { isActive: () => true, selfId: 'guest' }, playerAdapter: body('player', 'leader', AT, 'Venusaur'),
+            floorSync: { isAtStairsShared: () => false, submitIntent },
+        };
+        scene.mirrorActionToParty.call(guestScene, { type: 'wait', chargeLost: true });
+        scene.mirrorActionToParty.call(guestScene, { type: 'wait' });
+        expect(submitIntent.mock.calls).toEqual([[{ kind: 'wait', spd: 1, chargeLost: true }], [{ kind: 'wait', spd: 1 }]]);
+
+        const { mirror } = partyStrikeWorld();
+        mirror.stats.charging = { moveName: 'Bide', direction: 'right' };
+        mirror.stats.lastDamageTaken = { physical: 4, bide: 12 };
+        scene.takePeerChargeLoss.call({ peerMirrors: new Map([['guest', mirror]]) }, 'guest');
+        expect([heldAim(mirror), mirror.stats.lastDamageTaken]).toEqual([null, { physical: 4 }]);
     });
 
     it('a guest that turned while the host was answering faces the charge once it holds it', () => {

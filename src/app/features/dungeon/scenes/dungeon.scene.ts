@@ -530,7 +530,8 @@ import { createSceneEmoteStage } from '../../multiplayer/lib/emote/scene-emote-s
 import { ChatService } from '../../multiplayer/services/chat.service';
 import { HeldInputService } from '../../../core/services/input/held-input.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
-import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
+import { INPUT_ACTIONS, REST_CHORD } from '../../../shared/config/input-bindings.config';
+import { restRoutes } from '../lib/dungeon-player/rest-routes';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { keyName } from '../../../shared/lib/controls-labels/controls-labels';
 import { WalkUpPrompt } from '../../../shared/lib/walk-up-prompt/walk-up-prompt';
@@ -545,7 +546,7 @@ import { BALANCE, getSecondaryTerrainDensity } from '../../../shared/config/bala
 import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/cafe-meal/cafe-meal';
 import { parkedBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
 import { parkedCharge } from '../../../shared/lib/parked-charge/parked-charge';
-import { faceHeldAim, restoreCharge } from '../lib/turn-system/held-aim';
+import { dropCharge, faceHeldAim, restoreCharge } from '../lib/turn-system/held-aim';
 import { parkedMoveRankPoints, type MoveRankLedger } from '../lib/progression/move-rank-ledger';
 import { CAFE_MEAL_KEYS } from '../../../shared/config/cafe/cafe-meals.config';
 import { emotePortraitIcon } from '../../multiplayer/lib/emote/emote-portrait';
@@ -2710,6 +2711,7 @@ export class DungeonScene extends BaseScene {
         moveName?: string;
         itemKey?: string;
         targetPosition?: { x: number; y: number };
+        chargeLost?: true;
     }): void {
         if (!this.session.isActive() || !this.playerAdapter) return;
         // Parked on the stairs and the floor has agreed (`peerAtStairs`): we
@@ -2751,7 +2753,7 @@ export class DungeonScene extends BaseScene {
             // spent the turn, and there is nothing for peers to replay.
             this.floorSync.submitIntent({ kind: 'wait', spd });
         } else if (action.type === 'wait') {
-            this.floorSync.submitIntent({ kind: 'wait', spd });
+            this.floorSync.submitIntent({ kind: 'wait', spd, ...(action.chargeLost ? { chargeLost: true } : {}) });
         } else if (action.type === 'useItem' || action.type === 'giveItem' || action.type === 'placeItem') {
             // Items consume the turn — represent them as a wait on the wire.
             // A placed stack goes out before it as its own `dropItem`
@@ -4544,9 +4546,12 @@ export class DungeonScene extends BaseScene {
         // live so a fresh entry's new walk hears them.
         this.player.onStepCounted = () => this.eggWalk?.step();
         // Ⓐ / Space facing a client or a keeper talks to them (walk-up prompt)
-        this.player.talkInstead = facing => this.talkFacing(facing);
+        this.player.talkInstead = (facing, by) => this.talkFacing(facing, by);
         // PMD's run: hold Sprint (Shift / pad Ⓑ, remappable in Controls).
         this.player.sprintHeld = pad => this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, pad);
+        // Rest: Sprint with the attack, or the player's own key or button.
+        this.player.restRoutes = pad =>
+            restRoutes(this.inputBindings.binding(INPUT_ACTIONS.DUNGEON_REST), this.heldInput, pad);
         // …which stops on arriving beside a wall with a buried item, as
         // Explorers of Sky's dash does (`run-stop.ts`). Read live: a wall
         // dug open holds no buried item any more.
@@ -5307,6 +5312,9 @@ export class DungeonScene extends BaseScene {
                 : async recruit => this.offerWildRecruit(recruit);
         // A seeded run recruits nothing either (doc 87 §4.1): nothing persists.
         if (this.run.isSeeded?.()) this.turnEngine.onWildRecruit = undefined;
+        // The Team page's switch, this player's own: a teammate's knockout
+        // rolls on the teammate's client, under theirs.
+        this.turnEngine.plainWildsMayJoin = () => this.uiSettings.wildRecruits();
         this.turnEngine.onRecruitPassed = coat => this.closeRecruitAsk(coat);
         // Fish, beside water (doc 27 §2.3), on the runs that recruit. Not
         // awaited: the row waits for the rod's read, the floor does not.
@@ -6000,7 +6008,8 @@ export class DungeonScene extends BaseScene {
                 this.afterMs(delayMs, () => this.renderGhostHit(peerId, hit));
             this.floorSync.onPeerCue = cue => this.renderPeerCue(cue);
             this.floorSync.onPeerThrew = t => this.renderPeerThrow(t);
-            this.floorSync.onPeerActed = act => this.renderPeerAttack(act);
+            this.floorSync.onPeerActed = act => this.takePeerAttack(act);
+            this.floorSync.onPeerChargeLost = peerId => this.takePeerChargeLoss(peerId);
             // Round lockstep (doc 10 §3): every client runs exactly ONE
             // world tick per completed round — the host's tick simulates
             // enemy AI and broadcasts it; puppets replay those events.
@@ -9458,9 +9467,10 @@ export class DungeonScene extends BaseScene {
      * deck's A) facing a client or a keeper talks to them, and so does one
      * at nobody while the prompt names somebody, which is what the prompt's
      * `[Ⓐ]` promises from two tiles away. A body on the faced tile (a foe,
-     * a teammate) still takes the swing.
+     * a teammate) still takes the swing. The mouse's attack talks to the
+     * faced tile only: it never walks, and the prompt has its own click.
      */
-    private talkFacing(facing: Direction8): boolean {
+    private talkFacing(facing: Direction8, by?: 'mouse'): boolean {
         const pos = this.player?.currentGridPosition;
         if (!pos || !this.turnEngine) return false;
         const target = facedTarget(pos, facing, this.talkTargets());
@@ -9468,6 +9478,7 @@ export class DungeonScene extends BaseScene {
             void this.turnEngine.talkTo(target.at).catch(this.crashReports.reportRejection('dungeon/talk'));
             return true;
         }
+        if (by === 'mouse') return false;
         const prompted = this.talkPrompt?.prompted;
         if (!prompted) return false;
         const delta = dirToDelta(facing);
@@ -9532,6 +9543,7 @@ export class DungeonScene extends BaseScene {
             }),
             levelUpDismissible: () => this.dungeonTurnStore.levelUpDismissible(),
             mouseWalk: () => this.uiSettings.mouseWalk(),
+            mouseAttack: () => this.uiSettings.mouseAttack(),
         };
     }
 
@@ -14883,6 +14895,28 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * A teammate's `peerActed`. Under host combat a guest's strike comes to
+     * the floor host as a `strike`, so this is an attack its own game turned
+     * away, and a two-turn release turned away has spent its charge. The
+     * mirror's goes too, or it would stay out of reach (Fly) and its next
+     * cast of the move would go off with no charge.
+     */
+    private takePeerAttack(act: Parameters<DungeonScene['renderPeerAttack']>[0]): void {
+        const mirror = this.peerMirrors.get(act.peerId);
+        if (mirror) dropCharge(mirror);
+        this.renderPeerAttack(act);
+    }
+
+    /**
+     * A teammate's own statuses took its turn, and its charge with it (doc 83
+     * §3.8). Its body here lets go too, for `takePeerAttack`'s reasons.
+     */
+    private takePeerChargeLoss(peerId: string): void {
+        const mirror = this.peerMirrors.get(peerId);
+        if (mirror) dropCharge(mirror);
+    }
+
+    /**
      * A teammate's strike, sent at their hit frame (doc 51 §1) — replay it
      * on the attacker's own timeline (doc 51 §2): swing now (or when their
      * previous swing or walk glide ends), particles and sound at their hit
@@ -16613,12 +16647,17 @@ export class DungeonScene extends BaseScene {
         );
     }
 
-    /** The player's Sprint binding as the tutorial's wait tip names it (`TipSprintBinding`). */
+    /** The player's Sprint binding, and Rest's own if it has one, as the tutorial's wait tip names them (`TipSprintBinding`). */
     private sprintBindingForTip(): TipSprintBinding {
         const sprintKey = this.inputBindings.keysFor(INPUT_ACTIONS.SPRINT)[0];
+        const restKey = this.inputBindings.keysFor(INPUT_ACTIONS.DUNGEON_REST)[0];
+        const restButton = this.inputBindings.buttonsFor(INPUT_ACTIONS.DUNGEON_REST)[0];
+        const t = (k: string, p?: object) => String(this.trans.instant(k, p));
         return {
-            key: sprintKey ? keyName(sprintKey, (k, p) => String(this.trans.instant(k, p))) : undefined,
+            key: sprintKey ? keyName(sprintKey, t) : undefined,
             button: this.inputBindings.buttonsFor(INPUT_ACTIONS.SPRINT)[0],
+            restKey: restKey && restKey !== REST_CHORD.KEY ? keyName(restKey, t) : undefined,
+            restButton: restButton === REST_CHORD.BUTTON ? undefined : restButton,
         };
     }
 

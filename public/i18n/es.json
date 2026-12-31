@@ -1277,6 +1277,7 @@
                 }
             },
             "sos": {
+                "checking": "Comprobando el rescate de tu equipo…",
                 "down": {
                     "1": "¡Tu equipo sigue caído en {{dungeon}}, esperando un rescate!"
                 },
@@ -1424,7 +1425,8 @@
                     "wait": {
                         "keyboard": "Mantén {{sprint}} y pulsa {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo.",
                         "gamepad": "Mantén {{sprint}} y pulsa {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo.",
-                        "touch": "Mantén pulsado el botón {{sprint}} de la pantalla y toca {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo."
+                        "touch": "Mantén pulsado el botón {{sprint}} de la pantalla y toca {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo.",
+                        "own": "Pulsa {{rest}} para esperar un turno sin moverte ni atacar. Si mantienes pulsado, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo."
                     }
                 },
                 "room": {
@@ -6471,7 +6473,8 @@
                     },
                     "wait": {
                         "label": "Esperar / Descansar",
-                        "touch": "Mantén B → toca A · mantén ambos para descansar turno tras turno"
+                        "touch": "Mantén B → toca A · mantén ambos para descansar turno tras turno",
+                        "bound": "{{route}} · mantén para descansar turno tras turno"
                     },
                     "mute": {
                         "label": "Silenciar",
@@ -6529,6 +6532,10 @@
                 "mouseWalk": {
                     "label": "Caminar al hacer clic en el suelo",
                     "hint": "Sí: en una mazmorra o en el pueblo, haz clic en el suelo con el ratón para caminar hasta allí. No: un clic en el suelo, en un camino o en las escaleras no hace nada. Hacer clic en un Pokémon, un objeto, el minimapa o un menú sigue funcionando, y tocar con el dedo también."
+                },
+                "mouseAttack": {
+                    "label": "Clic derecho para apuntar, clic izquierdo para atacar",
+                    "hint": "Sí: en una mazmorra, mantén pulsado el botón derecho del ratón para girarte hacia el puntero y haz clic con el izquierdo para atacar en esa dirección. No: el clic izquierdo no hace nada mientras mantienes pulsado el derecho."
                 }
             },
             "version": {
@@ -7202,6 +7209,7 @@
                 "all": "Todo",
                 "dungeon": "Objetos de mazmorra",
                 "held": "Objetos equipables",
+                "exclusive": "Objetos exclusivos",
                 "base": "Base y jardín",
                 "home_all": "Todo del hogar",
                 "crafting": "Materiales y herramientas de artesanía",
@@ -7232,6 +7240,7 @@
                 "took": "Retiraste {{count}} {{item}}.",
                 "claimed": "Reclamaste {{count}} {{item}} de las entregas bloqueadas.",
                 "vaultFull": "Kangaskhan: “Lleno. Sube de rango y te buscaré otro estante.”",
+                "shelfFull": "Ese estante está lleno.",
                 "bagFull": "Kangaskhan: “Mm. Tu bolsa no tiene ningún hueco libre para eso.”"
             },
             "pack": {
@@ -9019,6 +9028,11 @@
                 "unlock": "Las mazmorras son cada vez más largas a lo largo de la misión principal, así que cuantas más haya alcanzado tu equipo, más profundos serán los encargos de su tablón. Los más profundos llegan al {{deepest}}.",
                 "pay": "Los encargos más profundos pagan más: cada piso por debajo del primero añade un {{percent}}% de la paga base del encargo, en Pokés y en puntos de rango. Antes del cambio al azar, un encargo de {{stars}} estrellas paga {{nearMoney}} Pokés y {{nearRp}} puntos en el {{near}}, y {{farMoney}} Pokés y {{farRp}} puntos en el {{far}}."
             },
+            "iqGroup": {
+                "label": "Grupo de CI",
+                "skills": "Habilidades de CI por grupo",
+                "list": "Abre la lista al final de este apartado para ver todos los Pokémon de cada grupo. Para consultar un solo Pokémon, búscalo en «Where Pokémon live». La tabla de habilidades de CI, más abajo, dice qué grupos aprenden cada habilidad."
+            },
             "ownRules": {
                 "pit": {
                     "boosts": "Las vitaminas, las Semillas Vida y el CI cuentan por completo.",
@@ -10471,6 +10485,7 @@
             "sharedNoteBelow": "También usa {{actions}}, configurado abajo.",
             "keyboard": "Teclado: {{keys}}",
             "controller": "Mando: {{buttons}}",
+            "touchRest": "Táctil: mantén {{sprint}} y toca {{attack}} (no se puede cambiar)",
             "none": "ninguno",
             "change": "Cambiar",
             "cancel": "Cancelar",
@@ -10584,6 +10599,7 @@
                 "dungeonMove4": "Usar movimiento 4",
                 "dungeonMapWalk": "Caminar a un punto del mapa",
                 "dungeonBag": "Abrir la bolsa",
+                "dungeonRest": "Esperar un turno / Descansar (mantener)",
                 "bagSort": "Ordenar la bolsa",
                 "audioMute": "Silenciar o activar todo el sonido",
                 "performanceOverlay": "Mostrar u ocultar el rendimiento",
@@ -10660,8 +10676,8 @@
                 "home3d": "Con el ratón o con el dedo: señala la habitación para apuntar, haz clic o toca para colocar (con la colocación libre activada, mantén pulsada la pieza, arrástrala y quedará donde la sueltes), arrastra con el botón derecho o con dos dedos para deslizar la habitación de lado, y usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también acercan y alejan.",
                 "home3dCampTurn": "Cuando el patio se dibuja sobre el campamento en 3D, la cámara gira allí igual que en el campamento: con los giros de la cámara del campamento, configurados abajo, o con los botones de cámara de arriba a la izquierda.",
                 "camp3d": "El campamento se recorre igual que en 2D. Con el ratón o con el dedo: usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también giran, acercan y centran la cámara.",
-                "dungeon": "Con el ratón o con el dedo: haz clic o toca una casilla explorada para caminar hasta ella, o un Pokémon para colocarte a su lado mirándolo. Mantén pulsado el botón izquierdo para guiar la marcha. Mantén pulsado el botón derecho del ratón para girarte hacia el puntero sin moverte. La marcha se detiene cuando aparece un enemigo, pierdes PS, recoges algo, encuentras una trampa, te entra hambre o pulsas cualquier tecla o botón. Para que los clics del ratón en el suelo no te hagan caminar, desactiva Caminar al hacer clic en el suelo en Ajustes → Controles.",
-                "dungeonWait": "Esperar un turno sin actuar: mantén Correr y pulsa Espacio (Ⓐ en un mando). Mantén ambos pulsados para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado.",
+                "dungeon": "Con el ratón o con el dedo: haz clic o toca una casilla explorada para caminar hasta ella, o un Pokémon para colocarte a su lado mirándolo. Mantén pulsado el botón izquierdo para guiar la marcha. Mantén pulsado el botón derecho del ratón para girarte hacia el puntero sin moverte. Con él pulsado, haz clic con el izquierdo para atacar en esa dirección (puedes desactivarlo en Ajustes → Controles). La marcha se detiene cuando aparece un enemigo, pierdes PS, recoges algo, encuentras una trampa, te entra hambre o pulsas cualquier tecla o botón. Para que los clics del ratón en el suelo no te hagan caminar, desactiva Caminar al hacer clic en el suelo en Ajustes → Controles.",
+                "dungeonWait": "Esperar un turno sin actuar: pulsa lo que tengas en Esperar un turno / Descansar, más abajo. Si no lo has cambiado, es Correr mantenido y luego Espacio (Ⓐ en un mando). Mantén pulsado para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado.",
                 "dungeonWaitTouch": "Esperar un turno sin actuar: mantén {{sprint}} en la pantalla y toca {{attack}}. Mantén ambos pulsados para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado.",
                 "dungeonMap": "El minimapa también te lleva: haz clic o toca un punto para caminar hasta allí. Con teclado o mando, pulsa Mayús+M (L3 en el mando) para poner un cursor en el mapa, muévelo con las flechas o la cruceta y pulsa Intro o Ⓐ para caminar hasta allí. F6 (R3) también llega al mapa, después de la barra de herramientas.",
                 "walkingTurn": "Gira sin dar un paso: mantén pulsada Z, C o R (Ⓨ en un mando, o Y en los botones táctiles) y pulsa una dirección. Funciona en el pueblo y en las mazmorras. En tu campamento, donde Ⓨ abre el editor y C tiene su propia función, mantén Z o R."
@@ -20780,6 +20796,7 @@
             "combat": {
                 "multihit": "¡Golpeó {{count}} veces!",
                 "charging": "¡{{name}} empezó a acumular energía!",
+                "charge-held": "¡{{name}} no puede girarse mientras carga {{move}}!",
                 "used-move": "¡{{name}} Nv.{{level}} usó {{move}}!",
                 "used-move-on": "¡{{name}} Nv.{{level}} usó {{move}} contra {{target}} Nv.{{targetLevel}}!",
                 "used-move-on-ranged": "¡{{name}} Nv.{{level}} usó {{move}} contra {{target}} Nv.{{targetLevel}} desde {{distance}} casillas!",
@@ -21947,6 +21964,8 @@
                 "online": "En línea",
                 "status": "Estado",
                 "status_hint": "Características, movimientos y estados de este miembro.",
+                "recruits": "Nuevos reclutas",
+                "recruits_hint": "No: los Pokémon vencidos no piden unirse. Los variocolor y los jefes sí.",
                 "connection_hint": "HP, estados y ping de tus compañeros en línea, diagnóstico de la conexión y enviar un informe.",
                 "open_menu": "Abrir el menú de {{name}}"
             },
@@ -22814,12 +22833,14 @@
     "capacity": {
         "bag": "Bolsa {{used}}/{{max}}",
         "kangaskhan": "Kangaskhan {{used}}/{{max}}",
+        "exclusive": "Objetos exclusivos {{used}}/{{max}}",
         "home": "Almacén de casa {{used}}/{{max}}",
         "materials": "Estante de materiales {{used}}/{{max}}",
         "locked": "🔒 {{n}} esperando por encima del límite",
         "aria": {
             "bag": "{{used}} de {{max}} huecos de la bolsa ocupados",
             "kangaskhan": "{{used}} de {{max}} espacios del almacén de Kangaskhan ocupados",
+            "exclusive": "{{used}} de {{max}} espacios de objetos exclusivos ocupados",
             "home": "{{used}} de {{max}} pilas del almacén de casa ocupadas",
             "materials": "{{used}} de {{max}} pilas del estante de materiales ocupadas"
         }

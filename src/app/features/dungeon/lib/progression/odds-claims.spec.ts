@@ -287,7 +287,7 @@ describe('wild recruitment (doc 03 §3, recruitment.ts, wiki "Recruiting")', () 
         const engine = flat(methodBody(source('features/dungeon/lib/turn-system/turn-engine.ts'), 'private async tryWildRecruit('));
         expect(engine).toContain('this.playerAdapter.stats.level, PMD_RECRUIT_DATA, { hasPrevo: species?.hasPrevo ?? false },');
         expect(engine).toContain('this.leaderRecruitMods(),');
-        expect(engine).toContain('const roll = gameplayRng(); if (!candidate.shiny && roll >= chance) return;');
+        expect(engine).toContain('const roll = gameplayRng(); if (!candidate.shiny && (roll >= chance || !this.plainWildsMayJoin())) return;');
         // So P(join) is the chance itself on the 2^-32 grid: the boundary draw refuses
         const p = 0.207;
         expect(chance(p, () => p - ULP)).toBe(true);
@@ -304,7 +304,7 @@ describe('wild recruitment (doc 03 §3, recruitment.ts, wiki "Recruiting")', () 
         expect(wildRecruitChance.length).toBeLessThanOrEqual(6);
         // The roll is skipped, not the draw: the stream after the KO is unchanged
         const engine = flat(methodBody(source('features/dungeon/lib/turn-system/turn-engine.ts'), 'private async tryWildRecruit('));
-        expect(engine).toContain('const roll = gameplayRng(); if (!candidate.shiny && roll >= chance) return;');
+        expect(engine).toContain('const roll = gameplayRng(); if (!candidate.shiny && (roll >= chance || !this.plainWildsMayJoin())) return;');
         const scene = flat(source('features/dungeon/scenes/dungeon.scene.ts'));
         expect(scene).toMatch(/moves: recruit\.moves, shiny: recruit\.shiny === true, (?:\.\.\.\([^)]*\), )*origin: 'wild',/);
     });

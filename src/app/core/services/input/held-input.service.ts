@@ -27,6 +27,11 @@ export class HeldInputService {
         inject(DestroyRef).onDestroy(() => this.keys?.dispose());
     }
 
+    /** How often the action's keys have gone down so far (`HeldKeys.pressCount`). */
+    keyPresses(action: InputAction): number {
+        return this.bindings.keysFor(action).reduce((sum, token) => sum + (this.keys?.pressCount(token) ?? 0), 0);
+    }
+
     isHeld(action: InputAction, pad: Gamepad | null): boolean {
         const { keys, buttons } = this.bindings.binding(action);
         return (

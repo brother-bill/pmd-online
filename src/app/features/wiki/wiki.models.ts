@@ -120,6 +120,11 @@ export interface WikiText {
 
 export interface WikiTopic {
     title: string;
+    /**
+     * The heading's id in the reader, for a topic linked from elsewhere on the
+     * page (`/wiki#<id>`). It is the id the static page makes from the title.
+     */
+    id?: string;
     paragraphs?: readonly string[];
     bullets?: readonly string[];
     /** More bullets, after the English ones, drawn in the player's language (the static pages draw English). */

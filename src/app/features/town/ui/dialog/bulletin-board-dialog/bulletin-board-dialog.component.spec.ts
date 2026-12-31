@@ -941,7 +941,7 @@ describe('BulletinBoardDialogComponent', () => {
         TestBed.overrideProvider(DatabaseService, { useValue: financial.service });
         TestBed.overrideProvider(SaveService, { useFactory: () => new SaveService() });
         const save = TestBed.inject(SaveService);
-        vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 64, home: 64, materials: 64 });
+        vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 64, home: 64, materials: 64, exclusive: 64 });
         let releaseMoney!: () => void;
         let releaseStorage!: () => void;
         const moneyGate = new Promise<void>(resolve => { releaseMoney = resolve; });
@@ -967,7 +967,7 @@ describe('BulletinBoardDialogComponent', () => {
         const hub = Object.assign(Object.create(HubWorldScene.prototype), {
             hubVisitId: 1, auth: TestBed.inject(PmdAuthService), scene: { isActive: () => true },
             run: { isActive: () => false }, awaitRejoinFollow: async () => {}, rescueOffers: { reconcile: async () => {} }, db: financial.service, save,
-            rescue: TestBed.inject(RescueService), rescueCodes: { finishAllClear: async () => 'none' }, dialogService: { confirm: async () => true }, trans: { instant: (key: string) => key },
+            gatheringLine: { during: (work: Promise<unknown>) => work }, rescue: TestBed.inject(RescueService), rescueCodes: { finishAllClear: async () => 'none' }, dialogService: { confirm: async () => true }, trans: { instant: (key: string) => key },
         }) as HubWorldScene;
         const review = () => HubWorldScene.prototype['resolveFrozenRun'].call(hub);
         const eventReviews: Promise<void>[] = [];

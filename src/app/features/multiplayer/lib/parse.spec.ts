@@ -291,6 +291,7 @@ describe('parse gate — floor intents', () => {
             },
             { kind: 'breakWall', at: { x: 14, y: 3 } },
             { kind: 'wait', spd: 2 },
+            { kind: 'wait', spd: 2, chargeLost: true },
         ];
         for (const intent of intents) {
             // Through JSON, exactly as Trystero delivers it.
@@ -523,6 +524,7 @@ describe('parse gate — floor events', () => {
                 hitDelayMs: 250, animMs: 600, sfx: { outcome: 'hit', eff: 0.7, impactMs: 145 },
             },
             { kind: 'peerWaited', peerId: 'p', spd: 1 },
+            { kind: 'peerWaited', peerId: 'p', spd: 1, chargeLost: true },
             { kind: 'roundAdvanced', round: 4 },
             {
                 kind: 'itemClaimed',

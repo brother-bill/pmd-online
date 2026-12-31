@@ -83,6 +83,7 @@ import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { boardDepthLines } from './lib/board-depth';
 import { bossMoveLines, dojoRuleLines, pitRuleLines } from './lib/own-rules';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
+import { IQ_GROUP_TABLE, IQ_GROUP_TEXT, IQ_SKILLS_TOPIC_ID } from './lib/iq-groups';
 import { evolutionLine } from './lib/evolution-line';
 import { blockedReason, MOVE_TYPES } from './lib/move-facts';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
@@ -3263,6 +3264,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 storageOnlyStackSentence(),
                 `Furniture and tools go to home storage instead, one per stack: ${HOME_STORAGE_BY_TIER} stacks.`,
                 `Crafting materials have a shelf of their own, ${commas(BALANCE.materialShelfStacks)} stacks at every rank and home, so wood and stone never crowd out a chair.`,
+                `Exclusive items have a shelf of their own too, ${commas(BALANCE.exclusiveShelfSpaces)} spaces at every rank and home, one per copy.`,
                 'Loot that arrives when storage is full waits, locked, until you make room.',
             ] },
             { title: 'Food, berries and drinks', paragraphs: [
@@ -3383,6 +3385,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Recruiting', paragraphs: [
                 'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. If you say yes, it joins at once when your team has an open place, and goes to Kangaskhan Storage when it has none. It can join the party only once you own its Friend Area, and until then it waits in storage. Then you can give it a nickname.',
                 'In a dungeon, Send home in the Team menu sends one of your own team to Kangaskhan Storage with its level, moves and held item. It cannot come back on that expedition. The leader cannot go: switch to another member first. The Pit, the Daily, the Weekly and the dojo do not offer it.',
+                'To stop these questions, open Team in the dungeon menu and switch New recruits off. Shiny Pokémon and bosses still ask. In a party, your switch changes only your own recruits.',
                 `Chance = the species’ base rate + the leader level bonus + your rank bonus + held items (the Friend Bow adds ${percent(getItemDef('friend_bow')?.held?.recruitBonus ?? 0)}) + Fast Friend (${percent(FAST_FRIEND_RECRUIT_BONUS)}), from 0 to 100%. Some species start below zero and need bonuses before they can join.`,
                 `A beaten boss that is not shiny can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss. A shiny boss always asks.`,
                 'Solo, a boss beaten on a later visit can ask to join even if you already have one, regular or shiny, in either order. You do not need to release the one you have.',
@@ -3407,10 +3410,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'IQ belongs to each Pokémon, up to 999. A Gummi of the eater’s type gives +5 IQ. Otherwise it gives +4 if its type is super effective on the eater, +3 neutral, +2 resisted and +1 immune. A dual type takes the better result.',
                 `A Wonder Gummi gives +${flatIq('wonder_gummi')} and Nectar +${flatIq('nectar')}. In a dungeon each of them also restores ${GUMMI_DUNGEON_BELLY} Belly.`,
                 `A Rainbow Gummi counts as every type, so it gives any Pokémon the +5 of its own type. In a dungeon it restores ${rainbowGummiBelly()} Belly.`,
-                'A Pokémon’s IQ group decides which skills it can ever learn. The first 492 Pokémon have their Explorers of Sky groups. Arceus and every later legendary or mythical have a group picked for how they fight, the same in a family: sturdy ones like Zamazenta are in group E, healers like Xerneas in H, fast ones like Zacian in D, and heavy hitters like Zekrom in C. Every other later Pokémon takes its group from its Egg Group.',
                 'Outside a dungeon, the juice bar at Spinda’s Café blends Gummis into juice for any Pokémon on your team, as many at once as you like. Berries that cure one condition go in too, a few a day (see Spinda’s Café).',
-            ] },
-            { title: 'IQ skills', paragraphs: [
+                'A Pokémon’s IQ group decides which skills it can ever learn. The first 492 Pokémon have their Explorers of Sky groups. Arceus and every later legendary or mythical have a group picked for how they fight, the same in a family. Every other later Pokémon takes its group from its Egg Group.',
+            ], keyedBullets: [IQ_GROUP_TEXT.list], more: { table: IQ_GROUP_TABLE } },
+            { id: IQ_SKILLS_TOPIC_ID, title: 'IQ skills', paragraphs: [
                 iqGapSentence(),
                 'Every skill a Pokémon learns starts on. You can switch any of them off, and back on, from IQ skills in its menu at Chansey’s desk. A skill switched off stays learned but does nothing in dungeons, which helps with ones that get in the way, like Gap Prober and Item Catcher when you pass items around. The Pokémon keeps the choice, and it holds in a party run too.',
             ], table: IQ_TABLE },

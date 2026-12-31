@@ -141,6 +141,7 @@ export function coopClient(
             prompt = undefined;
             return true;
         },
+        beginChainedAttack: () => undefined,
         lockInput: () => {
             prompt?.({ type: 'wait', synthetic: true });
             prompt = undefined;

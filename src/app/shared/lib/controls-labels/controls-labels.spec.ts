@@ -68,7 +68,7 @@ describe('GROUP_INTRO_KEYS — the lines above a Controls section', () => {
         expect(line).toMatch(/stops/i);
     });
 
-    it('the dungeon names the Wait chord: Sprint held with the attack press (owner 2026-12-02)', () => {
+    it('the dungeon says what Wait does, and the Sprint chord it ships on (owner 2026-12-02)', () => {
         expect(GROUP_INTRO_KEYS.dungeon).toContain('story.controls.intro.dungeonWait');
         const line = t('story.controls.intro.dungeonWait');
         expect(line).toMatch(/Sprint/);
@@ -83,7 +83,8 @@ describe('GROUP_INTRO_KEYS — the lines above a Controls section', () => {
             expect(lines).toContain(key);
             expect(t(touchKey)).not.toBe(touchKey);
         }
-        const rest = (key: string) => t(key).split('Keep both held')[1];
+        const rest = (key: string) => t(key).split('The rest stops')[1];
+        expect(rest('story.controls.intro.dungeonWait')).toBeTruthy();
         expect(rest('story.controls.intro.dungeonWaitTouch')).toBe(rest('story.controls.intro.dungeonWait'));
     });
 

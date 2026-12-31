@@ -296,10 +296,9 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         expect(body).not.toContain(enText('story.grant.from.generic'));
     });
 
-    describe('a storage of a thousand kinds (doc 57 §2)', () => {
+    describe('a storage of hundreds of kinds (doc 57 §2)', () => {
         const KINDS = Object.values(ITEM_REGISTRY)
             .filter(def => !def.stackable && storagePoolFor(def.id) === 'kangaskhan' && !isEggItem(def.id))
-            .slice(0, 1000)
             .map(def => ({ itemId: def.id, qty: 1 }));
         const list = (fixture: { nativeElement: HTMLElement }) => {
             const lists = fixture.nativeElement.querySelectorAll<HTMLElement>('ul.rows');
@@ -316,9 +315,10 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         it('draws one page of it, and the pager reaches the rest', async () => {
             const { fixture } = render(ONE, { storage: KINDS });
             await flush(fixture);
+            expect(KINDS.length).toBeGreaterThan(300);
             expect(rows(fixture)).toHaveLength(BALANCE.makeRoomStorageRows);
             expect(names(fixture)[0]).toBe(nameOf(0));
-            expect(rows(fixture)[0].getAttribute('aria-setsize')).toBe('1000');
+            expect(rows(fixture)[0].getAttribute('aria-setsize')).toBe(String(KINDS.length));
             await nextPage(fixture);
             expect(names(fixture)[0]).toBe(nameOf(BALANCE.makeRoomStorageRows));
             expect(rows(fixture)[0].getAttribute('aria-posinset')).toBe(String(BALANCE.makeRoomStorageRows + 1));

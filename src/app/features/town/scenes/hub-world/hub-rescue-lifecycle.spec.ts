@@ -9,7 +9,7 @@ const state = { id: 'run', dungeonId: 'tiny-woods', rescueJobId: 42, status: 'aw
 describe('hub rescue lifecycle', () => {
     it('keeps unavailable SOS state and loot available for retry', async () => {
         const settleCollapse = vi.fn();
-        const scene = { rescue: { listMine: async () => [] }, settleCollapse } as unknown as HubWorldScene;
+        const scene = { gatheringLine: { during: (work: Promise<unknown>) => work }, rescue: { listMine: async () => [] }, settleCollapse } as unknown as HubWorldScene;
         expect(await HubWorldScene.prototype['resolveRescueStatus'].call(scene, state)).toBe('waiting');
         expect(settleCollapse).not.toHaveBeenCalled();
     });
@@ -18,7 +18,7 @@ describe('hub rescue lifecycle', () => {
         const confirm = vi.fn(async () => true);
         const scene = Object.assign(Object.create(HubWorldScene.prototype), {
             hubVisitId: 1, scene: { isActive: () => true }, auth: { accountVersion: 1 }, save: { settleFrozenCollapse },
-            rescue: { listMine: async () => [{ id: 42, status: 'cancelled' }] }, rescueCodes: { finishAllClear: async () => 'none' },
+            gatheringLine: { during: (work: Promise<unknown>) => work }, rescue: { listMine: async () => [{ id: 42, status: 'cancelled' }] }, rescueCodes: { finishAllClear: async () => 'none' },
             dialogService: { confirm },
             trans: { instant: (key: string) => key },
         }) as HubWorldScene;
@@ -40,7 +40,7 @@ describe('hub rescue lifecycle', () => {
         const scene = Object.assign(Object.create(HubWorldScene.prototype), {
             hubVisitId: 1, scene: { isActive: () => true }, auth: { accountVersion: 1 },
             save: { settleFrozenCollapse: async () => true },
-            rescue: { listMine: async () => [{ id: 42, status: 'cancelled' }] }, rescueCodes: { finishAllClear: async () => 'none' },
+            gatheringLine: { during: (work: Promise<unknown>) => work }, rescue: { listMine: async () => [{ id: 42, status: 'cancelled' }] }, rescueCodes: { finishAllClear: async () => 'none' },
             dialogService: { confirm },
             trans: { instant: esInstant },
         }) as HubWorldScene;
@@ -59,7 +59,7 @@ describe('hub rescue lifecycle', () => {
             hubVisitId: 1, auth: { get accountVersion() { return account; } }, scene: { isActive: () => active },
             run: { isActive: () => false }, awaitRejoinFollow: async () => {}, rescueOffers: { reconcile: async () => {} },
             db: { listRunStates: async () => [state], clearRunState }, save: { mutateProfile, bankToStorage: vi.fn(), holdSosWallets: async () => {} },
-            rescue: { listMine: async () => { await gate; return [{ id: 42, status: 'cancelled' }]; } },
+            gatheringLine: { during: (work: Promise<unknown>) => work }, rescue: { listMine: async () => { await gate; return [{ id: 42, status: 'cancelled' }]; } },
             dialogService: { confirm: async () => true },
         }) as HubWorldScene;
         const review = HubWorldScene.prototype['resolveFrozenRun'].call(scene);

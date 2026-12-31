@@ -30,6 +30,7 @@ const USAGE: StorageUsage = {
     kangaskhan: { used: 64, cap: 64, locked: 0 },
     home: { used: 12, cap: 500, locked: 0 },
     materials: { used: 7, cap: 999, locked: 0 },
+    exclusive: { used: 0, cap: 999, locked: 0 },
 };
 
 function render(over: Partial<ExpeditionResultsData> = {}, instant: (key: string, params?: Record<string, string | number>) => string = logText) {

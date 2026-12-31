@@ -3,6 +3,7 @@ import type { EntityAction } from './entity-types';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import { PadPressEdge } from '../../../../shared/lib/input/pad-press-edge';
+import { isChordedPress } from '../../../../shared/lib/input/chorded-press';
 import { bufferedActionLabel } from './buffered-action';
 
 /**
@@ -24,7 +25,8 @@ import { bufferedActionLabel } from './buffered-action';
  *    Ctrl, Alt or Meta (the browser's and the system's shortcuts), an IME
  *    composition, and anything typed into a text field (the chat box);
  *  - a pointer going down anywhere on the page (the field, the HUD, the
- *    touch deck), except on a text field;
+ *    touch deck), except on a text field; a second mouse button pressed
+ *    while one is held is a press too (`isChordedPress`);
  *  - a pad button going down, or a stick pushed (`PadPressEdge`), the touch
  *    deck's virtual pad included. What was already held when the action
  *    parked is not a press: the Ⓐ that picked a menu row is still down then.
@@ -158,6 +160,7 @@ export class BufferedActionCancel {
         // control that keeps its press to itself.
         this.domTarget?.addEventListener('keydown', this.onKeyDown);
         this.domTarget?.addEventListener('pointerdown', this.onPointerDown, { capture: true });
+        this.domTarget?.addEventListener('mousedown', this.onMouseDown, { capture: true });
     }
 
     /** Leaving the scene: take the listeners off. */
@@ -167,6 +170,7 @@ export class BufferedActionCancel {
         this.installed = false;
         this.domTarget?.removeEventListener('keydown', this.onKeyDown);
         this.domTarget?.removeEventListener('pointerdown', this.onPointerDown, { capture: true });
+        this.domTarget?.removeEventListener('mousedown', this.onMouseDown, { capture: true });
     }
 
     /**
@@ -207,5 +211,9 @@ export class BufferedActionCancel {
     private readonly onPointerDown = (event: Event): void => {
         if (!this.armed || !pressCancelsBuffered(event)) return;
         if (this.cancel()) this.options.onPressCancel?.(event);
+    };
+
+    private readonly onMouseDown = (event: Event): void => {
+        if (isChordedPress(event)) this.onPointerDown(event);
     };
 }

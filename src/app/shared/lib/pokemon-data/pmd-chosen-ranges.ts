@@ -1,20 +1,24 @@
 import type { CanonMoveRange } from './pmd-canon-ranges';
 
 /**
- * The ranges the owner chose by hand on 2026-12-24 (page row w234, "All four
- * groups"): 40 moves whose range did not fit Mystery Dungeon. The report they
- * come from is docs/audit/move-ranges-without-md.md (§1), and each row's
- * reason is that report's.
+ * The ranges the owner chose by hand, 41 moves.
  *
- * None of them has a row in `CANON_MOVE_RANGES`: the classic games never had
- * them, and the list that table was copied from leaves out the later games'
- * plain "enemy in front". So a rule (`move-rules/range.ts`, `classifyMove`)
- * used to answer for them, and got them wrong.
+ * Forty are from 2026-12-24 (page row w234, "All four groups"): moves whose
+ * range did not fit Mystery Dungeon. The report they come from is
+ * docs/audit/move-ranges-without-md.md (§1), and each row's reason is that
+ * report's. None of them has a row in `CANON_MOVE_RANGES`: the classic games
+ * never had them, and the list that table was copied from leaves out the
+ * later games' plain "enemy in front". So a rule (`move-rules/range.ts`,
+ * `classifyMove`) used to answer for them, and got them wrong.
  *
- * This is the one place these ranges live. The adapter reads it after the
- * canon table and before the rules, and everything that shows or plays a
- * range reads the adapter (`getPMDMove`). `pmd-chosen-ranges.spec.ts` holds
- * all 40.
+ * Hyper Voice is from 2026-12-30 (w524), and is a choice between games:
+ * Explorers and Rescue Team hit the tile in front (its `CANON_MOVE_RANGES`
+ * row, which their own data confirms), and the later games the 8 tiles around
+ * the user. The owner chose the later games' reach.
+ *
+ * This is the one place these ranges live. The adapter reads it before the
+ * canon table, and everything that shows or plays a range reads the adapter
+ * (`getPMDMove`). `pmd-chosen-ranges.spec.ts` holds all 41.
  */
 export interface ChosenMoveRange extends CanonMoveRange {
     /** Why this range: the game that has it, or the nearest move that does. */
@@ -78,6 +82,9 @@ export const CHOSEN_MOVE_RANGES: Readonly<Record<string, ChosenMoveRange>> = {
     // D: helps whoever it hits, and the rules aimed it at an enemy.
     decorate: { ...TEAMMATE_IN_FRONT, reason: 'It raises the Attack and Special Attack of whoever it hits; Coaching, Helping Hand and Aromatic Mist go to teammates' },
     purify: { ...TEAMMATE_IN_FRONT, reason: 'It cures whoever it hits; Floral Healing goes to the teammate in front' },
+
+    // Owner, 2026-12-30 (w524): the later games' reach, over the Explorers row.
+    hypervoice: { ...AROUND, reason: 'Gates to Infinity and Super Mystery Dungeon: all 8 tiles around the user. Explorers and Rescue Team: tile in front' },
 };
 
 /** The chosen range of a dex move id, if it has one. */

@@ -1,7 +1,9 @@
 import { Subject } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HubWorldScene } from './hub-world.scene';
+import { GatheringLineService } from '../../services/gathering-line.service';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 import { getDungeonById } from '../../../../shared/config/dungeon-registry';
 import type { RescueJob } from '../../../dungeon/services/rescue.service';
@@ -59,7 +61,7 @@ function square(states: PmdRunState[], jobs: RescueJob[], duringEntry = false) {
     });
     const call = (name: string, ...args: unknown[]) =>
         (HubWorldScene.prototype as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[name].apply(hub, args);
-    return { call, said, boards, closed, listMine, launchFrozenRun, startRun, thanked, entryOver };
+    return { hub, call, said, boards, closed, listMine, launchFrozenRun, startRun, thanked, entryOver };
 }
 
 describe('the gate, with a team another player has rescued', () => {
@@ -127,5 +129,31 @@ describe('the gate, with a team still waiting', () => {
         await at.call('launchRun', CRATER);
         expect(at.said).toEqual(['story.hub.sos.down.1', 'story.hub.sos.run.2']);
         expect(at.listMine).not.toHaveBeenCalled();
+    });
+});
+
+describe('the word that the guild is being asked (owner 2026-12-30)', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it.each([
+        ['the expedition review', 'reviewFrozenRuns', []],
+        ['an SOS that holds no wallet, settled first', 'settlePurseSos', [() => true]],
+    ] as const)('stands in the square through a slow answer to %s, and goes with it', async (_, step, args) => {
+        vi.useFakeTimers();
+        const at = square([sos()], []);
+        const line = new GatheringLineService();
+        let answer!: (jobs: RescueJob[]) => void;
+        at.listMine.mockReturnValue(new Promise(resolve => { answer = resolve; }));
+        Object.assign(at.hub, { gatheringLine: line, parkedRunUnresumable: async () => null });
+        void at.call(step, ...args);
+        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.rescueCheckAfterMs - 1);
+        expect(at.listMine).toHaveBeenCalledOnce();
+        expect(line.line()).toBeNull();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(line.line()).toBe('rescue');
+        answer([job('rescued')]);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(line.line()).toBeNull();
+        expect(at.boards).toHaveLength(step === 'reviewFrozenRuns' ? 1 : 0);
     });
 });

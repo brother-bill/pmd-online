@@ -67,6 +67,7 @@
                             Friend Area: <a [href]="friendAreasHref">{{ species.friendArea.name }}</a>, {{ friendAreaPriceText(species.friendArea) }}.
                             @if (species.starter) { {{ starterNote }} }
                         </p>
+                        <p class="meta iq" [attr.lang]="language()">{{ words(iqText.label) }}: {{ species.iqGroup }}. <a [href]="iqSkillsHref">{{ words(iqText.skills) }}</a></p>
                         @if (species.foundIn.length > 0) {
                             <p class="meta">Recruiting: {{ species.recruitLine }}</p>
                             <div class="finder-scroll">

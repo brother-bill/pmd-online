@@ -5257,7 +5257,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 states = await this.db.listRunStates();
             }
             if (!alive()) return;
-            const mine = sosOpen ? await this.rescue.listMine() : [];
+            const mine = sosOpen ? await this.gatheringLine.during(this.rescue.listMine(), 'rescue') : [];
             if (!alive()) return;
             const retired: string[] = [];
             for (const state of states) {
@@ -5560,7 +5560,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // the only honest answer, and "Give up" on the expedition board is
         // how the player ends it.
         if (state.rescueCode && state.rescueJobId == null) return 'waiting';
-        const jobs = mine ?? await this.rescue.listMine();
+        const jobs = mine ?? await this.gatheringLine.during(this.rescue.listMine(), 'rescue');
         const job = jobs.find(j => j.id === state.rescueJobId);
         if (job && (job.status === 'open' || job.status === 'claimed')) {
             return 'waiting';

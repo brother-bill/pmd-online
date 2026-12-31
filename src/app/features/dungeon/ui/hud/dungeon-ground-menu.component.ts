@@ -33,6 +33,7 @@ import {
     allyTacticLabelKey,
     canSendHome,
     DungeonTurnStore,
+    fieldsRosterTeam,
     heldTakeRefusal,
     heldTakeRefusalLogLine,
     leaderSwitchRefusal,
@@ -1371,8 +1372,10 @@ export class DungeonGroundMenuComponent {
             return this.t('story.party.menu.hint');
         }
         if (state === 'party') {
-            // Past the members: Connection, in a co-op party.
-            if (idx >= this.partyMembers().length) return this.t('dungeon.hud.party.connection_hint');
+            // Past the members: New recruits, then Connection in a co-op party.
+            const extra = idx - this.partyMembers().length;
+            if (extra === 0 && this.recruitSwitchShown()) return this.t('dungeon.hud.party.recruits_hint');
+            if (extra >= 0) return this.t('dungeon.hud.party.connection_hint');
             return this.t('story.party.menu.hint');
         }
         return '';
@@ -1836,9 +1839,9 @@ export class DungeonGroundMenuComponent {
     }
 
     /**
-     * The Team page: you, your allies and your online teammates, then, only
-     * in a co-op party, Connection (owner 2026-12-17, #6942): the party
-     * status screen, with each teammate's HP, conditions and measured ping
+     * The Team page: you, your allies and your online teammates, then New
+     * recruits (`recruitOption`), then, only in a co-op party, Connection
+     * (owner 2026-12-17, #6942): the party status screen, with each teammate's HP, conditions and measured ping
      * (its diagnostics view went in #6979). The same screen the party rail and
      * Play Together open; the town menu has no Connection row since
      * 2026-12-17 (#6979), since Report a bug carries the diagnostics.
@@ -1850,11 +1853,34 @@ export class DungeonGroundMenuComponent {
                 ariaLabel: member.aria ?? undefined,
             }),
         );
+        if (this.recruitSwitchShown()) rows.push(this.recruitOption());
         if (this.session.isActive()) {
             rows.push(groundRow(this.t('dungeon.hud.menu.coop'), () => this.openPartyStatus()));
         }
         return rows;
     });
+
+    /** Only where a plain wild may join at all: never the Pit, a seeded run, the dojo or the tutorial. */
+    private readonly recruitSwitchShown = computed(() => fieldsRosterTeam(this.runService));
+
+    /**
+     * The New recruits switch (owner 2026-12-30): On or Off in sight and in
+     * its name. Off, a beaten wild Pokémon does not ask to join, but a shiny
+     * or a boss still does. The page stays open and no turn is spent.
+     */
+    private recruitOption(): GroundOption {
+        const label = this.t('dungeon.hud.party.recruits');
+        const on = this.uiSettings.wildRecruits();
+        const fact = this.t(on ? 'story.settings.interface.motionOn' : 'story.settings.interface.motionOff');
+        return groundRow(
+            label,
+            () => {
+                this.uiSettings.setWildRecruits(!on);
+                this.playSound('menuConfirm');
+            },
+            { fact, ariaLabel: `${label}, ${fact}` },
+        );
+    }
 
     /** The leader's moves, then the row that opens Link Moves. */
     private readonly moveRows = computed((): GroundOption[] => {

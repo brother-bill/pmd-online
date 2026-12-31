@@ -200,7 +200,7 @@ describe.each([false, true])('what the switch must not touch (bag limits %s)', e
         expect(storageCost(SEED, 100)).toBe(2);
         expect(storageCost(BAND, 3)).toBe(3);
         expect(storageCost(SEED, 0)).toBe(0);
-        const caps = { kangaskhan: 2, home: 0, materials: 0 };
+        const caps = { kangaskhan: 2, home: 0, materials: 0, exclusive: 0 };
         expect(storageRoomFor([{ itemId: SEED, qty: 100 }], SEED, caps)).toBe(98);
     });
 

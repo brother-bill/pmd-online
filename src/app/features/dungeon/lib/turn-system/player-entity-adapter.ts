@@ -511,8 +511,11 @@ export class PlayerEntityAdapter implements DungeonEntity {
     }
 
     /**
-     * Re-arm the attack animation for one MORE cast inside the same turn —
-     * the second and later moves of a linked chain (doc 30 §1.6).
+     * Start the attack animation of a swing no prompt started: one MORE
+     * inside the same turn (a linked chain's later moves, doc 30 §1.6; Quick
+     * Striker's, a weather ability's or Parental Bond's second swing; the
+     * later strikes of a Double Kick), one out of turn (a Dancer's copy), or
+     * the release of a two-turn move, whose turn has no prompt.
      *
      * `waitForAction` sets the first cast's animation up when the input
      * commits, and `executeAction` awaits whatever is armed. Without this a
@@ -687,16 +690,18 @@ export class PlayerEntityAdapter implements DungeonEntity {
     /**
      * The player tried to turn a leader in the middle of a two-turn move,
      * which keeps the aim it was charged with (owner 2026-12-30, doc 83
-     * §3.8). The line the charge itself printed answers the press.
+     * §3.8). The log says so by the move's name; a Bide repeats its own wait
+     * line.
      */
     private reportHeldAim(): void {
         const { charging } = this.stats;
         if (!charging || charging === this.aimRefusedFor || !this.promptEngine) return;
         this.aimRefusedFor = charging;
-        this.promptEngine.addMessage(
-            isStoringMove(charging.moveName) ? 'dungeon.log.combat.bide-storing' : 'dungeon.log.combat.charging',
-            { name: who(this) },
-        );
+        if (isStoringMove(charging.moveName)) {
+            this.promptEngine.addMessage('dungeon.log.combat.bide-storing', { name: who(this) });
+        } else {
+            this.promptEngine.addMessage('dungeon.log.combat.charge-held', { name: who(this), move: charging.moveName });
+        }
     }
 
     destroy(): void {

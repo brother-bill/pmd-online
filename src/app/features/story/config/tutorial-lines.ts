@@ -100,3 +100,6 @@ export const TUTORIAL_TIPS = {
         touch: 'story.act1.tutorial.tips.wait.touch',
     },
 } as const satisfies Record<TutorialTipId, string | Readonly<Record<InputDevice, string>>>;
+
+/** The wait tip on a keyboard or a pad whose player gave Rest a control of its own (`{{rest}}`). */
+export const TUTORIAL_WAIT_OWN_TIP = 'story.act1.tutorial.tips.wait.own';
