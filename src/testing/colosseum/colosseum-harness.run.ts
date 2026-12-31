@@ -8,7 +8,7 @@ import { chebyshev } from '../../app/shared/lib/grid/grid-util';
 import { createEntityStats } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity } from '../../app/features/dungeon/lib/turn-system/entity-types';
 import type { GridPosition } from '../../app/shared/types/grid';
-import { getPMDMove, pmdGenerations } from '../../app/shared/lib/pokemon-data';
+import { getMoveMechanics, getPMDMove, pmdGenerations, isStoringMove } from '../../app/shared/lib/pokemon-data';
 import { calcPMDTypeEffectiveness } from '../../app/shared/lib/pokemon-data/pmd-type-effectiveness';
 import type { TypeName } from '@pkmn/data';
 import { armyLevelFor, armyMatchup, armyMoves } from '../../app/features/colosseum/lib/colosseum-army';
@@ -65,7 +65,8 @@ import { colosseumSimVersion } from '../../app/features/colosseum/lib/colosseum-
 import { copiesCap, fighterMoves, generateRow } from '../../app/features/colosseum/lib/colosseum-generator';
 import { OFFERED_KIT_TEMPLATES, makePiece } from '../../app/features/colosseum/lib/colosseum-kit';
 import { estimateOdds, favouriteShare } from '../../app/features/colosseum/lib/colosseum-odds';
-import { FINAL_BOUT, opponentRepeats, resolveOpponents } from '../../app/features/colosseum/lib/colosseum-opponents';
+import { FINAL_BOUT, opponentRepeats, opponentSide, resolveOpponents } from '../../app/features/colosseum/lib/colosseum-opponents';
+import { COLOSSEUM_RULES } from '../../app/features/colosseum/lib/colosseum-rules';
 import { ownRefusal, ownSizeLimit, type OwnEntry } from '../../app/features/colosseum/lib/colosseum-own';
 import { ColosseumSim, formationArea, frontColumn, spawnTiles, validFormation } from '../../app/features/colosseum/lib/colosseum-sim';
 import { SCREEN_CARDS, bestBuilds, buildEntry, ordinaryPool, ordinaryRoster, type BestBuild, type OrdinaryPool } from './own-bots';
@@ -253,6 +254,13 @@ async function bank(): Promise<void> {
     writeJson(`bank.${SHARD}.json`, { rows, simsSpent, tried, errors, done: [...done] });
 }
 
+/** One row per line: a regenerated bank diffs row by row. */
+function writeBank({ simVersion, rules, rows }: ColosseumBank): void {
+    mkdirSync(BANK_DIR, { recursive: true });
+    const body = rows.map(r => JSON.stringify(r)).join(',\n');
+    writeFileSync(join(BANK_DIR, bankFileName(simVersion)), `{"simVersion":"${simVersion}","rules":${rules},"rows":[\n${body}\n]}\n`);
+}
+
 function mergeBank(): void {
     const parts = shardFiles('bank') as { rows: ColosseumBankRow[]; simsSpent: number; tried: number; errors: string[] }[];
     // One row per id: a resumed shard may have measured a slot twice.
@@ -260,10 +268,7 @@ function mergeBank(): void {
         (a, b) => a.matchup.bout - b.matchup.bout || a.matchup.id.localeCompare(b.matchup.id),
     );
     const simVersion = colosseumSimVersion();
-    mkdirSync(BANK_DIR, { recursive: true });
-    // One row per line: a regenerated bank diffs row by row.
-    const body = rows.map(r => JSON.stringify(r)).join(',\n');
-    writeFileSync(join(BANK_DIR, bankFileName(simVersion)), `{"simVersion":"${simVersion}","rows":[\n${body}\n]}\n`);
+    writeBank({ simVersion, rules: COLOSSEUM_RULES, rows });
     const lines = [`simVersion ${simVersion}: ${rows.length} rows, ${parts.reduce((s, p) => s + p.simsSpent, 0)} sims, ${parts.reduce((s, p) => s + p.tried, 0)} candidates`];
     for (let bout = 0; bout < C.ladder.length; bout++) {
         const b = rows.filter(r => r.matchup.bout === bout);
@@ -327,6 +332,58 @@ function rosterLines(bankData: ColosseumBank): string[] {
             `repeat-free ${pct(army.filter(r => r === 0).length / Math.max(1, army.length))}, max ${Math.max(0, ...army)}`,
     );
     return lines;
+}
+
+// ─── odds ─────────────────────────────────────────────────────────────────
+
+/** The seed `bank` built a row from: the hex its id ends in (`generateRow`). */
+const rowSeed = (row: ColosseumBankRow): number => parseInt(row.matchup.id.slice(row.matchup.id.lastIndexOf('-') + 1), 16) | 0;
+
+/** A two-turn move, or a Bide, in the row: the only fighters rules 2 plays otherwise (`colosseum-rules.ts`). */
+const fieldsTwoTurnMove = ({ matchup }: ColosseumBankRow): boolean =>
+    [...matchup.red, ...matchup.blue].some(f => f.moves.some(m => getMoveMechanics(m).charge || isStoringMove(m)));
+
+/**
+ * The shipped rows rules 2 plays otherwise, measured again by today's rules,
+ * each on the seed it was built from. The rest play the same to the blow, so
+ * their odds stand.
+ */
+function odds(): void {
+    const rows = loadBank().rows.filter(fieldsTwoTurnMove);
+    const out = rows.flatMap((row, job) => (mine(job) ? [{ id: row.matchup.id, odds: estimateOdds(row.matchup, C.bankSims, rowSeed(row)) }] : []));
+    writeJson(`odds.${SHARD}.json`, out);
+}
+
+/**
+ * Write the new odds over the same fighters in the same order. Nothing is
+ * dealt from odds but the opponent's side of an even row (`opponentSide`),
+ * and a row whose favorite turned over is given the side it had, so every
+ * open run keeps its card. A row out of its bout's band is named and nothing
+ * is written: that bank wants `bank`.
+ */
+function mergeOdds(): void {
+    const bankData = loadBank();
+    const measured = new Map((shardFiles('odds') as { id: string; odds: ColosseumBankRow['odds'] }[][]).flat().map(m => [m.id, m.odds]));
+    const rows = bankData.rows.map((was): ColosseumBankRow => {
+        const row: ColosseumBankRow = { ...was, odds: measured.get(was.matchup.id) ?? was.odds };
+        return opponentSide(row) === opponentSide(was) ? row : { ...row, opponent: opponentSide(was) };
+    });
+    const lines: string[] = [];
+    let moved = 0;
+    let bad = 0;
+    rows.forEach((row, i) => {
+        const was = bankData.rows[i]!;
+        if (JSON.stringify(was.odds) === JSON.stringify(row.odds)) return;
+        moved++;
+        const [lo, hi] = C.ladder[row.matchup.bout]!.band;
+        const fav = favouriteShare(row.odds);
+        const out = fav < lo || fav > hi;
+        if (out) bad++;
+        lines.push(`  ${row.matchup.id}: red ${pct(was.odds.red)} → ${pct(row.odds.red)}${out ? `, OUT of its band ${lo}–${hi}` : ''}${row.opponent && !was.opponent ? `, ${row.opponent} stays the opponent` : ''}`);
+    });
+    if (bad === 0) writeBank({ simVersion: bankData.simVersion, rules: COLOSSEUM_RULES, rows });
+    lines.unshift(`${rows.length} rows by rules ${COLOSSEUM_RULES}, ${measured.size} measured, ${moved} moved, ${bad} out of band${bad ? ': the bank file is left as it was' : ''}`);
+    writeFileSync(join(OUT, 'odds.txt'), lines.join('\n') + '\n');
 }
 
 // ─── calibrate ────────────────────────────────────────────────────────────
@@ -1453,6 +1510,8 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
     bench,
     bank,
     'merge-bank': mergeBank,
+    odds,
+    'merge-odds': mergeOdds,
     calibrate,
     'merge-calibrate': mergeCalibrate,
     items,

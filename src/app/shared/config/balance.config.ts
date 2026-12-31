@@ -7655,7 +7655,7 @@ export const BALANCE = {
          * target passes, and `colosseum-levels-checked.spec.ts` fails while
          * it names other opponents than the shipped ones (doc 64 §13.2).
          */
-        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'e5111062' },
+        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'b9233062' },
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).

@@ -1,5 +1,6 @@
 import { mixSeed } from '../../../shared/lib/util/rng';
 import { ColosseumSim } from './colosseum-sim';
+import { COLOSSEUM_RULES, type ColosseumRules } from './colosseum-rules';
 import type { ColosseumKits, ColosseumMatchup } from './colosseum-types';
 
 /**
@@ -19,18 +20,19 @@ export interface ColosseumOdds {
     medianTurns: number;
 }
 
-/** Simulate `sims` bouts with seeds `mixSeed(seed, i)` and count. */
+/** Simulate `sims` bouts with seeds `mixSeed(seed, i)` and count, by the rules a new bout is fought by unless told others. */
 export function estimateOdds(
     matchup: ColosseumMatchup,
     sims: number,
     seed: number,
     kits?: ColosseumKits,
+    rules: ColosseumRules = COLOSSEUM_RULES,
 ): ColosseumOdds {
     let red = 0;
     let blue = 0;
     const turns: number[] = [];
     for (let i = 0; i < sims; i++) {
-        const result = new ColosseumSim(matchup, { seed: mixSeed(seed, i), kits }).run();
+        const result = new ColosseumSim(matchup, { seed: mixSeed(seed, i), kits, rules }).run();
         if (result.winner === 'red') red++;
         else if (result.winner === 'blue') blue++;
         turns.push(result.turns);

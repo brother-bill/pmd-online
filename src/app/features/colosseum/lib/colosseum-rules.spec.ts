@@ -1,0 +1,126 @@
+import type { EntityStatus } from '../../dungeon/lib/turn-system/entity-types';
+import { heldAim } from '../../dungeon/lib/turn-system/held-aim';
+import type { PPTracker } from '../../dungeon/lib/turn-system/pp-tracker';
+import { COLOSSEUM_RULES, isColosseumRules, rulesOf, type ColosseumRules } from './colosseum-rules';
+import { ColosseumSim } from './colosseum-sim';
+import type { ColosseumEvent, ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
+
+/**
+ * Two-turn moves in the pit, by the rules a bout was sealed under (owner
+ * 2026-12-31, doc 64 §11.7): a new bout plays them as the dungeon does, and
+ * one sealed before plays them as it always did.
+ */
+
+const f = (species: string, level: number, moves: string[]): ColosseumFighterSpec => ({ species, level, moves });
+
+const MATCHUP: ColosseumMatchup = {
+    id: 'rules',
+    bout: 0,
+    archetype: 'spec',
+    red: [f('Venusaur', 30, ['Solar Beam'])],
+    blue: [f('Snorlax', 30, ['Tackle'])],
+    pit: { w: 16, h: 10 },
+};
+
+const OLD: ColosseumRules = 1;
+
+beforeEach(() => {
+    vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+});
+
+function pit(rules?: ColosseumRules) {
+    const sim = new ColosseumSim(MATCHUP, { seed: 1, record: true, ...(rules ? { rules } : {}) });
+    const venusaur = sim.entities.find(e => e.speciesName === 'Venusaur')!;
+    return { sim, venusaur };
+}
+
+/** Venusaur in the middle of its Solar Beam, the way it stands. */
+function charging(rules?: ColosseumRules) {
+    const { sim, venusaur } = pit(rules);
+    venusaur.stats.charging = { moveName: 'Solar Beam', direction: 'right' };
+    return { sim, venusaur };
+}
+
+const beams = (events: readonly ColosseumEvent[]) =>
+    events.filter((e): e is Extract<ColosseumEvent, { k: 'strike' }> => e.k === 'strike' && e.move === 'Solar Beam');
+
+/** A turn on which Venusaur cannot act, then one on which it can. */
+function frozenTurn(rules?: ColosseumRules) {
+    const { sim, venusaur } = charging(rules);
+    venusaur.statuses = [{ type: 'freeze', turnsLeft: 9 }];
+    sim.step();
+    const kept = heldAim(venusaur);
+    venusaur.statuses = [];
+    return { kept, fired: beams(sim.step()).length };
+}
+
+/** The release turn of a Solar Beam that `shut` has closed since it charged. */
+function shutRelease(shut: EntityStatus, rules?: ColosseumRules) {
+    const { sim, venusaur } = charging(rules);
+    venusaur.stats.lastMoveUsed = 'Solar Beam';
+    venusaur.statuses = [shut];
+    const events = sim.step();
+    return { fired: beams(events).length, held: heldAim(venusaur) };
+}
+
+const SHUT: [string, EntityStatus][] = [
+    ['Disable', { type: 'disable', turnsLeft: 9, data: { moveName: 'Solar Beam' } }],
+    ['Torment', { type: 'torment', turnsLeft: 9 }],
+];
+
+describe('a new bout: two-turn moves as in the dungeon', () => {
+    it('is what a sim plays by when nobody says otherwise', () => {
+        expect(COLOSSEUM_RULES).toBe(2);
+        expect(frozenTurn()).toEqual(frozenTurn(COLOSSEUM_RULES));
+    });
+
+    it('a fighter at double speed releases what it charged', () => {
+        const { sim, venusaur } = pit();
+        venusaur.stats.travelSpeed = 2;
+        const casts: number[] = [];
+        while (!sim.result) for (const e of beams(sim.step())) casts.push(e.hits.length);
+        expect(casts.length).toBeGreaterThan(2);
+        // Every other cast is the release, and it reaches Snorlax.
+        expect(casts.map(n => n > 0)).toEqual(casts.map((_, i) => i % 2 === 1));
+    });
+
+    it('a fighter that cannot act on its turn loses the charge: nothing goes off, then or later', () => {
+        expect(frozenTurn()).toEqual({ kept: null, fired: 0 });
+    });
+
+    it.each(SHUT)('a move %s shut since it charged does not go off, and its charge is spent', (_, shut) => {
+        expect(shutRelease(shut)).toEqual({ fired: 0, held: null });
+    });
+
+    it('a release whose last PP paid for the charge still goes off', () => {
+        const { sim, venusaur } = charging();
+        const { pp } = sim as never as { pp: PPTracker };
+        while (pp.canUseMove(venusaur.id, 'Solar Beam')) pp.deductPP(venusaur.id, 'Solar Beam');
+        expect(beams(sim.step())).toHaveLength(1);
+    });
+});
+
+describe('a bout sealed before the rules had a number', () => {
+    it('is read as the old rules, and a numbered one as its own', () => {
+        expect(rulesOf({})).toBe(OLD);
+        expect(rulesOf({ rules: 2 })).toBe(2);
+        expect([1, 2, 0, 3, '2', null, undefined].map(isColosseumRules)).toEqual([true, true, false, false, false, false, false]);
+    });
+
+    it('a fighter at double speed still throws every charge away', () => {
+        const { sim, venusaur } = pit(OLD);
+        venusaur.stats.travelSpeed = 2;
+        const casts: number[] = [];
+        while (!sim.result) for (const e of beams(sim.step())) casts.push(e.hits.length);
+        expect(casts.length).toBeGreaterThan(2);
+        expect(casts.every(n => n === 0)).toBe(true);
+    });
+
+    it('a fighter that cannot act keeps its charge, and it goes off once it can', () => {
+        expect(frozenTurn(OLD)).toEqual({ kept: 'right', fired: 1 });
+    });
+
+    it.each(SHUT)('a move %s shut since it charged goes off anyway', (_, shut) => {
+        expect(shutRelease(shut, OLD)).toEqual({ fired: 1, held: null });
+    });
+});

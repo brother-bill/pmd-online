@@ -4813,7 +4813,7 @@ export class TurnEngine implements TurnEngineContext {
      * log says so: Explorers of Sky's rule, asked where it asks it, as the
      * turn comes (owner 2026-12-30, doc 83 §3.8). The one gate for the leader,
      * a guest, a partner, a wild Pokémon and a boss. The Colosseum has its own
-     * (`ColosseumSim.decide`), where a charge is kept: sealed bouts replay.
+     * (`ColosseumSim.decide`), with the same rule for a bout sealed since.
      */
     private canTakeTurn(entity: DungeonEntity): boolean {
         if (this.statusEngine.canAct(entity, (key, params) => this.addMessage(key, params))) return true;

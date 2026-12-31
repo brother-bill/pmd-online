@@ -83,6 +83,7 @@ import {
 import type { ArmyOpponent } from '../lib/colosseum-opponents';
 import { ownRefusal, ownSeatLeft, type OwnRefusal } from '../lib/colosseum-own';
 import type { ConsumableStack } from '../lib/colosseum-consumables';
+import { COLOSSEUM_RULES, rulesOf, type ColosseumRules } from '../lib/colosseum-rules';
 import { ColosseumSim, type ColosseumBody } from '../lib/colosseum-sim';
 import { annotateTurn, type ShownEvent } from './colosseum-shown';
 import { orderAction, orderFighter, type ColosseumHop, type HopOrder } from '../lib/colosseum-hop-in';
@@ -169,7 +170,8 @@ function sealedSeed(): number {
  * with no saved order is the AI's), and each saved seed or orb lands at the
  * start of its turn (doc 64 §4.3), so the presenter's replay, a reload and
  * the settle all play the same bout. `formation` stands the backed side
- * where the player placed it (doc 64 §2.1).
+ * where the player placed it (doc 64 §2.1). `rules` are the ones a sealed
+ * bout was sealed under (`rulesOf`); a bout nobody sealed takes today's.
  */
 export function planBout(
     matchup: ColosseumMatchup,
@@ -179,8 +181,9 @@ export function planBout(
     hop?: ColosseumHop,
     formation?: readonly GridPosition[],
     uses?: readonly ConsumableUse[],
+    rules?: ColosseumRules,
 ): ColosseumBoutPlan {
-    const live = openBout(matchup, seed, kits, () => hop, backed && formation ? { [backed]: formation } : undefined, () => uses);
+    const live = openBout(matchup, seed, kits, () => hop, backed && formation ? { [backed]: formation } : undefined, () => uses, rules);
     const turns: ShownEvent[][] = [];
     while (!live.sim.result) turns.push(live.step());
     // The kitted matchup: an evolution, a tutor or a reinforcement changes
@@ -215,8 +218,9 @@ export function openBout(
     hop: () => ColosseumHop | undefined,
     formation?: Partial<Record<ColosseumSide, readonly GridPosition[]>>,
     uses?: () => readonly ConsumableUse[] | undefined,
+    rules: ColosseumRules = COLOSSEUM_RULES,
 ): LiveBout {
-    const sim = new ColosseumSim(matchup, { seed, kits, record: true, ...(formation ? { formation } : {}) });
+    const sim = new ColosseumSim(matchup, { seed, kits, rules, record: true, ...(formation ? { formation } : {}) });
     const opening = sim.entities.map(e => ({ ...e, position: { ...e.position }, stats: { ...e.stats } }));
     const sides = new Map(opening.map(e => [e.id, sim.sideOf(e.id)!] as const));
     let fed = 0;
@@ -485,7 +489,7 @@ export class ColosseumRunService {
         if (this.planCache?.key === key) return this.planCache.plan;
         const matchup = this.sealedMatchup(r);
         if (!matchup) return null;
-        const plan = planBout(matchup, record.seed, { [ARMY]: r.run.kit }, ARMY, record.hop, record.formation, record.uses);
+        const plan = planBout(matchup, record.seed, { [ARMY]: r.run.kit }, ARMY, record.hop, record.formation, record.uses, rulesOf(record));
         this.planCache = { key, plan };
         return plan;
     }
@@ -509,6 +513,7 @@ export class ColosseumRunService {
             () => this._receipt()?.boutRecord?.hop,
             record.formation ? { [ARMY]: record.formation } : undefined,
             () => this._receipt()?.boutRecord?.uses,
+            rulesOf(record),
         );
     }
 
