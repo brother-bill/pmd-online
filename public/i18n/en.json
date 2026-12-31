@@ -22688,12 +22688,12 @@
                 "close": "Close"
             },
             "bar": {
-                "resize": "Move bar width",
-                "hint": "Move bar width: drag it, or press it, then use the arrow keys or the d-pad",
+                "resize": "Resize the moves bar",
+                "hint": "Resize the moves bar: drag it, or press it, then use the arrow keys or the d-pad",
                 "shown": "Moves shown: {{count}}",
                 "reset": {
-                    "label": "Reset move bar width",
-                    "done": "The move bar is back to its usual width."
+                    "label": "Reset moves bar width",
+                    "done": "The moves bar is back to its usual width."
                 }
             }
         },

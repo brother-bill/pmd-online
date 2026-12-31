@@ -22078,8 +22078,8 @@
                 "close": "Cerrar"
             },
             "bar": {
-                "resize": "Ancho de la barra de movimientos",
-                "hint": "Ancho de la barra de movimientos: arrástralo, o púlsalo y usa las flechas o la cruceta",
+                "resize": "Cambiar el ancho de la barra de movimientos",
+                "hint": "Cambiar el ancho de la barra de movimientos: arrástralo, o púlsalo y usa las flechas o la cruceta",
                 "shown": "Movimientos a la vista: {{count}}",
                 "reset": {
                     "label": "Restablecer ancho de la barra de movimientos",

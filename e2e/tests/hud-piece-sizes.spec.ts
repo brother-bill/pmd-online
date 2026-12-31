@@ -147,7 +147,7 @@ async function resetSizes(page: Page): Promise<void> {
     await menu.getByText('Options', { exact: true }).click();
     const settings = page.getByRole('dialog', { name: 'Settings' });
     await settings.getByRole('tab', { name: 'Interface', exact: true }).press('Enter');
-    for (const name of ['Reset chat position and size', 'Reset move bar width']) {
+    for (const name of ['Reset chat position and size', 'Reset moves bar width']) {
         const reset = settings.getByRole('button', { name });
         if (await reset.isEnabled()) await reset.press('Enter');
         await expect(reset).toBeDisabled();
