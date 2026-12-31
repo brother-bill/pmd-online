@@ -502,6 +502,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                      (owner playtest 2026-11-13). Pressing a cell moves focus
                      onto its button; Escape or B comes back (back). -->
                 <app-pmd-item-shelf
+                    [class.words-last]="sellsMany"
                     [under]="beside"
                     [detail]="panelDetail()"
                     [shortcutAction]="shortcutAction()"
@@ -742,7 +743,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                and the column scrolls, rather than the pane's own foot
                covering the item's name. */
             app-pmd-dialog-frame.many {
-                --shop-pane: 236px;
+                --shop-pane: 252px;
                 --pmd-frame-fill-body-min: max(calc((100% - var(--pmd-frame-pin-h)) / 2), calc(var(--shop-pane) + 58px));
                 --pmd-shelf-panel-max: max(50%, min(var(--shop-pane), calc(100% - 58px)));
             }
@@ -1850,7 +1851,12 @@ export class KecleonShopDialogComponent extends ShopCounter {
         afterNextRender(
             {
                 read: () => {
-                    this.actionButton()?.focus();
+                    const action = this.actionButton();
+                    if (!action || !this.sellsMany || !this.media.phone()) return action?.focus();
+                    // Where the column scrolls, the whole pane comes into
+                    // view, its item's name first, and not only the button.
+                    action.focus({ preventScroll: true });
+                    action.closest('.panel')?.scrollIntoView({ block: 'start' });
                 },
             },
             { injector: this.injector },

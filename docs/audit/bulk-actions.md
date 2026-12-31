@@ -22,7 +22,11 @@ back. It was read from the code. "Asks" is what the game does now.
 4. **An action asks once.** Where the action already has a page of its own
    that says what will happen and waits for a press, that page is the question.
 5. **One press is one trade.** A held Enter or A does not go on selling,
-   paying or feeding (`DialogService.ignoreHeldConfirm`).
+   paying or feeding (`DialogService.ignoreHeldConfirm`). What a held press
+   may move is the number: the minus and plus of `app-pmd-qty` go on while
+   they are down, and a little faster (`PmdHoldStepsDirective`).
+6. **A starred item is never one of several.** Kecleon buys it one at a time
+   (`favorite-items.ts`).
 
 The words for selling, buying, giving, crafting and swapping come from one
 place, `manyQuestion` (`src/app/core/services/dialog/many-question.ts`,
@@ -32,9 +36,9 @@ place, `manyQuestion` (`src/app/core/services/dialog/many-question.ts`,
 
 | Action | Before | Now | Can it be undone | The worst it could do |
 | --- | --- | --- | --- | --- |
-| Shop, Sell | a held press sold every copy of the item | one press sells one | the last 5 sold that day, at twice the price | a whole stack of a rare item sold |
-| Shop, Sell all (new button) | was not there | asks: "Sell Oran Berry ×12 for 180 Poké?" | as Sell | the same, and now on purpose |
-| Shop, Buy and Buy back | a held press bought copy after copy | one press buys one | sell it, at a loss | the purse spent on one item |
+| Shop, Sell | a held press sold every copy of the item | sells as many as How many says, which starts at 1; asks for 2 or more | the last 5 sold that day, at twice the price | a whole stack of a rare item sold |
+| Shop, Sell all (new button) | was not there | asks: "Sell Oran Berry ×12 for 180 Poké?"; not there for a starred item | as Sell | the same, and now on purpose |
+| Shop, Buy and Buy back | a held press bought copy after copy | buys as many as How many says; asks for 2 or more | sell it, at a loss | the purse spent on one item |
 | Quick shop, Sell | no question | asks for 2 or more | as Sell | every loose piece of furniture in the bag sold |
 | Quick shop, Buy and Buy back | no question | asks for 2 or more | no | most of the purse |
 | Buy everything in this room | no question, and the list starts full | asks for 2 or more | no | most of the purse |
@@ -114,6 +118,10 @@ every held item at once, and no copying of one home layout over another.
 
 ## Open items
 
+- none (proposed for its own ticket): Sudowoodo's quick shop can sell several
+  of a starred piece of furniture at once; rule 6 is only Kecleon's counters.
+- none (proposed for its own ticket): Sudowoodo's Workshop and the panel
+  beside the walk-in shop buy one copy a press, with no How many.
 - none (proposed for its own ticket): ask before Abandon on a parked run and
   before Rest in a dojo bout or a spar.
 - none (proposed for its own ticket): ask before Evolve, and drop its second

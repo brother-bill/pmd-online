@@ -5,8 +5,9 @@ import { joinSettingsIds, settingsIdsOf, withSettingsId } from './settings-id-li
 /**
  * The items starred in storage (owner 2026-12-26): first in both of
  * the storage dialog's lists, and left out of everything that throws away or
- * sells several copies at once: today the make-room panel's Throw away, and a
- * new one must read this list too. Selling one by hand is not affected.
+ * sells several copies at once: the make-room panel's Throw away and the
+ * Kecleon counters' How many and Sell all, and a new one must read this list
+ * too. Selling one by hand is not affected.
  * Storing the whole bag leaves them in it too, unless the player says
  * otherwise (`KEEP_FAVORITES_SETTING`).
  *

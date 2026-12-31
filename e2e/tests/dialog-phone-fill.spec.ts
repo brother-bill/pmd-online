@@ -1,6 +1,7 @@
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { BALANCE } from '../../src/app/shared/config/balance.config';
+import { UI_SCALE_PREF_DEFAULT, UI_SCALE_PREF_MAX } from '../../src/app/shared/config/ui-scale.config';
 import { DEFAULT_STARTER, openApp } from '../helpers/boot';
 import { mirrorAssets } from '../helpers/asset-mirror';
 import { routeWaresStock } from '../helpers/wares-stock';
@@ -47,6 +48,12 @@ import { IPHONE_13_PRO_INSETS, setSafeAreaInsets, type SafeAreaInsets } from '..
  * (`touch-action: pan-y`), so the reach-the-last-control drags above, which
  * start in the middle of the column and often on a list, are the guard that
  * the vertical scroll was kept.
+ *
+ * And one for how many to sell at the Kecleon counter (owner 2026-12-31): at
+ * the usual and the largest UI size, upright and sideways, a tap on an item
+ * brings its name, the number and both buttons on screen together, with
+ * nothing cut or covered, and a finger held on the plus moves the number and
+ * sells nothing.
  *
  * The story box is the one dialog that keeps its own box there
  * (`phoneLayout="keep"`: it sits at the bottom of the scene it narrates):
@@ -596,6 +603,27 @@ async function open(page: Page, frame: Locator, dialog: string): Promise<void> {
     await expect(frame).not.toHaveAttribute('data-settling', '');
 }
 
+/** What of a counter's pane is not wholly on screen, is under something else, or has its words cut. */
+const PANE_FAULTS = (): string[] => {
+    const pane = document.querySelector<HTMLElement>('app-kecleon-shop-dialog .panel')!;
+    const parts = pane.querySelectorAll<HTMLElement>('.panel-title, .panel-sub, .panel-actions button, .panel-actions [role="spinbutton"]');
+    return [...parts].flatMap(el => {
+        const box = el.getBoundingClientRect();
+        const name = (el.textContent ?? '').trim();
+        const covered = [
+            [box.left + 3, box.top + 3],
+            [box.right - 3, box.bottom - 3],
+        ].some(([x, y]) => {
+            const hit = document.elementFromPoint(x, y);
+            return !hit || !(el.contains(hit) || hit.contains(el));
+        });
+        return [
+            ...(covered ? [`${name} at ${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)} is cut or covered`] : []),
+            ...(el.scrollWidth > el.clientWidth + 1 ? [`${name}: its words are cut`] : []),
+        ];
+    });
+};
+
 async function closeAll(page: Page, frame: Locator, dialog: string): Promise<void> {
     await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
     await expect(frame, `${dialog} closed`).toHaveCount(0);
@@ -742,4 +770,49 @@ test.describe('a phone: every audited dialog fills the screen and keeps every co
         await page.evaluate(() => (window as unknown as { __swipeOff?: AbortController }).__swipeOff?.abort());
         await closeAll(page, frame, 'megashop');
     });
+
+    for (const shape of [SHAPES[0], SHAPES[2]]) {
+        test(`${shape.name}: how many to sell fits at every UI size, and a held plus only moves the number`, async () => {
+            await page.setViewportSize(shape.viewport);
+            await setSafeAreaInsets(page, shape.insets);
+            const had = await page.evaluate(() => (window as any).__pmdTestApi.uiScale());
+            await page.evaluate(() => (window as any).__pmdTestApi.addToBag('oran_berry', 40));
+            const frame = page.locator('.cdk-overlay-pane > cdk-dialog-container app-pmd-dialog-frame');
+            const number = frame.getByRole('spinbutton');
+            const held = frame.locator('.panel-sub');
+            try {
+                for (const scale of [UI_SCALE_PREF_DEFAULT, UI_SCALE_PREF_MAX]) {
+                    const where = `${shape.name}, UI size ${scale}`;
+                    await page.evaluate(s => (window as any).__pmdTestApi.uiScale(s), scale);
+                    await open(page, frame, 'shop');
+                    await frame.getByRole('tab').nth(1).click();
+                    await frame.locator('.grid [role="gridcell"] button[aria-label^="Oran Berry"]').click();
+                    await expect(number, where).toHaveAttribute('aria-valuenow', '1');
+                    const before = await held.textContent();
+                    await page.waitForFunction(COLUMN_AT_REST, undefined, { timeout: 5_000 });
+
+                    // The finger goes down and stays until the number has moved by itself.
+                    const plus = (await frame.locator('.lib-game-stepper__step--increase').boundingBox())!;
+                    const cdp = await page.context().newCDPSession(page);
+                    try {
+                        const at = { x: Math.round(plus.x + plus.width / 2), y: Math.round(plus.y + plus.height / 2) };
+                        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+                        await expect.poll(async () => Number(await number.getAttribute('aria-valuenow')), { message: where }).toBeGreaterThan(9);
+                        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+                    } finally {
+                        await cdp.detach();
+                    }
+                    const count = Number(await number.getAttribute('aria-valuenow'));
+                    await expect(frame.locator('.panel-actions .action').first(), where).toContainText(`×${count}`);
+                    await expect(held, `${where}: nothing sold`).toHaveText(before!);
+
+                    await test.info().attach(where, { body: await page.screenshot(), contentType: 'image/png' });
+                    expect(await page.evaluate(PANE_FAULTS), where).toEqual([]);
+                    await closeAll(page, frame, 'shop');
+                }
+            } finally {
+                await page.evaluate(s => (window as any).__pmdTestApi.uiScale(s), had);
+            }
+        });
+    }
 });
