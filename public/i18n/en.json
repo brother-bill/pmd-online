@@ -10767,8 +10767,7 @@
                 "town_shop": "Kecleon’s shop in Pokémon Square: the day’s items in two columns, each with its price in Poké, and the chosen item’s details on the right.",
                 "play_together": "The Play Together window over Pokémon Square, with a Create a party button, and a box to type a friend’s party code next to a Join button.",
                 "square_players": "Pokémon Square by day: an Eevee, a Squirtle and a Bulbasaur stand around Pikachu, each with its player’s name above it, and Pikachu says Hello! in a speech bubble.",
-                "base_camp": "A base in 2D: a round house at the top of a grassy camp ringed by trees, a stall near the bottom, and buttons in the corner to decorate and to switch to the 3D view.",
-                "home_room": "Inside the house in 2D with the home editor open: a wall clock, a wooden chair and a table in the room, Pikachu by the door, and a 3D view button at the top of the editor."
+                "base_camp": "A base in 2D: a round house at the top of a grassy camp ringed by trees, a stall near the bottom, and buttons in the corner to decorate and to switch to the 3D view."
             },
             "calculator": {
                 "loading": "Loading the damage calculator…",

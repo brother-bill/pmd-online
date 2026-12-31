@@ -30,8 +30,7 @@ export type WikiMediaId =
     | 'town-shop'
     | 'play-together'
     | 'square-players'
-    | 'base-camp'
-    | 'home-room';
+    | 'base-camp';
 
 export interface WikiMedia {
     id: WikiMediaId;
@@ -66,7 +65,6 @@ export const WIKI_MEDIA: Readonly<Record<WikiMediaId, WikiMedia>> = {
     'play-together': still('play-together', 'story.wiki.media.play_together'),
     'square-players': still('square-players', 'story.wiki.media.square_players'),
     'base-camp': still('base-camp', 'story.wiki.media.base_camp'),
-    'home-room': still('home-room', 'story.wiki.media.home_room'),
 };
 
 /** The still: the picture itself, or a loop's poster. */
