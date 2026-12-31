@@ -546,8 +546,9 @@ export class CrashReportService extends SharedCrashReportService {
         }
         if (!this.closedSave.markClosed()) return;
         const tags = this.saveClosedTags(via, detail);
-        if (via === 'versionchange') {
-            // Another connection upgraded or deleted the database: a newer
+        if (via === 'versionchange' || via === 'handover') {
+            // Another connection upgraded or deleted the database, or asked
+            // this tab to let go of it (`save-handover.ts`): a newer
             // build retiring this one, so a tab that outlived a deploy. The
             // prompt is up all the same; the report is a count and a
             // breadcrumb (`SAVE_CLOSED_BY_VERSIONCHANGE_REPORT`).

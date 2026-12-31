@@ -2891,6 +2891,26 @@ export const BALANCE = {
     },
 
     /**
+     * A newer build asking the other tabs for the save before it migrates it
+     * (`save-handover.ts`).
+     */
+    saveHandover: {
+        /**
+         * How long the opening tab listens for an answer. Every returning
+         * player waits it once per deploy that bumps a schema, most with no
+         * other tab, so it is short. A tab too busy to answer in it is told
+         * by the delete of its database instead, as before.
+         */
+        answerMs: 400,
+        /**
+         * How long a tab that answered may take to write what it holds and
+         * close: a handful of IndexedDB writes, so well under a second unless
+         * the tab's timers are throttled in the background.
+         */
+        letGoMs: 4_000,
+    },
+
+    /**
      * The save deleted by the browser while the game opens it
      * (`save-database-deleted.ts`). Its queries and its close may never
      * settle once the storage is gone, so the open bounds both rather than
