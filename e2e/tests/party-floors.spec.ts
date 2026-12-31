@@ -21,6 +21,7 @@ import EN from '../../public/i18n/en.json';
  *   2. The floor host's page goes away in the middle of a round the other has
  *      already acted in: that round closes, and the one left plays on. This
  *      plain goodbye worked before #3806 as well; it is held here so it stays.
+ *      Their log says who left.
  *
  * What only two browsers show is the seam: the rounds, the vote and the
  * goodbye over a real link. COLD BOOT, twice, for `dojo-seal`'s reasons: two
@@ -34,6 +35,8 @@ import EN from '../../public/i18n/en.json';
 const DUNGEON = 'northwind-field';
 /** What a teammate's stairs vote says to everyone else, up to its countdown. */
 const VOTE_LINE = EN.dungeon.log.party['stairs-vote'].split('{{')[0];
+/** What the log says of a teammate whose page closed. */
+const leftLine = (name: string) => EN.dungeon.log.party['left-game'].replace('{{name}}', name);
 
 test.describe.configure({ mode: 'serial' });
 
@@ -137,6 +140,8 @@ test('the floor host goes in the middle of a round, and the other player plays o
     const floor = await a!.page.evaluate(() => (window as any).__pmdTestApi.dungeonState().floorNumber as number);
     const [host, guest] = await playOnTogether(floor);
 
+    const hostName = await guest.page.evaluate(() => (window as any).__pmdTestApi.partyPeers()[0].name as string);
+
     // The guest has acted, and the round waits on the host, who never will.
     await guest.page.waitForFunction(() => (window as any).__pmdTestApi.playerPromptOpen() === true);
     const from = await turnOf(guest);
@@ -152,4 +157,6 @@ test('the floor host goes in the middle of a round, and the other player plays o
         return { floor: api.dungeonState().floorNumber, hosts: api.isFloorHost(), peers: api.partyPeers().length, desync };
     })).toEqual({ floor, hosts: true, peers: 0, desync: null });
     expect(await desyncs(guest.page), 'the one left lost step').toEqual([]);
+    const log = await guest.page.evaluate(() => (window as any).__pmdTestApi.combatTrace().log as string[]);
+    expect(log.filter(said => said === leftLine(hostName)), `who left, said once in: ${log.join(' | ')}`).toHaveLength(1);
 });

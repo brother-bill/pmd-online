@@ -418,6 +418,12 @@ export class FloorSyncService {
      * as the host ordered it; never ourselves.
      */
     onPeerLeftRun?: (peerId: string) => void;
+    /**
+     * The host's presence sweep took a teammate off the floor; never
+     * ourselves. The order does not say why: their page closed, or they are
+     * in town or on another floor. `PartySessionService` knows which.
+     */
+    onPeerSwept?: (peerId: string) => void;
     /** Host-ordered escort movement, vitals and defeat fan out to the scene. */
     onEscortMoved?: (escortId: string, to: GridPos, direction: string) => void;
     onEscortHpSet?: (escortId: string, hp: number) => void;
@@ -2239,6 +2245,7 @@ export class FloorSyncService {
         this.onScenePhase = undefined;
         this.onMissionCompleted = undefined;
         this.onPeerLeftRun = undefined;
+        this.onPeerSwept = undefined;
         this.onEscortMoved = undefined;
         this.onEscortHpSet = undefined;
         this.onEscortDefeated = undefined;
@@ -4413,11 +4420,11 @@ export class FloorSyncService {
         }
         if (
             event.body.kind === 'peerLeftFloor' &&
-            event.body.reason === 'leftRun' &&
             event.body.peerId !== this.session.selfId &&
             before.peers[event.body.peerId]
         ) {
-            this.onPeerLeftRun?.(event.body.peerId);
+            if (event.body.reason === 'leftRun') this.onPeerLeftRun?.(event.body.peerId);
+            else this.onPeerSwept?.(event.body.peerId);
         }
         if (event.body.kind === 'missionCompleted') {
             const wasDone = (before.completedMissions ?? []).includes(event.body.missionId);

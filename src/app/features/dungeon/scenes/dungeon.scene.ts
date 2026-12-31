@@ -4205,6 +4205,19 @@ export class DungeonScene extends BaseScene {
         if (this.run.shortcutWord() && !this.run.missionPlan() && !this.run.isFollowingParty()) this.shareOpenJobs();
     }
 
+    /**
+     * The sweep took a teammate off the floor because their page is gone
+     * (owner 2026-12-31). One it took off for being in town or on another
+     * floor is still in the party, so there is nothing to say; and a spar
+     * has its own word for a seat that goes, the forfeit.
+     */
+    private sayLeftGame(peerId: string): void {
+        if (this.floorSync.isSparringFloor()) return;
+        const gone = this.session.departedPeers().find(({ presence }) => presence.peerId === peerId);
+        if (!gone) return;
+        this.dungeonTurnStore.addMessage('dungeon.log.party.left-game', { name: gone.presence.name || A_TEAMMATE });
+    }
+
     /** A client waiting out this floor with no body (`holdBack`) is listed as a party's is: `bodilessEscorts`. */
     private listHeldEscort(escortId: string): void {
         const mission = this.activeMissions.find(entry => `escort-${entry.mission.id}` === escortId)?.mission;
@@ -4277,6 +4290,7 @@ export class DungeonScene extends BaseScene {
             const name = this.session.peers().find(p => p.peerId === peerId)?.name;
             this.dungeonTurnStore.addMessage('dungeon.log.party.left-run', { name: name ?? A_TEAMMATE });
         };
+        this.floorSync.onPeerSwept = peerId => this.sayLeftGame(peerId);
         // Round lockstep roster: every expected party member is seeded
         // at their deterministic spawn tile BEFORE anyone can act, so a
         // fast-loading client can't advance rounds solo while teammates

@@ -22113,6 +22113,7 @@
                 "revive-refunded": "The {{item}} wasn't needed: {{name}} isn't waiting on one. It's back in your bag.",
                 "revive-refund-full": "The {{item}} wasn't needed, but your bag is too full to take it back!",
                 "left-run": "{{name}} left the dungeon with the request done.",
+                "left-game": "{{name}} left the game.",
                 "claim-out-of-reach": "That was too far away to pick up. It is still on the floor.",
                 "move-wait": "Waiting for {{name}} to choose a move.",
                 "move-wait-names": "{{a}}, {{b}}",

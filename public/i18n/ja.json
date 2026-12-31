@@ -21503,6 +21503,7 @@
                 "revive-refunded": "{{item}}は ひつようなかった。{{name}}は ふっかつを まっていない。バッグに もどした。",
                 "revive-refund-full": "{{item}}は ひつようなかったが バッグが いっぱいで もどせない！",
                 "left-run": "{{name}}は いらいを はたして ダンジョンを でた。",
+                "left-game": "{{name}}は ゲームから ぬけた。",
                 "claim-out-of-reach": "とおすぎて ひろえなかった。まだ ゆかに おちている。",
                 "move-wait": "{{name}}が わざを えらぶのを まっている。",
                 "move-wait-names": "{{a}}、{{b}}",

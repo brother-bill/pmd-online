@@ -635,6 +635,11 @@ just barely out-heals the weather. Specs: `world-phase-scope.spec.ts`,
     reporting the hub, because a floor transition can report hub
     transiently (`floor-sync.service.ts` `sweepDepartedPeers`,
     constants in `protocol.ts`).
+  - The same event puts one line in every remaining player's log when the
+    peer is gone from the session (`dungeon.log.party.left-game`, owner
+    2026-12-31): "{{name}} left the game." A peer in town or on another floor
+    is still in the party, so they get none, and neither does a spar
+    (`party-left-game.spec.ts`).
   - A peer who is merely slow or AFK is **never** dropped; the 60s round
     timer auto-waits them instead (§3).
   - Their **body is gone at once**, not after 10 turns: every client removes
