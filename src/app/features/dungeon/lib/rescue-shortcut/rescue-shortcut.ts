@@ -1,13 +1,13 @@
 /**
- * Which runs may have a shortcut, for which rescue, and the floors one may
- * not pass (doc 105 §3, §5). Where the shortcuts are and how far they go is
+ * Which runs may have a shortcut, for which rescue, at whose odds, and the
+ * floors one may not pass (doc 105 §3 to §5). Where the shortcuts are and how far they go is
  * the rule shared with the server (`rescueShortcuts`, `rescueShortcutLength`
  * in pmd-contracts); this is what the game tells it about a run.
  *
  * Pure: no scene, no clock and no draw. In co-op every member asks the same
  * questions of the same plan, so every member gets the same answers.
  */
-import { rescueShortcutLanding, rescueShortcutLength, rescueShortcuts, type Mission } from '@singularity/pmd-contracts';
+import { RESCUE_SHORTCUTS, rescueShortcutLanding, rescueShortcutLength, rescueShortcuts, type Mission } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { missionFloorFor } from '../../../../shared/config/dungeon-registry';
 import type { PmdRunShortcuts } from '../../../../core/services/database/database.service';
@@ -43,10 +43,30 @@ export function runMayHaveShortcuts(run: ShortcutRun): boolean {
 
 /** The two things about the player who set out that decide a run's shortcuts, in a party for everybody. */
 export interface ShortcutWord {
-    /** Rank tier (`RANK_TIERS`). */
+    /** The tier the run's odds go by (`shortcutRankTier`): their rank, raised by their clears of the dungeon. */
     rankTier: number;
     /** The story beats due for them on this dungeon's floors (`StoryDirectorService.floorBeatsAt`). */
     storyBeats: readonly string[];
+}
+
+/**
+ * The rank tier a team's rolls are held to in a dungeon it has cleared
+ * `clears` times (doc 105 §4, "By clears"): `BALANCE.rescueShortcuts`'
+ * `clearsToOpen` clears count as the first rank that finds shortcuts, and
+ * every `clearsPerTier` more as one rank above the team's own. The last rank
+ * is the best anybody gets.
+ *
+ * A tier and not a chance of its own, so one rule decides everything: a team
+ * keeps every shortcut it had and may find more (`rescueShortcuts`), a party
+ * member on an older build works out the same ones from the tier it is told,
+ * and the server's allowance, which holds at every rank, covers it.
+ */
+export function shortcutRankTier(rankTier: number, clears: number): number {
+    const { firstRankTier, lastRankTier } = RESCUE_SHORTCUTS;
+    const { clearsToOpen, clearsPerTier } = BALANCE.rescueShortcuts;
+    if (clears < clearsToOpen) return rankTier;
+    const raised = Math.max(rankTier, firstRankTier) + Math.floor((clears - clearsToOpen) / clearsPerTier);
+    return Math.min(raised, lastRankTier);
 }
 
 /** What a run records of the shortcuts its party told of (`RunStartPayload.shortcuts`): no record before the first. */
@@ -142,7 +162,7 @@ export interface ShortcutOffer {
  */
 export function shortcutAtStairs(run: {
     stairsFloor: number;
-    /** The rank tier of the player who set out. */
+    /** The tier the run's odds go by (`ShortcutWord.rankTier`). */
     rankTier: number;
     jobs: readonly ShortcutJob[];
     storyFloors: readonly number[];

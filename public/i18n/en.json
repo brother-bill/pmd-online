@@ -19053,7 +19053,7 @@
                 "repeat": "You were paid this rank's reward when you first reached it, so the guild gives you a {{item}} this time. Bag expanded to {{slots}} slots.",
                 "recipe": "📜 New recipe: {{name}}",
                 "quest": "📌 New job on the bulletin board: {{title}}",
-                "shortcuts": "You can now find shortcuts on rescues deeper than B{{floor}}F.",
+                "shortcuts": "You can now find shortcuts on rescues deeper than B{{floor}}F, in any dungeon you have cleared.",
                 "shortcuts-more": "You will find shortcuts on long rescues more often."
             },
             "mission-title": {

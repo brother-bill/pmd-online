@@ -2038,9 +2038,12 @@ describe('rescues spelled out (#6139 audit)', () => {
     it('says who finds a shortcut, where and how far, only while they are on (doc 105 §10)', () => {
         expect(rescueShortcutBullets(false)).toEqual([]);
         expect(rescueShortcutSources(false)).toEqual([]);
-        const [line, ...more] = rescueShortcutBullets(true);
-        expect(more).toEqual([]);
-        expect(line).toBe('On a rescue deeper than B20F, in a dungeon you have cleared, a team of Diamond rank or higher sometimes finds a shortcut at the stairs. It skips 10 to 20 floors. You always walk at least half of the way.');
+        const lines = rescueShortcutBullets(true);
+        expect(lines).toEqual([
+            'On a rescue deeper than B20F, in a dungeon you have cleared, a team sometimes finds a shortcut at the stairs. It skips 10 to 20 floors. You always walk at least half of the way.',
+            'You find shortcuts from Diamond rank up, or at any rank in a dungeon you have cleared 10 times. There is one chance for every 20 floors above the rescue, and each is 25% to start with. Every rank above Diamond adds 5 points, and so do every 5 clears of that dungeon after the first 10, up to 50%.',
+            'In a party, everybody must have cleared the dungeon, and the rank and clears of the player who set out count. A dungeon you cleared before the game began to count starts at 1 clear.',
+        ]);
         // The words the table's numbers stand for, held to the rule itself.
         expect([20, 21].map(rescueShortcutMaxSkipped)).toEqual([0, 10]);
         for (let floor = 1; floor <= 99; floor++) expect(rescueShortcutMaxSkipped(floor), `B${floor}F`).toBeLessThan(floor / 2);
@@ -2048,7 +2051,7 @@ describe('rescues spelled out (#6139 audit)', () => {
         expect(existsSync(join(cwd(), source)), source).toBe(true);
 
         const { enabled } = BALANCE.rescueShortcuts;
-        expect(rescues().bullets?.includes(line)).toBe(enabled);
+        for (const line of lines) expect(rescues().bullets?.includes(line), line).toBe(enabled);
         expect(section('rank').sources.includes(source)).toBe(enabled);
         expect(JSON.stringify(WIKI_SECTIONS).includes('finds a shortcut')).toBe(enabled);
     });

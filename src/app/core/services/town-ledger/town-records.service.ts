@@ -52,6 +52,7 @@ import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import { pickupStamps } from '../../../shared/lib/camp-pickups/camp-pickups';
 import type { PickupStamps } from '../../../shared/types/records/pickups';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { dungeonClearsOf, withDungeonClear, type ClearedRun } from '../../../shared/lib/records/dungeon-clears';
 import { foodRestockOf, withFoodRestock } from '../../../shared/lib/records/food-restock';
 import { DOJO_BELTS } from '../../../shared/config/dojo/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo/dojo.config';
@@ -281,6 +282,25 @@ export class TownRecordsService {
             const refreshes = current.shopRefreshes ?? { dateUtc: '', counts: {} };
             return { patch: { shopRefreshes: { ...refreshes, food } }, result: undefined };
         });
+    }
+
+    // ─── dungeon clears (doc 105 §4) ───
+
+    /**
+     * `run` cleared its dungeon: one more, once for each run
+     * (`dungeon-clears.ts`). `clearedBefore` is the save's own word from
+     * before this run, so call it before the clear is recorded there.
+     */
+    async recordDungeonClear(run: ClearedRun, clearedBefore: boolean): Promise<void> {
+        await this.save.mutateTownRecords(current => {
+            const dungeonClears = withDungeonClear(current.dungeonClears, run, clearedBefore);
+            return { patch: dungeonClears ? { dungeonClears } : {}, result: undefined };
+        });
+    }
+
+    /** The clears counted for a dungeon: 0 for one not cleared since the count began. */
+    async dungeonClears(dungeonId: string): Promise<number> {
+        return dungeonClearsOf((await this.save.getTownRecords()).dungeonClears, dungeonId);
     }
 
     // ─── daily one-shots (doc 21 §4) ───

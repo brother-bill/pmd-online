@@ -2,7 +2,7 @@ import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
     REGISTRATION_CONFIG, BOARD_REWARD_TUNING, DAILY_JOBS_MAX, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, RESCUE_SHORTCUTS, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
-    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
+    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rescueShortcutChance, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { bagLimitFor } from '../../shared/config/bag-limits.config';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
@@ -1541,10 +1541,14 @@ export const RESCUE_CODE_STEPS = {
  */
 export function rescueShortcutBullets(enabled: boolean = BALANCE.rescueShortcuts.enabled): readonly string[] {
     if (!enabled) return [];
-    const { firstRankTier, floorsPerRoll, minSkip, maxSkip } = RESCUE_SHORTCUTS;
+    const { firstRankTier, lastRankTier, baseChancePercent, chancePercentPerTier, floorsPerRoll, minSkip, maxSkip } = RESCUE_SHORTCUTS;
+    const { clearsToOpen, clearsPerTier } = BALANCE.rescueShortcuts;
     const rank = RANK_TIERS.find(({ tier }) => tier === firstRankTier)?.name;
+    const most = Math.round(rescueShortcutChance(lastRankTier) * 100);
     return [
-        `On a rescue deeper than B${floorsPerRoll}F, in a dungeon you have cleared, a team of ${rank} rank or higher sometimes finds a shortcut at the stairs. It skips ${minSkip} to ${maxSkip} floors. You always walk at least half of the way.`,
+        `On a rescue deeper than B${floorsPerRoll}F, in a dungeon you have cleared, a team sometimes finds a shortcut at the stairs. It skips ${minSkip} to ${maxSkip} floors. You always walk at least half of the way.`,
+        `You find shortcuts from ${rank} rank up, or at any rank in a dungeon you have cleared ${clearsToOpen} times. There is one chance for every ${floorsPerRoll} floors above the rescue, and each is ${baseChancePercent}% to start with. Every rank above ${rank} adds ${chancePercentPerTier} points, and so do every ${clearsPerTier} clears of that dungeon after the first ${clearsToOpen}, up to ${most}%.`,
+        'In a party, everybody must have cleared the dungeon, and the rank and clears of the player who set out count. A dungeon you cleared before the game began to count starts at 1 clear.',
     ];
 }
 

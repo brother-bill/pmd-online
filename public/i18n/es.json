@@ -12636,7 +12636,7 @@
                 "repeat": "La recompensa de este rango ya se os pagó la primera vez que lo alcanzasteis, así que esta vez el gremio os da un objeto: {{item}}. La bolsa tiene ahora {{slots}} espacios.",
                 "recipe": "📜 Nueva receta: {{name}}",
                 "quest": "📌 Nuevo trabajo en el tablón de anuncios: {{title}}",
-                "shortcuts": "Ahora podéis encontrar atajos en los rescates a más profundidad que el piso S{{floor}}.",
+                "shortcuts": "Ahora podéis encontrar atajos en los rescates a más profundidad que el piso S{{floor}}, en cualquier mazmorra que hayáis completado.",
                 "shortcuts-more": "Encontraréis atajos más a menudo en los rescates largos."
             },
             "rescue-job": {

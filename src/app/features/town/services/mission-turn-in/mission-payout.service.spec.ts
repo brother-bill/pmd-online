@@ -233,7 +233,7 @@ describe('MissionPayoutService', () => {
     });
 
     describe('the shortcuts a rank finds on rescues (doc 105 §10)', () => {
-        const FIRST = 'You can now find shortcuts on rescues deeper than B20F.';
+        const FIRST = 'You can now find shortcuts on rescues deeper than B20F, in any dungeon you have cleared.';
         const MORE = 'You will find shortcuts on long rescues more often.';
         const tierAt = (tier: number) => RANK_TIERS.find(row => row.tier === tier)!;
         const { firstRankTier, lastRankTier } = RESCUE_SHORTCUTS;

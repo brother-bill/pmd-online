@@ -38,15 +38,16 @@ const SOLO_REF = { dungeonId: DUNGEON.id, floor: FLOOR, seed: String(SEED) };
 interface Granted { id: string; itemId: string; qty: number; source: string }
 
 /** Clear the dungeon `run` is in on `floor`: the reference the clear was recorded with, and what it granted. */
-async function settleClear(run: DungeonRunService, floor = FLOOR): Promise<{ ref: UnlockRunRef; granted: Granted[]; results: ExpeditionResultsData }> {
+async function settleClear(run: DungeonRunService, floor = FLOOR): Promise<{ ref: UnlockRunRef; granted: Granted[]; results: ExpeditionResultsData; counted: unknown[][] }> {
     const grant = vi.fn(async (_grant: Granted) => undefined);
     const open = vi.fn((_dialog: unknown, _config: { data: ExpeditionResultsData }) => ({ closed: of(undefined) }));
     const recordClear = vi.fn((_def: { id: string }, _run?: UnlockRunRef) => Promise.resolve());
+    const recordDungeonClear = vi.fn(async (..._args: unknown[]) => { expect(recordClear, 'counted before the clear is recorded').not.toHaveBeenCalled(); });
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         run,
         progress: { isCleared: () => true },
         progression: { recordClear },
-        townRecords: { recordFoodRestock: vi.fn(async () => undefined) },
+        townRecords: { recordFoodRestock: vi.fn(async () => undefined), recordDungeonClear },
         storyDirector: { recordFullClear: vi.fn(async () => undefined) },
         db: { saveGeneration: 0, clearRunState: vi.fn() },
         auth: { accountVersion: 0, isSignedIn: () => false },
@@ -80,7 +81,7 @@ async function settleClear(run: DungeonRunService, floor = FLOOR): Promise<{ ref
         resetGameplayRng();
     }
     expect(recordClear).toHaveBeenCalledExactlyOnceWith(DUNGEON, expect.anything());
-    return { ref: recordClear.mock.calls[0][1]!, granted: grant.mock.calls.map(([row]) => row), results: open.mock.calls[0][1].data };
+    return { ref: recordClear.mock.calls[0][1]!, granted: grant.mock.calls.map(([row]) => row), results: open.mock.calls[0][1].data, counted: recordDungeonClear.mock.calls };
 }
 
 /** The reference that clear was recorded with. */
@@ -153,6 +154,16 @@ describe('the run reference of a dungeon clear', () => {
 
         run.startRun(DUNGEON, SEED);
         expect(await clearedRunRef(run)).toStrictEqual(SOLO_REF);
+    });
+});
+
+describe('the count of a dungeon\'s clears (doc 105 §4)', () => {
+    it('gets the run that cleared it, by its seed and salt, on a dungeon cleared before', async () => {
+        TestBed.resetTestingModule();
+        const run = TestBed.inject(DungeonRunService);
+        run.startRun(DUNGEON, SEED);
+        const coatSalt = run.coatSalt(FLOOR) ?? 0;
+        expect((await settleClear(run)).counted).toEqual([[{ dungeonId: DUNGEON.id, runSeed: SEED, coatSalt }, true]]);
     });
 });
 

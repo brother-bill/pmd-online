@@ -200,7 +200,7 @@ The game adds one before it starts counting.
 |---|---|---|---|---|
 | Rank points | 100, 300, 1,600, 3,200, 5,000, 7,500, 10,500, 13,500 and on to 100,000. **D** `RANK_UP_TABLE` | 100, 300, 800, 2,000, 4,000, 7,500, 12,000, 20,000, 35,000 (`RANK_TIER_RP`) | Ten ranks, made for this game | Owner, doc 04 |
 | Rescue codes | Wonder Mail. **R** doc 16 | Codes of our own, and jobs on a board | Its codes cannot name a newer Pokémon | Doc 16, 2026-09-21 |
-| Shortcuts on a long rescue | Not compared | 10 to 20 floors skipped, from Diamond rank (`BALANCE.rescueShortcuts.enabled`) | A rescue can be 98 floors deep | Owner, doc 105, 2026-12-25 |
+| Shortcuts on a long rescue | Not compared | 10 to 20 floors skipped, from Diamond rank or after 10 clears of the dungeon (`BALANCE.rescueShortcuts.enabled`) | A rescue can be 98 floors deep | Owner, doc 105, 2026-12-25 |
 
 ## 10. Things the originals do not have
 
