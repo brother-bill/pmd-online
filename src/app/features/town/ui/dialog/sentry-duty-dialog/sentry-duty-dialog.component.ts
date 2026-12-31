@@ -218,7 +218,7 @@ export const SENTRY_DUTY_GRANT_SOURCE = 'sentry';
                         </button>
                     }
                     @case ('watch') {
-                        <ul class="choices" [attr.aria-label]="t('story.sentry_duty.ui.choose')">
+                        <ul class="choices" [attr.data-pmd-hold-subject]="state()?.current" [attr.aria-label]="t('story.sentry_duty.ui.choose')">
                             @for (choice of choices(); track $index) {
                                 <li>
                                     <button

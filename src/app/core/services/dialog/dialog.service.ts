@@ -19,6 +19,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 import { ConfirmGrace } from '../../../shared/lib/input/confirm-grace';
+import { ConfirmHold } from '../../../shared/lib/input/confirm-hold';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 import { DialogPageInputService, PMD_PAGE_OWNER_ATTR } from '../input/dialog-page-input.service';
 import { DIALOG_REGISTRATIONS, loadedDialog } from './dialog-key';
@@ -210,6 +211,9 @@ const PAD_ACTIONS = {
     CANCEL: 'pmdDialogCancel',
 } as const;
 
+/** The pad's A among `ConfirmHold`'s sources; a key is its own `event.key`. */
+const PAD_CONFIRM = 'pad';
+
 /** How far one scroll press travels — see `BALANCE.dialogScrollLineFraction`. */
 type ScrollStep = 'line' | 'page';
 
@@ -227,6 +231,9 @@ type ScrollStep = 'line' | 'page';
  *   controls with wrap-around, A clicks, B closes (unless disableClose).
  *   Elements that use arrows natively (sliders, selects, text inputs) keep
  *   them, and anything that takes typed text keeps its letters.
+ * - A confirm that is held (Enter, Space, the pad's A) activates only the
+ *   control it was pressed on (`ConfirmHold`), so an action that takes its
+ *   row away never runs on through the rows after it.
  *
  * Accessible name and role belong to the CDK container, which is the
  * `role="dialog"` AT announces — pass `ariaLabel` (and `role: 'alertdialog'`
@@ -270,6 +277,8 @@ export class DialogService {
      * the beat that raised it is not an answer (`ConfirmGrace`).
      */
     private padConfirmHeld = false;
+    /** What each confirm that is down was pressed on: its repeats press nothing else. */
+    private readonly confirmHold = new ConfirmHold();
     /** A direction key held since before `ignoreHeldDirections` was asked for: its repeats move nothing. */
     private ignoresHeldKey = false;
     /** The same for a held Enter or Space (`ignoreHeldConfirm`): its repeats press nothing. */
@@ -352,6 +361,10 @@ export class DialogService {
         });
         inject(DestroyRef).onDestroy(() => pages.unsubscribe());
         this.gamepad.buttonEvents().subscribe(event => {
+            // The pad repeats a held button as more "down"s, so a "down" with
+            // A already down is one of those.
+            const heldConfirm = event.type === 'down' && this.padConfirmHeld;
+            if (event.action === PAD_ACTIONS.CONFIRM && !heldConfirm) this.confirmHold.press(PAD_CONFIRM, null);
             const confirmAnswers =
                 event.action === PAD_ACTIONS.CONFIRM ? this.trackPadConfirm(event.type) : true;
             if (event.type !== 'down' || !this.driving() || this.selfDriven()) return;
@@ -378,27 +391,20 @@ export class DialogService {
                     // A prompt opened onto a held A, or pressed too soon
                     // after it appeared, is not answered (`ConfirmGrace`)
                     if (!confirmAnswers) break;
-                    const active = this.documentRef.activeElement as HTMLElement | null;
-                    if (active && this.inPanes(active)) {
-                        active.click();
+                    const control = this.padConfirmTarget();
+                    // Held: only ever the control it was pressed on. With focus
+                    // nowhere (its row went), it does not walk to another either.
+                    if (heldConfirm) {
+                        if (!control || this.isPane(control) || !this.confirmHold.continues(PAD_CONFIRM, control)) break;
+                    } else {
+                        this.confirmHold.press(PAD_CONFIRM, control);
+                    }
+                    if (!control) {
+                        this.moveFocus(1);
                         break;
                     }
-                    // Focus is outside the pane (touch: Safari's compat mouse
-                    // events focus the on-screen A button itself, so focus
-                    // NEVER lands in the pane on its own). A single-control
-                    // dialog (story text box) is unambiguous — activate it;
-                    // multi-control dialogs get focus walked as before. A
-                    // scroll region is not a control: a story box whose text
-                    // overflows still has exactly one thing A can mean.
-                    const items = this.focusables().filter(
-                        el => !this.isScrollRegion(el) && !this.isScrollbar(el),
-                    );
-                    if (items.length === 1) {
-                        items[0].focus();
-                        items[0].click();
-                    } else {
-                        this.moveFocus(1);
-                    }
+                    if (control !== this.documentRef.activeElement) control.focus();
+                    control.click();
                     break;
                 }
                 case PAD_ACTIONS.CANCEL: {
@@ -621,6 +627,23 @@ export class DialogService {
         if (claim && this.claimOnTop()) return this.claimGraces.get(claim);
         const top = this.openRefs[this.openRefs.length - 1];
         return top ? this.confirmGraces.get(top) : undefined;
+    }
+
+    /**
+     * What the pad's A presses: the focused control, or with focus outside
+     * the pane the one thing A can mean there, or null (A walks focus in).
+     *
+     * On touch, Safari's compat mouse events focus the on-screen A button
+     * itself, so focus NEVER lands in the pane on its own. A single-control
+     * dialog (story text box) is unambiguous. A scroll region is not a
+     * control: a story box whose text overflows still has exactly one thing
+     * A can mean.
+     */
+    private padConfirmTarget(): HTMLElement | null {
+        const active = this.documentRef.activeElement as HTMLElement | null;
+        if (active && this.inPanes(active)) return active;
+        const items = this.focusables().filter(el => !this.isScrollRegion(el) && !this.isScrollbar(el));
+        return items.length === 1 ? items[0] : null;
     }
 
     /**
@@ -1189,8 +1212,34 @@ export class DialogService {
     }
 
     private readonly onKeyup = (event: KeyboardEvent): void => {
-        if (this.driving()) this.refusesConfirmKey(event);
+        if (this.driving() && !this.refusesConfirmKey(event)) this.refuseKeyupElsewhere(event);
+        this.confirmHold.release(event.key);
     };
+
+    /**
+     * A Space let go on another control than the one it went down on. Only
+     * the default (the button's own click) is canceled, as in
+     * `refusesConfirmKey`: Phaser still has to see the key come up.
+     */
+    private refuseKeyupElsewhere(event: KeyboardEvent): void {
+        if (!ConfirmGrace.activates(event.key) || this.selfDriven()) return;
+        const target = event.target;
+        if (!(target instanceof Element) || !this.inPanes(target)) return;
+        if (this.confirmHold.endsElsewhere(event.key, target)) event.preventDefault();
+    }
+
+    /** A repeat of a held Enter or Space that focus has carried to another control (`ConfirmHold`). */
+    private heldOntoAnother(event: KeyboardEvent): boolean {
+        if (!event.repeat || !ConfirmGrace.activates(event.key)) return false;
+        const target = event.target;
+        if (!(target instanceof Element) || !this.inPanes(target) || this.isPane(target)) return false;
+        return !this.confirmHold.continues(event.key, target);
+    }
+
+    /** The pane itself has focus while a dialog is opening: no control, so a held confirm has not reached one. */
+    private isPane(element: Element): boolean {
+        return this.panes().some(pane => pane === element);
+    }
 
     /**
      * A direction already held moves nothing until it is let go: an arrow or
@@ -1217,8 +1266,10 @@ export class DialogService {
 
     /**
      * An A already held presses nothing more until it is let go, and nor do
-     * the repeats of a held Enter or Space. For focus that moves under the
-     * press that moved it: the A that opened an item's details in storage
+     * the repeats of a held Enter or Space. A held confirm never reaches
+     * another control by itself (`ConfirmHold`); this also ends it on the
+     * control it is on, for an action that takes a press each (Craft, Swap).
+     * First written for focus that moves under the press that moved it: the A that opened an item's details in storage
      * deposited the item on its next repeat (nightly 2026-12-28). Armed once
      * the press's own dispatch is over, as `ignoreHeldCancel` is.
      *
@@ -1268,6 +1319,9 @@ export class DialogService {
 
     private readonly onKeydown = (event: KeyboardEvent): void => {
         if (event.key === 'Escape') this.escapeTop = this.openRefs.at(-1);
+        if (!event.repeat && ConfirmGrace.activates(event.key)) {
+            this.confirmHold.press(event.key, event.target instanceof Element ? event.target : null);
+        }
         if (this.isHeldDirection(event) || this.isHeldConfirm(event)) {
             event.preventDefault();
             event.stopPropagation();
@@ -1275,6 +1329,11 @@ export class DialogService {
         }
         if (!this.driving() || this.selfDriven()) return;
         if (this.refusesConfirmKey(event)) return;
+        if (this.heldOntoAnother(event)) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
         if (this.pageKey(event)) return;
         if (this.scrollbarHomeEnd(event)) return;
         if (event.key === 'Enter' && this.activateFocusedCheckbox()) {

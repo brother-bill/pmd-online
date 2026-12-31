@@ -9,6 +9,7 @@ import type { ItemShelfDetail } from './item-shelf.component';
 import { fakeGamepadService } from '../../../../testing/fake-gamepad';
 import { FakeMediaMatcher } from '../../../../testing/fake-media-matcher';
 import { PORTRAIT_DETAIL_QUERY } from '../hover-detail/pmd-pointer-media.service';
+import { HOLD_SUBJECT_ATTR } from '../../lib/input/confirm-hold';
 import { tmItemId } from '../../config/item-registry';
 import { moveDetails } from '../../lib/pokemon-data';
 import { UI_SHORT_SCREEN_QUERY } from '../../config/ui-scale.config';
@@ -230,6 +231,19 @@ describe('PmdItemShelfComponent', () => {
         media.set(UI_SHORT_SCREEN_QUERY, true);
         fixture.detectChanges();
         expect(el.querySelector('.panel')!.classList.contains('compact')).toBe(true);
+    });
+
+    it('names the row its buttons act on, so a held press can tell when that changes', () => {
+        const { fixture, el } = render();
+        const subject = (detail: Partial<ItemShelfDetail>) => {
+            fixture.componentInstance.detail.set({ label: 'About Apple', title: 'Apple', sub: '', description: '', ...detail });
+            fixture.detectChanges();
+            return el.querySelector('.panel')!.getAttribute(HOLD_SUBJECT_ATTR);
+        };
+        expect(subject({})).toBe('About Apple');
+        expect(subject({ itemId: 'apple' })).toBe('apple');
+        // Two listings of one item are two rows.
+        expect(subject({ itemId: 'apple', rowKey: 7 })).toBe('7');
     });
 
     it('emits back on Escape inside the pane, and keeps it from the document', () => {

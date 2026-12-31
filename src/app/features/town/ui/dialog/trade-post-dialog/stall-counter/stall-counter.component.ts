@@ -757,6 +757,7 @@ export class StallCounterComponent {
         if (!listing) return null;
         const good = this.listingLabel(listing);
         return {
+            rowKey: listing.id,
             label: this.t('story.market.detail.label', { good }),
             title: good,
             sub: this.t('story.market.stall.detail.sub', {
@@ -781,6 +782,7 @@ export class StallCounterComponent {
         if (this.frozen()) parts.push(this.t('story.market.detail.frozen'));
         else if (this.full()) parts.push(this.t('story.market.stall.full'));
         return {
+            rowKey: pick.key,
             label: this.t('story.market.detail.label', { good }),
             title: good,
             sub: parts.join(' '),

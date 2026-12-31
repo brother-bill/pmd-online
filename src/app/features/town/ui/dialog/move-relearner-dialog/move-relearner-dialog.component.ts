@@ -207,7 +207,7 @@ let nextDetailsId = 0;
                 <!-- The list owns Up/Down (the dialog's walk stands down and
                      forwards the d-pad to it as arrow keys); Left/Right hand
                      focus back to the walk, so the pad reaches Back. -->
-                <div class="list" data-pmd-arrow-owner [appMoveColumns]="moveColumns()">
+                <div class="list" data-pmd-arrow-owner [attr.data-pmd-hold-subject]="step()" [appMoveColumns]="moveColumns()">
                     <lib-game-menu
                         [options]="options()"
                         [ariaLabel]="hint()"

@@ -197,6 +197,35 @@ rests the composer and hands them back, with the draft kept.
 A new HUD control goes in this order where its DOM position puts it, and in
 the walk spec's `STOP_NAMES`; a new list or toolbar in the HUD is one stop.
 
+## A held confirm stays on its control
+
+_Since 2026-12-31 (a held Enter at the shop sold one item after another)._
+
+A held Enter repeats as keydown and a held A as another press, each on
+whatever has focus by then. So `DialogService` keeps to one rule for every
+dialog and every panel that claims the pad (`ConfirmHold`,
+`src/app/shared/lib/input/confirm-hold.ts`):
+
+- **A confirm that is held activates only the control it was pressed on.**
+  Once a repeat meets another control the press is spent until it is let go,
+  and with focus on nothing (the row went, and its button with it) a held A no
+  longer walks to the next control.
+- **One button that serves many rows says which row it is on**:
+  `data-pmd-hold-subject` on it or around it. A detail pane's Sell is the same
+  button for every item, and `lib-game-menu` draws every page on the same
+  buttons, so the element alone cannot tell. `app-pmd-item-shelf` sets it from
+  its detail (`rowKey`, else `itemId`, else `label`): give a `rowKey` where two
+  rows can be of one item.
+- **Reading on is the exception**: the story box's button carries
+  `data-pmd-hold-reads-on`, so a held press reads line after line, and stops at
+  a choice and at whatever comes after the story.
+- **F and Y are one press, one move**, and so is A in the town and dungeon
+  menus: their pad actions do not repeat.
+
+A new list needs nothing. A pane or a menu whose buttons are reused for another
+row needs the subject. Press it in a spec with `holdKey` and `holdPad`
+(`src/testing/hold-confirm.ts`).
+
 ## Item windows: focus and a held button
 
 _Since 2026-12-29 (owner: "A must be released and pressed again before it
@@ -215,7 +244,8 @@ follow one set of rules:
   or Space repeats, so it is dropped until it is let go
   (`DialogService.ignoreHeldConfirm`). The shelf calls it whenever focus
   crosses between the items and the details, either way, so a window on the
-  shelf adds nothing. A fresh press held on Deposit goes on depositing.
+  shelf adds nothing. A fresh press held on Deposit goes on depositing, for
+  copies of that item only (next section).
 - **Focus never stays on a control that went or was disabled.** A window
   whose action can do that puts focus on the item, or on the "empty" line.
 - **Tab goes tabs, filters, items, details, footer, X.** The X is last in

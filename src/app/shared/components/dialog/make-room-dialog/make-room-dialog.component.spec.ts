@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { LibGamepadButton } from '@singularity/ngx-ui';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -12,6 +13,8 @@ import { rankForRp } from '../../../../features/dungeon/lib/progression';
 import { BALANCE } from '../../../config/balance.config';
 import { ITEM_REGISTRY, describeItem, isEggItem, tmItemId } from '../../../config/item-registry';
 import { storagePoolFor } from '../../../lib/items/storage-pools';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { holdKey, holdPad, rendered } from '../../../../../testing/hold-confirm';
 import { enText } from '../../../../../testing/en-pack';
 import { switchablePack } from '../../../../../testing/switchable-pack';
 
@@ -467,4 +470,42 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
             );
         });
     });
+});
+
+describe('MakeRoomDialogComponent: a held confirm', () => {
+    // The button pressed goes with each step (Throw away, then Yes, then the
+    // row), so focus is on nothing, and a held A used to walk to the first
+    // control of the panel and press that: leaving the arrival behind.
+    for (const [name, hold] of [
+        ['Enter', () => holdKey('Enter')],
+        ['the pad’s A', () => holdPad(LibGamepadButton.A)],
+    ] as const) {
+        it(`${name}: asks once, throws one stack away, and touches nothing else`, async () => {
+            vi.useFakeTimers();
+            vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(() => document.body);
+            onTestFinished(() => {
+                vi.restoreAllMocks();
+                vi.useRealTimers();
+            });
+            const { save } = render();
+            const dialogs = TestBed.inject(DialogService);
+            onTestFinished(() => dialogs.closeAll());
+            dialogs.open(MakeRoomDialogComponent, { data: ONE as never });
+            await rendered();
+            await rendered();
+            const pane = document.querySelector<HTMLElement>('cdk-dialog-container')!;
+            const before = await save.getBag();
+            const buttonSaying = (words: string) => buttons({ nativeElement: pane }).find(b => b.textContent!.trim() === words)!;
+
+            buttonSaying(enText('story.grant.throwAway').replace('{{n}}', '4')).focus();
+            await hold();
+            expect(await save.getBag()).toEqual(before);
+            expect(pane.querySelector('.fitness')).not.toBeNull();
+
+            buttonSaying(enText('story.grant.confirmYes')).focus();
+            await hold();
+            expect((await save.getBag()).map(row => row.itemId)).toEqual(before.map(row => row.itemId).filter(id => id !== 'oran_berry'));
+            expect(pane.querySelector('.fitness')).not.toBeNull();
+        });
+    }
 });
