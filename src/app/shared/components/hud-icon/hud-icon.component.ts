@@ -37,10 +37,10 @@ export const HUD_ICON_PATHS = {
         'M1 4h14v9H1V4Zm1.6 1.6v5.8h10.8V5.6H2.6ZM3.6 6.6h1.6v1.4H3.6V6.6Zm2.6 0h1.6v1.4H6.2V6.6Zm2.6 0h1.6v1.4H8.8V6.6Zm2.6 0H13v1.4h-1.6V6.6ZM5 9.2h6v1.3H5V9.2Z',
     // Send: an arrow head.
     send: 'M1.5 2 15 8 1.5 14l1.8-5.2L9 8 3.3 7.2 1.5 2Z',
-    // Quick Chat: a speech balloon with lines.
+    // Chat, typed: a speech balloon with lines.
     chat: 'M2 2.5h12v8.5H7.2L3.5 14v-3H2V2.5Zm1.6 1.6v5.3h1.5v1.4l1.6-1.4h5.7V4.1H3.6ZM5 5.5h6v1.3H5V5.5Zm0 2h4v1.3H5V7.5Z',
-    // Quick Chat beside the log: the balloon with a bolt in it.
-    'quick-chat': 'M1.5 1.5h13v10H8L4 15v-3.5H1.5v-10Zm1.6 1.6v6.8h2.5v1.6l1.8-1.6h5.5V3.1H3.1ZM8.9 3.7 5.4 7h2.1L6.9 9.4 10.6 6H8.4l.5-2.3Z',
+    // Quick Chat: a bolt, so it never reads as the balloon it stands beside.
+    'quick-chat': 'M10 .8 3 9.2h4.1L5.8 15.2 13 6.6H8.8L10 .8Z',
     // The dungeon's log: a page with lines of text.
     log: 'M2.5 1h11v14h-11V1Zm1.6 1.6v10.8h7.8V2.6H4.1ZM5.3 4.2h5.4v1.4H5.3V4.2Zm0 2.7h5.4v1.4H5.3V6.9Zm0 2.7h3.6V11H5.3V9.6Z',
     // Something is left out: a funnel.

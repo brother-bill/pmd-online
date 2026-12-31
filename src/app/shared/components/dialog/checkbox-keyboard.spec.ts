@@ -247,6 +247,8 @@ describe('checkbox keyboard operability', () => {
                             resetScale: () => undefined,
                             chatLayout: signal(undefined).asReadonly(),
                             resetChatLayout: () => undefined,
+                            hudPiece: () => undefined,
+                            resetHudPiece: () => undefined,
                             panelsChosen: signal(false).asReadonly(),
                             resetPanels: () => undefined,
                             onScreenControls: signal('auto').asReadonly(),

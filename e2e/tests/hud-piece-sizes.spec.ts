@@ -65,6 +65,8 @@ function read(page: Page) {
         held.forEach(({ el, r }, i) => held.slice(i + 1).forEach(({ el: other, r: o }) => {
             if (Math.min(r.right - o.left, o.right - r.left, r.bottom - o.top, o.bottom - r.top) > 1) wrong.push(`${el.className} is over ${other.className}`);
         }));
+        const footer = controls('.chat-panel .input-row :is(button, input)').map(({ r }) => r.height);
+        if (Math.max(...footer) - Math.min(...footer) > 0.5) wrong.push(`the log's footer is uneven: ${footer.join(', ')}`);
         const { left, right, bottom, width } = boxes[7]!;
         return {
             wrong,

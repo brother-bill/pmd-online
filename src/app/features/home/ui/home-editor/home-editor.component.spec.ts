@@ -1375,8 +1375,8 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
             'src/app/shared/components/cursor-list/pmd-cursor-rail.component.ts',
         );
         const counter = /\n\s*\.counter\s*\{([^}]*)\}/.exec(railSource)![1];
-        expect(counter).toMatch(/flex:\s*0\s+1\s+8em/);
-        expect(counter).toMatch(/min-width:\s*0/);
+        expect(counter).toMatch(/flex:\s*0\s+1\s+var\(--pmd-rail-counter,\s*8em\)/);
+        expect(counter).toMatch(/min-width:\s*var\(--pmd-rail-counter-min,\s*0\)/);
         // A floor is exactly what made it 74px wider than the pane.
         expect(counter).not.toMatch(/min-width:\s*8em/);
     });

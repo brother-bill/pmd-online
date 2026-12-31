@@ -59,6 +59,9 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
                     overflow-wrap: break-word;
                 }
 
+                /* Quick Chat and Chat: two halves of the row, one size. The
+                   font size is part of it: their padding is in em. */
+                .quick-btn,
                 .narrow-chat {
                     display: inline-flex;
                     align-items: center;
@@ -66,12 +69,8 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
                     flex: 1 1 0;
                     min-width: 24px;
                     min-height: max(24px, 1.2em);
-                    --hud-icon-size: 1em;
-                }
-
-                .quick-btn {
-                    min-width: 24px;
-                    min-height: max(24px, 1.2em);
+                    font-size: max(var(--pmd-hud-text-floor, 12px), 0.8em);
+                    --hud-icon-size: 1.2em;
                 }
             }
 

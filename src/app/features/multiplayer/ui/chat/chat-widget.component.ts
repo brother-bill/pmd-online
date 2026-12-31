@@ -653,7 +653,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     [attr.aria-label]="onPicture() || narrow() ? t('story.chat.quick') : null"
                     [libTooltip]="t('story.chat.quick')" libTooltipPosition="above" libTooltipPassEscape
                     (click)="onQuickPress()">
-                    <app-hud-icon [name]="onPicture() || narrow() ? 'quick-chat' : 'chat'" />
+                    <app-hud-icon name="quick-chat" />
                     @if (!onPicture() && !narrow()) {
                     <!-- Folds to the icon alone when the row is short, before
                          the field gives up any of its 120px (the label stays
@@ -1169,10 +1169,16 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 display: flex;
                 flex: none;
                 flex-wrap: nowrap;
-                align-items: center;
+                align-items: stretch;
                 gap: design-em(6px);
                 padding-top: design-em(6px);
                 border-top: 1px solid var(--dhud-frame-soft);
+            }
+
+            /* One height for the row's buttons and field, whatever each one's
+               font size; its words and count sit in the middle. */
+            .input-row > :is(.notice, .unread) {
+                align-self: center;
             }
 
             /* Idle, the footer is all there is: no rule above it. */
