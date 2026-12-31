@@ -25,6 +25,7 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
 import { UI_TEXT } from '../../../../core/services/i18n/ui-text';
 import { FootPager } from './foot-pager';
 import { PmdDialogFootRowDirective } from './pmd-dialog-foot-row.directive';
+import { PmdDialogBandsComponent } from './pmd-dialog-bands.component';
 import { PmdDialogFrameName, PmdDialogScrollDirective } from './pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smoother';
@@ -312,7 +313,8 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  *   (`trackPinned`), so what takes focus stops clear of both.
  *   Both bands go on past the safe area to the screen's own edges, under a
  *   notch, a round corner and the home bar, while what is in them stays
- *   inside it (`::before` and `::after`).
+ *   inside it (`::before` and `::after`,
+ *   in PmdDialogBandsComponent).
  *   The exception is a screen too short for it: where the title and the
  *   footer would take more than `PINNED_MAX_SHARE` of the height between
  *   them (Set Out's two rows on a phone held sideways), the footer comes
@@ -396,6 +398,7 @@ export const PINNED_MAX_SHARE = 0.5;
     imports: [
         PmdCursorRailComponent,
         AutoScrollOverflowDirective,
+        PmdDialogBandsComponent,
         PmdDialogScrollDirective,
         PmdScrollShellComponent,
         LibGameButtonDirective,
@@ -441,7 +444,7 @@ export const PINNED_MAX_SHARE = 0.5;
                     }
                     <ng-content select="[pmdDialogHeader]" />
                 </div>
-                <div class="frame-head-band" aria-hidden="true"></div>
+                <div class="frame-head-band" aria-hidden="true"><app-pmd-dialog-bands /></div>
                 <app-pmd-scroll-shell class="frame-body-shell" fill>
                     <div
                         class="frame-body"
@@ -780,48 +783,6 @@ export const PINNED_MAX_SHARE = 0.5;
                 background: none;
             }
 
-            /* The page rail and the dialog's own buttons on one row (see
-               "The pager in the footer"). The rail takes nearly all the room
-               there is over, so it is centered in it; alone on a row, either
-               takes the whole of it. */
-            :host(.foot-shared) .frame-foot {
-                flex-flow: row wrap;
-                align-items: center;
-                gap: var(--ui-space-2, 4px) var(--ui-space-4, 8px);
-                --pmd-rail-gap: 0px;
-                --pmd-rail-counter: auto;
-                --pmd-rail-counter-min: 5em;
-            }
-
-            :host(.foot-shared) .frame-foot ::ng-deep > * {
-                flex: 1 1 auto;
-                min-width: 0;
-            }
-
-            :host(.foot-shared) .frame-foot ::ng-deep > app-pmd-cursor-rail {
-                flex-grow: 1000;
-            }
-
-            :host(.foot-shared) .frame-foot ::ng-deep > :is(p, :has(app-pmd-cursor-rail)),
-            :host(.foot-shared) .frame-foot ::ng-deep [data-pmd-foot-line] {
-                flex-basis: 100%;
-            }
-
-            /* A live region stays in the DOM with nothing in it: no gap for it then. */
-            :host(.foot-shared) .frame-foot ::ng-deep :is(p, [data-pmd-foot-line]):empty {
-                margin-top: calc(-1 * var(--ui-space-2, 4px));
-            }
-
-            /* What holds such a line gives up its box, so the line and the
-               buttons beside it are each the footer's own. */
-            :host(.foot-shared) .frame-foot ::ng-deep > :has(> [data-pmd-foot-line]) {
-                display: contents;
-            }
-
-            :host(.foot-shared) .frame-foot ::ng-deep > * > [data-pmd-foot-line] {
-                order: 1;
-            }
-
             /* The classic frame keeps its old flat chrome: no bands. */
             :host(:is(.classic, .pmd-frame-fill)) .frame-head-band {
                 display: none;
@@ -987,37 +948,6 @@ export const PINNED_MAX_SHARE = 0.5;
                 grid-template-rows: minmax(0, 1fr);
                 grid-template-areas: none;
                 column-gap: 0;
-            }
-
-            /* The title row's band, on past the safe area to the screen's
-               top and both sides: further than any phone's inset, and what
-               is off the screen is not drawn. */
-            :host(.pmd-frame-fill:not(.size-place, .size-panel))::before {
-                content: '';
-                position: absolute;
-                top: -100px;
-                left: -100px;
-                right: -100px;
-                height: calc(var(--pmd-frame-pin-h) + 100px);
-                box-sizing: border-box;
-                background: var(--pmd-dialog-frame-pin-bg, rgb(36, 50, 92));
-                border-bottom: var(--pmd-frame-edge) solid rgba(168, 192, 255, 0.28);
-            }
-
-            /* ...and the footer's, to the bottom and both sides: as tall as
-               what shows of the footer (trackPinned), which is all of it but
-               where it scrolls with the content. */
-            :host(.pmd-frame-fill.foot-band:not(.size-place, .size-panel))::after {
-                content: '';
-                position: absolute;
-                z-index: -1;
-                bottom: -100px;
-                left: -100px;
-                right: -100px;
-                height: calc(var(--pmd-frame-foot-seen, 0px) + 100px);
-                box-sizing: border-box;
-                background: var(--pmd-dialog-frame-pin-bg, rgb(36, 50, 92));
-                border-top: var(--pmd-frame-edge) solid rgba(168, 192, 255, 0.28);
             }
 
             /* The column is the ONE scroller: the header's extras (a money
