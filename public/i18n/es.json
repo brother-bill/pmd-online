@@ -6535,7 +6535,7 @@
                 },
                 "mouseAttack": {
                     "label": "Clic derecho para apuntar, clic izquierdo para atacar",
-                    "hint": "Sí: en una mazmorra, mantén pulsado el botón derecho del ratón para girarte hacia el puntero y haz clic con el izquierdo para atacar en esa dirección. No: un clic izquierdo mientras mantienes el derecho solo te gira."
+                    "hint": "Sí: en una mazmorra, mantén pulsado el botón derecho del ratón para girarte hacia el puntero y haz clic con el izquierdo para atacar en esa dirección. No: el clic izquierdo no hace nada mientras mantienes pulsado el derecho."
                 }
             },
             "version": {

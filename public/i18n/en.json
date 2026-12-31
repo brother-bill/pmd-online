@@ -8539,7 +8539,7 @@
                 },
                 "mouseAttack": {
                     "label": "Hold right click to aim, left click to attack",
-                    "hint": "On: in a dungeon, hold the right mouse button to turn toward the pointer, then click the left button to attack that way. Off: a left click while you hold the right button only turns you."
+                    "hint": "On: in a dungeon, hold the right mouse button to turn toward the pointer, then click the left button to attack that way. Off: the left click does nothing while you hold the right button."
                 }
             },
             "version": {
