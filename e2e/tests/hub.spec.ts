@@ -134,7 +134,7 @@ test.describe('hub stations (doc 08)', () => {
         // 2026-11-20; operator 2026-11-21: storage stretched ONE tile across
         // the whole dialog beside the shop's three columns). Both are the
         // shared item shelf now, so a bag of ONE pile gets the shop's column
-        // count and the shop's tile width, with the detail pane beside the
+        // count and about its tile width, with the detail pane beside the
         // shelf (under it on the phone). Measured against the live shop at
         // the shared page's 1280x720 and at a phone's 390x844 set live; the
         // fixture puts the viewport back.
@@ -181,7 +181,12 @@ test.describe('hub stations (doc 08)', () => {
             const label = `${viewport.width}x${viewport.height}`;
             const own = await layoutOf(storage);
             expect(own.columns, `columns at ${label}`).toBe(counter.columns);
-            expect(Math.abs(own.tileWidth - counter.tileWidth), `tile width at ${label}`).toBeLessThanOrEqual(1);
+            // Beside its shelf the counter's pane is wider (the number and both
+            // buttons on one row, 2026-12-31), so its tiles are a little
+            // narrower there. Never one tile across the dialog.
+            const wider = own.tileWidth / counter.tileWidth;
+            expect(wider, `tile width at ${label}`).toBeGreaterThan(0.99);
+            expect(wider, `tile width at ${label}`).toBeLessThan(viewport.width === 390 ? 1.01 : 1.15);
             // The pile's details are in the pane, as at the counter: its name
             // and its moves, never a footer line or a menu over the grid.
             await expect(storage.locator('.panel .panel-title')).toHaveText('Oran Berry');
