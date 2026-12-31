@@ -910,7 +910,8 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
       A plain wait does not: a slow guest's off turn keeps the charge. Without
       it a flinching guest stayed in the air on the host's floor, and its next
       Fly went off uncharged.
-    - The Colosseum keeps the rule it had, a charge that waits (Open items).
+    - The Colosseum has the same rule for every bout sealed since 2026-12-31
+      (doc 64 §11.7). One sealed before keeps the charge until it can act.
   - **A state that shuts the move takes the charge with it** (2026-12-30).
     When the release comes and the move is sealed, or shut by Terrified,
     Taunt, Torment or Disable (`moveLockReason`), nothing goes off: the log
@@ -923,8 +924,8 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
     cannot: no two-turn move is a sound move or a heal move. A guest's refused release also clears the
     charge the floor host kept on its mirror (`DungeonScene.takePeerAttack`),
     where it would have left a flying guest out of reach and let its next
-    Solar Beam go off uncharged. The Colosseum still fires a shut release
-    (Open items).
+    Solar Beam go off uncharged. The Colosseum has the same
+    rule for every bout sealed since 2026-12-31 (doc 64 §11.7).
   - **The leader swings when it goes off** (2026-12-30). A prompt is what
     starts the leader's swing, and a release has none, so the move went off
     with the leader standing in its idle pose, alone and as a guest. The
@@ -2298,34 +2299,9 @@ commit or branch in this checkout on 2026-12-03, so both are **in flight**:
 
 ## Open items
 
-- none (new on 2026-12-30, no ticket yet: in the Colosseum a fighter that
-  cannot act still keeps its charge, where a dungeon's loses it. Bouts already
-  sealed must play as they were. Played: of 168 bouts of the shipped bank with
-  a two-turn move in them (28 rows, six seeds each), 11 lose a charge under
-  the new rule, 7 end differently and 3 change winner. `simVersion` would stay
-  `ff55c1c2`, so it belongs with the next two items. §3.8)
 - none (new on 2026-12-30, no ticket yet: a lost charge borrows the line of a
   strike lost on the wire. Its own words are proposed: "{{name}} lost its
   charged {{move}}!" §3.8)
-- none (new on 2026-12-30, no ticket yet, the owner's call: in the Colosseum a
-  fighter with extra speed never releases a two-turn move. Its extra steps are
-  movement only, and `ColosseumSim.decide` spends the charge in that pass and
-  turns the release into a wait. Played: at double speed a Venusaur's ten
-  Solar Beams are ten charges and no hit, where at normal speed every second
-  turn hits. Not fixed, because the fix changes bouts already sealed. Leaving
-  a charging fighter out of the movement pass fixes it, but of 27 bouts of the
-  shipped bank that lose a charge (seven rows, ten seeds each) 23 then play
-  out differently and 2 change winner, while the 43 that lose none stay
-  identical. `simVersion` stays `ff55c1c2`, because its probe has no two-turn
-  move, so a run open across the deploy would replay its bout to another
-  result in silence. Two ways: ship it with a rebuilt bank, which calls off
-  every open run and pays it back (doc 64 R12), or mark each bout sealed from
-  then on and play an unmarked one by the old rule. §3.8)
-- none (new on 2026-12-30, no ticket yet: a Colosseum fighter's release still
-  goes off when its move is sealed or shut by Terrified, Taunt, Torment or
-  Disable (`ColosseumSim.strike` asks `canUseMove` of every other cast).
-  Played: a disabled Solar Beam still hits. It moves sealed bouts too, so it belongs with the
-  item above. §3.8)
 - none (new on 2026-12-30, no ticket yet: a leader's weather or Parental Bond
   repeat asks the locks a second time, so Torment refuses it as the same move
   twice in a row. A partner's repeat does not ask. Played with Swift Swim's

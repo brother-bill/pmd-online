@@ -89,6 +89,7 @@ import {
     type ArmyOpponent,
 } from './colosseum-opponents';
 import { isOwnCopy, ownOffer, ownRefusal, type OwnEntry, type OwnPick } from './colosseum-own';
+import { COLOSSEUM_RULES, isColosseumRules, type ColosseumRules } from './colosseum-rules';
 import { validFormation } from './colosseum-sim';
 import { KIT_RARITIES, type ColosseumSide, type ConsumableUse, type KitPiece, type KitRarity } from './colosseum-types';
 
@@ -170,6 +171,8 @@ export interface ArmyBoutRecord extends HopBoutRecord, InputBoutRecord {
     /** The run's bout (0-based). */
     bout: number;
     seed: number;
+    /** The rules it was sealed under and is replayed by (`rulesOf`); absent on one sealed before 2026-12-31. */
+    rules?: ColosseumRules;
     /** `armyMatchup`'s id: the matchup the seed was sealed against. */
     matchupId: string;
     /** The army's placed tiles, fighter i at `formation[i]`; absent is the default line-up. */
@@ -421,6 +424,8 @@ function isFormation(v: unknown): v is GridPosition[] {
 
 function isBoutRecord(v: unknown, run: ArmyRun, hopIns: number): v is ArmyBoutRecord {
     if (!isObj(v) || v['bout'] !== run.bout || run.over || !isInt(v['seed']) || !isStr(v['matchupId'])) return false;
+    // Rules this build does not know came from a newer one, and would replay to another end.
+    if (v['rules'] !== undefined && !isColosseumRules(v['rules'])) return false;
     // One tile per fighter: the pit's bounds need the bank, so the seal checks those (`validFormation`).
     const formation = v['formation'];
     if (formation !== undefined && !(isFormation(formation) && formation.length === run.army.length)) return false;
@@ -908,6 +913,7 @@ export function sealArmyBout(
     const boutRecord: ArmyBoutRecord = {
         bout: r.run.bout,
         seed: seed | 0,
+        rules: COLOSSEUM_RULES,
         matchupId: matchup.id,
         ...(seal.formation ? { formation: seal.formation.map(t => ({ x: t.x, y: t.y })) } : {}),
         ...(seal.finalBet && stake !== null ? { finalBet: { stake } } : {}),

@@ -48,6 +48,7 @@ import {
 } from './colosseum-army-receipt';
 import { FINAL_BOUT, cardSpecies, drawOpponents } from './colosseum-opponents';
 import type { OwnEntry } from './colosseum-own';
+import { COLOSSEUM_RULES, rulesOf } from './colosseum-rules';
 import { ColosseumSim, spawnTiles } from './colosseum-sim';
 import { EMPTY_DAILY_RECORD, dailyBoutSeed, dailyRunSeed, finishDaily, type DailyRecord } from './colosseum-daily';
 import { armyStallOpen, stallPrice } from './colosseum-army-run';
@@ -673,6 +674,15 @@ describe('parsing the receipt (fail closed)', () => {
         expect(readArmyReceipt(undefined)).toBeNull();
     });
 
+    it('reads a bout sealed before the rules had a number, and seals every new one with today\'s', () => {
+        const sealed = ok(sealArmyBout(started(), expectOf(started()), { seed: 3 }, bank, TODAY)).receipt;
+        expect(sealed.boutRecord?.rules).toBe(COLOSSEUM_RULES);
+        const { rules: _numbered, ...before } = sealed.boutRecord!;
+        const old = { ...sealed, boutRecord: before };
+        expect(reload(old)).toEqual(old);
+        expect(rulesOf(reload(old)!.boutRecord!)).toBe(1);
+    });
+
     it('throws on a corrupt receipt rather than reading it as no run', () => {
         for (const value of [42, '', 'not json', '{}', '[]', 'null', JSON.stringify({ id: 1 })]) {
             expect(() => readArmyReceipt({ [COLOSSEUM_ARMY_RUN_KEY]: value })).toThrow();
@@ -721,6 +731,7 @@ describe('parsing the receipt (fail closed)', () => {
             ['a recruit before any bout', { ...fresh, pick: 'recruit' }],
             ['Spoils after a loss', { ...won, pick: 'spoils', last: { ...won.last!, outcome: 'lose' } }],
             ['a bout record for another bout', { ...sealed, boutRecord: { ...sealed.boutRecord!, bout: 3 } }],
+            ['a bout sealed under rules this build does not know', { ...sealed, boutRecord: { ...sealed.boutRecord!, rules: 3 as never } }],
             ['a bout record beside a pick', { ...sealed, pick: 'recruit' }],
             ['a Final bet before the Final', { ...sealed, boutRecord: { ...sealed.boutRecord!, finalBet: { stake: 0 } } }],
             ['a Final bet staking more than the purse', { ...sealedFinal, boutRecord: { ...sealedFinal.boutRecord!, finalBet: { stake: 5_000 } } }],
