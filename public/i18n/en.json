@@ -9510,6 +9510,8 @@
             "action": {
                 "buy_aria": "Buy {{item}} for {{price}} Poké",
                 "sell_aria": "Sell {{item}} for {{price}} Poké",
+                "sell_all": "Sell all ×{{count}}",
+                "sell_all_aria": "Sell all {{count}} {{item}} for {{price}} Poké",
                 "buyback": "Buy back",
                 "buyback_aria": "Buy back {{item}} for {{price}} Poké"
             },
@@ -9543,6 +9545,16 @@
             "tm-tutor": {
                 "info": "Looking for one move? Electivire on the Guild Grounds teaches any TM's move, no disc needed, for crafted materials."
             }
+        },
+        "many": {
+            "sell": "Sell {{count}} items for {{price}} Poké?",
+            "sell_item": "Sell {{item}} ×{{count}} for {{price}} Poké?",
+            "buy": "Buy {{count}} items for {{price}} Poké?",
+            "buy_item": "Buy {{item}} ×{{count}} for {{price}} Poké?",
+            "give_title": "Give",
+            "give": "Give {{name}} {{item}} ×{{count}}? You can't take it back.",
+            "craft": "Craft {{item}} ×{{count}}? It uses up {{used}} materials.",
+            "swap": "Swap {{count}} items for {{item}}? You can't get them back."
         },
         "dungeon": {
             "status": {

@@ -646,6 +646,16 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                         (click)="act(row)">
                         {{ row.action }}
                     </button>
+                    @if (sellAllCount(row); as count) {
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        data-testid="sell-all"
+                        [attr.aria-label]="t('story.shop.action.sell_all_aria', { item: row.name, count, price: number(row.price * count) })"
+                        (click)="act(row, true)">
+                        {{ t('story.shop.action.sell_all', { count }) }}
+                    </button>
+                    }
                     @if (reduceMotion() && isEmote(row.key)) {
                     <button
                         type="button"
@@ -1808,8 +1818,13 @@ export class KecleonShopDialogComponent extends ShopCounter {
      * piece, a scroll: the panel would now show the NEXT ware, and a second
      * Enter must not buy that) or when its button was disabled under focus
      * (the last copy sold).
+     *
+     * One press is one trade: a held Enter or A does not go on selling, or
+     * paying, copy after copy (owner 2026-12-31). `all` is the Sell tab's
+     * other button, every loose copy at once, and that one asks first.
      */
-    protected async act(row: ShopRow): Promise<void> {
+    protected async act(row: ShopRow, all = false): Promise<void> {
+        this.dialogs.ignoreHeldConfirm();
         if (this.acting) return;
         // Nothing trades before the stock answers, and nothing is bought at
         // a closed stall but an emote, whichever route the press took.
@@ -1821,7 +1836,7 @@ export class KecleonShopDialogComponent extends ShopCounter {
         try {
             if (this.tab() === 'sell') {
                 const bagRow = this.pricedBag().find(r => r.itemId === row.key);
-                if (bagRow) await this.sell(bagRow);
+                if (bagRow) await (all ? this.sellAll(bagRow) : this.sell(bagRow));
                 return;
             }
             if (this.tab() === 'buyback') {
@@ -1895,6 +1910,12 @@ export class KecleonShopDialogComponent extends ShopCounter {
     }
 
     protected readonly emptyBagMessage = this.t(SELL_EMPTY_KEYS[this.kind]);
+
+    /** How many copies Sell all sells: the loose ones, and 0 where Sell already sells the only one. */
+    protected sellAllCount(row: ShopRow): number {
+        const loose = row.qty - row.stickyQty;
+        return this.tab() === 'sell' && loose > 1 ? loose : 0;
+    }
 
     /** One word for the sticky state, beside the 🔒 marker. */
     protected stickyMark(): string {

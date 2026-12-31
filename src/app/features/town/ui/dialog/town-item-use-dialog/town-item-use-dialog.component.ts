@@ -6,6 +6,7 @@ import { LibGameMenuComponent, type LibGameMenuOption, type LibGameMenuSelectEve
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { manyQuestion } from '../../../../../core/services/dialog/many-question';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { WikiMoveButtonComponent } from '../../../../../shared/components/wiki-move-button/wiki-move-button.component';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
@@ -331,7 +332,20 @@ export class TownItemUseDialogComponent {
             }));
             return;
         }
-        void this.useOn(id);
+        // One press is one use: a held Enter or A does not feed on.
+        this.dialogs.ignoreHeldConfirm();
+        void this.askAndUse(row.name, id);
+    }
+
+    /** Several at once are asked about first; one is not. */
+    private async askAndUse(name: string, id: string): Promise<void> {
+        const count = this.feedQty();
+        if (this.busy) return;
+        if (count > 1) {
+            const sure = await this.dialogs.confirm(manyQuestion((key, params) => this.t(key, params), { way: 'give', count, item: this.nameOf(this.itemId), name }));
+            if (!sure) return;
+        }
+        await this.useOn(id);
     }
 
     /** Use one copy on this member, say what happened, and read everything again. */

@@ -28,6 +28,8 @@ import { PokemonIconComponent, type PokemonIconHeld } from '../../../../../share
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import { portraitOf } from '../../../../../shared/lib/portraits/species-portrait';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { manyQuestion, type ManyThings } from '../../../../../core/services/dialog/many-question';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { logLine, translateLine, type LogLine } from '../../../../../shared/lib/log-line/log-line';
@@ -513,6 +515,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
 export class JuiceBarDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
+    private readonly dialogs = inject(DialogService);
     private readonly feeder = inject(StatItemFeedService);
     private readonly gummis = inject(GummiFeedService);
     private readonly berryJuice = inject(BerryJuiceService);
@@ -1029,7 +1032,7 @@ export class JuiceBarDialogComponent {
         if (!pile) return;
         if (pile.source === 'mixed') {
             if (row.refused) this.notice.set(this.berryCapped(row));
-            else void this.feedTo(row.id);
+            else this.feedOnce(row.id);
             return;
         }
         const item = this.itemName(pile.itemId);
@@ -1042,7 +1045,22 @@ export class JuiceBarDialogComponent {
             this.notice.set(this.t('story.restaurant.juice_bar.refused.missing', { item }));
             return;
         }
-        void this.feedTo(row.id);
+        const count = this.feedQty();
+        if (count > 1) void this.askAndFeed({ way: 'give', count, item, name: row.name }, row.id);
+        else this.feedOnce(row.id);
+    }
+
+    /** Several at once are asked about first; one is not. */
+    private async askAndFeed(asked: ManyThings, memberId: string): Promise<void> {
+        if (this.busy) return;
+        const sure = await this.dialogs.confirm(manyQuestion((key, params) => this.t(key, params), asked));
+        if (sure) await this.feedTo(memberId);
+    }
+
+    /** One press is one feed: a held Enter or A does not feed on. */
+    private feedOnce(memberId: string): void {
+        this.dialogs.ignoreHeldConfirm();
+        void this.feedTo(memberId);
     }
 
     /** Feed the chosen pile to this member, say what happened, and read everything again. */

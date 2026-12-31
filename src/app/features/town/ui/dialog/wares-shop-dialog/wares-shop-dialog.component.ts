@@ -301,7 +301,7 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                 </div>
                 <app-room-cover #cover [open]="entered()" [waiting]="!slow()" [text]="slow() ? '' : text('packRooms.status.loading', { name: t('title') })">
                     @if (slow()) {
-                        <app-wares-plain-list [rows]="plain()" [purse]="purse()" [notice]="notice()" [failed]="failed()" [state]="waitText()" [ready]="standing()" [broken]="broken()" (bought)="sale.sell($event)" (wentIn)="goIn()" (retried)="retry()" (left)="leave()" />
+                        <app-wares-plain-list [rows]="plain()" [purse]="purse()" [notice]="notice()" [failed]="failed()" [state]="waitText()" [ready]="standing()" [broken]="broken()" (bought)="buyWare($event)" (wentIn)="goIn()" (retried)="retry()" (left)="leave()" />
                     }
                 </app-room-cover>
             }
@@ -629,9 +629,15 @@ export class WaresShopDialogComponent {
         return [`${this.roomOf(piece)} · ${this.sizeOf(piece)}`, ...(have ? [this.text('packRooms.wares.have', { count: have })] : []), ...(set ? [this.text('packRooms.wares.forDesign', { room: this.label(set) })] : [])];
     }
 
+    /** One press buys one: a held Enter or A does not go on paying. */
+    protected async buyWare(ware: Parameters<WaresSale['sell']>[0]): Promise<void> {
+        this.dialogs.ignoreHeldConfirm();
+        await this.sale.sell(ware);
+    }
+
     protected async buy(): Promise<void> {
         const ware = this.ware();
-        if (ware) await this.sale.sell(ware);
+        if (ware) await this.buyWare(ware);
     }
 
     /** The tracked rooms, and how much of each is for sale today. */

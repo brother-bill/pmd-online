@@ -30,6 +30,7 @@ import type { GrantSpace } from '../../../../../core/services/grant/grant-space'
 import { CraftingService } from '../../../../../core/services/craft-bench/crafting.service';
 import type { CraftDelivery, CraftResult } from '../../../../../core/services/craft-bench/crafting.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { manyQuestion } from '../../../../../core/services/dialog/many-question';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective, LibGameChoiceDirective, LibGameRadioDirective, LibGameScrollStripComponent, LibGameStepperComponent } from '@singularity/ngx-ui';
@@ -124,7 +125,8 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
  * Two deliberate presses, so a mis-tap never spends materials, and a held A,
  * Enter or Space counts as one (`DialogService.ignoreHeldConfirm`): it neither
  * runs on into Craft nor crafts twice. Left/Right leave the list through the
- * directive's hand-off to the dialog walk.
+ * directive's hand-off to the dialog walk. Several at once ask first
+ * (`manyQuestion`).
  *
  * A recipe nobody has learned yet is still a row: focusable, selectable,
  * and saying in words what teaches it: a recipe scroll, a rank or the story.
@@ -1427,12 +1429,20 @@ export class CraftingDialogComponent {
         }
         // Focus stays on Craft: each craft takes its own press.
         this.dialogs.ignoreHeldConfirm();
+        const count = this.count();
+        if (count > 1) {
+            const { inputs, output } = row.recipe;
+            const used = inputs.reduce((all, { qty }) => all + qty, 0) * count;
+            const sure = await this.dialogs.confirm(
+                manyQuestion((key, params) => this.t(key, params), { way: 'craft', count: output.qty * count, item: this.outputName(row.recipe), used }),
+            );
+            if (!sure || this.busy()) return;
+        }
         this.busy.set(true);
         // Cleared first, so the same sentence twice in a row is two
         // announcements: the craft's own awaits render the empty state.
         this.announcement.set('');
         try {
-            const count = this.count();
             const result = await this.crafting.craftRecipe(row.recipe, count > 1 ? { interactive: true, count } : { interactive: true });
             await this.refreshCounts();
             this.announcement.set(this.resultSentence(result));

@@ -7618,6 +7618,8 @@
             "action": {
                 "buy_aria": "{{item}}を {{price}}ポケで 買う",
                 "sell_aria": "{{item}}を {{price}}ポケで 売る",
+                "sell_all": "ぜんぶ 売る ×{{count}}",
+                "sell_all_aria": "{{item}}を {{count}}こ ぜんぶ {{price}}ポケで 売る",
                 "buyback": "買いもどす",
                 "buyback_aria": "{{item}}を {{price}}ポケで 買いもどす"
             },
@@ -7651,6 +7653,16 @@
             "tm-tutor": {
                 "info": "さがしている わざが ある？ ギルドのおかの エレキブルが、どの わざマシンの わざも ディスクなしで おしえてくれる。おれいは つくった ざいりょう。"
             }
+        },
+        "many": {
+            "sell": "どうぐを {{count}}こ {{price}}ポケで 売る？",
+            "sell_item": "{{item}} ×{{count}}を {{price}}ポケで 売る？",
+            "buy": "どうぐを {{count}}こ {{price}}ポケで 買う？",
+            "buy_item": "{{item}} ×{{count}}を {{price}}ポケで 買う？",
+            "give_title": "あげる",
+            "give": "{{name}}に {{item}} ×{{count}}を あげる？ とりもどすことは できないよ。",
+            "craft": "{{item}} ×{{count}}を つくる？ そざいを {{used}}こ つかうよ。",
+            "swap": "どうぐ {{count}}こを わたして {{item}}と こうかんする？ わたした どうぐは もどらないよ。"
         },
         "dungeon": {
             "status": {

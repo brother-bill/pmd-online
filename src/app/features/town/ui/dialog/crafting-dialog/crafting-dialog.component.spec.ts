@@ -41,6 +41,7 @@ function key(element: Element | null, value: string): void {
 const rows = () => [...document.querySelectorAll<HTMLButtonElement>('.recipes .recipe')];
 const rowNames = () => rows().map(row => row.querySelector('.recipe-name')!.textContent!.trim());
 const craftButton = () => document.querySelector<HTMLButtonElement>('button.craft')!;
+const answer = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('app-confirm-dialog button')].find(button => button.textContent!.trim() === label)!;
 const why = () => document.querySelector('.why')!.textContent!.trim();
 const detailName = () => document.querySelector('.output-name')?.textContent?.trim();
 const live = () => document.querySelector('.announce[role="status"]')!;
@@ -92,7 +93,12 @@ describe('CraftingDialogComponent', () => {
                 return this.parentElement;
             },
         });
-        restoreVisibility = () => Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
+        // The question puts its focus on the safe answer only where that is on screen; jsdom lays nothing out.
+        const rects = vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+        restoreVisibility = () => {
+            rects.mockRestore();
+            Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
+        };
         level = signal<CraftTableLevel>(3);
         known = signal<ReadonlySet<string>>(new Set(starterCraftRecipeIds()));
         TestBed.configureTestingModule({
@@ -230,6 +236,9 @@ describe('CraftingDialogComponent', () => {
             await settle();
             expect(amount()).toContain('2');
             craftButton().click();
+            await settle();
+            answer('Craft').click();
+            await settle();
             await settle();
             expect(live().textContent?.trim()).toBe('Crafted 2 Low stool. It is at your home now.');
         });
@@ -686,6 +695,16 @@ describe('CraftingDialogComponent', () => {
             expect(document.querySelector('.needs')!.textContent).toContain('8 of 8');
             expect(craftButton().textContent!.trim()).toBe('Craft 4');
             craftButton().click();
+            await settle();
+            expect(document.querySelector('app-confirm-dialog .body')!.textContent!.trim()).toBe('Craft Plank ×4? It uses up 8 materials.');
+            expect(document.activeElement).toBe(answer('Not now'));
+            answer('Not now').click();
+            await settle();
+            expect(craftRecipe).not.toHaveBeenCalled();
+            craftButton().click();
+            await settle();
+            answer('Craft').click();
+            await settle();
             await settle();
             expect(craftRecipe.mock.calls[0][1]).toEqual({ interactive: true, count: 4 });
             expect(live().textContent?.trim()).toBe('Crafted 4 Plank.');

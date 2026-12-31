@@ -820,21 +820,36 @@ export class PackRoomDialogComponent {
     protected async putGroupAway(): Promise<void> {
         const { count } = this.decor();
         if (this.askingAway || !count) return;
-        this.askingAway = true;
-        const sure = count < 2 || await this.dialogs.confirm({
-            title: this.t('packRooms.decor.several.away', { count }),
-            body: this.t('packRooms.decor.several.awayBody'),
-            confirmLabel: this.t('packRooms.decor.act.putAway'),
-            cancelLabel: this.t('packRooms.leave.stay'),
-            defaultTo: 'cancel',
-        });
-        this.askingAway = false;
+        const sure = count < 2 || await this.askAway(count);
         if (this.destroyed) return;
         if (sure && this.decor().count === count) this.view()?.stage?.decorate('putAway');
         this.view()?.focusKeys();
     }
 
+    /** Whether so many pieces may be put away; false while that is being asked already. */
+    private async askAway(count: number): Promise<boolean> {
+        if (this.askingAway) return false;
+        this.askingAway = true;
+        try {
+            return await this.dialogs.confirm({
+                title: this.t('packRooms.decor.several.away', { count }),
+                body: this.t('packRooms.decor.several.awayBody'),
+                confirmLabel: this.t('packRooms.decor.act.putAway'),
+                cancelLabel: this.t('packRooms.leave.stay'),
+                defaultTo: 'cancel',
+            });
+        } finally {
+            this.askingAway = false;
+        }
+    }
     private askingAway = false;
+
+    /** Start over: the player's own home and yard have no arrangement to go back to, so every piece is put away. */
+    private async startOver(): Promise<void> {
+        const count = this.living() ? this.view()?.stage?.pieces().length ?? 0 : 0;
+        if (count > 1 && !(await this.askAway(count))) return;
+        if (!this.destroyed) this.carryOut('startOver');
+    }
 
     /** The set it is of, and its size. */
     protected readonly chosenDetails = computed(() => {
@@ -1119,11 +1134,20 @@ export class PackRoomDialogComponent {
     }
 
     /** The home to another plan, its furniture kept by the walls it stood at. */
-    protected changePlan(plan: HomePlan): void {
+    protected async changePlan(plan: HomePlan): Promise<void> {
         const before = this.plan();
         const stage = this.view()?.stage;
         if (!before || !stage || plan === before) return;
         const pieces = stage.pieces();
+        // A room taken out of the home takes what stands in it along.
+        const spot = this.spot();
+        const gone = pieces.length - refitPieces(pieces, before, plan).length;
+        if (gone > 1 && !(await this.askAway(gone))) {
+            // The plan has moved on to a room that stays; back to the one that does too.
+            if (!this.destroyed && this.plan() === before) this.chooseSpot(spot);
+            return;
+        }
+        if (this.destroyed || this.plan() !== before) return;
         this.reshape(plan, undefined, () => {
             this.planEdits++;
             this.steps.update(steps => [...steps.slice(-59), { plan: before, pieces, after: JSON.stringify(stage.pieces()) }]);
@@ -1280,6 +1304,11 @@ export class PackRoomDialogComponent {
 
     protected perform(act: PackRoomDecorAct): void {
         if (!this.canDo(act)) return;
+        if (act === 'startOver') void this.startOver();
+        else this.carryOut(act);
+    }
+
+    private carryOut(act: PackRoomDecorAct): void {
         this.view()?.stage?.decorate(act);
         if (act === 'save') this.keepPlan();
         // Its buttons go with the piece: the keys go back to the view, not to nothing.
