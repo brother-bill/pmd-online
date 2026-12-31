@@ -322,10 +322,6 @@
             "count": 1,
             "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
         },
-        "src/app/features/dungeon/ui/gummi-qty/gummi-qty.component.ts": {
-            "count": 1,
-            "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
-        },
         "src/app/features/fishing/view-3d/lakeside-tackle.ts": {
             "count": 1,
             "reason": "internal 1: canvas font spec"
@@ -689,6 +685,10 @@
         "src/app/features/wiki/wiki.content.ts": {
             "count": 1647,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/shared/components/qty/pmd-qty.component.ts": {
+            "count": 1,
+            "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
         },
         "src/app/shared/config/balance.config.ts": {
             "count": 13,

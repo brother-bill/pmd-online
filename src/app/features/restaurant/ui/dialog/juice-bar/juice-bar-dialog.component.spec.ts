@@ -418,7 +418,7 @@ describe('juice bar dialog — who drinks it', () => {
         );
         expect(ui.el.querySelector('[role="status"]')?.textContent).toContain('already at Lv. 100');
         // A seed is one at a time: two of them still get no stepper.
-        expect(ui.el.querySelector('app-gummi-qty')).toBeNull();
+        expect(ui.el.querySelector('app-pmd-qty')).toBeNull();
     });
 
     it('a Give feeds, says what rose and every move learned, stays open and re-reads the pile', async () => {
@@ -458,7 +458,7 @@ describe('juice bar dialog — who drinks it', () => {
         await ui.ready();
         ui.pickItem('Calcium');
         ui.pointAt('partner');
-        expect(ui.el.querySelector('app-gummi-qty')).not.toBeNull();
+        expect(ui.el.querySelector('app-pmd-qty')).not.toBeNull();
         ui.component.qty.set(5);
         ui.fixture.detectChanges();
         expect(text(ui.give())).toBe('Give Bulbasaur 5 juices');
@@ -469,7 +469,7 @@ describe('juice bar dialog — who drinks it', () => {
             'Bulbasaur drank 5 Calcium juices. Sp. Atk rose by 5! That was the last Calcium in your bag.',
         );
         // The pile is empty: no stepper, every tile blocked, and Give says so.
-        expect(ui.el.querySelector('app-gummi-qty')).toBeNull();
+        expect(ui.el.querySelector('app-pmd-qty')).toBeNull();
         expect(ui.memberTiles().every(tile => tile.classList.contains('blocked'))).toBe(true);
         expect(ui.give()!.getAttribute('aria-disabled')).toBe('true');
         ui.give()!.click();
@@ -481,11 +481,11 @@ describe('juice bar dialog — who drinks it', () => {
         const ui = open({ bag: [{ itemId: 'life_seed', qty: 1, stickyQty: 0 }], storage: [{ itemId: 'life_seed', qty: 3, lockedQty: 0 }], roster });
         await ui.ready();
         ui.pickItem('Life Seed');
-        expect(ui.el.querySelector('app-gummi-qty')).toBeNull();
+        expect(ui.el.querySelector('app-pmd-qty')).toBeNull();
         expect(text(ui.memberTiles()[0].querySelector('.detail'))).toBe(`Max HP 0/${boostLimit('Charmander', 'maxHp')}`);
         ui.component.choose({ itemId: 'life_seed', source: 'storage', count: 3 });
         ui.fixture.detectChanges();
-        expect(ui.el.querySelector('app-gummi-qty')).not.toBeNull();
+        expect(ui.el.querySelector('app-pmd-qty')).not.toBeNull();
     });
 
     it('a refusal from the feed says why and spends nothing', async () => {
@@ -554,7 +554,7 @@ describe('juice bar dialog — Gummis', () => {
         expect(tiles.map(tile => text(tile.querySelector('.detail')))).toEqual(['IQ 997 ▲3', 'IQ 0 ▲5', 'IQ 0 ▲3']);
         // Never refused at any IQ, as the register's feed never was.
         expect(tiles.some(tile => tile.classList.contains('blocked'))).toBe(false);
-        expect(ui.el.querySelector('app-gummi-qty')).not.toBeNull();
+        expect(ui.el.querySelector('app-pmd-qty')).not.toBeNull();
         ui.pointAt('partner');
         expect(ui.component.memberDetail()?.sub).toBe('Lv. 12 · IQ 0 → 5 (+5 each)');
         expect(ui.component.memberDetail()?.description).toBe(enText('story.restaurant.juice_bar.hint.iq'));
@@ -717,7 +717,7 @@ describe('juice bar dialog — berry juice', () => {
         await ui.ready();
         ui.pickItem('Berry juice');
         expect(berryTiles(ui).every(tile => tile.classList.contains('blocked'))).toBe(true);
-        expect(ui.el.querySelector('app-gummi-qty')).toBeNull();
+        expect(ui.el.querySelector('app-pmd-qty')).toBeNull();
         next(ui).click();
         expect(ui.component.notice()).toBe("That's all 30 berries for today. Come back tomorrow.");
     });

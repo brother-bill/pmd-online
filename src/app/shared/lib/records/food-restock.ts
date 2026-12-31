@@ -94,7 +94,7 @@ export function foodRestockPriceFactor(record: FoodRestockRecord, dayKey: string
 }
 
 /**
- * The record after one copy of `itemKey` was bought from delivery number
+ * The record after `copies` of `itemKey` were bought from delivery number
  * `restock`. A sale from a delivery that a later clear has already replaced
  * (a dialog left open over a clear) is dropped.
  */
@@ -102,9 +102,10 @@ export function withFoodSale(
     record: FoodRestockRecord | undefined,
     restock: number,
     itemKey: string,
+    copies = 1,
 ): FoodRestockRecord | undefined {
     if (!record || record.restock !== restock) return record;
-    return { ...record, sold: { ...record.sold, [itemKey]: (record.sold[itemKey] ?? 0) + 1 } };
+    return { ...record, sold: { ...record.sold, [itemKey]: (record.sold[itemKey] ?? 0) + copies } };
 }
 
 /** The record with delivery number `restock` announced; unchanged for any other delivery. */

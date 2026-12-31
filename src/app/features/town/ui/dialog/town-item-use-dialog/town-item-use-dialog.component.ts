@@ -19,7 +19,7 @@ import { statLabel } from '../../../../../shared/lib/log-line/stat-label';
 import { TownItemUseService, type TownUseOutcome } from '../../../services/item-use/town-item-use.service';
 import { townUseKind, townUseRows, type TownItemSource, type TownUseRow } from '../../../services/item-use/town-item-use';
 import { GENDER_REFUSAL_LINES, genderWord, type GenderBlocks } from '../../../services/item-use/gender-use';
-import { GummiQtyComponent } from '../../../../dungeon/ui/gummi-qty/gummi-qty.component';
+import { PmdQtyComponent } from '../../../../../shared/components/qty/pmd-qty.component';
 import { describeGummiFeed } from '../../../../dungeon/services/gummi-feed/gummi-feed.service';
 import { megaHoldHintForEntry, megaHoldTownLine } from '../../../../dungeon/lib/mega-floor-hint';
 
@@ -53,7 +53,7 @@ export interface TownItemUseData {
  * ## Gummis by the handful (owner, 2026-12-06)
  *
  * A Gummi pile gets a "How many" stepper and an All button over the list
- * (`GummiQtyComponent`), and a row press feeds that many: one write, one
+ * (`PmdQtyComponent`), and a row press feeds that many: one write, one
  * summary line (IQ gained, any IQ skill learned), never a line per Gummi
  * (`GummiFeedService`). Each row's fact then says where that many takes
  * its IQ. A feed stops at the IQ cap rather than spend copies for nothing.
@@ -66,7 +66,7 @@ export interface TownItemUseData {
     selector: 'app-town-item-use-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ItemIconComponent, PmdDialogFrameComponent, LibGameMenuComponent, GummiQtyComponent, WikiMoveButtonComponent],
+    imports: [ItemIconComponent, PmdDialogFrameComponent, LibGameMenuComponent, PmdQtyComponent, WikiMoveButtonComponent],
     host: { '(keydown)': 'onListKey($event)' },
     template: `
         <app-pmd-dialog-frame [label]="title()">
@@ -74,7 +74,7 @@ export interface TownItemUseData {
             <p class="hint">{{ hint() }}</p>
             <p class="left">{{ leftLine() }}</p>
             @if (byTheHandful && (left() ?? 0) > 1) {
-            <app-gummi-qty class="qty" [max]="left() ?? 1" [(value)]="qty" />
+            <app-pmd-qty class="qty" [max]="left() ?? 1" [(value)]="qty" />
             }
 
             <!-- The list owns Up/Down, on the keys and the pad; Left/Right

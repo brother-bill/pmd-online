@@ -45,6 +45,7 @@ describe("KecleonShopDialogComponent — item names in the player's language", (
         storage: { itemId: string; qty: number; lockedQty: number }[] = [];
         town = { id: 'main' } as PmdTownRecords;
         profileChanges = () => NEVER;
+        getFavoriteItems = async () => new Set<string>();
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
         getTownLook = async () => ({});
         getRoster = async () => [];
@@ -156,7 +157,7 @@ describe("KecleonShopDialogComponent — item names in the player's language", (
         await use('en');
         expect(names(el)[at]).toBe(english);
         await use('es');
-        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
         await settle();
         expect(notice(el)).toContain(spanish);
     });
@@ -170,7 +171,7 @@ describe("KecleonShopDialogComponent — item names in the player's language", (
         await use('es');
         cells(el)[0].click();
         await settle();
-        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
         await settle();
         expect(notice(el)).toContain('Baya Aranja');
     });

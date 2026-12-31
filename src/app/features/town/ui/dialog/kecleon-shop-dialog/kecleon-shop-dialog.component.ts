@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
@@ -30,13 +30,15 @@ import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-s
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
 import { ITEM_TILE_HEIGHT, ITEM_TILE_MIN_WIDTH, ITEM_TILE_SHORT_HEIGHT } from '../../../../../shared/components/item-icon/item-tile-fit';
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
+import { PmdQtyComponent } from '../../../../../shared/components/qty/pmd-qty.component';
+import { clampQty } from '../../../../../shared/lib/items/storage-quantity';
 import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
 import type { ItemShelfDetail } from '../../../../../shared/components/item-icon/item-shelf.component';
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { tmLearners, tmLearnersCellPhrase, tmLearnersLine, tmMoveOf, type TmLearners } from '../../../lib/tm-learners';
-import { ShopCounter } from './shop-counter';
+import { ShopCounter, costOf } from './shop-counter';
 
 
 /**
@@ -59,6 +61,10 @@ interface ShopRow {
     /** Swatches are one-of-a-kind, so "×1" would be noise. */
     showQty: boolean;
     price: number;
+    /** What each copy costs where they are not all one price: the next to trade first. */
+    prices?: readonly number[];
+    /** The most copies one press trades. Where it is 1, there is no number to choose. */
+    most: number;
     /** Stuck copies (doc 30 §1.4), Sell side only. */
     stickyQty: number;
     /** Sold out, or a pile Kecleon will not take. */
@@ -395,13 +401,14 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
         PmdItemTileComponent,
         PmdItemTileFitDirective,
         PmdItemShelfComponent,
+        PmdQtyComponent,
         EmotePreviewComponent,
         WornPreviewComponent,
         FurniturePictureComponent,
         FlowerPictureComponent,
     ],
     template: `
-        <app-pmd-dialog-frame [label]="title" [size]="beside ? 'panel' : 'full'" fillBody="rest" [quietFooter]="beside && !notice()" [scroll]="closedShort() ? 'body' : 'none'">
+        <app-pmd-dialog-frame [class.many]="sellsMany" [label]="title" [size]="beside ? 'panel' : 'full'" fillBody="rest" [quietFooter]="beside && !notice()" [scroll]="closedShort() ? 'body' : 'none'">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <!-- Sudowoodo's day (#4598): the server's weekday set, or
                  the season's line on a seasonal day, and when the stock next
@@ -495,6 +502,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                      (owner playtest 2026-11-13). Pressing a cell moves focus
                      onto its button; Escape or B comes back (back). -->
                 <app-pmd-item-shelf
+                    [class.words-last]="sellsMany"
                     [under]="beside"
                     [detail]="panelDetail()"
                     [shortcutAction]="shortcutAction()"
@@ -547,6 +555,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                                 detailTone="price"
                                 [mark]="markFor(item)"
                                 [flag]="flagFor(item)"
+                                [favorite]="starred(item)"
                                 [tone]="item.disabled ? 'blocked' : 'plain'"
                                 [active]="slot.active"
                                 ngGridCellWidget
@@ -638,13 +647,25 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 </ng-container>
                 <ng-container ngProjectAs="[pmdShelfActions]">
                     @if (selected(); as row) {
+                    <!-- How many, before the button, as in storage and at
+                         the Imports. Opening an item still puts focus on
+                         the button, so one press is one copy. -->
+                    @if (row.most > 1) {
+                    <app-pmd-qty
+                        stepOnly
+                        class="amount"
+                        [value]="qty()"
+                        (valueChange)="picked.set($event)"
+                        [max]="row.most"
+                        (keydown)="onAmountKeydown($event)" />
+                    }
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action"
                         [disabled]="row.disabled"
-                        [attr.aria-label]="row.actionAria"
+                        [attr.aria-label]="actionAria(row)"
                         (click)="act(row)">
-                        {{ row.action }}
+                        {{ actionLabel(row) }}
                     </button>
                     @if (sellAllCount(row); as count) {
                     <button
@@ -714,6 +735,24 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                its upper bound (item-tile-fit.ts). */
             app-pmd-dialog-frame {
                 --pmd-icon-gap: var(--ui-space-2, 4px);
+            }
+
+            /* A phone at the largest sizes: the number, its two buttons and
+               the words over them, with one row of tiles above, are taller
+               than the screen has left. So the body is as high as they are
+               and the column scrolls, rather than the pane's own foot
+               covering the item's name. */
+            app-pmd-dialog-frame.many {
+                --shop-pane: 252px;
+                --pmd-frame-fill-body-min: max(calc((100% - var(--pmd-frame-pin-h)) / 2), calc(var(--shop-pane) + 58px));
+                --pmd-shelf-panel-max: max(50%, min(var(--shop-pane), calc(100% - 58px)));
+            }
+
+            /* Held sideways the pane is beside the tiles. */
+            @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+                app-pmd-dialog-frame.many {
+                    --pmd-frame-fill-body-min: 184px;
+                }
             }
 
             /* In a panel (ShopDialogData.beside): no window, only what is in it. */
@@ -979,6 +1018,11 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 padding: var(--ui-space-3) var(--ui-space-5);
             }
 
+            .amount {
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
             /* The closed stall: centered in the pane, the portrait over
                the line over Try again. Screen space (a CDK pane), so real
                px and stated line-heights. */
@@ -1206,6 +1250,18 @@ export class KecleonShopDialogComponent extends ShopCounter {
     );
     /** The cursor, mirrored out of the grid so the Buy panel can read it. */
     private readonly cursor = signal(0);
+    /**
+     * How many of the chosen item a press trades (owner 2026-12-31). Another
+     * item, another tab and a trade made all put it back to 1.
+     */
+    protected readonly picked = linkedSignal({ source: () => `${this.tab()} ${this.selected()?.key}`, computation: () => 1 });
+    /** The same within what can be traded, which a trade or a sale elsewhere lowers. */
+    protected readonly qty = computed(() => clampQty(this.picked(), this.selected()?.most ?? 0));
+    /**
+     * Kecleon's counters: several at once, and the price on the button.
+     * Sudowoodo's shelves sell one at a time here, and many in his quick shop.
+     */
+    protected readonly sellsMany = this.kind !== 'wares';
     /** An action is still landing: a second press waits for it. */
     private acting = false;
 
@@ -1241,6 +1297,8 @@ export class KecleonShopDialogComponent extends ShopCounter {
                     qty: row.qty,
                     showQty: true,
                     price: row.price,
+                    prices: row.prices,
+                    most: this.sellsMany ? this.mostToBuyBack(row) : 1,
                     stickyQty: 0,
                     action: this.t('story.shop.action.buyback'),
                     disabled: false,
@@ -1257,6 +1315,7 @@ export class KecleonShopDialogComponent extends ShopCounter {
                     qty: row.qty,
                     showQty: true,
                     price: row.sellPrice,
+                    most: this.sellsMany ? this.mostToSell(row) : 1,
                     stickyQty: row.stickyQty,
                     action: this.t('story.market.action.sell'),
                     disabled: row.qty - row.stickyQty <= 0,
@@ -1290,6 +1349,8 @@ export class KecleonShopDialogComponent extends ShopCounter {
             // swatches with the day's floor-decor rows (doc 31 §4 D1).
             showQty: !entry.unique,
             price: entry.buyPrice,
+            prices: this.copyPrices(entry),
+            most: this.sellsMany ? this.mostToBuy(entry) : 1,
             stickyQty: 0,
             disabled: entry.qty === 0,
             // The Friend Areas row is a list of camps, each priced on its
@@ -1441,7 +1502,7 @@ export class KecleonShopDialogComponent extends ShopCounter {
      */
     protected readonly shortcutAction = computed(() => {
         const row = this.selected();
-        return row && !row.disabled ? row.action : '';
+        return row && !row.disabled ? this.counted(row.action, this.qty()) : '';
     });
 
     constructor() {
@@ -1583,6 +1644,11 @@ export class KecleonShopDialogComponent extends ShopCounter {
         return 'story.shop.grid.stock';
     }
 
+    /** A starred item of the bag's: it sells one at a time (`favorite-items.ts`). */
+    protected starred(row: ShopRow): boolean {
+        return this.tab() === 'sell' && this.favorites().has(row.key);
+    }
+
     /** Everything the icon cannot show, for the label and the Buy panel. */
     protected cellDetail(row: ShopRow): string {
         const parts = [this.t('story.shop.grid.price', { price: row.price })];
@@ -1597,6 +1663,7 @@ export class KecleonShopDialogComponent extends ShopCounter {
         const limit = this.tab() === 'sell' ? bagLimitNote(row.key) : null;
         if (limit) parts.push(this.t(limit.key, limit.params));
         // Marker + word, never colour alone (WCAG 1.4.1).
+        if (this.starred(row)) parts.push(this.t('story.register.cell.favorite'));
         if (row.stickyQty > 0) parts.push(`${this.stickyMark()} ×${row.stickyQty}`);
         if (this.onShelf() && this.freshKeys().has(row.key)) {
             parts.push(this.t('story.shop.food.row'));
@@ -1784,9 +1851,12 @@ export class KecleonShopDialogComponent extends ShopCounter {
         afterNextRender(
             {
                 read: () => {
-                    this.host.nativeElement
-                        .querySelector<HTMLElement>('.panel-actions button:not([disabled])')
-                        ?.focus();
+                    const action = this.actionButton();
+                    if (!action || !this.sellsMany || !this.media.phone()) return action?.focus();
+                    // Where the column scrolls, the whole pane comes into
+                    // view, its item's name first, and not only the button.
+                    action.focus({ preventScroll: true });
+                    action.closest('.panel')?.scrollIntoView({ block: 'start' });
                 },
             },
             { injector: this.injector },
@@ -1820,8 +1890,9 @@ export class KecleonShopDialogComponent extends ShopCounter {
      * (the last copy sold).
      *
      * One press is one trade: a held Enter or A does not go on selling, or
-     * paying, copy after copy (owner 2026-12-31). `all` is the Sell tab's
-     * other button, every loose copy at once, and that one asks first.
+     * paying, copy after copy (owner 2026-12-31). It trades as many as How
+     * many says; `all` is the Sell tab's other button, every loose copy at
+     * once. Two or more ask first (`ShopCounter`), and No keeps the number.
      */
     protected async act(row: ShopRow, all = false): Promise<void> {
         this.dialogs.ignoreHeldConfirm();
@@ -1833,27 +1904,66 @@ export class KecleonShopDialogComponent extends ShopCounter {
         if (this.counter() === 'closed' && !this.tabs().some(({ key }) => key === this.tab())) return;
         this.acting = true;
         const fromPanel = this.panelHoldsFocus();
+        const count = all ? this.sellAllCount(row) : Math.max(1, this.qty());
         try {
-            if (this.tab() === 'sell') {
-                const bagRow = this.pricedBag().find(r => r.itemId === row.key);
-                if (bagRow) await (all ? this.sellAll(bagRow) : this.sell(bagRow));
-                return;
-            }
-            if (this.tab() === 'buyback') {
-                const lot = this.buyback().find(r => r.itemId === row.key);
-                if (lot) await this.buyBack(lot);
-                return;
-            }
-            const entry = this.buyable().find(e => e.itemKey === row.key);
-            if (entry) await this.buy(entry);
+            if (await this.trade(row, count)) this.picked.set(1);
         } finally {
             this.acting = false;
             if (fromPanel && !this.destroyRef.destroyed) {
                 const now = this.selected();
                 if (!now || now.key !== row.key || now.disabled) this.returnToShelf();
+                else this.keepPanelFocus();
             }
             if (this.plantingGuideDue) this.offerPlantingGuide();
         }
+    }
+
+    /** True when it was made: all `count` of them, or none. */
+    private async trade(row: ShopRow, count: number): Promise<boolean> {
+        if (this.tab() === 'sell') {
+            const bagRow = this.pricedBag().find(r => r.itemId === row.key);
+            return !!bagRow && this.sell(bagRow, count);
+        }
+        if (this.tab() === 'buyback') {
+            const lot = this.buyback().find(r => r.itemId === row.key);
+            return !!lot && this.buyBack(lot, count);
+        }
+        const entry = this.buyable().find(e => e.itemKey === row.key);
+        return !!entry && this.buy(entry, count);
+    }
+
+    /** Sell all goes with the last pair of an item, and the focus on it to the page: it moves on to the button beside it. */
+    private keepPanelFocus(): void {
+        afterNextRender({
+            read: () => {
+                const active = this.document.activeElement;
+                if (!active || active === this.document.body) this.actionButton()?.focus();
+            },
+        }, { injector: this.injector });
+    }
+
+    private actionButton(): HTMLElement | null {
+        return this.host.nativeElement.querySelector<HTMLElement>('.panel-actions button.action:not([disabled])');
+    }
+
+    /** Enter on the number goes on to the button that trades them, as at the Imports. */
+    protected onAmountKeydown(event: KeyboardEvent): void {
+        if (event.key !== 'Enter' || !(event.target instanceof Element) || event.target.getAttribute('role') !== 'spinbutton') return;
+        event.preventDefault();
+        this.actionButton()?.focus();
+    }
+
+    /** What the press does: "Sell ×3 · 180 Poké". */
+    protected actionLabel(row: ShopRow): string {
+        if (!this.sellsMany || row.disabled) return row.action;
+        const count = this.qty();
+        const price = row.prices ? costOf(row.prices, count) : row.price * count;
+        return `${this.counted(row.action, count)} · ${this.t('story.shop.grid.price', { price: this.total(price, count) })}`;
+    }
+
+    /** The same words, and what of. */
+    protected actionAria(row: ShopRow): string {
+        return !this.sellsMany || row.disabled ? row.actionAria : `${this.actionLabel(row)}, ${row.name}`;
     }
 
     /**
@@ -1911,10 +2021,10 @@ export class KecleonShopDialogComponent extends ShopCounter {
 
     protected readonly emptyBagMessage = this.t(SELL_EMPTY_KEYS[this.kind]);
 
-    /** How many copies Sell all sells: the loose ones, and 0 where Sell already sells the only one. */
+    /** How many copies Sell all sells: the loose ones, and 0 where Sell already sells the only one, or the item is starred. */
     protected sellAllCount(row: ShopRow): number {
         const loose = row.qty - row.stickyQty;
-        return this.tab() === 'sell' && loose > 1 ? loose : 0;
+        return this.tab() === 'sell' && loose > 1 && !this.starred(row) ? loose : 0;
     }
 
     /** One word for the sticky state, beside the 🔒 marker. */

@@ -129,6 +129,7 @@ describe('KecleonShopDialogComponent', () => {
                     provide: SaveService,
                     useValue: {
                         profileChanges: () => NEVER,
+                        getFavoriteItems: async () => new Set<string>(),
                         getProfile: async () => ({ money: 900, rankPoints: 0 }),
                         getTownLook: async () => ({}),
                         getBag: async () => BAG,
@@ -198,7 +199,7 @@ describe('KecleonShopDialogComponent', () => {
     const panelTitle = (el: HTMLElement): string =>
         el.querySelector('.panel .panel-title')!.textContent!.trim();
     const panelButton = (el: HTMLElement): HTMLButtonElement =>
-        el.querySelector<HTMLButtonElement>('.panel-actions button')!;
+        el.querySelector<HTMLButtonElement>('.panel-actions button.action')!;
 
     /** A pointer event jsdom can build, carrying the type the gate reads. */
     function pointerEnter(target: Element, pointerType: string): void {
@@ -297,8 +298,8 @@ describe('KecleonShopDialogComponent', () => {
         expect(pane.querySelector('[role="grid"]')).not.toBeNull();
         expect(pane.getAttribute('tabindex')).toBeNull();
 
-        // One tab stop inside the pane, and it is the roving cursor's cell.
-        const stops = [...pane.querySelectorAll<HTMLElement>('[tabindex="0"]')];
+        // One tab stop on the shelf, and it is the roving cursor's cell.
+        const stops = [...pane.querySelectorAll<HTMLElement>('.shelf [tabindex="0"]')];
         expect(stops).toHaveLength(1);
         expect(cells(el)[0].contains(stops[0])).toBe(true);
     });
@@ -408,7 +409,7 @@ describe('KecleonShopDialogComponent', () => {
         // The grid is still there beside it.
         expect(el.querySelectorAll('.grid')).toHaveLength(1);
         expect(panelTitle(el)).toBe('oran-berry');
-        expect(panelButton(el).textContent!.trim()).toBe('story.market.action.sell');
+        expect(panelButton(el).textContent!.trim()).toBe('story.market.action.sell · story.shop.grid.price');
         expect(document.activeElement).toBe(panelButton(el));
 
         panelButton(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -573,6 +574,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
                     provide: SaveService,
                     useValue: {
                         profileChanges: () => NEVER,
+                        getFavoriteItems: async () => new Set<string>(),
                         getProfile: async () => ({ money, rankPoints: 0 }),
                         getTownLook: async () => ({}),
                         getBag: async () => bag.map(entry => ({ stickyQty: 0, ...entry })),
@@ -657,7 +659,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
             button.click();
             fixture.detectChanges();
             await fixture.whenStable();
-            el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+            el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
             pending = new Promise(resolve => setTimeout(resolve, 0));
         } else {
             const action = (fixture.componentInstance as unknown as { hoverDetail(): { actions: { run(): unknown }[] } }).hoverDetail().actions[0];
@@ -807,6 +809,7 @@ describe('KecleonShopDialogComponent — what Kecleon sold stays sold', () => {
         money = 10_000;
         town = { id: 'main' } as PmdTownRecords;
         profileChanges = () => NEVER;
+        getFavoriteItems = async () => new Set<string>();
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
         getTownLook = async () => ({});
         getBag = async () => [];
@@ -912,7 +915,7 @@ describe('KecleonShopDialogComponent — what Kecleon sold stays sold', () => {
         cellFor(el, itemKey).click();
         fixture.detectChanges();
         await fixture.whenStable();
-        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
         await settle();
     }
 
@@ -1018,6 +1021,7 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
         money = 5_000;
         town = { id: 'main' } as PmdTownRecords;
         profileChanges = () => NEVER;
+        getFavoriteItems = async () => new Set<string>();
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
         getTownLook = async () => ({});
         getBag = async () => [];
@@ -1120,7 +1124,7 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
         cells(el)[0].click();
         fixture.detectChanges();
         await fixture.whenStable();
-        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
         await settle();
 
         expect(save.money).toBe(5_000 - today[0].buyPrice);
@@ -1145,7 +1149,7 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
         cells(el)[0].click();
         fixture.detectChanges();
         await fixture.whenStable();
-        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
         await settle();
         expect(el.querySelector('.notice')!.textContent).toContain('story.shop.refresh.short');
         expect(save.town.wardrobe).toBeUndefined();
@@ -1165,6 +1169,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         rooms: Record<string, unknown>[] = [];
         town = { id: 'main' } as PmdTownRecords;
         profileChanges = () => NEVER;
+        getFavoriteItems = async () => new Set<string>();
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
         getTownLook = async () => ({});
         getBag = async () => this.bag.map(row => ({ stickyQty: 0, ...row }));
@@ -1271,7 +1276,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')[index].click();
         fixture.detectChanges();
         await fixture.whenStable();
-        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
         await settle();
     }
 
@@ -1490,6 +1495,7 @@ describe('KecleonShopDialogComponent — the bag counter (#1580)', () => {
         ];
         fits = true;
         profileChanges = () => NEVER;
+        getFavoriteItems = async () => new Set<string>();
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
         getTownLook = async () => ({});
         getBag = async () => this.bag.map(row => ({ ...row }));
@@ -1587,7 +1593,7 @@ describe('KecleonShopDialogComponent — the bag counter (#1580)', () => {
         cell.click();
         fixture.detectChanges();
         await fixture.whenStable();
-        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
         await settle();
     }
 
@@ -1658,6 +1664,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         bag: { itemId: string; qty: number; stickyQty: number }[] = [];
         town = { id: 'main' } as PmdTownRecords;
         profileChanges = () => NEVER;
+        getFavoriteItems = async () => new Set<string>();
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
         getTownLook = async () => ({});
         getBag = async () => this.bag;
@@ -1769,7 +1776,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         el.querySelector<HTMLButtonElement>('.grid [role="gridcell"] button')!.click();
         fixture.detectChanges();
         await fixture.whenStable();
-        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
         await settle();
     }
 
@@ -1854,7 +1861,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')[index].click();
         fixture.detectChanges();
         await fixture.whenStable();
-        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
         await settle();
         expect(wares.check).toHaveBeenLastCalledWith({
             dayKey: SERVER_DAY,
@@ -2223,7 +2230,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
             el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')[1].click();
             fixture.detectChanges();
             await fixture.whenStable();
-            el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+            el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
             await settle();
             expect(labels(el)[0]).toContain(progress('cottage', 3));
         });
@@ -2311,6 +2318,7 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
                     provide: SaveService,
                     useValue: {
                         profileChanges: () => NEVER,
+                        getFavoriteItems: async () => new Set<string>(),
                         getProfile: async () => ({ money: 900, rankPoints: 0 }),
                         getTownLook: async () => ({ leader: leader ?? undefined, look: leader ?? undefined }),
                         getBag: async () => [],
@@ -2445,7 +2453,7 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
         expect(emotes.ownedBy).toHaveBeenLastCalledWith(expect.objectContaining({ species: 'Pikachu' }));
         const keys = (fixture.componentInstance as unknown as { rows(): { key: string }[] }).rows().map(row => row.key);
         expect(keys).not.toContain('portrait.crying');
-        panel.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        panel.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
         await vi.waitFor(() =>
             expect(emotes.grantPurchase).toHaveBeenCalledWith('portrait.sad', expect.objectContaining({ species: 'Pikachu' })),
         );
@@ -2604,6 +2612,7 @@ describe('KecleonShopDialogComponent — the planting guide after a watering can
                     provide: SaveService,
                     useValue: {
                         profileChanges: () => NEVER,
+                        getFavoriteItems: async () => new Set<string>(),
                         getProfile: async () => ({ money: 5_000, rankPoints: 0 }),
                         getTownLook: async () => ({}),
                         getBag: async () => bag,
@@ -2692,7 +2701,7 @@ describe('KecleonShopDialogComponent — the planting guide after a watering can
         await fixture.whenStable();
         expect(maybeShow).not.toHaveBeenCalled();
 
-        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
         await settle();
         await fixture.whenStable();
 
