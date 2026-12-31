@@ -32,6 +32,20 @@
     font-display: block;
 }
 
+// The same face on the game face's own line (ascent 0.5625em, descent 0.0625em), for lists whose
+// rows must all be one height: a "&" from Pixel Operator otherwise makes its row taller.
+@font-face {
+    font-family: 'Pixel Operator Row';
+    src: url('/fonts/PixelOperator.ttf') format('truetype');
+    size-adjust: 88.8888888889%;
+    ascent-override: 56%;
+    descent-override: 6%;
+    line-gap-override: 0%;
+    font-weight: normal;
+    font-style: normal;
+    font-display: block;
+}
+
 // Apply retro theme
 @include theme.theme();
 
@@ -985,6 +999,13 @@ app-hud-dock-lane {
     box-shadow: 0 0.2em 0.8em rgb(0 0 0 / 0.5);
 }
 
+// The pointer goes through it (owner, 2026-12-31: a tip that stayed while the
+// pointer crossed it covered the next button). So it goes as soon as the pointer
+// is off its control, and a press where it was reaches what is under it.
+.cdk-overlay-pane:has(> lib-tooltip-content) {
+    pointer-events: none;
+}
+
 app-pmd-scroll-shell > [data-pmd-scroll-region] {
     grid-column: 1;
     grid-row: 1;
@@ -1536,6 +1557,7 @@ select option,
 select optgroup {
     background-color: var(--pmd-option-bg);
     color: var(--pmd-option-fg);
+    font-family: 'Pokemon-MD', 'Pixel Operator Row', monospace;
 }
 
 select option:checked {
