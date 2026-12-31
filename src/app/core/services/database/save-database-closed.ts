@@ -54,7 +54,9 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * - `closed`: for good. A `versionchange` (another connection upgrading or
  *   deleting the database), a collection RxDB closed (COL21), a reopen that
  *   failed or found the documents changed, or a call that met a closed
- *   connection again on its retry after a reopen.
+ *   connection again on its retry after a reopen. Or a newer build asked
+ *   for the save and the tab let go of it, its waiting writes landed first
+ *   (`save-handover.ts`).
  *   No write reaches the storage at all (`closedSaveGuard`; the guarded save
  *   writes, `DatabaseService.withSaveMutation`, do not even start), and
  *   `SaveDatabaseFailureHostService` puts up a prompt whose only way out is
@@ -246,9 +248,10 @@ export class SaveDatabaseClosedService {
  * How the tab learnt the save had closed. `write` is any call that failed
  * with a closed-save error, a read included (COL21, `isCollectionClosedError`);
  * `collection` is RxDB closing one of the save's collections under the tab
- * (`watchSaveCollections`).
+ * (`watchSaveCollections`); `handover` is this tab letting go of the save
+ * because a newer build asked for it (`save-handover.ts`).
  */
-export type SaveClosedVia = 'write' | 'versionchange' | 'close' | 'collection';
+export type SaveClosedVia = 'write' | 'versionchange' | 'close' | 'collection' | 'handover';
 
 /**
  * What else the tab could tell about the close, sent as the report's tags
@@ -289,7 +292,9 @@ export const SAVE_CLOSED_REPORT = { where: 'save/closed', message: 'Save databas
  * outliving a deploy. Not a fault (772 events by 2026-12-12): sent at `info`,
  * so it is a breadcrumb and a count in the daily summary
  * (`expected-network.ts`), never an event. Its own message, under the same
- * `where`, so the budget can tell it from a close the browser made.
+ * `where`, so the budget can tell it from a close the browser made. A tab
+ * that let go when asked (`handover`) is the same one tab, told sooner, and
+ * is sent as this too; its `via` tag tells the two apart.
  */
 export const SAVE_CLOSED_BY_VERSIONCHANGE_REPORT = {
     where: SAVE_CLOSED_REPORT.where,

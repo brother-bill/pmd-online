@@ -27,7 +27,12 @@ import { HUB_ASSET, assetsReachable, openApp, playFromMenu } from '../helpers/bo
  * which on the new build brings back everything A wrote before B migrated
  * it.
  *
- * COLD BOOT: this test leaves the save's databases at a schema version no
+ * The second test is the same deploy beside a tab whose process is stopped,
+ * as iOS stops one in the background (MIGRATION_TIMEOUT, PMD-ONLINE-HF and
+ * -J9): it answers no `versionchange`, so rxdb 17's delete of the old
+ * database waited for it, and B gave up after 45 seconds on every load.
+ *
+ * COLD BOOT: these tests leave the save's databases at a schema version no
  * build has, which the shared `{ game }` page's next reset could not undo.
  * The two pages share one context, because a new context is a new
  * IndexedDB.
@@ -94,6 +99,8 @@ test('a newer build migrating the save tells the old tab at once, and its Reload
         // keeps as a breadcrumb and a count, and never the plain close's.
         // Its tags (`change: 'delete'`, the collection) ride on the
         // breadcrumb, not the console: `crash-report.service.spec.ts` pins them.
+        // Since 2026-12-31 a tab of this build is asked for the save first
+        // (`save-handover.ts`) and reports letting go the same way.
         const message = 'Save database closed under the tab by a versionchange';
         await expect
             .poll(() => logged.find(args => args.at(-1) === message)?.[1] ?? null)
@@ -119,6 +126,45 @@ test('a newer build migrating the save tells the old tab at once, and its Reload
         await a.waitForFunction(() => !!(window as any).__pmdTestApi, undefined, { timeout: 60_000 });
         expect(await money(a)).toBe(kept);
         await expect(closedPrompt(a)).toHaveCount(0);
+    } finally {
+        await b.close();
+    }
+});
+
+test('a newer build opens the save beside a suspended old tab, which is told when it runs again', async ({ page: a }) => {
+    await openApp(a);
+    await a.evaluate(() => (window as any).__pmdTestApi.earnMoney(333));
+    const kept = await money(a);
+    // The debugger's pause stops A's main thread dead: no event, no timer. A
+    // page frozen through the lifecycle API still closes its connection.
+    const cdp = await a.context().newCDPSession(a);
+    await cdp.send('Debugger.enable');
+    const paused = new Promise<void>(resolve => cdp.once('Debugger.paused', () => resolve()));
+    await cdp.send('Debugger.pause');
+    void a.evaluate(() => 0).catch(() => undefined);
+    await paused;
+
+    const b = await a.context().newPage();
+    try {
+        await asNewerBuild(b);
+        await openApp(b);
+        expect(await money(b)).toBe(kept);
+        await expect(b.getByRole('alertdialog')).toHaveCount(0);
+        // The old version's database is still held by A, its delete waiting.
+        expect(await profileDatabases(b)).toHaveLength(2);
+        await b.evaluate(() => (window as any).__pmdTestApi.earnMoney(1000));
+
+        await cdp.send('Debugger.resume');
+        await expect(closedPrompt(a)).toBeVisible();
+        const after = await a.evaluate(() =>
+            (window as any).__pmdTestApi.earnMoney(1).then(
+                () => 'written',
+                (error: Error) => error.message,
+            ),
+        );
+        expect(after).not.toBe('written');
+        expect(await money(b)).toBe(kept + 1000);
+        await expect.poll(async () => (await profileDatabases(b)).length).toBe(1);
     } finally {
         await b.close();
     }

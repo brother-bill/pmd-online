@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Injectable, isDevMode, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, isDevMode, inject, signal } from '@angular/core';
 import { from, map, switchMap, type Observable } from 'rxjs';
 import type { RxDatabase, RxCollection, RxCollectionCreator, RxStorage } from 'rxdb';
 import { addRxPlugin, removeRxDatabase } from 'rxdb';
@@ -33,6 +33,7 @@ import {
     type ResetMigration,
 } from './open-save-database';
 import { deleteRetiredDatabase, retireMigratedStorage } from './retire-migrated-database';
+import { answerHandover, askTabsToLetGo, openHandoverChannel } from './save-handover';
 import { slotRosterIds } from './slot-roster-ids';
 import { TEST_SCHEMA_BUMP_GLOBAL, withTestSchemaBump } from './test-schema-bump';
 import { environment } from '../../../../environments/environment';
@@ -71,6 +72,7 @@ import { storedDocOnConflict } from './stored-doc-on-conflict';
 import { repairDexNumbers, type DexNoRepair } from './dex-no-repair';
 import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCapRepair } from './level-cap-repair';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
+import { mintId } from '../../../shared/lib/util/mint-id';
 import { RunStateEvents } from './run-state-events';
 export type {
     PmdFurnitureTransfer,
@@ -1259,6 +1261,7 @@ export class DatabaseService {
     private readonly runStateEvents = inject(RunStateEvents);
     /** A spec's own IndexedDB and name (`save-indexed-db.ts`); null in the app. */
     private readonly indexedDbSeam = inject(SAVE_INDEXED_DB);
+    private readonly destroyRef = inject(DestroyRef);
 
     private database: MyDatabase | null = null;
     /**
@@ -1317,6 +1320,20 @@ export class DatabaseService {
         const operation = (this.saveOperations ?? Promise.resolve()).then(replace);
         this.saveOperations = operation.then(() => undefined, () => undefined);
         return operation;
+    }
+
+    /** What each holder of unwritten progress does before the tab lets go of the save (`onSaveLetGo`). */
+    private readonly letGoListeners = new Set<() => Promise<unknown>>();
+
+    /**
+     * Write what is held only in memory, when a newer build has asked this
+     * tab for the save (`save-handover.ts`): the last moment a write of this
+     * tab is kept. Waited for, but not for long
+     * (`BALANCE.saveHandover.letGoMs`). Returns the unsubscribe.
+     */
+    onSaveLetGo(write: () => Promise<unknown>): () => void {
+        this.letGoListeners.add(write);
+        return () => { this.letGoListeners.delete(write); };
     }
 
     /**
@@ -1390,6 +1407,11 @@ export class DatabaseService {
             saveStorageVersions(this.collectionCreators),
             name => this.retireDatabase(name),
             name => this.reopen.connectionRemoved(name),
+            name => {
+                // Its delete is still queued, so this is still this tab's own doing.
+                this.retiringDatabases.add(name);
+                this.logger.warn(`Another tab still holds ${name}: its delete waits, the migration goes on`);
+            },
         ),
         () => this.closedSave.writable(),
         (instance, unguarded) => this.reopen.track(instance, unguarded),
@@ -1478,6 +1500,7 @@ export class DatabaseService {
                     storage: this.storage,
                     collections: this.collectionCreators,
                     folds: saveFolds(),
+                    beforeMigrations: versions => this.askOtherTabs(versions),
                     onMigrationReset: reset => this.reportMigrationReset(reset),
                     onFoldOrphan: orphan => this.reportFoldOrphan(orphan),
                 }),
@@ -1502,6 +1525,7 @@ export class DatabaseService {
             // too (COL21 on every call after); say so at once, not on the
             // next read.
             watchSaveCollections(database.collections, (via, detail) => this.saveConnectionClosed(via, detail));
+            this.answerNewerBuilds();
             // Before `ready`, so nothing reads the save first: a Pokémon
             // above level 100 fails the save contract and stops the whole
             // save uploading (level-cap-repair.ts), and one saved with dex
@@ -1593,6 +1617,70 @@ export class DatabaseService {
                 }, BALANCE.saveDeletedMidOpen.openGraceMs);
             });
         });
+    }
+
+    /**
+     * This build is about to migrate the save: the tabs still on an older
+     * one write what they hold and let go of it first (`save-handover.ts`).
+     * Never rejects, and goes on without the ones that do not.
+     */
+    private async askOtherTabs(versions: Record<string, number>): Promise<void> {
+        const channel = openHandoverChannel(this.DB_NAME);
+        if (!channel) return;
+        const outcome = await askTabsToLetGo(channel, mintId('ask'), versions, BALANCE.saveHandover);
+        channel.close();
+        if (outcome.answered > 0) this.logger.info('Asked the other tabs for the save before migrating it:', outcome);
+    }
+
+    /** True once this tab answers the builds that ask for the save (`answerNewerBuilds`). */
+    private answering = false;
+
+    /** From the first open on, let go of the save when a newer build asks (`save-handover.ts`). */
+    private answerNewerBuilds(): void {
+        if (this.answering) return;
+        const channel = openHandoverChannel(this.DB_NAME);
+        if (!channel) return;
+        this.answering = true;
+        const own = Object.fromEntries(Object.entries(this.collectionCreators).map(([name, creator]) => [name, creator.schema.version]));
+        answerHandover(channel, mintId('tab'), own, collection => this.letGoOfSave(collection));
+        this.destroyRef.onDestroy(() => channel.close());
+    }
+
+    /**
+     * A newer build is about to migrate `collection`. Every write waiting
+     * lands (`landWaitingWrites`), then the save is closed for good, as a
+     * `versionchange` closes it: no write starts after it, and the
+     * save-closed prompt asks for the reload. A tab that cannot finish in
+     * time closes all the same, because the migration does not wait longer.
+     */
+    private async letGoOfSave(collection: string): Promise<void> {
+        const database = this.database;
+        if (!database || this.closedSave.isLost() || this.closedSave.replacing()) return;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const late = new Promise<void>(resolve => (timer = setTimeout(resolve, BALANCE.saveHandover.letGoMs)));
+        await Promise.race([this.landWaitingWrites(database).catch(() => undefined), late]);
+        clearTimeout(timer);
+        // Replaced while the writes landed: this is no longer the save that was asked for.
+        if (this.database !== database) return;
+        this.saveConnectionClosed('handover', { collection });
+        this.reopen.closeAll();
+    }
+
+    /**
+     * Everything this tab has not written yet, written: what its services
+     * hold in memory (`onSaveLetGo`), the queued save operations, and what
+     * RxDB has under way. Again while more came in meanwhile. A save that is
+     * reopening is waited for first; its writes are waiting on that too.
+     */
+    private async landWaitingWrites(database: MyDatabase): Promise<void> {
+        if (!(await this.closedSave.writable())) return;
+        await Promise.allSettled([...this.letGoListeners].map(write => write()));
+        let seen: Promise<unknown>;
+        do {
+            seen = this.saveOperations;
+            await seen;
+            await database.requestIdlePromise();
+        } while (seen !== this.saveOperations);
     }
 
     /**
