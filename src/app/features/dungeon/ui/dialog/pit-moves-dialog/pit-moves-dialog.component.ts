@@ -191,7 +191,7 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
             </div>
 
             <div class="foot" pmdDialogFooter>
-                <div class="lines">
+                <div class="lines" data-pmd-foot-line>
                     <p class="count" data-pit-moves-count aria-live="polite">{{ countLine() }}</p>
                     <p class="announce" role="status" aria-live="polite" aria-atomic="true" [class.refused]="refused()">{{ announcement() }}</p>
                 </div>

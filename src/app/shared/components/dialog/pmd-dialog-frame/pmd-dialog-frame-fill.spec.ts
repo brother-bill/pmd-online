@@ -38,6 +38,7 @@ const FRAME_SOURCE = read('src/app/shared/components/dialog/pmd-dialog-frame/pmd
             [size]="size()"
             [phoneLayout]="phoneLayout()"
             [fillBody]="fillBody()"
+            [pinRoom]="pinRoom()"
             [pinFooter]="pinFooter()">
             <h2 class="title" pmdDialogHeader>Kecleon Shop</h2>
             <p class="money" pmdDialogHeader>100 Poké</p>
@@ -52,6 +53,7 @@ class HostComponent {
     readonly phoneLayout = signal<'fill' | 'keep'>('fill');
     readonly fillBody = signal<'screen' | 'rest'>('screen');
     readonly pinFooter = signal(false);
+    readonly pinRoom = signal(0);
 }
 
 @Component({
@@ -248,6 +250,42 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
             fixture.detectChanges();
             expect(frame.classList).toContain('pin-foot');
             expect(frame.style.getPropertyValue('--pmd-frame-foot-h')).toBe('71px');
+        });
+
+        it('goes with the content too where that says it needs more room than is left (pinRoom)', () => {
+            heights({ 'pmd-frame-fill': 300, 'frame-foot': 50, title: 60 });
+            const { fixture, frame } = configure(true, true);
+            fixture.componentInstance.pinRoom.set(190);
+            fixture.detectChanges();
+            expect(frame.classList).toContain('pin-foot');
+            fixture.componentInstance.pinRoom.set(191);
+            fixture.detectChanges();
+            expect(frame.classList).not.toContain('pin-foot');
+            expect(frame.style.getPropertyValue('--pmd-frame-foot-h')).toBe('0px');
+        });
+
+        it('its band is as tall as what shows of it: all of a pinned one, what has scrolled in of the rest', () => {
+            heights({ 'pmd-frame-fill': 280, 'frame-foot': 71, title: 70 });
+            let below = 30;
+            vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+                // Drawn at twice its own px, as a pane's zoom does; its last 30 are under the screen's foot.
+                return this.classList.contains('frame-foot') ? new DOMRect(0, 560 + 2 * below - 142, 100, 142) : new DOMRect(0, 0, 100, 560);
+            });
+            const { fixture, frame, column } = configure(true, true);
+            const seen = () => frame.style.getPropertyValue('--pmd-frame-foot-seen');
+            expect(seen()).toBe('41px');
+            expect(frame.classList).toContain('foot-band');
+            below = 71;
+            column.dispatchEvent(new Event('scroll'));
+            expect(seen()).toBe('0px');
+            expect(frame.classList).not.toContain('foot-band');
+            fixture.componentInstance.pinFooter.set(true);
+            fixture.detectChanges();
+            expect(seen()).toBe('71px');
+            media.set(UI_DIALOG_FILL_QUERY, false);
+            fixture.detectChanges();
+            expect(seen()).toBe('');
+            expect(frame.classList).not.toContain('foot-band');
         });
 
         it('leaves nothing behind off a phone', () => {

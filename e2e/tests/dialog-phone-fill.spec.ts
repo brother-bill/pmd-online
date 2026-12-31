@@ -28,7 +28,9 @@ import { IPHONE_13_PRO_INSETS, setSafeAreaInsets, type SafeAreaInsets } from '..
  *     filling it), so nothing is under the notch or the home bar, and
  *     nothing of the game (the touch stick, the chat) shows round it; the
  *     title and the footer are its full width, and the footer is at its foot
- *     (upright always; a short screen may let a tall one scroll);
+ *     (upright always; a short screen may let a tall one scroll), and both
+ *     bands' color goes on to the screen's own edges, over the notch and the
+ *     home bar;
  *  2. its LAST control, in DOM order, can be brought into view by a real
  *     touch drag on the column (CDP touch points, not a scrollTop write) and a real tap lands on it, the finger held
  *     over two drawn frames as a finger is (`fingerTap`), so a control that moves on the touch itself misses. The tap's
@@ -52,7 +54,8 @@ import { IPHONE_13_PRO_INSETS, setSafeAreaInsets, type SafeAreaInsets } from '..
  * And one for how many to sell at the Kecleon counter (owner 2026-12-31): at
  * the usual and the largest UI size, upright and sideways, a tap on an item
  * brings its name, the number and both buttons on screen together, with
- * nothing cut or covered, and a finger held on the plus moves the number and
+ * nothing cut or covered, the buttons beside each other (and beside the number
+ * upright at the usual size), and a finger held on the plus moves the number and
  * sells nothing.
  *
  * The story box is the one dialog that keeps its own box there
@@ -163,6 +166,21 @@ const FRAME_FAULTS = ({ insets, where, filled }: { insets: SafeAreaInsets; where
         if (pinned ? Math.abs(f.bottom - r.bottom) > SLACK : f.bottom < r.bottom - SLACK) {
             faults.push(`${where}: the footer at ${box(f)} is not at the foot of ${box(r)}`);
         }
+    }
+    // The bands past the safe area: the title's to the top and both sides, the footer's to the foot and both sides.
+    const zoom = (frame as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
+    const band = (pseudo: '::before' | '::after') => {
+        const style = getComputedStyle(frame, pseudo);
+        const px = (value: string) => parseFloat(value) * zoom;
+        return { left: r.left + px(style.left), right: r.right - px(style.right), top: r.top + px(style.top), bottom: r.bottom - px(style.bottom), height: px(style.height), color: style.backgroundColor };
+    };
+    const above = band('::before');
+    if (above.left > 0 || above.right < innerWidth || above.top > 0) faults.push(`${where}: the title's band stops short of the screen's edge`);
+    if (f && f.height > 1 && f.top < r.bottom - SLACK) {
+        const under = band('::after');
+        if (!(under.left <= 0 && under.right >= innerWidth && under.bottom >= innerHeight)) faults.push(`${where}: the footer's band stops short of the screen's edge`);
+        if (Math.abs(under.bottom - under.height - f.top) > SLACK) faults.push(`${where}: the footer's band starts at ${Math.round(under.bottom - under.height)}, the footer at ${Math.round(f.top)}`);
+        if (under.color !== getComputedStyle(foot!).backgroundColor) faults.push(`${where}: the footer's band is ${under.color}, the footer ${getComputedStyle(foot!).backgroundColor}`);
     }
     if (close) {
         const c = close.getBoundingClientRect();
@@ -806,8 +824,20 @@ test.describe('a phone: every audited dialog fills the screen and keeps every co
                     await expect(frame.locator('.panel-actions .action').first(), where).toContainText(`×${count}`);
                     await expect(held, `${where}: nothing sold`).toHaveText(before!);
 
-                    await test.info().attach(where, { body: await page.screenshot(), contentType: 'image/png' });
+                    if (scale === UI_SCALE_PREF_DEFAULT) await test.info().attach(where, { body: await page.screenshot(), contentType: 'image/png' });
                     expect(await page.evaluate(PANE_FAULTS), where).toEqual([]);
+                    const [counted, sell, all] = await page.evaluate(() =>
+                        ['.panel-actions [role="spinbutton"]', '.panel-actions .action', '[data-testid="sell-all"]'].map(selector => {
+                            const box = document.querySelector(`app-kecleon-shop-dialog ${selector}`)!.getBoundingClientRect();
+                            return { middle: box.top + box.height / 2, width: box.width, height: box.height };
+                        }),
+                    );
+                    expect(Math.abs(sell.middle - all.middle), `${where}: Sell and Sell all share a row`).toBeLessThan(2);
+                    expect(all.height, `${where}: as tall as Sell`).toBeCloseTo(sell.height, 0);
+                    expect(Math.min(all.width, all.height), `${where}: a finger's Sell all`).toBeGreaterThanOrEqual(43.5);
+                    if (shape === SHAPES[2] && scale === UI_SCALE_PREF_DEFAULT) {
+                        expect(Math.abs(counted.middle - sell.middle), `${where}: and so does the number`).toBeLessThan(2);
+                    }
                     await closeAll(page, frame, 'shop');
                 }
             } finally {

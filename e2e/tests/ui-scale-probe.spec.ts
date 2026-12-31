@@ -682,7 +682,7 @@ test.describe('desktop, 2560x1440', () => {
         await expectPartyChoiceFits(page, 'desktop 1280x720');
     });
 
-    test('in a 1280x720 window the Swap Shop shows the whole Swap button and its reason on both tabs', async ({ game }) => {
+    test('small windows: at 1280x720 the Swap Shop shows the whole Swap button and its reason on both tabs; at 1366x768 the Kecleon counter has its trade on one row and its pager on the Refresh row', async ({ game }) => {
         const { page } = game;
         await page.setViewportSize({ width: 1280, height: 720 });
         // Two 1★ items of different pairs, so every named swap is refused, and
@@ -711,6 +711,43 @@ test.describe('desktop, 2560x1440', () => {
             expect(await cutOffParts(page, where, ['.swap', '.why'])).toEqual([]);
             expect(await unreachableControls(page, where)).toEqual([]);
         }
+
+        // The counter's Sell tab, two pages of it (owner, 2026-12-31).
+        await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
+        await expect(frame).toHaveCount(0);
+        await page.setViewportSize({ width: 1366, height: 768 });
+        await page.evaluate(() =>
+            (window as any).__pmdTestApi.arrange(async () => {
+                const kinds = ['apple_red', 'blast_seed', 'cheri_berry', 'chesto_berry', 'escape_orb', 'geo_pebble', 'gravelerock', 'iron_thorn', 'max_elixir', 'oran_berry', 'pecha_berry', 'rawst_berry', 'sitrus_berry', 'sleep_seed'];
+                for (const kind of kinds) await (window as any).__pmdTestApi.addToBag(kind, 2);
+            }),
+        );
+        await openDialogRect(page, 'shop');
+        const rail = frame.locator('.frame-foot app-pmd-cursor-rail');
+        await frame.getByRole('tab').nth(1).click();
+        await expect(rail).toBeVisible();
+        await frame.locator('.grid [role="gridcell"] button').first().click();
+        await expect(frame.getByTestId('sell-all')).toBeVisible();
+        await expect(frame).not.toHaveAttribute('data-settling', '');
+        const middle = async (part: Locator) => {
+            const box = (await part.boundingBox())!;
+            return box.y + box.height / 2;
+        };
+        const sell = await middle(frame.locator('.panel-actions .action').first());
+        expect(await middle(frame.getByRole('spinbutton')), 'the number is beside Sell').toBeCloseTo(sell, 0);
+        expect(await middle(frame.getByTestId('sell-all')), 'and so is Sell all').toBeCloseTo(sell, 0);
+        expect(await middle(frame.locator('.refresh')), 'the pager shares a row with Refresh').toBeCloseTo(await middle(rail), 0);
+        expect(await unreachableControls(page, 'shop, Sell, 1366x768')).toEqual([]);
+        await test.info().attach('shop, Sell, 1366x768', { body: await page.screenshot(), contentType: 'image/png' });
+
+        // Another dialog of several pages, whose own button shares the row too.
+        await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
+        await expect(frame).toHaveCount(0);
+        await openDialogRect(page, 'storage');
+        await expect(rail).toBeVisible();
+        await expect(frame).not.toHaveAttribute('data-settling', '');
+        expect(await middle(frame.locator('.pack-bag')), 'the pager shares a row with Store or refill').toBeCloseTo(await middle(rail), 0);
+        await test.info().attach('storage, 1366x768', { body: await page.screenshot(), contentType: 'image/png' });
     });
 
     // Not @smoke: the tier's desktop probe above stays one boot and no floor.

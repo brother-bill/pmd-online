@@ -334,7 +334,7 @@ function barCost(chrome: number, shared: boolean): number {
 
 /** The pager under the grid: 2 px over a chevron of 24 px of chrome, never under 44 real px in a pane. */
 function railHeight(magnification: number, chrome: number): number {
-    expect(RAIL).toMatch(/margin-top:\s*2px;/);
+    expect(RAIL).toMatch(/margin-top:\s*var\(--pmd-rail-gap, 2px\);/);
     expect(RAIL).toContain('height: var(--pmd-rail-box);');
     expect(RAIL).toContain(
         '--pmd-rail-box: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--pmd-rail-target, 0px), var(--ui-target-min, 24px));',
@@ -344,7 +344,7 @@ function railHeight(magnification: number, chrome: number): number {
 
 /** The shelf row's width, and the grid's share of it beside the pane (`clamp(180px, 36%, 280px)`). */
 function rowWidths(frameWidth: number, chrome: number) {
-    expect(rule(SHELF, '.panel')).toMatch(/flex:\s*0 0 clamp\(180px, 36%, 280px\);/);
+    expect(rule(SHELF, '.panel')).toMatch(/flex:\s*0 0 var\(--pmd-shelf-panel-w, clamp\(180px, 36%, 280px\)\);/);
     const row = frameWidth - 2 - 2 * 8 * chrome;
     const pane = Math.min(280, Math.max(180, row * 0.36));
     return { row, pane, grid: row - pane - 8 * chrome };

@@ -265,13 +265,15 @@ export interface ItemShelfDetail {
                cursor changes its words and never its width (a pane sized to
                each description would re-measure the grid on every arrow
                press, doc 29 §6.1). It scrolls when a long description
-               outgrows a short screen, through its scroll shell's bar. */
+               outgrows a short screen, through its scroll shell's bar. A
+               consumer with a longer row of buttons states its own width
+               (--pmd-shelf-panel-w). */
             .panel {
                 /* The frame hands its padding to a scroll shell as bleed so
                    a body's bar sits on its border; this shell is inside the
                    dialog's body, and bleeding would push its border off it. */
                 --pmd-scroll-shell-bleed: 0px;
-                flex: 0 0 clamp(180px, 36%, 280px);
+                flex: 0 0 var(--pmd-shelf-panel-w, clamp(180px, 36%, 280px));
                 min-height: 0;
                 box-sizing: border-box;
                 padding: var(--ui-space-4) calc(10px * var(--ui-chrome, 1));

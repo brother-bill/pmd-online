@@ -811,7 +811,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 </ng-template>
                 <!-- The panel says it while it is open, and only once. -->
                 @if (!packing() && (notice() || tableNote()); as line) {
-                <p class="notice" role="status">{{ line }}</p>
+                <p class="notice" role="status" data-pmd-foot-line>{{ line }}</p>
                 }
             </div>
         </app-pmd-dialog-frame>
@@ -1044,7 +1044,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
             }
 
             .notice {
-                margin: var(--ui-space-4) 0 0;
+                margin: var(--ui-space-2) 0 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 color: var(--pmd-info);

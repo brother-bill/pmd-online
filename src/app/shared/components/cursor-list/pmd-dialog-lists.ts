@@ -21,6 +21,9 @@ export class PmdDialogLists implements FootPagerLists {
     /** A pager is standing in the footer (the frame writes it). */
     readonly footPager = signal(false);
     readonly multiple = computed(() => this.members().length > 1);
+    /** For the shared pager: the most pages any of the lists has, and everything in all of them. */
+    readonly pageCount = computed(() => Math.max(0, ...this.members().map(member => member.pageCount())));
+    readonly total = computed(() => this.members().reduce((sum, member) => sum + member.total(), 0));
     readonly active = computed(() => {
         const members = this.members();
         const selected = this.selected();

@@ -213,7 +213,7 @@ interface StarterCard {
                  stay in view while it asks. The slot element is always
                  there (projection cannot reach into an @if); before a pick
                  it holds the hint and the way to the other view. -->
-            <div pmdDialogFooter class="confirm" [class.compact]="view() === 'grid' || genderOptions().length > 1" aria-live="polite">
+            <div pmdDialogFooter data-pmd-foot-line class="confirm" [class.compact]="view() === 'grid' || genderOptions().length > 1" aria-live="polite">
                 @if (selected(); as name) {
                     <div class="asking">
                         <!-- The gender again beside the question, so the live

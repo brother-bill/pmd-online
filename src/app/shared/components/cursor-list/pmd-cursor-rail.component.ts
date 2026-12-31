@@ -1,4 +1,5 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { DialogRef } from '@angular/cdk/dialog';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -9,6 +10,7 @@ import {
     effect,
     inject,
     input,
+    linkedSignal,
     untracked,
     viewChild,
 } from '@angular/core';
@@ -73,8 +75,16 @@ let railSeq = 0;
  * with nothing to do (Trade Post polish, 2026-11-22). It cannot loop with the
  * measured window: hiding only GIVES the list room, so a list that fit on
  * one page still fits, and showing only takes room from a list that already
- * did not. Off by default, because most lists keep the row so the layout
- * never moves.
+ * did not.
+ *
+ * In a dialog that is every rail's rule, asked for or not (owner, 2026-12-31:
+ * the pagination footer "takes up way too much height"), with one exception. A list that
+ * had pages and got SHORTER while the dialog is open (the last item of page 2
+ * sold, a filter typed) keeps its rail at "Page 1 / 1": taking the row away
+ * under the player's finger would move what they press next. A list that only
+ * turned out to fit (measured, or the screen turned) loses it. `hideSingle`
+ * hides it even then. Outside a dialog (the menus, the home editor's palette)
+ * the row stays, so the layout never moves.
  *
  * This is THE pager: a dialog never draws its own "Previous page" and "Next
  * page" (owner, 2026-12-22: on an upright phone the Guild Roll's stacked on
@@ -161,7 +171,7 @@ let railSeq = 0;
                 align-items: center;
                 justify-content: center;
                 gap: 6px;
-                margin-top: 2px;
+                margin-top: var(--pmd-rail-gap, 2px);
                 /* The rail must never be the thing that makes its consumer
                    overflow sideways. It was: the counter's reserved box below
                    is authored in em units, so in DESIGN space (--ui-font-scale 3
@@ -254,8 +264,11 @@ let railSeq = 0;
                    properly by aria-posinset on the rows and repeated for AT
                    in the aria-describedby line below. A scrollbar in a
                    retro menu is not cheap — it is the whole of doc 29. */
-                flex: 0 1 8em;
-                min-width: 0;
+                /* In a dialog's footer it shares a row with the buttons, so
+                   there the frame reserves less and lets a longer count take
+                   what it needs (--pmd-rail-counter, and its floor). */
+                flex: 0 1 var(--pmd-rail-counter, 8em);
+                min-width: var(--pmd-rail-counter-min, 0);
                 overflow: hidden;
                 /* Clipped, never wrapped: a counter that wraps grows the rail
                    to three lines (the dungeon bag at 360px, owner playtest
@@ -288,7 +301,7 @@ export class PmdCursorRailComponent {
     /** Frame-owned pager for multiple lists; ordinary consumers omit these. */
     readonly consolidated = input(false);
     readonly label = input('');
-    /** No rail at all while there is only one page (see the docblock). */
+    /** No rail at all while there is only one page, a list that shrank to it included (see the docblock). */
     readonly hideSingle = input(false);
     /** What the arrows are called, where the pages are not just "previous" and "next". */
     readonly prevLabel = input('');
@@ -312,7 +325,26 @@ export class PmdCursorRailComponent {
 
     protected readonly descriptionId = `pmd-cursor-rail-${railSeq++}`;
 
-    protected readonly hiddenSingle = computed(() => this.hideSingle() && this.list().pageCount() <= 1);
+    private readonly inDialog = !!inject(DialogRef, { optional: true });
+    /** What the rail speaks for: its list, or all the frame's lists for the shared pager. */
+    private readonly extent = computed(() => {
+        const of = this.consolidated() ? (this.dialogLists ?? this.list()) : this.list();
+        return { pages: of.pageCount(), total: of.total() };
+    });
+    /** How much was in it when it last had pages, while there is less in it now; else 0. */
+    private readonly shrankFrom = linkedSignal<{ pages: number; total: number }, number>({
+        source: this.extent,
+        computation: ({ pages, total }, previous) => {
+            if (pages > 1) return total;
+            const had = previous?.value ?? 0;
+            return total < had ? had : 0;
+        },
+    });
+    protected readonly hiddenSingle = computed(() => {
+        // Read while there are pages too: that is when it learns how much there was.
+        const shrank = this.shrankFrom() > 0;
+        return this.extent().pages <= 1 && (this.hideSingle() || (this.inDialog && !this.inPlace() && !shrank));
+    });
 
     /** Pages after the last counted one: say the page, never a total. */
     private readonly openEnded = computed(() => this.list().openEnded?.() ?? false);

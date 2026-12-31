@@ -1894,12 +1894,24 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 min-height: var(--ui-target-min, 24px);
             }
 
+            /* The page rail and the buttons share a row where they fit, as
+               in the frame's own footer; the notice has one to itself. */
             .footer {
                 display: flex;
-                flex-direction: column;
+                flex-flow: row wrap;
+                align-items: center;
+                gap: var(--ui-space-2) var(--ui-space-4);
                 flex: 0 0 auto;
                 /* No rule of its own above it: the frame's foot band draws
                    the divider and the padding (a second hr here doubled it). */
+            }
+
+            .footer > app-pmd-cursor-rail {
+                flex: 1000 1 auto;
+            }
+
+            .footer > .notice {
+                flex: 1 0 100%;
             }
 
             /* Wraps, so on a portrait phone the controls stack instead of
@@ -1907,6 +1919,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                overflow: clip there would take Close off the dialog. */
             .pager {
                 display: flex;
+                flex: 1 1 auto;
                 flex-wrap: wrap;
                 align-items: center;
                 justify-content: flex-end;
