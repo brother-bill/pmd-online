@@ -84,6 +84,26 @@ describe('PhoneLayoutService', () => {
         expect(drawnAt({ width: 0 }).barShape()).toBe('roomy');
     });
 
+    it('stands a log the player put in the corner beside the bar while it fits there, and keeps what they chose', () => {
+        const layout = drawnAt({ width: 1366, box: [1280, 720] });
+        const settings = TestBed.inject(UiSettingsService);
+        const place = () => [layout.logBesideBar(), layout.logOverBar(), layout.logSnug()];
+        const chosen = { x: 0, y: 1, widthEm: 8, heightEm: 10 };
+        layout.setLogRoom({ px: 260, emPx: 25 });
+        settings.setChatLayout(chosen);
+        expect(place(), 'moved somewhere else').toEqual([false, true, true]);
+        settings.setChatLayout({ ...chosen, corner: true });
+        expect(place()).toEqual([true, false, false]);
+        layout.setLogRoom({ px: 190, emPx: 25 });
+        expect(place(), 'the room is gone').toEqual([false, true, true]);
+        layout.setLogRoom({ px: 260, emPx: 25 });
+        expect(place(), 'and back').toEqual([true, false, false]);
+        expect(settings.chatLayout()).toEqual({ ...chosen, corner: true });
+        settings.resetChatLayout();
+        expect(place()).toEqual([false, true, true]);
+        localStorage.removeItem('pmd:ui-settings');
+    });
+
     it('rests the log on the bar wherever that is short of room, but not where it has a band of its own', () => {
         expect(drawnAt({ width: 1366, box: [1280, 720] }).logOverBar()).toBe(true);
         expect(drawnAt({ width: 700, box: [1615, 909] }).logOverBar()).toBe(true);

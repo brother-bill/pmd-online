@@ -21970,7 +21970,11 @@
                     "power_aria": "potencia {{power}}",
                     "linked_next": "enlazado con el siguiente movimiento",
                     "linked_previous": "enlazado con el movimiento anterior"
-                }
+                },
+                "more": "Más",
+                "more_aria": "Más movimientos: abrir la rueda de movimientos",
+                "charging": "Cargando",
+                "queued": "En cola"
             },
             "party": {
                 "online": "En línea",
@@ -22072,6 +22076,15 @@
                 "copied": "Copiado. Pégalo donde lo quieras compartir.",
                 "copy_failed": "No se pudo acceder al portapapeles. Selecciona el texto de arriba y cópialo tú.",
                 "close": "Cerrar"
+            },
+            "bar": {
+                "resize": "Ancho de la barra de movimientos",
+                "hint": "Ancho de la barra de movimientos: arrástralo, o púlsalo y usa las flechas o la cruceta",
+                "shown": "Movimientos a la vista: {{count}}",
+                "reset": {
+                    "label": "Restablecer ancho de la barra de movimientos",
+                    "done": "La barra de movimientos vuelve a su ancho habitual."
+                }
             }
         },
         "swap": {

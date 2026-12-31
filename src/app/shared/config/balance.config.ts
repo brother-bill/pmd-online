@@ -9663,19 +9663,32 @@ export const BALANCE = {
      * The desktop chat moved or resized by its handles (#6128 items 1 and 2,
      * `floating-panel/panel-geometry.ts`).
      *
-     * - `minWidthEm` / `minHeightEm`: the smallest panel, in the widget's own
-     *   `em` (12px times the UI magnification), so it holds the footer (Quick
-     *   Chat folded to its icon, the field's 120px, three icons) and two lines
-     *   of the log at every UI size. A drag stops there, and a re-solve
-     *   shrinks the panel no further before it moves it instead.
+     * - `minWidthPx` / `minWidthEm`: the narrowest panel, the larger of the two
+     *   (`chatMinWidth`, the only floor there is; owner 2026-12-31: "resized
+     *   real small"). 160 CSS px holds the strip's four 24px buttons; 4.5 of
+     *   the widget's own `em` (12px times the UI magnification) is 162px at
+     *   1920x1080 and holds a twelve-letter name on one line at every UI size.
+     * - `squeezeWidthEm`: how narrow a HUD piece in its way may squeeze a panel
+     *   the player left wider, before it is moved aside instead.
+     * - `minHeightEm`: the shortest, two lines of the log and the footer. A drag
+     *   stops at both, and a re-solve shrinks the panel no further before it
+     *   moves it instead.
+     * - `cornerSnapPx`: a panel dropped this near the bottom-left corner stands
+     *   in it (`panel-corner.ts`), and `cornerMaxShare` is the most of the
+     *   picture's height it takes there on a floor, so the party panel over it
+     *   keeps the rest.
      * - `marginPx`: the gap, real CSS px, a floating panel keeps from every
      *   marked HUD piece (`data-hud-obstacle`), the composer's own gap.
      * - `stepPx` / `largeStepPx`: one arrow press or pad nudge on a handle,
      *   and one with Shift held, real CSS px.
      */
     chatFloat: {
-        minWidthEm: 12,
+        minWidthPx: 160,
+        minWidthEm: 4.5,
+        squeezeWidthEm: 12,
         minHeightEm: 4.5,
+        cornerSnapPx: 48,
+        cornerMaxShare: 0.6,
         marginPx: 16,
         stepPx: 16,
         largeStepPx: 64,

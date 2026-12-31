@@ -7,6 +7,8 @@ import { PictureLogService } from '../../../../core/services/touch-device/pictur
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { FloorWaitService } from '../floor-wait/floor-wait.service';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { fitsCorner } from '../../../../shared/lib/floating-panel/panel-corner';
 import { hudBoxSnug, hudLowOnSpace, hudRoomSmall, type HudBarShape, type HudBox } from '../../ui/hud/hud-fit';
 
 /**
@@ -139,13 +141,48 @@ export class PhoneLayoutService {
         }) ? 'cards' : 'roomy';
     });
 
+    private readonly settings = inject(UiSettingsService);
+
+    private readonly besideBar = signal<{ readonly px: number; readonly emPx: number } | null>(null, {
+        equal: (a, b) => a?.px === b?.px && a?.emPx === b?.emPx,
+    });
+
+    /** What the bar leaves on its left, CSS px, and the log's `em` there: the dungeon HUD measures them. Null off a floor. */
+    setLogRoom(room: { readonly px: number; readonly emPx: number } | null): void {
+        this.besideBar.set(room);
+    }
+
+    /** That room, CSS px; null where there is no bar. */
+    readonly logRoomPx = computed(() => this.besideBar()?.px ?? null);
+
+    /**
+     * The player's own log stands in the bottom-left corner of a floor, beside
+     * the bar (owner 2026-12-31). Low on space it has to be narrow enough for
+     * the room there; while it is not, it is over the bar like any other, and
+     * what they chose is kept for when the room is back.
+     */
+    readonly logBesideBar = computed(() => {
+        const layout = this.settings.chatLayout();
+        const room = this.besideBar();
+        if (!layout?.corner || !this.store.dungeonActive() || !this.chatLogMovable()) return false;
+        return this.barShape() === 'roomy' || (room !== null && fitsCorner(layout.widthEm, room.emPx, room.px));
+    });
+
+    /** How far up from the picture's foot that log reaches, CSS px, 0 for none: the party panel stops over it. */
+    readonly cornerLogPx = signal(0);
+
     /** On a floor low on space, the log rests as one line over the bar. A touch screen held upright has the band under the picture for it. */
     readonly logOverBar = computed(
-        () => this.store.dungeonActive() && this.barShape() !== null && this.barShape() !== 'roomy' && !this.touch.isPortraitTouch(),
+        () =>
+            this.store.dungeonActive() &&
+            this.barShape() !== null &&
+            this.barShape() !== 'roomy' &&
+            !this.touch.isPortraitTouch() &&
+            !this.logBesideBar(),
     );
 
-    /** The log starts folded, and keeps a fold of its own: a snug HUD, or the log over the bar. */
-    readonly logSnug = computed(() => this.snug() || this.logOverBar());
+    /** The log starts folded, and keeps a fold of its own: a snug HUD, or the log over the bar. In its corner it is as tall as the player made it. */
+    readonly logSnug = computed(() => !this.logBesideBar() && (this.snug() || this.logOverBar()));
 
     /** No Face button on the HUD of a touch phone, either way up: Y holds it and the START menu turns it on. */
     readonly faceInMenu = computed(() => this.sideways() || (this.phone() && this.touch.isPortraitTouch()));
