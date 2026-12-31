@@ -22454,6 +22454,12 @@
             "hint": "Todos los objetos de este piso han venido a ti. Quédate con uno. El resto desaparece.",
             "none": "No quedarse con ninguno",
             "none_hint": "No te llevas nada y todos los objetos de aquí desaparecen."
+        },
+        "floor-wait": {
+            "title-pitfall": "¡Caíste por un agujero!",
+            "title-stairs": "¡Bajaste por las escaleras!",
+            "body": "Tu equipo sigue en el piso de arriba. El siguiente piso empieza cuando hayan bajado todos.",
+            "up": "Aún arriba: {{names}}"
         }
     },
     "title": {

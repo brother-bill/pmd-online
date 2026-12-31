@@ -76,6 +76,8 @@ import { BufferedActionIndicatorComponent } from './buffered-action-indicator.co
 import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.component';
 import { DungeonFloorCardComponent } from './dungeon-floor-card.component';
 import { CutsceneLoadingCueComponent } from './cutscene-loading-cue.component';
+import { FloorWaitService } from '../../services/floor-wait/floor-wait.service';
+import { FloorWaitScreenComponent } from './floor-wait-screen.component';
 import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
 import { DungeonFloorPillComponent } from './dungeon-floor-pill.component';
 import { DungeonVitalsComponent } from './dungeon-vitals.component';
@@ -163,6 +165,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
         DungeonMissionTrackerComponent,
         DungeonFloorCardComponent,
         CutsceneLoadingCueComponent,
+        FloorWaitScreenComponent,
         DungeonFloorBannerComponent,
         DungeonFloorPillComponent,
         DungeonVitalsComponent,
@@ -203,6 +206,9 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
              (PhoneLayoutService.hudFolded); the bar also folds for any
              scene, since the story box sits over it. -->
         <app-dungeon-bar-layouts />
+        <!-- Off the board before the team: the picture is dark, and the
+             HUD stays up over it (what folds for it: FloorWaitFold). -->
+        <app-floor-wait-screen />
         <div
             class="hud-frame lib-game-focus-strong"
             [class.phone]="layout.phone()"
@@ -220,7 +226,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             [style.--row-height.px]="rowHigh()"
             [class.requests-open]="requestsOpen()"
             [class.deck-corners]="corners()">
-            <div class="hud-region party-region" [class.folded]="layout.hudFolded()">
+            <div class="hud-region party-region" [class.folded]="layout.hudFolded() || waitFold() > 0">
                 <!-- The party panel (owner 2026-11-04: the team "should move
                      to the top left in the same container as in combat /
                      status"): what is going on, then the leader's row, then
@@ -291,7 +297,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                  floor pill and level with the party panel's Exploring /
                  In combat line (owner, dec7 review 2026-12-06): a player who
                  keeps the party panel collapsed never found them there. -->
-            <div class="hud-region pill-slot">
+            <div class="hud-region pill-slot" [class.folded]="waitFold() > 1">
                 <app-dungeon-vitals />
                 <app-dungeon-floor-pill />
             </div>
@@ -299,13 +305,13 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             <div class="hud-region banner-slot">
                 <app-dungeon-floor-banner />
             </div>
-            <div class="hud-region map-slot" [class.folded]="layout.hudFolded()">
+            <div class="hud-region map-slot" [class.folded]="layout.hudFolded() || waitFold() > 0">
                 <app-dungeon-minimap
                     [size]="minimapSize()"
                     [secondaryTerrain]="secondaryTerrain()"
                     (walk)="onMapWalk($event)" />
             </div>
-            <div class="hud-region requests-slot" [class.folded]="layout.hudFolded() || (layout.sideways() && pictureLog.open())">
+            <div class="hud-region requests-slot" [class.folded]="layout.hudFolded() || waitFold() > 0 || (layout.sideways() && pictureLog.open())">
                 <app-dungeon-mission-tracker data-hud-group="requests" />
             </div>
             <div class="hud-region bar-slot" [class.folded]="barFolded()"
@@ -1070,6 +1076,8 @@ export class DungeonHudOverlayComponent {
     /** The touch buttons are up over the bottom corners: the dock and the log are along the top. */
     protected readonly corners = inject(TouchDeckService).corners;
     protected readonly pictureLog = inject(PictureLogService);
+    /** How much of the HUD gives way to the waiting screen (`FloorWaitFold`). */
+    protected readonly waitFold = inject(FloorWaitService).fold.asReadonly();
     private readonly ui = inject(UiSettingsService);
     private readonly run = inject(DungeonRunService);
     private readonly bindings = inject(InputBindingsService);

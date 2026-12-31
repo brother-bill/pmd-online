@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { FloorWaitService } from '../floor-wait/floor-wait.service';
 import { LibToolTipDirective } from '@singularity/ngx-ui';
 import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -139,6 +140,16 @@ describe('PhoneLayoutService', () => {
         expect(layout.logAway()).toBe(true);
         layout.setItemWheelUp(false);
         expect(layout.logAway()).toBe(false);
+    });
+
+    it('puts the resting log away for the waiting screen only at its last fold', () => {
+        const { layout } = setup(true);
+        const { fold } = TestBed.inject(FloorWaitService);
+        expect(layout.logUnderWait()).toBe(false);
+        fold.set(1);
+        expect(layout.logUnderWait()).toBe(false);
+        fold.set(2);
+        expect(layout.logUnderWait()).toBe(true);
     });
 
     it('never folds it off a phone', () => {

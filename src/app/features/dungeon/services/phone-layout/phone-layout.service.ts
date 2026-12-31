@@ -6,6 +6,7 @@ import { TouchDeviceService } from '../../../../core/services/touch-device/touch
 import { PictureLogService } from '../../../../core/services/touch-device/picture-log.service';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { DungeonTurnStore } from '../../lib/turn-system';
+import { FloorWaitService } from '../floor-wait/floor-wait.service';
 import { hudBoxSnug, hudLowOnSpace, hudRoomSmall, type HudBarShape, type HudBox } from '../../ui/hud/hud-fit';
 
 /**
@@ -119,6 +120,10 @@ export class PhoneLayoutService {
 
     /** The log is out of the item wheel's way: its eight cards need the width where the text is largest. */
     readonly logAway = computed(() => this.snug() && this.itemWheelUp());
+
+    private readonly floorWait = inject(FloorWaitService);
+    /** The resting log is out of the waiting screen's way (`FloorWaitFold`). The chat still opens. */
+    readonly logUnderWait = computed(() => this.floorWait.fold() > 1);
 
     private readonly shortWindow = trackMediaQuery(this.media, this.destroyRef, UI_SHORT_WINDOW_QUERY);
 

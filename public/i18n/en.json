@@ -22958,6 +22958,12 @@
             "hint": "Every item on this floor came to you. Keep one. The rest are gone.",
             "none": "Keep none",
             "none_hint": "You take nothing, and every item here is gone."
+        },
+        "floor-wait": {
+            "title-pitfall": "You fell through a hole!",
+            "title-stairs": "You took the stairs!",
+            "body": "Your team is still on the floor above. The next floor starts when everyone comes down.",
+            "up": "Still up there: {{names}}"
         }
     },
     "title": {

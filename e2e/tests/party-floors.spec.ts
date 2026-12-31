@@ -18,6 +18,8 @@ import EN from '../../public/i18n/en.json';
  *      so each of those rounds was a desync. The floor host falls first, and
  *      the vote's own timer takes the party down; then the guest falls, and
  *      the host's stairs do. Each time both land on one floor, in step.
+ *      Whoever fell has the waiting screen until then, with the menu and the
+ *      chat still theirs, and the other never does.
  *   2. The floor host's page goes away in the middle of a round the other has
  *      already acted in: that round closes, and the one left plays on. This
  *      plain goodbye worked before #3806 as well; it is held here so it stays.
@@ -95,6 +97,7 @@ const turnOf = ({ page }: FloorPlayer) =>
  */
 async function fallsWhileTheOtherPlays(faller: FloorPlayer, other: FloorPlayer, rounds: number): Promise<void> {
     await fallDown(faller);
+    await waitsInTheDark(faller, other);
     // The step was the faller's action in this round; the other's closes it.
     await other.page.waitForFunction(line => {
         const api = (window as any).__pmdTestApi;
@@ -106,9 +109,28 @@ async function fallsWhileTheOtherPlays(faller: FloorPlayer, other: FloorPlayer, 
     await faller.page.waitForFunction(turn => (window as any).__pmdTestApi.dungeonState().turnNumber >= turn, from + rounds);
 }
 
+const waitScreen = ({ page }: FloorPlayer) => page.getByTestId('floor-wait');
+
+/** `faller` waits in the dark and is told why; `other` goes on seeing the floor. The menu and the chat answer meanwhile. */
+async function waitsInTheDark(faller: FloorPlayer, other: FloorPlayer): Promise<void> {
+    const words = EN.dungeon['floor-wait'];
+    const screen = waitScreen(faller);
+    await expect(screen.getByRole('heading', { name: words['title-pitfall'] })).toBeVisible();
+    await expect(screen).toContainText(words.body);
+    await expect(screen).toContainText(words.up.split('{{')[0].trim());
+    await expect(screen).toContainText(/The team leaves in \d+s either way\./);
+    await expect(waitScreen(other)).toHaveCount(0);
+    const menu = faller.page.locator('app-dungeon-ground-menu lib-game-menu');
+    await faller.page.keyboard.press('Escape');
+    await expect(menu).toBeVisible();
+    await faller.page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+}
+
 /** Both stand on `floor`, on one map, and go on playing rounds there in step. */
 async function playOnTogether(floor: number): Promise<[FloorPlayer, FloorPlayer]> {
     await allOnFloor([a!, b!], floor);
+    for (const player of [a!, b!]) await expect(waitScreen(player)).toHaveCount(0);
     expect(await floorMap(b!.page), 'both built the same floor').toBe(await floorMap(a!.page));
     const [host, guest] = await hostAndGuest(a!, b!);
     await bringFoe(host);

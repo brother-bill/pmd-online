@@ -455,6 +455,15 @@ This ticket provisions neither.
 >    2026-12-31): the last player the vote waits for ends it inside their own
 >    step, and an engine that stopped there refused the round that step
 >    closed, which was reported as a desync. `pitfall-party.spec.ts` holds it.
+>    **The waiting screen** (owner 2026-12-31): whoever leaves the board
+>    before the team sees a dark screen in place of the floor, saying what
+>    happened, who is still up there and the vote's countdown (in the Pit,
+>    then whose choice the party waits for). It only looks (`FloorWaitWatch`):
+>    the vote, the rounds and the next floor know nothing of it. It goes with
+>    the floor, or when nobody else is left on it, and never comes up for the
+>    last one down or for a player who fainted, who can still be revived and
+>    keeps the floor in view. The HUD, the menu and the chat stay over it
+>    (`FloorWaitScreenComponent`, `fitFloorWait`).
 >    **In the Pit** the vote's end does not move the party by itself: it
 >    leaves on the floor host's word, which waits for a player whose move
 >    decision is open, until they have been away for two minutes (doc 97
