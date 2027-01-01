@@ -6,6 +6,7 @@ import { VisitHomeResponseSchema } from '@singularity/pmd-contracts';
 import { HUB_ENTRY_BEATS, assetsReachable, bootToHub, enterDungeon, enterNorth, enterPlot, enterSouth, waitForHub } from '../helpers/boot';
 import { mirrorAssets } from '../helpers/asset-mirror';
 import { installMemoryMeter, skipDraws, type MemoryReading } from '../helpers/memory-meter';
+import { serveWithPacks } from '../helpers/packs';
 import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 
 /**
@@ -21,7 +22,8 @@ import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
  *    out of it and back, in turn to the plot in 3D, the Guild Grounds, a
  *    dungeon, the Landing and a zone; the dungeon and the zone are another one
  *    each time (`PMD_MEMORY_TRIPS=plot` makes them all one kind, to say whose
- *    the growth is; `house` is the room at home in 3D). One row per return to
+ *    the growth is; `house` is the room at home, with the art packs on for the
+ *    whole run, as players have them). One row per return to
  *    the square; `peak` covers the trip.
  *  - `crowd`: strangers standing in the square, in view, twenty at a time and
  *    every one another species; each twenty leaves as the next arrives.
@@ -98,6 +100,7 @@ test('what the town and a home hold', async ({ baseURL }, testInfo) => {
     try {
         const context = await browser.newContext({ baseURL, viewport: VIEWPORT, deviceScaleFactor: DPR, isMobile: true, hasTouch: true, userAgent: IPHONE });
         await mirrorAssets(context);
+        if (TRIPS.includes('house')) await serveWithPacks(context, new URL(baseURL!).origin);
         await context.addInitScript(installMemoryMeter, { gpuName: 'Apple GPU' });
         await context.addInitScript(skipDraws);
         // Safari does not say how much memory there is, which starts Auto at Low (`GRAPHICS.auto`); Chromium's 8 GB starts it at Medium.
@@ -162,9 +165,13 @@ test('what the town and a home hold', async ({ baseURL }, testInfo) => {
                     await enterPlot(page);
                     await campUp(page);
                     await waitForPlayerControl(page);
-                    await page.evaluate(() => (window as any).__pmdTestApi.openPlotHouse());
-                    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'HomeRoomScene' && (window as any).__pmdTestApi.home3d?.state().frames > 3, undefined, { timeout: 90_000 });
-                    if (round === 0) await take('The room in 3D');
+                    await page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('door'));
+                    await page.locator('[data-testid="pack-room-canvas"]').waitFor({ timeout: 90_000 });
+                    await page.locator('[data-testid="room-loading"]').waitFor({ state: 'detached', timeout: 90_000 });
+                    if (round === 0) await take('The room at home');
+                    await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
+                    await page.locator('[data-testid="pack-room-canvas"]').waitFor({ state: 'detached', timeout: 90_000 });
+                    await waitForPlayerControl(page);
                     await page.evaluate(() => (window as any).__pmdTestApi.returnToSquare());
                 } else if (trip === 'dungeon') {
                     await enterDungeon(page, DUNGEONS[round % DUNGEONS.length], { seed: 7 + round });

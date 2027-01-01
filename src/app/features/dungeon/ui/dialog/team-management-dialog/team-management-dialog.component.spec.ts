@@ -2784,6 +2784,88 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(save.releaseFromRoster).toHaveBeenCalledWith(['mon-0003'], { thanksAt: NOW });
     });
 
+    // ─── the window closed while Set free is still working (PMD-ONLINE-93) ───
+
+    describe('closing the window in the middle of Set free', () => {
+        interface Freeing {
+            setFree(): Promise<void>;
+            releaseOne(member: PmdRosterEntry): Promise<void>;
+        }
+        const freeing = () => dialog as unknown as Freeing;
+
+        /** `call` waits until `finish`, which lets it do what it did before. */
+        function hold(call: ReturnType<typeof vi.fn>): () => void {
+            const real = call.getMockImplementation() as (...args: unknown[]) => unknown;
+            let finish!: () => void;
+            const gate = new Promise<void>(resolve => (finish = resolve));
+            call.mockImplementationOnce((...args: unknown[]) => gate.then(() => real(...args)));
+            return finish;
+        }
+
+        async function closeWindow(): Promise<void> {
+            TestBed.inject(DialogService).closeAll();
+            await settle();
+            expect(document.querySelector('cdk-dialog-container')).toBeNull();
+        }
+
+        async function markOne(): Promise<void> {
+            await selectMode();
+            await pressCell(cell('mon-0003'));
+        }
+
+        it('asks nothing and frees nobody when it closes while the spares are counted', async () => {
+            const asked = answerRelease(true);
+            await markOne();
+            const finish = hold(save['spareDuplicates'] as ReturnType<typeof vi.fn>);
+            const done = freeing().setFree();
+            await closeWindow();
+            finish();
+            await expect(done).resolves.toBeUndefined();
+            expect(save.previewSpareThanks).not.toHaveBeenCalled();
+            expect(asked).toEqual([]);
+            expect(save.releaseFromRoster).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['Set free (n)', () => freeing().setFree()],
+            ["a cell's Set free", () => freeing().releaseOne(team.find(e => e.id === 'mon-0003')!)],
+        ])('asks nothing and frees nobody when it closes while the thanks are worked out: %s', async (_, start) => {
+            const asked = answerRelease(true);
+            await markOne();
+            const finish = hold(save.previewSpareThanks);
+            const done = start();
+            await settle();
+            expect(save.previewSpareThanks).toHaveBeenCalledTimes(1);
+            await closeWindow();
+            finish();
+            await expect(done).resolves.toBeUndefined();
+            expect(asked).toEqual([]);
+            expect(save.releaseFromRoster).not.toHaveBeenCalled();
+        });
+
+        it('finishes a release the player confirmed, seal and Gummis included, when it closes during the save', async () => {
+            answerRelease(true);
+            await markOne();
+            save.releaseFromRoster.mockImplementation(() =>
+                Promise.resolve({
+                    freed: ['mon-0003'],
+                    refused: [],
+                    stored: [],
+                    thanks: { grantId: 'spare-thanks:1', itemId: 'electric_gummi', qty: 1 },
+                }),
+            );
+            const finish = hold(save.releaseFromRoster);
+            const done = freeing().setFree();
+            await settle();
+            expect(save.releaseFromRoster).toHaveBeenCalledTimes(1);
+            await closeWindow();
+            finish();
+            await expect(done).resolves.toBeUndefined();
+            expect(release).toHaveBeenCalledWith(['mon-0003']);
+            expect(grant).toHaveBeenCalledWith(expect.objectContaining({ id: 'spare-thanks:1', interactive: false }));
+        });
+    });
+
     // ─── every spare duplicate at once (#7371) ───
 
     const duplicatesButton = () => pane().querySelector<HTMLButtonElement>('.select-duplicates')!;

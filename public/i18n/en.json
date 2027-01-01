@@ -6106,13 +6106,6 @@
             "tier4": {
                 "name": "Yard"
             },
-            "layer": {
-                "floor": "Ground",
-                "rug": "Rug",
-                "object": "Floor",
-                "wall": "Wall",
-                "surface": "Tabletop"
-            },
             "room": {
                 "main": "Main Room",
                 "ext": "Back Room",
@@ -6556,20 +6549,12 @@
                 "ember": "the room glows by candlelight, and everyone lingers by the fire now"
             },
             "editor": {
-                "title": "Home Editor",
                 "opened": "Home editor open. Arrows move the cursor.",
                 "closed": "Home editor closed. Everything is saved.",
                 "no-room": "There is no room to decorate yet: a tent is a tent. Ask Persian about a cabin deed; the cabin is the first room furniture goes in.",
                 "how": "Pick a piece from Furniture, move the cursor onto a square, then Place. Lift a placed piece to move it, Put away sends it back to storage, and everything saves as you go.",
                 "fits": "Fits here.",
                 "fits-on-top": "Fits here, on top.",
-                "slots": "{{used}} of {{total}} spaces used",
-                "cursor-at": "Cursor at column {{x}}, row {{y}}",
-                "under-cursor": "Under the cursor: {{item}}",
-                "under-cursor-empty": "Under the cursor: bare floor",
-                "in-hand": "in hand",
-                "rooms": "Rooms",
-                "heading": "Facing {{degrees}}°",
                 "save-failed": "Could not save {{item}}. It is still in your hand. Try again.",
                 "saving": "Finishing the previous change. Please wait.",
                 "empty-hands": "Nothing in hand. Pick something from the palette.",
@@ -6577,12 +6562,6 @@
                 "placed": "{{item}} placed.",
                 "set-complete": "Set complete: {{set}} ({{effect}})",
                 "sets": {
-                    "progress": "{{placed}} / {{needed}}",
-                    "missing": "Missing: {{items}}",
-                    "separator": ", ",
-                    "complete": "Complete: {{effect}}",
-                    "action": "Place {{item}}",
-                    "row-label": "{{set}}, {{progress}}, {{detail}}",
                     "all-placed": "Every {{set}} piece is already in this room.",
                     "none-owned": "None of the pieces {{set}} is missing are in your storeroom or bag."
                 },
@@ -6611,41 +6590,9 @@
                 "floor-set": "Floor redone in {{item}}.",
                 "swatch-locked": "You do not own the {{item}} swatch yet.",
                 "no-swatch-outdoors": "The sky does not take wallpaper.",
-                "palette-empty": "No furniture yet. Sudowoodo sells it at his stall on your camp, beside the west road.",
-                "swatches-empty": "No swatches yet. Clear a dungeon and the wares counter will sell you its walls.",
-                "art-pending": "no art yet",
                 "2d-only": "Some pieces have no 3D model yet, so they stay in the Bag.",
-                "row-label": "{{item}}, {{layer}}, {{count}} owned",
-                "row-set": "{{set}} set",
-                "swatch-label": "{{item}}, {{section}}",
-                "tab": {
-                    "palette": "Furniture",
-                    "swatches": "Wall & floor",
-                    "sets": "Sets"
-                },
-                "section": {
-                    "wall": "Wallpaper",
-                    "floor": "Floor"
-                },
                 "action": {
-                    "rotate": "Rotate",
-                    "free": "Free placement",
-                    "place": "Place",
-                    "lift": "Lift",
-                    "put-away": "Put away",
-                    "undo": "Undo",
-                    "done": "Done",
-                    "decorate": "Decorate",
-                    "view-3d": "3D view",
-                    "controls": "Controls",
-                    "place-another": "Place another",
-                    "put-back": "Put back",
-                    "close": "Close",
-                    "bag": "Bag"
-                },
-                "toolbar": {
-                    "selected": "Actions for {{item}}",
-                    "carrying": "Placing {{item}}"
+                    "decorate": "Decorate"
                 },
                 "blocked": {
                     "unknown-piece": "That is not something you can put down.",
@@ -6663,27 +6610,7 @@
                     "blocks-door": "This would block the door.",
                     "not-your-ground": "That is not your ground. The camp is under it."
                 },
-                "room-shown": "Now decorating: {{item}}.",
-                "legend": {
-                    "label": "Controls",
-                    "move": "Move",
-                    "choose": "Choose",
-                    "take": "Take",
-                    "apply": "Apply",
-                    "room": "Next room",
-                    "put-back": "Put back",
-                    "close": "Close",
-                    "zoom": "Zoom",
-                    "recentre": "Recenter",
-                    "turn": "Turn",
-                    "bag": "Open the Bag"
-                },
-                "view-3d-off": {
-                    "no-webgl": "The 3D view needs WebGL 2, which this device does not offer."
-                },
-                "controls-hint": "Press {{key}} for controls.",
-                "controls-hint-touch": "Tap Controls to see every control.",
-                "controls-hint-dismiss": "Dismiss this tip"
+                "room-shown": "Now decorating: {{item}}."
             },
             "deed": {
                 "benefit1": "Cabin: {{w}} by {{h}} cells, including the back wall.",
@@ -7396,10 +7323,6 @@
                 }
             },
             "view3d": {
-                "title": "Your home in 3D",
-                "intro": "Decorate your room in 3D.",
-                "loading": "Building the room.",
-                "fallback": "The 3D view stopped working, so this is the 2D view for now.",
                 "fallback-dismiss": "OK",
                 "only-2d": {
                     "camp": "Your device can't show your camp in 3D, so you're seeing a simple camp you can't decorate. Please report a bug so we can see whether we can support your device.",
@@ -7408,10 +7331,7 @@
                     "room-failed": "The 3D view stopped working, so you're seeing a simple room you can't decorate. Try 3D again, or report a bug so we can see whether we can support your device."
                 },
                 "recentre": "Recenter camera",
-                "description": "{{room}} in three dimensions, {{w}} by {{h}} squares. Furniture: {{pieces}}. Residents: {{residents}}.",
-                "several": "{{item}} ({{count}})",
                 "none": "none",
-                "no-room": "There is no room to show in 3D.",
                 "camera": {
                     "label": "Camera",
                     "zoom-in": "Zoom in",
@@ -7421,16 +7341,13 @@
                     "toggle": "Camera buttons"
                 },
                 "walk-position": "Leader at column {{x}}, row {{y}}. Current prompt: {{prompt}}.",
-                "walk-controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact.",
-                "controls-short": "Aim with {{aim}} or W A S D; {{place}} places. {{controls}} lists every control.",
                 "camp": {
                     "description": "{{camp}} in three dimensions, a preview.",
                     "loading": "Building the camp.",
                     "hud-focus": "On-screen buttons",
                     "turn-left": "Turn camera left",
                     "turn-right": "Turn camera right",
-                    "controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact, and {{turnLeft}} and {{turnRight}} to turn the camera.",
-                    "editor-controls": "Aim with {{aim}} or W A S D; {{place}} places. {{turnLeft}} and {{turnRight}} turn the camera. {{controls}} lists every control."
+                    "controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact, and {{turnLeft}} and {{turnRight}} to turn the camera."
                 },
                 "to-3d": "3D view",
                 "retry": "Try 3D again"

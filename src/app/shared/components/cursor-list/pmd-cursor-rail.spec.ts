@@ -176,6 +176,13 @@ describe('the cursor rail’s page arrows', () => {
  * Market) cannot say "of N" at all.
  */
 describe('the cursor rail’s page count', () => {
+    it('gives way before the pager is wider than its pane, unless a dialog names what the count needs', () => {
+        const counter = rule('.counter');
+        expect(counter['flex']).toBe('0 1 var(--pmd-rail-counter, 8em)');
+        // A fixed floor here once made the rail 74px wider than the list over it.
+        expect(counter['min-width']).toBe('var(--pmd-rail-counter-min, 0)');
+    });
+
     const pageIndex = signal(0);
     const pageCount = signal(1);
     const total = signal(12);

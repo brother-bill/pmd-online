@@ -238,6 +238,10 @@ describe('dialog scroll ownership', () => {
             expect(frameSource).toMatch(
                 /:host\(\.scroll-none\)\s+\.frame-body\s*\{[^}]*overflow-y:\s*hidden/,
             );
+            // …and no bar can appear sideways either.
+            expect(frameSource).toMatch(
+                /:host\(\.scroll-none\)\s+\.frame-body\s*\{[^}]*overflow-x:\s*hidden/,
+            );
         });
     });
 

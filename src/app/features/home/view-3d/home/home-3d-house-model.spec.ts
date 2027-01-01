@@ -7,7 +7,7 @@ import { EXTERIOR_ID, type RoomLayout } from '../../../../shared/lib/home-layout
 import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
 import { camp3dHouseModelIds } from '../../lib/camp-model-ids';
-import { home3dYardHouse } from '../../services/home-3d-overlay.service';
+import { home3dYardHouse } from '../../services/home-3d-yard-house';
 import type { Home3dArt, Home3dImageArt } from './home-3d-art';
 import { home3dEmptyHandCursor, home3dPieces, home3dShell, home3dYardShell } from './home-3d-layout';
 import { Home3dScene } from './home-3d-scene';

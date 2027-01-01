@@ -1,20 +1,18 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
 import { leanInto, waitForPlayerControl } from '../helpers/walk';
-import { houseFault, roomWallFault, type ActorReach } from '../helpers/wall-clearance';
+import { houseFault, type ActorReach } from '../helpers/wall-clearance';
 
 /**
  * The walker never clips into the house (owner playtest 2026-11-21: "im
  * walking through the door … before I can enter. My pokemon clips into the
- * building", and indoors "i clip through the wall, or part of my sprite
- * does … regardless of pokemon size").
+ * building").
  *
  * In a real browser, on the real CDN models, in 3D: the walker leans on the
  * house's front from the porch on the three camps whose houses stand
  * differently (Forest at full size; the Cliff's ledge and Spring's sign
- * behind the house, where the model is fitted, `fitHouseModel`), and on
- * the room's back wall and both side walls. The probes hand over the drawn
- * bodies' geometry (`walkerClearance`) and `helpers/wall-clearance.ts`
+ * behind the house, where the model is fitted, `fitHouseModel`). The probe
+ * hands over the drawn bodies' geometry (`walkerClearance`) and `helpers/wall-clearance.ts`
  * judges it. What is not a browser's question is a unit spec's: every
  * structure and tier against every camp's routes
  * (`plot-prop-colliders.spec.ts`), the upright depth against walls for the
@@ -28,11 +26,6 @@ test.describe.configure({ mode: 'serial' });
 
 interface CampClearance {
     readonly house: { minX: number; maxX: number; minZ: number; maxZ: number } | null;
-    readonly actors: ActorReach[];
-}
-
-interface RoomClearance {
-    readonly walls: { left: number; right: number; back: number };
     readonly actors: ActorReach[];
 }
 
@@ -84,36 +77,3 @@ for (const terrain of ['forest', 'cliff', 'spring']) {
         await page.screenshot({ path: testInfo.outputPath(`${terrain}-doorstep.png`) });
     });
 }
-
-test('in the room, the walker on the back wall and either side wall stays wholly inside the walls', async ({ game }, testInfo) => {
-    const { page } = game;
-    await game.skipWithoutAssets();
-    await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.clear());
-    // The house is entered from the PLOT, at a tier with a room, as home-3d
-    // enters it: `openPlotHouse` asks the live scene to step through its door,
-    // so from the square (where the reset leaves every test) it is false
-    // forever, and at tier 0 the door opens onto the tent, which has no room.
-    await page.evaluate(async () => {
-        const api = (window as any).__pmdTestApi;
-        await api.setHomeTier(1);
-        await api.openPlot();
-    });
-    await page.waitForFunction(
-        () => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && !!(window as any).__pmdTestApi.playerPos(),
-        undefined,
-        { timeout: 60_000 },
-    );
-    await expect(async () => {
-        expect(await page.evaluate(() => (window as any).__pmdTestApi.openPlotHouse())).toBe(true);
-    }).toPass({ timeout: 60_000 });
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('HomeRoomScene');
-    await page.waitForFunction(() => ((window as any).__pmdTestApi.home3d?.state()?.frames ?? 0) > 1, undefined, { timeout: 60_000 });
-    await waitForPlayerControl(page);
-    for (const keys of [['ArrowUp'], ['ArrowUp', 'ArrowLeft'], ['ArrowUp', 'ArrowRight']]) {
-        await leanInto(page, keys, `the room, ${keys.join('+')}`);
-        const clearance = await page.evaluate(() => (window as any).__pmdTestApi.home3d.walkerClearance() as RoomClearance | null);
-        expect(clearance, 'a room with walls').not.toBeNull();
-        for (const actor of clearance!.actors) expect(roomWallFault(clearance!.walls, actor), keys.join('+')).toBeNull();
-        await page.screenshot({ path: testInfo.outputPath(`room-${keys.join('-')}.png`) });
-    }
-});

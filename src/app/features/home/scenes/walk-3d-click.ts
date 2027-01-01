@@ -49,12 +49,3 @@ export function pieceCellInReach(target: Pick<PieceWalkTarget, 'cells'>, origin:
     return null;
 }
 
-/** A point in room tiles (fractional, cell (0, 0)'s top-left at 0) as scene px. */
-export function roomTileToWorld(origin: MapPoint, point: Cell): MapPoint {
-    return cellToWorld(origin, point.x, point.y);
-}
-
-/** The centre of room cell `cell`, scene px. */
-export function roomCellCentre(origin: MapPoint, cell: Cell): MapPoint {
-    return cellToWorld(origin, cell.x + 0.5, cell.y + 0.5);
-}

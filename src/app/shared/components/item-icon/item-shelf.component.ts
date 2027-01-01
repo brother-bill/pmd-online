@@ -252,15 +252,6 @@ export interface ItemShelfDetail {
                 min-height: 0;
             }
 
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-            }
-
             /* A fixed share of the row beside the shelf, so moving the
                cursor changes its words and never its width (a pane sized to
                each description would re-measure the grid on every arrow

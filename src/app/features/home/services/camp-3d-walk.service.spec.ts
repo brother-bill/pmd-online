@@ -1,4 +1,3 @@
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,9 +7,7 @@ import { CAMP_3D_PILOT_TERRAINS, Camp3dWalkService } from './camp-3d-walk.servic
 import type { PlotFacts, PlotFrame, PlotSceneSource } from './camp-3d-walk.service';
 import { CAMP_RENDERER_STORAGE_KEY, CampRendererPreferenceService } from './camp-renderer-preference.service';
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from './home-3d-capability';
-import { Home3dOverlayService } from './home-3d-overlay.service';
-import { HomeEditorStore } from './home-editor.store';
-import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from './home-renderer-preference.service';
+import { View3dSwitchService } from './view-3d-switch.service';
 import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
 import { StageSetCamera } from '../../../shared/lib/three/stage-set-camera';
 import { CAMP_3D } from '../config/camp-3d.config';
@@ -46,21 +43,19 @@ function source(terrainId: TerrainId = 'forest', frame: PlotFrame | null = null)
 function setup(opts: { block?: Home3dDeviceBlock | null; pilot?: readonly TerrainId[]; enabled?: boolean } = {}) {
     // The 3D switch is `BALANCE.home3dEnabled || forced`; the balance flag is
     // on in this build, so the switch is held true here and its off side is
-    // the overlay's own spec's to prove.
+    // the pilot and device cases' to prove.
 
-    const editorOpen = signal(false);
     const device = vi.fn(() => opts.block ?? null);
     TestBed.configureTestingModule({ providers: [
-        { provide: HomeEditorStore, useValue: { open: editorOpen } },
         { provide: HOME_3D_DEVICE, useValue: device },
         { provide: CAMP_3D_PILOT_TERRAINS, useValue: opts.pilot ?? ['forest'] },
     ] });
     const walk = TestBed.inject(Camp3dWalkService);
-    const overlay = TestBed.inject(Home3dOverlayService);
+    const overlay = TestBed.inject(View3dSwitchService);
     overlay.setForced(opts.enabled ?? true);
     const preference = TestBed.inject(CampRendererPreferenceService);
     const flush = () => TestBed.tick();
-    return { walk, overlay, preference, editorOpen, device, flush };
+    return { walk, overlay, preference, device, flush };
 }
 
 describe('the camp pilot list (ticket #3303)', () => {
@@ -77,12 +72,11 @@ describe('the camp pilot list (ticket #3303)', () => {
     it('is what the service reads by default: Forest is offered, and opens in 3D with nothing chosen', () => {
         localStorage.removeItem(CAMP_RENDERER_STORAGE_KEY);
         TestBed.configureTestingModule({ providers: [
-            { provide: HomeEditorStore, useValue: { open: signal(false) } },
             { provide: HOME_3D_DEVICE, useValue: () => null },
         ] });
         const walk = TestBed.inject(Camp3dWalkService);
         expect(walk.pilots('forest')).toBe(true);
-        TestBed.inject(Home3dOverlayService).setForced(true);
+        TestBed.inject(View3dSwitchService).setForced(true);
         walk.attachSource(source('forest'));
         TestBed.tick();
         expect(walk.offered()).toBe(true);
@@ -130,11 +124,11 @@ describe('Camp3dWalkService (ticket #3303)', () => {
     beforeEach(() => {
         TestBed.resetTestingModule();
         localStorage.removeItem(CAMP_RENDERER_STORAGE_KEY);
-        localStorage.removeItem(HOME_RENDERER_STORAGE_KEY);
+
     });
     afterEach(() => {
         localStorage.removeItem(CAMP_RENDERER_STORAGE_KEY);
-        localStorage.removeItem(HOME_RENDERER_STORAGE_KEY);
+
     });
 
     it('opens in 3D by default (owner 2026-11-05): a source on a pilot camp, a capable device, nothing stored', () => {
@@ -162,15 +156,8 @@ describe('Camp3dWalkService (ticket #3303)', () => {
     });
 
     it('shows with every term true, and closes when any one of them goes', () => {
-        const { walk, preference, editorOpen, flush } = setup();
+        const { walk, preference, flush } = setup();
         const detach = walk.attachSource(source());
-        flush();
-        expect(walk.isOpen()).toBe(true);
-
-        editorOpen.set(true);
-        flush();
-        expect(walk.isOpen()).toBe(false);
-        editorOpen.set(false);
         flush();
         expect(walk.isOpen()).toBe(true);
 
@@ -222,14 +209,6 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         walk.to3d();
         flush();
         expect(walk.isOpen()).toBe(false);
-    });
-
-    it("reads the camp's own pin, never the room's", () => {
-        const { walk, flush } = setup();
-        TestBed.inject(HomeRendererPreferenceService).setRenderer('2d');
-        walk.attachSource(source());
-        flush();
-        expect(walk.isOpen()).toBe(true);
     });
 
     it('walks in 3D for a player whose device stored 2D before the choice was gone', () => {
@@ -368,7 +347,7 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         await Promise.resolve();
     });
 
-    it('drops the parting cover once the view that was left has unmounted, so the next view (the docked editor) never mounts under it', async () => {
+    it('drops the parting cover once the view that was left has unmounted, so the next view never mounts under it', async () => {
         const { walk, flush } = setup();
         walk.attachSource({ ...source(), shade: () => ({ alpha: 1, color: 'rgb(0, 0, 0)' }) });
         flush();
@@ -384,8 +363,8 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(walk.partingFrame()).toBeNull();
     });
 
-    it('offers the camp in 3D exactly when the toggle would act: a pilot camp, a capable device, the switch on, the editor shut', () => {
-        const { walk, overlay, editorOpen, flush } = setup();
+    it('offers the camp in 3D exactly when the toggle would act: a pilot camp, a capable device, the switch on', () => {
+        const { walk, overlay, flush } = setup();
         expect(walk.offered()).toBe(false);
         walk.attachSource(source('cavestop'));
         flush();
@@ -393,9 +372,6 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         walk.attachSource(source('forest'));
         flush();
         expect(walk.offered()).toBe(true);
-        editorOpen.set(true);
-        expect(walk.offered()).toBe(false);
-        editorOpen.set(false);
         overlay.setForced(false);
         // The balance flag ships on, so the switch stays on without the force.
         expect(walk.offered()).toBe(overlay.enabled());
@@ -427,15 +403,9 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBeNull();
     });
 
-    it('the dock\'s "3D view" does nothing off the pilot or with the editor open', () => {
-        const { walk, preference, editorOpen, flush } = setup();
+    it('the dock\'s "3D view" does nothing off the pilot', () => {
+        const { walk, preference, flush } = setup();
         walk.attachSource(source('cavestop'));
-        flush();
-        walk.to3d();
-        flush();
-        expect(preference.choice()).toBeNull();
-        walk.attachSource(source('forest'));
-        editorOpen.set(true);
         flush();
         walk.to3d();
         flush();

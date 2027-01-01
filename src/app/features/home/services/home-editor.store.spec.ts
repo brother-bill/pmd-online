@@ -377,17 +377,26 @@ describe('HomeEditorStore — the Decorate entry (decorate-entry.ts)', () => {
     const ROOM = { place: 'room', access: 'open' } as const;
     const YARD = { place: 'yard', access: 'open' } as const;
 
-    it('is hidden with no door, open in the room, a walk-in in the yard, and hidden while the editor is up', async () => {
+    it('is hidden with no door and in the plain room, and a walk-in on the camp', () => {
         const { store } = setup();
         expect(store.entry()).toEqual({ kind: 'hidden' });
         store.setHouseDoor(YARD, {}, vi.fn());
         expect(store.entry()).toEqual({ kind: 'walk-in' });
         expect(store.insideHouse()).toBe(false);
         store.setHouseDoor(ROOM, {});
-        expect(store.entry()).toEqual({ kind: 'open' });
-        expect(store.insideHouse()).toBe(true);
-        expect(await store.openEditor()).toBe(true);
         expect(store.entry()).toEqual({ kind: 'hidden' });
+        expect(store.insideHouse()).toBe(true);
+    });
+
+    it('a press goes in by the camp\'s own way in, which goes with its door', () => {
+        const { store } = setup();
+        const walkIn = vi.fn();
+        store.setHouseDoor(YARD, {}, walkIn);
+        expect(store.pressDecorate()).toBe(true);
+        expect(walkIn).toHaveBeenCalledOnce();
+        store.setHouseDoor(null);
+        expect(store.pressDecorate()).toBe(false);
+        expect(walkIn).toHaveBeenCalledOnce();
     });
 
     it('is hidden in 2D-only mode, and no press or other way opens the editor (owner 2026-12-21)', async () => {
@@ -399,49 +408,26 @@ describe('HomeEditorStore — the Decorate entry (decorate-entry.ts)', () => {
         expect(store.entry()).toEqual({ kind: 'hidden' });
         expect(store.pressDecorate()).toBe(false);
         expect(walkIn).not.toHaveBeenCalled();
-        store.setHouseDoor(ROOM, {});
-        expect(store.entry(), 'the camp\'s failure locks the room too').toEqual({ kind: 'hidden' });
         expect(await store.openEditor()).toBe(false);
         expect(store.open()).toBe(false);
-        modes.campHeld.set(false);
-        modes.roomHeld.set(true);
-        expect(store.entry()).toEqual({ kind: 'hidden' });
-        expect(await store.openEditor()).toBe(false);
         // Out of the mode (3D tried again and drawn): Decorate is back.
-        modes.roomHeld.set(false);
-        expect(store.entry()).toEqual({ kind: 'open' });
-        expect(await store.openEditor()).toBe(true);
-    });
-
-    it('a press opens the editor in the room and walks in from the yard, through the scene\'s own way in', async () => {
-        const { store } = setup();
-        const walkIn = vi.fn();
-        store.setHouseDoor(YARD, {}, walkIn);
-        expect(store.pressDecorate()).toBe(true);
-        expect(walkIn).toHaveBeenCalledOnce();
-        expect(store.open()).toBe(false);
-        store.setHouseDoor(ROOM, {});
-        expect(store.pressDecorate()).toBe(true);
-        await vi.waitFor(() => expect(store.open()).toBe(true));
-        // A room's door carries no walk-in: the yard's is dropped with its door.
-        expect(walkIn).toHaveBeenCalledOnce();
-        store.setHouseDoor(null);
-        expect(store.pressDecorate()).toBe(false);
+        modes.campHeld.set(false);
+        expect(store.entry()).toEqual({ kind: 'walk-in' });
     });
 
     it('a blocked press says why, beside the button, until the door changes, and never opens', () => {
         const { store } = setup();
-        store.setHouseDoor({ place: 'room', access: 'tent' }, {});
+        store.setHouseDoor({ place: 'yard', access: 'tent' }, {});
         expect(store.entry()).toEqual({ kind: 'blocked', block: 'tent' });
         expect(store.doorNotice()).toBeNull();
         expect(store.pressDecorate()).toBe(true);
         expect(store.doorNotice()).toMatchObject({ key: 'story.home.editor.no-room' });
         expect(store.open()).toBe(false);
         // The same door published again (a rooms re-read) keeps the line…
-        store.setHouseDoor({ place: 'room', access: 'tent' }, {});
+        store.setHouseDoor({ place: 'yard', access: 'tent' }, {});
         expect(store.doorNotice()).not.toBeNull();
         // …a different one drops it.
-        store.setHouseDoor({ place: 'yard', access: 'tent' }, {});
+        store.setHouseDoor(YARD, {});
         expect(store.doorNotice()).toBeNull();
     });
 
@@ -471,71 +457,6 @@ describe('HomeEditorStore — the Decorate entry (decorate-entry.ts)', () => {
         expect(await store.openEditor()).toBe(true);
     });
 
-    it('openOnYard opens the editor on the Yard and says so', async () => {
-        const { store } = setup();
-        store.setHouseDoor(ROOM, {});
-        expect(await store.openOnYard()).toBe(true);
-        expect(store.open()).toBe(true);
-        expect(store.room()?.id).toBe(EXTERIOR_ID);
-        expect(store.announcement()).toMatchObject({ key: 'story.home.editor.room-shown', itemKey: `story.home.room.${EXTERIOR_ID}` });
-    });
-
-    it('the player\'s close runs what the yard\'s Decorate armed, once, after the editor is put away (owner 2026-11-21)', async () => {
-        const { store } = setup();
-        const room = {};
-        store.setHouseDoor(ROOM, room);
-        expect(await store.openOnYard()).toBe(true);
-        const back = vi.fn(() => expect(store.open()).toBe(false));
-        store.whenClosed(back, room);
-        // Switching tabs, Yard to the house and back, is not a close.
-        store.selectRoom(0);
-        store.nextRoom();
-        expect(back).not.toHaveBeenCalled();
-        store.close();
-        expect(back).toHaveBeenCalledOnce();
-        // Opened again from inside the house: its close stays inside.
-        expect(await store.openEditor()).toBe(true);
-        store.close();
-        expect(back).toHaveBeenCalledOnce();
-    });
-
-    it('a door shut under the editor, a forget by its own scene, or a reset drops the walk back; another scene\'s forget does not', async () => {
-        const { store } = setup();
-        const room = {};
-        store.setHouseDoor(ROOM, room);
-        await store.openEditor();
-        const shut = vi.fn();
-        store.whenClosed(shut, room);
-        store.setHouseDoor(null, room);
-        expect(store.open()).toBe(false);
-        expect(shut).not.toHaveBeenCalled();
-
-        store.setHouseDoor(ROOM, room);
-        await store.openEditor();
-        const kept = vi.fn();
-        store.whenClosed(kept, room);
-        store.forgetWhenClosed({});
-        store.close();
-        expect(kept).toHaveBeenCalledOnce();
-
-        await store.openEditor();
-        const forgotten = vi.fn();
-        store.whenClosed(forgotten, room);
-        store.forgetWhenClosed(room);
-        store.close();
-        await store.openEditor();
-        store.whenClosed(forgotten, room);
-        // The test API's reset: no owner, everything goes.
-        store.forgetWhenClosed();
-        store.close();
-        expect(forgotten).not.toHaveBeenCalled();
-    });
-
-    it('openOnYard opens nothing at tier 0: a tent has no yard either', async () => {
-        const { store } = setup(save => { save.home = { id: 'main', tier: 0 }; });
-        expect(await store.openOnYard()).toBe(false);
-        expect(store.open()).toBe(false);
-    });
 });
 
 describe('HomeEditorStore — opening', () => {

@@ -9,7 +9,6 @@ import {
     computed,
     effect,
     inject,
-    input,
     isDevMode,
     output,
     type OnInit,
@@ -18,7 +17,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { PmdSpeechBubbleComponent } from '../../../../shared/components/speech-bubble/pmd-speech-bubble.component';
-import { ConnectionHealthService, LibGameStageDirective } from '@singularity/ngx-ui';
+import { ConnectionHealthService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { environment } from '../../../../../environments/environment';
@@ -34,12 +33,10 @@ import { Camp3dWalkService, type PlotFacts, type PlotFrame, type PlotSceneSource
 import { GardenService } from '../../services/garden.service';
 import { HomeSongService } from '../../services/home-song.service';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
-import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
+import { ariaKeyShortcut } from '../../lib/aria-key-shortcut';
 import { HomeEditorStore } from '../../services/home-editor.store';
-import { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
-import { PageOwnerService, type PageOwner } from '../../../../core/services/input/page-owner.service';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
@@ -56,9 +53,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
 import { loadCampSeason } from '../../lib/camp-season-load';
 import type { CampSeasonSet } from './camp-3d-season';
 import { HOME_3D_WALK } from '../../config/home-3d-walk.config';
-import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { INPUT_ACTIONS, type InputAction } from '../../../../shared/config/input-bindings.config';
-import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { getTerrain, type TerrainId } from '../../../../shared/config/terrain-registry';
 import { emojiInkSegments, type InkSegment } from '../../../../shared/lib/canvas-text/ink-bounds';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
@@ -67,28 +62,7 @@ import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-lo
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { previewModelRegistry, storedModelPreview } from '../../../../shared/lib/three/model-preview';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
-import type { Home3dSheetLookup } from '../home/home-3d-art';
-import type { Home3dCursorState } from '../home/home-3d-cursor';
-import {
-    home3dClientBox,
-    home3dEditorCursorState,
-    home3dEditorHighlight,
-    home3dEditorNamedPiece,
-    home3dEditorToolbarAnchor,
-    home3dEditorToolbarSubject,
-    home3dPieceList,
-    home3dScreenBox,
-} from '../home/home-3d-editor-surface';
-import {
-    home3dDrag,
-    home3dDrop,
-    home3dHover,
-    home3dPress,
-    home3dTap,
-    home3dTriggersFree,
-    type Home3dPointerIntents,
-    type Home3dPointerPick,
-} from '../home/home-3d-input';
+import { home3dTriggersFree } from '../home/home-3d-input';
 import { camp3dCinematic } from './camp-3d-actors';
 import {
     CAMP_3D_CAMERA_COMMANDS,
@@ -96,8 +70,6 @@ import {
     bindCamp3dInput,
     camp3dCameraKeyGate,
     camp3dCameraRoutes,
-    camp3dEditorKeyGate,
-    ariaKeyShortcut,
     camp3dCameraCommand,
     camp3dCameraTools,
 } from './camp-3d-input';
@@ -108,10 +80,6 @@ import type { CampCrowns } from './camp-3d-foliage-geometry';
 import { campHeightmapUrl, loadCampHeightfield } from './camp-heightmap';
 import { campPromptFoot } from '../../lib/camp-hud-focus';
 import { ScreenShade, sameEmoteChips, type EmoteChip } from '../home/home-3d-walk-overlay';
-import { editorCursorWords } from '../../lib/editor-cursor-words';
-import { DOCUMENT } from '@angular/common';
-import { View3dHandoverService, reportNextFrame } from '../../services/view-3d-handover.service';
-import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 
 /**
  * The GPU and the network, as the view reaches them: the scene on a canvas,
@@ -155,8 +123,8 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
 
 /**
  * The camp's 3D view (ticket #3303, B3D-10): the outdoor plot drawn by
- * `Camp3dScene`, mounted IN PLACE in `#game-container` under the HUD — the
- * room walk view's shape (`Home3dViewComponent` in walk mode). It lives in
+ * `Camp3dScene`, mounted IN PLACE in `#game-container` under the HUD — It
+ * lives in
  * the lazy `features/home/view-3d/camp` chunk behind `Camp3dWalkHostComponent`'s one
  * @defer.
  *
@@ -194,10 +162,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
  * rotate left and right, zoom in and out as one control, recenter and
  * Decorate, all icons in 44 px boxes (`VIEW_3D_PHONE_ROW`), with no key
  * text, scrolling sideways where it does not fit, and a pinch icon beside it
- * until the player first pinches. Editing on touch keeps the two turns
- * behind their fold toggle (owner 2026-11-06, remembered on the device,
- * `View3dTouchService`); editing in a narrow window, the five camera icons
- * in the row. A desktop keeps the full strip, Recenter with its words, and
+ * until the player first pinches. A desktop keeps the full strip, Recenter with its words, and
  * Decorate stays the HUD dock's.
  *
  * On the way out everything is disposed, the context force-lost and Phaser
@@ -205,48 +170,11 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
  * so a caller awaiting `leavePlot` gets a live 2D camp. A lost context, a
  * failed mount or a throwing frame says so through `lostContext`, which
  * the service turns into the host's alert, storing nothing.
- *
- * **Editor mode** (doc 77 §2.2 A5's view half, §2.3): given `editorSource`
- * (the room scene's yard camp, `Home3dOverlayService.attachYardCamp`, whose
- * `frame()` is null and whose `garden()` carries the editor's yard), the
- * view draws that camp instead of the walk's, and is the yard editor's
- * surface. The mode is fixed when the view starts (`ngOnInit`): a host with
- * another source mounts another view.
- *
- * - **No walk side effects.** It never `attach()`es to `Camp3dWalkService`,
- *   reports a camera yaw, holds a door's first frame or hands it a tap.
- * - **The room's rules.** The cursor, highlight and name chip come from
- *   `HomeEditorStore` through `home-3d-editor-surface.ts`, as the room's
- *   editor view reads them; the chip is `aria-hidden`. A pointer is
- *   `home3dHover` / `home3dTap` / `home3dPress` / `home3dDrag` /
- *   `home3dDrop` over the scene's yard picks (`Camp3dControls`' editor
- *   intents).
- * - **The piece toolbar** (#4474, doc 77 §2.4: both surfaces). The view
- *   publishes where the bar stands: the piece's box on screen, its corners
- *   (`home3dEditorToolbarAnchor`) projected through
- *   `Camp3dScene.yardToCanvas` as the name chip is, in client px
- *   into `HomePieceToolbarService`, and hides the name chip while the bar
- *   is up: the bar names the piece itself. A tap opens the bar through
- *   `home3dTap`, as in the room. Whoever mounts the view draws the bar.
- * - **Keys and pad.** The editor's keys stay the docked editor's
- *   (`camp3dEditorKeyGate`); the turns, zoom and recentre are the camera's
- *   on keys, pad and buttons, and on touch the two turn buttons stay. The
- *   triggers zoom only while no list pages on them (`cameraPages`, the
- *   room's rule).
- * - **Focus.** The canvas is ngx-ui's stage (`libGameStage`): in the tab
- *   order, its ring the library's, and focused once the camp is up.
- * - **Names.** The canvas is named for the yard as it stands (the room
- *   view's description), described by the
- *   editor's keys and the turns, and `aria-keyshortcuts` lists them, all
- *   from the bindings.
- * - **Framing.** The camera frames the yard in what the docked palette
- *   leaves (`--home3d-dock-inset`, measured on the `.frame-area` probe).
  */
 @Component({
     selector: 'app-camp-3d-view',
-    imports: [LibGameStageDirective, View3dCameraToolsComponent, View3dLabelComponent, View3dPinchHintComponent, PmdSpeechBubbleComponent],
+    imports: [View3dCameraToolsComponent, View3dLabelComponent, View3dPinchHintComponent, PmdSpeechBubbleComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { '[class.editing]': 'editing()' },
     /*
      * The template's notes, in its order. Kept out of the template string,
      * which the camp chunk's budget measures as shipped text
@@ -257,21 +185,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
      *   it is the one-row panel: the five camera icons, then Decorate and "2D
      *   view" as icons too (`view3dHudTools`), which the dock then leaves out
      *   (`View3dHudPanelService`); a refused Decorate is described by its
-     *   reason, an sr-only line the toolbar draws. Editing on touch, the turns behind
-     *   their fold toggle; editing in a narrow window, the camera's five icons
-     *   in the row; a desktop, the full strip.
-     *
-     * - The yard editor over the camp (doc 77 §2.2): a stage the player steers,
-     *   so it takes focus, and its two-tone ring is ngx-ui's (libGameStage, on
-     *   this exact-size frame).
-     *
-     * - The framed area: the canvas less the docked palette's inset, which the
-     *   overlay publishes. Measured, never seen.
-     *
-     * - The yard piece the editor's cursor is on, over its top. The docked
-     *   editor already says it (its "On:" line); this is that line's visual
-     *   twin, and is never read a second time. Not while the piece toolbar
-     *   stands there: it names the piece itself.
+     *   reason, an sr-only line the toolbar draws; a desktop, the full strip.
      *
      * - The 2D Phaser text has no live region. The canvas names the prompt; this
      *   visual twin (aria-hidden) must not announce it again.
@@ -293,35 +207,17 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
     template: `
         <div class="stage-corner" [class.touch]="touchDevice()" [class.row]="phoneRow()" data-screen-notice-avoid>
             <app-view-3d-camera-tools class="stage-tools" [label]="t('story.home.view3d.camera.label')"
-                [tools]="cameraButtons()" drawn (pressed)="pressTool($event)" [panel]="phoneRow()"
-                [collapsible]="touchEditing()" [toggleLabel]="t('story.home.view3d.camera.toggle')"
-                [collapsed]="touchPrefs.toolsCollapsed()" (collapsedChange)="touchPrefs.setToolsCollapsed($event)" />
+                [tools]="cameraButtons()" drawn (pressed)="pressTool($event)" [panel]="phoneRow()" />
             @if (touchDevice()) {
                 <app-view-3d-pinch-hint />
             }
         </div>
-        @if (editing()) {
-            <div class="stage-frame lib-game-stage-frame">
-                <canvas
-                    #canvas
-                    libGameStage
-                    role="img"
-                    [attr.aria-keyshortcuts]="keyShortcuts()"
-                    [attr.aria-label]="description()"
-                    aria-describedby="camp3d-controls"></canvas>
-            </div>
-            <div #frameArea class="frame-area" aria-hidden="true"></div>
-        } @else {
-            <canvas
-                #canvas
-                role="img"
-                [attr.aria-keyshortcuts]="keyShortcuts()"
-                [attr.aria-label]="description()"
-                aria-describedby="camp3d-controls"></canvas>
-        }
-        @if (!toolbar.anchor() && nameChip(); as name) {
-            <app-view-3d-label class="name-chip" kind="name" [text]="name.text" [x]="name.x" [y]="name.y" inPane />
-        }
+        <canvas
+            #canvas
+            role="img"
+            [attr.aria-keyshortcuts]="keyShortcuts()"
+            [attr.aria-label]="description()"
+            aria-describedby="camp3d-controls"></canvas>
         @if (promptChip(); as prompt) {
             <app-view-3d-label class="prompt-chip" kind="prompt" [text]="prompt.text" [x]="prompt.x" [y]="prompt.y" />
         }
@@ -335,7 +231,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
         @if (building()) {
             <p class="status" role="status">{{ t('story.home.view3d.camp.loading') }}</p>
         }
-        <p id="camp3d-controls" hidden>{{ t(editing() ? 'story.home.view3d.camp.editor-controls' : 'story.home.view3d.camp.controls', controlsParams()) }}</p>
+        <p id="camp3d-controls" hidden>{{ t('story.home.view3d.camp.controls', controlsParams()) }}</p>
     `,
     /*
      * The styles' notes, in their order, kept out of the styles string for
@@ -349,13 +245,9 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
      * - Top left: the HUD dock holds the bottom right, the hub clock the top
      *   right.
      *
-     * - Touch: editing, the folding strip with a smaller tap floor (still over
-     *   2.5.8's 24px), and the pinch hint beside its top.
-     *
      * - The phone row (VIEW_3D_PHONE_ROW, 44px boxes), which sizes itself:
      *   capped at the view's width less its insets, so a row too long for it
-     *   scrolls sideways instead of wrapping. Its px are real px through
-     *   --view3d-px (the zoom's inverse, editing).
+     *   scrolls sideways instead of wrapping.
      *
      * - The prompt is app-view-3d-label, which sizes and draws itself.
      *
@@ -371,20 +263,9 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
      * - Over the canvas and its chips, under the camera tools (z-index 3), as
      *   2D's fade is under the HUD.
      *
-     * - Walking, the corner and the notice stand inside the screen's safe area
+     * - The corner and the notice stand inside the screen's safe area
      *   (`--view3d-safe-*`, the notch and the home indicator, which the walk
-     *   host publishes; unset in the editor's full view, which pads itself).
-     *
-     * - Editing, the view sits in the docked editor's zoomed full view (screen
-     *   space, zoomed): real px through the zoom's inverse, as the room's editor
-     *   view authors them, and a container, so a dock inset the overlay
-     *   publishes in cqw resolves against this view's width. Its one font size
-     *   is the walk's, on screen, restated through that inverse (owner
-     *   2026-11-20: the camera bar went tiny in the editor; it was a fixed 16
-     *   real px). ui-scale.config.spec.ts holds the two equal.
-     *
-     * - The stage ring's frame is exactly the canvas's box; the ring's width is
-     *   3 real px through the zoom (ngx-ui's token).
+     *   host publishes).
      */
     // .chat-chip hangs from the head point by its bottom, the bubble's tail included (said here: a comment in the template ships).
     styles: [`
@@ -400,33 +281,17 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
         .emote-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; font-size: 1.6em; line-height: 1; text-shadow: 0.08em 0 #20242c, -0.08em 0 #20242c, 0 0.08em #20242c, 0 -0.08em #20242c; }
         .screen-shade { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: #000; }
         .status { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; color: #fff; pointer-events: none; }
-        :host(.editing) { container-type: inline-size; font-size: calc(max(12px, calc(12px * var(--ui-magnification, 3))) * var(--ui-dialog-zoom-inv, 0.3333)); }
-        :host(.editing) .stage-corner { max-width: calc(100% - var(--home3d-dock-inset, 0px)); --view3d-tool-min: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
-        :host(.editing) .stage-corner.touch { --view3d-tool-min: calc(32px * var(--ui-dialog-zoom-inv, 0.3333)); }
-        :host(.editing) .stage-corner.row { max-width: calc(100% - var(--home3d-dock-inset, 0px) - 0.8em); --view3d-px: calc(1px * var(--ui-dialog-zoom-inv, 0.3333)); }
-        .stage-frame { width: 100%; height: 100%; --lib-game-ring-stage-width: calc(3px * var(--ui-dialog-zoom-inv, 1)); }
-        .frame-area { position: absolute; top: 0; left: 0; height: 0; width: calc(100% - var(--home3d-dock-inset, 0px)); visibility: hidden; pointer-events: none; }
     `],
 })
 export class Camp3dViewComponent implements OnInit {
-    /**
-     * The docked editor's yard camp (doc 77 §2.2), or null for the walk. Read
-     * once, as the view starts: it fixes the mode for the view's life.
-     */
-    readonly editorSource = input<PlotSceneSource | null>(null);
     /** The device lost the context, the camp could not be built, or a frame threw: back to 2D, the service's alert, nothing stored. */
     readonly lostContext = output<void>();
     /** The camp is built and drawing: its host may offer the one-time 2D hint. */
     readonly ready = output<void>();
 
     private readonly walk = inject(Camp3dWalkService);
-    private readonly editor = inject(HomeEditorStore);
-    private readonly documentRef = inject(DOCUMENT);
-    /** The piece toolbar (#4474): drawn over the yard by whoever mounts the view, at the anchor this view publishes editing. */
-    protected readonly toolbar = inject(HomePieceToolbarService);
-    private readonly overlay = inject(Home3dOverlayService);
-    private readonly handover = inject(View3dHandoverService);
-    private readonly pageOwners = inject(PageOwnerService);
+    /** Decorate, as the house's store offers it (`HomeEditorStore.entry`). */
+    private readonly home = inject(HomeEditorStore);
     private readonly assets = inject(AssetService);
     private readonly crashReports = inject(CrashReportService);
     private readonly dialogs = inject(DialogService);
@@ -448,16 +313,6 @@ export class Camp3dViewComponent implements OnInit {
     private readonly loadField = inject(CAMP_3D_HEIGHTFIELD);
     private readonly loadCrowns = inject(CAMP_3D_CROWNS);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-    /**
-     * Editing, the camera as a page owner that turns nothing (the room
-     * editor view's): focus on the camp makes it the ACTIVE owner, so a
-     * trigger pull there zooms and does not also turn the palette.
-     */
-    private readonly cameraPages: PageOwner = {
-        element: this.host.nativeElement,
-        selected: () => false,
-        pageBy: () => undefined,
-    };
     /** A phone or tablet: the compact strip, pinch to zoom. */
     protected readonly touchDevice = inject(TouchDeviceService).isTouchDevice;
     protected readonly touchPrefs = inject(View3dTouchService);
@@ -467,8 +322,6 @@ export class Camp3dViewComponent implements OnInit {
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
     /** The plot camera's fade over the camp (`PlotFrame.shade`), written straight to its style each frame. */
     private readonly shade = viewChild.required<ElementRef<HTMLElement>>('shade');
-    /** Editing, the canvas less the docked palette's inset (`--home3d-dock-inset`): measured, never seen. */
-    private readonly frameArea = viewChild<ElementRef<HTMLElement>>('frameArea');
     private readonly shadeLook = new ScreenShade();
     private readonly park = new PhaserLoopPark();
     private readonly autoRun = new GraphicsAutoRun(this.graphics, step => this.onAutoStepDown(step));
@@ -485,41 +338,9 @@ export class Camp3dViewComponent implements OnInit {
 
     /** The camp's facts, read once as the view starts (`ngOnInit`): what the scene builds and the canvas is named after. */
     private facts: PlotFacts | null = null;
-    /** The editor's source, latched as the view starts; null for the walk. */
-    private editSource: PlotSceneSource | null = null;
-    /** True in editor mode (`editorSource` given), set once as the view starts. */
-    protected readonly editing = signal(false);
     /** Undoes the walk's `attach()` (walk mode) and the camera's page-owner registration (editor mode). */
     private detach = (): void => undefined;
-    private unpage = (): void => undefined;
 
-    private readonly lookup: Home3dSheetLookup = key => this.sheets.get('objects', key);
-
-    /** Editing, the cursor, footprint, verdict and piece in hand, as the scene's cursor draws them (`home3dEditorCursorState`). */
-    private readonly cursorState = computed<Home3dCursorState | null>(() =>
-        this.editing() ? home3dEditorCursorState(this.editor, this.lookup) : null);
-    /**
-     * The yard piece a mouse or pen is pointing at, empty-handed: VIEW-LOCAL
-     * (it lights the piece and moves nothing in the store). Null over the
-     * ground, off the canvas, and from any change to the yard until the
-     * pointer next moves.
-     */
-    private readonly pointedPiece = signal<string | null>(null);
-    /** Where a mouse or pen rests over the canvas, client px, from its last hover (`framed` re-picks there); null off it or once a button goes down. */
-    private hoverAt: { readonly x: number; readonly y: number } | null = null;
-    /** The selection highlight, empty-handed: the pointed piece, else the cursor's (`home3dEditorHighlight`). */
-    private readonly highlighted = computed<string | null>(() =>
-        this.editing() ? home3dEditorHighlight(this.editor, this.pointedPiece()) : null);
-    /** What the name chip names, empty-handed, and its top in the yard's room space (`home3dEditorNamedPiece`). */
-    private readonly namedPiece = computed(() => (this.editing() ? home3dEditorNamedPiece(this.editor) : null));
-    /** The name chip over that piece. Set only when its words or its whole-px spot move. */
-    protected readonly nameChip = signal<{ text: string; x: number; y: number } | null>(null);
-    /** Where the piece toolbar stands: its piece's corners in the yard's room space (`home3dEditorToolbarAnchor`); null walking or with no bar. */
-    private readonly toolbarCorners = computed(() => (this.editing() ? home3dEditorToolbarAnchor(this.editor, this.toolbar.mode()) : null));
-    /** The placed yard piece the bar is for, measured as drawn (`home3dEditorToolbarSubject`); null carrying, walking or with no bar. */
-    private readonly toolbarSubject = computed(() => (this.editing() ? home3dEditorToolbarSubject(this.editor, this.toolbar.mode()) : null));
-    /** What `nameChip` was last worded from, so a still frame does not word it again. */
-    private nameSaid: { key: string; lang: string; text: string } | null = null;
 
     /** True until the camp is built and drawing. */
     protected readonly building = signal(true);
@@ -540,25 +361,21 @@ export class Camp3dViewComponent implements OnInit {
 
     /** A phone (`View3dPhoneService`): a touch screen, or a window as narrow as one. */
     private readonly phone = inject(View3dPhoneService).isPhone;
-    /** Editing on a touch screen: the two turns behind their fold toggle, as before. */
-    protected readonly touchEditing = computed(() => this.touchDevice() && this.editing());
-    /** The camera buttons as the one icon row: the walk on a phone, or editing in a narrow window. */
-    protected readonly phoneRow = computed(() => this.phone() && !this.touchEditing());
+    /** The camera buttons as the one icon row, on a phone. */
+    protected readonly phoneRow = computed(() => this.phone());
 
     /**
      * The camera buttons, named, with the key each stands for (the lake's
-     * strip is the same table): all five as icons, then Decorate while
-     * walking; the turns alone editing on touch.
+     * strip is the same table): all five as icons, then Decorate.
      */
     protected readonly cameraButtons = computed((): readonly View3dCameraTool[] => {
         this.bindings.bindings();
         const camera = camp3dCameraTools({
-            turnsOnly: this.touchEditing(),
             iconOnly: true,
             name: key => this.t(key),
             keysFor: action => this.bindings.keysFor(action),
         });
-        return this.editing() ? camera : [...camera, ...this.panelHudTools()];
+        return [...camera, ...this.panelHudTools()];
     });
 
 
@@ -566,13 +383,11 @@ export class Camp3dViewComponent implements OnInit {
      * Decorate (where the house editor's entry shows it at all: refused,
      * described by its reason, where it cannot open), an icon on the
      * phone's row and in words elsewhere, with its key for
-     * `aria-keyshortcuts`, then the song at home. No Residents: nobody
-     * lives in the camp.
+     * `aria-keyshortcuts`, then the song at home.
      */
     private panelHudTools(): View3dCameraTool[] {
         return view3dHudTools({
-            residents: false,
-            editor: this.editor,
+            editor: this.home,
             songs: this.songs,
             prompt: this.phone() ? undefined : this.input,
             name: (key, params) => this.t(key, params),
@@ -585,21 +400,15 @@ export class Camp3dViewComponent implements OnInit {
 
     /**
      * What the canvas answers to, for `aria-keyshortcuts`: the directions
-     * and W/A/S/D (the walk's, or the editor's cursor), then interact
-     * walking, or confirm and the Controls key editing, and the
-     * camera's — all from the player's bindings, so a remap re-labels it.
+     * and W/A/S/D, then interact, and the camera's — all from the player's bindings, so a remap re-labels it.
      */
     protected readonly keyShortcuts = computed(() => {
         this.bindings.bindings();
-        const verbs = this.editing()
-            ? [INPUT_ACTIONS.HOME_CONFIRM]
-            : [INPUT_ACTIONS.HOME_INTERACT];
         const tokens = [
             ...WALK_KEY_ACTIONS.flatMap(action => this.bindings.keysFor(action)),
             'w', 'a', 's', 'd',
-            ...verbs.flatMap(action => this.bindings.keysFor(action)),
+            ...this.bindings.keysFor(INPUT_ACTIONS.HOME_INTERACT),
             ...Object.values(CAMP_3D_CAMERA_COMMANDS).flatMap(action => this.bindings.keysFor(action)),
-            ...(this.editing() ? this.bindings.keysFor(INPUT_ACTIONS.HOME_CONTROLS) : []),
         ];
         return [...new Set(tokens.map(ariaKeyShortcut))].join(' ');
     });
@@ -612,48 +421,15 @@ export class Camp3dViewComponent implements OnInit {
             const key = this.bindings.keysFor(action)[0];
             return key ? keyName(key, t) : this.t('story.controls.none');
         };
-        const turns = {
+        return {
+            interact: first(INPUT_ACTIONS.HOME_INTERACT),
             turnLeft: first(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT),
             turnRight: first(INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT),
         };
-        // Editing: how to aim and place, the turns, and which key lists every control (the room's line, plus the turns).
-        if (this.editing()) {
-            return {
-                aim: WALK_KEY_ACTIONS.map(first).join(', '),
-                place: first(INPUT_ACTIONS.HOME_CONFIRM),
-                controls: first(INPUT_ACTIONS.HOME_CONTROLS),
-                ...turns,
-            };
-        }
-        return { interact: first(INPUT_ACTIONS.HOME_INTERACT), ...turns };
     });
 
-    /**
-     * Editing, the canvas's name: the yard as it stands (the room editor
-     * view's words, which change as the yard does and never with the
-     * camera). Nobody is home on the camp's
-     * yard, so its residents are "none".
-     */
-    private readonly yardDescription = computed(() => {
-        const room = this.editor.room();
-        if (!room) return this.t('story.home.view3d.no-room');
-        const pieces = home3dPieceList(room, (key, params) => this.t(key, params));
-        return this.t('story.home.view3d.description', {
-            room: this.roomName(room),
-            w: room.w,
-            h: room.h,
-            pieces,
-            residents: this.t('story.home.view3d.none'),
-        });
-    });
-
-    /** The canvas's name: walking, the camp, then where the leader stands and the prompt; editing, the yard. Never the camera. */
+    /** The canvas's name: the camp, then where the leader stands and the prompt. Never the camera. */
     protected readonly description = computed(() => {
-        // Editing, the yard, then where the cursor is and what stands there
-        // (#4474 part 3: the Cursor pane's last two lines).
-        if (this.editing()) {
-            return `${this.yardDescription()} ${editorCursorWords(this.editor, (key, params) => this.t(key, params), documentLocale(this.documentRef))}`;
-        }
         const terrain = this.facts ? getTerrain(this.facts.terrainId) : undefined;
         const camp = terrain ? this.t(terrain.nameKey) : this.t('story.home.view3d.none');
         const said = this.t('story.home.view3d.camp.description', { camp });
@@ -665,7 +441,6 @@ export class Camp3dViewComponent implements OnInit {
         let unbind = (): void => undefined;
         let observer: ResizeObserver | null = null;
         let uninstallProbe = (): void => undefined;
-        let unregisterPicture = (): void => undefined;
 
         // Settings → Video applies live: the store's row and caps, whoever moved them.
         effect(() => {
@@ -685,48 +460,16 @@ export class Camp3dViewComponent implements OnInit {
             const resting = this.walk.resting();
             untracked(() => this.scene?.rest(resting));
         });
-        // Editing, the scene follows the store: the cursor and the piece in
-        // hand, the highlight, and a yard that changed (what the pointer was
-        // over may have moved or gone). Walking, none of these run.
-        effect(() => {
-            const cursor = this.cursorState();
-            // Whether a pointer put it there changes only with the cursor itself.
-            if (this.editing()) untracked(() => this.scene?.setCursor(cursor, this.editor.cursorByPointer()));
-        });
-        effect(() => {
-            const highlighted = this.highlighted();
-            if (this.editing()) untracked(() => this.scene?.setHighlight(highlighted));
-        });
-        effect(() => {
-            if (!this.editing()) return;
-            this.editor.room();
-            untracked(() => this.pointedPiece.set(null));
-        });
-
         afterNextRender(() => {
             const canvas = this.canvas().nativeElement;
             void this.mount(canvas).then(mounted => {
                 if (!mounted || this.destroyed) return;
                 const controls = this.controls;
                 if (!controls) return;
-                // Editing, the editor's keys stay the docked editor's; walking, the plot's stay the plot's.
-                const gate = this.editing() ? camp3dEditorKeyGate : camp3dCameraKeyGate;
-                unbind = bindCamp3dInput(canvas, controls, gate(this.bindings, () => this.driving()));
-                // A button down ends the rest `framed` re-picks at: a right
-                // drag slides the camera under a pointer that is moving.
-                canvas.addEventListener('pointerdown', () => {
-                    this.hoverAt = null;
-                });
+                unbind = bindCamp3dInput(canvas, controls, camp3dCameraKeyGate(this.bindings, () => this.driving()));
                 observer = new ResizeObserver(() => this.fit(canvas));
                 observer.observe(canvas);
-                const frameArea = this.frameArea()?.nativeElement;
-                if (frameArea) observer.observe(frameArea);
                 uninstallProbe = this.installProbe();
-                // Its picture, for a Decorate swap to hold while the next view builds.
-                unregisterPicture = this.handover.registerView(canvas, () => this.scene?.redraw());
-                // The editor's yard is where a keyboard player starts from:
-                // its keys are the editor's, and they work from here.
-                if (this.editing()) canvas.focus();
                 this.ready.emit();
             });
         });
@@ -737,43 +480,25 @@ export class Camp3dViewComponent implements OnInit {
             observer?.disconnect();
             this.autoRun.stop();
             uninstallProbe();
-            unregisterPicture();
             this.scene?.dispose();
             this.scene = null;
-            if (!this.editing()) {
-                this.walk.reportCamera(null);
-                this.hudPanel.hold(false);
-            } else this.toolbar.setAnchor(null);
+            this.walk.reportCamera(null);
+            this.hudPanel.hold(false);
             this.releasePhaser();
-            this.unpage();
             this.detach();
         });
     }
 
     /**
-     * The mode, fixed for the view's life once its inputs are in: editing
-     * with an `editorSource`, else walking. Walking, the view is counted by
-     * the walk service from here, and released only once the scene is gone
-     * and Phaser is awake (`onDestroy`): `leavePlot` awaits exactly that.
-     * Editing, nothing of the walk's is touched.
+     * The view is counted by the walk service from here, and released only
+     * once the scene is gone and Phaser is awake (`onDestroy`): `leavePlot`
+     * awaits exactly that. The row carries Decorate (owner 2026-12-26), so
+     * the dock leaves its own out until the view goes.
      */
     ngOnInit(): void {
-        const source = this.editorSource();
-        if (source) {
-            this.editSource = source;
-            this.editing.set(true);
-            this.facts = source.facts();
-            this.unpage = this.pageOwners.register(this.cameraPages);
-            return;
-        }
         this.facts = this.walk.plotFacts();
         this.detach = this.walk.attach();
-        // The row carries Decorate (owner 2026-12-26), so the dock
-        // leaves its own out; walking only, given back on the way out.
-        effect(() => {
-            const held = !this.editing();
-            untracked(() => this.hudPanel.hold(held));
-        }, { injector: this.injector });
+        this.hudPanel.hold(true);
     }
 
     /** Auto stepped down: say so, the first time on this device, as the one screen notice. */
@@ -783,7 +508,7 @@ export class Camp3dViewComponent implements OnInit {
 
     /** A camera button: one step of the gesture it stands for; Decorate and the song their own. */
     protected pressTool(command: string): void {
-        if (pressView3dHudTool(command, { editor: this.editor, songs: this.songs, panel: this.hudPanel })) return;
+        if (pressView3dHudTool(command, { editor: this.home, songs: this.songs })) return;
         const known = camp3dCameraCommand(command);
         if (known) this.controls?.press(known);
     }
@@ -824,12 +549,7 @@ export class Camp3dViewComponent implements OnInit {
         if (this.destroyed || this.interrupted) return false;
         this.field = field;
         // The facts stay the ones the view opened on; the frame is live.
-        // Editing, the frame is the editor source's (null: no walker) and its
-        // garden carries the editor's yard, so the camp restages on a commit.
-        const edit = this.editSource;
-        const source: PlotSceneSource = edit
-            ? { facts: () => facts, frame: () => edit.frame(), garden: () => edit.garden?.() ?? null }
-            : { facts: () => facts, frame: () => this.walk.plotFrame() };
+        const source: PlotSceneSource = { facts: () => facts, frame: () => this.walk.plotFrame() };
         try {
             this.scene = this.createScene(canvas, {
                 source,
@@ -848,8 +568,8 @@ export class Camp3dViewComponent implements OnInit {
                     this.interrupt();
                 },
                 framed: () => this.framed(),
-                // Walking, the hand over a way out, a walk-up or a piece (owner report 2026-12-06).
-                ...(this.editing() ? {} : { pointsAt: (at: PlotTap | null) => this.driving() && this.walk.pointsAt(at) }),
+                // The hand over a way out, a walk-up or a piece (owner report 2026-12-06).
+                pointsAt: (at: PlotTap | null) => this.driving() && this.walk.pointsAt(at),
                 reducedMotion: this.ui.reduceMotion(),
                 // The first frame waits for what the player stands on and walks into; the set dressing streams in after.
                 staged: true,
@@ -893,7 +613,6 @@ export class Camp3dViewComponent implements OnInit {
 
     /** The rest of the build once the scene exists: its controls, Phaser handed over, the first size, the loop. */
     private startScene(canvas: HTMLCanvasElement, scene: Camp3dScene): void {
-        const editing = this.editing();
         this.controls = new Camp3dControls(
             scene.stageCamera,
             camp3dCameraRoutes(this.bindings),
@@ -901,42 +620,27 @@ export class Camp3dViewComponent implements OnInit {
             // A tap stands a sitter up, or walks the leader to what it
             // landed on (owner 2026-11-21): the plot plans the walk.
             (x, y) => {
-                if (this.driving() && !this.editing()) this.walk.tap(this.scene?.walkPick(this.canvasRect(), x, y) ?? null);
+                if (this.driving()) this.walk.tap(this.scene?.walkPick(this.canvasRect(), x, y) ?? null);
             },
-            // Editing, a pointer means what it means in the room's editor (doc 77 §2.3).
-            editing ? this.editorIntents() : undefined,
             // The held right button turns the leader to the ground under it, without a step.
             (x, y) => {
-                if (!this.driving() || this.editing()) return;
+                if (!this.driving()) return;
                 const at = this.scene?.groundAt(this.canvasRect(), x, y);
                 if (at) this.walk.face(at);
             },
         );
-        if (editing) {
-            // The editor's cursor and highlight from the first frame; the
-            // scene follows the cursor at the editor's distance from here.
-            scene.setCursor(this.cursorState());
-            scene.setHighlight(this.highlighted());
-            // Its first frame worth showing, on walk mode's terms (the reveal's
-            // required set, `Camp3dScene.revealReady`, and one more frame
-            // drawn), for a Decorate swap's held picture or the arrival's
-            // curtain (`View3dHandoverService`).
-            const ready = scene.revealReady(HOME_3D_WALK.firstFrameSettleMs);
-            void reportNextFrame(this.overlay, ready, scene, () => !this.destroyed && this.scene === scene).then(() => scene.revealShown());
-        } else {
-            // The first frame counts as drawn (the door's curtain lifts) once the
-            // reveal's required set is in (`Camp3dScene.revealReady`): the house
-            // and the yard with their models, never their 2D-art stand-ins, the
-            // leader's sprite and the programs compiled. The yard and the leader
-            // wait within the limit; the house is waited for whatever it takes,
-            // as a curtain lifting before it shows a camp with no house. The
-            // lawn, the wild flowers and the landscaping stream in after it.
-            this.walk.holdFirstFrame(Promise.resolve(), 0, scene.revealReady(HOME_3D_WALK.firstFrameSettleMs));
-            // The set dressing streams in once the curtain is off the reveal.
-            void this.walk.whenDrawn().then(() => {
-                if (this.scene === scene) scene.revealShown();
-            });
-        }
+        // The first frame counts as drawn (the door's curtain lifts) once the
+        // reveal's required set is in (`Camp3dScene.revealReady`): the house
+        // and the yard with their models, never their 2D-art stand-ins, the
+        // leader's sprite and the programs compiled. The yard and the leader
+        // wait within the limit; the house is waited for whatever it takes,
+        // as a curtain lifting before it shows a camp with no house. The
+        // lawn, the wild flowers and the landscaping stream in after it.
+        this.walk.holdFirstFrame(Promise.resolve(), 0, scene.revealReady(HOME_3D_WALK.firstFrameSettleMs));
+        // The set dressing streams in once the curtain is off the reveal.
+        void this.walk.whenDrawn().then(() => {
+            if (this.scene === scene) scene.revealShown();
+        });
         // Phaser steps headless (the walker, the ghosts and the prompt keep
         // living) behind a hidden canvas: two WebGL renderers drawing every
         // frame is what a phone cannot afford. The park shows the canvas
@@ -970,142 +674,23 @@ export class Camp3dViewComponent implements OnInit {
         this.lastStepMs = now;
         this.autoRun.frame(now);
         const driving = this.driving();
-        const triggersFree = driving && home3dTriggersFree(this.host.nativeElement.ownerDocument.activeElement) && this.cameraOwnsPages();
+        const triggersFree = driving && home3dTriggersFree(this.host.nativeElement.ownerDocument.activeElement);
         this.controls?.step(dt, driving ? activeGamepad() : null, triggersFree);
         if (now - this.timeCheckedMs >= CAMP_3D.timeCheckMs) {
             this.timeCheckedMs = now;
             scene.setTimeOfDay(this.timeOfDay());
         }
         // The walker's keys turn with the camera the screen shows (doc 77 §6,
-        // W1), and the yard's Decorate keeps its framing (`decorate-return.ts`).
-        if (!this.editSource) this.walk.reportCamera(scene.stageCamera, scene);
-        const frame = this.editSource ? this.editSource.frame() : this.walk.plotFrame();
+        // W1), and a camp staged anew keeps its framing (`yard-spot.ts`).
+        this.walk.reportCamera(scene.stageCamera, scene);
+        const frame = this.walk.plotFrame();
         this.directCamera(scene, frame);
         this.updateFrame(scene, frame);
-        if (this.editSource) {
-            // The piece in hand under a resting pointer follows the yard as
-            // the camera moves it. The camera holds still for a pointed
-            // cursor (`HomeEditorStore.cursorByPointer`), but a turn, a zoom
-            // or a resize still moves the yard under a pointer that has not
-            // moved, and with no pointermove the ghost would stay on the cell
-            // it was over before. Re-picked through the camera this frame
-            // drew, the ghost is the cell a click now lands on, since a click
-            // picks through that same camera; `previewAt` writes nothing for
-            // the cell it already holds. Only while the cursor is still the
-            // pointer's, so a key's cursor is never pulled back under the mouse.
-            const at = this.hoverAt;
-            if (at && this.editor.heldFurnitureId() && this.editor.cursorByPointer() && driving) {
-                home3dHover(this.editor, this.pickAt(at.x, at.y), () => undefined);
-            }
-            this.updateNameChip(scene);
-            this.updateToolbarAnchor(scene);
-        }
-    }
-
-    /**
-     * Editing, may a trigger pull zoom: no list pages on it (`cameraPages`
-     * is the active owner, or there is none), the room editor view's rule.
-     * Walking, nothing else pages, so always.
-     */
-    private cameraOwnsPages(): boolean {
-        if (!this.editSource) return true;
-        const pages = this.pageOwners.active();
-        return pages === null || pages === this.cameraPages;
-    }
-
-    /**
-     * The name chip, over the top of the yard piece the editor's cursor is
-     * on, where the camera drew it this frame (`Camp3dScene.yardToCanvas`).
-     * Whole px, and set only when its words or its spot change.
-     */
-    private updateNameChip(scene: Camp3dScene): void {
-        const named = this.namedPiece();
-        const canvas = this.canvas().nativeElement;
-        const at = named ? scene.yardToCanvas(named.top, canvas.clientWidth, canvas.clientHeight) : null;
-        if (!named || !at) {
-            if (this.nameChip()) this.nameChip.set(null);
-            return;
-        }
-        const lang = this.trans.getCurrentLang();
-        const said = this.nameSaid;
-        const text = said?.key === named.nameKey && said.lang === lang ? said.text : this.t(named.nameKey);
-        this.nameSaid = { key: named.nameKey, lang, text };
-        const x = Math.round(at.x);
-        const y = Math.round(at.y);
-        const chip = this.nameChip();
-        if (chip?.text !== text || chip.x !== x || chip.y !== y) this.nameChip.set({ text, x, y });
-    }
-
-    /**
-     * The piece toolbar's anchor: its piece's box on screen, in CLIENT px
-     * (the bar is drawn outside this view). A placed piece is measured as
-     * it is drawn (`Camp3dScene.pieceScreenBox`: its model's own vertices,
-     * so the bar stands on the model's real top); the ghost, carrying, or a
-     * piece not drawn yet, by its corners projected through
-     * `Camp3dScene.yardToCanvas` as the name chip's top is
-     * (`home3dScreenBox`). The service keeps it only when it moves. Editing
-     * only (`framed`).
-     */
-    private updateToolbarAnchor(scene: Camp3dScene): void {
-        const corners = this.toolbarCorners();
-        const subject = this.toolbarSubject();
-        const canvas = this.canvas().nativeElement;
-        const w = canvas.clientWidth;
-        const h = canvas.clientHeight;
-        const drawn = subject ? scene.pieceScreenBox(subject, w, h) : null;
-        const box = drawn ?? (corners ? home3dScreenBox(corners, point => scene.yardToCanvas(point, w, h)) : null);
-        if (!box) return this.toolbar.setAnchor(null);
-        const rect = canvas.getBoundingClientRect();
-        // Canvas px to client px: the full view's zoom is the rect over the layout box.
-        this.toolbar.setAnchor(home3dClientBox(box, rect, w ? rect.width / w : 1));
-    }
-
-    /** A room's name, as the docked editor's room switch says it. */
-    private roomName(room: RoomLayout): string {
-        return this.t(`story.home.room.${room.id}`);
-    }
-
-    /** The editor's pointer over the yard (`Camp3dControls`' intents): the room editor view's verbs, over the scene's yard picks. */
-    private editorIntents(): Home3dPointerIntents {
-        const report = this.crashReports.reportRejection('camp-3d/place');
-        return {
-            hover: (x, y) => {
-                this.hoverAt = { x, y };
-                if (this.driving()) home3dHover(this.editor, this.pickAt(x, y), id => this.pointedPiece.set(id));
-                else this.pointedPiece.set(null);
-            },
-            tap: (x, y) => {
-                if (this.driving()) home3dTap(this.editor, this.pickAt(x, y), report);
-            },
-            leave: () => {
-                this.hoverAt = null;
-                this.pointedPiece.set(null);
-            },
-            press: (x, y) => this.driving() && home3dPress(this.editor, this.pickAt(x, y)),
-            drag: (x, y) => {
-                if (this.driving()) home3dDrag(this.editor, this.pickAt(x, y));
-            },
-            drop: (x, y) => {
-                if (this.driving()) home3dDrop(this.editor, this.pickAt(x, y), report);
-            },
-        };
     }
 
     /** The canvas's client box, which a pointer's client px are read against. */
     private canvasRect(): DOMRect {
         return this.canvas().nativeElement.getBoundingClientRect();
-    }
-
-    /** The scene's yard picks at a client point, for the editor's verbs to choose between (`Home3dPointerPick`). */
-    private pickAt(clientX: number, clientY: number): Home3dPointerPick {
-        return aim => {
-            const scene = this.scene;
-            if (!scene) return null;
-            const rect = this.canvas().nativeElement.getBoundingClientRect();
-            if (aim === 'piece') return scene.pickPiece(rect, clientX, clientY);
-            const cell = aim === 'free' ? scene.pickFree(rect, clientX, clientY) : scene.pick(rect, clientX, clientY);
-            return cell ? { cell, instanceId: null } : null;
-        };
     }
 
     /**
@@ -1203,13 +788,11 @@ export class Camp3dViewComponent implements OnInit {
 
     /**
      * Is the camera the thing input is for — the camp drawing, and nothing
-     * raised over it? Editing, the view sits in the docked editor's own
-     * surface, so it asks whether that surface drives input (the room
-     * editor view's rule) rather than whether any dialog is open.
+     * raised over it?
      */
     private driving(): boolean {
         if (!this.scene || this.interrupted) return false;
-        return this.editSource ? this.dialogs.drivesInput(this.host.nativeElement) : !this.dialogs.hasOpenDialogs();
+        return !this.dialogs.hasOpenDialogs();
     }
 
     /** A lost context or a failed mount: free what is left, give the game its loop back, and say so. */
@@ -1230,23 +813,8 @@ export class Camp3dViewComponent implements OnInit {
 
     private fit(canvas: HTMLCanvasElement): void {
         const rect = canvas.getBoundingClientRect();
-        // Editing, the yard is framed in what the docked palette leaves.
-        if (this.editSource) this.scene?.setFrameInset(this.frameInset(rect.width));
         const dpr = window.devicePixelRatio || 1;
         this.scene?.resize(Math.round(rect.width * dpr), Math.round(rect.height * dpr), dpr);
-    }
-
-    /**
-     * The share of the canvas's width, on the right, that the docked
-     * palette covers: the overlay's `--home3d-dock-inset`, as the
-     * `.frame-area` probe measures it (the room editor view's rule). Zero
-     * walking, and zero when what it leaves is under `HOME_3D.minFrameShare`.
-     */
-    private frameInset(canvasWidth: number): number {
-        const area = this.frameArea()?.nativeElement;
-        if (!area || canvasWidth <= 0) return 0;
-        const free = Math.min(1, Math.max(0, area.getBoundingClientRect().width / canvasWidth));
-        return free < HOME_3D.minFrameShare ? 0 : 1 - free;
     }
 
     /**

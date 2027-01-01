@@ -53,14 +53,6 @@ interface Spoken {
             :host {
                 display: contents;
             }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip-path: inset(50%);
-                white-space: nowrap;
-            }
             /* Design space: raw px, font sizes times the font scale. */
             .portrait-hint {
                 position: absolute;

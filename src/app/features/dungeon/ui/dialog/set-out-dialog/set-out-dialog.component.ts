@@ -1404,15 +1404,6 @@ function specialRowIdOfNode(nodeId: string): string | null {
                 color: var(--pmd-info);
             }
 
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-            }
-
             .empty {
                 margin: var(--ui-space-3) 0;
                 font-size: 12px;

@@ -784,6 +784,29 @@ door (`PackVisitDialogComponent`):
   `model-home-rooms.ts` (stills: `previews/visited-homes/`).
 - The residents say their line of the day when talked to, as in the old rooms.
 
+**The old rooms are gone from the code (owner, 2026-12-27).** Their editor,
+its docked 3D view and their 3D walk are deleted. What is left in 2D is the
+one plain room for a device that cannot draw 3D (owner, 2026-12-21), and a
+build without the packs opens that same room for everybody. Old saves,
+snapshots, parcels and gifts are still read, and their furniture is still
+converted (`furniture-conversion.ts`, `furniture-swaps.config.ts`).
+
+What the old rooms could do and the new ones cannot yet, to be built again
+later. All of it last worked indoors in commit `40f458994` (for a visitor,
+`281c65102`), in the files named here:
+
+| What | Where it was |
+|---|---|
+| Game tables | `PlotScene.dispatch`, verb `play` → `TABLE_DIALOG` (`homeTableOpening`) |
+| Crafting stations | verb `craft` → `CRAFTING_DIALOG` (`homeCraftingOpening`) |
+| Books and signs | verb `read`, the piece's `readLines` (`furniture-registry.ts`) |
+| The bell | verb `ring`, `bell-sway.ts` |
+| Flower beds indoors | `garden-verbs.ts`, `garden.service.ts`; drawn by `placed-props.ts` in 2D and `home-3d-room.ts` in 3D |
+| Accessories | what a resident wears, `PlotScene.spawnResidents` (`driver.setAccessories`) |
+| Room mood | `room-effects.ts`, `room-effects.config.ts`, `furniture-sets.config.ts` |
+
+The verbs themselves still answer on old pieces standing in the yard.
+
 The ordinary live visit touches no save and needs no server. A visitor who
 has never signed in can visit; a guest owner can host. Friend deeds and
 own-plot edits require the account layer (§6.4).
@@ -1213,6 +1236,12 @@ standard gates green in both repos; Playwright skipped; `git status
 
 ## Open items
 
+- none (proposed as fleet tickets by job 12337) What the old rooms leave
+  behind: the half of `HomeEditorStore` that only their editor used, the
+  indoor drawing and verbs of `PlotScene`, the old rows of the Controls
+  screen, and the shared 3D files still under `view-3d/home` (§6.1).
+- none (owner, 2026-12-27: later) What visitors can do in the new rooms, from
+  the table in §6.1.
 - #2018 superseded by the removal of friend plots (§6.4).
 - none (server work the owner has to schedule after the client ships) Refuse
   new deeds, then the one-time refund and delete of the sold ones (§6.4).

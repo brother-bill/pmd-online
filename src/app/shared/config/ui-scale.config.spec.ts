@@ -900,7 +900,7 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             }
         });
 
-        it("holds the 3D views' label to the canvas-label floor and the player's text size, and mounts it in both views", () => {
+        it("holds the 3D views' label to the canvas-label floor and the player's text size, and mounts it in the camp's view", () => {
             const label = load('app-view-3d-label');
             const css = stripComments(label.css);
             // The host's one size: the HUD's 12px x --ui-magnification (which
@@ -914,53 +914,13 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             expect(css).toMatch(/line-height:\s*1\.2;/);
             // Inside the editor's zoom: the same size through the zoom's inverse, never squared.
             expect(css).toMatch(/:host\(\.in-pane\)\s*\{\s*font-size:\s*calc\(max\([^;]*\) \* var\(--ui-dialog-zoom-inv, 0\.3333\)\);/);
-            for (const view of ['app-camp-3d-view', 'app-home-3d-view']) {
+            for (const view of ['app-camp-3d-view']) {
                 const { template, css: viewCss } = load(view);
                 expect(template, view).toMatch(/<app-view-3d-label class="prompt-chip" kind="prompt"/);
                 // No hand-drawn chip of its own beside it.
                 expect(template, view).not.toMatch(/<span class="prompt-chip/);
                 expect(stripComments(viewCss), view).not.toMatch(/\.prompt-chip\s*\{/);
             }
-        });
-
-        it("keeps the 3D views' camera bar at its roaming size in the editor's zoom (owner 2026-11-20), and Done at the bar title's (2026-11-21)", () => {
-            // "The recenter camera UI gets tiny and hard to read in home
-            // editor mode": the strip was a fixed 16 real px in the docked
-            // editor's full view (zoom: --ui-magnification) while walking it
-            // was 12px x --ui-magnification. Each surface's editor size must
-            // be its walking size restated through the zoom's inverse, so the
-            // two are the same on screen at every magnification.
-            const rule = (css: string, selector: string) => {
-                const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                const body = new RegExp(`(?:^|[};])\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(stripComments(css))?.[1];
-                expect(body, `no rule for ${selector}`).toBeDefined();
-                return body!;
-            };
-            const sizeOf = (body: string) => fontSizes(`${body};`)[0];
-            const throughZoom = (roaming: string) => `calc(${roaming} * var(--ui-dialog-zoom-inv, 0.3333))`;
-            const pairs: { name: string; css: string; walking: string; editing: string }[] = [
-                { name: 'the camp', css: load('app-camp-3d-view').css, walking: ':host', editing: ':host(.editing)' },
-                { name: 'the room', css: load('app-home-3d-view').css, walking: ':host(.walk-view) .stage-tools', editing: '.stage-tools' },
-            ];
-            for (const { name, css, walking, editing } of pairs) {
-                const roaming = sizeOf(rule(css, walking));
-                expect(magnified(roaming), `${name} walks at a magnified size`).toBe(true);
-                expect(sizeOf(rule(css, editing)), `${name} in the editor`).toBe(throughZoom(roaming));
-            }
-            // Done on the surface's bar (owner playtest 2026-11-21: bigger): a
-            // magnified size on screen, restated through the zoom, never
-            // squared by it, with an explicit line box (screen-space text
-            // re-rounds `normal`), the game font, and a 48px floor in real
-            // px through the zoom.
-            const overlay = load('app-home-3d-overlay');
-            const done = rule(overlay.css, '.done');
-            const onScreen = /^calc\((max\(.*\)) \* var\(--ui-dialog-zoom-inv, 0\.3333\)\)$/.exec(sizeOf(done) ?? '')?.[1];
-            expect(onScreen, 'Done is sized through the zoom').toBeDefined();
-            expect(magnified(onScreen!)).toBe(true);
-            expect(done).toMatch(/--lib-game-btn-line-height:\s*1\.25;/);
-            expect(done).toMatch(/--lib-game-btn-font-family:\s*var\(--ui-font-family/);
-            expect(done).toMatch(/min-height:\s*calc\(48px \* var\(--ui-dialog-zoom-inv, 0\.3333\)\)/);
-            expect(overlay.template).toMatch(/<button type="button" libGameBtn class="done"/);
         });
 
         it('draws the one 2D/3D toggle as a libGameBtn in the game font with its own line box (owner 2026-11-20)', () => {
@@ -971,22 +931,13 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             expect(css).toMatch(/--lib-game-btn-line-height:\s*1\.25;/);
             // The tap floor: 44 real px, or what the zoomed row restates it as.
             expect(css).toMatch(/min-height:\s*var\(--view3d-toggle-min, 44px\);/);
-            // One toggle on screen in 3D: the walk hosts declare it in the
-            // dock; while decorating it is the docked editor's small icon
-            // button (owner playtest 2026-11-21), not this one; and nothing
-            // else draws a "2D view" button.
+            // The camp's walk host declares it in the dock, and nothing else draws one.
             const users = componentFiles.filter(file => read(file).includes('<app-view-3d-toggle'));
             expect(users.map(file => file.slice(file.lastIndexOf('/') + 1)).sort()).toEqual([
                 'camp-3d-walk-host.component.ts',
-                'home-3d-walk-host.component.ts',
             ]);
-            // The room view's lost-context alert is the one other place the
-            // words appear: the way out of a view that stopped drawing, inside
-            // its role="alert", not a second switch beside the toggle.
             const bespoke = componentFiles
-                .filter(file => /\{\{\s*t\('story\.home\.view3d\.to-2d'\)\s*\}\}/.test(read(file)))
-                .filter(file => !(file.endsWith('home-3d-view.component.ts')
-                    && /<div class="interrupted" role="alert">[\s\S]*?story\.home\.view3d\.to-2d/.test(read(file))));
+                .filter(file => /\{\{\s*t\('story\.home\.view3d\.to-2d'\)\s*\}\}/.test(read(file)));
             expect(bespoke).toEqual([]);
         });
 
@@ -2225,7 +2176,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
     };
 
     it('runs bottom to top in the order styles.scss documents, under CDK\'s dialogs', () => {
-        const order = ['hud-readout', 'hud', 'intro', 'intro-skip', 'dock', 'hud-menu', 'touch-deck', 'wheel', 'banner', 'full-view', 'view-wheel', 'performance', 'screen-notice', 'view-handover', 'room-curtain', 'connection', 'dev-tools', 'render-failure', 'boot-notice'];
+        const order = ['hud-readout', 'hud', 'intro', 'intro-skip', 'dock', 'hud-menu', 'touch-deck', 'wheel', 'banner', 'full-view', 'view-wheel', 'performance', 'screen-notice', 'room-curtain', 'connection', 'dev-tools', 'render-failure', 'boot-notice'];
         expect([...scale.keys()]).toEqual(order);
         for (let i = 1; i < order.length; i++) {
             expect(z(order[i]), `${order[i]} over ${order[i - 1]}`).toBeGreaterThan(z(order[i - 1]));

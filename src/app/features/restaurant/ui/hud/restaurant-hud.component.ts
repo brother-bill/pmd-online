@@ -397,14 +397,6 @@ const TOOLS_ROW = 44;
             img {
                 image-rendering: pixelated;
             }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-            }
 
             /* The panel: ink edge, honey-oak bevel lit top-left, brass corner
                studs, a red inner trim and cream parchment (hud_frame, slice 5). */

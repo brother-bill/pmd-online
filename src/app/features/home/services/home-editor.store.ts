@@ -689,15 +689,13 @@ export class HomeEditorStore {
     /**
      * The door the scene has published (`decorate-entry.ts`): where the
      * player stands on their own ground (the room or the yard) and whether
-     * the editor may open there, or null where the ground is not theirs to
-     * decorate. The plot scene sets it once the room or the yard is staged;
-     * the overlay reads it to offer "Decorate" — which is how the editor is
-     * opened by tap, since a touch device has no F key and no face buttons
-     * (doc 22 §5.5).
+     * it may be decorated, or null where the ground is not theirs. The plot
+     * scene sets it once the room or the yard is staged; `HomeEntryComponent`
+     * reads it to offer Decorate and Residents.
      */
     private readonly _door = signal<HouseDoor | null>(null);
     readonly door = this._door.asReadonly();
-    /** Whether the player is standing in a room the editor may open on right now. */
+    /** Whether the player is standing in a room of their own house right now. */
     readonly insideHouse = computed(() => {
         const door = this._door();
         return door?.place === 'room' && door.access === 'open';
@@ -708,14 +706,14 @@ export class HomeEditorStore {
      * the 3D furniture has no 2D art, so there is nothing to decorate with.
      */
     readonly entry = computed<DecorateEntry>(() =>
-        this.view2d.locked() ? { kind: 'hidden' } : decorateEntry(this._door(), this._open()));
+        this.view2d.locked() ? { kind: 'hidden' } : decorateEntry(this._door()));
     /**
      * Which scene last set the door (`setHouseDoor`'s `owner`), so a scene
      * leaving late takes down only its own (`leaveHouse`). Null when nobody
      * in particular did (a spec, the test API, the store's own revoke).
      */
     private houseOwner: object | null = null;
-    /** The yard's way in (`setHouseDoor`'s `walkIn`): the scene walks the player through its door. */
+    /** The yard's way in (`setHouseDoor`'s `walkIn`): the scene opens its furnishing. */
     private walkIn: (() => void) | null = null;
     /**
      * Counts doors shut under the player. An `openEditor` whose load spans
@@ -724,13 +722,6 @@ export class HomeEditorStore {
      * room under it and the walker held.
      */
     private doorEpoch = 0;
-    /**
-     * What the player's own close does next (`whenClosed`), once: the yard's
-     * Decorate walks them back out to where they stood (`decorate-return.ts`).
-     * `owner` is the scene that armed it, so a scene going away late drops
-     * only its own (`forgetWhenClosed`).
-     */
-    private closeReturn: { readonly then: () => void; readonly owner: object | null } | null = null;
     /** The blocked entry's line, said where the player pressed it (the dock), until the door changes. */
     private readonly _doorNotice = signal<{ key: string; params?: Record<string, string>; seq: number } | null>(null);
     readonly doorNotice = this._doorNotice.asReadonly();
@@ -748,36 +739,8 @@ export class HomeEditorStore {
         this._door.set(door);
         if (wasInside && !this.insideHouse()) this.doorEpoch++;
         if (!this.insideHouse() && this._open()) {
-            // A door shut under the editor is the scene's own way out, never
-            // the player's close: whatever it leads to is that scene's.
-            this.closeReturn = null;
             this.close();
         }
-    }
-
-    /**
-     * The player's next close of the editor (Done, the last Back: `close`)
-     * runs `then` once it is put away, and only then. A door shut under the
-     * editor (`setHouseDoor`) drops it, as does `forgetWhenClosed`. The yard's
-     * Decorate arms it, so closing the editor walks the player back out to
-     * the spot they pressed it on (owner playtest 2026-11-21).
-     */
-    whenClosed(then: () => void, owner: object | null = null): void {
-        this.closeReturn = { then, owner };
-    }
-
-    /** Drop what `whenClosed` armed: `owner`'s only, or whatever is armed with no owner given. */
-    forgetWhenClosed(owner?: object): void {
-        if (owner !== undefined && this.closeReturn && this.closeReturn.owner !== owner) return;
-        this.closeReturn = null;
-    }
-
-    /** The door changes under an editor the caller puts away itself. The owner stays. */
-    private shutDoor(door: HouseDoor | null): void {
-        const wasInside = this.insideHouse();
-        if (!sameHouseDoor(this._door(), door)) this._doorNotice.set(null);
-        this._door.set(door);
-        if (wasInside && !this.insideHouse()) this.doorEpoch++;
     }
 
     /**
@@ -794,18 +757,14 @@ export class HomeEditorStore {
     }
 
     /**
-     * The Decorate entry, pressed (the dock's button, F, the pad's Y): open
-     * the editor in the room, walk in from the yard, or say why not. False
-     * when there is no entry here at all.
+     * The Decorate entry, pressed (the dock's button, F, the pad's Y): the
+     * camp's own way in, or why not. False when there is no entry here at all.
      */
     pressDecorate(): boolean {
         const entry = this.entry();
         switch (entry.kind) {
             case 'hidden':
                 return false;
-            case 'open':
-                void this.openEditor();
-                return true;
             case 'walk-in':
                 this.walkIn?.();
                 return true;
@@ -816,20 +775,6 @@ export class HomeEditorStore {
                 });
                 return true;
         }
-    }
-
-    /**
-     * Open the editor on the Yard: the yard's Decorate walked the player in
-     * (`walk-in`), and the room the door led to calls this once it stands.
-     */
-    async openOnYard(): Promise<boolean> {
-        if (!(await this.openEditor())) return false;
-        const yard = this._rooms().findIndex(room => room.id === EXTERIOR_ID);
-        if (yard >= 0 && this._activeRoom() !== yard) {
-            this.selectRoom(yard);
-            this.announce('story.home.editor.room-shown', `story.home.room.${EXTERIOR_ID}`);
-        }
-        return true;
     }
 
     /**
@@ -849,9 +794,6 @@ export class HomeEditorStore {
         this.homes.markDirty();
         this.visits.notifyHomeChanged();
         this.announce('story.home.editor.closed');
-        const after = this.closeReturn;
-        this.closeReturn = null;
-        after?.then();
     }
 
     // ─── cursor and selection ───

@@ -39,7 +39,6 @@ import { ChatQuickLabelComponent } from './chat-quick-label.component';
 import { ChatLogLineComponent } from './chat-log-line.component';
 import { ChatLogSheetComponent } from './chat-log-sheet.component';
 import { ChatLogStripComponent } from './chat-log-strip.component';
-import { ChatNarrowComponent } from './chat-narrow.component';
 import { CHAT_CHANNEL_MENU_ID, ChatChannelMenuComponent, type ChatChannelRow, type ChatFilterRow } from './chat-channel-menu.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
@@ -283,7 +282,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
         ChatLogLineComponent,
         ChatLogSheetComponent,
         ChatLogStripComponent,
-        ChatNarrowComponent,
         ChatLineActionsComponent,
         ChatFriendPickerComponent,
         ChatQuickLabelComponent,
@@ -307,9 +305,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
         <app-chat-log-line />
         <app-chat-log-sheet />
         }
-        }
-        @if (floating() || layoutDragging()) {
-        <app-chat-narrow />
         }
         <!-- One chat line of the transcript. -->
         <ng-template #chatRow let-entry>
@@ -825,6 +820,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
         <p class="sr-only" [id]="saidId" role="status" aria-live="polite">{{ announcement() }}</p>
         }
     `,
+    // Two sheets, because the 12 kB anyComponentStyle budget (angular.json) is
+    // each sheet's and not the component's: the panel, then the panel while the
+    // player's size holds it narrow.
     styles: [
         `
             // The dungeon HUD's chrome: the panel family this log is drawn in.
@@ -1156,9 +1154,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
                 text-align: left;
             }
-
-            /* '.sr-only' is styles.scss's one global rule (every declaration
-               '!important'), so it is not restated here. */
 
             /*
              * ── The footer: the chat input ──────────────────────────────
@@ -1961,6 +1956,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             .chat-panel.layout-dragging {
                 max-height: none !important;
                 min-height: 0 !important;
+                /* The docked one too: the drag holds it to the least it may be. */
+                min-width: 0 !important;
+                max-width: none !important;
                 translate: none !important;
             }
 
@@ -2033,6 +2031,79 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                         opacity: 0;
                         transform: translateY(0.2em);
                     }
+                }
+            }
+        `,
+        `
+            @use './chat-chrome' as *;
+
+            /*
+             * ── Narrow: no floor but the player's (chatMinWidth) ────────
+             *
+             * The head and the footer are down to their buttons, and a line's
+             * words run on under its name. '.narrow' stands alone in front of
+             * what is in the panel, never '.chat-panel.narrow': one class more
+             * and these outweigh the 44px targets a finger gets above.
+             */
+            .chat-panel.narrow {
+                /* The strip runs over the whole top edge here: the lines start under it */
+                padding-top: calc(var(--chat-strip-btn) / 2 + 3px);
+                padding-inline: design-em(8px) design-em(4px);
+            }
+
+            .narrow {
+                .log-title,
+                .unlock-notice {
+                    display: none;
+                }
+
+                .channel-btn {
+                    min-width: var(--chat-strip-btn);
+                }
+
+                .chat-log {
+                    padding-inline-end: 2px;
+                }
+
+                /* The name, then the words under it as they come, not two
+                   columns: broken at spaces, and inside a word only where the
+                   word alone is wider than the log. */
+                .line {
+                    display: block;
+                    padding-inline: 0;
+                }
+
+                .line > * {
+                    display: inline;
+                    max-width: none;
+                    margin: 0 0.3em 0 0;
+                    overflow-wrap: break-word;
+                }
+
+                /* Quick Chat and Chat: two halves of the row, one size. The
+                   font size is part of it: their padding is in em. */
+                .quick-btn,
+                .narrow-chat {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    flex: 1 1 0;
+                    min-width: 24px;
+                    min-height: max(24px, 1.2em);
+                    font-size: max(var(--pmd-hud-text-floor, 12px), 0.8em);
+                    --hud-icon-size: 1.2em;
+                }
+            }
+
+            /* A finger's strip: as tall as ever, and four of them side by side. */
+            @media (hover: none) and (pointer: coarse) {
+                .chat-panel.narrow.tabbed {
+                    --chat-strip-btn: 33px;
+                }
+
+                .narrow.tabbed .log-head .lib-game-btn {
+                    min-width: 33px;
+                    top: -22px;
                 }
             }
         `,

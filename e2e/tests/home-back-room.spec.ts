@@ -1,5 +1,3 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
 import { waitForPlayerControl } from '../helpers/walk';
@@ -16,18 +14,14 @@ import { ROOM_ORIGIN } from '../../src/app/features/home/scenes/room-map';
  * the front door, up into the door in the main room's back wall (no key
  * but the arrow), into the back room at its own door; down out of that
  * door onto the main room's step; then [E] at the front door, which goes
- * straight out to the camp with no rooms dialog on the way. The second test
- * walks the same door in 3D (J), where the scene keeps simulating behind
- * the view, and attaches the review captures at 2560x1440 and 390x844
- * (`PMD_REVIEW_DIR` writes them out, as `home-3d`'s do).
+ * straight out to the camp with no rooms dialog on the way.
  *
  * Everything else is a unit spec's: where the door is and what it reserves
  * (`placement.spec.ts`), where each side of it leads (`room-map.spec.ts`),
  * the walk-into rule, [E] on its step and the front door leaving with no
- * dialog (`home-room.scene.spec.ts`), a 3D tap on it (`plot.scene.spec.ts`),
- * the old layouts' pieces on it going to storage with their notice
- * (`layout-reconcile.spec.ts`, `home-editor.store.spec.ts`) and the 3D
- * door's geometry (`home-3d-back-door.spec.ts`).
+ * dialog (`home-room.scene.spec.ts`), and the old layouts' pieces on it going
+ * to storage with their notice (`layout-reconcile.spec.ts`,
+ * `home-editor.store.spec.ts`).
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -103,8 +97,7 @@ async function standBefore(page: Page, door: InnerDoorState): Promise<void> {
  * back on, never the live `walkerCell`. The key let go of here is a round
  * trip behind the room change. On a slow runner that round trip outlasts
  * the card, and a key still held once the room is on screen walks on into
- * it by design: nightly 47494281938 read {9,4} for the main room's {9,1}
- * in 3D, where a frame at 2560x1440 is seconds.
+ * it by design (nightly 47494281938 read {9,4} for the main room's {9,1}).
  */
 async function walkThrough(page: Page, door: InnerDoorState): Promise<void> {
     const key = door.intent === 'up' ? 'ArrowUp' : 'ArrowDown';
@@ -163,20 +156,6 @@ async function leaveByFrontDoor(page: Page, interactKey: string): Promise<void> 
     await expectNoDialog(page, 'on the way out by the front door');
 }
 
-/**
- * Attach a capture to the report and, with `PMD_REVIEW_DIR` set, write it
- * there too (`home-3d.spec.ts`'s convention): how the operator's local run
- * fills `records/review/home-back-room-door/`.
- */
-async function reviewCapture(name: string, body: Buffer): Promise<void> {
-    await test.info().attach(name, { body, contentType: 'image/png' });
-    const dir = process.env['PMD_REVIEW_DIR'];
-    if (dir) {
-        mkdirSync(dir, { recursive: true });
-        writeFileSync(join(dir, `${name}.png`), body);
-    }
-}
-
 test('walks into the back room through its door and out again, and the front door leads straight outside', async ({ game }) => {
     const { page } = game;
     await game.skipWithoutAssets();
@@ -205,50 +184,4 @@ test('walks into the back room through its door and out again, and the front doo
 
     // ── [E] at the front door: straight outside, never a chooser.
     await leaveByFrontDoor(page, interactKey);
-});
-
-test('walks the back room\'s door in 3D, and shows it at 2560x1440 and 390x844', async ({ game }) => {
-    // Two 3D mounts per viewport on CI's software rasterizer, where a frame at 2560x1440 is seconds.
-    test.slow();
-    const { page } = game;
-    await game.skipWithoutAssets();
-    const viewKey = await keyFor(page, 'home.view-3d');
-    const interactKey = await keyFor(page, 'home.interact');
-
-    for (const viewport of [{ width: 2560, height: 1440 }, { width: 390, height: 844 }]) {
-        await page.setViewportSize(viewport);
-        const size = `${viewport.width}x${viewport.height}`;
-        const main = await enterHouseWithBackRoom(page);
-
-        // The 2D room first: the door drawn on the back wall.
-        await reviewCapture(`main-room-2d-${size}`, await page.screenshot());
-
-        // J: walk mode in 3D, the door in the back wall.
-        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-        await page.keyboard.press(viewKey);
-        const canvas = page.locator('app-home-3d-walk-host canvas');
-        await expect(canvas).toBeVisible({ timeout: 30_000 });
-        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d?.state().frames ?? 0)).toBeGreaterThan(1);
-        await standBefore(page, main.innerDoor!);
-        await reviewCapture(`main-room-3d-${size}`, await page.screenshot());
-
-        // Up into it with the arrow, the view up the whole way: the back room, still in 3D.
-        await walkThrough(page, main.innerDoor!);
-        const back = await waitInRoom(page, 'ext');
-        expect(back.doorArrival, 'in at the back room\'s door in 3D').toEqual({ roomId: 'ext', cell: back.innerDoor!.at });
-        await expect(canvas, 'the back room opens in 3D too: a door between rooms keeps the renderer').toBeVisible({ timeout: 30_000 });
-        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.home3d?.state().frames ?? 0)).toBeGreaterThan(1);
-        await expectNoDialog(page, `in the back room in 3D at ${size}`);
-        await reviewCapture(`back-room-3d-${size}`, await page.screenshot());
-
-        // And back down, out of the back room onto the main room's step.
-        await walkThrough(page, back.innerDoor!);
-        const again = await waitInRoom(page, 'main');
-        expect(again.doorArrival, 'out onto the main room\'s step in 3D').toEqual({ roomId: 'main', cell: main.innerDoor!.at });
-
-        // Back to 2D, the fixture's pin, and out by the front door for the next viewport's walk in.
-        await page.evaluate(() => (window as any).__pmdTestApi.homeRendererPreference.pin2d());
-        await expect(canvas).toBeHidden({ timeout: 30_000 });
-        await leaveByFrontDoor(page, interactKey);
-    }
 });

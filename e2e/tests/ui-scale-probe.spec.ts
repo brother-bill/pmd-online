@@ -70,7 +70,7 @@ import EN from '../../public/i18n/en.json';
  *   window; this is the canvas really spanning it. At those and at 2560x1440
  *   and 1920x1080, every HUD dock (`app-hud-dock`) item is inside the canvas
  *   box and no two intersect, in the house, the dock's fullest corner in 2D
- *   (Chat, Decorate, Residents), reached by the plot and door warps.
+ *   (Chat, Residents, the song), reached by the plot and door warps.
  * - **The chat moved and resized by its handles** (#6128), on the shared
  *   page at 2560x1440 on a Tiny Woods floor: the Move handle dragged by the
  *   real mouse onto the minimap, then the Resize grip by the keyboard, and
@@ -907,7 +907,7 @@ test.describe('desktop, 2560x1440', () => {
         const { page } = game;
 
         // The house, where the dock holds the most in 2D (the shared page
-        // pins 2D): the chat's resting form, Decorate and Residents. A
+        // pins 2D): the chat's resting form, Residents and the song. A
         // cabin (tier 0 is a tent), with Phaser's loop asleep for the write.
         // The square's chat stands up first: leave before it does and the
         // house's dock has no chat item (measured against the e2e build,
@@ -921,7 +921,7 @@ test.describe('desktop, 2560x1440', () => {
         await page.waitForFunction(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn);
         await waitForPlayerControl(page);
         // The door hook returns false during the real scene handoff, so it is
-        // called once and its destination observed (`home-3d`'s yard test).
+        // called once and its destination observed.
         await page.evaluate(() => (window as any).__pmdTestApi.openPlotHouse());
         await page.waitForFunction(
             () =>
@@ -933,8 +933,8 @@ test.describe('desktop, 2560x1440', () => {
         // The chat rests as the one log panel in every scene (owner
         // 2026-11-06), with its footer, the chat input, always drawn.
         await expect(dock.locator('.chat-panel.in-dock .input-row')).toBeVisible();
-        await expect(dock.getByRole('button', { name: /Decorate/ })).toBeVisible();
         await expect(dock.getByRole('button', { name: /Residents/ })).toBeVisible();
+        await expect(dock.getByTestId('home-song')).toBeVisible();
 
         // From the fixture's 1280x720 the first shape is already a live
         // resize, and each one after it is another.
@@ -957,7 +957,7 @@ test.describe('desktop, 2560x1440', () => {
             expectModelHonoured(layout);
 
             // Polled: the dock re-lays itself out a frame after the canvas.
-            // Three items: Chat, Decorate and Residents.
+            // Three items: Chat, Residents and the song.
             await expect
                 .poll(async () => dockLayoutFaults(await readDockLayout(page), 'canvas', 3), {
                     message: `${where}: the HUD dock against the canvas box`,

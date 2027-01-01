@@ -128,11 +128,8 @@ import { ALL_INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
 import type { InputAction } from '../../shared/config/input-bindings.config';
 import { FishingService } from '../../features/fishing/services/fishing.service';
 import { PondOverlayService } from '../../features/fishing/services/pond-overlay.service';
-import { Home3dOverlayService } from '../../features/home/services/home-3d-overlay.service';
-import { Home3dWalkService } from '../../features/home/services/home-3d-walk.service';
-import { HomeRendererPreferenceService } from '../../features/home/services/home-renderer-preference.service';
+import { View3dSwitchService } from '../../features/home/services/view-3d-switch.service';
 import { Camp3dWalkService } from '../../features/home/services/camp-3d-walk.service';
-import { View3dHandoverService } from '../../features/home/services/view-3d-handover.service';
 import { SceneLoadingService } from '../../core/services/scene/scene-loading.service';
 import { View2dOnlyService } from '../../features/home/services/view-2d-only.service';
 import { CampRendererPreferenceService } from '../../features/home/services/camp-renderer-preference.service';
@@ -430,11 +427,8 @@ export class TestApiService implements TestApiHookSink {
     private readonly actionService = inject(DungeonActionService);
     private readonly fishing = inject(FishingService);
     private readonly pond = inject(PondOverlayService);
-    private readonly home3dOverlay = inject(Home3dOverlayService);
-    private readonly home3dWalk = inject(Home3dWalkService);
-    private readonly homeRenderer = inject(HomeRendererPreferenceService);
+    private readonly view3dSwitch = inject(View3dSwitchService);
     private readonly camp3dWalk = inject(Camp3dWalkService);
-    private readonly view3dHandover = inject(View3dHandoverService);
     private readonly sceneLoading = inject(SceneLoadingService);
     private readonly campRenderer = inject(CampRendererPreferenceService);
     private readonly view2d = inject(View2dOnlyService);
@@ -2354,20 +2348,6 @@ export class TestApiService implements TestApiHookSink {
                 }),
             },
             /**
-             * The room's renderer. A player's is always 3D (2D is the last
-             * resort after a failure, and nothing is stored); every reset
-             * pins 2D for this page, `clear()` takes the pin off and
-             * `pin2d()` puts it back.
-             */
-            homeRendererPreference: {
-                clear: () => this.homeRenderer.clearChoice(),
-                pin2d: () => this.homeRenderer.setRenderer('2d'),
-                state: () => ({
-                    choice: this.homeRenderer.choice(),
-                    renderer: this.homeRenderer.renderer(),
-                }),
-            },
-            /**
              * The camp's 3D view (ticket #3303, B3D-10): this page's camp
              * renderer and whether the view is offered, up or
              * interrupted. Every reset pins 2D, as it does for the room;
@@ -2386,16 +2366,6 @@ export class TestApiService implements TestApiHookSink {
                     interrupted: this.camp3dWalk.interrupted(),
                 }),
             },
-            /**
-             * The home editor's 3D view (ticket #1583). `enable()` turns the
-             * feature on for THIS page — `BALANCE.home3dEnabled` ships off,
-             * and the suite has to see the "3D view" button without a build
-             * of its own; `resetGame` turns it off again. The button is
-             * the editor's real one. `close()` resolves
-             * once the view has gone and Phaser is awake. The live
-             * renderer's probe is `home3d` (state, bench), installed by the
-             * view once the room is drawn.
-             */
             /**
              * The furniture material audit (#4820; dev or `debugHooks`
              * only): the model viewer's stage on a hidden canvas, a model
@@ -2435,50 +2405,9 @@ export class TestApiService implements TestApiHookSink {
                     materialAudit = undefined;
                 },
             },
+            /** Turns the camp's 3D view on for THIS page whatever `BALANCE.home3dEnabled` ships as; `resetGame` turns it off again. */
             home3dOverlay: {
-                enable: (on = true) => this.home3dOverlay.setForced(on),
-                close: () => this.home3dOverlay.close(),
-                isOpen: () => this.home3dOverlay.isOpen(),
-            },
-            /**
-             * Which layer is on screen over the game, read each animation
-             * frame by a spec sampling a view swap (decorate-entry's 3D
-             * journey): `hold`, a Decorate swap's held 3D picture
-             * (`View3dHandoverService`); `curtain`, the loading curtain black
-             * over everything (`coverOpaque`); `black`, Phaser's canvas shown
-             * with its camera faded all the way out (a door's fade, held);
-             * `2d`, Phaser's canvas shown with a picture on it; `3d`, a 3D
-             * view up with Phaser's canvas hidden; `none`, neither. A state probe, never a screenshot: the canvas's own
-             * visibility is what the park sets (`hideCanvasUntilFreshFrame`).
-             */
-            view3dLayers: () => {
-                const canvas = (this.scenes.getCurrentScene()?.game as { canvas?: HTMLCanvasElement } | undefined)?.canvas;
-                const phaserVisible = !!canvas && canvas.style.visibility !== 'hidden';
-                const hold = this.view3dHandover.hold();
-                const curtain = this.sceneLoading.coverOpaque();
-                const surfaces = {
-                    walk: this.home3dWalk.isOpen(),
-                    camp: this.camp3dWalk.isOpen(),
-                    editor: this.home3dOverlay.isOpen(),
-                };
-                const threeUp = surfaces.walk || surfaces.camp || surfaces.editor;
-                const shade = cameraShade(this.scenes.getCurrentScene()?.cameras?.main)?.alpha ?? 0;
-                const layer = hold?.phase === 'holding' ? 'hold'
-                    : curtain ? 'curtain'
-                        : phaserVisible ? (shade >= 0.99 ? 'black' : '2d')
-                            : threeUp ? '3d' : 'none';
-                return {
-                    layer,
-                    phaserVisible,
-                    hold: hold?.phase ?? null,
-                    holdFrame: !!hold?.frame,
-                    holdIndicator: !!hold?.indicator,
-                    curtain,
-                    curtainUp: !!this.sceneLoading.curtain(),
-                    shade,
-                    ...surfaces,
-                    renderer: { room: this.home3dWalk.renderer(), camp: this.campRenderer.renderer() },
-                };
+                enable: (on = true) => this.view3dSwitch.setForced(on),
             },
             /**
              * Phaser's loop, as a 3D view parks it: `running` is false while
@@ -2957,11 +2886,7 @@ export class TestApiService implements TestApiHookSink {
                     // left open by `asset-gallery.spec.ts` surfaced as
                     // `bag-stacking` sitting on a click for the full 90 seconds,
                     // with no hint of which test had caused it.
-                    // Ordinary fixtures choose 2D before closing the editor:
-                    // otherwise its close can expose the walk view again.
-                    // Production's fresh-device preference remains unchanged.
-                    this.homeRenderer.setRenderer('2d');
-                    // …and the camp, which is opt-in anyway: a test that
+                    // Ordinary fixtures walk the camp in 2D: a test that
                     // walked the Forest in 3D does not hand the next one a
                     // camp in 3D.
                     this.campRenderer.setRenderer('2d');
@@ -2994,31 +2919,16 @@ export class TestApiService implements TestApiHookSink {
                     // handed the next one a square whose hub menu could not
                     // open (story-dev-panel, build-sites 41622249864).
                     if (this.worldMap.isOpen()) this.worldMap.close();
-                    // The reset's close is not the player's: the yard's
-                    // Decorate walk back out (`whenClosed`) would start a
-                    // scene change under the reset's own walk home.
-                    this.homeEditor.forgetWhenClosed();
                     this.homeEditor.close();
-                    // The pond and the home view are AWAITED: each 3D view wakes
+                    // The pond and the camp's view are AWAITED: each 3D view wakes
                     // Phaser's loop as it is destroyed, a change detection after
                     // the close, and that wake must land before the park below
                     // rather than after it.
                     await this.pond.close();
                     this.fishing.autoReelForTest(false);
-                    await this.home3dOverlay.close();
-                    this.home3dOverlay.setForced(false);
+                    this.view3dSwitch.setForced(false);
                     await this.colosseumView.close();
-                    // Walk mode is a separate full-view owner from the editor.
-                    // Its disposal restores Phaser's render callback; wake()
-                    // alone only restarts the frame clock, not that callback.
-                    // The reset ENDS the visit: a renderer an earlier test
-                    // carried in through the camp's 3D door must not open the
-                    // next test's room in 3D over the 2D chosen above
-                    // (decorate-entry after camp-3d-default, 2026-11-21). A
-                    // 3D failure's session hold is that test's too.
-                    await this.home3dWalk.leaveRoom(true);
-                    this.home3dWalk.retry();
-                    // The camp's view too: 2D was chosen above, so this waits
+                    // The camp's view: 2D was chosen above, so this waits
                     // for its renderer to dispose and wake Phaser.
                     await this.camp3dWalk.close();
                     this.camp3dWalk.dismissInterruption();

@@ -362,19 +362,13 @@ async function stageLitYard(page, terrain, pieces = LIT_YARD.pieces) {
         for (const id of pieces) await api.addToBag(id, 1);
     }, { terrain, ...LIT_YARD, pieces, ...(STRUCTURE ? { tier: STRUCTURE.tier, house: STRUCTURE.house } : {}) });
     await openPlot(page);
-    // Decorate from the yard walks in and opens the editor on the Yard. The
-    // plot can take its first keys before it listens under SwiftShader, so
-    // press again until the editor is up.
-    const editorUp = () => {
-        const s = window.__pmdTestApi.homeEditor.state();
-        return s.open && s.roomId === 'yard';
-    };
-    for (let tries = 0; ; tries++) {
-        await page.keyboard.press('f');
-        const up = await page.waitForFunction(editorUp, undefined, { timeout: 15_000 }).then(() => true, () => false);
-        if (up) break;
-        if (tries >= 3) throw new Error(`${terrain}: F did not open the yard editor`);
-    }
+    const ready = await page.evaluate(async () => {
+        const editor = window.__pmdTestApi.homeEditor;
+        if (!(await editor.open())) return false;
+        for (let index = 0; index < 4 && editor.state().roomId !== 'yard'; index++) editor.room(index);
+        return editor.state().roomId === 'yard';
+    });
+    if (!ready) throw new Error(`${terrain}: the yard could not be furnished`);
     const placed = await page.evaluate(async ({ pieces, cellPx }) => {
         const api = window.__pmdTestApi;
         const { spawn, yard } = api.plotBase();

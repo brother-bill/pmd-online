@@ -3,8 +3,8 @@ import { InjectionToken } from '@angular/core';
 import { HOME_3D_WALK } from '../config/home-3d-walk.config';
 
 /**
- * The ways the home room's or the camp's 3D view can fail, as the walk
- * services hear them (`Home3dWalkService.fail`, `Camp3dWalkService.fail`).
+ * The ways the camp's 3D view can fail, as its walk service hears them
+ * (`Camp3dWalkService.fail`).
  * Every one ends the same way: the 2D view, one notice, and no 3D again
  * this session until the player tries it again (owner 2026-11-19: 2D is the last
  * resort, and only that). The reason is for the console line and the
