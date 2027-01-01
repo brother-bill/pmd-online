@@ -148,8 +148,7 @@ only whether the 3D view is up. `offered` is true when ALL of these hold:
    `CAMP_3D_PILOT_TERRAINS` token so a spec can move a camp in or out;
 3. the device can draw it: `HOME_3D_DEVICE()` is null (asked once per
    attach, since the check makes a trial WebGL context);
-4. the 3D switch is on: `Home3dOverlayService.enabled()`;
-5. the home editor is closed (`HomeEditorStore.open()`).
+4. the 3D switch is on: `Home3dOverlayService.enabled()`.
 
 The view is OPEN when it is offered, the camp preference is `3d`, and no
 context has been lost on this visit.

@@ -20,7 +20,7 @@ function plot({ advanced = true } = {}) {
         crashReports: { reportRejection: () => () => undefined },
         records: { recordHomeSleep: vi.fn(async () => ({ advanced })) },
         garden: { rollForSleep: vi.fn(async () => ({ dayKey: '2026-12-27' })) },
-        refreshInterior: vi.fn(), refreshYard: vi.fn(async () => undefined), refreshPickups: vi.fn(async () => undefined),
+        refreshYard: vi.fn(async () => undefined), refreshPickups: vi.fn(async () => undefined),
         sayLines: vi.fn(async (_keys: string[]) => undefined), narrateRoll: vi.fn(async () => undefined),
     };
     const scene = Object.create(PlotScene.prototype) as PlotScene;

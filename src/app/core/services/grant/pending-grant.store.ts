@@ -247,22 +247,7 @@ export class PendingGrantStore {
         return true;
     }
 
-    /**
-     * After a restore: forget the story quest rewards this device settled for
-     * quests the restored save has not turned in (`claimed` holds the ones it
-     * has). A settled row refuses its grant id for good, so without this the
-     * quest, turned in again on the restored save, would pay everything but
-     * its item. Rows still owed are left alone. The caller holds the save.
-     */
-    async reopenStoryRewards(claimed: ReadonlySet<string>): Promise<void> {
-        const collections = await this.db.collections();
-        for (const doc of await localRows(collections.pmdLocal, 'grant').find({ status: 'settled' })) {
-            const missionId = /^mission:(story-.+):reward$/.exec(doc.id)?.[1];
-            if (missionId && !claimed.has(missionId)) await doc.remove();
-        }
-    }
-
-    /** Forget every row, owed or settled, that `over` names: a restore brought back what it speaks for. The caller holds the save. */
+    /** Forget every row, owed or settled, that `over` names: a restore brought back what it speaks for, or a save that never had it. The caller holds the save. */
     async forget(over: (row: PmdPendingGrant) => boolean): Promise<void> {
         const collections = await this.db.collections();
         for (const doc of await localRows(collections.pmdLocal, 'grant').find()) {

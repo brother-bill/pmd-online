@@ -30,7 +30,7 @@ import { PendingGrantStore } from '../grant/pending-grant.store';
 import { landedAt, readGrantSpace, splitGrant, type GrantSpace, type GrantSplit } from '../grant/grant-space';
 import { boostReturnReceipt, boostReturnsMarked, copiesReceived, grantReceipt, hasReceipt, leftBagMoves, leftBagReceipt, refillMoves, refillReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
 import { landedOf, type LandedRow } from './homeward-upload';
-import { OWED_COUNTED_MAX, givenFlag, hadReward, withoutReward, type OwedCopies, type PaidRow } from './owed-upload';
+import { OWED_COUNTED_MAX, givenFlag, hadReward, wentWithSave, withoutReward, type OwedCopies, type PaidRow } from './owed-upload';
 import {
     pitRestockHolds,
     pitRestockIncoming,
@@ -154,7 +154,7 @@ import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/craf
 import { townRecordsForSave } from '../../../shared/lib/records/device-only-records';
 import { eggRecordOf, withEggPlace } from '../../../shared/lib/records/egg-records';
 import { mergePlaytime, playtimeRecordOf, samePlaytime, type PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
-import { isPrizeNotHad } from '../../../shared/lib/records/prize-grants';
+import { isPrizeGrant, isPrizeNotHad } from '../../../shared/lib/records/prize-grants';
 import {
     applyCampLedger,
     campAskedFlag,
@@ -307,7 +307,9 @@ export interface ImportBlobOptions {
     /**
      * What becomes of the items this device still owes the player (the grant
      * ledger). `'device'`, only for the same account's snapshot: they stay
-     * owed, but for the ones the blob counts itself (`owed-upload.ts`). Any
+     * owed, but for the ones the blob counts itself (`owed-upload.ts`), and
+     * what landed here and the blob never had is forgotten (`wentWithSave`),
+     * so it can be earned again. Any
      * other import brings another save, whose ledger replaces this one's: the
      * rows kept beside that save, or none.
      */
@@ -6012,11 +6014,6 @@ export class SaveService {
             }
         });
         this.missionsNormalised = false;
-        // A story quest this device already paid, on a save that has not
-        // turned it in, is due its item again.
-        await this.grants.reopenStoryRewards(
-            new Set((blob.missions ?? []).filter(mission => mission.status === 'claimed').map(mission => mission.id)),
-        );
         await collections.pmdProgress.insert({ ...blob.progress, id: 'main' });
 
         // Opaque extras last: their collections may not exist in this build,
@@ -6026,11 +6023,17 @@ export class SaveService {
         // names another device's key, or this one's over an older register,
         // and this device asks for its own.
         await this.importSyncExtra('townRecords', townRecordsForSave(blob.townRecords));
-        // A prize bought since this save was made: its tickets are back, so it
-        // is neither owed nor had, and can be bought again. By the records as
-        // they now are, which a save from before them leaves alone.
+        // The ledger stays on the device, and now speaks for this save alone.
+        // A prize goes by the town records as they now are, which a save from
+        // before them leaves alone: one this save did not buy has its tickets
+        // back, so it is neither owed nor had. Any other reward that landed
+        // here goes by this save's flags: one it never had went with the bag
+        // just replaced, and can be earned again. Rows kept beside another
+        // save are that save's own, and say more than its flags do.
         const [bought] = (await this.getSyncExtra('townRecords')) ?? [];
-        await this.grants.forget(({ id }) => isPrizeNotHad(bought, id));
+        await this.grants.forget(row => isPrizeGrant(row.id)
+            ? isPrizeNotHad(bought, row.id)
+            : options.grants === 'device' && wentWithSave(row, blob.profile.storyFlags));
         const recipesKept = await this.keepKnownRecipes(knownBefore);
         const playtimeRaised = playtimeBefore ? await this.keepPlaytime(playtimeBefore) : false;
 
