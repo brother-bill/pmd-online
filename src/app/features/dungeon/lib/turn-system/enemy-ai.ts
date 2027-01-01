@@ -95,6 +95,7 @@ import {
     type AllyDamageOption,
 } from './ally-move-scoring';
 import { crowdSafeStep, lowHpStepBack } from './ally-positioning';
+import { bondedOnFloor, leavesBondedFoe } from './spare-bonded-foe';
 import {
     abilityBlocksMoveFlag,
     abilityMoveType,
@@ -705,6 +706,31 @@ function withinPowerCap(entity: DungeonEntity, move: { id: string; basePower: nu
     return !!entity.ignoresPowerCap || isMoveBpAllowedForEnemy(capPower(move), dungeonLevel, entity.isBoss);
 }
 
+/** Is this a foe the partner leaves alone this turn (`leavesAlone`)? */
+type LeavesAlone = (foe: DungeonEntity) => boolean;
+
+/**
+ * The foes this body leaves alone this turn because a hit on one could knock
+ * a teammate out through Destiny Bond (`spare-bonded-foe.ts`), or null when
+ * no foe on the floor has linked anybody: then nothing below is asked and
+ * every decision reads as it did before. Each foe is worked out once a
+ * decision.
+ */
+function leavesAlone(entity: DungeonEntity, context: TurnEngineContext): LeavesAlone | null {
+    if (!isScoredPartner(entity, context)) return null;
+    const bodies = context.getAllCombatants?.() ?? [];
+    if (!bodies.some(body => areHostile(entity, body) && bondedOnFloor(body, context, entity).length > 0)) return null;
+    const known = new Map<string, boolean>();
+    return foe => {
+        let alone = known.get(foe.id);
+        if (alone === undefined) {
+            alone = leavesBondedFoe(entity, foe, context);
+            known.set(foe.id, alone);
+        }
+        return alone;
+    };
+}
+
 // ─── Partner status gate (#5608) ───
 
 /**
@@ -1186,10 +1212,16 @@ export class EnemyAI {
                 ? (foe: DungeonEntity) => this.inEngagementSet(entity, foe, leader, context, isWalkable, decidedAt)
                 : null;
 
+        // A foe whose Destiny Bond would pass a knockout on to a teammate is
+        // left alone (owner 2027-01-01): any other foe in sight comes first.
+        const alone = leavesAlone(entity, context);
+        const seek = (accept?: (foe: DungeonEntity) => boolean) =>
+            this.findTarget(entity, context, isWalkable, sightRange, accept);
+
         // Try to detect the nearest hostile target
-        const player =
-            (engages && this.findTarget(entity, context, isWalkable, sightRange, engages)) ||
-            this.findTarget(entity, context, isWalkable, sightRange);
+        const player = alone
+            ? ((engages && seek(foe => engages(foe) && !alone(foe))) || seek(foe => !alone(foe)) || seek())
+            : ((engages && seek(engages)) || seek());
 
         // Terrified (doc 30 §1.1, G4d): it cannot attack, so it does not try.
         //
@@ -1257,7 +1289,7 @@ export class EnemyAI {
             !hasStatus(entity, 'terrified') &&
             (!player || chebyshev(entity.position, player.position) > 1)
         ) {
-            const opening = this.breakToWalledFoe(entity, context);
+            const opening = this.breakToWalledFoe(entity, context, alone);
             if (opening) return opening;
         }
 
@@ -1284,8 +1316,15 @@ export class EnemyAI {
             // the leader rather than trade blows. Orders are null for an
             // enemy and in the Colosseum, so neither reaches this.
             if (orders && !movementOnly) {
-                const low = this.lowHpAction(entity, context, orders, leader, isWalkable, moveWalkable);
+                const low = this.lowHpAction(entity, context, orders, leader, isWalkable, moveWalkable, alone);
                 if (low) return low;
+            }
+
+            // The only foe in sight is one it leaves alone: it keeps to the
+            // leader, and does not walk back to where it saw the foe later.
+            if (orders && alone?.(player)) {
+                this.clearMemory(entity);
+                return this.followLeader(entity, context, moveWalkable, orders, leader, lastResortWalkable);
             }
 
             // "Let's go together": a foe outside the engagement set is seen
@@ -1299,7 +1338,7 @@ export class EnemyAI {
                 // here is used (owner 2026-12-24: partners stood and were
                 // sniped from afar).
                 if (!movementOnly) {
-                    const shot = this.standingShot(entity, leader, context);
+                    const shot = this.standingShot(entity, leader, context, alone);
                     if (shot) return shot;
                 }
                 // The one turn it may spend on that foe without leaving the
@@ -1365,7 +1404,7 @@ export class EnemyAI {
                     ? bestAllyDamageOption(
                           entity,
                           context,
-                          (moveName, dir) => this.wouldHitOwnSide(entity, moveName, dir, context),
+                          (moveName, dir) => this.wouldHitOwnSide(entity, moveName, dir, context, alone),
                           engages ?? undefined,
                       )
                     : null;
@@ -1457,7 +1496,7 @@ export class EnemyAI {
                             const strike = orders.nearOnly && !lowOnHp(entity, orders)
                                 ? this.strikeStep(entity, player, leader, context, moveWalkable, isWalkable)
                                 : null;
-                            if (strike) return this.avoidCrowd(entity, strike, context, moveWalkable, isWalkable, leader, engages);
+                            if (strike) return this.avoidCrowd(entity, strike, context, moveWalkable, isWalkable, leader, engages, alone);
                             return this.holdStation(entity, context, moveWalkable, orders, leader, lastResortWalkable);
                         }
                         return this.avoidCrowd(
@@ -1468,6 +1507,7 @@ export class EnemyAI {
                             isWalkable,
                             leader,
                             engages,
+                            alone,
                         );
                     }
                     const bestMove = this.pickBestMove(
@@ -1537,7 +1577,7 @@ export class EnemyAI {
                 // beside the leader (its engagement set, checked above).
                 if (orders.nearOnly && !lowOnHp(entity, orders)) {
                     const strike = this.strikeStep(entity, player, leader, context, moveWalkable, isWalkable);
-                    if (strike) return this.avoidCrowd(entity, strike, context, moveWalkable, isWalkable, leader, engages);
+                    if (strike) return this.avoidCrowd(entity, strike, context, moveWalkable, isWalkable, leader, engages, alone);
                 }
                 return this.holdStation(
                     entity,
@@ -1558,6 +1598,7 @@ export class EnemyAI {
                 isWalkable,
                 leader,
                 engages,
+                alone,
             );
         }
 
@@ -1807,6 +1848,7 @@ export class EnemyAI {
         isWalkable: (pos: GridPosition) => boolean,
         leader: DungeonEntity | undefined,
         engages: ((foe: DungeonEntity) => boolean) | null,
+        alone: LeavesAlone | null,
     ): EntityAction {
         if (step.type !== 'move' || !step.targetPosition || !isScoredPartner(entity, context)) return step;
         const from = { ...entity.position };
@@ -1817,7 +1859,7 @@ export class EnemyAI {
             foesBeside: at => this.foesBeside(entity, at, context, isWalkable, leader),
             canStep: at =>
                 moveWalkable(at) && context.canMoveTo(entity, at) && movementCornersClear(from, at, blocker),
-            rangedValueFrom: at => this.rangedValueFrom(entity, at, context, engages),
+            rangedValueFrom: at => this.rangedValueFrom(entity, at, context, engages, alone),
             holdKeepsLeader: !!leaderAt && this.isEffectivelyAdjacent(from, leaderAt, blocker),
             allows: engages && leaderAt ? at => chebyshev(at, leaderAt) <= 1 : undefined,
         });
@@ -1842,6 +1884,7 @@ export class EnemyAI {
         pos: GridPosition,
         context: TurnEngineContext,
         engages: ((foe: DungeonEntity) => boolean) | null,
+        alone: LeavesAlone | null,
     ): number {
         const was = entity.position;
         entity.position = { ...pos };
@@ -1850,7 +1893,7 @@ export class EnemyAI {
             const options = allyDamageOptions(
                 entity,
                 context,
-                (moveName, dir) => this.wouldHitOwnSide(entity, moveName, dir, context),
+                (moveName, dir) => this.wouldHitOwnSide(entity, moveName, dir, context, alone),
                 engages ?? undefined,
             );
             for (const option of options) {
@@ -2426,6 +2469,8 @@ export class EnemyAI {
         moveName: string,
         faceDir: Direction8,
         context: TurnEngineContext,
+        /** Foes a partner leaves alone (`leavesAlone`): no damaging move of its catches one. */
+        alone: LeavesAlone | null = null,
     ): boolean {
         let move;
         try {
@@ -2449,6 +2494,7 @@ export class EnemyAI {
             t => t.stats.hp > 0 && (
                 // A body it spares is never collateral either (`DungeonEntity.spares`).
                 entity.spares?.has(t.id) === true ||
+                (move.category !== 'Status' && alone?.(t) === true) ||
                 (move.target === 'all' && move.category !== 'Status' &&
                     isEnemy(t) === entityIsHostile)
             ),
@@ -2687,13 +2733,14 @@ export class EnemyAI {
         entity: DungeonEntity,
         leader: DungeonEntity | undefined,
         context: TurnEngineContext,
+        alone: LeavesAlone | null,
     ): EntityAction | null {
         if (!isScoredPartner(entity, context) || !leader || leader.stats.hp <= 0) return null;
         if (!this.isRouteLeader(leader, context) || context.leaderWalked?.() !== false) return null;
         const shot = bestAllyDamageOption(
             entity,
             context,
-            (moveName, dir) => this.wouldHitOwnSide(entity, moveName, dir, context),
+            (moveName, dir) => this.wouldHitOwnSide(entity, moveName, dir, context, alone),
             foe => !sleepsUntilRoused(foe) && entity.spares?.has(foe.id) !== true,
         );
         if (!shot) return null;
@@ -3565,6 +3612,7 @@ export class EnemyAI {
         leader: DungeonEntity | undefined,
         isWalkable: (pos: GridPosition) => boolean,
         moveWalkable: (pos: GridPosition) => boolean,
+        alone: LeavesAlone | null,
     ): EntityAction | null {
         const selfLow = lowOnHp(entity, orders);
         const hurtLeader =
@@ -3582,7 +3630,7 @@ export class EnemyAI {
         const heal = this.lowHpHeal(entity, context, selfLow, hurtLeader);
         if (heal) {
             if (adjacentFoes.length === 1) {
-                const finisher = this.knockoutStrike(entity, adjacentFoes[0]!, context, isWalkable);
+                const finisher = this.knockoutStrike(entity, adjacentFoes[0]!, context, isWalkable, alone);
                 if (finisher) return finisher;
             }
             return heal;
@@ -3687,6 +3735,7 @@ export class EnemyAI {
         foe: DungeonEntity,
         context: TurnEngineContext,
         isWalkable: (pos: GridPosition) => boolean,
+        alone: LeavesAlone | null,
     ): EntityAction | null {
         const dx = foe.position.x - entity.position.x;
         const dy = foe.position.y - entity.position.y;
@@ -3713,7 +3762,7 @@ export class EnemyAI {
             // Nor one that fails, or that cannot knock this foe out.
             if (castFails(entity, moveName, context) || targetSparedBy(moveName, entity, foe) || leavesOneHp(moveName)) continue;
             if (cornerBlocked && !passesWallCorner(move, 'ai')) continue;
-            if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
+            if (this.wouldHitOwnSide(entity, moveName, faceDir, context, alone)) continue;
             if (!this.reachFacing(entity, moveName, faceDir, context).some(t => t.id === foe.id)) continue;
             if (sureDamage(entity, foe, moveName, context) >= foe.stats.hp) {
                 return { type: 'attack', direction: faceDir, moveName };
@@ -3779,7 +3828,11 @@ export class EnemyAI {
      * open, and across a clear corner. Null when there is none, and for
      * anybody who breaks no walls.
      */
-    private static breakToWalledFoe(entity: DungeonEntity, context: TurnEngineContext): EntityAction | null {
+    private static breakToWalledFoe(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        alone: LeavesAlone | null,
+    ): EntityAction | null {
         if (!context.breaksInto) return null;
         const reach = reachFor(entity, context);
         const blocker = movementWallBlocker(entity, context);
@@ -3788,7 +3841,7 @@ export class EnemyAI {
             const at = { x: entity.position.x + off.x, y: entity.position.y + off.y };
             const foe = context.getEntityAt(at);
             if (!foe || foe.stats.hp <= 0 || !areHostile(entity, foe) || isInvisibleToEnemies(foe)) continue;
-            if (reach(at) || !context.breaksInto(entity, at)) continue;
+            if (alone?.(foe) || reach(at) || !context.breaksInto(entity, at)) continue;
             if (!movementCornersClear(entity.position, at, blocker)) continue;
             return { type: 'breakWall', direction: dir, targetPosition: at };
         }

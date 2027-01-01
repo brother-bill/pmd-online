@@ -272,6 +272,7 @@ import { FLAT_REGEN, naturalRegenPerTurn, takeWholeHp, type NaturalRegenRule } f
 import { chipImmune } from './weather-chip';
 import { isDamagingWeather } from './weather-rules';
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
+import { allyHoldsForBond } from './spare-bonded-foe';
 import { aimedOnlyAtCalmShopkeeper, allyHoldsForShopkeeper } from './spare-shopkeeper';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolver';
@@ -6284,7 +6285,7 @@ export class TurnEngine implements TurnEngineContext {
         decided: EntityAction,
     ): Promise<void> {
         const struggles = this.partnerMustStruggle(entity, decided);
-        const action = struggles ? decided : this.holdForShopkeeper(entity, decided);
+        const action = struggles ? decided : this.holdForBond(entity, this.holdForShopkeeper(entity, decided));
         if (action.type !== 'attack') {
             await entity.executeAction(action, this);
             return;
@@ -6292,7 +6293,7 @@ export class TurnEngine implements TurnEngineContext {
         const linked = entity === this.playerAdapter ? [] : this.castableChainFor(action, entity);
         const chain = linked.filter((move, step) => step === 0 || (
             this.canEntityUseMove(entity.id, move) &&
-            !this.sparesShopkeeper(entity, { ...action, moveName: move })
+            !this.holdsBack(entity, { ...action, moveName: move })
         ));
         // A partner that must Struggle swings once: the chain is of moves,
         // and an Encore holding a dry lock lets none of them be cast.
@@ -6311,7 +6312,7 @@ export class TurnEngine implements TurnEngineContext {
             if (!this.running || entity.stats.hp <= 0) break;
             const link: EntityAction = { ...action, moveName: chain[step], accuracyScale: scale };
             if (step > 0 && (
-                !this.ppTracker.canUseMove(entity.id, chain[step]) || this.sparesShopkeeper(entity, link)
+                !this.ppTracker.canUseMove(entity.id, chain[step]) || this.holdsBack(entity, link)
             )) continue;
             const paid = await this.performEntityAttack(entity, link, step > 0);
             if (step === 0) head = paid;
@@ -6330,6 +6331,35 @@ export class TurnEngine implements TurnEngineContext {
     private sparesShopkeeper(entity: DungeonEntity, action: EntityAction): boolean {
         if (action.type !== 'attack' || !action.moveName || action.confused) return false;
         return allyHoldsForShopkeeper(entity, action.moveName, action.direction ?? entity.direction, this);
+    }
+
+    /**
+     * Would this partner's strike reach a foe it leaves alone, because what
+     * the foe's Destiny Bond passed on could knock a teammate out
+     * (`spare-bonded-foe.ts`, owner 2027-01-01)? Asked as each swing comes,
+     * on the HP the team has by then: the partners ahead of this one, and the
+     * links of its own chain, have already struck. Never a confused swing,
+     * whose aim is not its own. Draws nothing.
+     */
+    private sparesBondedFoe(entity: DungeonEntity, action: EntityAction): boolean {
+        if (action.type !== 'attack' || action.confused) return false;
+        return allyHoldsForBond(entity, action.moveName, action.direction ?? entity.direction, this);
+    }
+
+    /** Does an ally hold this cast back, for the shopkeeper's sake or a teammate's? */
+    private holdsBack(entity: DungeonEntity, action: EntityAction): boolean {
+        return this.sparesShopkeeper(entity, action) || this.sparesBondedFoe(entity, action);
+    }
+
+    /**
+     * The attack an ally is about to land, or a wait when it would reach a
+     * foe it leaves alone (`sparesBondedFoe`). It costs no PP. A two-turn
+     * release has already spent its charge, so that one fails.
+     */
+    private holdForBond(entity: DungeonEntity, action: EntityAction): EntityAction {
+        if (!this.sparesBondedFoe(entity, action)) return action;
+        if (action.chargedRelease) this.addMessage('dungeon.log.combat.failed');
+        return { type: 'wait' };
     }
 
     /**
@@ -6384,7 +6414,7 @@ export class TurnEngine implements TurnEngineContext {
         if (entity === this.playerAdapter || entity.isPlayer || !entity.isAlly) return;
         if (entity.isRemotePeer || entity.isDecoy || entity.id.startsWith('escort-')) return;
         const doubleStrike = this.isDamagingAttack(action) ? abilityDoubleStrikeName(entity, this.getWeather(), this.getFloorConditions()) : undefined;
-        if (doubleStrike === undefined || this.sparesShopkeeper(entity, action)) return;
+        if (doubleStrike === undefined || this.holdsBack(entity, action)) return;
         this.addMessage('dungeon.log.ability.strike-again', {
             name: who(entity),
             ability: doubleStrike,
@@ -6714,8 +6744,7 @@ export class TurnEngine implements TurnEngineContext {
      * its point like any cast (unlike a called move). A holder that fell
      * before its turn to answer, or that the hit left unable to act (asleep,
      * frozen, cringing: `losesTurnOutright`, as Dancer reads it), does not,
-     * nor does an ally whose blast would hit a calm shopkeeper
-     * (`sparesShopkeeper`). Reads no RNG of its own.
+     * nor does an ally whose blast it holds back (`holdsBack`). Reads no RNG of its own.
      *
      * A sleeper's Snore goes the same way (doc 83 §3.18, `answerAsleep`):
      * asleep, it turns on the foe that struck it and hits every foe around
@@ -6740,7 +6769,7 @@ export class TurnEngine implements TurnEngineContext {
                 direction,
                 ...(asleepAt ? { asleep: true } : { sprungTrap: true }),
             };
-            if (this.sparesShopkeeper(holder, blast)) continue;
+            if (this.holdsBack(holder, blast)) continue;
             if (asleepAt) {
                 holder.direction = direction;
                 this.payEntityMovePp(holder, blast);
@@ -6759,8 +6788,8 @@ export class TurnEngine implements TurnEngineContext {
      * told to the other players as the host resolved them, with no wire for
      * an extra one. A holder that could not act (`losesTurnOutright`), a
      * status dance under Taunt or terror, one that costs HP, a move this
-     * game does not offer, and an ally's copy that would hit a calm
-     * shopkeeper (`sparesShopkeeper`) are not copied. Reads no RNG of its own.
+     * game does not offer, and an ally's copy that it holds
+     * back (`holdsBack`) are not copied. Reads no RNG of its own.
      */
     private async answerDance(user: DungeonEntity, action: EntityAction): Promise<void> {
         const moveName = action.moveName;
@@ -6774,7 +6803,7 @@ export class TurnEngine implements TurnEngineContext {
                 ? deltaToDir(user.position.x - holder.position.x, user.position.y - holder.position.y)
                 : holder.direction;
             const copy: EntityAction = { type: 'attack', moveName, direction, calledMove: true };
-            if (this.sparesShopkeeper(holder, copy)) continue;
+            if (this.holdsBack(holder, copy)) continue;
             this.dancedThisTurn.add(holder.id);
             holder.direction = direction;
             this.addMessage('dungeon.log.ability.dancer', { name: who(holder), ability, move: moveName });
@@ -6961,7 +6990,8 @@ export class TurnEngine implements TurnEngineContext {
             // between its decision and the queued execution
             opts.deferAttack(async () => {
                 if (entity.stats.hp <= 0) return;
-                if (aimed && !this.aimedAtFoe(entity, action)) {
+                const spared = !action.chargedRelease && this.sparesBondedFoe(entity, action);
+                if (spared || (aimed && !this.aimedAtFoe(entity, action))) {
                     await this.chooseAgain(entity, leaderWalked);
                     return;
                 }

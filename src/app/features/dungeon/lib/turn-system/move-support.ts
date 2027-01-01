@@ -1,6 +1,6 @@
 import { getMoveMechanics, getPMDMove, isStoringMove, pmdGenerations, PROTECTION_STATES_BY_NAME } from '../../../../shared/lib/pokemon-data';
 import { mapDexStatus } from './status-engine';
-import type { WeatherType } from './dungeon-turn.store';
+import type { WeatherType } from './weather-type';
 import type { StatusType } from '../../../../shared/types/status';
 
 /**
