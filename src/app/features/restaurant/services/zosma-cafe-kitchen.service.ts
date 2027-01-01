@@ -1,5 +1,5 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { crewRoomStep } from '../lib/kitchen/zosma-cafe-kitchen';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
@@ -36,12 +36,12 @@ import { ZosmaCafeService } from './zosma-cafe.service';
  */
 @Injectable({ providedIn: 'root' })
 export class ZosmaCafeKitchenService {
+    private readonly t = injectText();
     private readonly cafeSvc = inject(ZosmaCafeService);
     private readonly party = inject(PartySessionService);
     private readonly kitchen = inject(RestaurantSessionService);
     private readonly lobby = inject(RestaurantLobbyService);
     private readonly dialogs = inject(DialogService);
-    private readonly trans = inject(TranslationService);
     private readonly crashReports = inject(CrashReportService);
     private readonly consent = inject(OnlineConsentService);
 
@@ -183,9 +183,5 @@ export class ZosmaCafeKitchenService {
         } finally {
             this.moving.set(false);
         }
-    }
-
-    private t(key: string): string {
-        return String(this.trans.instant(key));
     }
 }
