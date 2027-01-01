@@ -2932,6 +2932,14 @@ export const BALANCE = {
          */
         settleMs: 250,
         /**
+         * How long the open waits for one small read of every collection
+         * (`SaveReopen.unreadable`) before it goes on without the answer. A
+         * healthy read takes milliseconds, and a file the browser cannot open
+         * says so at once; this only keeps a read that never answers from
+         * holding the boot.
+         */
+        firstReadMs: 5_000,
+        /**
          * The bound on the whole reopen: opening the connections and reading
          * every collection to check it. A healthy one is well under a second
          * on a phone; past this the save is treated as closed and the Reload
