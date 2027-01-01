@@ -33,7 +33,8 @@ import {
     webLock,
     type ResetMigration,
 } from './open-save-database';
-import { deleteRetiredDatabase, retireMigratedStorage } from './retire-migrated-database';
+import { deleteRetiredDatabase, dexieDatabaseName, retireMigratedStorage } from './retire-migrated-database';
+import { deferOpenFailure, isUnreadableError, unreadableOpenError } from './save-unreadable';
 import { answerHandover, askTabsToLetGo, openHandoverChannel } from './save-handover';
 import { slotRosterIds } from './slot-roster-ids';
 import { TEST_SCHEMA_BUMP_GLOBAL, withTestSchemaBump } from './test-schema-bump';
@@ -1426,6 +1427,7 @@ export class DatabaseService {
                     ...(this.indexedDbSeam ? { indexedDB: this.indexedDbSeam.indexedDB, IDBKeyRange: this.indexedDbSeam.IDBKeyRange } : {}),
                     onCreate: (dexie, name) => {
                         this.reopen.connectionCreated(dexie);
+                        if (this.isLiveDatabase(name)) deferOpenFailure(dexie);
                         watchSaveConnection(dexie, name, (via, detail) => this.saveConnectionClosed(via, detail, name, dexie));
                     },
                 }),
@@ -1529,6 +1531,7 @@ export class DatabaseService {
                     beforeMigrations: versions => this.askOtherTabs(versions),
                     onMigrationReset: reset => this.reportMigrationReset(reset),
                     onFoldOrphan: orphan => this.reportFoldOrphan(orphan),
+                    checkReadable: () => this.checkReadable(),
                 }),
             )) as unknown as MyDatabase;
             // The browser deleted the storage under the open and Dexie
@@ -1594,6 +1597,46 @@ export class DatabaseService {
             this._openFailure.set(failure);
             return false;
         }
+    }
+
+    /** Whether `dexieName` holds one of the collections this build plays on, at this build's version. */
+    private isLiveDatabase(dexieName: string): boolean {
+        return Object.entries(saveStorageVersions(this.collectionCreators)).some(
+            ([collection, version]) => dexieDatabaseName(this.DB_NAME, version, collection) === dexieName,
+        );
+    }
+
+    /**
+     * The last step of an open: read every collection once, because an open
+     * that succeeded has not shown that any can be (`save-unreadable.ts`).
+     * When the browser cannot open a collection's file, its connection is
+     * opened once more, with the tab visible (iOS refuses a hidden one) and
+     * after a pause (Dexie has just tried four times without one). Still
+     * unreadable: the open fails, and the save-failed dialog goes up.
+     *
+     * Only that failure counts. Anything else a read meets here is left to
+     * whoever reads next, as before: a repair that fails for a reason of its
+     * own does not keep a save that reads and writes from being played.
+     */
+    private async checkReadable(): Promise<void> {
+        const { firstReadMs, settleMs, timeoutMs } = BALANCE.saveReopen;
+        const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+        const unreadable = async () => {
+            const failed = await this.reopen.unreadable(firstReadMs);
+            const deleted = failed.find(({ error }) => isSaveStorageDeletedError(error));
+            if (deleted) throw deleted.error;
+            return failed.filter(({ error }) => isUnreadableError(error));
+        };
+        const first = await unreadable();
+        if (first.length === 0) return;
+        const collections = first.map(({ collection }) => collection);
+        // Bounded: this tab holds the lock the other tabs open behind.
+        await Promise.race([whenVisible(typeof document === 'undefined' ? undefined : document), pause(timeoutMs)]);
+        await pause(settleMs);
+        await Promise.race([this.reopen.openAgain(collections), pause(timeoutMs)]);
+        const [still] = await unreadable();
+        if (still) throw unreadableOpenError(still);
+        this.logger.warn('The browser could not open part of the save at first; it opened on the second try:', collections);
     }
 
     /**
