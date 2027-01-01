@@ -24,6 +24,7 @@ import { MARKET_CONFIG } from '@singularity/pmd-contracts';
 import type { Friend, Parcel, ParcelSide } from '@singularity/pmd-contracts';
 import { FriendsService } from '../../../../../multiplayer/services/friends.service';
 import { PmdAuthService } from '../../../../../../core/services/auth/pmd-auth.service';
+import { injectDialogPageBack } from '../../../../../../core/services/dialog/dialog-page-back';
 import { DialogService } from '../../../../../../core/services/dialog/dialog.service';
 import { PmdCursorRailComponent } from '../../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
@@ -198,7 +199,9 @@ export class ParcelsCounterState {
  * Enter, Space, A) opens the pane with focus on its first control. In step
  * 1, Up/Down, PageUp/PageDown and Home/End are How many's, LT/RT step it by
  * its big step and Enter goes on to Next. Escape or B in a pane goes back to
- * the tile. Each step's move puts focus on the next step's first control.
+ * the tile, and from a later step's tiles or its review to the step before
+ * (`injectDialogPageBack`). Each step's move puts focus on the next step's
+ * first control.
  *
  * Windowed, so the frame does not scroll (`store.scroll` is `'none'`, doc 29
  * §7b).
@@ -1045,6 +1048,10 @@ export class ParcelsCounterComponent {
     };
 
     constructor() {
+        injectDialogPageBack(
+            () => this.mode() === 'send' && this.step() !== 'good',
+            () => (this.step() === 'review' ? this.backToWho() : this.backToGood()),
+        );
         this.store.scroll.set('none');
         void this.store.attach(this.load);
         // The tiles name the other team from the friends list.

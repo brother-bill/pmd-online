@@ -7,6 +7,7 @@ import {
     type LibGameMenuOption,
     type LibGameMenuSelectEvent,
 } from '@singularity/ngx-ui';
+import { injectDialogPageBack } from '../../../../../core/services/dialog/dialog-page-back';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -51,8 +52,9 @@ let nextDetailsId = 0;
  *
  * It draws the sheet it was opened with (`pitTutorSheet`) and touches
  * nothing: it closes with the confirmed order (`PitTutorChoice`) and
- * `PitTutorCounter` pays and teaches. Every way back is free, and the frame's
- * X, Escape and the first page's Back close with nothing.
+ * `PitTutorCounter` pays and teaches. Every way back is free: Back, B and
+ * Escape go back a page (`injectDialogPageBack`), and from the first page B
+ * and Escape close with nothing, as the frame's X does from any.
  *
  * What he will not teach stays listed and greyed with its reason: known, too
  * strong for this counter, beyond the purse. With the run's moves already
@@ -95,8 +97,7 @@ let nextDetailsId = 0;
                         [gamepadEnabled]="false"
                         [crossAxisNav]="false"
                         [(activeIndex)]="activeIndex"
-                        (selected)="onSelected($event)"
-                        (back)="goBack()">
+                        (selected)="onSelected($event)">
                         <ng-template [libGameMenuRow]="options()" let-row let-i="index">
                             @if (rows()[i]; as move) {
                             <!-- What it costs, or why it is not for sale, on a
@@ -232,6 +233,10 @@ export class PitTutorDialogComponent {
     private readonly pending = signal('');
     protected readonly detailsId = `pit-tutor-details-${nextDetailsId++}`;
 
+    constructor() {
+        injectDialogPageBack(() => this.step() !== 'member', () => this.goBack());
+    }
+
     protected readonly member = computed(() => this.data.members.find(member => member.id === this.memberId()) ?? null);
 
     protected readonly options = computed<LibGameMenuOption<string>[]>(() => {
@@ -349,7 +354,6 @@ export class PitTutorDialogComponent {
     protected goBack(): void {
         switch (this.step()) {
             case 'member':
-                this.dialogRef.close(null);
                 return;
             case 'move':
                 this.show('member', this.data.members.findIndex(member => member.id === this.memberId()));
