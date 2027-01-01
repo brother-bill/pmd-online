@@ -5,6 +5,15 @@ import { BALANCE } from '../../../shared/config/balance.config';
 
 export { SceneLoadCancelled } from './scene-load-cancelled';
 
+/**
+ * How a batch ended: every file was answered one way or the other, or nothing
+ * at all was heard for the batch's quiet limit and what was left of it was dropped.
+ */
+export type SceneLoadEnd = 'settled' | 'quiet';
+
+/** How many times a quiet limit is checked before it runs out. */
+const QUIET_CHECKS = 10;
+
 /** Capture shutdown before the first await, including work before load.start(). */
 export class SceneLoadVisit {
     private readonly controller = new AbortController();
@@ -56,17 +65,28 @@ export class SceneLoadVisit {
      * (iPhone audit F5). A timed-out file is a load error, as in preload.
      * The queue is read through `queuedTimedFiles`, so a list of any other
      * shape caps nothing and the loader's own start error still surfaces.
+     *
+     * `quietLimitMs` is for a batch the scene can do without: when not one
+     * byte of it has come for that long, what is left of it fails at once,
+     * with no retry, and this answers `quiet`. It is silence that is bounded,
+     * never the whole download, so a slow link that is still delivering keeps
+     * its files.
      */
-    start(): Promise<void> {
+    start(quietLimitMs?: number): Promise<SceneLoadEnd> {
         this.check();
         const queued = (this.scene.load as Partial<Phaser.Loader.LoaderPlugin>).list;
-        capQueuedFileTimeouts(queuedTimedFiles(queued), BALANCE.sceneLoading.fileTimeoutMs);
-        return new Promise<void>((resolve, reject) => {
+        const files = queuedTimedFiles(queued);
+        capQueuedFileTimeouts(files, BALANCE.sceneLoading.fileTimeoutMs);
+        return new Promise<SceneLoadEnd>((resolve, reject) => {
+            const quiet = quietLimitMs === undefined
+                ? null
+                : watchForQuiet(this.scene.load, files as unknown as Phaser.Loader.File[], quietLimitMs);
             const cleanup = () => {
+                quiet?.stop();
                 this.scene.load.off('complete', complete);
                 this.signal.removeEventListener('abort', cancel);
             };
-            const complete = () => { cleanup(); resolve(); };
+            const complete = () => { cleanup(); resolve(quiet?.gaveUp() ? 'quiet' : 'settled'); };
             const cancel = () => { cleanup(); reject(new SceneLoadCancelled()); };
             this.scene.load.once('complete', complete);
             this.signal.addEventListener('abort', cancel, { once: true });
@@ -79,4 +99,48 @@ export class SceneLoadVisit {
         this.scene.events.off('shutdown', this.cancel);
         this.scene.events.off('destroy', this.cancel);
     }
+}
+
+/**
+ * Ends a batch nothing is heard of for `limitMs`.
+ *
+ * Silence is counted in checks, not read off a clock: a phone that was locked,
+ * or a main thread that was blocked, runs no checks, so neither reads as a
+ * link that went quiet. A file that has arrived and is being decoded is not
+ * waited for here.
+ */
+function watchForQuiet(load: Phaser.Loader.LoaderPlugin, files: readonly Phaser.Loader.File[], limitMs: number) {
+    let silentChecks = 0;
+    let gaveUp = false;
+    const heard = () => { silentChecks = 0; };
+    // Phaser binds `onProgress` to the request as it sends it, and its own
+    // progress event is skipped for a file of unknown length.
+    for (const file of files) {
+        const onProgress = file.onProgress;
+        file.onProgress = function (event) { heard(); onProgress.call(this, event); };
+    }
+    load.on('load', heard);
+    load.on('loaderror', heard);
+    const timer = setInterval(() => {
+        const waiting = files.filter(file => file.state === Phaser.Loader.FILE_LOADING);
+        silentChecks = waiting.length > 0 ? silentChecks + 1 : 0;
+        if (silentChecks < QUIET_CHECKS) return;
+        stop();
+        gaveUp = true;
+        // Not sent yet: it would only wait its own turn on the same silence.
+        for (const file of files) load.list.delete(file);
+        for (const file of waiting) {
+            const request = file.xhrLoader;
+            file.retryAttempts = 0;
+            // The loader hears a failed file; an abort alone tells it nothing.
+            file.onError(request as XMLHttpRequest, {} as ProgressEvent);
+            request?.abort();
+        }
+    }, limitMs / QUIET_CHECKS);
+    function stop(): void {
+        clearInterval(timer);
+        load.off('load', heard);
+        load.off('loaderror', heard);
+    }
+    return { stop, gaveUp: () => gaveUp };
 }

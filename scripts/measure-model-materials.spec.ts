@@ -253,7 +253,7 @@ test('texel density is px per world unit, and nothing with no area', () => {
 });
 
 test('the surfaces the models are read against', () => {
-    assert.deepEqual(SURFACE_DENSITY, { roomArt: 32, roomOcclusion: 16, billboardHome: 32, billboardLake: 24, campGround: 4 });
+    assert.deepEqual(SURFACE_DENSITY, { roomArt: 32, billboardHome: 32, billboardLake: 24, campGround: 4 });
     assert.equal(referenceDensity('lake_jetty'), 24);
     assert.equal(referenceDensity('bed'), 32);
 });

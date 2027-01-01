@@ -2,6 +2,10 @@
 
 <!-- doc-followups-baseline: 2 -->
 
+_The home room this page measures (`Home3dRoom`, its window, surfaces and wall
+panels) was deleted on 2027-01-01 ([doc 22 §6.1](22-home-building.md)): what it says
+of that room is history. The camp's half stands._
+
 Written by automated job 6825 (2026-11-24) for the parent ticket #4819. The
 owner said on 2026-11-23 that placed objects in the 3D room and the camp
 "don't feel like they're in the same area/room". This doc **measures**. It

@@ -31,10 +31,10 @@ import {
     home3dFurnitureArt,
     home3dLotSignArt,
     type Home3dSheetLookup,
-} from '../home/home-3d-art';
-import type { Home3dHouseFacade, Home3dHouseLook } from '../home/home-3d-house';
-import { home3dOpaqueAt } from '../home/home-3d-pick';
-import { home3dHoldToTop, home3dModelBlob, home3dSeat, home3dStandModel, type Home3dModelSpot } from '../home/home-3d-models';
+} from '../shared/home-3d-art';
+import type { Home3dHouseFacade, Home3dHouseLook } from '../shared/home-3d-house';
+import { home3dOpaqueAt } from '../shared/home-3d-pick';
+import { home3dHoldToTop, home3dModelBlob, home3dSeat, home3dStandModel, type Home3dModelSpot } from '../shared/home-3d-models';
 import { furniture3dOwnSize, furniture3dSpotPlan, furniture3dTuck, type Furniture3dStandOf } from '../../lib/furniture-3d-fit';
 import { furniture3dFlatModelWorld } from '../../config/furniture-3d-heights.config';
 import {
@@ -44,11 +44,10 @@ import {
     type Home3dCard,
     type Home3dDefLookup,
     type Home3dPiece,
-} from '../home/home-3d-layout';
-import type { Home3dGhostModel } from '../home/home-3d-cursor';
-import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../home/home-3d-room';
-import { Home3dStrips } from '../home/home-3d-strip';
-import { Home3dDecalSampling, type Home3dDecalGround } from '../home/home-3d-decal';
+} from '../shared/home-3d-layout';
+import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../shared/home-3d-piece-mesh';
+import { Home3dStrips } from '../shared/home-3d-strip';
+import { Home3dDecalSampling, type Home3dDecalGround } from '../shared/home-3d-decal';
 import { campDecalRelief } from './camp-3d-decal-relief';
 import { CampFire, campFireCrowd, CampLazyFireVfx, type CampChimneySmokeLayer, type CampFireVfxChunk, type CampPieceFlamesLayer } from './camp-3d-fire-host';
 import { burnsAsCampFire, camp3dLampSources, type Camp3dLampSource } from './camp-3d-lights';
@@ -149,8 +148,7 @@ export interface Camp3dYardPiece {
 
 /**
  * Where a yard-grid world point lands on the camp: the grid centred on the
- * yard, the yard at `origin`. The editor layer moves its cursor by it and
- * its rays back by it (`Camp3dEditor`), so the two cannot disagree.
+ * yard, the yard at `origin`.
  */
 export function camp3dYardOffset(yard: Pick<RoomLayout, 'w' | 'h'>, origin: PlotPoint, worldPerPx: number): { dx: number; dz: number } {
     return {
@@ -425,7 +423,7 @@ interface Camp3dYardPlan {
  */
 interface Camp3dYardStand extends Camp3dYardPlan {
     readonly id: string;
-    /** Its picture: standing, held out while its model is asked for, or kept for the editor's looks once the model came. */
+    /** Its picture: standing, or held out while its model is asked for. */
     readonly mesh: THREE.Mesh;
     /** Its picture's drawn footprint (`y` on the ground under it, or its host's top), what its blob is laid over while it stands; null for a decal. */
     readonly blob: ContactBlob | null;
@@ -544,19 +542,12 @@ export class Camp3dProps {
     /** The house's first ask (`houseSettled`): resolved at once for a camp with no house or no model source. */
     private houseAsk: Promise<void> = Promise.resolve();
     private disposed = false;
-    /** The editor's selection highlight (`setPieceLooks`), by instance id, or null: the scene outlines it. */
-    private litPiece: string | null = null;
-    /** The pieces the editor draws see-through (`setPieceLooks`), by instance id. */
-    private readonly fadedPieces = new Set<string>();
-    /** The owner's standing pieces for the editor (`editorStanding`), rebuilt after a model comes or goes. */
-    private standingCache: Map<string, THREE.Object3D> | null = null;
     /** The house as drawn see-through now (`setHouseSeeThrough`), or null. */
     private fadedHouse: THREE.Object3D | null = null;
     /** What leaves it one pane deep while it is (`nearestFaceMasks`). */
     private readonly houseMasks: THREE.Mesh[] = [];
     /**
-     * A model's own copies of the library's materials (the house's, a yard
-     * piece's), made the first time it fades and freed with it: a fade
+     * The house's model's own copies of the library's materials, made the first time it fades and freed with it: a fade
      * never touches what the library shares with every other placement.
      */
     private readonly modelCopies = new Map<THREE.Object3D, THREE.Material[]>();
@@ -575,11 +566,11 @@ export class Camp3dProps {
      * walks up to him by the plot's own nearest walk-up (`clickTargetAt`).
      */
     wares: THREE.Object3D | null = null;
-    /** The owner's yard, without the camp's dressing: the editor's room (`editorYard`). */
+    /** The owner's yard, without the camp's dressing (`editorYard`). */
     private ownerYard: RoomLayout | null = null;
     /** The camp's own pieces (the campfire), stood on the yard's grid beside the owner's. */
     private readonly dressing: readonly PlacedItem[];
-    /** Their ids: never the editor's to pick or fade. */
+    /** Their ids: never the owner's to use (`walkTapOf`). */
     private readonly dressingIds: ReadonlySet<string>;
     /** The camp's terrain: which dressing burns (`dressingHasFire`). */
     private readonly terrainId: PlotFacts['terrainId'];
@@ -689,7 +680,7 @@ export class Camp3dProps {
                 this.house = standing;
             }, undefined, true).then(async () => {
                 if (!visual || this.house !== houseMesh || this.disposed) return;
-                const { home3dHouseFacade } = await import('../home/home-3d-house');
+                const { home3dHouseFacade } = await import('../shared/home-3d-house');
                 if (this.disposed) return;
                 this.facade = home3dHouseFacade(at, visual, options.sheets, textures, alive);
                 const picture = this.facade?.mesh ?? plain();
@@ -736,7 +727,7 @@ export class Camp3dProps {
 
     /**
      * The yard moved under the open view (doc 77 §2.2, A3): the garden's
-     * sync, or an editor's commit on every Lift and placement. Only what
+     * sync, or a piece lifted or put down in the yard. Only what
      * changed is built or taken down, by instance id: a piece whose key
      * (`yardPlans`) is the same keeps its picture, model, blob, strip, sway,
      * fire and lamp; a piece gone from the yard goes at once; a piece added,
@@ -834,7 +825,7 @@ export class Camp3dProps {
         const pictureless = piece.kind === 'floor' && piece.pictureless === true;
         const art = pictureless ? null : home3dFurnitureArt(piece.sheet, piece.animated, this.options.sheets);
         const mesh = home3dPieceMesh(piece, art, this.textures, alive, {
-            lit: true, strips, ground: this.decalGround, sampling: this.decalSampling,
+            strips, ground: this.decalGround, sampling: this.decalSampling,
         });
         if (flower) this.dressFlower(mesh, flower);
         this.pieceKinds.set(mesh, piece.kind);
@@ -857,8 +848,6 @@ export class Camp3dProps {
             this.stands.set(stand.id, stand);
             if (fire) this.standFire(fire);
         }
-        // The editor's see-through reaches a rebuilt piece under the same id.
-        if (this.fadedPieces.has(stand.id)) fadePicture(mesh, true);
         if (!model) {
             if (pending) this.land(stand);
             return stand;
@@ -895,7 +884,6 @@ export class Camp3dProps {
         // A rebuilt piece keeps its place in the save's order.
         this.stands.set(stand.id, stand);
         if (stand.fire) this.standFire(stand.fire);
-        this.showPiece(stand.id);
         this.restood(stand.fire !== null || !!old?.fire);
     }
 
@@ -907,7 +895,6 @@ export class Camp3dProps {
     /** What stands moved: the pieces on tables seated again, the blobs laid again, the lamps read again, and the scene told. */
     private restood(fires: boolean): void {
         this.seatSurfaceModels();
-        this.standingCache = null;
         this.lamps = this.standingLamps();
         this.layBlobs();
         this.wantVfx();
@@ -955,7 +942,6 @@ export class Camp3dProps {
             if (index >= 0) this.fires.splice(index, 1);
             fire.dispose();
         }
-        this.standingCache = null;
     }
 
     /** Is this placeholder a restage's rebuild, not yet standing (`pending`)? */
@@ -985,7 +971,7 @@ export class Camp3dProps {
      * the view.
      */
     private signCard(card: Home3dCard): THREE.Mesh {
-        const mesh = home3dPieceMesh(card, home3dLotSignArt(), this.textures, () => !this.disposed, { lit: true });
+        const mesh = home3dPieceMesh(card, home3dLotSignArt(), this.textures, () => !this.disposed);
         this.faceCard(mesh);
         return mesh;
     }
@@ -1069,108 +1055,6 @@ export class Camp3dProps {
     }
 
     /**
-     * The owner's STANDING yard pieces (cards, turnarounds, boxes) by
-     * instance id, camp world space: the model standing for each, else its
-     * picture (`Home3dRoom.standingPieces`' camp twin). What the editor
-     * picks and tests its sight lines against (`Camp3dEditor`). A piece
-     * whose model came is its model, lit or faded (it fades in place), so
-     * its own fade never changes the shape the next frame's test reads. The
-     * camp's dressing is not the editor's.
-     */
-    editorStanding(): ReadonlyMap<string, THREE.Object3D> {
-        if (this.standingCache) return this.standingCache;
-        const standing = new Map<string, THREE.Object3D>();
-        const owned = (object: THREE.Object3D) => {
-            const id = object.userData['instanceId'];
-            return typeof id === 'string' && !this.dressingIds.has(id) && isStandingKind(object.userData['pieceKind']) ? id : null;
-        };
-        for (const mesh of this.pieces) {
-            // A rebuild waiting on its model is not drawn: the piece it replaces is.
-            const id = this.isPending(mesh) ? null : owned(mesh);
-            if (id) standing.set(id, mesh);
-        }
-        for (const model of this.models) {
-            const id = model.userData['yardPiece'] === true ? owned(model) : null;
-            if (id) standing.set(id, model);
-        }
-        this.standingCache = standing;
-        return standing;
-    }
-
-    /**
-     * The editor's looks, by the room's rules (`Home3dRoom.setHighlight`,
-     * `setSeeThrough`): `lit` is the piece the scene outlines
-     * (`pieceObjects`, `ObjectOutline`), its model or picture drawn exactly
-     * as before, and each of `faded` is drawn at
-     * `HOME_3D.seeThrough.opacity` with its cut scaled to match, a model
-     * in its own copies of the library's materials. A piece is NEVER
-     * swapped for its 2D picture by a look (owner 2026-11-20: hovering a
-     * piece "switches to the 2d sprite of that object which is very
-     * jarring"). Every other piece is as the walk draws it. Idempotent:
-     * only a piece whose look changed is touched.
-     */
-    setPieceLooks(lit: string | null, faded: ReadonlySet<string>): void {
-        if (this.disposed) return;
-        const changed = new Set<string>();
-        if (lit !== this.litPiece) {
-            if (this.litPiece) changed.add(this.litPiece);
-            if (lit) changed.add(lit);
-            this.litPiece = lit;
-        }
-        for (const id of this.fadedPieces) if (!faded.has(id)) changed.add(id);
-        for (const id of faded) if (!this.fadedPieces.has(id)) changed.add(id);
-        if (changed.size === 0) return;
-        this.fadedPieces.clear();
-        for (const id of faded) this.fadedPieces.add(id);
-        for (const id of changed) this.showPiece(id);
-    }
-
-    /**
-     * The editor's piece in hand as its model (owner playtest 2026-11-21: a
-     * lifted piece must never switch to its 2D picture): the slot this yard
-     * would stand the placement on (`yardModelSlot`), stood by
-     * `camp3dStandYardModel` and dressed as a bed is (`dressFlowerModel`), a
-     * piece on a table seated on its host's model (`piece` is its picture,
-     * whose height bounds a fitted row's), moved by `-shift` from
-     * camp world space into the editor's cursor space (`Camp3dEditor`). Null
-     * for a piece the camp draws as its picture (a decal, a row with no yard
-     * model) or with no library.
-     */
-    ghostModel(item: PlacedItem, piece: Home3dPiece, shift: THREE.Vector3Like): Home3dGhostModel | null {
-        const models = this.options.models;
-        const yard = this.yardLayout;
-        const defs = this.options.defs ?? getFurnitureDef;
-        const flower = flowerLook(item, this.gardenDay);
-        const slot = yard && models && !this.disposed ? yardModelSlot(yard, item, flower, defs, this.yardOrigin, this.field, piece.h) : null;
-        if (!slot || !models) return null;
-        return {
-            // Its slot (a bed's stage with it) and heading decide its size and top (`home3dModelShapeKey`).
-            key: `${slot.id}:${slot.heading}:${slot.spot?.on}:${flower?.tint}`,
-            stand: async () => {
-                const placeholder = new THREE.Object3D();
-                const loaded = await models.load(slot.id, placeholder);
-                if (loaded === placeholder) return null;
-                const standing = camp3dStandYardModel(loaded, slot);
-                // Where it stands off its slot (a held top shrinks about its middle), kept as it moves.
-                standing.userData['ghostOffset'] = standing.position.clone().sub(slot);
-                if (flower) dressFlowerModel(standing, flower, flowerSpeciesOf(item.furnitureId), slot.cells, this.petalsMaterial);
-                return standing;
-            },
-            place: standing => {
-                // On a table, its host's top, as the placed piece is seated; else its slot.
-                const seat = this.seatOn(slot);
-                standing.position.copy(seat ?? slot).sub(shift);
-                if (!seat) standing.position.add(standing.userData['ghostOffset'] as THREE.Vector3);
-            },
-        };
-    }
-
-    /** The highlighted piece and the see-through ones, as drawn now: for a spec and the probe. */
-    pieceLooks(): { readonly lit: string | null; readonly faded: readonly string[] } {
-        return { lit: this.litPiece, faded: [...this.fadedPieces] };
-    }
-
-    /**
      * What is drawn of one yard piece now, by instance id: its model where
      * one stands, else its picture (a restage waiting on its model is not
      * drawn: the piece it replaces is). Empty for a piece not standing.
@@ -1205,8 +1089,7 @@ export class Camp3dProps {
     /**
      * Draw the house see-through (`HOME_3D.seeThrough.opacity`) while
      * `hides` says what of it stands this frame (its model, else its facade
-     * or card) is in the way of the editor's cursor (`Home3dOccluders.hides`),
-     * else as the walk draws it: the room's rule (`Home3dRoom.setHouseSeeThrough`).
+     * or card) is in the way, else as the walk draws it.
      * A model fades in its own copies of the library's materials, made the
      * first time it fades; the facade fades in its shader.
      */
@@ -1233,7 +1116,7 @@ export class Camp3dProps {
      * Rock these yard pieces this draw (a rung bell, `home3dRingRocks`):
      * radians clockwise on screen, by instance id, each about its own feet,
      * and every piece that rocked last draw and is not listed now set back
-     * at rest: the room's rule (`Home3dRoom.setRocks`). A card turns in its
+     * at rest. A card turns in its
      * own plane (it already faces the view plane, `faceView`); a box and a
      * piece's model turn about the axis towards the lens on the plan, at the
      * camera's `yaw`, through its feet on the ground (a model's footprint
@@ -1660,7 +1543,6 @@ export class Camp3dProps {
         for (const mask of this.houseMasks.splice(0)) freeMask(mask);
         this.signStanding = null;
         this.fadedHouse = null;
-        this.standingCache = null;
         disposeObject(this.group);
         this.cards.length = 0;
         this.pieces.length = 0;
@@ -1754,15 +1636,11 @@ export class Camp3dProps {
                 this.models.add(model);
                 this.slots.set(model, { ids, place, wanted, into });
                 this.held.delete(placeholder);
-                // The model is the piece now; its picture goes, and no look ever brings it back.
+                // The model is the piece now; its picture goes.
                 this.takeDown(placeholder);
-                this.standingCache = null;
                 if (yardPiece) this.seatSurfaceModels();
                 // Its blob moves under the model, whatever it stands for (`footprints`).
                 this.layBlobs();
-                const instanceId: unknown = model.userData['instanceId'];
-                // A piece faded as its model comes fades its model.
-                if (yardPiece && typeof instanceId === 'string' && this.fadedPieces.has(instanceId)) this.showPiece(instanceId);
             },
             standBack,
         );
@@ -1791,7 +1669,6 @@ export class Camp3dProps {
     private takeDown(object: THREE.Object3D): void {
         if (this.models.delete(object)) {
             this.slots.delete(object);
-            this.standingCache = null;
             for (const material of this.modelCopies.get(object) ?? []) material.dispose();
             this.modelCopies.delete(object);
             this.modelRest.delete(object);
@@ -1807,23 +1684,7 @@ export class Camp3dProps {
     }
 
     /**
-     * One piece's see-through now (`Home3dRoom.showModel`'s rule): what of
-     * it is drawn — its model, else its picture — at
-     * `HOME_3D.seeThrough.opacity` while faded, else as the walk draws it.
-     * A model fades in place, in its own copies of the library's materials;
-     * it is never hidden for its picture.
-     */
-    private showPiece(instanceId: string): void {
-        const faded = this.fadedPieces.has(instanceId);
-        for (const model of this.models) {
-            if (model.userData['yardPiece'] !== true || model.userData['instanceId'] !== instanceId) continue;
-            this.fadeModel(model, faded);
-        }
-        for (const mesh of this.pieces) if (mesh.userData['instanceId'] === instanceId) fadePicture(mesh, faded);
-    }
-
-    /**
-     * A model (or the house's facade) drawn see-through, or back as the
+     * The house (its model or its facade) drawn see-through, or back as the
      * walk draws it, in materials it may change: a model's own copies,
      * made the first time it fades. An outline's ring is left alone.
      */
@@ -1941,17 +1802,8 @@ export class Camp3dProps {
     }
 }
 
-function isCardKind(kind: unknown): boolean {
-    return kind === 'card' || kind === 'turnaround';
-}
-
-/** A piece the editor picks before the ground and fades out of the cursor's way: the room's standing kinds. */
-function isStandingKind(kind: unknown): boolean {
-    return isCardKind(kind) || kind === 'box';
-}
-
-/** Is `object` drawn under `root` (every parent up to it present and visible)? The editor's test too. */
-export function inScene(object: THREE.Object3D, root: THREE.Object3D): boolean {
+/** Is `object` drawn under `root` (every parent up to it present and visible)? */
+function inScene(object: THREE.Object3D, root: THREE.Object3D): boolean {
     for (let parent = object.parent; parent; parent = parent.parent) {
         if (parent === root) return true;
         if (!parent.visible) return false;
@@ -1959,7 +1811,7 @@ export function inScene(object: THREE.Object3D, root: THREE.Object3D): boolean {
     return false;
 }
 
-/** What a material was as the walk drew it, before the editor's look: kept on it while a look holds. */
+/** What a material was as the walk drew it, before it was faded: kept on it while a look holds. */
 interface WalkLook {
     readonly opacity: number;
     readonly alphaTest: number;
@@ -2044,9 +1896,4 @@ function freeMask(mask: THREE.Mesh): void {
     delete mesh.userData['walkOrder'];
     mask.removeFromParent();
     for (const material of [mask.material].flat()) material.dispose();
-}
-
-/** A yard piece's picture faded or not, over its walk look. */
-function fadePicture(mesh: THREE.Mesh, faded: boolean): void {
-    for (const material of [mesh.material].flat()) seeThroughMaterial(material, faded);
 }

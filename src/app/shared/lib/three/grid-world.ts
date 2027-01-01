@@ -41,14 +41,6 @@ export function gridToWorld(grid: WorldGrid, col: number, row: number): GroundPo
     };
 }
 
-/** A ground point → fractional grid coordinates; the inverse of `gridToWorld`. */
-export function worldToGrid(grid: WorldGrid, x: number, z: number): GridPoint {
-    return {
-        col: x / grid.cellWorld + grid.w / 2,
-        row: z / grid.cellWorld + grid.h / 2,
-    };
-}
-
 /**
  * A heading (doc 73 §2.2: degrees clockwise seen from above, 0 the authored
  * front, facing +z) as the cosine and sine that turn a point on the plan.

@@ -6,27 +6,22 @@ import { FLAT_FURNITURE_3D } from '../../../shared/config/flat-furniture-3d.conf
 import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../shared/config/home-3d.config';
 import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
-import { EXTERIOR_ID, footprintSize, type PlacedItem, type RoomLayout } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { gridToWorld } from '../../../shared/lib/three/grid-world';
 import { FURNITURE_3D_FIT } from '../lib/furniture-3d-fit';
 import { FURNITURE_3D_HEIGHTS, furniture3dFlatModelWorld } from '../config/furniture-3d-heights.config';
 import { camp3dPieceModelId, camp3dPrefetchModelIds } from '../lib/camp-model-ids';
 import { furniture3dCoverage } from '../lib/furniture-3d-coverage';
 import type { PlotFacts } from '../services/camp-3d-walk.service';
-import type { Home3dSheetLookup } from './home/home-3d-art';
+import type { Home3dSheetLookup } from './shared/home-3d-art';
 import { Camp3dProps, camp3dStandYardModel, camp3dYardPieces, type Camp3dModelSource } from './camp/camp-3d-props';
-import { Home3dCursor, type Home3dCursorState, type Home3dGhostModels } from './home/home-3d-cursor';
 import {
     HOME_3D_WORLD_PER_PX,
-    home3dCursorRect,
-    home3dEmptyHandCursor,
     home3dPiece,
-    home3dPieces,
-    home3dShell,
     homeGrid,
-} from './home/home-3d-layout';
-import { home3dModelSpot, home3dModelSpots, home3dStandModel, home3dYardStandsModel } from './home/home-3d-models';
-import { Home3dRoom, type Home3dModelSource, type Home3dTextureSource } from './home/home-3d-room';
+} from './shared/home-3d-layout';
+import { home3dModelSpot, home3dModelSpots, home3dStandModel, home3dYardStandsModel } from './shared/home-3d-models';
+import type { Home3dTextureSource } from './shared/home-3d-piece-mesh';
 import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
 
 useFurnitureShapes();
@@ -37,11 +32,10 @@ useFurnitureShapes();
  * its model in the camp and the room, fitted to its footprint and held to
  * its row's height cap, or nothing at all, and never its flat picture of a
  * standing thing, not even while the model loads. A row hidden in 3D
- * draws nothing, and its cells still take the editor's pick. Two truly flat
+ * draws nothing. Two truly flat
  * rugs whose art is the 2D view's slant are stretched to their footprint.
  */
 
-const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 const cell = HOME_3D.cellWorld;
 
 let counter = 0;
@@ -292,144 +286,6 @@ describe('Camp3dProps — a flat row stands its model or nothing', () => {
         } finally {
             props.dispose();
         }
-    });
-});
-
-/** The room's build with a picture for every piece, so a picture that shows would show. */
-function buildRoom(layout: RoomLayout): Home3dRoom {
-    return new Home3dRoom(home3dShell(layout), home3dPieces(layout), {
-        floor: { art: null, repeatY: 1 },
-        wall: { art: null, repeatY: 1 },
-        trim: 0,
-        furniture: piece => (piece.sheet ? { kind: 'image', image: `objects/${piece.sheet}.png`, region: null } : null),
-        yard: null,
-    }, textures());
-}
-
-function roomSource(shipped: readonly string[], gate: Promise<void> = Promise.resolve()): Home3dModelSource & { asked: string[] } {
-    const asked: string[] = [];
-    return {
-        asked,
-        load: async id => {
-            asked.push(id);
-            await gate;
-            return shipped.includes(id) ? file(1, 0.6, 1) : null;
-        },
-    };
-}
-
-describe('Home3dRoom — a flat row stands its model or nothing', () => {
-    /** Is the piece's picture drawn: its mesh in the room, its material shown? */
-    const pictureShown = (view: Home3dRoom, id: string): boolean => {
-        const mesh = view.group.getObjectByName(`home-3d-floor:${id}`) as THREE.Mesh | undefined;
-        return !!mesh && (mesh.material as THREE.Material).visible;
-    };
-
-    it('holds the picture hidden from the first frame, while the model loads and after a miss, and draws a hidden row nothing', async () => {
-        const ring = item('fairy_ring', 1, 2);
-        const blossom = item('carpet_blossom', 4, 2);
-        const rug = item('rug_round', 6, 3);
-        const layout: RoomLayout = { id: 'main', w: 10, h: 8, placed: [ring, blossom, rug] };
-        const view = buildRoom(layout);
-        let open!: () => void;
-        const source = roomSource([], new Promise<void>(resolve => (open = resolve)));
-        try {
-            expect(pictureShown(view, ring.instanceId)).toBe(false);
-            expect(pictureShown(view, blossom.instanceId)).toBe(false);
-            view.syncModels(home3dModelSpots(layout), source);
-            expect(pictureShown(view, ring.instanceId)).toBe(false);
-            open();
-            await settle();
-            expect(source.asked).toEqual(['fairy_ring']);
-            expect(view.modelled()).toEqual([]);
-            expect(pictureShown(view, ring.instanceId)).toBe(false);
-            expect(view.pieceObjects(ring.instanceId)).toEqual([]);
-            expect(view.pieceObjects(blossom.instanceId)).toEqual([]);
-            // A truly flat rug is its picture, as ever (it shows once its art is in).
-            expect(view.group.getObjectByName(`home-3d-floor:${rug.instanceId}`)).toBeDefined();
-            expect(((view.group.getObjectByName(`home-3d-floor:${rug.instanceId}`) as THREE.Mesh).material as THREE.Material).visible).toBe(true);
-        } finally {
-            view.dispose();
-        }
-    });
-
-    it('stands a shipped model in the room and in the room\'s yard', async () => {
-        const cushion = item('cushion', 1, 2);
-        const room: RoomLayout = { id: 'main', w: 10, h: 8, placed: [cushion] };
-        const weeds = item('weeds', 2, 2);
-        const yard: RoomLayout = { id: EXTERIOR_ID, w: 8, h: 8, placed: [weeds] };
-        // The cushion stands its stand-in, the ember set's floor cushion (#6016).
-        for (const [layout, piece, slot] of [[room, cushion, 'ember_floor_cushion'], [yard, weeds, 'scenery_grass_clump']] as const) {
-            const view = buildRoom(layout);
-            const source = roomSource([slot]);
-            try {
-                view.syncModels(home3dModelSpots(layout), source);
-                await settle();
-                expect(view.modelled(), slot).toEqual([piece.instanceId]);
-                expect(pictureShown(view, piece.instanceId), slot).toBe(false);
-                const holder = view.group.getObjectByName(`home-3d-model:${piece.instanceId}`)!;
-                expect(sizeOf(holder).y, slot).toBeLessThanOrEqual(furniture3dFlatModelWorld({ id: piece.furnitureId })! * FURNITURE_3D_FIT.heightAllowance + 1e-9);
-            } finally {
-                view.dispose();
-            }
-        }
-    });
-
-    it('keeps a hidden row\'s cells: the empty-handed cursor finds it there to lift or store', () => {
-        const blossom = item('carpet_blossom', 4, 2);
-        const layout: RoomLayout = { id: 'main', w: 10, h: 8, placed: [blossom] };
-        expect(home3dEmptyHandCursor(layout, { x: 4, y: 2 }).instanceId).toBe(blossom.instanceId);
-    });
-});
-
-describe('Home3dCursor — a flat row in hand', () => {
-    const layout: RoomLayout = { id: 'main', w: 10, h: 8, placed: [] };
-    const noArt = { load: () => Promise.reject(new Error('no art in this spec')) };
-
-    function holding(furnitureId: string): Home3dCursorState {
-        const held: PlacedItem = { ...item(furnitureId, 2, 2), instanceId: 'home-3d-ghost' };
-        const piece = home3dPiece(layout, held)!;
-        const size = footprintSize(getFurnitureDef(furnitureId)!, held);
-        return { rect: home3dCursorRect(layout, { x: 2, y: 2 }, size.w, size.h), valid: true, ghost: { piece, art: null, item: held } };
-    }
-
-    const pictures = (cursor: Home3dCursor): THREE.Object3D[] => {
-        const out: THREE.Object3D[] = [];
-        cursor.group.traverse(node => { if (node.name === 'home-3d-ghost') out.push(node); });
-        return out;
-    };
-
-    it('shows the footprint\'s fill only while no model stands for it, with no model source or a placeholder slot', async () => {
-        const none = new Home3dCursor(layout, noArt);
-        none.set(holding('carpet_blossom'));
-        expect(none.ghostKind).toBeNull();
-        expect(pictures(none)).toEqual([]);
-        expect(none.fillMesh).not.toBeNull();
-        none.dispose();
-
-        const placeholder: Home3dGhostModels = () => ({ key: 'picnic_blanket:0', stand: () => Promise.resolve(null), place: () => undefined });
-        const cursor = new Home3dCursor(layout, noArt, placeholder);
-        cursor.set(holding('picnic_blanket'));
-        await settle();
-        expect(cursor.ghostKind).toBeNull();
-        expect(pictures(cursor)).toEqual([]);
-        expect(cursor.fillMesh).not.toBeNull();
-        cursor.dispose();
-    });
-
-    it('stands its model as the ghost once one comes, and a truly flat rug stays its picture', async () => {
-        const model = file(1, 0.5);
-        const models: Home3dGhostModels = () => ({ key: 'scenery_grass_clump:0', stand: () => Promise.resolve(model), place: () => undefined });
-        const cursor = new Home3dCursor(layout, noArt, models);
-        cursor.set(holding('weeds'));
-        await settle();
-        expect(cursor.ghostKind).toBe('model');
-        cursor.dispose();
-
-        const flat = new Home3dCursor(layout, noArt);
-        flat.set(holding('rug_round'));
-        expect(flat.ghostKind).toBe('picture');
-        flat.dispose();
     });
 });
 

@@ -9,7 +9,7 @@ import {
     type Furniture3dHeightBandName,
 } from '../app/features/home/config/furniture-3d-heights.config';
 import { FURNITURE_3D_FIT, furniture3dFit, furniture3dOwnSize, furniture3dSpotPlan } from '../app/features/home/lib/furniture-3d-fit';
-import { home3dPiece } from '../app/features/home/view-3d/home/home-3d-layout';
+import { home3dPiece } from '../app/features/home/view-3d/shared/home-3d-layout';
 import { cropOf } from '../app/shared/config/crops.config';
 import { flatModelAsk } from '../app/shared/config/flat-furniture-3d.config';
 import { isFlowerRow } from '../app/shared/config/flower-genetics';
@@ -115,7 +115,8 @@ export function furnitureFitRoom(def: FurnitureDef): RoomLayout {
 }
 
 /**
- * A wall row's model's scale as `home3dHangModel` hangs it: uniform, to the
+ * A wall row's model's scale as its spot bounds it (`home3dModelSpot`'s
+ * `wall`): uniform, to the
  * footprint's width, the picture's height and the wall's depth cap, whichever
  * binds.
  */
@@ -132,7 +133,7 @@ export function furnitureFitAuditRow(def: FurnitureDef, registry: Readonly<Recor
     const room = furnitureFitRoom(def);
     const piece = home3dPiece(room, item);
     if (!piece) return null;
-    // A wall row's model hangs on the face (`home3dHangModel`): its width the footprint's, its
+    // A wall row's model hangs on the face: its width the footprint's, its
     // depth the wall's cap (`HOME_3D.wallPanel.modelDepth`), scaled whole, never stretched or pressed.
     const hung = piece.kind === 'wall';
     const plan = hung

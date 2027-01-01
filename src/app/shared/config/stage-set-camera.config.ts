@@ -1,9 +1,7 @@
 /**
  * The stage-set camera's numbers (`StageSetCamera`, ticket #3303 step 4): a
  * fixed pitch, a few azimuth stops that only ever look at the set's front,
- * a clamped zoom, and a follow. A sibling of `home-3d-stage.config.ts`
- * rather than a key in it, so the home's camera and this one never edit the
- * same const (doc 58 §1.4's reason).
+ * a clamped zoom, and a follow.
  *
  * Angles are radians: the pitch from straight down (`OrbitPose.polar`), an
  * azimuth round from +z (`OrbitPose.az`). Lengths are world units.
@@ -25,14 +23,6 @@ export interface StageSetCameraConfig {
     readonly startDistance: number;
     readonly minDistance: number;
     readonly maxDistance: number;
-    /**
-     * The farthest a view's fit (`fitTo`) may stand, past `maxDistance`: the
-     * camp's yard editor framing a 19×19 yard (#6142). While a fit stands
-     * past `maxDistance`, the player's zoom reaches out to it and no
-     * further. Absent, `maxDistance`. Never below it: the camera does not
-     * check (its chunk is budgeted), the camp's spec holds `CAMP_3D` to it.
-     */
-    readonly fitMaxDistance?: number;
     /** Fraction of the distance one wheel pixel moves the camera. */
     readonly zoomPerWheelPx: number;
     /** One zoom-button press (a key, a pad button), world units. */

@@ -99,7 +99,7 @@ describe('createCampPost', () => {
             ember: Math.max(...FIRE_COLOURS.ember) * FIRE_COLOURS.emberGain,
             flame: Math.max(...FIRE_COLOURS.root) * FIRE_COLOURS.flameGain,
             // The room's white wall in its key, under its whole fill (`HOME_3D.lighting`).
-            room: Math.max(...[HOME_3D.lighting.indoor, HOME_3D.lighting.outdoor].map(row => (row.keyIntensity + row.fillIntensity) / Math.PI)),
+            room: (HOME_3D.lighting.indoor.keyIntensity + HOME_3D.lighting.indoor.fillIntensity) / Math.PI,
         };
         expect(Math.max(...Object.values(bright))).toBeCloseTo(2.46, 1);
         for (const [name, value] of Object.entries(bright)) expect(value, name).toBeLessThan(maxLuminance);

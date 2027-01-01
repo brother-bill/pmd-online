@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { HOME_3D } from '../../config/home-3d.config';
-import { gridToWorld, headingTurn, headingYaw, turnOnPlan, worldToGrid, type WorldGrid } from './grid-world';
+import { gridToWorld, headingTurn, headingYaw, turnOnPlan, type WorldGrid } from './grid-world';
 
 /**
- * The grid ↔ world mapping the home view draws its room with: centred on
- * the origin, and `worldToGrid` is exactly `gridToWorld`'s inverse.
+ * The grid → world mapping the home's 3D views draw with: centred on the
+ * origin.
  */
 describe('grid-world mapping', () => {
 
@@ -16,15 +15,6 @@ describe('grid-world mapping', () => {
         expect(gridToWorld(grid, 2, 1)).toEqual({ x: 0, z: 0 });
     });
 
-    it('round-trips fractional grid positions', () => {
-        const grid: WorldGrid = { w: 13, h: 9, cellWorld: HOME_3D.cellWorld };
-        for (const [col, row] of [[0, 0], [3.25, 7.5], [12.999, 0.001], [6.5, 4.5]]) {
-            const { x, z } = gridToWorld(grid, col, row);
-            const back = worldToGrid(grid, x, z);
-            expect(back.col).toBeCloseTo(col, 12);
-            expect(back.row).toBeCloseTo(row, 12);
-        }
-    });
 });
 
 /** Doc 73 §2.2 headings on the plan (H3): clockwise seen from above, exact on a quarter-turn. */

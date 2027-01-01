@@ -15,9 +15,9 @@ import { campTestField, FLAT_VALUE, FLAT_YARD_ORIGIN } from '../../../../../test
 import { camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { DIG_MARKER_COLOUR } from '../../lib/garden-verbs';
 import { WATERING, WATERING_SPAN_MS, wateringPlays } from '../../lib/watering';
-import type { Home3dDefLookup } from '../home/home-3d-layout';
-import { HOME_3D_WORLD_PER_PX } from '../home/home-3d-layout';
-import type { Home3dTextureSource } from '../home/home-3d-room';
+import type { Home3dDefLookup } from '../shared/home-3d-layout';
+import { HOME_3D_WORLD_PER_PX } from '../shared/home-3d-layout';
+import type { Home3dTextureSource } from '../shared/home-3d-piece-mesh';
 import { Camp3dDigOutline, camp3dDigStrip, Camp3dWater, camp3dWaterSpots, particleSheetMs } from './camp-3d-effects';
 import { Camp3dProps, type Camp3dModelSource } from './camp-3d-props';
 

@@ -33,7 +33,7 @@ const APP_ROOT = ['.', 'apps/pmd-online']
     .map(path => join(process.cwd(), path))
     .find(root => existsSync(join(root, 'src/app/features/fishing/view-3d')))!;
 const FEATURE_DIR = join(APP_ROOT, 'src/app/features/fishing/view-3d');
-const HOME_FEATURE_DIR = join(APP_ROOT, 'src/app/features/home/view-3d/home');
+const HOME_FEATURE_DIR = join(APP_ROOT, 'src/app/features/home/view-3d/shared');
 /**
  * Every lazy 3D feature: the only folders outside the lib that may hold
  * three. `camp-3d` is the camp's view (ticket #3303): three.js too, so it
@@ -54,8 +54,8 @@ const LAZY_3D_DIRS = [
 /**
  * Main-chunk capability gates: each may read `three-view-capability` (which
  * imports nothing) and nothing else from the lib. The lake's lives in its
- * feature folder; the home's in `features/home/services`, because the home
- * chunk's `@defer` is the only import of `features/home/view-3d/home` (ticket #1583).
+ * feature folder; the home's in `features/home/services`, because
+ * `features/home/view-3d/shared` is lazy chunks' alone (`home-3d-chunk.spec.ts`).
  * The Colosseum's is its view service (`colosseum-3d-chunk.spec.ts`). The
  * video settings store reads `prefersReducedData` from it, so Auto stands at
  * Low while the browser asks to save data (owner, 2026-11-19). The item

@@ -207,7 +207,6 @@ to act on.
 | [`audit-move-vfx.ts`](audit-move-vfx.ts) | `audit:move-vfx` | Which visual-effect tier each Explorers of Sky move lands in (doc 30 §1.7); fails on a sheet that draws as a box (no transparency, wrong frame size) and lists the strips wider than a phone's GPU takes, with their moves |
 | [`audit-move-mechanics.ts`](audit-move-mechanics.ts) `--write` / `--check` | `audit:move-mechanics` (`--check` also in `validate:content`) | Every move the game can use, its categories, who uses it, its risk flags and where it differs from Bulbapedia's Mystery Dungeon data; `--write` regenerates [doc 83a](../docs/design/83-move-balance-audit.md), `--check` fails when a move, kit or spawn table has left it stale. Verdicts: [`audit-move-mechanics.reference.ts`](audit-move-mechanics.reference.ts) |
 | [`audit-ability-coverage.ts`](audit-ability-coverage.ts) `--write` / `--check` | `audit:abilities` (`--check` also in `validate:content`) | Every ability and whether the engine does anything with it; `--write` regenerates [`docs/audit/ability-coverage.md`](../docs/audit/ability-coverage.md), `--check` fails when it is stale |
-| [`survey-home-surfaces.ts`](survey-home-surfaces.ts) | `survey:home-surfaces` (`--from <dir>`, `--out <dir>`, `--cut a,b`) | Every tileset's atlas (live CDN or a local copy) for the wall and floor tiles a 3D room surface could use: tile size, solid-middle variants, the straight edges, which animate (`home-3d-surface-frames.ts`), into [`docs/art/home-surfaces/`](../docs/art/home-surfaces/survey.md), with a cut of indices 0 and 7 as evidence of which is the solid middle (#4727) |
 
 ## Measurements (`measure-*`)
 
@@ -235,6 +234,7 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 
 | File | Probes or captures |
 |---|---|
+| [`measure-square-painting.cjs`](measure-square-painting.cjs) | How long the square's painting takes on throttled phone links, and the longest silence in it: the source of `BALANCE.squareV5QuietLimitMs` |
 | [`probe-black-town.cjs`](probe-black-town.cjs) | Every known way the square can stay black with the HUD up, on an emulated phone |
 | [`probe-camp-3d-points.cjs`](probe-camp-3d-points.cjs) | The camp's 3D view at chosen walker points and camera stops |
 | [`probe-dialog-rows.cjs`](probe-dialog-rows.cjs) | How many list rows each dialog really shows, per viewport |

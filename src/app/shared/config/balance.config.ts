@@ -8920,28 +8920,6 @@ export const BALANCE = {
         hourBias: { colourMix: 0.45, nightAlpha: 0.05 },
     },
     /**
-     * The yard pane — the editor's yard, drawn in the room scene and the 3D
-     * view (owner playtest 2026-10-07: "is the yard supposed to have the
-     * same tiling as the room?"). It is outdoors: the camp's own painting
-     * under the grid (`shared/lib/home-draw/yard-ground.ts`), no wall, no trim,
-     * and the town's day/night lighting instead of a style's ambient.
-     *
-     *  - `marginPx`: how much of the camp is drawn round the grid, each
-     *    side — the open plot the yard sits in, where the room had its
-     *    wall face and the void. The room's void margin, so the pane is the
-     *    same size it was.
-     *  - `veil`: that margin is dimmed, so where your ground stops reads
-     *    without a fence nobody placed.
-     *  - `grass`: generic grass — the ground when the camp's painting cannot
-     *    be drawn (not loaded, or the grid hangs off its edge). The forest
-     *    clearing's own green, sampled from `feature/district/forest.png`.
-     */
-    homeYard: {
-        marginPx: 32,
-        veil: { colour: 0x000000, alpha: 0.35 },
-        grass: 0x78d870,
-    },
-    /**
      * Well rested (doc 58 §4.2, item 5): a night in your own bed — a sleep
      * that advanced the game day — raises the next expedition's max belly.
      *
@@ -10031,6 +10009,20 @@ export const BALANCE = {
      * load. Not measured: a give-up bound.
      */
     squareV5AnswerLimitMs: 10_000,
+    /**
+     * How long v5's painting, or its houses, may go without one byte heard
+     * before the entry stands on the shipped square instead
+     * (`SceneLoadVisit.start`'s `quietLimitMs`). Silence, not the whole
+     * download. Measured 2027-01-01 on an emulated phone
+     * (`scripts/measure-square-painting.cjs`): the 91 KB painting took 1.6 s
+     * at most on slow 4G, 3.9 s on 3G, 5.8 s at 200 kbit/s and 18.2 s at
+     * 100 kbit/s, and the longest silence in any of them was 3.3 s. So a
+     * 10 s bound on the whole download would have cost that last phone its
+     * painting, and 10 s of silence is three times the worst heard.
+     * With `squareV5AnswerLimitMs` before it, still inside
+     * `sceneLoading.timeLimitMs`.
+     */
+    squareV5QuietLimitMs: 10_000,
     /**
      * Walk-up radius for the `[E]` prompt on every outdoor map: the square,
      * the west road, and the districts.

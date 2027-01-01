@@ -228,7 +228,7 @@ each scene today, in the same shape:
   and then calls `forceContextLoss()`. A throw during the build frees what was
   built and the context before it rethrows.
 
-`Home3dScene` (`features/home/view-3d/home/home-3d-scene.ts`) and `Camp3dScene` both
+`Home3dScene` (`features/home/view-3d/rooms/home-3d-scene.ts`) and `Camp3dScene` both
 carry all of this. `LakesideScene` (`features/fishing/view-3d/lakeside-scene.ts`)
 has an older, looser version: its own renderer, a `bench`, and a dispose
 that ends in `forceContextLoss()`. When the next view arrives, extract the
@@ -1167,15 +1167,10 @@ the row existed.
   older one shows placeholders for them. The textures stay WebP: as KTX2 they
   measured twice the download (ETC1S) for an eighth of the GPU memory. The tools live in their own prefix (the script's header), not in the
   workspace.
-- **The camp and the home room read it.** The room applies the row and the
-  caps live, as the camp does (`Home3dScene.setGraphics` / `setLimits`): the
+- **The camp and the home's rooms read it.** A room applies the row live, as
+  the camp does (`Home3dScene.setGraphics`): the
   pixel ratio (`graphicsPixelRatio`, render scale under the player's cap),
-  the key light's shadow map (`shadowMapSize`; the furniture models cast it,
-  the floor and walls take it, the contact blobs stay under it at
-  `underShadowMap`), and the model tier, swapped in place
-  (`Home3dRoom.reloadModels`, then `releaseUnused`). On the phone model tier
-  its lamps glow and its surfaces sample at Light's anisotropy
-  (`home3dQualityOf`). The room never probes or watches for Auto: it tells
+  the key light's shadow map (`shadowMapSize`) and the post chain. The room never probes or watches for Auto: it tells
   the store its GPU before the first frame (`device`, `noteSoftwareRenderer`,
   `recordAutoGuess`), so a software rasterizer opens at the `software` row.
   The Colosseum and lake views still read the two-step

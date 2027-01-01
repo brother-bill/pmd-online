@@ -15,7 +15,7 @@ import {
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import type { StageSetCamera } from '../../../../shared/lib/three/stage-set-camera';
 import { VIEW_3D_ZOOM_GROUP_KEY, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
-import { Home3dPointerGestures } from '../home/home-3d-input';
+import { Home3dPointerGestures } from '../shared/home-3d-input';
 
 /** What a camp camera binding does: a stop turn, a held zoom, or a recentre. */
 export type Camp3dCameraCommand = 'turnLeft' | 'turnRight' | 'zoomIn' | 'zoomOut' | 'recentre';

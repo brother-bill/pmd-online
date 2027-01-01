@@ -824,13 +824,13 @@ Read from `git log` and the code on 2026-10-12. The PR numbers are pmd-online's;
 | H58-W2 | #740 | `roomFrame()` (`features/home/scenes/room-frame.ts`) publishes the per-frame `Home3dRoomFrame` |
 | H58-F1a | #735 | `view3d`, `boxTop` and `turnaround` on `FurnitureDef`; `furniture3dKind` (`shared/lib/home-layout/furniture-3d-kind.ts`); the audit's `kind3d` |
 | H58-F1b | #742 | Cuts measured from the pixels (`src/testing/fixtures/furniture-box-cuts.json`): 19 of the 44 candidates; the rest stay cards, with reasons in `BOX_CUT_REJECTED` (`features/home/lib/projection-audit.ts`). §8 item 10 has the detail |
-| H58-F2 | #743, #750 | The box renderer (`features/home/view-3d/home/home-3d-box.ts`) |
+| H58-F2 | #743, #750 | The box renderer (`features/home/view-3d/shared/home-3d-box.ts`) |
 | H58-A1, F3 | #757 | The Driftwood pilot (`Turn8_driftwood_table`) and turnaround strips picked by rotation |
 | H58-R1 | — | No single PR found. All 19 `boxTop` rows carry `rotations: 4` in `furniture-registry.ts` |
 | H58-R2 | #767 | Turned turnaround frames in the 2D room |
 | H58-A2, F4 | #786 | Batch 1 wired (2026-10-08) |
 | H58-A3, F5 | #788 | Batch 2 wired (2026-10-08). 22 registry rows now carry a `turnaround` sheet |
-| H58-W3 | #748 | Live actors in the 3D view (`features/home/view-3d/home/home-3d-actors.ts`) |
+| H58-W3 | #748 | Live actors in the 3D view (`features/home/view-3d/shared/home-3d-actors.ts`) |
 | H58-W4 | #752 | In-place walk mode and its lifecycle (`features/home/services/home-3d-walk.service.ts`) |
 | H58-W5 | #764, #766 | The walk prompt and accessibility parity, and the walk draw-call budget; the ready event after mount |
 | H58-W6 | #737, #776 | Walk mode opens whenever the stored renderer is 3D, and 3D is the default (`DEFAULT_RENDERER`, `home-renderer-preference.service.ts:13`) |

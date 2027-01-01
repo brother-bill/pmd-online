@@ -29,7 +29,7 @@ const SHADER_DIRS = [
     'src/app/features/home/view-3d/camp',
     'src/app/features/colosseum/view-3d',
     'src/app/features/fishing/view-3d',
-    'src/app/features/home/view-3d/home',
+    'src/app/features/home/view-3d/shared',
     'src/app/shared/lib/three',
 ];
 

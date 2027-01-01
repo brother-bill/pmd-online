@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { Home3dDecalRelief } from '../home/home-3d-decal';
+import type { Home3dDecalRelief } from '../shared/home-3d-decal';
 import type { CampHeightfield } from './camp-heightfield';
 
 /**

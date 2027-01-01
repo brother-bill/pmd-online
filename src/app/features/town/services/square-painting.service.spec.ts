@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { ConnectionHealthService } from '@singularity/ngx-ui';
 import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import { AssetService } from '../../../core/services/asset.service';
 import { SQUARE_V5_BASE_KEY, SquarePaintingService, readV5Base } from './square-painting.service';
@@ -59,12 +60,14 @@ function atlasIndexFor(contractText: string, overrides: Record<string, unknown> 
  */
 
 let gateOpen = false;
+const health = { record: vi.fn() };
 
 function make(): SquarePaintingService {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
             { provide: DEV_TOOLS, useValue: { canUseDevTools: () => gateOpen } },
+            { provide: ConnectionHealthService, useValue: health },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
         ],
     });
@@ -73,6 +76,7 @@ function make(): SquarePaintingService {
 
 beforeEach(() => {
     gateOpen = false;
+    health.record.mockClear();
 });
 
 afterEach(() => {
@@ -347,6 +351,20 @@ describe('a CDN that takes the request and never answers (in-game reports 2026-1
         expect(answer).toBeNull();
         service.markAvailability(false);
         expect(service.wanted()).toBe(true);
+    });
+});
+
+describe('art that nobody answers for', () => {
+    it('is reported as a timeout, and the next entry still asks for v5', () => {
+        const service = make();
+        service.reportUnanswered();
+        expect(health.record).toHaveBeenCalledExactlyOnceWith('timeout', BALANCE.squareV5QuietLimitMs);
+        expect(service.availability()).toBe('unknown');
+        expect(service.wanted()).toBe(true);
+    });
+
+    it('leaves the plain map time to load before the card asks', () => {
+        expect(BALANCE.squareV5AnswerLimitMs + BALANCE.squareV5QuietLimitMs).toBeLessThan(BALANCE.sceneLoading.timeLimitMs);
     });
 });
 

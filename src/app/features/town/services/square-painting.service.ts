@@ -1,4 +1,5 @@
 import { Injectable, inject, isDevMode, signal } from '@angular/core';
+import { ConnectionHealthService } from '@singularity/ngx-ui';
 import { environment } from '../../../../environments/environment';
 import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import { AssetService } from '../../../core/services/asset.service';
@@ -52,6 +53,7 @@ export type SquareTestChoice = 'v5' | 'shipped';
 export class SquarePaintingService {
     private readonly tools = inject(DEV_TOOLS);
     private readonly assets = inject(AssetService);
+    private readonly health = inject(ConnectionHealthService);
 
     private storedV5Base = readBaseParam(locationSearch(), SQUARE_V5_BASE_PARAM, SQUARE_V5_BASE_KEY);
     private readonly _availability = signal<SquarePaintingAvailability>('unknown');
@@ -215,6 +217,15 @@ export class SquarePaintingService {
     markAvailability(available: boolean): void {
         if (!available && this.v5Answer === undefined) return;
         this._availability.set(available ? 'available' : 'missing');
+    }
+
+    /**
+     * v5's art was asked for and nothing was heard (`BALANCE.squareV5QuietLimitMs`).
+     * Nothing is recorded about v5, so the next entry asks again; the
+     * connection banner hears of it.
+     */
+    reportUnanswered(): void {
+        this.health.record('timeout', BALANCE.squareV5QuietLimitMs);
     }
 
     /**

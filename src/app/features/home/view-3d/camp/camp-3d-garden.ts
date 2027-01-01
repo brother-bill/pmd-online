@@ -11,7 +11,7 @@ import { flowerLook } from '../../../../shared/lib/garden/garden';
 import { footprintSize, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { ParticleFlipbookSheet, ParticleFlipbookSpot } from '../../../../shared/lib/three/particle-flipbook';
 import type { ParticleSheetPlayer } from '../../../../shared/lib/three/particle-sheet-player';
-import type { Home3dDefLookup } from '../home/home-3d-layout';
+import type { Home3dDefLookup } from '../shared/home-3d-layout';
 import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
 import type { CampHeightfield } from './camp-heightfield';
 
@@ -99,8 +99,7 @@ export interface Camp3dSparkleSource {
 
 /**
  * Where a yard pixel lands on the ground the marks lie on: the camp's
- * heightfield, or the home room's flat floor (`home3dGardenGround`), which
- * draws the same marks under an indoor bed and in the editor's yard box.
+ * heightfield.
  */
 export type Camp3dGardenGround = Pick<CampHeightfield, 'toWorld' | 'worldPerPx'>;
 
@@ -262,7 +261,7 @@ export interface Camp3dGardenRestage {
  * watered bed's sparkle, one flipbook draw. The geometries and materials are
  * made once and kept across redraws; a redraw replaces only the instance
  * buffers and the sparkle's spots. The camp's garden owns one
- * (`Camp3dGarden`), and so does the home room (`Home3dRoom.syncGarden`).
+ * (`Camp3dGarden`).
  *
  * The sparkle's player (`ParticleSheetPlayer` and its flipbook) is asked
  * of the source the first time a bed is wet, as its sheet always was

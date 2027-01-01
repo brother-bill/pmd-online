@@ -127,18 +127,22 @@ describe('day 1 of a run — what a solo first shift draws', () => {
         expect(waiting.patienceMax).toBe(Math.round(R.patience.order * DAYS[0].patienceMult! * R.tickHz));
     });
 
-    it('takes every steak order with a band, and draws all three across a day\'s seeds', () => {
-        const blueprint = BLUEPRINTS[0];
-        const seen = new Set<number>();
-        for (const seed of SEEDS) {
-            for (const [id, bands] of playDay(blueprint, false, seed).bands) {
-                for (const done of bands) {
-                    expect(done, `seed ${seed} order ${id}`).toBeGreaterThanOrEqual(0);
-                    expect(done).toBeLessThanOrEqual(2);
-                    seen.add(done!);
+    // A test per day: eight whole days in one of them ran past its time on a busy computer.
+    for (const seed of SEEDS) {
+        it(`takes every steak order with a band (seed ${seed})`, () => {
+            const { bands } = playDay(BLUEPRINTS[0], false, seed);
+            expect(bands.size).toBeGreaterThan(0);
+            for (const [id, seen] of bands) {
+                for (const done of seen) {
+                    expect(done, `order ${id}`).toBeGreaterThanOrEqual(0);
+                    expect(done, `order ${id}`).toBeLessThanOrEqual(2);
                 }
             }
-        }
+        });
+    }
+
+    it('draws all three bands across a day\'s seeds', () => {
+        const seen = new Set(SEEDS.flatMap(seed => [...playDay(BLUEPRINTS[0], false, seed).bands.values()].flatMap(bands => [...bands])));
         expect([...seen].sort()).toEqual([0, 1, 2]);
     });
 });

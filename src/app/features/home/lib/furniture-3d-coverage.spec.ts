@@ -9,8 +9,8 @@ import { campTestField, FLAT_YARD_ORIGIN } from '../../../../testing/camp-3d-fie
 import { decorOnHost } from '../../../../testing/decor-on-host';
 import { camp3dYardPieces } from '../view-3d/camp/camp-3d-props';
 import { interactVerbOf } from './home-interact';
-import { home3dPieces, type Home3dPiece } from '../view-3d/home/home-3d-layout';
-import { home3dModelSpots } from '../view-3d/home/home-3d-models';
+import { home3dPieces, type Home3dPiece } from '../view-3d/shared/home-3d-layout';
+import { home3dModelSpots } from '../view-3d/shared/home-3d-models';
 import {
     awaitingFile,
     furniture3dCoverage,

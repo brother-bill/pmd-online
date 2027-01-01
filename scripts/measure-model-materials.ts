@@ -90,8 +90,6 @@ export const DENSITY_SPREAD = { low: 0.5, high: 2 } as const;
 export const SURFACE_DENSITY = {
     /** A room's floor and walls: the style's pictures at `CELL_PX` art px a `cellWorld` cell. */
     roomArt: CELL_PX / HOME_3D.cellWorld,
-    /** The room's corner-occlusion map, `texelsPerCell` to a cell. */
-    roomOcclusion: HOME_3D.surfaces.occlusion.texelsPerCell / HOME_3D.cellWorld,
     /** The residents' billboards in the room and the camp. */
     billboardHome: 1 / HOME_3D.worldPerTexel,
     /** The lake's billboards (and its scenery's unit). */
@@ -897,7 +895,6 @@ export function renderReport(models: readonly ModelMeasure[], measured: string):
     lines.push('| surface | per world unit |');
     lines.push('|---|---|');
     lines.push(`| room floor and walls (\`CELL_PX\` art px a \`HOME_3D.cellWorld\` cell) | ${SURFACE_DENSITY.roomArt} |`);
-    lines.push(`| room corner occlusion map (\`surfaces.occlusion.texelsPerCell\`) | ${SURFACE_DENSITY.roomOcclusion} |`);
     lines.push(`| billboards, room and camp (\`1 / HOME_3D.worldPerTexel\`) | ${SURFACE_DENSITY.billboardHome} |`);
     lines.push(`| billboards, lake (\`1 / FISHING_3D.worldPerTexel\`) | ${SURFACE_DENSITY.billboardLake} |`);
     lines.push(`| camp ground, vertex colored (\`1 / (CAMP_3D.texelPx × worldPerPx)\`) | ${SURFACE_DENSITY.campGround} |`);

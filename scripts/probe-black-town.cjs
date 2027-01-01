@@ -9,8 +9,9 @@
  * Each case is a cold page with one thing wrong (a request that hangs or is
  * blocked, a small GPU limit, a lost context) and a fresh save walked into
  * the square. It prints the share of the canvas that is near black with the
- * HUD hidden, the loading card's words and what the page reported. It
- * asserts nothing. One browser, `PROBE_PAGES` pages at a time (2).
+ * HUD hidden, when the square came up (`upAfterMs`), the loading card's words
+ * and what the page reported. It asserts nothing. One browser, `PROBE_PAGES`
+ * pages at a time (2).
  * `PROBE_SHOTS=<dir>` also saves each case's picture, HUD included.
  */
 const { chromium } = require('@playwright/test');
@@ -66,6 +67,12 @@ const loseContext = (page, restoreMs) => page.evaluate(ms => {
     if (ms !== null) setTimeout(() => ext.restoreContext(), ms);
 }, restoreMs);
 
+/** A throw inside Phaser's own frame, which ends its loop for good. */
+const stopLoop = page => page.evaluate(() => {
+    const gl = document.querySelector('#game-container canvas').getContext('webgl');
+    gl.clear = () => { delete gl.clear; throw new Error('probe: thrown in the frame'); };
+});
+
 async function blockMaps(ctx) {
     await ctx.route(V5, r => r.abort('blockedbyclient'));
     await ctx.route(/\/maps\/[^/]*\.json/, r => r.abort('blockedbyclient'));
@@ -93,6 +100,7 @@ const CASES = {
     'square manifest hangs': { route: ctx => ctx.route('**/square-v5/manifest.json*', hang), waitMs: LONG_MS },
     'square contract hangs': { route: ctx => ctx.route(/square-v5\/square-v5[^/]*\.json/, hang), waitMs: LONG_MS },
     'square painting hangs': { route: ctx => ctx.route(/square-v5\/base-[^/]*\.png/, hang), waitMs: LONG_MS },
+    'square houses hang': { route: ctx => ctx.route(/square-v5\/(atlas\/[^/]*|objects\/.*)\.png/, hang), waitMs: LONG_MS },
     'new square blocked': { route: ctx => ctx.route(V5, r => r.abort('blockedbyclient')) },
     'every square map blocked': {
         route: ctx => blockMaps(ctx),
@@ -124,6 +132,8 @@ const CASES = {
     // The watch reads the GPU every 30 s once it has seen a picture, so each of these waits that out.
     'draws dropped until rebuilt': { init: [droppingGpu, true], after: dropDraws, waitMs: 42_000 },
     'draws dropped for good': { init: [droppingGpu, false], after: dropDraws, waitMs: 50_000 },
+    // Not black but frozen: the card comes up over the square with Reload.
+    'loop stopped': { after: stopLoop, waitMs: 9_000 },
     'context lost for good': { after: page => loseContext(page, null), waitMs: 13_000 },
 };
 
@@ -165,7 +175,11 @@ async function run(browser, name) {
             await new Promise(r => setTimeout(r, 1500));
         }
         if (spec.after) await spec.after(page);
-        if (spec.waitMs) await new Promise(r => setTimeout(r, spec.waitMs));
+        let upAfterMs = (await up()) === null ? null : Date.now() - since;
+        for (const end = Date.now() + (spec.waitMs ?? 0); Date.now() < end;) {
+            await new Promise(r => setTimeout(r, Math.min(250, Math.max(0, end - Date.now()))));
+            if (upAfterMs === null && !spec.after && (await up()) !== null) upAfterMs = Date.now() - since;
+        }
         const box = await page.locator('#game-container').boundingBox();
         const dark = darkShare(await page.screenshot({ clip: box, style: ONLY_CANVAS, animations: 'allow' }));
         if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name.replace(/\W+/g, '-')}.png`) });
@@ -177,7 +191,7 @@ async function run(browser, name) {
                 refused: [...new Set(window.__refused ?? [])].slice(0, 4),
             };
         });
-        console.log(JSON.stringify({ case: name, black: `${Math.round(dark * 100)}%`, afterMs: Date.now() - since, ...state, errors: errors.slice(0, 3) }));
+        console.log(JSON.stringify({ case: name, black: `${Math.round(dark * 100)}%`, afterMs: Date.now() - since, upAfterMs, ...state, errors: errors.slice(0, 3) }));
     } catch (error) {
         console.log(JSON.stringify({ case: name, failed: String(error.message).split('\n')[0], errors: errors.slice(0, 3) }));
     } finally {

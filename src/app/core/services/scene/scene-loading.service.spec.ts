@@ -413,6 +413,18 @@ describe('SceneLoadingService — the curtain over a scene handoff (doc 66)', ()
             expect(reloadPage).not.toHaveBeenCalled();
         });
 
+        it('showStopped is nothing while the loop runs, and never replaces a card that is down', () => {
+            loading.showStopped();
+            expect(loading.curtain()).toBeNull();
+            loading.begin('PlotScene');
+            loading.loopStopped();
+            loading.showStopped();
+            expect(loading.curtain()?.target).toBe('PlotScene');
+            // A load's own card keeps its Reload when the loop steps again.
+            loading.loopResumed();
+            expect(loading.curtain()).toMatchObject({ target: 'PlotScene', canReload: true });
+        });
+
         it('leaves a curtain that is already lifting to finish', async () => {
             loading.begin('PlotScene');
             const arrived = loading.arrive('PlotScene');

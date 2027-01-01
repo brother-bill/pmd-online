@@ -36,9 +36,9 @@ import {
 import { isOwnAbort } from './own-abort';
 import { ALWAYS_SENT_WHERES, expectedNetworkKind, sentFromEveryDevice, type ExpectedNetworkKind } from './expected-network';
 import { deviceRegion, isPairedOutcome, type PairedOutcome } from './paired-outcomes';
-import { RecentErrorRing, type RecentClientError } from './recent-errors';
+import { RecentErrorRing, type RecentClientError, type UncaughtError } from './recent-errors';
 
-export type { RecentClientError } from './recent-errors';
+export type { RecentClientError, UncaughtError } from './recent-errors';
 
 /**
  * The `where` ngx-utils' `captureUnhandled` files under: what reached the
@@ -46,6 +46,9 @@ export type { RecentClientError } from './recent-errors';
  * throw arrive; a `reportRejection` is the game's own call site.
  */
 const UNHANDLED_WHERE = 'unhandled';
+
+/** How many uncaught errors are kept: room for the noise after a throw that stopped the game, until the stop is noticed. */
+const UNCAUGHT_KEPT = 20;
 
 /**
  * Whether the page is hidden: in the background, frozen (only a hidden page
@@ -396,6 +399,8 @@ export class CrashReportService extends SharedCrashReportService {
         capacity: BALANCE.bugReport.recentErrors,
         messageChars: BALANCE.bugReport.recentErrorMessageChars,
     });
+    /** The newest errors nobody caught, oldest first (`uncaughtErrors`). */
+    private readonly uncaught: UncaughtError[] = [];
     /**
      * Inside ngx-utils' deduplicated path (`reportRejection`,
      * `captureUnhandled`)? That path records in `interceptDeduplicated`,
@@ -469,7 +474,22 @@ export class CrashReportService extends SharedCrashReportService {
         return error => this.whileDeduplicating(() => report(error));
     }
 
+    /**
+     * The newest `UNCAUGHT_KEPT` errors that reached the window uncaught,
+     * oldest first, the ones judged no fault of the game's included: whoever
+     * threw it, a throw inside Phaser's frame stops the game, and the report
+     * of that stop has to name it (PMD-ONLINE-CP named none). In memory only.
+     */
+    uncaughtErrors(): readonly UncaughtError[] {
+        return [...this.uncaught];
+    }
+
     override captureUnhandled(error: unknown): void {
+        // A held abort let go comes back here: kept already, when it was thrown.
+        if (!this.isReleasedAbort(error)) {
+            this.uncaught.push({ at: performance.now(), error });
+            if (this.uncaught.length > UNCAUGHT_KEPT) this.uncaught.shift();
+        }
         this.whileDeduplicating(() => super.captureUnhandled(error));
     }
 

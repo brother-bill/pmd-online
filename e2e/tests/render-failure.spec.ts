@@ -15,6 +15,8 @@ import { waitForPlayerControl } from '../helpers/walk';
  *   it is the guard on the live renderer that has to catch it.
  * - A context lost under a running game and not given back (2026-12-25,
  *   beside PMD-ONLINE-H1 and -3M): the last test, through WEBGL_lose_context.
+ *   It ends on a game whose loop a throw stopped (PMD-ONLINE-CP): not this
+ *   page but the loading card's own "stopped" state, with its Reload.
  *
  * Each asserts the page, its focus, ONE handled report, and no uncaught
  * error. The first then takes the page's Canvas renderer ("Play with simple
@@ -180,4 +182,25 @@ test('a WebGL context lost for good: the page over the paused game, back in the 
         .toBe(1);
     await expect(failure).toHaveCount(0);
     expect(uncaught, 'nothing uncaught').toEqual([]);
+
+    // That game's loop stops for good: a throw inside Phaser's own frame, with no loading card up.
+    await expect.poll(scene, { message: 'the Canvas game never reached a scene' }).not.toBeNull();
+    const stopped = page.waitForEvent('console', message => message.text().includes('game loop stopped stepping'));
+    await page.evaluate(() => {
+        const proto = CanvasRenderingContext2D.prototype;
+        const setTransform = proto.setTransform;
+        proto.setTransform = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+            if (this.canvas.parentElement?.id === 'game-container') {
+                proto.setTransform = setTransform;
+                throw new Error('thrown in the frame');
+            }
+            return (setTransform as (...args: unknown[]) => void).apply(this, args);
+        } as typeof setTransform;
+    });
+    const reload = page.locator('app-scene-loading-curtain').getByRole('button', { name: 'Reload' });
+    await expect(reload, 'the card that says the game stopped').toBeFocused({ timeout: 30_000 });
+    expect(await (await stopped).args()[2].jsonValue(), 'the report names the throw').toMatchObject({
+        error: 'Error: thrown in the frame',
+    });
+    await Promise.all([page.waitForEvent('load'), page.keyboard.press('Enter')]);
 });
