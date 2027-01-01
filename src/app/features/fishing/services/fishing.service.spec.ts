@@ -91,6 +91,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
                         addToRoster,
                         releaseFromRoster,
                         earnMoney,
+                        forgetPrizeNotHad: async () => undefined,
                         addToBag: async () => true,
                         getProfile: async () => ({ rankPoints: 0, settings: {} }),
                         updateProfile: async () => ({}),

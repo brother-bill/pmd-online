@@ -91,10 +91,16 @@ const isRunLoot = (id: string) => id.startsWith('loot:');
 
 /** Has the save with these flags had the reward `id` already, on whichever device? */
 export function hadReward(flags: Readonly<Record<string, boolean>>, id: string): boolean {
-    if (isRunLoot(id)) return false;
-    if (flags[givenFlag(id)]) return true;
-    const name = named(id);
-    return Object.keys(flags).some(flag => flag.endsWith(name) && (flag.startsWith(OWED_PREFIX) || flag.startsWith(PAID_PREFIX)));
+    return !isRunLoot(id) && Object.entries(flags).some(([flag, on]) => on && speaksOf(flag, id));
+}
+
+/** The flags with nothing said of the reward `id`: the save does not have it after all. */
+export function withoutReward(flags: Readonly<Record<string, boolean>>, id: string): Record<string, boolean> {
+    return Object.fromEntries(Object.entries(flags).filter(([flag]) => !speaksOf(flag, id)));
+}
+
+function speaksOf(flag: string, id: string): boolean {
+    return flag === givenFlag(id) || (flag.endsWith(named(id)) && (flag.startsWith(OWED_PREFIX) || flag.startsWith(PAID_PREFIX)));
 }
 
 interface StorageCopy {
