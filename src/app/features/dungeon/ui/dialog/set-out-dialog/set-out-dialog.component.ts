@@ -29,6 +29,9 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Mission } from '@singularity/pmd-contracts';
+import { MediaMatcher } from '@angular/cdk/layout';
+import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
+import { trackMediaQuery } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
@@ -386,26 +389,31 @@ function specialRowIdOfNode(nodeId: string): string | null {
         '[attr.data-layout]': 'layout()',
         '[attr.data-view]': 'view()',
         '[attr.data-short]': 'short() ? "" : null',
+        '[attr.data-low]': 'low() ? "" : null',
     },
     template: `
         <!-- On a phone's screen the frame fills it and scrolls as one column;
              fillBody="rest" keeps Enter, the gate's one action, on the first
              screen there: the list and the detail take what the title and
-             the footer leave (2026-12-01). The X is the gate's Close, shown
+             the footer leave (2026-12-01). On a SHORT screen (a phone held
+             sideways) that left the list a few rows, so there nothing in the
+             gate scrolls by itself: the title, the filters, a screenful of the
+             list, the whole detail and the footer are the frame's one column
+             (owner 2027-01-01). The X is the gate's Close, shown
              always except on a phone's detail page, where the back bar is
              the way out and B and Escape go back with it. -->
         <app-pmd-dialog-frame
             [label]="t('set_out.dialog_label')"
             [closable]="page() === 'list'"
-            scroll="none"
-            size="full"
+            [scroll]="low() ? 'body' : 'none'"
+            [size]="low() ? 'auto' : 'full'"
             fillBody="rest">
-            <!-- On a phone's screen this whole strip is the pinned title row
-                 (data-pmd-frame-pin): the heading is inside the strip's track. -->
+            <!-- On an upright phone this whole block is the pinned title row
+                 (data-pmd-frame-pin). List and Map stand beside the title, or
+                 on a row of their own under it where they do not fit: the
+                 title is never cut, and wraps if it has to. -->
             <div class="gate-head" pmdDialogHeader data-pmd-frame-pin>
-                <!-- One line that scrolls, with paging arrows, when it outgrows
-                     the pane (a phone), so the title is never cut to an ellipsis. -->
-                <lib-game-scroll-strip class="gate-head-strip" [prevLabel]="t('scroll_strip.back')" [nextLabel]="t('scroll_strip.on')">
+                <div class="gate-title">
                     <!-- The emblem: a pixel signpost (owner: the compass "isn't
                          even drawn right"). Decorative; the title names it. -->
                     <svg class="emblem" viewBox="0 0 16 16" aria-hidden="true" focusable="false" shape-rendering="crispEdges">
@@ -424,32 +432,32 @@ function specialRowIdOfNode(nodeId: string): string | null {
                         <rect x="3" y="9" width="2" height="2" fill="#f2c14e" />
                         <rect x="7" y="9" width="5" height="1" fill="#b07d1f" />
                     </svg>
-                    <h2 class="title lib-game-scroll-strip__grow">{{ t('set_out.title') }}</h2>
-                    <!-- List | Map: two pressed-state buttons, one group. A press
-                         keeps focus where it is (it never moves on a view change). -->
-                    <div class="views" role="group" [attr.aria-label]="t('set_out.view.label')">
-                        <button
-                            type="button"
-                            libGameBtn
-                            variant="secondary"
-                            class="view-btn"
-                            data-set-out-view="list"
-                            [attr.aria-pressed]="view() === 'list'"
-                            (click)="setView('list')">
-                            <span class="view-glyph" aria-hidden="true">☰</span>{{ t('set_out.view.list') }}
-                        </button>
-                        <button
-                            type="button"
-                            libGameBtn
-                            variant="secondary"
-                            class="view-btn"
-                            data-set-out-view="map"
-                            [attr.aria-pressed]="view() === 'map'"
-                            (click)="setView('map')">
-                            <span class="view-glyph" aria-hidden="true">◈</span>{{ t('set_out.view.map') }}
-                        </button>
-                    </div>
-                </lib-game-scroll-strip>
+                    <h2 class="title">{{ t('set_out.title') }}</h2>
+                </div>
+                <!-- List | Map: two pressed-state buttons, one group. A press
+                     keeps focus where it is (it never moves on a view change). -->
+                <div class="views" role="group" [attr.aria-label]="t('set_out.view.label')">
+                    <button
+                        type="button"
+                        libGameBtn
+                        variant="secondary"
+                        class="view-btn"
+                        data-set-out-view="list"
+                        [attr.aria-pressed]="view() === 'list'"
+                        (click)="setView('list')">
+                        <span class="view-glyph" aria-hidden="true">☰</span>{{ t('set_out.view.list') }}
+                    </button>
+                    <button
+                        type="button"
+                        libGameBtn
+                        variant="secondary"
+                        class="view-btn"
+                        data-set-out-view="map"
+                        [attr.aria-pressed]="view() === 'map'"
+                        (click)="setView('map')">
+                        <span class="view-glyph" aria-hidden="true">◈</span>{{ t('set_out.view.map') }}
+                    </button>
+                </div>
             </div>
             <!-- One line at a time: the Lantern Festival while Jirachi's day 4
                  is due (#5705), or else the beat a real-time clock holds (doc
@@ -759,9 +767,9 @@ function specialRowIdOfNode(nodeId: string): string | null {
                         #detailScroller
                         class="detail"
                         aria-labelledby="set-out-detail-label"
-                        appAutoScrollOverflow
+                        [appAutoScrollOverflow]="!low()"
                         autoScrollAxis="y"
-                        appPmdDialogScroll
+                        [appPmdDialogScroll]="!low()"
                         (scroll)="measureDetail()">
                         <span id="set-out-detail-label" class="sr-only">{{ t('set_out.detail.label') }}</span>
                         <app-set-out-detail
@@ -824,6 +832,9 @@ function specialRowIdOfNode(nodeId: string): string | null {
             /* Clear of the frame's X, which sits over the header's end. */
             .gate-head {
                 display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: var(--ui-space-2) var(--ui-space-4);
                 min-width: 0;
                 margin: 0 calc(var(--pmd-frame-close-size, 28px) + var(--ui-space-2)) var(--ui-space-2) 0;
             }
@@ -844,10 +855,14 @@ function specialRowIdOfNode(nodeId: string): string | null {
                 line-height: 1.3;
             }
 
-            .gate-head-strip {
+            /* As wide as the title in one line, so what does not fit beside
+               it goes under it; then it may take the row, and wrap. */
+            .gate-title {
                 flex: 1 1 auto;
-                --lib-game-scroll-strip-gap: var(--ui-space-4);
-                --lib-game-scroll-strip-padding: var(--ui-space-1, 2px);
+                display: flex;
+                align-items: center;
+                gap: var(--ui-space-4);
+                min-width: 0;
             }
 
             /* The signpost, square on a 16-unit grid, drawn at a whole
@@ -861,12 +876,13 @@ function specialRowIdOfNode(nodeId: string): string | null {
 
             .title {
                 margin: 0;
-                font-size: calc(18px * var(--ui-font-scale, 1));
                 color: var(--pmd-gold-bright);
-                white-space: nowrap;
+                min-width: 0;
+                overflow-wrap: anywhere;
             }
 
             .views {
+                flex: none;
                 display: flex;
             }
 
@@ -1157,6 +1173,39 @@ function specialRowIdOfNode(nodeId: string): string | null {
                 }
             }
 
+            /* A short screen: the frame's column is the one scroller. The list
+               with its pager (or the map) is a screen of it, under the X, and
+               the filters are above that; the detail is as long as it is. */
+            :host([data-low]) .gate {
+                height: auto;
+                grid-template-rows: auto;
+                --gate-screen: calc(var(--pmd-frame-fill-h) - var(--pmd-frame-pin-cover) - var(--ui-space-2));
+            }
+
+            :host([data-low][data-layout='narrow']) .gate {
+                grid-template-rows: auto auto;
+            }
+
+            :host([data-low]) .places {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+                align-content: start;
+            }
+
+            /* The map's own shape, so it has no bars above and below. */
+            :host([data-low]) .map {
+                aspect-ratio: 16 / 9;
+                max-height: var(--gate-screen);
+            }
+
+            :host([data-low]) .place-list {
+                height: calc(var(--gate-screen) - 44 * var(--ui-real-px, 1px));
+            }
+
+            :host([data-low]) .detail {
+                height: auto;
+            }
+
             /* A phone on its side: the title and the footer give the map and
                the list their room (owner 2026-12-27). */
             :host([data-short]) app-pmd-dialog-frame.pmd-frame-fill {
@@ -1189,14 +1238,6 @@ function specialRowIdOfNode(nodeId: string): string | null {
             :host([data-short]) .gate-nudge {
                 margin-bottom: var(--ui-space-1);
                 font-size: 0.6875rem;
-            }
-
-            :host([data-short]) .title {
-                font-size: calc(15px * var(--ui-font-scale, 1));
-            }
-
-            :host([data-layout='narrow']) .title {
-                font-size: calc(15px * var(--ui-font-scale, 1));
             }
 
             .place-list {
@@ -1455,6 +1496,8 @@ export class SetOutDialogComponent {
     protected readonly enterFrom = signal<'left' | 'right' | null>(null);
     /** A short pane (a phone held sideways): the chrome gives the list its room. */
     protected readonly short = signal(false);
+    /** A short screen, where the frame scrolls the whole gate as one column (its `fill-low`). */
+    protected readonly low = trackMediaQuery(inject(MediaMatcher), inject(DestroyRef), UI_SHORT_SCREEN_QUERY);
 
     /** The tab the player picked, or null to follow `defaultGateTab`. */
     private readonly tabPick = signal<GateTab | null>(null);
@@ -2901,6 +2944,9 @@ export class SetOutDialogComponent {
             {
                 write: () => {
                     if (this.pageRow() !== id) return;
+                    // A short screen's column may be down at the row: the page starts at its back bar.
+                    const column = this.low() ? this.detailScroller()?.nativeElement.closest('[data-pmd-scroll-region]') : null;
+                    if (column) column.scrollTop = 0;
                     this.detailPane()?.focusHeading();
                 },
             },
@@ -3283,7 +3329,9 @@ export class SetOutDialogComponent {
             if (event.type !== 'down') return;
             const direction = event.action === PAD_DETAIL_DOWN ? 1 : event.action === PAD_DETAIL_UP ? -1 : 0;
             if (direction === 0 || !this.dialogs.drivesInput(this.host.nativeElement)) return;
-            const scroller = this.detailScroller()?.nativeElement;
+            const detail = this.detailScroller()?.nativeElement;
+            // On a short screen the detail is part of the dialog's one column.
+            const scroller = this.low() ? detail?.closest<HTMLElement>('[data-pmd-scroll-region]') : detail;
             if (scroller) detailScrollStep(scroller, direction);
         });
         inject(DestroyRef).onDestroy(() => {

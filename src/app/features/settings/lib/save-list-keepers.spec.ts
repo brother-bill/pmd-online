@@ -20,7 +20,7 @@ import { FRIEND_AREA_SLUGS } from '../../../shared/lib/camp-housing/camps.config
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { REGIONS } from '../../../shared/config/regions/regions.config';
-import { IQ_SKILLS } from '../../../shared/lib/pokemon-data';
+import { IQ_SKILLS, IQ_SKILLS_OFF_MAX, pmdGenerations } from '../../../shared/lib/pokemon-data';
 import {
     CLAIMED_BOARD_JOB_KEEP_DAYS,
     staleClaimedBoardJobs,
@@ -34,6 +34,7 @@ import { postedJobIds } from '../../../shared/lib/records/daily-board';
 import { formeItemsOfBoss } from '../../dungeon/lib/forme-item-drop';
 import { BOARD_NOTICES } from '../../town/config/board-notices';
 import { YARD_PRIZES } from '../../town/config/yard-prizes';
+import { wikiIqGroup } from '../../wiki/lib/iq-groups';
 import { STORY_QUESTS, storyQuestToMission } from '../../story/config/story-quests';
 
 /**
@@ -103,9 +104,17 @@ describe('save list keepers (PMD-ONLINE-CV)', () => {
             expect(all).toBeLessThan(SAVE_LIMITS.recordEntriesMax);
         });
 
-        it('switched-off IQ skills: every skill off at once is at most half of what one Pokémon may name', () => {
-            expect(IQ_SKILLS.length).toBeGreaterThan(50);
-            expect(IQ_SKILLS.length * HEADROOM).toBeLessThanOrEqual(IQ_SKILLS_OFF_LIMIT);
+        it('switched-off IQ skills: every skill a Pokémon can have learned, off at once, is at most half of what it may name', () => {
+            // Only a learned skill can be switched off, and an evolution may change the group it learns by.
+            const most = Math.max(...[...pmdGenerations.get(9).species].map(({ name }) => {
+                const groups = new Set<string>();
+                for (let at: string | undefined = name; at; at = pmdGenerations.get(9).species.get(at)?.prevo) groups.add(wikiIqGroup(at));
+                return IQ_SKILLS.filter(skill => [...groups].some(group => skill.groups.includes(group))).length;
+            }));
+            expect(most).toBeGreaterThan(30);
+            expect(most).toBeLessThanOrEqual(IQ_SKILLS_OFF_MAX);
+            expect(most * HEADROOM).toBeLessThanOrEqual(IQ_SKILLS_OFF_LIMIT);
+            expect(IQ_SKILLS.length).toBeLessThanOrEqual(IQ_SKILLS_OFF_LIMIT);
         });
 
         it('starred dungeons: every dungeon starred at once is at most half of one setting’s value', () => {

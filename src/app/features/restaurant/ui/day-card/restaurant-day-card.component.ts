@@ -123,7 +123,6 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
             }
             .title {
                 margin: 0;
-                font-size: 20px;
                 color: var(--pmd-gold);
             }
             .body {

@@ -96,7 +96,6 @@ const LOOK_TEXT_KEYS: Readonly<Record<RenownLook, string>> = {
 
             .title {
                 margin: 0;
-                font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             p {

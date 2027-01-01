@@ -314,9 +314,12 @@ let nextId = 0;
 
             /* Line one: the title and "How the Post works". Line two: the
                wallet. A 390px phone keeps that shape, so the header is two
-               lines at most (the frozen line is a state, under them). */
+               lines at most (the frozen line is a state, under them). At the
+               largest UI size the button goes under the title: beside it the
+               Spanish title broke into eight lines of two letters. */
             .head-row {
                 display: flex;
+                flex-wrap: wrap;
                 align-items: center;
                 gap: var(--ui-space-3, 6px);
             }
@@ -325,7 +328,6 @@ let nextId = 0;
                 margin: 0;
                 flex: 1 1 auto;
                 min-width: 0;
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             .how {

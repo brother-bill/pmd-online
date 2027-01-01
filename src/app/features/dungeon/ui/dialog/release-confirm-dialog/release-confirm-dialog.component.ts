@@ -143,7 +143,6 @@ export interface ReleaseConfirmData {
 
             .title {
                 margin: 0;
-                font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             .intro,

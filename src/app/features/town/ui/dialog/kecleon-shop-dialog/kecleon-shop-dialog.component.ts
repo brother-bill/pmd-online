@@ -765,7 +765,6 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
 
             .title {
                 margin: 0;
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             /* When the stock changes, under the title. Screen space (a CDK

@@ -34,6 +34,7 @@ import {
     INPUT_ACTIONS,
 } from '../../../config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
+import { revealInRegion } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { acceptsTypedText } from '../../../lib/input/typed-text';
 import { provideHeldInputGlyphDevice } from '../../../../core/services/input/input-glyph-device';
 
@@ -612,13 +613,17 @@ export class PmdTabStripComponent<K extends string = string> implements OnInit {
     constructor() {
         this.keepFocusAcrossShape();
         // A shoulder pressed in the panel moves focus there, not to the tab,
-        // so a scrolling rail brings the tab into view itself.
+        // so a scrolling rail brings the tab into view itself. In its own box
+        // only: this runs on every change of the tabs' data too, and a phone's
+        // column must not leave what has focus for a count that arrived.
         afterRenderEffect(() => {
             if (!this.railScrolls()) return;
             const id = this.tabId(this.selected());
             this.tabs();
             untracked(() => {
-                this.documentRef.getElementById(id)?.scrollIntoView?.({ block: 'nearest' });
+                const list = this.railList();
+                const tab = this.documentRef.getElementById(id);
+                if (list && tab) revealInRegion(list, tab);
                 this.watchRail();
                 this.measureRail();
             });

@@ -7,9 +7,10 @@ import { logLine, type AddMessage, type LogLine } from '../../../../shared/lib/l
 import type { PPTracker } from './pp-tracker';
 import { heldToMaxHp } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { pick } from '../../../../shared/lib/util/rng';
-import { hasIqSkill, iqGroupFor, calcPMDTypeEffectiveness, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import { hasIqSkill, iqGroupFor, iqSkillListed, calcPMDTypeEffectiveness, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { who } from './log-ref';
 import { exclusivePpSaver } from '../exclusive/exclusive-mechanics';
+import { isStrongerSpecies } from './species-strength';
 
 /**
  * IQ-skill EFFECT runtime (doc 16 Phase C). Data (skills, groups, unlock rules)
@@ -75,6 +76,11 @@ import { exclusivePpSaver } from '../exclusive/exclusive-mechanics';
  * (`OWN_IQ_SKILL_ROWS`): an ally picks up what it steps on. Its rule is in
  * `TileInteractionHandler.allyTakesFloorItem` and `ally-pickup.ts`.
  *
+ * The last skills (doc 112, 2027-01-01) are this game's own too, behind
+ * `BALANCE.lastIqSkills.enabled`: Giant Toppler (`iqDamageDealtScalar`), Sly
+ * Dodger (`iqAccuracyPenalty`), Big-Hit Softener (`iqSoftenedHit`) and Berry
+ * Booster (`takeBerryBoost`). None draws from the seeded stream.
+ *
  * No-Charger IS wired (2026-09-21): the "no charge system" note it used to
  * carry went stale the day two-turn charge moves shipped. See `iqNoCharger`.
  */
@@ -91,10 +97,12 @@ export function active(entity: DungeonEntity, skillName: string): boolean {
  * the player switched off for this Pokémon (`iqSkillsOff`, owner
  * 2026-12-10). This is the ONE gate every effect below goes through, so a
  * switched-off skill does nothing anywhere in a dungeon, draws no RNG, and
- * is left out of the combat sheet a teammate's mirror is built from.
+ * is left out of the combat sheet a teammate's mirror is built from. A last
+ * skill (doc 112) a teammate's sheet names does nothing here while this
+ * game's own switch is off.
  */
 function activeStats(stats: EntityStats, skillName: string): boolean {
-    if (stats.iqSkills) return stats.iqSkills.includes(skillName);
+    if (stats.iqSkills) return iqSkillListed(skillName) && stats.iqSkills.includes(skillName);
     return (
         stats.iq != null &&
         stats.iqGroup != null &&
@@ -231,10 +239,12 @@ export function iqAccuracyMultiplier(attacker: DungeonEntity): number {
  *  - Clutch Performer — evasion up two stages when cornered (HP ≤ 25% max),
  *    modelled as an extra ×0.6 (two mainline evasion stages) on top.
  *  - Concentrator — evasion DOWN (the holder is easier to hit), ×1.15.
+ *  - Sly Dodger — an `attacker` of a stronger species hits one time in four
+ *    less (×0.75).
  * All stack multiplicatively; a full-HP holder with none of them is ×1.
  */
 export const CONCENTRATOR_EVA_MULT = 1.15;
-export function iqAccuracyPenalty(defender: DungeonEntity): number {
+export function iqAccuracyPenalty(defender: DungeonEntity, attacker?: DungeonEntity): number {
     let mult = 1;
     if (active(defender, 'Quick Dodger')) mult *= 0.9;
     const { hp, maxHp } = defender.stats;
@@ -242,7 +252,38 @@ export function iqAccuracyPenalty(defender: DungeonEntity): number {
         mult *= 0.6;
     }
     if (active(defender, 'Concentrator')) mult *= CONCENTRATOR_EVA_MULT;
+    if (attacker && active(defender, 'Sly Dodger') && isStrongerSpecies(attacker, defender)) {
+        mult *= BALANCE.lastIqSkills.slyDodgerHitScalar;
+    }
     return mult;
+}
+
+/** Giant Toppler — the holder's attacks and moves hurt a target of a stronger species more. 1 for everybody else. */
+export function iqDamageDealtScalar(attacker: DungeonEntity, target: DungeonEntity): number {
+    return active(attacker, 'Giant Toppler') && isStrongerSpecies(target, attacker)
+        ? BALANCE.lastIqSkills.giantTopplerScalar
+        : 1;
+}
+
+/**
+ * Big-Hit Softener — what one hit of `damage` takes from the holder: never
+ * more than half of its maximum HP. Attacks and moves only, each hit of a
+ * multi-hit move by itself; the caller leaves out the one-hit knockout moves.
+ */
+export function iqSoftenedHit(target: DungeonEntity, damage: number): number {
+    if (!active(target, 'Big-Hit Softener')) return damage;
+    return Math.min(damage, Math.max(1, Math.floor(target.stats.maxHp * BALANCE.lastIqSkills.bigHitMaxHpFraction)));
+}
+
+/**
+ * Berry Booster — the stages the berry `eater` just ate adds, or null: only
+ * the first one on a floor does (`EntityStats.berryBoosted`, marked here).
+ */
+export function takeBerryBoost(eater: DungeonEntity): Record<'atk' | 'def' | 'spAtk' | 'spDef', number> | null {
+    if (eater.stats.berryBoosted || !active(eater, 'Berry Booster')) return null;
+    eater.stats.berryBoosted = true;
+    const stages = BALANCE.lastIqSkills.berryBoosterStages;
+    return { atk: stages, def: stages, spAtk: stages, spDef: stages };
 }
 
 /**

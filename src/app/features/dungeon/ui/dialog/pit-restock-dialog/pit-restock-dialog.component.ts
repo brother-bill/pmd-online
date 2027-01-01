@@ -291,7 +291,6 @@ interface RestockRow {
 
             .title {
                 margin: 0 0 var(--ui-space-3);
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             .head-row {

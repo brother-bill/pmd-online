@@ -199,9 +199,24 @@ row is only in the Dev tools hub.
 | 5. Settings and release | The one reset button, es and ja, a test round with players, then the row in the menu | Small |
 | 6. Touch buttons | §6. Needs none of the other steps | Medium |
 
+**Step 1 as built** (2027-01-01). Nothing draws from it yet.
+
+- `hud-layout.ts` (`layoutHud`) is §4 as one function, in the HUD's design px. Its
+  specs run on the real HUD's boxes in six windows at three text sizes
+  (`hud-boxes.json`, measured with `probe-hud-fit.cjs`).
+- A piece nobody moved stays in its usual place, even where that touches the middle:
+  at double text today's log and bar do. The bar is never kept off the middle.
+- With the middle closed and a 10 px gap kept, carried arrangements still always fit
+  at normal and 1.5 times the text. At double text, in windows up to 1920×1080, 14% of
+  random ones show the usual layout. The 0 in §2 was measured with the middle open
+  and no gap. Bigger text has an arrangement of its own (§5), so this is rare.
+- With the log in its corner at 1920×1080 the bar has only its usual place: to put it
+  on the left or in the middle, the player moves the log first (rule 1).
+
 **What a place is.** The edge or corner a piece is nearest to, and its distance
 from it in the HUD's own unit, so a place at the right edge stays there in a wider
-window. The log saves a share of the screen instead and keeps it. Between windows
+window. The center line across counts as an edge, so a centered
+piece stays centered. The log saves a share of the screen instead and keeps it. Between windows
 both do about equally well (measured). The difference is a piece that changes its
 height: halfway down the screen, a share would move it each time it folds.
 
@@ -220,7 +235,8 @@ height: halfway down the screen, a share would move it each time it folds.
 5. **The map's widest size is reckoned from the party panel's edge**
    (`--dhud-map-room`), wherever the map stands.
 6. **An older tab forgets places.** `parseHudPiecePrefs` keeps only `widthEm`, so a
-   tab from before the update drops the rest the next time it saves a setting.
+   tab from before the update drops the rest the next time it saves a setting. _Closed in step 1: the pieces
+   have a storage key of their own (`pmd:hud-pieces`), which such a tab never writes._
 7. **Touch buttons have a left and a right in the code**: the bands for the story
    box and the slim bar (`touch-deck-band.ts`) take the stick to be on the left.
 
@@ -241,7 +257,7 @@ with players before step 5 turns it on.
 
 ## Open items
 
-- #8413 Step 1, `hud-layout-rules`.
+- #8413 done: step 1, `hud-layout-rules` (the store and `layoutHud`, §8).
 - #8414 Step 2, `hud-pieces-stand-freely`.
 - #8415 Step 3, `hud-arrange-mode`.
 - #8416 Step 4, `hud-arrange-all-pieces`.

@@ -68,6 +68,9 @@
                             @if (species.starter) { {{ starterNote }} }
                         </p>
                         <p class="meta iq" [attr.lang]="language()">{{ words(iqText.label) }}: {{ species.iqGroup }}. <a [href]="iqSkillsHref">{{ words(iqText.skills) }}</a></p>
+                        @if (species.speciesTotal; as total) {
+                            <p class="meta" [attr.lang]="language()">{{ words(iqText.speciesTotal) }}: {{ total }}</p>
+                        }
                         @if (species.foundIn.length > 0) {
                             <p class="meta">Recruiting: {{ species.recruitLine }}</p>
                             <div class="finder-scroll">

@@ -676,6 +676,37 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         expect(offenders, 'line-height on a dialog heading; styles.scss owns it').toEqual([]);
     });
 
+    it('gives every window title one size and weight, in styles.scss alone', () => {
+        // Owner, 2027-01-01: 18px, bold. Before, each dialog chose, and there
+        // were five looks (docs/audit/repeated-dialog-code.md, C).
+        const rule = /app-pmd-dialog-frame \.frame-head :is\(\.frame-title, h2\.title\),\s*app-pmd-dialog-frame \.frame-body > h2\.title \{([^}]*)\}/.exec(
+            globalStyles,
+        )?.[1];
+        expect(rule, 'the shared window title rule').toBeDefined();
+        expect(rule).toMatch(/font-size: calc\(18px \* var\(--ui-font-scale, 1\)\);/);
+        expect(rule).toMatch(/font-weight: bold;/);
+
+        // Not window titles: the headings of Settings' sections, and the
+        // pond's bar, which is a HUD strip beside its framed panels.
+        const ownSize = [
+            'src/app/features/fishing/ui/pond/pond-overlay.component.ts',
+            'src/app/features/settings/ui/dialog/settings-dialog/settings-dialog.component.ts',
+        ];
+        const framed = appSourceFiles('src/app')
+            .map(file => relative(APP_ROOT, file))
+            .filter(file => file.endsWith('.component.ts'))
+            .filter(file => read(file).includes('<app-pmd-dialog-frame') || file.endsWith('pmd-dialog-frame.component.ts'));
+        expect(framed.length, 'framed components found').toBeGreaterThan(100);
+        const offenders = framed.filter(file =>
+            innermostBlocks(read(file)).some(
+                ([selector, body]) =>
+                    /\.(?:frame-)?title(?![-\w])[^,]*$/.test(selector.split('*/').pop()!.trim()) &&
+                    /font-(?:size|weight):/.test(body),
+            ),
+        );
+        expect(offenders.sort(), 'a title size or weight of its own; styles.scss owns both').toEqual(ownSize);
+    });
+
     it('marks every English title the game font cannot draw, and only those', () => {
         // The half the language cannot key: an ENGLISH title with a fallback
         // glyph in it ("Team & Guild Register", the Luminous Spring's

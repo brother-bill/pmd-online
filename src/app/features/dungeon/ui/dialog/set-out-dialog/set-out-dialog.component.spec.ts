@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { LibGamepadService, LibSoundFxService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { MediaMatcher } from '@angular/cdk/layout';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -48,6 +49,8 @@ import { EVENSONG_PLACE_ID, STORY_PLACE_IDS } from '../../../../../shared/config
 import { Scenes } from '../../../../../shared/enums/scenes';
 import { RASCAL_CHASE_ID, STORY_RUNS, type WaitingStoryRun } from '../../../../story/config/story-runs.config';
 import type { StoryJournalRow } from '../../../../story/lib/story-journal';
+import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
+import { UI_DIALOG_FILL_QUERY, UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
 import { makeElementsVisible } from '../../../../../../testing/fakes/offset-parent';
 import { fakeTownRecords } from '../../../../../../testing/fake-town-records';
 import { usePitOrder } from '../../../../../../testing/pit-order-switch';
@@ -2634,6 +2637,39 @@ describe('SetOutDialogComponent', () => {
             await settle();
             expect(detailTitle()).toBe(title);
         });
+    });
+
+    describe('a short screen (a phone held sideways, owner 2027-01-01)', () => {
+        beforeEach(() => {
+            const media = new FakeMediaMatcher({ [UI_SHORT_SCREEN_QUERY]: true, [UI_DIALOG_FILL_QUERY]: true });
+            vi.spyOn(TestBed.inject(MediaMatcher), 'matchMedia').mockImplementation(query => media.matchMedia(query));
+        });
+
+        it('is one column: nothing in the gate scrolls by itself, and the footer is not fixed', async () => {
+            await openFree();
+            const frame = pane().querySelector('app-pmd-dialog-frame')!;
+            expect(frame.classList).toContain('fill-low');
+            expect(frame.classList).not.toContain('pin-foot');
+            expect([...pane().querySelectorAll('[data-pmd-scroll-region]')].map(el => el.className)).toEqual(['frame-column']);
+            // The pager stays with its list, a scroll away from the footer.
+            expect(pane().querySelector('.frame-foot app-pmd-cursor-rail')).toBeNull();
+        });
+
+        it('the right stick scrolls that column', async () => {
+            await openFree();
+            const column = pane().querySelector<HTMLElement>('.frame-column')!;
+            Object.defineProperty(column, 'clientHeight', { configurable: true, value: 300 });
+            Object.defineProperty(column, 'scrollHeight', { configurable: true, value: 900 });
+            pad('pmdSetOutDetailDown', 'down');
+            expect(column.scrollTop).toBe(Math.round(300 * BALANCE.dialogScrollLineFraction));
+        });
+    });
+
+    it('List and Map are beside the title, not in its box, so they wrap under it and nothing cuts it', async () => {
+        await open();
+        const head = pane().querySelector('.gate-head')!;
+        expect([...head.children].map(el => el.className)).toEqual(['gate-title', 'views']);
+        expect(head.querySelector('.gate-title h2')!.textContent).toBe(enText('set_out.title'));
     });
 
     describe('less at once: rows, rail, header and footer (#6365 item 2)', () => {

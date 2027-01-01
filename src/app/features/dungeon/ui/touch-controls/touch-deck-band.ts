@@ -90,6 +90,11 @@ function present(rects: readonly (DeckRect | null | undefined)[]): DeckRect[] {
     return rects.filter((r): r is DeckRect => !!r && r.right > r.left && r.bottom > r.top);
 }
 
+/** START and ! on a screen on its side, where they stand at its foot: a layout on trial has them along the top. */
+function atFoot(deck: TouchDeckControls): DeckRect[] {
+    return present([deck.report, deck.start]).filter(r => r.top > deck.viewport.height / 2);
+}
+
 /**
  * The insets for `deck`, or null when it draws nothing to keep clear of.
  * `above`: other panels the box should sit under when there is room (the
@@ -101,7 +106,7 @@ export function storyBandInsets(deck: TouchDeckControls, above: readonly (DeckRe
     if (deck.orientation === 'landscape') {
         const left = present([deck.shoulderL, deck.stick]);
         const right = present([deck.shoulderR, deck.faces]);
-        const bottom = present([deck.report, deck.start]);
+        const bottom = atFoot(deck);
         if (left.length + right.length + bottom.length === 0) return null;
         const side = Math.max(
             0,
@@ -326,7 +331,7 @@ export function barBand(deck: TouchDeckControls): BarBand | null {
     const { gap } = TOUCH_DECK_BAND;
     const left = present([deck.shoulderL, deck.stick]);
     const right = present([deck.shoulderR, deck.faces]);
-    const bottom = present([deck.report, deck.start]);
+    const bottom = atFoot(deck);
     if (left.length + right.length + bottom.length === 0) return null;
     return {
         left: Math.max(0, ...left.map(r => r.right + gap)),

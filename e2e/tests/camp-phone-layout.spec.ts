@@ -39,9 +39,9 @@ import JA from '../../public/i18n/ja.json';
  *   area, every control 44 px, and its list at least three rows of tiles at
  *   844x390 (two at 844x300); the keyboard's focus stays visible there too.
  *   The dialog fills the phone there (the frame's fill mode, owner
- *   2026-12-01): only the title and the X are fixed and the rest scrolls as
+ *   2026-12-01): only the X is fixed (since 2027-01-01) and the rest scrolls as
  *   one column, so a control is in reach when scrolling brings it wholly
- *   into the safe area, clear of the title (`reachFaults`), while sizes and
+ *   into the safe area (`reachFaults`), while sizes and
  *   overlaps are judged where the controls lie. The shelf takes what the
  *   screen has left (`fillBody="rest"`), so the first screen holds those
  *   rows AND "Store or refill", with no scrolling.
@@ -531,10 +531,10 @@ function readSurface(page: Page, root: string): Promise<{ controls: Box[]; minTe
 
 /**
  * Where a dialog fills a phone's screen (`PmdDialogFrameComponent`'s fill
- * mode, owner 2026-12-01), only the title and the X stay put and everything
+ * mode, owner 2026-12-01), on its side only the X stays put and everything
  * else scrolls as one column. So a control there is IN REACH when scrolling
- * brings it wholly inside the safe area, clear of the pinned title, and a
- * finger at its middle lands on it; the title and the X are on screen in the
+ * brings it wholly inside the safe area, and a
+ * finger at its middle lands on it; the X is on screen in the
  * safe area however far the column is scrolled. Each control in `root` is
  * scrolled into view in turn (every scroller around it, the column and the
  * detail pane's own) and read there; the X is read where it stands. Every
@@ -560,10 +560,8 @@ function reachFaults(page: Page, root: string, shape: Shape): Promise<string[]> 
             }
             return true;
         };
-        // The pinned title: the row the frame makes sticky (the heading, or the row holding it).
-        const title = [...frame.querySelectorAll<HTMLElement>('.frame-head *')].find(el => getComputedStyle(el).position === 'sticky');
+        // Every shape here is a short screen: the title scrolls with the rest and only the X stays.
         const close = frame.querySelector<HTMLElement>('[data-pmd-frame-close]');
-        if (!title) out.push('no pinned title');
         if (!close) out.push('no X');
         const scrollers = [...frame.querySelectorAll<HTMLElement>('*')].filter(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
         const kept = scrollers.map(el => [el, el.scrollTop, el.scrollLeft] as const);
@@ -572,21 +570,16 @@ function reachFaults(page: Page, root: string, shape: Shape): Promise<string[]> 
             return r.width >= 1 && r.height >= 1 && shown(el) && !el.closest('.sr-only') && el !== close;
         });
         const fixed = () => {
-            for (const [what, el] of [['the title', title], ['the X', close]] as const) {
-                if (!el) continue;
-                const r = el.getBoundingClientRect();
-                if (!inside(r)) return `${what} at ${box(r)} has left the safe area`;
-                if (el === close && !lands(el, r)) return 'a tap on the X lands on something else';
-            }
-            return '';
+            if (!close) return '';
+            const r = close.getBoundingClientRect();
+            if (!inside(r)) return `the X at ${box(r)} has left the safe area`;
+            return lands(close, r) ? '' : 'a tap on the X lands on something else';
         };
         for (const el of controls) {
             el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
             const r = el.getBoundingClientRect();
-            const under = title ? title.getBoundingClientRect().bottom : safe.top;
             const what = `"${name(el)}" scrolled into view`;
             if (!inside(r)) out.push(`${what} at ${box(r)} is not wholly inside the safe area`);
-            else if (r.top < under - 0.5) out.push(`${what} at ${box(r)} is under the pinned title (bottom ${under.toFixed(1)})`);
             else if (!lands(el, r)) out.push(`${what}: a tap at its middle lands on something else`);
             const pinned = fixed();
             if (pinned) out.push(`with "${name(el)}" in view, ${pinned}`);
@@ -602,7 +595,7 @@ function reachFaults(page: Page, root: string, shape: Shape): Promise<string[]> 
 
 /**
  * The first screen, the column at its top: the rows of tiles wholly inside
- * the safe area and clear of the pinned title, and whether the
+ * the safe area and clear of the title, and whether the
  * "Store or refill" button is wholly there too, a tap at its middle landing on it.
  */
 function readFirstScreen(page: Page, shape: Shape): Promise<{ scrolled: number; rows: number; pack: string }> {

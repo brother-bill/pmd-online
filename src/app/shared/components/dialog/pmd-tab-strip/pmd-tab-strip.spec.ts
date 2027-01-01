@@ -449,11 +449,14 @@ describe('PmdTabStripComponent', () => {
         // By default a rail is as tall as its tabs.
         expect(list().classList).not.toContain('rail-scrolls');
 
-        const seen: string[] = [];
+        // Its own box only: scrollIntoView would take a phone's column with it, off what has focus.
         const original = Element.prototype.scrollIntoView;
-        Element.prototype.scrollIntoView = function (this: Element) {
-            seen.push(this.id);
-        };
+        const everyScroller = vi.fn();
+        Element.prototype.scrollIntoView = everyScroller;
+        const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+            if (this.getAttribute('role') === 'tablist') return new DOMRect(0, 0, 100, 100);
+            return this.getAttribute('role') === 'tab' && this.id === selected().id ? new DOMRect(0, 130, 100, 40) : new DOMRect();
+        });
         try {
             host.overflow.set('scroll');
             await settle();
@@ -461,9 +464,15 @@ describe('PmdTabStripComponent', () => {
             // The cues stay outside what scrolls.
             expect(list().querySelector('lib-game-glyph')).toBeNull();
             // Picked by the host, with focus nowhere near the strip.
+            list().scrollTop = 0;
             host.tab.set('sell');
             await settle();
-            expect(seen.at(-1)).toBe(selected().id);
+            expect(list().scrollTop).toBe(70);
+            expect(everyScroller).not.toHaveBeenCalled();
+            rects.mockRestore();
+            list().scrollTop = 0;
+            list().dispatchEvent(new Event('scroll'));
+            await settle();
 
             // ▾ while there are tabs past the bottom edge, ▴ past the top:
             // decoration, and outside the tablist, which owns only tabs.
@@ -485,6 +494,7 @@ describe('PmdTabStripComponent', () => {
             expect(root().querySelector('.rail-more')!.getAttribute('aria-hidden')).toBe('true');
             expect(list().querySelector('.rail-more')).toBeNull();
         } finally {
+            rects.mockRestore();
             // jsdom has none: put back as undefined, it would still be `in` the
             // prototype for the next spec file in this worker.
             if (original as unknown) Element.prototype.scrollIntoView = original;

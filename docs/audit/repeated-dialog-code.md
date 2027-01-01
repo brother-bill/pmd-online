@@ -85,6 +85,14 @@ What each one is:
   that. Nickname, Team name, the Mailbox, the Guild Roll and the Guild Book are
   among them. No title sets a weight, so the bold is the browser's and not a
   choice. 79 of the 93 are plain text and could use the frame's `title` as is.
+
+  Since 2027-01-01 (owner) every window title is 18px, bold, from one rule in
+  `src/styles.scss`: the frame's own title, a heading in the frame's header
+  row, and a heading that opens the body. No dialog states a size or weight of
+  its own, and `ui-scale.config.spec.ts` fails one that does. Colors and
+  margins stay each dialog's. Settings' section headings (16px) are not window
+  titles. Neither are the HUD panels (the pond's bar, the Colosseum's, the
+  rhythm game's) or the café's own name on its title screen.
 - **E.** 62 framed components have an `.actions` row. 45 align it right, 3
   center it, and the others leave it at the left.
 - **G.** The whole rule is already on every page through `theme.theme()`, with
@@ -211,14 +219,14 @@ Each step is safe alone. Steps 1 to 10 are meant to change nothing on screen;
 | 8 | One name field for the four naming dialogs, then the sign and the guild form (M) | no | proof: one naming dialog |
 | 9 | Correct the wrong spare golds; set `--pmd-hairline` | no | none |
 | 10 | Names for the whites, the cursor's blue and the error red, at today's values | no | none |
-| 11 | One title look (C) | **yes** | five title looks, before and after |
+| 11 | One title look (C): done | **yes** | four before and after pairs |
 | 12 | One footer button row in the frame (E) | **yes**, by a few pixels; more where a row is not at the right | the left-aligned and centered ones |
 | 13 | Text classes for small print, then cards, lists and text fields (B, D, F, H) | **yes** | each dialog touched |
 | 14 | `app-pmd-qty` in the nine places that build their own (L) | **yes** | Trade Post, crafting, the quick shop |
 
-Step 11 needs one choice from the owner. The suggestion is 18px, bold: 15 of
-the 26 dialogs measured have it already. The frame's own title would then turn
-bold in the 18 dialogs that use it, and the 24px titles would shrink.
+Step 11: the owner chose 18px, bold. 15 of the 26 dialogs measured had it
+already. The frame's own title turned bold in the 18 dialogs that use it, and
+the 24px titles shrank.
 
 ## How it was measured
 
@@ -251,7 +259,7 @@ bold in the 18 dialogs that use it, and the 24px titles would shrink.
   `--pmd-hairline` (0.18) could also be one.
 - none (proposed for its own ticket): the wrong spare values of `--pmd-info`,
   `--pmd-ok` and `--pmd-warn`.
-- none (needs the owner's yes first): step 11, one title look.
+- none (done on 2027-01-01): step 11, one title look.
 - none (needs the owner's yes first): steps 12 to 14, the footer row, the small
   print and the quantity control.
 - none (proposed for its own ticket): the chat panel's placement code as a

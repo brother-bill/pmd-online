@@ -261,7 +261,6 @@ export const SENTRY_DUTY_GRANT_SOURCE = 'sentry';
             }
             .title {
                 margin: 0 0 4px;
-                font-size: calc(14px * var(--ui-font-scale, 1));
             }
             .speaker {
                 margin: 0 0 8px;
