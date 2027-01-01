@@ -91,13 +91,28 @@ export const CDN_ROOTS: readonly string[] = [
  * the owner's Explorers of Sky, uploaded, listed in
  * `docs/art/exclusive-items/README.md`. That emptied it.
  *
+ * The icons of Ogerpon's three masks went on on 2027-01-01 (doc 109 §11):
+ * nobody has drawn them, and the masks' drops wait for them. So did those of
+ * the three fusion tools (doc 113 §10), for the same reason.
+ *
+ * The Zygardite's icon went on the same day (doc 114 §10): nobody has drawn
+ * it, and the green stone stands in.
+ *
  * A key goes on this list for one of two reasons, and the reason says which:
  * the file is made and staged, waiting on the upload; or it is art somebody
  * is sourcing, named here so the code that asks for it can land first. Never
  * add a key for convenience, to make a red check green. Remove a key once it
  * answers 200 (the audit says which) and `--write` records it.
  */
-export const PENDING_UPLOAD: Readonly<Record<string, string>> = {};
+export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
+    'item/Wellspring_Mask.None.png': 'not drawn yet (doc 109 §11)',
+    'item/Hearthflame_Mask.None.png': 'not drawn yet (doc 109 §11)',
+    'item/Cornerstone_Mask.None.png': 'not drawn yet (doc 109 §11)',
+    'item/Mega_Zygardite.None.png': 'not drawn yet (doc 114 §10)',
+    'item/DNA_Splicers.None.png': 'not drawn yet (doc 113 §10)',
+    'item/N-Solarizer.None.png': 'not drawn yet (doc 113 §10)',
+    'item/N-Lunarizer.None.png': 'not drawn yet (doc 113 §10)',
+};
 
 /**
  * Files whose keys are written relative to a CDN folder the code joins on

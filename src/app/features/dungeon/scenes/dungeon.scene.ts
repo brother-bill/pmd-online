@@ -126,6 +126,7 @@ import {
     RemotePeerEntity,
     applyPeerPresenceToMirror,
     megaEvolveMirror,
+    reformMirror,
     captureEnemyCarry,
     createEntityStats,
     createFoeStats,
@@ -597,9 +598,12 @@ import {
     clampIq,
     megaFormeByDisplayName,
     megaFormeByName,
-    battleFormeName,
+    megaOffer,
     PRIMAL_FORME,
     primalSpeciesOf,
+    inFusionMoves,
+    plainMoves,
+    withoutFusion,
 } from '../../../shared/lib/pokemon-data';
 import {
     drawsMegaArt,
@@ -613,6 +617,7 @@ import type { SpriteVariant, SpriteVariantSource } from '../../../shared/lib/spr
 import { portraitLooksOf } from '../../../shared/lib/portraits/species-portrait';
 import { leaderSpeciesName } from '../lib/dungeon-player/leader-species-name';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
+import { formeChangeLine } from '../lib/forme-change-line';
 import { settleFormeItem } from '../lib/forme-item-drop';
 import { megaChangeKeys, megaFloorHint, type MegaHintKind, type MegaHintLeader } from '../lib/mega-floor-hint';
 import { PeerMegaWatch } from '../lib/peer-mega-watch';
@@ -2220,6 +2225,9 @@ export class DungeonScene extends BaseScene {
                 this.leaderEntry = firstClearEntrant(this.leaderEntry, this.firstClearCap);
                 // The register may have named it since it was read
                 this.leaderEntry = DungeonScene.underPresentId(this, this.leaderEntry);
+                // A fused Pokémon walks in with its form's moves (doc 113 §2);
+                // the save has the plain ones, and gets them back as such.
+                this.leaderEntry = inFusionMoves(this.leaderEntry);
             }
             if (this.leaderEntry) {
                 this.currentPokemonId = String(this.leaderEntry.dexNo).padStart(4, '0');
@@ -12749,7 +12757,8 @@ export class DungeonScene extends BaseScene {
         read: PmdRosterEntry,
         position: GridPosition,
     ): Promise<boolean> {
-        let entry = read;
+        // A fused Pokémon walks in with its form's moves, as the leader does
+        let entry = inFusionMoves(read);
         // Read again after the loads below, as in `spawnPartyAllies`.
         const grid = this.entityGrid;
         if (!grid) return false;
@@ -14803,13 +14812,12 @@ export class DungeonScene extends BaseScene {
             EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
         } else if (cue.cue === 'formeChange') {
             // A teammate's Relic Song: the line their own screen printed
-            // (`TurnEngine.changeForme`). The cue's `forme` is a species
-            // name; a forme this build does not know reads as sent.
-            const forme = cue.forme ?? '';
-            this.dungeonTurnStore.addMessage('dungeon.log.combat.forme-changed', {
-                name,
-                forme: battleFormeName(forme),
-            });
+            // (`TurnEngine.changeForme`), or her mask put on or taken off.
+            // The cue's `forme` is a species name. Their mirror takes it now,
+            // as the Mega's does; an arena seat fights as its seal says.
+            const mirror = this.peerMirrors.get(cue.peerId);
+            if (mirror && cue.forme && this.sealedSeat(cue.peerId) === undefined) reformMirror(mirror, cue.forme);
+            this.dungeonTurnStore.addMessage(formeChangeLine(name, cue.forme ?? ''));
         }
     }
 
@@ -16076,6 +16084,7 @@ export class DungeonScene extends BaseScene {
      * when the page closed, is finished first (`finishBagReturns`). One armed
      * to be resumed is over, so it is `'refused'`, and so is any entry while
      * that bag cannot be brought home: the entry save would write over it.
+     * So is an entry whose saved row cannot be read, for the same reason.
      *
      * Any other read or write that fails is reported and leaves the row as it was.
      */
@@ -16090,8 +16099,14 @@ export class DungeonScene extends BaseScene {
             this.crashReports.reportRejection('dungeon/finish-bag-return')(error);
             return 'refused';
         }
+        let saved: PmdRunState | null;
         try {
-            const saved = await this.db.getRunState(id);
+            saved = await this.db.getRunState(id);
+        } catch (error) {
+            this.crashReports.reportRejection('dungeon/saved-run-guard')(error);
+            return 'refused';
+        }
+        try {
             if (!saved) return null;
             if (this.run.hasResume()) return (await this.walletHandedBack(saved)) ? null : 'refused';
             const decision = entryOverParked(saved, this.run.runSeed());
@@ -16209,7 +16224,8 @@ export class DungeonScene extends BaseScene {
     /**
      * The pit party's full in-run identity (levels/moves/xp of the level-5
      * COPIES) — a pit resume rebuilds the copies from this, never from the
-     * real roster.
+     * real roster. Moves by their plain names, as the roster has them: the
+     * resume reads them as a fused form's again (doc 113 §2).
      */
     private snapshotPitParty(): PmdPitPartyMember[] {
         const members: PmdPitPartyMember[] = [];
@@ -16220,7 +16236,7 @@ export class DungeonScene extends BaseScene {
                 dexNo: this.leaderEntry.dexNo,
                 level: this.playerAdapter.stats.level,
                 xp: this.playerAdapter.stats.xp ?? 0,
-                moves: [...this.playerAdapter.moves],
+                moves: plainMoves(this.leaderEntry.species, this.playerAdapter.moves),
                 // The copy's own links, made in this run: a resume chains
                 // them again, and the roster's stay out of it (run-copy.ts)
                 ...(this.turnEngine ? { moveLinks: this.turnEngine.getMoveLinks() } : {}),
@@ -16236,7 +16252,7 @@ export class DungeonScene extends BaseScene {
                 dexNo: entry.dexNo,
                 level: ally.stats.level,
                 xp: ally.stats.xp ?? 0,
-                moves: [...ally.moves],
+                moves: plainMoves(entry.species, ally.moves),
                 // A partner's copy keeps the links made on it this run too
                 ...(this.turnEngine ? { moveLinks: this.turnEngine.getMoveLinks(ally.id) } : {}),
                 heldItem: ally.heldItem ?? null,
@@ -16507,7 +16523,9 @@ export class DungeonScene extends BaseScene {
         // body). The roster entry can lag both: a carried board's held slot,
         // a move learned this run. Reading the entry here offered the row
         // and then spent the turn doing nothing (player report 2026-12-03).
-        return megaFormeFor({ ...entry, heldItem: live.heldItem ?? null, moves: live.moves }, 'evolved');
+        return megaOffer({
+            speciesName: entry.species, heldItem: live.heldItem, moves: live.moves, formeSpecies: live.formeSpecies,
+        });
     }
 
     /**
@@ -16815,6 +16833,11 @@ export class DungeonScene extends BaseScene {
         if (!forme) {
             // The turn is already spent (a buffered press whose stone came
             // off meanwhile): say why nothing happened.
+            const hint = megaFloorHint(adapter, new Set());
+            if (hint?.kind === 'waiting') {
+                this.dungeonTurnStore.addMessage(hint.line);
+                return;
+            }
             const key = primalSpeciesOf(adapter.speciesName, PRIMAL_FORME)
                 ? 'dungeon.log.combat.primal-failed'
                 : 'dungeon.log.combat.mega-failed';
@@ -16823,6 +16846,8 @@ export class DungeonScene extends BaseScene {
         }
 
         this.leaderMega = forme;
+        // Mega Zygarde leaves its Complete Forme behind (doc 114 §3.4).
+        this.leaderForme = undefined;
 
         // Swap the visual to the mega variant (falls back to base art if the
         // CDN lacks the mega sprite). The coat reads `leaderMega`, the forme
@@ -16862,8 +16887,11 @@ export class DungeonScene extends BaseScene {
         // stages, vitamins, IQ and its stat skills, gender. A fresh build of
         // the Mega species used to drop the last four, and a Mega that ends
         // (`endMegaIfStoneGone`) gives back exactly what it had before.
-        adapter.stats = reformStats(adapter.stats, adapter.speciesName, forme.megaSpecies);
+        // From the forme it is in: Mega Zygarde comes from Complete Zygarde
+        // and leaves it behind, so the stone coming off gives back its own.
+        adapter.stats = reformStats(adapter.stats, adapter.formeSpecies ?? adapter.speciesName, forme.megaSpecies);
         adapter.megaForme = forme.forme;
+        adapter.formeSpecies = undefined;
         // The badge rig was glued to the sprite `swapVisual` just replaced;
         // this is what rebuilds it on the new one. Without it a mega that is
         // still asleep — or still at -2 Defence — carries no indicator until
@@ -18565,9 +18593,14 @@ export class DungeonScene extends BaseScene {
      * the player reads before stepping onto the mat is derived from the
      * SAME function — a preview that can drift from the party it previews
      * would teach a rule the bout then breaks.
+     *
+     * Against another player a fused Pokémon fights as its plain self (doc
+     * 113 Q3), on both screens: the copy each side checks proves its level,
+     * moves, item and vitamins, and no fusion (`sealedForme` refuses the form).
      */
     private dojoCopyOf(entry: PmdRosterEntry, levelCap: number | null): PmdRosterEntry {
-        return applyLevelSync(entry, levelCap);
+        const copy = applyLevelSync(entry, levelCap);
+        return this.run.sparring?.() ? withoutFusion(copy) : copy;
     }
 
     /**

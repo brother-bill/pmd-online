@@ -264,7 +264,8 @@ export interface StrikeMoveType {
     effectType: TypeName | undefined;
     /**
      * The type the attacker's forme gives the move, when it is not the
-     * dex's (Aura Wheel in Morpeko's Hangry Mode is Dark, `formeMoveType`):
+     * dex's (Aura Wheel in Morpeko's Hangry Mode is Dark, Ivy Cudgel has
+     * the mask's type, `formeMoveType`):
      * already in `variableType`, and told to the calc, whose own type steps
      * read the move it is handed.
      */
@@ -287,9 +288,10 @@ export function strikeSpeciesOf(entity: DungeonEntity): string {
 }
 
 /**
- * The held item that makes some of an Origin forme's moves stronger (doc 109:
- * the Adamant Crystal's Steel and Dragon), by the name the damage calculator
- * applies its own 20% rule under. Klutz silences it (`workingHeldItem`), as it
+ * The held item that makes a forme's moves stronger (doc 109: the Adamant
+ * Crystal's Steel and Dragon, every move in one of Ogerpon's masks), by the
+ * name the damage calculator applies its own 20% rule under, which is the
+ * only place the 20% is. Klutz silences it (`workingHeldItem`), as it
  * does every held bonus. Written only for such a holder, so every other
  * strike's context is what it always was. The enemy AI's estimate reads it too.
  */
@@ -323,7 +325,8 @@ export function strikeMoveType(
     // so every type-keyed reaction (Flash Fire, Volt Absorb) reads that too.
     const weather = context.getWeather?.() ?? undefined;
     const attackerTypes = [...liveTypes(attacker)];
-    // Aura Wheel's type follows Morpeko's mode (#6486, part 18).
+    // Aura Wheel's type follows Morpeko's mode (#6486, part 18), and Ivy
+    // Cudgel's Ogerpon's mask (doc 109 §11).
     const formeType = move && !typeless ? formeMoveType(attacker.speciesName, attacker.formeSpecies, move.id) : undefined;
     const variableType = move
         ? (variableMoveType(move.id, { dungeonId, naturalGiftItem, weather, attackerTypes }) ?? formeType)
@@ -572,7 +575,8 @@ export function strikeDamageContext(
         attackerHitsTaken: attacker.stats.hitsTaken ?? 0,
         // Acrobatics doubles only for an empty hand.
         attackerHoldsItem: !!attacker.heldItem,
-        ...formeItemOf(attacker),
+        // The regular attack is no move, and a mask strengthens moves.
+        ...(typeless ? {} : formeItemOf(attacker)),
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.
         attackerIq: attacker.stats.iq ?? 0,
         movePpFraction: rule === 'pp' ? context.movePpFraction?.(attacker, moveName) : undefined,

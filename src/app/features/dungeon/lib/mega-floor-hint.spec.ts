@@ -9,6 +9,8 @@ import {
     MEGA_HINT_KEYS,
     PRIMAL_HINT_KEYS,
     megaChangeKeys,
+    MEGA_WAITING_KEY,
+    MEGA_WAITING_TOWN_KEY,
     megaFloorHint,
     megaHoldHint,
     megaHoldHintForEntry,
@@ -229,6 +231,38 @@ describe('the scene gives it at most once of each kind per run', () => {
         megaHintsShown.clear(); // what a fresh entry does
         give.call(scene, leader());
         expect(addMessage).toHaveBeenCalledTimes(3);
+    });
+});
+
+describe('a Zygarde with its Zygardite waits for its Complete Forme (doc 114 §3.4)', () => {
+    const zygarde = { speciesName: 'Zygarde', heldItem: 'zygardite', moves: [] };
+    const complete = { ...zygarde, formeSpecies: 'Zygarde-Complete' };
+
+    it('a floor start says what is missing, once, and points at the menu once it is Complete', () => {
+        const waiting = { kind: 'waiting', line: { key: MEGA_WAITING_KEY, params: { name: 'Zygarde' } } };
+        expect(megaFloorHint(zygarde, new Set())).toEqual(waiting);
+        expect(megaFloorHint({ ...zygarde, speciesName: 'Zygarde-10%' }, new Set())?.kind).toBe('waiting');
+        expect(megaFloorHint(zygarde, new Set(['waiting']))).toBeNull();
+        expect(megaFloorHint(complete, new Set(['waiting']))?.line.key).toBe('dungeon.log.floor.mega-ready');
+        expect(megaFloorHint({ ...complete, megaForme: 'Mega' }, new Set())).toBeNull();
+        expect(megaFloorHint({ ...zygarde, speciesName: 'Garchomp' }, new Set())?.line.key).toBe('dungeon.log.floor.mega-wrong-stone');
+    });
+
+    it('a give says the same, and so does town, where no Zygarde is Complete', () => {
+        const hint = megaHoldHint(zygarde, 'zygardite')!;
+        expect(hint).toMatchObject({ kind: 'fits', words: 'mega', waits: true });
+        expect(megaHoldLogLine(hint, { name: 'Zygarde', isLeader: true })?.key).toBe(MEGA_WAITING_KEY);
+        expect(megaHoldLogLine(hint, { name: 'Zygarde', isLeader: false })?.key).toBe('dungeon.log.item.mega-not-leader');
+        expect(megaHoldLogLine(megaHoldHint(complete, 'zygardite')!, { name: 'Zygarde', isLeader: true })?.key).toBe('dungeon.log.floor.mega-ready');
+        expect(megaHoldTownLine(hint, 'Zygarde').key).toBe(MEGA_WAITING_TOWN_KEY);
+        expect(megaHoldTownLine(megaHoldHint({ speciesName: 'Sceptile' }, 'sceptilite')!, 'Sceptile').key).toBe('story.town_use.mega.fits');
+    });
+
+    it('in every pack', () => {
+        for (const lang of ['en', 'es', 'ja'] as const) {
+            expect(render(pack(lang), megaFloorHint(zygarde, new Set())!.line), lang).toContain('Zygarde');
+            expect(render(pack(lang), megaHoldTownLine(megaHoldHint(zygarde, 'zygardite')!, 'Zygarde')), lang).toContain('Zygarde');
+        }
     });
 });
 

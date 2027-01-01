@@ -566,7 +566,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     ),
     'story.register.sort.*': one(ROSTER_SORTS),
     // Only the two anchors reach the notice (the `find` above the template).
-    'story.register.free.refused_*': one(['hero', 'partner', 'leader']),
+    'story.register.free.refused_*': one(['hero', 'partner', 'leader', 'fused']),
 
     // ── crafting ──
     'story.crafting.station.*': one(CRAFT_STATIONS),
@@ -619,7 +619,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.home.visit.visibility.set.*': one(HOME_VISIBILITIES),
     'story.home.residents.refused.*': one(
         members<ResidentRefusal>()([
-            'in-party', 'is-partner', 'house-full', 'already-resident', 'not-found',
+            'in-party', 'is-partner', 'fused', 'house-full', 'already-resident', 'not-found',
         ]),
     ),
     'story.home.resident.*.*': one(

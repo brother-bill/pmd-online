@@ -98,6 +98,10 @@ import {
     pmdGenerations,
     battleFormeDisplayName,
     entryFormeSpecies,
+    fusedFormeSpecies,
+    fusedWithWhom,
+    fusionLinks,
+    inFusionMoves,
     speciesFormeToggle,
     storedFormeValue,
     townFormeChoices,
@@ -110,6 +114,7 @@ import {
     moveRankProgressFor,
     knowsOnlyFirstIqSkills,
 } from '../../../../../shared/lib/pokemon-data';
+import { fusionOf, type FusionLinks } from '../../../../../shared/lib/pokemon-data/fusions';
 import type { BattleForme, BattleFormeToggle, LookSource, MoveRankProgress } from '../../../../../shared/lib/pokemon-data';
 import { speciesFormVariant } from '../../../../../shared/lib/sprites/sprite-variant';
 import { MoveRankMeterComponent } from '../../../../../shared/components/move-rank/move-rank-meter.component';
@@ -131,6 +136,7 @@ import { confirmRelease } from '../release-confirm-dialog/release-confirm-dialog
 import { RecruitRegisterPaneComponent } from '../recruit-register-dialog/recruit-register-pane.component';
 import { TravellingPokemonPaneComponent } from './travelling-pokemon-pane.component';
 import { HeldItemService, type HeldItemOutcome } from '../../../services/held-item/held-item.service';
+import { FusionService } from '../../../services/fusion/fusion.service';
 import { megaHoldHintForEntry, megaHoldTownLine } from '../../../lib/mega-floor-hint';
 import { translateLine } from '../../../../../shared/lib/log-line/log-line';
 import { MinecraftTransferService } from '../../../../../core/services/transfer/minecraft-transfer.service';
@@ -220,11 +226,12 @@ type BoardPanel = 'list' | 'details' | 'give' | 'iq';
 
 /**
  * The actions a cell's menu offers, in the order the menu lists them. Nine
- * on every row, a tenth, `forme`, on a species with formes to pick, and an
- * eleventh, `colors`, on a Pokémon with alternate colors to pick.
+ * on every row, a tenth, `forme`, on a species with formes to pick, an
+ * eleventh, `colors`, on a Pokémon with alternate colors to pick, and a
+ * twelfth, `separate`, on the two of a fusion (doc 113 §3).
  * Gummis are fed at Spinda's Café juice bar (owner 2026-12-12, #6337), not here.
  */
-type RowAction = 'info' | 'wardrobe' | 'lead' | 'party' | 'item' | 'iq' | 'favorite' | 'look' | 'forme' | 'colors' | 'free';
+type RowAction = 'info' | 'wardrobe' | 'lead' | 'party' | 'item' | 'iq' | 'favorite' | 'look' | 'forme' | 'colors' | 'separate' | 'free';
 
 /**
  * The words for each pickable forme (owner 2026-12-07: Meloetta's Aria and
@@ -357,6 +364,14 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
  * of a quiz retake (`permanentReason`) carry an ⚓, no way of marking takes
  * them, and a press says why in the notice line. A retake's starter can still
  * be set free on its own, from its cell's menu.
+ *
+ * ## Fused Pokémon (doc 113 §3)
+ *
+ * The partner inside a fusion stays in the box with its own page. It cannot
+ * join, lead, be the Town look or hand over what it holds, and neither of the
+ * two can be set free: each item is soft-disabled and says with whom it is
+ * fused. Separate is in both cells' menus and on both pages, and needs no item
+ * (`FusionService`).
  */
 @Component({
     selector: 'app-team-management-dialog',
@@ -523,6 +538,11 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <button type="button" libGameBtn variant="secondary" class="action nickname" (click)="openNickname()">
                         {{ t('story.nickname.action') }}
                     </button>
+                    @if (panelMember(); as pm) { @if (fusedWith(pm); as other) {
+                    <button type="button" libGameBtn variant="secondary" class="action separate" (click)="separate(pm)">
+                        {{ t('story.fusion.menu', { name: nameOf(other) }) }}
+                    </button>
+                    } }
                     }
                 </div>
                 @if (panelDetails(); as d) {
@@ -537,6 +557,11 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         @if (formeWords(pm); as forme) {
                         <div class="fact" data-testid="panel-forme">
                             <dt>{{ t('story.register.detail.forme') }}</dt><dd>{{ forme }}</dd>
+                        </div>
+                        }
+                        @if (fusionLine(pm); as line) {
+                        <div class="fact" data-testid="panel-fusion">
+                            <dt>{{ t('story.fusion.label') }}</dt><dd>{{ line }}</dd>
                         </div>
                         }
                         }
@@ -891,7 +916,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                                     [attr.aria-haspopup]="selectMode() ? null : 'menu'"
                                     [attr.aria-expanded]="selectMode() ? null : menuMemberId() === member.id"
                                     [attr.aria-pressed]="pressedState(member)"
-                                    [attr.aria-disabled]="selectMode() && isPermanent(member) ? 'true' : null"
+                                    [attr.aria-disabled]="selectMode() && isUnmarkable(member) ? 'true' : null"
                                     (focus)="pointAt(box, grid, slot.index)"
                                     (pointerenter)="hoverAt($event, box, grid, slot.index)"
                                     (click)="pressCell(member, $event)">
@@ -1001,6 +1026,9 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     </div>
                     @if (arrivedLine(m); as line) {
                     <p class="detail-row" appAutoScrollLine data-testid="arrived-as">{{ line }}</p>
+                    }
+                    @if (fusionLine(m); as line) {
+                    <p class="detail-row" appAutoScrollLine data-testid="fusion">{{ line }}</p>
                     }
                     <p class="detail-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.types') }}</span>{{ typesOf(m) }}
@@ -1919,6 +1947,7 @@ export class TeamManagementDialogComponent {
     protected readonly t = injectText();
     private readonly save = inject(SaveService);
     private readonly heldItems = inject(HeldItemService);
+    private readonly fusion = inject(FusionService);
     private readonly carriedEgg = inject(CARRIED_EGG);
     private readonly grants = inject(ItemGrantService);
     private readonly clock = inject(ServerClock);
@@ -2183,6 +2212,8 @@ export class TeamManagementDialogComponent {
      * free or renamed is never shown stale.
      */
     protected readonly townLook = signal<PmdRosterEntry | null>(null);
+    /** Who is fused with whom (doc 113 §3), of the whole roster: the other one may be on another page. */
+    private readonly fusions = signal<FusionLinks<PmdRosterEntry>>(fusionLinks([]));
     /** Owned camps (doc 65): who may join the party. Null until the first read. */
     private readonly housing = signal<HousingContext | null>(null);
 
@@ -2353,6 +2384,8 @@ export class TeamManagementDialogComponent {
         // refusal is the menu's own soft-disable, the camp named in the hint.
         const homeless = this.homeNeeded(member);
         const homeHint = homeless ? this.needsHomeLine(homeless) : null;
+        // The partner inside a fusion (doc 113 §3): it stays as it is until the two are separated.
+        const inside = this.insideLine(member);
         return [
             {
                 id: 'info' satisfies RowAction,
@@ -2367,19 +2400,19 @@ export class TeamManagementDialogComponent {
             {
                 id: 'lead' satisfies RowAction,
                 label: this.t('story.register.menu.lead'),
-                hint: homeHint ?? this.t(
+                hint: inside ?? homeHint ?? this.t(
                     leader
                         ? 'story.register.menu.lead_refused'
                         : 'story.register.menu.lead_hint',
                 ),
-                disabled: leader || homeless !== null,
+                disabled: leader || homeless !== null || inside !== null,
             },
             {
                 id: 'party' satisfies RowAction,
                 label: this.t(
                     resting ? 'story.register.menu.join' : 'story.register.menu.rest',
                 ),
-                hint: homeHint ?? this.t(
+                hint: inside ?? homeHint ?? this.t(
                     leader
                         ? 'story.register.menu.party_refused'
                         : resting
@@ -2387,7 +2420,7 @@ export class TeamManagementDialogComponent {
                           : 'story.register.menu.rest_hint',
                     PARTY_SIZE_PARAMS,
                 ),
-                disabled: leader || homeless !== null,
+                disabled: leader || homeless !== null || inside !== null,
             },
             {
                 id: 'item' satisfies RowAction,
@@ -2399,14 +2432,14 @@ export class TeamManagementDialogComponent {
                 // still announced, with the hint carrying the reason. That is
                 // this menu's whole idiom for "no, and here is why", so a
                 // stuck held item says it in the same voice as the rest.
-                hint: this.t(
+                hint: inside ?? this.t(
                     stuck
                         ? 'story.register.menu.take_refused'
                         : held
                           ? 'story.register.menu.take_hint'
                           : 'story.register.menu.give_hint',
                 ),
-                disabled: stuck,
+                disabled: stuck || inside !== null,
             },
             {
                 // Switch learned IQ skills on and off (owner 2026-12-10).
@@ -2432,22 +2465,25 @@ export class TeamManagementDialogComponent {
             {
                 // The Town look (owner 2026-12-06, dec7 review): cosmetic,
                 // and the hint says so, because a player who picks it must
-                // not think the dungeon team changed. Never refused: any
-                // Pokémon on the team may be the look, the leader included.
+                // not think the dungeon team changed. Any Pokémon on the team
+                // may be the look, the leader included, but the partner
+                // inside a fusion.
                 id: 'look' satisfies RowAction,
                 label: this.t(
                     this.townLook()?.id === member.id
                         ? 'story.register.menu.town_look_end'
                         : 'story.register.menu.town_look',
                 ),
-                hint: this.t(
+                hint: inside ?? this.t(
                     this.townLook()?.id === member.id
                         ? 'story.register.menu.town_look_end_hint'
                         : 'story.register.menu.town_look_hint',
                 ),
+                disabled: inside !== null,
             },
             ...this.formeMenuItem(member),
             ...this.colorsMenuItem(member),
+            ...this.separateMenuItem(member),
             {
                 // Last, away from the everyday actions: the one that cannot
                 // be undone. Refused in the same voice as the leader's two.
@@ -2519,6 +2555,44 @@ export class TeamManagementDialogComponent {
                 ),
             },
         ];
+    }
+
+    /** Separate (doc 113 §3), on the two of a fusion alone. */
+    private separateMenuItem(member: PmdRosterEntry): PmdRowMenuItem[] {
+        const other = this.fusedWith(member);
+        if (!other) return [];
+        return [
+            {
+                id: 'separate' satisfies RowAction,
+                label: this.t('story.fusion.menu', { name: this.nameOf(other) }),
+                hint: this.t('story.fusion.menu_hint'),
+            },
+        ];
+    }
+
+    /** The other one of the fusion this Pokémon is in, or undefined. */
+    protected fusedWith(member: PmdRosterEntry): PmdRosterEntry | undefined {
+        return fusedWithWhom(this.fusions(), member.id);
+    }
+
+    /** "Black Kyurem, fused with Zekrom" on the fused Pokémon, "Fused with Kyurem" on the one inside, else ''. */
+    protected fusionLine(member: PmdRosterEntry): string {
+        const other = this.fusedWith(member);
+        if (!other) return '';
+        const form = fusionOf(member)?.displayName;
+        const name = this.nameOf(other);
+        return form ? this.t('story.fusion.as', { form, name }) : this.t('story.fusion.with', { name });
+    }
+
+    /** Why this Pokémon cannot leave its fusion any other way, in words, or null when it is in none. */
+    private fusedRefusal(member: PmdRosterEntry): string | null {
+        const other = this.fusedWith(member);
+        return other ? this.t('story.fusion.blocked', { name: this.nameOf(member), other: this.nameOf(other) }) : null;
+    }
+
+    /** The same, for what only the partner inside cannot do. */
+    private insideLine(member: PmdRosterEntry): string | null {
+        return this.fusions().insideOf.has(member.id) ? this.fusedRefusal(member) : null;
     }
 
     /**
@@ -2894,6 +2968,11 @@ export class TeamManagementDialogComponent {
         return this.permanent(member) !== null;
     }
 
+    /** Nor is either one of a fusion, for as long as it lasts; it carries no ⚓. */
+    protected isUnmarkable(member: PmdRosterEntry): boolean {
+        return this.isPermanent(member) || this.fusedWith(member) !== undefined;
+    }
+
     protected isSelected(id: string): boolean {
         return this.selected().has(id);
     }
@@ -2915,8 +2994,8 @@ export class TeamManagementDialogComponent {
 
     /**
      * Why this Pokémon cannot be set free, in words, or null when it can:
-     * the story's two anchors (by name), and the leader, which a save always
-     * has (`releaseFromRoster` refuses it too). The menu item's hint. Select
+     * the story's two anchors (by name), the two of a fusion, and the leader,
+     * which a save always has (`releaseFromRoster` refuses them too). The menu item's hint. Select
      * mode refuses more than this (`markRefusal`).
      */
     protected freeRefusal(member: PmdRosterEntry): string | null {
@@ -2926,14 +3005,15 @@ export class TeamManagementDialogComponent {
                 level: member.level,
             });
         }
-        return member.partySlot === 0 ? this.t('story.register.menu.free_refused_leader') : null;
+        return this.fusedRefusal(member)
+            ?? (member.partySlot === 0 ? this.t('story.register.menu.free_refused_leader') : null);
     }
 
     /** Why select mode cannot mark this Pokémon, in words, or null when it can. */
     private markRefusal(member: PmdRosterEntry): string | null {
         switch (this.permanent(member)) {
             case null:
-                return null;
+                return this.fusedRefusal(member);
             case 'leader':
                 return this.t('story.register.free.refused_leader');
             case 'starter':
@@ -2963,7 +3043,7 @@ export class TeamManagementDialogComponent {
      * marked one by one, less the starred ones. Never the party's cells.
      */
     private readonly pageMarkable = computed(() =>
-        this.rows().filter(member => !member.favorite && !this.isPermanent(member)),
+        this.rows().filter(member => !member.favorite && !this.isUnmarkable(member)),
     );
 
     /** Every one of them is marked already, so the button takes them back off. */
@@ -3091,7 +3171,7 @@ export class TeamManagementDialogComponent {
 
     /** aria-pressed: only in select mode, and never on a Pokémon it cannot mark. */
     protected pressedState(member: PmdRosterEntry): boolean | null {
-        if (!this.selectMode() || this.isPermanent(member)) return null;
+        if (!this.selectMode() || this.isUnmarkable(member)) return null;
         return this.isSelected(member.id);
     }
 
@@ -3182,7 +3262,7 @@ export class TeamManagementDialogComponent {
         await this.registry.release(outcome.freed);
 
         const refused = outcome.refused.find(
-            r => r.reason === 'hero' || r.reason === 'partner' || r.reason === 'leader',
+            r => r.reason === 'hero' || r.reason === 'partner' || r.reason === 'leader' || r.reason === 'fused',
         );
         const thanked = outcome.thanks ? await this.deliverThanks(outcome.thanks) : '';
         const done = outcome.stored.length
@@ -3372,7 +3452,10 @@ export class TeamManagementDialogComponent {
     protected readonly reorderRows = computed((): MoveReorderRow[] => {
         const order = this.reordering();
         if (!order) return [];
-        return order.moves.map((name, i) => {
+        // Named as the list above it names them: a fused Pokémon's as its form has them.
+        const member = this.panelMember();
+        const shown = member ? inFusionMoves({ ...member, moves: order.moves }).moves : order.moves;
+        return shown.map((name, i) => {
             const max = getPMDMove(name).maxPp;
             return {
                 name,
@@ -3470,7 +3553,9 @@ export class TeamManagementDialogComponent {
      */
     private buildDetails(member: PmdRosterEntry): MemberDetails {
         const gen = pmdGenerations.get(9);
-        const species = getPMDSpecies(member.species);
+        // Fused, it is its form in every dungeon: the form's types, ability and moves.
+        const body = this.bodyOf(member);
+        const species = getPMDSpecies(body);
         const types: TypeName[] = species?.types ?? ['Normal'];
 
         // Both abilities, as a dungeon body has them (Explorers of Sky).
@@ -3484,7 +3569,7 @@ export class TeamManagementDialogComponent {
                 .modifiers.filter(row => row.source === 'ability')
                 .map(row => row.name),
         );
-        const abilityLines = eosAbilities(member.species).map(name => {
+        const abilityLines = eosAbilities(body).map(name => {
             const text = getPMDAbilityDesc(name);
             const desc = text && inSheet.has(name) ? undefined : (text ?? gen.abilities.get(name)?.shortDesc);
             return desc ? `${name} — ${desc}` : name;
@@ -3511,7 +3596,7 @@ export class TeamManagementDialogComponent {
 
         const rankPoints = this.rankPoints();
         const translate = (key: string, params?: Record<string, unknown>) => this.t(key, params);
-        const moves = member.moves.map((name, i): MemberMoveDetail => {
+        const moves = inFusionMoves(member).moves.map((name, i): MemberMoveDetail => {
             const move = getPMDMove(name);
             // A save can hold more than the move's own max (a rank or an IQ skill
             // raises it in a dungeon); the row stops at the max, as the hub menu's does.
@@ -3556,7 +3641,7 @@ export class TeamManagementDialogComponent {
             ...(member.isBossRecruit ? [this.t('story.register.detail.footer-boss')] : []),
         ].join(' · ');
 
-        const iqGroup = iqGroupFor(member.dexNo, species?.eggGroups ?? []);
+        const iqGroup = iqGroupFor(member.dexNo, getPMDSpecies(member.species)?.eggGroups ?? []);
 
         return {
             types: types.map(type => ({ type, words: type })),
@@ -3600,11 +3685,16 @@ export class TeamManagementDialogComponent {
     }
 
     protected typesOf(member: PmdRosterEntry): string {
-        return (getPMDSpecies(member.species)?.types ?? []).join(' / ') || '—';
+        return (getPMDSpecies(this.bodyOf(member))?.types ?? []).join(' / ') || '—';
+    }
+
+    /** The species whose types and ability it has: its form's while it is fused (doc 113), else its own. */
+    private bodyOf(member: PmdRosterEntry): string {
+        return fusedFormeSpecies(member) ?? member.species;
     }
 
     protected abilityOf(member: PmdRosterEntry): string {
-        return eosAbilities(member.species).join(' / ') || '—';
+        return eosAbilities(this.bodyOf(member)).join(' / ') || '—';
     }
 
     /**
@@ -3619,11 +3709,12 @@ export class TeamManagementDialogComponent {
      */
     /**
      * The camp a resting member is waiting for (doc 65), or null when it has
-     * a home or is already in the party (a party member is never benched).
+     * a home, is already in the party (a party member is never benched), or is
+     * inside a fusion, where it needs none.
      */
     protected homeNeeded(member: PmdRosterEntry): FriendAreaSlug | null {
         const housing = this.housing();
-        if (!housing || member.partySlot >= 0) return null;
+        if (!housing || member.partySlot >= 0 || this.fusions().insideOf.has(member.id)) return null;
         const home = housingFor(member, housing);
         return home.housed ? null : home.habitat;
     }
@@ -3662,6 +3753,8 @@ export class TeamManagementDialogComponent {
         if (species) parts.push(species);
         const arrived = this.arrivedLine(member);
         if (arrived) parts.push(arrived);
+        const other = this.fusedWith(member);
+        if (other) parts.push(this.t('story.register.cell.fused', { name: this.nameOf(other) }));
         // "Caught in Cobblemon" / "From Twitch" (owner 2026-12-06), as the detail pane's mark says it.
         const mark = registerOriginBadge(member.origin);
         if (mark) parts.push(this.t(mark.labelKey));
@@ -3696,7 +3789,9 @@ export class TeamManagementDialogComponent {
                 this.t(
                     this.isPermanent(member)
                         ? 'story.register.cell.anchor'
-                        : this.isSelected(member.id)
+                        : this.isUnmarkable(member)
+                          ? 'story.register.cell.unmarkable'
+                          : this.isSelected(member.id)
                           ? 'story.register.cell.selected'
                           : 'story.register.cell.unselected',
                 ),
@@ -3807,6 +3902,9 @@ export class TeamManagementDialogComponent {
             case 'colors':
                 void this.switchColors(member);
                 break;
+            case 'separate':
+                void this.separate(member);
+                break;
             case 'free':
                 void this.releaseOne(member);
                 break;
@@ -3903,6 +4001,33 @@ export class TeamManagementDialogComponent {
     }
 
     /**
+     * Separate the two of a fusion (doc 113 §3), from either one's menu or
+     * page. Asked first; the button goes with the fusion, so focus goes to the
+     * one beside it, never to the page body.
+     */
+    protected async separate(member: PmdRosterEntry): Promise<void> {
+        const outcome = await this.fusion.separate(member.id);
+        switch (outcome.kind) {
+            case 'separated':
+                this.notice.set(this.t('story.fusion.done.separated', { name: outcome.name, partner: outcome.partner }));
+                break;
+            case 'fusion-refused':
+                this.notice.set(
+                    this.t('story.bag.target.refused', {
+                        name: outcome.name,
+                        reason: translateLine(outcome.why, (key, params) => this.t(key, params)),
+                    }),
+                );
+                break;
+            default:
+                return;
+        }
+        await this.refresh();
+        if (outcome.kind !== 'separated' || this.panel() !== 'details' || this.destroyRef.destroyed) return;
+        afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.action.nickname')?.focus(), { injector: this.injector });
+    }
+
+    /**
      * Make this Pokémon the Town look, or end it (the town draws the leader
      * again). Presence is re-derived at once, so the party's ghost of us
      * changes body without waiting for a heartbeat; the walker itself is
@@ -3910,7 +4035,10 @@ export class TeamManagementDialogComponent {
      */
     protected async toggleTownLook(member: PmdRosterEntry): Promise<void> {
         const on = this.townLook()?.id !== member.id;
-        if (!(await this.save.setTownLook(on ? member.id : null))) return;
+        if (!(await this.save.setTownLook(on ? member.id : null))) {
+            this.notice.set(this.insideLine(member) ?? '');
+            return;
+        }
         this.notice.set(
             on
                 ? this.t('story.register.notice.town_look_on', { name: this.nameOf(member) })
@@ -3921,11 +4049,7 @@ export class TeamManagementDialogComponent {
     }
 
     protected async makeLeader(member: PmdRosterEntry): Promise<void> {
-        const homeless = this.homeNeeded(member);
-        if (homeless) {
-            this.notice.set(this.needsHomeLine(homeless));
-            return;
-        }
+        if (this.refusesToJoin(member)) return;
         await this.save.setLeader(member.id);
         this.notice.set(this.leaderLine(member));
         // Everything presence says about us describes the LEADER — the species
@@ -3955,12 +4079,16 @@ export class TeamManagementDialogComponent {
         });
     }
 
-    protected async toParty(member: PmdRosterEntry): Promise<void> {
+    /** One that may neither lead nor join, for want of a home or inside a fusion, says why. */
+    private refusesToJoin(member: PmdRosterEntry): boolean {
         const homeless = this.homeNeeded(member);
-        if (homeless) {
-            this.notice.set(this.needsHomeLine(homeless));
-            return;
-        }
+        const why = this.insideLine(member) ?? (homeless ? this.needsHomeLine(homeless) : null);
+        if (why) this.notice.set(why);
+        return why !== null;
+    }
+
+    protected async toParty(member: PmdRosterEntry): Promise<void> {
+        if (this.refusesToJoin(member)) return;
         const ok = await this.save.moveToParty(member.id);
         this.notice.set(
             ok
@@ -4032,6 +4160,8 @@ export class TeamManagementDialogComponent {
         switch (outcome.reason) {
             case 'stuck':
                 return this.t('story.bag.sticky.heldBlocked', { item: held, pokemon: this.nameOf(member) });
+            case 'fused':
+                return this.t('story.fusion.blocked', { name: outcome.name, other: outcome.into ?? '' });
             case 'no-room':
                 return this.t(
                     action === 'give'
@@ -4056,7 +4186,9 @@ export class TeamManagementDialogComponent {
         const look = lookId ? (await this.save.getTownLook()).look : undefined;
         this.townLook.set(look && look.id === lookId ? look : null);
         this.capUsed.set(await this.save.getRosterCount());
-        this.housing.set(await this.save.campHousing());
+        const roster = await this.save.getRoster();
+        this.fusions.set(fusionLinks(roster));
+        this.housing.set(await this.save.campHousing(roster));
         const [party, bag, bindings] = await Promise.all([
             this.save.queryRoster({
                 page: 0,

@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { ScreenNoticeService } from '../../../../core/services/screen-notice/screen-notice.service';
@@ -59,6 +59,7 @@ export interface ArrivalTurnInHost {
  */
 @Injectable({ providedIn: 'root' })
 export class ArrivalTurnInService {
+    private readonly t = injectText();
     private readonly turnIns = inject(MissionTurnInService);
     private readonly payout = inject(MissionPayoutService);
     private readonly recruitOffers = inject(BoardRecruitOfferService);
@@ -66,7 +67,6 @@ export class ArrivalTurnInService {
     private readonly storyQuests = inject(StoryQuestService);
     private readonly dialogs = inject(DialogService);
     private readonly notices = inject(ScreenNoticeService);
-    private readonly trans = inject(TranslationService);
     private readonly crashReports = inject(CrashReportService);
 
     /** Turn in every finished job, and show what came of it. Resolves with each job's outcome. */
@@ -131,10 +131,5 @@ export class ArrivalTurnInService {
     private async showSummary(data: TurnInSummaryData): Promise<void> {
         const ref = this.dialogs.open<TurnInSummaryDialogComponent, TurnInSummaryData, void>(TurnInSummaryDialogComponent, { data });
         if (ref?.closed) await firstValueFrom(ref.closed, { defaultValue: undefined });
-    }
-
-    private t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

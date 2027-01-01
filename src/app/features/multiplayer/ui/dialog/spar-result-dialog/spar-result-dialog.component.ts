@@ -45,9 +45,11 @@ export type SparResultChoice = 'rematch' | 'done';
     imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="outcome()">
+            <!-- Announced, not just displayed -->
+            <div pmdDialogHeader role="status" aria-live="polite">
+                <h2 class="title outcome">{{ outcome() }}</h2>
+            </div>
             <div class="content">
-                <!-- Announced, not just displayed -->
-                <p class="outcome" role="status" aria-live="polite">{{ outcome() }}</p>
                 <p class="reason">{{ reason() }}</p>
 
                 @if (data.match.ruleset.bestOf > 1) {

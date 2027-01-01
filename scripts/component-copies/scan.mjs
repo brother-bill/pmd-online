@@ -4,6 +4,11 @@
  * again. `check.mjs` holds the counts; this file only measures. It reads source
  * text and changes nothing.
  *
+ * A translation helper is counted in every class that can inject one: a
+ * `@Component`, `@Directive` or `@Injectable`, and a base class with no
+ * decorator whose fields call `inject()`. A class that is handed its translator
+ * (`StoryScript`) is not one of them.
+ *
  * Every `@Component` under `src/app` is read through the TypeScript parser:
  * inline styles once per file, a stylesheet file once however many components
  * use it, and a `const` of styles once, in the file that holds it. So a shared
@@ -107,10 +112,10 @@ export function hiddenDeclarations(css) {
 
 export const rawColors = css => (stripComments(css).match(RAW_COLOR) ?? []).length;
 
-const componentOf = node =>
+const decoratorOf = (node, ...names) =>
     (ts.canHaveDecorators(node) ? (ts.getDecorators(node) ?? []) : []).find(
-        d => ts.isCallExpression(d.expression) && d.expression.expression.getText() === 'Component',
-    )?.expression.arguments[0];
+        d => ts.isCallExpression(d.expression) && names.includes(d.expression.expression.getText()),
+    )?.expression;
 const elements = node => (ts.isArrayLiteralExpression(node) ? [...node.elements] : [node]);
 const textOf = node =>
     ts.isStringLiteralLike(node)
@@ -120,13 +125,22 @@ const textOf = node =>
           : '';
 const bodyOf = member => (member.body ?? member.initializer)?.getText().replace(/\/\*[\s\S]*?\*\//g, '') ?? '';
 
-/** A component's own `t()`: a short member of that name that looks one key up. */
+/** A field set by a bare `inject(...)`. */
+const isInjected = member =>
+    ts.isPropertyDeclaration(member) &&
+    member.initializer !== undefined &&
+    ts.isCallExpression(member.initializer) &&
+    member.initializer.expression.getText() === 'inject';
+/** Can this class call `injectText()`: Angular builds it, or it is the base of one that Angular builds. */
+const canInject = node => Boolean(decoratorOf(node, 'Component', 'Directive', 'Injectable')) || node.members.some(isInjected);
+
+/** A class's own `t()`: a short member of that name that looks one key up. */
 const isTranslator = member => {
     const body = bodyOf(member);
     return TRANSLATOR_NAME.test(member.name?.getText() ?? '') && /\.instant\(/.test(body) && body.length < 260;
 };
 
-/** The components of one file, and the texts its consts hold. */
+/** The components and translation helpers of one file, and the texts its consts hold. */
 function readSource(file, source) {
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
     const found = { components: 0, translators: 0, iconFailed: 0, inline: '', urls: [], named: [], consts: new Map() };
@@ -135,11 +149,11 @@ function readSource(file, source) {
             const text = textOf(node.initializer);
             if (text) found.consts.set(node.name.text, text);
         }
-        const meta = ts.isClassDeclaration(node) ? componentOf(node) : undefined;
+        if (ts.isClassDeclaration(node) && canInject(node)) found.translators += node.members.filter(isTranslator).length;
+        const meta = ts.isClassDeclaration(node) ? decoratorOf(node, 'Component')?.arguments[0] : undefined;
         if (meta && ts.isObjectLiteralExpression(meta)) {
             const value = name => meta.properties.find(p => p.name?.getText() === name)?.initializer;
             found.components++;
-            found.translators += node.members.filter(isTranslator).length;
             found.iconFailed += node.members.filter(m => m.name?.getText() === 'iconFailed').length;
             for (const entry of value('styles') ? elements(value('styles')) : []) {
                 if (ts.isIdentifier(entry)) found.named.push(entry.text);
@@ -172,7 +186,7 @@ export function scan(root) {
     for (const path of paths) {
         if (!path.startsWith(app) || !path.endsWith('.ts') || path.endsWith('.spec.ts')) continue;
         const text = readFileSync(path, 'utf8');
-        if (text.includes('@Component') || /_STYLES\b/.test(text)) sources.set(path, readSource(path, text));
+        if (text.includes('@Component') || text.includes('.instant(') || /_STYLES\b/.test(text)) sources.set(path, readSource(path, text));
     }
 
     const files = new Map();

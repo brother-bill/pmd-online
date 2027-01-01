@@ -5,6 +5,7 @@ import {
     getPMDSpecies,
     defaultMovesetFrom,
     levelUpLearnset,
+    megaFormeByName,
     rollEosMoveset,
     DEFAULT_PMD_STAT_STAGES,
     pmdGenerations as gens,
@@ -219,9 +220,13 @@ export function reformStats(stats: EntityStats, fromSpecies: string, toSpecies: 
 export function ownFormeVitals(body: {
     readonly speciesName: string;
     readonly formeSpecies?: string;
+    readonly megaForme?: string;
     readonly stats: EntityStats;
 }): { hp: number; maxHp: number } {
-    const { hp, maxHp } = body.formeSpecies ? reformStats(body.stats, body.formeSpecies, body.speciesName) : body.stats;
+    // Mega Zygarde is the one Mega with more HP than its species.
+    const mega = body.megaForme ? megaFormeByName(body.speciesName, body.megaForme)?.megaSpecies : undefined;
+    const forme = mega ?? body.formeSpecies;
+    const { hp, maxHp } = forme ? reformStats(body.stats, forme, body.speciesName) : body.stats;
     return { hp, maxHp };
 }
 

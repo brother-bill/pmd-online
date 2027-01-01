@@ -3569,7 +3569,8 @@
                 "starters_left": "Los iniciales y los compañeros nunca se marcan.",
                 "thanks_bag": "Como agradecimiento, {{item}} ×{{count}} ha ido a tu bolsa.",
                 "thanks_storage": "Como agradecimiento, {{item}} ×{{count}} ha ido al almacén.",
-                "thanks_waiting": "Como agradecimiento recibes {{item}} ×{{count}}, pero tu bolsa y el almacén están llenos. Te espera en el pueblo."
+                "thanks_waiting": "Como agradecimiento recibes {{item}} ×{{count}}, pero tu bolsa y el almacén están llenos. Te espera en el pueblo.",
+                "refused_fused": "Un Pokémon fusionado no se puede liberar. Separa antes a los dos."
             },
             "prize": {
                 "held": "Un {{species}} variocolor espera en el registro a que haya una plaza libre en la lista.",
@@ -3617,7 +3618,9 @@
                 "homeless": "necesita un hogar en {{camp}}",
                 "favorite": "favorito",
                 "town_look": "aspecto en el pueblo",
-                "copies": "{{count}} ejemplares"
+                "copies": "{{count}} ejemplares",
+                "fused": "fusionado con {{name}}",
+                "unmarkable": "no se puede liberar mientras esté fusionado"
             },
             "detail": {
                 "label": "Pokémon seleccionado",
@@ -4727,7 +4730,8 @@
                     "is-partner": "{{item}} no quiere ni oír hablar de ello. Algunos Pokémon van contigo o no van.",
                     "house-full": "No hay sitio para {{item}}. Una escritura mayor lo haría.",
                     "already-resident": "{{item}} ya vive aquí.",
-                    "not-found": "Chansey: «No encuentro ese registro. Formulario 9-C, tercera copia, por favor»."
+                    "not-found": "Chansey: «No encuentro ese registro. Formulario 9-C, tercera copia, por favor».",
+                    "fused": "{{item}} está fusionado con otro Pokémon. Separa antes a los dos."
                 }
             },
             "resident": {
@@ -18012,6 +18016,7 @@
             },
             "mega": {
                 "fits": "Llevarla no hace nada por sí solo: en una mazmorra, con {{name}} como líder, abre el menú y elige Megaevolucionar.",
+                "fits_waiting": "Llevarla no hace nada por sí solo: en una mazmorra, con {{name}} como líder, espera a que pase a su Forma Completa, con la mitad de sus PS o menos; luego abre el menú y elige Megaevolucionar.",
                 "other": "Solo {{species}} puede megaevolucionar con {{stone}}, desde el menú de la mazmorra."
             },
             "primal": {
@@ -18021,6 +18026,9 @@
             "origin": {
                 "fits": "{{name}} está en su Forma Origen mientras lleve {{stone}}.",
                 "other": "Solo {{species}} cambia con {{stone}}."
+            },
+            "mask": {
+                "fits": "{{name}} lleva puesta la {{stone}} mientras la tenga equipada."
             },
             "gender": {
                 "hint": "¿Quién lo usa? Un Pokémon cuya especie puede ser macho o hembra pasa a ser del otro género. No cambia nada más.",
@@ -18054,6 +18062,50 @@
                     "changed": "algo cambió mientras elegías, así que inténtalo de nuevo"
                 }
             }
+        },
+        "fusion": {
+            "label": "Fusión",
+            "hint": "¿Quién se fusiona? Si eliges un Pokémon fusionado, los dos se separan.",
+            "partner_title": "Fusionar a {{name}} con…",
+            "partner_hint": "Tiene que estar descansando en la caja, no en tu grupo.",
+            "keeps": "No se gasta nunca.",
+            "fact": {
+                "ready": "puede fusionarse con: {{partners}}",
+                "fused": "fusionado con {{name}}, elígelo para separarlos",
+                "makes": "juntos son {{form}}"
+            },
+            "refused": {
+                "not-base": "solo {{species}} puede usarlo",
+                "is-form": "siempre está en esta forma, así que no puede fusionarse ni separarse",
+                "other-item": "está fusionado con {{name}}, y solo los separan Separar en el mostrador de Chansey o el objeto de esa fusión",
+                "no-partner": "necesita a uno de estos en tu equipo: {{partners}}",
+                "in-party": "está en tu grupo, así que mándalo antes a descansar en el mostrador de Chansey",
+                "taken": "ya está fusionado con {{name}}",
+                "away": "está en una expedición guardada, así que termínala primero",
+                "waiting": "su registro en el gremio aún está pendiente",
+                "changed": "algo cambió mientras elegías, así que inténtalo de nuevo"
+            },
+            "ask": {
+                "title": "¿Fusionar a {{name}} con {{partner}}?",
+                "body": "Se convertirán en {{form}}. {{partner}} conserva todo lo que tiene y se queda en la caja, pero no podrá unirse al grupo ni dejar tu equipo hasta que los separes. Puedes hacerlo en el pueblo cuando quieras.",
+                "yes": "Fusionar",
+                "no": "Ahora no"
+            },
+            "separate": {
+                "title": "¿Separar a {{name}} y {{partner}}?",
+                "body": "Vuelven a ser dos Pokémon, cada uno con todo lo que tiene.",
+                "leaving": "Mientras estén fusionados, ninguno puede dejar tu equipo.",
+                "yes": "Separar"
+            },
+            "done": {
+                "fused": "¡{{name}} y {{partner}} se fusionaron en {{form}}!",
+                "separated": "{{name}} y {{partner}} vuelven a ser dos Pokémon."
+            },
+            "with": "Fusionado con {{name}}",
+            "as": "{{form}}, fusionado con {{name}}",
+            "blocked": "{{name}} está fusionado con {{other}}. Sepáralos primero.",
+            "menu": "Separar de {{name}}",
+            "menu_hint": "Vuelven a ser dos Pokémon. No hace falta ningún objeto"
         },
         "boss-reward": {
             "given": "Su regalo fue para tu primera superación. Esta vez no brilla nada."
@@ -20596,6 +20648,8 @@
                 "forme-zygarde-complete": "Forma Completa",
                 "forme-zygarde-50": "Forma al 50 %",
                 "forme-zygarde-10": "Forma al 10 %",
+                "mask-on": "¡{{name}} se puso la {{item}}!",
+                "mask-off": "{{name}} se quitó la máscara y vuelve a ser de tipo Planta.",
                 "bide-storing": "¡{{name}} está acumulando energía!",
                 "beat-up": "¡{{name}} llamó a su equipo! ¡Acudieron {{count}}!",
                 "flung": "¡{{name}} lanzó a {{target}} contra {{other}}!",
@@ -21167,6 +21221,7 @@
                 "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}.",
                 "mega-ready": "¡{{name}} puede megaevolucionar! Abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
                 "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella.",
+                "mega-waiting": "{{name}} podrá megaevolucionar cuando pase a su Forma Completa, con la mitad de sus PS o menos. Entonces abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
                 "primal-ready": "¡{{name}} puede usar la Regresión Primigenia! Abre el menú (Esc, START o Ⓧ) y elige Regresión Primigenia.",
                 "primal-wrong-orb": "{{name}} lleva {{stone}}, pero solo le sirve a {{species}}.",
                 "parked-returned": "Aquí había una expedición sin terminar. Sus objetos ({{count}}) han vuelto a tu bolsa.",
@@ -22385,7 +22440,8 @@
             "inMinecraft": "Este Pokémon está en Minecraft. Tráelo de vuelta a PMD primero.",
             "accountBanned": "Esta cuenta tiene prohibido el juego en línea, así que no se puede enviar a {{species}} a brobot. No se ha movido nada.",
             "accountFrozen": "Esta cuenta está en revisión, así que no se puede enviar a {{species}} a brobot hasta que se resuelva. No se ha movido nada.",
-            "dailyLimit": "Puedes devolver a brobot {{count}} Pokémon al día como máximo. {{species}} se queda contigo y podrás enviarlo mañana."
+            "dailyLimit": "Puedes devolver a brobot {{count}} Pokémon al día como máximo. {{species}} se queda contigo y podrás enviarlo mañana.",
+            "fused": "{{species}} está fusionado con otro Pokémon, así que no puede irse. Separa antes a los dos."
         },
         "link": {
             "button": "Vincular cuenta de Twitch",
@@ -22592,7 +22648,8 @@
             "accountBanned": "Esta cuenta tiene prohibido el juego en línea, así que no se puede enviar a {{name}} a Minecraft. No se movió nada.",
             "accountFrozen": "Esta cuenta está en revisión, así que no se puede enviar a {{name}} a Minecraft hasta que se resuelva. No se movió nada.",
             "dailyLimit": "Puedes enviar a Minecraft {{count}} Pokémon al día como máximo. {{name}} se queda contigo y podrás enviarlo mañana.",
-            "dailyLegendaryLimit": "Hoy no pueden viajar más Pokémon legendarios a Minecraft. {{name}} se queda contigo y podrás enviarlo mañana."
+            "dailyLegendaryLimit": "Hoy no pueden viajar más Pokémon legendarios a Minecraft. {{name}} se queda contigo y podrás enviarlo mañana.",
+            "fused": "{{name}} está fusionado con otro Pokémon, así que no puede irse. Separa antes a los dos."
         }
     },
     "capacity": {
@@ -24948,6 +25005,12 @@
             "adamant_crystal": "Gran Diamansfera",
             "lustrous_globe": "Gran Lustresfera",
             "griseous_core": "Gran Griseosfera",
+            "wellspring_mask": "Máscara Fuente",
+            "hearthflame_mask": "Máscara Horno",
+            "cornerstone_mask": "Máscara Cimiento",
+            "dna_splicers": "Punta ADN",
+            "n_solarizer": "Necrosol",
+            "n_lunarizer": "Necroluna",
             "plain_seed": "Semilla Común",
             "gravelerock": "Gravelerroca",
             "iron_thorn": "Espina Acero",
@@ -25913,7 +25976,8 @@
             "pixie_silk": "Seda Duende",
             "fairy_dust": "Ceniza Hada",
             "fairy_gem": "Joya Hada",
-            "pixie_globe": "Globo Duende"
+            "pixie_globe": "Globo Duende",
+            "zygardite": "Zygardita"
         },
         "tm": "MT {{move}}",
         "wallpaper": "Papel pintado: {{theme}}",

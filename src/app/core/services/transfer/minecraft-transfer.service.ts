@@ -22,6 +22,7 @@ import { accountHoldIn, type AccountHold } from '../../../shared/lib/http/accoun
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
+import { fusedWithWhom, fusionLinks, type FusionLinks } from '../../../shared/lib/pokemon-data/fusions';
 import { hatchlingRosterOrigin } from '../../../shared/lib/roster/hatchling-origin';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
@@ -45,11 +46,12 @@ export type MinecraftListState =
 /**
  * Why a roster entry cannot be sent, decided here before any request:
  * `unregistered` (only a register row can travel), `anchor` (the hero and
- * the partner stay), `in-party` (bench it first, as brobot's Send back asks)
+ * the partner stay), `fused` (either one of a fusion, doc 113 §3: separate
+ * them first), `in-party` (bench it first, as brobot's Send back asks)
  * and `holding` (held items stay in their own game, so it hands the item
  * back at the team desk first rather than losing it).
  */
-export type MinecraftSendBlock = 'unregistered' | 'anchor' | 'in-party' | 'holding';
+export type MinecraftSendBlock = 'unregistered' | 'anchor' | 'fused' | 'in-party' | 'holding';
 
 /** Why a Send, Bring or Cancel did not happen. Each has its own line (`minecraftRefusalKey`). */
 export type MinecraftRefusal =
@@ -90,13 +92,16 @@ export interface RosterAnchors {
 /**
  * Can this roster entry be sent to Minecraft? Null when it can. Pure, so the
  * picker shows the same answer the Send would give, before the press.
+ * `fusions` are the whole roster's (`fusionLinks`).
  */
 export function minecraftSendBlock(
     entry: PmdRosterEntry,
     anchors: RosterAnchors,
+    fusions: FusionLinks<unknown>,
 ): MinecraftSendBlock | null {
     if (entry.registered !== true) return 'unregistered';
     if (entry.id === anchors.heroRosterId || entry.id === anchors.partnerRosterId) return 'anchor';
+    if (fusedWithWhom(fusions, entry.id) !== undefined) return 'fused';
     if (entry.partySlot >= 0) return 'in-party';
     if (entry.heldItem) return 'holding';
     return null;
@@ -167,9 +172,10 @@ export class MinecraftTransferService {
     // ── send: PMD → Minecraft ───────────────────────────────────────────────
 
     async send(rosterId: string): Promise<MinecraftOutcome> {
-        const entry = (await this.save.getRoster()).find(r => r.id === rosterId);
+        const roster = await this.save.getRoster();
+        const entry = roster.find(r => r.id === rosterId);
         if (!entry) return { ok: false, reason: 'not-found' };
-        const block = minecraftSendBlock(entry, await this.save.getProfile());
+        const block = minecraftSendBlock(entry, await this.save.getProfile(), fusionLinks(roster));
         if (block) return { ok: false, reason: block };
 
         // Best effort: a push that cannot land leaves the last mirror standing.
@@ -385,6 +391,8 @@ export function minecraftRefusalKey(reason: MinecraftRefusal): string {
             return 'minecraftTravel.refusal.unregistered';
         case 'anchor':
             return 'minecraftTravel.refusal.anchor';
+        case 'fused':
+            return 'minecraftTravel.refusal.fused';
         case 'in-party':
             return 'minecraftTravel.refusal.inParty';
         case 'holding':

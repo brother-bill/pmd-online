@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -23,13 +23,13 @@ export const NO_ACCOUNT_SAID_SETTING = 'registerNoAccountSaid';
  */
 @Injectable({ providedIn: 'root' })
 export class RegisterListService {
+    private readonly t = injectText();
     private readonly auth = inject(PmdAuthService);
     private readonly crashReports = inject(CrashReportService);
     private readonly dialogs = inject(DialogService);
     private readonly open = inject(OpenReceiptsService);
     private readonly receipts = inject(RecruitReceiptsService);
     private readonly save = inject(SaveService);
-    private readonly trans = inject(TranslationService);
     /** False in a build with no server: nobody is told to make an account there. */
     private readonly online = inject(ONLINE_FEATURES);
 
@@ -129,10 +129,5 @@ export class RegisterListService {
         } catch (error) {
             this.crashReports.reportRejection('register-list/open')(error);
         }
-    }
-
-    private t(key: string, params?: Record<string, number>): string {
-        const value: unknown = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

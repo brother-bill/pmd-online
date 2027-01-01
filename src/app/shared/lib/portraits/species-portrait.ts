@@ -1,5 +1,5 @@
-import { arrivedFormVariant, getPMDSpriteInfo, lookForm, portraitVariantsFor } from '../pokemon-data';
-import type { ArrivedFormName } from '../pokemon-data';
+import { arrivedFormVariant, fusedFormeSpecies, getPMDSpriteInfo, lookForm, portraitVariantsFor } from '../pokemon-data';
+import type { ArrivedFormName, FusionNote } from '../pokemon-data';
 import { loadPmdDex } from '../pokemon-data/pmd-generations';
 import type { PortraitLoaderService } from './portrait-loader.service';
 import { pickStaticPortrait } from './portrait-pick';
@@ -80,6 +80,8 @@ export interface PortraitPokemon {
     readonly gender?: string | null;
     /** The gender a peer's presence carries (`PeerPresence.gd`). */
     readonly gd?: number | null;
+    /** The partner it is fused with (`PmdRosterEntry.fusedWith`, doc 113): the face is their form's. */
+    readonly fusedWith?: FusionNote | null;
 }
 
 /**
@@ -109,15 +111,16 @@ export function portraitLooksOf(pokemon: PortraitPokemon): PortraitLooks | undef
     };
 }
 
-/** A Pokémon's own portrait: its species, its coat, the form it arrived as, its look, its spots and its gender. */
+/** A Pokémon's own portrait: its species (its form's, while it is fused), its coat, the form it arrived as, its look, its spots and its gender. */
 export function portraitOf(pokemon: PortraitPokemon): PortraitSubject {
     const shiny = pokemon.shiny === true || pokemon.shiny === 1;
+    const species = fusedFormeSpecies(pokemon) ?? pokemon.species;
     return {
-        species: pokemon.species,
+        species,
         shiny,
         arrivedAs: pokemon.arrivedAs ?? null,
-        look: lookForm({ species: pokemon.species, shiny, look: pokemon.look ?? pokemon.lk }),
-        spotSeed: spotSeedOf({ species: pokemon.species, id: pokemon.id, spotSeed: pokemon.spotSeed ?? pokemon.sp }),
+        look: lookForm({ species, shiny, look: pokemon.look ?? pokemon.lk }),
+        spotSeed: spotSeedOf({ species, id: pokemon.id, spotSeed: pokemon.spotSeed ?? pokemon.sp }),
         female: isFemale(pokemon),
     } as PortraitSubject;
 }

@@ -44,11 +44,18 @@ const commit = await trackerCommit();
 const trackerUrl = trackerUrlAt(commit);
 const tracker = await fetchTracker(commit);
 
+/**
+ * Forms the CDN holds that the tracker at its stamped commit does not name
+ * yet, by dex number and @pkmn forme. Mega Zygarde (doc 114 §7): the CDN's
+ * sprites/0718/0005 and portraits/0718/0005 are 'Mega'.
+ */
+const AHEAD_OF_THE_STAMP: Readonly<Record<number, Readonly<Record<string, string>>>> = { 718: { Mega: '0005' } };
+
 const table = new Map<number, Map<string, string>>();
 let unmatched = 0;
 for (const species of allFormes()) {
     if (!tracker[String(species.num).padStart(4, '0')]) continue;
-    const variant = variantFor(tracker, species);
+    const variant = AHEAD_OF_THE_STAMP[species.num]?.[species.forme] ?? variantFor(tracker, species);
     if (!variant) {
         unmatched++;
         continue;

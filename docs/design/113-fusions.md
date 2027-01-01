@@ -1,7 +1,10 @@
 # 113. Fusions: Black and White Kyurem, Dusk Mane and Dawn Wings Necrozma
 
-_Provenance: **a plan, for the owner to answer (§9)**, written by fleet job
-12685 on 2027-01-01 after the owner's words of 2026-12-31. Nothing is built.
+_Provenance: a plan written by fleet job 12685 on 2027-01-01 after the owner's
+words of 2026-12-31. **The owner approved all of it on 2027-01-01**, every
+recommendation of §9, White Kyurem at full strength. **Steps 1, 3 and 4 of §8
+are built** (fleet jobs 12698 and 12711; §12 and §13 say how). Fusing works in
+town, and nobody can get an item that does it: nothing drops one yet.
 The game was read at pmd-online `3daa825e8`, the shared library at pmd-shared
 `f429afb`, the server at api-time `3a127597`, and the art on the asset host the
 same day. What the plan settles itself is marked **(decided)**; the owner can
@@ -264,10 +267,10 @@ S is one small pull request with its tests, M is one of ordinary size.
 
 | # | Step | Where | What | Size | Needs |
 |---|---|---|---|---|---|
-| 1 | `fusion-wire` | pmd-shared | The field `fusedWith`; the four names in the town list `tf` | S | The owner's answers |
+| 1 | `fusion-wire` (built) | pmd-shared | The field `fusedWith`; the four names in the town list `tf` | S | The owner's answers |
 | 2 | `fusion-server` | api-time, pmd-world | Take step 1's library and go live. A test that the field survives a whole save and a one-Pokémon sync | S | 1 |
-| 3 | `fusion-rule` | game | `FUSIONS`, the form everywhere, the move swap, the save schema step, the check of §4 and its four traps. All four forms, with the two doll rows of §10. No way to get one | M | 1 |
-| 4 | `fusion-town` | game | The three items; Fuse and Separate in town and at the team desk; what a fused pair may not do; the words in English, Spanish and Japanese | M | 3 |
+| 3 | `fusion-rule` (built) | game | `FUSIONS`, the form everywhere, the move swap, the save schema step, the check of §4 and its four traps. All four forms, with the two doll rows of §10. No way to get one | M | 1 |
+| 4 | `fusion-town` (built) | game | The three items; Fuse and Separate in town and at the team desk; what a fused pair may not do; the words in English, Spanish and Japanese | M | 3 |
 | 5 | `fusion-pit` | game | The measurement of §7 | S | 3 |
 | 6 | `fusion-drops` | game | The drops, the wiki, and the switch, off | S | 4 |
 | 7 | `fusion-lists` | pmd-shared, then api-time | The server's item lists, made anew from the game's code | S | 6 |
@@ -289,7 +292,7 @@ then the switch.
 - The Daily Descent's copy of a fused Kyurem equals a plain one's.
 - `combat-replay.golden.spec.ts` and `floor-purity.spec.ts` stay as they are.
 
-## §9 Questions for the owner
+## §9 Questions for the owner (all answered yes, 2027-01-01)
 
 | # | Question | Recommendation | Why |
 |---|---|---|---|
@@ -328,8 +331,7 @@ each get a row in `SPRITELESS_FORMS` (`substitute-art.ts`), as Galarian Stunfisk
 - the sprites of Dusk Mane and Dawn Wings, plain and shiny;
 - the three icons, 16×16 PNG in `item/`. No file was found under the names they
   would have: `DNA_Splicers.None.png`, `N-Solarizer.None.png` and
-  `N-Lunarizer.None.png`. Until they are drawn each shows an existing icon, as the
-  orbs do;
+  `N-Lunarizer.None.png`. Until they are drawn a bag shows its "?" (§13);
 - for §11: both Calyrex sprites, the Shadow Rider's portrait, the Ice Rider's
   shiny portrait, and the Reins' icon.
 
@@ -349,8 +351,65 @@ bosses of dungeons 91, 89 and 90. What they add:
 - **Less art:** both are the doll. The Ice Rider has one face. The Shadow Rider has
   none and would show Calyrex's own.
 
+## §12 As built: the link and the form rule (2027-01-01)
+
+- **The table and the check** are `shared/lib/pokemon-data/fusions.ts`
+  (`FUSIONS`, `fusedFormeSpecies`, `endedFusions`). `entryFormeSpecies` reads the
+  note, and its callers hand it the whole entry: a spec fails one that copies
+  fields (trap 2). `portraitOf` reads the note too.
+- **The note** is roster schema v18, `fusedWith`. `SaveService.setFusedWith`
+  writes it and nothing calls that yet: step 4 is its first caller.
+- **The moves** are swapped as the leader and a partner walk in
+  (`inFusionMoves`) and put back by `SaveService.updateRosterEntry`, the one place
+  every writer goes through. What a fused body learns on the way is named the same
+  way: a level-up, a disc, the Pit's counter. So are its switched-off moves and a
+  parked Pit run.
+- **The check** runs on a restore before it is written, on the way into every town
+  map, and after a pull is in. It waits while one row of another device's has won
+  over a change here and the rows beside it are unread (`RosterRowsSync.whole`).
+- **Electivire lists the plain moves** of a fused Pokémon, the ones it goes on
+  knowing. The team desk names them as the form has them (§13).
+- **The note is no list,** so it needs no keeper and the headroom monitor, which
+  counts lists, no row. pmd-contracts sizes half of a full roster fused with the
+  other half, with every IQ skill off: 2.72 MB of the 4.19 MB a save may be.
+- **The 3D views** load a sprite by dex number, and the doll's row did not reach
+  them. It does now (`spriteDirectoryOf`), for Galarian Stunfisk as well.
+
+## §13 As built: fusing and separating in town (2027-01-01)
+
+- **One service,** `features/dungeon/services/fusion/fusion.service.ts`, and its
+  rules, `fusion-use.ts`. The bag, storage, the team desk and the Traveling tab
+  all go through it. Everything is checked before the question and again after
+  the yes, and then one entry is written. `SaveService.setFusedWith` refuses a
+  note that would not be true.
+- **The items** are registry rows with `formeFor` and the category `tool`, so no
+  list offers one to be held. `BALANCE.fusions.dropsEnabled` is off: while it is,
+  nothing hands one out and no public page names one. A copy somebody has works,
+  and Separate never asks the switch.
+- **The picker is two lists.** The first is everyone, those who can use the item
+  first. The second opens over it and lists the partner's species alone, so B,
+  Escape and the X go back one step.
+- **Separate** is on both Pokémon's pages and in both menus at the team desk. The
+  one thing that stops it is a saved run the fused Pokémon is out on.
+- **What a fused pair may not do** (§3) is asked of `fusionLinks(roster)`, the
+  fusions that are true now: Set free, the spares, joining, leading, the Town
+  look, held items, the house, the camps, Minecraft and the Twitch bot. In the
+  Traveling tab the refusal is the question whether to separate the two.
+  `fusion.save.spec.ts` lists every line that takes a Pokémon off the roster, and
+  a new one fails it.
+- **The Town look and the room in the house are kept,** not ended, when the
+  Pokémon becomes a partner: the town draws the leader and the house shows nobody
+  until the two are separated. So fusing stays one write.
+- **Decided:** what a player does to the partner on purpose still works while it
+  is inside (a nickname, a star, a Gummi, a TM). Only what it holds is locked.
+- **The team desk shows the form** of a fused Pokémon: its name, types, ability
+  and moves.
+- **The three icons** wait on `PENDING_UPLOAD`, with no stand-in, as Ogerpon's
+  masks do.
+
 ## Open items
 
-- none (the owner's to answer: §9)
-- none (waits for the owner's answers: the build steps of §8, no tickets yet)
+- none (no ticket yet: step 2 of §8, api-time and pmd-world on the new library, before the game)
+- none (no ticket yet: steps 5 to 8 of §8)
+- none (no ticket yet: §11, Calyrex)
 - none (no ticket yet: the art of §10, which SpriteCollab or an artist has to draw)

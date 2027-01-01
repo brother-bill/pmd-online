@@ -4,6 +4,7 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { HomeResidentsService } from './home-residents.service';
 import { FRIEND_AREA_SLUGS, friendAreaPrice, type FriendAreaSlug } from '../../../shared/lib/camp-housing/camps.config';
 import { housingContext, housingFor, pleaSpeaksFor, unaskedHomeless } from '../../../shared/lib/camp-housing/camp-housing';
+import { fusionLinks } from '../../../shared/lib/pokemon-data/fusions';
 import { newestRecruitFirst } from '../../../shared/lib/roster/recruit-order';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 
@@ -33,14 +34,14 @@ export class CampsService {
     private readonly sync = inject(SyncService);
     private readonly house = inject(HomeResidentsService);
 
-    /** Every camp, with who lives in it and who is waiting for it. */
+    /** Every camp, with who lives in it and who is waiting for it. The partner inside a fusion does neither. */
     async views(): Promise<CampView[]> {
         const roster = await this.save.getRoster();
         const context = await this.save.campHousing(roster);
         const inHouse = new Set(await this.house.residentIds());
         const residents = new Map<FriendAreaSlug, PmdRosterEntry[]>();
         const waiting = new Map<FriendAreaSlug, PmdRosterEntry[]>();
-        for (const entry of newestFirst(roster)) {
+        for (const entry of newestFirst(outsideFusions(roster))) {
             if (entry.partySlot >= 0) continue;
             const home = housingFor(entry, context);
             if (!home.housed) push(waiting, home.habitat, entry);
@@ -85,13 +86,13 @@ export class CampsService {
         if (this.pleadedThisSession) return null;
         const roster = await this.save.getRoster();
         await this.save.ensureCampLedger(roster);
-        return unaskedHomeless(roster, await this.save.getProfile())[0] ?? null;
+        return unaskedHomeless(outsideFusions(roster), await this.save.getProfile())[0] ?? null;
     }
 
     /** `recruit` is asking now: it, and every other waiter for its camp, never asks again. */
     async markAsked(recruit: Pick<PmdRosterEntry, 'id' | 'species'>): Promise<void> {
         this.pleadedThisSession = true;
-        const roster = await this.save.getRoster();
+        const roster = outsideFusions(await this.save.getRoster());
         await this.save.markCampAsked(pleaSpeaksFor(recruit, roster, await this.save.getProfile()));
         this.sync.markDirty();
     }
@@ -101,6 +102,12 @@ export class CampsService {
         if (entry.partySlot >= 0) return true;
         return housingFor(entry, housingContext(await this.save.getProfile())).housed;
     }
+}
+
+/** Everyone but the partners inside a fusion, who stand nowhere until they are separated (doc 113 §3). */
+function outsideFusions(roster: readonly PmdRosterEntry[]): readonly PmdRosterEntry[] {
+    const { insideOf } = fusionLinks(roster);
+    return insideOf.size === 0 ? roster : roster.filter(entry => !insideOf.has(entry.id));
 }
 
 function newestFirst(roster: readonly PmdRosterEntry[]): PmdRosterEntry[] {

@@ -1,9 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { TranslationService } from '@singularity/ngx-utils';
 import { wareRoomVerdict, type WareBand, type WaresPurchaseCheckRequest } from '@singularity/pmd-contracts';
 import { map } from 'rxjs';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -43,11 +43,11 @@ export interface ListedWare extends Pick<Ware, 'id' | 'name' | 'price'> {
  */
 @Injectable()
 export class WaresSale {
+    private readonly text = injectText();
     private readonly today = inject(WaresTodayService);
     private readonly homes = inject(PackHomeService);
     private readonly till = inject(WaresStockService);
     private readonly crashes = inject(CrashReportService);
-    private readonly translations = inject(TranslationService);
     readonly money = toSignal(inject(SaveService).profileChanges().pipe(map(({ money }) => money)));
 
     readonly buying = signal(false);
@@ -168,9 +168,5 @@ export class WaresSale {
         if (verdict !== 'ok') return { done: 'failed', unsold };
         const done = await this.homes.buyAll(order, () => this.today.day() === dayKey);
         return { done: done === 'bought' || done === 'changed' ? done : 'failed', unsold };
-    }
-
-    private text(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
     }
 }

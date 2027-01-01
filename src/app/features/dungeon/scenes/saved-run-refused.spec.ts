@@ -229,4 +229,21 @@ describe('a saved run at the dungeon door, when the save changes hands while its
         expect(h.store.floorNumber()).toBe(2);
         expect(h.said()).toBe('story.rescue.wallet-back');
     });
+
+    it('a saved run that cannot be read is never entered over: back to the square, and the next try finds it', async () => {
+        const h = await harness();
+        const before = await contents(h.mine);
+        const failure = new Error('The read failed');
+        vi.spyOn(h.db, 'getRunState').mockRejectedValueOnce(failure);
+        // Another run of the same dungeon, whose entry save goes to that row.
+        h.run.startRun(DUNGEON, SEED + 5);
+
+        await expect(h.enter()).rejects.toBeInstanceOf(SceneLoadCancelled);
+
+        expect(h.changeScene).toHaveBeenCalledOnce();
+        expect(h.run.isActive()).toBe(false);
+        expect(h.reports).toEqual([failure]);
+        expect(await contents(h.mine)).toEqual(before);
+        expect(await h.db.getRunState(DUNGEON.id)).toMatchObject({ runSeed: SEED, inventory: [{ itemKey: 'heal_seed', count: 2 }] });
+    });
 });

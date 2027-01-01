@@ -44,8 +44,8 @@ import { buildsMonsterHouses } from '../dungeon/lib/dungeon-generator/floor-gene
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { ownStat } from '../../shared/lib/permanent-boosts/boost-limits';
-import { HELD_FORMES } from '../../shared/lib/pokemon-data/held-formes';
-import { megaFormes, primalFormes } from '../../shared/lib/pokemon-data/pmd-mega';
+import { HELD_FORMES, type HeldFormeRow } from '../../shared/lib/pokemon-data/held-formes';
+import { bossMegaFormes, megaFormes, primalFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { MAX_IQ } from '../../shared/lib/pokemon-data/pmd-gummi';
 import { MAX_LEVEL, MAX_MOVES } from '../../shared/types/pokemon';
@@ -593,7 +593,8 @@ export const ABILITY_TABLE: WikiTable = {
  * a Pokémon both at once, and the pair is slots 0 and 1 of today's dex for
  * every species, never a hidden ability), over every species in the dex,
  * and every Mega forme (`megaFormes`, whose one ability a Mega Evolved
- * leader takes), with the Primals once they can be had. Names in dex order.
+ * leader takes), with the Primals and Mega Zygarde once they can be had.
+ * Names in dex order.
  */
 function abilityHolders(): Map<string, string[]> {
     const holders: { ability: string; name: string; num: number }[] = [];
@@ -603,7 +604,11 @@ function abilityHolders(): Map<string, string[]> {
             holders.push({ ability, name: species.name, num: species.num });
         }
     }
-    for (const mega of [...megaFormes(), ...(BALANCE.formeItems.dropsEnabled ? primalFormes() : [])]) {
+    const fromBosses = [
+        ...(BALANCE.formeItems.dropsEnabled ? primalFormes() : []),
+        ...(BALANCE.zygardeMega.dropsEnabled ? bossMegaFormes() : []),
+    ];
+    for (const mega of [...megaFormes(), ...fromBosses]) {
         holders.push({ ability: mega.ability, name: mega.displayName, num: gen.species.get(mega.baseSpecies)?.num ?? 0 });
     }
     holders.sort((a, b) => a.num - b.num || a.name.localeCompare(b.name));
@@ -1176,26 +1181,35 @@ export const FORME_ITEM_TEXT: readonly string[] = [
     'In a party everyone shares the roll: when the item drops, each player who has cleared the dungeon before and does not have it gets one. The count to the certain win is each player’s own.',
     'Foes cannot steal it or knock it off, and it is not lost when the team falls. It cannot be sold, traded or listed on the market.',
 ];
-export const FORME_ITEM_TABLE: WikiTable = {
-    caption: 'Items that change a Pokémon’s form',
-    headings: ['Item', 'Pokémon', 'Its form', 'Moves 20% stronger', 'Boss of'],
-    rows: HELD_FORMES.map(row => {
-        const dungeon = DUNGEON_REGISTRY.find(def => def.boss.species === row.species);
-        return [
-            row.itemName,
-            row.species,
-            `${row.how === 'action' ? 'Primal' : 'Origin'} ${row.species}`,
-            row.boosts?.join(', ') ?? '',
-            dungeon?.displayName ?? '',
-        ];
-    }),
-};
-export function formeItemTopics(enabled: boolean = BALANCE.formeItems.dropsEnabled): readonly WikiTopic[] {
+/** Ogerpon's masks (doc 109 §11), a paragraph of their own once her boss drops them (`BALANCE.ogerponMasks`). */
+export const OGERPON_MASK_TEXT = `Ogerpon has three masks, and each works the same way, by itself: with the Wellspring Mask it is Grass- and Water-type with Water Absorb, with the Hearthflame Mask Grass- and Fire-type with Mold Breaker, and with the Cornerstone Mask Grass- and Rock-type with Sturdy. Ivy Cudgel takes the mask’s type, and all of Ogerpon’s moves are 20% stronger while it wears one. Its regular attack is not. Its boss gives one mask at a time, always one you do not have, and the count to the certain win starts again after each.`;
+function formeItemTable(rows: readonly HeldFormeRow[]): WikiTable {
+    return {
+        caption: 'Items that change a Pokémon’s form',
+        headings: ['Item', 'Pokémon', 'Its form', 'Moves 20% stronger', 'Boss of'],
+        rows: rows.map(row => {
+            const dungeon = DUNGEON_REGISTRY.find(def => def.boss.species === row.species);
+            return [
+                row.itemName,
+                row.species,
+                row.mask ? row.itemName : `${row.from ? 'Mega' : row.how === 'action' ? 'Primal' : 'Origin'} ${row.species}`,
+                row.boosts === 'all' ? 'All' : (row.boosts?.join(', ') ?? ''),
+                dungeon?.displayName ?? '',
+            ];
+        }),
+    };
+}
+/** `masks` and `mega`: Ogerpon's three (doc 109 §11) and the Zygardite's row (doc 114), each with a switch of its own. */
+export function formeItemTopics(
+    enabled: boolean = BALANCE.formeItems.dropsEnabled,
+    masks: boolean = BALANCE.ogerponMasks.dropsEnabled,
+    mega: boolean = BALANCE.zygardeMega.dropsEnabled,
+): readonly WikiTopic[] {
     return enabled
         ? [{
             title: 'Items that change a Pokémon’s form',
-            paragraphs: FORME_ITEM_TEXT,
-            table: FORME_ITEM_TABLE,
+            paragraphs: masks ? [...FORME_ITEM_TEXT, OGERPON_MASK_TEXT] : FORME_ITEM_TEXT,
+            table: formeItemTable(HELD_FORMES.filter(row => (masks || !row.mask) && (mega || !row.from))),
             difference: 'In the main series Primal Reversion happens by itself as the battle starts. Here the leader chooses it, and it lasts the rest of the expedition. An Origin Forme works as it does there.',
         }]
         : [];
@@ -1203,9 +1217,13 @@ export function formeItemTopics(enabled: boolean = BALANCE.formeItems.dropsEnabl
 
 /**
  * Complete Zygarde (doc 114 §3), once Power Construct is on
- * (`BALANCE.zygardeComplete.enabled`; off, nothing here is on the page).
+ * (`BALANCE.zygardeComplete.enabled`; off, nothing here is on the page), and
+ * Mega Zygarde once its boss drops the stone (`BALANCE.zygardeMega`).
  */
-export function zygardeTopics(enabled: boolean = BALANCE.zygardeComplete.enabled): readonly WikiTopic[] {
+export function zygardeTopics(
+    enabled: boolean = BALANCE.zygardeComplete.enabled,
+    mega: boolean = BALANCE.zygardeMega.dropsEnabled,
+): readonly WikiTopic[] {
     const hpAt100 = (species: string) => ownStat(species, 'maxHp', 100) ?? 0;
     return enabled
         ? [{
@@ -1217,8 +1235,20 @@ export function zygardeTopics(enabled: boolean = BALANCE.zygardeComplete.enabled
                 'A wild Zygarde and the one in Southern Cavern do not change.',
             ],
             difference: 'In the main series it keeps the damage it has taken, so the change gives it HP, and it lasts for the battle. Here it keeps its share of HP, and it lasts for the floor.',
-        }]
+        }, ...(mega ? [megaZygardeTopic()] : [])]
         : [];
+}
+
+function megaZygardeTopic(): WikiTopic {
+    const spAtk = (species: string) => ownStat(species, 'spAtk', 100) ?? 0;
+    return {
+        title: 'Mega Zygarde',
+        paragraphs: [
+            `A Zygarde can Mega Evolve only from its Complete Forme. Give your leader the Zygardite, let it turn Complete, then open the dungeon menu (Esc, START or Ⓧ) and choose ${MEGA_EVOLUTION_ROW}. The row is there only while it is Complete. It works for the 50% and the 10% Forme alike and costs the turn. Its HP does not change.`,
+            `Mega Zygarde has ${spAtk('Zygarde-Mega')} Sp. Atk at level 100, where its Complete Forme has ${spAtk('Zygarde-Complete')}, but less Attack and Defense, and its ability is Aura Break. It stays Mega for the rest of the expedition, also as a partner after you switch leaders. Take the Zygardite off and it goes back to its own form at once, with the same share of its HP.`,
+            `The Zygardite comes from Zygarde’s own boss in ${DUNGEON_REGISTRY.find(def => def.boss.species === 'Zygarde')?.displayName ?? ''} and nowhere else. Not on your first clear: every win after it has a ${percent(FORME_DROP_CHANCE)} chance, and win number ${FORME_CERTAIN_WIN} without it always gives it. You get one, and another only if it is gone. Foes cannot take it, it is not lost when the team falls, and it cannot be sold or traded.`,
+        ],
+    };
 }
 
 /**
@@ -1259,7 +1289,7 @@ export const STONE_TABLE = itemTable('Mega stones and evolution items', i => !!i
 export const THROWABLE_TM_TABLE = itemTable('Throwing items and TMs', i => i.category === 'throwable' || i.category === 'tm');
 export const KEY_BOX_TABLE = itemTable('Keys, boxes and the Link Box', i => i.category === 'key' || i.category === 'box');
 export const MATERIAL_TABLE = itemTable('Crafting materials', i => i.category === 'material');
-export const TOOL_TABLE = itemTable('Tools', i => i.category === 'tool');
+export const TOOL_TABLE = itemTable('Tools', i => i.category === 'tool' && !i.formeFor);
 
 /**
  * Which egg items a hatchling hands over now (doc 91 §6, doc 88 §8 EX-1a):
@@ -1848,7 +1878,7 @@ export const CRAFT_STATION_TABLE: WikiTable = {
 
 /** Tools no recipe asks for yet. The Watering Can is the garden's. */
 export const UNUSED_TOOLS: readonly string[] = Object.values(ITEM_REGISTRY)
-    .filter(item => item.category === 'tool' && item.id !== WATERING_CAN_ID)
+    .filter(item => item.category === 'tool' && item.id !== WATERING_CAN_ID && !item.formeFor)
     .filter(item => !RECIPES_OFFERED.some(recipe => recipe.tools?.includes(item.id)))
     .map(item => item.name)
     .sort((a, b) => a.localeCompare(b));

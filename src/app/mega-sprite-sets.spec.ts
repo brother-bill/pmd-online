@@ -180,17 +180,32 @@ describe('Mega Scizor (player report 2026-12-18, #6994)', () => {
 
 describe('the formes a held item gives draw their own art, by form number (doc 109 §4, §5)', () => {
     /** Core poses SpriteCollab has not drawn: the driver plays Idle. None for any of them. */
-    it.each(HELD_FORMES.map(row => [row.forme, row] as const))('%s, plain and shiny', (_forme, row) => {
+    it.each(HELD_FORMES.filter(row => !row.from).map(row => [row.forme, row] as const))('%s, plain and shiny', (_forme, row) => {
         const entry = sets.sprites[getPMDSpriteInfo(row.species).spriteId];
         const variants = manifestVariants(asManifest(entry));
         const form = formeFormVariant(row.forme)!;
-        expect(form).toBe('0001');
-        for (const [shiny, id] of [[false, '0001'], [true, '0001/0001']] as const) {
+        // The only form of the species but for Ogerpon's masks, in the tracker's order.
+        expect(form).toBe({ 'Ogerpon-Hearthflame': '0002', 'Ogerpon-Cornerstone': '0003' }[row.forme] ?? '0001');
+        for (const [shiny, id] of [[false, form], [true, `${form}/0001`]] as const) {
             const coat = { form, ...(shiny ? { shiny: true } : {}) };
             expect(pickSpriteVariant(variants, coat)?.id).toBe(id);
             expect(pickSpriteVariant(variants, coat)?.name).toMatch(new RegExp(`^${row.forme.split('-')[1]}`));
             expect(entry.gaps?.[id] ?? []).toEqual([]);
         }
+    });
+
+    it('Mega Zygarde is found by name, as every Mega is, and is the complete one of its two drawings (doc 114 §7)', () => {
+        const entry = sets.sprites['0718'];
+        const variants = manifestVariants(asManifest(entry));
+        expect(Object.entries(entry.variants).filter(([, name]) => /^Mega/.test(name)).map(([id]) => id)).toEqual(['0005', '0005/0001', '0007', '0007/0001']);
+        for (const species of ['Zygarde', 'Zygarde-10%']) {
+            for (const [shiny, id] of [[false, '0005'], [true, '0005/0001']] as const) {
+                const coat = spriteVariantFor({ species, heldItem: 'zygardite', shiny }, 'evolved');
+                expect(pickSpriteVariant(variants, coat)?.id, species).toBe(id);
+                expect(entry.gaps?.[id] ?? []).toEqual([]);
+            }
+        }
+        expect(formeFormVariant('Zygarde-Mega')).toBe('0005');
     });
 
     it('a leader holding its orb wears it in town and after Primal Reversion, over its shiny and its look', () => {

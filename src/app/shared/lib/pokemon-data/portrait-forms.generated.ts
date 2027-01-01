@@ -160,7 +160,7 @@ export const PORTRAIT_FORMS: Readonly<Record<number, Readonly<Record<string, str
     711: { Large: '0002', Small: '0001', Super: '0003' },
     713: { Hisui: '0001' },
     716: { Neutral: '0001' },
-    718: { '10%': '0001', Complete: '0002' },
+    718: { '10%': '0001', Complete: '0002', Mega: '0005' },
     719: { Mega: '0001' },
     720: { Unbound: '0001' },
     724: { Hisui: '0001' },
