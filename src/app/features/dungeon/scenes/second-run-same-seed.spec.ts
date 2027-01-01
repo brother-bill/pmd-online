@@ -35,6 +35,7 @@ const SEED = 1234;
 const LOOT = 'joy_ribbon';
 const FIRST_ID = `loot:${DUNGEON.id}:${SEED}:${LOOT}`;
 const TIER1 = rankForRp(0);
+const READ_FAILED = new Error('The read failed');
 
 function setup(owed: PmdPendingGrant[] = []) {
     const fake = fakeDatabaseService({
@@ -91,6 +92,9 @@ function setup(owed: PmdPendingGrant[] = []) {
     const grants = TestBed.inject(PendingGrantStore);
     return {
         save,
+        /** The next read of the parked run fails. */
+        failParkedRead: () => void vi.spyOn((scene as unknown as { db: { getRunState(): Promise<unknown> } }).db, 'getRunState')
+            .mockRejectedValueOnce(READ_FAILED),
         grants,
         reports,
         enter,
@@ -136,6 +140,41 @@ describe.each([false, true])('a second run on one seed (bag limits %s)', limitsO
         await s.enter();
         await s.walkOutWith(1);
         expect(await s.owedQty()).toBe(1);
+    });
+
+    it('owes its own loot when what the save was paid before could not be read at its entry', async () => {
+        await s.enter();
+        await s.walkOutWith(1);
+        vi.spyOn(s.grants, 'all').mockRejectedValueOnce(READ_FAILED);
+        await s.enter();
+        expect(s.reports).toEqual([READ_FAILED]);
+        await s.walkOutWith(1);
+        expect(await s.owedQty()).toBe(2);
+        // …and the run after it is told apart from both
+        await s.enter();
+        await s.walkOutWith(1);
+        expect(await s.owedQty()).toBe(3);
+    });
+
+    it('resumed when its parked run could not be read, is still the run it was', async () => {
+        await s.enter();
+        await s.walkOutWith(1);
+        await s.enter();
+        s.failParkedRead();
+        await s.enter(new Date(Date.now() + 60_000).toISOString());
+        expect(s.reports).toEqual([READ_FAILED]);
+        await s.walkOutWith(1);
+        expect(await s.ids()).toEqual([FIRST_ID.replace(`${SEED}`, `${SEED}#2`), FIRST_ID]);
+        expect(await s.owedQty()).toBe(2);
+    });
+
+    it('settles nothing while it still cannot tell which run it is', async () => {
+        await s.enter();
+        await s.walkOutWith(1);
+        vi.spyOn(s.grants, 'all').mockRejectedValueOnce(READ_FAILED).mockRejectedValueOnce(READ_FAILED);
+        await s.enter();
+        await expect(s.walkOutWith(1)).rejects.toBe(READ_FAILED);
+        expect(await s.ids()).toEqual([FIRST_ID]);
     });
 
     it('asked again after a reload, owes nothing twice', async () => {

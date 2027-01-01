@@ -156,6 +156,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                                     [attr.aria-disabled]="!m.usable || null"
                                     [attr.data-testid]="'colosseum-hop-move-' + i"
                                     [appMovePreview]="m.move"
+                                    [movePreviewUser]="hop.pilot"
                                     [movePreviewSides]="previewSides"
                                     (click)="pickMove(i)">
                                     <span class="name">{{ m.move }}</span>

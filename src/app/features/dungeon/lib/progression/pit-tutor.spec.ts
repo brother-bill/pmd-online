@@ -117,6 +117,16 @@ describe('what he sells (BALANCE.pitRest.maxMovePower)', () => {
         ]);
         expect(sheet.members[1].stock).toEqual(await tutorStock(ally));
     });
+
+    it('the sheet says what form each member is in, for the types its moves have', async () => {
+        const { leader, ally } = await counter();
+        leader.formeSpecies = 'Ogerpon-Wellspring';
+        const sheet = await pitTutorSheet([leader, ally], 740, 1);
+        expect(sheet.members.map(({ user }) => user)).toEqual([
+            { species: leader.speciesName, formeSpecies: 'Ogerpon-Wellspring' },
+            { species: ally.speciesName },
+        ]);
+    });
 });
 
 describe('buyTutorMove', () => {

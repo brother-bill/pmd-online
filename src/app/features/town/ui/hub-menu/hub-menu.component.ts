@@ -57,7 +57,7 @@ import {
 } from '../../../../shared/lib/items/exclusive-team-helps';
 import { itemNameText } from '../../../../shared/lib/items/item-name';
 import { documentLocale } from '../../../../shared/lib/util/intl-locale';
-import { getPMDMove, moveRankAria, moveRankKey, moveRankPointsOf, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
+import { entryMoveUser, getPMDMove, moveRankAria, moveRankKey, moveRankPointsOf, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
 import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
 import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
@@ -809,6 +809,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 class="menu-info move-box"
                 [attr.id]="moveBoxId"
                 [move]="move"
+                [user]="moveUser()"
                 [rankPoints]="boxMoveRankPoints()" />
             } @else {
             <!-- Fixed-height slot, empty with no move to show, so the menu
@@ -1381,10 +1382,16 @@ export class HubMenuComponent {
      */
     private lastSceneKey = this.sceneService.getCurrentScene()?.scene?.key;
 
+    /** The leader as its moves' user, for the type its form gives one. */
+    protected readonly moveUser = computed(() => {
+        const leader = this.party().find(member => member.partySlot === 0);
+        return leader ? entryMoveUser(leader) : null;
+    });
+
     /** The Moves page's columns, one entry a move (no columns on the Bag). */
     protected readonly moveColumns = computed(() =>
         this.entries().map(({ label, move, rank }) =>
-            move ? { name: label, pp: move.pp, state: this.moveStateWord(move), rank } : null,
+            move ? { name: label, type: move.type, pp: move.pp, state: this.moveStateWord(move), rank } : null,
         ),
     );
     /** Some move is in a chain: every row then keeps the bracket's room. */
@@ -1424,7 +1431,7 @@ export class HubMenuComponent {
         const { maxPp } = getPMDMove(name);
         const links = this.moveLinks();
         return {
-            ...moveRowFacts(name),
+            ...moveRowFacts(name, this.moveUser()),
             pp: { now: Math.min(this.movePp()?.[index] ?? maxPp, maxPp), max: maxPp },
             bracket: chainGlyph(links, index),
             chain: links[index] ? 'next' : links[index - 1] ? 'previous' : null,

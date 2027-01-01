@@ -9,6 +9,8 @@ import { MOVE_ROW_POWER_DASH, moveRowFacts, moveRowPower, type MoveRowPp } from 
 /** One move of a list, as its row draws it. */
 export interface MoveColumnsEntry {
     readonly name: string;
+    /** The type the row shows, where its user's forme may change it; left out, the move's own. */
+    readonly type?: string;
     /** The row's PP; left out where the row shows the move's own max, null where it shows none. */
     readonly pp?: MoveRowPp | null;
     /** The row's state word, translated. */
@@ -66,7 +68,7 @@ export class MoveColumnsDirective {
         const ranks = moves.flatMap(move => move.rank ?? []);
         return {
             name: widestEntry(moves.map(move => move.name)),
-            type: widestEntry(facts.map(fact => fact.type)),
+            type: widestEntry(facts.map((fact, i) => moves[i].type ?? fact.type)),
             category: widestEntry(values.map(value => value.category)),
             power: widestEntry(facts.map(fact => String(moveRowPower(fact.category, fact.power) ?? MOVE_ROW_POWER_DASH))),
             powerWord: widestEntry(values.map(value => value.power)),

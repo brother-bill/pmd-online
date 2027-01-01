@@ -9,6 +9,7 @@ import { Subject } from 'rxjs';
 
 import { makeElementsVisible } from '../../../../testing/fakes/offset-parent';
 import { MenuOverlayComponent } from '../../../shared/components/menu/menu-overlay/menu-overlay.component';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { DatabaseService } from '../database/database.service';
 import { SaveDatabaseClosedService } from '../database/save-database-closed';
 import { SaveDatabaseFailureHostService } from '../database/save-database-failure-host.service';
@@ -124,6 +125,11 @@ describe('a save question stays on top', () => {
         pad.next({ action, type: 'down' });
         pad.next({ action, type: 'up' });
     };
+    /** Past the moment a question that has just come up takes no answer. */
+    const readTheQuestion = () => {
+        const later = Date.now() + BALANCE.confirmGraceMs;
+        vi.spyOn(Date, 'now').mockReturnValue(later);
+    };
     /** The main menu arrives, as it does once its scene has loaded. */
     const openMenu = async () => {
         const fixture = TestBed.createComponent(MenuOverlayComponent);
@@ -186,6 +192,7 @@ describe('a save question stays on top', () => {
     });
 
     afterEach(() => {
+        vi.restoreAllMocks();
         conflict.set(null);
         foreign.set(null);
         dialogs.closeAll();
@@ -220,6 +227,7 @@ describe('a save question stays on top', () => {
             first.focus();
             press('pmdDialogDown');
             expect(document.activeElement).toBe(second);
+            readTheQuestion();
             press('pmdDialogConfirm');
             await settle();
             expect(answers).toEqual([outcomes[1]]);

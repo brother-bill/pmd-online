@@ -12,6 +12,7 @@ import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import { StorySayService } from './story-say.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
@@ -161,6 +162,22 @@ describe('RewardSceneService', () => {
         expect(said).toHaveLength(4);
         expect(preloadPortraitsFor).toHaveBeenCalledWith([293]);
         expect(updateLocalStatus.mock.calls).toEqual([[{ inCutscene: 1 }], [{ inCutscene: 0 }]]);
+    });
+
+    it('waits a bounded time for portraits that do not come, then plays', async () => {
+        hostScene({ busy: true });
+        preloadPortraitsFor.mockReturnValueOnce(new Promise<undefined>(() => undefined));
+        vi.useFakeTimers();
+        try {
+            const played = TestBed.inject(RewardSceneService).play(SPEC);
+            await vi.advanceTimersByTimeAsync(BALANCE.cutsceneAssets.portraitWaitMs - 1);
+            expect(said).toEqual([]);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(said).toHaveLength(4);
+            await played;
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('calls a handed grant once, before the first reward is offered', async () => {

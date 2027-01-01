@@ -3,6 +3,7 @@ import type { Provider } from '@angular/core';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { MoveBoxComponent } from '../../../../../shared/components/move-box/move-box.component';
 import { MoveColumnsDirective } from '../../../../../shared/components/move-row/move-columns.directive';
+import { moveRowFacts } from '../../../../../shared/components/move-row/move-row-label';
 import { MoveWaitLineComponent } from '../../../../multiplayer/ui/move-wait-line.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -51,7 +52,7 @@ let nextPromptId = 0;
             <div class="moves" [appMoveColumns]="columns">
                 <div class="new">
                     <h3 class="heading">{{ 'story.moves.replace.new-heading' | translate }}</h3>
-                    <app-move-box class="offer" [id]="newId" [move]="data.newMove" [compare]="true" size="compact" />
+                    <app-move-box class="offer" [id]="newId" [move]="data.newMove" [user]="data.user" [compare]="true" size="compact" />
                 </div>
                 <div class="known" role="group" [attr.aria-labelledby]="knownId" [attr.aria-describedby]="newId">
                     <h3 class="heading" [id]="knownId">{{ 'story.moves.replace.known-heading' | translate }}</h3>
@@ -62,7 +63,7 @@ let nextPromptId = 0;
                         [attr.aria-label]="'story.moves.replace.forget-aria' | translate: { move: name, newMove: data.newMove }"
                         [attr.aria-describedby]="moveId(i)"
                         (click)="dialogRef.close(name)">
-                        <app-move-box [id]="moveId(i)" [move]="name" [compare]="true" size="compact" />
+                        <app-move-box [id]="moveId(i)" [move]="name" [user]="data.user" [compare]="true" size="compact" />
                     </button>
                     }
                 </div>
@@ -155,7 +156,10 @@ export class MoveReplaceDialogComponent {
     protected readonly data = injectDialogData(MOVE_REPLACE_DIALOG);
 
     /** The five rows the columns are cut for: the new move and the known ones. */
-    protected readonly columns = [this.data.newMove, ...this.data.currentMoves].map(name => ({ name }));
+    protected readonly columns = [this.data.newMove, ...this.data.currentMoves].map(name => ({
+        name,
+        type: moveRowFacts(name, this.data.user).type,
+    }));
 
     private readonly id = `move-replace-${nextPromptId++}`;
     protected readonly newId = `${this.id}-new`;

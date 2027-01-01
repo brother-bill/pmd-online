@@ -21,6 +21,7 @@ import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 import { ConfirmGrace } from '../../../shared/lib/input/confirm-grace';
 import { ConfirmHold } from '../../../shared/lib/input/confirm-hold';
+import { PointerGrace } from '../../../shared/lib/input/pointer-grace';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 import { DialogPageInputService, PMD_PAGE_OWNER_ATTR } from '../input/dialog-page-input.service';
 import { DIALOG_REGISTRATIONS, loadedDialog } from './dialog-key';
@@ -111,6 +112,10 @@ export interface PmdDialogOptions {
      * until it is answered, whatever opens after it (`SaveQuestionLayer`).
      * Every such question passes this; none handles its own layer. Opened
      * with `disableClose`, since nothing under it can be reached meanwhile.
+     *
+     * It has a prompt's grace as well (`ConfirmGrace`), and the same for the
+     * mouse and a finger (`PointerGrace`): the press the player was making
+     * when it came up is not their choice of a save.
      */
     saveQuestion?: boolean;
 }
@@ -278,10 +283,18 @@ export class DialogService {
     private lastClosedAt = 0;
     /** The pad press the dialog layer is acting on, until its dispatch ends (see `handledPadPress`). */
     private handledPress: LibGamepadButtonEvent | null = null;
-    /** The yes/no prompts' answer gates (`confirm()`), by the ref they guard. */
+    /** The dialogs opened as a yes/no prompt (`prompt`) — see `promptWaiting`. */
+    private readonly prompts = new WeakSet<DialogRef<unknown>>();
+    /** The prompts' and the save questions' answer gates, by the ref they guard. */
     private readonly confirmGraces = new WeakMap<DialogRef<unknown>, ConfirmGrace>();
     /** The same gates for the claims that asked for one (`guardConfirm`). */
     private readonly claimGraces = new WeakMap<DialogInputClaim, ConfirmGrace>();
+    /** The save questions' gates for a click or a tap. */
+    private readonly pointerGraces = new WeakMap<DialogRef<unknown>, PointerGrace>();
+    /** The mouse and the fingers that are down right now, whether or not anything is open. */
+    private readonly pointersDown = new Set<number>();
+    /** The pointer that lifted last, until the click it makes: not every browser's click names it. */
+    private pointerLifted: number | null = null;
     /**
      * Is the pad's A down right now? Tracked whether or not anything is open,
      * because a prompt has to know what it opened ONTO — an A held through
@@ -327,6 +340,10 @@ export class DialogService {
     constructor() {
         this.documentRef.addEventListener('keydown', this.onKeydown, true);
         this.documentRef.addEventListener('keyup', this.onKeyup, true);
+        this.documentRef.addEventListener('pointerdown', this.onPointerDown, true);
+        this.documentRef.addEventListener('pointerup', this.onPointerEnd, true);
+        this.documentRef.addEventListener('pointercancel', this.onPointerEnd, true);
+        this.documentRef.addEventListener('click', this.onClick, true);
         // …and taken off again with the injector that owns this service.
         //
         // In the app that is the end of the page, so this changes nothing.
@@ -341,6 +358,10 @@ export class DialogService {
         inject(DestroyRef).onDestroy(() => {
             this.documentRef.removeEventListener('keydown', this.onKeydown, true);
             this.documentRef.removeEventListener('keyup', this.onKeyup, true);
+            this.documentRef.removeEventListener('pointerdown', this.onPointerDown, true);
+            this.documentRef.removeEventListener('pointerup', this.onPointerEnd, true);
+            this.documentRef.removeEventListener('pointercancel', this.onPointerEnd, true);
+            this.documentRef.removeEventListener('click', this.onClick, true);
         });
         this.gamepad.registerAction(PAD_ACTIONS.UP, {
             gamepad: { buttons: [LibGamepadButton.DPAD_UP] },
@@ -491,9 +512,11 @@ export class DialogService {
         // Every prompt, not only the ones that spend something: the input
         // that raised it is still under the player's thumb when it opens.
         if (options?.prompt) {
+            this.prompts.add(ref as DialogRef<unknown>);
             this.confirmGraces.set(ref as DialogRef<unknown>, new ConfirmGrace(Date.now(), this.padConfirmHeld));
         }
         if (options?.saveQuestion) {
+            this.guardSaveQuestion(ref as DialogRef<unknown>);
             this.openRefs.push(ref as DialogRef<unknown>);
             this.saveQuestions.hold(ref.overlayRef);
         } else {
@@ -506,12 +529,24 @@ export class DialogService {
             if (index >= 0) this.openRefs.splice(index, 1);
             if (options?.saveQuestion) {
                 this.saveQuestions.release(ref.overlayRef);
+                // One it was covering comes up by itself too.
+                const next = this.openRefs.at(-1);
+                if (next && index === this.openRefs.length && this.saveQuestions.has(next.overlayRef)) {
+                    this.guardSaveQuestion(next);
+                }
                 this.focusAfterSaveQuestion();
             }
             this.openCount.set(this.openRefs.length);
             this.lastClosedAt = Date.now();
         });
         return ref;
+    }
+
+    /** `ref` is a save question that has just come up: no press made before now, or just after, answers it. */
+    private guardSaveQuestion(ref: DialogRef<unknown>): void {
+        const now = Date.now();
+        this.confirmGraces.set(ref, new ConfirmGrace(now, this.padConfirmHeld));
+        this.pointerGraces.set(ref, new PointerGrace(now, this.pointersDown));
     }
 
     /**
@@ -855,7 +890,7 @@ export class DialogService {
      */
     promptWaiting(): boolean {
         const top = this.openRefs[this.openRefs.length - 1];
-        return !!top && !this.claimOnTop() && this.confirmGraces.has(top) && top.config.disableClose === true;
+        return !!top && !this.claimOnTop() && this.prompts.has(top) && top.config.disableClose === true;
     }
 
     /**
@@ -1260,6 +1295,34 @@ export class DialogService {
     private readonly onKeyup = (event: KeyboardEvent): void => {
         if (this.driving() && !this.refusesConfirmKey(event)) this.refuseKeyupElsewhere(event);
         this.confirmHold.release(event.key);
+    };
+
+    private readonly onPointerDown = (event: PointerEvent): void => {
+        this.pointersDown.add(event.pointerId);
+        this.pointerLifted = null;
+        const now = Date.now();
+        for (const ref of this.openRefs) this.pointerGraces.get(ref)?.down(event.pointerId, now);
+    };
+
+    private readonly onPointerEnd = (event: PointerEvent): void => {
+        this.pointersDown.delete(event.pointerId);
+        this.pointerLifted = event.type === 'pointerup' ? event.pointerId : null;
+    };
+
+    /**
+     * A click or a tap on a save question's answer that was not made for it
+     * (`PointerGrace`). `detail` is 0 for a click no pointer made (Enter,
+     * Space, the pad's A), and those have their own gate.
+     */
+    private readonly onClick = (event: MouseEvent): void => {
+        if (event.detail === 0) return;
+        const pointerId = this.pointerLifted;
+        this.pointerLifted = null;
+        const target = event.target as Node | null;
+        const ref = this.openRefs.find(open => this.pointerGraces.has(open) && open.overlayRef.overlayElement.contains(target));
+        if (!ref || this.pointerGraces.get(ref)?.click(pointerId, Date.now())) return;
+        event.preventDefault();
+        event.stopPropagation();
     };
 
     /**

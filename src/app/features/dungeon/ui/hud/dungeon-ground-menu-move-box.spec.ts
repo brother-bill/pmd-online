@@ -16,6 +16,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
 import { enNode } from '../../../../../testing/en-pack';
+import { FORME_MOVES } from '../../../../../testing/forme-move-cases';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 import { MOVE_BOX_LINES } from '../../../../shared/components/move-box/move-box.component';
 import { MOVE_BOX_SIZE } from '../../../../shared/config/list-rows.config';
@@ -63,7 +64,7 @@ const ALLY: MoveSlotSnapshot[] = [
     { name: 'Scratch', currentPp: 35, maxPp: 35, rankPoints: 0 },
 ];
 
-async function render() {
+async function render(team = [snapshot('player', 'Pikachu', true, LEADER), snapshot(PARTNER, 'Charmander', false, ALLY)]) {
     const pad = new Subject<{ type: string; action: string }>();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -80,7 +81,7 @@ async function render() {
     });
     const store = TestBed.inject(DungeonTurnStore);
     store.startDungeon();
-    store.syncEntities([snapshot('player', 'Pikachu', true, LEADER), snapshot(PARTNER, 'Charmander', false, ALLY)]);
+    store.syncEntities(team);
     store.setPhase('player');
     const fixture = TestBed.createComponent(DungeonGroundMenuComponent);
     const host = () => fixture.nativeElement as HTMLElement;
@@ -195,5 +196,48 @@ describe('the move box under the ground menu’s move pages (doc 85 §3)', () =>
         await view.keyOnFocus('ArrowDown');
         expect(described(view).move).toBe('Scratch');
         expect(described(view).describedRows).toEqual([view.focused()]);
+    });
+});
+
+describe.each(FORME_MOVES)('$move used by $forme (doc 109 §11)', ({ species, forme, move, type, plain }) => {
+    const slots: MoveSlotSnapshot[] = [{ name: move, currentPp: 5, maxPp: 10 }, { name: 'Growl', currentPp: 20, maxPp: 20 }];
+    const masked = (id: string, isPlayer: boolean) => ({ ...snapshot(id, species, isPlayer, slots), formeSpecies: forme });
+    /** The row's badge, the type in its accessible name, and the box's chip: one answer. */
+    const shown = (view: Awaited<ReturnType<typeof render>>) => {
+        const row = view.rows().find(r => r.querySelector('app-move-row')?.getAttribute('data-move') === move)!;
+        return [
+            row.querySelector('app-type-icon')!.getAttribute('data-type'),
+            row.getAttribute('aria-label')!.split(', ')[1],
+            view.box()?.querySelector('app-type-chip')?.textContent?.trim(),
+        ];
+    };
+
+    it('the leader’s Moves page and its box say the form’s type, and Link moves too', async () => {
+        const view = await render([masked('player', true), snapshot(PARTNER, species, false, slots)]);
+        await view.open();
+        await view.click('Moves');
+        expect(shown(view)).toEqual([type, type, type]);
+        await view.click(translations.instant('story.moves.link.open'));
+        expect(shown(view).slice(0, 2)).toEqual([type, type]);
+    });
+
+    it('a partner’s page goes by the partner’s own form, not the leader’s', async () => {
+        const view = await render([snapshot('player', 'Pikachu', true, LEADER), masked(PARTNER, false)]);
+        await view.open();
+        await view.click('Team');
+        await view.click(species);
+        await view.click('Moves');
+        expect(shown(view)).toEqual([type, type, type]);
+        await view.click(translations.instant('story.moves.link.open'));
+        expect(shown(view).slice(0, 2)).toEqual([type, type]);
+    });
+
+    it('a partner without the item keeps the move’s own type beside a leader who has it', async () => {
+        const view = await render([masked('player', true), { ...snapshot(PARTNER, species, false, slots), nickname: 'Twin' }]);
+        await view.open();
+        await view.click('Team');
+        await view.click('Twin');
+        await view.click('Moves');
+        expect(shown(view)).toEqual([plain, plain, plain]);
     });
 });

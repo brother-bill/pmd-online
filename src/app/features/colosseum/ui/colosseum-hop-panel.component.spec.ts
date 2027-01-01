@@ -134,6 +134,14 @@ describe('ColosseumHopPanelComponent — the panel', () => {
         expect(el.querySelector('[data-testid=colosseum-hop-release]')).not.toBeNull();
     });
 
+    it('tells the card whose move it is, for the type its form gives the move', () => {
+        const el = mount('keyboard', ORDER);
+        document.body.appendChild(el);
+        onTestFinished(() => el.remove());
+        el.querySelector<HTMLButtonElement>('[data-testid=colosseum-hop-move-0]')!.focus();
+        expect(TestBed.inject(MovePreviewController).user()).toMatchObject({ species: 'Machop' });
+    });
+
     it('each move on an order shows what it does by focus or pointer, in the card above the panel', () => {
         const el = mount('keyboard', ORDER);
         document.body.appendChild(el);

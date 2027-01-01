@@ -17,6 +17,7 @@ import { moveRowAriaLabel, moveRowFacts } from '../../../../../shared/components
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { holdKey, rendered } from '../../../../../../testing/hold-confirm';
 import { EN_PACK, enInstant, enText } from '../../../../../../testing/en-pack';
+import { FORME_MOVES } from '../../../../../../testing/forme-move-cases';
 import { switchablePack } from '../../../../../../testing/switchable-pack';
 
 /**
@@ -946,5 +947,29 @@ describe('a held Enter', () => {
         expect(ui.step()).toBe('move');
         expect(save.state.money).toBe(10_000);
         expect(save.patches).toEqual([]);
+    });
+});
+
+describe.each(FORME_MOVES)('$move at the counter for $forme (doc 109 §11)', ({ species, itemId, move, type, plain }) => {
+    async function forgetPage(heldItem: string | null) {
+        const ui = await open(makeSave({ roster: [member({ species, heldItem, level: 1, moves: [move, 'Growl', 'Ember', 'Tackle'] })] }));
+        const root = ui.fixture.nativeElement as HTMLElement;
+        const shown = () => [
+            root.querySelector(`app-move-row[data-move="${move}"] app-type-icon`)!.getAttribute('data-type'),
+            [...root.querySelectorAll('[aria-label]')].map(el => el.getAttribute('aria-label')!).find(label => label.startsWith(`${move}, `))!.split(', ')[1],
+            root.querySelector('.details app-move-details app-type-chip')!.textContent!.trim(),
+        ];
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        const offered = ui.component.options().find(option => !option.disabled)!.value!;
+        await ui.buy(offered);
+        expect(ui.component.step()).toBe('forget');
+        return shown();
+    }
+
+    it('is $type in the row, its name and the details, and $plain with empty hands', async () => {
+        expect(await forgetPage(itemId)).toEqual([type, type, type]);
+        TestBed.resetTestingModule();
+        expect(await forgetPage(null)).toEqual([plain, plain, plain]);
     });
 });

@@ -474,6 +474,28 @@ export function formeMoveType(species: string, formeSpecies: string | undefined,
 }
 
 /**
+ * Whose move a screen shows: the species and the forme it is in now (absent =
+ * its own). Hand it to whatever draws the move (`userMoveDetails`,
+ * `moveRowFacts`, the move box's `user`) and the type is its forme's.
+ */
+export interface MoveUser {
+    readonly species: string;
+    readonly formeSpecies?: string;
+}
+
+/** A dungeon body, live or as the HUD's snapshot, as the user of its moves. */
+export function bodyMoveUser(body: { readonly speciesName: string; readonly formeSpecies?: string } | null | undefined): MoveUser | undefined {
+    if (!body) return undefined;
+    return { species: body.speciesName, ...(body.formeSpecies ? { formeSpecies: body.formeSpecies } : {}) };
+}
+
+/** A saved Pokémon as the user of its moves, in the forme `entryFormeSpecies` gives it. */
+export function entryMoveUser(entry: Parameters<typeof entryFormeSpecies>[0]): MoveUser {
+    const formeSpecies = entryFormeSpecies(entry);
+    return { species: entry.species, ...(formeSpecies === entry.species ? {} : { formeSpecies }) };
+}
+
+/**
  * The forme species the item in `body`'s hands puts it in now, `alternate` or
  * base, or null when nothing changes (doc 109): it holds its item and is not
  * in that item's forme, or it is in one and holds something else. `species` is

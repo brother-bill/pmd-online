@@ -1,4 +1,5 @@
 import { DestroyRef, Directive, ElementRef, inject, input } from '@angular/core';
+import type { MoveUser } from '../../lib/pokemon-data';
 import { MOVE_PREVIEW_SIDES, MovePreviewController, type MovePreviewAnchor, type MovePreviewSide } from './move-preview.controller';
 
 /**
@@ -34,6 +35,8 @@ import { MOVE_PREVIEW_SIDES, MovePreviewController, type MovePreviewAnchor, type
 export class MovePreviewDirective {
     /** The move, by name. */
     readonly appMovePreview = input.required<string>();
+    /** Whose move it is, for the type its forme gives the move. */
+    readonly movePreviewUser = input<MoveUser | null>(null);
     /** The sides of the move list the card may stand on, in order. */
     readonly movePreviewSides = input<readonly MovePreviewSide[]>(MOVE_PREVIEW_SIDES);
 
@@ -41,6 +44,7 @@ export class MovePreviewDirective {
     protected readonly anchor: MovePreviewAnchor = {
         element: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
         move: this.appMovePreview,
+        user: this.movePreviewUser,
         sides: this.movePreviewSides,
     };
 

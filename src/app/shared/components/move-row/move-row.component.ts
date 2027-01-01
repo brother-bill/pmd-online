@@ -24,7 +24,7 @@ import { MOVE_ROW_POWER_DASH, moveRowPower, type MoveRowPp } from './move-row-la
  * `moveRowAriaLabel` (`move-row-label.ts`), which says in words what the
  * badge, the glyph and the edge draw.
  *
- * Inputs are plain values, so every host can feed it: `moveRowFacts(name)`
+ * Inputs are plain values, so every host can feed it: `moveRowFacts(name, user)`
  * gives the type, category and power; PP is `{ now, max }`, or null where
  * the host has none; the state word ("No PP", "Sealed", "Taunted", "Off")
  * comes translated from the host, with `stateAlert` for one that says the

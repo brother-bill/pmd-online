@@ -5,6 +5,7 @@ import { assertMovePower } from './pmd-move-power';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { PMD_MOVE_DESCRIPTIONS } from './pmd-move-descriptions';
+import { formeMoveType, type MoveUser } from './battle-formes';
 import { getCanonMoveRange } from './pmd-canon-ranges';
 import { getChosenMoveRange } from './pmd-chosen-ranges';
 import { moveRangeShortKey } from './move-range-tiles';
@@ -342,6 +343,17 @@ export function moveDetails(moveName: string, genNum = 9): MoveDetails {
         target: m.target,
         description,
     };
+}
+
+/**
+ * `moveDetails` as `user` uses the move: the type is the one its forme gives
+ * it (`formeMoveType`: Ivy Cudgel has the worn mask's). With no user it is the
+ * move's own. Every screen that shows a move of one Pokémon reads this.
+ */
+export function userMoveDetails(moveName: string, user?: MoveUser | null): MoveDetails {
+    const details = moveDetails(moveName);
+    const type = user ? formeMoveType(user.species, user.formeSpecies, moveName) : undefined;
+    return type ? { ...details, type } : details;
 }
 
 /** A screen's translate call, as `describeMove` asks for one. */

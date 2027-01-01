@@ -41,6 +41,7 @@ import { rosterStatusSubject } from '../../../lib/status/describe-status';
 // Direct file import: the turn-system barrel pulls Phaser into jsdom suites
 import { createEntityStats, createRosterStats } from '../../../lib/turn-system/entity-stats-factory';
 import { enText } from '../../../../../../testing/en-pack';
+import { FORME_MOVES } from '../../../../../../testing/forme-move-cases';
 import { esInstant } from '../../../../../../testing/es-pack';
 import { makeElementsVisible } from '../../../../../../testing/fakes/offset-parent';
 import { eosAbilities, getPMDAbilityDesc, getPMDMove, unlockedIqSkills } from '../../../../../shared/lib/pokemon-data';
@@ -1254,6 +1255,16 @@ describe('team & guild register — the party as the first cells of one box of i
         button.click();
         expect(openMove).toHaveBeenCalledExactlyOnceWith('Quick Attack');
         expect(dialog.panel()).toBe('details');
+    });
+
+    it.each(FORME_MOVES)('$move of $forme is $type in the row, in words and in its "i"', async c => {
+        Object.assign(team.find(e => e.id === 'mon-0004')!, { species: c.species, heldItem: c.itemId, moves: [c.move, 'Growl'] });
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        expect(moveRow(c.move).querySelector('app-type-icon')!.getAttribute('data-type')).toBe(c.type);
+        expect(moveWords(c.move).split(', ')[1]).toBe(c.type);
+        moveInfo(c.move).focus();
+        tick();
+        expect(openTip()!['type']).toBe(c.type);
     });
 
     it('says No PP on a move with none left, in words and in the row', async () => {

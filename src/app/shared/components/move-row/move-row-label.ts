@@ -1,4 +1,4 @@
-import { moveDetails } from '../../lib/pokemon-data';
+import { userMoveDetails, type MoveUser } from '../../lib/pokemon-data';
 import { moveCategoryKey } from '../move-details/move-details.component';
 import type { MoveCategory } from './move-category-icon.component';
 
@@ -17,9 +17,13 @@ export interface MoveRowFacts {
     readonly power: number;
 }
 
-/** One move's type, category and power for its row (`moveDetails`, the move card's own source). */
-export function moveRowFacts(name: string): MoveRowFacts {
-    const details = moveDetails(name);
+/**
+ * One move's type, category and power for its row (`userMoveDetails`, the move
+ * card's own source). `user` is whose move it is, where the list is one
+ * Pokémon's: its forme can change the type.
+ */
+export function moveRowFacts(name: string, user?: MoveUser | null): MoveRowFacts {
+    const details = userMoveDetails(name, user);
     return { type: details.type, category: details.category, power: details.basePower };
 }
 
