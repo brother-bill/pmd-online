@@ -14,6 +14,7 @@ import {
     DEFAULT_MOVE,
     calculableMoves,
     calculateMatchup,
+    defaultAbility,
     defaultInputs,
     heldStatItems,
     inputsFromFragment,
@@ -401,6 +402,43 @@ describe('its words', () => {
                 expect(holes(other, key), `${lang} ${key}`).toEqual(holes(en, key));
             }
         }
+    });
+});
+
+describe('Giant Toppler (IQ, doc 112)', () => {
+    const feature = BALANCE.lastIqSkills as { enabled: boolean };
+    const shipped = feature.enabled;
+    beforeEach(() => void (feature.enabled = true));
+    afterEach(() => void (feature.enabled = shipped));
+    const KEY = 'story.wiki.calculator.step.giant-toppler';
+    const against = (species: string, giantToppler = true, side: 'team' | 'foe' = 'team') => calculateMatchup(variant(c => {
+        c.attacker = { species: 'Machop', level: 50, ability: 'Guts', item: '', stage: 0 };
+        c.defender = { species, level: 50, ability: defaultAbility(species), item: '', stage: 0 };
+        c.move = 'Tackle';
+        c.side = side;
+        c.giantToppler = giantToppler;
+    }));
+
+    it('adds its share against a stronger species only, on a line of its own, and rides the link', () => {
+        const plain = against('Snorlax', false);
+        const giant = against('Snorlax');
+        expect(giant.range).toEqual(plain.range.map(damage => Math.floor(damage * BALANCE.lastIqSkills.giantTopplerScalar)));
+        const line = damageSteps(giant).find(step => step.key === KEY)!;
+        for (const lang of ['en', 'es', 'ja']) {
+            const holes = [...String(resolve(pack(lang), KEY)).matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map(match => match[1]);
+            expect(Object.keys(line.params), lang).toEqual(expect.arrayContaining(holes));
+        }
+        for (const other of [plain, against('Sunkern'), against('Snorlax', true, 'foe')]) {
+            expect(damageSteps(other).map(step => step.key)).not.toContain(KEY);
+        }
+        expect(inputsFromFragment(matchupFragment(giant.inputs))).toEqual(giant.inputs);
+    });
+
+    it('is nothing while its switch is off, in an old link too', () => {
+        const link = matchupFragment(against('Snorlax').inputs);
+        feature.enabled = false;
+        expect(against('Snorlax').range).toEqual(against('Snorlax', false).range);
+        expect(inputsFromFragment(link)!.giantToppler).toBe(false);
     });
 });
 

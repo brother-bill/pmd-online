@@ -8,7 +8,7 @@ import { PINNED_MAX_SHARE, PmdDialogFrameComponent } from './pmd-dialog-frame.co
 import { PmdDialogFootRowDirective } from './pmd-dialog-foot-row.directive';
 import { PMD_SCROLL_REGION_ATTR } from './pmd-dialog-scroll.directive';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
-import { UI_DIALOG_FILL_QUERY, UI_PHONE_LAYOUT_QUERY } from '../../../config/ui-scale.config';
+import { UI_DIALOG_FILL_QUERY, UI_PHONE_LAYOUT_QUERY, UI_SHORT_SCREEN_QUERY } from '../../../config/ui-scale.config';
 
 /**
  * The frame's fill mode (`PmdDialogFrameComponent`, "Filling a phone's
@@ -252,6 +252,93 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
             expect(frame.style.getPropertyValue('--pmd-frame-foot-h')).toBe('71px');
         });
 
+        it('goes with the content on a short screen whatever share it takes, and so does the title: only the X stays', () => {
+            heights({ 'pmd-frame-fill': 300, 'frame-foot': 45, title: 40 });
+            const { fixture, frame, column } = configure(true, true);
+            expect(frame.classList).toContain('pin-foot');
+            media.set(UI_SHORT_SCREEN_QUERY, true);
+            fixture.detectChanges();
+            expect(frame.classList).toContain('fill-low');
+            expect(frame.classList).not.toContain('pin-foot');
+            expect(frame.style.getPropertyValue('--pmd-frame-foot-h')).toBe('0px');
+            expect(frame.style.getPropertyValue('--pmd-frame-foot-own')).toBe('45px');
+            // The title's band past the safe area goes up with the title.
+            expect(frame.style.getPropertyValue('--pmd-frame-head-seen')).toBe('40px');
+            column.scrollTop = 30;
+            column.dispatchEvent(new Event('scroll'));
+            expect(frame.style.getPropertyValue('--pmd-frame-head-seen')).toBe('10px');
+            column.scrollTop = 90;
+            column.dispatchEvent(new Event('scroll'));
+            expect(frame.style.getPropertyValue('--pmd-frame-head-seen')).toBe('0px');
+            // Not even a footer that is the next step stays there.
+            fixture.componentInstance.pinFooter.set(true);
+            fixture.detectChanges();
+            expect(frame.classList).not.toContain('pin-foot');
+            // Turned upright it is fixed again.
+            media.set(UI_SHORT_SCREEN_QUERY, false);
+            fixture.detectChanges();
+            expect(frame.classList).not.toContain('fill-low');
+            expect(frame.classList).toContain('pin-foot');
+            expect(frame.style.getPropertyValue('--pmd-frame-head-seen')).toBe('');
+        });
+
+        it('on a short screen keeps what has focus in view when the content above it changes, unless the player had scrolled off it', () => {
+            const observers: { callback: () => void; targets: Element[] }[] = [];
+            vi.stubGlobal(
+                'ResizeObserver',
+                class {
+                    readonly targets: Element[] = [];
+                    constructor(readonly callback: () => void) {
+                        observers.push(this);
+                    }
+                    observe(el: Element) {
+                        this.targets.push(el);
+                    }
+                    disconnect() {
+                        this.targets.length = 0;
+                    }
+                },
+            );
+            try {
+                heights({ 'pmd-frame-fill': 300, 'frame-foot': 45, title: 40 });
+                // The button's top in the content, in a column that shows 300.
+                let at = 400;
+                vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+                    if (this.classList.contains('refresh')) return new DOMRect(0, at - column.scrollTop, 100, 40);
+                    return new DOMRect(0, 0, 100, 300);
+                });
+                const { fixture, frame, column } = configure(true, true);
+                document.body.append(fixture.nativeElement as HTMLElement);
+                media.set(UI_SHORT_SCREEN_QUERY, true);
+                fixture.detectChanges();
+                const grown = () =>
+                    observers.filter(o => o.targets.some(el => el.classList.contains('frame-body-shell'))).forEach(o => o.callback());
+                column.scrollTop = 140;
+                frame.querySelector<HTMLElement>('.refresh')!.focus();
+                at = 600;
+                grown();
+                expect(column.scrollTop).toBe(340);
+                // Scrolled away by the player, the next change leaves them there.
+                column.scrollTop = 0;
+                column.dispatchEvent(new Event('scroll'));
+                at = 700;
+                grown();
+                expect(column.scrollTop).toBe(0);
+            } finally {
+                vi.unstubAllGlobals();
+            }
+        });
+
+        it('an editor that is the whole screen keeps its rows on a short one', () => {
+            heights({ 'pmd-frame-fill': 300, 'frame-foot': 45, title: 40 });
+            const { fixture, frame } = configure(true, true);
+            fixture.componentInstance.size.set('screen');
+            media.set(UI_SHORT_SCREEN_QUERY, true);
+            fixture.detectChanges();
+            expect(frame.classList).not.toContain('fill-low');
+            expect(frame.classList).toContain('pin-foot');
+        });
+
         it('goes with the content too where that says it needs more room than is left (pinRoom)', () => {
             heights({ 'pmd-frame-fill': 300, 'frame-foot': 50, title: 60 });
             const { fixture, frame } = configure(true, true);
@@ -384,10 +471,13 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
         it('the column scrolls, the title pins, the X stays outside it', () => {
             expect(fillRule(':host(.pmd-frame-fill) .frame-column')).toMatch(/overflow-y:\s*auto;/);
             expect(fillRule(':host(.pmd-frame-fill) .frame-column')).toMatch(
-                /scroll-padding-block:\s*var\(--pmd-frame-pin-h\) var\(--pmd-frame-foot-h, 0px\);/,
+                /scroll-padding-block:\s*var\(--pmd-frame-pin-cover\) var\(--pmd-frame-foot-h, 0px\);/,
             );
             expect(fillRule(':host(.pmd-frame-fill) .frame-head')).toMatch(/display:\s*contents;/);
-            expect(FRAME_SOURCE).toMatch(/:host\(\.pmd-frame-fill\) \.frame-title,[^{]*\{[^}]*position:\s*sticky;[^}]*top:\s*0;/);
+            expect(FRAME_SOURCE).toMatch(/:host\(\.pmd-frame-fill\) \.frame-title,[^{]*\{[^}]*position:\s*sticky;[^}]*top:\s*var\(--pmd-frame-pin-top\);/);
+            const host = fillRule(':host(.pmd-frame-fill)');
+            expect(host).toMatch(/--pmd-frame-pin-top:\s*0px;/);
+            expect(host).toMatch(/--pmd-frame-pin-cover:\s*var\(--pmd-frame-pin-h\);/);
             expect(fillRule(':host(.pmd-frame-fill) .frame-close')).toMatch(/grid-area:\s*1 \/ 2 \/ 2 \/ 3;/);
             // Off a phone the column and its shell draw no box at all.
             expect(FRAME_SOURCE).toMatch(/\.frame-column-shell,\s*\.frame-column\s*\{\s*display:\s*contents;\s*\}/);
@@ -398,7 +488,7 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
             expect(column).toMatch(/grid-column:\s*1 \/ -1;/);
             expect(column).toMatch(/padding:\s*0 var\(--pmd-frame-pad-end\) var\(--pmd-frame-pad-y\) var\(--pmd-dialog-pad-x\);/);
             const shell = fillRule(':host(.pmd-frame-fill) .frame-column-shell');
-            expect(shell).toMatch(/--pmd-scroll-shell-inset-start:\s*var\(--pmd-frame-pin-h\);/);
+            expect(shell).toMatch(/--pmd-scroll-shell-inset-start:\s*var\(--pmd-frame-pin-cover\);/);
             expect(shell).toMatch(/--pmd-scroll-shell-inset-end:\s*var\(--pmd-frame-foot-h, 0px\);/);
             // Both bleed over that padding, the bar's width included.
             expect(FRAME_SOURCE).toMatch(/\.pmd-scroll-shell--gutter \{\s*--pmd-frame-pad-end: calc\(var\(--pmd-dialog-pad-x\) \+ var\(--pmd-scrollbar-w\)\);/);
@@ -423,14 +513,32 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
             );
         });
 
+        it('a short screen: the title has no edge to stick to, focus stops below the X, and the footer takes none of a windowed body', () => {
+            expect(fillRule(':host(.fill-low)')).toMatch(/--pmd-frame-pin-top:\s*auto;/);
+            expect(fillRule(':host(.fill-low)')).toMatch(/--pmd-frame-pin-cover:\s*0px;/);
+            expect(fillRule(':host(.fill-low.closable)')).toMatch(/--pmd-frame-pin-cover:\s*var\(--pmd-frame-pin-min\);/);
+            expect(FRAME_SOURCE).toMatch(
+                /:host\(\.fill-low\.fill-body-rest:is\(\.size-full, \.scroll-none\)[^{]*\.frame-foot:not\(:empty\) \{\s*margin-bottom: calc\(-1 \* \(var\(--pmd-frame-foot-own, 0px\) \+ var\(--pmd-frame-pad-y\)\)\);/,
+            );
+            expect(FRAME_SOURCE).toMatch(
+                /:host\(\.pmd-frame-fill\.fill-low\.fill-body-rest:not\(\.size-full, \.scroll-none\)\) \.frame-body \{\s*height: auto;/,
+            );
+        });
+
         it('a header row that names itself the title row pins whole (Set Out\'s strip)', () => {
             expect(FRAME_SOURCE).toMatch(
                 /:host\(\.pmd-frame-fill\) \.frame-head ::ng-deep > \[data-pmd-frame-pin\],[^{]*\{[^}]*position:\s*sticky;/,
             );
+            // ...as one row, its heading's own block not a second, and adding no weight to that selector,
+            // which has to stay under the split row's upright rule (the Register).
+            expect(FRAME_SOURCE).toMatch(/:not\(:where\(\[data-pmd-frame-pin\]\)\)\s*> :has\(/);
             // ...and never gives its box up to the two-level rule.
             expect(FRAME_SOURCE).toMatch(/:not\(:has\(> :is\(h1, h2, h3\)\)\):not\(\[data-pmd-frame-pin\]\) \{\s*display:\s*contents;/);
             const setOut = read('src/app/features/dungeon/ui/dialog/set-out-dialog/set-out-dialog.component.ts');
             expect(setOut).toMatch(/<div class="gate-head" pmdDialogHeader data-pmd-frame-pin>/);
+            // List and Map go under its title where they do not fit beside it, and the title is never cut.
+            expect(setOut).toMatch(/\.gate-head \{[^}]*flex-wrap: wrap;/);
+            expect(/\n {12}\.title \{([^}]*)\}/.exec(setOut)![1]).not.toMatch(/nowrap|ellipsis|overflow:/);
         });
 
         it('a split title row gives up its box upright: its heading alone pins, the rest is a row under it', () => {

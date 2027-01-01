@@ -96,7 +96,6 @@ export interface ItemSwapData {
 
             .title {
                 margin: 0 0 4px;
-                font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             .capacity {

@@ -435,8 +435,9 @@ export const UI_SHORT_WINDOW_QUERY = `(max-height: ${UI_SHORT_WINDOW_MAX_HEIGHT_
  * remain [...] maybe make them take up the entire screen space too instead
  * of having padding"). `PmdDialogFrameComponent` reads it (its `fill` mode):
  * the frame is the whole safe area, with no gutter and no rounded edge, and
- * only the title and the X stay put while everything else (the money line,
- * the tab strip, the body, the footer) scrolls as ONE column.
+ * the money line, the tab strip and the body scroll as ONE column. Upright,
+ * the title, the X and the footer stay put; on a short screen
+ * (`UI_SHORT_SCREEN_QUERY`) only the X does.
  *
  * It is the phone edge itself, `UI_PHONE_LAYOUT_QUERY`: 500px of height (a
  * phone held sideways) or of width (one held upright). Why that number and

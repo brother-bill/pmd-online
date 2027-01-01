@@ -11871,6 +11871,7 @@ export class TurnEngine implements TurnEngineContext {
         stats.hitsTaken = undefined;
         stats.movesUsed = undefined;
         stats.practiceSwinger = undefined;
+        stats.berryBoosted = undefined;
         stats.waryRetreat = undefined;
         stats.sealedMoves = undefined;
         stats.grudge = undefined;

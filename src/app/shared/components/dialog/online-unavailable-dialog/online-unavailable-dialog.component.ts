@@ -38,7 +38,6 @@ import { injectText } from '../../../../core/services/i18n/inject-text';
 
             .title {
                 margin: 0;
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             .body {

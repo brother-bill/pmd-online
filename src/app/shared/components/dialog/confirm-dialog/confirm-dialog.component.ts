@@ -84,7 +84,6 @@ export interface ConfirmData {
 
             .title {
                 margin: 0;
-                font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             /* The title's line is shorter than its letters are tall: the

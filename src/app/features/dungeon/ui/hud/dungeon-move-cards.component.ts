@@ -179,7 +179,7 @@ interface MoveCard {
                     } @else if (card.refusal === 'locked' && card.slot.lockedBy) {
                     <span class="state">{{ t(lockWordKeys[card.slot.lockedBy]) }}</span>
                     } @else {
-                    <span class="pp">{{ card.slot.currentPp }}/{{ card.slot.maxPp }}</span>
+                    <span class="pp">{{ card.slot.currentPp }}<span class="pp-max">/{{ card.slot.maxPp }}</span></span>
                     }
                 </span>
                 } @else {

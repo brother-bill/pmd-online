@@ -201,7 +201,7 @@ export function strikeHitChance(
             (moveAccuracy / 100) *
                 accuracyScalar *
                 (attackerNoGuard ? 1 : iqAccuracyMultiplier(attacker)) *
-                (targetNoGuard ? 1 : iqAccuracyPenalty(target)),
+                (targetNoGuard ? 1 : iqAccuracyPenalty(target, attacker)),
         );
     }
 
@@ -240,7 +240,7 @@ export function strikeHitChance(
         ((moveAccuracy * accMultiplier) / evaMultiplier / 100) *
             accuracyScalar *
             iqAccuracyMultiplier(attacker) *
-            iqAccuracyPenalty(target),
+            iqAccuracyPenalty(target, attacker),
     );
 }
 

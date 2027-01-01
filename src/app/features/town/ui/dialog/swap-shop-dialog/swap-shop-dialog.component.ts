@@ -271,7 +271,6 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
 
             .title {
                 margin: 0 0 4px;
-                font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             .lede {

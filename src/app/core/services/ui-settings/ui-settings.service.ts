@@ -19,7 +19,14 @@ import {
     type SnugHudFolds,
 } from './dungeon-hud-prefs';
 import { type ChatLayout, parseChatLayout } from './chat-layout-prefs';
-import { type HudPieceId, type HudPiecePrefs, type HudPiecePrefsMap, parseHudPiecePrefs } from './hud-piece-prefs';
+import {
+    type HudPieceId,
+    type HudPiecePrefs,
+    type HudPiecePrefsMap,
+    loadHudPieces,
+    parseHudPiecePrefs,
+    storeHudPiece,
+} from './hud-piece-prefs';
 import { type FloatingPanelId, type PanelPrefs, type PanelPrefsMap, parsePanelPrefs } from './panel-prefs';
 import type { PanelLayout } from '../../../shared/lib/floating-panel/panel-layout';
 
@@ -54,7 +61,7 @@ interface StoredSettings {
     chatLayout?: ChatLayout;
     /** Written only while the player has moved, resized or folded one — see `panel`. */
     panels?: PanelPrefsMap;
-    /** Written only once a piece is sized, see `hud-piece-prefs.ts`. */
+    /** A copy for older builds, written only once a piece is changed. The pieces' own key is what counts, see `hud-piece-prefs.ts`. */
     hudPieces?: HudPiecePrefsMap;
     /** Written only while Xbox — see `touchFaceLayout`. */
     touchFaceLayout?: TouchFaceLayout;
@@ -347,6 +354,7 @@ export class UiSettingsService {
     readonly mouseAttack = this._mouseAttack.asReadonly();
 
     constructor() {
+        let hudPiecesCopy: unknown;
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
             if (raw) {
@@ -387,7 +395,7 @@ export class UiSettingsService {
                 }
                 this._chatLayout.set(parseChatLayout(stored.chatLayout));
                 this._panels.set(parsePanelPrefs(stored.panels));
-                this._hudPieces.set(parseHudPiecePrefs(stored.hudPieces));
+                hudPiecesCopy = stored.hudPieces;
                 if (isTouchFaceLayout(stored.touchFaceLayout)) {
                     this._touchFaceLayout.set(stored.touchFaceLayout);
                 }
@@ -410,6 +418,7 @@ export class UiSettingsService {
         } catch {
             /* corrupted storage — keep defaults */
         }
+        this._hudPieces.set(loadHudPieces(hudPiecesCopy));
         setReducedMotionOverride(this.motionChosen ? this._reduceMotion() : undefined);
     }
 
@@ -533,23 +542,33 @@ export class UiSettingsService {
         this.persist();
     }
 
-    /** What the player chose for a HUD piece; undefined for its own size. */
+    /** What the player chose for a HUD piece; undefined for its own size in its usual place. */
     hudPiece(id: HudPieceId): HudPiecePrefs | undefined {
         return this._hudPieces()[id];
     }
 
-    /** Remember a sized HUD piece; a width that cannot be one is ignored. */
-    setHudPiece(id: HudPieceId, prefs: HudPiecePrefs): void {
-        const parsed = parseHudPiecePrefs({ [id]: prefs })[id];
-        if (!parsed) return;
-        this._hudPieces.update(pieces => ({ ...pieces, [id]: parsed }));
-        this.persist();
+    /**
+     * Change a HUD piece's size or place. What `change` does not name stays,
+     * and a field it names as undefined goes back to the piece's own. A
+     * change with a value that cannot be one is ignored.
+     */
+    setHudPiece(id: HudPieceId, change: { readonly [K in keyof HudPiecePrefs]: HudPiecePrefs[K] | undefined }): void {
+        const parsed = parseHudPiecePrefs({ [id]: change })[id] ?? {};
+        const asked = Object.entries(change).filter(([, value]) => value !== undefined);
+        if (asked.some(([field]) => !(field in parsed))) return;
+        const next = parseHudPiecePrefs({ [id]: { ...this.hudPiece(id), ...change } })[id];
+        this.keepHudPiece(id, next);
     }
 
-    /** A HUD piece back to its own size. */
+    /** A HUD piece back to its own size in its usual place. */
     resetHudPiece(id: HudPieceId): void {
-        const { [id]: _dropped, ...kept } = this._hudPieces();
-        this._hudPieces.set(kept);
+        this.keepHudPiece(id, undefined);
+    }
+
+    private keepHudPiece(id: HudPieceId, prefs: HudPiecePrefs | undefined): void {
+        const { [id]: _old, ...others } = this._hudPieces();
+        this._hudPieces.set(prefs ? { ...others, [id]: prefs } : others);
+        storeHudPiece(id, this._hudPieces());
         this.persist();
     }
 

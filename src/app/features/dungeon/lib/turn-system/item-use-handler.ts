@@ -35,6 +35,7 @@ import {
     iqItemCatcher,
     iqItemMaster,
     iqNatureGifter,
+    takeBerryBoost,
     ITEM_MASTER_HEAL_HP_FRACTION,
 } from './iq-skills';
 import { moveInForme } from '../../../../shared/lib/pokemon-data';
@@ -531,6 +532,7 @@ export class ItemUseHandler {
             sendUse(itemKey, entity, true);
             // The host resolved the berry; when it comes back is this body's.
             scheduleCudChew(def, entity);
+            this.boostFromBerry(def, entity, context);
             await this.shareNatureGift(def, entity, entity, context);
             return true;
         }
@@ -1437,7 +1439,7 @@ export class ItemUseHandler {
      * What eating gives beyond the item's own effect, once that has landed on
      * `eater`: Cheek Pouch's extra HP for a berry (#6486), a bag item's for
      * anything eaten (doc 88 §8 EX-6h), then Cud Chew's second helping of
-     * a berry booked. Nothing for any other item, for a share of
+     * a berry booked and Berry Booster's stats. Nothing for any other item, for a share of
      * someone else's berry (Nature Gifter), and no second booking for the
      * second helping itself. Reads no RNG.
      */
@@ -1453,7 +1455,23 @@ export class ItemUseHandler {
                 amount: heal.amount,
             });
         }
-        if (how === 'eaten' && def.category === 'berry') scheduleCudChew(def, eater);
+        if (how !== 'eaten') return;
+        scheduleCudChew(def, eater);
+        this.boostFromBerry(def, eater, context);
+    }
+
+    /**
+     * Berry Booster IQ: the first berry it eats on a floor raises four stats
+     * too, until it leaves the floor. Raised on the eater's own game, whose
+     * stages the rest of the party reads off its presence. Reads no RNG.
+     */
+    private boostFromBerry(def: ItemDef, eater: DungeonEntity, context: TurnEngineContext): void {
+        const stages = def.category === 'berry' ? takeBerryBoost(eater) : null;
+        if (!stages) return;
+        const messages: LogLine[] = [logLine('dungeon.log.iq.berry-booster', { name: who(eater) })];
+        const landed = CombatResolver.applyStatStageDeltas(eater, stages, messages);
+        for (const message of messages) context.addMessage(message);
+        noteStageRaises(context, eater, landed);
     }
 
     /**

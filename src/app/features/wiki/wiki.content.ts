@@ -47,7 +47,7 @@ import { ownStat } from '../../shared/lib/permanent-boosts/boost-limits';
 import { FUSIONS } from '../../shared/lib/pokemon-data/fusions';
 import { HELD_FORMES, type HeldFormeRow } from '../../shared/lib/pokemon-data/held-formes';
 import { bossMegaFormes, megaFormes, primalFormes } from '../../shared/lib/pokemon-data/pmd-mega';
-import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
+import { lastIqSkillsOn, listedIqSkills } from '../../shared/lib/pokemon-data/pmd-iq';
 import { MAX_IQ } from '../../shared/lib/pokemon-data/pmd-gummi';
 import { MAX_LEVEL, MAX_MOVES } from '../../shared/types/pokemon';
 import { mainSeriesExp } from '../../shared/lib/xp-engine/xp-engine';
@@ -721,10 +721,12 @@ function iqState(name: string): string {
     return 'Works';
 }
 
+const LISTED_IQ_SKILLS = listedIqSkills();
+
 export const IQ_TABLE: WikiTable = {
     caption: 'IQ skills',
     headings: ['Skill', 'IQ needed', 'IQ groups', 'State', 'Effect'],
-    rows: IQ_SKILLS.map(skill => [
+    rows: LISTED_IQ_SKILLS.map(skill => [
         skill.name,
         String(skill.iqvReq),
         skill.groups.length === 10 ? 'All' : skill.groups.split('').join(', '),
@@ -735,12 +737,19 @@ export const IQ_TABLE: WikiTable = {
 };
 
 export const IQ_COUNTS = {
-    total: IQ_SKILLS.length,
+    total: LISTED_IQ_SKILLS.length,
     inert: Object.keys(IQ_SKILLS_INERT).length,
     statOnly: Object.keys(IQ_SKILLS_STAT_ONLY).length,
     alreadyCovered: Object.keys(IQ_SKILLS_ALREADY_COVERED).length,
     adapted: Object.keys(IQ_SKILLS_ADAPTED).length,
 };
+
+/** What the last IQ skills mean by a stronger species (doc 112; nothing is on the page while their switch is off). */
+export function strongerSpeciesParagraphs(enabled: boolean = lastIqSkillsOn()): readonly string[] {
+    return enabled ? [
+        'Giant Toppler, Sly Dodger, Big-Hit Softener and Berry Booster are this game’s own skills. For them, a stronger species is one whose base stats add up to more. Level, vitamins and items do not count, and a Mega counts as the Mega. Look a Pokémon up under “Where Pokémon live” to see its number. In the game, its Status page shows it.',
+    ] : [];
+}
 
 /** Reads like English whether the inert count is zero or not. */
 export function iqGapSentence(): string {
@@ -757,7 +766,7 @@ export function iqGapSentence(): string {
 
 const recruitPoints = (fraction: number): string => `+${Math.round(fraction * 1000) / 10} points`;
 const FRIEND_BOW_BONUS = getItemDef('friend_bow')?.held?.recruitBonus ?? 0;
-const FAST_FRIEND = IQ_SKILLS.find(skill => skill.name === 'Fast Friend');
+const FAST_FRIEND = LISTED_IQ_SKILLS.find(skill => skill.name === 'Fast Friend');
 const speciesNameOf = (id: string): string => gen.species.get(id)?.name ?? id;
 
 /** The species that always join, and the ones whose flat rate no bonus moves (`PMD_RECRUIT_DATA`). */
@@ -3449,6 +3458,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { id: IQ_SKILLS_TOPIC_ID, title: 'IQ skills', paragraphs: [
                 iqGapSentence(),
                 'Every skill a Pokémon learns starts on. You can switch any of them off, and back on, from IQ skills in its menu at Chansey’s desk. A skill switched off stays learned but does nothing in dungeons, which helps with ones that get in the way, like Gap Prober and Item Catcher when you pass items around. The Pokémon keeps the choice, and it holds in a party run too.',
+                ...strongerSpeciesParagraphs(),
             ], table: IQ_TABLE },
         ],
     },

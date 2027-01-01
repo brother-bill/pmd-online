@@ -290,7 +290,6 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
 
             .title {
                 margin: 0 0 6px;
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             .tabs {

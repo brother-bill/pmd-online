@@ -83,7 +83,7 @@ export class BarSizer {
         this.start = null;
         this.live.set(null);
         if (!committed || width === null || !changed) return;
-        if (width >= most - 0.5) this.source.settings.resetHudPiece('move-bar');
+        if (width >= most - 0.5) this.source.settings.setHudPiece('move-bar', { widthEm: undefined });
         else this.source.settings.setHudPiece('move-bar', { widthEm: Math.round((width / HUD_EM_DESIGN_PX) * 10_000) / 10_000 });
     }
 }

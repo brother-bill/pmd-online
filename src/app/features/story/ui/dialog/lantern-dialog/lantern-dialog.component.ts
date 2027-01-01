@@ -168,7 +168,6 @@ type LanternView = 'wall' | 'groups' | 'words';
 
             .title {
                 margin: 0 0 2px;
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             .hint,
