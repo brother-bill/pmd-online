@@ -38,6 +38,10 @@ import { SaveQuestionLayer } from '../../core/services/dialog/save-question-laye
  * detection are the host component's, and only its DOM nodes move. Component
  * styles still apply, since the nodes keep their encapsulation attributes.
  *
+ * It never covers a dialog that is already up, the game's or the player's:
+ * it opens under it (`SaveQuestionLayer.slipUnderDialogs`), whether the sheet
+ * has just opened or a phone was turned under the dialog.
+ *
  * Switching (an orientation change while a menu is open) rebuilds the view
  * in the other place, so view state that lives in the DOM (a scroll offset)
  * starts over; state in the component's signals carries across.
@@ -53,7 +57,7 @@ export class PmdBandSheetDirective {
     private readonly template = inject(TemplateRef<unknown>);
     private readonly viewContainer = inject(ViewContainerRef);
     private readonly overlay = inject(Overlay);
-    private readonly saveQuestions = inject(SaveQuestionLayer);
+    private readonly layer = inject(SaveQuestionLayer);
     private overlayRef: OverlayRef | null = null;
 
     constructor() {
@@ -76,8 +80,8 @@ export class PmdBandSheetDirective {
         // works here because nothing above the overlay container transforms).
         this.overlayRef = this.overlay.create({ panelClass: 'pmd-band-sheet-pane' });
         this.overlayRef.attach(new TemplatePortal(this.template, this.viewContainer));
-        // A save question that was there first stays over it.
-        this.saveQuestions.slipUnder(this.overlayRef);
+        // A dialog that was there first stays over it.
+        this.layer.slipUnderDialogs(this.overlayRef);
     }
 
     private disposeOverlay(): void {
