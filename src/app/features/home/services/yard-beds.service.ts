@@ -1,5 +1,4 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import {
     FLOWER_ROW_SEED_GENES,
@@ -10,6 +9,7 @@ import {
     type FlowerColour,
     type FlowerSpecies,
 } from '../../../shared/config/flower-genetics';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { isConvertedFurniture } from '../../../shared/config/furniture-old.config';
 import { asCrop, asFlower } from '../../../shared/lib/garden/garden';
@@ -77,9 +77,9 @@ const BAG_ID = 'seed-bag';
  */
 @Injectable({ providedIn: 'root' })
 export class YardBedsService implements YardBeds {
+    private readonly t = injectText();
     private readonly store = inject(HomeEditorStore);
     private readonly garden = inject(GardenService);
-    private readonly translations = inject(TranslationService);
 
     private readonly ground = signal<Ground | null>(null);
     private readonly bags = signal<readonly GardenSeedBag[]>([]);
@@ -453,9 +453,5 @@ export class YardBedsService implements YardBeds {
         const said = this.store.refusal();
         if (!said) return;
         this.refusal.set(this.t(said.key, { ...said.params, ...(said.itemKey && { item: this.t(said.itemKey) }) }));
-    }
-
-    private t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
     }
 }

@@ -157,7 +157,7 @@
         "test:site-pages": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs --import ./scripts/site-pages/core/shipped-game.ts --test --test-concurrency=2 'scripts/site-pages/**/*.spec.ts'",
         "test:og-image": "node --test scripts/og-image/*.test.mjs",
         "test:wiki-media": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs --test scripts/wiki-media/*.test.mjs",
-        "test:asset-refs": "node --experimental-strip-types --test scripts/assets/asset-refs.spec.ts",
+        "test:asset-refs": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs --test scripts/assets/asset-refs.spec.ts scripts/unused-assets.spec.ts",
         "test:tm-rule": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs --test scripts/tm-rule.spec.ts",
         "test:spawn-tables": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs --test scripts/spawn-tables.spec.ts",
         "test:records-dir": "node --test scripts/lib/records-dir.test.mjs",

@@ -501,6 +501,8 @@ offers them as something to use any more, in any build:
 - The server's market table still lists the old rows. `scripts/old-wares.ts`
   holds what the generator needs to keep that table as it is until the library
   and the server drop them.
+- **Its art is still on the asset host**, and nothing deletes it without the
+  owner's yes: [the list](../audit/unused-home-art.md).
 
 ### 5.3 Wallpapers and floors are free
 

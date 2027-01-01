@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -19,9 +19,9 @@ export const ROSTER_CAP_WARNED_SETTING = 'rosterCapWarned';
  */
 @Injectable({ providedIn: 'root' })
 export class RosterCapNoticeService {
+    private readonly t = injectText();
     private readonly save = inject(SaveService);
     private readonly notices = inject(ScreenNoticeService);
-    private readonly trans = inject(TranslationService);
 
     /**
      * Shows the notice if the roster has reached a step not told yet. True
@@ -75,10 +75,5 @@ export class RosterCapNoticeService {
             },
             { housekeeping: true },
         );
-    }
-
-    private t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { TranslationService } from '@singularity/ngx-utils';
 import { RESCUE_SHORTCUTS, rescueShortcutChance, type Mission, type PmdMissionClaim } from '@singularity/pmd-contracts';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import type { PmdMissionDoc } from '../../../../core/services/database/database.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -52,11 +52,11 @@ export interface MissionPayment {
  */
 @Injectable({ providedIn: 'root' })
 export class MissionPayoutService {
+    private readonly t = injectText();
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
     private readonly sync = inject(SyncService);
     private readonly dialogService = inject(DialogService);
-    private readonly trans = inject(TranslationService);
     private readonly eggs = inject(EggService);
     private readonly crashReports = inject(CrashReportService);
     private readonly goods = inject(PartyGoodsService);
@@ -243,11 +243,6 @@ export class MissionPayoutService {
 
     private itemName(itemId: string): string {
         return itemNameText(itemId, (key, params) => this.t(key, params));
-    }
-
-    private t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }
 

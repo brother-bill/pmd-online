@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { MyGuildResponse } from '@singularity/pmd-contracts';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { ScreenNoticeService } from '../../../../core/services/screen-notice/screen-notice.service';
@@ -33,6 +34,7 @@ export const GUILD_NEWS_SETTING = 'guildNews';
  */
 @Injectable({ providedIn: 'root' })
 export class GuildNewsService {
+    private readonly t = injectText();
     private readonly guilds = inject(GuildRollService);
     private readonly auth = inject(PmdAuthService);
     private readonly friends = inject(FriendsService);
@@ -102,10 +104,5 @@ export class GuildNewsService {
                     ? this.t('story.guild_roll.news.request', { player: news.players[0]!.alias })
                     : this.t('story.guild_roll.news.requests', { count: news.players.length });
         }
-    }
-
-    private t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }
