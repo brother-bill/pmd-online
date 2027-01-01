@@ -93,6 +93,25 @@ describe('runDeparture', () => {
         expect(givenBack).toHaveLength(1);
     });
 
+    it('a handoff still on its way at the time limit is watched on, and gives the map back if it fails after it', async () => {
+        const clock = manualTimers();
+        const chunk = deferred();
+        const { steps, state, givenBack } = road({ handOff: () => chunk.promise });
+        // `BaseScene.handingOff` from the ask: the next scene's code is downloading.
+        state.leaving = true;
+        const departure = runDeparture(steps, 10_000, clock.timers);
+        await Promise.resolve();
+        clock.fire();
+        expect(givenBack).toEqual([]);
+        expect(clock.armed).toBe(1);
+        state.leaving = false;
+        const failure = new Error('the chunk never came');
+        chunk.reject(failure);
+        await departure.done;
+        expect(givenBack).toEqual([{ reason: 'error', error: failure }]);
+        expect(clock.armed).toBe(0);
+    });
+
     it('a fade that never settles (a wedged loop) is the same time limit', async () => {
         const clock = manualTimers();
         const handOff = vi.fn();

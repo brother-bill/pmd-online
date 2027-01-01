@@ -63,7 +63,7 @@ function standIn(proto: object, options: { runActive?: boolean; parked?: PmdRunS
         departing: false,
         player: { inputLocked: false },
         fadeOut: vi.fn(async () => undefined),
-        transitionTo: vi.fn(async () => undefined),
+        transitionTo: vi.fn(async function (this: { leavingFor?: string }, key: string) { this.leavingFor = key; }),
         crashReports: { reportRejection: () => () => undefined },
         followPartyRun: vi.fn(async () => undefined),
         // The square reads the parked runs for a teammate's Resume.
