@@ -27,7 +27,6 @@ function plot(hour: number) {
         musicService: music,
         injector: TestBed.inject(Injector),
         scene: { isActive: () => true },
-        editor: { open: () => false },
         dialogService: { open, hasOpenDialogs: () => false },
         busyUntilClosed: vi.fn(),
     });
@@ -80,24 +79,20 @@ describe('the song at home, on the plot', () => {
         expect(home.offered()).toBe(true);
     });
 
-    it('leaves a story\'s score and a room\'s own track alone', () => {
+    it('leaves a story\'s score alone', () => {
         const home = plot(12);
         home.arrive();
         home.play('explorers_of_sky/1-26-team-skull');
         home.choose(PLOT_BGM);
         expect(home.music.play).not.toHaveBeenCalled();
-        home.play(CAMP_BGM);
-        Object.assign(home.scene, { roomBgmPlaying: true });
-        home.choose(NIGHT_BGM);
-        expect(home.music.play).not.toHaveBeenCalled();
     });
 
-    it('opens the choice from the button, but not over a scene, the editor or another window', () => {
+    it('opens the choice from the button, but not over a scene or another window', () => {
         const home = plot(12);
         home.arrive();
         home.press();
         expect(home.open).toHaveBeenCalledExactlyOnceWith(HomeSongDialogComponent, expect.anything());
-        for (const held of [{ cutsceneActive: true }, { departing: true }, { dialogBusy: true }, { editor: { open: () => true } }]) {
+        for (const held of [{ cutsceneActive: true }, { departing: true }, { dialogBusy: true }]) {
             const busy = plot(12);
             busy.arrive();
             Object.assign(busy.scene, held);

@@ -30,7 +30,6 @@ interface Api {
     visitHome(key: string): Promise<{ status: string; source: string; plotKey: string }>;
     leaveHomeVisit(): Promise<boolean>;
     homeInteract(): { inside: boolean; roomId: string; swallowed: boolean };
-    homeEditor: { open(): Promise<boolean>; state(): { open: boolean; announcement: string | null } };
 }
 // page.evaluate callbacks cannot close over Node functions.
 const readBase = (page: Page) => page.evaluate(() =>
@@ -63,7 +62,7 @@ function savedHomes(value: unknown): Record<string, unknown>[] {
  * stands only on the four camps, and a save picked before that may still
  * name Beau Plains) is visited on the camp nearest it, the forest, and never
  * on the zone or on nothing. The rest is the account-home visit as it was:
- * the host's tier, house and room, the editor refused, and the owner's own
+ * the host's tier, house and room, and the owner's own
  * camp and save untouched on the way back.
  */
 test('an anonymous account-home visit to a host still on a home zone stands on the nearest camp and preserves the owner home', async ({ game }) => {
@@ -122,14 +121,6 @@ test('an anonymous account-home visit to a host still on a home zone stands on t
         expect(guest.spawn).not.toEqual(own.spawn);
         expect(requests).toEqual([{ method: 'GET', authorization: undefined }]);
         await test.info().attach('Account-home exterior on the nearest camp', { body: await page.screenshot(), contentType: 'image/png' });
-
-        // The real editor refuses before loading or changing any home state.
-        const refusal = await page.evaluate(async () => {
-            const live = (window as unknown as { __pmdTestApi: Api }).__pmdTestApi;
-            return { opened: await live.homeEditor.open(), state: live.homeEditor.state() };
-        });
-        expect(refusal.opened).toBe(false);
-        expect(refusal.state).toMatchObject({ open: false, announcement: 'story.home.visit.read-only' });
 
         // The outgoing Plot returns false during its real scene handoff.
         // Act once, then require the incoming room's actual staged state.

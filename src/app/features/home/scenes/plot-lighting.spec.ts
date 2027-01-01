@@ -448,7 +448,7 @@ describe('plot lighting lifecycle', () => {
         const subject = {
             ...WALK_HELPERS,
             suspendOutdoorLighting: () => order.push('suspend'), player: { inputLocked: false },
-            viewRoom: () => undefined, loadShadowArt: () => Promise.reject(new Error('load')),
+            viewRoom: () => undefined, loadRoomSurfaces: () => Promise.reject(new Error('load')),
             teardownInterior: () => order.push('teardown'), scene: { isActive: () => true },
             interiorOpen: true,
         };
@@ -458,9 +458,9 @@ describe('plot lighting lifecycle', () => {
         order.length = 0;
         expect(() => methods.stageRoom.call({
             suspendOutdoorLighting: () => order.push('suspend'),
-            clearRoomEffects: () => { order.push('effects'); throw new Error('stop'); },
+            houseSet: { destroy: () => { order.push('set'); throw new Error('stop'); } },
         }, {})).toThrow('stop');
-        expect(order).toEqual(['suspend', 'effects']);
+        expect(order).toEqual(['suspend', 'set']);
     });
 
     it('reveals the yard pane only once the lighting it adopted has baked its dusk', async () => {

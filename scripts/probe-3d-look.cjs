@@ -2,16 +2,12 @@
  * The 3D look probe (doc 79, parent #4819; owner 2026-11-23: placed objects
  * in the 3D room and the camp "don't feel like they're in the same
  * area/room"). Measures, one switch at a time, what each suspect does to
- * the picture. Boots a BUILT e2e app
- * (debugHooks open `__pmdTestApi` and with it the views' `camp3d` / `home3d`
- * probes), gives the save a tier-2 home on the Forest, and reads:
- *
- *  - the CAMP (the plot in 3D): three yard pieces, the leader beside the
- *    first, at day, golden hour and night;
- *  - the ROOM (the house walked in 3D): three pieces on the floor, the
- *    leader beside the first, at day and night, in the plain house and in
- *    a second home style (the dome, `setHomeHouse`);
- *
+ * the picture. (The old home's 3D room, which doc 79 also measured, is gone
+ * from the game, and its leg from here.) Boots a BUILT e2e app
+ * (debugHooks open `__pmdTestApi` and with it the view's `camp3d`
+ * probe), gives the save a tier-2 home on the Forest, and reads the
+ * CAMP (the plot in 3D): three yard pieces, the leader beside the
+ * first, at day, golden hour and night,
  * each at High, Low and the software row (Auto under SwiftShader). At each
  * of those it builds MASKS first: with the shadow map, the contact blobs
  * and AO off (so a hidden piece takes none of its shading on the floor with
@@ -25,7 +21,7 @@
  * saturation S 0..1):
  *  - body: mean L and S over the piece's mask, two px in from its edge;
  *  - ring: mean L and S of the floor or ground half a cell outside its
- *    footprint (`cellToClient` / `plotToClient` points, 7x7 px windows, any
+ *    footprint (`plotToClient` points, 7x7 px windows, any
  *    masked pixel left out);
  *  - foot: the mean L of the piece's lowest 5 px rows over that of the
  *    floor's first 5 px rows below them, column by column (the step where
@@ -48,7 +44,7 @@
  * what it measured), the table to stdout, and JPEG pairs (shipped left,
  * switched right) `<view>-<preset>-<time>-<switch>.jpg` at High, plus each
  * view's shipped sheet per preset. Raw PNGs go to `PROBE_RAW` (default
- * `/tmp/pmd-3d-look-raw`), never committed. `PROBE_VIEWS=camp,house,dome`,
+ * `/tmp/pmd-3d-look-raw`), never committed.
  * `PROBE_PRESETS=high,low,auto` and `PROBE_PAIRS=high` narrow a run, and
  * `PROBE_MERGE=1` keeps the other views already in `results.json`.
  * `node scripts/probe-3d-look.cjs --table [results.json]` prints doc 79's
@@ -74,19 +70,12 @@ const RAW = path.resolve(process.env.PROBE_RAW || '/tmp/pmd-3d-look-raw');
  */
 const VIEWPORT = { width: Number(process.env.PROBE_WIDTH || 640), height: Number(process.env.PROBE_HEIGHT || 360) };
 const SETTLE = Number(process.env.PROBE_SETTLE || 2);
-const VIEWS = (process.env.PROBE_VIEWS || 'camp,house,dome').split(',');
 /** Auto under SwiftShader is the software row; Ultra is left out (it never drew in time there, doc 79 §2). */
 /** Empty (`PROBE_PRESETS=`): no captures, for a bench-only run (`PROBE_BENCH`). */
 const PRESETS = (process.env.PROBE_PRESETS ?? 'high,low,auto').split(',').filter(Boolean);
 const PAIRS = new Set((process.env.PROBE_PAIRS || 'high').split(','));
-/**
- * `PROBE_CAMP_TIMES=day,night` narrows the camp's rows (a before/after run that needs no golden hour).
- * `PROBE_ROOM_TIMES=day,dusk,night` widens the room's: `dusk` is the town's 19:00 keyframe, which only the room pins.
- */
-const TIMES = {
-    camp: (process.env.PROBE_CAMP_TIMES || 'day,golden,night').split(','),
-    room: (process.env.PROBE_ROOM_TIMES || 'day,night').split(','),
-};
+/** `PROBE_CAMP_TIMES=day,night` narrows the camp's rows (a before/after run that needs no golden hour). */
+const TIMES = (process.env.PROBE_CAMP_TIMES || 'day,golden,night').split(',');
 /**
  * One capture per entry: the switch and the state it is flipped to (`LOOK_SWITCHES`).
  * `PROBE_PLAN=shipped` takes none: the shipped captures only (a before/after run).
@@ -106,17 +95,7 @@ const LOOK_PLAN = process.env.PROBE_PLAN === 'shipped' ? [] : [
 ];
 /** Pieces: id, cell x, cell y, footprint w, h. The leader stands at `walker` (cells), beside the first. */
 /** The yard's pieces on its last row, clear of the doorstep and the camp's fire; the leader west of the barrel, past the door's prompt radius (3.5 cells). */
-const YARD = { pieces: [['barrel', 1, 6, 1, 1], ['crate', 3, 6, 1, 1], ['logs_small', 6, 6, 1, 1]], walker: [-0.2, 6.6] };
-/**
- * `PROBE_ROOM_EXTRA=barrel:1:2;lamp:6:5` adds room pieces (`id:x:y`, `;` between) after the three. In the
- * tier-2 house (12×8) the window's sun patch lies on cell column 1, rows 2 to 4, so `barrel:1:2` stands one
- * on its back half with the patch in front of it in view; `lamp:6:5` is a lamp clear of the chest.
- */
-const ROOM_EXTRA = (process.env.PROBE_ROOM_EXTRA || '').split(';').filter(Boolean).map(entry => {
-    const [id, x, y] = entry.split(':');
-    return [id, Number(x), Number(y), 1, 1];
-});
-const ROOM = { pieces: [['crate', 2, 3, 1, 1], ['plant_leafy', 5, 3, 1, 1], ['chest_open', 8, 3, 1, 1], ...ROOM_EXTRA], walker: [3.0, 4.0] };
+const YARD = { pieces: [['barrel', 1, 6, 1, 1], ['crate', 3, 6, 1, 1], ['pot', 6, 6, 1, 1]], walker: [-0.2, 6.6] };
 const CELL = 16;
 /**
  * `PROBE_COMPARE=<raw dir>`: an earlier run's `PROBE_RAW` (the build before a
@@ -124,7 +103,7 @@ const CELL = 16;
  * written as a pair, the earlier on the left and this run's on the right:
  * `<view>-<preset>-<time>-before-after.jpg`.
  */
-/** `PROBE_BENCH=low,medium`: the presets to bench the camp and the room at after each one's captures, three runs of `PROBE_BENCH_MS` each. */
+/** `PROBE_BENCH=low,medium`: the presets to bench the camp at after each one's captures, three runs of `PROBE_BENCH_MS` each. */
 const BENCH = (process.env.PROBE_BENCH || '').split(',').filter(Boolean);
 const BENCH_MS = Number(process.env.PROBE_BENCH_MS || 3000);
 const COMPARE = process.env.PROBE_COMPARE ? path.resolve(process.env.PROBE_COMPARE) : null;
@@ -147,7 +126,6 @@ async function drawn(page, view, count) {
         const state = await page.evaluate(() => ({
             scene: window.__pmdTestApi.currentScene(),
             camp: window.__pmdTestApi.campRendererPreference.state(),
-            home: window.__pmdTestApi.homeRendererPreference.state(),
         })).catch(() => null);
         await page.screenshot({ path: path.join(RAW, `lost-${view}-${Date.now()}.png`) }).catch(() => undefined);
         console.log('view lost:', view, JSON.stringify(state));
@@ -175,17 +153,13 @@ async function look(page, view, op, ...args) {
 async function pinPreset(page, view, preset) {
     await page.waitForFunction(v => !!window.__pmdTestApi[v], view, { timeout: 120_000 });
     await page.evaluate(([v, p]) => window.__pmdTestApi[v].setPreset(p), [view, preset]);
-    if (view === 'camp3d') {
-        await page.waitForFunction(p => {
-            const state = window.__pmdTestApi.camp3d?.state();
-            return !!state && (p === 'auto' ? state.graphics.mode === 'auto' : state.graphics.preset === p) && state.frames > 2;
-        }, preset, { timeout: 300_000 });
-    }
+    await page.waitForFunction(p => {
+        const state = window.__pmdTestApi.camp3d?.state();
+        return !!state && (p === 'auto' ? state.graphics.mode === 'auto' : state.graphics.preset === p) && state.frames > 2;
+    }, preset, { timeout: 300_000 });
     await drawn(page, view, 6);
     const state = await page.evaluate(v => window.__pmdTestApi[v].state(), view);
-    return view === 'camp3d'
-        ? { preset: state.graphics.preset, mode: state.graphics.mode, gpu: state.gpu, settings: state.graphics.settings }
-        : { graphics: state.graphics, quality: state.quality };
+    return { preset: state.graphics.preset, mode: state.graphics.mode, gpu: state.gpu, settings: state.graphics.settings };
 }
 
 /** One capture; the view's outline rings hidden first (UI, not the look: `LookSwitches.hideOutlines`). */
@@ -196,33 +170,26 @@ async function shoot(page, file, view) {
     return PNG.sync.read(buffer);
 }
 
-async function place(page, pieces, room) {
-    return page.evaluate(async ([pieces, room]) => {
+async function place(page, pieces) {
+    return page.evaluate(async pieces => {
         const api = window.__pmdTestApi;
-        const editor = api.homeEditor;
         const out = [];
         for (const [id, x, y] of pieces) {
             await api.addToBag(id, 1);
-            if (!(await editor.open())) return ['editor refused to open'];
-            for (let i = 0; i < 4 && editor.state().roomId !== room; i++) editor.room(i);
-            editor.select(id);
-            editor.cursor(x, y);
-            const placed = await editor.place();
-            out.push(`${id}@${x},${y} → ${placed ? 'placed' : editor.state().announcement}`);
+            const { placed, refused } = await api.placeInYard(id, [{ x, y }]);
+            out.push(`${id}@${x},${y} → ${placed ? 'placed' : refused.join(', ')}`);
         }
         return out;
-    }, [pieces, room]);
+    }, pieces);
 }
 
-/** Instance ids of the placed pieces, in `pieces` order: the editor's room, by item and cell. */
-async function instanceIds(page, pieces, room) {
-    return page.evaluate(async ([pieces, room]) => {
-        const editor = window.__pmdTestApi.homeEditor;
-        if (!editor.state().open && !(await editor.open())) return pieces.map(() => null);
-        for (let i = 0; i < 4 && editor.state().roomId !== room; i++) editor.room(i);
-        const placed = editor.state().placed;
+/** Instance ids of the placed pieces, in `pieces` order, by item and cell, off the save. */
+async function instanceIds(page, pieces) {
+    return page.evaluate(async pieces => {
+        const { home } = await window.__pmdTestApi.exportSave();
+        const placed = (Array.isArray(home) ? home[0] : home).rooms.find(room => room.id === 'yard')?.placed ?? [];
         return pieces.map(([id, x, y]) => placed.find(p => p.furnitureId === id && p.x === x && p.y === y)?.instanceId ?? null);
-    }, [pieces, room]);
+    }, pieces);
 }
 
 // ─── image measures ───
@@ -369,7 +336,7 @@ function frameDelta(a, b) {
 
 /**
  * One view at one preset: masks, then for each time a shipped capture and
- * one per switch. `view` is 'camp3d' or 'home3d'; `toClient(cx, cy)` maps a
+ * one per switch. `view` is the probe, 'camp3d'; `toClient(cx, cy)` maps a
  * cell (fractional) to client px; `walkerCell` the leader's cell.
  */
 async function runPreset(page, label, view, preset, times, layout, ids, toClient) {
@@ -518,20 +485,6 @@ async function campClient(page, origin) {
     return (cx, cy) => page.evaluate(([x, y]) => window.__pmdTestApi.camp3d.plotToClient(x, y), [origin.x + cx * CELL, origin.y + cy * CELL]);
 }
 
-function roomClient(page) {
-    return (cx, cy) => page.evaluate(([x, y]) => {
-        // `cellToClient` takes a cell and answers its centre: a fractional cell is read between centres.
-        const api = window.__pmdTestApi.home3d;
-        const x0 = Math.floor(x - 0.5), y0 = Math.floor(y - 0.5);
-        const a = api.cellToClient(x0, y0), b = api.cellToClient(x0 + 1, y0), c = api.cellToClient(x0, y0 + 1), d = api.cellToClient(x0 + 1, y0 + 1);
-        if (!a || !b || !c || !d) return null;
-        const fx = x - 0.5 - x0, fy = y - 0.5 - y0;
-        const top = { x: a.x + (b.x - a.x) * fx, y: a.y + (b.y - a.y) * fx };
-        const bottom = { x: c.x + (d.x - c.x) * fx, y: c.y + (d.y - c.y) * fx };
-        return { x: top.x + (bottom.x - top.x) * fy, y: top.y + (bottom.y - top.y) * fy };
-    }, [cx, cy]);
-}
-
 async function openPlotCamp(page) {
     await page.evaluate(async () => {
         const api = window.__pmdTestApi;
@@ -539,47 +492,6 @@ async function openPlotCamp(page) {
     });
     await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'PlotScene', undefined, { timeout: 90_000 });
     await page.waitForFunction(() => (window.__pmdTestApi.camp3d?.state()?.frames ?? 0) > 2, undefined, { timeout: 300_000 });
-}
-
-/** Into the house from the plot, and the room walked in 3D (the editor closed, so no cursor is drawn). */
-async function enterRoom(page) {
-    for (let i = 0; i < 60; i++) {
-        if (await page.evaluate(() => window.__pmdTestApi.openPlotHouse())) break;
-        await page.waitForTimeout(1000); // a command: ask again in a second, the plot may still be arriving
-    }
-    await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'HomeRoomScene', undefined, { timeout: 90_000 });
-    await page.evaluate(() => window.__pmdTestApi.homeRendererPreference.clear());
-}
-
-async function roomView(page, results, label) {
-    await enterRoom(page);
-    const placed = await place(page, ROOM.pieces, 'main');
-    console.log(label, 'room:', placed);
-    const ids = await instanceIds(page, ROOM.pieces, 'main');
-    await page.evaluate(() => window.__pmdTestApi.homeEditor.close());
-    // Walking: the leader beside the first piece.
-    await page.waitForFunction(() => (window.__pmdTestApi.home3d?.state()?.frames ?? 0) > 2 && !window.__pmdTestApi.home3d.state().ghost, undefined, { timeout: 300_000 });
-    await page.evaluate(([x, y]) => window.__pmdTestApi.placeWalker(x, y), [(ROOM.walker[0] + 0.5) * CELL, (ROOM.walker[1] + 0.5) * CELL]);
-    await drawn(page, 'home3d', 10);
-    const state = await page.evaluate(() => window.__pmdTestApi.home3d.state());
-    const view = { ids, modelled: state.modelled, lighting: state.lighting, roomId: state.roomId, presets: {} };
-    results[label] = view;
-    for (const preset of PRESETS) {
-        view.presets[preset] = await runPreset(page, label, 'home3d', preset, TIMES.room, ROOM, ids, roomClient(page));
-        await saveResults(results);
-    }
-    // `PROBE_BENCH=low,medium`: the room's frame rate at each preset (`home3d.bench`), Phaser parked, on this box.
-    for (const preset of BENCH) {
-        await pinPreset(page, 'home3d', preset);
-        await page.evaluate(() => window.__pmdTestApi.home3d.setTimeOfDay('day'));
-        await drawn(page, 'home3d', SETTLE);
-        const runs = [];
-        for (let i = 0; i < 3; i++) runs.push(await page.evaluate(ms => window.__pmdTestApi.home3d.bench(ms, true), BENCH_MS));
-        (view.bench ??= {})[preset] = runs;
-        console.log(label, 'bench', preset, JSON.stringify(runs));
-        await saveResults(results);
-    }
-    await page.evaluate(() => window.__pmdTestApi.home3d.setTimeOfDay(null));
 }
 
 /**
@@ -702,45 +614,33 @@ if (require.main === module) (async () => {
         await api.campRendererPreference.clear();
     });
     await openPlotCamp(page);
-    console.log('yard:', await place(page, YARD.pieces, 'yard'));
-    const yardIds = await instanceIds(page, YARD.pieces, 'yard');
-    await page.evaluate(() => window.__pmdTestApi.homeEditor.close());
+    console.log('yard:', await place(page, YARD.pieces));
+    const yardIds = await instanceIds(page, YARD.pieces);
     const base = await page.evaluate(() => window.__pmdTestApi.plotBase());
     const origin = base?.yard?.origin;
     if (!origin) throw new Error('no yard origin');
 
-    if (VIEWS.includes('camp')) {
-        await page.evaluate(([x, y]) => window.__pmdTestApi.placeWalker(x, y), [origin.x + (YARD.walker[0] + 0.5) * CELL, origin.y + (YARD.walker[1] + 0.5) * CELL]);
-        await drawn(page, 'camp3d', 10);
-        const state = await page.evaluate(() => window.__pmdTestApi.camp3d.state());
-        const camp = { ids: yardIds, models: state.models, counts: state.counts, presets: {} };
-        results.camp = camp;
-        for (const preset of PRESETS) {
-            camp.presets[preset] = await runPreset(page, 'camp', 'camp3d', preset, TIMES.camp, YARD, yardIds, await campClient(page, origin));
-            await saveResults(results);
-        }
-        // `PROBE_BENCH=low,medium`: the camp's frame rate at each preset too (`camp3d.bench`), Phaser parked, on this box.
-        for (const preset of BENCH) {
-            await pinPreset(page, 'camp3d', preset);
-            await page.evaluate(() => window.__pmdTestApi.camp3d.setTimeOfDay('day'));
-            await drawn(page, 'camp3d', SETTLE);
-            const runs = [];
-            for (let i = 0; i < 3; i++) runs.push(await page.evaluate(ms => window.__pmdTestApi.camp3d.bench(ms, true), BENCH_MS));
-            (camp.bench ??= {})[preset] = runs;
-            console.log('camp bench', preset, JSON.stringify(runs));
-            await saveResults(results);
-        }
-        await page.evaluate(() => window.__pmdTestApi.camp3d.setTimeOfDay(null));
+    await page.evaluate(([x, y]) => window.__pmdTestApi.placeWalker(x, y), [origin.x + (YARD.walker[0] + 0.5) * CELL, origin.y + (YARD.walker[1] + 0.5) * CELL]);
+    await drawn(page, 'camp3d', 10);
+    const state = await page.evaluate(() => window.__pmdTestApi.camp3d.state());
+    const camp = { ids: yardIds, models: state.models, counts: state.counts, presets: {} };
+    results.camp = camp;
+    for (const preset of PRESETS) {
+        camp.presets[preset] = await runPreset(page, 'camp', 'camp3d', preset, TIMES, YARD, yardIds, await campClient(page, origin));
+        await saveResults(results);
     }
-
-    if (VIEWS.includes('house')) await roomView(page, results, 'house');
-    if (VIEWS.includes('dome')) {
-        // The second style: the dome stands from tier 2 (`houseForTier`); back out to the plot and in again.
-        console.log('dome:', await page.evaluate(() => window.__pmdTestApi.setHomeHouse('dome')));
-        await auto.bootToHub(page);
-        await openPlotCamp(page);
-        await roomView(page, results, 'dome');
+    // `PROBE_BENCH=low,medium`: the camp's frame rate at each preset too (`camp3d.bench`), Phaser parked, on this box.
+    for (const preset of BENCH) {
+        await pinPreset(page, 'camp3d', preset);
+        await page.evaluate(() => window.__pmdTestApi.camp3d.setTimeOfDay('day'));
+        await drawn(page, 'camp3d', SETTLE);
+        const runs = [];
+        for (let i = 0; i < 3; i++) runs.push(await page.evaluate(ms => window.__pmdTestApi.camp3d.bench(ms, true), BENCH_MS));
+        (camp.bench ??= {})[preset] = runs;
+        console.log('camp bench', preset, JSON.stringify(runs));
+        await saveResults(results);
     }
+    await page.evaluate(() => window.__pmdTestApi.camp3d.setTimeOfDay(null));
 
     await saveResults(results);
     await browser.close();

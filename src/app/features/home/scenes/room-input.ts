@@ -1,22 +1,3 @@
-import { worldToCell } from '../../../shared/lib/home-draw/furniture-draw';
-import type { Cell } from '../../../shared/lib/home-layout/placement';
-
-/** Only decoration uses the cursor; room gameplay uses the shared walker. */
-export function roomInteractionCell(walker: Cell | undefined, origin: Cell, cursor: Cell): Cell {
-    return walker ? worldToCell(origin, walker.x, walker.y) : cursor;
-}
-
-/** Door, resident, furniture: empty floor deliberately consumes no action. */
-export function interactInRoom(actions: {
-    atDoor: boolean;
-    leave(): void;
-    talk(): boolean;
-    useFurniture(): void;
-}): void {
-    if (actions.atDoor) actions.leave();
-    else if (!actions.talk()) actions.useFurniture();
-}
-
 /** Preserve the active visit before shutdown fires during the scene handoff. */
 export async function handoffRoom(
     fade: () => Promise<void>,
@@ -75,7 +56,7 @@ export function boundDoorStep<T>(step: string, promise: Promise<T>, ms: number):
  * What can refuse a press of the interact key on the front door, in the
  * order it is asked: the first that holds is the one recorded.
  */
-export const DOOR_PRESS_GUARDS = ['departing', 'dialogBusy', 'visitBusy', 'editorOpen', 'uiCaptured', 'sitting'] as const;
+export const DOOR_PRESS_GUARDS = ['departing', 'dialogBusy', 'visitBusy', 'uiCaptured'] as const;
 export type DoorPressGuard = typeof DOOR_PRESS_GUARDS[number];
 
 /** The first guard that refuses the press, or null. Each is read only if every one before it let the press through. */

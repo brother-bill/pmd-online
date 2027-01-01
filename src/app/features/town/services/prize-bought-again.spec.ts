@@ -22,7 +22,7 @@ import { ChatService } from '../../multiplayer/services/chat.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { milestoneGrantId } from '../../restaurant/lib/economy/restaurant-rewards';
 import { StoryStateService } from '../../story/services/story-state.service';
-import { tutorialMaterialGrantId } from '../../story/services/tutorial-reward.service';
+import { TutorialRewardService, tutorialMaterialGrantId } from '../../story/services/tutorial-reward.service';
 import { DojoPrizeService } from './dojo-prize.service';
 import { eggItemGrantId } from './egg-hatch.service';
 import { YardPrizeService } from './yard-prize.service';
@@ -32,7 +32,8 @@ import { YardPrizeService } from './yard-prize.service';
  * save does not have"). "Use the cloud save" can bring back a save from before
  * a purchase, with its tickets; the grant ledger stays on the device and
  * remembers the purchase that save never made. The real walls, over the real
- * save, sync and ledger.
+ * save, sync and ledger. Then every other reward, the same way: what the save
+ * has not had can be earned again, and what it has comes once.
  */
 
 const A = 7;
@@ -360,11 +361,7 @@ describe('a prize bought again after "Use the cloud save"', () => {
         expect(await earnedAgain('mission:story-lost-scarf:reward')).toBe(1);
     });
 
-    /**
-     * KNOWN GAP (doc 09, "A purchase the save does not have"): nobody pays
-     * for these, but what is earned again on the older save is refused.
-     */
-    it.fails.each([
+    it.each([
         ['a job\'s item', 'mission:daily-2026-12-15-2:reward'],
         ['a rank prize', 'rank:3:power_band'],
         ['a first clear', 'clear:tiny-woods'],
@@ -377,5 +374,109 @@ describe('a prize bought again after "Use the cloud save"', () => {
         ['weeds', 'weeds:patch-1:plant_fiber'],
     ])('%s comes again (%s)', async (_what, id) => {
         expect(await earnedAgain(id)).toBe(1);
+    });
+
+    describe('a reward earned again on the older save', () => {
+        const ID = 'mission:job-1:reward';
+        const MARK = 'spec.job-1.claimed';
+        const PIECE = 'max_elixir';
+        const have = () => itemsOn(here)[PIECE] ?? 0;
+        const give = (page: Page) => page.grants.grant({ id: ID, itemId: PIECE, qty: 1 });
+        const marked = async (page: Page) => !!(await page.save.getProfile()).storyFlags[MARK];
+
+        /** The two ways a reward is claimed: the save's own record of it after the item is owed, or before. */
+        const CLAIMS = {
+            'owed, then recorded (a job, a first clear, the tutorial)': async (page: Page) => {
+                if (await marked(page)) return;
+                await give(page);
+                await page.save.setStoryFlag(MARK);
+            },
+            'recorded, then owed (the Dig, a harvest, a dojo bout, a café milestone)': async (page: Page) => {
+                if (await marked(page)) return;
+                await page.save.setStoryFlag(MARK);
+                await give(page);
+            },
+        };
+        const STEPS = ['upload', 'use the cloud save', 'earn', 'owed, and the page closes', 'visit', 'make room', 'another device'] as const;
+        type Step = (typeof STEPS)[number];
+        const orders = (length: number): Step[][] =>
+            length === 0 ? [[]] : orders(length - 1).flatMap(order => STEPS.map(step => [...order, step]));
+
+        describe.each(Object.entries(CLAIMS))('%s: one copy in every order of uploads, restores, retries and visits', (way, earn) => {
+            // Recorded first, a page that closes before the item is owed asks for nothing again
+            const walked = STEPS.filter(step => way.startsWith('owed') || step !== 'owed, and the page closes');
+            it.each(walked)('%s, then any two', async first => {
+                const walks = orders(2).filter(order => order.every(step => walked.includes(step))).map(order => [first, ...order]);
+                for (const order of walks) {
+                    here = newDevice();
+                    world.clouds.clear();
+                    let page = await start('full');
+                    await earn(page);
+                    for (const step of order) {
+                        if (step === 'upload') await push(page);
+                        else if (step === 'use the cloud save') await useCloud(page, world.clouds.get(A)!);
+                        else if (step === 'earn') await earn(page);
+                        else if (step === 'owed, and the page closes') {
+                            if (!(await marked(page))) await give(page);
+                            page = await world.open(here, A);
+                        } else if (step === 'visit') await page.grants.drain();
+                        else if (step === 'make room') await makeRoom(here, page, 5);
+                        else {
+                            await push(page);
+                            here = newDevice();
+                            page = await world.open(here, A);
+                        }
+                        expect(have(), order.join(', ')).toBeLessThanOrEqual(1);
+                        if (await marked(page)) expect(have(), order.join(', ')).toBe(1);
+                    }
+                    await earn(page);
+                    await page.grants.drain();
+                    expect([have(), await marked(page)], `${order.join(', ')}, then earned`).toEqual([1, true]);
+                    await push(page);
+                    here = newDevice();
+                    page = await world.open(here, A);
+                    await earn(page);
+                    await give(page);
+                    expect(have(), `${order.join(', ')}, then on another device`).toBe(1);
+                }
+            });
+        });
+
+        it('the other way round: one the cloud save has had is refused, whoever asks again', async () => {
+            const page = await start();
+            await give(page);
+            const after = await push(page);
+            await useCloud(page, after);
+            expect(await give(page)).toBe('already-granted');
+            expect(have()).toBe(1);
+        });
+
+        it('a cloud save another device made, without what was earned here meanwhile', async () => {
+            await start();
+            const mine = here;
+            const there = newDevice();
+            here = there;
+            const theirs = await push(await world.open(there, A));
+            here = mine;
+            const page = await world.open(here, A);
+            await give(page);
+            await useCloud(page, theirs);
+            expect(have()).toBe(0);
+            expect(await give(page)).not.toBe('already-granted');
+            expect(have()).toBe(1);
+        });
+
+        it('the tutorial\'s own handout, whole, and once', async () => {
+            const page = await start();
+            const before = world.clouds.get(A)!;
+            const pay = () => TestBed.inject(TutorialRewardService).pay(() => true);
+            await pay();
+            const paid = itemsOn(here);
+            await useCloud(page, before);
+            await pay();
+            expect(itemsOn(here)).toEqual(paid);
+            await pay();
+            expect(itemsOn(here)).toEqual(paid);
+        });
     });
 });
