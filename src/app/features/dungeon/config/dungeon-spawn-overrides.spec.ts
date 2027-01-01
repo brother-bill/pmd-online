@@ -96,9 +96,10 @@ const SWAPS: readonly (readonly [number, string, string, string, number])[] = [
 const THIN: readonly (readonly [string, number, readonly string[], number])[] = [
     // 70 until Hisuian Qwilfish joined it (doc 109).
     ['craggy-coast', 10, ['Feraligatr', 'Milotic', 'Basculin', 'Clawitzer'], 67],
-    ['tiny-meadow', 12, ['Serperior', 'Ambipom', 'Pelipper', 'Dachsbun', 'Mimikyu', 'Florges'], 57],
-    ['deep-dusk-forest', 12, ['Toucannon', 'Mantine', 'Beedrill', 'Dusknoir', 'Noivern'], 62],
-    ['rock-path', 15, ['Lycanroc', 'Swampert', 'Volcarona', 'Vikavolt', 'Garbodor', 'Accelgor'], 52],
+    // One less in each of the next three since a Paradox Pokémon joined it (doc 115).
+    ['tiny-meadow', 12, ['Serperior', 'Ambipom', 'Pelipper', 'Dachsbun', 'Mimikyu', 'Florges'], 56],
+    ['deep-dusk-forest', 12, ['Toucannon', 'Mantine', 'Beedrill', 'Dusknoir', 'Noivern'], 61],
+    ['rock-path', 15, ['Lycanroc', 'Swampert', 'Volcarona', 'Vikavolt', 'Garbodor', 'Accelgor'], 51],
     ['side-path', 15, ['Togekiss', 'Sylveon', 'Primarina', 'Tauros', 'Swanna', 'Kecleon'], 51],
 ];
 

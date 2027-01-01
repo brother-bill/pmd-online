@@ -144,6 +144,13 @@ describe('DungeonRunService', () => {
         }
     });
 
+    it('stands Brute Bonnet on the back half of its dungeon as the Substitute doll (doc 115 §4)', async () => {
+        service.startRun(getDungeonByIndex(82)!);
+        const on = async (floor: number) => (await service.buildEnemyPool(floor)).filter(entry => entry.name === 'Brute Bonnet');
+        expect(await on(25)).toEqual([]);
+        expect(await on(26)).toEqual([{ id: '0000', name: 'Brute Bonnet', weight: 4 }]);
+    });
+
     it('fetches the on-demand spawn tables on every run kind, the tutorial included', async () => {
         const load = vi.fn(async () => ({ 'tiny-woods': [{ species: 'Pidgey', weight: 10 }] }));
         TestBed.resetTestingModule();

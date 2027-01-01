@@ -1,6 +1,7 @@
 import { IQ_SKILL_ROWS, IQ_GROUPS, type IqSkillRow } from './pmd-iq-data.generated';
 import { IQ_SKILL_EFFECTS } from './pmd-iq-effects';
 import { LEGENDARY_IQ_GROUPS } from './pmd-iq-legendary';
+import { PARADOX_IQ } from './pmd-iq-paradox';
 
 /**
  * PMD IQ groups + skill unlocking (doc 16; data from docs/faq/iq skill.txt).
@@ -8,9 +9,10 @@ import { LEGENDARY_IQ_GROUPS } from './pmd-iq-legendary';
  * IQ groups (A–J) are a hardcoded gen-1-4 per-species table that does NOT derive
  * from type. The legendaries and mythicals after it (and Arceus, which it
  * lacks) have a hand-picked table of their own (`pmd-iq-legendary.ts`, owner
- * 2026-12-19). Every other gen 5+ mon (dex #494+) derives a group
- * deterministically from the primary EGG GROUP (role-clustered like the real
- * assignments). Either way every mon has a stable group identical on all
+ * 2026-12-19), and so have the 16 Paradox Pokémon of the wild
+ * (`pmd-iq-paradox.ts`, doc 115). Every other gen 5+ mon (dex #494+) derives a
+ * group deterministically from the primary EGG GROUP (role-clustered like the
+ * real assignments). Either way every mon has a stable group identical on all
  * peers — feeding, unlocking, and any skill proc stay in sync. The tiny
  * legendary groups (I/J: Dialga/Palkia/Darkrai) are never given to newer mons.
  */
@@ -59,16 +61,17 @@ const EGG_GROUP_TO_IQ: Record<string, string> = {
     Fairy: 'H', // Cleric
     Amorphous: 'B', // Materialist
     Ditto: 'B',
-    Undiscovered: 'C', // Ultra Beasts, Paradox Pokémon, Toxel; legendaries have their own table
+    Undiscovered: 'C', // Ultra Beasts, Toxel; legendaries and Paradox Pokémon have their own tables
 };
 
 /**
  * The IQ group ('A'..'J') for a mon. Gen 1-4 uses the authored table, a later
- * legendary or mythical its own row in `LEGENDARY_IQ_GROUPS`; any other gen 5+
- * mon derives from egg group (fallback 'F' Utilitarian for the unmapped).
+ * legendary or mythical its own row in `LEGENDARY_IQ_GROUPS`, a Paradox
+ * Pokémon of the wild its own in `PARADOX_IQ`; any other gen 5+ mon derives
+ * from egg group (fallback 'F' Utilitarian for the unmapped).
  */
 export function iqGroupFor(dexNo: number, eggGroups: readonly string[] = []): string {
-    const authored = IQ_GROUPS[dexNo] ?? LEGENDARY_IQ_GROUPS[dexNo];
+    const authored = IQ_GROUPS[dexNo] ?? LEGENDARY_IQ_GROUPS[dexNo] ?? PARADOX_IQ[dexNo]?.group;
     if (authored) return authored;
     for (const eg of eggGroups) {
         const mapped = EGG_GROUP_TO_IQ[eg];
