@@ -1,8 +1,8 @@
 import { inject } from '@angular/core';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TranslationService } from '@singularity/ngx-utils';
 import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 
 import { Scenes } from '../../../enums/scenes';
 
@@ -17,13 +17,9 @@ import { MenuOverlayComponent } from '../../menu/menu-overlay/menu-overlay.compo
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MainMenuOverlayComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     /** The corner label. Loaded at boot (app.config.ts); 'dev' until then. */
     protected readonly buildVersion = inject(BuildVersionService);
 
     protected readonly Scenes = Scenes;
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
-    }
 }

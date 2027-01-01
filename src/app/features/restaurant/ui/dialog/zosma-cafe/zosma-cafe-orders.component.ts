@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { CafeOrder } from '@singularity/pmd-contracts';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { getDish } from '../../../../../shared/config/cafe/recipes.config';
 import { isOpenOrder } from '../../../lib/kitchen/zosma-cafe';
 
@@ -127,7 +127,7 @@ export interface CafeMarkEvent {
     ],
 })
 export class ZosmaCafeOrdersComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
 
     readonly orders = input.required<readonly CafeOrder[]>();
     /** A world peer's name: a party-mate's team name, anyone else's pseudonym. */
@@ -161,9 +161,5 @@ export class ZosmaCafeOrdersComponent {
     private dishName(id: string): string {
         const dish = getDish(id);
         return dish ? this.t(dish.nameKey) : id;
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 }

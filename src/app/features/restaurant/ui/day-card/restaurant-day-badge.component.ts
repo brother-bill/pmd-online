@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { RestaurantHudStore } from '../hud/restaurant-hud.store';
 import { dayCardOf, NESTED_PARAMS } from './restaurant-day-card.model';
 import { resolveIngredientParams } from '../../lib/kitchen/ingredient-text';
@@ -178,8 +178,8 @@ import type { DayCardText } from './restaurant-day-card.model';
     ],
 })
 export class RestaurantDayBadgeComponent {
+    private readonly resolve = injectText();
     private readonly store = inject(RestaurantHudStore);
-    private readonly trans = inject(TranslationService);
 
     protected readonly hover = signal(false);
     protected readonly focused = signal(false);
@@ -210,10 +210,5 @@ export class RestaurantDayBadgeComponent {
             if (typeof value === 'string') params[name] = this.resolve(value);
         }
         return this.resolve(text.key, params);
-    }
-
-    private resolve(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

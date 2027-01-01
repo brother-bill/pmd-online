@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective, LibGameScrollStripComponent } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { MapPreviewService } from '../../../services/map-preview.service';
 import type { MapPreviewRefusal } from '../../../services/map-preview.service';
@@ -162,9 +162,9 @@ interface MapBrowserSection {
     ],
 })
 export class MapBrowserDialogComponent {
+    protected readonly t = injectText();
     protected readonly preview = inject(MapPreviewService);
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
-    private readonly translations = inject(TranslationService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     protected readonly text = signal('');
@@ -202,10 +202,6 @@ export class MapBrowserDialogComponent {
         // on it. The CDK's own initial focus is pointed at the same button
         // (cdkFocusInitial), so whichever runs last lands in the same place.
         afterNextRender(() => this.revealCurrent(), { injector: inject(Injector) });
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
     }
 
     async pick(row: MapPreviewEntry): Promise<void> {

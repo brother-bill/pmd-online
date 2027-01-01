@@ -14,7 +14,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { LibProgressBarComponent } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../../story/services/progression.service';
 import { WorldMapArtService, type WorldMapArtUrls } from '../../services/world-map-art.service';
@@ -768,11 +768,11 @@ const MIN_HIT_PX = 24;
     ],
 })
 export class GateMapComponent {
+    protected readonly t = injectText();
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
     private readonly art = inject(WorldMapArtService);
     private readonly here = inject(WorldMapHereService);
-    private readonly trans = inject(TranslationService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     /** The story route, beacons and party flags (decoration; facts in words below). */
@@ -1096,10 +1096,6 @@ export class GateMapComponent {
             stopMotion();
             observer?.disconnect();
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return String(this.trans.instant(key, params));
     }
 
     protected frameRow(node: GateMapNode): number {

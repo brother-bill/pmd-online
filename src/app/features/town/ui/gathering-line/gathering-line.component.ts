@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { GatheringLineService } from '../../services/gathering-line.service';
 import type { SquareWait } from '../../services/gathering-line.service';
 
@@ -71,13 +71,12 @@ export const SQUARE_WAIT_KEYS: Record<SquareWait, string> = {
     ],
 })
 export class GatheringLineComponent {
+    private readonly words = injectText();
     protected readonly gathering = inject(GatheringLineService);
-    private readonly trans = inject(TranslationService);
 
     private readonly key = computed(() => SQUARE_WAIT_KEYS[this.gathering.line() ?? 'party']);
 
     protected text(): string {
-        const value: unknown = this.trans.instant(this.key());
-        return typeof value === 'string' ? value : this.key();
+        return this.words(this.key());
     }
 }

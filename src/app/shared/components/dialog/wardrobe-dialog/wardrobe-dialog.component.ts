@@ -4,10 +4,10 @@ import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directiv
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { AccessoryFit } from '@singularity/pmd-contracts';
 import { AppearanceService } from '../../../../core/services/appearance/appearance.service';
 import type { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { WardrobeOwnershipService } from '../../../../core/services/wardrobe/wardrobe-ownership.service';
 import {
@@ -166,13 +166,13 @@ interface WardrobeChoice {
     `],
 })
 export class WardrobeDialogComponent {
+    private readonly words = injectText();
     protected readonly data = inject<WardrobeData>(DIALOG_DATA);
     protected readonly dialogRef = inject<DialogRef<AccessoryLook>>(DialogRef);
     private readonly appearance = inject(AppearanceService);
     private readonly ownership = inject(WardrobeOwnershipService);
     private readonly sync = inject(SyncService);
     private readonly saves = inject(SaveService);
-    private readonly trans = inject(TranslationService);
     private readonly pictures = inject(WardrobePictures);
     protected readonly ids = signal<string[]>([]);
     /** The DRAFT nudges (parent #7316): saved with the ids on Save, dropped on Cancel. */
@@ -209,7 +209,7 @@ export class WardrobeDialogComponent {
     /** Not while a save is being written (`openWardrobe`); it closes itself once that lands. */
     mayClose(): boolean { return !this.saving; }
 
-    protected t(key: string): string { return this.trans.instant(`story.wardrobe.${key}`) as string; }
+    protected t(key: string): string { return this.words(`story.wardrobe.${key}`); }
 
     private async load(): Promise<void> {
         try {
@@ -249,11 +249,11 @@ export class WardrobeDialogComponent {
         // other earned piece has a line of its own under `earn`.
         const recipe = craftRecipeForEarnedBy(choice.def?.earnedBy);
         const how = recipe
-            ? this.trans.instant(recipe.learn === 'story' ? 'story.wardrobe.earn.craft-story' : 'story.wardrobe.earn.craft', {
-                station: this.trans.instant(`story.crafting.station.${recipe.station}`) as string,
-            }) as string
+            ? this.words(recipe.learn === 'story' ? 'story.wardrobe.earn.craft-story' : 'story.wardrobe.earn.craft', {
+                station: this.words(`story.crafting.station.${recipe.station}`),
+            })
             : this.t(`earn.${choice.def?.earnedBy ?? ''}`);
-        return this.trans.instant('story.wardrobe.locked', { how }) as string;
+        return this.words('story.wardrobe.locked', { how });
     }
 
     protected choose(choice: WardrobeChoice): void {

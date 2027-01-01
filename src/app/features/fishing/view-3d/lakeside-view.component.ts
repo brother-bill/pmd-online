@@ -23,7 +23,6 @@ import {
     LibSoundFxService,
     type LibGamepadRumble,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { formatBoundPrompt, type InputDevice, InputDeviceService } from '../../../core/services/input/input-device.service';
@@ -36,6 +35,7 @@ import { ModelPrefetchService } from '../../../core/services/graphics/model-pref
 import { environment } from '../../../../environments/environment';
 import { GraphicsSettingsService, type GraphicsStepDown } from '../../../core/services/graphics/graphics-settings.service';
 import { graphicsStepDownNotice } from '../../../core/services/graphics/graphics-step-down-notice';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
 import {
     type CatchDestination,
@@ -939,6 +939,7 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
     ],
 })
 export class LakesideViewComponent {
+    protected readonly t = injectText();
     /** A side panel of the pond's stands over the lake's left edge, where the chat is: the chat stands down. */
     readonly covered = input(false);
     /** The renderer failed; the only fallback is to leave the pond. */
@@ -955,7 +956,6 @@ export class LakesideViewComponent {
     private readonly scenes = inject(SceneService);
     private readonly save = inject(SaveService);
     private readonly assets = inject(AssetService);
-    private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly soundFx = inject(LibSoundFxService);
@@ -1705,11 +1705,6 @@ export class LakesideViewComponent {
         } catch {
             /* sound not loaded — ignore */
         }
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /**

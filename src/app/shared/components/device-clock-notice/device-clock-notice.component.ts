@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { GAME_CLOCK } from '../../../core/services/clock/game-clock';
 import { deviceClockSkew } from '../../../core/services/clock/device-clock-skew';
+import { injectText } from '../../../core/services/i18n/inject-text';
 
 /**
  * "Your device's clock is 47 min behind", what that changes, and how to fix
@@ -58,7 +58,7 @@ import { deviceClockSkew } from '../../../core/services/clock/device-clock-skew'
     ],
 })
 export class DeviceClockNoticeComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly clock = inject(GAME_CLOCK);
 
     /** How far off, or null for a clock that is right or not known yet. */
@@ -67,9 +67,5 @@ export class DeviceClockNoticeComponent {
     constructor() {
         // Resolves `trusted()` and never rejects; the offset is a signal.
         void this.clock.ensureSynced();
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.trans.instant(key, params) as string;
     }
 }

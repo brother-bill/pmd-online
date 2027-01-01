@@ -14,13 +14,13 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DOCUMENT } from '@angular/common';
 import { LibGameButtonDirective, LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { FriendlyFireGuardService } from '../../services/friendly-fire-guard.service';
 import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
@@ -202,6 +202,7 @@ const PAD = {
     ],
 })
 export class DungeonMoveWheelComponent {
+    protected readonly t = injectText();
     private readonly store = inject(DungeonTurnStore);
     private readonly actionService = inject(DungeonActionService);
     private readonly dialogService = inject(DialogService);
@@ -214,7 +215,6 @@ export class DungeonMoveWheelComponent {
     protected readonly inputDevice = inject(InputDeviceService);
     private readonly document = inject(DOCUMENT);
     private readonly destroyRef = inject(DestroyRef);
-    private readonly trans = inject(TranslationService);
 
     protected readonly open = signal(false);
     private readonly wheel = viewChild<ElementRef<HTMLElement>>('wheel');
@@ -240,10 +240,6 @@ export class DungeonMoveWheelComponent {
 
     /** Tap a spoke to cast, tap outside to cancel: touch, or opened from the HUD. */
     protected readonly tapMode = computed(() => this.touch() || this.latched());
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
-    }
 
     /** Read at render (a method, not a computed) so a language switch re-reads it. */
     protected hint(): string {

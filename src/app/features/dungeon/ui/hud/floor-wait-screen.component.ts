@@ -10,7 +10,7 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { logLine, translateLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import { SCREEN_NOTICE_AVOID_ATTR } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 import { DungeonTurnStore } from '../../lib/turn-system';
@@ -117,8 +117,8 @@ const OPENS_OVER = 'app-dungeon-ground-menu, app-dungeon-move-wheel, app-dungeon
     ],
 })
 export class FloorWaitScreenComponent {
+    protected readonly t = injectText();
     private readonly store = inject(DungeonTurnStore);
-    private readonly trans = inject(TranslationService);
     private readonly announcer = inject(HudAnnouncerService);
     private readonly service = inject(FloorWaitService);
     private readonly wait = this.service.wait;
@@ -213,10 +213,6 @@ export class FloorWaitScreenComponent {
         panel.style.left = `${left / scale}px`;
         panel.style.top = `${top / scale}px`;
         this.service.fold.set(fold);
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 
     private line(line: LogLine): string {

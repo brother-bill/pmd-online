@@ -11,13 +11,13 @@ import {
     LibRovingToolbarItemDirective,
     LibToolTipDirective,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { CRAFTING_DIALOG } from '../../../../../core/dialogs/crafting.dialog';
 import { PLANTING_GUIDE_DIALOG } from '../../../../../core/dialogs/planting-guide.dialog';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
@@ -621,12 +621,12 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
     ],
 })
 export class PackRoomDialogComponent {
+    protected readonly t = injectText();
     private readonly dialogs = inject(DialogService);
     private readonly ref = inject<DialogRef<unknown>>(DialogRef);
     private readonly leftOff = inject(LeftOffService);
     private readonly loadPieces = inject(PACK_ROOM_CATALOG_LOADER);
     private readonly loadNature = inject(NATURE_CATALOG_LOADER);
-    private readonly translations = inject(TranslationService);
     /** Whoever of the party is in the same room is seen here, with what they open, light and turn. */
     private readonly together = inject(RoomSyncService);
     private readonly leaving = inject(DestroyRef);
@@ -1075,10 +1075,6 @@ export class PackRoomDialogComponent {
     /** How many of a ware the player has for the room on show. */
     private toFurnish(ware: string): number {
         return this.homes.count(ware) - (this.elsewhere().get(ware) ?? 0);
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
     }
 
     protected label(set: PackRoomSet): string {

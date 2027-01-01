@@ -11,6 +11,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { BootWatchService } from '../../../../core/services/boot-watch/boot-watch.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { bootPercent } from '../../../../core/boot/boot-watch';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { CONNECTION_STATUS_URL } from '../../../config/connection.config';
 
 /** The notice's pad actions, namespaced. */
@@ -168,6 +169,7 @@ export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibG
     ],
 })
 export class BootNoticeComponent {
+    protected readonly t = injectText();
     protected readonly watch = inject(BootWatchService);
     private readonly trans = inject(TranslationService);
     private readonly inputDevice = inject(InputDeviceService);
@@ -222,9 +224,5 @@ export class BootNoticeComponent {
     /** Pad glyphs on the buttons, while a pad is what the player is holding. */
     protected padHints(): boolean {
         return this.inputDevice.device() === 'gamepad';
-    }
-
-    protected t(key: string): string {
-        return String(this.trans.instant(key));
     }
 }

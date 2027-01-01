@@ -8,7 +8,7 @@ import {
     untracked,
 } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../../core/services/i18n/inject-text';
 import { PokemonIconComponent } from '../../../../../../shared/components/pokemon-icon/pokemon-icon.component';
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
 import { SpeciesArtCache } from '../../../../../../shared/components/species-art-note/species-art-cache';
@@ -388,7 +388,7 @@ import type { JoinablePartyRun } from './party-runs';
     ],
 })
 export class SetOutFooterComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
 
     readonly members = input<readonly SettingOutMember[]>([]);
     readonly bagSummary = input('');
@@ -427,10 +427,6 @@ export class SetOutFooterComponent {
             const subjects = this.members().flatMap(member => (member.portrait ? [member.portrait] : []));
             if (subjects.length > 0) untracked(() => void this.art.load(subjects));
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return String(this.trans.instant(key, params));
     }
 
     protected onEnter(): void {

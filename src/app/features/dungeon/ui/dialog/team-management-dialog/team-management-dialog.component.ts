@@ -60,6 +60,7 @@ import { chainGlyph, normalizeMoveLinks, rankProgress, storedMovesetAfterStep, x
 import { MoveReorderListComponent } from '../../move-reorder/move-reorder-list.component';
 import type { MoveReorderRow, MoveReorderStep } from '../../move-reorder/move-reorder-list.component';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
 import type { RankProgress } from '../../../lib/progression';
@@ -1962,6 +1963,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
 })
 
 export class TeamManagementDialogComponent {
+    protected readonly t = injectText();
     private readonly save = inject(SaveService);
     private readonly heldItems = inject(HeldItemService);
     private readonly carriedEgg = inject(CARRIED_EGG);
@@ -2707,12 +2709,6 @@ export class TeamManagementDialogComponent {
                 }
             });
         });
-    }
-
-    /** One keyed string; a missing key renders as the key (StoryScript rule). */
-    protected t(key: string, params?: object): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /**

@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { WORK_MODES, readWorkMode, writeWorkMode } from '../../scenes/input/work/work-mode';
 import type { WorkMode } from '../../scenes/input/work/work-mode';
 import { readA11yPrefs, writeA11yPrefs } from './restaurant-a11y-prefs';
@@ -92,7 +92,7 @@ const WORK_LABELS: Readonly<Record<WorkMode, { label: string; help: string }>> =
     ],
 })
 export class RestaurantAssistsComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
 
     protected readonly work = signal<WorkMode>(readWorkMode());
     protected readonly patienceLines = signal(readA11yPrefs().patienceLines);
@@ -115,10 +115,5 @@ export class RestaurantAssistsComponent {
         const next = !this.patienceLines();
         writeA11yPrefs({ patienceLines: next });
         this.patienceLines.set(next);
-    }
-
-    protected t(key: string): string {
-        const value = this.trans.instant(key);
-        return typeof value === 'string' ? value : key;
     }
 }

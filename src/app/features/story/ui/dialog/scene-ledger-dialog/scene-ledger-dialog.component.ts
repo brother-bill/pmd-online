@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { ScenePack } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
 import { PLAYER_STORY_SHELF, SceneLedgerService } from '../../../services/scene-ledger.service';
 import type {
@@ -596,7 +596,7 @@ function writeOpen(open: ReadonlySet<string>): void {
     ],
 })
 export class SceneLedgerDialogComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly ledger = inject(SceneLedgerService);
     private readonly dialogs = inject(DialogService);
     private readonly crashReports = inject(CrashReportService);
@@ -841,12 +841,6 @@ export class SceneLedgerDialogComponent {
 
     protected bodyId(sectionId: string): string {
         return `scene-ledger-${sectionId.replace(/[^a-z0-9-]/gi, '-')}`;
-    }
-
-    /** Key → prose; a missing key renders AS the key (authors see gaps). */
-    protected t(key: string, params?: Record<string, string>): string {
-        const value: unknown = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /** Focus the control whose `attribute` is `value`, once the list has drawn it. */

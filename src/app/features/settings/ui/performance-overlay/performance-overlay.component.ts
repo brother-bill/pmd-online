@@ -13,8 +13,8 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { PerformanceOverlayService } from '../../../../core/services/performance-overlay/performance-overlay.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
@@ -132,12 +132,12 @@ const REFRESH_MS = 500;
     ],
 })
 export class PerformanceOverlayComponent {
+    private readonly t = injectText();
     protected readonly overlay = inject(PerformanceOverlayService);
     private readonly graphics = inject(GraphicsSettingsService);
     private readonly bindings = inject(InputBindingsService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly touch = inject(TouchDeviceService);
-    private readonly trans = inject(TranslationService);
     private readonly document = inject(DOCUMENT);
 
     private readonly box = viewChild<ElementRef<HTMLElement>>('box');
@@ -293,9 +293,5 @@ export class PerformanceOverlayComponent {
         });
         const had = this.spot();
         if (had?.left !== left || had.top !== top) this.spot.set({ left, top });
-    }
-
-    private t(key: string, params?: Record<string, string | number>): string {
-        return this.trans.instant(key, params) as string;
     }
 }

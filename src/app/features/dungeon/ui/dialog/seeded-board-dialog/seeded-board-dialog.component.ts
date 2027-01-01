@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { NgTemplateOutlet } from '@angular/common';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibIconComponent, LibInfoTipComponent } from '@singularity/ngx-ui';
 import type { SeededRunMode } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
@@ -523,12 +523,12 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
     ],
 })
 export class SeededBoardDialogComponent {
+    protected readonly t = injectText();
     /** A server feature: a build with no server opens its notice instead (`online-only.ts`). */
     static readonly onlineOnly = { titleKey: 'dungeon.seeded.board.title' } as const;
 
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly data = inject<SeededBoardData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
     private readonly clock = inject(ServerClock);
     private readonly attempts = inject(SeededAttemptsService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -735,10 +735,5 @@ export class SeededBoardDialogComponent {
 
     protected close(): void {
         this.dialogRef.close();
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

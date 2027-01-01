@@ -14,7 +14,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { virtualStickDeflected } from '../../../../shared/lib/input/virtual-pad';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
@@ -69,6 +69,7 @@ type EditKey = 'backspace' | 'space' | 'shift' | 'symbols' | 'send';
     `],
 })
 export class ChatKeyboardComponent {
+    private readonly words = injectText();
     readonly text = model('');
     readonly disabled = input(false);
     /** The longest text the keys will type — Team Talk's cap unless the host field says otherwise. */
@@ -102,7 +103,6 @@ export class ChatKeyboardComponent {
     private readonly pad = inject(LibGamepadService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly destroyRef = inject(DestroyRef);
-    private readonly trans = inject(TranslationService);
     private stickDirection = '';
 
     private padRegistered = false;
@@ -176,7 +176,7 @@ export class ChatKeyboardComponent {
     }
 
     protected t(key: string): string {
-        return this.trans.instant(`story.chat.keyboard.${key}`) as string;
+        return this.words(`story.chat.keyboard.${key}`);
     }
 
     /**

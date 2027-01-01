@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { addRaidWeeks } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
@@ -181,11 +181,11 @@ type BoardWeek = 'this' | 'last';
     ],
 })
 export class WeeklyBoardDialogComponent {
+    protected readonly t = injectText();
     /** A server feature: a build with no server opens its notice instead (`online-only.ts`). */
     static readonly onlineOnly = { titleKey: 'story.restaurant.weekly.board.title' } as const;
 
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
-    private readonly trans = inject(TranslationService);
     private readonly clock = inject(ServerClock);
     private readonly records = inject(RestaurantRecordsService);
     private readonly cafeWeekly = inject(CafeWeeklyService);
@@ -250,10 +250,5 @@ export class WeeklyBoardDialogComponent {
         if (read !== this.reads) return;
         const answer = await this.cafeWeekly.board(this.shown() === 'this' ? week : (addRaidWeeks(week, -1) ?? week));
         if (read === this.reads) this.state.set(answer);
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

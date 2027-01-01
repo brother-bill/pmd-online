@@ -1,6 +1,5 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import {
     GUILD_NIGHT_ACTIVITIES,
     GUILD_NIGHT_REWARD,
@@ -8,6 +7,7 @@ import {
     type GuildNight,
     type GuildNightActivity,
 } from '@singularity/pmd-contracts';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { NIGHT_REWARD_KEYS } from '../../../lib/guild-night/guild-night-keys';
 import { GuildRollService } from '../../../services/guild-roll/guild-roll.service';
@@ -79,6 +79,7 @@ import { GuildRollService } from '../../../services/guild-roll/guild-roll.servic
     ],
 })
 export class GuildNightRewardComponent {
+    protected readonly t = injectText();
     /** The night the card shows; null when the Guild has none. */
     readonly night = input.required<GuildNight | null>();
     /** When the player joined this Guild. */
@@ -87,7 +88,6 @@ export class GuildNightRewardComponent {
     readonly now = input.required<Date>();
 
     private readonly guilds = inject(GuildRollService);
-    private readonly trans = inject(TranslationService);
     private readonly document = inject(DOCUMENT);
 
     protected readonly activities = GUILD_NIGHT_ACTIVITIES;
@@ -111,11 +111,6 @@ export class GuildNightRewardComponent {
 
     protected way(activity: GuildNightActivity): string {
         return this.t(NIGHT_REWARD_KEYS[activity], { count: this.number(GUILD_NIGHT_REWARD.needs[activity]) });
-    }
-
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     private number(value: number): string {

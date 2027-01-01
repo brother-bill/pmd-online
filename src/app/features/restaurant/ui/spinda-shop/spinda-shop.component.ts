@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent, type PmdTab } from '../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
 import { itemNameText } from '../../../../shared/lib/items/item-name';
@@ -261,10 +261,10 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
     ],
 })
 export class SpindaShopComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<SpindaShopChoice>>(DialogRef);
     private readonly records = inject(RestaurantRecordsService);
     private readonly save = inject(SaveService);
-    private readonly trans = inject(TranslationService);
     private readonly serverClock = inject(ServerClock);
 
     protected readonly tabKeys: readonly SpindaTab[] = ['quests', 'milestones', 'cosmetics'];
@@ -417,10 +417,5 @@ export class SpindaShopComponent {
 
     private itemName(itemId: string): string {
         return itemNameText(itemId, (key, params) => this.t(key, params));
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

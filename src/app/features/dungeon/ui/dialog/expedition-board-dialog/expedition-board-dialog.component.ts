@@ -8,6 +8,7 @@ import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { RescueService } from '../../../services/rescue.service';
 import type { RescueJob } from '../../../services/rescue.service';
 import { rescueShortTime, hasLiveRescueDeadline } from '../../../services/rescue-claim-time';
@@ -266,6 +267,7 @@ export type ExpeditionBoardResult =
     ],
 })
 export class ExpeditionBoardDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef =
         inject<DialogRef<ExpeditionBoardResult>>(DialogRef);
     protected readonly data = inject<ExpeditionBoardData>(DIALOG_DATA);
@@ -349,12 +351,6 @@ export class ExpeditionBoardDialogComponent {
             this.updateJob(row, job);
             if (job.status === 'rescued') this.notice.set(this.t('story.expeditions.already-rescued'));
         }
-    }
-
-    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
-    protected t(key: string, params?: Record<string, string | null | undefined>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /** `B3F · belly 80 · awaiting rescue`, in one translated line. */

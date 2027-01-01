@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, booleanAttribute, inject, input, model } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import {
     LibGameButtonDirective,
     LibGameStepperComponent,
@@ -7,6 +6,7 @@ import {
     type LibGameStepperValueText,
 } from '@singularity/ngx-ui';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { BALANCE } from '../../config/balance.config';
 import { PmdHoldStepsDirective } from './pmd-hold-steps.directive';
 
@@ -78,7 +78,7 @@ const CORRECTION_KEYS: Readonly<Record<LibGameStepperCorrection['reason'], strin
     ],
 })
 export class PmdQtyComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly dialogs = inject(DialogService);
 
     /** How many; kept within `min`..`max` by the stepper. */
@@ -113,10 +113,6 @@ export class PmdQtyComponent {
         event.preventDefault();
         event.stopPropagation();
         this.dialogs.walkFocus(event.key === 'ArrowRight' ? 1 : -1);
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return String(this.trans.instant(key, params));
     }
 
     protected readonly qtyText: LibGameStepperValueText = (count, { max }) =>

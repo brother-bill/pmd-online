@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
+import { injectText } from '../../../core/services/i18n/inject-text';
 import type { RhythmResult } from '../lib/rhythm-scoring';
 
 /** One results-tally row: label, glyph and value in one place. */
@@ -104,7 +104,7 @@ interface TallyRow {
     ],
 })
 export class RhythmResultTallyComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
 
     /** The finished run the results panel is showing. */
     readonly run = input.required<RhythmResult>();
@@ -120,8 +120,4 @@ export class RhythmResultTallyComponent {
             { key: 'score', label: 'story.rhythm.ui.finalScore', pip: '⌁', value: score },
         ];
     });
-
-    protected t(key: string): string {
-        return this.trans.instant(key);
-    }
 }

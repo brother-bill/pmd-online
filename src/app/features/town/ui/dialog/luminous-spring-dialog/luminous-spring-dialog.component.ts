@@ -41,16 +41,15 @@ import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { itemSources } from '../../../../../shared/lib/items/treasure-rates';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { emitColumn } from '../../../../dungeon/lib/sheets/column-vfx';
 import { COLUMN_HOLD_MS } from '../../../../../shared/config/column-vfx.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslateService } from '@ngx-translate/core';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { pmdGenerations } from '../../../../../shared/lib/pokemon-data';
 import { hourFormChangeOpen, hourFormFixedFlag } from '../../../../../shared/config/hour-form-rule';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 
 /** An item a need or an option names: its art, its name, and how many the player holds. */
 interface ItemView {
@@ -531,6 +530,7 @@ interface EvolutionRow {
     ],
 })
 export class LuminousSpringDialogComponent {
+    protected readonly t = injectText({ live: true });
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly data = inject<LuminousSpringDialogData | null>(DIALOG_DATA, { optional: true });
     /** This Spring's regional forms, or null for the town's Spring. */
@@ -544,18 +544,8 @@ export class LuminousSpringDialogComponent {
     private readonly crashReports = inject(CrashReportService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
-    private readonly translate = inject(TranslateService);
-    /** Read by `t`, so every name and line follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
     /** The game clock: the town sky's instant (a developer's pinned hour included). */
     private readonly lighting = inject(TownLightingService);
-
-    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
-    protected t(key: string, params?: Record<string, unknown>): string {
-        this.language();
-        const value: unknown = this.translate.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
 
     /** What the last `refresh` read; the rows are worded from it, so they follow a language switch. */
     private readonly read = signal<SpringReading | null>(null);

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, effect, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { RestaurantLobbyService } from '../../services/restaurant-lobby.service';
 import type {
     RestaurantCheckpointEntry,
@@ -490,8 +490,8 @@ type AssistKey = keyof KitchenAssists;
     ],
 })
 export class RestaurantLobbyDialogComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<RestaurantStart | undefined>>(DialogRef);
-    private readonly trans = inject(TranslationService);
     protected readonly data = inject<RestaurantLobbyDialogData>(DIALOG_DATA);
     protected readonly lobby = inject(RestaurantLobbyService);
     protected readonly records = inject(RestaurantRecordsService);
@@ -578,11 +578,6 @@ export class RestaurantLobbyDialogComponent {
         // Walking away from the table is standing up from it — unless it has
         // started, when the table's work is done and the kitchen has the room.
         this.dialogRef.closed.subscribe(() => this.lobby.leaveTable());
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected seatName(peer: string): string {

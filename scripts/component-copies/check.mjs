@@ -38,7 +38,7 @@ const BASELINE = join(dirname(fileURLToPath(import.meta.url)), 'baseline.json');
 
 /** What each per-file count is, and what to write instead. */
 const KINDS = {
-    translator: ['its own t() translation helper', 'use the `translate` pipe, or `TranslationService.instant()` where code needs the words'],
+    translator: ['its own t() translation helper', 'use the `translate` pipe, or `readonly t = injectText()` (core/services/i18n/inject-text.ts) where code needs the words'],
     iconFailed: ['its own iconFailed bookkeeping', 'draw the item with a shared piece of shared/components/item-icon'],
     rawColors: ['raw colors in its styles', "use a token of src/styles.scss, var(--pmd-...), with no spare value"],
 };

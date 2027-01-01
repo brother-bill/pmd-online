@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { SaveService } from '../../../../core/services/save/save.service';
@@ -13,6 +12,7 @@ import {
     storageUsed,
     type GrantSpace,
 } from '../../../../core/services/grant/grant-space';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import {
     STORAGE_COUNTER_KEYS,
     STORAGE_POOLS,
@@ -494,11 +494,11 @@ const SOURCE_KEYS: Record<string, string> = {
     ],
 })
 export class MakeRoomDialogComponent {
+    protected readonly t = injectText({ live: true });
     protected readonly dialogRef = inject<DialogRef<MakeRoomResult>>(DialogRef);
     protected readonly data = inject<MakeRoomData>(DIALOG_DATA);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
-    private readonly trans = inject(TranslationService);
     /** Read by `t`, so every name and line follows a language switch. */
     private readonly language = inject(PAGE_LANGUAGE);
 
@@ -691,11 +691,5 @@ export class MakeRoomDialogComponent {
                     ),
                 })),
         );
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        this.language();
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

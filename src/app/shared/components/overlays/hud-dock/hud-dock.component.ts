@@ -9,8 +9,8 @@ import {
     inject,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { UprightLayoutService } from '../../../../core/services/touch-device/upright-layout.service';
 import {
@@ -503,11 +503,11 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
     ],
 })
 export class HudDockComponent {
+    protected readonly t = injectText();
     protected readonly dock = inject(HudDockService);
     /** The touch buttons are up over the bottom corners: the dock hangs from the top. */
     protected readonly corners = inject(TouchDeckService).corners;
     private readonly upright = inject(UprightLayoutService);
-    private readonly trans = inject(TranslationService);
     protected readonly hasItems = computed(() => this.dock.items().some(item => item.side() !== 'view' && item.side() !== 'beside'));
 
     constructor() {
@@ -631,9 +631,5 @@ export class HudDockComponent {
             right = Math.max(right, rect.right);
         }
         return left < right ? hudDockEndInlineReach({ left, right }, boxRect) : 0;
-    }
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
     }
 }

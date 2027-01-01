@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { MoveBoxComponent } from '../move-box/move-box.component';
 import { bagLimitNote } from '../../lib/items/bag-limit-note';
 import { itemNameLang } from '../../lib/items/item-name';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
 import { ItemIconComponent } from '../item-icon/item-icon.component';
 import { getItemDef } from '../../config/item-registry';
@@ -210,6 +210,7 @@ const NOTICE_LINES = 2;
     ],
 })
 export class ItemBoxComponent {
+    protected readonly t = injectText({ live: true });
     /** The item's registry id: its sprite, its category and a TM's move. */
     readonly itemId = input.required<string>();
     /** Its name in the player's language (`itemNameText`). */
@@ -234,7 +235,6 @@ export class ItemBoxComponent {
      */
     readonly notice = input('');
 
-    private readonly trans = inject(TranslationService);
     private readonly language = inject(PAGE_LANGUAGE);
     /** `en` on a name shown in English on a page that is not (WCAG 3.1.2). */
     protected readonly nameLang = computed(() => itemNameLang(this.itemId(), this.language()));
@@ -267,10 +267,4 @@ export class ItemBoxComponent {
         if (this.notice()) used += NOTICE_LINES;
         return Math.max(1, ITEM_BOX_LINES - used);
     });
-
-    /** The game's one translator, as every menu around the box reads it. */
-    protected t(key: string, params?: Record<string, string | number>): string {
-        this.language();
-        return String(this.trans.instant(key, params));
-    }
 }

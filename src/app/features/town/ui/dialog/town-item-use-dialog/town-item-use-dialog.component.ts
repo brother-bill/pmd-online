@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameMenuComponent, type LibGameMenuOption, type LibGameMenuSelectEvent } from '@singularity/ngx-ui';
 
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -8,6 +7,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { manyQuestion } from '../../../../../core/services/dialog/many-question';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { WikiMoveButtonComponent } from '../../../../../shared/components/wiki-move-button/wiki-move-button.component';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { getItemDef } from '../../../../../shared/config/item-registry';
@@ -177,12 +177,12 @@ export interface TownItemUseData {
     ],
 })
 export class TownItemUseDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly data = inject<TownItemUseData>(DIALOG_DATA);
     private readonly save = inject(SaveService);
     private readonly use = inject(TownItemUseService);
     private readonly dialogs = inject(DialogService);
-    private readonly trans = inject(TranslationService);
 
     private readonly def = getItemDef(this.data.itemId);
     protected readonly itemId = this.data.itemId;
@@ -217,10 +217,6 @@ export class TownItemUseDialogComponent {
 
     constructor() {
         this.loaded = this.reload();
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return String(this.trans.instant(key, params));
     }
 
     protected readonly title = computed(() =>

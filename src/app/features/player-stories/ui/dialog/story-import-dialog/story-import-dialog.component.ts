@@ -2,9 +2,9 @@ import type { ElementRef } from '@angular/core';
 import { ChangeDetectionStrategy, Component, Injector, PendingTasks, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { ScenePack, ScenePackText } from '@singularity/pmd-contracts';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import type { EditorFinding } from '../../../lib/editor-check';
@@ -180,8 +180,8 @@ interface Refusal {
     ],
 })
 export class StoryImportDialogComponent {
+    protected readonly t = injectText();
     protected readonly I = I;
-    private readonly trans = inject(TranslationService);
     private readonly imports = inject(StoryImportService);
     private readonly ref = inject<DialogRef<StoryImportResult>>(DialogRef, { optional: true });
     private readonly crashReports = inject(CrashReportService);
@@ -298,11 +298,5 @@ export class StoryImportDialogComponent {
 
     private textWords(text: ScenePackText): string {
         return 'key' in text ? this.t(text.key) : text.text;
-    }
-
-    /** Key → words; a missing key renders AS the key (authors see gaps). */
-    protected t(key: string, params?: Record<string, string>): string {
-        const value: unknown = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

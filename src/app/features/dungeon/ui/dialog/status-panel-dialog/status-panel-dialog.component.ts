@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { describeStatus } from '../../../lib/status/describe-status';
 import type { StatusBagItem, StatusSubject, StatusWeather } from '../../../lib/status/describe-status';
@@ -79,7 +79,7 @@ export interface StatusPanelData {
     ],
 })
 export class StatusPanelDialogComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly data = inject<StatusPanelData>(DIALOG_DATA);
 
     protected readonly report = computed(() =>
@@ -92,10 +92,6 @@ export class StatusPanelDialogComponent {
             level: this.report().level,
         }),
     );
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
-    }
 }
 
 /**

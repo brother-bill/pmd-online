@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -240,9 +240,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     ],
 })
 export class RestaurantSummaryComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly d = inject<RestaurantSummaryData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
     private readonly records = inject(RestaurantRecordsService);
     /** The café's name (R18): the run's sign — the host's in a party — else this save's own. */
     protected cafeName(): string {
@@ -311,10 +311,5 @@ export class RestaurantSummaryComponent {
 
     protected close(): void {
         this.dialogRef.close();
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

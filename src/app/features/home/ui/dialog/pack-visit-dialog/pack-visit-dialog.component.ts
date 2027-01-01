@@ -1,13 +1,13 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { CRAFTING_DIALOG } from '../../../../../core/dialogs/crafting.dialog';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { CRAFTING_TABLE_STATION } from '../../../../../shared/config/crafting-table-piece';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { spriteVariantFor } from '../../../../../shared/lib/sprites/sprite-variant';
@@ -60,11 +60,11 @@ export interface PackVisit {
     `,
 })
 export class PackVisitDialogComponent {
+    protected readonly t = injectText();
     private readonly visits = inject(HomeVisitStore);
     private readonly ref = inject<DialogRef<unknown>>(DialogRef);
     private readonly together = inject(RoomSyncService);
     private readonly leaving = inject(DestroyRef);
-    private readonly translations = inject(TranslationService);
     private readonly leader = inject<PackVisit>(DIALOG_DATA).leader;
     private readonly view = viewChild(RoomViewComponent);
 
@@ -154,9 +154,5 @@ export class PackVisitDialogComponent {
         await this.cover()?.drop();
         this.gone = true;
         this.ref.close();
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
     }
 }

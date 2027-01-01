@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { HudIconComponent } from '../../../../../shared/components/hud-icon/hud-icon.component';
 import type { HomeLooks } from '../../../view-3d/rooms/home-looks';
 import {
@@ -69,6 +69,7 @@ import { RoomIconComponent } from '../room-icon/room-icon.component';
     ],
 })
 export class HomeWallComponent {
+    private readonly words = injectText();
     readonly plan = input.required<HomePlan>();
     /** The stretch of wall, and the room it is looked at from. */
     readonly key = input.required<string>();
@@ -87,10 +88,9 @@ export class HomeWallComponent {
     protected readonly look = computed(() => roomById(this.plan(), this.room())!.looks[this.side()]);
     protected readonly walls = computed<LookChoice[]>(() => this.named(this.looks().walls.map(({ file }) => file), 'wall'));
     protected readonly windows = computed<LookChoice[]>(() => this.named(this.looks().windows.map(({ id }) => id), 'window'));
-    private readonly translations = inject(TranslationService);
 
     protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(`packRooms.home.${key}`, params) as string;
+        return this.words(`packRooms.home.${key}`, params);
     }
 
     private named(ids: readonly (number | string)[], what: 'wall' | 'window'): LookChoice[] {

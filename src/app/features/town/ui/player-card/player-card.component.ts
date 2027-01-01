@@ -27,6 +27,7 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { PlayerBadgesComponent } from '../../../../shared/components/player-badges/player-badges.component';
@@ -995,6 +996,7 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
     ],
 })
 export class PlayerCardComponent {
+    protected readonly t = injectText();
     private static nextId = 0;
 
     private readonly cardService = inject(PlayerCardService);
@@ -1580,11 +1582,6 @@ export class PlayerCardComponent {
             height: image.naturalHeight * scale,
             scale,
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /** Shut the reason picker; focus inside it moves to the Report toggle first, so it is never dropped. */

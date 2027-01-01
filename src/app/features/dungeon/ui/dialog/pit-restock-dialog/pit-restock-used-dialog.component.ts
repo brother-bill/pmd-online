@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 
@@ -51,14 +50,7 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
     ],
 })
 export class PitRestockUsedDialogComponent {
+    protected readonly t = injectText({ live: true });
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly floors = BALANCE.pitRest.restockEveryFloors;
-    private readonly trans = inject(TranslationService);
-    /** Read by `t`, so every line follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        this.language();
-        return String(this.trans.instant(key, params));
-    }
 }

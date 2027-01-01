@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Subject, of } from 'rxjs';
-import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enTranslation } from '../../../../../../testing/fakes/translation';
 import { packText, switchablePack } from '../../../../../../testing/switchable-pack';
@@ -84,7 +83,6 @@ describe('LuminousSpringDialogComponent — a shiny evolves into a shiny', () =>
                     provide: DatabaseService,
                     useValue: { collections: async () => collections, listRunStates: async () => [] },
                 },
-                { provide: TranslateService, useValue: translate },
                 { provide: TranslationService, useValue: translate },
                 { provide: DialogService, useValue: { open: vi.fn() } },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
@@ -195,7 +193,6 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
                     provide: DatabaseService,
                     useValue: { collections: async () => collections, listRunStates: async () => [] },
                 },
-                { provide: TranslateService, useValue: translate },
                 { provide: TranslationService, useValue: translate },
                 { provide: DialogService, useValue: { open: vi.fn(), confirm: vi.fn(async () => confirmAnswer) } },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
@@ -204,7 +201,7 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
                 { provide: TownLightingService, useValue: { now: () => springNow } },
                 ...(pack
                     ? [
-                          { provide: TranslateService, useValue: { instant: pack.instant } },
+                          { provide: TranslationService, useValue: { instant: pack.instant } },
                           { provide: PAGE_LANGUAGE, useValue: pack.language },
                       ]
                     : []),

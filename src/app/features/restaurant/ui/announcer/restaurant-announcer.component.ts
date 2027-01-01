@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { resolveCustomerLine } from '../../scenes/customers/customer-cues';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
 import { RestaurantHudStore } from '../hud/restaurant-hud.store';
@@ -73,8 +73,8 @@ interface Spoken {
     ],
 })
 export class RestaurantAnnouncerComponent {
+    protected readonly t = injectText();
     private readonly store = inject(RestaurantHudStore);
-    private readonly trans = inject(TranslationService);
     private readonly queue = new AnnouncerQueue();
 
     private readonly polite = signal<Spoken | null>(null);
@@ -135,10 +135,5 @@ export class RestaurantAnnouncerComponent {
         // A trailing no-break space on every other line: the same sentence
         // twice in a row still changes the region's text, so it is spoken twice.
         return spoken.n % 2 ? text : `${text}${NBSP}`;
-    }
-
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

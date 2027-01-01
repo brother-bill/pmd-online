@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { PopulationService } from '../../../multiplayer/services/population.service';
 import { SceneLoadingService } from '../../../../core/services/scene/scene-loading.service';
@@ -125,12 +125,12 @@ export type HubOnlineBadgeState = 'waiting' | 'entering' | 'fading' | 'hidden';
     ],
 })
 export class HubOnlineBadgeComponent {
+    private readonly t = injectText();
     /** The touch buttons are up over the game's corners, so the HUD dock is in this one. */
     protected readonly besideDock = inject(TouchDeckService).corners;
     private readonly scenes = inject(SceneService);
     private readonly loading = inject(SceneLoadingService);
     private readonly population = inject(PopulationService);
-    private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly hubMenu = inject(HubMenuService);
 
@@ -211,10 +211,5 @@ export class HubOnlineBadgeComponent {
     private clearTimer(): void {
         if (this.timer !== undefined) clearTimeout(this.timer);
         this.timer = undefined;
-    }
-
-    private t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

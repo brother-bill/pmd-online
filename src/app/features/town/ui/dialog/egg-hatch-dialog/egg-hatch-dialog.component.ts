@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { AssetService } from '../../../../../core/services/asset.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { EGG_ART, EGG_HATCH_FRAMES } from '../../../../../shared/config/egg-art.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
@@ -234,9 +234,9 @@ const FRAME_W = EGG_ART.hatch.frameWidth * EGG_ART.hatch.scale;
     ],
 })
 export class EggHatchDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<EggHatchOutcome | undefined>>(DialogRef);
     private readonly hatching = inject(EggHatchService);
-    private readonly trans = inject(TranslationService);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly crashReports = inject(CrashReportService);
     private readonly destroyRef = inject(DestroyRef);
@@ -361,11 +361,6 @@ export class EggHatchDialogComponent {
     protected close(): void {
         if (this.phase() !== 'done') return;
         this.dialogRef.close(this.outcome() ?? undefined);
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }
 

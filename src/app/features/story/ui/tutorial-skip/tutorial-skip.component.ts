@@ -3,10 +3,10 @@ import { DOCUMENT } from '@angular/common';
 import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, inject, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { TutorialSkipState } from '../../services/tutorial-skip-controls.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../../shared/enums/scenes';
 
@@ -79,11 +79,11 @@ const PAD = { menu: 'tutorialSkipMenu', select: 'tutorialSkipSelect', back: 'tut
     `,
 })
 export class TutorialSkipComponent {
+    protected readonly t = injectText();
     protected readonly controls = inject(TutorialSkipState);
     protected readonly dialogs = inject(DialogService);
     private readonly document = inject(DOCUMENT);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-    private readonly trans = inject(TranslationService);
     private readonly pad = inject(LibGamepadService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly scene = inject(SceneService).currentScene;
@@ -116,7 +116,6 @@ export class TutorialSkipComponent {
         });
     }
 
-    protected t(key: string): string { return String(this.trans.instant(key)); }
     /**
      * The menu's shortcut line for the device the player last USED
      * (`InputDeviceService`, never a pad's mere presence): START/A/B on a pad,

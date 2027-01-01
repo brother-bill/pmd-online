@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGamepadService } from '@singularity/ngx-ui';
 import { Colosseum3dViewService } from '../services/colosseum-3d-view.service';
 import { ColosseumHudStore } from '../services/colosseum-hud.store';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { COLOSSEUM_VIEW_ACTIONS, INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
@@ -58,9 +58,9 @@ import { keyName, padButtonName } from '../../../shared/lib/controls-labels/cont
     ],
 })
 export class ColosseumViewToggleComponent {
+    private readonly t = injectText();
     protected readonly view = inject(Colosseum3dViewService);
     private readonly store = inject(ColosseumHudStore);
-    private readonly trans = inject(TranslationService);
     private readonly bindings = inject(InputBindingsService);
     private readonly device = inject(InputDeviceService);
     private readonly gamepad = inject(LibGamepadService);
@@ -127,10 +127,5 @@ export class ColosseumViewToggleComponent {
         }
         const key = this.bindings.keysFor(this.action)[0];
         return key ? keyName(key, t) : '';
-    }
-
-    private t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

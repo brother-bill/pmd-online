@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { isDepositBox } from '../../../../../shared/config/deposit-box.config';
 import { isTreasureBox, treasureBoxFoe } from '../../../../../shared/config/treasure-box.config';
@@ -144,10 +143,8 @@ type Outcome = { boxId: string; prizeId: string } | 'nobag';
     styles: [APPRAISAL_STYLES],
 })
 export class AppraisalDialogComponent {
+    protected readonly t = injectText({ live: true });
     private readonly save = inject(SaveService);
-    private readonly trans = inject(TranslationService);
-    /** Read by `t`, so every name and line follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
 
     protected readonly boxes = signal<BoxRow[]>([]);
     private readonly outcome = signal<Outcome | null>(null);
@@ -242,11 +239,5 @@ export class AppraisalDialogComponent {
 
     protected iconFailed(itemId: string): void {
         this.brokenIcons.update(set => new Set(set).add(itemId));
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        this.language();
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

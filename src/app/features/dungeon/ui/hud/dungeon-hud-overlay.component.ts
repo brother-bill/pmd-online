@@ -16,7 +16,6 @@ import {
 import { entityName } from '../../lib/turn-system/log-ref';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TranslationService } from '@singularity/ngx-utils';
 import {
     LibGameButtonDirective,
     LibGamepadButton,
@@ -104,6 +103,7 @@ import { secondaryTerrainFor } from '../../config/secondary-terrain.config';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import {
     DUNGEON_ACTIONS,
     DUNGEON_ITEM_ACTIONS,
@@ -1087,6 +1087,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
     ],
 })
 export class DungeonHudOverlayComponent {
+    protected readonly t = injectText();
     protected readonly store = inject(DungeonTurnStore);
     protected readonly layout = inject(PhoneLayoutService);
     /** The touch buttons are up over the bottom corners: the dock and the log are along the top. */
@@ -1100,7 +1101,6 @@ export class DungeonHudOverlayComponent {
     private readonly dialogs = inject(DialogService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly session = inject(PartySessionService);
-    private readonly trans = inject(TranslationService);
     private readonly clock = inject(GAME_CLOCK);
     private readonly document = inject(DOCUMENT);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -2173,10 +2173,6 @@ export class DungeonHudOverlayComponent {
     }
 
     // ─── the HUD announcer (doc 69 §6.1) ───
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
-    }
 
     /** The facts whose changes are said out loud. */
     private readonly watch = computed((): HudWatch => {

@@ -13,6 +13,7 @@ import { DOCUMENT } from '@angular/common';
 import { DomSanitizer } from '@angular/platform-browser';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PatchNote, PatchNotePage, WikiVoteTally } from '@singularity/pmd-contracts';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { PatchNotesService } from './patch-notes.service';
 import { PATCH_NOTE_ANCHOR_CLASS, patchNoteAnchorPrefix, renderPatchNoteMarkdown } from './patch-note-markdown';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -66,6 +67,7 @@ interface RenderedNote {
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WikiPatchNotesComponent {
+    protected readonly t = injectText();
     private readonly patchNotes = inject(PatchNotesService);
     private readonly trans = inject(TranslationService);
     private readonly sanitizer = inject(DomSanitizer);
@@ -133,10 +135,6 @@ export class WikiPatchNotesComponent {
 
     protected get lang(): string {
         return this.trans.getCurrentLang() || 'en';
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.trans.instant(key, params) as string;
     }
 
     /**

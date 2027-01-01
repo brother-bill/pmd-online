@@ -21,7 +21,6 @@ import { AuthFlowHostService } from '../../../../../core/services/auth/auth-flow
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { HomeVisitRequestService } from '../../../services/home-visit-request.service';
 import type { BlockedPlayer, Friend, FriendRequest, PlayerCard } from '@singularity/pmd-contracts';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
@@ -48,6 +47,7 @@ import { FriendMessagesService } from '../../../../multiplayer/services/friend-m
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
 import type { FriendsActionResult, FriendsOutcome } from '../../../../multiplayer/services/friends.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { FriendActionComponent, friendCardName } from '../../../../multiplayer/ui/dialog/friend-action/friend-action.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
@@ -741,6 +741,7 @@ interface VisitRow {
     ],
 })
 export class HomeVisitDialogComponent {
+    protected readonly t = injectText();
     /** The Escape menu's Friends list (`provideFriendsDialog`). */
     static readonly dialogKey = FRIENDS_DIALOG;
     /**
@@ -755,7 +756,6 @@ export class HomeVisitDialogComponent {
     private readonly visits = inject(HomeVisitStore);
     private readonly session = inject(PartySessionService);
     private readonly auth = inject(PmdAuthService);
-    private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
@@ -1385,12 +1385,6 @@ export class HomeVisitDialogComponent {
     protected tierName(tier: number): string {
         const def = HOME_TIERS[clampHomeTier(tier)];
         return this.t(def.nameKey);
-    }
-
-    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }
 

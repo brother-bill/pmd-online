@@ -9,9 +9,9 @@ import {
     output,
 } from '@angular/core';
 import { LibAccountMenuComponent } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../core/services/i18n/inject-text';
 
 /** The class `lib-menu` puts on its panel while it is lifted into the overlay (open). */
 const OPEN_PANEL_CLASS = 'lib-menu-portaled';
@@ -74,9 +74,9 @@ const OPEN_PANEL_CLASS = 'lib-menu-portaled';
     ],
 })
 export class PmdAccountMenuComponent {
+    protected readonly t = injectText();
     protected readonly auth = inject(PmdAuthService);
     private readonly dialogs = inject(DialogService);
-    private readonly trans = inject(TranslationService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
 
@@ -103,11 +103,6 @@ export class PmdAccountMenuComponent {
             observer.disconnect();
             this.unwatch();
         });
-    }
-
-    /** A method, like the account screens' own lines: the language is not a signal. */
-    protected t(key: string): string {
-        return String(this.trans.instant(key));
     }
 
     /**

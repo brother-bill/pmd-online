@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 
 /** What the card says: all keys, resolved here. */
@@ -124,13 +124,7 @@ export function act3CompleteCard(act4Released: boolean): ActCompleteData {
     ],
 })
 export class ActCompleteDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly data = inject<ActCompleteData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
-
-    /** Key → prose; a missing key renders AS the key (authors see gaps). */
-    protected t(key: string): string {
-        const value = this.trans.instant(key);
-        return typeof value === 'string' ? value : key;
-    }
 }

@@ -11,11 +11,11 @@ import {
 import type { ElementRef } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PARTNER_CANDIDATES } from '../../../config/partner-registry';
 import { speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
@@ -262,9 +262,9 @@ interface PartnerCard {
     ],
 })
 export class PartnerSelectDialogComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<string>>(DialogRef);
     private readonly data = inject<PartnerSelectData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
     private readonly dialogs = inject(DialogService);
 
@@ -313,11 +313,5 @@ export class PartnerSelectDialogComponent {
         // Nothing chosen yet: back to the cards rather than a dead press.
         this.grid()?.focusCursor();
         this.dialogs.ignoreHeldConfirm();
-    }
-
-    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

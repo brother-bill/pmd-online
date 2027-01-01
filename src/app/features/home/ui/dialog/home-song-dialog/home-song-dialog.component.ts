@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { HomeSongService, type HomeSong } from '../../../services/home-song.service';
 
@@ -56,16 +56,12 @@ interface Option {
     ],
 })
 export class HomeSongDialogComponent {
+    protected readonly t = injectText();
     protected readonly songs = inject(HomeSongService);
-    private readonly translations = inject(TranslationService);
 
     protected readonly options: readonly Option[] = [
         { song: null, nameKey: 'story.home.song.auto', noteKey: 'story.home.song.note.auto' },
         { song: 'camp', nameKey: 'story.home.song.name.camp', noteKey: 'story.home.song.note.camp' },
         { song: 'base', nameKey: 'story.home.song.name.base', noteKey: 'story.home.song.note.base' },
     ];
-
-    protected t(key: string): string {
-        return this.translations.instant(key) as string;
-    }
 }

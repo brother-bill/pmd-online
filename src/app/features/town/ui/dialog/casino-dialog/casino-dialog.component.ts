@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
@@ -169,7 +169,7 @@ type CasinoGame = (typeof GAMES)[number];
     ],
 })
 export class CasinoDialogComponent {
-    private readonly trans = inject(TranslationService);
+    private readonly words = injectText();
 
     protected readonly game = signal<CasinoGame>('blackjack');
     /** The paid table, when a paid tab is showing: its commands fill the footer. */
@@ -185,7 +185,6 @@ export class CasinoDialogComponent {
     }
 
     protected t(key: string): string {
-        const value = this.trans.instant(`story.casino.${key}`);
-        return typeof value === 'string' ? value : key;
+        return this.words(`story.casino.${key}`);
     }
 }

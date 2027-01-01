@@ -7,9 +7,8 @@ import {
     type LibGameMenuOption,
     type LibGameMenuSelectEvent,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { MoveDetailsComponent } from '../../../../../shared/components/move-details/move-details.component';
 import { MoveColumnsDirective } from '../../../../../shared/components/move-row/move-columns.directive';
@@ -217,11 +216,9 @@ let nextDetailsId = 0;
     ],
 })
 export class PitTutorDialogComponent {
+    protected readonly t = injectText({ live: true });
     protected readonly dialogRef = inject<DialogRef<PitTutorChoice | null>>(DialogRef);
     protected readonly data = inject<PitTutorSheet>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
-    /** Read by `t`, so every line follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
     private readonly dialogs = inject(DialogService);
 
     private readonly injector = inject(Injector);
@@ -293,11 +290,6 @@ export class PitTutorDialogComponent {
                 return this.t('story.pit-tutor.hint.forget', { name, move: this.pending() });
         }
     });
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        this.language();
-        return String(this.trans.instant(key, params));
-    }
 
     private stockOptions(): LibGameMenuOption<string>[] {
         const rows = (this.member()?.stock ?? []).map(offer => ({

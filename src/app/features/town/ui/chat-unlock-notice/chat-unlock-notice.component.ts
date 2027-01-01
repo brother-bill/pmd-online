@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
@@ -118,6 +118,7 @@ export const CHAT_UNLOCK_NOTICE_PAD_BUTTON = LibGamepadButton.X;
     ],
 })
 export class ChatUnlockNoticeComponent {
+    protected readonly t = injectText();
     protected readonly notice = inject(ChatUnlockNoticeService);
     private readonly chat = inject(ChatService);
     private readonly gates = inject(FeatureGateService);
@@ -129,7 +130,6 @@ export class ChatUnlockNoticeComponent {
     private readonly layout = inject(PhoneLayoutService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly gamepad = inject(LibGamepadService);
-    private readonly trans = inject(TranslationService);
 
     /** The square's live scene, or null anywhere else. */
     private readonly square = computed(() => {
@@ -191,9 +191,5 @@ export class ChatUnlockNoticeComponent {
                 if (this.shown() && !this.hubMenu.open() && !this.rejoin.notifying() && !this.rejoin.unreachable()) this.notice.close();
             });
         inject(DestroyRef).onDestroy(() => this.gamepad.unregisterAction(PAD_CLOSE));
-    }
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
     }
 }

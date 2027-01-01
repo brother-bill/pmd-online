@@ -1,9 +1,9 @@
 import { Directionality } from '@angular/cdk/bidi';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, input, linkedSignal, output, signal, untracked, viewChild } from '@angular/core';
 import { LibGameButtonDirective, LibSoundFxService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import type { PmdCursorRailHost } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/pmd-pager.directive';
@@ -91,6 +91,7 @@ const PICTURE = { least: 26, most: 42 } as const;
     ],
 })
 export class PieceGridComponent {
+    protected readonly t = injectText();
     readonly pieces = input.required<readonly CatalogPiece[]>();
     /** The one chosen, by name: only where the grid chooses rather than adds. */
     readonly chosen = input<string | null | undefined>(undefined);
@@ -133,11 +134,6 @@ export class PieceGridComponent {
         const from = this.page() * this.size();
         return this.t('packRooms.decor.count', { from: total ? from + 1 : 0, to: from + this.shown().length, total });
     });
-    private readonly translations = inject(TranslationService);
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
-    }
 
     protected readonly kind = pieceName;
 

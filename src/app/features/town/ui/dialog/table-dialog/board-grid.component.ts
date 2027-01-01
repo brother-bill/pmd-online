@@ -2,14 +2,13 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    inject,
     input,
     output,
     signal,
     viewChild,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { itemNameFromEnglish } from '../../../../../shared/lib/items/item-name';
 import type { MinigameArt, MinigameCell, MinigameView } from '../../../../../shared/lib/minigames/minigame-def';
 
@@ -336,7 +335,7 @@ export function boardRows(view: MinigameView): { index: number; cells: BoardGrid
     ],
 })
 export class BoardGridComponent {
-    private readonly trans = inject(TranslationService);
+    private readonly text = injectText();
 
     readonly view = input.required<MinigameView>();
     /** False for spectators and while it isn't your turn — board stays readable. */
@@ -443,10 +442,5 @@ export class BoardGridComponent {
         this.focused.set(index);
         const cells = this.gridEl()?.nativeElement.querySelectorAll<HTMLElement>('.cell');
         cells?.[index]?.focus();
-    }
-
-    private text(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }
