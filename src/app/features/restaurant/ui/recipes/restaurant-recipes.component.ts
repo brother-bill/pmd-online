@@ -127,7 +127,6 @@ import type { RecipeIngredient, RestaurantRecipesData } from './restaurant-recip
             }
             .title {
                 margin: 0;
-                font-size: 1.125rem;
             }
             .intro {
                 margin: 0;

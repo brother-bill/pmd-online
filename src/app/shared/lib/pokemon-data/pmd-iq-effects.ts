@@ -84,4 +84,10 @@ export const IQ_SKILL_EFFECTS: Readonly<Record<string, string>> = {
     'Time Tripper':
         'It moves one speed level faster on every floor of a run. The stairs and a Wonder Tile never take it away.',
     'Absolute Mover': 'It can break through walls.',
+    'Berry Booster':
+        'The first berry it eats on a floor also raises its Attack, Defense, Special Attack and Special Defense until it leaves the floor.',
+    'Giant Toppler': 'Its attacks do 20% more damage to a foe of a stronger species than its own.',
+    'Big-Hit Softener':
+        'No single hit takes more than half of its maximum HP. One-hit knockout moves still knock it out.',
+    'Sly Dodger': 'Foes of a stronger species than its own miss it more often.',
 };

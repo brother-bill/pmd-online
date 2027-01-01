@@ -255,7 +255,6 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
             .title {
                 margin: 0;
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             .balances {

@@ -23,6 +23,7 @@ import { TownFaceHoldService } from '../../../../core/services/input/town-face-h
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { CoveredControls, DeckRect, TouchDeckControls } from './touch-deck-band';
+import { SidewaysTrialService } from '../../services/sideways-trial/sideways-trial.service';
 import {
     START_ROOM_VAR,
     THUMB_ROOM_VAR,
@@ -1017,6 +1018,7 @@ export class TouchControlsComponent {
     private readonly hudDock = inject(HudDockService);
     private readonly deckState = inject(TouchDeckService);
     private readonly upright = inject(UprightLayoutService);
+    private readonly sidewaysTrial = inject(SidewaysTrialService);
     private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     /** The controls as last measured; null before the first layout. */
     private readonly controls = signal<TouchDeckControls | null>(null);
@@ -1147,6 +1149,7 @@ export class TouchControlsComponent {
         });
         afterRenderEffect(() => {
             this.upright.plan();
+            this.sidewaysTrial.buttonsAt();
             untracked(() => this.measureControls());
         });
         this.destroyRef.onDestroy(() => {

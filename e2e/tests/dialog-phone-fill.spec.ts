@@ -28,7 +28,7 @@ import { IPHONE_13_PRO_INSETS, setSafeAreaInsets, type SafeAreaInsets } from '..
  *     filling it), so nothing is under the notch or the home bar, and
  *     nothing of the game (the touch stick, the chat) shows round it; the
  *     title and the footer are its full width, and the footer is at its foot
- *     (upright always; a short screen may let a tall one scroll), and both
+ *     (upright always; on its side it scrolls with the content), and both
  *     bands' color goes on to the screen's own edges, over the notch and the
  *     home bar;
  *  2. its LAST control, in DOM order, can be brought into view by a real
@@ -36,8 +36,9 @@ import { IPHONE_13_PRO_INSETS, setSafeAreaInsets, type SafeAreaInsets } from '..
  *     over two drawn frames as a finger is (`fingerTap`), so a control that moves on the touch itself misses. The tap's
  *     click is caught at the window before anything acts on it, so a Buy or
  *     a Leave does nothing to the next case;
- *  3. after that scroll the title and the X are still on screen, inside the
- *     safe area, and the X is what a tap at its center hits;
+ *  3. after that scroll the X is still on screen, inside the safe area, and
+ *     what a tap at its center hits, and upright so is the title. On its side
+ *     the title goes by with the rest (owner 2027-01-01);
  *  4. a real Tab moves focus to a control in the dialog that shows the
  *     game's focus ring and is not under the pinned title or footer.
  *
@@ -140,12 +141,16 @@ const FRAME_FAULTS = ({ insets, where, filled }: { insets: SafeAreaInsets; where
         el => getComputedStyle(el).position === 'sticky' && !!el.querySelector('h1, h2, h3') !== el.matches('h1, h2, h3'),
     );
     const close = frame.querySelector<HTMLElement>('[data-pmd-frame-close]');
+    // A short screen: one column, only the X stays.
+    const low = innerHeight <= 500;
+    const scrolled = (frame.querySelector<HTMLElement>(':scope > .frame-column-shell > .frame-column')?.scrollTop ?? 0) > 0;
     for (const [name, el] of [['the title', title], ['the X', close]] as const) {
         if (!el) {
             faults.push(`${where}: no ${name.slice(4)}`);
             continue;
         }
         const t = el.getBoundingClientRect();
+        if (el === title && low && scrolled) continue;
         if (t.width < 1 || t.height < 1 || !inside(t)) faults.push(`${where}: ${name} at ${box(t)} is not on screen in the safe area`);
     }
     if (title) {
@@ -161,6 +166,7 @@ const FRAME_FAULTS = ({ insets, where, filled }: { insets: SafeAreaInsets; where
             faults.push(`${where}: the footer at ${box(f)} is not the full width of ${box(r)}`);
         }
         const pinned = frame.classList.contains('pin-foot');
+        if (pinned && low) faults.push(`${where}: the footer is fixed on a short screen`);
         if (!pinned && innerHeight > innerWidth) faults.push(`${where}: the footer is not fixed on an upright screen`);
         // Short content or pinned, it ends at the foot; only a scrolled one is further down.
         if (pinned ? Math.abs(f.bottom - r.bottom) > SLACK : f.bottom < r.bottom - SLACK) {
@@ -237,7 +243,8 @@ const LAST_PLACE = (): { inView: boolean; move: number; column: { x: number; y: 
     const title = [...frame!.querySelectorAll<HTMLElement>('.frame-head *')].find(
         node => getComputedStyle(node).position === 'sticky',
     );
-    const top = Math.max(c.top, title?.getBoundingClientRect().bottom ?? c.top, 0);
+    const fixed = title && innerHeight > 500 ? title.getBoundingClientRect().bottom : c.top;
+    const top = Math.max(c.top, fixed, 0);
     const foot = frame!.querySelector<HTMLElement>(':scope.pin-foot > .frame-column-shell > .frame-column > .frame-foot');
     const covered = foot && !foot.contains(el) && foot.offsetHeight > 0 ? foot.getBoundingClientRect().top : Infinity;
     const bottom = Math.min(c.bottom, innerHeight, covered);

@@ -306,6 +306,16 @@ describe('the start lane\'s room, sideways on a floor', () => {
     });
 });
 
+describe('START and ! along the top (a layout on trial, sideways-trial.service.ts)', () => {
+    const at = deckOf(MEASURED['844x390']);
+    const moved = { ...at, report: rect([122, 4, 166, 48]), start: rect([172, 4, 256, 48]) };
+
+    it('are not the foot the bar and the story box stand over', () => {
+        expect(barBand(moved)).toEqual({ ...barBand(at), bottom: 0 });
+        expect(storyBandInsets(moved)).toEqual({ ...storyBandInsets(at), bottom: 0 });
+    });
+});
+
 /**
  * The landscape pass (2026-11-30): on a phone on its side, off a floor, the
  * HUD dock stands left of the deck's end column (hud-dock.component.ts),

@@ -20,7 +20,7 @@ import { UI_SFX_VOLUME } from '../../config/ui-sfx.config';
 import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
 import { DragPage } from '../../lib/input/drag-page';
 import { WheelPage } from '../../lib/input/wheel-page';
-import { pinnedInsets, visibleHeight } from '../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { revealInRegion, visibleHeight } from '../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { measureRowFit } from './row-fit';
 import { PmdDialogLists } from './pmd-dialog-lists';
 
@@ -721,24 +721,11 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         return stride > 0 && height > 0 ? Math.max(1, Math.floor(height / stride)) : BALANCE.cursorListWindow;
     }
 
-    /**
-     * Scroll the region, and only the region, until row `index` is in view.
-     * `scrollIntoView` would move every ancestor that scrolls as well: a
-     * phone's dialog is one scrolling column, and choosing a tab would push
-     * the tabs off it.
-     */
+    /** Bring row `index` into the region's view, moving nothing but the region. */
     private revealRow(index: number): void {
         const region = this.scroller();
         const row = this.element.children[index];
-        if (!region || !row) return;
-        const box = region.getBoundingClientRect();
-        const at = row.getBoundingClientRect();
-        // Rects are screen px; scrollTop is the pane's own, before its zoom.
-        const zoom = region.clientHeight > 0 ? box.height / region.clientHeight : 1;
-        const pinned = pinnedInsets(region);
-        const top = box.top + pinned.top * zoom;
-        const over = at.top < top ? at.top - top : Math.max(0, at.bottom - (box.bottom - pinned.bottom * zoom));
-        if (over !== 0) region.scrollTop += over / zoom;
+        if (region && row) revealInRegion(region, row);
     }
 
     /** The same navigate blip the dialog walk and the game menus play. */

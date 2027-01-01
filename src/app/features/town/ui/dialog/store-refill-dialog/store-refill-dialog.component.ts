@@ -97,7 +97,6 @@ export interface StoreRefillView {
 
             .title {
                 margin: 0;
-                font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             /* Room for the box inside the row's ring at any size. */

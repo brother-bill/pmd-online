@@ -1197,6 +1197,12 @@ export class PartySessionService {
     private rttProbeId = 0;
     /** The one outstanding probe per peer; a newer probe supersedes it. */
     private readonly pendingRtt = new Map<string, { id: number; sentAt: number }>();
+    /**
+     * Ping ticks each linked peer has let pass without a word of any kind
+     * (`letSilentPeerGo`). Ticks of OURS, not a time: a page that slept counts
+     * one on waking, before what was queued for it is delivered.
+     */
+    private readonly silentTicks = new Map<string, number>();
     /** When we last echoed each peer — a peer cannot make us reply faster than this. */
     private readonly lastRttReply = new Map<string, number>();
     /** Recent round trips per peer, as the player sees them (`recordRtt`), oldest first (`connectionDiagnostics`). */
@@ -2810,6 +2816,7 @@ export class PartySessionService {
         this.refusedPeers.clear();
         this.receiveBudgets.clear();
         this.pendingRtt.clear();
+        this.silentTicks.clear();
         this.lastRttReply.clear();
         this.rttSamples.clear();
         this.queuedRtt.clear();
@@ -2860,6 +2867,7 @@ export class PartySessionService {
         this._peers.set(next);
         this.onVotePeerLeave?.(peerId);
         this.pendingRtt.delete(peerId);
+        this.silentTicks.delete(peerId);
         this.lastRttReply.delete(peerId);
         this.rttSamples.delete(peerId);
         this.queuedRtt.delete(peerId);
@@ -2941,6 +2949,7 @@ export class PartySessionService {
     ): PartyChannel<Out, In> {
         const refused = this.refusedPeers;
         const budgets = this.receiveBudgets;
+        const silentTicks = this.silentTicks;
         const log = this.eventLog;
         const refuse = (peerId: string, kind: 'oversize' | 'flood', detail: string): void => {
             const admitted = this._peerConnections().get(peerId)?.connected === true;
@@ -2964,6 +2973,7 @@ export class PartySessionService {
                 const handler = value;
                 const gated: MessageAction<In>['onMessage'] = (data, context) => {
                     if (refused.has(context.peerId)) return undefined;
+                    silentTicks.delete(context.peerId);
                     const bytes = payloadBytes(data);
                     if (bytes !== undefined && bytes > BALANCE.partyMaxInboundBytes) {
                         refuse(context.peerId, 'oversize', `${name} bytes=${bytes}`);
@@ -3033,8 +3043,37 @@ export class PartySessionService {
     }
 
     /**
+     * The other half of a stalled peer, once a ping tick: its link reads as up
+     * and NOTHING comes over it, for longer than three of its pings go
+     * unanswered (`partyPingStaleMs`). Its page is frozen, or an ICE restart
+     * left the link one way. Nothing we send has to back up for that, so
+     * `peerSendFailed` never heard of it, and in a party of two no teammate
+     * reports the gap either (`party-mesh.ts`): its last presence kept it on
+     * the floor for good. The host's rounds each ran out a whole turn clock
+     * for it, and a friend who ordered the floor ordered nothing more
+     * (player report on the build of 2026-12-31).
+     *
+     * It is let go the same way: the party plays on without it, and the two
+     * pages pair again over signaling once both are there. True when it went.
+     *
+     * A message of any kind is a word, and so is an echo on the link's own
+     * probe channel, which does not wait behind a long transfer. A link a
+     * teammate still reports is the mesh ladder's, which restarts it first.
+     */
+    private letSilentPeerGo(room: Room, peerId: string): boolean {
+        const silent = (this.silentTicks.get(peerId) ?? 0) + 1;
+        this.silentTicks.set(peerId, silent);
+        if (silent * BALANCE.partyPingProbeMs <= BALANCE.partyPingStaleMs) return false;
+        if (this._meshGaps().some(gap => gap.peerId === peerId)) return false;
+        this.eventLog.noteLinkSilent(peerId);
+        this.closeListedPeer(room, peerId);
+        return true;
+    }
+
+    /**
      * Close the connection Trystero lists for `peerId` and run its leave (a
-     * stalled peer, above, and a half-open link in the mesh check).
+     * stalled peer and a silent one, above, and a half-open link in the mesh
+     * check).
      */
     private closeListedPeer(room: Room, peerId: string): void {
         const connection = (typeof room.getPeers === 'function' ? room.getPeers() : {})[peerId] as
@@ -4735,8 +4774,9 @@ export class PartySessionService {
             this._peerConnections.set(connections);
         }
         this._statusClock.update(value => value + 1);
-        for (const peerId of Object.keys(this.room?.getPeers() ?? {})) {
-            if (this.refusedPeers.has(peerId)) continue;
+        const room = this.room;
+        for (const peerId of room ? Object.keys(room.getPeers()) : []) {
+            if (!room || this.refusedPeers.has(peerId) || this.letSilentPeerGo(room, peerId)) continue;
             this.markPeerConnected(peerId);
             this.probePeer(peerId);
         }
@@ -5010,6 +5050,7 @@ export class PartySessionService {
         void probeRoundTrip(connection, BALANCE.partyPingProbeMs).then(ms => {
             if (ms === null || this.room !== room) return;
             this.probeAnsweredAt.set(peerId, Date.now());
+            this.silentTicks.delete(peerId);
             this.recordRtt(peerId, ms);
         });
     }

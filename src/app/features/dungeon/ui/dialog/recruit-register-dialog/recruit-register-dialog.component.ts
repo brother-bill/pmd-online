@@ -29,7 +29,6 @@ import { RecruitRegisterPaneComponent } from './recruit-register-pane.component'
 
             .title {
                 margin: 0;
-                font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             .intro {

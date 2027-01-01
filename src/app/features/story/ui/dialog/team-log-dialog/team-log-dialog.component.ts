@@ -419,7 +419,6 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
 
             .title {
                 margin: 0 0 8px;
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             .tabs {

@@ -90,7 +90,6 @@ export function act3CompleteCard(act4Released: boolean): ActCompleteData {
             .title {
                 margin: 0;
                 text-align: center;
-                font-size: calc(20px * var(--ui-font-scale, 1));
                 letter-spacing: 0.06em;
                 text-transform: uppercase;
             }

@@ -378,7 +378,6 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
 
             .title {
                 margin: 0;
-                font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             .modes,

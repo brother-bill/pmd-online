@@ -362,7 +362,6 @@ function writeOpen(open: ReadonlySet<string>): void {
 
             .title {
                 margin: 0 0 8px;
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             .ledger {
