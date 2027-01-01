@@ -453,6 +453,6 @@ bosses of dungeons 91, 89 and 90. What they add:
 ## Open items
 
 - none (no ticket yet: step 2 of §8, api-time and pmd-world on the new library, before the game)
-- none (built and switched off, turning it on is the owner's after the table of §7 and a server that knows the three items: step 8 of §8)
+- #8422 (turn the drops on, step 8 of §8: after the owner's yes to the table of §7, and with a server that knows the three items)
 - none (no ticket yet: §11, Calyrex)
 - none (no ticket yet: the art of §10, which SpriteCollab or an artist has to draw)
