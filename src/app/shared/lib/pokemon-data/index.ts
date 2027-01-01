@@ -35,7 +35,7 @@ export {
 } from './pmd-type-effectiveness';
 
 // Move adapter
-export type { MoveDetails, MoveTextTranslate } from './pmd-move-adapter';
+export type { MoveDetails, MoveTextTranslate, StrikeUser } from './pmd-move-adapter';
 export {
     getPMDMove,
     describeMove,
@@ -109,6 +109,7 @@ export {
     abilityFormeTarget,
     abilityFormeTo,
     formeMoveType,
+    oldFormeMoveType,
     isAbilityFormeOf,
     battleFormeDisplayName,
     battleFormeName,
@@ -239,11 +240,14 @@ export {
     FACADE_STATUSES,
     answersAsleep,
     chargeDefenseSteps,
+    failsOnTarget,
     leavesOneHp,
     liftedFromTarget,
+    liftsTarget,
     needsOppositeGender,
     needsOthersUsed,
     needsSleepingTarget,
+    needsTerrain,
 } from './move-rules/conditional';
 export { EOS_CRINGE_MOVES, EOS_CRINGE_PERCENT } from './move-rules/flinch';
 export type { GuardedAttack } from './move-rules/protection';

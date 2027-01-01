@@ -947,6 +947,7 @@ export class FishingService {
             itemId: furnitureId,
             source: 'fishing',
             interactive: opts.interactive ?? false,
+            everyVisit: true,
         });
     }
 

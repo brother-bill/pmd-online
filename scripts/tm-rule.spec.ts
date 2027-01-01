@@ -54,9 +54,10 @@ const KEPT_BY_THE_RULE: readonly string[] = ['Agility', 'Air Slash', 'Bug Buzz']
  * 2026-12-19, and Throat Chop's status, the floor's reach (Expanding Force
  * and Grassy Glide) and the status on a target whose stats rose this turn
  * (Alluring Voice and Burning Jealousy; all #7114) cleared theirs the same
- * day; all six went on sale together with theirs (#7114). None waits now.
+ * day; all six went on sale together with theirs (#7114). Poltergeist's
+ * cleared on 2027-01-01, when it began to fail on empty hands, and waits.
  */
-const AWAITING_CONTRACTS: readonly string[] = [];
+const AWAITING_CONTRACTS: readonly string[] = ['Poltergeist'];
 
 /** The price Sky gives every TM past TM50, which a Scarlet and Violet disc takes. */
 const SCARLET_VIOLET_PRICE = 6500;
@@ -138,17 +139,6 @@ test('the rule leaves out what a Mystery Dungeon table left out, what the engine
         assert.ok(svMoves.has(move), `${move} is no longer a Scarlet and Violet TM`);
         assert.ok(!rows.has(move), move);
     }
-    // Held for doc 83: a check that found a difference, or no check yet
-    // (doc 06 section 3.11's Open items).
-    const held: Record<string, 'differs'> = {
-        Poltergeist: 'differs',
-    };
-    const checks = checkIfReached(Object.keys(held));
-    for (const [move, check] of Object.entries(held)) {
-        assert.ok(svMoves.has(move), `${move} is no longer a Scarlet and Violet TM`);
-        assert.equal(checks.get(move), check, move);
-        assert.ok(!rows.has(move), move);
-    }
     // The six whose checks read `same` on 2026-12-13 are sold.
     for (const move of ['Fire Pledge', 'Grass Pledge', 'Water Pledge', 'Flip Turn', 'Temper Flare', 'Tera Blast']) {
         assert.ok(rows.has(move), move);
@@ -167,7 +157,7 @@ test('the rule leaves out what a Mystery Dungeon table left out, what the engine
         assert.ok(rows.has(move), move);
     }
     // Any still waiting on the regeneration read `same` too
-    // (`AWAITING_CONTRACTS`, empty since #7114's six went on sale).
+    // (`AWAITING_CONTRACTS`).
     const waiting = checkIfReached([...AWAITING_CONTRACTS]);
     for (const move of AWAITING_CONTRACTS) assert.equal(waiting.get(move), 'same', move);
 });

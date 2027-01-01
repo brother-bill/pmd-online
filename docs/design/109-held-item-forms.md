@@ -372,14 +372,23 @@ item pages do not name them.
   move picker, the "forget a move" question, and the Colosseum's move card. They
   ask `userMoveDetails(move, user)`, where `user` is the Pokémon and its form now
   (`bodyMoveUser` for a dungeon body, `entryMoveUser` for a saved one), so a later
-  row with `moveTypes` needs nothing more. Aura Wheel goes by the same lookup. A
+  row with `moveTypes` needs nothing more. Aura Wheel goes by the same lookup,
+  and so do Raging Bull (the Tauros breed) and Revelation Dance (the user's first
+  type). On a dungeon floor the move cards, the ground menu's move pages and the
+  queued-move ring show the type the next strike would have instead
+  (`liveMoveUser`, over `strikeMoveType`): Weather Ball has the sky's, Terrain
+  Pulse the terrain's. A question that outlasts the floor (learn this move, forget
+  that one) keeps to what the Pokémon alone decides. A
   TM, the wiki's move list and a shop's shelf are about no one Pokémon and show
   the move's own type.
 - **Its hit effect** is the mask's too. Neither Ivy Cudgel nor Aura Wheel has a
   picture of its own, so each draws its type's effect, and `userMoveEffect(move,
-  user)` picks it from the type above: water, embers or rocks for a mask, and a
-  dark burst with no lightning bolt for Hangry Mode. The attacker sends the effect
-  with its strike, so every player in a party sees the same one.
+  user)` picks it: water, embers or rocks for a mask, and a dark burst with no
+  lightning bolt for Hangry Mode. In a strike it goes by the type the strike has
+  (`strikeUser`, over `strikeMoveType`), so the same holds for Revelation Dance,
+  Terrain Pulse, and a move an ability or Ion Deluge retypes. Raging Bull goes by
+  Tauros' breed, and Weather Ball plays its one sheet for the sky. The attacker
+  sends the effect with its strike, so every player in a party sees the same one.
 - **In the Colosseum** a mask that is only held does nothing. A fighter stored in a
   mask's form has that type on its card, in its strikes and their effect, and in
   the count behind the Tera Shard (`teraTypeFor`).

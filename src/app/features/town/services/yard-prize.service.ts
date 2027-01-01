@@ -162,6 +162,7 @@ export class YardPrizeService {
             id: yardPrizeGrantId(prize.id),
             itemId: prize.furnitureId,
             source: 'yard',
+            everyVisit: true,
         });
         if (placed === 'bag' || placed === 'storage') {
             if (!isConvertedFurniture(prize.furnitureId)) return placed;

@@ -1,11 +1,13 @@
 import type { ElementRef } from '@angular/core';
-import { ChangeDetectionStrategy, Component, DestroyRef, afterRenderEffect, computed, effect, inject, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, viewChild, viewChildren } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ColosseumPlacementStore } from '../../services/colosseum-placement.store';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { dialogPresses } from '../../../../core/services/dialog/dialog-presses';
+import { takeWhenNoDialog } from '../../../../core/services/dialog/take-when-no-dialog';
 import { injectText } from '../../../../core/services/i18n/inject-text';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
@@ -71,6 +73,9 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
  * walked with the on-screen stick and A there, so while it is up the sheet is
  * short, over those: the cursor's tile, what the buttons do, and a Back that
  * does what B does.
+ *
+ * Under a dialog that is already up (a party invite) the panel is drawn but
+ * takes neither the focus nor the input until the dialog closes.
  */
 @Component({
     selector: 'app-colosseum-placement',
@@ -319,31 +324,24 @@ export class ColosseumPlacementComponent {
         // in the menu the bridge walks this panel's buttons (Ⓑ is Back); in
         // the grid the panel reads its own keys, so the claim is self-driven
         // and one press never both moves the grid cursor and walks focus.
-        let releaseClaim: (() => void) | null = null;
-        let claimedGrid: boolean | null = null;
-        afterRenderEffect(() => {
-            const el = this.panel()?.nativeElement ?? null;
-            const grid = this.store.mode() === 'grid';
-            if (releaseClaim && (!el || claimedGrid !== grid)) {
-                releaseClaim();
-                releaseClaim = null;
-            }
-            if (el && !releaseClaim) {
-                releaseClaim = dialogs.claimInput({ element: el, cancel: () => this.onBack(), selfDriven: grid });
-                claimedGrid = grid;
-            }
-        });
-        destroyRef.onDestroy(() => releaseClaim?.());
+        takeWhenNoDialog(
+            () => {
+                const el = this.panel()?.nativeElement;
+                return el ? [el, this.store.mode() === 'grid'] : null;
+            },
+            ([element, selfDriven]) => dialogs.claimInput({ element, cancel: () => this.onBack(), selfDriven }),
+        );
         const all = [...Object.values(GRID_ACTIONS), GRID_PICK, GRID_BACK];
         for (const a of all) this.gamepad.registerAction(a.name, { keyboard: [...a.keyboard], gamepad: { buttons: [...a.buttons] } });
         destroyRef.onDestroy(() => {
             for (const a of all) this.gamepad.unregisterAction(a.name);
         });
+        const isDialogs = dialogPresses();
         this.gamepad
             .buttonEvents()
             .pipe(takeUntilDestroyed(destroyRef))
             .subscribe(event => {
-                if (event.type !== 'down' || !this.store.edit() || this.store.mode() !== 'grid') return;
+                if (isDialogs(event) || event.type !== 'down' || !this.store.edit() || this.store.mode() !== 'grid') return;
                 const step = Object.values(GRID_ACTIONS).find(a => a.name === event.action);
                 if (step) this.store.move(step.dx, step.dy);
                 else if (event.action === GRID_PICK.name) this.store.activate();
@@ -359,13 +357,13 @@ export class ColosseumPlacementComponent {
         // Back to the menu (Escape or Ⓑ in the grid): the first button takes
         // focus again, so the focus ring is never left on nothing. So does a
         // new placement opening, and a phone turned, which draws them anew.
-        effect(() => {
-            this.choices();
-            this.upright();
-            if (this.store.mode() === 'menu' && this.store.edit()) {
-                queueMicrotask(() => this.buttons()[0]?.nativeElement.focus());
-            }
-        });
+        takeWhenNoDialog(
+            () => {
+                const edit = this.store.edit();
+                return edit && this.store.mode() === 'menu' ? [edit, this.choices(), this.upright()] : null;
+            },
+            () => this.buttons()[0]?.nativeElement.focus(),
+        );
     }
 
     /** A pointer or Tab into the menu while in grid mode hands the arrows back to it. */

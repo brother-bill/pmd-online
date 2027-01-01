@@ -78,6 +78,8 @@ describe('SyncService: Rest and leave keeps the suspended run on the server (#62
     let calls: SaveCall[];
     /** Answers for the next PUTs, in order; a 200 that stores the save once they run out. */
     let putStatuses: number[];
+    /** Is a PUT stored and its answer lost on the way back? */
+    let answersLost: boolean;
     /** Answers for the next DELETEs, in order; a 200 once they run out. */
     let deleteStatuses: number[];
     /** What `RUN_IN_PLAY` answers. */
@@ -106,12 +108,12 @@ describe('SyncService: Rest and leave keeps the suspended run on the server (#62
         if (status !== undefined && status !== 200) return json(status, {});
         const { suspendedRun, basedOnRevision: _base, expectedAccountId: _account, ...blob } = sent ?? {};
         clouds.set(as, blob as unknown as PmdSaveBlob);
-        if (suspendedRun === undefined) return json(200, { savedAt: blob['savedAt'], slot: 1 });
+        if (suspendedRun === undefined) return answersLost ? json(503, {}) : json(200, { savedAt: blob['savedAt'], slot: 1 });
         // As api-time: validated by the contract, stored per account and slot, answered.
         const state = SuspendedRunStateSchema.parse(suspendedRun);
         const record: SuspendedRunRecord = { ...state, slot: 1, storedAt: new Date().toISOString() };
         runs.set(as, record);
-        return json(200, { savedAt: blob['savedAt'], slot: 1, suspendedRun: record });
+        return answersLost ? json(503, {}) : json(200, { savedAt: blob['savedAt'], slot: 1, suspendedRun: record });
     }
 
     /** One page load: a fresh injector over the same device (database, localStorage) and the same cloud. */
@@ -165,6 +167,7 @@ describe('SyncService: Rest and leave keeps the suspended run on the server (#62
         calls = [];
         putStatuses = [];
         deleteStatuses = [];
+        answersLost = false;
         playing = false;
         freshDevice();
         configure();
@@ -247,6 +250,26 @@ describe('SyncService: Rest and leave keeps the suspended run on the server (#62
             expect(clouds.get(A.id)?.profile.money, 'with the save it suspends').toBe(77);
             expect(runs.get(A.id)?.bag).toEqual(BAG);
             expectRejoinable(await parkedSkyTower());
+        });
+
+        it('stored with its answer lost, and the run over since: it is not rebuilt, and the server forgets it', async () => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            const sync = await syncedGame();
+            answersLost = true;
+            expect(await restAndLeave(sync)).toBe(false);
+            expect(runs.get(A.id), 'the server has it').toBeDefined();
+            await database().clearRunState('sky-tower');
+            answersLost = false;
+
+            reload();
+            await boot().settled();
+            await vi.waitFor(() => expect(runs.has(A.id)).toBe(false));
+            expect(await parkedSkyTower(), 'its bag is home').toBeUndefined();
+            expect(deletes()).toHaveLength(1);
+
+            reload();
+            await boot().settled();
+            expect(await parkedSkyTower()).toBeUndefined();
         });
 
         it('a failed upload is tried again, keeps the run on the device, and the next page sends it with its first push', async () => {

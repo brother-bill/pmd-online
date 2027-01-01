@@ -7,7 +7,7 @@ import {
     calcPMDTypeEffectiveness,
     eosMoveAiWeight,
     fewestHitCount,
-    formeMoveType,
+    oldFormeMoveType,
     getMoveMechanics,
     getPMDMove,
     leavesOneHp,
@@ -19,7 +19,7 @@ import { chance, pick, shuffleInPlace, weightedIndex } from '../../../../shared/
 import { ALL_OFFSETS, chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import { areHostile, isEnemy, isNeutralToAi, isWalkingPartyAlly, swapsPastShopkeeper } from './entity-queries';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
-import { bagMatchupsOf, battleStatsOf, formeItemOf, strikeMoveAccuracy, strikeSpeciesOf, strongWindsOf, terrainOf } from './strike-inputs';
+import { bagMatchupsOf, battleStatsOf, formeItemOf, strikeMoveAccuracy, strikeMoveType, strikeSpeciesOf, strongWindsOf, terrainOf } from './strike-inputs';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { DungeonPathfinder } from './dungeon-pathfinder';
@@ -107,7 +107,7 @@ import {
 import { explosionFizzles } from './explosion-blast';
 import { heldBonuses } from './held-item-gate';
 import { castFails } from './cast-fails';
-import { chargingStages, conditionContext, targetSparedBy, wastedOn } from './move-conditions';
+import { chargingStages, conditionContext, moveFailsOn, targetSparedBy, wastedOn } from './move-conditions';
 import { hasLiveType, liveTypes, retypedContext, typeStateChangesNothing, typesUnder } from './live-types';
 
 /**
@@ -1041,7 +1041,9 @@ function sureDamage(
             ...terrainOf(context.getFloorConditions?.() ?? []),
             ...strongWindsOf(context, attacker, foe),
             ...formeItemOf(attacker),
-            moveType: formeMoveType(attacker.speciesName, attacker.formeSpecies, moveName),
+            ...(attacker.oldMoveTypes
+                ? { moveType: oldFormeMoveType(attacker.speciesName, attacker.formeSpecies, moveName), oldMoveTypes: true }
+                : { moveType: strikeMoveType(attacker, getPMDMove(moveName), context).calcType }),
             attackerStats: battleStatsOf(attacker),
             defenderStats: battleStatsOf(foe),
             ...retypedContext(attacker, foe),
@@ -2483,7 +2485,7 @@ export class EnemyAI {
         let foes = 0;
         let allies = 0;
         for (const t of caught) {
-            if (t.stats.hp <= 0 || t.id === entity.id) continue;
+            if (t.stats.hp <= 0 || t.id === entity.id || moveFailsOn(moveName, entity, t)) continue;
             const types = [...liveTypes(t)];
             const eff = types.length > 0 ? calcPMDTypeEffectiveness(abilityMoveType(entity, move), types, gen) : 1;
             if (areHostile(entity, t)) foes += eff;

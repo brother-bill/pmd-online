@@ -118,6 +118,16 @@ describe('the dungeon hotkeys are behind the developer gate and their switches',
         expect(bossed()).toHaveBeenCalledOnce();
     });
 
+    it('a held key is one press: the repeats skip no more floors, and do not reopen what ESC closed', async () => {
+        withUrl('?dev');
+        const { listeners, dialogService, advanced, bossed } = eventScene();
+        for (const key of ['ESC', 'N', 'G', 'V']) listeners.get(`keydown-${key}`)!({ repeat: true });
+        await Promise.resolve();
+        expect(dialogService.open).not.toHaveBeenCalled();
+        expect(advanced()).not.toHaveBeenCalled();
+        expect(bossed()).not.toHaveBeenCalled();
+    });
+
     it('the flag with the switches off (the default): no debug key does anything', () => {
         withUrl('?dev');
         const { listeners, dialogService, advanced, bossed } = eventScene(true, []);

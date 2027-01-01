@@ -376,8 +376,7 @@ export interface PMDDamageContext {
     /**
      * The floor conditions the calc itself has to know (dungeon moves 2/2):
      * Gravity grounds the defender (Flying types and Levitate lose their
-     * Ground immunity), Wonder Room trades every Defense with its Sp. Def,
-     * and `moveType` is the type Ion Deluge resolves a Normal move as.
+     * Ground immunity) and Wonder Room trades every Defense with its Sp. Def.
      * Absent is a floor without them.
      */
     gravity?: boolean;
@@ -390,7 +389,21 @@ export interface PMDDamageContext {
      */
     defenderGrounded?: boolean;
     wonderRoom?: boolean;
+    /**
+     * The type this use strikes as, when it is not the move's own, for every
+     * move: the turn system's answer (`strikeMoveType`). An ability's
+     * conversion alone is left out, since pmd-damage makes it itself. Absent,
+     * pmd-damage settles what the two species and this context decide.
+     */
     moveType?: TypeName;
+    /**
+     * A Colosseum bout sealed under rules 1 or 2 (`colosseum-rules.ts`): the
+     * roll keeps the type the calculator gives a move by its name, and the
+     * chart the move's own, as both did then, and a move the calculator has
+     * no data for (Cut), or whose condition it finds unmet (Poltergeist),
+     * still deals 1. Written for nothing else.
+     */
+    oldMoveTypes?: boolean;
     /**
      * The attacker's rank in this move (doc 87 §3.1), 1 to 5: the resolved
      * power for this use is scaled by the rank's step (`rankedPower`) before

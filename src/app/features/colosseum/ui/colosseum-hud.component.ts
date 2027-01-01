@@ -4,7 +4,8 @@ import {
     DOCUMENT,
     DestroyRef,
     type ElementRef,
-    afterRenderEffect,
+    Injector,
+    afterNextRender,
     computed,
     effect,
     inject,
@@ -20,6 +21,8 @@ import { ColosseumRenownService } from '../services/colosseum-renown.service';
 import { ColosseumRunService, type ColosseumOwnChoice } from '../services/colosseum-run.service';
 import { ColosseumHudStore, type ColosseumPanel } from '../services/colosseum-hud.store';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { dialogPresses } from '../../../core/services/dialog/dialog-presses';
+import { takeWhenNoDialog } from '../../../core/services/dialog/take-when-no-dialog';
 import { HANDBOOK } from '../../../core/services/handbook/handbook';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
@@ -1229,33 +1232,33 @@ export class ColosseumHudComponent {
     /** Where focus was when a panel opened, to hand it back when it closes. */
     private returnFocus: HTMLElement | null = null;
 
+    private readonly destroyRef = inject(DestroyRef);
+    private readonly injector = inject(Injector);
+
     constructor() {
-        const destroyRef = inject(DestroyRef);
+        const destroyRef = this.destroyRef;
 
         // The pad and the arrow keys walk this overlay while it is up: one
         // claim for the whole surface, the lib's own seam (`full-view`).
-        let releaseClaim: (() => void) | null = null;
+        //
         // The result appears under whatever the player was pressing, so its
         // Continue asks for a fresh press (`guardConfirm`): a key held through
         // the hold does not run on into it. So does a starting bout, whose
         // Pause takes focus under the press that started it, and a pick made,
         // whose Confirm takes it under the press that picked. Each is its own
-        // claim. Not taken again under an open dialog, which would lose the
-        // pad to it.
-        let guarded: 'watching' | 'settled' | 'picked' | null = null;
-        afterRenderEffect(() => {
-            const el = this.root()?.nativeElement ?? null;
-            const stage = this.store.stage();
-            const guard = stage === 'watching' || stage === 'settled' ? stage : this.armyPicker()?.canConfirm() ? 'picked' : null;
-            if (releaseClaim && (!el || (guard !== guarded && !this.dialogs.hasOpenDialogs()))) {
-                releaseClaim();
-                releaseClaim = null;
-            }
-            if (el && !releaseClaim) {
+        // claim.
+        takeWhenNoDialog(
+            () => {
+                const el = this.root()?.nativeElement;
+                const stage = this.store.stage();
+                const guard = stage === 'watching' || stage === 'settled' ? stage : this.armyPicker()?.canConfirm() ? 'picked' : null;
+                return el ? [el, guard] : null;
+            },
+            ([el, guard]) => {
                 // A phone turned moves the top bar in or out of the overlay
                 // under the same claim.
                 const box = () => untracked(() => (this.upright() ? this.bar()?.nativeElement : null) ?? el);
-                releaseClaim = this.dialogs.claimInput({
+                return this.dialogs.claimInput({
                     get element() {
                         return box();
                     },
@@ -1264,9 +1267,8 @@ export class ColosseumHudComponent {
                     cancel: () => this.cancel(),
                     guardConfirm: guard !== null,
                 });
-                guarded = guard;
-            }
-        });
+            },
+        );
 
         // The hold on the winners: the next press skips it.
         effect(onCleanup => {
@@ -1290,14 +1292,15 @@ export class ColosseumHudComponent {
         });
         destroyRef.onDestroy(() => holdPad(false));
 
-        // The two panels on the pad, for as long as the overlay is up.
+        // The HUD's toggles on the pad, for as long as the overlay is up. No
+        // repeat: a held button is one press, or it flips them on and off.
         let registered = false;
         effect(() => {
             const active = this.store.active();
             untracked(() => {
                 if (active && !registered) {
                     for (const action of COLOSSEUM_ACTIONS) {
-                        this.gamepad.registerAction(action, { gamepad: { buttons: [...this.bindings.buttonsFor(action)] } });
+                        this.gamepad.registerAction(action, { gamepad: { buttons: [...this.bindings.buttonsFor(action)] }, repeat: false });
                     }
                     registered = true;
                 } else if (!active && registered) {
@@ -1306,11 +1309,12 @@ export class ColosseumHudComponent {
                 }
             });
         });
+        const isDialogs = dialogPresses();
         this.gamepad
             .buttonEvents()
             .pipe(takeUntilDestroyed(destroyRef))
             .subscribe(event => {
-                if (event.type !== 'down' || !this.store.active() || this.dialogs.hasOpenDialogs()) return;
+                if (isDialogs(event) || event.type !== 'down' || !this.store.active()) return;
                 // On the order panel the pad's Y is the dungeon's face-in-place
                 // (the panel turns the pilot with it); the kit is K or the button.
                 if (event.action === INPUT_ACTIONS.COLOSSEUM_KIT && this.store.hop()?.phase !== 'order') this.toggle('kit');
@@ -1321,14 +1325,14 @@ export class ColosseumHudComponent {
             });
 
         // The result's Continue takes focus when it appears.
-        let lastSettled: ArmySettled | null = null;
-        afterRenderEffect(() => {
-            const s = this.store.settled();
-            const el = this.continueButton()?.nativeElement;
-            if (!el || s === lastSettled) return;
-            lastSettled = s;
-            el.focus({ preventScroll: true });
-        });
+        takeWhenNoDialog(
+            () => {
+                const settled = this.store.settled();
+                if (!settled) return null;
+                return this.continueButton() ? [settled] : undefined;
+            },
+            () => this.continueButton()?.nativeElement.focus({ preventScroll: true }),
+        );
 
         // The hop-in and the item panel hold the bout until they are
         // answered. In the band they would be behind an open Kit or Log, with
@@ -1346,92 +1350,79 @@ export class ColosseumHudComponent {
         const closeButton = (panel: ColosseumPanel): HTMLElement | null =>
             this.column()?.nativeElement.querySelector<HTMLElement>(`[data-testid="colosseum-${panel}-close"]`) ?? null;
 
+        // Is the focus on nothing (what had it is gone)?
+        const unfocused = (): boolean => {
+            const active = this.documentRef.activeElement;
+            return !active || active === this.documentRef.body || !active.isConnected;
+        };
+
         // A phone turned draws the column anew in the other place, which
         // drops the focus. The run's steps and the prompts take it back
         // themselves; the result and an open Kit or Log are the HUD's.
-        let lastColumn: HTMLElement | null = null;
-        let lastUpright = false;
-        afterRenderEffect(() => {
-            const column = this.column()?.nativeElement ?? null;
-            const upright = this.upright();
-            if (column === lastColumn) return;
-            const turned = !!column && !!lastColumn && upright !== lastUpright;
-            lastColumn = column;
-            lastUpright = upright;
-            const active = this.documentRef.activeElement;
-            if (!turned || (active && active !== this.documentRef.body)) return;
-            const panel = untracked(this.store.panel);
-            (panel ? closeButton(panel) : this.continueButton()?.nativeElement)?.focus({ preventScroll: true });
-        });
+        takeWhenNoDialog(
+            () => {
+                const column = this.column()?.nativeElement;
+                return column ? [column, this.upright()] : null;
+            },
+            ([, upright], was) => {
+                if (!was || was[1] === upright || !unfocused()) return;
+                const panel = this.store.panel();
+                (panel ? closeButton(panel) : this.continueButton()?.nativeElement)?.focus({ preventScroll: true });
+            },
+        );
 
         // A panel opening takes focus to its Close; closing hands it back.
-        let lastPanel: ColosseumPanel | null = null;
-        afterRenderEffect(() => {
-            const panel = this.store.panel();
-            const column = this.column()?.nativeElement;
-            if (panel === lastPanel || !this.root() || (panel && !column)) return;
-            const was = lastPanel;
-            lastPanel = panel;
-            if (panel) {
-                closeButton(panel)?.focus({ preventScroll: true });
-            } else if (was) {
-                // A prompt that closed the panel has the focus already.
-                if (untracked(this.prompt) && this.sheets().some(sheet => sheet.contains(this.documentRef.activeElement))) return;
-                const back = this.returnFocus?.isConnected ? this.returnFocus : (was === 'kit' ? this.kitToggle() : this.logToggle())?.nativeElement;
-                back?.focus({ preventScroll: true });
-                this.returnFocus = null;
-            }
-        });
-
-        // Focus that is on nothing goes to the Pause button.
-        const pauseIfUnfocused = (): void => {
-            const active = this.documentRef.activeElement;
-            if (active && active !== this.documentRef.body && active.isConnected) return;
-            this.pauseToggle()?.nativeElement.focus({ preventScroll: true });
-        };
+        takeWhenNoDialog(
+            () => {
+                const panel = this.store.panel();
+                return this.root() && (!panel || this.column()) ? [panel] : undefined;
+            },
+            ([panel], was) => {
+                if (panel) {
+                    closeButton(panel)?.focus({ preventScroll: true });
+                } else if (was?.[0]) {
+                    // A prompt that closed the panel has the focus already.
+                    if (this.prompt() && this.sheets().some(sheet => sheet.contains(this.documentRef.activeElement))) return;
+                    const back = this.returnFocus?.isConnected ? this.returnFocus : (was[0] === 'kit' ? this.kitToggle() : this.logToggle())?.nativeElement;
+                    back?.focus({ preventScroll: true });
+                    this.returnFocus = null;
+                }
+            },
+        );
 
         // A bout starting takes the button that started it away with its
-        // panel, so the keyboard would be left on nothing. Whatever still has
-        // focus (an open panel, a dialog) keeps it.
-        let lastWatching = false;
-        afterRenderEffect(() => {
-            const watching = this.store.active() && this.store.stage() === 'watching';
-            if (watching === lastWatching) return;
-            lastWatching = watching;
-            if (watching && !untracked(this.dialogs.hasOpenDialogs)) pauseIfUnfocused();
+        // panel, so the keyboard would be left on nothing: Pause takes the
+        // focus then, and again when Resume goes with its card. Whatever
+        // still has focus (an open panel) keeps it. Pausing puts it on
+        // Resume, unless the player is in a panel, the hop-in or the manual
+        // as the bout pauses (they paused to use it).
+        const boutFocus = computed(() => {
+            if (!this.store.active() || this.store.stage() !== 'watching') return null;
+            if (!this.store.paused()) return 'pause';
+            const busy = untracked(() => this.store.panel() !== null || this.store.hop() !== null || this.store.item() !== null || this.manualOpen());
+            return busy ? 'stay' : 'resume';
         });
+        takeWhenNoDialog(
+            () => {
+                const to = boutFocus();
+                return to && [to];
+            },
+            ([to]) => {
+                if (to === 'resume') this.resumeButton()?.nativeElement.focus({ preventScroll: true });
+                else if (to === 'pause' && unfocused()) this.pauseToggle()?.nativeElement.focus({ preventScroll: true });
+            },
+        );
 
         // A phone turned while a bout plays draws the top bar, the speeds and
         // the pause card anew in the other place, which drops their focus.
-        let lastTurn = untracked(this.upright);
-        afterRenderEffect(() => {
-            const upright = this.upright();
-            if (upright === lastTurn) return;
-            lastTurn = upright;
-            untracked(() => {
-                if (!this.store.active() || this.store.stage() !== 'watching') return;
-                if (this.store.panel() !== null || this.prompt() !== null || this.dialogs.hasOpenDialogs()) return;
-                const active = this.documentRef.activeElement;
-                if (active && active !== this.documentRef.body && active.isConnected) return;
+        takeWhenNoDialog(
+            () => [this.upright()],
+            (_, was) => {
+                if (!was || !this.store.active() || this.store.stage() !== 'watching') return;
+                if (this.store.panel() !== null || this.prompt() !== null || !unfocused()) return;
                 (this.resumeButton() ?? this.pauseToggle())?.nativeElement.focus({ preventScroll: true });
-            });
-        });
-
-        // Pausing puts focus on Resume, unless the player is in a panel or
-        // the hop-in (they paused to use it); resuming from Resume hands it
-        // to the Pause button, so the keyboard is never left on nothing.
-        let lastPaused = false;
-        afterRenderEffect(() => {
-            const paused = this.store.paused() && this.store.stage() === 'watching';
-            if (paused === lastPaused) return;
-            lastPaused = paused;
-            if (paused) {
-                const busy = this.store.panel() !== null || this.store.hop() !== null || this.store.item() !== null || this.manualOpen();
-                if (!busy) this.resumeButton()?.nativeElement.focus({ preventScroll: true });
-            } else {
-                pauseIfUnfocused();
-            }
-        });
+            },
+        );
 
         // How many of the player's own can come, read as each pick with a seat for one opens.
         effect(() => {
@@ -1445,38 +1436,31 @@ export class ColosseumHudComponent {
         // focus: it goes back to Confirm once the pick is made, or the first offer.
         // One just brought from the roster arrives picked and takes the focus from
         // the button that asked for it; one taken away leaves it to the first offer.
-        let lastOwn: ArmyPickerCard | null = null;
-        let lastPick = '';
-        let lastPanelEl: HTMLElement | null = null;
-        afterRenderEffect(() => {
-            const p = this.picker();
-            const box = this.armyPicker()?.panel()?.nativeElement ?? null;
-            const key = p && box ? `${p.view.mode}:${this.receipt()?.rev ?? -1}` : '';
-            const fresh = key !== lastPick;
-            const moved = box !== lastPanelEl;
-            const own = this.pickerOwn()?.card ?? null;
-            const ownChanged = own !== lastOwn;
-            const brought = ownChanged && own !== null;
-            lastPick = key;
-            lastPanelEl = box;
-            lastOwn = own;
-            if (!box || !(fresh || moved || ownChanged)) return;
-            const active = box.ownerDocument.activeElement;
-            if (!fresh && !brought && active && active !== box.ownerDocument.body) return;
-            const offer = '[data-testid^="army-picker-offer-"]';
-            const picker = untracked(this.armyPicker);
-            if (!brought && picker && untracked(picker.canConfirm)) {
-                picker.focusConfirm();
-                return;
-            }
-            const target = (brought ? box.querySelector<HTMLElement>(`${offer}[aria-pressed="true"]`) : null) ?? box.querySelector<HTMLElement>(offer);
-            // The sheet scrolls in its own box, so bringing the card into view
-            // moves nothing else; so do the offers once one is brought.
-            target?.focus({ preventScroll: !this.pickerSheet() && !brought });
-        });
+        takeWhenNoDialog(
+            () => {
+                const p = this.picker();
+                const picker = this.armyPicker();
+                const box = picker?.panel()?.nativeElement;
+                if (!p || !picker || !box) return null;
+                return [`${p.view.mode}:${this.receipt()?.rev ?? -1}`, this.pickerOwn()?.card ?? null, box, picker];
+            },
+            ([pick, own, box, picker], was) => {
+                const fresh = was?.[0] !== pick;
+                const brought = !!was && own !== null && own !== was[1];
+                if (!fresh && !brought && !unfocused()) return;
+                if (!brought && picker.canConfirm()) {
+                    picker.focusConfirm();
+                    return;
+                }
+                const offer = '[data-testid^="army-picker-offer-"]';
+                const target = (brought ? box.querySelector<HTMLElement>(`${offer}[aria-pressed="true"]`) : null) ?? box.querySelector<HTMLElement>(offer);
+                // The sheet scrolls in its own box, so bringing the card into view
+                // moves nothing else; so do the offers once one is brought.
+                target?.focus({ preventScroll: !this.pickerSheet() && !brought });
+            },
+        );
 
         destroyRef.onDestroy(() => {
-            releaseClaim?.();
             if (registered) for (const action of COLOSSEUM_ACTIONS) this.gamepad.unregisterAction(action);
         });
     }
@@ -1664,8 +1648,7 @@ export class ColosseumHudComponent {
             // A chunk that failed to load is the connection banner's to report.
         } finally {
             this.manualOpen.set(false);
-            const button = returnTo?.isConnected ? returnTo : this.howToButton()?.nativeElement;
-            if (button?.isConnected && !this.dialogs.hasOpenDialogs()) button.focus({ preventScroll: true });
+            this.handBack(() => (returnTo?.isConnected ? returnTo : this.howToButton()?.nativeElement));
         }
     }
 
@@ -1677,9 +1660,23 @@ export class ColosseumHudComponent {
      */
     protected openRenown(button: HTMLElement): void {
         this.dialogs.open(RenownDialogComponent).closed.subscribe(() => {
-            const back = button.isConnected ? button : this.column()?.nativeElement.querySelector<HTMLElement>('[data-testid="colosseum-renown-open"]');
-            if (back && !this.dialogs.hasOpenDialogs()) back.focus({ preventScroll: true });
+            this.handBack(() => (button.isConnected ? button : this.column()?.nativeElement.querySelector<HTMLElement>('[data-testid="colosseum-renown-open"]')));
         });
+    }
+
+    /**
+     * Focus back to the button a dialog was opened from, as it closes. After
+     * the render: a panel redrawn under the dialog (a phone turned) takes the
+     * focus in that one (`takeWhenNoDialog`), and the button goes before it.
+     */
+    private handBack(button: () => HTMLElement | null | undefined): void {
+        if (this.destroyRef.destroyed) return;
+        afterNextRender(
+            () => {
+                if (!this.dialogs.hasOpenDialogs()) button()?.focus({ preventScroll: true });
+            },
+            { injector: this.injector },
+        );
     }
 
     protected leave(): void {

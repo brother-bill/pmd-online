@@ -1,17 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { Subject } from 'rxjs';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TutorialSkipComponent } from './tutorial-skip.component';
+import { holdPadButton } from '../../../../../testing/hold-pad-button';
 import { driveInputDevice } from '../../../../../testing/input-device-drive';
 import { TutorialSkipState } from '../../services/tutorial-skip-controls.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../../shared/enums/scenes';
 
-function render() {
+function render({ realPad = false } = {}) {
     const eligible = signal(true), busy = signal(false), menuOpen = signal(false), dialog = signal(false), failed = signal(false);
     const request = vi.fn(async () => undefined);
     const scene = signal({ scene: { key: Scenes.BeachIntro } });
@@ -22,7 +23,7 @@ function render() {
         { provide: DialogService, useValue: { hasOpenDialogs: dialog } },
         { provide: SceneService, useValue: { currentScene: scene } },
         { provide: TranslationService, useValue: { instant: (key: string) => key } },
-        { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction, buttonEvents: () => pad } },
+        ...(realPad ? [] : [{ provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction, buttonEvents: () => pad } }]),
     ] });
     const fixture = TestBed.createComponent(TutorialSkipComponent);
     document.body.append(fixture.nativeElement);
@@ -51,6 +52,13 @@ describe('tutorial skip launcher and Beach-only menu', () => {
         const close = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
         document.dispatchEvent(close); view.fixture.detectChanges();
         expect(view.host.querySelector('section')).toBeNull();
+    });
+
+    it('a held START opens the Beach menu and leaves it open', () => {
+        const view = render({ realPad: true });
+        const states = new Set<boolean>();
+        holdPadButton(TestBed.inject(LibGamepadService), LibGamepadButton.START, () => states.add(view.menuOpen()));
+        expect([...states]).toEqual([true]);
     });
 
     it('leaves Hub menus and dialog focus ownership untouched', () => {

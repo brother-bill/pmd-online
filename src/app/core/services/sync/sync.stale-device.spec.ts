@@ -351,6 +351,79 @@ describe('SyncService: an old device and a newer cloud save (user 2321)', () => 
             expect(again.conflict()).not.toBeNull();
             expect(cloud?.profile.money).toBe(9_000);
         });
+
+        describe('with a run in it, and then "Use the cloud save" after another device\'s push', () => {
+            const RUN = { dungeonId: 'sky-tower', runSeed: 7, floorNumber: 3, belly: 80, status: 'active' as const, rescueJobId: null };
+            const BAG = { oran_berry: 3, apple_red: 2 };
+            /** Every copy there is here: the bag, storage and the parked runs. */
+            async function items(): Promise<Record<string, number>> {
+                const all: Record<string, number> = {};
+                const count = (itemId: string, qty: number) => (all[itemId] = (all[itemId] ?? 0) + qty);
+                for (const { itemId, qty } of [...(await save().getBag()), ...(await save().getStorage())]) count(itemId, qty);
+                for (const run of await db.listRunStates()) for (const { itemKey, count: qty } of run.inventory) count(itemKey, qty);
+                return all;
+            }
+            const park = () => db.saveRunState({ ...RUN, inventory: Object.entries(BAG).map(([itemKey, count]) => ({ itemKey, count })) });
+
+            /** The push lands with no answer, `meanwhile` happens in the cloud, and the player takes the cloud save. */
+            async function useTheCloudSave(sync: SyncService, meanwhile: () => void): Promise<void> {
+                answersLost = true;
+                await sync.pushSnapshot();
+                expect(cloud?.suspendedRuns).toHaveLength(1);
+                answersLost = false;
+                closePage();
+                await vi.advanceTimersByTimeAsync(60 * MINUTE);
+                otherDevicePushes();
+                meanwhile();
+                const again = await start();
+                expect(again.conflict()).not.toBeNull();
+                await again.keepServerSave();
+            }
+
+            it('a finished run\'s bag that could not all be put away is there once', async () => {
+                const sync = await firstBoot();
+                await vi.advanceTimersByTimeAsync(10_000);
+                await park();
+                // The first item lands, and the second cannot be written
+                const bag = db.store['pmdBag'];
+                const insert = bag.insert.bind(bag);
+                let full = true;
+                bag.insert = doc => (full && doc['itemId'] === 'apple_red' ? Promise.reject(new Error('not written')) : insert(doc));
+                const bagHome = Object.entries(BAG).map(([itemId, qty]) => ({ itemId, qty }));
+                await expect(save().settleRunBag({ ...RUN }, bagHome, { to: 'bag', round: 1 })).rejects.toThrow('not written');
+
+                await useTheCloudSave(sync, () => undefined);
+                full = false;
+                await save().finishBagReturns();
+                expect(await db.listRunStates()).toEqual([]);
+                expect(await items()).toEqual(BAG);
+            });
+
+            it('a run parked here and untouched there is still parked, once', async () => {
+                const sync = await firstBoot();
+                await vi.advanceTimersByTimeAsync(10_000);
+                await park();
+                await useTheCloudSave(sync, () => undefined);
+                expect(await db.listRunStates()).toHaveLength(1);
+                expect(await items()).toEqual(BAG);
+            });
+
+            /**
+             * KNOWN GAP (doc 09, "Items on their way home", "Not built"): the
+             * cloud copy has the bag at home and nothing
+             * in it names the run. It reads the same as a cloud copy that never
+             * heard of the run, whose bag would then be lost, so it stays.
+             */
+            it.fails('a run played to its end on the other device is not here a second time', async () => {
+                const sync = await firstBoot();
+                await vi.advanceTimersByTimeAsync(10_000);
+                await park();
+                await useTheCloudSave(sync, () => {
+                    cloud = { ...cloud!, suspendedRuns: [], bag: Object.entries(BAG).map(([itemId, qty]) => ({ itemId, qty })) };
+                });
+                expect(await items()).toEqual(BAG);
+            });
+        });
     });
 
     /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FORME_MOVES } from '../../../../testing/forme-move-cases';
 import { fallbackBeamKeyForType, fallbackParticleKeyForType } from '../../config/type-particle-fallback';
-import { bodyMoveUser, entryMoveUser, getPMDMove, moveDetails, userMoveDetails, userMoveEffect } from './index';
+import { bodyMoveUser, entryMoveUser, explainPMDDamage, getPMDMove, moveDetails, userMoveDetails, userMoveEffect } from './index';
 
 /** A move as one Pokémon uses it (doc 109 §11): the same facts, and the type its form gives the move. */
 describe('userMoveDetails', () => {
@@ -30,6 +30,20 @@ describe('userMoveDetails', () => {
         expect(userMoveDetails('Aura Wheel', { species: 'Morpeko', formeSpecies: 'Morpeko-Hangry' }).type).toBe('Dark');
         expect(userMoveDetails('Aura Wheel', { species: 'Morpeko' }).type).toBe('Electric');
     });
+
+    it('with no floor to ask, a move shows what its user alone decides: a breed, a first type', () => {
+        const type = (species: string, move: string) => userMoveDetails(move, entryMoveUser({ species, moves: [move] })).type;
+        expect(['Tauros', 'Tauros-Paldea-Combat', 'Tauros-Paldea-Blaze', 'Tauros-Paldea-Aqua'].map(s => type(s, 'Raging Bull')))
+            .toEqual(['Normal', 'Fighting', 'Fire', 'Water']);
+        expect(['Oricorio', 'Oricorio-Sensu', 'Mew'].map(s => type(s, 'Revelation Dance'))).toEqual(['Fire', 'Ghost', 'Psychic']);
+        expect(['Weather Ball', 'Terrain Pulse'].map(move => type('Castform', move))).toEqual(['Normal', 'Normal']);
+    });
+
+    it('the floor’s answer comes first, and where it has none the user’s own stands', () => {
+        const typeNow = (move: string) => (move === 'Weather Ball' ? ('Water' as const) : undefined);
+        expect(userMoveDetails('Weather Ball', { species: 'Castform', typeNow }).type).toBe('Water');
+        expect(userMoveDetails('Raging Bull', { species: 'Tauros-Paldea-Blaze', typeNow }).type).toBe('Fire');
+    });
 });
 
 /** The effect drawn when a move has no sheet of its own, which is its type's: the type its user's form gives it. */
@@ -50,5 +64,29 @@ describe('userMoveEffect', () => {
         const hangry = userMoveEffect(wheel, { species: 'Morpeko', formeSpecies: 'Morpeko-Hangry' });
         expect(hangry.particleFallbackKey).toBe(fallbackParticleKeyForType('Dark'));
         expect(hangry.beamFallbackKey).toBeUndefined();
+    });
+
+    it('a Morpeko whose species is its Hangry Mode draws Dark, as its damage rolls', () => {
+        const hangry = userMoveEffect(getPMDMove('Aura Wheel'), { species: 'Morpeko-Hangry' });
+        expect([hangry.particleFallbackKey, hangry.beamFallbackKey]).toEqual([fallbackParticleKeyForType('Dark'), undefined]);
+    });
+
+    it.each([
+        ['Tauros-Paldea-Combat', 'Fighting'], ['Tauros-Paldea-Blaze', 'Fire'], ['Tauros-Paldea-Aqua', 'Water'],
+    ])('Raging Bull of %s draws the type its damage rolls as', (species, type) => {
+        expect(explainPMDDamage(species, 'Snorlax', 'Raging Bull', { attackerLevel: 30, defenderLevel: 30 }).trace.moveType).toBe(type);
+        expect(userMoveEffect(getPMDMove('Raging Bull'), { species }).particleFallbackKey).toBe(fallbackParticleKeyForType(type));
+    });
+
+    it('Revelation Dance is its user’s first type with no floor to ask, and the strike’s where there is one', () => {
+        const dance = getPMDMove('Revelation Dance');
+        expect(userMoveEffect(dance, { species: 'Oricorio-Sensu' }).particleFallbackKey).toBe(fallbackParticleKeyForType('Ghost'));
+        expect(userMoveEffect(dance, { species: 'Oricorio', strikeType: 'Water' }).particleFallbackKey).toBe(fallbackParticleKeyForType('Water'));
+    });
+
+    it('a retyped bolt is no bolt, and a move’s own sheet stays', () => {
+        const shock = getPMDMove('Thunder Shock');
+        const normal = userMoveEffect(shock, { species: 'Delcatty', strikeType: 'Normal' });
+        expect([shock.beamFallbackKey, normal.beamFallbackKey, normal.particleKey]).toEqual(['Lightning', undefined, shock.particleKey]);
     });
 });

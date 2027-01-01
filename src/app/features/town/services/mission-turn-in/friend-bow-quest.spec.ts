@@ -108,12 +108,12 @@ describe('one Friend Bow per save', () => {
         expect(await at.offered()).toBe(false);
     }
 
-    /** The cloud save: built on `from`, restored on `to`. Resolves with `to` opened. */
+    /** The player's cloud save: built on `from`, restored on `to`, their other device. Resolves with `to` opened. */
     async function move(from: Device, to: Device) {
         open(from);
         const blob = structuredClone(await TestBed.inject(SyncService).buildSaveBlob()) as PmdSaveBlob;
         const at = open(to);
-        await at.save.importBlob(blob);
+        await at.save.importBlob(blob, { grants: 'device' });
         return at;
     }
 

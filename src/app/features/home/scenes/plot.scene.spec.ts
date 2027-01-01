@@ -1,3 +1,5 @@
+import { LibGamepadButton } from '@singularity/ngx-ui';
+import { fakeGamepad } from '../../../../testing/fake-gamepad';
 import { NEVER } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CRAFTING_DIALOG } from '../../../core/dialogs/crafting.dialog';
@@ -705,9 +707,11 @@ describe('the outdoor plot and the camp 3D view', () => {
         expect(captured.camp3dWalk.to3d).not.toHaveBeenCalled();
     });
 
-    it('the real keydown listener routes HOME_VIEW_3D outdoors to the camp in 3D, and not a key repeat', async () => {
+    /** A plot made ready over stubs, with the real key and frame listeners caught. */
+    async function listeningFixture() {
         const f = welcomeFixture();
         const keydown = vi.fn();
+        const frames = vi.fn();
         Object.assign(f.scene, {
             stagingOwner: 1,
             cameras: { main: { once: vi.fn() } },
@@ -730,15 +734,20 @@ describe('the outdoor plot and the camp 3D view', () => {
             visitRequests: { setDoor: () => () => undefined, takeOwed: () => null },
             time: { addEvent: vi.fn() },
             input: { on: vi.fn(), keyboard: { on: keydown } },
-            events: { on: vi.fn(), once: vi.fn(), off: vi.fn() },
-            bindings: { actionFor: vi.fn(() => INPUT_ACTIONS.HOME_VIEW_3D), buttonsFor: () => [] },
+            events: { on: frames, once: vi.fn(), off: vi.fn() },
+            bindings: { actionFor: vi.fn(() => INPUT_ACTIONS.HOME_VIEW_3D), buttonsFor: vi.fn((): number[] => []) },
             camp3dWalk: { pilots: vi.fn(() => true), attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => {}), holdsOther: () => false, to3d: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
         });
         await Reflect.get(PlotScene.prototype, 'onDistrictReady').call(f.scene);
+        const handler = keydown.mock.calls.find(([event]) => event === 'keydown')?.[1] as (event: KeyboardEvent) => void;
+        return { f, handler, frames };
+    }
+
+    it('the real keydown listener routes HOME_VIEW_3D outdoors to the camp in 3D, and not a key repeat', async () => {
+        const { f, handler } = await listeningFixture();
         const camp3dWalk = Reflect.get(f.scene, 'camp3dWalk') as { attachSource: ReturnType<typeof vi.fn>; to3d: ReturnType<typeof vi.fn> };
         // The plot stood on a pilot camp: attached once the yard was up.
         expect(camp3dWalk.attachSource).toHaveBeenCalledOnce();
-        const handler = keydown.mock.calls.find(([event]) => event === 'keydown')?.[1] as (event: KeyboardEvent) => void;
         expect(handler).toBeTypeOf('function');
         handler({ repeat: false, target: null } as unknown as KeyboardEvent);
         expect(camp3dWalk.to3d).toHaveBeenCalledOnce();
@@ -773,6 +782,47 @@ describe('the outdoor plot and the camp 3D view', () => {
             expect(interact).toHaveBeenCalledOnce();
         } finally {
             decorate.remove();
+        }
+    });
+
+    it('a held interact key or pad button sits the leader down once, and the next press stands them up', async () => {
+        const { f, handler, frames } = await listeningFixture();
+        const bindings = Reflect.get(f.scene, 'bindings') as { actionFor: ReturnType<typeof vi.fn>; buttonsFor: ReturnType<typeof vi.fn> };
+        bindings.actionFor.mockReturnValue(INPUT_ACTIONS.HOME_INTERACT);
+        bindings.buttonsFor.mockImplementation((action: string) => (action === INPUT_ACTIONS.HOME_INTERACT ? [LibGamepadButton.X] : []));
+        const did: string[] = [];
+        // Seated long ago, past the grace the sitting press itself has.
+        const interact = () => { did.push('sit'); Object.assign(f.scene, { sitting: { at: 0 } }); };
+        const standUp = () => { did.push('stand'); Object.assign(f.scene, { sitting: undefined }); };
+        Object.assign(f.scene, { interact, standUp, noteRefusedDoorPress: vi.fn() });
+
+        const key = (repeat: boolean) => handler({ key: 'e', repeat, target: null } as unknown as KeyboardEvent);
+        key(false);
+        for (let i = 0; i < 5; i++) key(true);
+        expect(did).toEqual(['sit']);
+        key(false);
+        for (let i = 0; i < 5; i++) key(true);
+        expect(did).toEqual(['sit', 'stand']);
+
+        let held = false;
+        vi.stubGlobal('navigator', { getGamepads: () => [fakeGamepad(held ? { [LibGamepadButton.X]: 1 } : {})] });
+        try {
+            // The frame listener that reads the pad is the one that asks for the interact buttons.
+            const poll = frames.mock.calls.filter(([event]) => event === 'update').map(([, listener]) => listener as () => void)
+                .find(listener => {
+                    bindings.buttonsFor.mockClear();
+                    try { listener(); } catch { /* another listener, over a stub it has no scene for */ }
+                    return bindings.buttonsFor.mock.calls.length > 0;
+                })!;
+            const hold = (down: boolean) => { held = down; for (let i = 0; i < 5; i++) poll(); };
+            did.length = 0;
+            hold(true);
+            expect(did).toEqual(['sit']);
+            hold(false);
+            hold(true);
+            expect(did).toEqual(['sit', 'stand']);
+        } finally {
+            vi.unstubAllGlobals();
         }
     });
 

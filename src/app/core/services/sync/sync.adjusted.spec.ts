@@ -1,3 +1,4 @@
+import { NOTHING_ON_THE_MOVE } from '../../../../testing/save-at-rest';
 import { writeSaveOwner } from './save-owner';
 import { TestBed } from '@angular/core/testing';
 import { NEVER, Subject } from 'rxjs';
@@ -95,7 +96,7 @@ describe('SyncService — a push stored clamped (adjusted)', () => {
                         getStorage: async () => state.storage ?? [],
                         getMissions: async () => state.missions ?? [],
                         getSyncExtra: async () => undefined,
-                        finishBagReturns: async () => false,
+                        ...NOTHING_ON_THE_MOVE,
                         isFreshInstall: async () => false,
                         dropAwayElsewhere: async () => [],
                         importBlob,

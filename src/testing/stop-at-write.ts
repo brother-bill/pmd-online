@@ -12,15 +12,20 @@ const DOC_WRITES = new Set(['remove', 'incrementalPatch', 'incrementalModify']);
  * `dieAt(n)` lets n − 1 writes land and refuses the nth and every one after
  * it, as a closed tab does; `revive()` is the reload. Covers inserts, upserts
  * and document writes of the fake collections given (`fakeDatabaseService`).
+ *
+ * With `onDeath`, a refused write never settles instead of throwing, for a
+ * page whose own work nobody here awaits: `onDeath` is called at the first.
  */
-export function stopAtWrite(collections: readonly FakeCollection<Doc>[]) {
+export function stopAtWrite(collections: readonly FakeCollection<Doc>[], onDeath?: () => void) {
     let left = Infinity;
     let died = false;
     const guard = (write: Write): Write => async (...args) => {
         if (left <= 1) {
             left = 0;
             died = true;
-            throw PAGE_DIED;
+            if (!onDeath) throw PAGE_DIED;
+            onDeath();
+            return new Promise(() => undefined);
         }
         left--;
         return write(...args);

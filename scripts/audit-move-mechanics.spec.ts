@@ -206,29 +206,22 @@ test('classify reads doc 06 section 3.11\'s eleven checked Scarlet and Violet TM
     // A disc reaching each move puts it in the priority subset, which is what
     // the TM rule's spec asks of doc 83 (doc 06 section 3.11, build item 2).
     // Supercell Slam differed until crash damage on a miss landed (#6485),
-    // Grassy Glide until its dash on Grassy Terrain did, and Alluring Voice
-    // and Burning Jealousy until their status on a target whose stats rose
-    // this turn (#7114).
+    // Grassy Glide until its dash on Grassy Terrain did, Alluring Voice and
+    // Burning Jealousy until their status on a target whose stats rose this
+    // turn (#7114), and Poltergeist until it failed on empty hands.
     const same = [
         'Fire Pledge', 'Grass Pledge', 'Water Pledge', 'Flip Turn', 'Temper Flare', 'Tera Blast', 'Supercell Slam',
-        'Grassy Glide', 'Alluring Voice', 'Burning Jealousy',
+        'Grassy Glide', 'Alluring Voice', 'Burning Jealousy', 'Poltergeist',
     ];
-    const differs: Record<string, string> = {
-        Poltergeist: 'none',
-    };
     const usage = new Map<string, MoveUsage>();
-    for (const name of [...same, ...Object.keys(differs)]) {
+    for (const name of same) {
         usage.set(name, { learnset: new Set(), egg: new Set(), tm: true, enemies: new Set(['Alpha']), bosses: new Set(), dojo: new Set(), starters: new Set() });
     }
     const rows = classify(usage);
     for (const row of rows) {
         assert.equal(row.priority, true, row.name);
         assert.equal(row.unchecked, null, `${row.name} has its MD_REFERENCE row`);
-        if (same.includes(row.name)) {
-            assert.deepEqual(row.gaps, [], `${row.name} reads same`);
-        } else {
-            assert.deepEqual(row.gaps.map(gap => gap.owner), [differs[row.name]], `${row.name} differs, owned by its category`);
-        }
+        assert.deepEqual(row.gaps, [], `${row.name} reads same`);
     }
     assert.equal(rows.length, 11);
 });

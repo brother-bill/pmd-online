@@ -20,7 +20,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 import { ConfirmGrace } from '../../../shared/lib/input/confirm-grace';
-import { ConfirmHold } from '../../../shared/lib/input/confirm-hold';
+import { ConfirmHold, isToggle } from '../../../shared/lib/input/confirm-hold';
 import { PointerGrace } from '../../../shared/lib/input/pointer-grace';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 import { DialogPageInputService, PMD_PAGE_OWNER_ATTR } from '../input/dialog-page-input.service';
@@ -301,6 +301,8 @@ export class DialogService {
      * the beat that raised it is not an answer (`ConfirmGrace`).
      */
     private padConfirmHeld = false;
+    /** The pad's B is down and was pressed on a dialog: its repeats may close another, never answer for a claimed panel. */
+    private dialogHasCancel = false;
     /** What each confirm that is down was pressed on: its repeats press nothing else. */
     private readonly confirmHold = new ConfirmHold();
     /** A direction key held since before `ignoreHeldDirections` was asked for: its repeats move nothing. */
@@ -399,6 +401,7 @@ export class DialogService {
             if (event.action === PAD_ACTIONS.CONFIRM && !heldConfirm) this.confirmHold.press(PAD_CONFIRM, null);
             const confirmAnswers =
                 event.action === PAD_ACTIONS.CONFIRM ? this.trackPadConfirm(event.type) : true;
+            if (event.action === PAD_ACTIONS.CANCEL && event.type === 'up') this.dialogHasCancel = false;
             if (event.type !== 'down' || !this.driving() || this.selfDriven()) return;
             this.markPressHandled(event);
             switch (event.action) {
@@ -446,9 +449,11 @@ export class DialogService {
                     // over the panel since (`claimOnTop`).
                     const claim = this.inputClaims[this.inputClaims.length - 1];
                     if (claim && this.claimOnTop()) {
-                        claim.cancel();
+                        // Still held from the dialog it closed over the panel.
+                        if (!this.dialogHasCancel) claim.cancel();
                         break;
                     }
+                    this.dialogHasCancel = true;
                     // An open ngx-ui info tip on the focused "i" answers B
                     // the way it answers Escape: it closes, the dialog stays.
                     if (this.dismissFocusedInfoTip()) break;
@@ -1367,10 +1372,14 @@ export class DialogService {
      * A B already held closes nothing more until it is let go: the pad
      * repeats a held button, so the B that put the chat away over the pond
      * would leave the pond on its next repeat. Armed once the press's own
-     * dispatch is over, since its repeat is only scheduled then.
+     * dispatch is over, since its repeat is only scheduled then. The pad
+     * service keeps that press's release to itself, so it is ended here.
      */
     ignoreHeldCancel(): void {
-        queueMicrotask(() => this.gamepad.armConfirmGrace([PAD_ACTIONS.CANCEL], { graceMs: 0 }));
+        queueMicrotask(() => {
+            this.gamepad.armConfirmGrace([PAD_ACTIONS.CANCEL], { graceMs: 0 });
+            this.dialogHasCancel = false;
+        });
     }
 
     /**
@@ -1434,6 +1443,13 @@ export class DialogService {
         if (this.isHeldDirection(event) || this.isHeldConfirm(event)) {
             event.preventDefault();
             event.stopPropagation();
+            return;
+        }
+        // Anywhere in the game, dialog or none: the browser clicks a button
+        // again on every repeat of a held Enter, which flips a toggle on and
+        // off. Only the click is canceled, as in `refusesConfirmKey`.
+        if (event.repeat && event.key === 'Enter' && isToggle(event.target)) {
+            event.preventDefault();
             return;
         }
         if (!this.driving() || this.selfDriven()) return;

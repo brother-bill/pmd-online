@@ -63,7 +63,7 @@ import type {
     PartyTargetMember,
     PartyTargetRow,
 } from '../../../../shared/lib/items/item-target';
-import { bodyMoveUser, isPrimalForme, megaOffer, plainMoves, type MoveUser } from '../../../../shared/lib/pokemon-data';
+import { isPrimalForme, megaOffer, plainMoves, type MoveUser } from '../../../../shared/lib/pokemon-data';
 import { canLearnMove, chainBlockAt, joinMoves, joinRefusal, linkBoxRequiredAt } from '../../lib/progression';
 import { dropFloorGains } from '../../lib/floor-gains';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -149,6 +149,7 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { FriendlyFireGuardService } from '../../services/friendly-fire-guard.service';
 import { MOVE_LOCK_REASON_KEYS, MOVE_LOCK_WORD_KEYS } from './move-cast';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
+import { liveMoveUser } from '../../lib/turn-system/strike-inputs';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../../../shared/components/cursor-list/pmd-cursor-row.directive';
@@ -336,7 +337,7 @@ let nextMoveBoxId = 0;
 interface GroundMoveBox {
     readonly name: string;
     readonly pp: MoveRowPp | null;
-    /** Whose move it is: its forme can change the type. */
+    /** Whose move it is, on this floor: both can change the type. */
     readonly user: MoveUser | undefined;
     /** The team's rank points, or undefined where the page shows no rank. */
     readonly rankPoints: number | undefined;
@@ -1151,7 +1152,7 @@ export class DungeonGroundMenuComponent {
             return {
                 name: slot.name,
                 pp: { now: slot.currentPp, max: slot.maxPp },
-                user: bodyMoveUser(this.store.playerEntity()),
+                user: this.moveUser(this.store.playerEntity()),
                 rankPoints: slot.rankPoints,
                 hint: '',
             };
@@ -1168,7 +1169,7 @@ export class DungeonGroundMenuComponent {
             return {
                 name,
                 pp,
-                user: bodyMoveUser(member),
+                user: this.moveUser(member),
                 rankPoints: slot?.rankPoints,
                 // What switching a move off does, the page's own rule.
                 hint: this.t('story.party.moves.hint', { name: this.selectedMemberName() }),
@@ -1183,7 +1184,7 @@ export class DungeonGroundMenuComponent {
             return {
                 name: row.name,
                 pp: slot ? { now: slot.currentPp, max: slot.maxPp } : null,
-                user: bodyMoveUser(this.restoreTarget()),
+                user: this.moveUser(this.restoreTarget()),
                 rankPoints: undefined,
                 hint: '',
             };
@@ -2156,9 +2157,11 @@ export class DungeonGroundMenuComponent {
 
     private registerPadActions(): void {
         // START or X both toggle — X matches the hub's interact button, so
-        // one thumb button covers "open the menu / interact" everywhere
+        // one thumb button covers "open the menu / interact" everywhere. No
+        // repeat, here or on the bag key: held, it would open and shut in turn.
         this.gamepad.registerAction(PAD_ACTIONS.TOGGLE, {
             gamepad: { buttons: [LibGamepadButton.START, LibGamepadButton.X] },
+            repeat: false,
         });
         this.gamepad.registerAction(PAD_ACTIONS.UP, {
             gamepad: { buttons: [LibGamepadButton.DPAD_UP] },
@@ -2184,14 +2187,14 @@ export class DungeonGroundMenuComponent {
         // Sort's buttons are the player's binding, so a remap re-registers it
         effect(() => {
             const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.BAG_SORT);
-            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.SORT, { gamepad: { buttons: [...buttons] } }));
+            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.SORT, { gamepad: { buttons: [...buttons] }, repeat: false }));
         });
         // So are the bag key's (none ship, `dhud.bag`): a bound button works at
         // once, except one of the floor's own (a binding saved before the
         // Controls dialog refused those gives way to the floor, #6105)
         effect(() => {
             const buttons = floorFreeButtons(this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_BAG));
-            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.BAG, { gamepad: { buttons } }));
+            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.BAG, { gamepad: { buttons }, repeat: false }));
         });
     }
 
@@ -2594,6 +2597,12 @@ export class DungeonGroundMenuComponent {
         // HUD focus mode (doc 69 §6.2) owns the keyboard: Tab walks the
         // HUD's controls there and Escape leaves the mode, neither opens us
         if (this.store.hudFocusActive()) return;
+        // A held Escape is one press: its repeats would open and shut the
+        // menu in turn, or open it after the press that closed something else
+        if (event.key === 'Escape' && event.repeat) {
+            event.preventDefault();
+            return;
+        }
         // Tab is never ours: it moves focus as the browser moves it, as in
         // town (owner 2026-12-01). ESC (and START on a pad) is the game's
         // menu key everywhere; with
@@ -2984,19 +2993,24 @@ export class DungeonGroundMenuComponent {
         return (slot.alliesInBlast ?? 0) > 0 ? 'armed' : 'listed';
     }
 
+    /** A team member as the user of its moves on this floor. */
+    private moveUser(member: Parameters<typeof liveMoveUser>[0]): MoveUser | undefined {
+        return liveMoveUser(member, this.store.strikeFloor());
+    }
+
     /**
      * What `app-move-row` draws for a move: its registry facts, with the type
-     * `member`'s forme gives it (as the move card shows it), its PP and its
-     * state word.
+     * `member`'s next strike would give it (as the move card shows it), its PP
+     * and its state word.
      */
     private groundMoveRow(
         name: string,
         pp: MoveRowPp | null,
-        member: Parameters<typeof bodyMoveUser>[0],
+        member: Parameters<typeof liveMoveUser>[0],
         state = '',
         stateAlert = false,
     ): GroundMoveRow {
-        return { name, ...moveRowFacts(name, bodyMoveUser(member)), pp, state, stateAlert };
+        return { name, ...moveRowFacts(name, this.moveUser(member)), pp, state, stateAlert };
     }
 
     /**
