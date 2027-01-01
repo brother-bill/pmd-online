@@ -301,7 +301,8 @@ _Provenance: planned and built by automated jobs on 2027-01-01. §1 to §6 are
 the plan as it was written, with its sizes measured that day by pmd-contracts'
 own worst-case save (`test/save-size.spec.ts` at `c382611`) and this game's
 catalogs, as UTF-8 bytes of the JSON, which is what the server counts. §7 to
-§10 are what was built: steps 2 and 3 of §8. Steps 1 and 4 are not._
+§10 are what was built: steps 2 and 3 of §8. Step 1 was built beside them
+(pmd-contracts `c5ec03d`). Step 4 is not._
 
 **In short.** A run is named by its seed and coat salt, not by the moment it was
 parked. The names of the last 64 ended runs are one string in the profile's
@@ -481,7 +482,7 @@ builds read those receipts and not the list.
 
 | Step | Where | Needs |
 |---|---|---|
-| 1. Honest counts and the new bounds in the size test | pmd-contracts, no deploy | nothing |
+| 1. Honest counts and the new bounds in the size test. **Built** | pmd-contracts, no deploy | nothing |
 | 2. Runs by name, and the note of runs that ended here (option 0). **Built** | pmd-online | nothing |
 | 3. `settings.runsOver`, written and read (option 1). **Built, with 2** | pmd-online | 2. Under half even without 1, by about 170 bytes |
 | 4. Trim the old receipts | pmd-online | 3, out for a few weeks |
@@ -678,11 +679,6 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
   collections into one `pmdLocal` collection so the save fits rxdb 17's
   free-tier cap of 13 (§1). The rxdb 17 bump it makes possible is doc 74's
   own open item, under #7231.
-- none (needs its own ticket: pmd-contracts is another repository) The worst
-  save of `test/save-size.spec.ts` counts 256 story flags, and an honest one can
-  have 3,876; `test/save-keepers.spec.ts` names a catalog as their only keeper.
-  Step 1 of §2, "How a save records the runs it ended": honest counts, bounds of two thirds
-  and 80% of the limit.
 - none (needs its own ticket: no record tells the rows apart) A device that took
   an older cloud save on a build from before the fix still refuses what was
   earned since, until 64 newer rewards push it off the ledger (§2, "A reward the
