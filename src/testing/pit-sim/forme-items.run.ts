@@ -48,6 +48,13 @@ const GROUPS: Readonly<Record<string, Readonly<Record<string, Form>>>> = {
     Dialga: { Dialga: {}, 'Origin Dialga': { species: 'Dialga-Origin', heldItem: 'adamant_crystal' } },
     Palkia: { Palkia: {}, 'Origin Palkia': { species: 'Palkia-Origin', heldItem: 'lustrous_globe' } },
     Giratina: { Giratina: {}, 'Origin Giratina': { species: 'Giratina-Origin', heldItem: 'griseous_core' } },
+    Ogerpon: {
+        Ogerpon: {},
+        'Ogerpon, Power Band': { heldItem: 'power_band' },
+        'Wellspring Mask': { species: 'Ogerpon-Wellspring', heldItem: 'wellspring_mask' },
+        'Hearthflame Mask': { species: 'Ogerpon-Hearthflame', heldItem: 'hearthflame_mask' },
+        'Cornerstone Mask': { species: 'Ogerpon-Cornerstone', heldItem: 'cornerstone_mask' },
+    },
     Rayquaza: { Rayquaza: {}, 'Mega Rayquaza': { species: 'Rayquaza-Mega', mega: 'Mega' } },
     Mewtwo: { Mewtwo: {}, 'Mega Mewtwo Y': { species: 'Mewtwo-Mega-Y', mega: 'Mega-Y', heldItem: 'mewtwonite_y' } },
 };

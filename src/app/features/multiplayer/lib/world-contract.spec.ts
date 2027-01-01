@@ -673,7 +673,7 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             const town = { name: 'Team', species: 'Dialga', badge: '', floor: 0, hp: 0, maxHp: 0, x: 0, y: 0 };
             for (const tf of ['', ...TOWN_FORMES]) expect(parsePresence({ ...town, tf })?.tf).toBe(tf);
             expect(parsePresence({ ...town, tf: 'Eternamax' })?.tf).toBe('');
-            expect(TOWN_FORMES).toEqual(['Primal', 'Origin']);
+            expect(TOWN_FORMES).toEqual(['Primal', 'Origin', 'Wellspring', 'Hearthflame', 'Cornerstone']);
             for (const suffix of TOWN_FORMES) expect(isWorldPresenceValue('tm', suffix)).toBe(false);
         });
 

@@ -163,6 +163,8 @@ describe('the item manifest', () => {
                 ),
             ].map(row => row.id),
         );
+        // An item with no sprite at all waits for its icon (Ogerpon's masks, doc 109 §11).
+        for (const item of Object.values(ITEM_REGISTRY)) if (!item.texture) ledger.add(item.id);
         const missing = manifest.filter(entry => entry.placeholder !== 'none').map(entry => entry.id);
         expect(new Set(missing)).toEqual(ledger);
     });

@@ -44,7 +44,7 @@ import { bellyDrainScale, linkedChainBellyCost } from '../dungeon/lib/turn-syste
 import { buildsMonsterHouses } from '../dungeon/lib/dungeon-generator/floor-generation-profile';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
-import { HELD_FORMES } from '../../shared/lib/pokemon-data/held-formes';
+import { HELD_FORMES, type HeldFormeRow } from '../../shared/lib/pokemon-data/held-formes';
 import { megaFormes, primalFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { MAX_IQ } from '../../shared/lib/pokemon-data/pmd-gummi';
@@ -1175,26 +1175,33 @@ export const FORME_ITEM_TEXT: readonly string[] = [
     'In a party everyone shares the roll: when the item drops, each player who has cleared the dungeon before and does not have it gets one. The count to the certain win is each player’s own.',
     'Foes cannot steal it or knock it off, and it is not lost when the team falls. It cannot be sold, traded or listed on the market.',
 ];
-export const FORME_ITEM_TABLE: WikiTable = {
-    caption: 'Items that change a Pokémon’s form',
-    headings: ['Item', 'Pokémon', 'Its form', 'Moves 20% stronger', 'Boss of'],
-    rows: HELD_FORMES.map(row => {
-        const dungeon = DUNGEON_REGISTRY.find(def => def.boss.species === row.species);
-        return [
-            row.itemName,
-            row.species,
-            `${row.how === 'action' ? 'Primal' : 'Origin'} ${row.species}`,
-            row.boosts?.join(', ') ?? '',
-            dungeon?.displayName ?? '',
-        ];
-    }),
-};
-export function formeItemTopics(enabled: boolean = BALANCE.formeItems.dropsEnabled): readonly WikiTopic[] {
+/** Ogerpon's masks (doc 109 §11), a paragraph of their own once her boss drops them (`BALANCE.ogerponMasks`). */
+export const OGERPON_MASK_TEXT = `Ogerpon has three masks, and each works the same way, by itself: with the Wellspring Mask it is Grass- and Water-type with Water Absorb, with the Hearthflame Mask Grass- and Fire-type with Mold Breaker, and with the Cornerstone Mask Grass- and Rock-type with Sturdy. Ivy Cudgel takes the mask’s type, and all of Ogerpon’s moves are 20% stronger while it wears one. Its regular attack is not. Its boss gives one mask at a time, always one you do not have, and the count to the certain win starts again after each.`;
+function formeItemTable(rows: readonly HeldFormeRow[]): WikiTable {
+    return {
+        caption: 'Items that change a Pokémon’s form',
+        headings: ['Item', 'Pokémon', 'Its form', 'Moves 20% stronger', 'Boss of'],
+        rows: rows.map(row => {
+            const dungeon = DUNGEON_REGISTRY.find(def => def.boss.species === row.species);
+            return [
+                row.itemName,
+                row.species,
+                row.mask ? row.itemName : `${row.how === 'action' ? 'Primal' : 'Origin'} ${row.species}`,
+                row.boosts === 'all' ? 'All' : (row.boosts?.join(', ') ?? ''),
+                dungeon?.displayName ?? '',
+            ];
+        }),
+    };
+}
+export function formeItemTopics(
+    enabled: boolean = BALANCE.formeItems.dropsEnabled,
+    masks: boolean = BALANCE.ogerponMasks.dropsEnabled,
+): readonly WikiTopic[] {
     return enabled
         ? [{
             title: 'Items that change a Pokémon’s form',
-            paragraphs: FORME_ITEM_TEXT,
-            table: FORME_ITEM_TABLE,
+            paragraphs: masks ? [...FORME_ITEM_TEXT, OGERPON_MASK_TEXT] : FORME_ITEM_TEXT,
+            table: formeItemTable(HELD_FORMES.filter(row => masks || !row.mask)),
             difference: 'In the main series Primal Reversion happens by itself as the battle starts. Here the leader chooses it, and it lasts the rest of the expedition. An Origin Forme works as it does there.',
         }]
         : [];

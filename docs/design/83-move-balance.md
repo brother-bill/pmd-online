@@ -211,7 +211,7 @@ The audit's unchecked count is 0.
 - **Plain damage is the move** for eight: Astral Barrage, Glacial Lance and
   Overdrive (no effect beyond their spread), Multi-Attack (no Memory items),
   Order Up (no Commander), Tera Starstorm (no Terastal, and Terapagos is the
-  Normal Form here), Ivy Cudgel (every Ogerpon is the Teal Mask) and Plasma
+  Normal Form here), Ivy Cudgel (Grass, or its mask's type: doc 109 §11) and Plasma
   Fists (its Ion Deluge lasts the rest of a turn, which a dungeon turn does
   not have, §4.2).
 - **Given a rule** (thirteen): Dragon Energy takes Eruption's

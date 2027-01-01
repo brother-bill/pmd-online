@@ -18291,6 +18291,9 @@
                 "fits": "{{name}} está en su Forma Origen mientras lleve {{stone}}.",
                 "other": "Solo {{species}} cambia con {{stone}}."
             },
+            "mask": {
+                "fits": "{{name}} lleva puesta la {{stone}} mientras la tenga equipada."
+            },
             "gender": {
                 "hint": "¿Quién lo usa? Un Pokémon cuya especie puede ser macho o hembra pasa a ser del otro género. No cambia nada más.",
                 "male": "macho",
@@ -20862,6 +20865,8 @@
                 "mega-evolved": "¡{{name}} megaevolucionó en {{forme}}!",
                 "primal-reverted": "¡Regresión Primigenia de {{name}}! ¡Se convirtió en {{forme}}!",
                 "forme-changed": "¡{{name}} cambió a su {{forme}}!",
+                "mask-on": "¡{{name}} se puso la {{item}}!",
+                "mask-off": "{{name}} se quitó la máscara y vuelve a ser de tipo Planta.",
                 "bide-storing": "¡{{name}} está acumulando energía!",
                 "beat-up": "¡{{name}} llamó a su equipo! ¡Acudieron {{count}}!",
                 "flung": "¡{{name}} lanzó a {{target}} contra {{other}}!",
@@ -25214,6 +25219,9 @@
             "adamant_crystal": "Gran Diamansfera",
             "lustrous_globe": "Gran Lustresfera",
             "griseous_core": "Gran Griseosfera",
+            "wellspring_mask": "Máscara Fuente",
+            "hearthflame_mask": "Máscara Horno",
+            "cornerstone_mask": "Máscara Cimiento",
             "plain_seed": "Semilla Común",
             "gravelerock": "Gravelerroca",
             "iron_thorn": "Espina Acero",

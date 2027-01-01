@@ -133,8 +133,8 @@ function addShopAndLootSources(index: SourceIndex): void {
         if (found.greenCounter) add(index, key, 'shop', 'green Kecleon counter');
         if (tmCounter.has(item.id)) add(index, key, 'shop', 'purple Kecleon counter (TMs)');
         if (item.megaStone) add(index, key, 'shop', 'Kecleon mega counter');
-        if (isHeldBackItem(item)) add(index, key, 'loot', "an evolution item's sources, once its switch is on (BALANCE.genderItem)");
-        if (item.formeFor) add(index, key, 'loot', `${item.formeFor}: own boss (BALANCE.formeItems)`);
+        if (item.genderItem && isHeldBackItem(item)) add(index, key, 'loot', "an evolution item's sources, once its switch is on (BALANCE.genderItem)");
+        if (item.formeFor) add(index, key, 'loot', `${item.formeFor}: own boss (BALANCE.${item.formeMask ? 'ogerponMasks' : 'formeItems'})`);
         if (found.importStall) add(index, key, 'shop', 'Kecleon Imports at the Post');
         if (dungeonStall.has(item.id)) {
             add(
@@ -309,8 +309,9 @@ function itemDraft(item: ItemDef): EntryDraft {
         kind: 'item',
         name: item.name,
         group: item.category,
-        art: [`item/${item.texture}`],
-        placeholder: 'none',
+        // No texture at all: the icon it waits for (`ItemDef.texture`).
+        art: [item.texture || !item.icon ? `item/${item.texture}` : item.icon.replace(/\.png$/, '')],
+        placeholder: item.texture ? 'none' : 'absent',
         ownership: 'instance',
         retired: item.retired === true,
     };

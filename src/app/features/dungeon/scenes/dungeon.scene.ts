@@ -126,6 +126,7 @@ import {
     RemotePeerEntity,
     applyPeerPresenceToMirror,
     megaEvolveMirror,
+    reformMirror,
     captureEnemyCarry,
     createEntityStats,
     createFoeStats,
@@ -595,7 +596,6 @@ import {
     clampIq,
     megaFormeByDisplayName,
     megaFormeByName,
-    battleFormeDisplayName,
     PRIMAL_FORME,
     primalSpeciesOf,
 } from '../../../shared/lib/pokemon-data';
@@ -611,6 +611,7 @@ import type { SpriteVariant, SpriteVariantSource } from '../../../shared/lib/spr
 import { portraitLooksOf } from '../../../shared/lib/portraits/species-portrait';
 import { leaderSpeciesName } from '../lib/dungeon-player/leader-species-name';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
+import { formeChangeLine } from '../lib/forme-change-line';
 import { settleFormeItem } from '../lib/forme-item-drop';
 import { megaChangeKeys, megaFloorHint, type MegaHintKind, type MegaHintLeader } from '../lib/mega-floor-hint';
 import { PeerMegaWatch } from '../lib/peer-mega-watch';
@@ -14786,13 +14787,12 @@ export class DungeonScene extends BaseScene {
             EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
         } else if (cue.cue === 'formeChange') {
             // A teammate's Relic Song: the line their own screen printed
-            // (`TurnEngine.changeForme`). The cue's `forme` is a species
-            // name; a forme this build does not know reads as sent.
-            const forme = cue.forme ?? '';
-            this.dungeonTurnStore.addMessage('dungeon.log.combat.forme-changed', {
-                name,
-                forme: battleFormeDisplayName(forme) ?? forme,
-            });
+            // (`TurnEngine.changeForme`), or her mask put on or taken off.
+            // The cue's `forme` is a species name. Their mirror takes it now,
+            // as the Mega's does; an arena seat fights as its seal says.
+            const mirror = this.peerMirrors.get(cue.peerId);
+            if (mirror && cue.forme && this.sealedSeat(cue.peerId) === undefined) reformMirror(mirror, cue.forme);
+            this.dungeonTurnStore.addMessage(formeChangeLine(name, cue.forme ?? ''));
         }
     }
 

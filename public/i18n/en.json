@@ -19677,6 +19677,9 @@
                 "fits": "{{name}} is in its Origin Forme for as long as it holds the {{stone}}.",
                 "other": "Only {{species}} changes with the {{stone}}."
             },
+            "mask": {
+                "fits": "{{name}} wears the {{stone}} for as long as it holds it."
+            },
             "gender": {
                 "hint": "Who uses it? A Pokémon whose species can be male or female becomes the other. Nothing else about it changes.",
                 "male": "male",
@@ -21472,6 +21475,8 @@
                 "mega-evolved": "{{name}} mega-evolved into {{forme}}!",
                 "primal-reverted": "{{name}}'s Primal Reversion! It became {{forme}}!",
                 "forme-changed": "{{name}} changed into its {{forme}}!",
+                "mask-on": "{{name}} put on the {{item}}!",
+                "mask-off": "{{name}} took its mask off and is Grass-type again.",
                 "bide-storing": "{{name}} is storing energy!",
                 "beat-up": "{{name}} called its team! {{count}} came running!",
                 "flung": "{{name}} hurled {{target}} at {{other}}!",
@@ -25310,6 +25315,9 @@
             "adamant_crystal": "Adamant Crystal",
             "lustrous_globe": "Lustrous Globe",
             "griseous_core": "Griseous Core",
+            "wellspring_mask": "Wellspring Mask",
+            "hearthflame_mask": "Hearthflame Mask",
+            "cornerstone_mask": "Cornerstone Mask",
             "plain_seed": "Plain Seed",
             "gravelerock": "Gravelerock",
             "iron_thorn": "Iron Thorn",
