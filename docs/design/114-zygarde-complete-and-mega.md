@@ -328,7 +328,7 @@ rows with 180.
    to skip it, and the item has to be marked as doc 109's are (`formeFor`).
    _Done: `megaFormes` does not list it, `bossMegaFormes` does._
 4. **The town's form key must not get a new word.** `TOWN_FORMES` is made from
-   `HELD_FORMES`, and the town server refuses anything there but Primal and Origin.
+   `HELD_FORMES`, and the town server refuses any word there that it does not know.
    The Zygardite goes in the Megas' key. _Done._
 5. **The table of ability forms has one species for each ability.** Power Construct
    needs two: the 50% and the 10% form. _Done in step 2: one row for each species._

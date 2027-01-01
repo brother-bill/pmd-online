@@ -68,6 +68,13 @@ const GROUPS: Readonly<Record<string, Readonly<Record<string, Form>>>> = {
         'Mega Rayquaza': { species: 'Rayquaza-Mega', mega: 'Mega' },
         'Mega Rayquaza, with the growth it has today': { species: 'Rayquaza-Mega', mega: 'Mega', growsAsOwn: true },
     },
+    Ogerpon: {
+        Ogerpon: {},
+        'Ogerpon, Power Band': { heldItem: 'power_band' },
+        'Wellspring Mask': { species: 'Ogerpon-Wellspring', heldItem: 'wellspring_mask' },
+        'Hearthflame Mask': { species: 'Ogerpon-Hearthflame', heldItem: 'hearthflame_mask' },
+        'Cornerstone Mask': { species: 'Ogerpon-Cornerstone', heldItem: 'cornerstone_mask' },
+    },
     Mewtwo: { Mewtwo: {}, 'Mega Mewtwo Y': { species: 'Mewtwo-Mega-Y', mega: 'Mega-Y', heldItem: 'mewtwonite_y' } },
 };
 

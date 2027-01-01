@@ -12,6 +12,7 @@ import type { PmdPitPartyMember, PmdRosterEntry } from '../../../core/services/d
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getDungeonById, type DungeonDef } from '../../../shared/config/dungeon-registry';
 import type { LogLine } from '../../../shared/lib/log-line/log-line';
+import { withoutFusion } from '../../../shared/lib/pokemon-data';
 import { pitCopyOf } from './progression/run-copy';
 import { normalizeMoveLinks } from './progression/move-links';
 
@@ -206,7 +207,8 @@ export function seededRunRefusal(run: SeededRun, generatorVersion: number): LogL
  * with that level's learnset, and with no held item, because a seeded run's
  * items stay in town with the bag. Permanent stat boosts (vitamins, a Life
  * Seed) stay home too, on a resumed attempt as on a fresh one, so one species
- * at one IQ has one set of stats (owner 2026-12-29). IQ still counts. Its roster id is the member's own (the
+ * at one IQ has one set of stats (owner 2026-12-29). So does a fusion: the copy
+ * of a fused Pokémon is the plain one (doc 113 Q3). IQ still counts. Its roster id is the member's own (the
  * scene's faint and escort bookkeeping keys on it), and nothing writes it
  * back.
  */
@@ -220,7 +222,7 @@ export async function seededCopyOf(
      */
     parked?: PmdPitPartyMember,
 ): Promise<PmdRosterEntry> {
-    const copy = await pitCopyOf(entry, parked, defaultMoveset, BALANCE.seededRunEntryLevel);
+    const copy = await pitCopyOf(withoutFusion(entry), parked, defaultMoveset, BALANCE.seededRunEntryLevel);
     return { ...copy, statBoosts: undefined, heldItem: parked?.heldItem ?? null, heldItemSticky: false };
 }
 

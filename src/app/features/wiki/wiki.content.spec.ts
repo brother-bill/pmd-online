@@ -1681,7 +1681,7 @@ describe('wiki: Mega Evolution (player report 2026-12-03)', () => {
 });
 
 describe('wiki: the items that change a form (doc 109)', () => {
-    const page = (mega = true) => formeItemTopics(true, mega)[0];
+    const page = (masks = true, mega = true) => formeItemTopics(true, masks, mega)[0];
 
     it('is on the page only while a boss drops them', () => {
         expect(formeItemTopics(false)).toEqual([]);
@@ -1698,12 +1698,25 @@ describe('wiki: the items that change a form (doc 109)', () => {
             row.itemName, row.species, DUNGEON_REGISTRY.find(def => def.boss.species === row.species)!.displayName,
         ]));
     });
+
+    it('says nothing of Ogerpon’s masks until her boss drops them (doc 109 §11)', () => {
+        const words = (topic: ReturnType<typeof page>) => JSON.stringify([topic.paragraphs, topic.table]);
+        expect(words(page(false))).not.toMatch(/Ogerpon|Mask/);
+        expect(page(false).table!.rows).toHaveLength(HELD_FORMES.filter(row => !row.mask).length);
+        for (const row of HELD_FORMES.filter(held => held.mask)) {
+            const dex = pmdGenerations.get(9).species.get(row.forme)!;
+            expect(page().paragraphs!.at(-1)).toContain(`${dex.types.join('- and ')}-type with ${dex.abilities[0]}`);
+            expect(page().table!.rows).toContainEqual([row.itemName, 'Ogerpon', row.itemName, 'All', 'Uproar Forest']);
+        }
+        const live = JSON.stringify(WIKI_SECTIONS.flatMap(section => section.topics));
+        expect(live.includes('Wellspring Mask')).toBe(BALANCE.ogerponMasks.dropsEnabled);
+    });
 });
 
 describe('wiki: Mega Zygarde (doc 114 §3.4)', () => {
     it('is on no page until its boss drops the stone', () => {
         expect(zygardeTopics(true, false).map(topic => topic.title)).toEqual(['Complete Zygarde']);
-        expect(JSON.stringify(formeItemTopics(true, false))).not.toMatch(/Zygard/);
+        expect(JSON.stringify(formeItemTopics(true, true, false))).not.toMatch(/Zygard/);
         const live = JSON.stringify(WIKI_SECTIONS.flatMap(section => section.topics));
         expect(live.includes('Zygardite')).toBe(BALANCE.zygardeMega.dropsEnabled);
     });
@@ -1715,7 +1728,7 @@ describe('wiki: Mega Zygarde (doc 114 §3.4)', () => {
         expect(text).toContain('only from its Complete Forme');
         expect(text).toContain(`${createEntityStats('Zygarde-Mega', 100).spAtk} Sp. Atk at level 100, where its Complete Forme has ${createEntityStats('Zygarde-Complete', 100).spAtk}`);
         expect(text).toContain('a 10% chance, and win number 10');
-        expect(formeItemTopics(true, true)[0].table!.rows).toContainEqual(['Zygardite', 'Zygarde', 'Mega Zygarde', '', 'Southern Cavern']);
+        expect(formeItemTopics(true, true, true)[0].table!.rows).toContainEqual(['Zygardite', 'Zygarde', 'Mega Zygarde', '', 'Southern Cavern']);
     });
 });
 

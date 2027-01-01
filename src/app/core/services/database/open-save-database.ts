@@ -290,6 +290,12 @@ export interface OpenSaveDatabaseOptions {
     folds?: readonly SaveFold[];
     /** Told once about each retired row the fold filed as an orphan (doc 74 §5.4). */
     onFoldOrphan?: (orphan: FoldOrphan) => void;
+    /**
+     * Awaited last, still inside the lock, before the database is handed
+     * over: whether it can be read (`DatabaseService.checkReadable`). A throw
+     * fails the open, which closes the database.
+     */
+    checkReadable?: () => Promise<void>;
     /** TEST-ONLY seam: awaited at each step of each fold; a throw is a crash there. */
     onFoldStep?: (step: FoldStep, from: string) => void | Promise<void>;
     /** TEST-ONLY: rows per read and write in a fold (`FOLD_BATCH_SIZE`). */
@@ -370,6 +376,7 @@ export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promis
             }
             current = null;
             if (options.folds?.length) await runFolds(database, options.folds, options);
+            await options.checkReadable?.();
             return database;
         } catch (error) {
             const storageFailed = database ? await closeOrRelease(database, options.closeTimeoutMs) : false;

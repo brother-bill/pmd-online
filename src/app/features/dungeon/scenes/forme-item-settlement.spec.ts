@@ -60,7 +60,7 @@ async function win(options: { cleared?: boolean; mode?: 'isRaid' | 'isPit' | 'is
         progression: { recordClear: async (_def: DungeonDef) => undefined },
         townRecords: { recordFoodRestock: async () => undefined, recordDungeonClear: async () => undefined },
         storyDirector: { recordFullClear: async () => undefined },
-        grants: { grant: async (g: { id: string; itemId: string }) => void granted.push(g), owed: async () => [] },
+        grants: { grant: async (g: { id: string; itemId: string }) => void granted.push(g), owed: async () => [], outcomeOf: async () => null },
         crafting: { load: async () => new Set<string>(), learn: async () => [] },
         saveService: {
             getProfile: async () => ({ rankPoints: 0, storyFlags: {} }),

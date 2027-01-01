@@ -5,7 +5,7 @@ import { isTradeable } from '../items/item-trade';
 import { DEPOSIT_BOXES } from '../../config/deposit-box.config';
 import { depositBoxPrizesFor } from '../items/deposit-box';
 import { isNeverCraftable } from '../craft-resolver/craft-catalog';
-import { entryFormeSpecies, heldFormeTarget } from './battle-formes';
+import { currentFormeSpecies, entryFormeSpecies, formeMoveType, heldFormeTarget, isBattleFormeOf } from './battle-formes';
 import { HELD_FORMES, TOWN_FORMES, heldFormeByItem, isPrimalForme, townFormeOf, townFormeSpecies } from './held-formes';
 import { spriteVariantFor } from '../sprites/sprite-variant';
 import {
@@ -107,6 +107,48 @@ describe('the Primals ride the Mega path', () => {
     });
 });
 
+describe('Ogerpon’s masks (doc 109 §11)', () => {
+    const MASKS = HELD_FORMES.filter(row => row.mask);
+
+    it('are the three, each with the official type and ability and plain Ogerpon’s stats', () => {
+        expect(MASKS.map(row => {
+            const dex = gen.species.get(row.forme)!;
+            expect(dex.baseStats, row.forme).toEqual(gen.species.get('Ogerpon')!.baseStats);
+            return [row.itemName, [...dex.types], dex.abilities[0]];
+        })).toEqual([
+            ['Wellspring Mask', ['Grass', 'Water'], 'Water Absorb'],
+            ['Hearthflame Mask', ['Grass', 'Fire'], 'Mold Breaker'],
+            ['Cornerstone Mask', ['Grass', 'Rock'], 'Sturdy'],
+        ]);
+        // No Terastal forme is reachable.
+        expect(HELD_FORMES.some(row => row.forme.includes('Tera'))).toBe(false);
+    });
+
+    it.each(MASKS.map(row => [row.itemId, row] as const))('%s: the item’s words are the dex’s and the table’s', (itemId, row) => {
+        const dex = gen.species.get(row.forme)!;
+        expect(ITEM_REGISTRY[itemId].formeMask).toEqual({ type: dex.types[1], ability: dex.abilities[0] });
+        expect(row.moveTypes).toEqual({ ivycudgel: dex.types[1] });
+        expect(formeMoveType('Ogerpon', row.forme, 'Ivy Cudgel')).toBe(dex.types[1]);
+        expect(formeMoveType('Ogerpon', undefined, 'Ivy Cudgel')).toBeUndefined();
+        expect(describeItem(itemId)).toBe(`An Ogerpon holding it is Grass- and ${dex.types[1]}-type with ${dex.abilities[0]}, its Ivy Cudgel is ${dex.types[1]}-type, and all its moves are 20% stronger. Foes cannot take it, and a fallen team keeps it.`);
+        expect(isHeldBackItem(ITEM_REGISTRY[itemId])).toBe(!BALANCE.ogerponMasks.dropsEnabled);
+    });
+
+    it('all three are hers on the wire, in town and when one replaces another', () => {
+        for (const row of MASKS) {
+            expect(isBattleFormeOf('Ogerpon', row.forme)).toBe(true);
+            expect(currentFormeSpecies('Ogerpon', row.forme)).toBe(row.forme);
+            expect(isBattleFormeOf('Dialga', row.forme)).toBe(false);
+            expect(townFormeSpecies('Ogerpon', townFormeOf({ species: 'Ogerpon', heldItem: row.itemId }))).toBe(row.forme);
+            expect(heldFormeTarget({ species: 'Ogerpon', heldItem: null, formeSpecies: row.forme })).toBe('Ogerpon');
+            for (const other of MASKS) {
+                expect(heldFormeTarget({ species: 'Ogerpon', heldItem: other.itemId, formeSpecies: row.forme }))
+                    .toBe(other === row ? null : other.forme);
+            }
+        }
+    });
+});
+
 describe('the Zygardite (doc 114 §3.4, §4)', () => {
     const mega = megaFormeByName('Zygarde', 'Mega')!;
     const zygarde = { speciesName: 'Zygarde', heldItem: 'zygardite', moves: [] };
@@ -142,9 +184,9 @@ describe('the Zygardite (doc 114 §3.4, §4)', () => {
         expect(gen.items.get('Zygardite')).toBeUndefined();
     });
 
-    it('shows in town in the Megas’ key, never in the form key the town server holds to two words', () => {
-        expect(TOWN_FORMES).toEqual(['Primal', 'Origin']);
-        expect(townFormeOf('Zygarde', 'zygardite')).toBe('');
+    it('shows in town in the Megas’ key, never in the form key', () => {
+        expect(TOWN_FORMES).not.toContain('Mega');
+        expect(townFormeOf({ species: 'Zygarde', heldItem: 'zygardite' })).toBe('');
         expect(townFormeSpecies('Zygarde', 'Mega')).toBeUndefined();
         expect(spriteVariantFor({ species: 'Zygarde', heldItem: 'zygardite' }, 'held-stone')).toMatchObject({ mega: 'Mega' });
     });
@@ -165,9 +207,9 @@ describe('the forme an item gives by itself', () => {
         expect(entryFormeSpecies({ ...dialga, heldItem: null })).toBe('Dialga');
         // The leader has to act with an orb, so holding it changes nothing by itself.
         expect(entryFormeSpecies({ species: 'Kyogre', moves: [], heldItem: 'blue_orb' })).toBe('Kyogre');
-        expect(townFormeOf('Kyogre', 'blue_orb')).toBe('Primal');
-        expect(townFormeOf('Dialga', 'adamant_crystal')).toBe('Origin');
-        expect(townFormeOf('Dialga', 'blue_orb')).toBe('');
+        expect(townFormeOf({ species: 'Kyogre', heldItem: 'blue_orb' })).toBe('Primal');
+        expect(townFormeOf({ species: 'Dialga', heldItem: 'adamant_crystal' })).toBe('Origin');
+        expect(townFormeOf({ species: 'Dialga', heldItem: 'blue_orb' })).toBe('');
         expect(townFormeSpecies('Dialga', 'Origin')).toBe('Dialga-Origin');
         expect(townFormeSpecies('Dialga', 'Primal')).toBeUndefined();
     });

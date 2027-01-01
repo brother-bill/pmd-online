@@ -3856,11 +3856,20 @@ export class SyncService {
      * Resolves true once the snapshot is in; the caller reloads the page, so
      * every service starts again from the restored save rather than from
      * whatever it read out of the empty database in between.
+     *
+     * Marked pending BEFORE the database goes, not only before the import: a
+     * browser that cannot open one of the save's files (`save-unreadable.ts`)
+     * deletes the others and fails on that one. What is left, a roster with
+     * no profile, say, reads as a played save once the file opens again, and
+     * the next reconcile pushed it over the cloud save being restored.
+     * Pending, it is nobody's, and that reconcile restores instead.
      */
     async restoreIntoRecreatedDatabase(blob: PmdSaveBlob): Promise<boolean> {
         return this.hold(
             (async () => {
                 this.refuseMisfit(blob);
+                const userId = this.userId();
+                if (userId !== null) this.beginRestore(userId);
                 if (!(await this.db.recreate())) return false;
                 await this.restoreFromServer(blob);
                 return true;

@@ -246,9 +246,12 @@ export function applyPeerPresenceToMirror(
     // A late joiner's first sample, a floor's fresh mirror and a Mega that
     // ended all come through here.
     setMirrorMega(mirror, peer.mega ? peer.mega : undefined, peer);
-    // A move's forme (Relic Song): the four stats above are already the
-    // forme's, and the types follow it. Absent (an older peer) keeps the
-    // mirror's, as every field here does.
+    // A move's forme (Relic Song), or a held item's (doc 109): the four stats
+    // above are already the forme's, and the types and abilities follow it.
+    // Without the abilities the host's foes hit an Ogerpon that had just put
+    // the Wellspring Mask on with no Water Absorb, until its owner's next
+    // strike sent a sheet. Absent (an older peer) keeps the mirror's, as every
+    // field here does.
     if (peer.fm !== undefined) {
         const forme = mirrorForme(mirror, peer.fm);
         if (forme !== mirror.formeSpecies) {
@@ -260,6 +263,9 @@ export function applyPeerPresenceToMirror(
             mirror.stats.types = rebuilt.types;
             delete mirror.stats.typeShift;
             mirror.stats.traversal = rebuilt.traversal;
+            mirror.stats.ability = rebuilt.ability;
+            if (rebuilt.secondAbility !== undefined) mirror.stats.secondAbility = rebuilt.secondAbility;
+            else delete mirror.stats.secondAbility;
         }
     }
     // Illusion (#6486, part 19): the guise the owner says its leader wears,
@@ -420,7 +426,9 @@ function mirrorStatsSpecies(mirror: RemotePeerEntity): string {
 
 /**
  * The floor host resolving the owner's own strike switched the mirror's
- * forme (Relic Song, `resolvePartyStrike`): the same body in `formeSpecies`
+ * forme (Relic Song, `resolvePartyStrike`), or its owner's `formeChange` cue
+ * says it changed (a mask put on, `DungeonScene.renderPeerCue`), which comes
+ * before the enemy phase of that round and before presence: the same body in `formeSpecies`
  * (`reformStats`, the engine's `changeForme` rule), changed IN PLACE, because
  * the resolver watches this very `stats` object's HP. HP keeps its share,
  * which for two formes of the same base HP (all a strike can switch today)

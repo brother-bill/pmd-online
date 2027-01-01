@@ -1181,6 +1181,8 @@ export const FORME_ITEM_TEXT: readonly string[] = [
     'In a party everyone shares the roll: when the item drops, each player who has cleared the dungeon before and does not have it gets one. The count to the certain win is each player’s own.',
     'Foes cannot steal it or knock it off, and it is not lost when the team falls. It cannot be sold, traded or listed on the market.',
 ];
+/** Ogerpon's masks (doc 109 §11), a paragraph of their own once her boss drops them (`BALANCE.ogerponMasks`). */
+export const OGERPON_MASK_TEXT = `Ogerpon has three masks, and each works the same way, by itself: with the Wellspring Mask it is Grass- and Water-type with Water Absorb, with the Hearthflame Mask Grass- and Fire-type with Mold Breaker, and with the Cornerstone Mask Grass- and Rock-type with Sturdy. Ivy Cudgel takes the mask’s type, and all of Ogerpon’s moves are 20% stronger while it wears one. Its regular attack is not. Its boss gives one mask at a time, always one you do not have, and the count to the certain win starts again after each.`;
 function formeItemTable(rows: readonly HeldFormeRow[]): WikiTable {
     return {
         caption: 'Items that change a Pokémon’s form',
@@ -1190,23 +1192,24 @@ function formeItemTable(rows: readonly HeldFormeRow[]): WikiTable {
             return [
                 row.itemName,
                 row.species,
-                `${row.from ? 'Mega' : row.how === 'action' ? 'Primal' : 'Origin'} ${row.species}`,
-                row.boosts?.join(', ') ?? '',
+                row.mask ? row.itemName : `${row.from ? 'Mega' : row.how === 'action' ? 'Primal' : 'Origin'} ${row.species}`,
+                row.boosts === 'all' ? 'All' : (row.boosts?.join(', ') ?? ''),
                 dungeon?.displayName ?? '',
             ];
         }),
     };
 }
-/** `mega`: the Zygardite's row too, which has a switch of its own (doc 114). */
+/** `masks` and `mega`: Ogerpon's three (doc 109 §11) and the Zygardite's row (doc 114), each with a switch of its own. */
 export function formeItemTopics(
     enabled: boolean = BALANCE.formeItems.dropsEnabled,
+    masks: boolean = BALANCE.ogerponMasks.dropsEnabled,
     mega: boolean = BALANCE.zygardeMega.dropsEnabled,
 ): readonly WikiTopic[] {
     return enabled
         ? [{
             title: 'Items that change a Pokémon’s form',
-            paragraphs: FORME_ITEM_TEXT,
-            table: formeItemTable(HELD_FORMES.filter(row => mega || !row.from)),
+            paragraphs: masks ? [...FORME_ITEM_TEXT, OGERPON_MASK_TEXT] : FORME_ITEM_TEXT,
+            table: formeItemTable(HELD_FORMES.filter(row => (masks || !row.mask) && (mega || !row.from))),
             difference: 'In the main series Primal Reversion happens by itself as the battle starts. Here the leader chooses it, and it lasts the rest of the expedition. An Origin Forme works as it does there.',
         }]
         : [];

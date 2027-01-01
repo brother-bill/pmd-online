@@ -6,6 +6,7 @@ import { PRESENCE_GENDER, drawnVariantId, peerSpriteVariant, spriteVariantFor, t
 import { AppEvents, EventBus, type EventMap } from '../../../shared/events';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getEmoteDef, type EmoteDef } from '../../../shared/config/emotes/emote-registry';
+import { spriteDirectoryOf } from '../../../shared/config/substitute-art';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import { chatBubbleLifetimeMs } from '../../multiplayer/lib/chat/chat-bubbles';
@@ -173,7 +174,7 @@ export class LakeSpeechService {
     /** What the speaker's sprite can play in its coat; nothing when its manifest does not load. */
     private async animationsOf(id: string): Promise<ReadonlySet<string>> {
         const look = this.look(id);
-        const manifest = look && (await this.manifests.get(getPMDSpriteInfo(look.source.species).spriteId));
+        const manifest = look && (await this.manifests.get(spriteDirectoryOf(getPMDSpriteInfo(look.source.species).spriteId, look.coat.form)));
         if (!manifest) return new Set();
         // A look drawn with only some of the animations borrows the rest from its coat (`PmdSpriteSheets`).
         const drawn = [look.coat, { ...look.coat, look: undefined }].map(coat => drawnVariantId(manifest, coat));

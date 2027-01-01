@@ -91,7 +91,10 @@ export const CDN_ROOTS: readonly string[] = [
  * the owner's Explorers of Sky, uploaded, listed in
  * `docs/art/exclusive-items/README.md`. That emptied it.
  *
- * The Zygardite's icon went on on 2027-01-01 (doc 114 §10): nobody has drawn
+ * The icons of Ogerpon's three masks went on on 2027-01-01 (doc 109 §11):
+ * nobody has drawn them, and the masks' drops wait for them.
+ *
+ * The Zygardite's icon went on the same day (doc 114 §10): nobody has drawn
  * it, and the green stone stands in.
  *
  * A key goes on this list for one of two reasons, and the reason says which:
@@ -101,6 +104,9 @@ export const CDN_ROOTS: readonly string[] = [
  * answers 200 (the audit says which) and `--write` records it.
  */
 export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
+    'item/Wellspring_Mask.None.png': 'not drawn yet (doc 109 §11)',
+    'item/Hearthflame_Mask.None.png': 'not drawn yet (doc 109 §11)',
+    'item/Cornerstone_Mask.None.png': 'not drawn yet (doc 109 §11)',
     'item/Mega_Zygardite.None.png': 'not drawn yet (doc 114 §10)',
 };
 

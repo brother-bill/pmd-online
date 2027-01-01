@@ -22,13 +22,16 @@ import {
 } from '../lib/ally-move-switch-save';
 import { ALLY_TACTICS_SETTING, parseSavedTactics, serializeTactics, tacticsForParty } from '../lib/ally-tactics-save';
 import type { AllyTactic } from '../lib/turn-system/ally-tactics';
-import type { PmdProfile } from '../../../core/services/database/database.service';
+import type { PmdProfile, PmdRosterEntry } from '../../../core/services/database/database.service';
+import { fusedFormeSpecies, moveInForme, plainMoves } from '../../../shared/lib/pokemon-data';
 
 /** The run's party as the save held it when the run started. */
 interface RunParty {
     readonly serial: number;
     readonly leader: string;
     readonly ids: readonly string[];
+    /** Each member as the save has it, which names a fused one's moves plainly (doc 113 §2). */
+    readonly members: ReadonlyMap<string, PmdRosterEntry>;
 }
 
 type MovesOff = Readonly<Record<string, readonly string[]>>;
@@ -38,6 +41,23 @@ type Tactics = Readonly<Record<string, AllyTactic>>;
 function storedString(settings: PmdProfile['settings'], key: string): string | null {
     const raw = settings?.[key];
     return typeof raw === 'string' && raw !== '' ? raw : null;
+}
+
+/** Saved switches as the run's bodies name the moves: a fused partner's by its form's names. */
+function onBodies(movesOff: MovesOff, members: RunParty['members']): Record<string, string[]> {
+    return Object.fromEntries(Object.entries(movesOff).map(([id, moves]) => {
+        const member = members.get(id);
+        const forme = member && fusedFormeSpecies(member);
+        return [id, moves.map(move => moveInForme(move, forme))];
+    }));
+}
+
+/** The run's switches as the save names the moves (`onBodies`, undone). */
+function inSave(movesOff: MovesOff, members: RunParty['members']): Record<string, string[]> {
+    return Object.fromEntries(Object.entries(movesOff).map(([id, moves]) => {
+        const member = members.get(id);
+        return [id, member ? plainMoves(member.species, moves, member.moves) : [...moves]];
+    }));
 }
 
 /**
@@ -110,9 +130,8 @@ export class AllyOrdersSaveService {
 
     private async seed(serial: number): Promise<void> {
         const roster = await this.save.getRoster();
-        const members: MoveSwitchPartyMember[] = roster
-            .filter(entry => entry.partySlot >= 0)
-            .map(entry => ({ id: entry.id, partySlot: entry.partySlot, moves: entry.moves }));
+        const party = roster.filter(entry => entry.partySlot >= 0);
+        const members: MoveSwitchPartyMember[] = party.map(({ id, partySlot, moves }) => ({ id, partySlot, moves }));
         const profile = await this.save.getProfile();
         // Another run began while this one read the save: that one seeds.
         if (serial !== this.serial) return;
@@ -124,17 +143,18 @@ export class AllyOrdersSaveService {
         // Orders the player gave before the read landed are kept over the save's.
         const touched =
             Object.keys(this.store.allyMovesOff()).length > 0 || Object.keys(this.store.allyTactics()).length > 0;
-        this.store.seedAllyMovesOff(movesOffForRun(parseSavedMoveSwitches(rawMoves), members));
+        const byId = new Map(party.map(entry => [entry.id, entry]));
+        this.store.seedAllyMovesOff(onBodies(movesOffForRun(parseSavedMoveSwitches(rawMoves), members), byId));
         this.store.seedAllyTactics(tacticsForParty(parseSavedTactics(rawTactics), ids));
         this.seededMoves = this.store.allyMovesOff();
         this.seededTactics = this.store.allyTactics();
-        const party: RunParty = { serial, leader, ids };
-        this.party = party;
+        const runParty: RunParty = { serial, leader, ids, members: byId };
+        this.party = runParty;
         // Write when the seed dropped something (or the player gave an order
         // before the read landed); records already clean are left alone.
-        const values = this.recordsFor(party, this.store.allyMovesOff(), this.store.allyTactics());
+        const values = this.recordsFor(runParty, this.store.allyMovesOff(), this.store.allyTactics());
         if (touched || values.moves !== rawMoves || values.tactics !== rawTactics) {
-            await this.write(party, this.store.allyMovesOff(), this.store.allyTactics());
+            await this.write(runParty, this.store.allyMovesOff(), this.store.allyTactics());
         }
     }
 
@@ -144,7 +164,7 @@ export class AllyOrdersSaveService {
         tactics: Tactics,
     ): { moves: string | null; tactics: string | null } {
         return {
-            moves: serializeMoveSwitches(movesOffToSave(party.leader, party.ids, movesOff)),
+            moves: serializeMoveSwitches(movesOffToSave(party.leader, party.ids, inSave(movesOff, party.members))),
             tactics: serializeTactics(tacticsForParty(tactics, party.ids)),
         };
     }

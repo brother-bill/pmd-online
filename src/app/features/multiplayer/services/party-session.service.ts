@@ -537,7 +537,8 @@ export interface PeerPresence {
     tm?: string;
     /**
      * The Primal or Origin forme the leader's held item shows in town
-     * ('Primal', 'Origin'; '' / absent = none; doc 109). A key of its own
+     * ('Primal', 'Origin'; '' / absent = none; doc 109), or the form it is
+     * fused in ('Black', 'Dusk-Mane'; doc 113). A key of its own
      * beside `tm`, whose closed set never widens: a game from before this one
      * refuses a whole record with a `tm` it does not know, and drops a key it
      * does not know. IDENTITY and purely visual, as `tm` is. In Zosma it
@@ -5121,7 +5122,7 @@ function applyPresenceLook(
 }
 
 function presenceLookOf(entry: PmdRosterEntry | undefined): PresenceLook {
-    const tf = entry ? townFormeOf(entry.species, entry.heldItem) : '';
+    const tf = entry ? townFormeOf(entry) : '';
     return {
         species: entry?.species ?? 'Unknown',
         shiny: entry?.shiny === true ? 1 : 0,

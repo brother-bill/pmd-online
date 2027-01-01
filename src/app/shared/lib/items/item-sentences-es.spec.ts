@@ -36,6 +36,7 @@ const REVIVERS = withEffect('revive');
 const KEY = [SEALED_KEY_ITEM_ID];
 const LINK_BOX = [LINK_BOX_ITEM_ID];
 const DREAM_JUICE = ['dream_juice'];
+const MASKS = Object.values(ITEM_REGISTRY).filter(item => item.formeMask).map(item => item.id);
 
 /** The lines that may carry an article, and the item each always names. */
 const ONE_ITEM: Readonly<Record<string, readonly string[]>> = {
@@ -62,10 +63,12 @@ const ONE_ITEM: Readonly<Record<string, readonly string[]>> = {
     'dungeon.log.move.link-no-box': LINK_BOX,
     'story.rhythm.club.barPrompt': DREAM_JUICE,
     'story.rhythm.club.drinkPoured': DREAM_JUICE,
+    'story.town_use.mask.fits': MASKS,
+    'dungeon.log.combat.mask-on': MASKS,
 };
 
 /** The gender of each listed item's first word. A new word has to be added here. */
-const GENDER: Readonly<Record<string, 'f' | 'm'>> = { Semilla: 'f', Llave: 'f', Caja: 'f', Zumo: 'm' };
+const GENDER: Readonly<Record<string, 'f' | 'm'>> = { Semilla: 'f', Llave: 'f', Caja: 'f', Zumo: 'm', Máscara: 'f' };
 
 const FEMININE = ['la', 'una', 'esta', 'esa', 'las', 'ninguna', 'última'];
 const MASCULINE = ['el', 'un', 'del', 'al', 'este', 'ese', 'los', 'ningún', 'último'];

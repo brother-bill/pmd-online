@@ -18023,6 +18023,9 @@
                 "fits": "{{stone}}を もっている あいだ {{name}}は オリジンフォルムの すがたに なる。",
                 "other": "{{stone}}で すがたが かわるのは {{species}}だけだ。"
             },
+            "mask": {
+                "fits": "{{stone}}を もっている あいだ {{name}}は それを かぶっている。"
+            },
             "gender": {
                 "hint": "だれに つかう？ オスにも メスにも なる しゅるいの ポケモンが もう いっぽうの せいべつに なる。ほかは なにも かわらない。",
                 "male": "オス",
@@ -20597,6 +20600,8 @@
                 "forme-zygarde-complete": "パーフェクトフォルム",
                 "forme-zygarde-50": "50%フォルム",
                 "forme-zygarde-10": "10%フォルム",
+                "mask-on": "{{name}}は {{item}}を かぶった！",
+                "mask-off": "{{name}}は おめんを はずして くさタイプに もどった。",
                 "bide-storing": "{{name}}は がまんしている！",
                 "beat-up": "{{name}}は なかまを よんだ！ {{count}}ひきが かけつけた！",
                 "flung": "{{name}}は {{target}}を {{other}}に なげつけた！",

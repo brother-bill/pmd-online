@@ -71,7 +71,8 @@ describe('item registry (doc 06)', () => {
             // that gives a Pokémon another forme (doc 109).
             if (item.category === 'exclusive' || item.formeFor) {
                 expect([item.buyPrice, item.sellPrice, item.shopWeight], key).toEqual([0, 0, 0]);
-                expect(item.texture.endsWith('.None')).toBe(true);
+                // A mask has no sprite at all until its own is drawn (doc 109 §11).
+                expect(item.texture.endsWith('.None'), key).toBe(!item.formeMask);
                 continue;
             }
             expect(item.buyPrice).toBeGreaterThan(item.sellPrice);

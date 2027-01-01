@@ -7,7 +7,7 @@ import {
     isBattleFormeOf,
     megaFormeByName,
 } from '../../../../shared/lib/pokemon-data';
-import type { MegaForme } from '../../../../shared/lib/pokemon-data';
+import type { FusionNote, MegaForme } from '../../../../shared/lib/pokemon-data';
 
 /**
  * Mid-dungeon leader switch (doc 30 §1.5) — the ONE place the dungeon knows
@@ -171,7 +171,8 @@ export function carriedMega(
  * The forme a member STARTS a run in: the one chosen for it in town (the
  * roster's `forme`, through `entryFormeSpecies`, so a Meloetta that forgot
  * Relic Song enters as Aria), or the one its held item gives it (a Dialga
- * with its Adamant Crystal, doc 109), or undefined for its base forme. Read once,
+ * with its Adamant Crystal, doc 109), or the one it is fused in (doc 113), or
+ * undefined for its base forme. Read once,
  * when a run begins (the leader's `leaderForme`, an ally spawned with no
  * carry). From then on the run's own forme (a carry, `leaderForme`) wins.
  */
@@ -180,6 +181,7 @@ export function townEntryForme(member: {
     readonly moves: readonly string[];
     readonly forme?: string;
     readonly heldItem?: string | null;
+    readonly fusedWith?: FusionNote;
 }): string | undefined {
     return carriedForme(member, { formeSpecies: entryFormeSpecies(member) });
 }
