@@ -95,23 +95,21 @@ const measure = ([rowSelector, columns]) => {
     return { rows: rows.length, faults: [...new Set(faults)], edges };
 };
 
-/** The layout holds still, with its fonts and art in. */
+/**
+ * The layout holds still for eight frames, with its fonts in. Polled once a
+ * frame; `rest` is the same object on every poll. Synchronous, because
+ * `waitForFunction` passes on a Promise whatever it resolves to.
+ */
 const settle = (page, selector) =>
-    page.waitForFunction(async query => {
-        await document.fonts.ready;
-        const el = document.querySelector(query);
-        if (!el) return false;
-        let last = '';
-        for (let quiet = 0, n = 0; n < 200; n++) {
-            await new Promise(done => requestAnimationFrame(() => done(null)));
-            const { x, y, width, height } = el.getBoundingClientRect();
-            const now = [x, y, width, height].join();
-            quiet = now === last && height > 0 ? quiet + 1 : 0;
-            if (quiet > 7) return true;
-            last = now;
-        }
-        return false;
-    }, selector, { timeout: 15_000 });
+    page.waitForFunction(rest => {
+        const el = document.querySelector(rest.query);
+        if (!el || document.fonts.status !== 'loaded') return false;
+        const { x, y, width, height } = el.getBoundingClientRect();
+        const now = [x, y, width, height].join();
+        rest.quiet = now === rest.last && height > 0 ? (rest.quiet ?? 0) + 1 : 0;
+        rest.last = now;
+        return rest.quiet > 7;
+    }, { query: selector }, { timeout: 15_000 });
 
 const problems = [];
 
