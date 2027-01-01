@@ -632,6 +632,8 @@ export function strikeDamageContext(
         attackerHitsTaken: attacker.stats.hitsTaken ?? 0,
         // Acrobatics doubles only for an empty hand.
         attackerHoldsItem: !!attacker.heldItem,
+        // Poltergeist is damage only on a target that holds one.
+        defenderHoldsItem: !!target.heldItem,
         // The regular attack is no move, and a mask strengthens moves.
         ...(typeless ? {} : formeItemOf(attacker)),
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.

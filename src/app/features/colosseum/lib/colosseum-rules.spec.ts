@@ -142,6 +142,15 @@ describe('a strike’s type, by the rules the bout was sealed under', () => {
         expect(damage(undefined, bout)).toEqual(damage(3, bout));
     });
 
+    it.each(['Cut', 'Hold Back', 'Burn Up', 'V-create'])('%s has its power by rules 3, and deals 1 a hit by rules 1 and 2', move => {
+        const bout: [string, string, string] = ['Mew', move, 'Snorlax'];
+        const landed = (rules?: ColosseumRules) => damage(rules, bout).filter(dmg => dmg > 0);
+        expect(damage(2, bout)).toEqual(damage(1, bout));
+        expect(new Set(landed(2))).toEqual(new Set([1]));
+        // The most, since the last hit is only as big as the HP left.
+        expect(Math.max(...landed())).toBeGreaterThan(5);
+    });
+
     it('a move that always had one type plays alike under 2 and 3', () => {
         expect(damage(3, ['Tauros', 'Raging Bull', 'Snorlax'])).toEqual(damage(2, ['Tauros', 'Raging Bull', 'Snorlax']));
     });
