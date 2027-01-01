@@ -25,8 +25,8 @@ const PAD = { RETRY: 'pmdBootRetry', RELOAD: 'pmdBootReload' } as const;
 export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibGamepadButton.X } as const;
 
 /**
- * "Still loading: your connection to our servers is slow" (2026-10-28):
- * the boot watchdog's notice, from `BootWatchService.phase()`. Eight
+ * "Still loading. This can take a little longer after an update."
+ * (2026-10-28, reworded 2027-01-01): the boot watchdog's notice, from `BootWatchService.phase()`. Eight
  * seconds in it names the step and its progress; thirty seconds in it adds
  * Try again (only when something is waiting to be retried), Reload and the
  * status page. It replaces `index.html`'s inline copy once Angular is up.

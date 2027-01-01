@@ -67,6 +67,10 @@ interface StoredSettings {
     touchFaceLayout?: TouchFaceLayout;
     /** Written only while D-pad — see `touchPad`. */
     touchPad?: TouchPad;
+    /** Written only off 100 — see `touchButtonSize`. */
+    touchButtonSize?: TouchButtonSize;
+    /** Written only while on — see `touchSidesSwapped`. */
+    touchSidesSwapped?: boolean;
     /** Written only while off — see `warnFriendlyFire`. */
     warnFriendlyFire?: boolean;
     /** Written only while off — see `mouseWalk`. */
@@ -163,6 +167,20 @@ export function isTouchPad(value: unknown): value is TouchPad {
 }
 
 /**
+ * Settings → Controls, "Touch button size" (doc 116 §6, owner 2027-01-01): how
+ * big the touch deck draws the stick (or D-pad) and A, B, X and Y, in percent
+ * of the size they have always had. What a size comes to on a screen, and
+ * where it stops growing, is phaser-game.component.scss (`--pmd-touch-face`).
+ */
+export type TouchButtonSize = 85 | 100 | 115 | 130;
+export const TOUCH_BUTTON_SIZE_CHOICES: readonly TouchButtonSize[] = [85, 100, 115, 130];
+export const TOUCH_BUTTON_SIZE_DEFAULT: TouchButtonSize = 100;
+
+export function isTouchButtonSize(value: unknown): value is TouchButtonSize {
+    return (TOUCH_BUTTON_SIZE_CHOICES as readonly unknown[]).includes(value);
+}
+
+/**
  * Whether a touch screen shows its deck: always on Always, and on Auto while
  * the last input was a touch (`InputDeviceService.isTouch`). Never, on
  * either, while the player has hidden it with the shortcut
@@ -210,6 +228,8 @@ export class UiSettingsService {
     private readonly _hudPieces = signal<HudPiecePrefsMap>({});
     private readonly _touchFaceLayout = signal<TouchFaceLayout>(TOUCH_FACE_LAYOUT_DEFAULT);
     private readonly _touchPad = signal<TouchPad>(TOUCH_PAD_DEFAULT);
+    private readonly _touchButtonSize = signal<TouchButtonSize>(TOUCH_BUTTON_SIZE_DEFAULT);
+    private readonly _touchSidesSwapped = signal(false);
     private readonly _warnFriendlyFire = signal(true);
     private readonly _mouseWalk = signal(true);
     private readonly _wildRecruits = signal(true);
@@ -320,6 +340,12 @@ export class UiSettingsService {
     /** What the touch deck steers with (`TouchPad`): the stick, the default, or a D-pad. */
     readonly touchPad = this._touchPad.asReadonly();
 
+    /** How big the touch deck's stick and face buttons are, in percent (`TouchButtonSize`). */
+    readonly touchButtonSize = this._touchButtonSize.asReadonly();
+
+    /** Settings → Controls, "Swap sides": the stick on the right, A, B, X and Y on the left. Off by default. */
+    readonly touchSidesSwapped = this._touchSidesSwapped.asReadonly();
+
     /**
      * Settings → Controls, "Warn before moves that hit my team" (owner
      * request 2026-12-09). On, the default: a move that would catch a
@@ -401,6 +427,12 @@ export class UiSettingsService {
                 }
                 if (isTouchPad(stored.touchPad)) {
                     this._touchPad.set(stored.touchPad);
+                }
+                if (isTouchButtonSize(stored.touchButtonSize)) {
+                    this._touchButtonSize.set(stored.touchButtonSize);
+                }
+                if (stored.touchSidesSwapped === true) {
+                    this._touchSidesSwapped.set(true);
                 }
                 if (stored.warnFriendlyFire === false) {
                     this._warnFriendlyFire.set(false);
@@ -591,6 +623,17 @@ export class UiSettingsService {
         this.persist();
     }
 
+    setTouchButtonSize(value: TouchButtonSize): void {
+        if (!isTouchButtonSize(value)) return;
+        this._touchButtonSize.set(value);
+        this.persist();
+    }
+
+    setTouchSidesSwapped(value: boolean): void {
+        this._touchSidesSwapped.set(value === true);
+        this.persist();
+    }
+
     /**
      * The effective dungeon HUD prefs for this layout (doc 69 §3.1). `snug`
      * is a HUD short of room (`PhoneLayoutService.snug`): its folds are its own.
@@ -660,6 +703,10 @@ export class UiSettingsService {
                         ? {}
                         : { touchFaceLayout: this._touchFaceLayout() }),
                     ...(this._touchPad() === TOUCH_PAD_DEFAULT ? {} : { touchPad: this._touchPad() }),
+                    ...(this._touchButtonSize() === TOUCH_BUTTON_SIZE_DEFAULT
+                        ? {}
+                        : { touchButtonSize: this._touchButtonSize() }),
+                    ...(this._touchSidesSwapped() ? { touchSidesSwapped: true } : {}),
                     ...(this._warnFriendlyFire() ? {} : { warnFriendlyFire: false }),
                     ...(this._mouseWalk() ? {} : { mouseWalk: false }),
                     ...(this._wildRecruits() ? {} : { wildRecruits: false }),

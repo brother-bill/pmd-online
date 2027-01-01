@@ -687,6 +687,8 @@ export class SyncService {
     private session = 0;
     /** The session a reconcile last got the server's answer for; null before any. */
     private reconciledSession: number | null = null;
+    /** The session the last pull got an answer for (`serverAnswered`); null while one runs, and after one that got none. */
+    private answeredSession: number | null = null;
     /**
      * When the server last said what it holds and this page agreed with it (a
      * reconcile answered, a PUT that landed), in `Date.now()` time, which
@@ -2983,6 +2985,15 @@ export class SyncService {
     }
 
     /**
+     * Did the server answer this session's last pull? An `unanswered` Play
+     * is also what a save this device could not read leaves, with the cloud
+     * save in hand: what Play says must not blame the server for that one.
+     */
+    serverAnswered(): boolean {
+        return this.answeredSession === this.session;
+    }
+
+    /**
      * Would `readyForPlay` wait right now? A restore is asking whose session
      * the cookies hold, or an account session's reconcile is owed or running.
      * What the title reads to show "Loading your save…" at all, so a guest's
@@ -3096,7 +3107,9 @@ export class SyncService {
      */
     private async resolveNow(session: number): Promise<{ outcome: SyncOutcome; answered: boolean }> {
         const unanswered = { outcome: { action: 'offline', done: true } as SyncOutcome, answered: false };
+        this.answeredSession = null;
         const pulled = await this.pullServerSave();
+        if (pulled) this.answeredSession = session;
         // No answer is not "no server save": deciding from it would push
         // this device's save blind, and a PUT stamped now beats whatever the
         // server holds. Nothing is lost by waiting; the checkpoints repeat.

@@ -50,9 +50,9 @@ export const STATIC_BLOCK_ID = 'pmd-about';
 /**
  * What index.html draws over the page while it boots, by id: the splash and
  * the slow or stuck notice. Each carries data-nosnippet, so a search engine
- * never quotes "Still loading: your connection to our servers is slow" (or
- * the wordmark's alt text) as the site's description, and each comes after
- * the static block in the document.
+ * never quotes "Still loading. This can take a little longer after an
+ * update." (or the wordmark's alt text) as the site's description, and each
+ * comes after the static block in the document.
  */
 export const BOOT_OVERLAY_IDS = Object.freeze(['pmd-boot-splash', 'pmd-boot-notice']);
 

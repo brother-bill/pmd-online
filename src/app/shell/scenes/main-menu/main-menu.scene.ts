@@ -51,8 +51,8 @@ type PlayOutcome =
     | { readonly kind: 'stop' }
     /** Go to this scene, while `owned` still holds. */
     | { readonly kind: 'enter'; readonly scene: string; readonly owned: () => boolean }
-    /** No answer about the cloud save, and a new save here: ask. `late` is the wait, if it still runs. */
-    | { readonly kind: 'offline'; readonly late: Promise<PlaySaveState> | null }
+    /** No answer about the cloud save, and no game here to play instead: ask. `late` is the wait, if it still runs. */
+    | { readonly kind: 'offline'; readonly local: 'new' | 'unreadable'; readonly late: Promise<PlaySaveState> | null }
     /** The tutorial skip could not be settled: say so. */
     | { readonly kind: 'unrecovered'; readonly unchanged: SaveWatch }
     /** The save, account or session moved under the reads. */
@@ -63,6 +63,9 @@ type PlayOutcome =
     | { readonly kind: 'again' }
     /** …after a code file failed to download, which only a reload fetches again. */
     | { readonly kind: 'reload' };
+
+/** This device's save: a game to play, none yet, or one that could not be read. */
+type LocalSave = 'played' | 'new' | { readonly unreadable: unknown };
 
 const STOP: PlayOutcome = { kind: 'stop' };
 const MOVED: PlayOutcome = { kind: 'moved' };
@@ -351,8 +354,14 @@ export class MainMenuScene extends BaseScene {
                 wait.end();
                 if (!live()) return;
                 if (outcome.kind === 'offline') {
-                    const answer = await this.askPlayOffline(outcome.late);
-                    if (answer === 'stop') return;
+                    const answer = outcome.local === 'unreadable'
+                        ? await this.askSaveUnreadable(outcome.late)
+                        : await this.askPlayOffline(outcome.late);
+                    if (answer === 'stop' || !live()) return;
+                    if (answer === 'reload') {
+                        this.reloadPage();
+                        return;
+                    }
                     if (answer === 'route') from = 'save';
                     else restarts = 0;
                     continue;
@@ -436,8 +445,11 @@ export class MainMenuScene extends BaseScene {
                 if (!live() || state === 'asking') return STOP;
                 if (state === 'unanswered') {
                     onStep('save-read');
-                    if (await this.isNewSave()) return live() ? { kind: 'offline', late } : STOP;
+                    const local = await this.readLocalSave();
                     if (!live()) return STOP;
+                    // The server did answer: the read is all that failed.
+                    if (typeof local === 'object' && this.cloudSave.serverAnswered()) return fail('main-menu/play-save', local.unreadable);
+                    if (local !== 'played') return { kind: 'offline', local: local === 'new' ? 'new' : 'unreadable', late };
                 }
             }
             // Read after the wait: the restore it waited on is a new save,
@@ -554,7 +566,10 @@ export class MainMenuScene extends BaseScene {
      *   `SAVE_SYNC.playWaitMs` (then `late` is the wait, which goes on). A
      *   device with a game of its own plays it, as before; nothing pushes it
      *   until a reconcile answers. A device with a new save is asked
-     *   (`askPlayOffline`), because routing it starts the quiz.
+     *   (`askPlayOffline`), because routing it starts the quiz. One whose
+     *   save cannot be read is told so (`askSaveUnreadable`), unless the
+     *   server did answer and only the read failed (`serverAnswered`): that
+     *   Play did not open, like any other failed read.
      *
      * "Loading your save…" shows, with a spinner, only while there is
      * something to wait for (`playMayWait`), so a guest's Play does not
@@ -573,12 +588,11 @@ export class MainMenuScene extends BaseScene {
         return state === 'timeout' ? { state: 'unanswered', late: gate } : { state, late: null };
     }
 
-    /** A save with no game in it, or one that cannot be read. */
-    private async isNewSave(): Promise<boolean> {
+    private async readLocalSave(): Promise<LocalSave> {
         try {
-            return await this.saveService.isFreshInstall();
-        } catch {
-            return true;
+            return (await this.saveService.isFreshInstall()) ? 'new' : 'played';
+        } catch (error) {
+            return { unreadable: error };
         }
     }
 
@@ -591,16 +605,34 @@ export class MainMenuScene extends BaseScene {
      * and Play goes on from the save as it then reads.
      */
     private async askPlayOffline(late: Promise<PlaySaveState> | null): Promise<'route' | 'stop' | 'retry'> {
+        const pick = await this.askWithoutServer('title.save.offlineTitle', 'title.save.offlineBody', 'title.save.playOffline', late);
+        if (pick === 'asking') return 'stop';
+        return pick === false ? 'retry' : 'route';
+    }
+
+    /**
+     * The server has not answered, and this device's save could not be read
+     * either (owner's words, 2027-01-01): Reload or Try again. No Play
+     * offline, which would start a new game over a save that may still be
+     * there. An answer landing meanwhile goes on as in `askPlayOffline`.
+     */
+    private async askSaveUnreadable(late: Promise<PlaySaveState> | null): Promise<'reload' | 'route' | 'stop' | 'retry'> {
+        const pick = await this.askWithoutServer('title.save.unreadableTitle', 'title.save.unreadableBody', 'title.save.reload', late);
+        if (pick === 'asking') return 'stop';
+        if (pick === true) return 'reload';
+        return pick === false ? 'retry' : 'route';
+    }
+
+    /** A question with Try again as its second answer, up until it is answered or the server is heard from. */
+    private askWithoutServer(title: string, body: string, confirm: string, late: Promise<PlaySaveState> | null): Promise<boolean | PlaySaveState> {
         const t = (key: string) => String(this.trans.instant(key));
-        const pick = await this.askOnMenu({
-            title: t('title.save.offlineTitle'),
-            body: t('title.save.offlineBody'),
-            confirmLabel: t('title.save.playOffline'),
+        return this.askOnMenu({
+            title: t(title),
+            body: t(body),
+            confirmLabel: t(confirm),
             cancelLabel: t('title.save.tryAgain'),
         // `unanswered`: the cut-short wait gave up too, and the question stands.
         }, late?.then(state => (state === 'unanswered' ? null : state)));
-        if (pick === 'asking') return 'stop';
-        return pick === false ? 'retry' : 'route';
     }
 
     private playFailedQuestion(): ConfirmData {

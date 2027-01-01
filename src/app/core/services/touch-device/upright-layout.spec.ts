@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { GAME_HEIGHT, gameWidthForBox } from '../../components/phaser-game/game-aspect';
-import { UPRIGHT, sidewaysView, uprightDeckPx, uprightPlan, uprightRestZoom } from './upright-layout';
+import { TOUCH_BUTTON_SIZE_CHOICES } from '../ui-settings/ui-settings.service';
+import { UPRIGHT, sidewaysView, uprightDeckPx, uprightFacePx, uprightPlan, uprightRestZoom } from './upright-layout';
 
 const PLAYER = { width: 393, height: 873 };
 const SHORT = { width: 360, height: 640 };
@@ -35,10 +36,37 @@ describe('uprightPlan', () => {
 
     it('counts the buttons as the stylesheet does, and the stylesheet leaves the log no band', () => {
         const css = readFileSync(join(process.cwd(), 'src/app/shell/phaser-game/phaser-game.component.scss'), 'utf8');
-        expect(css).toContain('--pmd-upright-deck: calc(122px + 3 * clamp(48px, 15vw, 72px) + env(safe-area-inset-bottom, 0px));');
+        expect(css).toContain('--pmd-upright-deck: calc(122px + 3 * var(--pmd-touch-face) + env(safe-area-inset-bottom, 0px));');
         expect(css).toContain('height: calc(var(--pmd-upright-screen) - var(--pmd-upright-deck));');
         expect(css).not.toContain('--pmd-upright-log');
-        expect([300, 360, 393, 500].map(uprightDeckPx)).toEqual([266, 284, 298.85, 338]);
+        expect([300, 360, 393, 500].map(width => uprightDeckPx({ width, height: 800 }))).toEqual([266, 284, 298.85, 338]);
+    });
+
+    it('sizes a face button as the stylesheet does, at each of the four sizes', () => {
+        const css = readFileSync(join(process.cwd(), 'src/app/shell/phaser-game/phaser-game.component.scss'), 'utf8').replace(/\s+/g, ' ');
+        const upright = css.slice(css.indexOf('(orientation: portrait) { :host { flex-direction'));
+        for (const line of [
+            '--touch-stick: clamp(110px, 34vw, 170px);',
+            '--touch-face: clamp(48px, 15vw, 72px);',
+            '(100vw - 28px - var(--touch-stick)) / 3,',
+            '- 122px - 57vw) / 3',
+            '--pmd-touch-face: max(44px, min(var(--touch-face) * var(--pmd-touch-size, 1), max(var(--touch-face), var(--touch-face-most))));',
+        ]) expect(upright).toContain(line);
+
+        const faces = (width: number, height: number) => TOUCH_BUTTON_SIZE_CHOICES.map(size => +uprightFacePx({ width, height }, size / 100).toFixed(1));
+        expect(faces(390, 844)).toEqual([49.7, 58.5, 67.3, 76]);
+        // 44 at the least, and no further than the stick beside them lets them.
+        expect(faces(320, 640)).toEqual([44, 48, 55.2, 60.7]);
+        // A short screen keeps the strip over the buttons, so they hardly grow.
+        expect(faces(320, 454)).toEqual([44, 48, 49.9, 49.9]);
+    });
+
+    it('leaves a floor its picture at every size, smaller by what the buttons took', () => {
+        for (const size of TOUCH_BUTTON_SIZE_CHOICES) {
+            for (const screen of [PLAYER, SHORT, { width: 375, height: 548 }, { width: 320, height: 454 }]) {
+                expect(uprightPlan('floor', screen, size / 100), `${screen.width}x${screen.height} at ${size}`).toEqual({ place: 'floor', rowLow: true, grows: true });
+            }
+        }
     });
 });
 

@@ -26,7 +26,7 @@ import { AccountSettingsSectionComponent } from './account-settings-section.comp
 import { AudioSettingsService } from '../../../../../core/services/audio-settings/audio-settings.service';
 import { RhythmCalibrationService } from '../../../../rhythm/services/rhythm-calibration.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { UiSettingsService, type ChatUi, type OnScreenControls, type ReadLogAloud, type TouchFaceLayout, type TouchPad } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { TOUCH_BUTTON_SIZE_CHOICES, UiSettingsService, type ChatUi, type OnScreenControls, type ReadLogAloud, type TouchButtonSize, type TouchFaceLayout, type TouchPad } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { PlayDataSharingService } from '../../../../../core/services/play-numbers/play-data-sharing.service';
 import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
@@ -772,6 +772,52 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                             </div>
                             <p id="touch-face-layout-hint" class="chat-hint">
                                 {{ t('story.settings.controls.faceLayout.hint') }}
+                            </p>
+                            <!-- How big the deck's stick and face buttons are, and which side
+                                 each is on (doc 116 §6, owner 2027-01-01). Both apply at once. -->
+                            <div class="choice-group touch-size-row">
+                                <span id="touch-size-label" class="group-label">{{ t('story.settings.controls.touchSize.label') }}</span>
+                                <div
+                                    class="choice-grid"
+                                    role="radiogroup"
+                                    aria-labelledby="touch-size-label"
+                                    aria-describedby="touch-size-hint">
+                                    @for (size of touchButtonSizes; track size) {
+                                        <label libGameChoice>
+                                            <input
+                                                type="radio"
+                                                libGameRadio
+                                                name="pmd-touch-size"
+                                                [value]="size"
+                                                [checked]="size === uiSettings.touchButtonSize()"
+                                                (change)="onTouchButtonSize(size)" />
+                                            {{ size }}%
+                                        </label>
+                                    }
+                                </div>
+                            </div>
+                            <p id="touch-size-hint" class="chat-hint">
+                                {{ t('story.settings.controls.touchSize.hint') }}
+                            </p>
+                            <label libGameChoice class="toggle-row">
+                                <input
+                                    id="touch-swap-toggle"
+                                    type="checkbox"
+                                    libGameCheckbox
+                                    aria-describedby="touch-swap-hint"
+                                    [checked]="uiSettings.touchSidesSwapped()"
+                                    (change)="onTouchSidesSwapped($event)" />
+                                <span class="toggle-label">{{ t('story.settings.controls.touchSwap.label') }}</span>
+                                <span class="pct" aria-hidden="true">
+                                    {{
+                                        uiSettings.touchSidesSwapped()
+                                            ? t('story.settings.interface.motionOn')
+                                            : t('story.settings.interface.motionOff')
+                                    }}
+                                </span>
+                            </label>
+                            <p id="touch-swap-hint" class="chat-hint">
+                                {{ t('story.settings.controls.touchSwap.hint') }}
                             </p>
                         }
                         <!-- A mouse click on the ground walks there (player request,
@@ -1534,6 +1580,8 @@ export class SettingsDialogComponent {
         { value: 'nintendo', key: 'story.settings.controls.faceLayout.nintendo' },
         { value: 'xbox', key: 'story.settings.controls.faceLayout.xbox' },
     ];
+    /** "Touch button size" choices, smallest first. */
+    protected readonly touchButtonSizes = TOUCH_BUTTON_SIZE_CHOICES;
     protected readonly chatUiChoices: readonly { value: ChatUi; key: string }[] = [
         { value: 'show', key: 'story.chat.ui.show' },
         { value: 'hide', key: 'story.chat.ui.hide' },
@@ -1716,6 +1764,16 @@ export class SettingsDialogComponent {
 
     protected onTouchFaceLayout(value: TouchFaceLayout): void {
         this.uiSettings.setTouchFaceLayout(value);
+        this.blip();
+    }
+
+    protected onTouchButtonSize(value: TouchButtonSize): void {
+        this.uiSettings.setTouchButtonSize(value);
+        this.blip();
+    }
+
+    protected onTouchSidesSwapped(event: Event): void {
+        this.uiSettings.setTouchSidesSwapped((event.target as HTMLInputElement).checked);
         this.blip();
     }
 
