@@ -1,11 +1,12 @@
 import type { ElementRef } from '@angular/core';
-import { ChangeDetectionStrategy, Component, DestroyRef, afterRenderEffect, computed, effect, inject, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, afterRenderEffect, computed, inject, viewChild, viewChildren } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ColosseumPlacementStore } from '../../services/colosseum-placement.store';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { takeWhenNoDialog } from '../../../../core/services/dialog/take-when-no-dialog';
 import { injectText } from '../../../../core/services/i18n/inject-text';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
@@ -322,30 +323,19 @@ export class ColosseumPlacementComponent {
         // in the menu the bridge walks this panel's buttons (Ⓑ is Back); in
         // the grid the panel reads its own keys, so the claim is self-driven
         // and one press never both moves the grid cursor and walks focus.
-        // Never taken under an open dialog, which would lose the pad to it:
-        // it waits for that to close. So does the claim of a phone turned
-        // meanwhile, whose panel is drawn anew.
-        let releaseClaim: (() => void) | null = null;
-        let claimedEl: HTMLElement | null = null;
-        let claimedGrid = false;
+        takeWhenNoDialog(
+            () => {
+                const el = this.panel()?.nativeElement;
+                return el ? [el, this.store.mode() === 'grid'] : null;
+            },
+            ([element, selfDriven]) => dialogs.claimInput({ element, cancel: () => this.onBack(), selfDriven }),
+        );
         // Nothing stood over the grid when last drawn. A dialog closes inside
         // the press that closes it, and that press is not the grid's.
         let uncovered = false;
         afterRenderEffect(() => {
-            const el = this.panel()?.nativeElement ?? null;
-            const grid = this.store.mode() === 'grid';
             uncovered = !dialogs.hasOpenDialogs();
-            if (releaseClaim && (!el || (uncovered && (claimedEl !== el || claimedGrid !== grid)))) {
-                releaseClaim();
-                releaseClaim = null;
-            }
-            if (el && uncovered && !releaseClaim) {
-                releaseClaim = dialogs.claimInput({ element: el, cancel: () => this.onBack(), selfDriven: grid });
-                claimedEl = el;
-                claimedGrid = grid;
-            }
         });
-        destroyRef.onDestroy(() => releaseClaim?.());
         const all = [...Object.values(GRID_ACTIONS), GRID_PICK, GRID_BACK];
         for (const a of all) this.gamepad.registerAction(a.name, { keyboard: [...a.keyboard], gamepad: { buttons: [...a.buttons] } });
         destroyRef.onDestroy(() => {
@@ -377,21 +367,13 @@ export class ColosseumPlacementComponent {
         // Back to the menu (Escape or Ⓑ in the grid): the first button takes
         // focus again, so the focus ring is never left on nothing. So does a
         // new placement opening, and a phone turned, which draws them anew.
-        // Under an open dialog it waits for that to close. Once given it is
-        // not given again, so a dialog opened from the menu (the Final bet's
-        // question) leaves the focus on the button that asked.
-        const startAsked = computed(() => {
-            this.choices();
-            this.upright();
-            return this.store.mode() === 'menu' && this.store.edit() ? {} : null;
-        });
-        let given: object | null = null;
-        effect(() => {
-            const asked = startAsked();
-            if (asked === given || (asked && dialogs.hasOpenDialogs())) return;
-            given = asked;
-            if (asked) queueMicrotask(() => this.buttons()[0]?.nativeElement.focus());
-        });
+        takeWhenNoDialog(
+            () => {
+                const edit = this.store.edit();
+                return edit && this.store.mode() === 'menu' ? [edit, this.choices(), this.upright()] : null;
+            },
+            () => this.buttons()[0]?.nativeElement.focus(),
+        );
     }
 
     /** A pointer or Tab into the menu while in grid mode hands the arrows back to it. */

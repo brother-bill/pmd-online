@@ -13,7 +13,14 @@ import type { ArmyMember } from '../lib/colosseum-army';
 import { settleArmyRun, startArmyRun } from '../lib/colosseum-army-run';
 import { openFormation } from '../lib/colosseum-formation';
 import { FINAL_BOUT } from '../lib/colosseum-opponents';
-import { ColosseumHudStore, type ColosseumHudActions } from '../services/colosseum-hud.store';
+import { HANDBOOK } from '../../../core/services/handbook/handbook';
+import {
+    ColosseumHudStore,
+    type ColosseumHopPrompt,
+    type ColosseumHudActions,
+    type ColosseumItemPrompt,
+    type ColosseumWatch,
+} from '../services/colosseum-hud.store';
 import { ColosseumPlacementStore } from '../services/colosseum-placement.store';
 import { ColosseumRunService } from '../services/colosseum-run.service';
 import { ColosseumHudComponent } from './colosseum-hud.component';
@@ -21,9 +28,9 @@ import { ColosseumPlacementComponent } from './placement/colosseum-placement.com
 
 /**
  * A dialog that is up keeps the focus, the keys and the pad when a Colosseum
- * panel appears behind it (a party invite, a notice): the placement and the
- * Champion screen wait, and take both as it closes, as the main menu does
- * (`menu-overlay-focus.spec.ts`). The real dialog layer and the real gamepad
+ * panel appears behind it (a party invite, a notice): every panel waits, and
+ * takes both as it closes, as the main menu does
+ * (`menu-overlay-focus.spec.ts`). The rule is `takeWhenNoDialog`'s. The real dialog layer and the real gamepad
  * service run here; the pad is pressed through the touch deck's own buttons,
  * which the service reads as a pad's.
  */
@@ -39,6 +46,20 @@ class TwoButtonDialogComponent {
 
 const ARMY: ArmyMember[] = [{ species: 'Machop', from: 'starter' }, { species: 'Pikachu', from: 'recruit' }];
 const pit = { w: 18, h: 12 };
+const SIDE = { standing: 1, total: 1, hp: 90, maxHp: 90 };
+const WATCH: ColosseumWatch = { title: 'Bout 1', turn: 1, turnLimit: 40, backed: 'red', red: SIDE, blue: SIDE, speed: 1, exhibition: false };
+const PILOT = { id: 'r0', species: 'Machop', label: 'Machop', hp: 30, maxHp: 30 };
+const FOE = { id: 'b0', species: 'Meowth', label: 'Meowth', hp: 30, maxHp: 30, reach: 'hit', distance: 1, face: 'left' } as const;
+const PICK: ColosseumHopPrompt = { phase: 'pick', turn: 1, fighters: [{ ...PILOT, n: 1 }], current: null };
+const ORDER: ColosseumHopPrompt = {
+    phase: 'order',
+    turn: 1,
+    pilot: PILOT,
+    moves: [{ move: 'Tackle', usable: true, pp: 1, self: false, targets: [FOE] }],
+    facing: 'right',
+    canSwitch: false,
+};
+const POUCH: ColosseumItemPrompt = { phase: 'pouch', turn: 0, stacks: [{ item: 'blast_seed', count: 1 }], used: 0, cap: 2 };
 
 const settle = async () => {
     for (let i = 0; i < 3; i++) {
@@ -50,6 +71,9 @@ const at = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${
 
 describe('the Colosseum\'s panels under an open dialog', () => {
     const portrait = signal(false);
+    /** The run's step, null between runs. */
+    const phase = signal<'starter' | 'recruit' | 'over' | null>('over');
+    const openJournal = vi.fn(async (): Promise<void> => undefined);
     let dialogs: DialogService;
     let pad: LibGamepadService;
     let undoVisible: () => void;
@@ -78,6 +102,8 @@ describe('the Colosseum\'s panels under an open dialog', () => {
     beforeEach(() => {
         undoVisible = makeElementsVisible();
         portrait.set(false);
+        phase.set('over');
+        openJournal.mockReset();
         const run = settleArmyRun({ ...startArmyRun(ARMY[0]!), army: ARMY, bout: FINAL_BOUT, purse: 1900 }, 'win', false);
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
@@ -89,10 +115,13 @@ describe('the Colosseum\'s panels under an open dialog', () => {
                 {
                     provide: ColosseumRunService,
                     useValue: {
-                        receipt: signal({ run, paid: true }), money: signal(500), nextMatchup: () => null, phase: () => 'over', book: () => 'open',
-                        refusal: () => null, pouch: () => [],
+                        receipt: signal({ run, paid: true }), money: signal(500), nextMatchup: () => null, phase, book: () => 'open',
+                        refusal: () => null, pouch: () => [], gateOpen: () => true, dailyStatus: () => 'open', dailyToday: () => null,
+                        dailyLatest: () => null, dailyBest: () => null, starterOffer: () => ARMY, recruitOffer: () => ({ offers: ARMY, defeated: [] }),
+                        nextOpponent: () => null, ownSeat: () => false, armyFighter: (species: string) => ({ species, level: 20, moves: ['Tackle'] }),
                     },
                 },
+                { provide: HANDBOOK, useValue: { openJournal } },
             ],
         });
         dialogs = TestBed.inject(DialogService);
@@ -331,6 +360,193 @@ describe('the Colosseum\'s panels under an open dialog', () => {
             next.close();
             await settle();
             expect(focused()).toBe('colosseum-kit-close');
+        });
+    });
+
+    describe('the HUD', () => {
+        const mountHud = async (actions: Partial<ColosseumHudActions> = {}) => {
+            const store = TestBed.inject(ColosseumHudStore);
+            store.bind({ hopPreview: () => undefined, hopAimHits: () => [], itemPreview: () => undefined, ...actions } as Partial<ColosseumHudActions> as ColosseumHudActions);
+            const fixture = TestBed.createComponent(ColosseumHudComponent);
+            document.body.appendChild(fixture.nativeElement);
+            fixture.autoDetectChanges();
+            await settle();
+            return store;
+        };
+        const watch = (store: ColosseumHudStore) => {
+            store.setWatch(WATCH);
+            store.setStage('watching');
+        };
+        const settled = (store: ColosseumHudStore, bout: number, outcome: 'win' | 'lose') => {
+            store.setSettled({ bout, matchupId: 'spec', winner: outcome === 'win' ? 'red' : 'blue', outcome, prize: 0 });
+            store.setStage('settled');
+        };
+        const step = (store: ColosseumHudStore, now: 'starter' | 'recruit' | null) => {
+            phase.set(now);
+            store.setStage('ready');
+        };
+
+        /** What appears under the dialog, and the button it gives the focus to. */
+        const PANELS: [string, string, (store: ColosseumHudStore) => void, before?: (store: ColosseumHudStore) => void][] = [
+            ['the result of an ordinary bout', 'colosseum-continue', store => settled(store, 0, 'win')],
+            ['the result of a Final not won', 'colosseum-continue', store => settled(store, FINAL_BOUT, 'lose')],
+            ['the run\'s step panel', 'colosseum-start', store => step(store, null)],
+            ['the starter picker', 'army-picker-offer-o0', store => step(store, 'starter')],
+            ['the recruit picker', 'army-picker-offer-o0', store => step(store, 'recruit')],
+            ['a bout starting', 'colosseum-pause-toggle', watch],
+            ['the hop-in\'s pick', 'colosseum-hop-fighter-0', store => store.setHop(PICK), watch],
+            ['the hop-in\'s order', 'colosseum-hop-move-0', store => store.setHop(ORDER), watch],
+            ['the item panel', 'colosseum-items-stack-0', store => store.setItem(POUCH), watch],
+            ['the pause card', 'colosseum-resume', store => store.setPaused(true), watch],
+            ['an opened Kit', 'colosseum-kit-close', store => store.togglePanel('kit'), watch],
+        ];
+
+        for (const upright of [false, true]) {
+            describe(upright ? 'on an upright phone' : 'over the arena', () => {
+                beforeEach(() => portrait.set(upright));
+
+                it.each(PANELS)('%s leaves the focus and the pad with the dialog, and %s has the focus once that closes', async (_name, id, appear, before) => {
+                    const store = await mountHud();
+                    store.setStage('placing');
+                    before?.(store);
+                    await settle();
+                    const ref = await openDialog();
+                    appear(store);
+                    await settle();
+                    expect(at(id)).not.toBeNull();
+                    expect(focused()).toBe('dialog-one');
+                    press(LibGamepadButton.DPAD_DOWN);
+                    expect(focused()).toBe('dialog-two');
+                    press(LibGamepadButton.A);
+                    expect((ref.componentInstance as TwoButtonDialogComponent).pressed).toEqual(['two']);
+                    ref.close();
+                    await settle();
+                    expect(focused()).toBe(id);
+                });
+
+                it.each(PANELS)('%s does not take the focus again as a dialog opened over it closes', async (_name, id, appear, before) => {
+                    const store = await mountHud();
+                    store.setStage('placing');
+                    before?.(store);
+                    await settle();
+                    appear(store);
+                    await settle();
+                    expect(focused()).toBe(id);
+                    at('colosseum-how-to')!.focus();
+                    const ref = await openDialog();
+                    ref.close();
+                    await settle();
+                    expect(focused()).toBe('colosseum-how-to');
+                });
+
+                it('appearing under an open dialog leaves it the pad and the arrows, and has both once that closes', async () => {
+                    const ref = await openDialog();
+                    TestBed.inject(ColosseumHudStore).setStage('ready');
+                    phase.set(null);
+                    await mountHud();
+                    document.querySelector<HTMLElement>('.dialog-one')!.focus();
+                    press(LibGamepadButton.DPAD_DOWN);
+                    expect(focused()).toBe('dialog-two');
+                    key('ArrowUp');
+                    expect(focused()).toBe('dialog-one');
+                    press(LibGamepadButton.A);
+                    expect((ref.componentInstance as TwoButtonDialogComponent).pressed).toEqual(['one']);
+                    press(LibGamepadButton.B);
+                    expect(dialogs.hasOpenDialogs()).toBe(false);
+                    await settle();
+                    expect(focused()).toBe('colosseum-start');
+                    press(LibGamepadButton.DPAD_UP);
+                    expect(focused()).toMatch(/^colosseum-/);
+                    expect(focused()).not.toBe('colosseum-start');
+                });
+            });
+        }
+
+        it.each([
+            ['the result', 'colosseum-continue', (store: ColosseumHudStore) => settled(store, 0, 'win')],
+            ['the starter picker', 'army-picker-offer-o0', (store: ColosseumHudStore) => step(store, 'starter')],
+            ['a bout playing', 'colosseum-pause-toggle', watch],
+        ] as const)('%s, redrawn as the phone is turned under a dialog, has the focus once that closes', async (_name, id, appear) => {
+            const store = await mountHud();
+            appear(store);
+            await settle();
+            expect(focused()).toBe(id);
+            const ref = await openDialog();
+            portrait.set(true);
+            await settle();
+            expect(focused()).toBe('dialog-one');
+            ref.close();
+            await settle();
+            expect(focused()).toBe(id);
+        });
+
+        it('a prompt that closes the Log under a dialog leaves the focus there, and has it after', async () => {
+            portrait.set(true);
+            const store = await mountHud();
+            watch(store);
+            await settle();
+            at('colosseum-log-toggle')!.focus();
+            at('colosseum-log-toggle')!.click();
+            await settle();
+            expect(focused()).toBe('colosseum-log-close');
+            const ref = await openDialog();
+            store.setItem(POUCH);
+            await settle();
+            expect(store.panel()).toBeNull();
+            expect(focused()).toBe('dialog-one');
+            ref.close();
+            await settle();
+            expect(focused()).toBe('colosseum-items-stack-0');
+        });
+
+        it('the pilot is not turned by the pad\'s Y or the Z key while a dialog is open, and is after', async () => {
+            const hopPreview = vi.fn();
+            const store = await mountHud({ hopPreview });
+            watch(store);
+            store.setHop(ORDER);
+            await settle();
+            const ref = await openDialog();
+            hopPreview.mockClear();
+            press(LibGamepadButton.Y);
+            key('z');
+            expect(hopPreview).not.toHaveBeenCalled();
+            ref.close();
+            await settle();
+            press(LibGamepadButton.Y);
+            expect(hopPreview).toHaveBeenCalledTimes(1);
+            key('z');
+            expect(hopPreview).toHaveBeenCalledTimes(2);
+        });
+
+        it('How to play, which pauses the bout, gives the focus back to its button and not to Resume', async () => {
+            const store = await mountHud({ setPaused: paused => store.setPaused(paused) });
+            watch(store);
+            await settle();
+            openJournal.mockImplementation(() => new Promise(resolve => dialogs.open(TwoButtonDialogComponent).closed.subscribe(() => resolve())));
+            at('colosseum-how-to')!.focus();
+            at('colosseum-how-to')!.click();
+            await settle();
+            expect(dialogs.hasOpenDialogs()).toBe(true);
+            expect(store.paused()).toBe(true);
+            dialogs.closeAll();
+            await settle();
+            expect(focused()).toBe('colosseum-how-to');
+        });
+
+        it('How to play gives the focus back to its button, not to the step panel a turned phone redrew under it', async () => {
+            const store = await mountHud();
+            step(store, null);
+            await settle();
+            openJournal.mockImplementation(() => new Promise(resolve => dialogs.open(TwoButtonDialogComponent).closed.subscribe(() => resolve())));
+            at('colosseum-how-to')!.focus();
+            at('colosseum-how-to')!.click();
+            await settle();
+            portrait.set(true);
+            await settle();
+            expect(dialogs.hasOpenDialogs()).toBe(true);
+            dialogs.closeAll();
+            await settle();
+            expect(focused()).toBe('colosseum-how-to');
         });
     });
 });

@@ -2,17 +2,15 @@ import {
     ChangeDetectionStrategy,
     Component,
     type ElementRef,
-    afterRenderEffect,
     effect,
     inject,
     input,
     output,
-    untracked,
     viewChild,
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { takeWhenNoDialog } from '../../../../core/services/dialog/take-when-no-dialog';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { SpeciesArtCache } from '../../../../shared/components/species-art-note/species-art-cache';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
@@ -345,7 +343,6 @@ export class ColosseumChampionComponent {
     protected readonly sideways = inject(TouchDeviceService).isPhoneSideways;
 
     private readonly continueButton = viewChild<ElementRef<HTMLElement>>('continue');
-    private readonly dialogs = inject(DialogService);
     private readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
     protected readonly t = colosseumT(inject(TranslationService));
 
@@ -355,16 +352,16 @@ export class ColosseumChampionComponent {
         });
         // Continue takes focus when it appears, and again when turning the
         // phone moves the screen in or out of the band (a new button).
-        // Under an open dialog it waits for that to close; once taken, a
-        // dialog opened later gives the focus back by itself.
-        let taken: HTMLElement | undefined;
-        afterRenderEffect(() => {
-            const button = this.continueButton()?.nativeElement;
-            if (button === taken || (button && this.dialogs.hasOpenDialogs())) return;
-            taken = button;
-            // An open Kit or Log has the focus, and hands it back as it closes.
-            if (!untracked(this.away)) button?.focus({ preventScroll: true });
-        });
+        takeWhenNoDialog(
+            () => {
+                const button = this.continueButton()?.nativeElement;
+                return button ? [button] : null;
+            },
+            ([button]) => {
+                // An open Kit or Log has the focus, and hands it back as it closes.
+                if (!this.away()) button.focus({ preventScroll: true });
+            },
+        );
     }
 
     protected portrait(member: ArmyMember): string | null {
