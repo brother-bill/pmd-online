@@ -14,6 +14,8 @@ import { freezeSceneClock } from './colosseum-pause';
 import { openBout } from '../services/colosseum-run.service';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
 import type { ColosseumFighterSpec } from '../lib/colosseum-types';
+import { fallbackParticleKeyForType } from '../../../shared/config/type-particle-fallback';
+import { FORME_MOVES } from '../../../../testing/forme-move-cases';
 
 /**
  * The presenter on a hand-cranked clock: the battle log's timing (owner
@@ -299,6 +301,28 @@ describe('the battle log keeps pace with the field', () => {
         expect(fast.landed.map(l => l.kind)).toEqual(slow.landed.map(l => l.kind));
         expect(fast.landed[1]!.at).toBeLessThan(slow.landed[1]!.at);
         expect(fast.turnsPlayed[1]!).toBeLessThan(slow.turnsPlayed[1]!);
+    });
+});
+
+describe('a move whose type its user’s form changes (doc 109 §11)', () => {
+    it.each(FORME_MOVES)('$move of a stored $forme draws the $type effect', async c => {
+        const drawn: (string | undefined)[] = [];
+        const listen = (data: { fallbackKey?: string }) => void drawn.push(data.fallbackKey);
+        EventBus.on(AppEvents.PLAY_PARTICLE, listen);
+        const cast = async (species: string) => {
+            drawn.length = 0;
+            await playBout(1, undefined, {
+                staging: { ...STAGING, opening: [fighter('r0', species, 4, 'right', 20), fighter('b0', 'Bulbasaur', 5, 'left', 20)] as unknown as BoutStaging['opening'] },
+                turns: [[
+                    { k: 'turn', n: 1, hash: 0, hp: { b0: 14 } },
+                    { k: 'strike', id: 'r0', move: c.move, dir: 'right', hits: [{ id: 'b0', dmg: 6, hp: 14 }] },
+                ]],
+            });
+            return [...drawn];
+        };
+        expect(await cast(c.forme)).toEqual([fallbackParticleKeyForType(c.type)]);
+        expect(await cast(c.species)).toEqual([fallbackParticleKeyForType(c.plain)]);
+        EventBus.off(AppEvents.PLAY_PARTICLE, listen);
     });
 });
 

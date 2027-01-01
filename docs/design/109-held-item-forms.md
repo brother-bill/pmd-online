@@ -375,6 +375,14 @@ item pages do not name them.
   row with `moveTypes` needs nothing more. Aura Wheel goes by the same lookup. A
   TM, the wiki's move list and a shop's shelf are about no one Pokémon and show
   the move's own type.
+- **Its hit effect** is the mask's too. Neither Ivy Cudgel nor Aura Wheel has a
+  picture of its own, so each draws its type's effect, and `userMoveEffect(move,
+  user)` picks it from the type above: water, embers or rocks for a mask, and a
+  dark burst with no lightning bolt for Hangry Mode. The attacker sends the effect
+  with its strike, so every player in a party sees the same one.
+- **In the Colosseum** a mask that is only held does nothing. A fighter stored in a
+  mask's form has that type on its card, in its strikes and their effect, and in
+  the count behind the Tera Shard (`teraTypeFor`).
 - **An Ogerpon stored as a mask's form,** from another game, is always in it.
 
 **Getting them.** §3's rules and odds: only from her own boss in Uproar Forest

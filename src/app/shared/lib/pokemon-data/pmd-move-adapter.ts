@@ -266,15 +266,15 @@ function adaptMove(move: Move): PMDMove {
 
         animationType,
         particleKey: override?.particleKey ?? inferParticleKey(move),
-        // Carried even when the key is hand-authored: an authored key can
-        // rot (a renamed sheet) and the cost of the extra string is nil.
-        particleFallbackKey: fallbackParticleKeyForType(type),
+        // `particleFallbackKey` is carried even when the key is
+        // hand-authored: an authored key can rot (a renamed sheet) and the
+        // cost of the extra string is nil.
+        ...typeEffect(move.id, type),
         // Beams (doc 30 §3.3, A5). `beamKey` always draws; `beamFallbackKey`
         // only stands in for the type BURST when the move's own particle key
         // resolves to nothing — which is why the type table is the floor
         // under the hand-authored row rather than the other way round.
         beamKey: override?.beamKey,
-        beamFallbackKey: override?.beamFallbackKey ?? fallbackBeamKeyForType(type),
         beamShape: override?.beamShape,
         ...(vfxAnchor === 'user' ? { vfxAnchor } : {}),
 
@@ -283,6 +283,14 @@ function adaptMove(move: Move): PMDMove {
     };
     assertMovePower(adapted);
     return adapted;
+}
+
+/** What `moveId` draws as a `type` move when it has no sheet of its own: the type's burst, and the beam in its place. */
+function typeEffect(moveId: string, type: TypeName): Pick<PMDMove, 'particleFallbackKey' | 'beamFallbackKey'> {
+    return {
+        particleFallbackKey: fallbackParticleKeyForType(type),
+        beamFallbackKey: PMD_MOVE_OVERRIDES[moveId]?.beamFallbackKey ?? fallbackBeamKeyForType(type),
+    };
 }
 
 /**
@@ -354,6 +362,19 @@ export function userMoveDetails(moveName: string, user?: MoveUser | null): MoveD
     const details = moveDetails(moveName);
     const type = user ? formeMoveType(user.species, user.formeSpecies, moveName) : undefined;
     return type ? { ...details, type } : details;
+}
+
+/**
+ * `move` as it is drawn when `user` uses it: its type's effect is the one of
+ * the type `user`'s forme gives it (`formeMoveType`), so Hangry Mode's Aura
+ * Wheel is a Dark burst and not a bolt. Only the effect: `type` stays the
+ * dex's, which the damage roll reads beside the forme's (`strikeMoveType`).
+ * The same move for anyone else. Everything that draws a strike asks this,
+ * so the attacker's screen and its teammates' show one effect.
+ */
+export function userMoveEffect(move: PMDMove, user?: MoveUser | null): PMDMove {
+    const type = user ? formeMoveType(user.species, user.formeSpecies, move.id) : undefined;
+    return type && type !== move.type ? { ...move, ...typeEffect(move.id, type) } : move;
 }
 
 /** A screen's translate call, as `describeMove` asks for one. */

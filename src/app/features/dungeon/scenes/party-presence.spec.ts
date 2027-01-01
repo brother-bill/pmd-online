@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { GhostStepQueue } from '../lib/ghost-step-queue';
 import type { StatusBadgeRig } from '../lib/badges/status-badge-rig';
-import { getPMDMove } from '../../../shared/lib/pokemon-data';
+import { getPMDMove, userMoveEffect } from '../../../shared/lib/pokemon-data';
 import { speciesFormVariant } from '../../../shared/lib/sprites/sprite-variant';
 import { DungeonScene } from './dungeon.scene';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
@@ -355,6 +355,19 @@ describe('reconciling ghosts with the teammates on this floor', () => {
         );
         presence.reconcile([peer({ species: 'Unknown', mvs: 'Tackle' })]);
         expect(preloadMoves).toHaveBeenCalledTimes(2);
+    });
+
+    it('fetches the effect a teammate’s forme gives a move, again when the forme changes', () => {
+        const { host, preloadMoves } = makeHost();
+        const presence = new PartyPresence(host);
+        const wheel = getPMDMove('Aura Wheel');
+        presence.reconcile([peer({ species: 'Morpeko', fm: '', mvs: 'Aura Wheel' })]);
+        presence.reconcile([peer({ species: 'Morpeko', fm: 'Morpeko-Hangry', mvs: 'Aura Wheel' })]);
+        presence.reconcile([peer({ species: 'Morpeko', fm: 'Morpeko-Hangry', mvs: 'Aura Wheel' })]);
+        expect(preloadMoves.mock.calls).toEqual([
+            [host.stage, [wheel]],
+            [host.stage, [userMoveEffect(wheel, { species: 'Morpeko', formeSpecies: 'Morpeko-Hangry' })]],
+        ]);
     });
 
     it('destroys the ghost of a teammate who left the floor', () => {

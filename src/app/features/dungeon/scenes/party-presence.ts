@@ -12,7 +12,7 @@ import { peerSpriteIdentity, peerSpriteVariant } from '../../../shared/lib/sprit
 import { GhostStepQueue } from '../lib/ghost-step-queue';
 import type { ParticleLoaderService } from '../lib/particle/particle-loader.service';
 import type { PlayerEntityAdapter } from '../lib/turn-system';
-import { getPMDMove, getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { getPMDMove, getPMDSpriteInfo, userMoveEffect } from '../../../shared/lib/pokemon-data';
 import { standingAt, turnTo } from '../../../shared/lib/pokemon-sprite/view-turn';
 import { MAX_MOVES } from '../../../shared/types/pokemon';
 import type { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
@@ -213,7 +213,7 @@ export class PartyPresence {
      * 2026-12-25).
      */
     private readonly wanted = new Map<string, { identity: string; x: number; y: number }>();
-    /** Peer id → the moveset whose particle sheets we already fetched. */
+    /** Peer id → the species, forme and moveset whose particle sheets we already fetched. */
     private readonly movesPreloaded = new Map<string, string>();
     private lastTick = 0;
 
@@ -256,7 +256,7 @@ export class PartyPresence {
                 x: peer.x,
                 y: peer.y,
             });
-            this.preloadPeerMoves(peer.peerId, peer.mvs);
+            this.preloadPeerMoves(peer);
         }
         for (const peerId of this.wanted.keys()) {
             if (!present.has(peerId)) this.wanted.delete(peerId);
@@ -373,15 +373,18 @@ export class PartyPresence {
 
     /**
      * Fetch a teammate's moves' particle sheets as their ghost arrives (doc
-     * 51 §2), once per moveset. A sheet fetched on first play landed after
-     * the damage number it belonged to.
+     * 51 §2), once per moveset and forme, which can change a move's effect
+     * (`userMoveEffect`). A sheet fetched on first play landed after the
+     * damage number it belonged to.
      */
-    private preloadPeerMoves(peerId: string, mvs: string | undefined): void {
-        if (!mvs || this.movesPreloaded.get(peerId) === mvs) return;
-        this.movesPreloaded.set(peerId, mvs);
+    private preloadPeerMoves({ peerId, species, fm, mvs }: GhostPresence): void {
+        const key = `${species}|${fm ?? ''}|${mvs}`;
+        if (!mvs || this.movesPreloaded.get(peerId) === key) return;
+        this.movesPreloaded.set(peerId, key);
+        const user = { species, ...(fm ? { formeSpecies: fm } : {}) };
         // A leader's moveset — anything longer is not one, and the rest
         // would be a stranger choosing what we download
-        const moves = mvs.split(',').slice(0, MAX_MOVES).map(name => getPMDMove(name));
+        const moves = mvs.split(',').slice(0, MAX_MOVES).map(name => userMoveEffect(getPMDMove(name), user));
         void this.host.particleLoader.preloadMoves(this.host.stage, moves);
     }
 
