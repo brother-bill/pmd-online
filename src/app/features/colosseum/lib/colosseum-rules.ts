@@ -15,9 +15,10 @@
  *   ability, as another: a Tauros breed's Raging Bull, Revelation Dance,
  *   Normalize's and Ion Deluge's hold on the variable-power moves, Liquid
  *   Voice and Galvanize. And a move the calculator has no data for (Cut,
- *   Hold Back, Burn Up, V-create) has its power, where each hit dealt 1, as
- *   have Steel Roller on a terrain and Poltergeist on a target with an item.
- *   A bout sealed before keeps both types and the 1
+ *   Hold Back, Burn Up, V-create) has its power, where each hit dealt 1.
+ *   Steel Roller, Poltergeist, Synchronoise and Sky Drop fail where their
+ *   condition is not met, and nobody chooses one there (doc 83 §3.18); they
+ *   hit for 1. A bout sealed before keeps both types and the 1
  *   (`DungeonEntity.oldMoveTypes`).
  *
  * `simVersion` cannot tell them apart: its probe fields no such move, and

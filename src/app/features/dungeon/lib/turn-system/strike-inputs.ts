@@ -22,7 +22,6 @@ import {
     ohkoAccuracy,
     ohkoRefusal,
     pmdGenerations,
-    primalSpeciesOf,
     stageToMultiplier,
     variableMoveType,
 } from '../../../../shared/lib/pokemon-data';
@@ -64,6 +63,7 @@ import {
 import { exclusiveExplosionGuard, exclusiveTypeMatchups } from '../exclusive/exclusive-mechanics';
 import { genderOf } from './gender';
 import { strikeMoveRank } from './body-move-ranks';
+import { strikeSpeciesOf } from './strike-species';
 import {
     CHEERLEADER_ATK_STAGES,
     iqAccuracyMultiplier,
@@ -76,6 +76,8 @@ import { activeTerrain, floorMoveType, wonderRoomActive } from './floor-conditio
 import { weatherAccuracyStages, weatherSureHit } from './weather-rules';
 import { liveTypes, retypedContext } from './live-types';
 import { chargingStages, conditionContext } from './move-conditions';
+
+export { strikeSpeciesOf } from './strike-species';
 
 /** What one use of a move settled before it reached any target. */
 export interface StrikeUse {
@@ -272,21 +274,6 @@ export interface StrikeMoveType {
      * converts it, which the calc works out itself (`abilityType`).
      */
     calcType?: TypeName;
-}
-
-/**
- * The species the damage roll reads for a body: the forme it fights in
- * (`DungeonEntity.formeSpecies`: Relic Song's Pirouette, Schooling's School
- * Form, Stance Change's Blade Forme), else its own. The roll takes the
- * same-type bonus and a weight-keyed move's weight off it, and the body's
- * live stats beside it are already the forme's (`reformStats`).
- *
- * A Primal rolls as its Primal (doc 109), so Primal Groudon is Ground and Fire
- * in the roll too. A Mega's species is not read here yet: Mega Charizard X
- * still rolls as a Fire/Flying Charizard.
- */
-export function strikeSpeciesOf(entity: DungeonEntity): string {
-    return entity.formeSpecies ?? primalSpeciesOf(entity.speciesName, entity.megaForme) ?? entity.speciesName;
 }
 
 /**
@@ -632,8 +619,6 @@ export function strikeDamageContext(
         attackerHitsTaken: attacker.stats.hitsTaken ?? 0,
         // Acrobatics doubles only for an empty hand.
         attackerHoldsItem: !!attacker.heldItem,
-        // Poltergeist is damage only on a target that holds one.
-        defenderHoldsItem: !!target.heldItem,
         // The regular attack is no move, and a mask strengthens moves.
         ...(typeless ? {} : formeItemOf(attacker)),
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.
