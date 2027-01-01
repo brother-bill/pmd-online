@@ -15,8 +15,8 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  * under a still pointer (and a prompt or a pane raised over the view, which
  * `ask` answers false for, drops it within that). A touch has no hover, and
  * a held button (a camera drag, the right button's facing) keeps the hand as
- * it was until the mouse moves free again. It rides the editor's chunk
- * (`camp-3d-editor.ts`), which the camp asks for on its first drawn frame,
+ * it was until the mouse moves free again. It rides the walk's chunk
+ * (`camp-3d-walk-chunk.ts`), which the camp asks for on its first drawn frame,
  * well before its curtain lifts (`camp-3d-chunk.spec.ts`).
  */
 export class Camp3dWalkHover {

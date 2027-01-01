@@ -65,7 +65,7 @@ import {
     camp3dCameraTools,
     type Camp3dKeyGate,
 } from '../../home/view-3d/camp/camp-3d-input';
-import { home3dTriggersFree } from '../../home/view-3d/home/home-3d-input';
+import { home3dTriggersFree } from '../../home/view-3d/shared/home-3d-input';
 import {
     CAMP_3D_CAMERA_ACTIONS,
     FISHING_ACTIONS,

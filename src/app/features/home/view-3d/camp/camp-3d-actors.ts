@@ -3,7 +3,7 @@ import { walkActorPose, type WalkActorFrame, type WalkLeaderFrame } from '../../
 import { CUTSCENE_WALK_ANIMATIONS, HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
 import type { StageSetCinematic } from '../../../../shared/lib/three/stage-set-camera';
-import type { Home3dActor } from '../home/home-3d-actors';
+import type { Home3dActor } from '../shared/home-3d-actors';
 import type { CampHeightfield } from './camp-heightfield';
 
 /**

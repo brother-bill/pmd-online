@@ -11,8 +11,8 @@ import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-setting
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
-import type { Home3dSheetLookup } from '../home/home-3d-art';
-import type { Home3dTextureSource } from '../home/home-3d-room';
+import type { Home3dSheetLookup } from '../shared/home-3d-art';
+import type { Home3dTextureSource } from '../shared/home-3d-piece-mesh';
 import { Camp3dProps, type Camp3dModelSource } from './camp-3d-props';
 import { campFlameAnchor, pieceFlameRow } from './camp-3d-piece-flames';
 import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';

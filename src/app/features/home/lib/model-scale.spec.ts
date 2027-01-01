@@ -28,7 +28,7 @@ import {
 } from '../config/model-scale.config';
 import { camp3dStandYardModel, camp3dYardPieces } from '../view-3d/camp/camp-3d-props';
 import { sceneryPanels } from '../view-3d/camp/camp-3d-scenery';
-import { home3dModelSpot, home3dStandModel } from '../view-3d/home/home-3d-models';
+import { home3dModelSpot, home3dStandModel } from '../view-3d/shared/home-3d-models';
 
 /**
  * The scale standard (part of #4859; owner 2026-11-24: "some fences are

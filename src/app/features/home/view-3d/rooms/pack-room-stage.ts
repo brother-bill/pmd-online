@@ -14,9 +14,8 @@ import { padButtonPressed, padStick } from '../../../../shared/lib/input/gamepad
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { CampMovable } from '../../lib/camp-spots';
 import type { Home3dRoomFrame } from '../../services/home-3d-frame';
-import { home3dShell } from '../home/home-3d-layout';
-import type { Home3dRoomArt } from '../home/home-3d-room';
-import { Home3dScene } from '../home/home-3d-scene';
+import { home3dShell } from '../shared/home-3d-layout';
+import { Home3dScene } from './home-3d-scene';
 import {
     ROOM_KIND_OF_FILE,
     PACK_ROOM_SPECIES,
@@ -214,12 +213,6 @@ const WALK_DIST = SHOP_VIEW.dist;
 /** Where the lens is, looking at a place of the floor from `dist` meters. */
 const eyeOf = ({ x, z }: FloorPoint, { az, polar }: ViewAngle, dist: number): THREE.Vector3 =>
     new THREE.Vector3(x + Math.sin(polar) * Math.sin(az) * dist, HOME_3D.pivotRise + Math.cos(polar) * dist, z + Math.sin(polar) * Math.cos(az) * dist);
-const FLAT_ART: Home3dRoomArt = {
-    floor: { art: null, repeatY: 1 },
-    wall: { art: null, repeatY: 1 },
-    trim: 0xffffff,
-    furniture: () => null,
-};
 
 /** A handle taken hold of: where the piece was, and where on the handle. */
 interface HandleGrip {
@@ -538,7 +531,7 @@ class LivePackRoomStage implements PackRoomStage {
         // A buyer looks at the furniture: nobody else stands in front of it.
         this.residents.place(this.keepers.length ? this.keepers.map(({ at }) => at) : this.browsing || placed || bare ? [] : this.places(next));
         try {
-            this.ensureScene().showRoom(this.layout, FLAT_ART, set.id);
+            this.ensureScene().showRoom(this.layout);
         } catch (error) {
             next.dispose();
             around?.dispose();
@@ -752,7 +745,7 @@ class LivePackRoomStage implements PackRoomStage {
     }
 
     peopled(): boolean {
-        return !!this.scene && this.scene.counts().residentsShown >= this.residents.bodies.length;
+        return !!this.scene && this.scene.residentsShown() >= this.residents.bodies.length;
     }
 
     setBedrooms(rooms: readonly number[]): void {
@@ -1018,7 +1011,7 @@ class LivePackRoomStage implements PackRoomStage {
             this.panned.x += dx;
             this.panned.z += dz;
         }
-        if (!same) this.scene?.showRoom(this.layout, FLAT_ART, set.id);
+        if (!same) this.scene?.showRoom(this.layout);
         this.put(next, before, point => {
             const at = shift(point);
             return next.isIndoors(at.x, at.z) ? at : { x: 0, z: 0 };
@@ -1471,7 +1464,6 @@ class LivePackRoomStage implements PackRoomStage {
                 targetZ: () => this.target.z,
             },
             frame: () => this.frame(),
-            art: FLAT_ART,
             outdoorLight: () => this.light,
             graphics: deps.graphics,
             limits: deps.limits,
@@ -2373,7 +2365,6 @@ class LivePackRoomStage implements PackRoomStage {
             residents: this.residents.bodies.map((body, i) => ({
                 id: `${rest[i].species}-${i}`, ...rest[i], ...place(body), dir: body.dir, moving: body.moving, ...((body.lying || (body.idle && this.dozes(body))) && { anim: 'Sleep' }),
             })),
-            prompt: null,
         };
     }
 }

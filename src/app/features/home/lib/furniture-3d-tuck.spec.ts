@@ -9,8 +9,8 @@ import { campTestField, FLAT_YARD_ORIGIN } from '../../../../testing/camp-3d-fie
 import { furnitureFitAuditRow } from '../../../../testing/furniture-3d-fit-audit';
 import { furniture3dTopWorld } from '../config/furniture-3d-heights.config';
 import { camp3dYardPieces } from '../view-3d/camp/camp-3d-props';
-import { home3dPiece } from '../view-3d/home/home-3d-layout';
-import { home3dModelSpot } from '../view-3d/home/home-3d-models';
+import { home3dPiece } from '../view-3d/shared/home-3d-layout';
+import { home3dModelSpot } from '../view-3d/shared/home-3d-models';
 import { FURNITURE_3D_FIT, furniture3dStoodBox, furniture3dTuck, furniture3dTucks, furniture3dSpotPlan, type Furniture3dTuckView } from './furniture-3d-fit';
 import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
 

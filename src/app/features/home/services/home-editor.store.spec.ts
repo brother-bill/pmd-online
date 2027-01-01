@@ -9,7 +9,7 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { EXTERIOR_ID, LAYOUT_RULES_VERSION, PERCH_RULES, exteriorSize, roomDoor, type Cell } from '../../../shared/lib/home-layout/placement';
-import { home3dPieces } from '../view-3d/home/home-3d-layout';
+import { home3dPieces } from '../view-3d/shared/home-3d-layout';
 import { SHOVEL_ITEM_ID } from '../../../shared/config/flower-genetics';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';

@@ -1,8 +1,7 @@
 import type { Direction8 } from '../../../shared/types/grid';
 import { peerSpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
-import type { Home3dKeyedActorFrame } from '../services/home-3d-frame';
-import type { WalkDigFrame, WalkEffectFrame, WalkEmoteFrame, WalkShadeFrame } from '../services/walk-frame';
+import type { WalkDigFrame, WalkEffectFrame, WalkEmoteFrame, WalkShadeFrame, WalkKeyedActorFrame } from '../services/walk-frame';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import { peerFacing } from '../../multiplayer/lib/presence-pose';
 
@@ -89,7 +88,7 @@ export interface DrawnGhostPose {
  * raw report, which jumps from report to report (owner 2026-12-01: "very
  * choppy/laggy" in 3D, "not smooth like it is in 2d view").
  */
-export function peerGhostFrame(peer: PeerPresence, anim?: string, drawn?: DrawnGhostPose): Home3dKeyedActorFrame {
+export function peerGhostFrame(peer: PeerPresence, anim?: string, drawn?: DrawnGhostPose): WalkKeyedActorFrame {
     return {
         id: peer.peerId,
         species: peer.species,
@@ -111,7 +110,7 @@ export function ghostFrames(
     peers: readonly PeerPresence[],
     here: RoomPeerFilter,
     bodies: Pick<WalkExtrasInput, 'ghostAnimation' | 'ghostDrawn'> = {},
-): Home3dKeyedActorFrame[] {
+): WalkKeyedActorFrame[] {
     return roomPeers(peers, here).map(peer =>
         peerGhostFrame(peer, bodies.ghostAnimation?.(peer.peerId), bodies.ghostDrawn?.(peer.peerId)));
 }

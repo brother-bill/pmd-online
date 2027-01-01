@@ -9,8 +9,8 @@ import { COMPASS_CLOCKWISE, mirrorCompass, turnClockwise, type Compass } from '.
 import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 import { FURNITURE_3D_FIT_ROWS } from '../config/furniture-3d-fit.config';
 import { FURNITURE_MODEL_FRONT_IDS, FURNITURE_MODEL_FRONTS } from '../config/furniture-model-fronts.config';
-import { home3dPiece } from '../view-3d/home/home-3d-layout';
-import { home3dModelSpot, home3dStandModel } from '../view-3d/home/home-3d-models';
+import { home3dPiece } from '../view-3d/shared/home-3d-layout';
+import { home3dModelSpot, home3dStandModel } from '../view-3d/shared/home-3d-models';
 import {
     furnitureFacingAudit,
     furnitureFacingRow,

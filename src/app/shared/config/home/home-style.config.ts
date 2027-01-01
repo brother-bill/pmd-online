@@ -66,12 +66,10 @@ export interface HomeStyleDef {
  *  - house: Darknight Relic's wall (golden wooden planks) over Temporal
  *    Tower's floor (reddish-brown boards).
  *
- * The dome and the hut have no sheet, so their tiles are their art. They were judged in the 3D room, where each face is woven from the
- * atlas's frames (`home-3d-surface-weave.ts`), standing in the structure
+ * The dome and the hut have no sheet, so their tiles are their art. They were judged standing in the structure
  * itself under its own ambient and trim, against #4727's art bar: the
  * surface reads as that structure's material, and no cell grid shows
- * through it (`scripts/capture-home-3d-surfaces.cjs --styles`, the shots in
- * `docs/art/home-surfaces/styles/`, 2026-11-24):
+ * through it (the shots in `docs/art/home-surfaces/styles/`, 2026-11-24):
  *
  *  - dome: Buried Relic Vault's pale sandstone brick for the wall, over Mt.
  *    Steel Depths' gray fieldstone cobbles. The vault's own floor scatters

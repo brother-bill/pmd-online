@@ -7,7 +7,7 @@ import { actorLight } from '../../../../shared/lib/three/pmd-actor-light';
 import { isCraftingTable } from '../../../../shared/config/crafting-table-piece';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
-import type { Home3dDressing, Home3dLights } from '../home/home-3d-scene';
+import type { Home3dDressing, Home3dLights } from './home-3d-scene';
 import {
     BODY,
     IN_THE_WAY,

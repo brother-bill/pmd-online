@@ -63,7 +63,7 @@ import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-lo
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { previewModelRegistry, storedModelPreview } from '../../../../shared/lib/three/model-preview';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
-import { home3dTriggersFree } from '../home/home-3d-input';
+import { home3dTriggersFree } from '../shared/home-3d-input';
 import { camp3dCinematic } from './camp-3d-actors';
 import {
     CAMP_3D_CAMERA_COMMANDS,
@@ -80,7 +80,7 @@ import type { CampHeightfield } from './camp-heightfield';
 import type { CampCrowns } from './camp-3d-foliage-geometry';
 import { campHeightmapUrl, loadCampHeightfield } from './camp-heightmap';
 import { campPromptFoot } from '../../lib/camp-hud-focus';
-import { ScreenShade, sameEmoteChips, type EmoteChip } from '../home/home-3d-walk-overlay';
+import { ScreenShade, sameEmoteChips, type EmoteChip } from '../shared/home-3d-walk-overlay';
 
 /**
  * The GPU and the network, as the view reaches them: the scene on a canvas,

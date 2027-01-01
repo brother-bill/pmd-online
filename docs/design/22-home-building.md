@@ -845,6 +845,19 @@ later. All of it last worked indoors in commit `40f458994` (for a visitor,
 
 The verbs themselves still answer on old pieces standing in the yard.
 
+**The old room's 3D drawing is gone too (2027-01-01).** `Home3dRoom` with its
+walls, its house and yard, the diorama, the woven surfaces and the wall
+panels went, and so did the camp's yard-editor layer (its cursor, the piece
+in hand, the picks and the see-through). `view-3d/home` is no more:
+
+- `view-3d/rooms/home-3d-scene.ts` is the furnished rooms' renderer. It draws
+  the set it is given (`dress`) and nothing of its own.
+- `view-3d/shared/` holds what the camp, the rooms, the model viewer and the
+  lake read: the pieces' layout, pictures and models, the lamps, the house's
+  facade, the pointer input.
+- `view-3d/camp/camp-3d-walk-chunk.ts` is what is left of the editor's chunk:
+  the hover outline, the click's picks and the walk's effects.
+
 The ordinary live visit touches no save and needs no server. A visitor who
 has never signed in can visit; a guest owner can host. Friend deeds and
 own-plot edits require the account layer (§6.4).
@@ -1274,8 +1287,11 @@ standard gates green in both repos; Playwright skipped; `git status
 
 ## Open items
 
-- none (proposed as a fleet ticket by job 12337) The shared 3D files still
-  under `view-3d/home` (§6.1).
+- none (proposed as a fleet ticket by job 12769) What no view draws now: the
+  wall rows' 3D models and their depth classes (`HOME_3D.wallPanel`,
+  `Home3dModelSpot.wall`), which only the fit audit and the model viewer
+  read, and the room's ambience and light tables (`room-effects.config.ts`),
+  kept for the room mood in §6.1's table.
 - none (proposed as fleet tickets by job 12687) What the old furniture leaves
   behind (§5.2a): the old rows of pmd-contracts' market table, library and
   server first; the neighbors' homes, the camp's fire and four kinds of floor

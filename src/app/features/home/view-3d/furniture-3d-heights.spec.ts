@@ -10,7 +10,7 @@ import { CAMP_3D } from '../config/camp-3d.config';
 import { FURNITURE_3D_HEIGHTS, furniture3dIsTable } from '../config/furniture-3d-heights.config';
 import { furniture3dCoverage } from '../lib/furniture-3d-coverage';
 import { camp3dStandYardModel, camp3dYardPieces } from './camp/camp-3d-props';
-import { home3dModelSpots, home3dStandModel } from './home/home-3d-models';
+import { home3dModelSpots, home3dStandModel } from './shared/home-3d-models';
 
 /**
  * The owner's height rule (playtest 2026-11-20), held in BOTH 3D views: a

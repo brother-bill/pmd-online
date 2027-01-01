@@ -8877,28 +8877,6 @@ export const BALANCE = {
         hourBias: { colourMix: 0.45, nightAlpha: 0.05 },
     },
     /**
-     * The yard pane — the editor's yard, drawn in the room scene and the 3D
-     * view (owner playtest 2026-10-07: "is the yard supposed to have the
-     * same tiling as the room?"). It is outdoors: the camp's own painting
-     * under the grid (`shared/lib/home-draw/yard-ground.ts`), no wall, no trim,
-     * and the town's day/night lighting instead of a style's ambient.
-     *
-     *  - `marginPx`: how much of the camp is drawn round the grid, each
-     *    side — the open plot the yard sits in, where the room had its
-     *    wall face and the void. The room's void margin, so the pane is the
-     *    same size it was.
-     *  - `veil`: that margin is dimmed, so where your ground stops reads
-     *    without a fence nobody placed.
-     *  - `grass`: generic grass — the ground when the camp's painting cannot
-     *    be drawn (not loaded, or the grid hangs off its edge). The forest
-     *    clearing's own green, sampled from `feature/district/forest.png`.
-     */
-    homeYard: {
-        marginPx: 32,
-        veil: { colour: 0x000000, alpha: 0.35 },
-        grass: 0x78d870,
-    },
-    /**
      * Well rested (doc 58 §4.2, item 5): a night in your own bed — a sleep
      * that advanced the game day — raises the next expedition's max belly.
      *

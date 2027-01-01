@@ -23,7 +23,6 @@ import {
     sheetStripHandle,
     stillFrameName,
     usedStripFrame,
-    usedStripFrameAt,
     usedStripMs,
 } from './animated-prop';
 import { HOME_STYLES } from '../../../../shared/config/home/home-style.config';
@@ -234,22 +233,6 @@ describe('strips played by use (the diary, doc 30 A6)', () => {
         expect(usedStripFrame('opening', 0, 4, 0, false)).toBe(3);
         expect(usedStripFrame('opening', Number.NaN, 4, 8, false)).toBe(3);
         expect(usedStripFrame('opening', 500, 1, 8, false)).toBe(0);
-    });
-
-    it('reads a piece\'s run from a frame\'s effects: its own opening or closing, nothing else', () => {
-        const diary = { key: 'diary-1', frames: 4, play: { fps: 8, onUse: true as const } };
-        const runs = [
-            { kind: 'water', instanceId: 'diary-1', startedMs: 0 },
-            { kind: 'opening', instanceId: 'diary-2', startedMs: 0 },
-        ];
-        expect(usedStripFrameAt(runs, diary, 1_000, false)).toBeUndefined();
-        expect(usedStripFrameAt(undefined, diary, 1_000, false)).toBeUndefined();
-        expect(usedStripFrameAt([...runs, { kind: 'opening', instanceId: 'diary-1', startedMs: 1_000 }], diary, 1_250, false)).toBe(2);
-        expect(usedStripFrameAt([{ kind: 'closing', instanceId: 'diary-1', startedMs: 1_000 }], diary, 1_250, false)).toBe(1);
-        // A strip not played by use, or one with no piece, never takes a run.
-        const opening = [{ kind: 'opening', instanceId: 'diary-1', startedMs: 0 }];
-        expect(usedStripFrameAt(opening, { ...diary, play: { fps: 8 } }, 1_000, false)).toBeUndefined();
-        expect(usedStripFrameAt(opening, { frames: 4, play: diary.play }, 1_000, false)).toBeUndefined();
     });
 
     it('holds the shut book when mounted: playAnimatedProp never starts it', async () => {

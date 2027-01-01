@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
-import type { Home3dLights } from '../home/home-3d-scene';
+import type { Home3dLights } from './home-3d-scene';
 import type { SunNow } from './pack-room-sun';
 
 /**

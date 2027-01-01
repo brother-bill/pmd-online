@@ -26,7 +26,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import ts from 'typescript';
 
 /** Files in an all-imports cycle today. Only ever lowered. */
-const TYPE_CYCLE_FILES = 81;
+const TYPE_CYCLE_FILES = 79;
 
 const ROOT = resolve('src/app');
 const LIST = process.argv.includes('--list');

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { PlotFacts, PlotFrame, PlotGardenFrame, PlotSceneSource, PlotTap } from '../../services/camp-3d-walk.service';
+import type { PlotFacts, PlotFrame, PlotSceneSource, PlotTap } from '../../services/camp-3d-walk.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { campBiome, WINTER_BIOME } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
@@ -23,16 +23,14 @@ import { CAMP_SCENERY_KINDS, flowerModelId, MODEL_REGISTRY, sceneryModelId, type
 import type { ModelParser } from '../../../../shared/lib/three/pmd-model-library';
 import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
 import { campTestField, FLAT_VALUE, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
-import type { Home3dSheetLookup } from '../home/home-3d-art';
-import type { Home3dCursorState } from '../home/home-3d-cursor';
-import { home3dCursorRect, home3dPieces, type Home3dDefLookup } from '../home/home-3d-layout';
-import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal';
+import type { Home3dSheetLookup } from '../shared/home-3d-art';
+import type { Home3dDefLookup } from '../shared/home-3d-layout';
+import { home3dQualityOf, home3dSurfaceAnisotropy } from '../shared/home-3d-decal';
 import { FULL_FOLIAGE, type FoliageDetail } from './camp-3d-foliage';
 import { conifer, oak, type Palette, type TreeGeometry } from './camp-3d-foliage-geometry';
 import { CampLazyLawn } from './camp-3d-grass';
 import type { CampPost } from './camp-3d-post';
-import * as Camp3dEditorChunk from './camp-3d-editor';
-import { camp3dEditorDistance } from './camp-3d-editor';
+import * as Camp3dWalkChunk from './camp-3d-walk-chunk';
 import * as Camp3dVfxChunk from './camp-3d-vfx';
 import * as Camp3dFallsChunk from './camp-3d-falls';
 import * as Camp3dSnowfallChunk from './camp-3d-snowfall';
@@ -113,7 +111,7 @@ class HeadlessCamp3dScene extends Camp3dScene {
     }
 
     /** The editor's chunk, already here: the editor's specs read its layer at once. */
-    protected override editorChunk: typeof Camp3dEditorChunk | null = Camp3dEditorChunk;
+    protected override walkChunk: typeof Camp3dWalkChunk | null = Camp3dWalkChunk;
 
     /** The effects chunk, the module itself: no lazy load a spec could leave in flight. A spec awaits `vfxSettled`. */
     protected override loadVfx(): Promise<typeof Camp3dVfxChunk> {
@@ -2471,7 +2469,7 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
         scene.dispose();
     });
 
-    it('takes a removed piece down at once, and keeps the editor\'s highlight on a piece rebuilt under the same id', async () => {
+    it('takes a removed piece down at once, and rebuilds a moved one under the same id', async () => {
         const stool = item(CARD.id, 1, 1);
         const other = item(CARD.id, 3, 3);
         const start: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [stool, other] };
@@ -2480,8 +2478,6 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
         await run(scene, 2);
         const props = three.getObjectByName('camp-3d-props')!;
         const before = props.getObjectByName(`home-3d-card:${stool.instanceId}`) as THREE.Mesh;
-        const walk = (before.material as THREE.MeshLambertMaterial).color.clone();
-        scene.setHighlight(stool.instanceId);
         // The stool moved a cell, and the other card lifted.
         garden = { yard: { ...start, placed: [{ ...stool, x: 2 }] }, day: DAY };
         tick!(64);
@@ -2491,9 +2487,6 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
         expect(after).not.toBe(before);
         expect(before.parent).toBeNull();
         expect(after.position.x).toBeGreaterThan(before.position.x);
-        expect(scene.editorDrawn()!.highlighted).toBe(stool.instanceId);
-        // The highlight is an outline, never a change to the piece's own look.
-        expect((after.material as THREE.MeshLambertMaterial).color.equals(walk)).toBe(true);
         expect(scene.counts().pieces).toBe(1);
         scene.dispose();
     });
@@ -2821,8 +2814,8 @@ describe('Camp3dScene — the bell\'s rock, the watering and the dig target, fra
 });
 
 /**
- * Nothing with straight edges lies over the camp's ground outside the
- * editor (operator screenshots 2026-11-19: a gold square over the Forest
+ * Nothing with straight edges lies over the camp's ground
+ * (operator screenshots 2026-11-19: a gold square over the Forest
  * yard at noon, and at 01:30 a white band and a yellow square, the
  * campfire's and two lanterns' glow pools drawn as full quads on the
  * software preset). Every ground overlay the scene draws, in every preset,
@@ -2831,7 +2824,7 @@ describe('Camp3dScene — the bell\'s rock, the watering and the dig target, fra
  * three reads (an `alphaMap`'s green, a `map`'s alpha). A shader draws its
  * own falloff (the water, a light shaft) and is not a quad of this kind.
  */
-describe('Camp3dScene — no straight-edged quad on the ground outside the editor', () => {
+describe('Camp3dScene — no straight-edged quad on the ground', () => {
     growLawns();
 
     const CELL = 16;
@@ -2934,11 +2927,11 @@ describe('Camp3dScene — no straight-edged quad on the ground outside the edito
             source, field, crowns: CAMP_CROWNS, resolveAssetUrl: path => path, sheets, defs, gardenDay: DAY,
             onContextLost: vi.fn(), onFrameError: vi.fn(), reducedMotion: true, pointsAt, ...SLIVER,
         });
-        const internals = scene as unknown as { camera: THREE.PerspectiveCamera; world: { walkHeightAt(x: number, z: number): number }; sprites: { load(): Promise<unknown> }; editorChunk: unknown };
+        const internals = scene as unknown as { camera: THREE.PerspectiveCamera; world: { walkHeightAt(x: number, z: number): number }; sprites: { load(): Promise<unknown> }; walkChunk: unknown };
         vi.spyOn(internals.sprites, 'load').mockImplementation(async () => sheet());
         await run(scene, 3);
-        // The click's picks ride the editor's chunk, asked for on the first drawn frame.
-        await vi.waitFor(() => expect(internals.editorChunk).not.toBeNull());
+        // The click's picks ride the walk's chunk, asked for on the first drawn frame.
+        await vi.waitFor(() => expect(internals.walkChunk).not.toBeNull());
         /** A plot point `lift` world units over the walked ground, as the camera drew it, in client px. */
         const onCanvas = (x: number, y: number, lift: number) => {
             const wx = x * field.worldPerPx;
@@ -2981,357 +2974,42 @@ describe('Camp3dScene — no straight-edged quad on the ground outside the edito
     });
 });
 
-/**
- * The canvases the yard editor frames on (#4606), as the docked editor lays
- * them out (`home-3d-overlay.component.ts`): beside the palette, whose inset
- * is `(min(560, 3 · room) + 32) / 3` of the room's px, on a desktop and a
- * phone on its side (wider than 600 px), and under it, with no inset, on a
- * phone held upright: the palette is the bottom sheet there, half the
- * screen (owner 2026-11-30), so a 390x844 phone's room keeps 844 less the
- * surface's ~58 px bar less 422, about 364 px.
- */
-const EDITOR_FRAMES = [
-    { name: 'desktop 1920×1000 beside the palette', w: 1920, h: 1000, inset: 592 / 1920, whole: true },
-    { name: 'phone on its side 844×350 beside the palette', w: 844, h: 350, inset: (592 * 1.3) / (3 * 844), whole: true },
-    { name: 'phone upright 390×364 over the bottom sheet', w: 390, h: 364, inset: 0, whole: false },
-] as const;
-
-/** Yards the editor frames: the two the ticket names, the two past 15×15 (#6142), and the rest of the yard plots and a starter's. */
-const EDITOR_YARDS = [
-    { w: 13, h: 9 }, { w: 15, h: 15 }, { w: 17, h: 17 }, { w: 19, h: 19 }, { w: 13, h: 13 }, { w: 9, h: 9 }, { w: 5, h: 5 },
-] as const;
-
-describe('camp3dEditorDistance — the yard editor\'s framing (#4606)', () => {
-    /** The yard's four ground corners as the scene's camera draws them on a `frame` canvas, CSS px, at `dist` and one stop. */
-    function cornersOnCanvas(yard: { w: number; h: number }, frame: (typeof EDITOR_FRAMES)[number], dist: number, az: number) {
-        const camera = new THREE.PerspectiveCamera(CAMP_3D.view.cameraFovDeg, frame.w / frame.h, CAMP_3D.view.cameraNear, CAMP_3D.view.cameraFar);
-        // The scene's projection: the lens shifted left by half the dock's inset (`Camp3dScene.project`).
-        if (frame.inset > 0) camera.setViewOffset(frame.w, frame.h, (frame.w * frame.inset) / 2, 0, frame.w, frame.h);
-        camera.updateProjectionMatrix();
-        const pivot = new THREE.Vector3(0, CAMP_3D.view.pivotRise, 0);
-        const sp = Math.sin(CAMP_3D.camera.pitch);
-        camera.position.set(dist * sp * Math.sin(az), pivot.y + dist * Math.cos(CAMP_3D.camera.pitch), dist * sp * Math.cos(az));
-        camera.lookAt(pivot);
-        camera.updateMatrixWorld();
-        const hx = (yard.w * HOME_3D.cellWorld) / 2;
-        const hz = (yard.h * HOME_3D.cellWorld) / 2;
-        return [[-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]].map(([x, z]) => {
-            const at = new THREE.Vector3(x, 0, z).project(camera);
-            return { x: ((at.x + 1) / 2) * frame.w, y: ((1 - at.y) / 2) * frame.h, z: at.z };
-        });
-    }
-
-    /** The camera turns all the way round: a heading every 5 degrees. */
-    const HEADINGS = Array.from({ length: 72 }, (_, i) => (i * Math.PI) / 36);
-
-    /** Does every corner stand inside the area the palette leaves, `margin` of its half-size clear, at every heading? */
-    function holds(yard: { w: number; h: number }, frame: (typeof EDITOR_FRAMES)[number], dist: number, margin: number, width: boolean): boolean {
-        const framedW = frame.w * (1 - frame.inset);
-        const padX = (framedW / 2) * margin;
-        const padY = (frame.h / 2) * margin;
-        return HEADINGS.every(az => cornersOnCanvas(yard, frame, dist, az).every(at =>
-            at.z > -1 && at.z < 1 && at.y >= padY - 1e-6 && at.y <= frame.h - padY + 1e-6
-            && (!width || (at.x >= padX - 1e-6 && at.x <= framedW - padX + 1e-6))));
-    }
-
-    for (const frame of EDITOR_FRAMES) {
-        for (const yard of EDITOR_YARDS) {
-            it(`${frame.name}: holds the ${yard.w}×${yard.h} yard whichever way it is turned`, () => {
-                const aspect = (frame.w / frame.h) * (1 - frame.inset);
-                const dist = camp3dEditorDistance(yard, aspect);
-                const { minDistance, maxDistance } = CAMP_3D.editor;
-                expect(dist).toBeGreaterThanOrEqual(minDistance);
-                expect(dist).toBeLessThanOrEqual(maxDistance);
-                // Past the walk's own zoom, inside the camera's ceiling for a fit, which is never under the walk's.
-                expect(maxDistance).toBeLessThanOrEqual(CAMP_3D.camera.fitMaxDistance);
-                expect(CAMP_3D.camera.fitMaxDistance).toBeGreaterThanOrEqual(CAMP_3D.camera.maxDistance);
-                // Its depth always fits; its width wherever the frame is wide enough.
-                expect(holds(yard, frame, dist, HOME_3D.frameMargin * 0.999, false)).toBe(true);
-                const whole = holds(yard, frame, dist, HOME_3D.frameMargin * 0.999, true);
-                if (frame.whole) expect(whole).toBe(true);
-                // The nearest that does: a step closer crops it, unless the floor holds it already.
-                if (whole && dist > minDistance) expect(holds(yard, frame, dist * 0.97, HOME_3D.frameMargin, true)).toBe(false);
-                if (!whole) expect(dist).toBe(maxDistance);
-            });
-        }
-    }
-
-    it('frames the 15×15 yard at about 14.7 and the 19×19 at about 18.4 on a desktop beside the palette, and a starter\'s at the floor', () => {
-        const desktop = EDITOR_FRAMES[0];
-        expect(camp3dEditorDistance({ w: 15, h: 15 }, (desktop.w / desktop.h) * (1 - desktop.inset))).toBeCloseTo(14.7, 1);
-        expect(camp3dEditorDistance({ w: 19, h: 19 }, (desktop.w / desktop.h) * (1 - desktop.inset))).toBeCloseTo(18.4, 1);
-        expect(camp3dEditorDistance({ w: 5, h: 5 }, desktop.w / desktop.h)).toBe(CAMP_3D.editor.minDistance);
-    });
-});
-
-describe('Camp3dScene — the yard editor\'s layer (doc 77 §2.2 and §2.5, A2)', () => {
+describe('Camp3dScene — the walk\'s own chunk (`camp-3d-walk-chunk.ts`)', () => {
+    interface Loads { walkChunk: typeof Camp3dWalkChunk | null; loadWalkChunk(): Promise<typeof Camp3dWalkChunk> }
     const RECT = { left: 0, top: 0, width: 1280, height: 720 } as const;
-    const flatHeight = (FLAT_VALUE * CAMP_3D.heightWorld) / 255;
-    /** The yard grid's centre on the camp: the 6×6 yard at `FLAT_YARD_ORIGIN`, 16 px a cell. */
-    const offset = { x: (FLAT_YARD_ORIGIN.x + 48) * CAMP_3D.worldPerPx, z: (FLAT_YARD_ORIGIN.y + 48) * CAMP_3D.worldPerPx };
 
-    /** The editor's cursor on one cell with empty hands, as `Home3dViewComponent` hands it. */
-    function cursorAt(yard: RoomLayout, x: number, y: number): Home3dCursorState {
-        return { rect: home3dCursorRect(yard, { x, y }, 1, 1), valid: true, ghost: null, cells: { x, y, w: 1, h: 1 } };
-    }
-
-    /** A camp with the editor's yard, sized and drawn, its pictures in. */
-    async function editing(yard = busyYard()) {
-        const built = build({ yard });
-        built.scene.resize(RECT.width, RECT.height, 1);
-        await run(built.scene, 2);
-        await settle();
-        return { ...built, yard };
-    }
-
-    const idAt = (yard: RoomLayout, x: number, y: number) => yard.placed.find(each => each.x === x && each.y === y)!.instanceId;
-
-    it('fits the 19×19, the 15×15 and the 13×9 yard in what the palette leaves, and again on a new frame (#4606, #6142)', async () => {
-        for (const size of [{ w: 19, h: 19 }, { w: 15, h: 15 }, { w: 13, h: 9 }]) {
-            const yard: RoomLayout = { id: EXTERIOR_ID, ...size, placed: [] };
-            const { scene } = await editing(yard);
-            const [desktop, phone] = EDITOR_FRAMES;
-            scene.resize(desktop.w, desktop.h, 1);
-            scene.setFrameInset(desktop.inset);
-            scene.setCursor(cursorAt(yard, 2, 2));
-            const fit = (frame: (typeof EDITOR_FRAMES)[number]) => camp3dEditorDistance(size, (frame.w / frame.h) * (1 - frame.inset));
-            expect(scene.stageCamera.goal.dist, `${size.w}×${size.h}`).toBeCloseTo(fit(desktop), 9);
-            // The phone on its side: a new canvas and a new dock fit it again.
-            scene.resize(phone.w, phone.h, 1);
-            scene.setFrameInset(phone.inset);
-            expect(scene.stageCamera.goal.dist, `${size.w}×${size.h} phone`).toBeCloseTo(fit(phone), 9);
-            // Closing the editor hands the walk's own distance back.
-            scene.setCursor(null);
-            expect(scene.stageCamera.goal.dist).toBe(CAMP_3D.camera.startDistance);
-            scene.dispose();
-        }
-    });
-
-    it("loads its chunk after the walk's first paint, and applies a cursor and highlight asked for before it landed", async () => {
-        const yard = busyYard();
-        const { scene } = build({ yard });
-        let land!: (chunk: typeof Camp3dEditorChunk) => void;
-        const internals = scene as unknown as { editorChunk: typeof Camp3dEditorChunk | null; loadEditor(): Promise<typeof Camp3dEditorChunk> };
-        internals.editorChunk = null;
-        const load = vi.spyOn(internals, 'loadEditor').mockImplementation(() => new Promise(resolve => (land = resolve)));
+    it("asks for it after the walk's first paint: until it lands a click finds no ground, and nothing is fetched twice", async () => {
+        const { scene } = build();
         scene.resize(RECT.width, RECT.height, 1);
-        // Nothing is fetched for the walk before its first frame is drawn.
-        expect(load).not.toHaveBeenCalled();
-        await run(scene, 2);
-        expect(load).toHaveBeenCalledTimes(1);
-        // Asked for meanwhile: nothing drawn, no pick, and no second fetch.
-        const crate = idAt(yard, 0, 0);
-        scene.setCursor(cursorAt(yard, 4, 5));
-        scene.setHighlight(crate);
-        expect(scene.editorDrawn()).toBeNull();
-        expect(scene.pick(RECT, 640, 360)).toBeNull();
-        expect(scene.cellToClient(RECT, { x: 4, y: 5 })).toBeNull();
-        expect(scene.stageCamera.goal.dist).toBe(CAMP_3D.camera.startDistance);
-        expect(load).toHaveBeenCalledTimes(1);
-        land(Camp3dEditorChunk);
+        let land!: (chunk: typeof Camp3dWalkChunk) => void;
+        const internals = scene as unknown as Loads;
+        internals.walkChunk = null;
+        const load = vi.spyOn(internals, 'loadWalkChunk').mockImplementation(() => new Promise(resolve => (land = resolve)));
+        await run(scene, 1);
+        expect(load).toHaveBeenCalledOnce();
+        expect(scene.groundAt(RECT, 640, 500)).toBeNull();
+        land(Camp3dWalkChunk);
         await settle();
-        expect(scene.editorDrawn()).toMatchObject({ cursor: true, highlighted: crate });
-        expect(scene.stageCamera.goal.dist).toBeCloseTo(camp3dEditorDistance(yard, RECT.width / RECT.height), 9);
-        expect(scene.cellToClient(RECT, { x: 4, y: 5 })).not.toBeNull();
+        expect(scene.groundAt(RECT, 640, 500)).not.toBeNull();
+        expect(load).toHaveBeenCalledOnce();
         scene.dispose();
     });
 
-    it('drops what was asked of a chunk that lands after the camp is gone, and tries again after a failed one', async () => {
-        const yard = busyYard();
-        const { scene } = build({ yard });
-        const internals = scene as unknown as { editorChunk: typeof Camp3dEditorChunk | null; loadEditor(): Promise<typeof Camp3dEditorChunk> };
-        internals.editorChunk = null;
-        const load = vi.spyOn(internals, 'loadEditor').mockRejectedValueOnce(new Error('offline'));
-        scene.setCursor(cursorAt(yard, 1, 1));
+    it('tries again after a failed load, and drops one that lands after the camp is gone', async () => {
+        const { scene } = build();
+        scene.resize(RECT.width, RECT.height, 1);
+        const internals = scene as unknown as Loads;
+        internals.walkChunk = null;
+        let land!: (chunk: typeof Camp3dWalkChunk) => void;
+        const load = vi.spyOn(internals, 'loadWalkChunk').mockRejectedValueOnce(new Error('offline')).mockImplementation(() => new Promise(resolve => (land = resolve)));
+        await run(scene, 1);
         await settle();
-        expect(load).toHaveBeenCalledTimes(1);
-        expect(scene.editorDrawn()).toBeNull();
-        let land!: (chunk: typeof Camp3dEditorChunk) => void;
-        load.mockImplementation(() => new Promise(resolve => (land = resolve)));
-        scene.setCursor(cursorAt(yard, 2, 1));
+        expect(scene.groundAt(RECT, 640, 500)).toBeNull();
         expect(load).toHaveBeenCalledTimes(2);
         scene.dispose();
-        land(Camp3dEditorChunk);
+        land(Camp3dWalkChunk);
         await settle();
-        expect(scene.editorDrawn()).toBeNull();
-        expect((scene as unknown as { editor: unknown }).editor).toBeNull();
-    });
-
-    it('has no layer for the walk: no cursor, no view offset, nothing looked at, whatever a cleared call says', async () => {
-        const { scene, three } = build();
-        scene.resize(RECT.width, RECT.height, 1);
-        scene.setCursor(null);
-        scene.setHighlight(null);
-        scene.setFrameInset(0);
-        await run(scene);
-        expect(scene.editorDrawn()).toBeNull();
-        expect(three.getObjectByName('home-3d-cursor')).toBeUndefined();
-        const camera = (scene as unknown as { camera: THREE.PerspectiveCamera }).camera;
-        expect(camera.view?.enabled ?? false).toBe(false);
-        expect(scene.stageCamera.goal.dist).toBe(CAMP_3D.camera.startDistance);
-        scene.dispose();
-    });
-
-    it('stands the room\'s cursor at the yard\'s offset on the flat square, follows it at the editor\'s distance, and hands the walk back', async () => {
-        const { scene, three, yard } = await editing();
-        scene.stageCamera.zoomTo(10);
-        scene.setCursor(cursorAt(yard, 4, 5));
-        // The 6×6 yard is a starter's size: the editor's floor holds it.
-        expect(scene.stageCamera.goal.dist).toBeCloseTo(camp3dEditorDistance(yard, RECT.width / RECT.height), 9);
-        expect(scene.stageCamera.goal.dist).toBe(CAMP_3D.editor.minDistance);
-        tick!(200);
-        tick!(216);
-        const cursor = three.getObjectByName('home-3d-cursor')!;
-        expect(cursor.visible).toBe(true);
-        expect(cursor.position.x).toBeCloseTo(offset.x, 9);
-        expect(cursor.position.y).toBeCloseTo(flatHeight, 6);
-        expect(cursor.position.z).toBeCloseTo(offset.z, 9);
-        // The cursor's centre, not the leader on the ramp, is what the camera follows (reduced motion: at once, to the dead zone's edge).
-        const rect = cursorAt(yard, 4, 5).rect;
-        const centre = { x: offset.x + (rect.u0 + rect.u1) / 2, z: offset.z + (rect.v0 + rect.v1) / 2 };
-        const { pivot } = scene.stageCamera;
-        expect(Math.hypot(pivot.x - centre.x, pivot.z - centre.z)).toBeLessThanOrEqual(CAMP_3D.camera.followDeadZone + 1e-9);
-        expect(scene.editorDrawn()).toMatchObject({ cursor: true, cursorCrossed: false, ghost: false });
-
-        scene.setCursor(null);
-        expect(scene.stageCamera.goal.dist).toBe(10);
-        tick!(232);
-        expect(cursor.visible).toBe(false);
-        expect(scene.editorDrawn()).toMatchObject({ cursor: false, seeThrough: [], houseSeeThrough: false });
-        scene.dispose();
-        expect(cursor.parent).toBeNull();
-    });
-
-    it("holds the camera for a pointer's cursor, so the cell under a still pointer stays the cell the ghost shows", async () => {
-        // home-3d.spec.ts's yard click (2026-11-21): the cursor on (1, 4),
-        // the pointer moved over (3, 4), and the hover's preview there. A
-        // yard cell is half a world unit and the follow's dead zone is too,
-        // so a camera that followed panned the yard under the still pointer,
-        // and the click a frame later landed right of the ghost.
-        const { scene, yard } = await editing();
-        scene.setCursor(cursorAt(yard, 1, 4));
-        tick!(200);
-        tick!(216);
-        const point = scene.cellToClient(RECT, { x: 3, y: 4 })!;
-        expect(scene.pick(RECT, point.x, point.y)).toEqual({ x: 3, y: 4 });
-
-        scene.setCursor(cursorAt(yard, 3, 4), true);
-        tick!(232);
-        tick!(248);
-        expect(scene.pick(RECT, point.x, point.y), 'held').toEqual({ x: 3, y: 4 });
-
-        // What it was: the follow takes the camera right under the pointer,
-        // and the cell there is no longer the one the ghost stands on.
-        scene.setCursor(cursorAt(yard, 3, 4), false);
-        tick!(264);
-        tick!(280);
-        expect(scene.pick(RECT, point.x, point.y)!.x, 'followed').toBeGreaterThan(3);
-        scene.dispose();
-    });
-
-    it('picks the yard cell a client point is over and projects a cell back to it, with and without the dock inset', async () => {
-        const { scene, yard } = await editing();
-        scene.setCursor(cursorAt(yard, 2, 3));
-        tick!(200);
-        const cells = [{ x: 1, y: 4 }, { x: 4, y: 5 }, { x: 2, y: 3 }, { x: 5, y: 0 }];
-        for (const cell of cells) {
-            const at = scene.cellToClient(RECT, cell)!;
-            expect(scene.pick(RECT, at.x, at.y), `${cell.x},${cell.y}`).toEqual(cell);
-        }
-        const before = scene.cellToClient(RECT, { x: 2, y: 3 })!;
-        scene.setFrameInset(0.4);
-        const camera = (scene as unknown as { camera: THREE.PerspectiveCamera }).camera;
-        expect(camera.view).toMatchObject({ enabled: true, offsetX: (RECT.width * 0.4) / 2, fullWidth: RECT.width });
-        const after = scene.cellToClient(RECT, { x: 2, y: 3 })!;
-        // The lens's centre moved right, so the yard is drawn left of where it was.
-        expect(after.x).toBeLessThan(before.x - 100);
-        for (const cell of cells) {
-            const at = scene.cellToClient(RECT, cell)!;
-            expect(scene.pick(RECT, at.x, at.y), `${cell.x},${cell.y} inset`).toEqual(cell);
-        }
-        // Free placement aims half a tile up and left of the point, as the room does.
-        const free = scene.pickFree(RECT, after.x, after.y)!;
-        expect(free.x).toBeCloseTo(2, 1);
-        expect(free.y).toBeCloseTo(3, 1);
-        scene.dispose();
-    });
-
-    it('picks a standing piece where its picture is drawn, and the ground where none stands', async () => {
-        const { scene, yard } = await editing();
-        scene.setCursor(cursorAt(yard, 5, 3));
-        tick!(200);
-        const id = idAt(yard, 5, 1);
-        const piece = home3dPieces(yard, defs).find(each => each.instanceId === id)!;
-        const mid = scene.yardToCanvas({ x: piece.x, y: piece.y + piece.h / 2, z: piece.z }, RECT.width, RECT.height)!;
-        expect(scene.pickPiece(RECT, mid.x, mid.y)).toEqual({ cell: { x: 5, y: 1 }, instanceId: id });
-        const ground = scene.cellToClient(RECT, { x: 5, y: 5 })!;
-        expect(scene.pickPiece(RECT, ground.x, ground.y)).toEqual({ cell: { x: 5, y: 5 }, instanceId: null });
-        scene.dispose();
-    });
-
-    it('fades what stands between the lens and the cursor, the house by its sight lines too, never the cursor\'s own subject', async () => {
-        const { scene, yard } = await editing();
-        // Behind the front row's card and the house: both fade, the card on the cursor's cell does not.
-        scene.setCursor(cursorAt(yard, 5, 0));
-        tick!(200);
-        const drawn = scene.editorDrawn()!;
-        expect(drawn.seeThrough).toContain(idAt(yard, 5, 1));
-        expect(drawn.seeThrough).not.toContain(idAt(yard, 5, 0));
-        expect(drawn.houseSeeThrough).toBe(true);
-        // The front row: nothing stands before it.
-        scene.setCursor(cursorAt(yard, 5, 5));
-        tick!(216);
-        expect(scene.editorDrawn()).toMatchObject({ seeThrough: [], houseSeeThrough: false });
-        // And no cursor: every piece and the house as the walk draws them.
-        scene.setCursor(cursorAt(yard, 5, 0));
-        tick!(232);
-        expect(scene.editorDrawn()!.seeThrough.length).toBeGreaterThan(0);
-        scene.setCursor(null);
-        expect(scene.editorDrawn()).toMatchObject({ seeThrough: [], houseSeeThrough: false });
-        scene.dispose();
-    });
-
-    it('outlines the highlighted piece while the cursor is up, its own look untouched, and takes the ring off after', async () => {
-        const { scene, three, yard } = await editing();
-        const id = idAt(yard, 2, 1);
-        const mesh = three.getObjectByName('camp-3d-props')!.getObjectByName(`home-3d-card:${id}`) as THREE.Mesh;
-        const material = mesh.material as THREE.MeshLambertMaterial;
-        const walk = material.color.clone();
-        scene.setCursor(cursorAt(yard, 2, 1));
-        scene.setHighlight(id);
-        tick!(200);
-        expect(scene.editorDrawn()!.highlighted).toBe(id);
-        const { objects, meshes } = scene.outlined();
-        expect(objects).toEqual([mesh]);
-        expect(meshes).toHaveLength(1);
-        expect(meshes[0].parent).toBe(mesh);
-        // Its own mesh, geometry and material, as the walk drew them.
-        expect([mesh.material, material.color.equals(walk), mesh.visible]).toEqual([material, true, true]);
-        scene.setHighlight(null);
-        tick!(216);
         expect(scene.outlined().meshes).toEqual([]);
-        expect(meshes[0].parent).toBeNull();
-        expect(scene.editorDrawn()!.highlighted).toBeNull();
-        // The cursor down: no outline even for a highlight left behind.
-        scene.setHighlight(id);
-        scene.setCursor(null);
-        tick!(232);
-        expect(scene.outlined().meshes).toEqual([]);
-        scene.dispose();
-    });
-
-    it('restages the yard from the source\'s garden when the frame is null (the docked editor\'s source has no walker)', async () => {
-        const start: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [item(CARD.id, 1, 1)] };
-        const { scene, options } = build({ yard: start, frame: () => null });
-        let garden: PlotGardenFrame = { yard: start, day: DAY };
-        (options.source as { garden?: () => PlotGardenFrame | null }).garden = () => garden;
-        await run(scene, 2);
-        expect(scene.counts().pieces).toBe(1);
-        garden = { yard: { ...start, placed: [...start.placed, item(CARD.id, 3, 3)] }, day: DAY };
-        tick!(64);
-        await scene.propsSettled();
-        expect(scene.counts().pieces).toBe(2);
-        scene.dispose();
     });
 });
 

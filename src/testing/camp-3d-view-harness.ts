@@ -101,7 +101,7 @@ export class FakeCamp3dScene {
     }
 }
 
-/** Read off `Camp3dScene`, so this file never imports `view-3d/home` (whose importers `home-3d-chunk.spec.ts` counts). */
+/** Read off `Camp3dScene`, so this file never imports `view-3d/shared` (whose importers `home-3d-chunk.spec.ts` counts). */
 type Home3dViewRect = Parameters<Camp3dScene['walkPick']>[0];
 
 export const CAMP_FACTS: PlotFacts = {
