@@ -24,56 +24,33 @@ import { FACE_IN_PLACE_KEYS } from './dungeon-grid/face-in-place-keys';
  * (the `PAD_ACTIONS` rule, doc 22 §5.5).
  */
 export const INPUT_ACTIONS = {
-    /** Editor: walk the palette rows / move the cursor on the cursor pane. */
+    /**
+     * The four ways of the walk on the plot, and of the cursor in the café's
+     * floor plan. Fixed (`FIXED_ACTIONS`): nobody can change them, and they
+     * are here so that nothing else live there is given their keys.
+     */
     HOME_UP: 'home.up',
     HOME_DOWN: 'home.down',
     HOME_LEFT: 'home.left',
     HOME_RIGHT: 'home.right',
-    /** Editor: take the pane's action — choose a row, place, or lift a placed piece to move it. */
+    /** The café's floor plan: pick a piece up, or put it down. Fixed too. */
     HOME_CONFIRM: 'home.confirm',
-    /** Editor: back out — put the carried piece back, else leave the editor. */
+    /** The café's floor plan: put the carried piece back, else stop rearranging. */
     HOME_BACK: 'home.back',
+    /** The café's floor plan: turn the table in hand. */
     HOME_ROTATE: 'home.rotate',
     /**
-     * Editor: Free placement on or off (doc 73 §6) — fine nudges and 15°
-     * turns for the piece in hand instead of whole tiles and quarter-turns.
-     */
-    HOME_FREE: 'home.free',
-    /**
-     * Editor: send a piece back to the storeroom — the one in hand if it was
-     * lifted off the floor, else the one under the cursor. Its own action
-     * since Enter lifts instead of storing (a placed piece is moved far more
-     * often than it is put away).
-     */
-    HOME_PUT_AWAY: 'home.put-away',
-    /**
-     * Editor: the next room (house → yard → …). There is no pane pair any
-     * more: the editor's panes are tabs of the shared strip, so they cycle
-     * on `DIALOG_TAB_PREV`/`NEXT` like every other tabbed surface.
-     */
-    HOME_ROOM_NEXT: 'home.room-next',
-    HOME_UNDO: 'home.undo',
-    HOME_DONE: 'home.done',
-    /**
-     * Editor: switch the room between the 2D editor and its 3D view, and
-     * back (ticket #1583). Live only while `BALANCE.home3dEnabled` is.
+     * Plot: back to the camp's 3D view, after it failed or from the simple
+     * 2D camp (`PlotScene.try3dView`). Live only while
+     * `BALANCE.home3dEnabled` is.
      */
     HOME_VIEW_3D: 'home.view-3d',
     /**
-     * Editor: open the Controls dialog at the home's sections (owner
-     * playtest 2026-10-07: the controls "should be in an options menu and
-     * not clog up the space for the UI"). The one place the editor's keys
-     * are listed now; the editor itself shows a single "Controls" button.
-     */
-    HOME_CONTROLS: 'home.controls',
-    /**
-     * The home's 3D view: the camera (ticket #1583, step 3). Their own
-     * actions, never the editor's keys, so one key never does two things
-     * whichever control has focus (doc 56 §4): zoom in / out and recentre.
-     * Nothing turns the camera (owner playtest 2026-10-27), so the look
-     * left / right pair (`home3d.camera-left`/`-right`) is gone; a saved
-     * remap of either is ignored on restore. Live only while
-     * `BALANCE.home3dEnabled` is.
+     * The camp's 3D view and the lake's: zoom in / out and recentre. Their
+     * own actions, so one key never does two things whichever control has
+     * focus (doc 56 §4). A saved remap of an action that is gone (the look
+     * left / right pair, the old rooms' editor) is ignored on restore. Live
+     * only while `BALANCE.home3dEnabled` is.
      */
     HOME_CAMERA_ZOOM_IN: 'home3d.camera-zoom-in',
     HOME_CAMERA_ZOOM_OUT: 'home3d.camera-zoom-out',
@@ -95,7 +72,7 @@ export const INPUT_ACTIONS = {
      * on a floor.
      */
     CAMP_HUD_FOCUS: 'camp3d.hud-focus',
-    /** Plot: open/close the editor (the overlay owns this, see §5.5). */
+    /** Plot: Decorate (`HomeEntryComponent`). The café: open the planning panel. */
     HOME_EDITOR: 'home.editor',
     /** Plot: Chansey's resident form. */
     HOME_RESIDENTS: 'home.residents',
@@ -303,37 +280,12 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.HOME_CONFIRM]: { keys: ['Enter'], buttons: [LibGamepadButton.A] },
     [INPUT_ACTIONS.HOME_BACK]: { keys: ['Escape'], buttons: [LibGamepadButton.B] },
     [INPUT_ACTIONS.HOME_ROTATE]: { keys: ['r'], buttons: [LibGamepadButton.X] },
-    // G for "grid", the key a desktop editor toggles its snap with; nothing
-    // in the editor or its 3D view binds it (the plot's Residents G is not
-    // live while the editor is open). R3 is the one pad button the 2D
-    // editor leaves free: every face button, both shoulder pairs, SELECT,
-    // START and L3 already mean something there. In the 3D view R3 is the
-    // camera's recentre and keeps it, so the docked editor stands its pad
-    // route down there and a pad toggles by the HUD's Free button instead
-    // (a shipped overlap, like the triggers' zoom and paging).
-    [INPUT_ACTIONS.HOME_FREE]: { keys: ['g'], buttons: [LibGamepadButton.R3] },
-    // Delete is what a desktop editor stores a selection with. No pad
-    // button: every face button, both shoulder pairs, SELECT, START and L3
-    // already mean something in the editor and R3 is the 3D camera's
-    // recentre — a pad reaches the action bar's named Put away button.
-    [INPUT_ACTIONS.HOME_PUT_AWAY]: { keys: ['Delete'], buttons: [] },
-    [INPUT_ACTIONS.HOME_ROOM_NEXT]: { keys: ['h'], buttons: [LibGamepadButton.Y] },
-    [INPUT_ACTIONS.HOME_UNDO]: { keys: ['Backspace'], buttons: [LibGamepadButton.SELECT] },
-    // No pad button since 2026-10-07: START is the editor's options button
-    // now (HOME_CONTROLS), and a pad still leaves by B from an empty
-    // palette — which is what Done does, since everything saves as it goes.
-    [INPUT_ACTIONS.HOME_DONE]: { keys: [], buttons: [] },
-    // ? is the help key the owner named; START is the pad's options button.
-    // `actionFor` falls back to the unshifted token, so Shift+/ is '?' on
-    // every layout that types one.
-    [INPUT_ACTIONS.HOME_CONTROLS]: { keys: ['?'], buttons: [LibGamepadButton.START] },
     // J keeps V available to the global emote wheel. L3 because every face
-    // button, both shoulder pairs, SELECT and START already mean something
-    // in the editor, and the 3D view keeps
+    // button already means something on the plot, and the 3D view keeps
     // R3 for its camera's recentre. A finger has the button itself.
     [INPUT_ACTIONS.HOME_VIEW_3D]: { keys: ['j'], buttons: [LibGamepadButton.L3] },
     // The 3D camera: zoom and recentre, never a turn (owner playtest
-    // 2026-10-27). Not R for recentre: R turns the piece in hand, and the
+    // 2026-10-27). Not R for recentre: R turns a piece in hand, and the
     // owner's rule (2026-10-06) is that a key never means two things
     // depending on where focus is. C is "centre". On the pad the zoom is the
     // triggers, shared with list paging by design — they zoom only while no
@@ -367,9 +319,8 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.HOME_SONG]: { keys: ['m'], buttons: [PAD_STICK.RIGHT_DOWN] },
     [INPUT_ACTIONS.HOME_INTERACT]: { keys: ['e', ' '], buttons: [LibGamepadButton.X] },
     // Q/E is the PC convention for "the shoulders", and both are free in a
-    // dialog: no dialog binds a bare letter. The home editor, the one surface
-    // that does (r/h/f/g), uses the strip itself for its panes, so Q/E mean
-    // the same thing there too.
+    // dialog: no dialog binds a bare letter but the café's floor plan (R),
+    // which has the strip itself.
     // The strip declines them on anything that takes typed text, so they are
     // still letters in a team-name field (`acceptsTypedText`).
     [INPUT_ACTIONS.DIALOG_TAB_PREV]: { keys: ['q'], buttons: [LibGamepadButton.LB] },
@@ -390,8 +341,8 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.DIALOG_PAGE_PREV]: { keys: ['PageUp'], buttons: [LibGamepadButton.LT] },
     [INPUT_ACTIONS.DIALOG_PAGE_NEXT]: { keys: ['PageDown'], buttons: [LibGamepadButton.RT] },
     // The two face buttons A and B leave free in a dialog. The letters are
-    // the pairing the home surfaces already taught: F is Y there (the
-    // editor) and R is X (rotate). Space was the obvious key and is not
+    // the pairing the home surfaces already taught: F is Y there
+    // (Decorate) and R is X (rotate). Space was the obvious key and is not
     // free: on a focused cell it is the button's own activation, which
     // opens the cell's menu — taking it would make Space mean two things
     // on one control, and a screen reader user expects the native one.
@@ -429,10 +380,9 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // wherever one exists.
     [INPUT_ACTIONS.COLOSSEUM_VIEW_3D]: { keys: ['j'], buttons: [LibGamepadButton.L3] },
     // F8 is bound by nothing else in the game or by the browser, and it is
-    // not a key anyone types. SELECT is shared on purpose: chat's toggle,
-    // home-editor undo and the rhythm game's exit keep it while they are
-    // live, and the game shell tells the shortcut so (`padClaimed`). A
-    // finger reports through the deck's own Report button instead.
+    // not a key anyone types. SELECT is shared on purpose: chat's toggle
+    // and the rhythm game's exit keep it while they are live, and the game
+    // shell tells the shortcut so (`padClaimed`). A finger reports through the deck's own Report button instead.
     [INPUT_ACTIONS.ISSUE_REPORT]: { keys: ['F8'], buttons: [LibGamepadButton.SELECT] },
     // Ctrl+M, which is Cmd+M on a Mac too: `eventToken` reads Cmd as Ctrl
     // (owner 2026-12-06). Not a bare M, which is the dungeon minimap's
@@ -531,26 +481,29 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
 
 export const ALL_INPUT_ACTIONS: readonly InputAction[] = Object.values(INPUT_ACTIONS);
 
-/** The editor overlay's own actions, in the order it resolves a key. */
-export const HOME_EDITOR_ACTIONS: readonly InputAction[] = [
+/**
+ * Actions nobody can change: the walk reads the arrows itself, and a focused
+ * control presses on Enter, whatever this map says. They are in the map so
+ * that a remap onto one is refused by name (`findBindingConflict`) and a hint
+ * can print them; the Controls dialog gives them no row, and a remap saved
+ * while it did is ignored.
+ */
+export const FIXED_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.HOME_UP,
     INPUT_ACTIONS.HOME_DOWN,
     INPUT_ACTIONS.HOME_LEFT,
     INPUT_ACTIONS.HOME_RIGHT,
     INPUT_ACTIONS.HOME_CONFIRM,
-    INPUT_ACTIONS.HOME_BACK,
-    INPUT_ACTIONS.HOME_ROTATE,
-    INPUT_ACTIONS.HOME_FREE,
-    INPUT_ACTIONS.HOME_PUT_AWAY,
-    INPUT_ACTIONS.HOME_ROOM_NEXT,
-    INPUT_ACTIONS.HOME_UNDO,
-    INPUT_ACTIONS.HOME_DONE,
-    INPUT_ACTIONS.HOME_EDITOR,
-    INPUT_ACTIONS.HOME_VIEW_3D,
-    INPUT_ACTIONS.HOME_CONTROLS,
 ];
 
-/** The home 3D view's camera, in the order its keyboard matcher resolves them. */
+/** Rearranging the café's room (`RestaurantPlanningComponent`), in the order it resolves a key. */
+export const CAFE_PLAN_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.HOME_ROTATE,
+    INPUT_ACTIONS.HOME_BACK,
+    ...FIXED_ACTIONS,
+];
+
+/** What the camp's 3D camera and the lake's share, in the order their keyboard matcher resolves them. */
 export const HOME_3D_CAMERA_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN,
     INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT,
@@ -558,14 +511,14 @@ export const HOME_3D_CAMERA_ACTIONS: readonly InputAction[] = [
 ];
 
 /** The camp camera's stop turns, left first. */
-export const CAMP_3D_TURN_ACTIONS: readonly InputAction[] = [
+const CAMP_3D_TURN_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT,
     INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT,
 ];
 
 /**
  * The camp's 3D camera, in the order its keyboard matcher resolves them: its
- * own stop turns, then the room's zoom and recentre, which it shares.
+ * own stop turns, then the zoom and recentre it shares with the lake.
  */
 export const CAMP_3D_CAMERA_ACTIONS: readonly InputAction[] = [
     ...CAMP_3D_TURN_ACTIONS,
@@ -573,10 +526,8 @@ export const CAMP_3D_CAMERA_ACTIONS: readonly InputAction[] = [
 ];
 
 /**
- * The plot scene's house verbs (the Phaser half of doc 22 §5.5). The four
- * directions are here too because the scene owns the cursor while the editor
- * is CLOSED — visitors browsing a room, and the hand you point at a resident.
- * The overlay owns them the moment it opens, so the two never both move it.
+ * The plot scene's house verbs (the Phaser half of doc 22 §5.5), and the four
+ * ways its walker goes, so that none of the verbs is given an arrow.
  */
 export const PLOT_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.HOME_VIEW_3D,
@@ -708,9 +659,8 @@ export const HELD_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.SPRINT, INPUT
 export type InputActionGroupId =
     | 'walking'
     | 'dungeon'
-    | 'homeEditor'
-    | 'home3d'
     | 'camp3d'
+    | 'cafePlan'
     | 'plot'
     | 'dialogs'
     | 'bag'
@@ -737,16 +687,16 @@ export interface InputActionGroup {
  * every dialog that pages can also have a tab strip.
  *
  * An action may sit in more than one group (the four directions are the
- * editor's AND the plot's); it is checked against every group it is in.
+ * café plan's AND the plot's); it is checked against every group it is in.
  * `global` is the exception: its actions are live alongside all the others.
  */
 export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
     // First, because it is the one every player uses everywhere.
     { id: 'walking', actions: WALK_ACTIONS },
-    { id: 'homeEditor', actions: HOME_EDITOR_ACTIONS },
     // The plot is walked, so sprint is live beside its verbs and is checked
     // against them; the dialog lists it under Walking and notes it here.
-    { id: 'plot', actions: [...PLOT_ACTIONS, ...WALK_ACTIONS] },
+    // Decorate is `HomeEntryComponent`'s, and live beside them too.
+    { id: 'plot', actions: [INPUT_ACTIONS.HOME_EDITOR, ...PLOT_ACTIONS, ...WALK_ACTIONS] },
     {
         id: 'dialogs',
         actions: [...DIALOG_TAB_ACTIONS, ...DIALOG_PAGE_ACTIONS, ...DIALOG_DETAIL_ACTIONS],
@@ -762,33 +712,13 @@ export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
         actions: [...BAG_ACTIONS, ...DIALOG_PAGE_ACTIONS, ...DUNGEON_MENU_ACTIONS],
         listedBelow: DUNGEON_MENU_ACTIONS,
     },
-    // The 3D view's camera is live beside the docked editor and its pane
-    // tabs and pages, so a remap is checked against all of them. After the
-    // dialogs, so the tab and page rows stay theirs and are named here in a
-    // note. The triggers are shared with paging on purpose (a shipped
-    // overlap, so not a collision): they zoom only while no list has focus.
-    // The camp's turns are live here too once the yard is edited over the
-    // 3D camp (doc 77 §2.2, `Home3dOverlayService.campYard`), so a remap of
-    // either side is checked against the other. Their rows stay the camp's,
-    // where they are named, and this section notes them.
-    {
-        id: 'home3d',
-        actions: [
-            ...HOME_3D_CAMERA_ACTIONS,
-            ...HOME_EDITOR_ACTIONS,
-            ...DIALOG_TAB_ACTIONS,
-            ...DIALOG_PAGE_ACTIONS,
-            ...CAMP_3D_TURN_ACTIONS,
-        ],
-        listedBelow: CAMP_3D_TURN_ACTIONS,
-    },
     // The camp's 3D view (ticket #3303) is walked: its camera is live beside
     // the plot's verbs and the sprint, so a turn key is checked against
-    // those, and the zoom and recentre it shares are named here in a note.
-    // The turns are ALSO live beside the docked editor when the yard is
-    // drawn on the camp, which the `home3d` group checks; their rows are
-    // listed here.
-    { id: 'camp3d', actions: [...CAMP_3D_CAMERA_ACTIONS, INPUT_ACTIONS.CAMP_HUD_FOCUS, ...PLOT_ACTIONS, ...WALK_ACTIONS] },
+    // those.
+    { id: 'camp3d', actions: [...CAMP_3D_CAMERA_ACTIONS, INPUT_ACTIONS.CAMP_HUD_FOCUS, INPUT_ACTIONS.HOME_EDITOR, ...PLOT_ACTIONS, ...WALK_ACTIONS] },
+    // The café's planning panel, while its room is rearranged: a dialog with
+    // tabs, so the tab rows stay the dialogs' and are named here in a note.
+    { id: 'cafePlan', actions: [...CAFE_PLAN_ACTIONS, ...DIALOG_TAB_ACTIONS] },
     { id: 'fishing', actions: FISHING_ACTIONS },
     { id: 'colosseum', actions: [...COLOSSEUM_ACTIONS, ...COLOSSEUM_VIEW_ACTIONS] },
     // A dungeon is walked, so Sprint is live beside the HUD keys and is
@@ -941,8 +871,8 @@ function routeIn(map: InputBindingMap, action: InputAction, route: InputRoute): 
  * or null when the route is free.
  *
  * An overlap the SHIPPED map already has between the same two actions is not
- * a collision: Y opens the editor and then walks its rooms by design (doc 22
- * §5.5), and a player putting that back after a remap must not be refused.
+ * a collision, and a player putting it back after a remap must not be
+ * refused.
  *
  * A `dungeon`-group action is also refused a pad button the floor uses
  * outside the binding map (`DUNGEON_FLOOR_PAD_BUTTONS`): binding RT to a
@@ -1037,7 +967,7 @@ function digitOf(event: KeyboardEvent): string | null {
  * The same press with Shift dropped. Shift is the one modifier that also
  * arrives incidentally (an arrow pressed while a shift-run is held), so a
  * binding with no shifted claimant still answers to it; ctrl/alt/meta never
- * fall back, or `Ctrl+R` would rotate the room on its way to reloading.
+ * fall back, or `Ctrl+R` would rotate a table on its way to reloading.
  */
 export function unshiftedToken(event: KeyboardEvent): string | null {
     if (event.ctrlKey || event.metaKey || event.altKey || !event.shiftKey) return null;

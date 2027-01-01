@@ -240,7 +240,7 @@ describe('reconciliation identity integrity with the real save and journal', () 
         await store.loadForView();
         expect(snapshot()).toEqual(before);
         expect(transfers()).toEqual([]);
-        expect(store.announcement()?.key).toBe('story.home.editor.reconcile-refused');
+        expect(store.refusal()?.key).toBe('story.home.editor.reconcile-refused');
         expect(store.reconciliationNotice()).toBeNull();
         await store.loadForView();
         expect(snapshot()).toEqual(before); expect(transfers()).toEqual([]);

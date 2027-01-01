@@ -52,7 +52,6 @@ import { providePierGuildMarks } from './features/town/services/guild-roll/pier-
 import { provideStadiumGuildMarks } from './features/town/services/guild-roll/stadium-guild-marks';
 import { provideSettingsDialog } from './features/settings/ui/dialog/settings-dialog/settings-dialog.component';
 import { provideLocalTeamCard } from './features/settings/services/local-team-card';
-import { provideControlsDialog } from './features/settings/ui/dialog/controls-dialog/controls-dialog.component';
 import { provideIssueReportDialog } from './features/settings/ui/dialog/issue-report-dialog/issue-report-dialog.component';
 import { providePlantingGuideDialog } from './features/home/ui/dialog/planting-guide-dialog/planting-guide-dialog.component';
 import { provideMoveReplaceDialog } from './features/dungeon/ui/dialog/move-replace-dialog/move-replace-dialog.component';
@@ -221,7 +220,6 @@ export const appConfig: ApplicationConfig = {
         provideFriendsDialog(),
         provideWaresShop(),
         provideSettingsDialog(),
-        provideControlsDialog(),
         provideIssueReportDialog(),
         providePlantingGuideDialog(),
         provideMoveReplaceDialog(),

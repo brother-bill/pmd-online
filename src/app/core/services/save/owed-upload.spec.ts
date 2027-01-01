@@ -1,7 +1,7 @@
 import { SAVE_LIMITS, serializedSaveBytes } from '@singularity/pmd-contracts';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { withinFlagRoom } from './flag-room';
-import { OWED_COUNTED_MAX, OWED_FLAGS_KEPT, PAID_FLAGS_KEPT, givenFlag, hadReward, owedFlag, paidFlag, withOwedCounted, type OwedCopies } from './owed-upload';
+import { OWED_COUNTED_MAX, OWED_FLAGS_KEPT, PAID_FLAGS_KEPT, givenFlag, hadReward, owedFlag, paidFlag, wentWithSave, withOwedCounted, type OwedCopies } from './owed-upload';
 import { owedPokeFlag } from './save.service';
 
 const owed = (n: number, over: Partial<OwedCopies> = {}): OwedCopies => ({
@@ -66,6 +66,25 @@ describe('items with no room at home, in a copy of the save', () => {
             const loot = owed(1, { id: 'loot:sky-tower:7:oran_berry' });
             expect(hadReward({ [owedFlag(loot)]: true }, loot.id)).toBe(false);
             expect(withOwedCounted([], {}, [], [loot]).storyFlags).toEqual({});
+        });
+    });
+
+    describe('a row of this device\'s ledger, once a cloud save is taken (`wentWithSave`)', () => {
+        const settled = (id: string) => ({ ...owed(1, { id }), status: 'settled' as const });
+        const row = settled('rank:3:power_band');
+        it('goes when that save never had the reward', () => {
+            expect(wentWithSave(row, { intro: true, [paidFlag(owed(2))]: true })).toBe(true);
+        });
+        it.each([['counted', owedFlag(row)], ['had', paidFlag(row)], ['given', givenFlag(row.id)]])('stays when that save %s it', (_how, flag) => {
+            expect(wentWithSave(row, { [flag]: true })).toBe(false);
+        });
+        it('stays while it is still owed', () => {
+            expect(wentWithSave({ ...row, status: 'queued' }, {})).toBe(false);
+            expect(wentWithSave({ ...row, status: 'delivering' }, {})).toBe(false);
+        });
+        it('stays when no flag ever names it: a run\'s own loot, a trade', () => {
+            expect(wentWithSave(settled('loot:sky-tower:7:oran_berry'), {})).toBe(false);
+            expect(wentWithSave(settled('trade:abc:oran_berry'), {})).toBe(false);
         });
     });
 });

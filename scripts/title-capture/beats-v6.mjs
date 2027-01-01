@@ -13,10 +13,8 @@
  * The 3D views run under SwiftShader here. Each beat stores the High video
  * preset (`pmd:graphics`), which a player with a GPU gets from Auto; the
  * capture steps frames, so the software rasterizer's speed never shows on
- * film. Decorate over the 3D camp (the editor docked beside the camp view)
- * crashed the page or failed the view under SwiftShader, so `camp3d` stages
- * its yard in the 2D editor, lets the save land, and reloads onto the camp
- * in 3D.
+ * film. `camp3d` stages its yard with the camp in 2D, which is quicker under
+ * SwiftShader, lets the save land, and reloads onto the camp in 3D.
  */
 
 import { openClient, placePieces, setHudHidden, sleep, startFilm, until, waitForSquare, walkOnFilm } from './lib.mjs';
@@ -54,7 +52,7 @@ export function v6Beats({ EDIT, FPS, log }) {
     const shots = EDIT.shots;
 
     /**
-     * BUILD: a yard staged with the 2D editor (pieces from `shots.camp3d`),
+     * BUILD: a yard staged in 2D (pieces from `shots.camp3d`),
      * then the camp in 3D, the camera turning one azimuth stop round it.
      */
     async function camp3d({ browser, url }) {
@@ -62,7 +60,7 @@ export function v6Beats({ EDIT, FPS, log }) {
         // The 2D renderers for the staging visit only: sessionStorage marks
         // the first load, so the reload below keeps the stored 3D.
         const initScript = {
-            content: `try { ${HIGH_GRAPHICS} if (!sessionStorage.getItem('tc-staged')) { sessionStorage.setItem('tc-staged', '1'); localStorage.setItem('pmd:camp-renderer-v2', '2d'); } localStorage.setItem('pmd:home-renderer', '2d'); } catch {}`,
+            content: `try { ${HIGH_GRAPHICS} if (!sessionStorage.getItem('tc-staged')) { sessionStorage.setItem('tc-staged', '1'); localStorage.setItem('pmd:camp-renderer-v2', '2d'); } } catch {}`,
         };
         const { page } = await openClient(browser, url, { starter: shot.starter ?? 'Pikachu', name: 'Pikachu', log, initScript });
         await page.evaluate(async ({ terrain, tier, pieces }) => {
@@ -74,11 +72,7 @@ export function v6Beats({ EDIT, FPS, log }) {
         }, { terrain: shot.terrain, tier: shot.tier, pieces: shot.pieces.map(p => p.id) });
         await until(page, () => window.__pmdTestApi.currentScene() === 'PlotScene' && !!window.__pmdTestApi.playerPos(), { label: 'the plot', timeout: 60_000 });
         await sleep(2500);
-        // Decorate from the yard walks in and opens the editor on the Yard.
-        await page.keyboard.press('f');
-        await until(page, () => window.__pmdTestApi.homeEditor.state().open && window.__pmdTestApi.homeEditor.state().roomId === 'yard', { label: 'the yard editor', timeout: 60_000 });
         await placePieces(page, shot.pieces, log, 'camp3d');
-        await page.evaluate(() => window.__pmdTestApi.homeEditor.close());
         await sleep(2500);
         // The starter garden's beds are planted in bloom (a bed placed from
         // the editor is a seed mound until the server clock grows it).

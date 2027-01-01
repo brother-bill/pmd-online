@@ -18,6 +18,7 @@ import { isRecord } from '../../../shared/lib/util/is-record';
 import {
     ALL_INPUT_ACTIONS,
     DEFAULT_INPUT_BINDINGS,
+    FIXED_ACTIONS,
     GLOBAL_ACTIONS,
     INPUT_ACTION_GROUPS,
     eventToken,
@@ -128,8 +129,8 @@ export class InputBindingsStorage implements LibGamepadBindingsStorage {
  *
  * This is the store call sites read INSTEAD of naming a key. It is a signal,
  * so a surface that registers pad actions re-registers when the player
- * remaps — the editor's `effect` does exactly that, which is why a remap
- * takes effect without reopening the screen.
+ * remaps — `HomeEntryComponent`'s `effect` does exactly that, which is why a
+ * remap takes effect without reopening the screen.
  *
  * What stays here is what is pmd-online's own: key tokens with modifiers
  * (`keyToken`, `eventToken`), and dispatch. Overlap is allowed (two actions
@@ -176,9 +177,10 @@ export class InputBindingsService {
         const map = {} as Record<InputAction, InputBinding>;
         for (const action of ALL_INPUT_ACTIONS) {
             const mapping = mappings.get(action);
-            // An untouched action keeps the shipped (frozen) object itself.
+            // An untouched action keeps the shipped (frozen) object itself, and
+            // so does one nobody can change, whatever was saved for it before.
             map[action] =
-                !overrides.has(action) || !mapping
+                !overrides.has(action) || !mapping || FIXED_ACTIONS.includes(action)
                     ? DEFAULT_INPUT_BINDINGS[action]
                     : { keys: mapping.keyboard ?? [], buttons: mapping.gamepad?.buttons ?? [] };
         }
@@ -231,9 +233,11 @@ export class InputBindingsService {
      * Keys are normalized on the way in, so a caller may hand over
      * `'Shift+P'`, `'shift+p'` or `' '` and the stored map is the same
      * either way. No collision check: the Controls dialog refuses a clash
-     * (`findBindingConflict`) before it gets here.
+     * (`findBindingConflict`) before it gets here. A fixed action
+     * (`FIXED_ACTIONS`) stays as it is.
      */
     setBinding(action: InputAction, patch: { keys?: readonly string[]; buttons?: readonly number[] }): void {
+        if (FIXED_ACTIONS.includes(action)) return;
         const override: LibGamepadBindingOverride = {
             ...(patch.keys && { keyboard: patch.keys.map(keyToken) }),
             ...(patch.buttons && { gamepad: { buttons: [...patch.buttons], stick: [] } }),
