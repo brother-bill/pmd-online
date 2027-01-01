@@ -13,6 +13,7 @@ import {
     bodyMoveUser,
     formeItemBoosting,
     formeMoveType,
+    oldFormeMoveType,
     getMoveMechanics,
     getPMDMove,
     hiddenPlaceOf,
@@ -25,7 +26,7 @@ import {
     stageToMultiplier,
     variableMoveType,
 } from '../../../../shared/lib/pokemon-data';
-import type { PMDBattleStats, PMDDamageContext, PMDMove, StrikeUser } from '../../../../shared/lib/pokemon-data';
+import type { MoveUser, PMDBattleStats, PMDDamageContext, PMDMove, StrikeUser } from '../../../../shared/lib/pokemon-data';
 import type { TypeName } from '@pkmn/data';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { workingHeldItem } from './held-item-gate';
@@ -264,13 +265,13 @@ export interface StrikeMoveType {
     /** The type every type-keyed reaction reads; none for a typeless swing. */
     effectType: TypeName | undefined;
     /**
-     * The type the attacker's forme gives the move, when it is not the
-     * dex's (Aura Wheel in Morpeko's Hangry Mode is Dark, Ivy Cudgel has
-     * the mask's type, `formeMoveType`):
-     * already in `variableType`, and told to the calc, whose own type steps
-     * read the move it is handed.
+     * What the damage calc is told this use's type is (`PMDDamageContext.moveType`),
+     * so the roll, the type chart and every reaction read one type: the
+     * floor's retype, else the variable type where it is not the dex's.
+     * Absent when the move keeps its own type, and when an ability alone
+     * converts it, which the calc works out itself (`abilityType`).
      */
-    formeType?: TypeName;
+    calcType?: TypeName;
 }
 
 /**
@@ -326,9 +327,11 @@ export function strikeMoveType(
     // so every type-keyed reaction (Flash Fire, Volt Absorb) reads that too.
     const weather = context.getWeather?.() ?? undefined;
     const attackerTypes = [...liveTypes(attacker)];
-    // Aura Wheel's type follows Morpeko's mode (#6486, part 18), and Ivy
-    // Cudgel's Ogerpon's mask (doc 109 §11).
-    const formeType = move && !typeless ? formeMoveType(attacker.speciesName, attacker.formeSpecies, move.id) : undefined;
+    // Aura Wheel's type follows Morpeko's mode (#6486, part 18), Ivy
+    // Cudgel's Ogerpon's mask (doc 109 §11) and Raging Bull's the Tauros breed.
+    const old = attacker.oldMoveTypes === true;
+    const formeTypeOf = old ? oldFormeMoveType : formeMoveType;
+    const formeType = move && !typeless ? formeTypeOf(attacker.speciesName, attacker.formeSpecies, move.id) : undefined;
     const variableType = move
         ? (variableMoveType(move.id, { dungeonId, naturalGiftItem, weather, attackerTypes }) ?? formeType)
         : undefined;
@@ -347,6 +350,8 @@ export function strikeMoveType(
           ? 'Normal'
           : floorMoveType(variableType ?? move?.type, conditions, move?.name, attacker);
     const effectType = typeless ? undefined : (floorType ?? abilityType ?? variableType ?? move?.type);
+    const ownType = old ? formeType : variableType;
+    const calcType = floorType ?? (ownType !== move?.type ? ownType : undefined);
     return {
         dungeonId,
         naturalGiftItem,
@@ -355,7 +360,7 @@ export function strikeMoveType(
         floorType,
         abilityType,
         effectType,
-        ...(formeType && move && formeType !== move.type ? { formeType } : {}),
+        ...(calcType ? { calcType } : {}),
     };
 }
 
@@ -366,8 +371,48 @@ export function strikeMoveType(
  */
 export function strikeUser(attacker: DungeonEntity, move: PMDMove, context: TurnEngineContext): StrikeUser | undefined {
     const user = bodyMoveUser(attacker);
-    const strikeType = move.category === 'Status' ? undefined : strikeMoveType(attacker, move, context).effectType;
-    return user && strikeType ? { ...user, strikeType } : user;
+    if (!user || move.category === 'Status') return user;
+    // An old Colosseum bout rolled a breed's Raging Bull as the breed's type and read
+    // it as Normal (`oldMoveTypes`): it is drawn as it rolled.
+    const rolled = attacker.oldMoveTypes ? formeMoveType(attacker.speciesName, attacker.formeSpecies, move.id) : undefined;
+    const strikeType = rolled ?? strikeMoveType(attacker, move, context).effectType;
+    return strikeType ? { ...user, strikeType } : user;
+}
+
+/** What a screen knows of the floor that a move's type is read off (`DungeonTurnStore.strikeFloor`). */
+export interface StrikeFloor {
+    readonly weather: string | null;
+    readonly conditions: readonly FloorConditionType[];
+    readonly dungeonId?: string;
+}
+
+/**
+ * A dungeon body, live or as the HUD's snapshot, as the user of its moves on
+ * `floor`: every list, card and box that is handed it shows the type its next
+ * strike would have (`userMoveDetails`), by the rule the strike itself reads
+ * (`strikeMoveType`). A status move strikes nobody and keeps its own. For a
+ * choice that outlasts the floor (a move to learn or forget) hand
+ * `bodyMoveUser` instead: this sky is not the move's.
+ */
+export function liveMoveUser(
+    body: Pick<DungeonEntity, 'speciesName' | 'formeSpecies' | 'stats' | 'statuses' | 'heldItem' | 'neutralizingGas'> | null | undefined,
+    floor: StrikeFloor,
+): MoveUser | undefined {
+    const user = bodyMoveUser(body);
+    if (!user || !body?.stats) return user;
+    const context = {
+        getWeather: () => floor.weather,
+        getFloorConditions: () => floor.conditions,
+        getDungeonId: () => floor.dungeonId,
+    } as Partial<TurnEngineContext> as TurnEngineContext;
+    return {
+        ...user,
+        typeNow: moveName => {
+            const move = moveOrNull(moveName);
+            // `strikeMoveType` reads the fields picked above and no others.
+            return move && move.category !== 'Status' ? strikeMoveType(body as DungeonEntity, move, context).effectType : undefined;
+        },
+    };
 }
 
 /**
@@ -552,7 +597,7 @@ export function strikeDamageContext(
 ): Partial<PMDDamageContext> {
     const move = moveOrNull(moveName);
     const rule = move ? moveDamageRule(move.id) : undefined;
-    const { dungeonId, naturalGiftItem, conditions, floorType, formeType } = strikeMoveType(attacker, move, context, typeless);
+    const { dungeonId, naturalGiftItem, conditions, calcType } = strikeMoveType(attacker, move, context, typeless);
     const { hits } = getMoveMechanics(moveName);
     // The regular attack wears Tackle's stats but is not Tackle: it never ranks.
     const moveRank = typeless || !move ? 1 : strikeMoveRank(attacker, move.id, use);
@@ -671,7 +716,8 @@ export function strikeDamageContext(
         // context is what it always was.
         ...(isHeldDown(target) ? { defenderGrounded: true } : {}),
         ...(wonderRoomActive(conditions) ? { wonderRoom: true } : {}),
-        ...(floorType ? { moveType: floorType } : formeType ? { moveType: formeType } : {}),
+        ...(calcType ? { moveType: calcType } : {}),
+        ...(attacker.oldMoveTypes ? { oldMoveTypes: true } : {}),
         // The attacker's rank in this move (doc 87 §3.1). Only a rank above
         // 1 is written, so a rankless strike's context is what it always was.
         ...(moveRank > 1 ? { moveRank } : {}),

@@ -347,13 +347,29 @@ export function moveDetails(moveName: string, genNum = 9): MoveDetails {
 }
 
 /**
- * `moveDetails` as `user` uses the move: the type is the one its forme gives
- * it (`formeMoveType`: Ivy Cudgel has the worn mask's). With no user it is the
- * move's own. Every screen that shows a move of one Pokémon reads this.
+ * The type `user` itself gives the move `moveId`, whatever floor it stands on:
+ * its forme's or breed's (`formeMoveType`: Ivy Cudgel has the worn mask's,
+ * Raging Bull the Tauros breed's), or its first type for Revelation Dance.
+ * Undefined when nothing about the user decides it.
+ */
+function userOwnMoveType(moveId: string, user: MoveUser): TypeName | undefined {
+    if (PMD_MOVE_OVERRIDES[moveId]?.damageRule === 'user-type') {
+        return gens.get(9).species.get(user.formeSpecies ?? user.species)?.types[0];
+    }
+    return formeMoveType(user.species, user.formeSpecies, moveId);
+}
+
+/**
+ * `moveDetails` as `user` uses the move. On a floor the type is the one its
+ * next strike would have (`MoveUser.typeNow`: Weather Ball has the sky's,
+ * Terrain Pulse the terrain's); off one it is what the user alone decides
+ * (`userOwnMoveType`). With no user it is the move's own. Every screen that
+ * shows a move of one Pokémon reads this.
  */
 export function userMoveDetails(moveName: string, user?: MoveUser | null): MoveDetails {
     const details = moveDetails(moveName);
-    const type = user ? formeMoveType(user.species, user.formeSpecies, moveName) : undefined;
+    if (!user) return details;
+    const type = user.typeNow?.(moveName) ?? userOwnMoveType(getPMDMove(moveName).id, user);
     return type ? { ...details, type } : details;
 }
 
@@ -369,28 +385,6 @@ export interface StrikeUser extends MoveUser {
 }
 
 /**
- * The moves the damage roll itself types by its user's form, by move id and
- * then the form's id (`@smogon/calc`: Raging Bull by Tauros' breed, Aura Wheel
- * for a Morpeko whose SPECIES is its Hangry Mode). `strikeMoveType` does not
- * know these yet, so its type-keyed reactions still read the dex's type.
- */
-const FORM_ROLLED_TYPES: Readonly<Record<string, Readonly<Record<string, TypeName>>>> = {
-    ragingbull: { taurospaldeacombat: 'Fighting', taurospaldeablaze: 'Fire', taurospaldeaaqua: 'Water' },
-    aurawheel: { morpekohangry: 'Dark' },
-};
-
-/** The type `move` is drawn as when `user` uses it, or undefined when nothing but the move decides it. */
-function drawnType(move: PMDMove, user: StrikeUser): TypeName | undefined {
-    const form = user.formeSpecies ?? user.species;
-    const rolled = FORM_ROLLED_TYPES[move.id]?.[form.toLowerCase().replace(/[^a-z0-9]/g, '')];
-    const settled = rolled ?? user.strikeType;
-    if (settled) return settled;
-    // No floor to ask (a teammate's moves, fetched ahead): Revelation Dance is its user's own first type.
-    if (PMD_MOVE_OVERRIDES[move.id]?.damageRule === 'user-type') return gens.get(9).species.get(form)?.types[0];
-    return formeMoveType(user.species, user.formeSpecies, move.id);
-}
-
-/**
  * `move` as it is drawn when `user` uses it: its type's effect is the one of
  * the type the strike has, so Hangry Mode's Aura Wheel is a Dark burst and not
  * a bolt, and a Fire type's Revelation Dance is embers. A move with a sheet of
@@ -400,7 +394,8 @@ function drawnType(move: PMDMove, user: StrikeUser): TypeName | undefined {
  * teammates' show one effect.
  */
 export function userMoveEffect(move: PMDMove, user?: StrikeUser | null): PMDMove {
-    const type = user ? drawnType(move, user) : undefined;
+    // No strike to ask (a teammate's moves, fetched ahead): what the user alone decides.
+    const type = user ? (user.strikeType ?? userOwnMoveType(move.id, user)) : undefined;
     if (!type) return move;
     // Weather Ball's sheets are one per sky: the plain ball, the fire, the
     // water. Its bare name plays all of them at once. A sky with no sheet

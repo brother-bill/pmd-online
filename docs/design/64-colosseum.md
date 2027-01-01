@@ -2948,7 +2948,17 @@ the fingerprint's probe, so for them a bout says which rules it was sealed
 under instead (`boutRecord.rules`, `colosseum-rules.ts`). Owner, 2026-12-31:
 only new battles get the fix.
 
-- **Rules 2, every bout sealed since.** Two-turn moves as in the dungeon (doc
+- **Rules 3, every bout sealed since 2027-01-01.** A strike has one type
+  (doc 83 §3.20). Before, a few moves were rolled as one type and read on the
+  type chart, or by an absorbing ability, as another: a Tauros breed's Raging
+  Bull, Revelation Dance, Terrain Pulse, Weather Ball in snow, the
+  variable-power moves under Normalize or Ion Deluge, Liquid Voice and
+  Galvanize. The Tera Shard counts a breed's Raging Bull and Revelation Dance
+  as the type they strike as. A bout sealed by rules 1 or 2 keeps both types
+  (`DungeonEntity.oldMoveTypes`): 117,312 strikes (24 users, eight floors,
+  every damaging move) gave the same types and the same 16 rolls before and
+  after the change.
+- **Rules 2, the bouts sealed before that.** Two-turn moves as in the dungeon (doc
   83 §3.8):
   - a fighter with extra speed takes no extra steps while it charges, and
     releases on its turn. Its first extra step used to spend the charge on
@@ -2979,6 +2989,12 @@ only new battles get the fix.
 - **The levels** were checked on it with rules 2: all 15 targets pass with
   §9.13's gaps. `steady` reaches the Final in 38.6% of runs, wins 15.3% and
   nets 728 Poké a run.
+- **Rules 3 and the bank.** Five of its 105 rows field a fighter rules 3 could
+  play otherwise, all of them a Skitty with Normalize. None changes its odds by
+  rules 3: the three that no longer measure what the file says measure the same
+  by rules 2, so only the file's `rules` moved. They are stale for an older
+  reason (Open items, #7240). The levels were checked again with rules 3: all
+  15 targets pass.
 - **The server is not involved.** api-time keeps the save as it is sent, and
   of a Daily Card only the outcomes, how it ended and what it paid.
 - **A save from a newer build** with a rules number this one does not know is
@@ -4421,7 +4437,8 @@ Checked against the code on 2026-12-12. The #3120 children are built
 - #7240 **The bank still
   has the odds from before Snore and Eruption hit all around** (2026-12-31): 12
   of its 105 rows play differently, one of them by 17 points
-  ([measured](../audit/move-ranges-against-the-games.md)).
+  ([measured](../audit/move-ranges-against-the-games.md)). On 2027-01-01
+  `3-swarm-813d76f7` measured 19% for red, where the file says 74%.
 - #6473 frozen **A co-op army** (§8 M3), for the same reason (owner,
   2026-12-22).
 - none (noted, not planned, §8 M4) Versus: army against army, or an async
