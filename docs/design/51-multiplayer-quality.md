@@ -318,6 +318,10 @@ and 5 make them true.
   electable for `BALANCE.floorArrivalGraceMs` (30 s, up from 12 s) while
   connected, so a Stay frees the floor after that. The signal is
   `FloorSyncService.hostId`.
+  *Changed (2027-01-01):* the late host no longer wins by its id. The floor
+  that went further stays (doc 10 §2), so a follower who arrives late takes
+  the launcher's floor first and hosts it after. The handover above is how
+  either of them takes the other's (`party-older-floor.spec.ts`).
 - **Ticket 4 (A):** in a party run, the spawner excludes a **deterministic**
   set, every entrant's `assignSpawnTiles` tile, instead of "whatever my grid
   holds". Every client then skips the same tiles, assigns the same ids and
