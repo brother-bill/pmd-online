@@ -6,8 +6,8 @@ import { PAGE_LANGUAGE } from './page-language';
 export type TextLookup = (key: string, params?: object) => string;
 
 /**
- * The one translation helper, for a component whose template or code needs the
- * words themselves:
+ * The one translation helper, for a component, directive or service whose
+ * template or code needs the words themselves:
  *
  *     protected readonly t = injectText();
  *

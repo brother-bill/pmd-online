@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -14,10 +14,10 @@ import { ScreenNoticeService } from '../../../core/services/screen-notice/screen
  */
 @Injectable({ providedIn: 'root' })
 export class SosWalletReturnService {
+    private readonly t = injectText();
     private readonly save = inject(SaveService);
     private readonly auth = inject(PmdAuthService);
     private readonly notices = inject(ScreenNoticeService);
-    private readonly trans = inject(TranslationService);
 
     /** False when the save changed hands, and then the run must not be entered. */
     async handBack(state: PmdRunState): Promise<boolean> {
@@ -34,10 +34,5 @@ export class SosWalletReturnService {
             });
         }
         return true;
-    }
-
-    private t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }
