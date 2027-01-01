@@ -129,7 +129,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
             .title {
                 margin: 0 0 6px;
-                font-size: 18px;
             }
             .body {
                 display: grid;

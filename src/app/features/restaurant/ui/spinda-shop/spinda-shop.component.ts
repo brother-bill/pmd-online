@@ -175,7 +175,6 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
             }
             .title {
                 margin: 0 0 4px;
-                font-size: 18px;
             }
             .head,
             .hint,

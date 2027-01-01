@@ -861,7 +861,6 @@ function specialRowIdOfNode(nodeId: string): string | null {
 
             .title {
                 margin: 0;
-                font-size: calc(18px * var(--ui-font-scale, 1));
                 color: var(--pmd-gold-bright);
                 white-space: nowrap;
             }
@@ -1189,14 +1188,6 @@ function specialRowIdOfNode(nodeId: string): string | null {
             :host([data-short]) .gate-nudge {
                 margin-bottom: var(--ui-space-1);
                 font-size: 0.6875rem;
-            }
-
-            :host([data-short]) .title {
-                font-size: calc(15px * var(--ui-font-scale, 1));
-            }
-
-            :host([data-layout='narrow']) .title {
-                font-size: calc(15px * var(--ui-font-scale, 1));
             }
 
             .place-list {

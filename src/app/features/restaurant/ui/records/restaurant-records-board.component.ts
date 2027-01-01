@@ -120,7 +120,6 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
             }
             .title {
                 margin: 0 0 6px;
-                font-size: 18px;
             }
             .body {
                 display: grid;
