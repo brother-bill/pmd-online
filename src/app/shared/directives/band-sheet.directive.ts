@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Overlay, type OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
+import { SaveQuestionLayer } from '../../core/services/dialog/save-question-layer';
 
 /**
  * Renders its template IN PLACE, or, while `appPmdBandSheet` is true, out
@@ -52,6 +53,7 @@ export class PmdBandSheetDirective {
     private readonly template = inject(TemplateRef<unknown>);
     private readonly viewContainer = inject(ViewContainerRef);
     private readonly overlay = inject(Overlay);
+    private readonly saveQuestions = inject(SaveQuestionLayer);
     private overlayRef: OverlayRef | null = null;
 
     constructor() {
@@ -74,6 +76,8 @@ export class PmdBandSheetDirective {
         // works here because nothing above the overlay container transforms).
         this.overlayRef = this.overlay.create({ panelClass: 'pmd-band-sheet-pane' });
         this.overlayRef.attach(new TemplatePortal(this.template, this.viewContainer));
+        // A save question that was there first stays over it.
+        this.saveQuestions.slipUnder(this.overlayRef);
     }
 
     private disposeOverlay(): void {
