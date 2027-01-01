@@ -2954,7 +2954,12 @@ only new battles get the fix.
   Bull, Revelation Dance, Terrain Pulse, Weather Ball in snow, the
   variable-power moves under Normalize or Ion Deluge, Liquid Voice and
   Galvanize. The Tera Shard counts a breed's Raging Bull and Revelation Dance
-  as the type they strike as. A bout sealed by rules 1 or 2 keeps both types
+  as the type they strike as. A move the calculator has no data for (Cut, Hold
+  Back, Burn Up, V-create) has its power, where each hit dealt 1, and so has
+  Steel Roller on a terrain and Poltergeist on a target with an item (doc 83
+  §3.21). No row of the bank fields one, so its odds stand; 40,192 strikes by
+  the old rules (628 moves) rolled the same before and after. A bout sealed by
+  rules 1 or 2 keeps the 1, and both types
   (`DungeonEntity.oldMoveTypes`): 117,312 strikes (24 users, eight floors,
   every damaging move) gave the same types and the same 16 rolls before and
   after the change.

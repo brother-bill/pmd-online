@@ -14,7 +14,10 @@
  *   rolled as one type and read on the type chart, or by an absorbing
  *   ability, as another: a Tauros breed's Raging Bull, Revelation Dance,
  *   Normalize's and Ion Deluge's hold on the variable-power moves, Liquid
- *   Voice and Galvanize. A bout sealed before keeps both types
+ *   Voice and Galvanize. And a move the calculator has no data for (Cut,
+ *   Hold Back, Burn Up, V-create) has its power, where each hit dealt 1, as
+ *   have Steel Roller on a terrain and Poltergeist on a target with an item.
+ *   A bout sealed before keeps both types and the 1
  *   (`DungeonEntity.oldMoveTypes`).
  *
  * `simVersion` cannot tell them apart: its probe fields no such move, and

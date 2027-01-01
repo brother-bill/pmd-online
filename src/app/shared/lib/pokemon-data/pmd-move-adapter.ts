@@ -159,22 +159,39 @@ export function inferVfxAnchor(input: {
 }
 
 /**
+ * Real moves of the main series that `pmdGenerations` holds out of every
+ * generation: Let's Go's partner moves, the Team Star Torques, and a move the
+ * dex lists ahead of its game (Nihil Light). Nothing teaches one, so they
+ * stay out of every move list; asked for by name, each is still itself. A
+ * G-Max move and a fan-made one are not among them.
+ */
+const HELD_OUT: ReadonlySet<string> = new Set(['LGPE', 'Unobtainable', 'Future']);
+
+/**
+ * The dex's own row for a move by name, or undefined when no main-series game
+ * has it. A move the latest generation calls 'Unobtainable' (Cut, Hold Back,
+ * Burn Up, V-create) is not in that generation's list, so this walks back to
+ * the newest one that knows it, then asks for the ones held out of all.
+ */
+export function dexMove(moveName: string, genNum = 9): Move | undefined {
+    for (let g = genNum; g >= 3; g--) {
+        const move = gens.get(g).moves.get(moveName);
+        if (move) return move;
+    }
+    const heldOut = gens.get(genNum).dex.moves.get(moveName);
+    return heldOut.exists && HELD_OUT.has(heldOut.isNonstandard ?? '') ? (heldOut as unknown as Move) : undefined;
+}
+
+/**
  * Resolve a move name to a full PMDMove.
- * Falls back to Tackle behavior if the move is not found in @pkmn/data.
+ * Falls back to Tackle behavior if the dex has no such move (`dexMove`).
  *
  * @param moveName - The move name to look up
  * @param genNum - Generation number (default: 9 for latest)
  */
 export function getPMDMove(moveName: string, genNum = 9): PMDMove {
-    // Some legacy moves are 'Unobtainable' (not 'Past') in the latest gen —
-    // e.g. Cut in gen 9 — which the existence filter drops. PMD keeps every
-    // real move, so walk back through generations until one knows it.
-    for (let g = genNum; g >= 3; g--) {
-        const moveData = gens.get(g).moves.get(moveName);
-        if (moveData) return adaptMove(moveData);
-    }
-    // Unknown move → Tackle fallback
-    return createTackleFallback(moveName);
+    const move = dexMove(moveName, genNum);
+    return move ? adaptMove(move) : createTackleFallback(moveName);
 }
 
 /**

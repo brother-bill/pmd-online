@@ -824,6 +824,8 @@ export class PlotScene extends DistrictScene {
         at: number;
         /** On a seat of the packs' in the yard: how high (`YardSeat.lift`). */
         lift?: number;
+        /** The pad has been seen at rest since: what it does next is a new press. */
+        padLetGo?: boolean;
     };
 
     private residentSprites = new Map<string, ResidentSprite>();
@@ -1687,6 +1689,9 @@ export class PlotScene extends DistrictScene {
             // Done gives it back to that button, so E at the door did
             // nothing until a reload (in-game report 2026-12-19).
             if (domOwnsKey(event)) return;
+            // A held key is one press: its repeats would sit the leader down
+            // and stand them up in turn, or walk them in and out of the door.
+            if (event.repeat) return;
             // Sitting is held by nothing but the absence of input: ANY key
             // stands the leader up, including the ones that mean something
             // else, and that press does nothing besides (doc 31 §2.3).
@@ -1700,13 +1705,13 @@ export class PlotScene extends DistrictScene {
                     this.interact();
                     break;
                 case INPUT_ACTIONS.HOME_VIEW_3D:
-                    if (!event.repeat) this.try3dView();
+                    this.try3dView();
                     break;
                 case INPUT_ACTIONS.HOME_RESIDENTS:
                     this.openResidents();
                     break;
                 case INPUT_ACTIONS.HOME_SONG:
-                    if (!event.repeat) this.openHomeSongs();
+                    this.openHomeSongs();
                     break;
             }
         });
@@ -1731,7 +1736,10 @@ export class PlotScene extends DistrictScene {
             const pressed = this.bindings
                 .buttonsFor(INPUT_ACTIONS.HOME_INTERACT)
                 .some(button => padButtonPressed(pad, button));
-            if (this.sitting && padStandsUp(pad)) {
+            // Not the press that sat them down, still held.
+            const stands = padStandsUp(pad);
+            if (!stands && this.sitting) this.sitting.padLetGo = true;
+            if (this.sitting?.padLetGo && stands) {
                 if (this.standUpOnInput()) {
                     if (pressed && !prevPadInteract) this.noteRefusedDoorPress('sitting');
                     prevPadInteract = true;
