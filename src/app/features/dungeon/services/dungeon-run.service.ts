@@ -662,6 +662,7 @@ export class DungeonRunService implements RunInPlay {
         this._runInstanceId = crypto.randomUUID();
         this._takenUpFrom = null;
         this._followingParty = false;
+        this._lateToParty = false;
         this._arrivesInArena = false;
         this._contentsSalt = contents === 'salted' ? freshContentsSalt() : null;
         this.setCoatSalt(null);
@@ -1548,9 +1549,21 @@ export class DungeonRunService implements RunInPlay {
      */
     private _followingParty = false;
 
-    /** The run just started is a teammate's, followed (`HubWorldScene.followPartyRun`). */
-    markFollowingParty(): void {
+    /**
+     * The run just started is a teammate's, followed (`HubWorldScene.followPartyRun`).
+     * `late`: the party had set out before, and this is not its own copy of
+     * that run coming back. So this account may have been in it already.
+     */
+    markFollowingParty(late = false): void {
         this._followingParty = true;
+        this._lateToParty = late;
+    }
+
+    private _lateToParty = false;
+
+    /** Was the party already on its way when this client came along? Its run then has no name in the save (`save/runs-over.ts`). */
+    isLateToParty(): boolean {
+        return this._lateToParty && this.isFollowingParty();
     }
 
     /** Is this a party run this client followed another member into? */
@@ -1593,6 +1606,7 @@ export class DungeonRunService implements RunInPlay {
         this._floorTaken = null;
         this._resume = null;
         this._followingParty = false;
+        this._lateToParty = false;
         this._joiningInProgress = false;
         this._arrivesInArena = false;
         this._missionPlan = null;

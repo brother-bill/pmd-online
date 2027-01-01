@@ -11,11 +11,12 @@ import { writeSaveOwner } from './save-owner';
  */
 
 const A = 7;
-const RUN = { dungeonId: 'sky-tower', runSeed: 4242, floorNumber: 3, belly: 80, status: 'active' as const, rescueJobId: null };
+const RUN = { dungeonId: 'sky-tower', runSeed: 4242, coatSalt: 99, floorNumber: 3, belly: 80, status: 'active' as const, rescueJobId: null };
 const BAG = { oran_berry: 3, joy_ribbon: 2 };
+const LOOT = Object.entries(BAG).map(([itemId, qty]) => ({ itemId, qty }));
 const STACKS: PmdRunState['inventory'] = Object.entries(BAG).map(([itemKey, count]) => ({ itemKey, count }));
 
-const EVENTS = ['push', 'answer lost', 'run ends', 'other device'] as const;
+const EVENTS = ['push', 'answer lost', 'run ends', 'other device', 'played on there', 'ends there'] as const;
 type Event = (typeof EVENTS)[number];
 
 function orders(length: number): Event[][] {
@@ -63,16 +64,19 @@ describe('SyncService: a run that ended on this device', () => {
 
     /** The run is played to its end: one item lands, and the other has no room. */
     async function end(page: Page): Promise<void> {
-        await page.save.settleRunBag({ ...RUN }, Object.entries(BAG).map(([itemId, qty]) => ({ itemId, qty })), { to: 'bag', round: 1 });
+        await page.save.settleRunBag({ ...RUN }, LOOT, { to: 'bag', round: 1 });
         expect(await here.db.listRunStates()).toEqual([]);
         expect(await page.grants.owedCount()).toBe(1);
     }
 
-    /** The other device opens its save, keeps it if it is asked, plays and pushes. */
-    async function otherDevice(): Promise<void> {
+    /** The other device opens its save, keeps it if it is asked, plays (the run too, when it has it) and pushes. */
+    async function otherDevice(event: Event = 'other device'): Promise<void> {
         const { sync, save } = await world.open(there, A);
         if (sync.conflict()) await sync.keepLocalSave();
         await save.earnMoney(5);
+        const [run] = await there.db.listRunStates();
+        if (run && event === 'played on there') await there.db.saveRunState({ ...run, floorNumber: run.floorNumber + 1 });
+        if (run && event === 'ends there') await save.settleRunBag(run, LOOT, { to: 'bag', round: 1 });
         await vi.advanceTimersByTimeAsync(2 * MINUTE);
         expect(await sync.pushSnapshot()).toBe(true);
     }
@@ -83,8 +87,8 @@ describe('SyncService: a run that ended on this device', () => {
             await vi.advanceTimersByTimeAsync(2 * MINUTE);
             if (event === 'run ends') {
                 if ((await here.db.listRunStates()).length > 0) await end(page);
-            } else if (event === 'other device') {
-                await otherDevice();
+            } else if (event !== 'push' && event !== 'answer lost') {
+                await otherDevice(event);
                 // The question comes up, and the page is closed on it
                 page = await world.open(here, A);
             } else {
@@ -120,7 +124,8 @@ describe('SyncService: a run that ended on this device', () => {
             expect(asked).toBeGreaterThan(0);
         }
 
-        it.each([1, 2, 3])('%s events', length => everyOrder(orders(length)));
+        it.each([1, 2])('%s events', length => everyOrder(orders(length)));
+        it.each(EVENTS)('3 events, "%s" first', first => everyOrder(orders(2).map(order => [first, ...order])));
     });
 
     it('a run taken over from the cloud, ended here with the question still open, stays ended', async () => {
@@ -149,7 +154,6 @@ describe('SyncService: a run that ended on this device', () => {
         expect(itemsIn(world.clouds.get(A)!)).toEqual(BAG);
     });
 
-    /** KNOWN GAPS (doc 09, "Items on their way home", "Not built"): the cloud save does not say which runs are over. */
     describe('and was played on the other device too', () => {
         /** Uploaded while parked, over here before the next upload, and then `played` on the other device. */
         async function endedHere(played: (page: Page) => Promise<unknown>): Promise<Page> {
@@ -166,14 +170,14 @@ describe('SyncService: a run that ended on this device', () => {
             return back;
         }
 
-        it.fails('to its end: "cloud" has its bag once', async () => {
+        it('to its end: "cloud" has its bag once', async () => {
             const page = await endedHere(({ save }) =>
-                save.settleRunBag({ ...RUN }, Object.entries(BAG).map(([itemId, qty]) => ({ itemId, qty })), { to: 'bag', round: 1 }));
+                save.settleRunBag({ ...RUN }, LOOT, { to: 'bag', round: 1 }));
             await page.sync.keepServerSave();
             expect(itemsOn(here)).toEqual(BAG);
         });
 
-        it.fails('one floor on: "device" has its bag once', async () => {
+        it('one floor on: "device" has its bag once', async () => {
             const page = await endedHere(() => there.db.saveRunState({ ...RUN, floorNumber: 4, inventory: STACKS }));
             await page.sync.keepLocalSave();
             expect(itemsOn(here)).toEqual(BAG);

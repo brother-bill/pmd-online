@@ -223,7 +223,10 @@ import {
     withBagHomeward,
     withoutBagReturn,
     type BagWayHome,
+    type RunByName,
 } from './suspended-runs';
+import { isNameless, RunsThere, RUNS_OVER_SETTING, runNameIn, runsByName, withRunOver, withRunsNameless } from './runs-over';
+import { namesRunsHere, noteEndedHere, owedByRun, readEndedHere, toldEnded } from './ended-here';
 import { hasLiveHands, liveHands, ownHandItems, settledSave, withHand, withSettledHands } from './parked-hands';
 import { parkedRunBlocksJob } from './parked-job';
 import { isSpentSosReceipt, sosWalletBackFlag, sosWalletHeldFlag, sosWalletIsAway } from './sos-wallet';
@@ -428,8 +431,13 @@ interface RunCost {
     rpLost: number;
 }
 
-/** The parked row a bag comes home from. The seed matters only to a played run's (`settleRunBag`). */
-type ParkedBag = Pick<PmdRunState, 'dungeonId' | 'updatedAt' | 'inventory'> & Partial<Pick<PmdRunState, 'runSeed' | 'pitParty'>>;
+/** The settings of a profile write, when there is something to write. */
+function settingsPatch(settings: PmdProfile['settings'], next: PmdProfile['settings']): Pick<PmdProfile, 'settings'> {
+    return next === undefined || next === settings ? {} : { settings: next };
+}
+
+/** The parked row a bag comes home from. Its seed and coat salt name the run (`runs-over.ts`), and a played run's loot is owed by its seed (`settleRunBag`). */
+type ParkedBag = Pick<PmdRunState, 'dungeonId' | 'updatedAt' | 'inventory'> & Partial<Pick<PmdRunState, 'runSeed' | 'coatSalt' | 'pitParty'>>;
 
 /**
  * One removal in a multi-item spend (`SaveService.spendItems`): `qty` copies
@@ -4328,9 +4336,11 @@ export class SaveService {
                 });
                 if (!credited) return false;
             }
+            const parked = await this.db.listRunStates();
             const stamped = await this.db.withSaveMutation(generation, accountActive, async owned =>
                 this.mutateProfile(profile => owned()
-                    ? { patch: { storyFlags: { ...profile.storyFlags, [completed]: true } }, result: true }
+                    ? { patch: { storyFlags: { ...profile.storyFlags, [completed]: true },
+                        ...settingsPatch(profile.settings, withRunOver(profile.settings, frozen, parked)) }, result: true }
                     : { patch: {}, result: false }));
             if (!stamped) return false;
         }
@@ -4563,10 +4573,14 @@ export class SaveService {
      * copies, so it goes on from where it stopped, whichever way the run ends
      * next. Once all of it is home a story flag of the receipt's name
      * (`parkedRunItemsFlag`) says so, which the cloud save carries, and a
-     * retry after the row's delete failed finds it and adds nothing.
+     * retry after the row's delete failed finds it and adds nothing. The save
+     * lists the run as over in the same write (`runs-over.ts`), an empty bag's too.
      */
     async returnParkedItems(state: ParkedBag, to: 'bag' | 'storage'): Promise<void> {
-        if (!state.inventory.some(stack => stack.count > 0) && ownHandItems(state).length === 0) return;
+        if (!state.inventory.some(stack => stack.count > 0) && ownHandItems(state).length === 0) {
+            await this.storageMutation(() => this.runIsHome(state, null));
+            return;
+        }
         await this.storageMutation(() => this.bringBagHome(state, { to, round: null }));
     }
 
@@ -4632,7 +4646,10 @@ export class SaveService {
      * one could not be finished, which leaves it for the next call.
      */
     async finishBagReturns(dungeonId?: string): Promise<boolean> {
-        if (dungeonId === undefined) await this.finishBoostReturns();
+        if (dungeonId === undefined) {
+            await this.nameRunsFromNow();
+            await this.finishBoostReturns();
+        }
         if ((await this.homewardRuns(dungeonId)).length === 0) return false;
         // One still being settled in this tab has finished by the time this has the queue
         await this.storageMutation(async () => {
@@ -4824,12 +4841,47 @@ export class SaveService {
                 if (stored) stored.qty += landed?.toStorage ?? 0;
                 else if (landed) split.toStorage.push({ itemId, qty: landed.toStorage });
             }
-            await this.mutateProfile(current => ({ patch: { storyFlags: withBagHome(current.storyFlags, state) }, result: null }));
+            await this.runIsHome(state, round, flags => withBagHome(flags, state));
         }
         await this.dropItemReceipts([...goods.keys()], receipt);
         await this.dropItemReceipts([...goods.keys()], `${receipt}:stuck`);
         await this.dropItemReceipts([...held.keys()], `${receipt}:held`);
         return split;
+    }
+
+    /**
+     * All of a run's bag is home, or owed under `round`: the one profile write
+     * that says so, with the run on the save's list of runs that are over
+     * (`runs-over.ts`). The device then notes what only it knows of that end.
+     */
+    private async runIsHome(
+        run: ParkedBag,
+        round: number | null,
+        home?: (flags: PmdProfile['storyFlags']) => PmdProfile['storyFlags'],
+    ): Promise<void> {
+        const parked = await this.db.listRunStates();
+        const name = await this.mutateProfile(({ storyFlags, settings }) => ({
+            patch: { ...(home ? { storyFlags: home(storyFlags) } : {}), ...settingsPatch(settings, withRunOver(settings, run, parked)) },
+            result: runNameIn(settings, run),
+        }));
+        if (name !== null) noteEndedHere({ name, owed: bagOwedId(run, round, ''), at: new Date().toISOString() });
+    }
+
+    /** Runs an older build parked here have no name (`namesRunsHere`). Before this page parks one of its own, or brings one in. */
+    async nameRunsFromNow(): Promise<void> {
+        await namesRunsHere(async () => this.noteRunsNameless(await this.db.listRunStates()));
+    }
+
+    /**
+     * These runs have no name on this device from now on (`runs-over.ts`), so
+     * nothing a cloud save says of one by name touches its bag.
+     */
+    async noteRunsNameless(runs: readonly Pick<PmdRunState, 'dungeonId' | 'runSeed' | 'coatSalt'>[]): Promise<void> {
+        const parked = await this.db.listRunStates();
+        await this.mutateProfile(
+            ({ settings }) => ({ patch: settingsPatch(settings, withRunsNameless(settings, runs, parked)), result: null }),
+            { housekeeping: true },
+        );
     }
 
     /**
@@ -5918,6 +5970,7 @@ export class SaveService {
 
     private async importSaveBlob(blob: PmdSaveBlob, options: ImportBlobOptions): Promise<ImportBlobResult> {
         const collections = await this.db.collections();
+        await this.nameRunsFromNow();
         // Read before anything is wiped: the town records are replaced below.
         const knownBefore = options.keepKnownRecipes ? await this.storedKnownRecipes() : [];
         const playtimeBefore = options.keepPlaytime ? await this.storedPlaytime() : null;
@@ -5948,20 +6001,32 @@ export class SaveService {
         const blobRuns = blobSuspendedRuns(blob);
         // Sent up mid-floor, its roster can be a give or a take ahead of the bag its run is parked with
         const settled = settledSave(blobRuns ?? [], blob.roster, blob.profile.storyFlags);
+        const there = new RunsThere(blobRuns, blob.profile);
         let runsKept = 0;
+        let { settings } = blob.profile;
+        let broughtIn: readonly PmdRunState[];
         if (options.keepSuspendedRuns) {
-            runsKept = await this.mergeRunStates(
-                collections, blobRuns && settled.runs, options.acceptedRuns ?? new Set(), blob.profile.storyFlags);
+            const here = (await this.findProfile())?.settings;
+            const kept = await this.mergeRunStates(
+                collections, blobRuns && settled.runs, options.acceptedRuns ?? new Set(), blob.profile.storyFlags, runsByName(there, here, toldEnded()));
+            runsKept = kept.count;
+            broughtIn = kept.written;
+            // A run with no name here (`runs-over.ts`) has none in the save it is kept beside
+            settings = withRunsNameless(settings, kept.rows.filter(row => isNameless(here, row)), kept.rows);
         } else {
             await this.db.clearRunState(undefined, true);
-            await this.writeCarriedRuns(collections, settled.runs);
+            broughtIn = await this.writeCarriedRuns(collections, settled.runs);
         }
+        // Nor has one that came in and that save does not vouch for
+        settings = withRunsNameless(settings, broughtIn.filter(row => there.nameOf(row) === null), broughtIn);
         await this.db.clearTutorialSkipGrants();
-        if (options.grants === 'device') await this.grants.settleCounted(blob.profile.storyFlags);
-        else await this.grants.changeSave(options.grants ?? []);
+        if (options.grants === 'device') {
+            await this.grants.settleCounted(blob.profile.storyFlags);
+            await this.forgetOwedOfRunsThere(there, broughtIn);
+        } else await this.grants.changeSave(options.grants ?? []);
         await this.queueProfileWrite(async () => {
             await wipe(collections.pmdProfile);
-            await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
+            await collections.pmdProfile.insert({ ...blob.profile, ...settingsPatch(blob.profile.settings, settings), id: PROFILE_ID });
         });
         // A whole roster, so a fusion whose partner is not in it ends before it is ever written
         const roster = withTrueFusions(settled.roster) as PmdSaveBlob['roster'];
@@ -6072,16 +6137,21 @@ export class SaveService {
      * A blob's run has all of its bag that the blob's bag and storage do not,
      * what was owed for lack of room too. So what the ledger here has of that
      * bag's return is over (`returnOf`): it counts copies that were in the bag
-     * just replaced, and would say they are still home.
+     * just replaced, and would say they are still home. The same goes for a
+     * bag part way home here whose run the blob has over or later on (`byName`).
      */
     private async mergeRunStates(
         collections: Awaited<ReturnType<DatabaseService['collections']>>,
         blobRuns: readonly PmdRunState[] | null,
         accepted: ReadonlySet<string>,
         storyFlags: Readonly<Record<string, boolean>>,
-    ): Promise<number> {
+        byName: RunByName,
+    ): Promise<{ count: number; rows: PmdRunState[]; written: PmdRunState[] }> {
         const docs = await collections.pmdRunState.find().exec();
-        const { keep, adopt } = mergeSuspendedRuns(docs.map(doc => doc.toJSON() as PmdRunState), blobRuns, accepted);
+        const rows = docs.map(doc => doc.toJSON() as PmdRunState);
+        const { keep, adopt } = mergeSuspendedRuns(rows, blobRuns, accepted, byName);
+        const flagsHere = (await this.findProfile())?.storyFlags ?? {};
+        const partWay = rows.filter(row => !keep.includes(row) && bagWayHome(flagsHere, row) && (byName.over(row) || byName.later(row)));
         const kept = new Set(keep.map(row => row.id));
         const rewritten = new Set(adopt.map(suspendedRunKey));
         for (const doc of docs) {
@@ -6098,10 +6168,26 @@ export class SaveService {
             }
         }
         const written = await this.writeCarriedRuns(collections, adopt);
-        const returned = written.map(row => returnOf(row, storyFlags));
+        const returned = [...written.map(row => returnOf(row, storyFlags)), ...partWay.map(row => returnOf(row, flagsHere))];
         await this.grants.forget(grant => returned.some(over => over(grant)));
         const carried = new Set((blobRuns ?? []).map(suspendedRunKey));
-        return keep.filter(row => !carried.has(suspendedRunKey(row))).length;
+        return { count: keep.filter(row => !carried.has(suspendedRunKey(row))).length, rows: keep, written };
+    }
+
+    /**
+     * What this device still owes of a run that ended here (`ended-here.ts`),
+     * once the whole of that run's bag has come in with the other save: in the
+     * run, at whichever moment it is parked there, when that row was
+     * `broughtIn`, or at home, where it ended there too. Not on a word that
+     * can be this device's own (`told`).
+     */
+    private async forgetOwedOfRunsThere(there: RunsThere, broughtIn: readonly PmdRunState[]): Promise<void> {
+        const back = new Set(broughtIn.map(row => suspendedRunKey(row)));
+        const isBack = (run: PmdRunState | null) => run !== null && back.has(suspendedRunKey(run));
+        const over = readEndedHere()
+            .filter(({ name, told }) => isBack(there.parkedAs(name)) || (there.isOver(name) && !told))
+            .map(owedByRun);
+        if (over.length > 0) await this.grants.forget(grant => over.some(theirs => theirs(grant)));
     }
 
     /**
@@ -6261,7 +6347,9 @@ export class SaveService {
             await this.queueProfileWrite(async () => {
                 const collections = await this.db.collections();
                 await this.readOrCreateProfile();
-                const kept = { teamName, quizCompletedAt, quizNature, heroRosterId, partnerRosterId, settings };
+                // The runs it ended went with the rest
+                const { [RUNS_OVER_SETTING]: _over, ...keptSettings } = settings ?? {};
+                const kept = { teamName, quizCompletedAt, quizNature, heroRosterId, partnerRosterId, settings: settings && keptSettings };
                 // The document may not hold a field at undefined.
                 await (await collections.pmdProfile.findOne(PROFILE_ID).exec())?.incrementalPatch({
                     ...Object.fromEntries(Object.entries(kept).filter(([, value]) => value !== undefined)),
