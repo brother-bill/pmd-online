@@ -268,8 +268,8 @@ export class SaveReopen {
      * One small read of every collection, all at once: the ones it failed in.
      * RxDB's Dexie storage never waits for a collection's file to open, so an
      * open that succeeded has only proved the internal store's
-     * (`save-unreadable.ts`). Read past RxDB's query cache, which keeps a
-     * failed query failed for the life of the page. A read with no answer
+     * (`save-unreadable.ts`). Read past RxDB's queries, so none of them
+     * answers from what it holds. A read with no answer
      * within `ms` is not counted.
      */
     async unreadable(ms: number): Promise<UnreadableCollection[]> {

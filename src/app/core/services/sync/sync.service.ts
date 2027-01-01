@@ -3147,7 +3147,10 @@ export class SyncService {
             // (api-time rotates its history on every `savedAt` change).
             return this.pushDuringResolve(session);
         }
-        if (action === 'push') {
+        // Decided without the local save when that could not be read, so
+        // without knowing whether both have progress: not a push. The next
+        // reconcile reads it again, and asks if it has to.
+        if (action === 'push' && unbuilt === null) {
             return this.pushDuringResolve(session);
         }
         if (action === 'restore-silent' && serverBlob) {

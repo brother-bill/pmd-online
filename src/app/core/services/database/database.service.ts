@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { DestroyRef, Injectable, isDevMode, inject, signal } from '@angular/core';
-import { from, map, switchMap, type Observable } from 'rxjs';
+import { defer, from, map, switchMap, type Observable } from 'rxjs';
 import type { RxDatabase, RxCollection, RxCollectionCreator, RxStorage } from 'rxdb';
 import { addRxPlugin, removeRxDatabase } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { validatedSaveStorage } from './save-validation';
 import { RETIRED_SAVE_COLLECTIONS, RUN_COATS_TAKEN_MAX, foldRank, pmdBagMigrations, pmdBagSchema, pmdRunStateSeedsMigration, pmdHomeSchema, pmdLocalSchema, pmdMissionMigrations, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema } from './database.schema';
+import { retryFailedRead } from './failed-save-read';
 import { localRows, type PmdLocalRow } from './local-rows';
 import type {
     PendingPrize,
@@ -2121,7 +2122,7 @@ export class DatabaseService {
      */
     progressChanges(): Observable<PmdProgress | null> {
         return from(this.collections()).pipe(
-            switchMap(collections => collections.pmdProgress.findOne('main').$),
+            switchMap(collections => defer(() => collections.pmdProgress.findOne('main').$).pipe(retryFailedRead())),
             map(doc => (doc ? (doc.toJSON() as PmdProgress) : null)),
         );
     }
