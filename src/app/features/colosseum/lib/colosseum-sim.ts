@@ -433,12 +433,13 @@ export class ColosseumSim {
             };
             const weatherEffect = effects.find(e => e.kind === 'weather');
             if (weatherEffect && weatherEffect.kind === 'weather' && weather === null) weather = weatherEffect.weather;
-            const tera = has('tera') ? teraTypeFor(matchup, side) : null;
+            const tera = has('tera') ? teraTypeFor(matchup, side, this.rules) : null;
             const sash = has('sash');
             anySash ||= sash;
             const choice = has('choice');
             specs.forEach((spec, i) => {
                 const entity = makeFighter(spec, side, i, tiles[i]!);
+                if (this.rules < 3) entity.oldMoveTypes = true;
                 if (tera) entity.stats.types = [tera];
                 applyKitToFighter(entity, totals, kitStream);
                 const fighter: Fighter = { entity, side, regenPct: totals.regenPct, regenCarry: 0, sash, choice };
