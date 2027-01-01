@@ -287,8 +287,8 @@
             "reason": "internal 1: IQ skill id handed to the damage calc"
         },
         "src/app/features/dungeon/lib/turn-system/turn-engine.ts": {
-            "count": 5,
-            "reason": "data-known 5: item name"
+            "count": 6,
+            "reason": "data-known 6: item name, an ability's name"
         },
         "src/app/features/dungeon/lib/turn-system/wall-dig.ts": {
             "count": 1,
@@ -683,7 +683,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1647,
+            "count": 1654,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/components/qty/pmd-qty.component.ts": {
@@ -843,8 +843,8 @@
             "reason": "internal 1: Error.message of OnlineFeaturesUnavailableError"
         },
         "src/app/shared/lib/pokemon-data/battle-formes.ts": {
-            "count": 29,
-            "reason": "data-known 29: Relic Song (moves stay English, owner 2026-12-03), the nine forme abilities' names, and their formes' names, English like a Mega's displayName (abilities, species and formes are #5348)"
+            "count": 32,
+            "reason": "data-known 32: Relic Song (moves stay English, owner 2026-12-03), the ten forme abilities' names, and their formes' names (Zygarde's three are keyed for the log), English like a Mega's displayName (abilities, species and formes are #5348)"
         },
         "src/app/shared/lib/pokemon-data/egg-moves.generated.ts": {
             "count": 2340,
@@ -852,7 +852,7 @@
         },
         "src/app/shared/lib/pokemon-data/held-formes.ts": {
             "count": 11,
-            "reason": "data-known 29: Relic Song (moves stay English, owner 2026-12-03), the nine forme abilities' names, and their formes' names, English like a Mega's displayName (abilities, species and formes are #5348)"
+            "reason": "data-known 32: Relic Song (moves stay English, owner 2026-12-03), the ten forme abilities' names, and their formes' names (Zygarde's three are keyed for the log), English like a Mega's displayName (abilities, species and formes are #5348)"
         },
         "src/app/shared/lib/pokemon-data/legendary.ts": {
             "count": 1,
@@ -875,7 +875,7 @@
             "reason": "internal 6: EOS_NOT_STAGES reasons, why an EoS move keeps the dex stages; read by specs and developers, never rendered"
         },
         "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
-            "count": 657,
+            "count": 660,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {
@@ -917,6 +917,10 @@
         "src/app/shared/lib/pokemon-data/pmd-move-power.ts": {
             "count": 12,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
+        },
+        "src/app/shared/lib/pokemon-data/pmd-species-adapter.ts": {
+            "count": 1,
+            "reason": "data-known 1: an ability's name, as the dex spells it"
         },
         "src/app/shared/lib/pokemon-data/portrait-forms.generated.ts": {
             "count": 2,

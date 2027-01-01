@@ -436,6 +436,12 @@ export interface EntityStats {
      */
     permanentBoosts?: PermanentBoosts;
     /**
+     * Max HP this body would have past the most a Pokémon has
+     * (`moveMaxHp`, its one writer): a Complete Zygarde's, mostly, which
+     * comes off again with the forme (doc 114 §3.3). Absent when none.
+     */
+    maxHpCut?: number;
+    /**
      * What the bag's exclusive items give this body now (doc 88 §3, EX-1b),
      * already IN the stats it names (`atk`…`spDef` and `combatBonuses`,
      * `maxHp`). Written only by `applyExclusiveGrant`, which applies the bag

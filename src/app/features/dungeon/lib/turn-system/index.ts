@@ -84,6 +84,7 @@ export {
     createRosterStats,
     setIqSkillsOff,
     reformStats,
+    ownFormeVitals,
     createKecleonStats,
     createOutlawStats,
     outlawLevel,
