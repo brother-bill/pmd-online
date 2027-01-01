@@ -19,11 +19,11 @@ import { getBaseDamage, getStabMod } from '@smogon/calc/dist/mechanics/util.js';
 
 import { BALANCE } from '../../config/balance.config';
 
-import type { PMDBattleStats, PMDDamageContext, PMDDamageResult, PMDStatStages } from './pmd-types';
+import type { PMDBattleStats, PMDDamageContext, PMDDamageResult, PMDMove, PMDStatStages } from './pmd-types';
 import { defenseStageMultiplier, offenseStageMultiplier } from './pmd-types';
 import { isHalvedImmunity, pmdCompositeEffectiveness, PMD_NOT_EFFECTIVE, PMD_NEUTRAL } from './pmd-type-effectiveness';
 import { pmdGenerations as gens } from './pmd-generations';
-import { getPMDMove } from './pmd-move-adapter';
+import { dexMove, getPMDMove } from './pmd-move-adapter';
 import { formeMoveType } from './battle-formes';
 import { resolveMovePower } from './pmd-move-power';
 import { clampMoveRank, moveRankStep, rankedPower } from './move-ranks';
@@ -347,13 +347,24 @@ function computePMDDamage(
           ?? (attackerHas('normalize') && !context.typeless ? 'Normal' : undefined)
           ?? resolved.type
           ?? formeMoveType(attackerName, undefined, adapted.id);
+    // A move the calc's generation does not list (Cut) is handed the dex's row
+    // and this game's numbers: with no data of its own the calc rolled it at
+    // power 0, and every hit dealt 1. An old bout keeps that 1.
+    const row = old || gen.moves.get(moveName) ? undefined : unlistedMoveRow(adapted, genNum);
+    // Poltergeist and Steel Roller deal nothing in the calc without the
+    // target's item or a terrain. It is told of neither, so where this use
+    // has what its move asks for, the move loses the name the calc asks by.
+    const conditionMet = !old && (
+        (adapted.id === 'poltergeist' && context.defenderHoldsItem === true) ||
+        (adapted.id === 'steelroller' && context.terrain !== undefined));
     const move = new StrikeMove(gen, moveName, {
         // A renamed override prevents Smogon's name-based variable-power
         // switch from replacing EoS power with the mainline rule. Store it in
         // overrides too: calculate() clones the Move before using it.
         ...(rule && power !== undefined ? {
             overrides: {
-                name: 'PMD resolved move' as Move['name'],
+                ...row,
+                name: RESOLVED_MOVE_NAME,
                 basePower: power,
                 category: adapted.category,
                 // This use's type, which every type-keyed step below (STAB,
@@ -361,8 +372,10 @@ function computePMDDamage(
                 ...(settledType ? { type: settledType } : {}),
                 ...strikes,
             },
-        } : settledType || powerOnly || context.hitsOverride !== undefined ? {
+        } : row || conditionMet || settledType || powerOnly || context.hitsOverride !== undefined ? {
             overrides: {
+                ...row,
+                ...(conditionMet ? { name: RESOLVED_MOVE_NAME } : {}),
                 ...(settledType ? { type: settledType } : {}),
                 ...(powerOnly ? { basePower: power } : {}),
                 ...strikes,
@@ -1187,6 +1200,34 @@ class BodyPokemon extends Pokemon {
         layTypes(copy, this.types);
         return copy;
     }
+}
+
+/** What a move is called in the calc when none of the calc's own rules for its name may run. */
+const RESOLVED_MOVE_NAME = 'PMD resolved move' as Move['name'];
+
+/** Every field the calc's `Move` copies off its generation's row, but the four `unlistedMoveRow` takes from the game's. */
+const CALC_MOVE_FIELDS = [
+    'id', 'flags', 'multihit', 'multiaccuracy', 'self', 'secondaries', 'target', 'recoil', 'hasCrashDamage',
+    'mindBlownRecoil', 'struggleRecoil', 'willCrit', 'drain', 'priority', 'ignoreDefensive', 'overrideOffensiveStat',
+    'overrideDefensiveStat', 'overrideOffensivePokemon', 'overrideDefensivePokemon', 'breaksProtect',
+] as const;
+
+/**
+ * The row the calc is handed for a move its generation does not list: the
+ * dex's fields, with the power, category and type this game gives the move.
+ * A name no game has is the Tackle `getPMDMove` makes of it.
+ */
+export function unlistedMoveRow(move: PMDMove, genNum = 9): NonNullable<Move['overrides']> {
+    const dex = dexMove(move.name, genNum) as unknown as Record<string, unknown> | undefined;
+    const fields = CALC_MOVE_FIELDS.flatMap(field => (dex?.[field] == null ? [] : [[field, dex[field]]]));
+    return {
+        flags: {},
+        ...Object.fromEntries(fields),
+        name: move.name as Move['name'],
+        basePower: move.basePower,
+        category: move.category,
+        type: move.type,
+    };
 }
 
 /**
