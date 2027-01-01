@@ -370,13 +370,50 @@ async function fingerTap(page: Page, x: number, y: number): Promise<void> {
     }
 }
 
+/** What a rest check read last, and on how many polls running: `waitForFunction` hands the same object to every poll. */
+interface Rest {
+    last?: string;
+    same?: number;
+}
+
+/**
+ * The rest checks below are polled once a frame by `waitForFunction` and read
+ * the same thing on three polls running, so at least one whole frame apart.
+ * They answer a plain boolean, never a Promise: `waitForFunction` does not
+ * await its predicate, and a Promise is truthy, so the async versions these
+ * replace "settled" on their first call, whatever they would have resolved to.
+ */
+
+/** The touch deck is up (`.touch-deck-hidden` gone, its L pill drawn), and it and the main menu are still. */
+const DECK_AT_REST = (rest: Rest): boolean => {
+    const box = (selector: string) => {
+        const r = document.querySelector(selector)?.getBoundingClientRect();
+        return r?.width ? `${r.left},${r.top},${r.width},${r.height}` : null;
+    };
+    const pill = box('app-touch-controls .shoulder-l');
+    const menu = box('.menu-overlay-menu');
+    const now = document.querySelector('.touch-deck-hidden') || !pill || !menu ? undefined : `${pill} ${menu}`;
+    rest.same = now !== undefined && now === rest.last ? (rest.same ?? 0) + 1 : 0;
+    rest.last = now;
+    return rest.same >= 2;
+};
+
+/** The topmost dialog's column is not scrolling. */
+const COLUMN_AT_REST = (rest: Rest): boolean => {
+    const pane = [...document.querySelectorAll<HTMLElement>('.cdk-overlay-pane:has(> cdk-dialog-container)')].pop();
+    const column = pane?.querySelector<HTMLElement>('app-pmd-dialog-frame > .frame-column-shell > .frame-column');
+    const now = column ? `${column.scrollTop}` : undefined;
+    rest.same = now !== undefined && now === rest.last ? (rest.same ?? 0) + 1 : 0;
+    rest.last = now;
+    return rest.same >= 2;
+};
+
 /**
  * Make touch the page's input, as a finger landing does, without pressing
  * anything: a real touch at `at` that is canceled rather than lifted, so no
- * click follows. Then wait for what that switch lays out: the touch deck
- * back (`.touch-deck-hidden` gone, its L pill drawn) and the main menu still
- * on two reads a frame apart, so a tap aimed after this meets the layout it
- * lands on.
+ * click follows. Then wait for the deck that switch brings back. It comes
+ * `BALANCE.touchDeckTapSettleMs` after the touch ends, not with it:
+ * `TouchDeckService` holds it down until a tap on a control is over.
  */
 async function touchAsInput(page: Page, at: { x: number; y: number }): Promise<void> {
     const cdp = await page.context().newCDPSession(page);
@@ -386,21 +423,7 @@ async function touchAsInput(page: Page, at: { x: number; y: number }): Promise<v
     } finally {
         await cdp.detach();
     }
-    await page.waitForFunction(
-        () =>
-            new Promise<boolean>(resolve => {
-                const pill = document.querySelector('app-touch-controls .shoulder-l')?.getBoundingClientRect();
-                const menu = () => {
-                    const r = document.querySelector('.menu-overlay-menu')?.getBoundingClientRect();
-                    return r ? `${r.left},${r.top},${r.width},${r.height}` : null;
-                };
-                const before = menu();
-                if (document.querySelector('.touch-deck-hidden') || !pill?.width || before === null) return resolve(false);
-                requestAnimationFrame(() => requestAnimationFrame(() => resolve(menu() === before)));
-            }),
-        undefined,
-        { timeout: 5_000 },
-    );
+    await page.waitForFunction(DECK_AT_REST, {}, { timeout: 5_000 });
 }
 
 /**
@@ -425,20 +448,8 @@ async function reachAndTapLast(page: Page, where: string, reader = false): Promi
     if (!place.inView) return `${where}: "${name}" never came into view by touch (${Math.round(place.move)}px to go)`;
     // The column has stopped moving: a tap on a scroll still coasting only
     // stops it, and never clicks. Each drag already waited for its
-    // scrollend (`touchScroll`); two equal reads a frame apart on top.
-    await page.waitForFunction(
-        () =>
-            new Promise<boolean>(resolve => {
-                const column = document
-                    .querySelector('[data-fill-last]')
-                    ?.closest('app-pmd-dialog-frame')
-                    ?.querySelector<HTMLElement>(':scope > .frame-column-shell > .frame-column');
-                const before = column?.scrollTop;
-                requestAnimationFrame(() => requestAnimationFrame(() => resolve(column?.scrollTop === before)));
-            }),
-        undefined,
-        { timeout: 5_000 },
-    );
+    // scrollend (`touchScroll`); equal reads a frame apart on top.
+    await page.waitForFunction(COLUMN_AT_REST, {}, { timeout: 5_000 });
     place = await page.evaluate(LAST_PLACE);
     if (!place.inView) return `${where}: "${name}" drifted out of view once the column came to rest`;
     const target = page.locator('[data-fill-last]');
@@ -525,15 +536,6 @@ async function touchSwipe(page: Page, from: { x: number; y: number }, dx: number
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
-/** The topmost dialog's column, the same on two reads a frame apart: it is not scrolling. */
-const COLUMN_AT_REST = (): Promise<boolean> =>
-    new Promise<boolean>(resolve => {
-        const pane = [...document.querySelectorAll<HTMLElement>('.cdk-overlay-pane:has(> cdk-dialog-container)')].pop();
-        const column = pane?.querySelector<HTMLElement>('app-pmd-dialog-frame > .frame-column-shell > .frame-column');
-        const before = column?.scrollTop;
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve(!!column && column.scrollTop === before)));
-    });
-
 /** The shelf's page as the rail counts it and the first ware on it, read together. */
 const SHELF_PAGE = (): { counter: string; first: string } => {
     const pane = [...document.querySelectorAll<HTMLElement>('.cdk-overlay-pane:has(> cdk-dialog-container)')].pop();
@@ -582,22 +584,19 @@ async function open(page: Page, frame: Locator, dialog: string): Promise<void> {
         // "settings / element(s) not found"). Upright the deck's shoulder row
         // moves the menu's sheet down under the finger the same way.
         const row = page.getByRole('option', { name: /^settings$/i });
-        let box = await row.boundingBox();
-        if (box && (await page.locator('.touch-deck-hidden').count()) > 0) {
+        if ((await page.locator('.touch-deck-hidden').count()) > 0) {
+            const box = (await row.boundingBox())!;
             await touchAsInput(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
-            box = await row.boundingBox();
         }
-        const tappable =
-            !!box &&
-            (await row.evaluate(
-                (el, at) => {
-                    const hit = document.elementFromPoint(at.x, at.y);
-                    return !!hit && el.contains(hit);
-                },
-                { x: box.x + box.width / 2, y: box.y + box.height / 2 },
-            ));
-        if (tappable) {
-            await fingerTap(page, box!.x + box!.width / 2, box!.y + box!.height / 2);
+        // Where the finger goes, and whether the row is what it lands on, read together.
+        const at = await row.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            const center = { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+            const hit = document.elementFromPoint(center.x, center.y);
+            return hit && el.contains(hit) ? center : null;
+        });
+        if (at) {
+            await fingerTap(page, at.x, at.y);
         } else {
             await row.focus();
             await page.keyboard.press('Enter');
@@ -723,7 +722,7 @@ test.describe('a phone: every audited dialog fills the screen and keeps every co
             // A page turn that moves focus can scroll the column to the new
             // cursor, and a touch on a coasting column only stops it: no
             // click (`reachAndTapLast`). So aim once it is at rest.
-            await page.waitForFunction(COLUMN_AT_REST, undefined, { timeout: 5_000 });
+            await page.waitForFunction(COLUMN_AT_REST, {}, { timeout: 5_000 });
             const box = (await cell.boundingBox())!;
             const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
             expect(
@@ -807,7 +806,7 @@ test.describe('a phone: every audited dialog fills the screen and keeps every co
                     await frame.locator('.grid [role="gridcell"] button[aria-label^="Oran Berry"]').click();
                     await expect(number, where).toHaveAttribute('aria-valuenow', '1');
                     const before = await held.textContent();
-                    await page.waitForFunction(COLUMN_AT_REST, undefined, { timeout: 5_000 });
+                    await page.waitForFunction(COLUMN_AT_REST, {}, { timeout: 5_000 });
 
                     // The finger goes down and stays until the number has moved by itself.
                     const plus = (await frame.locator('.lib-game-stepper__step--increase').boundingBox())!;

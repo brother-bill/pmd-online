@@ -2257,7 +2257,9 @@ export class TestApiService implements TestApiHookSink {
              * (`SceneLedgerStageService`): its phase, whether a replay's
              * throwaway save is parked, and the live scene's key and the
              * species standing on its cutscene stage (a district's
-             * `sceneStage`, a dungeon's `cutsceneStage`).
+             * `sceneStage`, a dungeon's `cutsceneStage`), and whether any of
+             * them is walking. The stage half answers for any story scene, a
+             * job's turn-in included, not only a replay.
              *   await __pmdTestApi.sceneReplay()
              */
             sceneReplay: () => {
@@ -2265,16 +2267,17 @@ export class TestApiService implements TestApiHookSink {
                 const scene = this.scenes.getCurrentScene() as unknown as
                     | {
                           scene: { key: string };
-                          sceneStage?: { actorFrames?: () => readonly { species: string }[] } | null;
-                          cutsceneStage?: { actorFrames?: () => readonly { species: string }[] } | null;
+                          sceneStage?: { actorFrames?: () => readonly { species: string; moving: boolean }[] } | null;
+                          cutsceneStage?: { actorFrames?: () => readonly { species: string; moving: boolean }[] } | null;
                       }
                     | undefined;
-                const stage = scene?.sceneStage ?? scene?.cutsceneStage;
+                const frames = (scene?.sceneStage ?? scene?.cutsceneStage)?.actorFrames?.() ?? [];
                 return {
                     phase: status?.phase ?? null,
                     parked: this.storyDev.replaying(),
                     scene: scene?.scene.key ?? null,
-                    actors: (stage?.actorFrames?.() ?? []).map(frame => frame.species),
+                    actors: frames.map(frame => frame.species),
+                    moving: frames.some(frame => frame.moving),
                 };
             },
             /**
