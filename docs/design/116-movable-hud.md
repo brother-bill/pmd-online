@@ -198,6 +198,8 @@ whether anything was changed.
 | Settings button | Reset chat position and size | Reset HUD layout |
 | Its hint | Puts the chat panel back in its corner at its usual size. Remembered on this device. | Puts the chat and every piece of the dungeon HUD back in its usual place at its usual size. Remembered on this device. |
 | After the press | The chat is back in its corner. | The HUD is back to its usual layout. |
+| On the panel, added in step 3 | (new) | Width · Height · the two pieces' names · the nine places, for a screen reader · Smaller · Larger · Previous piece · Next piece |
+| Said aloud, added in step 3 | (new) | Minimap: Top left. · Minimap: 107%. · Minimap is back in its usual place. · Every piece is back in its usual place. · Change undone. |
 | Settings button | Reset moves bar width | (gone: it is part of the one above) |
 
 "Reset the café's order slips" stays as it is.
@@ -251,6 +253,30 @@ place or a size. Nothing in the game sets one yet.
   smaller only where that height is not free.
 - A floor warning stands under what was put in its place, unless that is over the
   leader: then it covers the piece for the few seconds it is up.
+
+**Step 3 as built** (2027-01-01; [pictures](../reference/movable-hud/index.md)).
+Dev tools hub, World, "Arrange HUD", on a floor. It moves and sizes the map and the
+requests; the other pieces stay as they are. The mode is `hud-arrange-mode.component.ts`,
+and what it does to a piece is `hud-arrange.ts`, over `layoutHud`.
+
+- **Arrows move the picked piece wherever focus is in the mode**, so a keyboard player
+  need not go back to its frame. Pressed on against something in the way, they take the
+  piece past it. Each run of one key on one piece is one change to undo.
+- **A mouse press picks a piece.** Only a key or the pad takes it in the hand without a
+  drag, so clicking a piece and then the panel never undoes anything.
+- **The d-pad walks the frame and the panel by where things stand**, A presses, and A on
+  the frame takes the piece in the hand.
+- **The requests have Width and Height, the map one Size.** The corner drags both of the
+  requests' at once, and nothing may be drag-only. The − and + keys are the width.
+  At the height its whole list takes, no height is stored, so a longer list still grows.
+- **A bigger map moves the requests under it on** to the nearest free place, as in step 2.
+  A move still moves nothing else. A size that has no room is not stored.
+- **Undo goes back to the start of this visit**, one change at a time. Reset all is every
+  piece in the store, so a narrowed moves bar too; the log comes with step 4.
+- A piece let go where it usually is counts as never moved: no gold dot.
+- The panel is over the leader's tiles and inside them at normal text. A window where the
+  arrangement has no room shows the usual layout with the "not enough room" line over the
+  controls; where no arrangement is taken at all (§5) there is only that line and Done.
 
 **The touch buttons and large text** (measured 2027-01-01, buttons at their usual
 size). This is today's layout, which step 2 leaves as it is. The moves bar and the log
@@ -312,7 +338,7 @@ with players before step 5 turns it on.
 - #8413 done: step 1, `hud-layout-rules` (the store and `layoutHud`, §8).
 - #8414 done: step 2, `hud-pieces-stand-freely` (the HUD draws from `layoutHud`, traps 1 to 5, §8).
 - none (to be filed: on a phone on its side the map runs under R at the largest text, and on 568×320 at 1.5 times too, where the party panel also touches a button at normal text; measured in §8, there before step 2).
-- #8415 Step 3, `hud-arrange-mode`.
+- #8415 done: step 3, `hud-arrange-mode`: the arrange mode for the map and the requests, from the Dev tools hub (§8).
 - #8416 Step 4, `hud-arrange-all-pieces`.
 - #8417 Step 5, `hud-arrange-release`.
 - #8418 done: Step 6, `touch-buttons-size-and-side`: four sizes and Swap sides in Settings, Controls (§6).

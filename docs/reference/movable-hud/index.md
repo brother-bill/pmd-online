@@ -1,9 +1,12 @@
 # The dungeon HUD stood by the placement rules
 
-_[Doc 116](../../design/116-movable-hud.md) §8, step 2, 2027-01-01. Nobody can
-arrange the HUD yet: the places were set through the test API._
+_[Doc 116](../../design/116-movable-hud.md) §8, steps 2 and 3, 2027-01-01. In the first
+two the places were set through the test API; the last two are the arrange mode, which
+only the Dev tools hub opens yet._
 
 | Picture | What it shows |
 |---|---|
 | [arranged.jpg](arranged.jpg) | 1920x1080: the map top left, the party panel top right with its fold tab on its left, and the requests in the nearest free place |
 | [boss-scene.jpg](boss-scene.jpg) | 1366x768, a boss scene with HP and Belly, the floor counter and the map put at the bottom: they step aside for the story box |
+| [arrange-drag.jpg](arrange-drag.jpg) | 1920x1080, the arrange mode: the map was moved down the right edge and made a step larger, and the requests are being dragged onto HP and Belly. The gold shadow is where they land |
+| [arrange-laptop.jpg](arrange-laptop.jpg) | 1366x768, after that drop: both pieces have the gold dot, and the panel stands over the leader |

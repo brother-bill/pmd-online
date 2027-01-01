@@ -21856,6 +21856,48 @@
                     "label": "Restablecer ancho de la barra de movimientos",
                     "done": "La barra de movimientos vuelve a su ancho habitual."
                 }
+            },
+            "arrange": {
+                "open": "Organizar el HUD",
+                "title": "Organizar el HUD",
+                "size": "Tamaño",
+                "width": "Ancho",
+                "height": "Alto",
+                "smaller": "Más pequeño",
+                "larger": "Más grande",
+                "percent": "{{percent}} %",
+                "put_back": "Devolver",
+                "undo": "Deshacer",
+                "reset_all": "Restablecer todo",
+                "done": "Hecho",
+                "previous": "Elemento anterior",
+                "next": "Elemento siguiente",
+                "places": "Posiciones",
+                "changed": "{{piece}}, modificado",
+                "hint": "Arrástralo o usa las flechas. Con un mando, púlsalo y usa la cruceta.",
+                "no_room": "Aquí no hay espacio suficiente para organizar el HUD. Tu disposición se conserva.",
+                "piece": {
+                    "minimap": "Minimapa",
+                    "requests": "Encargos"
+                },
+                "place": {
+                    "top-left": "Arriba a la izquierda",
+                    "top": "Arriba",
+                    "top-right": "Arriba a la derecha",
+                    "left": "Izquierda",
+                    "middle": "Centro",
+                    "right": "Derecha",
+                    "bottom-left": "Abajo a la izquierda",
+                    "bottom": "Abajo",
+                    "bottom-right": "Abajo a la derecha"
+                },
+                "said": {
+                    "place": "{{piece}}: {{place}}.",
+                    "size": "{{what}}: {{percent}} %.",
+                    "back": "{{piece}}: de nuevo en su sitio habitual.",
+                    "reset": "Todos los elementos están de nuevo en su sitio habitual.",
+                    "undone": "Cambio deshecho."
+                }
             }
         },
         "swap": {

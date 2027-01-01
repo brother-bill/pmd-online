@@ -8,13 +8,30 @@ import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-not
 import { clamp } from '../../../../shared/lib/util/clamp';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { HUD_AWAY_ATTR, HUD_EDGE_ATTR, estimateStoryBoxCovers, liveUiMagnification } from '../../lib/cutscene/scene-covers';
-import { HUD_LAYOUT_GAP, layoutHud, type HudLayout, type HudLayoutId, type HudLayoutPiece } from './hud-layout';
+import { HUD_LAYOUT_GAP, layoutHud, type HudLayout, type HudLayoutId, type HudLayoutInput, type HudLayoutPiece } from './hud-layout';
 
 export interface HudArrangerSource {
     readonly host: HTMLElement;
     readonly settings: Pick<UiSettingsService, 'hudPiece'>;
     /** The screen takes the player's layout (`PhoneLayoutService.hudArrangeable`). */
     readonly allowed: Signal<boolean>;
+    /** The arrange mode is up (`HudArrangeService`): what it stands on is measured with nothing chosen too. */
+    readonly arranging: Signal<boolean>;
+}
+
+/** What the arrange mode works from, all of it design px from the HUD's corner. */
+export interface HudArrangeView {
+    readonly input: HudLayoutInput;
+    /** Where the pieces are drawn. */
+    readonly boxes: HudLayout['boxes'];
+    /** False while the usual layout is up, whatever is chosen. */
+    readonly arranged: boolean;
+    /** The height all of the requests would take. */
+    readonly requestsWant: number;
+    /** How much higher the map's piece gets for each px it gets wider. */
+    readonly mapRise: number;
+    /** One CSS px. */
+    readonly realPx: number;
 }
 
 /** What the HUD knows and its boxes do not say. */
@@ -88,8 +105,18 @@ export class HudArranger {
             }),
     );
 
+    /** The pieces' own layout is measured: for a player's, or for the mode they make one in. */
+    readonly active = computed(() => this.chosen() || (this.source.allowed() && this.source.arranging()));
+
+    private readonly arrangeView = signal<HudArrangeView | null>(null, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+    /** Null while the arrange mode is down, or this screen takes no layout. */
+    readonly view = this.arrangeView.asReadonly();
+
     private drawn: Drawn | null = null;
+    private measured: HudArrangeView | null = null;
+    private carried: { readonly id: HudPieceId; readonly dx: number; readonly dy: number } | null = null;
     private said = '';
+    private requestsWant = 0;
     private undo: (() => void)[] = [];
     private marked: Element[] = [];
     private scrolled: (readonly [Element, number])[] = [];
@@ -98,6 +125,7 @@ export class HudArranger {
 
     /** The usual layout back on the screen, to be measured. */
     strip(): void {
+        this.lift(null);
         this.scrolled = [];
         if (this.undo.length === 0) return;
         this.scrolled = Array.from(this.source.host.querySelectorAll(SCROLLS), el => [el, el.scrollTop] as const).filter(([, top]) => top > 0);
@@ -109,7 +137,10 @@ export class HudArranger {
     draw(facts: HudArrangerFacts): boolean {
         const frame = this.source.host.querySelector<HTMLElement>('.hud-frame');
         const marks = new Map<Element, { edge: string; away: boolean }>();
-        this.drawn = this.chosen() && frame && frame.offsetWidth > 0 ? this.stand(frame, facts, marks) : null;
+        this.measured = null;
+        this.drawn = this.active() && frame && frame.offsetWidth > 0 ? this.stand(frame, facts, marks) : null;
+        this.arrangeView.set(this.source.arranging() ? this.measured : null);
+        this.lift(this.carried);
         for (const el of [...this.marked, ...marks.keys()]) {
             const mark = marks.get(el);
             if (mark) el.setAttribute(HUD_EDGE_ATTR, mark.edge);
@@ -125,9 +156,25 @@ export class HudArranger {
         return this.drawn !== null;
     }
 
+    /** A piece follows the player's hand by this much, design px, until it is let go (null). Nothing is measured for it. */
+    carry(id: HudPieceId, by: { readonly dx: number; readonly dy: number } | null): void {
+        this.lift(null);
+        this.carried = by && { id, ...by };
+        this.lift(this.carried);
+    }
+
+    private lifted: HTMLElement | null = null;
+    private lift(to: { readonly id: HudPieceId; readonly dx: number; readonly dy: number } | null): void {
+        for (const name of ['transform', 'z-index']) this.lifted?.style.removeProperty(name);
+        this.lifted = to && this.source.host.querySelector<HTMLElement>(STOOD[to.id] ?? BOX[to.id]);
+        if (!to || !this.lifted) return;
+        this.lifted.style.setProperty('transform', `translate(${px(to.dx)}, ${px(to.dy)})`);
+        this.lifted.style.setProperty('z-index', '2');
+    }
+
     /** More to watch for a change of size while the player's layout is up: its pieces, which their regions no longer hold, and the log. */
     watched(): Element[] {
-        if (!this.chosen()) return [];
+        if (!this.active()) return [];
         const { host } = this.source;
         return [
             ...Object.values(BOX).flatMap(selector => Array.from(host.querySelectorAll(selector))),
@@ -249,7 +296,12 @@ export class HudArranger {
         const [x, y] = [box.width / 2, Math.max(box.height * 0.6, barTop) / 2];
         const middle = { left: x - reach, right: x + reach, top: y - reach, bottom: y + reach };
 
-        const layout = layoutHud({ box, edges, middle, pieces, story: facts.scene ? this.story(inBox) : undefined });
+        const input: HudLayoutInput = { box, edges, middle, pieces, story: facts.scene ? this.story(inBox) : undefined };
+        const layout = layoutHud(input);
+        this.measured = {
+            input, boxes: layout.boxes, arranged: layout.arranged, requestsWant: this.requestsWant,
+            mapRise: map ? height(map.canvas) / width(map.canvas) : 0, realPx: 1 / scale,
+        };
         if (!layout.arranged) {
             // What was sized to be measured goes back too.
             for (const undo of this.undo) undo();
@@ -342,6 +394,7 @@ export class HudArranger {
         const panel = id === 'party' ? el.querySelector<HTMLElement>('.side-panel') : null;
         const over = (box: Element | null) => (box ? Math.max(0, box.scrollHeight - box.clientHeight) : 0);
         const asks = Math.max(el.offsetHeight + over(list) + over(panel), id === 'party' ? facts.partyWants : 0);
+        if (id === 'requests') this.requestsWant = asks;
         if (id === 'requests' && heightEm !== undefined) {
             return { least, size: { width: wide ?? width(usual), height: Math.min(asks, Math.max(range.height, heightEm * HUD_EM_DESIGN_PX)) } };
         }
