@@ -267,6 +267,10 @@ any text size, with the sides swapped, or with the buttons at 130%:
   568×320 at double text its title is 14 px over that line, for there is no room for both.
 - **The log's line** stops short of R and of the requests, and starts past L, where it
   stands as high as they do. **The party panel's fold tab** ends over L.
+- **The moves row** ran out of its own box: at double text the fourth move was under Y and
+  X on 568×320 and under Y on 640×360, and the items button covered moves from 568×320 at
+  1.5 up. Its buttons now share the room there is (`slimMost`), letters included. So on
+  568×320 the row stays as it is at size 1, and up to 740×360 it grows less than the rest.
 - The party panel itself was never under L at size 1. The 20 px measured at first were of
   a box round the panel and its tab, which takes in the empty floor under the tab.
 - **At size 1** every piece is on the same pixel as before, on every phone measured. The

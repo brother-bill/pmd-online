@@ -247,3 +247,17 @@ export function sideRoom(at: {
         slack: Math.max(0, at.requestsTop - at.mapFoot - SIDE_GAP),
     };
 }
+
+/** How much wider than the items button a move's card is, where both are as narrow as they get. */
+const SLIM_CARD = 1.14;
+
+/**
+ * The most the items button of a sideways phone's row may be wide, and the
+ * least a move's card, design px (#8414): `moves` cards and `others` side by
+ * side in `room`, 3 CSS px between. Past it the last move was under the touch
+ * buttons. The cards take what is left over. Null where there is nothing to fit.
+ */
+export function slimMost(room: number, moves: number, others: number, realPx: number): number | null {
+    if (room <= 0 || moves + others <= 0) return null;
+    return Math.max(0, Math.floor((room - 3 * realPx * (moves + others - 1)) / (SLIM_CARD * moves + others)));
+}

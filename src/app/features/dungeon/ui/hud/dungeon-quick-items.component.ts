@@ -770,7 +770,7 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
                     justify-content: center;
                     width: var(--quick-slot-size);
                     min-width: 0;
-                    height: max(calc(24 * var(--ui-real-px, 1px)), calc(var(--quick-slot-size) / 2 - var(--ui-real-px, 1px)));
+                    height: max(calc(24 * var(--ui-real-px, 1px)), calc(#{chrome.$slim-high} / 2 - var(--ui-real-px, 1px)));
                     min-height: 0;
                     padding: 0;
                 }

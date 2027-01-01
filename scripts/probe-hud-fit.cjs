@@ -48,7 +48,7 @@ const BUTTONS = {
 if (TOUCH) {
     for (const [name, selector] of Object.entries(BUTTONS)) PIECES[name] = `app-touch-controls ${selector}`;
     // The panel and its tab each by itself: round both, a box takes in the floor under the tab.
-    Object.assign(PIECES, { party: '.side-body', partyTab: '.side-collapse', log: '.log-strip' });
+    Object.assign(PIECES, { party: '.side-body', partyTab: '.side-collapse', log: '.log-strip', moves: 'app-dungeon-move-cards .card:last-child' });
 }
 /** What Settings, Controls holds, before the page reads it. */
 const PAD = { v: 1, onScreenControls: 'always', touchButtonSize: Number(process.env.PMD_PROBE_BUTTONS || 100), touchSidesSwapped: !!process.env.PMD_PROBE_SWAP };

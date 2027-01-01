@@ -386,6 +386,7 @@ const underButtons = (page: Page): Promise<string[]> =>
         const pieces = boxes({
             party: '.side-body', 'the fold tab': '.side-collapse', vitals: '.vitals', floor: 'app-dungeon-floor-pill .pill',
             map: '.minimap-plate', requests: '.tracker', bar: '.bottom-bar', log: '.log-strip',
+            'the last move': 'app-dungeon-move-cards .card:last-child',
         });
         const buttons = boxes({ L: '.deck .shoulder-l', R: '.deck .shoulder-r', stick: '.deck .stick-base', faces: '.deck .diamond', START: '.deck .start' });
         const wrong = ['map', 'requests', 'log'].filter(name => !pieces.some(p => p.name === name)).map(name => `${name} is not drawn`);
@@ -395,6 +396,9 @@ const underButtons = (page: Page): Promise<string[]> =>
                 const depth = Math.min(r.right - b.left, b.right - r.left, r.bottom - b.top, b.bottom - r.top);
                 if (depth > 0.5) wrong.push(`${name} is ${Math.round(depth)}px under ${button}`);
             }
+        }
+        for (const pp of document.querySelectorAll('.bottom-bar .slim-facts .pp')) {
+            if (pp.scrollWidth > pp.clientWidth) wrong.push(`the PP ${pp.textContent?.trim()} is cut`);
         }
         return wrong;
     });
@@ -409,11 +413,15 @@ test.describe('the bar on a phone', () => {
         await openApp(page);
         test.skip(!(await assetsReachable(page)), 'asset CDN unreachable');
         await playFromMenu(page);
-        // A request, so its card is under the map.
-        await page.evaluate(() => (window as any).__pmdTestApi.acceptMission({
-            id: 'e2e-find', kind: 'daily', difficulty: 1, reward: { money: 100, rp: 1 }, dungeonId: 'tiny-woods',
-            type: 'find-item', client: 'Caterpie', targetFloor: 2, target: 'oran_berry',
-        }));
+        // A request, so its card is under the map, and four moves, so the row is full.
+        await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            await api.updateRosterEntry((await api.saveLeader()).id, { moves: ['Ember', 'Growl', 'Bite', 'Tackle'] });
+            await api.acceptMission({
+                id: 'e2e-find', kind: 'daily', difficulty: 1, reward: { money: 100, rp: 1 }, dungeonId: 'tiny-woods',
+                type: 'find-item', client: 'Caterpie', targetFloor: 2, target: 'oran_berry',
+            });
+        });
         await enterDungeon(page);
         await fillQuickSlots(page);
         await expectSettingMovesBar(page, '393x873', ['slot', 'arrow', 'bag', 'menu', 'move', 'move name']);

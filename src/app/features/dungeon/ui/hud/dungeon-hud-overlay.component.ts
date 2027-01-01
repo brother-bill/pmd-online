@@ -83,7 +83,7 @@ import { DungeonFloorPillComponent } from './dungeon-floor-pill.component';
 import { DungeonVitalsComponent } from './dungeon-vitals.component';
 import { DungeonMoveCardsComponent, type MoveRestorePress } from './dungeon-move-cards.component';
 import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
-import { hudTopRow, itemRow, rowHeight, sideRoom, slotsFitBar, type TopRow } from './hud-fit';
+import { hudTopRow, itemRow, rowHeight, sideRoom, slimMost, slotsFitBar, type TopRow } from './hud-fit';
 import { logRoom } from './bar-size';
 import { BarSizer } from './bar-sizer';
 import { HudArranger } from './hud-arranger';
@@ -235,6 +235,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             [attr.data-vitals]="topRow()?.vitals ?? null"
             [style.--dhud-vitals-shift.px]="topRow()?.shift ?? null"
             [style.--dhud-pill-max.px]="topRow()?.pillMax ?? null"
+            [style.--dhud-slim-most.px]="slimMost()"
             [style.--quick-slot-size.px]="slotSize()"
             [style.--bar-button-size.px]="buttonSize()"
             [style.--row-height.px]="rowHigh()"
@@ -1231,6 +1232,9 @@ export class DungeonHudOverlayComponent {
     /** The slim row is too low for a move's name on two lines (`slimRowShort`). */
     protected readonly slimShort = signal(false);
 
+    /** How wide each of its buttons may be (`slimMost`); null anywhere else. */
+    protected readonly slimMost = signal<number | null>(null);
+
     /** The requests are open in a HUD short of room, where they start folded. */
     protected readonly requestsOpen = computed(
         () => this.layout.snug() && this.ui.dungeonHudPrefs(false, true).requests === 'expanded',
@@ -1669,6 +1673,9 @@ export class DungeonHudOverlayComponent {
             const scale = this.host.getBoundingClientRect().width / (this.host.clientWidth || 1);
             if (this.layout.sideways()) this.slimShort.set(slimRowShort(slimBarControlPx(scale)));
             if (bar) this.barRoom.set(bar.clientWidth);
+            // The moves drawn, and the items button over Bag; Menu beside them where START is not on the screen.
+            const count = (selector: string) => (this.layout.sideways() && bar?.querySelectorAll(selector).length) || 0;
+            this.slimMost.set(slimMost(bar?.clientWidth ?? 0, count('app-dungeon-move-cards .card'), count('.sys.bag, .sys.menu'), real || 1));
             this.publishLogRoom();
             const was = this.store.hudBarCover();
             const camera = Math.max(0, cover - this.sideLogCover());
