@@ -1,5 +1,5 @@
-import type { DialogConfig } from '@angular/cdk/dialog';
 import { Component, InjectionToken, inject } from '@angular/core';
+import type { StaticProvider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 
@@ -568,7 +568,7 @@ describe('the pictures a dialog could not load', () => {
     it('leave what the caller provides in place', () => {
         const dialogs = TestBed.inject(DialogService);
         const WHO = new InjectionToken<string>('who');
-        const who = (providers: DialogConfig['providers']) =>
+        const who = (providers: StaticProvider[] | (() => StaticProvider[])) =>
             dialogs.open(PictureMemoryDialogComponent, { providers }).componentRef!.injector.get(WHO);
         expect(who([{ provide: WHO, useValue: 'a list' }])).toBe('a list');
         expect(who(() => [{ provide: WHO, useValue: 'a function' }])).toBe('a function');
