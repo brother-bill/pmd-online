@@ -257,6 +257,21 @@ opens a camera left shut, builds the graphics again once, and then shows the
 render-failure page. `scripts/probe-black-town.cjs` drives each known way
 there on an emulated phone.
 
+**What the next black-screen report tells us.** The in-game bug report carries
+two extra rows in its error list (`picture-facts.ts`). Read them in this order:
+
+| Row and words | What it means |
+|---|---|
+| `state/picture`: `curtain … stalled`, and `state/player`: `waiting 1: <file>` | A file was asked for and never came. The file is named. |
+| `state/picture`: `context LOST` | The browser took the graphics and did not give them back. |
+| `state/picture`: `loop 0 in 250 ms` | Phaser's loop stopped. The throw that stopped it is an error row above. |
+| `state/picture`: `camera 0` or `fade 1`, with `curtain up` | The map was ready and its camera was left shut. |
+| `state/picture`: `picture BLACK` with the camera open | The GPU dropped the draws or the textures. `webgl` and `max` name the chip and its limits. |
+| `state/player`: `no answer N: <files>` | Requests a blocker or a dropped link ate, newest first. |
+
+`state/player` also names the leader by dex number and coat, and the last
+story beat seen.
+
 ## §7 Open items
 
 - none (proposed as a fleet ticket by job 10667) Pop-in after the card lifts
