@@ -112,7 +112,7 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
 /**
  * The 3D views' camera buttons (owner 2026-11-04: they drew as the
  * browser's own buttons, in a serif face, in both the camp and the house):
- * ONE strip for both, `Camp3dViewComponent` and `Home3dViewComponent`, so
+ * ONE strip for the camp (`Camp3dViewComponent`) and the lake, so
  * the two cannot drift again.
  *
  * - **Look**: the HUD's panel family, `.pmd-hud-panel` in styles.scss (the

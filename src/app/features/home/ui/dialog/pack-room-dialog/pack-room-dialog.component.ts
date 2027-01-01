@@ -78,7 +78,7 @@ import { LightButtonsComponent } from '../../rooms/light-buttons/light-buttons.c
 import { ViewButtonsComponent } from '../../rooms/view-buttons/view-buttons.component';
 import { WareAislesComponent } from '../../rooms/ware-aisles/ware-aisles.component';
 import { YardBedsComponent, type BedAct } from '../../rooms/yard-beds/yard-beds.component';
-import { keyShortcuts } from '../../home-editor/home-editor.component';
+import { keyShortcuts } from '../../../lib/aria-key-shortcut';
 import { LeaveDecoratingDialogComponent, type LeaveDecorating, type LeaveDecoratingData } from '../leave-decorating-dialog/leave-decorating-dialog.component';
 
 /** Each room's arrangement, kept in this browser. */

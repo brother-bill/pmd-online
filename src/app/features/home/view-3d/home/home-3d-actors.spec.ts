@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
+import type { Home3dRoomFrame } from '../../services/home-3d-frame';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { DIRECTION_OFFSETS, DIR_ORDER } from '../../../../shared/lib/grid/grid-util';

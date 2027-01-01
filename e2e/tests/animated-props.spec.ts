@@ -49,7 +49,13 @@ async function flowerSprites(page: Page): Promise<SpriteSnap[]> {
 }
 
 test.describe('animated objects (doc 30 §3.2)', () => {
-    test('a bed of flowers on the plot plays, and not in lockstep', async ({ game }) => {
+    test('a bed of flowers on the plot plays, and not in lockstep', {
+        tag: '@quarantine',
+        annotation: {
+            type: 'quarantine',
+            description: '2026-12-31 #8115: the bed stood in a furnished 2D house, and every 2D house is the plain room now; it needs another place that draws animated pieces',
+        },
+    }, async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['objects/Flowers_Town_3.Flip.png']);
 

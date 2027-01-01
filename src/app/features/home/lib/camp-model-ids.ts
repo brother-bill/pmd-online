@@ -1,5 +1,5 @@
 import type { PlotFacts } from '../services/camp-3d-walk.service';
-import type { Home3dYardHouse } from '../services/home-3d-overlay.service';
+import type { Home3dYardHouse } from '../services/home-3d-yard-house';
 import { flatModelAsk } from '../../../shared/config/flat-furniture-3d.config';
 import { flowerSpeciesOf } from '../../../shared/config/flower-genetics';
 import { getFurnitureDef, type FurnitureDef } from '../../../shared/config/furniture-registry';

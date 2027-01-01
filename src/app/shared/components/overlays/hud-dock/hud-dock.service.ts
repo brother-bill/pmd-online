@@ -280,10 +280,9 @@ export const HUD_DOCK_TOP_START_VAR = '--hud-dock-top-start';
  *
  * Orders in use, so a new item picks a free slot rather than guessing:
  * 0 the chat (the start lane, or the row under an upright canvas), 1 the
- * emote wheel's button beside its icon (over a full view only), 10 the "3D view" button a room
- * (`Home3dWalkHostComponent`) or a camp (`Camp3dWalkHostComponent`) shows
- * while its 3D view is down after a failure; a room and its camp are never
- * up at once — 20 the house's Decorate (the walked 3D
+ * emote wheel's button beside its icon (over a full view only), 10 the "3D view" button the camp
+ * (`Camp3dWalkHostComponent`) shows while its 3D view is down after a
+ * failure, 20 the house's Decorate (the walked 3D
  * camp has it in its row at the top left), 21 its Residents, 30 the square's Friends
  * (`HubMenuComponent`). Out of the row (`float`): 40 the quick mute's
  * speaker, while muted (`MuteShortcutComponent`).

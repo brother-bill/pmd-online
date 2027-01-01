@@ -1,10 +1,9 @@
 /**
  * Is a drawn Pokémon clear of the walls (owner playtest 2026-11-21: "that
  * should not happen regardless of pokemon size, always keep them within the
- * walls/house")? The judgment over the 3D probes' raw geometry, world units:
- * `__pmdTestApi.home3d.walkerClearance()` (`roomActorClearance`, `home-3d-probe.ts`) and
+ * walls/house")? The judgment over the camp probe's raw geometry, world units:
  * `__pmdTestApi.camp3d.walkerClearance()` (`campWalkerClearance`, `camp-3d-probe.ts`).
- * Kept here, not in the probes, so the 3D chunks carry none of it.
+ * Kept here, not in the probe, so the 3D chunks carry none of it.
  */
 
 /** One drawn body (`Home3dActorReach`): feet, reach either side, the z its depth stands on, upright or flat. */
@@ -22,18 +21,6 @@ export interface ActorReach {
 const BODY_HALF = 8 * (0.5 / 16);
 /** A float's worth: feet stop ON a face. */
 const TOUCH = 1e-3;
-
-/** Why this body is inside the room's walls, or null when it is clear. */
-export function roomWallFault(
-    walls: { readonly left: number; readonly right: number; readonly back: number },
-    actor: ActorReach,
-): string | null {
-    if (actor.x - actor.left < walls.left - TOUCH) return `${actor.id} reaches ${(walls.left - (actor.x - actor.left)).toFixed(3)} into the left wall`;
-    if (actor.x + actor.right > walls.right + TOUCH) return `${actor.id} reaches ${(actor.x + actor.right - walls.right).toFixed(3)} into the right wall`;
-    if (!actor.upright) return `${actor.id} sorts flat, so the back wall can cut its head`;
-    if (actor.depthZ <= walls.back) return `${actor.id} sorts behind the back wall's face (${actor.depthZ.toFixed(3)} <= ${walls.back.toFixed(3)})`;
-    return null;
-}
 
 /**
  * Why this body is inside the house, or null when it is clear: its feet

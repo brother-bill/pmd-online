@@ -8,9 +8,7 @@ import {
     safeRoomCell,
     atRoomDoor,
     besideRoomDoor,
-    houseHasBackRoom,
     innerDoorOf,
-    onInnerDoor,
     roomDescriptor,
 } from './room-map';
 import { CELL_PX, WALL_FACE_PX, cellToWorld, worldToCell } from '../../../shared/lib/home-draw/furniture-draw';
@@ -163,21 +161,9 @@ describe('the door between the main room and the back room (owner playtest 2026-
     });
 
     it('there is none without both rooms, and none in the yard or the tent', () => {
-        expect(houseHasBackRoom([main, yard])).toBe(false);
         expect(innerDoorOf(main, [main, yard])).toBeNull();
-        expect(houseHasBackRoom([main, back, yard])).toBe(true);
         expect(innerDoorOf(yard, [main, back, yard])).toBeNull();
         expect(innerDoorOf(tentRoom(), [main, back])).toBeNull();
-    });
-
-    it('a tap goes through it on its step or on the wall it is drawn on, and nowhere else', () => {
-        const door = innerDoorOf(main, [main, back])!;
-        expect(onInnerDoor(door, { x: 9, y: 1 })).toBe(true);
-        expect(onInnerDoor(door, { x: 9, y: 0 })).toBe(true);
-        // A Free pick inside the cell is the cell.
-        expect(onInnerDoor(door, { x: 9.5, y: 0.25 })).toBe(true);
-        expect(onInnerDoor(door, { x: 8, y: 1 })).toBe(false);
-        expect(onInnerDoor(door, roomDoor(main))).toBe(false);
     });
 
     it('its step is a floor cell a walker can reach from the front door', () => {

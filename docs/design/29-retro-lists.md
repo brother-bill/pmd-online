@@ -180,7 +180,7 @@ scrolling, and paging it would be worse than the scrollbar.
 | `team-management-dialog` | `.roster-list` | chooser, multi-control rows | **icon grid, external pages — shipped, §6f** (an Aria grid of rows first, §6b). A party strip over a box of `PokemonIconComponent` cells; the box's measured window is the store's page size, and a press opens the row menu (§7c) |
 | `storage-dialog` | `.rows.bag` + `.rows.vault` | chooser ×2 | **icon grid — shipped, §6c** (was two cursor lists, §7b). One `appPmdIconGrid` per tab; the locked bin is still the vault grid's tail rather than a third rail, now a flag on a cell |
 | ~~`pokemon-selector-dialog`~~ | — | — | Deleted 2026-11-14: folded into the sprite viewer (Dev tools → Pokémon), which is not a windowed chooser |
-| `home-editor` palette | `.rows` | chooser ×2 | **cursor list — shipped, §7b.** Palette and swatches both; `arrowsOut="pass"` because there is no dialog walk to decline Left/Right to |
+| ~~`home-editor` palette~~ | — | — | Deleted 2026-12-27 with the old rooms' editor |
 | `debug-asset-map` | `.map-body` | prose | leave; `?debug` only |
 | `chat-widget` | `.chat-log` | **chat + dungeon transcript** | **keeps its scrollbar — §8** |
 | `chat-widget` | `.quick-menu` | chooser | already a `LibGameMenuComponent` — §5 |

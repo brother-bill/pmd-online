@@ -8,7 +8,7 @@ import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { orbitPosition } from '../../../../shared/lib/three/orbit-placement';
 import { PMD_BILLBOARD_SET_FRONT, PmdBillboard, type BillboardView } from '../../../../shared/lib/three/pmd-billboard';
 import type { PmdAnimationSheet, PmdSpriteSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
-import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
+import type { Home3dRoomFrame } from '../../services/home-3d-frame';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { ROOM_ORIGIN, roomWalkBounds } from '../../scenes/room-map';
 import { home3dActorInsideWalls, home3dActors, home3dRoomBodyWidth } from './home-3d-actors';

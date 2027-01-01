@@ -36,14 +36,13 @@ afterEach(() => vi.restoreAllMocks());
  */
 
 const methods = PlotScene.prototype as unknown as {
-    enterInterior(opts?: { door?: boolean }): Promise<void>;
+    enterInterior(): Promise<void>;
     shutDoorAfterReveal(stage: { generation: number; owner: number }): void;
     resetVisitState(): void;
     onDistrictCreate(): Promise<void>;
     createStructure(): Promise<void>;
     yardGroundArt(room: object): YardGroundArt;
     loadYardArt(): Promise<boolean>;
-    home3dYardFacts(): { house: { visual?: ResolvedHouseVisual; structure?: string; intended?: string } | null } | null;
     viewStructure(): HouseDef;
 };
 
@@ -500,14 +499,6 @@ describe('walking in: the door opens on the house, then the existing fade', () =
         expect(f.order.at(-1)).toBe('transition');
     });
 
-    it('a slot’s sign is not the house’s door: no swing, straight to the fade', async () => {
-        const f = entering();
-        const play = vi.spyOn(f.visuals, 'play');
-        await methods.enterInterior.call(f.subject, { door: false });
-        expect(play).not.toHaveBeenCalled();
-        expect(f.order).toEqual([`fade:${cell(0, 0)}`, 'suspend', 'transition']);
-    });
-
     it('a shutdown mid-swing settles the await and walks nowhere', async () => {
         const f = entering();
         const walking = methods.enterInterior.call(f.subject);
@@ -630,9 +621,9 @@ describe('a controller per staging', () => {
 
 // ─── the yard pane's art and the 3D facts, off the same resolved contract ───
 
-describe('loadYardArt, yardGroundArt and home3dYardFacts resolve the same sheets', () => {
+describe('loadYardArt and yardGroundArt resolve the same sheets', () => {
     const DESCRIPTOR = { key: 'forest', image: 'forest.png' } as DistrictDescriptor;
-    function yardScene(opts: { live?: SheetEntry[]; loaded?: string[]; nightLoads?: boolean; house?: HouseDef; standing?: HouseDef } = {}) {
+    function yardScene(opts: { live?: SheetEntry[]; loaded?: string[]; nightLoads?: boolean; house?: HouseDef } = {}) {
         const loaded = opts.loaded ?? [belowTextureKey(DESCRIPTOR)];
         const live = opts.live ?? ACCEPTED;
         const subject = Object.assign(Object.create(PlotScene.prototype) as object, {
@@ -640,7 +631,6 @@ describe('loadYardArt, yardGroundArt and home3dYardFacts resolve the same sheets
             visits: { snapshot: () => undefined, readOnly: () => false, operation: () => 0 },
             viewTerrain: () => ({ descriptor: DESCRIPTOR }),
             viewStructure: () => opts.house ?? V2,
-            standingStructure: () => opts.standing ?? opts.house ?? V2,
             ensureDistrictAssets: vi.fn(async () => undefined),
             sheetLoader: {
                 get: (_category: string, key: string) => live.find(entry => entry.key === key) ?? (key === LEGACY.sheet ? { key } : undefined),
@@ -669,20 +659,8 @@ describe('loadYardArt, yardGroundArt and home3dYardFacts resolve the same sheets
         const art = methods.yardGroundArt.call(f.subject, room).house!;
         expect(art).toMatchObject({ def: V2, texture: DAY_KEY, frame: cell(0), visual: VISUAL, nightTexture: NIGHT_KEY });
         expect(art.door).toEqual({ x: 60, y: 60 });
-        expect(methods.home3dYardFacts.call(f.subject)!.house!.visual).toEqual(VISUAL);
         // Everything already in: nothing new, no redraw.
         expect(await methods.loadYardArt.call(f.subject)).toBe(false);
-    });
-
-    it('hands the 3D yard the structure it stands for, so it asks a themed house\'s model first (doc 77 §3.2, B1)', async () => {
-        const hero = getHouse('h1s04')!;
-        const f = yardScene({ standing: hero });
-        await methods.loadYardArt.call(f.subject);
-        const house = methods.home3dYardFacts.call(f.subject)!.house!;
-        expect(house).toMatchObject({ structure: V2.id, intended: hero.id });
-        // Drawn as itself, there is no `intended` to carry.
-        const plain = yardScene();
-        expect(methods.home3dYardFacts.call(plain.subject)!.house!).not.toHaveProperty('intended');
     });
 
     it('a failed night load is a day-only facade, and a stale visit asks for no night at all', async () => {
@@ -691,7 +669,6 @@ describe('loadYardArt, yardGroundArt and home3dYardFacts resolve the same sheets
         const art = methods.yardGroundArt.call(failed.subject, room).house!;
         expect(art.visual).toEqual(DAY_ONLY);
         expect(art.nightTexture).toBeUndefined();
-        expect(methods.home3dYardFacts.call(failed.subject)!.house!.visual!.night).toBeNull();
 
         const stale = yardScene();
         stale.subject.sheetLoader.ensureLoaded.mockImplementationOnce(async () => {
@@ -708,7 +685,6 @@ describe('loadYardArt, yardGroundArt and home3dYardFacts resolve the same sheets
         const art = methods.yardGroundArt.call(f.subject, room).house!;
         expect(art).toMatchObject({ def: LEGACY, frame: `${LEGACY.sheet}_000_000.png`, visual: null });
         expect(art.nightTexture).toBeUndefined();
-        expect(methods.home3dYardFacts.call(f.subject)!.house!.visual).toBeUndefined();
     });
 
     it('a camp load that throws still draws what it has', async () => {

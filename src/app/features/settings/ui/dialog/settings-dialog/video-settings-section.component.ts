@@ -15,7 +15,7 @@ import { PerformanceOverlayService } from '../../../../../core/services/performa
 import { GRAPHICS } from '../../../../../shared/config/graphics.config';
 import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../../shared/lib/controls-labels/controls-labels';
-import { Home3dOverlayService } from '../../../../home/services/home-3d-overlay.service';
+import { View3dSwitchService } from '../../../../home/services/view-3d-switch.service';
 import { View2dOnlyService } from '../../../../home/services/view-2d-only.service';
 import {
     GRAPHICS_PRESET_ORDER,
@@ -344,7 +344,7 @@ export class VideoSettingsSectionComponent {
     protected readonly graphics = inject(GraphicsSettingsService);
     protected readonly performance = inject(PerformanceOverlayService);
     protected readonly view2d = inject(View2dOnlyService);
-    private readonly home3d = inject(Home3dOverlayService);
+    private readonly view3d = inject(View3dSwitchService);
     private readonly dialogs = inject(DialogService);
     private readonly bindings = inject(InputBindingsService);
     private readonly trans = inject(TranslationService);
@@ -380,7 +380,7 @@ export class VideoSettingsSectionComponent {
      * The simple camp is a choice only where there is another: a device that
      * cannot draw 3D has it anyway.
      */
-    protected readonly simpleOffered = this.home3d.enabled() && !this.view2d.cannotDraw();
+    protected readonly simpleOffered = this.view3d.enabled() && !this.view2d.cannotDraw();
 
     /** What the quality is now, or which camp, in words, for the live region: empty until the player changes something. */
     protected readonly qualityAnnouncement = signal('');

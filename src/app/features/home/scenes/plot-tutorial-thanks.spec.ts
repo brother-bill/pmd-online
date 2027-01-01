@@ -45,7 +45,7 @@ function setup(options: { beats?: string[]; found?: boolean } = {}) {
         interactionDb: database.service,
         interactionAuth: { accountVersion: 0, isSignedIn: () => false },
         save: { getStoryFlag: vi.fn(async (flag: string) => flags[flag] === true) },
-        home3d: { isOpen: () => false }, home3dWalk: { isOpen: () => false }, roomScene: false,
+        roomScene: false,
         visits: { operation: () => operation, readOnly: () => false },
         storyState: {
             hasBeat: async (id: string) => beats.has(id),

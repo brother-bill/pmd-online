@@ -1,6 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { enterPlot } from '../helpers/boot';
+import { waitForSceneRevealed } from '../helpers/scene-reveal';
 import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { advanceReadyLine } from '../helpers/tutorial-story';
 
@@ -130,32 +131,29 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
     /**
      * A road out never ends on a black screen with no way out (owner prod
      * 2026-11-28: the camp faded to black walking toward the plaza and
-     * stayed there, the yard's Decorate still drawn). Whatever the road
-     * waits on can fail or never answer, so `__pmdTestApi.breakNextHandoff`
+     * stayed there). Whatever the road waits on can fail or never
+     * answer, so `__pmdTestApi.breakNextHandoff`
      * makes the camp's next handoff do each: `'reject'` answers an error, as
      * a request that came back 504 does, and `'hang'` never answers, which
      * the road's own time limit (`BALANCE.sceneLoading.roadOutLimitMs`)
-     * ends. Each time the camp must come back faded in, with its walker, its
-     * Decorate and one line saying the road did not open; walking in again
+     * ends. Each time the camp must come back faded in, with its walker
+     * and one line saying the road did not open; walking in again
      * is the retry, and it goes.
      *
-     * The first walk starts the moment the walker is free, which is before
-     * the camp's arrival curtain has lifted, and the road home is a step from
-     * the spawn: a refused road is often given back under that curtain. The
-     * line then waits for it to lift (`DistrictScene.sayRoadStalled`). Until
-     * 2026-12-01 it was dropped instead, and this test failed on every run
-     * on a box whose curtain lifted a little later than the refusal landed.
+     * The first walk waits for the camp to be on screen. The walker is free
+     * before that, but this test's one key press can be lost while the camp
+     * is still arriving, and nothing presses it again. A road refused under
+     * the arrival curtain is `district-exit-prompt.spec.ts`'s.
      */
     test('a road out that fails or never answers gives the camp back, and walking in again goes', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
         await enterPlot(page);
         await waitForPlayerControl(page, 30_000);
+        await waitForSceneRevealed(page, 'the camp');
         const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
         const hub: { x: number; w: number } = base.exits.hub;
         const toward = hub.x + hub.w / 2 > base.spawn.x ? 'ArrowRight' : 'ArrowLeft';
-        const decorate = page.locator('app-hud-dock, app-view-3d-camera-tools').getByRole('button', { name: /Decorate$/ });
-        await expect(decorate).toBeVisible();
         const cover = () => page.evaluate(() => (window as any).__pmdTestApi.cameraEffects()?.cover ?? null);
 
         for (const mode of ['reject', 'hang'] as const) {
@@ -168,14 +166,10 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
             } finally {
                 await page.keyboard.up(toward);
             }
-            // The yard's Decorate goes with the camp at the start of the fade
-            // (seen while the road hangs; a rejected one is back in a blink).
-            if (mode === 'hang') await expect(decorate).toBeHidden();
             await advanceReadyLine(page, { shows: 'The road didn\'t open' });
             expect(await currentScene(page), `${mode}: still on the camp`).toBe('PlotScene');
             await waitForPlayerControl(page);
             await expect.poll(cover, { message: `${mode}: the camp faded back in` }).toBe(0);
-            await expect(decorate).toBeVisible();
         }
 
         // The retry is the road itself.

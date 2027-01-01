@@ -995,9 +995,7 @@ export class Camp3dScene {
 
     /**
      * One draw of the camp as it stands: this view's grade, then the post
-     * chain or a plain render. Each frame ends in it; a Decorate swap calls
-     * it once more (no step, no frame counted) to copy the picture in the
-     * same task (`View3dHandoverService.registerView`).
+     * chain or a plain render. Each frame ends in it.
      */
     redraw(dt = 0): void {
         // The grade is one uniform per page: this view's, for this draw.

@@ -467,9 +467,7 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
     district collider outlines, the click logger and the damage trace are
     Dev tools switches now (off by default, `docs/debug-tools.md`).
 - **One timeout, 90s, in `playwright.config.ts` — `test.setTimeout()`
-  calls do not get added.** One exists, `home-3d.spec.ts`'s 180s camp walk,
-  whose comment carries its measurements; it is the exception to remove,
-  not a precedent. 66 of them
+  calls do not get added.** 66 of them
   (211 minutes of declared budget, against a suite averaging 63s a test)
   were deleted on 2026-09-22; every one had been raised by somebody whose
   spec went red. A spec that cannot finish in 90s is a bug to file. The one

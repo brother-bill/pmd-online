@@ -8,7 +8,6 @@ import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../share
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
-import { home3dFrameDistance } from './home-3d-frame';
 import { home3dCursorRect, home3dPickCell, home3dPieces, home3dShell, type Home3dRay } from './home-3d-layout';
 import { Home3dPicker, home3dOpaqueAt } from './home-3d-pick';
 import { Home3dRoom } from './home-3d-room';
@@ -38,9 +37,8 @@ const YAW = 0;
 const PITCH = HOME_3D_STAGE.pitch;
 
 /**
- * The stage camera, framed as the view frames
- * the room (`home3dFrameDistance`), and drawn clear of the docked palette's
- * `inset` (the scene's `setViewOffset`) when there is one.
+ * The stage camera, far enough off that the whole room is in it, and drawn
+ * clear of a panel's `inset` (the scene's `setViewOffset`) when there is one.
  */
 function camera(
     az: number = YAW,
@@ -52,9 +50,7 @@ function camera(
     const cam = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, aspect, HOME_3D.cameraNear, HOME_3D.cameraFar);
     const framed = home3dShell(room);
     const pivot = new THREE.Vector3(framed.centre.x, framed.centre.y, framed.centre.z);
-    const fit = home3dFrameDistance(framed, { pitches: [PITCH], aspect: aspect * (1 - inset), fitWidth: true });
-    const dist = Math.min(HOME_3D_STAGE.maxDistance, Math.max(HOME_3D_STAGE.minDistance, fit));
-    placeOrbitCamera(cam, pivot, { az, polar, dist });
+    placeOrbitCamera(cam, pivot, { az, polar, dist: HOME_3D_STAGE.maxDistance });
     if (inset > 0) cam.setViewOffset(1600, 900, (1600 * inset) / 2, 0, 1600, 900);
     cam.updateProjectionMatrix();
     return cam;

@@ -29,9 +29,7 @@ import {
     ROOM_ORIGIN,
     atRoomDoor,
     besideRoomDoor,
-    houseHasBackRoom,
     innerDoorOf,
-    onInnerDoor,
     roomCameraBounds,
     roomColliders,
     roomDescriptor,
@@ -40,8 +38,8 @@ import {
     safeRoomCell,
 } from './room-map';
 import type { InnerDoor } from './room-map';
-import { roomFrame, roomPeers } from './room-frame';
-import type { RoomFrameInput, RoomPeerFilter, WorldActor } from './room-frame';
+import { roomPeers } from './room-frame';
+import type { RoomPeerFilter, WalkExtrasInput, WorldActor } from './room-frame';
 import { cameraShade } from './camera-shade';
 import { plotFrame } from './plot-frame';
 import { spriteVariantFor, type SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
@@ -91,7 +89,7 @@ import {
     yardOrigin,
 } from './base-ground';
 import { campSpotsCheck, houseScaleOn, type CampSpotsCheck, type StandingSpots } from './camp-spots-check';
-import { campDoor, campExitFacts, campPlotFacts, campStations, yardCampFacts } from './yard-camp-view';
+import { campDoor, campExitFacts, campPlotFacts, campStations } from './yard-camp-view';
 import type { CampHouse } from './yard-camp-view';
 import { campDressingItems } from '../config/camp-dressing.config';
 import { PlacedArtLoader } from './placed-art';
@@ -104,21 +102,17 @@ import { activeGamepad, padButtonPressed, padDirection } from '../../../shared/l
 import { domOwnsKey } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { CAMP_3D_CAMERA_ACTIONS, INPUT_ACTIONS, PLOT_ACTIONS, type InputAction } from '../../../shared/config/input-bindings.config';
-import { Home3dWalkService } from '../services/home-3d-walk.service';
 import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
+import { PlainRoomNoticeService } from '../services/plain-room-notice.service';
 import { Camp3dWalkService } from '../services/camp-3d-walk.service';
 import { RoomCurtain } from '../services/room-curtain.service';
 import { View2dOnlyService, plainRoom } from '../services/view-2d-only.service';
-import { View3dHandoverService } from '../services/view-3d-handover.service';
 import type { PlotFacts, PlotFrame, PlotSceneSource, PlotTap } from '../services/camp-3d-walk.service';
-import type { RoomTap } from '../services/plot-scene-source';
 import type { ClickWalkEnd } from '../../../core/scenes/district-kit/click-walk';
 import { faceTowardPointer } from '../../dungeon/lib/click-walk/pointer-face';
-import { pieceCellInReach, pieceWalkTarget, roomCellCentre, roomTileToWorld, type PieceWalkTarget } from './walk-3d-click';
+import { pieceCellInReach, pieceWalkTarget, type PieceWalkTarget } from './walk-3d-click';
 import { exitNameOfPromptKey } from '../../../core/scenes/district-kit/district-exit-signs';
 import { HomeEditorStore } from '../services/home-editor.store';
-import { HomePieceToolbarService, samePieceToolbarAnchor, type PieceToolbarAnchor } from '../services/home-piece-toolbar.service';
-import { pieceArtEdges, pieceToolbarBox2d, roomBoxToClient, type Edges2d } from '../lib/piece-toolbar-anchor-2d';
 import type { HomeStay } from '../ui/dialog/pack-room-dialog/pack-room-dialog.component';
 import { PackHomeService } from '../services/pack-home.service';
 import { PrizeHomeLoader } from '../services/prize-home.lazy';
@@ -137,7 +131,6 @@ import { WARES_MENU_DIALOG } from '../../../core/dialogs/wares-menu.dialog';
 import { WARES_SHOP } from '../../../core/dialogs/wares-shop';
 import { HomeResidentsDialogComponent } from '../ui/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../services/home-residents.service';
-import { Home3dOverlayService, home3dYardHouse } from '../services/home-3d-overlay.service';
 import { HomeVisitStore } from '../services/home-visit.store';
 import type { VisitTarget } from '../services/home-visit.store';
 import { HomeVisitRequestService } from '../services/home-visit-request.service';
@@ -200,7 +193,6 @@ import {
     blockedCells,
     footprintBox,
     footprintSize,
-    itemAt,
     roomDoor,
     roomSlotCap,
     tentRoom,
@@ -232,7 +224,6 @@ import {
 } from './interior-set';
 import type { InteriorSet, YardGroundArt } from './interior-set';
 import { isOutdoorRoom, yardGroundCut } from '../../../shared/lib/home-draw/yard-ground';
-import type { Home3dRoomFrame, Home3dYardFacts } from '../services/home-3d-overlay.service';
 import { buildYardSet, yardPropDepth, yardStructureDepth, yardWalkerDepth } from './yard-set';
 import { FlowerStripSway } from './flower-strip-sway';
 import { placedPropName } from './placed-props';
@@ -242,7 +233,7 @@ import { walkFrameAnimation } from '../services/walk-frame';
 import { bellSwayAngle, bellSwayMs } from '../lib/bell-sway';
 import type { YardSet } from './yard-set';
 import type { ShadowArt, SparkleArt } from './placed-props';
-import { SHADOW_SHEET, WALL_FACE_PX, worldToTile } from '../../../shared/lib/home-draw/furniture-draw';
+import { SHADOW_SHEET, WALL_FACE_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { stillFrameName } from '../../dungeon/lib/sheets/animated-prop';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { asCrop, asFlower, CROP_RIPE_STAGE, plantedFlower } from '../../../shared/lib/garden/garden';
@@ -278,11 +269,10 @@ import { PLOT_LIGHTING, litPlotDescriptor, plotStructureTarget } from './plot-li
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { PlotRefundsService } from '../services/plot-refunds.service';
 import { padRoutesHeld } from '../lib/camp-hud-focus';
-import { houseDoor, type HouseDoor } from '../lib/decorate-entry';
+import { houseDoor } from '../lib/decorate-entry';
 import { HomeSongService, homeSongChange } from '../services/home-song.service';
 import { HomeSongDialogComponent } from '../ui/dialog/home-song-dialog/home-song-dialog.component';
-import { parseYardSpot, readDecorateWalkIn, type YardSpot } from '../lib/decorate-return';
-import { makeWorldTextReadable } from '../../../shared/lib/canvas-text/screen-text-size';
+import { parseYardSpot, type YardSpot } from '../lib/yard-spot';
 import { PLOT_SIGN_ART } from '../config/road-sign';
 import { WARES_KEEPER, WARES_PROMPT_LIFT_WORLD, WARES_STALL_ART, waresKeeper3dPoint, waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';
 import { SHOP_DIALOG } from '../../../core/dialogs/shop.dialog';
@@ -582,15 +572,8 @@ export class PlotScene extends DistrictScene {
     private readonly tutorialReward = inject(TutorialRewardService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly editor = inject(HomeEditorStore);
-    /** The piece toolbar (#4474): this scene draws its anchor over the 2D room while the editor is open here. */
-    private readonly pieceToolbar = inject(HomePieceToolbarService);
-    /** Set while this scene is a view that draws the bar (`HomePieceToolbarService.attachView`). */
-    private undrawPieceToolbar: (() => void) | null = null;
-    /** The anchor this scene last published, so taking it down never clears another view's. */
-    private publishedToolbarAnchor: PieceToolbarAnchor | null = null;
-    private readonly home3dWalk = inject(Home3dWalkService);
-    private readonly home3d = inject(Home3dOverlayService);
     private readonly camp3dWalk = inject(Camp3dWalkService);
+    private readonly plainRoomNotice = inject(PlainRoomNoticeService);
     private readonly roomCurtain = inject(RoomCurtain);
     private readonly yardPieces = inject(YardPiecesService);
     private readonly gateBanner = inject(GateBannerService);
@@ -601,7 +584,6 @@ export class PlotScene extends DistrictScene {
     /** 2D-only mode (owner 2026-12-21): the one default camp and room, nothing customizable. */
     private readonly view2d = inject(View2dOnlyService);
     private readonly waresShop = inject(WARES_SHOP);
-    private readonly handover = inject(View3dHandoverService);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly visits = inject(HomeVisitStore);
     /** A visit asked for from the Escape menu's Friends list (`visitFromMenu`). */
@@ -737,20 +719,6 @@ export class PlotScene extends DistrictScene {
     /** The packs' pieces out here as they come to stand (`YardPiecesService`). */
     private yardPiecesWatcher?: EffectRef;
     /**
-     * This room was walked into by the yard's Decorate (`decorateFromYard`):
-     * the editor opens on the Yard once the room stands. Read from this
-     * visit's scene data, so it can never outlive the one walk.
-     */
-    private decorateOnArrival = false;
-    /**
-     * Where on the camp that Decorate was pressed (`decorate-return.ts`):
-     * the editor's close walks the player back out to it. Null for a
-     * Decorate pressed in the house, which stays in the house.
-     */
-    private decorateBack: YardSpot | null = null;
-    /** Lets the room's walk mode up again once the yard's Decorate is done with it (`Home3dWalkService.holdForEditor`). */
-    private releaseWalkForEditor?: () => void;
-    /**
      * Back on the camp from the yard's Decorate: the spot the walker is
      * stood on, facing as they were, and the 3D camera's framing. Null for
      * every other arrival.
@@ -858,36 +826,17 @@ export class PlotScene extends DistrictScene {
         lift?: number;
     };
 
-    // ─── the editor cursor + residents (T2b) ───
-    private cursorRect?: Phaser.GameObjects.Rectangle;
-    /** A Free press is down on the room: its release places (see the pointer handlers). */
-    private freeDragArmed = false;
-    private cursorLabel?: Phaser.GameObjects.Text;
-    /** Placement cells, shown only while the editor owns the room. */
-    private gridLines?: Phaser.GameObjects.Graphics;
     private residentSprites = new Map<string, ResidentSprite>();
     private residentTimer?: Phaser.Time.TimerEvent;
     private residentTalkBusy = false;
-    /** Withdraws this room from the home's 3D view (`Home3dOverlayService.attachScene`). */
-    private detachHome3d?: () => void;
     /** Withdraws this camp from the camp's 3D view (`Camp3dWalkService.attachSource`, ticket #3303). */
     private detachCamp3d?: () => void;
     /** What this scene last attached to `Camp3dWalkService`: its shutdown leaves only its own view. */
     private camp3dSource?: PlotSceneSource;
-    /**
-     * Withdraws the camp under the yard from the docked editor
-     * (`Home3dOverlayService.attachYardCamp`, doc 77 §2.2, A4): set while the
-     * editor is open in this room scene on a camp the 3D view draws.
-     */
-    private detachYardCamp?: () => void;
-    /** Follows the editor opening and closing, and publishes the yard's camp while it is open (`syncYardCamp`). */
-    private yardCampWatcher?: EffectRef;
 
     // ─── visiting (T2c) ───
     /** True while the visit dialog / a visit transition owns the scene. */
     private visitBusy = false;
-    /** The pointing hand in a VISITED house (the editor's cursor is ours). */
-    private visitCursor = { x: 1, y: 1 };
     private readonly visitedRoomId = signal(MAIN_ROOM_ID);
     /**
      * The room the walker is standing in (owner playtest 2026-11-21): the
@@ -1223,7 +1172,6 @@ export class PlotScene extends DistrictScene {
         this.campWater = undefined;
         this.interiorOpen = false;
         this.visitBusy = false;
-        this.visitCursor = { x: 1, y: 1 };
         this.sitting = undefined;
         this.yardInteraction = this.yardUse = undefined;
         this.yardSet = undefined;
@@ -1305,9 +1253,8 @@ export class PlotScene extends DistrictScene {
     }
 
     protected override isUiCaptured(): boolean {
-        // A Decorate swap's held 3D picture ignores input (`View3dHandoverService`),
-        // and so does the walk while the 2D-only notice's buttons hold focus (F6 / R↑).
-        return super.isUiCaptured() || this.editor.open() || this.handover.holding() || this.camp3dWalk.hudFocus();
+        // The walk ignores input while the 2D-only notice's buttons hold focus (F6 / R↑).
+        return super.isUiCaptured() || this.editor.open() || this.camp3dWalk.hudFocus();
     }
 
     /**
@@ -1316,7 +1263,7 @@ export class PlotScene extends DistrictScene {
      * over it would answer the same arrows.
      */
     protected override hubMenuAllowed(): boolean {
-        return super.hubMenuAllowed() && !this.editor.open() && !this.handover.holding() && !this.camp3dWalk.hudFocus();
+        return super.hubMenuAllowed() && !this.editor.open() && !this.camp3dWalk.hudFocus();
     }
 
     /**
@@ -1350,18 +1297,17 @@ export class PlotScene extends DistrictScene {
         this.refreshYardGeometry();
 
         if (this.arrivedFrom === 'room' && this.returnSpot) {
-            // Back from the yard's Decorate (`decorate-return.ts`): where the
-            // player stood, facing as they were, and the 3D camera's framing
-            // for the camp's view to mount on. They never walked through the
-            // door, so the house stays shut.
+            // Staged anew round the player (`followSpots`): where they stood,
+            // facing as they were, and the 3D camera's framing for the camp's
+            // view to mount on. They never walked through the door, so the
+            // house stays shut.
             const spot = this.returnSpot;
             this.placeLeader(spot.x, spot.y);
             this.player.face(spot.facing, spot.heading);
             this.camp3dWalk.resumeFraming(spot.camera);
-            // The editor was left on the Yard; the house's own room is what
-            // the next walk in through the door shows (the room did this
-            // itself while the player stayed inside, `updateRoomWalker`).
-            if (this.editor.room()?.id === EXTERIOR_ID && !this.editor.open()) this.editor.selectRoom(0);
+            // The beds were moved on the yard (`YardBedsService`); the house's
+            // own room is what the next walk in through the door shows.
+            if (this.editor.room()?.id === EXTERIOR_ID) this.editor.selectRoom(0);
         } else if (this.arrivedFrom === 'room') {
             const door = this.doorPoint();
             this.placeLeader(door.x, door.y + CELL_PX);
@@ -1470,7 +1416,7 @@ export class PlotScene extends DistrictScene {
             const generation = this.interactionDb.saveGeneration;
             // No picker in 2D-only mode (`View2dOnlyService.camp`): the camp is not customizable there.
             const owned = () => this.campAsk === attempt && this.stageOwns(stage) && !this.roomScene &&
-                !this.visits.readOnly() && !this.mapPreview.active() && !this.roomIn3d() && !this.view2d.camp() &&
+                !this.visits.readOnly() && !this.mapPreview.active() && !this.view2d.camp() &&
                 generation === this.interactionDb.saveGeneration;
             if (!owned() || this.campAskPutOff === generation) return true;
             if (!(await this.terrains.pickOwed())) return true;
@@ -1487,17 +1433,6 @@ export class PlotScene extends DistrictScene {
         } finally {
             if (this.campAsk === attempt) this.campAsk = undefined;
         }
-    }
-
-    /**
-     * Is a ROOM's 3D view up — the home overlay or the room walk? Either
-     * refuses the arrival stories, which are staged on the camp and would
-     * play behind it. The camp's own 3D view (`Camp3dWalkService`) is not
-     * asked, on purpose (ticket #3303, B3D-12): it draws the story's cast
-     * from the plot's frame and frames what the director's camera frames.
-     */
-    private roomIn3d(): boolean {
-        return this.home3d.isOpen() || this.home3dWalk.isOpen();
     }
 
     /** Where the Partner stands for both arrival scenes: one cell below the hero. */
@@ -1524,7 +1459,7 @@ export class PlotScene extends DistrictScene {
             const generation = this.interactionDb.saveGeneration, account = this.interactionAuth.accountVersion;
             const signedIn = this.interactionAuth.isSignedIn();
             const owned = () => this.rescueThanks === attempt && this.stageOwns(stage) && !this.roomScene &&
-                !this.visits.readOnly() && !this.roomIn3d() &&
+                !this.visits.readOnly() &&
                 generation === this.interactionDb.saveGeneration && account === this.interactionAuth.accountVersion &&
                 signedIn === this.interactionAuth.isSignedIn();
             if (!owned()) return false;
@@ -1609,7 +1544,6 @@ export class PlotScene extends DistrictScene {
             const generation = this.interactionDb.saveGeneration, account = this.interactionAuth.accountVersion;
             const signedIn = this.interactionAuth.isSignedIn();
             const owned = () => this.homeWelcome === attempt && this.stageOwns(stage) && !this.roomScene && !this.visits.readOnly() &&
-                !this.roomIn3d() &&
                 generation === this.interactionDb.saveGeneration && account === this.interactionAuth.accountVersion &&
                 signedIn === this.interactionAuth.isSignedIn();
             if (!owned()) return;
@@ -1749,12 +1683,8 @@ export class PlotScene extends DistrictScene {
         // HubWorldPlayer owns movement. The placement overlay owns its
         // cursor; these listeners handle only the remappable home verbs.
         //
-        // The editor key/button is NOT here. `HomeEditorComponent` owns it
-        // for both worlds: this scene used to poll pad button 3 for "toggle
-        // the editor" while the overlay treated the same button as "open /
-        // next pane", so the two handlers raced on every press (doc 22 §5.5
-        // already said the Phaser side must not poll while the editor owns
-        // input — this is that line being true).
+        // The Decorate key/button is NOT here: `HomeEntryComponent` owns it
+        // for both worlds, so no press is ever answered twice.
         this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
             // A focused control keeps the keys it acts on (`domOwnsKey`): a
             // text field every key, a button Enter and Space. Never every key
@@ -1792,13 +1722,6 @@ export class PlotScene extends DistrictScene {
         const updatePadInteract = () => {
             const songWas = prevPadSong;
             prevPadSong = padRoutesHeld(activeGamepad(), this.bindings.buttonsFor(INPUT_ACTIONS.HOME_SONG), songWas);
-            // The overlay owns the pad while the editor is open
-            if (this.editor.open()) {
-                prevPadView = this.bindings.buttonsFor(INPUT_ACTIONS.HOME_VIEW_3D)
-                    .some(button => padButtonPressed(activeGamepad(), button));
-                prevPadInteract = false;
-                return;
-            }
             const pad = activeGamepad();
             const viewPressed = this.bindings.buttonsFor(INPUT_ACTIONS.HOME_VIEW_3D)
                 .some(button => padButtonPressed(pad, button));
@@ -1825,42 +1748,14 @@ export class PlotScene extends DistrictScene {
             prevPadInteract = pressed;
         };
         this.onFrame('update', updatePadInteract);
-        // Touch and mouse: a tap on a cell inside the house aims the cursor
-        // there — every drag has a tap equivalent (WCAG 2.5.7) — and with a
-        // piece in hand it PUTS IT DOWN, on the first click.
-        //
-        // It used to only ever move the cursor, which is the playtest's
-        // "it just dead clicks a lot" (2026-09-15): with a chair in hand the
-        // click looked like a placement, did not place, and said nothing.
-        // The verdict comes back through `placeAt`, which announces its own
-        // refusals, so the one thing that can no longer happen is silence.
-        // The editor's cells are tapped on the canvas: the touch stick leaves them be
-        this.holdCanvasTouches(() => this.houseOpen && this.editor.open());
-        this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-            if (!this.houseOpen || !this.editor.open() || this.visits.readOnly()) return;
-            this.editor.previewAt(this.editorPoint(pointer));
-        });
-        // Free placement (doc 73 §6): the piece follows a held pointer and
-        // goes down where it is let go, so a finger can drag it as well as
-        // tap. The press arms the drag and the release places, through the
-        // same `placeAt` as a Snap tap; a press and release on one spot is
-        // still a tap, and the arrows and the action bar still reach every
-        // point a drag does (WCAG 2.5.7).
-        this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
-            if (!this.freeDragArmed) return;
-            this.freeDragArmed = false;
-            if (!this.houseOpen || !this.editor.open() || !this.editor.fineSteps()) return;
-            void this.editor.placeAt(this.editorPoint(pointer)).catch(this.crashReports.reportRejection('PlotScene.placeAt'));
-        });
-        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => this.onRoomPointerDown(pointer));
+        // A tap is input too: it stands a seated leader up (WCAG 2.5.7: every gesture has a tap twin).
+        this.input.on('pointerdown', () => { this.standUpOnInput(); });
         // The camp's 3D camera turns the walker's keys and stick (doc 77
         // §6, W1). In PRE-update, so the walker's own update reads it the
         // same frame; 0 whenever the camp's view is down.
         this.onFrame('preupdate', () => this.syncWalkerInputYaw());
         const updateRoomWalker = () => this.updateRoomWalker();
-        const updateCursorVisual = () => this.updateCursorVisual();
         this.onFrame('update', updateRoomWalker);
-        this.onFrame('update', updateCursorVisual);
         // Y-sort the walker against the yard. The prompt, the postupdate glue
         // that keeps it on the sprite, and the presence tick are the base
         // class's — there is exactly one of each pipeline on this map.
@@ -1875,76 +1770,10 @@ export class PlotScene extends DistrictScene {
         // or the yard pane's facade), before the lighting's postupdate.
         this.houseVisuals?.listen(this.events);
         this.stagingSettled = true;
-        this.decorateIfWalkedIn();
-    }
-
-    /**
-     * Walked in by the yard's Decorate (`decorateFromYard`): open on the
-     * Yard, the press the player would otherwise make again on arriving.
-     * Once per walk in, and only through a door that opens (a tent never
-     * armed it, but a door can change on the way).
-     */
-    private decorateIfWalkedIn(): void {
-        if (!this.roomScene || !this.decorateOnArrival) return;
-        this.decorateOnArrival = false;
-        if (!this.editor.insideHouse()) {
-            this.endWalkForEditor();
-            this.walkBackToYard();
-            return;
-        }
-        const opening = this.editor.openOnYard();
-        // The arrival's curtain lifts onto the docked editor's first 3D
-        // frame, the Yard over its camp, never onto the 2D yard pane while
-        // that view builds (owner playtest 2026-11-29). In 2D, or with no 3D
-        // surface coming, it lifts once the editor has opened.
-        this.hold3dReveal(
-            opening.then(opened => (opened ? this.handover.whenIncomingDrawn() : undefined), () => undefined),
-            HOME_3D_WALK.campDoorHoldMs,
-        );
-        void opening.then(opened => {
-            // The player never asked to be in the house: an editor that did
-            // not open (a save in flight, a door shut on the way) walks them
-            // straight back out, and one that did, once it closes. Walk mode
-            // comes back only for a player who stays in the house.
-            if (!opened) {
-                this.endWalkForEditor();
-                this.walkBackToYard();
-            } else {
-                this.editor.whenClosed(() => {
-                    if (this.decorateBack) this.walkBackToYard();
-                    else this.endWalkForEditor();
-                }, this);
-            }
-        }).catch(this.crashReports.reportRejection('PlotScene.openOnYard'));
-    }
-
-    /** The yard's Decorate is done with the room: its walk mode may come up again (`holdForEditor`). */
-    private endWalkForEditor(): void {
-        this.releaseWalkForEditor?.();
-        this.releaseWalkForEditor = undefined;
-    }
-
-    /**
-     * The yard's Decorate is over (owner playtest 2026-11-21: "when i leave
-     * the 3d editor when outside, it puts me back in my house even though i
-     * was never in there decorating"): out to the camp, onto the spot it was
-     * pressed on, facing as they were, in the view they were in
-     * (`decorate-return.ts`). Called inside the editor's close, before its
-     * views come down, so the curtain is down before the room could show:
-     * 2D or 3D, the house's inside is never on screen. Once per walk in.
-     */
-    private walkBackToYard(): void {
-        const back = this.decorateBack;
-        this.decorateBack = null;
-        if (!back || !this.roomScene || !this.scene.isActive() || this.departing || !this.interiorOpen) return;
-        void this.leaveInterior({ back }).catch(this.crashReports.reportRejection('PlotScene.walkBackToYard'));
     }
 
     protected override onInit(data?: object): void {
         super.onInit(data);
-        const walkIn = this.roomScene ? readDecorateWalkIn(data) : { onYard: false, back: null };
-        this.decorateOnArrival = walkIn.onYard;
-        this.decorateBack = walkIn.back;
         const arrival = data as { from?: unknown; back?: unknown } | undefined;
         this.returnSpot = !this.roomScene && arrival?.from === 'room' ? parseYardSpot(arrival.back) : null;
         this.returnSpotUnchecked = this.returnSpot !== null;
@@ -1966,17 +1795,21 @@ export class PlotScene extends DistrictScene {
 
     /**
      * Play the song as it is chosen, and go back to the place's own for a
-     * visit begun from here. A room's own track is left alone, and gives
-     * back the chosen song when it ends (`applyRoomBgm`).
+     * visit begun from here, which has no song button either. A room's own
+     * track is left alone, and gives back the chosen song when it ends
+     * (`applyRoomBgm`).
      */
     private watchHomeSong(): void {
-        this.releaseSongMenu?.();
-        this.releaseSongMenu = this.homeSong.setOpener(() => this.openHomeSongs());
         this.songWatcher?.destroy();
         this.songWatcher = this.sceneEffect(() => {
             this.homeSong.choice();
-            this.atOwnHome();
+            const own = this.atOwnHome();
             untracked(() => {
+                if (!own) {
+                    this.releaseSongMenu?.();
+                    this.releaseSongMenu = undefined;
+                }
+                else this.releaseSongMenu ??= this.homeSong.setOpener(() => this.openHomeSongs());
                 if (this.departing || this.roomBgmPlaying) return;
                 const next = homeSongChange(this.mapMusic(), this.musicService.current());
                 if (next === null) return;
@@ -1995,18 +1828,9 @@ export class PlotScene extends DistrictScene {
 
     // ─── the Decorate entry (decorate-entry.ts) ───
 
-    /**
-     * The door this room publishes: my own house (a tent's is blocked), or
-     * none on a visit.
-     */
-    private roomDoor(): HouseDoor | null {
-        if (!this.interiorOpen) return null;
-        return houseDoor({
-            place: 'room',
-            visiting: this.visits.readOnly(),
-            hasRooms: !!this.viewRoom(),
-            preview: this.mapPreview.active(),
-        });
+    /** The player stands in a saved room of their own: Residents is offered there. */
+    private inOwnRoom(): boolean {
+        return this.interiorOpen && !this.visits.readOnly() && !!this.viewRoom() && !this.mapPreview.active();
     }
 
     /**
@@ -2032,8 +1856,8 @@ export class PlotScene extends DistrictScene {
     private publishYardDoor(): void {
         if (this.roomScene || this.departing || !this.scene.isActive()) return;
         const door = houseDoor({
-            place: 'yard',
             visiting: this.visits.readOnly(),
+            furnishes: yardPiecesOn(),
             hasRooms: this.editor.rooms().length > 0,
             preview: this.mapPreview.active(),
         });
@@ -2041,29 +1865,15 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * The yard's Decorate, pressed: through the house's door, as the walk-up
-     * would, and the room opens the editor on the Yard (`decorateOnArrival`).
-     * The editor has always decorated the yard from inside the house (doc 77
-     * §2.1); this only stops the player having to find the door first.
+     * The yard's Decorate, pressed: the packs' home opens on the yard.
      * Nothing happens while the walker is not the player's (a line, a
-     * dialog, a visit in flight), as with the walk-up.
+     * dialog, a visit in flight), as with the walk-up, nor while the camp's
+     * 3D view is still coming up, which has no yard to show yet.
      */
     private async decorateFromYard(): Promise<void> {
         if (this.roomScene || this.dialogBusy || this.departing || this.visitBusy || this.isUiCaptured()) return;
         if (!this.player?.sprite || this.player.inputLocked) return;
-        if (!this.livesInPacks() || !yardPiecesOn()) await this.decorateGarden();
-        // A camp that is still coming up has no yard to show yet: never the old editor in its place.
-        else if (this.camp3dWalk.stage()) await this.enterPackHome('yard');
-    }
-
-    /** The old editor, on the Yard: only where there are no packs. */
-    private async decorateGarden(): Promise<void> {
-        if (!this.player?.sprite) return;
-        // Where the player is, so the editor's close puts them back here.
-        const back = this.walkerSpot(this.player.sprite);
-        await this.enterInterior({ decorate: back });
-        // Called off and still here: the yard's door stands again.
-        if (this.scene.isActive() && !this.departing) this.publishYardDoor();
+        if (this.livesInPacks() && yardPiecesOn() && this.camp3dWalk.stage()) await this.enterPackHome('yard');
     }
 
     // ─── click to walk in the 3D views (walk-3d-click.ts, owner 2026-11-21) ───
@@ -2114,52 +1924,6 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * Walk mode's tap or click in the room's 3D view (`Home3dSceneSource.tap`):
-     * a sitter stands up; else the leader walks to the piece it landed on
-     * and uses it, to the door and leaves by it, as `[E]` there would, or to
-     * the floor point. Interact still reads the walker's own cell
-     * (`roomInteractionCell`), so a use waits until the walk has put the
-     * piece in reach.
-     */
-    private roomWalkTap(at: RoomTap | null): void {
-        if (this.standUpOnInput() || !at) return;
-        const room = this.walkRoom();
-        if (!room) return;
-        const origin = this.houseOrigin;
-        const piece = at.piece ? pieceWalkTarget(room, origin, at.piece) : null;
-        if (piece) {
-            this.walk3dTo(this.pieceUse(piece, room, origin, this.visits.readOnly()));
-            return;
-        }
-        // The door to the other room (owner playtest 2026-11-21): a tap on it,
-        // or on its step, walks there and through it, as walking into it does.
-        const inner = this.innerDoor();
-        if (inner && onInnerDoor(inner, at.cell)) {
-            this.walk3dTo({
-                key: INNER_DOOR_WALK_KEY,
-                point: roomCellCentre(origin, inner.at),
-                arrive: end => {
-                    if (end !== 'stuck' && this.atInnerDoor()) {
-                        void this.walkThroughInnerDoor().catch(this.crashReports.reportRejection('PlotScene.walkThroughInnerDoor'));
-                    }
-                },
-            });
-            return;
-        }
-        if (atRoomDoor(room, at.cell)) {
-            this.walk3dTo({
-                key: 'room-door',
-                point: roomCellCentre(origin, at.cell),
-                arrive: end => {
-                    if (end !== 'stuck' && this.atDoor()) this.interact();
-                },
-            });
-            return;
-        }
-        this.walk3dTo({ key: null, point: roomTileToWorld(origin, at.point), arrive: () => undefined });
-    }
-
-    /**
      * Walking up to a placed piece: the walk aims at its footprint's middle
      * and ends beside it, and if the piece is then in the interact key's
      * reach (`pieceCellInReach`) the leader faces it and uses it through
@@ -2173,7 +1937,7 @@ export class PlotScene extends DistrictScene {
             point: target.point,
             arrive: end => {
                 const sprite = this.player?.sprite;
-                if (end === 'stuck' || !sprite || !this.walk3dAllowed() || this.editor.open() || this.digging) return;
+                if (end === 'stuck' || !sprite || !this.walk3dAllowed() || this.digging) return;
                 const cell = pieceCellInReach(target, origin, sprite);
                 if (!cell) return;
                 this.faceToward(target.point);
@@ -2236,46 +2000,6 @@ export class PlotScene extends DistrictScene {
         if (!sprite) return;
         const direction = faceTowardPointer({ x: sprite.x, y: sprite.y }, point);
         if (direction) this.player.face(direction);
-    }
-
-    /**
-     * A press on the room (the editor's tap): a free-placement drag arms,
-     * a visitor points, a piece in hand goes down, and an empty hand moves
-     * the cursor, opening the piece toolbar when it lands on a piece.
-     */
-    private onRoomPointerDown(pointer: { worldX: number; worldY: number }): void {
-        this.freeDragArmed = false;
-        // A tap is input too (WCAG 2.5.7: every gesture has a tap twin)
-        if (this.standUpOnInput()) return;
-        if (!this.houseOpen || !this.editor.open()) return;
-        if (!this.visits.readOnly() && this.editor.fineSteps()) {
-            this.freeDragArmed = true;
-            this.editor.previewAt(this.editorPoint(pointer));
-            return;
-        }
-        const cell = worldToCell(this.houseOrigin, pointer.worldX, pointer.worldY);
-        const room = this.viewRoom();
-        if (!room) return;
-        // MP-1: a visitor renders, never writes — their cursor is a
-        // pointing hand, and it stays inside the room it is pointing at.
-        if (this.visits.readOnly()) {
-            if (this.inRoom(room, cell)) this.visitCursor = cell;
-            return;
-        }
-        if (this.editor.open() && this.editor.heldFurnitureId()) {
-            void this.editor.placeAt(cell).catch(this.crashReports.reportRejection('PlotScene.placeAt'));
-            return;
-        }
-        if (!this.inRoom(room, cell)) return;
-        this.editor.setCursor(cell);
-        // A tap on a piece also opens its toolbar (#4474), as a tap does
-        // in 3D (`home3dTap`): the bar's buttons are the editor's verbs.
-        if (this.pieceToolbar.drawable() && this.editor.itemUnderCursor()) this.editor.openPieceMenu();
-    }
-
-    /** Is this cell inside the room on screen? */
-    private inRoom(room: RoomLayout, cell: { x: number; y: number }): boolean {
-        return cell.x >= 0 && cell.y >= 0 && cell.x < room.w && cell.y < room.h;
     }
 
     // ─── the base: a house, a signpost, and the camp's own scenery ───
@@ -5009,15 +4733,6 @@ export class PlotScene extends DistrictScene {
         return packsOn() && !this.view2d.camp() && this.visits.readOnly();
     }
 
-    /**
-     * Whether the room on screen can only be a host's plain 2D one: where the
-     * packs are, a visitor is in here because 3D cannot be drawn, and is
-     * never shown the host's old furniture (owner 2026-12-27).
-     */
-    private visitsPlainRoom(): boolean {
-        return packsOn() && this.visits.readOnly();
-    }
-
     /** A host's home of the packs' furniture, to look at. */
     private async visitPackHome(): Promise<void> {
         if (this.dialogBusy || this.dialogService.hasOpenDialogs() || !this.visits.snapshot()) return;
@@ -5549,27 +5264,14 @@ export class PlotScene extends DistrictScene {
         void this.returnToOwnPlot('story.home.visit.host-left');
     }
 
-    /**
-     * The room on screen: a visitor's copy, or our own save. One accessor,
-     * so the interior, the residents and the cursor can never disagree
-     * about whose house they are drawing.
-     *
-     * A tier-0 host's snapshot carries its tent (the contract's one room for
-     * a campsite), and that is NOT a saved interior: it reads as none here,
-     * so a visited tent is the same transient `tentRoom()` the host stands
-     * in at home — never the visitor's own furnishings.
-     */
-    /** The tent's room, one object for the visit (`walkRoom`). */
-    private readonly tentLayout = tentRoom();
-
     private viewRoom(): RoomLayout | undefined {
         const room = this.standingRoom();
-        // 2D-only mode (`View2dOnlyService.room`): the default room, nothing
-        // placed, ours or a host's. The save keeps every piece.
-        return room && (this.view2d.room() || this.visitsPlainRoom()) ? plainRoom(room) : room;
+        // The plain room (owner 2026-12-21), nothing placed, ours or a
+        // host's: the furnished ones are the packs'. The save keeps every piece.
+        return room && plainRoom(room);
     }
 
-    /** The room on screen as saved (`viewRoom` before 2D-only mode). */
+    /** The room on screen as saved (`viewRoom` before it is made plain). */
     private standingRoom(): RoomLayout | undefined {
         const snapshot = this.visits.snapshot();
         if (snapshot) {
@@ -5593,13 +5295,13 @@ export class PlotScene extends DistrictScene {
         return this.interiorOpen && !!this.houseSet;
     }
 
-    private async enterInterior({ door: throughDoor = true, decorate }: { door?: boolean; decorate?: YardSpot } = {}): Promise<void> {
+    private async enterInterior(): Promise<void> {
         if (this.roomScene || this.departing || !this.player?.sprite) return;
         this.departing = true;
         this.player.inputLocked = true;
         // The door opens on the house the player can see — closed, ajar, open
         // — and only then the fade. A house with no authored door (or none
-        // drawn), or a way in that is not its door, skips straight to the fade.
+        // drawn) skips straight to the fade.
         //
         // The staging and the visit are read at the press, not off the stage
         // ticket: a settled stage keeps standing through a visit that changed
@@ -5607,7 +5309,7 @@ export class PlotScene extends DistrictScene {
         const generation = this.stagingGeneration, operation = this.visits.operation();
         const visuals = this.houseVisuals;
         const current = () => this.scene.isActive() && generation === this.stagingGeneration && this.houseVisuals === visuals;
-        const door = visuals && throughDoor ? await visuals.play('open') : 'skipped';
+        const door = visuals ? await visuals.play('open') : 'skipped';
         if (door === 'cancelled' || !current() || operation !== this.visits.operation()) {
             // Shut down, restarted or replaced: whoever owns the scene now owns
             // the walk. A visit that moved under the swing leaves this scene
@@ -5620,13 +5322,10 @@ export class PlotScene extends DistrictScene {
             return;
         }
         // The camp's 3D view goes before the fade and the hand-off, awaited
-        // as the room's is on the way out (ticket #3303). A scene that shut
-        // down meanwhile is somebody else's to walk. Walking it in 3D, the
-        // curtain covers it FIRST, so the 2D camp it gives back is never on
-        // screen (owner 2026-11-04), and the room opens in 3D too: the
-        // choice crosses the door with the walker.
+        // (ticket #3303). A scene that shut down meanwhile is somebody else's
+        // to walk. Walking it in 3D, the curtain covers it FIRST, so the 2D
+        // camp it gives back is never on screen (owner 2026-11-04).
         const from3d = this.camp3dWalk.isOpen();
-        if (from3d) this.home3dWalk.carryThroughDoor('3d');
         try {
             await this.coverBefore3dLeaves(Scenes.HomeRoom, from3d);
             // Bounded as the way out is (`leaveInterior`, #6016): the view
@@ -5634,15 +5333,14 @@ export class PlotScene extends DistrictScene {
             await boundDoorStep('Camp3dWalkService.leavePlot', this.camp3dWalk.leavePlot(), HOME_3D_WALK.leaveViewMs);
         } catch (error) {
             // The camp stays up: the walker, the curtain, the closed door and
-            // the camp's 3D view `leavePlot` took down all come back, and the
-            // choice carried for the room goes, as a failed handoff's do.
+            // the camp's 3D view `leavePlot` took down all come back, as a
+            // failed handoff's do.
             if (current()) {
                 this.sceneLoading?.abandon(Scenes.HomeRoom);
                 this.departing = false;
                 this.player.inputLocked = false;
                 visuals?.stage('closed');
                 this.attachCamp3d();
-                if (from3d) this.home3dWalk.leaveRoom(true).catch(() => undefined);
             }
             throw error;
         }
@@ -5654,15 +5352,11 @@ export class PlotScene extends DistrictScene {
             await this.handoffInterior(
                 () => this.fadeOut(BALANCE.homeRoomFadeMs),
                 () => { this.restaging = true; },
-                // The yard's Decorate (`decorateFromYard`) rides in the scene
-                // data, so it belongs to this one walk in and nothing later,
-                // and with it the spot the walk back out returns to.
-                () => this.transitionToLazy(Scenes.HomeRoom, decorate ? { decorate: 'yard', back: decorate } : undefined),
+                () => this.transitionToLazy(Scenes.HomeRoom),
             );
         } catch (error) {
             // `handoffInterior` has already given back the walker and the light.
             if (this.scene.isActive()) this.houseVisuals?.stage('closed');
-            if (from3d) this.home3dWalk.leaveRoom(true).catch(() => undefined);
             throw error;
         }
     }
@@ -5675,70 +5369,21 @@ export class PlotScene extends DistrictScene {
             const saved = this.viewRoom();
             const room = saved ?? tentRoom();
             // In through the front door: standing in the room it opens on.
-            // The yard's Decorate opens the editor on the yard, but the
-            // player is still in the house's own first room.
             this.standingRoomId = saved && !isOutdoorRoom(saved) ? saved.id : MAIN_ROOM_ID;
             this.standingCell = undefined;
             await this.loadShadowArt();
             if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
-            // The yard's Decorate opens the editor on the Yard before the
-            // curtain lifts, so this room's 2D walls, floor and animated
-            // pieces would be fetched for a picture nobody sees: the Yard's
-            // restage fetches its own, and a switch back to this room in the
-            // editor fetches this one's (`buildHouse`'s watcher). In 3D they
-            // are the 2D view's alone (owner playtest 2026-11-29: "it doesn't
-            // need to load 2d sprites while 3d loads in").
-            if (!this.decorateOnArrival) {
-                await this.loadAnimatedProps(room);
-                if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
-            }
+            await this.loadAnimatedProps(room);
+            if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
             this.interiorOpen = true;
             this.interiorEnteredAt = Date.now();
             this.buildHouse(room);
-            // What the 3D view needs that only this scene knows: the room on
-            // screen (the host's while visiting, doc 58 §1.6), the
-            // structure's skin and where everybody is standing — once when
-            // the view opens, and every frame while it draws (doc 58 §1.2).
-            this.detachHome3d = this.home3d.attachScene({
-                room: () => this.walkRoom(),
-                facts: () => ({
-                    style: this.homeStyle().id,
-                    // The main room's door to the back room is drawn once the
-                    // house has one (`backRoomDoor`).
-                    backRoom: houseHasBackRoom(this.interiorRooms()),
-                    yard: this.home3dYardFacts(),
-                    residents: [...this.residentSprites.values()].map(resident => ({
-                        species: resident.name,
-                        shiny: resident.shiny,
-                        x: resident.cell.x,
-                        y: resident.cell.y,
-                    })),
-                    // The day the 2D room draws its beds on (`interior-set`'s `gardenDay`).
-                    ...(this.gardenDay ? { gardenDay: this.gardenDay } : {}),
-                }),
-                frame: () => this.home3dFrame(),
-                tap: at => this.roomWalkTap(at),
-                face: point => this.walk3dFace(roomTileToWorld(this.houseOrigin, point)),
-            });
-            this.watchYardCamp();
             this.watchSimpleRoom();
             this.applyRoomEffects();
-            // The editor's door (`roomDoor`): my own house, never a visit's.
-            this.editor.setHouseDoor(this.roomDoor(), this);
+            this.editor.setInsideHouse(this.inOwnRoom(), this);
             await this.spawnResidents(room);
             if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
-            // Every room walks in 3D, the tent included (owner 2026-11-04:
-            // "in the house, its only in 2d"): a tier-0 tent has no saved
-            // room, and walk mode used to wait for one.
-            if (!isOutdoorRoom(room)) {
-                // Walk mode would only be built behind the curtain for the
-                // editor to take down: it waits until the editor is done.
-                if (this.decorateOnArrival) {
-                    this.releaseWalkForEditor?.();
-                    this.releaseWalkForEditor = this.home3dWalk.holdForEditor();
-                }
-                this.enterWalk();
-            }
+            this.plainRoomNotice.enter();
         } catch (error) {
             if (visit !== this.stagingGeneration) throw error;
             this.teardownInterior();
@@ -5751,8 +5396,6 @@ export class PlotScene extends DistrictScene {
 
     /** A failed fade/import/transition must not strand a graded, locked walker.
      * The room scene has no outdoor profile; only the surviving plot resumes.
-     * A room that stays up also gets back the walk mode `leaveInterior`'s
-     * `leaveRoom()` took down, on the terms `mountRoom` armed it.
      *
      * The lighting is suspended only once the fade has gone BLACK: suspending
      * restores every tint to daylight, so doing it first drew the camp (or the
@@ -5774,13 +5417,8 @@ export class PlotScene extends DistrictScene {
                     // The camp's 3D view `enterInterior` took down, on the same terms.
                     this.attachCamp3d();
                 } else {
-                    // A failed handoff publishes nothing it held: the watcher
-                    // hands the camp over again when the editor next opens.
-                    this.leaveYardCamp();
-                    // The same door `mountRoom` opened.
-                    this.editor.setHouseDoor(this.roomDoor(), this);
-                    const room = this.walkRoom();
-                    if (room && !isOutdoorRoom(room) && !this.staysPlain2d()) this.home3dWalk.enterRoom();
+                    this.editor.setInsideHouse(this.inOwnRoom(), this);
+                    this.plainRoomNotice.enter();
                 }
                 this.cameras.main.fadeIn(BALANCE.homeRoomFadeMs, 0, 0, 0);
             }
@@ -5825,7 +5463,7 @@ export class PlotScene extends DistrictScene {
      * after arriving, so the step you come in on does not send you back.
      */
     private maybeWalkIntoInnerDoor(): void {
-        if (this.departing || this.dialogBusy || this.visitBusy || this.editor.open() || this.sitting) return;
+        if (this.departing || this.dialogBusy || this.visitBusy || this.sitting) return;
         if (!this.player?.isMoving || this.isUiCaptured()) return;
         if (Date.now() - this.interiorEnteredAt <= INTERIOR_DOOR_GUARD_MS) return;
         const door = this.atInnerDoor();
@@ -5839,9 +5477,7 @@ export class PlotScene extends DistrictScene {
      * curtain the front door uses comes down, the room changes behind it,
      * and the walker stands on the far side of the same door, facing on in.
      * No dialog, no choice: a door goes where it is. Both rooms keep their
-     * own layouts; the 3D view is taken down and put up again on the new
-     * room, keeping the renderer the visit is in (`leaveRoom()` without
-     * `endVisit`), as a door between rooms always has.
+     * own layouts.
      */
     private async walkThroughInnerDoor(): Promise<void> {
         const door = this.innerDoor();
@@ -5861,15 +5497,7 @@ export class PlotScene extends DistrictScene {
                 await this.fadeOut(BALANCE.homeRoomFadeMs);
             }
             if (!this.scene.isActive()) return;
-            // The room ahead is drawn as it is staged: its pieces' pictures
-            // come while the curtain is down. In 3D the view has its own.
-            const ahead = (this.visits.snapshot()?.rooms ?? this.editor.rooms()).find(room => room.id === door.to);
-            if (ahead?.placed.length && !this.home3dWalk.isOpen()) {
-                await this.loadPlacedArt(ahead.placed);
-                if (!this.scene.isActive()) return;
-            }
-            await this.home3dWalk.leaveRoom();
-            if (!this.scene.isActive()) return;
+            this.plainRoomNotice.leave();
             // Visitors only change a local view selection; no save write.
             if (this.visits.readOnly()) this.visitedRoomId.set(door.to);
             else this.editor.selectRoom(index);
@@ -5893,7 +5521,6 @@ export class PlotScene extends DistrictScene {
             if (this.scene.isActive()) {
                 this.pendingRoomSpawn = undefined;
                 this.departing = false;
-                this.enterWalk();
                 // The walker stays where the door put them until the room is
                 // on screen: the arrow that walked them in is still held
                 // when the room changes under the card, and unlocked here it
@@ -5920,13 +5547,8 @@ export class PlotScene extends DistrictScene {
         }
     }
 
-    /**
-     * Out of the house to the camp: at the door, or with `back`, the spot the
-     * yard's Decorate was pressed on (`walkBackToYard`). That walk back is
-     * always under the curtain, the editor's 3D view or the 2D yard pane
-     * alike, since the room behind either was never the player's to see.
-     */
-    private async leaveInterior({ back }: { back?: YardSpot } = {}): Promise<void> {
+    /** Out of the house to the camp, at the door. */
+    private async leaveInterior(): Promise<void> {
         if (!this.roomScene || this.departing) return;
         this.departing = true;
         this.player.inputLocked = true;
@@ -5936,53 +5558,25 @@ export class PlotScene extends DistrictScene {
         // shut down, restarted, or already handed to Phaser by something else.
         const visit = this.stagingGeneration;
         const stillHere = () => this.scene.isActive() && visit === this.stagingGeneration && !this.handingOff;
-        try {
-            // Walking the room in 3D, the curtain covers it before it goes, so
-            // the 2D room it gives back is never on screen (owner 2026-11-04).
-            await this.coverBefore3dLeaves(Scenes.Plot, !!back || this.home3d.isOpen() || this.home3dWalk.isOpen() || this.camp3dWalk.isOpen());
-            // The docked editor's camp goes with the room it was handed from.
-            this.leaveYardCamp();
-            // Each view resolves only once its overlay has unmounted, which
-            // nothing else bounds: past `leaveViewMs` the walk has failed.
-            await boundDoorStep('Home3dWalkService.leaveRoom', this.home3dWalk.leaveRoom(true), HOME_3D_WALK.leaveViewMs);
-        } catch (error) {
-            if (stillHere()) this.giveBackAfterFailedLeave();
-            throw error;
-        }
-        this.editor.setHouseDoor(null, this);
+        this.plainRoomNotice.leave(true);
+        this.editor.setInsideHouse(false, this);
         try {
             await this.handoffInterior(
                 () => this.fadeOut(BALANCE.homeRoomFadeMs),
                 () => { this.restaging = true; },
                 async () => {
-                    await this.transitionTo(Scenes.Plot, back ? { from: 'room', back } : { from: 'room' });
+                    await this.transitionTo(Scenes.Plot, { from: 'room' });
                     // Resolved with the room still here and nothing leaving
                     // it: the handoff was refused (`BaseScene.transitionToKey`).
                     if (stillHere()) throw new DoorHandoffRefused(Scenes.Plot);
                 },
             );
         } catch (error) {
-            // `handoffInterior` has given back the walker, the walk mode and
-            // the light; the curtain put down for the camp is this walk's.
+            // `handoffInterior` has given back the walker and the light; the
+            // curtain put down for the camp is this walk's.
             if (stillHere()) this.sceneLoading?.abandon(Scenes.Plot);
             throw error;
         }
-    }
-
-    /**
-     * A walk out of the house that failed before its handoff: back what it
-     * took, as `handoffInterior`'s catch gives it back for a room that stays
-     * up. The curtain put down for the camp lifts on the room, the walker is
-     * unlocked, the editor's house door is back, and walk mode comes up on
-     * the terms `mountRoom` armed it (never for the yard).
-     */
-    private giveBackAfterFailedLeave(): void {
-        this.sceneLoading?.abandon(Scenes.Plot);
-        this.departing = false;
-        this.player.inputLocked = false;
-        this.editor.setHouseDoor(this.roomDoor(), this);
-        const room = this.walkRoom();
-        if (room && !isOutdoorRoom(room)) this.enterWalk();
     }
 
     /**
@@ -6007,16 +5601,13 @@ export class PlotScene extends DistrictScene {
 
     private updateRoomWalker(): void {
         if (!this.roomScene || !this.player?.sprite || !this.houseSet) return;
-        if (this.sitting && this.editor.open()) this.standUp();
         if (this.sitting) return;
-        // The yard remains an editor view, never a room to walk around in,
-        // and another room the editor showed is not where the player stands
-        // (owner playtest 2026-11-21: rooms are walked to through their
-        // doors): with the editor shut, the room on screen is the one they
-        // stand in, at the spot they stood on. On the way out
+        // The yard is never a room to walk around in: the room on screen is
+        // the one the player stands in, whatever the store was left on
+        // (`YardBedsService` works on the yard). On the way out
         // (`leaveInterior`) it stays drawn: switching would paint the
         // house's inside under the closing fade.
-        if (!this.editor.open() && !this.departing) {
+        if (!this.departing) {
             const shown = this.viewRoom()?.id;
             if (!this.visits.readOnly() && shown && shown !== this.standingRoomId) {
                 const index = this.editor.rooms().findIndex(room => room.id === this.standingRoomId);
@@ -6078,27 +5669,13 @@ export class PlotScene extends DistrictScene {
         // resurrect work; the watcher can.
         this.roomWatcher?.destroy();
         this.roomWatcher = undefined;
-        this.yardCampWatcher?.destroy();
-        this.yardCampWatcher = undefined;
-        // A walk back out armed on this room's editor goes with the room.
-        this.editor.forgetWhenClosed(this);
         this.adoptOutdoorLighting(undefined);
-        this.detachHome3d?.();
-        this.detachHome3d = undefined;
-        this.leaveYardCamp();
         // Then effects: the ambience and the tint are drawn INTO the room,
         // and the bgm has to hand the plot's own theme back before the fade.
         this.clearRoomEffects();
         this.houseSet?.destroy();
         this.houseSet = undefined;
         this.stagedRoom = undefined;
-        this.stopDrawingPieceToolbar();
-        this.cursorRect?.destroy();
-        this.cursorRect = undefined;
-        this.cursorLabel?.destroy();
-        this.cursorLabel = undefined;
-        this.gridLines?.destroy();
-        this.gridLines = undefined;
         this.residentTimer?.destroy();
         this.residentTimer = undefined;
         for (const resident of this.residentSprites.values()) resident.destroy();
@@ -6117,7 +5694,6 @@ export class PlotScene extends DistrictScene {
         // editor commit at home, or an owner redecorating around a live
         // visitor (doc 22 §6.1 re-sends the snapshot on commit).
         this.roomWatcher = this.sceneEffect(() => {
-            this.editor.open(); // Reconcile the walker when the editor closes.
             const next = this.viewRoom() ?? tentRoom();
             untracked(() => {
                 if (!next) return;
@@ -6198,7 +5774,7 @@ export class PlotScene extends DistrictScene {
 
     /**
      * Build (or rebuild) everything whose position depends on the room's
-     * SHAPE: the interior set, the placement grid and the cursor. Split out
+     * SHAPE: the interior set and the walls. Split out
      * of `buildHouse` so a room switch can re-run it without re-creating the
      * watcher that would then be watching itself.
      */
@@ -6208,9 +5784,6 @@ export class PlotScene extends DistrictScene {
         // stay the same across an expansion or a room switch.
         this.clearRoomEffects();
         this.houseSet?.destroy();
-        this.gridLines?.destroy();
-        this.cursorRect?.destroy();
-        this.cursorLabel?.destroy();
         this.stagedRoom = { id: room.id, w: room.w, h: room.h };
         // The yard is outdoors (owner playtest 2026-10-07): the camp's own
         // day/night, put up BEFORE the set so its ground, its structure and
@@ -6242,35 +5815,6 @@ export class PlotScene extends DistrictScene {
             houseVisuals: this.houseVisuals,
             backDoor: innerDoorOf(room, this.interiorRooms())?.wall ?? null,
         });
-
-        // The cells you are placing ON, drawn only while the editor is open.
-        // The floor is one flat colour, so without this the player is aiming
-        // a cell-sized cursor at a surface with no cells on it — half of the
-        // playtest's "hard to distinguish things" (2026-09-12). Kept faint
-        // and editor-only: a room being looked at is not a spreadsheet.
-        this.gridLines = this.add
-            .graphics()
-            .setDepth(INTERIOR_DEPTHS.rug - 0.1)
-            .setVisible(false);
-        this.gridLines.lineStyle(1, 0xffffff, 0.18);
-        for (let x = 0; x <= room.w; x++) {
-            const world = cellToWorld(this.houseOrigin, x, 0);
-            this.gridLines.lineBetween(world.x, world.y, world.x, world.y + room.h * CELL_PX);
-        }
-        for (let y = 0; y <= room.h; y++) {
-            const world = cellToWorld(this.houseOrigin, 0, y);
-            this.gridLines.lineBetween(world.x, world.y, world.x + room.w * CELL_PX, world.y);
-        }
-
-        this.cursorRect = this.add
-            .rectangle(0, 0, CELL_PX, CELL_PX)
-            .setOrigin(0)
-            // A 2px high-contrast OUTLINE, never a tint alone (WCAG 2.4.11)
-            .setStrokeStyle(2, 0xffffff)
-            .setDepth(INTERIOR_DEPTHS.cursor);
-        this.cursorLabel = makeWorldTextReadable(this.addDistrictText(0, 0, '', 6, { color: '#ffffff' }))
-            .setOrigin(0.5, 1)
-            .setDepth(INTERIOR_DEPTHS.label);
     }
 
     // ─── room effects (doc 31 §2.2, D3) ───
@@ -6521,10 +6065,6 @@ export class PlotScene extends DistrictScene {
         } catch (error) {
             console.warn('[Plot] the yard pane could not load its camp; it draws generic grass', error);
         }
-        // The camp's map may only have landed now. The docked editor's camp
-        // (`syncYardCamp`) is refused without it, and with no camp the Yard
-        // has no 3D view at all (doc 77 A5), so ask again once it is here.
-        if (current() && this.interiorOpen && !this.detachYardCamp) this.syncYardCamp(this.editor.open());
         return (!had.ground && ground()) || this.yardHouseLevel(house) > had.house;
     }
 
@@ -6547,27 +6087,6 @@ export class PlotScene extends DistrictScene {
     private cachedCampMap(): DistrictMapData | undefined {
         const entry = this.cache.tilemap.get(districtCacheKey(this.viewTerrain().descriptor)) as { data?: TiledMapJson } | undefined;
         return entry?.data ? readDistrictMap(entry.data) : undefined;
-    }
-
-    /**
-     * The camp under the owner's yard, for the docked editor (doc 77 §2.2,
-     * A4): the outdoor plot's `campFacts` for the same camp, read off the
-     * cached map `yardOnCamp` reads (this scene never mounts it), with the
-     * yard at today's tier and the structure on the map's door. Undefined
-     * while visiting, or while the map is not cached.
-     */
-    private yardCampFacts(): PlotFacts | undefined {
-        if (this.visits.readOnly()) return undefined;
-        const map = this.cachedCampMap();
-        if (!map) return undefined;
-        return yardCampFacts({
-            terrain: this.viewTerrain(),
-            map,
-            tier: this.editor.tier(),
-            yard: this.yardRoom() ?? null,
-            house: this.campHouse(),
-            spots: this.wantedSpots() ?? undefined,
-        });
     }
 
     /** The cut of the camp painting under this yard, or null to draw generic grass. */
@@ -6593,28 +6112,6 @@ export class PlotScene extends DistrictScene {
             supports: cut ? yardGroundSupportTiles(this.yardSupports(camp.descriptor), cut) : [],
             house: this.yardHouseArt(this.viewStructure(),
                 { x: camp.door.x - camp.origin.x, y: camp.door.y - camp.origin.y }),
-        };
-    }
-
-    /**
-     * The same yard for the 3D view, as CDN paths: the camp's painting and
-     * the cut of it, and the structure's sheet, size and door. Null while
-     * visiting, where the yard pane is never shown, or without a yard.
-     */
-    private home3dYardFacts(): Home3dYardFacts | null {
-        const room = this.visits.readOnly() ? undefined : this.yardRoom();
-        const camp = room ? this.yardOnCamp(room) : undefined;
-        if (!room || !camp) return null;
-        const cut = this.yardCut(room, camp.descriptor, camp.origin);
-        const house = this.viewStructure();
-        return {
-            ground: cut && camp.descriptor.image ? { image: camp.descriptor.image, cut } : null,
-            supports: cut ? yardGroundSupportTiles(this.yardSupports(camp.descriptor), cut) : [],
-            // `intended` as the camp's facts carry it: the 3D yard asks the camp's model chain (doc 77 §3.2, B1).
-            house: this.sheetLoader.exists('objects', house.sheet)
-                ? home3dYardHouse(house, { x: camp.door.x - camp.origin.x, y: camp.door.y - camp.origin.y },
-                    this.loadedHouseVisual(house), this.standingStructure(), 1, this.homeLevel())
-                : null,
         };
     }
 
@@ -6709,168 +6206,14 @@ export class PlotScene extends DistrictScene {
         });
     }
 
-    /**
-     * The editor cursor, drawn over the live room. Its footprint is the
-     * carried piece's, tinted by validity — and the words "fits"/"blocked"
-     * ride above it, because validity is never colour alone (doc 22 §10).
-     */
-    private updateCursorVisual(): void {
-        this.drawCursor();
-        this.syncPieceToolbar();
-    }
-
-    private drawCursor(): void {
-        if (!this.cursorRect || !this.cursorLabel || !this.houseOpen) return;
-        const room = this.viewRoom();
-        this.gridLines?.setVisible(this.editor.open());
-        if (!this.editor.open() || !room) {
-            this.cursorRect.setVisible(false);
-            this.cursorLabel.setVisible(false);
-            return;
-        }
-        const cursor = this.cursorCell();
-        const held = this.editor.heldDef();
-        // With a piece in hand the outline is the box the rules test: its
-        // anchor on the quantum and its turned bounds (doc 73 §6), which on
-        // a whole tile and a quarter-turn is the footprint it always was.
-        const box = held ? this.editor.heldBox() : null;
-        const size = box ?? { w: 1, h: 1 };
-        const world = box ? cellToWorld(this.houseOrigin, box.x, box.y) : cellToWorld(this.houseOrigin, cursor.x, cursor.y);
-
-        this.cursorRect
-            .setPosition(world.x, world.y)
-            .setSize(size.w * CELL_PX, size.h * CELL_PX)
-            .setVisible(true);
-
-        if (this.editor.open() && held) {
-            const ok = this.editor.validity()?.ok !== false;
-            this.cursorRect.setStrokeStyle(2, ok ? 0x8fe08f : 0xff9a8f);
-            this.cursorRect.setFillStyle(ok ? 0x8fe08f : 0xff9a8f, 0.25);
-            const key = this.editor.validityKey();
-            this.cursorLabel
-                .setText(key ? this.storyText(key) : '')
-                .setPosition(world.x + (size.w * CELL_PX) / 2, world.y - 2)
-                .setVisible(true);
-        } else {
-            this.cursorRect.setStrokeStyle(2, 0xffffff);
-            this.cursorRect.setFillStyle(0xffffff, 0);
-            // Empty-handed, the cursor is a POINTER, so it names and outlines
-            // whatever it is pointing at — a resident first, then the piece
-            // standing there. Playtest 2026-09-12: "hard to distinguish
-            // things". A 1×1 box on a 2×1 table, with nothing written above
-            // it, tells the player neither which object they are on nor how
-            // much of the floor it takes.
-            const resident = this.residentAt(cursor.x, cursor.y);
-            const item = resident ? undefined : itemAt(room, cursor);
-            const def = item ? getFurnitureDef(item.furnitureId) : undefined;
-            if (item && def) {
-                const footprint = footprintBox(def, item);
-                const itemWorld = cellToWorld(this.houseOrigin, item.x, item.y);
-                this.cursorRect
-                    .setPosition(itemWorld.x, itemWorld.y)
-                    .setSize(footprint.w * CELL_PX, footprint.h * CELL_PX);
-                // While the piece toolbar is up over it, the bar names the
-                // piece (as the 3D views hide their name chip), and the bar
-                // stands where this label would.
-                this.cursorLabel
-                    .setText(this.storyText(def.nameKey))
-                    .setPosition(itemWorld.x + (footprint.w * CELL_PX) / 2, itemWorld.y - 2)
-                    .setVisible(this.pieceToolbar.mode() !== 'selected');
-                return;
-            }
-            this.cursorLabel
-                .setText(resident ? resident.label : '')
-                .setPosition(world.x + CELL_PX / 2, world.y - 2)
-                .setVisible(!!resident);
-        }
-    }
-
-    /**
-     * The piece toolbar over the 2D room (#4474 part 3): while the editor
-     * is open here (not under the 3D view, which draws its own, and never
-     * for a visitor), this scene is a view that draws the bar, and it
-     * publishes where, in client px, through the camera and the canvas's
-     * on-page box, so the bar centres on it and stands just above it (below
-     * it, at the top of the view): `pieceToolbarWorldBox`. Every frame,
-     * because the camera follows; the service keeps only a change.
-     */
-    private syncPieceToolbar(): void {
-        const rect = this.cursorRect;
-        const drawn = !!rect && rect.visible && this.houseOpen && this.editor.open()
-            && !this.home3d.isOpen() && !this.visits.readOnly();
-        if (!drawn) {
-            this.stopDrawingPieceToolbar();
-            return;
-        }
-        this.undrawPieceToolbar ??= this.pieceToolbar.attachView();
-        const camera = this.cameras.main;
-        const canvas = this.game.canvas?.getBoundingClientRect();
-        const anchor = this.pieceToolbar.mode() && camera && canvas
-            ? roomBoxToClient(
-                this.pieceToolbarWorldBox(rect),
-                camera.worldView,
-                { x: camera.x, y: camera.y, width: camera.width, height: camera.height },
-                { width: this.scale.width, height: this.scale.height },
-                { x: canvas.left, y: canvas.top, width: canvas.width, height: canvas.height },
-            )
-            : null;
-        this.publishedToolbarAnchor = anchor;
-        this.pieceToolbar.setAnchor(anchor);
-    }
-
-    /**
-     * What the bar stands on, world px (`pieceToolbarBox2d`): over a placed
-     * piece (`'selected'`), its sprite as drawn, trimmed to its opaque rows
-     * (`pieceArtEdges`), so the bar sits just over the art's real top, not
-     * the picture's empty canvas nor the floor outline; carrying, the
-     * cursor's outline and the "fits" / "blocked" words over it.
-     */
-    private pieceToolbarWorldBox(rect: Phaser.GameObjects.Rectangle): Edges2d {
-        const outline: Edges2d = { left: rect.x, top: rect.y, right: rect.x + rect.width, bottom: rect.y + rect.height };
-        const mode = this.pieceToolbar.mode();
-        const item = mode === 'selected' ? this.editor.itemUnderCursor() : undefined;
-        const sprite = item ? this.children.getByName(placedPropName(item)) as Phaser.GameObjects.Image | null : null;
-        const art = sprite?.visible && sprite.frame ? pieceArtEdges(sprite) : null;
-        const label = this.cursorLabel;
-        const words = mode === 'carrying' && label?.visible ? label.getBounds() : null;
-        return pieceToolbarBox2d(outline, art, words ? { left: words.left, top: words.top, right: words.right, bottom: words.bottom } : null);
-    }
-
-    /** This scene stops drawing the bar: it says so, and takes down its own anchor (never another view's). */
-    private stopDrawingPieceToolbar(): void {
-        if (!this.undrawPieceToolbar) return;
-        this.undrawPieceToolbar();
-        this.undrawPieceToolbar = null;
-        const mine = this.publishedToolbarAnchor;
-        const now = this.pieceToolbar.anchor();
-        if (mine === null || samePieceToolbarAnchor(now, mine)) this.pieceToolbar.setAnchor(null);
-        this.publishedToolbarAnchor = null;
-    }
-
-    /** The walker supplies interaction reach; only the editor uses a cursor. */
+    /** The cell the walker stands on, which is what the room's verbs reach from. */
     private cursorCell(): { x: number; y: number } {
-        return roomInteractionCell(
-            this.roomScene && !this.editor.open() ? this.player?.sprite : undefined,
-            this.houseOrigin,
-            this.visits.readOnly() ? this.visitCursor : this.editor.cursorCell(),
-        );
-    }
-
-    /**
-     * Where the pointer aims the editor: the cell under it in Snap, and in
-     * Free (`fineSteps`) the point itself, half a tile up and left so the
-     * piece's first cell sits under the pointer as a Snap cell does. The
-     * store puts that point on the placement quantum.
-     */
-    private editorPoint(pointer: { worldX: number; worldY: number }): { x: number; y: number } {
-        if (!this.editor.fineSteps()) return worldToCell(this.houseOrigin, pointer.worldX, pointer.worldY);
-        const point = worldToTile(this.houseOrigin, pointer.worldX, pointer.worldY);
-        return { x: point.x - 0.5, y: point.y - 0.5 };
+        return roomInteractionCell(this.roomScene ? this.player?.sprite : undefined, this.houseOrigin, { x: 1, y: 1 });
     }
 
     /** Chansey's Form 9-C, reachable from the room it is about (doc 22 §7). */
     private openResidents(): void {
-        if (!this.houseOpen || !this.viewRoom() || this.editor.open()) return;
+        if (!this.houseOpen || !this.viewRoom()) return;
         if (this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
         // Somebody else's residents are theirs to move (MP-1)
         if (this.refuseWhileVisiting()) return;
@@ -7057,7 +6400,7 @@ export class PlotScene extends DistrictScene {
             delay: moodBehaviour(this.roomEffects.mood)?.wanderMs ?? RESIDENT_WANDER_MS,
             loop: true,
             callback: () => {
-                if (!this.houseOpen || this.editor.open()) return;
+                if (!this.houseOpen) return;
                 const current = this.viewRoom() ?? room;
                 const taken = new Set(
                     [...this.residentSprites.values()].map(r => `${r.cell.x},${r.cell.y}`),
@@ -7230,28 +6573,6 @@ export class PlotScene extends DistrictScene {
         return { plotKey: this.visits.plotKey(), selfId: this.session.selfId, roomKey: this.presenceRoom() };
     }
 
-    /**
-     * The room as the 3D view draws it this frame (doc 58 §1.2): our walker,
-     * the ghosts `peersHere` draws, the residents mid-wander and the prompt
-     * `updatePrompt` left showing. Null with no walker to report.
-     */
-    private home3dFrame(): Home3dRoomFrame | null {
-        const leader = this.leaderFrame();
-        if (!leader) return null;
-        return roomFrame({
-            ...this.peerFilter(),
-            leader,
-            peers: this.session.peers(),
-            residents: this.residentFrames(),
-            prompt: this.promptFrameInput(),
-            chat: this.chatLines(),
-            effects: this.walkEffects.active(),
-            dig: this.digFrame(),
-            ...this.walkFrameExtras(),
-            ...(this.gardenDay ? { gardenDay: this.gardenDay } : {}),
-        });
-    }
-
     // ─── the camp's 3D view (ticket #3303, step 2) ───
 
     /**
@@ -7276,62 +6597,6 @@ export class PlotScene extends DistrictScene {
         // Arriving under the curtain (out of the house, back from a road):
         // it lifts onto the camp's first 3D frame, not the 2D camp.
         if (this.camp3dWalk.willShow()) this.hold3dReveal(this.camp3dWalk.whenDrawn(), HOME_3D_WALK.campDoorHoldMs);
-    }
-
-    /**
-     * Publish the camp under the yard to the docked editor while it is open
-     * here (doc 77 §2.2, A4). Armed with the interior (`mountRoom`) and gone
-     * with it (`teardownInterior`). It follows the editor's room as well as
-     * its open flag: a camp map not cached when the editor opened (it lands
-     * with the yard pane's art) is tried again on the switch to the Yard.
-     */
-    private watchYardCamp(): void {
-        this.yardCampWatcher?.destroy();
-        this.yardCampWatcher = undefined;
-        if (!this.roomScene) return;
-        this.yardCampWatcher = this.sceneEffect(() => {
-            const open = this.editor.open();
-            this.editor.room();
-            untracked(() => this.syncYardCamp(open));
-        });
-    }
-
-    /** Attach the yard's camp once while the editor is open in a standing room; take it away otherwise. */
-    private syncYardCamp(open: boolean): void {
-        if (!open || this.departing || !this.interiorOpen) {
-            this.leaveYardCamp();
-            return;
-        }
-        if (this.detachYardCamp) return;
-        const source = this.yardCampSource();
-        if (source) this.detachYardCamp = this.home3d.attachYardCamp(source);
-    }
-
-    /**
-     * What the docked editor's 3D view is handed for the Yard: the camp's
-     * facts, no walker (`frame()` null: the editor has none), and the
-     * editor's yard as the garden, so the camp restages on each commit.
-     *
-     * The owner's camp (`yardCampFacts`). Null on a camp the 3D view does
-     * not draw (`Camp3dWalkService.pilots`), and while the camp's map is not
-     * cached. Facts are read when the view opens; a cache that has dropped
-     * the map since keeps the ones read here.
-     */
-    private yardCampSource(): PlotSceneSource | null {
-        if (!this.camp3dWalk.pilots(this.viewTerrain().id)) return null;
-        const first = this.yardCampFacts();
-        if (!first) return null;
-        return {
-            facts: () => this.yardCampFacts() ?? first,
-            frame: () => null,
-            garden: () => ({ yard: this.editor.room() ?? null, day: this.gardenDay ?? null }),
-        };
-    }
-
-    /** The docked editor's camp goes: the editor closed, the room is left, or a handoff failed. Nothing when none is attached. */
-    private leaveYardCamp(): void {
-        this.detachYardCamp?.();
-        this.detachYardCamp = undefined;
     }
 
     /**
@@ -7365,31 +6630,23 @@ export class PlotScene extends DistrictScene {
 
     /**
      * Keep the arrival's curtain down until a 3D view has drawn its first
-     * frame (`FullViewHost.whenDrawn`), within `maxMs`: the room's
-     * `HOME_3D_WALK.doorHoldMs`, or the camp's `campDoorHoldMs` (its first
-     * frame waits for its house). A lost context, a toggle or a leave closes
+     * frame (`FullViewHost.whenDrawn`), within `maxMs` (its first frame waits
+     * for its house). A lost context, a toggle or a leave closes
      * the view, which releases it.
      */
-    private hold3dReveal(drawn: Promise<void>, maxMs: number = HOME_3D_WALK.doorHoldMs): void {
+    private hold3dReveal(drawn: Promise<void>, maxMs: number): void {
         this.sceneLoading?.holdReveal(this.scene.key, drawn, maxMs);
     }
 
-    /** Into walk mode for the room on screen, holding the arrival's curtain for its first 3D frame. */
-    private enterWalk(): void {
-        if (this.staysPlain2d()) return;
-        this.home3dWalk.enterRoom();
-        if (this.home3dWalk.willShow()) this.hold3dReveal(this.home3dWalk.whenDrawn());
-    }
-
     /**
-     * A host's plain room has no 3D to walk or to try again, where only the
-     * camp's failed: that view is the old rooms'. Nor has the plain room of
-     * the simple camp a player chose, whose home in 3D is another one
-     * (`watchSimpleRoom`). A device that draws none at all goes in as ever,
-     * and is told so by the room's own notice.
+     * J / L3 after the camp's 3D failed, or from the simple camp the player
+     * chose: 3D again; not while UI owns input. The simple camp's plain room
+     * takes it too, and `watchSimpleRoom` leads out of it.
      */
-    private staysPlain2d(): boolean {
-        return (this.visitsPlainRoom() || (packsOn() && this.view2d.simple())) && !this.view2d.cannotDraw();
+    private try3dView(): void {
+        if (this.isUiCaptured()) return;
+        if (this.roomScene && this.view2d.simple() && !this.view2d.cannotDraw()) this.view2d.choose(false);
+        else this.camp3dWalk.to3d();
     }
 
     /**
@@ -7409,27 +6666,9 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * The room walk mode draws: the one on screen (`viewRoom`), or the tent
-     * (tier 0 has no saved room, `tentRoom()`) while the interior is up.
-     */
-    private walkRoom(): RoomLayout | undefined {
-        return this.viewRoom() ?? (this.interiorOpen ? this.tentLayout : undefined);
-    }
-
-    /** J / L3, after 3D failed or from the simple camp: 3D again, the room's inside and the camp's outside; neither while UI owns input. */
-    private try3dView(): void {
-        if (this.isUiCaptured()) return;
-        if (this.roomScene && this.staysPlain2d() && this.view2d.simple()) this.view2d.choose(false);
-        else if (this.roomScene && !this.detachCamp3d) this.home3dWalk.to3d();
-        else this.camp3dWalk.to3d();
-    }
-
-    /**
      * What only this scene knows about the camp on screen, in plot-world px
      * (`PlotFacts`): the painting, where the yard grid and the sign stand,
-     * and the structure on its door — the house as `home3dYardFacts` reports
-     * it for the yard pane, but with its door where the MAP puts it rather
-     * than relative to the yard.
+     * and the structure on its door — its door where the MAP puts it.
      */
     private campFacts(): PlotFacts {
         // The same pure part the room scene's `yardCampFacts` ends in, fed
@@ -7517,7 +6756,7 @@ export class PlotScene extends DistrictScene {
      * drawn mid-glide (owner 2026-12-01: a visitor jumped from report to
      * report in 3D), in world px.
      */
-    private walkFrameExtras(): Pick<RoomFrameInput, 'emotes' | 'shade' | 'ghostAnimation' | 'ghostDrawn'> {
+    private walkFrameExtras(): Pick<WalkExtrasInput, 'emotes' | 'shade' | 'ghostAnimation' | 'ghostDrawn'> {
         const emotes = this.stageEmoteFrames();
         return {
             ...(emotes.length ? { emotes } : {}),
@@ -7623,13 +6862,8 @@ export class PlotScene extends DistrictScene {
         this.stagingGeneration++;
         this.releaseVisitDoor?.();
         this.releaseVisitDoor = undefined;
-        // A room left any way but its door (a warp, a run, a summons, the
-        // test reset) ends the visit too: the choice carried in through the
-        // camp's door goes with it, or the NEXT visit opened in 3D against a
-        // stored 2D, and J and Decorate then disagreed with what was on
-        // screen (decorate-entry e2e, 2026-11-21). Only the camp's door
-        // starts a room scene, and it carries afresh.
-        if (this.roomScene) void this.home3dWalk.leaveRoom(true);
+        // A room left any way but its door (a warp, a run, a summons) ends its notice too.
+        if (this.roomScene) this.plainRoomNotice.leave(true);
         // Phaser may shut this scene down after the next one attached its
         // own source (the camp entering the house): that one stays.
         if ((!this.roomScene || this.detachCamp3d) && !this.camp3dWalk.holdsOther(this.camp3dSource)) {

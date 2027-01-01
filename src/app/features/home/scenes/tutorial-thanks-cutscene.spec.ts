@@ -244,7 +244,7 @@ vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).
 function rescueFixture() {
     const db = Object.assign(Object.create(DatabaseService.prototype), { saveEpoch: signal(0), saveOperations: Promise.resolve() }) as DatabaseService;
     const auth = { accountVersion: 1, isSignedIn: () => true };
-    const mode = { overlay: false, walk: false, camp: false };
+    const mode = { camp: false };
     const beats = new Set<string>();
     const script = new StoryScript({ instant: (key: string) => key }, {
         hero: { species: 'Charmander', dexNo: 4, name: 'Hero' },
@@ -254,7 +254,6 @@ function rescueFixture() {
     const scene = Object.assign(Object.create(PlotScene.prototype), {
         interactionDb: db, interactionAuth: auth, roomScene: false, scene: { isActive: () => true },
         stagingGeneration: 1, visits: { operation: () => 1, readOnly: () => false },
-        home3d: { isOpen: () => mode.overlay }, home3dWalk: { isOpen: () => mode.walk },
         camp3dWalk: { isOpen: () => mode.camp },
         save: { getStoryFlag: async (flag: string) => flag === 'tutorial-child-found' },
         storyState: {
@@ -276,14 +275,5 @@ describe("the plot's thank-you and the 3D views (B3D-12)", () => {
         expect(await f.play()).toBe(true);
         expect(f.runStoryScene).toHaveBeenCalledOnce();
         expect(f.beats.size).toBe(1);
-    });
-
-    it.each(['overlay', 'walk'] as const)("never plays with a room's 3D view (%s) up, and stays owed", async reason => {
-        const f = rescueFixture();
-        f.mode.camp = true;
-        f.mode[reason] = true;
-        expect(await f.play()).toBe(false);
-        expect(f.runStoryScene).not.toHaveBeenCalled();
-        expect(f.beats.size).toBe(0);
     });
 });

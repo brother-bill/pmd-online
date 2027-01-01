@@ -6,7 +6,7 @@ import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 import { STAGE_SET_CAMERA, STAGE_SET_MAX_AZIMUTH } from '../../../../shared/config/stage-set-camera.config';
 import { home3dActors } from './home-3d-actors';
-import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
+import type { Home3dRoomFrame } from '../../services/home-3d-frame';
 import { Home3dScene, type Home3dSceneOptions } from './home-3d-scene';
 import * as THREE from 'three';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';

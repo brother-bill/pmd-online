@@ -6,8 +6,7 @@ import type { PlayerCardTarget } from './player-card-target';
 /**
  * Where the card stands: the walker's box (a peer's ghost, or your own
  * walker), in client px, published every frame by the town map while the
- * card is open (`DistrictScene`), the way a room publishes the piece
- * toolbar's anchor (`HomePieceToolbarService.setAnchor`). The box is the one
+ * card is open (`DistrictScene`). The box is the one
  * drawn when the card opened, carried with the body's position
  * (`ghostFootprint`), so it moves only when the body does and never with an
  * animation frame of another size. Null while the ghost is off camera or
