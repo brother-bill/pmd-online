@@ -71,6 +71,9 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
  * walked with the on-screen stick and A there, so while it is up the sheet is
  * short, over those: the cursor's tile, what the buttons do, and a Back that
  * does what B does.
+ *
+ * Under a dialog that is already up (a party invite) the panel is drawn but
+ * takes neither the focus nor the input until the dialog closes.
  */
 @Component({
     selector: 'app-colosseum-placement',
@@ -319,17 +322,26 @@ export class ColosseumPlacementComponent {
         // in the menu the bridge walks this panel's buttons (Ⓑ is Back); in
         // the grid the panel reads its own keys, so the claim is self-driven
         // and one press never both moves the grid cursor and walks focus.
+        // Never taken under an open dialog, which would lose the pad to it:
+        // it waits for that to close. So does the claim of a phone turned
+        // meanwhile, whose panel is drawn anew.
         let releaseClaim: (() => void) | null = null;
-        let claimedGrid: boolean | null = null;
+        let claimedEl: HTMLElement | null = null;
+        let claimedGrid = false;
+        // Nothing stood over the grid when last drawn. A dialog closes inside
+        // the press that closes it, and that press is not the grid's.
+        let uncovered = false;
         afterRenderEffect(() => {
             const el = this.panel()?.nativeElement ?? null;
             const grid = this.store.mode() === 'grid';
-            if (releaseClaim && (!el || claimedGrid !== grid)) {
+            uncovered = !dialogs.hasOpenDialogs();
+            if (releaseClaim && (!el || (uncovered && (claimedEl !== el || claimedGrid !== grid)))) {
                 releaseClaim();
                 releaseClaim = null;
             }
-            if (el && !releaseClaim) {
+            if (el && uncovered && !releaseClaim) {
                 releaseClaim = dialogs.claimInput({ element: el, cancel: () => this.onBack(), selfDriven: grid });
+                claimedEl = el;
                 claimedGrid = grid;
             }
         });
@@ -339,11 +351,17 @@ export class ColosseumPlacementComponent {
         destroyRef.onDestroy(() => {
             for (const a of all) this.gamepad.unregisterAction(a.name);
         });
+        // The actions whose press went to a dialog: held on after it closes,
+        // their repeats are not the grid's either.
+        const dialogPresses = new Set<string>();
         this.gamepad
             .buttonEvents()
             .pipe(takeUntilDestroyed(destroyRef))
             .subscribe(event => {
+                if (event.type === 'up') dialogPresses.delete(event.action);
                 if (event.type !== 'down' || !this.store.edit() || this.store.mode() !== 'grid') return;
+                if (!uncovered || dialogs.hasOpenDialogs()) dialogPresses.add(event.action);
+                if (dialogPresses.has(event.action)) return;
                 const step = Object.values(GRID_ACTIONS).find(a => a.name === event.action);
                 if (step) this.store.move(step.dx, step.dy);
                 else if (event.action === GRID_PICK.name) this.store.activate();
@@ -359,12 +377,20 @@ export class ColosseumPlacementComponent {
         // Back to the menu (Escape or Ⓑ in the grid): the first button takes
         // focus again, so the focus ring is never left on nothing. So does a
         // new placement opening, and a phone turned, which draws them anew.
-        effect(() => {
+        // Under an open dialog it waits for that to close. Once given it is
+        // not given again, so a dialog opened from the menu (the Final bet's
+        // question) leaves the focus on the button that asked.
+        const startAsked = computed(() => {
             this.choices();
             this.upright();
-            if (this.store.mode() === 'menu' && this.store.edit()) {
-                queueMicrotask(() => this.buttons()[0]?.nativeElement.focus());
-            }
+            return this.store.mode() === 'menu' && this.store.edit() ? {} : null;
+        });
+        let given: object | null = null;
+        effect(() => {
+            const asked = startAsked();
+            if (asked === given || (asked && dialogs.hasOpenDialogs())) return;
+            given = asked;
+            if (asked) queueMicrotask(() => this.buttons()[0]?.nativeElement.focus());
         });
     }
 
