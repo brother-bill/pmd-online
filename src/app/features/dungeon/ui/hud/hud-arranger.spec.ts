@@ -1,0 +1,278 @@
+import { signal } from '@angular/core';
+import type { HudPieceId, HudPiecePrefs, HudPlace } from '../../../../core/services/ui-settings/hud-piece-prefs';
+import { HUD_OBSTACLES_MOVED } from '../../../../shared/lib/hud-obstacle/hud-obstacle';
+import { measureHudCovers, measureHudTopBand } from '../../lib/cutscene/scene-covers';
+import { HudArranger, type HudArrangerFacts } from './hud-arranger';
+
+/**
+ * The HUD's pieces stood by the rules (doc 116 §8, step 2), over a frame whose
+ * boxes are the real HUD's at 1920x1080. jsdom lays nothing out, so an
+ * element's box here is its usual one until the arranger writes a place on it.
+ * What the browser makes of the styles is `scripts/probe-hud-fit.cjs`
+ * (`PMD_PROBE_PIECES`).
+ */
+const SCREEN = { width: 1920, height: 1080 };
+const USUAL: Readonly<Record<string, readonly [number, number, number, number]>> = {
+    '.hud-frame': [16, 16, 1904, 1064], '.party-region': [16, 16, 381, 721], '.side-wrap': [16, 16, 381, 715], '.pill-slot': [573, 16, 1064, 113],
+    'app-dungeon-vitals': [573, 16, 847, 113], 'app-dungeon-floor-pill': [857, 33, 1064, 96], '.banner-slot': [391, 121, 1544, 121],
+    '.map-slot': [1554, 16, 1904, 224], '.minimap-plate': [1554, 16, 1904, 222], '.minimap-canvas': [1562, 24, 1896, 214],
+    '.side-body': [16, 16, 356, 715], '.requests-slot': [1584, 232, 1904, 396], '.tracker': [1584, 232, 1904, 396], '.bar-slot': [477, 843, 1904, 1064],
+    '.toolbar': [1722, 843, 1904, 902], '.bottom-bar': [477, 908, 1904, 1064], '.chat-panel': [16, 732, 318, 1064],
+};
+const HTML = `
+    <div class="hud-frame">
+        <div class="party-region"><div class="side-wrap"><div class="side-body"><div class="side-panel"><div class="team-scroll"></div></div></div></div></div>
+        <div class="pill-slot"><app-dungeon-vitals></app-dungeon-vitals><app-dungeon-floor-pill></app-dungeon-floor-pill></div>
+        <div class="banner-slot"></div>
+        <div class="map-slot"><app-dungeon-minimap><div class="minimap-plate"><canvas class="minimap-canvas"></canvas></div></app-dungeon-minimap></div>
+        <div class="requests-slot"><div class="tracker"><div class="body"></div></div></div>
+        <div class="bar-slot"><div class="toolbar"></div><div class="bottom-bar"></div></div>
+    </div>`;
+const FACTS: HudArrangerFacts = { partyWants: 699, partyFolded: false, smallMap: true, scene: false };
+const LOW: HudPlace = { x: 'middle', dxEm: 0, y: 'bottom', dyEm: 7 };
+
+describe('HudArranger', () => {
+    let host: HTMLElement;
+    const prefs = signal<Partial<Record<HudPieceId, HudPiecePrefs>>>({});
+    const allowed = signal(true);
+    const el = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+
+    function box(target: Element, [left, top, right, bottom]: readonly [number, number, number, number]): void {
+        const size = { width: right - left, height: bottom - top };
+        target.getBoundingClientRect = () => DOMRect.fromRect({ x: left, y: top, ...size });
+        for (const [name, value] of [['offsetWidth', size.width], ['offsetHeight', size.height], ['clientWidth', size.width]] as const) {
+            Object.defineProperty(target, name, { configurable: true, value });
+        }
+    }
+
+    function arranger(): HudArranger {
+        return new HudArranger({ host, settings: { hudPiece: id => prefs()[id] }, allowed });
+    }
+
+    /** One measure, as the overlay makes it. */
+    function measure(on: HudArranger, facts: Partial<HudArrangerFacts> = {}): boolean {
+        on.strip();
+        return on.draw({ ...FACTS, ...facts });
+    }
+
+    /** Where an element was stood, from the screen's corner. */
+    function stood(selector: string): { left: number; top: number } {
+        const { style } = el(selector);
+        expect(style.position, selector).toBe('absolute');
+        return { left: Number.parseFloat(style.left) + 16, top: Number.parseFloat(style.top) + 16 };
+    }
+
+    /** Every style and mark in the HUD. */
+    const written = () =>
+        [host, ...Array.from(host.querySelectorAll('*'))].filter(each => each.getAttribute('style') || each.hasAttribute('data-hud-edge') || each.hasAttribute('data-hud-away'));
+
+    beforeEach(() => {
+        host = document.createElement('div');
+        host.innerHTML = HTML;
+        const log = document.createElement('div');
+        log.className = 'chat-panel';
+        document.body.append(host, log);
+        box(host, [0, 0, SCREEN.width, SCREEN.height]);
+        for (const [selector, at] of Object.entries(USUAL)) box(el(selector), at);
+        prefs.set({});
+        allowed.set(true);
+    });
+    afterEach(() => document.body.replaceChildren());
+
+    it('touches nothing with nothing chosen, nor for a bar made narrow', () => {
+        const on = arranger();
+        for (const chosen of [{}, { 'move-bar': { widthEm: 20 } }]) {
+            prefs.set(chosen);
+            expect(on.chosen()).toBe(false);
+            expect(measure(on)).toBe(false);
+            expect(written()).toEqual([]);
+            expect(on.watched()).toEqual([]);
+        }
+    });
+
+    it('keeps the usual layout on a screen that does not take the player\'s, and has theirs back after', () => {
+        prefs.set({ vitals: { place: LOW } });
+        allowed.set(false);
+        const on = arranger();
+        expect(measure(on)).toBe(false);
+        expect(written()).toEqual([]);
+        allowed.set(true);
+        expect(measure(on)).toBe(true);
+        allowed.set(false);
+        expect(measure(on)).toBe(false);
+        expect(written()).toEqual([]);
+    });
+
+    it('moves one piece, and holds every other where it was though the grid lost one (trap 3)', () => {
+        prefs.set({ minimap: { place: { x: 'left', dxEm: 10.5, y: 'top', dyEm: 6 } } });
+        const on = arranger();
+        expect(measure(on)).toBe(true);
+        expect(stood('.map-slot')).toEqual({ left: 16 + 378, top: 16 + 216 });
+        for (const selector of ['app-dungeon-vitals', 'app-dungeon-floor-pill', '.requests-slot', '.party-region']) {
+            expect(stood(selector), selector).toEqual({ left: USUAL[selector][0], top: USUAL[selector][1] });
+        }
+        // The bar was never in anybody's way, and Face rides on it.
+        expect(el('.bar-slot').getAttribute('style')).toBeFalsy();
+        expect(el('.toolbar').getAttribute('style')).toBeFalsy();
+    });
+
+    it('covers the top only with what stands there (trap 1)', () => {
+        const on = arranger();
+        prefs.set({ floor: { place: { x: 'right', dxEm: 0, y: 'bottom', dyEm: 7 } } });
+        measure(on);
+        expect(on.topFoot()).toBe(113);
+        prefs.set({ vitals: { place: LOW } });
+        measure(on);
+        // The floor counter alone is over the arena.
+        expect(on.topFoot()).toBe(96);
+        prefs.set({ vitals: { place: LOW }, floor: { place: { ...LOW, dyEm: 10 } } });
+        measure(on);
+        expect(on.topFoot()).toBe(0);
+    });
+
+    it('leaves a boss\'s cast the top row once the floor counter is low (trap 2)', () => {
+        const canvas = { left: 0, width: 1920 };
+        expect(measureHudTopBand(canvas)).toHaveLength(1);
+        prefs.set({ floor: { place: LOW } });
+        measure(arranger());
+        expect(measureHudTopBand(canvas)).toEqual([]);
+        const pill = { left: 857, top: 33, width: 207, height: 63 };
+        expect(measureHudCovers(document)).not.toContainEqual(pill);
+        expect(measureHudCovers(document, 'bottom')).toEqual([pill]);
+    });
+
+    it('turns what hangs on the party panel round when it stands on the right (trap 4)', () => {
+        const on = arranger();
+        prefs.set({ floor: { place: { x: 'left', dxEm: 12, y: 'top', dyEm: 6 } } });
+        measure(on);
+        expect(on.partyRight()).toBe(false);
+        expect(host.style.getPropertyValue('--dhud-side-edge')).toBe('393px');
+        expect(host.style.getPropertyValue('--dhud-leader-top')).toBe('90px');
+        prefs.set({ party: { place: { x: 'right', dxEm: 0, y: 'bottom', dyEm: 7 } } });
+        measure(on);
+        expect(on.partyRight()).toBe(true);
+        expect(host.style.getPropertyValue('--dhud-side-edge')).toBe(`${stood('.party-region').left - 12}px`);
+        expect(host.style.getPropertyValue('--dhud-levelup-shift')).toBe('-100%');
+        expect(on.footOverLog()).toBe(0);
+    });
+
+    it('lets the log grow up to what stands over it, at the height that asks for (trap 4)', () => {
+        const on = arranger();
+        prefs.set({ floor: { place: { x: 'right', dxEm: 0, y: 'bottom', dyEm: 7 } } });
+        measure(on, { partyWants: 900 });
+        expect(on.footOverLog()).toBe(916);
+        expect(Number.parseFloat(el('.party-region').style.height)).toBeLessThan(732);
+    });
+
+    it('stands the party panel by the height it asks for, not by the small cards it fell back to', () => {
+        prefs.set({ party: { place: { x: 'right', dxEm: 0, y: 'top', dyEm: 0 } }, minimap: { place: { x: 'left', dxEm: 0, y: 'top', dyEm: 0 } } });
+        const on = arranger();
+        box(el('.side-wrap'), [16, 16, 381, 544]);
+        measure(on);
+        expect(Number.parseFloat(el('.party-region').style.height)).toBeCloseTo(699, 0);
+        expect(stood('.requests-slot').left).not.toBe(1584);
+    });
+
+    it('draws the map at the player\'s width wherever it is, and only the small one (trap 5)', () => {
+        const on = arranger();
+        prefs.set({ minimap: { widthEm: 500 / 36, place: { x: 'middle', dxEm: 0, y: 'top', dyEm: 5 } } });
+        measure(on);
+        const canvas = el('.minimap-canvas').style;
+        expect(Number.parseFloat(canvas.width)).toBeCloseTo(500 - 16, 0);
+        expect(canvas.maxWidth).toBe('none');
+        measure(on, { smallMap: false });
+        expect(Number.parseFloat(canvas.width)).toBeCloseTo(334, 0);
+        // Held to its least and its most.
+        for (const [asked, drawn] of [[40, 240], [1000, 600]]) {
+            prefs.set({ minimap: { widthEm: asked / 36 } });
+            measure(on);
+            expect(Number.parseFloat(canvas.width), `${asked}`).toBeCloseTo(drawn - 16, 0);
+        }
+    });
+
+    it('sizes the requests, and the party panel only while it is open', () => {
+        const on = arranger();
+        prefs.set({ requests: { widthEm: 260 / 36, heightEm: 100 / 36 }, party: { widthEm: 450 / 36 } });
+        measure(on);
+        expect(el('.requests-slot').style.width).toBe('260px');
+        expect(el('.requests-slot').style.maxHeight).toBe('100px');
+        expect(Number.parseFloat(el('.side-body').style.width)).toBeGreaterThan(0);
+        measure(on, { partyFolded: true });
+        expect(el('.side-body').style.width).toBe('');
+        // HP and Belly in the way: no wider than up to there, whatever was chosen.
+        box(el('app-dungeon-vitals'), [440, 16, 714, 113]);
+        measure(on);
+        expect(Number.parseFloat(el('.side-body').style.width)).toBeCloseTo(440 - 10 - 16 - 25, 0);
+    });
+
+    it('folds away only what stands in a scene\'s story box, and brings it back', () => {
+        Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: SCREEN.width });
+        Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: SCREEN.height });
+        try {
+            prefs.set({ vitals: { place: { x: 'middle', dxEm: 0, y: 'bottom', dyEm: 3 } } });
+            const on = arranger();
+            box(el('.bottom-bar'), [477, 980, 1904, 1064]);
+            measure(on, { scene: true });
+            expect(el('app-dungeon-vitals').hasAttribute('data-hud-away')).toBe(true);
+            expect(el('app-dungeon-floor-pill').hasAttribute('data-hud-away')).toBe(false);
+            // A piece nobody moved stays up, wherever the box reaches.
+            box(el('.side-wrap'), [660, 300, 1025, 1000]);
+            measure(on, { scene: true });
+            expect(el('.party-region').hasAttribute('data-hud-away')).toBe(false);
+            box(el('.side-wrap'), USUAL['.side-wrap']);
+            expect(measureHudCovers(document, 'bottom')).toEqual([]);
+            measure(on);
+            expect(el('app-dungeon-vitals').hasAttribute('data-hud-away')).toBe(false);
+        } finally {
+            Reflect.deleteProperty(document.documentElement, 'clientWidth');
+            Reflect.deleteProperty(document.documentElement, 'clientHeight');
+        }
+    });
+
+    it('takes the bar along the bottom edge with Face on it, once the log is out of the corner', () => {
+        const on = arranger();
+        prefs.set({ 'move-bar': { place: { x: 'left', dxEm: 0, y: 'bottom', dyEm: 0 } } });
+        measure(on);
+        expect(on.barShift()).toBe(0);
+        el('.chat-panel').remove();
+        measure(on);
+        expect(on.barShift()).toBe(16 - 477);
+        expect(el('.bar-slot').style.translate).toBe('-461px 0');
+        expect(el('.toolbar').getAttribute('style')).toBeFalsy();
+    });
+
+    it('stands a floor warning under what was put in its place, and never over the leader', () => {
+        const on = arranger();
+        prefs.set({ requests: { place: { x: 'middle', dxEm: 0, y: 'top', dyEm: 110 / 36 } } });
+        measure(on);
+        const foot = stood('.requests-slot').top + Number.parseFloat(el('.requests-slot').style.maxHeight);
+        expect(stood('.banner-slot').top).toBeCloseTo(foot + 10 <= 276 - 64 ? foot + 10 : 121, 0);
+    });
+
+    it('tells the floating panels when a piece moved, once, and keeps what was scrolled', () => {
+        let heard = 0;
+        const listen = () => heard++;
+        window.addEventListener(HUD_OBSTACLES_MOVED, listen);
+        try {
+            const on = arranger();
+            measure(on);
+            expect(heard).toBe(0);
+            prefs.set({ vitals: { place: LOW } });
+            measure(on);
+            measure(on);
+            expect(heard).toBe(1);
+            const list = el('.team-scroll');
+            list.scrollTop = 40;
+            on.strip();
+            list.scrollTop = 0;
+            on.draw(FACTS);
+            expect(list.scrollTop).toBe(40);
+            prefs.set({});
+            measure(on);
+            expect(heard).toBe(2);
+            expect(written()).toEqual([]);
+        } finally {
+            window.removeEventListener(HUD_OBSTACLES_MOVED, listen);
+        }
+    });
+});

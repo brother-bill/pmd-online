@@ -618,8 +618,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly mapPreview = inject(MapPreviewStateService);
     /** The story browser's slot or a ledger replay: each story point plays alone there (the Return after Three seats). */
     private readonly parkedSave = inject(StoryDevStateService);
-    /** Late on every entry that tries v5 — see `onPreload`. */
-    protected override resolvesDescriptorLate = false;
+    /**
+     * Late on every entry: whether v5's contract and art are on the CDN is
+     * only known once the loader has tried them (`resolveDescriptor`).
+     */
+    protected override readonly resolvesDescriptorLate = true;
+    /** The plain map has the painting's own limit: a slow one finishes, a silent one gives way to the stand-in. */
+    protected override readonly mapQuietLimitMs = BALANCE.squareV5QuietLimitMs;
 
     /**
      * The square's stations. The layout's table plus, once the daily cycle
@@ -750,21 +755,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     // ─── preload / create ───
 
     /**
-     * Which square, decided before the base queues anything.
-     *
-     * An entry that tries square v5 (`SquarePaintingService.wanted`: every
-     * entry, unless v5 is known missing this session) is the plot's shape —
-     * `resolvesDescriptorLate` — because whether its contract and art are on
-     * the CDN is only known once the loader has tried them. The shipped
-     * square, when v5 is known missing, rides `preload` as it always has.
+     * v5 if it arrives, the shipped square if it does not, or if this session
+     * already learned v5 is missing (`pickSquareLayout`).
      */
-    override onPreload(): void {
-        this.resolvesDescriptorLate = this.squarePainting.wanted();
-        if (!this.resolvesDescriptorLate) this.adoptLayout(SQUARE_LAYOUT);
-        super.onPreload();
-    }
-
-    /** v5 if it arrives, the shipped square if it does not (`pickSquareLayout`). */
     protected override async resolveDescriptor(): Promise<DistrictDescriptor> {
         const layout = await pickSquareLayout({
             wanted: this.squarePainting.wanted(),
