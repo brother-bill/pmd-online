@@ -290,34 +290,24 @@ from the copy. The one time it may still cross is a copy kept before this
 build: it does not count what its save was owed, and that is counted with the
 save that is open when the device updates.
 
-**Not built: a run ended, or played on, on another device.** Both are the
-cloud save not saying which runs are over:
+**4. A run ended, or played on, on another device** (added 2027-01-01,
+`sync.runs-by-name.spec.ts`). The save says by name which runs it ended, so a
+cloud save without a run is no longer read the same whether the run ended there
+or that save never heard of it. The next section is how.
 
-- After a lost answer, the cloud copy has the bag at home and names no run
-  (`it.fails` in `sync.stale-device.spec.ts`). That is also what a cloud copy
-  looks like that never heard of the run, and there the device's row is the
-  only copy of the bag. So the run stays, and can be a second one.
-- A run that ended on both devices, or ended here and was played on there, can
-  leave its bag twice: what had no room here stays owed beside a cloud save
-  that has it all at home, and "Keep this device's save" takes the played-on
-  run over, since that moment of it was never here.
+### How a save records the runs it ended
 
-It needs the save to say which runs it ended. The plan for that is the next
-section.
-
-### Plan: how a save records the runs it ended
-
-_Provenance: written by an automated job (2027-01-01) as a proposal. Nothing
-in it is built or approved. Sizes were measured that day with pmd-contracts'
+_Provenance: planned and built by automated jobs on 2027-01-01. §1 to §6 are
+the plan as it was written, with its sizes measured that day by pmd-contracts'
 own worst-case save (`test/save-size.spec.ts` at `c382611`) and this game's
-catalogs, as UTF-8 bytes of the JSON, which is what the server counts._
+catalogs, as UTF-8 bytes of the JSON, which is what the server counts. §7 to
+§10 are what was built: steps 2 and 3 of §8. Step 1 was built beside them
+(pmd-contracts `c5ec03d`). Step 4 is not._
 
-**In short.** Name a run by its seed and coat salt, not by the moment it was
-parked. Keep the names of the last 64 ended runs as one string in the profile's
-settings: **462 bytes**, not 1.9 KB. No server release, no new wire field, no
-schema bump, no new player text. The size test then gets honest counts and a
-bound of two thirds of the limit instead of half. The limit itself, 4 MiB,
-stays.
+**In short.** A run is named by its seed and coat salt, not by the moment it was
+parked. The names of the last 64 ended runs are one string in the profile's
+settings, **576 bytes** at its fullest, not 1.9 KB. No server release, no new
+wire field, no schema bump, no new player text.
 
 #### 1. The true worst case
 
@@ -427,18 +417,19 @@ device already remembers (`RUNS_SEEN_KEPT`). A device more than 64 ended runs
 behind gets what it gets today. Settings already hold records like this one
 (`spareThanks`, `favoriteItems`).
 
-**Recommended: 0 and 1.** With the record in, D is 2,353,684 bytes.
+**Recommended: 0 and 1, and built.** With the record at its fullest, D is about
+2,353,800 bytes. It is 114 bytes more than planned, for the marks of §7.
 
 #### 7. How it works
 
-`runName` is `hashString` of dungeon, seed and salt in base 36, always 7
-characters. `settings.runsOver` is the names in the order the runs ended,
-newest last, with nothing between them. Two runs share a name by accident about
-once in 67 million looks at a full list.
+`save/runs-over.ts`. A run's name is `hashString` of dungeon, seed and salt in
+base 36, always 7 characters. `settings.runsOver` is the names in the order the
+runs ended, newest last, with nothing between them. Two runs share a name by
+accident about once in 67 million looks at a full list.
 
 - **Written** in the profile write that says all of the bag is home, before the
-  row is deleted: a run played to its end, ended from town, or given up after
-  an SOS. A name already there moves to the end.
+  row is deleted: a run played to its end, ended from town (an empty bag too),
+  or given up after an SOS. A name already there moves to the end.
 - **The save is the proof.** The list is in the save that holds the bag, so an
   older save brought back brings its own list. "Keep this device's save" never
   merges the cloud's list in: this save does not have those bags.
@@ -448,24 +439,37 @@ once in 67 million looks at a full list.
 |---|---|---|
 | The run is parked | The same run, later on | "Use the cloud save" takes the later one |
 | The run ended | The same run, later on | It is not taken over |
-| The run is parked | Ended, by the list | "Use the cloud save" drops the row; the question says it ended on another device, with today's line |
+| The run is parked | Ended, by the list | "Use the cloud save" drops the row; the question says it ended on another device, with the line it already had |
 | The run ended, and something is still owed | Ended, by the list | "Use the cloud save" drops what is owed: that save has the bag |
 
-The first two need no list (option 0). **Four cases keep today's rule, so that
-nothing is lost:**
+**These cases keep the rule from before, so that nothing is lost:**
 
 - The row has no salt: from before salts, or a floor that replays as it was. A
   seed alone can be played twice.
-- This device has been in that run more than once (a party's run entered
-  again): the name cannot say which time.
-- An upload that says this device ended the run has left here, answered or not.
-  The list may then be this device's own word, and what it owes beyond what a
-  copy counts (an Egg, or any past 80 items) is nowhere else.
+- **A party's run gone into after it had set out.** Its salt is the party's, the
+  same for every visit, and each visit has a bag of its own. The dungeon's door
+  notes it before the first save (`noteRunsNameless`): a mark in the same text,
+  kept for as long as the run is parked. Such a run leaves no name when it ends.
+- **A run parked in a cloud save that does not vouch for it.** An older build
+  cannot say which visit its row is. So every copy that leaves a device ends the
+  text with a full stop and a mark for each parked row it can speak for, by that
+  row's moment (the newest 16). An older build that plays the run on writes
+  another moment, which no mark fits. The first time this build finds a save on
+  a device, the runs parked there have no name either (`namesRunsHere`).
+- An upload that says this device ended the run has left here, answered or not,
+  or a save file has. The list may then be this device's own word, and what it
+  owes beyond what a copy counts (an Egg, or any past 80 items) is nowhere else.
 - The run waits for a rescue: that one has its own receipts.
 
-For the second row and the last, the device notes in localStorage, beside
-`runs-seen.ts`, each run that ended here: its name, what its loot is owed under,
-and whether an upload has said so. About 4 KB, never sent.
+The party's runs and the vouching are not in the plan, which only said that a
+name cannot tell two visits apart. Without them a second visit's bag would have
+passed for the first one's, and been dropped.
+
+What only the device knows is in localStorage (`save/ended-here.ts`,
+`pmd.sync.endedHere`, a list for each save slot): each run that ended here, by
+name, what its loot is owed under, when, and whether an upload has said so. At
+most 64, about 5 KB, never sent. A browser with no room keeps none, which is the
+rule from before.
 
 **Trimming.** `parked.items`, `parked.money`, `collapse.completed` and
 `collapse.penalty` of runs that are gone are only read again by a device that
@@ -478,9 +482,9 @@ builds read those receipts and not the list.
 
 | Step | Where | Needs |
 |---|---|---|
-| 1. Honest counts and the new bounds in the size test | pmd-contracts, no deploy | nothing |
-| 2. Runs by name, and the note of runs that ended here (option 0) | pmd-online | nothing |
-| 3. `settings.runsOver`, written and read (option 1) | pmd-online, can ship with 2 | 2. Under half even without 1, by about 250 bytes |
+| 1. Honest counts and the new bounds in the size test. **Built** | pmd-contracts, no deploy | nothing |
+| 2. Runs by name, and the note of runs that ended here (option 0). **Built** | pmd-online | nothing |
+| 3. `settings.runsOver`, written and read (option 1). **Built, with 2** | pmd-online | 2. Under half even without 1, by about 170 bytes |
 | 4. Trim the old receipts | pmd-online | 3, out for a few weeks |
 
 api-time has nothing to release in any step.
@@ -488,27 +492,58 @@ api-time has nothing to release in any step.
 | Client | What it does with the list |
 |---|---|
 | Older, takes a save with a list | Keeps it as a setting it does not read, and sends it back unchanged |
-| Older, ends a run | Adds no name. The other device then does what it does today: keeps its copy |
-| Older, holds a run the list names | Keeps it, as today |
-| New, takes a save without a list | Nothing is known to be over: today's rule |
+| Older, ends a run or plays it on | Adds no name and no mark. The other device then does what it did before: keeps its copy |
+| Older, holds a run the list names | Keeps it, as before |
+| New, takes a save without a list | Nothing is known to be over: the rule from before |
 | Rolled back after step 3 | As an older one. The list stays true, only older |
 
 An older client can therefore leave the gap open, and no mix of builds can lose
-a bag. "Reset all but the team" in the dev tools keeps the settings, so it has
-to clear `runsOver`.
+a bag. "Reset all but the team" in the dev tools keeps the settings, and clears
+`runsOver`.
 
-#### 9. What the build has to prove
+#### 9. What holds it
 
-- The three `it.fails` become `it`: one in `sync.stale-device.spec.ts` (step 3)
-  and two in `sync.finished-run-once.spec.ts` ("one floor on" in step 2, "to its
-  end" in step 3). Their run gets a salt, as every ordinary run has.
-- The sweep over every order of events in `sync.finished-run-once.spec.ts` gains
-  two: the other device plays the run on, and plays it to its end. Both answers,
-  nothing doubled and nothing lost.
-- Each of the four cases of §7 keeps its bag, the Egg included.
-- A run keeps its name through every park, a resume, a Rest and leave brought
-  back from the server, and a party's run followed again.
-- A save with a list goes through an older build's restore and upload unchanged.
+- The three tests that were expected to fail pass: one in
+  `sync.stale-device.spec.ts` and two in `sync.finished-run-once.spec.ts`.
+- `sync.finished-run-once.spec.ts` walks every order of up to three of six
+  events (an upload, one with its answer lost, the run's end, and the other
+  device playing something else, playing the run on, or ending it), with both
+  answers: 516 walks, the bag there once in each. Only a cloud save that never
+  had the run still gives up what its end brought home, by the player's choice.
+- `sync.finished-run-mixed-builds.spec.ts` walks the 864 of three events with an
+  older build on the other device, or on this one until its last page. Nothing
+  is lost in any. A bag is there twice only where the other device played the
+  run on or ended it, as before this.
+- `sync.runs-by-name.spec.ts` has each case of §7 that keeps its bag, and
+  `runs-over.spec.ts` the text itself. `save-list-keepers.spec.ts` holds it to
+  64 names, under 600 bytes and half of one setting's length.
+- In a browser, by hand: a run saved in town, a reload, the run finished on a
+  second device, "Use the cloud save" on the first, a reload, and that save as a
+  file in a third browser. Its item was there once at every step.
+
+#### 10. When PR 3466 (the roster as rows) next merges main
+
+It changes `SyncService.putOnce` and the restore beside it too. Tried on
+2027-01-01 and not kept: git merges the two without a conflict, `tsc` passes,
+and so do the sync, save and register specs (1,965 tests). A merge without a
+conflict can still lose one of these, so check them by eye:
+
+- `noteEndedTold(...)` stays beside `noteUnconfirmed(...)`, before the request
+  leaves. `putOnce` is then also what sends a save without its roster, and what
+  `putWhole` sends again. Both carry the list, so both have to note it.
+- `withRunsVouchedFor(...)` stays in `assembleSave`, which that branch splits
+  from `buildSaveBlob` and `localSave`. In only one of the two, half of the
+  uploads would vouch for no run.
+- The list is read from the cloud save's `profile`, which comes with every GET.
+  A read that fills the roster from rows must go on handing that profile to
+  `RunsThere` and `noteServerRun` as it came.
+- `nameRunsFromNow()` stays before the reconcile's first look at the parked runs,
+  and `finishBagReturns`, which that branch calls once more before the rows,
+  calls it as well. It does its work once.
+- The two walks above run with no rows. That merge should run them once more with
+  a server that keeps the roster as rows.
+- The list is in the profile, so a save without its roster is as much larger by
+  it as a whole one: 576 bytes at most, with 3x the limit to spare.
 
 ## §3 api-time `pmd` module (new)
 
@@ -644,9 +679,6 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
   collections into one `pmdLocal` collection so the save fits rxdb 17's
   free-tier cap of 13 (§1). The rxdb 17 bump it makes possible is doc 74's
   own open item, under #7231.
-- none (needs its own ticket: pmd-contracts is another repository) The worst
-  save of `test/save-size.spec.ts` counts 256 story flags, and an honest one can
-  have 3,876; `test/save-keepers.spec.ts` names a catalog as their only keeper.
 - none (needs its own ticket: no record tells the rows apart) A device that took
   an older cloud save on a build from before the fix still refuses what was
   earned since, until 64 newer rewards push it off the ledger (§2, "A reward the
@@ -657,11 +689,13 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
   owed, and earning it again brings the rest and not the whole.
 - none (needs its own ticket: no record tells who they are) A prize lost that way
   before the fix stays lost (§2, the same place).
-- #8406 A run ended or played on on another device can leave its bag here a
-  second time. Steps 2 and 3 of the plan for ended runs (§2): runs by name, and
-  `settings.runsOver`.
+- #8406 done: a run ended or played on on another device no longer leaves its bag
+  here a second time. Steps 2 and 3 of §2, "How a save records the runs it
+  ended": runs by name, and `settings.runsOver`.
+- #7237 The roster as rows (PR 3466) changes the same code: what its next merge
+  with main has to check is §10 of the same section.
 - none (needs its own ticket, a few weeks after step 3 is out) Step 4 of the same
-  plan: the newest 64 receipts of ended runs in an uploaded copy, no more.
+  section: the newest 64 receipts of ended runs in an uploaded copy, no more.
 - none (Google sign-in cannot be driven headlessly) The login leg of the
   save round trip in `e2e/tests/persistence.spec.ts`: the signed-in
   fork-resolution path has unit coverage only (Definition of done, last box).

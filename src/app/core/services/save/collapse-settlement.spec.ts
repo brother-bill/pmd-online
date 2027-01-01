@@ -4,6 +4,7 @@ import { addRxPlugin, createRxDatabase, randomToken, type RxDatabase } from 'rxd
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
 import { validatedSaveStorage } from '../database/save-validation';
+import { runNameIn, runsOverNames } from './runs-over';
 import { SaveService } from './save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { DatabaseService, type PmdRunState } from '../database/database.service';
@@ -68,6 +69,14 @@ describe('durable frozen collapse settlement', () => {
         expect(await next.db.getRunState()).toBeNull();
         expect(await next.save.settleFrozenCollapse(h.frozen, () => true)).toBe(false);
         expect((await next.save.getProfile()).money).toBe(50);
+    });
+
+    it('lists the run as over in the write that says it is settled (`runs-over.ts`)', async () => {
+        const run = { ...snapshot, coatSalt: 5 };
+        const h = await harness(run);
+        expect(await h.save.settleFrozenCollapse(h.frozen, () => true)).toBe(true);
+        const { settings } = await h.save.getProfile();
+        expect([...runsOverNames(settings)]).toEqual([runNameIn(undefined, run)]);
     });
 
     it('keeps a lone item that gives a Pokémon another form (doc 109)', async () => {

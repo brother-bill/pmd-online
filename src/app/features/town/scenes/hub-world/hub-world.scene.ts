@@ -6405,7 +6405,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         await this.packForRun(ownRun?.parked);
         // A dungeon that fails to load treats a follower as the Rest door does
         // (`dungeon-load-recovery.ts`): its run stays saved, never merged.
-        this.run.markFollowingParty();
+        // One that set out earlier can be a run we were in and left, unless
+        // it is our own copy of it that comes back (`save/runs-over.ts`).
+        const ownCopy = !!ownRun && ownRun.parked.coatSalt !== undefined && ownRun.parked.coatSalt === this.run.coatRecord?.(1).coatSalt;
+        this.run.markFollowingParty((inProgress || payload.floor !== undefined) && !ownCopy);
         // The Pit, a raid and a story run are nobody's SOS dungeon.
         if (def) this.signalCarriedRescues(def.id);
         void this.changeScene();

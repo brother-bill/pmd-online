@@ -46,6 +46,8 @@ import {
 } from './last-synced';
 import type { LastSyncedStamp } from './last-synced';
 import { noteRunsSeen, readRunsSeen } from './runs-seen';
+import { noteEndedTold, toldEnded } from '../save/ended-here';
+import { RunsThere, endedInThisSave, runNameIn, runsByName, runsOverNames, vouchesFor, withRunsVouchedFor } from '../save/runs-over';
 import { clearLoadedFile, loadedFileUnsent, noteLoadedFile } from './loaded-file';
 import { REGISTER_MISMATCH_NOTICE, isRegisterMismatch, refusedSpecies } from './register-refusal';
 import {
@@ -595,7 +597,7 @@ export class SyncService {
      * what `adoptServerRun` rebuilds when this device holds no run of its
      * activity. Null when the server holds none, or has not said.
      */
-    private serverRun: { readonly userId: number; readonly record: SuspendedRunRecord } | null = null;
+    private serverRun: { readonly userId: number; readonly record: SuspendedRunRecord; readonly vouched: boolean } | null = null;
     /** The DELETE of an ended server run in flight (`forgetEndedRun`). */
     private forgettingRun: Promise<void> | null = null;
 
@@ -1033,7 +1035,9 @@ export class SyncService {
         // it. So the cloud copy counts the wallet a run holds as still in the
         // purse, from the SOS until the resume: restoring it can never lose
         // that Poké, nor pay it twice (`SaveService.mergeRunStates`).
-        const profile = { ...wallet, storyFlags: withinFlagRoom(stored.storyFlags, parked), money: wallet.money + this.sosWalletOf(wallet, parkedBefore, parked) };
+        const suspendedRuns = suspendedRunsForBlob(uploaded.runs);
+        const settings = withRunsVouchedFor(wallet.settings, suspendedRuns);
+        const profile = { ...wallet, ...(settings ? { settings } : {}), storyFlags: withinFlagRoom(stored.storyFlags, parked), money: wallet.money + this.sosWalletOf(wallet, parkedBefore, parked) };
         // The slot's lineage stamp (`verified-base.ts`), copied forward as it
         // is: local play never changes it.
         const verifiedBase = readVerifiedBase(this.slot);
@@ -1053,7 +1057,7 @@ export class SyncService {
             missions,
             ...(home === undefined ? {} : { home }),
             ...(townRecords === undefined ? {} : { townRecords: townRecordsForSave(townRecords) }),
-            suspendedRuns: suspendedRunsForBlob(uploaded.runs),
+            suspendedRuns,
             // The server's clock where this device has measured it, so a
             // device clock that is off does not stamp its save older or
             // newer than it is against every other device's.
@@ -1449,7 +1453,11 @@ export class SyncService {
         const parsed = SuspendedRunRecordSchema.nullable().safeParse(body['suspendedRun']);
         if (!parsed.success) return;
         const record = parsed.data && parsed.data.slot === this.slot ? parsed.data : null;
-        this.serverRun = record ? { userId, record } : null;
+        // The save beside it says whether the run has a name (`runs-over.ts`)
+        const { blob } = body;
+        const { settings } = isRecord(blob) && isRecord(blob['profile']) ? (blob['profile'] as Pick<PmdProfile, 'settings'>) : {};
+        const vouched = !!record && vouchesFor(settings, { dungeonId: record.dungeonId, updatedAt: record.suspendedAt });
+        this.serverRun = record ? { userId, record, vouched } : null;
         const mark = record ? markOf(record) : undefined;
         const ledger = readSuspendedRunLedger(userId, this.slot);
         const stored = !!mark && !!ledger.owed && sameMark(markOf(ledger.owed.state), mark);
@@ -1494,6 +1502,11 @@ export class SyncService {
                 }
                 const parked = parkedRunOf(run.record);
                 if (!parked) return;
+                if (run.vouched) {
+                    // Over in this save, by name (`runs-over.ts`)
+                    const { settings } = await this.save.getProfile();
+                    if (runsOverNames(settings).has(runNameIn(settings, parked) ?? '')) return;
+                } else await this.save.noteRunsNameless([parked]);
                 await this.db.saveRunState(parked);
             }
             writeSuspendedRunLedger({ ...readSuspendedRunLedger(userId, this.slot), held: mark }, this.slot);
@@ -1715,6 +1728,7 @@ export class SyncService {
             // content hash, so the pull that finds it stored still sends
             // whatever that answer would have said differs.
             noteUnconfirmed({ ...this.stampOf(blob.savedAt, blob, account), contentHash: null });
+            noteEndedTold(runsOverNames(blob.profile.settings));
             sent = true;
             const res = await pmdRoute(
                 pmdSave.pmdPutSave,
@@ -2223,8 +2237,10 @@ export class SyncService {
             const sameAccount = this.keepsLocalOnRestore(userId);
             const serverRuns = blobSuspendedRuns(server);
             const accepted = acceptedRunKeys(stampForUser(readLastSynced(), userId));
-            if (sameAccount) await this.adoptCloudRuns(serverRuns, accepted);
-            const context = { sameAccount, server: serverRuns, accepted };
+            const there = new RunsThere(serverRuns, server.profile);
+            if (sameAccount) await this.adoptCloudRuns(serverRuns, accepted, there);
+            const byName = runsByName(there, (await this.save.getProfile()).settings, toldEnded());
+            const context = { sameAccount, server: serverRuns, accepted, byName };
             const rows = await this.db.listRunStates();
             const parked = suspendedRunsToKeep(rows).map(row => {
                 const fate = suspendedRunFate(row, context);
@@ -2260,11 +2276,15 @@ export class SyncService {
      * cloud runs only with the cloud save. Never throws: a run not written is
      * still in the cloud copy, and the restore brings it.
      */
-    private async adoptCloudRuns(serverRuns: readonly PmdRunState[] | null, accepted: ReadonlySet<string>): Promise<void> {
+    private async adoptCloudRuns(serverRuns: readonly PmdRunState[] | null, accepted: ReadonlySet<string>, there: RunsThere): Promise<void> {
         if (!serverRuns || serverRuns.length === 0) return;
         try {
             const userId = this.userId();
-            const adopt = cloudRunsToAdopt(await this.db.listRunStates(), serverRuns, accepted, readRunsSeen(userId));
+            const local = await this.db.listRunStates();
+            const { settings } = await this.save.getProfile();
+            const adopt = cloudRunsToAdopt(local, serverRuns, accepted, readRunsSeen(userId), run => endedInThisSave(run, there, settings, local));
+            // One with no name there (`runs-over.ts`) has none here either
+            await this.save.noteRunsNameless(adopt.filter(run => there.nameOf(run) === null));
             // This device's roster was never in those runs: what its Pokémon hold stays (`parked-hands.ts`)
             if (adopt.length > 0 && (await this.db.adoptRunStates(adopt.map(withSettledHands))) > 0) this.markDirty();
             // Each is this device's to end from here, before any answer and across a reload
@@ -3110,6 +3130,7 @@ export class SyncService {
         // overwrite the cloud save being restored.
         if (this.db.recreated()) return { action: 'offline', done: true };
         await this.takeInDexNumbers();
+        await this.save.nameRunsFromNow();
         if (session !== this.session) return null;
 
         // A restore into this database began and never finished (the tab
