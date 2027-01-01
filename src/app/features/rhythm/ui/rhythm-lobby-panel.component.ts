@@ -2,13 +2,13 @@ import {
     ChangeDetectionStrategy,
     Component,
     ElementRef,
-    afterNextRender,
     computed,
     inject,
     input,
     output,
 } from '@angular/core';
 
+import { takeWhenNoDialog } from '../../../core/services/dialog/take-when-no-dialog';
 import { injectText } from '../../../core/services/i18n/inject-text';
 import type { RhythmLobby, RhythmLobbyMember, RhythmRoomRun } from '../services/rhythm-session.service';
 import type { RhythmPhase } from '../services/rhythm.service';
@@ -359,8 +359,11 @@ export class RhythmLobbyPanelComponent {
 
     constructor() {
         // The panel's first control takes focus as the panel appears, and
-        // never again — see the class doc.
-        const host = inject<ElementRef<HTMLElement>>(ElementRef);
-        afterNextRender(() => host.nativeElement.querySelector<HTMLButtonElement>('button')?.focus());
+        // never again — see the class doc. Under an open dialog it waits.
+        const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+        takeWhenNoDialog(
+            () => [host],
+            ([panel]) => panel.querySelector<HTMLButtonElement>('button')?.focus(),
+        );
     }
 }

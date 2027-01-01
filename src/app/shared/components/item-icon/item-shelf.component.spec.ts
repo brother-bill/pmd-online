@@ -261,7 +261,7 @@ describe('PmdItemShelfComponent', () => {
     describe('the pad’s B', () => {
         /** The shelf in a real dialog beside another control, and a pad the test presses. */
         function open() {
-            const pad = new Subject<{ action: string; type: 'down' }>();
+            const pad = new Subject<{ action: string; type: 'down' | 'up' }>();
             const back = vi.fn();
             const detail = signal<ItemShelfDetail | null>({ label: 'About Apple', title: 'Apple', sub: '', description: '' });
             @Component({
@@ -300,7 +300,11 @@ describe('PmdItemShelfComponent', () => {
             return {
                 back, closed, detail, dialogs, tick, OverDialog,
                 focus: (selector: string) => document.querySelector<HTMLElement>(selector)!.focus(),
-                pressB: () => { pad.next({ action: 'pmdDialogCancel', type: 'down' }); tick(); },
+                pressB: () => {
+                    pad.next({ action: 'pmdDialogCancel', type: 'down' });
+                    pad.next({ action: 'pmdDialogCancel', type: 'up' });
+                    tick();
+                },
             };
         }
 
