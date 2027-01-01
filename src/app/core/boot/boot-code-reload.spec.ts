@@ -9,14 +9,14 @@ import { BOOT_RELOADS_KEY, forgetBootReloads, reloadForMissingCode, type BootPag
  */
 describe('reloadForMissingCode', () => {
     let stored: Map<string, string>;
-    let reload: ReturnType<typeof vi.fn<() => void>>;
+    let reload: ReturnType<typeof vi.fn<(fresh: boolean) => void>>;
     let reachable: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
     let page: BootPage;
 
     beforeEach(() => {
         vi.useFakeTimers();
         stored = new Map();
-        reload = vi.fn<() => void>();
+        reload = vi.fn<(fresh: boolean) => void>();
         reachable = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
         page = {
             storage: () => ({
@@ -49,7 +49,8 @@ describe('reloadForMissingCode', () => {
             waits.push(Date.now() - from);
         }
         expect(waits).toEqual([1_000, 3_000, 9_000]);
-        expect(reload).toHaveBeenCalledTimes(3);
+        // A lost connection first, then the offline copy that may lack the file.
+        expect(reload.mock.calls).toEqual([[false], [true], [true]]);
         // The player's own Reload is a fresh start.
         expect(stored.has(BOOT_RELOADS_KEY)).toBe(false);
     });
