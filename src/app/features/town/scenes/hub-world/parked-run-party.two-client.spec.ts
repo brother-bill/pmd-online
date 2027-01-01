@@ -166,7 +166,7 @@ describe('a run taken up again from several boards', () => {
                 gatheringLine: { during: (work: Promise<unknown>) => work },
                 db: { listRunStates: async () => [{ ...state }] },
                 // Every member of another rank: the run has one, the starter's
-                save: { getProfile: async () => ({ rankPoints: i * 5_000 }) },
+                save: { getProfile: async () => ({ rankPoints: i * 5_000 }) }, townRecords: { dungeonClears: async () => 0 },
                 missionPlanAnswer: { acceptedMissions: async () => [], isCleared: async () => true },
                 storyDirector: { bossBeatAt: async () => null, floorBeatsAt: async () => [] },
                 raidSchedule: { resolve: async () => WEEK },

@@ -58,7 +58,7 @@ async function win(options: { cleared?: boolean; mode?: 'isRaid' | 'isPit' | 'is
         crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
         progress: { isCleared: () => options.cleared !== false },
         progression: { recordClear: async (_def: DungeonDef) => undefined },
-        townRecords: { recordFoodRestock: async () => undefined },
+        townRecords: { recordFoodRestock: async () => undefined, recordDungeonClear: async () => undefined },
         storyDirector: { recordFullClear: async () => undefined },
         grants: { grant: async (g: { id: string; itemId: string }) => void granted.push(g), owed: async () => [] },
         crafting: { load: async () => new Set<string>(), learn: async () => [] },

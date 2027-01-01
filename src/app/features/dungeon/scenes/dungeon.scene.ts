@@ -273,7 +273,7 @@ import { DUNGEON_FISHING } from '../../../core/services/fishing/dungeon-fishing'
 import { FloorFishing, type FloorFishingHost } from './dungeon-fishing';
 import { leaveMissionPrompt } from './leave-mission-prompt';
 import { confirmStairs } from './stairs-prompt';
-import { runMayHaveShortcuts, shortcutAtStairs, storySceneFloors, type ShortcutOffer, type ShortcutWord } from '../lib/rescue-shortcut/rescue-shortcut';
+import { runMayHaveShortcuts, shortcutAtStairs, shortcutRankTier, storySceneFloors, type ShortcutOffer, type ShortcutWord } from '../lib/rescue-shortcut/rescue-shortcut';
 import { askShortcut } from '../ui/dialog/shortcut-dialog/shortcut-dialog.component';
 import { PitMiniBoss, type PitMiniBossHost } from './pit-mini-boss';
 import { askPitMiniBoss } from './pit-mini-boss-ask';
@@ -6871,9 +6871,13 @@ export class DungeonScene extends BaseScene {
         const told = this.run.shortcutWord();
         if (told !== undefined || !def) return told ?? null;
         const runId = this.run.runInstanceId();
-        const [profile, storyBeats] = await Promise.all([this.saveService.getProfile(), this.storyDirector.floorBeatsAt(def.id)]);
+        const [profile, clears, storyBeats] = await Promise.all([
+            this.saveService.getProfile(),
+            this.townRecords.dungeonClears(def.id),
+            this.storyDirector.floorBeatsAt(def.id),
+        ]);
         if (this.run.runInstanceId() === runId && this.run.shortcutWord() === undefined) {
-            this.run.setShortcutWord({ rankTier: rankForRp(profile.rankPoints).tier, storyBeats });
+            this.run.setShortcutWord({ rankTier: shortcutRankTier(rankForRp(profile.rankPoints).tier, clears), storyBeats });
         }
         return this.run.shortcutWord() ?? null;
     }
@@ -8670,6 +8674,17 @@ export class DungeonScene extends BaseScene {
                 });
             }
             if (!isRaid) {
+                // One more clear of this dungeon, for its rescues' shortcuts
+                // (doc 105 §4). Before the clear itself is recorded: a page
+                // that closes in between settles this run again, and the
+                // count knows it.
+                await this.townRecords
+                    .recordDungeonClear({
+                        dungeonId: def.id,
+                        runSeed: this.run.runSeed(),
+                        coatSalt: this.run.coatSalt?.(this.dungeonTurnStore.floorNumber()) ?? 0,
+                    }, revisit)
+                    .catch(this.crashReports.reportRejection('dungeon/count-clear'));
                 // Clear AND re-evaluate the web (doc 21 §2): a clear is
                 // the commonest reason a gate flips, and the results
                 // dialog is one keypress from the gate that shows it.
