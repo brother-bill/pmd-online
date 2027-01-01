@@ -5,6 +5,7 @@ import { itemNameText } from '../../../shared/lib/items/item-name';
 import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
+import { warmPortraitsBounded } from '../../../shared/lib/portraits/warm-portraits';
 import { getPMDSpecies } from '../../../shared/lib/pokemon-data';
 import {
     playRewardScene,
@@ -164,7 +165,7 @@ export class RewardSceneService {
     ): Promise<RewardSceneOutcome> {
         this.session.updateLocalStatus({ inCutscene: 1 });
         try {
-            await this.portraits.preloadPortraitsFor(this.dexNos(paid));
+            await warmPortraitsBounded(this.portraits, this.dexNos(paid));
             return await playRewardScene({ ...ctx, staging: null }, paid);
         } finally {
             this.session.updateLocalStatus({ inCutscene: 0 });

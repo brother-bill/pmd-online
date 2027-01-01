@@ -1298,7 +1298,7 @@ export class KecleonShopDialogComponent extends ShopCounter {
         const tab = this.tab();
         if (this.counter() === 'loading') return this.say('story.shop.loading');
         if (tab === 'sell') return this.emptyBagMessage;
-        if (tab === 'buyback') return this.say('story.shop.buyback.empty');
+        if (tab === 'buyback') return this.say(this.buybackRead() ? 'story.shop.buyback.empty' : 'story.shop.loading');
         if (!this.stockLoaded()) return this.say('story.shop.loading');
         // The emote shelf is never a daily roll, so "come back tomorrow" would
         // be a lie: empty means you own every one of them.

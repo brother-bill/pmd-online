@@ -146,6 +146,20 @@ describe('UnlockLedgerStore.snapshot', () => {
         expect(snapshot.unlockedIds).toEqual(['tiny-woods']);
     });
 
+    it('asks again for a progress it could not read, rather than stating a save with nothing in it', async () => {
+        const { store, fake } = build({
+            progress: { clearedIds: ['mt-blaze'], unlockedIds: ['mt-blaze', 'sky-tower'], arrivedRegionIds: ['home-shore'] },
+        });
+        const read = vi.spyOn(fake.service, 'getProgress').mockRejectedValueOnce(new Error('The read failed'));
+
+        expect(await store.snapshot(profile())).toMatchObject({
+            clearedIds: ['mt-blaze'],
+            unlockedIds: ['mt-blaze', 'sky-tower'],
+            regionIds: ['home-shore'],
+        });
+        expect(read).toHaveBeenCalledTimes(2);
+    });
+
     it('still answers when the progress read is not there at all', async () => {
         // A stand-in without the method throws synchronously, which is not a
         // rejected promise and would sail past a bare `.catch`. Proven rather
