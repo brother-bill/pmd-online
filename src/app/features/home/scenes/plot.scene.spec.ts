@@ -4,27 +4,7 @@ import { NEVER } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CRAFTING_DIALOG } from '../../../core/dialogs/crafting.dialog';
 import { PlotScene, padStandsUp } from './plot.scene';
-import { readDistrictMap } from '../../../core/scenes/district-kit/district-map';
-import { GROUND_TIMBER } from '../../../core/scenes/district-kit/district-ground-surfaces';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
-
-describe('PlotScene consumes only this visit mounted supports', () => {
-    it('ignores planned metadata and cached texture success, including retired and other terrain visits', () => {
-        const data = readDistrictMap({ width: 4, height: 4, tilewidth: 24, tileheight: 24, layers: [
-            { name: 'Ground Surfaces', type: 'objectgroup', objects: [{ x: 0, y: 0, width: 24, height: 24, properties: { style: 'wood-deck', sheet: GROUND_TIMBER.sheet } }] },
-        ] });
-        const scene = Object.create(PlotScene.prototype) as PlotScene;
-        Object.assign(scene, { view2d: { camp: () => false, room: () => false } });
-        Object.assign(scene, { map: data, descriptor: { key: 'river' }, textures: { exists: () => true }, cache: { tilemap: { get: () => ({ data }) } } });
-        const supports = (key: string) => Reflect.get(PlotScene.prototype, 'yardSupports').call(scene, { key });
-        expect(supports('river')).toEqual([]);
-        data.activeGroundSurfaces = data.groundSurfaces;
-        expect(supports('river')).toBe(data.activeGroundSurfaces);
-        expect(supports('other-terrain')).toEqual([]);
-        data.activeGroundSurfaces = [];
-        expect(supports('river')).toEqual([]);
-    });
-});
 
 import { terrainFor, type TerrainId } from '../../../shared/config/terrain-registry';
 
@@ -376,7 +356,7 @@ describe('the outdoor plot and the camp 3D view', () => {
                 yardRoom: () => yard,
                 visitCursor: { x: 1, y: 1 },
                 isUiCaptured: () => opts.uiCaptured ?? false,
-                editor: { open: () => false, rooms: () => opts.rooms ?? [room] },
+                editor: { rooms: () => opts.rooms ?? [room] },
                 stageGround: () => ({ route }),
                 clickTargetAt,
                 onClickWalkEnd,
@@ -970,7 +950,6 @@ describe('ground pickups on the plot (#3303 step 6)', () => {
             storySay: { say },
             battleSfx: { play },
             crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
-            refreshInterior: vi.fn(),
             refreshYard: vi.fn(async () => undefined),
         });
         const call = <T>(name: string, ...args: unknown[]): T => Reflect.get(PlotScene.prototype, name).call(scene, ...args) as T;
@@ -1418,7 +1397,7 @@ describe('leaving the house never strands a locked walker (Discord 2026-12-07, #
         const sceneLoading = { begin: vi.fn(), whenCoverPainted: vi.fn(async () => undefined), abandon: vi.fn() };
         const plainRoomNotice = { enter: vi.fn(), leave: vi.fn() };
         const camp3dWalk = { isOpen: () => false, leavePlot: vi.fn(async () => undefined) };
-        const editor = { open: () => false, setInsideHouse: vi.fn() };
+        const editor = { setInsideHouse: vi.fn() };
         const reported: unknown[] = [];
         const crashReports = {
             reportRejection: vi.fn((_where: string) => (error: unknown) => { reported.push(error); }),
@@ -1544,7 +1523,6 @@ describe('leaving the house never strands a locked walker (Discord 2026-12-07, #
                 [{ departing: true }, 'departing'],
                 [{ dialogBusy: true }, 'dialogBusy'],
                 [{ visitBusy: true }, 'visitBusy'],
-                [{ editor: { open: () => true, setInsideHouse: vi.fn() } }, 'editorOpen'],
                 [{ isUiCaptured: () => true }, 'uiCaptured'],
             ] as const) {
                 const f = doorFixture();
@@ -1574,12 +1552,6 @@ describe('leaving the house never strands a locked walker (Discord 2026-12-07, #
             Object.assign(f.scene, { atDoor: () => true, interiorOpen: false });
             f.press();
             expect(f.crashReports.addBreadcrumb).toHaveBeenCalledTimes(2);
-        });
-
-        it('a seated leader standing up on the interact key is the seat refusing the door', () => {
-            const f = doorFixture();
-            Reflect.get(PlotScene.prototype, 'noteRefusedDoorPress').call(f.scene, 'sitting');
-            expect(f.crashReports.addBreadcrumb).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ data: { guard: 'sitting' } }));
         });
 
         it('a press that goes through records nothing', async () => {

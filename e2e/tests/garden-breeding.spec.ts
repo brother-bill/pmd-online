@@ -18,7 +18,7 @@ import { assetsReachable } from '../helpers/boot';
  *     seen before.
  *
  * So this drives the real plot scene: two flowers are planted through the
- * editor's own store, as dirt mounds that grow on the SERVER clock (#4607),
+ * yard beds' own store, as dirt mounds that grow on the SERVER clock (#4607),
  * watered through the real service (same can check, same day stamp), grown by
  * pinning the server clock a day ahead and settling, the day is advanced
  * through the real sleep path, and the result is read back off
@@ -74,7 +74,7 @@ async function waitForTheMorning(page: Page): Promise<void> {
 }
 
 /**
- * Plant two tulips side by side in the YARD, through the editor's own store.
+ * Plant two tulips side by side in the YARD, through the yard beds' own store.
  *
  * Side by side matters: pollination pairs over the 8-neighbourhood, so two
  * flowers with a gap between them are two flowers and not a pair. `(2,1)` and
@@ -84,33 +84,17 @@ async function waitForTheMorning(page: Page): Promise<void> {
  * heterozygous `111` seed stock — one bed can throw the whole species' set,
  * which is what makes a two-plant garden worth breeding at all.
  */
-async function plantAPair(page: Page): Promise<{ placed: number; roomId: string | null }> {
+async function plantAPair(page: Page): Promise<{ placed: number; refused: string[] }> {
     return page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;
-        // Before `open()`: the editor refreshes its catalogue on load, and a
-        // piece not in the bag is a palette row with nothing owned.
         await api.addToBag('flowers_town_3', 2);
         await api.addToBag('watering_can', 1);
-        const editor = api.homeEditor;
-        if (!(await editor.open())) return { placed: 0, roomId: null };
-        for (let index = 0; index < 4; index++) {
-            editor.room(index);
-            if (editor.state().roomId === 'yard') break;
-        }
-        let placed = 0;
         // Two rows below the door of a tier-1 yard. Since W5a (doc 33 §3) the
         // yard is the ground AROUND the door — a 7×7 grid since #4606, with
         // the house standing in the middle of it — so the rows above the door
         // cell are wall, and a pair planted there is refused with
         // `not-your-ground`. The ground the 5×5 yard's bottom row was.
-        for (const [x, y] of [[2, 5], [3, 5]]) {
-            editor.select('flowers_town_3');
-            editor.cursor(x, y);
-            if (await editor.place()) placed++;
-        }
-        const roomId = editor.state().roomId;
-        editor.close();
-        return { placed, roomId };
+        return api.placeInYard('flowers_town_3', [{ x: 2, y: 5 }, { x: 3, y: 5 }]);
     });
 }
 
@@ -142,7 +126,6 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         test.skip(!(await assetsReachable(page, ['objects/Flowers_Town_3.Flip.png'])), 'game asset CDN unreachable here');
 
         const planted = await plantAPair(page);
-        expect(planted.roomId, 'the yard room was not found').toBe('yard');
         expect(planted.placed, 'the yard refused the flowers').toBe(2);
 
         // (1) The state seam. A bought bed goes in as a dirt mound (#4607): a
@@ -325,35 +308,25 @@ test.describe('doc 31 D4 — genes, watering and the day roll', () => {
         const refusal = await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             await api.addToBag('flowers_town_3', 1);
-            const editor = api.homeEditor;
-            if (!(await editor.open())) return { opened: false };
-            for (let index = 0; index < 4; index++) {
-                editor.room(index);
-                if (editor.state().roomId === 'yard') break;
-            }
-            editor.select('flowers_town_3');
             // Below the door again — the house stands in the middle of the
             // yard since W5a (doc 33 §3), so row 1 is wall.
-            editor.cursor(3, 5);
-            const placed = await editor.place();
-            editor.close();
-            if (!placed) return { opened: true, placed: false };
+            const { placed } = await api.placeInYard('flowers_town_3', [{ x: 3, y: 5 }]);
+            if (placed !== 1) return { placed: false };
             const flower = api.gardenState().flowers[0];
             return {
-                opened: true,
                 placed: true,
                 result: await api.waterFlower(flower.roomId, flower.instanceId),
                 genes: flower.genes,
             };
         });
-        expect(refusal.opened && refusal.placed, 'could not plant a flower').toBe(true);
+        expect(refusal.placed, 'could not plant a flower').toBe(true);
         expect(refusal.result.ok).toBe(false);
         expect(refusal.result.reason).toBe('no-can');
 
         // The state is in `pmdHome`, not in the scene: reload the page, walk
         // back to the plot, and the same flower is standing there with the
         // same genotype. This is the half of the seam the unit specs cannot
-        // reach — a `state` the editor writes but never persists would have
+        // reach — a `state` the store writes but never persists would have
         // passed every assertion above.
         // A real reload, on the shared page. It lands on the main menu, so
         // this walks back in through the front door — the only place in a

@@ -86,9 +86,6 @@
     }
   },
   "src/app/features/home/scenes/plot.scene.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    },
     "pmd/feature-order": {
       "count": 4
     }
