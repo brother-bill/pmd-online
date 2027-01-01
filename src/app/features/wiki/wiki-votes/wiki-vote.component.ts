@@ -1,8 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import type { WikiVoteTally, WikiVoteValue } from '@singularity/pmd-contracts';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { WIKI_VOTE_REFUSAL_KEYS, WikiVotesService } from './wiki-votes.service';
 import type { WikiVoteTarget } from './wiki-votes.service';
 
@@ -50,8 +50,8 @@ const COUNT_KEYS: Readonly<Record<WikiVoteValue, string>> = {
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WikiVoteComponent {
+    private readonly t = injectText();
     private readonly votes = inject(WikiVotesService);
-    private readonly trans = inject(TranslationService);
 
     /** What the vote is on. */
     readonly target = input.required<WikiVoteTarget>();
@@ -92,9 +92,5 @@ export class WikiVoteComponent {
         }
         this.tallyChange.emit(result.tally);
         this.announce.emit(this.t(OUTCOME_KEYS[result.tally.mine ?? 'none']));
-    }
-
-    private t(key: string, params?: Record<string, unknown>): string {
-        return this.trans.instant(key, params) as string;
     }
 }

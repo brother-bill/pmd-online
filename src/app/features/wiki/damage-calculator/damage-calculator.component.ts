@@ -2,6 +2,7 @@ import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked,
 } from '@angular/core';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
 import {
@@ -82,6 +83,7 @@ type Role = 'attacker' | 'defender';
     host: { '[attr.lang]': 'lang()' },
 })
 export class DamageCalculatorComponent {
+    protected readonly t = injectText();
     /** In the Journal: the link opens the public reader in a new tab. */
     readonly embedded = input(false);
 
@@ -265,10 +267,6 @@ export class DamageCalculatorComponent {
 
     protected abilities(role: Role): string[] {
         return abilitiesOf(this.inputs()[role].species);
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return String(this.translation.instant(key, params));
     }
 
     protected weatherName(weather: Exclude<CalcWeather, ''>): string {

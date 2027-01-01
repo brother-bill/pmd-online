@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import {
     COMMUNITY_LINKS,
     DISCORD_FEEDBACK_FORUM_URL,
@@ -37,6 +38,7 @@ import { PatchNotesService } from '../wiki-patch-notes/patch-notes.service';
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WikiDiscussionComponent {
+    protected readonly t = injectText();
     private readonly trans = inject(TranslationService);
     private readonly links = inject(COMMUNITY_LINKS);
 
@@ -53,9 +55,5 @@ export class WikiDiscussionComponent {
 
     protected get lang(): string {
         return this.trans.getCurrentLang() || 'en';
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.trans.instant(key, params) as string;
     }
 }
