@@ -21856,6 +21856,48 @@
                     "label": "わざバーの はばを リセット",
                     "done": "わざバーを いつもの はばに もどしました。"
                 }
+            },
+            "arrange": {
+                "open": "HUDの はいち",
+                "title": "HUDの はいち",
+                "size": "大きさ",
+                "width": "はば",
+                "height": "たかさ",
+                "smaller": "小さく",
+                "larger": "大きく",
+                "percent": "{{percent}}%",
+                "put_back": "もどす",
+                "undo": "元に戻す",
+                "reset_all": "全リセット",
+                "done": "完了",
+                "previous": "前の パネル",
+                "next": "次の パネル",
+                "places": "ばしょ",
+                "changed": "{{piece}}（へんこうずみ）",
+                "hint": "ドラッグするか、矢印キーで うごかします。コントローラーでは、おしてから 十字キーで うごかします。",
+                "no_room": "ここでは HUDを はいちする ひろさが ありません。いまの はいちは のこります。",
+                "piece": {
+                    "minimap": "ミニマップ",
+                    "requests": "いらい"
+                },
+                "place": {
+                    "top-left": "左上",
+                    "top": "上",
+                    "top-right": "右上",
+                    "left": "左",
+                    "middle": "中央",
+                    "right": "右",
+                    "bottom-left": "左下",
+                    "bottom": "下",
+                    "bottom-right": "右下"
+                },
+                "said": {
+                    "place": "{{piece}}：{{place}}。",
+                    "size": "{{what}}：{{percent}}%。",
+                    "back": "{{piece}}を いつもの ばしょに もどしました。",
+                    "reset": "すべての パネルを いつもの ばしょに もどしました。",
+                    "undone": "へんこうを 元に戻しました。"
+                }
             }
         },
         "swap": {

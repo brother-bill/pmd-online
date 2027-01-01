@@ -30,6 +30,7 @@ import { ProgressService } from '../../../../core/services/progress/progress.ser
 import { ProgressionService } from '../../../story/services/progression.service';
 import { StoryStateService } from '../../../story/services/story-state.service';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
+import { HudArrangeService } from '../../../dungeon/services/hud-arrange/hud-arrange.service';
 import { PackHomeService } from '../../../home/services/pack-home.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { TEAM_NAMED_FLAG } from '../../../../shared/lib/team/team-name';
@@ -727,6 +728,9 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                         <button type="button" libGameBtn variant="secondary" data-testid="dev-dungeon-defeat-all" (click)="dungeon('defeatAll')">
                             {{ t('devTools.dungeon.defeatAll') }}
                         </button>
+                        <button type="button" libGameBtn variant="secondary" data-testid="dev-arrange-hud" (click)="arrangeHud()">
+                            {{ t('dungeon.hud.arrange.open') }}
+                        </button>
                         <ng-container *ngTemplateOutlet="toggleRows; context: { $implicit: dungeonToggles }" />
                     </section>
                     </div>
@@ -1240,6 +1244,7 @@ export class DebugMenuComponent {
     private readonly save = inject(SaveService);
     protected readonly packHome = inject(PackHomeService);
     private readonly runs = inject(DungeonRunService);
+    private readonly hudArrange = inject(HudArrangeService);
     private readonly sync = inject(SyncService);
     private readonly crafting = inject(CraftingService);
     private readonly prizeHome = inject(PrizeHomeLoader);
@@ -1563,6 +1568,13 @@ export class DebugMenuComponent {
             return;
         }
         this.status.set(`✔ ${this.t(done)}`);
+    }
+
+    /** The dungeon HUD's arrange mode (doc 116 §7), which has the pad and the keys in the hub's place. */
+    protected arrangeHud(): void {
+        this.wipeArmed.set(false);
+        if (this.hudArrange.open()) this.close();
+        else this.status.set(`✖ ${this.t(REFUSAL_KEYS['not-in-dungeon'])}`);
     }
 
     protected onCafeDay(event: Event): void {

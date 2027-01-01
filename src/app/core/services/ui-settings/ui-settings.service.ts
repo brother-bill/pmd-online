@@ -20,6 +20,7 @@ import {
 } from './dungeon-hud-prefs';
 import { type ChatLayout, parseChatLayout } from './chat-layout-prefs';
 import {
+    HUD_PIECES,
     type HudPieceId,
     type HudPiecePrefs,
     type HudPiecePrefsMap,
@@ -572,6 +573,14 @@ export class UiSettingsService {
     private setPanel(id: FloatingPanelId, prefs: PanelPrefs): void {
         this._panels.set(parsePanelPrefs({ ...this._panels(), [id]: prefs }));
         this.persist();
+    }
+
+    /** Everything the player chose for the HUD's pieces. */
+    readonly hudPieces = this._hudPieces.asReadonly();
+
+    /** Every HUD piece as `pieces` has it: an undo of the arrange mode, and its reset with none (doc 116 §7). */
+    setHudPieces(pieces: HudPiecePrefsMap): void {
+        for (const id of HUD_PIECES) if (pieces[id] !== this.hudPiece(id)) this.keepHudPiece(id, parseHudPiecePrefs({ [id]: pieces[id] })[id]);
     }
 
     /** What the player chose for a HUD piece; undefined for its own size in its usual place. */

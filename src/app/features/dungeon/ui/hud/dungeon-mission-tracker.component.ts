@@ -4,6 +4,7 @@ import { LibGameButtonDirective, LibToolTipDirective } from '@singularity/ngx-ui
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { injectText } from '../../../../core/services/i18n/inject-text';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { HudArrangeService } from '../../services/hud-arrange/hud-arrange.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
@@ -265,12 +266,13 @@ export class DungeonMissionTrackerComponent {
     protected readonly store = inject(DungeonTurnStore);
     private readonly ui = inject(UiSettingsService);
     protected readonly layout = inject(PhoneLayoutService);
+    private readonly arrange = inject(HudArrangeService);
     private readonly bindings = inject(InputBindingsService);
     protected readonly mark = OBJECTIVE_MARK;
 
     protected readonly counts = computed(() => requestCounts(this.store.missionObjectives()));
     protected readonly collapsed = computed(
-        () => this.ui.dungeonHudPrefs(this.layout.phone(), this.layout.requestsSnug()).requests === 'collapsed',
+        () => !this.arrange.on() && this.ui.dungeonHudPrefs(this.layout.phone(), this.layout.requestsSnug()).requests === 'collapsed',
     );
 
     /** The bound fold key, as the Controls dialog names it ("J"). */

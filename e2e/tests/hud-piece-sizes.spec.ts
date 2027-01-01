@@ -68,12 +68,15 @@ function read(page: Page) {
         const footer = controls('.chat-panel .input-row :is(button, input)').map(({ r }) => r.height);
         if (Math.max(...footer) - Math.min(...footer) > 0.5) wrong.push(`the log's footer is uneven: ${footer.join(', ')}`);
         const { left, right, bottom, width } = boxes[7]!;
+        const round = (r: DOMRect) => ({ left: Math.round(r.left), top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width) });
         return {
             wrong,
             slots: controls('.bottom-bar .card[data-slot]').map(({ el }) => el.dataset['slot']).join(''),
             bar: { left: boxes[6]!.left, right: boxes[6]!.right, bottom: boxes[6]!.bottom },
             log: { left, right, bottom, width },
             party: boxes[0]!.left,
+            map: round(boxes[3]!),
+            requests: round(boxes[4]!),
         };
     }, { pieces: PIECES, floor: UI_TARGET_MIN_PX });
 }
@@ -131,6 +134,24 @@ async function floorUp(page: Page): Promise<void> {
     await enterDungeon(page);
     await page.evaluate(() => (window as any).__pmdTestApi.clearEnemies());
     await waitForPointerReady(page);
+}
+
+/** The Dev tools hub's row: the only way in until doc 116's step 5. `?dev` by `replaceState`, as `map-browser.spec.ts`. */
+async function openArrange(page: Page): Promise<void> {
+    const dev = (on: boolean) => page.evaluate(value => {
+        const url = new URL(window.location.href);
+        if (value) url.searchParams.set('dev', '');
+        else url.searchParams.delete('dev');
+        history.replaceState(history.state, '', url);
+    }, on);
+    await dev(true);
+    await expect(page.locator('app-debug-menu')).toBeAttached();
+    await page.keyboard.press('F3');
+    await page.getByTestId('dev-hub-tabs').getByRole('tab', { name: 'World' }).click();
+    await page.getByTestId('dev-arrange-hud').press('Enter');
+    await expect(page.getByTestId('dev-tools-hub')).toHaveCount(0);
+    await expect(page.locator('app-hud-arrange-mode')).toBeVisible();
+    await dev(false);
 }
 
 /** The log as a player who made it narrow at the bar's side finds it: flush left, on the bar's foot, clear of the bar. */
@@ -236,6 +257,64 @@ test.describe('the log and the move bar made narrow', () => {
         const full = await left();
         expect(await takeTurn(page, () => page.keyboard.press('4'))).toBe(true);
         expect(await left(), 'the 4 key used the fourth move').toBe(full - 1);
+    });
+
+    test('the map moved in the arrange mode by the keyboard and the mouse, kept through a reload, and reset (doc 116 §7)', async ({ game }) => {
+        const { page } = game;
+        await page.setViewportSize(DESKTOP);
+        await floorUp(page);
+        const own = await read(page);
+        const mode = page.locator('app-hud-arrange-mode');
+        const status = mode.getByRole('status');
+        await openArrange(page);
+
+        // The keyboard alone: down past the requests, and a step larger.
+        await expect(mode.getByRole('button', { name: 'Minimap', exact: true })).toBeFocused();
+        for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowDown');
+        await expect(status).toHaveText('Minimap: Bottom right.');
+        await page.keyboard.press('+');
+        await expect(status).toHaveText(/^Minimap: 10\d%\.$/);
+        const keyed = await read(page);
+        expect(keyed.wrong).toEqual([]);
+        expect(keyed.map.top).toBeGreaterThan(own.requests.bottom);
+        expect(keyed.map.width).toBeGreaterThan(own.map.width + 20);
+        expect(keyed.requests, 'nothing else moved').toEqual(own.requests);
+
+        // The mouse: the requests let go on HP and Belly land beside them.
+        const grab = (await mode.locator('[data-piece="requests"] .grab').boundingBox())!;
+        await page.mouse.move(grab.x + 20, grab.y + 20);
+        await page.mouse.down();
+        await page.mouse.move(700, 300, { steps: 4 });
+        await page.mouse.move(640, 60, { steps: 4 });
+        await expect(mode.locator('.shadow')).toBeVisible();
+        await page.mouse.up();
+        await expect(mode.locator('.shadow')).toHaveCount(0);
+        const dragged = await read(page);
+        expect(dragged.wrong).toEqual([]);
+        expect(dragged.requests.left).toBeLessThan(own.requests.left - 300);
+        expect(dragged.map).toEqual(keyed.map);
+        await mode.getByRole('button', { name: 'Undo' }).click();
+        expect((await read(page)).requests).toEqual(own.requests);
+
+        // The keys are the game's again after Done.
+        await page.keyboard.press('Escape');
+        await expect(mode).toHaveCount(0);
+        expect(await takeTurn(page, () => page.keyboard.press('Space'))).toBe(true);
+
+        await page.evaluate(() => (window as any).__pmdTestApi.leaveDungeon());
+        await waitForHub(page);
+        await page.evaluate(() => (window as any).__pmdTestApi.clearRunState());
+        await openApp(page);
+        await playFromMenu(page);
+        await floorUp(page);
+        expect((await read(page)).map).toEqual(keyed.map);
+
+        await openArrange(page);
+        await mode.getByRole('button', { name: 'Reset all' }).press('Enter');
+        await mode.getByRole('button', { name: 'Done' }).press('Enter');
+        await expect(mode).toHaveCount(0);
+        const again = await read(page);
+        expect([again.map, again.requests, again.wrong]).toEqual([own.map, own.requests, []]);
     });
 
     test('by the mouse at 1366x768: the log goes beside the bar and back over it, a reload keeps both, and Settings puts them back', async ({ game }) => {
