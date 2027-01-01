@@ -1,3 +1,4 @@
+import { BALANCE } from '../../config/balance.config';
 import { IQ_SKILL_ROWS, IQ_GROUPS, type IqSkillRow } from './pmd-iq-data.generated';
 import { IQ_SKILL_EFFECTS } from './pmd-iq-effects';
 import { LEGENDARY_IQ_GROUPS } from './pmd-iq-legendary';
@@ -30,10 +31,39 @@ export const OWN_IQ_SKILL_ROWS: readonly IqSkillRow[] = [
     { name: 'Item Gatherer', iqvReq: 0, groups: 'ABCDEFGHIJ' },
 ];
 
-export const IQ_SKILLS: readonly IqSkill[] = [...OWN_IQ_SKILL_ROWS, ...IQ_SKILL_ROWS].map(row => ({
-    ...row,
-    effect: IQ_SKILL_EFFECTS[row.name] ?? '',
-}));
+/** This game's own last skills (doc 112), behind one switch (`lastIqSkillsOn`). */
+export const LAST_IQ_SKILL_ROWS: readonly IqSkillRow[] = [
+    { name: 'Berry Booster', iqvReq: 900, groups: 'A' },
+    { name: 'Giant Toppler', iqvReq: 900, groups: 'CF' },
+    { name: 'Big-Hit Softener', iqvReq: 900, groups: 'E' },
+    { name: 'Sly Dodger', iqvReq: 900, groups: 'G' },
+];
+
+/**
+ * Every skill there is, by the IQ it takes, the ones behind the switch
+ * included: what a save or another player's game may name. What a player is
+ * shown or a Pokémon learns is `listedIqSkills`.
+ */
+export const IQ_SKILLS: readonly IqSkill[] = [...OWN_IQ_SKILL_ROWS, ...IQ_SKILL_ROWS, ...LAST_IQ_SKILL_ROWS]
+    .sort((a, b) => a.iqvReq - b.iqvReq)
+    .map(row => ({ ...row, effect: IQ_SKILL_EFFECTS[row.name] ?? '' }));
+
+/** Are the last IQ skills in the game? The one read of their switch. */
+export function lastIqSkillsOn(): boolean {
+    return BALANCE.lastIqSkills.enabled;
+}
+
+const LAST_IQ_SKILL_NAMES: ReadonlySet<string> = new Set(LAST_IQ_SKILL_ROWS.map(row => row.name));
+
+/** Is this skill in the game now? Only the last ones can be out of it. */
+export function iqSkillListed(name: string): boolean {
+    return lastIqSkillsOn() || !LAST_IQ_SKILL_NAMES.has(name);
+}
+
+/** The skills in the game now. */
+export function listedIqSkills(): readonly IqSkill[] {
+    return IQ_SKILLS.filter(skill => iqSkillListed(skill.name));
+}
 
 /**
  * Is a Pokémon's list of learned skills only what it knew from IQ 0? The
@@ -82,7 +112,7 @@ export function iqGroupFor(dexNo: number, eggGroups: readonly string[] = []): st
  * mon's group and whose IQ requirement is met. Static, deterministic.
  */
 export function unlockedIqSkills(iq: number, group: string): IqSkill[] {
-    return IQ_SKILLS.filter(s => s.iqvReq <= iq && s.groups.includes(group));
+    return listedIqSkills().filter(s => s.iqvReq <= iq && s.groups.includes(group));
 }
 
 /**
@@ -92,15 +122,16 @@ export function unlockedIqSkills(iq: number, group: string): IqSkill[] {
  * still learned, and does nothing until the player switches it back on.
  */
 export function hasIqSkill(iq: number, group: string, skillName: string, off?: readonly string[]): boolean {
-    if (off?.includes(skillName)) return false;
+    if (off?.includes(skillName) || !iqSkillListed(skillName)) return false;
     const skill = IQ_SKILLS.find(s => s.name === skillName);
     return !!skill && skill.iqvReq <= iq && skill.groups.includes(group);
 }
 
 /**
- * The most names a switched-off list may hold: one per skill in the IQ
- * table, with room for the table to grow. The save's field has the same
- * bound (`pmdRoster` v15, `maxItems`).
+ * The most names a switched-off list may hold, the save's own bound
+ * (`pmdRoster` v15, `maxItems`). The table is longer, but only a skill a
+ * Pokémon has learned can be switched off, and no Pokémon learns this many
+ * even when its evolution changes its group.
  */
 export const IQ_SKILLS_OFF_MAX = 64;
 
@@ -108,10 +139,11 @@ export const IQ_SKILLS_OFF_MAX = 64;
  * A saved switched-off list as the game reads it (owner 2026-12-10, IQ skills
  * can be switched off per Pokémon): only names in the IQ table, each once,
  * in the table's order. Anything else (a name a later table dropped, a
- * non-string, no list at all) reads as on, which is every skill's default.
+ * non-string, no list at all) reads as on, which is every skill's default. A
+ * last skill stays named while its switch is off, so the choice is kept.
  */
 export function normalizeIqSkillsOff(raw: unknown): string[] {
     if (!Array.isArray(raw) || raw.length === 0) return [];
     const named = new Set(raw.filter((name): name is string => typeof name === 'string'));
-    return IQ_SKILLS.filter(skill => named.has(skill.name)).map(skill => skill.name);
+    return IQ_SKILLS.filter(skill => named.has(skill.name)).map(skill => skill.name).slice(0, IQ_SKILLS_OFF_MAX);
 }

@@ -89,7 +89,7 @@ import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import { areHostile } from './entity-queries';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { floorConditionDamageScale } from './floor-conditions';
-import { iqBlocksCrit, iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from './iq-skills';
+import { iqBlocksCrit, iqDamageDealtScalar, iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from './iq-skills';
 import { burnWeakens, landedDamage, type LandedDamageLayers } from './landed-damage';
 import { RangeResolver } from './range-resolver';
 import { castFails } from './cast-fails';
@@ -265,6 +265,7 @@ function readStrike(
         // The bag's exclusive items on either side (doc 88 §8 EX-6a).
         bagDealtScalar: exclusiveDamageDealtScalar(attacker, target),
         bagTakenScalar: exclusiveDamageTakenScalar(target, move.category),
+        iqDealtScalar: iqDamageDealtScalar(attacker, target),
     };
 
     const variants: StrikeRead['variants'] = [];

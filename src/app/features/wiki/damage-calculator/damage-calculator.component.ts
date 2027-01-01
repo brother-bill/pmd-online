@@ -17,6 +17,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
+import { lastIqSkillsOn } from '../../../shared/lib/pokemon-data';
 import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import {
     CALC_WEATHERS,
@@ -151,6 +152,8 @@ export class DamageCalculatorComponent {
     protected readonly speciesNames = speciesNames();
     protected readonly items = heldStatItems();
     protected readonly weathers = CALC_WEATHERS;
+    /** Giant Toppler's box is there only while the skill is in the game. */
+    protected readonly lastIqSkills = lastIqSkillsOn();
     protected readonly foeKinds = FOE_KINDS;
     protected readonly maxLevel = MAX_LEVEL;
     protected readonly stageMax = STAGE_CHANGE_MAX;
@@ -233,7 +236,7 @@ export class DamageCalculatorComponent {
     protected setFoe(foe: FoeKind): void { this.update(inputs => ({ ...inputs, foe })); }
     protected setTeamSize(teamSize: number): void { this.update(inputs => ({ ...inputs, teamSize })); }
     protected setWeather(weather: string): void { this.update(inputs => ({ ...inputs, weather: weather as CalcWeather })); }
-    protected setFlag(flag: 'critical' | 'burned' | 'screen' | 'wideOpen' | 'grounded', on: boolean): void {
+    protected setFlag(flag: 'critical' | 'burned' | 'screen' | 'wideOpen' | 'grounded' | 'giantToppler', on: boolean): void {
         this.update(inputs => ({ ...inputs, [flag]: on }));
     }
 

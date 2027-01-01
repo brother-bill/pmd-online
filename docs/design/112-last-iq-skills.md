@@ -1,7 +1,7 @@
 # 112. A strong last IQ skill for every group
 
-_Provenance: **a report, for the owner to answer** (fleet job 12641,
-2026-12-30, after the owner's "design" the same day). It changes nothing in the
+_Provenance: **a report, answered by the owner on 2027-01-01 (§8)** (fleet job 12641,
+2026-12-30, after the owner's "design" the same day). The report itself changed nothing in the
 game. Measured on pmd-online `ad435adac` with the simulator of fleet job 12331,
 which is not merged yet (§7)._
 
@@ -296,16 +296,59 @@ changes.
 - Berry Booster was played as 20% more damage and 20% less taken. The game's
   one stage is 20% more and 20 to 25% less.
 
+## §8 What was built (2027-01-01)
+
+The owner said yes to numbers 1 to 5 on 2027-01-01, with changes, and asked
+for a switch. Sections 1 to 7 are the report as it was answered.
+
+- **Giant Toppler (C and F): 20%, not 30%.** The numbers of §4 were measured
+  at 30%, so expect about two thirds of them. Fixed numbers (Seismic Toss) and
+  one-hit knockout moves stay as they are.
+- **Sly Dodger (G), Berry Booster (A):** as planned.
+- **Big-Hit Softener (E):** as planned, and a one-hit knockout move still
+  knocks the holder out.
+- **Nimble Stepper (D)** is not built.
+
+**The switch** is `BALANCE.lastIqSkills.enabled`, one for all four, shipped
+off. Off, no Pokémon learns one, no list and no wiki page names one, and none
+does anything. A Pokémon keeps its IQ, and a skill a player had switched off
+for it is still off when the switch comes back on. Turn it on or off between
+two game days, because IQ counts in the Daily Descent.
+
+**In a party** nobody can disagree about a hit: the floor host works out every
+hit, and its result is what the others show. Giant Toppler, Sly Dodger and
+Big-Hit Softener work when both the owner's game and the host's have the
+switch on. Berry Booster works on the eater's own game, and the raised stats
+reach the others as any raised stat does.
+
+One limit, the same for every IQ skill that answers a foe's hit (Quick Dodger,
+Intimidator): the host learns a teammate's skills from its first strike on a
+floor. Until then a foe hits that teammate as if it had no Sly Dodger and no
+Big-Hit Softener.
+
+**Could a remote flag turn them off without a release?** Yes, but it is not
+small, and it is not built. The game reads no remote flag today: the
+OpenFeature flags are read on the server, and `GET /flags` answers signed-in
+players only. It would take a flag any player can read (a guest too), a rule
+for a game that is offline, and the host's answer sent along at the start of a
+run and kept when a run is resumed. In the game it has one place to go:
+`lastIqSkillsOn` in `pmd-iq.ts` is the only read of the switch.
+
+**The save needs no new version**, unlike §5 expected. Only a learned skill can
+be switched off, and no Pokémon can learn more than 41, counting the groups it
+passes through as it evolves. The save holds 64 names and the server takes 128.
+`save-list-keepers.spec.ts` counts it again on every run.
+
+**Who is the stronger species** is on the Status sheet (one line under the
+stats), on each Pokémon in the wiki, and a box in the wiki's damage calculator
+for Giant Toppler. All three are there only while the switch is on.
+
 ## Open items
 
-- none (numbers 1 and 2, Giant Toppler for C and F: wait for the owner's yes,
-  then a ticket)
-- none (number 3, Sly Dodger for G: waits for the owner's yes, then a ticket)
-- none (number 4, Big-Hit Softener for E: waits for the owner's yes, then a
-  ticket)
-- none (number 5, Berry Booster for A: waits for the owner's yes, then a
-  ticket)
-- none (number 6, Nimble Stepper for D: waits for the owner's yes, then a
-  ticket)
-- none (§5's room in the save and the server's limit: needed with the second
-  skill the owner says yes to)
+- none (numbers 1 to 5: built, behind a switch that is off; the operator turns
+  it on for the release)
+- none (a remote flag for the switch: proposed with the job that built §8, no
+  ticket yet)
+- none (a teammate's skills known to the host before its first strike on a
+  floor: proposed with the job that built §8, no ticket yet)
+- none (number 6, Nimble Stepper for D: not in the owner's yes of 2027-01-01)

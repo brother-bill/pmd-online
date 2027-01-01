@@ -48,7 +48,7 @@ import { tierWildlife } from '../../dungeon/lib/wildlife/wildlife-tiers';
 import { PARTNER_CANDIDATES } from '../../story/config/partner-registry';
 import { evolutionLine } from './evolution-line';
 import { friendAreaHome } from './friend-area-home';
-import { wikiIqGroup } from './iq-groups';
+import { wikiIqGroup, wikiSpeciesTotal } from './iq-groups';
 import { REGION_JA, evolvesElsewhere, regionalForm, regionalFormNames } from './regional-forms';
 import { percentText } from './spawn-words';
 import { REGION_NAMES } from './region-names';
@@ -311,6 +311,7 @@ export function buildSpawnIndex(sources: SpawnIndexSources): SpawnIndex {
             otherShort: ways.map(otherSourceShort),
             friendArea: friendAreaHome(name),
             iqGroup: wikiIqGroup(name),
+            speciesTotal: wikiSpeciesTotal(name),
             starter: ways.some(source => source.kind === 'partner'),
         };
     });

@@ -7,8 +7,8 @@
  * "Gummis and IQ". Which skills a group learns is said once, by the IQ skills
  * table (`IQ_TABLE`), and everything here points there.
  */
-import { getPMDSpecies, pmdGenerations } from '../../../shared/lib/pokemon-data';
-import { iqGroupFor } from '../../../shared/lib/pokemon-data/pmd-iq';
+import { baseStatTotal, getPMDSpecies, pmdGenerations } from '../../../shared/lib/pokemon-data';
+import { iqGroupFor, lastIqSkillsOn } from '../../../shared/lib/pokemon-data/pmd-iq';
 import type { WikiTable, WikiText } from '../wiki.models';
 
 /** The IQ skills topic's heading: its id in the reader, and on the static page, where it is the title's own. */
@@ -25,12 +25,21 @@ export const IQ_GROUP_TEXT = {
     label: { key: 'story.wiki.iqGroup.label' },
     skills: { key: 'story.wiki.iqGroup.skills' },
     list: { key: 'story.wiki.iqGroup.list' },
+    speciesTotal: { key: 'story.wiki.iqGroup.species-total' },
 } as const satisfies Record<string, WikiText>;
 
 /** The IQ group ('A'..'J') of a Pokémon by its dex name, a regional form's included. */
 export function wikiIqGroup(species: string): string {
     const info = getPMDSpecies(species);
     return iqGroupFor(info?.num ?? 0, info?.eggGroups ?? []);
+}
+
+/**
+ * A Pokémon's base stats added up, for the last IQ skills (doc 112 §5), which
+ * ask whose is higher. Null while their switch is off: then no page shows it.
+ */
+export function wikiSpeciesTotal(species: string): number | null {
+    return lastIqSkillsOn() ? baseStatTotal(species) : null;
 }
 
 function speciesByIqGroup(): [group: string, names: string[]][] {
