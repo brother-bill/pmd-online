@@ -1,3 +1,4 @@
+import type { TypeName } from '@pkmn/data';
 import type { DungeonEntity } from '../../dungeon/lib/turn-system/entity-types';
 import type { ColosseumEvent, ColosseumHit, ColosseumReactions } from '../lib/colosseum-types';
 
@@ -13,6 +14,8 @@ import type { ColosseumEvent, ColosseumHit, ColosseumReactions } from '../lib/co
  * - `hit.self*`: what that hit did back to the attacker (Rough Skin,
  *   Liquid Ooze, Static, a drain: the sim's side record,
  *   `ColosseumSim.reactions`), shown at that hit (§11.4);
+ * - `strike.type`: the type the strike had (`ColosseumSim.strikeTypes`),
+ *   which its effect is drawn from (`userMoveEffect`);
  * - `strike.self`: the attacker's HP after a strike that changed it in a
  *   way no hit accounts for (recoil after the last target, Explosion), from
  *   what the turn left it on;
@@ -38,7 +41,7 @@ export type ShownHit = ColosseumHit & {
 };
 type Strike = Extract<ColosseumEvent, { k: 'strike' }>;
 type Turn = Extract<ColosseumEvent, { k: 'turn' }>;
-export type ShownStrike = Omit<Strike, 'hits'> & { hits: ShownHit[]; self?: number };
+export type ShownStrike = Omit<Strike, 'hits'> & { hits: ShownHit[]; self?: number; type?: TypeName };
 export type ShownTurnMark = Turn & { st?: Record<string, string[]>; hp?: Record<string, number> };
 export type ShownEvent = Exclude<ColosseumEvent, { k: 'strike' } | { k: 'turn' }> | ShownStrike | ShownTurnMark;
 
@@ -48,13 +51,15 @@ type Body = Pick<DungeonEntity, 'id' | 'stats' | 'statuses'>;
  * Annotate one turn's events. `before` is each fighter's HP when the turn
  * began; `after` is the sim's entities once `step()` returned; `reactions`
  * is the sim's side record of what each hit did to its attacker
- * (`ColosseumSim.reactions`, read with that `step()`). Pure.
+ * (`ColosseumSim.reactions`, read with that `step()`), and `types` its
+ * record of each strike's type. Pure.
  */
 export function annotateTurn(
     events: readonly ColosseumEvent[],
     before: ReadonlyMap<string, number>,
     after: readonly Body[],
     reactions: ColosseumReactions = new Map(),
+    types: ReadonlyMap<number, TypeName> = new Map(),
 ): ShownEvent[] {
     const truth = new Map(after.map(e => [e.id, Math.max(0, e.stats.hp)]));
     const max = new Map(after.map(e => [e.id, e.stats.maxHp]));
@@ -117,7 +122,8 @@ export function annotateTurn(
                 if (r.ability) h.selfAbility = r.ability;
             });
             for (const [id, j] of lastFor) hits[j]!.hp = hp.get(id)!;
-            const out: ShownStrike = { ...e, hits };
+            const type = types.get(i);
+            const out: ShownStrike = { ...e, hits, ...(type ? { type } : {}) };
             const d = lastStrike.get(e.id) === i ? residual.get(e.id) : undefined;
             if (d !== undefined) {
                 hp.set(e.id, clamp(e.id, (hp.get(e.id) ?? 0) + d));

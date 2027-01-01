@@ -23,6 +23,8 @@ import {
     type HopMoveView,
     type HopTargetView,
 } from '../services/colosseum-hud.store';
+import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { takeWhenNoDialog } from '../../../core/services/dialog/take-when-no-dialog';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../../shared/config/dungeon-grid/dungeon.config';
@@ -496,6 +498,7 @@ export class ColosseumHopPanelComponent {
     protected readonly store = inject(ColosseumHudStore);
     private readonly trans = inject(TranslationService);
     private readonly device = inject(InputDeviceService);
+    private readonly dialogs = inject(DialogService);
     private readonly bindings = inject(InputBindingsService);
     private readonly preview = inject(MovePreviewController);
     protected readonly t = colosseumT(this.trans);
@@ -598,19 +601,22 @@ export class ColosseumHopPanelComponent {
                 }
             });
         });
-        let focusedKey = '';
-        afterRenderEffect(() => {
-            const hop = this.store.hop();
-            const key = hop ? `${hop.phase}:${hop.turn}:${hop.phase === 'order' ? hop.pilot.id : ''}` : '';
-            const choices = this.choices();
-            if (!hop || key === focusedKey || choices.length === 0) return;
-            focusedKey = key;
-            const i = hop.phase === 'order' ? (this.moveIndex() ?? 0) : Math.max(0, hop.fighters.findIndex(f => f.id === hop.current));
-            choices[i]?.nativeElement.focus({ preventScroll: true });
-            // The sheet's card lies over the picture, so it waits for a finger
-            // to ask: this focus is the panel's own, not the player's.
-            if (this.sheet() && untracked(this.device.device) === 'touch') this.preview.dismiss();
-        });
+        takeWhenNoDialog(
+            () => {
+                const hop = this.store.hop();
+                if (!hop) return null;
+                return this.choices().length > 0 ? [hop.phase, hop.turn, hop.phase === 'order' ? hop.pilot.id : ''] : undefined;
+            },
+            () => {
+                const hop = this.store.hop();
+                if (!hop) return;
+                const i = hop.phase === 'order' ? (this.moveIndex() ?? 0) : Math.max(0, hop.fighters.findIndex(f => f.id === hop.current));
+                this.choices()[i]?.nativeElement.focus({ preventScroll: true });
+                // The sheet's card lies over the picture, so it waits for a finger
+                // to ask: this focus is the panel's own, not the player's.
+                if (this.sheet() && this.device.device() === 'touch') this.preview.dismiss();
+            },
+        );
         let lastFocusTargets = 0;
         afterRenderEffect(() => {
             const bump = this.focusTargets();
@@ -643,8 +649,8 @@ export class ColosseumHopPanelComponent {
             .pipe(takeUntilDestroyed(inject(DestroyRef)))
             .subscribe(event => {
                 if (event.button !== FACE_IN_PLACE_BUTTON || this.store.hop()?.phase !== 'order') return;
-                if (event.type === 'down') this.faceDown();
-                else this.faceUp();
+                if (event.type === 'up') this.faceUp();
+                else if (!this.dialogs.hasOpenDialogs()) this.faceDown();
             });
     }
 
@@ -766,7 +772,7 @@ export class ColosseumHopPanelComponent {
 
 
     private onKeydown(event: KeyboardEvent): void {
-        if (this.store.hop()?.phase !== 'order' || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (this.store.hop()?.phase !== 'order' || this.dialogs.hasOpenDialogs() || event.ctrlKey || event.metaKey || event.altKey) return;
         if (FACE_KEYS.has(event.key.toLowerCase())) {
             event.preventDefault();
             if (!event.repeat) this.faceDown();

@@ -324,6 +324,21 @@ describe('a move whose type its user’s form changes (doc 109 §11)', () => {
         expect(await cast(c.species)).toEqual([fallbackParticleKeyForType(c.plain)]);
         EventBus.off(AppEvents.PLAY_PARTICLE, listen);
     });
+
+    it('a strike with a type of its own draws that one', async () => {
+        const drawn: (string | undefined)[] = [];
+        const listen = (data: { fallbackKey?: string }) => void drawn.push(data.fallbackKey);
+        EventBus.on(AppEvents.PLAY_PARTICLE, listen);
+        await playBout(1, undefined, {
+            staging: { ...STAGING, opening: [fighter('r0', 'Oricorio', 4, 'right', 20), fighter('b0', 'Bulbasaur', 5, 'left', 20)] as unknown as BoutStaging['opening'] },
+            turns: [[
+                { k: 'turn', n: 1, hash: 0, hp: { b0: 14 } },
+                { k: 'strike', id: 'r0', move: 'Revelation Dance', dir: 'right', type: 'Ghost', hits: [{ id: 'b0', dmg: 6, hp: 14 }] },
+            ]],
+        });
+        EventBus.off(AppEvents.PLAY_PARTICLE, listen);
+        expect(drawn).toEqual([fallbackParticleKeyForType('Ghost')]);
+    });
 });
 
 describe('an area move plays its targets one at a time (doc 64 §11.3, §11.4)', () => {

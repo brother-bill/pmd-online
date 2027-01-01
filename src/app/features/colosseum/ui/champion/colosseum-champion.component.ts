@@ -2,16 +2,15 @@ import {
     ChangeDetectionStrategy,
     Component,
     type ElementRef,
-    afterRenderEffect,
     effect,
     inject,
     input,
     output,
-    untracked,
     viewChild,
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { takeWhenNoDialog } from '../../../../core/services/dialog/take-when-no-dialog';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { SpeciesArtCache } from '../../../../shared/components/species-art-note/species-art-cache';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
@@ -353,11 +352,16 @@ export class ColosseumChampionComponent {
         });
         // Continue takes focus when it appears, and again when turning the
         // phone moves the screen in or out of the band (a new button).
-        afterRenderEffect(() => {
-            const button = this.continueButton()?.nativeElement;
-            // An open Kit or Log has the focus, and hands it back as it closes.
-            if (!untracked(this.away)) button?.focus({ preventScroll: true });
-        });
+        takeWhenNoDialog(
+            () => {
+                const button = this.continueButton()?.nativeElement;
+                return button ? [button] : null;
+            },
+            ([button]) => {
+                // An open Kit or Log has the focus, and hands it back as it closes.
+                if (!this.away()) button.focus({ preventScroll: true });
+            },
+        );
     }
 
     protected portrait(member: ArmyMember): string | null {

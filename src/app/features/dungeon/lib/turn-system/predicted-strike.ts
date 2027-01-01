@@ -1,8 +1,9 @@
-import { bodyMoveUser, getPMDMove, userMoveEffect, type PMDMove } from '../../../../shared/lib/pokemon-data';
+import { getPMDMove, userMoveEffect, type PMDMove } from '../../../../shared/lib/pokemon-data';
 import { REGULAR_ATTACK_MOVE } from './combat-resolver';
 import type { MoveVfxHit } from './combat-vfx';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import { RangeResolver } from './range-resolver';
+import { strikeUser } from './strike-inputs';
 
 /**
  * The particles a swing will play, before anybody has rolled it (doc 55
@@ -27,7 +28,8 @@ export function predictStrikeVfx(
     const moveName = action.moveName ?? REGULAR_ATTACK_MOVE;
     let move: PMDMove | null = null;
     try {
-        move = userMoveEffect(getPMDMove(moveName), bodyMoveUser(attacker));
+        move = getPMDMove(moveName);
+        move = userMoveEffect(move, strikeUser(attacker, move, context));
     } catch {
         move = null;
     }
