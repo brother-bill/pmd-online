@@ -268,6 +268,16 @@ describe('GraphicsSettingsService', () => {
             expect(next.autoStepDown()).toBeNull();
         });
 
+        it('a quiet step down tells nothing and leaves the telling to the first one a 3D view takes', () => {
+            const service = make();
+            service.recordAutoProbe(50, rtx);
+            expect(service.autoStepDown(true)).toEqual({ preset: 'low', tell: false });
+            const next = reopen();
+            next.resetToAuto();
+            next.recordAutoProbe(50, rtx);
+            expect(next.autoStepDown()).toEqual({ preset: 'low', tell: true });
+        });
+
         it('choosing Auto, or Reset to Auto, forgets the verdict and the caps go back to their defaults', () => {
             const service = make();
             service.recordAutoProbe(50, rtx);

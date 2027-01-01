@@ -36,7 +36,8 @@ export interface LoadingCurtain {
     /**
      * The scene failed to build, or Phaser's loop stopped: offer the way
      * out. (The time limit lifts the curtain instead, unless the opener
-     * asked it to stall: `BeginLoading.onExpire`.)
+     * asked it to stall, `BeginLoading.onExpire`, or there is no picture
+     * under it yet.)
      */
     stalled: boolean;
     /** 0..1 when the scene's loader can say, null when it cannot. */
@@ -115,7 +116,7 @@ export interface BeginLoading {
  *   line, past `slowAfterMs` (or with the connection already reported slow
  *   or offline) it says why, and at `timeLimitMs` it comes up whatever
  *   happened, the way the boot's caps move on (or stalls, for an opener
- *   that asked: `onExpire`). A build that throws offers Try again and the
+ *   that asked, `onExpire`, and over a scene with no picture yet). A build that throws offers Try again and the
  *   way out instead, and a Phaser loop that stopped offers Reload.
  * - **Never in the way.** The curtain takes no pointer input (only its stall
  *   buttons do), so a scene that is ready under it is never blocked.
@@ -161,8 +162,12 @@ export class SceneLoadingService {
     private cancelWait?: () => void;
     private loaded = 0;
     private queued = 0;
+    /** The visit whose target scene has begun (`markStarted`): the scene it took over from is stopped. */
+    private startedVisit?: number;
     /** The visit whose target scene has begun `create` (`markCreated`). */
     private createdVisit?: number;
+    /** Is the created scene's own picture still shut? (`markCreated`) */
+    private stillDark?: () => boolean;
     /** `covered()` callers; a reset releases them, so no handoff waits on a curtain that went. */
     private coverWaiters: (() => void)[] = [];
     /** The visit whose cover fade the curtain has drawn to the end (`coverPainted`). */
@@ -443,13 +448,28 @@ export class SceneLoadingService {
     }
 
     /**
+     * The target scene has begun (its `init`): the scene it took over from is
+     * stopped, so there is no picture under the card until the target draws
+     * one, and the time limit stalls the card rather than taking it away.
+     */
+    markStarted(target: string): void {
+        const current = this.state();
+        if (current?.target === target && !current.revealing) this.startedVisit = current.visit;
+    }
+
+    /**
      * The target scene has begun `create`: it is live, so the time limit
      * lifts the curtain off it rather than abandoning a handoff that never
-     * landed.
+     * landed. `dark` is asked at the limit: a scene that still keeps its own
+     * camera shut has nothing to show, and the card stalls over it instead
+     * (the square waiting on a file that never came was a black picture
+     * under a live HUD, with nothing said; in-game reports 2026-12-29).
      */
-    markCreated(target: string): void {
+    markCreated(target: string, dark?: () => boolean): void {
         const current = this.state();
-        if (current?.target === target && !current.revealing) this.createdVisit = current.visit;
+        if (current?.target !== target || current.revealing) return;
+        this.createdVisit = current.visit;
+        this.stillDark = dark;
     }
 
     /** The scene a visit was for left before arriving: take that visit's curtain away. */
@@ -539,14 +559,20 @@ export class SceneLoadingService {
      * An opener that asked for `onExpire: 'stall'` gets the stalled card
      * over its created scene instead, when it has a way out to offer: its
      * own picture is dark until it is ready, so a lift would show black.
+     * So does any scene that says its picture is still shut (`markCreated`),
+     * and one that has started and is still fetching its first files
+     * (`markStarted`). A late arrival lifts a stalled card all the same.
      */
     private expire(visit: number): void {
         const current = this.state();
         if (current?.visit !== visit || current.revealing) return;
-        if (this.createdVisit !== visit) {
-            this.clear();
-        } else if (this.onExpire === 'stall' && (current.canRetry || current.canExit)) {
+        const nothingToShow = this.createdVisit === visit
+            ? this.onExpire === 'stall' || this.stillDark?.() === true
+            : this.startedVisit === visit;
+        if (nothingToShow && (current.canRetry || current.canExit)) {
             this.stall(visit);
+        } else if (this.createdVisit !== visit) {
+            this.clear();
         } else {
             this.holdMs = 0;
             void this.arrive(current.target);

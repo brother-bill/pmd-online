@@ -47,7 +47,7 @@
             "reason": "internal 7: Tiled layer name used as a lookup id"
         },
         "src/app/core/services/app-update/app-update.service.ts": {
-            "count": 1,
+            "count": 2,
             "reason": "internal 1: browser label for the app-update diagnostics report (Sentry), never rendered"
         },
         "src/app/core/services/audio-graph/playback-hold.ts": {
@@ -481,6 +481,14 @@
         "src/app/features/rhythm/lib/rhythm-chart.ts": {
             "count": 17,
             "reason": "internal 17: chart validator messages (rhythm:validate)"
+        },
+        "src/app/features/settings/services/bug-report/bug-report-payload.ts": {
+            "count": 1,
+            "reason": "internal 1: the report's OS family for the developer reading it, never translated, like the browser name"
+        },
+        "src/app/features/settings/services/bug-report/picture-facts.ts": {
+            "count": 1,
+            "reason": "internal 1: diagnostic lines of the bug report for the developer reading it (the 'What gets sent' preview shows them as sent, like the error rows)"
         },
         "src/app/features/story/config/story-runs.config.ts": {
             "count": 3,
@@ -950,6 +958,10 @@
             "count": 3,
             "reason": "internal 3: ObjectConfig.name: internal name, used only to build the animation key"
         },
+        "src/app/shell/phaser-game/black-picture-watch.ts": {
+            "count": 1,
+            "reason": "internal 1: captureDegradation report message (Sentry), never rendered"
+        },
         "src/app/shell/phaser-game/game-loop-watch.ts": {
             "count": 1,
             "reason": "internal 1: captureDegradation report message (Sentry), never rendered"
@@ -963,7 +975,7 @@
             "reason": "internal 1: captureDegradation report message (Sentry), never rendered"
         },
         "src/app/shell/phaser-game/webgl-support.ts": {
-            "count": 11,
+            "count": 12,
             "reason": "internal 10: Phaser/WebGL error-name matching and Sentry tag text; render-failure page does not show error"
         },
         "src/app/shell/test-api/audit-dialogs.ts": {

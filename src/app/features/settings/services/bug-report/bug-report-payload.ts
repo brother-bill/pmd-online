@@ -7,8 +7,9 @@
  * builder copies CLOSED WORDS, NUMBERS and BOUNDED STRINGS out of its inputs
  * and nothing else. Every string is cut to the contract's bound and every
  * number held to its range, so a body this file builds always parses. It is
- * never handed a token, a cookie, the save (only counts out of it), a name,
- * a species, a share code or another player, and it has no user id to send:
+ * never handed a token, a cookie, the save (only counts out of it, the last
+ * story beat, and the leader's dex number and coat: `picture-facts.ts`), a
+ * name, a share code or another player, and it has no user id to send:
  * api-time takes the account from the session, and the preview names it
  * from `PmdAuthService.user()` (`BugReportService.prepare`). The raw
  * user-agent string is read here and only its browser family and major
@@ -114,6 +115,12 @@ export interface BugReportInput {
     readonly pendingLocalChanges: boolean;
     /** `CrashReportService.recentErrors()`: errors and handled warnings, oldest first. */
     readonly errors: readonly RecentClientError[];
+    /**
+     * `PictureFactsService.read()`: the picture, the leader and the files that
+     * did not come, as rows of the same list. They always go, so a full list
+     * of errors gives up its oldest for them.
+     */
+    readonly facts?: readonly RecentClientError[];
     readonly device: BugReportDeviceInput;
     /**
      * The connection section (#6942), already built to the contract by
@@ -147,18 +154,27 @@ function instant(at: string | null): string | null {
     return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 }
 
-/** The browser's family and major version (`Firefox 133`), or `unknown`. */
+/**
+ * The browser's family and major version (`Firefox 133`), or `unknown`. One
+ * built on Chromium under its own name says which Chromium too, since that
+ * is what draws the game: `Yandex 25 (Chromium 142)`.
+ */
 export function browserFamily(userAgent: string): string {
-    return bounded(browserLabel(userAgent), MAX.browser);
+    const label = browserLabel(userAgent);
+    const chromium = /Chrome\/(\d+)/.exec(userAgent);
+    return bounded(chromium && !label.startsWith('Chrome ') ? `${label} (Chromium ${chromium[1]})` : label, MAX.browser);
 }
 
 /**
  * The operating system's family, with the major version for the two whose
  * version changes what works (`Android 15`, `iOS 18`); `unknown` otherwise.
+ * Chromium on Android says `Android 10; K` whatever the phone runs, so that
+ * one reads `Android 10 or later`.
  * An iPad asking for the desktop site sends a Mac's user agent, and reads
  * as `macOS`, which the form factor then corrects for a reader.
  */
 export function osFamily(userAgent: string): string {
+    if (/Android 10; K\)/.test(userAgent)) return 'Android 10 or later';
     const android = /Android (\d+)/.exec(userAgent);
     if (android) return `Android ${android[1]}`;
     const ios = /(?:iPhone|iPad|iPod).*? OS (\d+)_/.exec(userAgent);
@@ -237,6 +253,12 @@ function errorDiagnostics(errors: readonly RecentClientError[]): BugReportDiagno
     return readable.slice(-BUG_REPORT_LIMITS.recentErrorsMax);
 }
 
+/** The errors there is room for beside the facts. One with no readable time takes no room. */
+function newestErrors({ errors, facts }: BugReportInput): readonly RecentClientError[] {
+    const room = BUG_REPORT_LIMITS.recentErrorsMax - (facts?.length ?? 0);
+    return room > 0 ? errors.filter(error => instant(error.at) !== null).slice(-room) : [];
+}
+
 /** `BugReportDiagnosticsSchema`'s shape out of `input`, and nothing more. */
 export function buildBugReportDiagnostics(input: BugReportInput): BugReportDiagnostics {
     return {
@@ -254,7 +276,7 @@ export function buildBugReportDiagnostics(input: BugReportInput): BugReportDiagn
             lastUploadAt: instant(input.lastSyncedAt),
             pendingLocalChanges: input.pendingLocalChanges,
         },
-        errors: errorDiagnostics(input.errors),
+        errors: errorDiagnostics([...newestErrors(input), ...(input.facts ?? [])]),
         device: deviceDiagnostics(input.device),
         connection: input.connection,
     };
