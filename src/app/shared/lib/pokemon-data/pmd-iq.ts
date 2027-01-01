@@ -35,6 +35,7 @@ export const OWN_IQ_SKILL_ROWS: readonly IqSkillRow[] = [
 export const LAST_IQ_SKILL_ROWS: readonly IqSkillRow[] = [
     { name: 'Berry Booster', iqvReq: 900, groups: 'A' },
     { name: 'Giant Toppler', iqvReq: 900, groups: 'CF' },
+    { name: 'Nimble Stepper', iqvReq: 900, groups: 'D' },
     { name: 'Big-Hit Softener', iqvReq: 900, groups: 'E' },
     { name: 'Sly Dodger', iqvReq: 900, groups: 'G' },
 ];

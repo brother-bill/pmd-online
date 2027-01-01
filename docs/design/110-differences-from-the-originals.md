@@ -121,7 +121,7 @@ The game adds one before it starts counting.
 | Gummis | A 25% chance to raise a stat too. **D** `GUMMI_STAT_BOOST_CHANCE`, `overlay_29_0231CBEC.s` | IQ and Belly only | None written down | No decision found |
 | Belly from a Gummi | Depends on the eater's type. **D** `GUMMI_BELLY_RESTORE_TABLE` | Always 20 (`BALANCE.gummiDungeonBelly`) | One number to know | Doc 06 |
 | Five IQ skills | Escapist, Collector, Item Master, Item Catcher, Nature Gifter have their own rules. **R** doc 30 §1.5 | The nearest thing this game can do (`IQ_SKILLS_ADAPTED`) | What they act on is not here | Doc 30, 2026-11-18 |
-| Last IQ skills | None for groups A, C, E, F and G | Berry Booster, Giant Toppler, Big-Hit Softener, Sly Dodger at 900 IQ (`BALANCE.lastIqSkills`, switched off) | Forgotten Pokémon get a strong last skill too | Owner, 2027-01-01 |
+| Last IQ skills | None for groups A, C, D, E, F and G | Berry Booster, Giant Toppler, Nimble Stepper, Big-Hit Softener, Sly Dodger at 900 IQ (`BALANCE.lastIqSkills`, switched off) | Forgotten Pokémon get a strong last skill too | Owner, 2027-01-01 |
 
 ## 5. The team
 

@@ -603,6 +603,7 @@ describe('a two-client party', () => {
         };
         const guestScene = {
             session: { isActive: () => true, selfId: 'guest' }, playerAdapter: body('player', 'leader', AT, 'Venusaur'),
+            ownActionSpeed: () => 1,
             floorSync: { isAtStairsShared: () => false, submitIntent },
         };
         scene.mirrorActionToParty.call(guestScene, { type: 'wait', chargeLost: true });

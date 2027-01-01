@@ -87,6 +87,7 @@ export const IQ_SKILL_EFFECTS: Readonly<Record<string, string>> = {
     'Berry Booster':
         'The first berry it eats on a floor also raises its Attack, Defense, Special Attack and Special Defense until it leaves the floor.',
     'Giant Toppler': 'Its attacks do 20% more damage to a foe of a stronger species than its own.',
+    'Nimble Stepper': 'While a foe of a stronger species is near, it can take one extra step each turn before it acts.',
     'Big-Hit Softener':
         'No single hit takes more than half of its maximum HP. One-hit knockout moves still knock it out.',
     'Sly Dodger': 'Foes of a stronger species than its own miss it more often.',

@@ -21015,7 +21015,8 @@
                 "deep-breather": "{{name}} took a deep breath. {{move}} regained 1 PP!",
                 "rose": "{{name}}'s IQ rose by {{amount}}!",
                 "berry-booster": "{{name}}'s Berry Booster made it stronger!",
-                "big-hit-softener": "{{name}} softened the big hit!"
+                "big-hit-softener": "{{name}} softened the big hit!",
+                "nimble-stepper": "A foe of a stronger species is near: {{name}} can take an extra step before it acts!"
             },
             "ability": {
                 "affected": "{{name}} was affected by {{source}}'s {{ability}}!",

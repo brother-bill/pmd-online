@@ -1704,9 +1704,10 @@ export const BALANCE = {
     },
     /**
      * The last IQ skills at 900 IQ (doc 112, the owner's yes of 2027-01-01):
-     * Giant Toppler, Sly Dodger, Big-Hit Softener and Berry Booster.
+     * Giant Toppler, Sly Dodger, Big-Hit Softener, Berry Booster and Nimble
+     * Stepper.
      *
-     * - `enabled`: the one switch for all four, read through
+     * - `enabled`: the one switch for all five, read through
      *   `lastIqSkillsOn`. Off, no Pokémon learns one, no list and no wiki page
      *   names one, and none does anything. IQ and a saved choice to keep one
      *   switched off stay as they are. In a party a skill works when both its
@@ -1716,6 +1717,9 @@ export const BALANCE = {
      * - `slyDodgerHitScalar`: a stronger species' chance to hit it.
      * - `bigHitMaxHpFraction`: the most of its maximum HP one hit takes.
      * - `berryBoosterStages`: what the floor's first berry adds to each stat.
+     * - `nimbleStepperTiles`: how near a stronger species gives the extra step.
+     *   Never more than `DANGER_RANGE_TILES`: a party charges a step to the
+     *   round only inside that range, and the extra one has to be charged.
      */
     lastIqSkills: {
         enabled: false as boolean,
@@ -1723,6 +1727,7 @@ export const BALANCE = {
         slyDodgerHitScalar: 0.75,
         bigHitMaxHpFraction: 0.5,
         berryBoosterStages: 1,
+        nimbleStepperTiles: 5,
     },
     /**
      * The Pit's dungeons in another order every day (doc 106).

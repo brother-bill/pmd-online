@@ -169,7 +169,7 @@ export function coopClient(
     engine.externalTurnGateOpened = () => sync.whenMyTurn();
     engine.onPlayerActionCommitted = action => {
         committed.push(action);
-        const spd = player.stats.travelSpeed ?? 1;
+        const spd = engine.actionSpeed();
         if (action.type === 'wait') sync.submitIntent({ kind: 'wait', spd });
         else if (action.type === 'move' && action.targetPosition) sync.reportMove({ ...action.targetPosition }, 0, spd);
     };

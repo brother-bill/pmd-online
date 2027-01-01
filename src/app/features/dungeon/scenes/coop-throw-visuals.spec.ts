@@ -150,6 +150,7 @@ function client(net: FakeNet, id: string, partner: string, spawns: { peerId: str
         dropsInFlight: new Map(),
         lastEnemyHpSync: new Map<string, number>(),
         turnEngine: {
+            actionSpeed: () => 1,
             findEnemyBody: (enemyId: string) => (enemyId === enemy.id ? enemy : undefined),
             setReplicatedEnemyHp: (_id: string, hp: number, delayMs: number, label?: number) => {
                 const damage = label ?? enemy.stats.hp - hp;

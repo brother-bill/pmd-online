@@ -20405,7 +20405,8 @@
                 "deep-breather": "{{name}}は しんこきゅうした。{{move}}の PPが 1 かいふくした！",
                 "rose": "{{name}}の IQが {{amount}} あがった！",
                 "berry-booster": "{{name}}は Berry Boosterで つよくなった！",
-                "big-hit-softener": "{{name}}は おおきな ダメージを やわらげた！"
+                "big-hit-softener": "{{name}}は おおきな ダメージを やわらげた！",
+                "nimble-stepper": "つよい 種族の あいてが ちかい！ {{name}}は こうどうの まえに もう１ぽ うごける！"
             },
             "ability": {
                 "affected": "{{name}}は {{source}}の {{ability}}の えいきょうを うけた！",
