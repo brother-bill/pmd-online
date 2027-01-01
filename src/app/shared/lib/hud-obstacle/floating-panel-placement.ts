@@ -107,7 +107,7 @@ function unique(values: readonly number[]): number[] {
  * allow. Every largest clear box inside the region is one of them, since
  * such a box is stopped on each side by an obstacle or the region.
  */
-function clearBoxes(region: NoticeRect, obstacles: readonly NoticeRect[]): NoticeRect[] {
+export function clearBoxes(region: NoticeRect, obstacles: readonly NoticeRect[]): NoticeRect[] {
     if (!hasArea(region)) return [];
     const xs = unique([region.left, region.right, ...obstacles.flatMap(o => [o.left, o.right])].filter(x => x >= region.left && x <= region.right));
     const boxes: NoticeRect[] = [];
