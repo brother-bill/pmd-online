@@ -184,6 +184,101 @@ describe("index.html's inline boot notice", () => {
         expect(notice()).toBeNull();
     });
 
+    describe('a reload from the notice, with an offline copy on the device', () => {
+        const unregister = vi.fn(() => Promise.resolve(true));
+        const deleted: string[] = [];
+        const reload = vi.fn();
+        const head = vi.fn<() => Promise<{ ok: boolean }>>();
+
+        beforeEach(() => {
+            unregister.mockClear();
+            reload.mockClear();
+            deleted.length = 0;
+            head.mockReset().mockResolvedValue({ ok: true });
+            sessionStorage.clear();
+            vi.stubGlobal('navigator', {
+                serviceWorker: { controller: {}, getRegistrations: () => Promise.resolve([{ unregister }]) },
+            });
+            vi.stubGlobal('caches', {
+                keys: () => Promise.resolve(['ngsw:/:db:control', 'ngsw:/:abc:assets:shell:cache', 'somebody-else']),
+                delete: (name: string) => Promise.resolve(deleted.push(name) > 0),
+            });
+            vi.stubGlobal('location', { href: 'https://pmd-online.com/', reload });
+            vi.stubGlobal('fetch', head);
+        });
+        afterEach(() => sessionStorage.clear());
+
+        const scriptFailed = () => {
+            const script = document.createElement('script');
+            script.type = 'module';
+            // Never in the page: jsdom would fetch it. The notice listens at the window, in the capture phase.
+            const event = new Event('error');
+            Object.defineProperty(event, 'target', { value: script });
+            window.dispatchEvent(event);
+        };
+
+        it('takes the worker and its caches away first, and nothing else', async () => {
+            part('.reload')?.click();
+            expect(reload).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(unregister).toHaveBeenCalledTimes(1);
+            expect(deleted).toEqual(['ngsw:/:db:control', 'ngsw:/:abc:assets:shell:cache']);
+            expect(reload).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps the copy when the server does not answer: it is all there is without a connection', async () => {
+            head.mockRejectedValue(new TypeError('Failed to fetch'));
+            part('.reload')?.click();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(unregister).not.toHaveBeenCalled();
+            expect(deleted).toEqual([]);
+            expect(reload).toHaveBeenCalledTimes(1);
+        });
+
+        it('reloads all the same when the server never answers, once', async () => {
+            head.mockReturnValue(new Promise(() => undefined));
+            part('.reload')?.click();
+            part('.reload')?.click();
+            await vi.advanceTimersByTimeAsync(8_000);
+            expect(head).toHaveBeenCalledTimes(1);
+            expect(reload).toHaveBeenCalledTimes(1);
+        });
+
+        it('does so by itself when the first script did not come, once a tab', async () => {
+            scriptFailed();
+            expect(visible(part('.reload'))).toBe(true);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(unregister).toHaveBeenCalledTimes(1);
+            expect(reload).toHaveBeenCalledTimes(1);
+
+            scriptFailed();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(sessionStorage.length).toBe(1);
+        });
+
+        it('does so by itself when the files never come: the copy has them on the device, so it is broken', async () => {
+            await vi.advanceTimersByTimeAsync(TIMES.stuckAfterMs - TIMES.tickMs);
+            expect(reload).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(TIMES.tickMs);
+            expect(unregister).toHaveBeenCalledTimes(1);
+            expect(reload).toHaveBeenCalledTimes(1);
+        });
+
+        it('leaves a page without an offline copy to the player: its connection may only be slow', async () => {
+            vi.stubGlobal('navigator', { serviceWorker: { controller: null } });
+            await vi.advanceTimersByTimeAsync(TIMES.stuckAfterMs * 2);
+            expect(reload).not.toHaveBeenCalled();
+            expect(visible(part('.reload'))).toBe(true);
+        });
+
+        it('a game that started gets its one try back', () => {
+            sessionStorage.setItem('pmd-boot-fresh', '1');
+            inlineBootFallback()?.handOver();
+            expect(sessionStorage.length).toBe(0);
+        });
+    });
+
     it("speaks the player's saved language before any pack has loaded", () => {
         inlineBootFallback()?.handOver();
         localStorage.setItem('pmd:ui-settings', JSON.stringify({ language: 'ja' }));

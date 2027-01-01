@@ -29,7 +29,7 @@ if (asShipped || (environment.packsUrl && (environment.yardPieces || devTools.ya
 // again cannot work, boot-code-reload.ts), and one that never arrives leaves
 // the notice offering Reload rather than an endless splash.
 const boot = inlineBootFallback();
-const page = browserBootPage(returnBrowserAuthCallback);
+const page = browserBootPage(returnBrowserAuthCallback, boot?.reloadFresh);
 
 function importApp() {
     return Promise.all([

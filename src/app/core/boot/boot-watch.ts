@@ -77,6 +77,12 @@ export interface InlineBootFallback {
     retryWith(run: (() => void) | null): void;
     /** Nothing more will load: show Reload at once. */
     fail(): void;
+    /**
+     * Reload without this browser's offline copy (the service worker and its
+     * caches; saves are not in them), while the server answers. The copy
+     * may be what lacks the file. Absent on a page older than this.
+     */
+    reloadFresh?(): void;
     /** Angular is up: remove the fallback and stop its timers. */
     handOver(): void;
 }
