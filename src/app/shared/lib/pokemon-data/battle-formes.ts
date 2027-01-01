@@ -19,8 +19,8 @@
  * applies to, its base forme (the roster's identity, and the body's
  * `speciesName`) and the other forme it switches to. The move table is keyed
  * by the move's id, and using the move in the other forme flips it back. The
- * ability table is keyed by the ability's id; WHEN an ability switches its
- * holder is the ability's mechanic (`formeChange` in pmd-ability-effects.ts,
+ * ability table has a row for each species an ability switches; WHEN an
+ * ability switches its holder is the ability's mechanic (`formeChange` in pmd-ability-effects.ts,
  * read by ability-engine.ts), and this table only says between which two.
  * Everything that reads a forme off the wire or draws one reads ALL of them
  * (`battleFormeSpecies`, `isBattleFormeOf`, `currentFormeSpecies`,
@@ -35,6 +35,7 @@
  */
 import type { TypeName } from '@pkmn/data';
 import { FUSIONS, fusedFormeSpecies, type FusionNote } from './fusions';
+import type { LogParamValue } from '../log-line/log-line-model';
 import { HELD_FORMES, heldFormeSpecies } from './held-formes';
 
 /** One forme a toggle switches between. */
@@ -43,6 +44,8 @@ export interface BattleForme {
     readonly species: string;
     /** What the player reads: 'Aria Forme', 'Pirouette Forme'. */
     readonly displayName: string;
+    /** The same in the player's language; absent, the log prints `displayName`. */
+    readonly nameKey?: string;
 }
 
 /** Two formes of one species: its own, and the one it switches to. */
@@ -85,40 +88,46 @@ const BATTLE_FORME_TOGGLES: Readonly<Record<string, BattleFormeToggle>> = {
     },
 };
 
+const ZYGARDE_COMPLETE: BattleForme = {
+    species: 'Zygarde-Complete',
+    displayName: 'Complete Forme',
+    nameKey: 'dungeon.log.combat.forme-zygarde-complete',
+};
+
 /**
- * Every ability forme, by ability id. Where SpriteCollab has no art for a
- * forme its body is drawn in the base forme's (`formeFormVariant` answers
+ * Every ability forme, one row for each species that has it. Where
+ * SpriteCollab has no art for a forme its body is drawn in the base forme's (`formeFormVariant` answers
  * null): Minior-Meteor, whose dex forme name SpriteCollab does not list,
  * so a Minior in Meteor Form is drawn as its Core.
  */
-const ABILITY_FORMES: Readonly<Record<string, AbilityFormePair>> = {
-    schooling: {
+const ABILITY_FORMES: readonly AbilityFormePair[] = [
+    {
         ability: 'Schooling',
         base: { species: 'Wishiwashi', displayName: 'Solo Form' },
         alternate: { species: 'Wishiwashi-School', displayName: 'School Form' },
     },
-    shieldsdown: {
+    {
         ability: 'Shields Down',
         base: { species: 'Minior', displayName: 'Core Form' },
         alternate: { species: 'Minior-Meteor', displayName: 'Meteor Form' },
     },
-    hungerswitch: {
+    {
         ability: 'Hunger Switch',
         base: { species: 'Morpeko', displayName: 'Full Belly Mode' },
         alternate: { species: 'Morpeko-Hangry', displayName: 'Hangry Mode' },
         moveTypes: { aurawheel: { base: 'Electric', alternate: 'Dark' } },
     },
-    zerotohero: {
+    {
         ability: 'Zero to Hero',
         base: { species: 'Palafin', displayName: 'Zero Form' },
         alternate: { species: 'Palafin-Hero', displayName: 'Hero Form' },
     },
-    stancechange: {
+    {
         ability: 'Stance Change',
         base: { species: 'Aegislash', displayName: 'Shield Forme' },
         alternate: { species: 'Aegislash-Blade', displayName: 'Blade Forme' },
     },
-    terashift: {
+    {
         ability: 'Tera Shift',
         base: { species: 'Terapagos', displayName: 'Normal Form' },
         alternate: { species: 'Terapagos-Terastal', displayName: 'Terastal Form' },
@@ -128,23 +137,34 @@ const ABILITY_FORMES: Readonly<Record<string, AbilityFormePair>> = {
     // (`EntityStats.shieldBroken`, `EntityStats.gulpMissile`). SpriteCollab
     // draws Mimikyu-Busted and Eiscue-Noice; Cramorant's catches are drawn
     // in its own art.
-    disguise: {
+    {
         ability: 'Disguise',
         base: { species: 'Mimikyu', displayName: 'Disguised Form' },
         alternate: { species: 'Mimikyu-Busted', displayName: 'Busted Form' },
     },
-    iceface: {
+    {
         ability: 'Ice Face',
         base: { species: 'Eiscue', displayName: 'Ice Face' },
         alternate: { species: 'Eiscue-Noice', displayName: 'Noice Face' },
     },
-    gulpmissile: {
+    {
         ability: 'Gulp Missile',
         base: { species: 'Cramorant', displayName: 'Normal Form' },
         alternate: { species: 'Cramorant-Gulping', displayName: 'Gulping Form' },
         also: [{ species: 'Cramorant-Gorging', displayName: 'Gorging Form' }],
     },
-};
+    // Two species, one ability (doc 114): the 50% and the 10% Forme.
+    {
+        ability: 'Power Construct',
+        base: { species: 'Zygarde', displayName: '50% Forme', nameKey: 'dungeon.log.combat.forme-zygarde-50' },
+        alternate: ZYGARDE_COMPLETE,
+    },
+    {
+        ability: 'Power Construct',
+        base: { species: 'Zygarde-10%', displayName: '10% Forme', nameKey: 'dungeon.log.combat.forme-zygarde-10' },
+        alternate: ZYGARDE_COMPLETE,
+    },
+];
 
 /** The pairs a held item switches between: its species' own forme and the item's. */
 const HELD_PAIRS: readonly BattleFormePair[] = HELD_FORMES.flatMap(row =>
@@ -166,7 +186,7 @@ const FUSION_PAIRS: readonly BattleFormePair[] = [...new Set(FUSIONS.map(row => 
 /** Every pair of formes, the moves', the abilities', the held items' and the fusions'. */
 const ALL_PAIRS: readonly BattleFormePair[] = [
     ...Object.values(BATTLE_FORME_TOGGLES),
-    ...Object.values(ABILITY_FORMES),
+    ...ABILITY_FORMES,
     ...HELD_PAIRS,
     ...FUSION_PAIRS,
 ];
@@ -204,7 +224,7 @@ function pairForSpecies(species: string): BattleFormePair | undefined {
 function abilityPairForSpecies(species: string): AbilityFormePair | undefined {
     const id = toId(species);
     if (!id) return undefined;
-    return Object.values(ABILITY_FORMES).find(pair => toId(pair.base.species) === id);
+    return ABILITY_FORMES.find(pair => toId(pair.base.species) === id);
 }
 
 /** True when `moves` holds the toggle's move (any spelling the moveset uses). */
@@ -228,6 +248,13 @@ export function formeAfterMove(
     if (!toggle || toId(toggle.base.species) !== toId(body.species)) return null;
     const inAlternate = body.formeSpecies !== undefined && toId(body.formeSpecies) === toId(toggle.alternate.species);
     return inAlternate ? toggle.base.species : toggle.alternate.species;
+}
+
+/** A forme's name as a log line carries it: its key, or its English name where it has none. */
+export function battleFormeName(formeSpecies: string): LogParamValue {
+    const id = toId(formeSpecies);
+    const forme = ALL_PAIRS.flatMap(formesOf).find(row => toId(row.species) === id);
+    return forme?.nameKey ? { key: forme.nameKey } : (forme?.displayName ?? formeSpecies);
 }
 
 /**
@@ -368,12 +395,13 @@ export function entryFormeSpecies(entry: {
 }
 
 /**
- * The ability pair `ability` switches its holder between, whatever the
- * holder (Schooling: Wishiwashi and Wishiwashi-School), or undefined for an
- * ability that switches no forme.
+ * The ability pair `ability` switches `species` between (Schooling: Wishiwashi
+ * and Wishiwashi-School), or undefined for an ability that switches no forme
+ * of it. Without `species`, the ability's first pair.
  */
-export function abilityFormePair(ability: string): AbilityFormePair | undefined {
-    return ABILITY_FORMES[toId(ability)];
+export function abilityFormePair(ability: string, species?: string): AbilityFormePair | undefined {
+    const id = toId(ability);
+    return ABILITY_FORMES.find(pair => toId(pair.ability) === id && (species === undefined || toId(pair.base.species) === toId(species)));
 }
 
 /**
@@ -389,8 +417,8 @@ export function abilityFormeTarget(
     ability: string,
     alternate: boolean,
 ): string | null {
-    const pair = abilityFormePair(ability);
-    if (!pair || toId(pair.base.species) !== toId(body.species)) return null;
+    const pair = abilityFormePair(ability, body.species);
+    if (!pair) return null;
     const target = alternate ? pair.alternate.species : pair.base.species;
     const now = body.formeSpecies ?? body.species;
     return toId(now) === toId(target) ? null : target;
@@ -421,8 +449,8 @@ export function abilityFormeTo(
     ability: string,
     forme: string,
 ): string | null {
-    const pair = abilityFormePair(ability);
-    if (!pair || toId(pair.base.species) !== toId(body.species)) return null;
+    const pair = abilityFormePair(ability, body.species);
+    if (!pair) return null;
     const target = formesOf(pair).find(entry => toId(entry.species) === toId(forme));
     if (!target) return null;
     const now = body.formeSpecies ?? body.species;

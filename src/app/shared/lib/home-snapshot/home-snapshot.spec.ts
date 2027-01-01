@@ -29,6 +29,9 @@ import {
 import type { HomeSnapshot } from './home-snapshot';
 import { EXTERIOR_ID, PERCH_RULES, roomDoor, unreachableCells } from '../home-layout/placement';
 import { resolveRoomEffects } from '../../../features/home/lib/room-effects';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * The MP-1 boundary (doc 22 §6): everything a peer or a server can say about

@@ -18,6 +18,9 @@ import { inYardRect, overlapsYardRect, yardRect, yardSweep } from '../../../../t
 import { campDressingItems } from '../config/camp-dressing.config';
 import { blockedYardCells, footprintYardCells, yardOrigin } from './base-ground';
 import { yardPieceBox } from './plot-prop-colliders';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * Can you walk to your own front door? (design doc 33 §3, W5a.)

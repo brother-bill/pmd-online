@@ -109,7 +109,7 @@ export function unrecordedHeldTierFlags(rp: number, flags: Readonly<Record<strin
 /**
  * The highest tier this team has ever held: today's, or a higher one its paid
  * flags record from before a Kecleon theft. For what a rank gives for good
- * (a trophy recipe), never for what the current rank allows.
+ * (the Gold rank's gift), never for what the current rank allows.
  */
 export function highestTierReached(rp: number, flags: Readonly<Record<string, boolean>>): number {
     const paid = RANK_TIERS.filter(tier => flags[rankTierPaidFlag(tier.tier)] === true).map(tier => tier.tier);

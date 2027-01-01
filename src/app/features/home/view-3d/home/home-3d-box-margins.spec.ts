@@ -10,6 +10,9 @@ import { home3dBoxPixels } from './home-3d-box';
 import { home3dPiece, type Home3dBox } from './home-3d-layout';
 import { home3dOpaqueAt } from './home-3d-pick';
 import { home3dPieceMesh } from './home-3d-room';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * The 2026-11-19 room: a dresser, an upright piano and an aquarium against

@@ -1348,7 +1348,7 @@ export const pmdRunStateSchema = {
  * `*RecordOf` reader.
  */
 export const pmdTownRecordsSchema = {
-    version: 12,
+    version: 13,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1481,6 +1481,13 @@ export const pmdTownRecordsSchema = {
          * `crafting` — `boss-taken.ts` reads it. Added in v11.
          */
         bossesTaken: {
+            type: 'object',
+        },
+        /**
+         * Clears of each dungeon (doc 105 §4): `{ v: 1, byDungeon }`. Opaque
+         * like `crafting` — `dungeon-clears.ts` reads it. Added in v13.
+         */
+        dungeonClears: {
             type: 'object',
         },
         /** Mints that have not reached the server yet. */

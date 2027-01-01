@@ -34,7 +34,7 @@ import {
     furnitureOwed,
     isFishingGrantId,
 } from '../../../shared/lib/fishing-records/fishing-records';
-import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { getFurniturePiece } from '../../../shared/config/furniture-registry';
 import { itemNameText } from '../../../shared/lib/items/item-name';
 import { PrizeHomeLoader } from '../../home/services/prize-home.lazy';
 import { PACK_PRIZES } from '../../../shared/config/pack-prizes.config';
@@ -941,7 +941,7 @@ export class FishingService {
         furnitureId: string | undefined,
         opts: { interactive?: boolean } = {},
     ): Promise<GrantResult | null> {
-        if (!furnitureId || !getFurnitureDef(furnitureId)) return null;
+        if (!furnitureId || !getFurniturePiece(furnitureId)) return null;
         return this.grants.grant({
             id: fishingPrizeGrantId(prizeId),
             itemId: furnitureId,

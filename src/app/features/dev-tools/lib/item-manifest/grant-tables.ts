@@ -17,7 +17,7 @@ import {
     WEED_FIBER_ITEM_ID,
     bloomItemId,
 } from '../../../../shared/config/flower-genetics';
-import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
+import { getFurniturePiece } from '../../../../shared/config/furniture-registry';
 import { EGG_ITEM_ID, ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../../shared/config/rank.config';
 import { SWATCH_REGISTRY } from '../../../../shared/config/swatch-registry';
@@ -51,7 +51,7 @@ export interface GrantTableSource {
 
 /** A registry id's manifest key (furniture, swatch or plain item). */
 export function itemKey(id: string): string {
-    if (FURNITURE_REGISTRY[id]) return `furniture:${id}`;
+    if (getFurniturePiece(id)) return `furniture:${id}`;
     if (SWATCH_REGISTRY[id]) return `swatch:${id}`;
     return `item:${id}`;
 }

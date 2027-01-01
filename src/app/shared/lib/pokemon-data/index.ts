@@ -106,6 +106,7 @@ export {
     formeMoveType,
     isAbilityFormeOf,
     battleFormeDisplayName,
+    battleFormeName,
     battleFormeSpecies,
     currentFormeSpecies,
     entryFormeSpecies,

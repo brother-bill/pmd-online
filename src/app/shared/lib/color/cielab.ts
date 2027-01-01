@@ -1,8 +1,8 @@
 /**
  * sRGB to CIELAB and back (D65 white, the sRGB primaries), for the material
- * audit and the furniture palette (`furniture-palette.config.ts`). Lab is where the audit measures how far apart two colors look: a
- * CIE76 distance (`deltaE`) of about 2 is the smallest a viewer notices,
- * and the audit's merge distance is several times that.
+ * grades of some older models (`furniture-material-grades.config.ts`). Lab is
+ * where how far apart two colors look is measured: a CIE76 distance
+ * (`deltaE`) of about 2 is the smallest a viewer notices.
  */
 
 export interface Lab {

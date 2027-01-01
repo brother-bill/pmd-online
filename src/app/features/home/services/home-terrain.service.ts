@@ -1,8 +1,7 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
-import { HomeService, heroStarterTheme } from './home.service';
-import { StoryStateService } from '../../story/services/story-state.service';
+import { HomeService } from './home.service';
 import { MapPreviewStateService } from '../../../core/services/dev-state/map-preview-state.service';
 import {
     CAMPS,
@@ -12,9 +11,8 @@ import {
     terrainFor,
 } from '../../../shared/config/terrain-registry';
 import type { BaseTerrainId, TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
-import { homeStructureFor, sanitizeHouseId } from '../../../shared/config/home/house-registry';
-import type { HouseDef, HouseId, StarterTentId } from '../../../shared/config/home/house-registry';
-import type { StarterHomeTheme } from '../../../shared/config/home/starter-home.config';
+import { houseForTier, sanitizeHouseId } from '../../../shared/config/home/house-registry';
+import type { HouseDef, HouseId } from '../../../shared/config/home/house-registry';
 import { EXTERIOR_ID, savedSize, yardShape } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { isRecord } from '../../../shared/lib/util/is-record';
@@ -63,7 +61,6 @@ export class HomeTerrainService {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly homes = inject(HomeService);
-    private readonly story = inject(StoryStateService);
     private readonly mapPreview = inject(MapPreviewStateService);
 
     /**
@@ -79,20 +76,6 @@ export class HomeTerrainService {
     private readonly _house = signal<HouseId>('house');
     readonly house = this._house.asReadonly();
 
-    /**
-     * The original hero's starter line (ticket #1583, part 4; #2474), or
-     * undefined for a hero on no starter line — and until the save has been
-     * read, so a cold first frame is the plain tent or house, not a guess.
-     */
-    private readonly _heroTheme = signal<StarterHomeTheme | undefined>(undefined);
-    readonly heroTheme = this._heroTheme.asReadonly();
-
-    /** The hero's starter tent, the line's tier-0 structure (its own model in 3D, the plain tent in 2D). */
-    readonly heroTent = computed<StarterTentId | undefined>(() => {
-        const theme = this._heroTheme();
-        return theme ? `tent_${theme}` : undefined;
-    });
-
     /** Has the player actually been asked yet? Drives the deed's question. */
     private readonly _chosen = signal(false);
     readonly chosen = this._chosen.asReadonly();
@@ -105,17 +88,12 @@ export class HomeTerrainService {
     private readonly _stale = signal(false);
     readonly stale = this._stale.asReadonly();
 
-    /**
-     * Re-read `pmdHome`, and the hero's line with it (`heroStarterTheme`),
-     * so a cast that becomes readable shows the next time the plot opens.
-     * Cheap, and every caller may await it.
-     */
+    /** Re-read `pmdHome`. Cheap, and every caller may await it. */
     async load(): Promise<BaseTerrainId> {
-        const [home, heroTheme] = await Promise.all([this.save.getHome(), heroStarterTheme(this.story)]);
+        const home = await this.save.getHome();
         this._terrain.set(sanitizeBaseTerrain(home.terrain));
         this._stale.set(isStaleBaseTerrain(home.terrain));
         this._house.set(sanitizeHouseId(home.house));
-        this._heroTheme.set(heroTheme);
         this._chosen.set(typeof home.terrain === 'string' && !!home.terrain);
         return this._terrain();
     }
@@ -197,13 +175,12 @@ export class HomeTerrainService {
     }
 
     /**
-     * What actually stands on the plot at this tier: at tier 0 the hero's
-     * starter tent (or the plain one), the picked structure from the deed
-     * on, and the hero's house wherever that pick is the house. The same
-     * resolver `HomeService.buildMine` publishes (`homeStructureFor`).
+     * What actually stands on the plot at this tier: the tent at tier 0, the
+     * picked structure from the deed on. The same resolver
+     * `HomeService.buildMine` publishes (`houseForTier`).
      */
     structureFor(tier: number): HouseDef {
-        return homeStructureFor(this._house(), tier, this._heroTheme());
+        return houseForTier(this._house(), tier);
     }
 
     // ─── the camp's own flower beds (doc 33 §2) ───

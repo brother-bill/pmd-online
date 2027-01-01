@@ -8,6 +8,9 @@ import { home3dPiece, HOME_3D_WORLD_PER_PX, type Home3dBox } from './home-3d-lay
 import { home3dBoxAtlas, home3dBoxPixels, home3dBoxSourceInset, home3dFiveFaceBoxGeometry } from './home-3d-box';
 import type { RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import { home3dPieceMesh } from './home-3d-room';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 describe('home 3D boxes from the cut registry rows', () => {
     it('draws every real box at every rotation with complete geometry and one textured material', async () => {

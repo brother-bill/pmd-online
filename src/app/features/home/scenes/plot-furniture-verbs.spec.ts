@@ -16,6 +16,9 @@ import type { WalkEffectFrame } from '../services/walk-frame';
 import { placedPropName } from './placed-props';
 import { PlotScene } from './plot.scene';
 import type { WalkEffectLog } from './walk-effects';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 

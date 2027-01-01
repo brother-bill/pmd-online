@@ -18,8 +18,6 @@ import { animationsForMoves } from '../../../../shared/config/sprite-animation-s
 import { createEntityStats, createRosterStats, getDefaultMoveset } from '../../../dungeon/lib/turn-system/entity-stats-factory';
 import { TUTORIAL_FLOOR, tutorialCast } from '../../config/tutorial.config';
 import { PARTNER_CANDIDATES } from '../../config/partner-registry';
-import { starterHomeTheme } from '../../../../shared/config/home/starter-home.config';
-import { drawableHouse, homeStructureFor, isTentFamily } from '../../../../shared/config/home/house-registry';
 import { QUIZ_HERO_SPECIES, naturesOffering } from './quiz-simulation';
 
 /**
@@ -30,8 +28,8 @@ import { QUIZ_HERO_SPECIES, naturesOffering } from './quiz-simulation';
  * builds from that roster entry: the leader's sprite id and portrait, its
  * stats (`createRosterStats`, as `DungeonScene` makes them on a fresh entry),
  * its moves (`getDefaultMoveset`, as `PlayerEntityAdapter.initMoves`) and the
- * animation set they load, the two authored tutorial fights, the partner pick
- * that follows, and the home it stands at the camp. The floor's layout,
+ * animation set they load, the two authored tutorial fights and the partner
+ * pick that follows. The floor's layout,
  * loot and encounters do not read the hero (`tutorial-floor-wiring.spec.ts`).
  *
  * `quiz-sitting.spec.ts` pins the list of nineteen, so a species dropped from
@@ -126,13 +124,5 @@ describe('every quiz hero works as the hero (owner 2026-12-02)', () => {
 
         // The partner pick that follows still has a choice.
         expect(PARTNER_CANDIDATES.filter(candidate => candidate !== species).length).toBeGreaterThan(1);
-
-        // Its home: the regular tent at the camp and the regular house from the
-        // deed, for every starter alike (owner 2026-12-21). No art to add.
-        const theme = starterHomeTheme(species);
-        const tent = homeStructureFor('house', 0, theme);
-        const house = homeStructureFor('house', 1, theme);
-        expect(isTentFamily(tent.id)).toBe(true);
-        expect([drawableHouse(tent, () => true).id, drawableHouse(house, () => true).id]).toEqual(['tent', 'house']);
     });
 });

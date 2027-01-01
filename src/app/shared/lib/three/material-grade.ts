@@ -2,11 +2,11 @@ import * as THREE from 'three';
 
 import {
     FURNITURE_MATERIAL_GRADES,
+    GRADE_TARGETS,
     MATERIAL_GRADE_SHAPE,
     type FurnitureColorRemap,
     type FurnitureMaterialGrade,
 } from '../../config/furniture-material-grades.config';
-import { FURNITURE_PALETTE } from '../../config/furniture-palette.config';
 import { hexToRgb, rgbToLab, type Lab } from '../color/cielab';
 
 /**
@@ -75,7 +75,7 @@ export function compileMaterialGrade(grade: FurnitureMaterialGrade): CompiledMat
             centers.push(hexLab(color.hex));
             owners.push(index);
         }
-        return compileRemap(partColor(remap), FURNITURE_PALETTE[remap.target].lab, remap.toleranceDeltaE);
+        return compileRemap(partColor(remap), GRADE_TARGETS[remap.target], remap.toleranceDeltaE);
     });
     for (const color of grade.keep) {
         centers.push(hexLab(color.hex));

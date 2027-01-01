@@ -39,18 +39,14 @@ export type FlatFurniture3d =
 export type FlatFurniture3dKind = FlatFurniture3d['kind'];
 
 const FLAT: FlatFurniture3d = { kind: 'flat' };
-/** Flat, its art foreshortened by the 2D view (checked against the art, 2026-11-23). */
-const SLANTED: FlatFurniture3d = { kind: 'flat', slanted: true };
-const THIN: FlatFurniture3d = { kind: 'panel', depth: 'thin' };
 const FRAMED: FlatFurniture3d = { kind: 'panel', depth: 'framed' };
-const RELIEF: FlatFurniture3d = { kind: 'panel', depth: 'relief' };
 
 /** A piece with a slot of its own, named by its furniture id (art order: `docs/art/flat-pieces-3d/README.md`). */
 function ownModel(id: string, meanwhile?: string): FlatFurniture3d {
     return meanwhile ? { kind: 'model', modelId: id, meanwhile } : { kind: 'model', modelId: id };
 }
 
-/** The 73 flat rows, by furniture id, grouped as the parent plan sorts them. */
+/** The flat rows, by furniture id. */
 export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     // Floor and rug: truly flat.
     tile_compass: FLAT,
@@ -59,87 +55,17 @@ export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     tile_shop: FLAT,
     tile_switch: FLAT,
     tile_wonder: FLAT,
-    tile_signal: FLAT,
-    floor_tiles: FLAT,
-    // A circle drawn 32x24 with its rings as ellipses: the round rug at the 2D view's slant.
-    rug_round: SLANTED,
     rug_long: FLAT,
-    // A square mat drawn 16x10, its far edge narrower and its front edge's thickness showing.
-    fiber_mat: SLANTED,
-    carpet_gust: FLAT,
-    carpet_tidepool: FLAT,
-    hearth_rag_rug: FLAT,
-    brook_bath_mat: FLAT,
-    chart_compass_rug: FLAT,
     // Floor and rug: something stands in the art.
-    picnic_blanket: ownModel('picnic_blanket'),
     flowerbed: ownModel('flowerbed'),
-    fairy_ring: ownModel('fairy_ring'),
-    // The three cushions with no model yet stand as a shipped set's floor cushion meanwhile (#6016):
-    // the square, red, tufted one for the cushion and the yarn cushion, the round one for the Poké Ball cushion.
-    cushion: ownModel('cushion', 'ember_floor_cushion'),
-    pokeball_cushion: ownModel('pokeball_cushion', 'burrow_floor_cushion'),
-    yarn_cushion: ownModel('yarn_cushion', 'ember_floor_cushion'),
-    burrow_floor_cushion: ownModel('burrow_floor_cushion'),
-    ember_floor_cushion: ownModel('ember_floor_cushion'),
     // A weed patch is the landscape's grass clump; the clover patch has its own, the clump until it ships.
     weeds: { kind: 'model', modelId: 'scenery_grass_clump' },
     weeds_clover: ownModel('weeds_clover', 'scenery_grass_clump'),
-    // Floor and rug: nothing in 3D.
-    carpet_blossom: {
-        kind: 'hidden',
-        reason: 'Its art is the Flowers_Town_2 bed\'s animation, a stand-in carpet until a real one is drawn (doc 31 §4 D6 B3).',
-    },
-    // Wall: something stands out from the wall.
-    wall_plant_shelf: ownModel('wall_plant_shelf'),
-    explorer_bag: ownModel('explorer_bag'),
-    festival_wind_chime: ownModel('festival_wind_chime'),
-    hearth_chimney_hood: ownModel('hearth_chimney_hood'),
-    hearth_wall_cabinet: ownModel('hearth_wall_cabinet'),
-    hearth_spice_shelf: ownModel('hearth_spice_shelf'),
-    hearth_pot_rack: ownModel('hearth_pot_rack'),
-    hearth_hanging_lamp: ownModel('hearth_hanging_lamp'),
-    brook_wall_shelf: ownModel('brook_wall_shelf'),
-    brook_sconce: ownModel('brook_sconce'),
-    chart_ship_lantern: ownModel('chart_ship_lantern'),
-    burrow_headboard_shelf: ownModel('burrow_headboard_shelf'),
-    burrow_peg_rail: ownModel('burrow_peg_rail'),
-    burrow_wall_sconce: ownModel('burrow_wall_sconce'),
-    ember_chimney_breast: ownModel('ember_chimney_breast'),
-    ember_sconce: ownModel('ember_sconce'),
-    // Wall panels, thin: paper or cloth hung flat.
-    wall_calendar: THIN,
-    explorer_poster: THIN,
-    explorer_map: THIN,
-    wall_star_chart: THIN,
-    banner: THIN,
-    cloth_banner: THIN,
-    wall_guild_tapestry: THIN,
-    guild_banner_wigglytuff: THIN,
-    expedition_map_wall: THIN,
-    festival_fan: THIN,
-    winter_stocking: THIN,
-    burrow_curtains: THIN,
-    ember_drapes: THIN,
-    // Wall panels, framed: a picture, glass or face in a frame.
+    // Wall panels: a picture, glass or face in a frame.
     painting_small: FRAMED,
-    painting_large: FRAMED,
     window: FRAMED,
     clock: FRAMED,
-    pokeball_clock: FRAMED,
-    wall_mirror: FRAMED,
-    extra_mirror_gold: FRAMED,
     bidoof_plaque: FRAMED,
-    brook_frosted_window: FRAMED,
-    // Wall panels, relief: a shaped object with depth to its outline.
-    wall_wreath: RELIEF,
-    twig_wreath: RELIEF,
-    wreath_flower: RELIEF,
-    wreath_ribbon: RELIEF,
-    beach_lifebuoy: RELIEF,
-    fish_mount: RELIEF,
-    tool_rack: RELIEF,
-    bath_towel_rack: RELIEF,
 };
 
 /** What the helpers read from the model registry; a spec can hand in its own. */

@@ -40,6 +40,9 @@ import {
     validatePlacement,
 } from './placement';
 import type { PlacedItem, PlacementReason, RoomLayout } from './placement';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /** An 8×6 cabin room (tier 1) unless a test says otherwise. */
 function room(overrides: Partial<RoomLayout> = {}): RoomLayout {

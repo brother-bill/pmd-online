@@ -22,7 +22,6 @@ import {
 import { ACCESSORIES, isEarnedAccessory } from '../../../shared/config/accessories.config';
 import { craftability, craftCounts, spendPlan, type Craftability } from '../../../shared/lib/craft-resolver/craft-resolver';
 import { recipesTaughtBy } from '../../../shared/lib/craft-resolver/craft-teaching';
-import { highestTierReached } from '../../../shared/lib/rank/rank-rewards';
 import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/crafting-records';
 import { isFurniturePlaced, ownedCopies } from '../../../shared/lib/save-repair/transfer-recovery';
 
@@ -172,17 +171,13 @@ export class CraftingService {
     }
 
     /**
-     * Learn every recipe the story and the rank ladder have taught this save
-     * (doc 53 §15), and return the ids that were NEW. Idempotent, and it reads
-     * the whole save each time, so one that passed a beat or a rank before the
-     * recipe existed gets it too.
+     * Learn every recipe the story has taught this save (doc 53 §15), and
+     * return the ids that were NEW. Idempotent, and it reads the whole save
+     * each time, so one that passed a beat before the recipe existed gets it
+     * too.
      */
     async learnTaught(): Promise<string[]> {
-        const profile = await this.save.getProfile();
-        return this.learn(recipesTaughtBy({
-            beats: playedBeats(profile),
-            rankTier: highestTierReached(profile.rankPoints, profile.storyFlags),
-        }));
+        return this.learn(recipesTaughtBy(playedBeats(await this.save.getProfile())));
     }
 
     /** Craft a recipe from the table by id. */

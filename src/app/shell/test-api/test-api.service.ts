@@ -181,7 +181,6 @@ import { ServerClock } from '../../core/services/clock/server-clock.service';
 import { TownRecordsService } from '../../core/services/town-ledger/town-records.service';
 import { FeatureGateService } from '../../features/town/services/feature-gate.service';
 import { AssetGalleryService } from '../../features/dev-tools/services/gallery/asset-gallery.service';
-import type { MaterialAuditCapture, MaterialAuditSession } from '../../features/dev-tools/services/material-audit-session';
 import { ModelPrefetchService } from '../../core/services/graphics/model-prefetch.service';
 import type {
     GalleryKind,
@@ -1005,8 +1004,6 @@ export class TestApiService implements TestApiHookSink {
         let clearWaterProposal = () => undefined as void;
         let stadiumSprites: StadiumSpriteDiagnostics | undefined;
         let walkerTraceStop: (() => WalkerTraceRow[]) | undefined;
-        let materialAudit: MaterialAuditSession | undefined;
-        let materialAuditGrades = true;
 
         this.hooksInstalled = true;
         this.shopDiagnosticsInstalled = true;
@@ -2366,45 +2363,6 @@ export class TestApiService implements TestApiHookSink {
                     interrupted: this.camp3dWalk.interrupted(),
                 }),
             },
-            /**
-             * The furniture material audit (#4820; dev or `debugHooks`
-             * only): the model viewer's stage on a hidden canvas, a model
-             * at a time on its neutral stage. `capture(id)` answers the
-             * id's audit row and its lit and albedo shots as PNGs
-             * (`material-audit-session.ts`). Driven by
-             * `scripts/capture-furniture-material-audit.cjs`, never a spec.
-             */
-            materialAudit: {
-                /** The targets (every furniture id with a shipped model, family order), the families and the numbers. */
-                plan: async () => {
-                    if (!isDevMode() && !environment.debugHooks) return null;
-                    const { materialAuditPlan } = await import('../../features/dev-tools/lib/material-audit/audit-plan');
-                    return materialAuditPlan();
-                },
-                /** `grades: false` shoots the files without their color grades (the audit's "before"). */
-                open: async (options: { grades?: boolean } = {}): Promise<boolean> => {
-                    if (!isDevMode() && !environment.debugHooks) return false;
-                    const grades = options.grades !== false;
-                    if (materialAudit && materialAuditGrades === grades) return true;
-                    materialAudit?.close();
-                    const { openMaterialAuditSession } = await import('../../features/dev-tools/services/material-audit-session');
-                    materialAudit = await openMaterialAuditSession({
-                        resolveUrl: relative => this.assets.getAssetUrl(relative),
-                        manifest: () => this.modelPrefetch.manifest(),
-                        grades,
-                    });
-                    materialAuditGrades = grades;
-                    return true;
-                },
-                capture: async (id: string): Promise<MaterialAuditCapture> => {
-                    if (!materialAudit) return { ok: false, id, reason: 'materialAudit.open() first' };
-                    return materialAudit.capture(id);
-                },
-                close: () => {
-                    materialAudit?.close();
-                    materialAudit = undefined;
-                },
-            },
             /** Turns the camp's 3D view on for THIS page whatever `BALANCE.home3dEnabled` ships as; `resetGame` turns it off again. */
             home3dOverlay: {
                 enable: (on = true) => this.view3dSwitch.setForced(on),
@@ -3367,7 +3325,7 @@ export class TestApiService implements TestApiHookSink {
              * (`pmdHome.house`, doc 33 §3) and re-read it, so the next plot
              * entry stands it and its room draws its style's surfaces
              * (`HOME_STYLES`). The tier still decides what stands
-             * (`homeStructureFor`): a dome wants tier 2, a hut tier 3, and
+             * (`houseForTier`): a dome wants tier 2, a hut tier 3, and
              * below that the plot stands the plain house. Refuses an id
              * that is not in `HOUSES` rather than letting the clamp turn it
              * into the plain house in silence.

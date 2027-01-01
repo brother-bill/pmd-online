@@ -36,6 +36,9 @@ import {
     type Home3dDefLookup,
     type Home3dPiece,
 } from './home-3d-layout';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * The 3D room is the 2D room in world units (ticket #1583, step 2): these

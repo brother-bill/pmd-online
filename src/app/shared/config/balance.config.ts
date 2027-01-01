@@ -1602,16 +1602,23 @@ export const BALANCE = {
     },
     /**
      * Shortcuts on long rescues (doc 105): at the stairs of a few floors, a
-     * team of a high enough rank may skip 10 to 20 floors.
+     * team of a high enough rank, or with enough clears of that dungeon, may
+     * skip 10 to 20 floors.
      *
      * - `enabled`: the switch, on since 2026-12-26. Off, no run may have one
      *   (`runMayHaveShortcuts`).
+     * - `clearsToOpen`: clears of a dungeon that open its shortcuts below the
+     *   first rank that finds them, at that rank's odds (owner, 2026-12-31).
+     * - `clearsPerTier`: every this many more clears count as one rank, which
+     *   is 5 points a roll, up to the last rank's 50% (`shortcutRankTier`).
      *
      * The rule's own numbers are `RESCUE_SHORTCUTS` in pmd-contracts: the
      * server allows for the same ones.
      */
     rescueShortcuts: {
         enabled: true as boolean,
+        clearsToOpen: 10,
+        clearsPerTier: 5,
     },
     /**
      * The items that give a legendary its other forme, from its own boss (doc
@@ -1629,6 +1636,20 @@ export const BALANCE = {
         dropsEnabled: true as boolean,
         dropChance: 0.1,
         certainByWin: 10,
+    },
+    /**
+     * Complete Zygarde (doc 114): Power Construct for every Zygarde.
+     *
+     * - `enabled`: the switch. Off, no Zygarde has the ability and the wiki
+     *   says nothing of it. The owner turns it on once the Pit's numbers are
+     *   in the doc (§8).
+     * - `seededGenerator`: the floor generator a Daily Descent or a Weekly
+     *   Trial has it from (`powerConstructPlays`): the first one after the
+     *   generator it was turned on under.
+     */
+    zygardeComplete: {
+        enabled: false as boolean,
+        seededGenerator: 24,
     },
     /**
      * The Mirror Ribbon, which changes a Pokémon's gender (doc 111).
@@ -4522,6 +4543,12 @@ export const BALANCE = {
          * or below. The main series' half.
          */
         shieldsDownHpFraction: 0.5,
+        /**
+         * Power Construct (doc 114 §3.1): Zygarde turns Complete at the end of
+         * its turn with this share of its maximum HP or less. The main
+         * series' half.
+         */
+        powerConstructHpFraction: 0.5,
         /**
          * Disguise (#6486, part 19): the share of its maximum HP Mimikyu
          * loses when its disguise takes a hit in its place. The main

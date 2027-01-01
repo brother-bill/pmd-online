@@ -132,6 +132,7 @@ import {
     createRosterStats,
     setIqSkillsOff,
     reformStats,
+    ownFormeVitals,
     createKecleonStats,
     createOutlawStats,
     outlawLevel,
@@ -273,7 +274,7 @@ import { DUNGEON_FISHING } from '../../../core/services/fishing/dungeon-fishing'
 import { FloorFishing, type FloorFishingHost } from './dungeon-fishing';
 import { leaveMissionPrompt } from './leave-mission-prompt';
 import { confirmStairs } from './stairs-prompt';
-import { runMayHaveShortcuts, shortcutAtStairs, storySceneFloors, type ShortcutOffer, type ShortcutWord } from '../lib/rescue-shortcut/rescue-shortcut';
+import { runMayHaveShortcuts, shortcutAtStairs, shortcutRankTier, storySceneFloors, type ShortcutOffer, type ShortcutWord } from '../lib/rescue-shortcut/rescue-shortcut';
 import { askShortcut } from '../ui/dialog/shortcut-dialog/shortcut-dialog.component';
 import { PitMiniBoss, type PitMiniBossHost } from './pit-mini-boss';
 import { askPitMiniBoss } from './pit-mini-boss-ask';
@@ -385,6 +386,7 @@ import { FloorEncounter } from './floor-encounter';
 import { floorExit, storyObjectRoom, storyObjectTiles } from '../lib/story-floor-placement';
 import { contentsShinyRoll } from '../lib/floor-contents';
 import { floorWildSleepPercent } from '../lib/wild-sleep';
+import { powerConstructPlays } from '../lib/power-construct';
 import { STATUS_META } from '../lib/turn-system/status-engine';
 import { BADGE_CATEGORY } from '../lib/badges/status-badge-icons';
 import type { StoryObjectRoom } from '../lib/story-floor-placement';
@@ -595,7 +597,7 @@ import {
     clampIq,
     megaFormeByDisplayName,
     megaFormeByName,
-    battleFormeDisplayName,
+    battleFormeName,
     PRIMAL_FORME,
     primalSpeciesOf,
     inFusionMoves,
@@ -4268,6 +4270,7 @@ export class DungeonScene extends BaseScene {
                 joiningInProgress,
                 ...(alreadyPlayed ? { alreadyPlayed } : {}),
                 place: this.exitPlace,
+                dungeonId: this.partyDungeonId(),
                 missionIds: this.activeMissions?.map(entry => entry.mission.id) ?? [],
                 escorts: this.floorEscortSnapshots(),
                 missionItems: [...(this.missionItemTiles ?? [])].map(
@@ -5367,6 +5370,7 @@ export class DungeonScene extends BaseScene {
         // The week's omen (doc 95 §1.3, RM-2): the Weekly Trial's run
         // modifier, handed to the engine as one value. Null everywhere else.
         this.turnEngine.setSeededModifier(this.seededModifier());
+        this.turnEngine.setPowerConstruct(powerConstructPlays(this.run.isSeeded?.() === true));
         this.turnEngine.keepsForLeader = (at, itemKey) => this.keepsForLeader(at, itemKey);
 
         // Build terrain data for minimap (2D array of terrain_type)
@@ -6423,8 +6427,7 @@ export class DungeonScene extends BaseScene {
         if (this.leaderEntry && this.playerAdapter) {
             party.push({
                 rosterId: this.leaderEntry.id,
-                hp: this.playerAdapter.stats.hp,
-                maxHp: this.playerAdapter.stats.maxHp,
+                ...ownFormeVitals(this.playerAdapter),
                 // Empty pp = every move full: a run's first floor, before its PP is set up
                 pp: this.turnEngine?.getPpSnapshot(this.playerAdapter.id) ?? [],
                 ...parkedBerryGuards(this.playerAdapter.statuses),
@@ -6437,8 +6440,7 @@ export class DungeonScene extends BaseScene {
             const rosterId = memberIdOf(this.allyRoster, ally.id);
             party.push({
                 rosterId,
-                hp: ally.stats.hp,
-                maxHp: ally.stats.maxHp,
+                ...ownFormeVitals(ally),
                 pp: this.turnEngine?.getPpSnapshot(ally.id) ?? [],
                 ...parkedBerryGuards(ally.statuses),
                 ...parkedCharge(ally.stats),
@@ -6877,9 +6879,13 @@ export class DungeonScene extends BaseScene {
         const told = this.run.shortcutWord();
         if (told !== undefined || !def) return told ?? null;
         const runId = this.run.runInstanceId();
-        const [profile, storyBeats] = await Promise.all([this.saveService.getProfile(), this.storyDirector.floorBeatsAt(def.id)]);
+        const [profile, clears, storyBeats] = await Promise.all([
+            this.saveService.getProfile(),
+            this.townRecords.dungeonClears(def.id),
+            this.storyDirector.floorBeatsAt(def.id),
+        ]);
         if (this.run.runInstanceId() === runId && this.run.shortcutWord() === undefined) {
-            this.run.setShortcutWord({ rankTier: rankForRp(profile.rankPoints).tier, storyBeats });
+            this.run.setShortcutWord({ rankTier: shortcutRankTier(rankForRp(profile.rankPoints).tier, clears), storyBeats });
         }
         return this.run.shortcutWord() ?? null;
     }
@@ -8676,6 +8682,17 @@ export class DungeonScene extends BaseScene {
                 });
             }
             if (!isRaid) {
+                // One more clear of this dungeon, for its rescues' shortcuts
+                // (doc 105 §4). Before the clear itself is recorded: a page
+                // that closes in between settles this run again, and the
+                // count knows it.
+                await this.townRecords
+                    .recordDungeonClear({
+                        dungeonId: def.id,
+                        runSeed: this.run.runSeed(),
+                        coatSalt: this.run.coatSalt?.(this.dungeonTurnStore.floorNumber()) ?? 0,
+                    }, revisit)
+                    .catch(this.crashReports.reportRejection('dungeon/count-clear'));
                 // Clear AND re-evaluate the web (doc 21 §2): a clear is
                 // the commonest reason a gate flips, and the results
                 // dialog is one keypress from the gate that shows it.
@@ -14798,7 +14815,7 @@ export class DungeonScene extends BaseScene {
             const forme = cue.forme ?? '';
             this.dungeonTurnStore.addMessage('dungeon.log.combat.forme-changed', {
                 name,
-                forme: battleFormeDisplayName(forme) ?? forme,
+                forme: battleFormeName(forme),
             });
         }
     }

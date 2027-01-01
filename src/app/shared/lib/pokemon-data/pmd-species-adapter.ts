@@ -2,6 +2,7 @@ import type { TypeName } from '@pkmn/data';
 
 import type { PMDSpriteInfo } from './pmd-types';
 import { pmdGenerations as gens } from './pmd-generations';
+import { BALANCE } from '../../config/balance.config';
 import { hasSprite } from '../../config/sprite-coverage';
 import { isSpritelessForm } from '../../config/substitute-art';
 import { SUBSTITUTE_SPRITE_ID } from '../sprites/substitute-doll';
@@ -135,12 +136,15 @@ export function speciesGenders(speciesName: string, genNum = 9): readonly ('M' |
  * 2026-12-19, #7033): a Pokémon from Explorers of Sky's dex takes the
  * regular abilities the main series gives it now, not the ones it had in
  * generation 4 (Gengar is Cursed Body, Pelipper Keen Eye and Drizzle).
- * Hidden abilities are never among them. Unknown species: an empty list.
+ * Hidden abilities are never among them, and of the special ones (slot S)
+ * only Zygarde's Power Construct is, in both of its formes, while
+ * `BALANCE.zygardeComplete` is on (doc 114 §4). Unknown species: an empty list.
  */
 export function eosAbilities(speciesName: string): readonly string[] {
     const today = gens.get(9).species.get(speciesName);
     if (!today) return [];
     const abilities = today.abilities;
+    if (BALANCE.zygardeComplete.enabled && abilities.S === 'Power Construct') return [abilities[0], abilities.S];
     return abilities[1] && abilities[1] !== abilities[0] ? [abilities[0], abilities[1]] : [abilities[0]];
 }
 

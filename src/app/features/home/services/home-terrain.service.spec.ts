@@ -3,17 +3,11 @@ import { CAMP_PICKED_FLAG, HomeTerrainService } from './home-terrain.service';
 import { HomeService } from './home.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
-import { StoryStateService } from '../../story/services/story-state.service';
 import { CAMPS, CAMP_IDS, nearestCamp, RETIRED_CAMPS } from '../../../shared/config/terrain-registry';
 import { FRIEND_AREA_SLUGS } from '../../../shared/lib/camp-housing/camps.config';
 
-/**
- * The tier-0 tent follows the ORIGINAL hero's line (ticket #1583, part 4):
- * `cast().original.hero` → species → theme, re-read on every `load()`.
- */
-describe('HomeTerrainService — the starter tent', () => {
-    let heroSpecies: string | null;
-    let castFails: boolean;
+/** Which camp a save stands on, the picks it owes, and the plain tent and house on it. */
+describe('HomeTerrainService — the camp a base stands on', () => {
     let terrain: string | undefined;
     let patches: Record<string, unknown>[];
     let flags: Record<string, boolean>;
@@ -23,8 +17,6 @@ describe('HomeTerrainService — the starter tent', () => {
         terrain = undefined;
         patches = [];
         flags = {};
-        heroSpecies = 'Charizard';
-        castFails = false;
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -36,21 +28,6 @@ describe('HomeTerrainService — the starter tent', () => {
                 },
                 { provide: SyncService, useValue: { markDirty: () => {} } },
                 { provide: HomeService, useValue: { markDirty: () => {} } },
-                {
-                    provide: StoryStateService,
-                    useValue: {
-                        cast: async () => {
-                            if (castFails) throw new Error('unreadable');
-                            if (!heroSpecies) return null;
-                            const member = { species: heroSpecies };
-                            // The party leader is NOT who the tent follows.
-                            return {
-                                original: { hero: member, partner: { species: 'Eevee' } },
-                                current: { hero: { species: 'Eevee' }, partner: member },
-                            };
-                        },
-                    },
-                },
             ],
         });
         service = TestBed.inject(HomeTerrainService);
@@ -166,70 +143,19 @@ describe('HomeTerrainService — the starter tent', () => {
         expect(service.stale()).toBe(true);
     });
 
-    it('stands the plain tent before anything has been read', () => {
+    it('stands the tent before anything has been read', () => {
         expect(service.structureFor(0).id).toBe('tent');
     });
 
-    it('a Charizard hero lives in the Charmander tent', async () => {
-        await service.load();
-        expect(service.heroTent()).toBe('tent_charmander');
-        expect(service.structureFor(0).id).toBe('tent_charmander');
-        // …and the deed puts up the Charmander line's house (#2474).
-        expect(service.structureFor(1).id).toBe('h1s02');
-    });
-
-    it('stands the hero\'s house from the deed on, whoever leads today and on every camp', async () => {
-        await service.load();
-        expect(service.heroTheme()).toBe('charmander');
-        for (const tier of [1, 2, 3, 4]) expect(service.structureFor(tier).id).toBe('h1s02');
+    it('stands the tent before the deed and the plain house after it, on every camp', async () => {
         for (const id of CAMP_IDS) {
             await service.choose(id);
             await service.load();
-            expect(service.terrain()).toBe(id);
-            expect(service.structureFor(1).id).toBe('h1s02');
+            expect(service.structureFor(0).id).toBe('tent');
+            for (const tier of [1, 2, 3, 4]) expect(service.structureFor(tier).id).toBe('house');
         }
         // Choosing ground wrote the ground and nothing else.
         expect(patches.every(patch => Object.keys(patch).join() === 'terrain')).toBe(true);
-    });
-
-    it('stands the plain house for a hero on no starter line, or no cast', async () => {
-        heroSpecies = 'Eevee';
-        await service.load();
-        expect(service.heroTheme()).toBeUndefined();
-        expect(service.structureFor(1).id).toBe('house');
-        heroSpecies = null;
-        await service.load();
-        expect(service.structureFor(2).id).toBe('house');
-        castFails = true;
-        await service.load();
-        expect(service.structureFor(3).id).toBe('house');
-    });
-
-    it('a hero on no starter line gets the plain tent', async () => {
-        heroSpecies = 'Eevee';
-        await service.load();
-        expect(service.structureFor(0).id).toBe('tent');
-    });
-
-    it('no cast yet, or an unreadable one, is the plain tent and still a load', async () => {
-        heroSpecies = null;
-        await expect(service.load()).resolves.toBeDefined();
-        expect(service.structureFor(0).id).toBe('tent');
-        castFails = true;
-        await expect(service.load()).resolves.toBeDefined();
-        expect(service.structureFor(0).id).toBe('tent');
-    });
-
-    it('re-reads the hero on every load: an evolution keeps the tent, a new hero moves it', async () => {
-        heroSpecies = 'Mudkip';
-        await service.load();
-        expect(service.structureFor(0).id).toBe('tent_mudkip');
-        heroSpecies = 'Swampert';
-        await service.load();
-        expect(service.structureFor(0).id).toBe('tent_mudkip');
-        heroSpecies = 'Luxray';
-        await service.load();
-        expect(service.structureFor(0).id).toBe('tent_shinx');
     });
 });
 
@@ -257,7 +183,6 @@ describe('HomeTerrainService — the saved yard', () => {
                 },
                 { provide: SyncService, useValue: { markDirty: () => {} } },
                 { provide: HomeService, useValue: { markDirty: () => {} } },
-                { provide: StoryStateService, useValue: { cast: async () => null } },
             ],
         });
         service = TestBed.inject(HomeTerrainService);

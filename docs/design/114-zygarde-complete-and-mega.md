@@ -6,6 +6,11 @@ work on it if it makes sense. It changes nothing in the game. The code was read
 and the numbers measured at pmd-online `3daa825e8`. It builds on
 [doc 109](109-held-item-forms.md), the Primal and Origin forms._
 
+_**Step 2 is built** (fleet job 12695, 2027-01-01, approved by the owner the same
+day): Power Construct as in §3.1 to §3.3, **switched off**
+(`BALANCE.zygardeComplete.enabled`). §5.3 has its numbers in the Pit. The rest is
+still a plan._
+
 ## §1 The answer
 
 **Yes, it makes sense: Complete Zygarde first, Mega Zygarde right after.** Most
@@ -64,13 +69,13 @@ regular abilities, and Power Construct is a special one (`eosAbilities`).
 
 ### §3.2 The HP it has
 
-Zygarde at level 50 with 88 of 175 HP, turning Complete:
+Zygarde at level 50 with 87 of 175 HP, turning Complete:
 
 | Rule | After the change | Back on the next floor | |
 |---|---|---|---|
-| **It keeps its share (recommended)** | 142 of 283 | 88 of 175 | Nothing is won or lost by changing back and forth |
-| It keeps the damage it took, as in the main series | 196 of 283 | 121 of 175 | A free heal on every floor |
-| It keeps the number | 88 of 283 | 54 of 175 | It loses HP each time |
+| **It keeps its share (recommended)** | 141 of 283 | 87 of 175 | Nothing is won or lost by changing back and forth |
+| It keeps the damage it took, as in the main series | 195 of 283 | 121 of 175 | A free heal on every floor |
+| It keeps the number | 87 of 283 | 54 of 175 | It loses HP each time |
 
 The first is what every form change in the game does today (`reformStats`), so
 nothing has to be built. In the Pit the three are equally good (§5.2).
@@ -86,8 +91,15 @@ every Life Seed it can take has 999 HP, and would have 1,215 as Complete.
   gets its own 999 back afterwards.
 - Only a Zygarde with more than 442 HP from Life Seeds (89 of them) notices. With
   all of them the change gives no HP, and only the form.
-- The other players' games already hold a teammate to 999. Today the player's own
-  game would not, so the two would show different numbers.
+- The other players' games already hold a teammate to 999. Before step 2 the
+  player's own game did not, so the two would have shown different numbers.
+
+**As built:** `moveMaxHp` is the one place that moves a body's maximum HP, and
+`EntityStats.maxHpCut` is what it remembers. A Life Seed, a level and a bag item
+that come while Zygarde is Complete count in full once it is back. A parked run
+keeps the HP of the Pokémon's own form (`ownFormeVitals`), because a resumed run
+builds everyone in that form: kept as it stood, 200 of 283 would come back as 175
+of 175. After a reload the floor begins again, so above half it is in its own form.
 
 ### §3.4 Mega Zygarde
 
@@ -213,6 +225,24 @@ point.
 **Not measured:** Zygarde as a partner, a party of several players, and whole
 ordinary dungeons.
 
+### §5.3 The Pit, as built
+
+The same simulator, now with the game's own rules for the change
+(`abilityFormeAt`, `reformStats`), 126 runs a row: three partners, 42 seeds.
+
+| Leader | Mean floor | Best tenth from | Deepest | Past floor 100 | Against the plain leader |
+|---|---|---|---|---|---|
+| Zygarde | 63.4 ± 1.4 | 74 | 91 | 0% | |
+| Zygarde with a Power Band | 67.0 ± 1.4 | 79 | 90 | 0% | +3.5 ± 1.6 |
+| **Zygarde, turns Complete** | **67.7 ± 1.4** | **79** | **85** | **0%** | **+4.2 ± 1.2** |
+
+- **It passes:** the limit of §8 is less than 10 floors. The plan had +4.5 ± 1.7.
+- It was Complete on about 15 floors of a run, and it is worth about as much as a
+  Power Band.
+- To run it again: `PIT_SIM_WEIGHS_STATS=1 PIT_SIM_LEADERS=Zygarde
+  PIT_SIM_SEEDS=42 pnpm sim:pit-formes`. The first variable is the player of §5.2,
+  who picks moves by the better attacking stat.
+
 ## §6 Other modes
 
 | | What happens |
@@ -243,9 +273,9 @@ ordinary dungeons.
    `HELD_FORMES`, and the town server refuses anything there but Primal and Origin.
    The Zygardite goes in the Megas' key.
 5. **The table of ability forms has one species for each ability.** Power Construct
-   needs two: the 50% and the 10% form.
+   needs two: the 50% and the 10% form. _Done in step 2: one row for each species._
 6. **A teammate's copy assumes that a change of form keeps the HP**
-   (`reformMirror`). Zygarde is the first for which that is wrong.
+   (`reformMirror`). Zygarde is the first for which that is wrong. _Done in step 2._
 7. **Let in this one Mega by name,** not everything marked "Future". There are 49
    of those.
 8. **There are two drawings of each form** on our server. The right ones are
@@ -282,6 +312,11 @@ with the built forms, at least 60 runs a row. Both switches stay off until:
   the same measurement.
 
 If the Mega fails, it is measured again with 180 Sp. Atk, and the owner is asked.
+
+**To turn Complete Zygarde on:** set `BALANCE.zygardeComplete.enabled`. Look at
+`seededGenerator` beside it first: it has to be the generator after the one that is
+live, or the Daily Descent would change in the middle of a day. While the switch is
+off, `zygarde-complete.spec.ts` fails when the two drift apart.
 
 **Tests that matter most:**
 
@@ -322,7 +357,7 @@ poses.
 ## Open items
 
 - none (waits for the owner's answers of §9: `zygarde-item-lists`)
-- none (waits for the owner's answers of §9: `zygarde-complete`)
+- none (built and switched off, turning it on is the owner's: `zygarde-complete`)
 - none (waits for the owner's answers of §9: `zygarde-mega`)
 - none (waits for the owner's answers of §9: `zygarde-pit-measure`)
 - none (waits for the owner's answers of §9: `zygardite-drop`)
