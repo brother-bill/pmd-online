@@ -19,7 +19,7 @@ import {
 } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob, RunLoadout, SaveRosterRows, SuspendedRunRecord, WorldTicketRequest } from '@singularity/pmd-contracts';
 import { activeSaveSlot } from '../save-slots/save-slot-pointer';
-import { DatabaseService, type PmdProfile, type PmdRunState } from '../database/database.service';
+import { DatabaseService, type PmdPendingGrant, type PmdProfile, type PmdRunState } from '../database/database.service';
 import { repairedAny } from '../database/level-cap-repair';
 import { ServerClock } from '../clock/server-clock.service';
 import { rosterEntryForWire } from '../save/roster-entry-doc';
@@ -45,6 +45,7 @@ import {
     writeLastSynced,
 } from './last-synced';
 import type { LastSyncedStamp } from './last-synced';
+import { noteRunsSeen, readRunsSeen } from './runs-seen';
 import { clearLoadedFile, loadedFileUnsent, noteLoadedFile } from './loaded-file';
 import { REGISTER_MISMATCH_NOTICE, isRegisterMismatch, refusedSpecies } from './register-refusal';
 import {
@@ -116,6 +117,7 @@ import {
 } from '../save/suspended-runs';
 import { withSettledHands } from '../save/parked-hands';
 import { runsWithoutWhatIsHome, withoutLanded } from '../save/homeward-upload';
+import { withOwedCounted } from '../save/owed-upload';
 import { storageWithRestocksBack } from '../save/pit-restock';
 import { sosWalletAway, sosWalletHeldFlag, sosWalletIsAway } from '../save/sos-wallet';
 import { RunStateEvents } from '../database/run-state-events';
@@ -989,6 +991,11 @@ export class SyncService {
      * would be the cloud's only copy, without them.
      */
     async buildSaveBlob(): Promise<PmdSaveBlob> {
+        return (await this.assembleSave()).blob;
+    }
+
+    /** `buildSaveBlob`, and the grant ledger to keep beside a copy that stays on this device. */
+    private async assembleSave(): Promise<{ blob: PmdSaveBlob; grants: readonly PmdPendingGrant[] }> {
         // A finished run's bag is all in its run or all home: a save read
         // half way through its return would carry some of it in both, without
         // the receipts that tell. One that cannot be finished holds up no save:
@@ -996,25 +1003,36 @@ export class SyncService {
         await this.save.finishBagReturns().catch((error: unknown) => this.crashReports.reportRejection('sync/finish-bag-return')(error));
         // Read before AND after the profile, for the wallets on the move (`sosWalletAway`).
         const parkedBefore = await this.parkedRunsForBlob();
-        const [wallet, roster, bag, storage, missions, progress, home, townRecords] =
+        const [wallet, roster, missions, progress, home, townRecords] =
             await Promise.all([
                 this.save.getProfile(),
                 this.save.getRoster(),
-                // All of it: what the upload leaves out is gone at the next restore.
-                this.save.getBag({ converted: true, moving: true, homeward: true }),
-                this.save.getStorage({ converted: true, restocks: true, moving: true, homeward: true }),
                 this.save.getMissions(),
                 this.db.getProgress(),
                 this.save.getSyncExtra('home'),
                 this.save.getSyncExtra('townRecords'),
             ]);
-        const parked = await this.db.listRunStates();
-        const uploaded = await runsWithoutWhatIsHome(suspendedRunsToKeep(parked), wallet.storyFlags, [...bag, ...storage], id => this.save.owedGrant(id));
+        // One moment's, or an item on its way from one to another would be in both or in neither.
+        const { bag, storage, parked, uploaded, owed } = await this.save.atRest(async () => {
+            const [inBag, inStorage, runs] = await Promise.all([
+                // All of it: what the upload leaves out is gone at the next restore.
+                this.save.getBag({ converted: true, moving: true, homeward: true }),
+                this.save.getStorage({ converted: true, restocks: true, moving: true, homeward: true }),
+                this.db.listRunStates(),
+            ]);
+            return {
+                bag: inBag, storage: inStorage, parked: runs,
+                uploaded: await runsWithoutWhatIsHome(suspendedRunsToKeep(runs), wallet.storyFlags, [...inBag, ...inStorage], id => this.save.owedGrant(id)),
+                owed: await this.save.owedForCopy(wallet, runs),
+            };
+        });
+        // What had no room is on this device's ledger alone: in the copy it waits in storage.
+        const stored = withOwedCounted(withoutLanded(storageWithRestocksBack(storage, parked)), uploaded.storyFlags, owed.counted);
         // A run waiting on an SOS stays on this device, and a restore clears
         // it. So the cloud copy counts the wallet a run holds as still in the
         // purse, from the SOS until the resume: restoring it can never lose
         // that Poké, nor pay it twice (`SaveService.mergeRunStates`).
-        const profile = { ...wallet, storyFlags: uploaded.storyFlags, money: wallet.money + this.sosWalletOf(wallet, parkedBefore, parked) };
+        const profile = { ...wallet, storyFlags: stored.storyFlags, money: wallet.money + this.sosWalletOf(wallet, parkedBefore, parked) };
         // The slot's lineage stamp (`verified-base.ts`), copied forward as it
         // is: local play never changes it.
         const verifiedBase = readVerifiedBase(this.slot);
@@ -1029,7 +1047,7 @@ export class SyncService {
             profile,
             roster: roster.map(rosterEntryForWire),
             bag: withoutLanded(bag),
-            storage: withoutLanded(storageWithRestocksBack(storage, parked)),
+            storage: stored.storage,
             progress,
             missions,
             ...(home === undefined ? {} : { home }),
@@ -1045,7 +1063,7 @@ export class SyncService {
             ...(verifiedBase ? { verifiedBase } : {}),
         };
         // Validate locally with the exact schema the server enforces
-        return PmdSaveBlobSchema.parse(blob);
+        return { blob: PmdSaveBlobSchema.parse(blob), grants: owed.ledger };
     }
 
     /**
@@ -1467,6 +1485,12 @@ export class SyncService {
             const own = rows.some(row => suspendedRunKey(row) === suspendedRecordKey(run.record));
             if (!own) {
                 if (rows.some(row => row.dungeonId === run.record.dungeonId)) return;
+                // Uploaded from here with its answer lost, and over since: its bag is home
+                if (readRunsSeen(userId).has(suspendedRecordKey(run.record))) {
+                    writeSuspendedRunLedger({ ...ledger, ended: mark }, this.slot);
+                    void this.forgetEndedRun(userId);
+                    return;
+                }
                 const parked = parkedRunOf(run.record);
                 if (!parked) return;
                 await this.db.saveRunState(parked);
@@ -2238,10 +2262,13 @@ export class SyncService {
     private async adoptCloudRuns(serverRuns: readonly PmdRunState[] | null, accepted: ReadonlySet<string>): Promise<void> {
         if (!serverRuns || serverRuns.length === 0) return;
         try {
-            const adopt = cloudRunsToAdopt(await this.db.listRunStates(), serverRuns, accepted);
-            if (adopt.length === 0) return;
+            const userId = this.userId();
+            const adopt = cloudRunsToAdopt(await this.db.listRunStates(), serverRuns, accepted, readRunsSeen(userId));
             // This device's roster was never in those runs: what its Pokémon hold stays (`parked-hands.ts`)
-            if ((await this.db.adoptRunStates(adopt.map(withSettledHands))) > 0) this.markDirty();
+            if (adopt.length > 0 && (await this.db.adoptRunStates(adopt.map(withSettledHands))) > 0) this.markDirty();
+            // Each is this device's to end from here, before any answer and across a reload
+            const held = new Set((await this.db.listRunStates()).map(suspendedRunKey));
+            noteRunsSeen(userId, serverRuns.map(suspendedRunKey).filter(key => held.has(key)));
         } catch (error) {
             this.crashReports.reportRejection('sync/adopt-cloud-runs')(error);
         }
@@ -3444,15 +3471,16 @@ export class SyncService {
      */
     private async keepGuestSave(): Promise<boolean> {
         if (readPendingRestore()) return false;
-        let blob: PmdSaveBlob;
+        let copy: Awaited<ReturnType<SyncService['assembleSave']>>;
         try {
-            blob = await this.buildSaveBlob();
+            copy = await this.assembleSave();
         } catch {
             return false;
         }
+        const { blob, grants } = copy;
         const before = this.keptGuestBlob();
         if (before && hasRealProgress(before) && !sameGame(before, blob)) return false;
-        return writeGuestSave({ keptAt: new Date().toISOString(), blob });
+        return writeGuestSave({ keptAt: new Date().toISOString(), blob, grants });
     }
 
     /**
@@ -3536,16 +3564,16 @@ export class SyncService {
      */
     private async parkLocalSave(owner: number): Promise<boolean> {
         if (readParkedSave(owner) && (readSaveOwner() !== owner || readPendingRestore())) return false;
-        let blob: PmdSaveBlob;
+        let copy: Awaited<ReturnType<SyncService['assembleSave']>>;
         try {
-            blob = await this.buildSaveBlob();
+            copy = await this.assembleSave();
         } catch {
             return false;
         }
         return writeParkedSave({
             userId: owner,
             parkedAt: new Date().toISOString(),
-            blob,
+            ...copy,
             stamp: stampForUser(readLastSynced(), owner),
             revision: readAdoptedRevision(owner),
         });
@@ -3578,7 +3606,7 @@ export class SyncService {
         const sos = await this.localSosRuns();
         if (!this.beginRestore(parked.userId)) return false;
         this.imports++;
-        await this.save.importBlob(parsed.data);
+        await this.save.importBlob(parsed.data, { grants: parked.grants ?? [] });
         this.notices.tellLostSosRuns(sos.map(run => run.dungeonId));
         // The lineage stamp it was parked with, when it is this slot's.
         this.adoptStampOf(parsed.data);
@@ -3762,7 +3790,7 @@ export class SyncService {
         }
         if (!this.beginRestore(userId)) return false;
         this.imports++;
-        await this.save.importBlob(parsed.data);
+        await this.save.importBlob(parsed.data, { grants: guest.grants ?? [] });
         this.adoptStampOf(parsed.data);
         // No cloud copy was ever this save's: the stamp left is another save's.
         clearLastSynced();
@@ -3962,6 +3990,8 @@ export class SyncService {
             throw misfit;
         }
         const sameAccount = this.keepsLocalOnRestore(userId);
+        // A restore of this account's save over itself that was cut short left its ledger here
+        const ownGrants = sameAccount || (userId !== null && readPendingRestore()?.from === userId);
         const sos = await this.localSosRuns();
         if (userId !== null) this.beginRestore(userId);
         this.imports++;
@@ -3978,6 +4008,8 @@ export class SyncService {
             // What the cloud copy leaves out of the roster: the quiz nature, and
             // the move links and IQ switches of an entry saved without them.
             ...(sameAccount ? { rosterLocal: 'device' as const } : {}),
+            // What this device still owes the player, but for what the cloud copy counts itself.
+            ...(ownGrants ? { grants: 'device' as const } : {}),
         });
         this.notices.tellLostSosRuns(sos.map(run => run.dungeonId).filter(id => !told.includes(id)));
         // The server's stamp, which `withAnswerStamp` put in the blob.

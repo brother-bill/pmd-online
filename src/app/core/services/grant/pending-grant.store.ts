@@ -2,6 +2,7 @@ import { PmdAuthService } from '../auth/pmd-auth.service';
 import { Injectable, inject } from '@angular/core';
 import { DatabaseService, tutorialSkipGrantOwner, type PmdGrantOutcome, type PmdPendingGrant } from '../database/database.service';
 import { localRows } from '../database/local-rows';
+import { owedFlag } from '../save/owed-upload';
 
 /**
  * The owed-grant ledger (`pmdLocal` kind `grant`, the `pmdPendingGrants`
@@ -247,17 +248,41 @@ export class PendingGrantStore {
         }
     }
 
-    /**
-     * Forget every row, owed or settled, whose id starts with one of
-     * `prefixes`: a restore brought back what they speak for
-     * (`SaveService.mergeRunStates`). The caller holds the save.
-     */
-    async forgetUnder(prefixes: readonly string[]): Promise<void> {
-        if (prefixes.length === 0) return;
+    /** Forget every row, owed or settled, that `over` names: a restore brought back what it speaks for. The caller holds the save. */
+    async forget(over: (row: PmdPendingGrant) => boolean): Promise<void> {
         const collections = await this.db.collections();
         for (const doc of await localRows(collections.pmdLocal, 'grant').find()) {
-            if (prefixes.some(prefix => doc.id.startsWith(prefix))) await doc.remove();
+            if (over(doc.toJSON())) await doc.remove();
         }
+    }
+
+    /**
+     * After a restore of this save: what the restored copy counted in storage
+     * (`owed-upload.ts`, by its story flags) is no longer owed here. Settled,
+     * not removed, so its id is still refused. The caller holds the save.
+     */
+    async settleCounted(flags: Readonly<Record<string, boolean>>): Promise<void> {
+        const collections = await this.db.collections();
+        for (const doc of await localRows(collections.pmdLocal, 'grant').find({ status: { $in: ['queued', 'delivering'] } })) {
+            if (flags[owedFlag(doc)]) await doc.incrementalPatch({ status: 'settled', outcome: 'storage', settledAt: new Date().toISOString() });
+        }
+    }
+
+    /**
+     * Another save is coming in: the ledger becomes that save's (`rows`, kept
+     * beside it, or none). The old save's rows are with its own copy, which
+     * counts what it was owed. A trade's stay, closed: the trade ledger stays
+     * on the device too and asks by these ids whether it has paid. The caller
+     * holds the save.
+     */
+    async changeSave(rows: readonly PmdPendingGrant[]): Promise<void> {
+        const collections = await this.db.collections();
+        const ledger = localRows(collections.pmdLocal, 'grant');
+        for (const doc of await ledger.find()) {
+            if (!doc.id.startsWith('trade:')) await doc.remove();
+            else if (doc.status !== 'settled') await doc.incrementalPatch({ status: 'settled', outcome: 'storage', settledAt: new Date().toISOString() });
+        }
+        for (const row of rows) if (!(await ledger.findOne(row.id))) await ledger.insert(row);
     }
 
     /**

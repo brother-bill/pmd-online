@@ -28,8 +28,9 @@ import type {
 } from '../database/database.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { landedAt, readGrantSpace, splitGrant, type GrantSpace, type GrantSplit } from '../grant/grant-space';
-import { boostReturnReceipt, boostReturnsMarked, copiesReceived, hasReceipt, leftBagMoves, leftBagReceipt, refillMoves, refillReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
+import { boostReturnReceipt, boostReturnsMarked, copiesReceived, grantReceipt, hasReceipt, leftBagMoves, leftBagReceipt, refillMoves, refillReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
 import { landedOf, type LandedRow } from './homeward-upload';
+import type { OwedCopies } from './owed-upload';
 import {
     pitRestockHolds,
     pitRestockIncoming,
@@ -216,6 +217,7 @@ import {
     mergeSuspendedRuns,
     parkedRunItemsFlag,
     parkedRunMoneyFlag,
+    returnOf,
     suspendedRunKey,
     withBagHome,
     withBagHomeward,
@@ -301,6 +303,22 @@ export interface ImportBlobOptions {
      * parked save.
      */
     readonly rosterLocal?: 'device' | readonly RosterLocalRow[];
+    /**
+     * What becomes of the items this device still owes the player (the grant
+     * ledger). `'device'`, only for the same account's snapshot: they stay
+     * owed, but for the ones the blob counts itself (`owed-upload.ts`). Any
+     * other import brings another save, whose ledger replaces this one's: the
+     * rows kept beside that save, or none.
+     */
+    readonly grants?: 'device' | readonly PmdPendingGrant[];
+}
+
+/** What a copy of the save says of the items still owed (`SaveService.owedForCopy`). */
+export interface OwedForCopy {
+    /** What the copy counts in storage's locked bin (`withOwedCounted`). */
+    readonly counted: readonly OwedCopies[];
+    /** The ledger as it is for that copy, to keep beside one that stays on this device. */
+    readonly ledger: readonly PmdPendingGrant[];
 }
 
 /** What `SaveService.importBlob` kept of the local save it replaced. */
@@ -4040,10 +4058,6 @@ export class SaveService {
         return this.db.withSaveMutation(generation, active, owned => this.deliverGrantOwned(id, owned));
     }
 
-    /**
-     * The receipt names the row's present debt (`qty`), so once the row says
-     * less is owed, a receipt a dead tab left behind speaks for nothing.
-     */
     private async deliverGrantOwned(
         id: string,
         owned: () => boolean,
@@ -4052,7 +4066,7 @@ export class SaveService {
         const row = await this.grants.get(id);
         if (row?.status !== 'queued' || !owned()) return null;
         const { itemId, qty } = row;
-        const receipt = `grant:${id}:${row.createdAt}:${qty}`;
+        const receipt = grantReceipt(row);
         const split = await this.deliverOnce(await readGrantSpace(this), { itemId, qty, receipt, ...opts }, owned);
         if (!split || !owned()) return null;
         const landed = landedAt(split);
@@ -4623,6 +4637,66 @@ export class SaveService {
             for (const row of await this.homewardRuns(dungeonId)) await this.finishBagReturn(row);
         });
         return true;
+    }
+
+    /**
+     * Run `read` while no write to the save is under way, so that the bag,
+     * storage, the parked runs and the grant ledger are one moment's. Never
+     * from inside a save write.
+     */
+    async atRest<T>(read: () => Promise<T>): Promise<T> {
+        const quiet = () => this.db.withSaveMutation(this.db.saveGeneration, () => true, async () => ({ value: await read() }));
+        // Replaced while this waited: the save that replaced it, once it is in. Closed for good: as it reads.
+        const done = (await quiet()) ?? (await quiet());
+        return done ? done.value : read();
+    }
+
+    /**
+     * What a copy of the save has to say of the items still owed
+     * (`owed-upload.ts`): every open row, with its copies that have not landed.
+     * Read it `atRest` with `runs`, the parked rows the copy carries, after
+     * `profile`.
+     *
+     * Left out, and still on this device's ledger only:
+     * - what had no room of a run still in `runs`: the copy's run has it
+     *   (`runsWithoutWhatIsHome`);
+     * - what the copy's own profile pays by itself (spares' thanks, and Gold's
+     *   old bow on a save it is not for);
+     * - an Egg, which storage never lists.
+     */
+    async owedForCopy(profile: Pick<PmdProfile, 'rankPoints' | 'storyFlags' | 'settings'>, runs: readonly PmdRunState[]): Promise<OwedForCopy> {
+        const inRuns = runs.flatMap(run => {
+            const way = bagWayHome(profile.storyFlags, run);
+            return [bagOwedId(run, null, ''), ...(way && way.round !== null ? [bagOwedId(run, way.round, '')] : [])];
+        });
+        const inARun = (id: string) => inRuns.some(prefix => id.startsWith(prefix));
+        const thanks = parseSpareThanks(profile.settings?.[SPARE_THANKS_SETTING]).owed?.grantId;
+        const leftOut = ({ id, itemId }: PmdPendingGrant) => inARun(id) || id === thanks || isEggItem(itemId)
+            || (id === OLD_GOLD_GIFT.grantId && oldGoldGiftState(profile) !== 'owed');
+        const counted: OwedCopies[] = [];
+        for (const row of await this.grants.queued()) {
+            // All landed and not yet settled is none to count, and still a debt the copy has paid
+            if (!leftOut(row)) counted.push({ id: row.id, itemId: row.itemId, qty: await this.copiesNotLanded(row), createdAt: row.createdAt });
+        }
+        const counts = new Set(counted.map(({ id }) => id));
+        const ledger = (await this.grants.all())
+            .filter(row => !inARun(row.id) && tutorialSkipGrantOwner(row.id) === null)
+            .map((row): PmdPendingGrant => counts.has(row.id) ? { ...row, status: 'settled', outcome: 'storage', settledAt: new Date().toISOString() } : row);
+        return { counted, ledger };
+    }
+
+    /** How many of an owed row's copies are not in the bag or storage yet: a closed tab can leave some there. */
+    private async copiesNotLanded(row: PmdPendingGrant): Promise<number> {
+        const { pmdBag, pmdStorage } = await this.db.collections();
+        const [bag, storage] = await Promise.all([pmdBag.findOne(row.itemId).exec(), pmdStorage.findOne(row.itemId).exec()]);
+        if (row.status === 'delivering' && tutorialSkipGrantOwner(row.id) === null) {
+            // `ItemGrantService.resumeInterrupted`'s reading
+            const stack = (row.outcome === 'storage' ? storage : bag)?.qty ?? 0;
+            return stack >= (row.expectQty ?? 0) ? 0 : row.qty;
+        }
+        const receipt = tutorialSkipGrantOwner(row.id) === null ? grantReceipt(row) : row.id;
+        const landed = [bag, storage].reduce((sum, doc) => sum + copiesReceived(doc?.tutorialSkipReceipts, receipt, row.qty), 0);
+        return Math.max(0, row.qty - landed);
     }
 
     /** What a returning bag's item with no room became, by `bagOwedId`: still owed, or settled. Null when it was never owed. */
@@ -5870,6 +5944,8 @@ export class SaveService {
             await this.writeCarriedRuns(collections, settled.runs);
         }
         await this.db.clearTutorialSkipGrants();
+        if (options.grants === 'device') await this.grants.settleCounted(blob.profile.storyFlags);
+        else await this.grants.changeSave(options.grants ?? []);
         await this.queueProfileWrite(async () => {
             await wipe(collections.pmdProfile);
             await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
@@ -5980,10 +6056,10 @@ export class SaveService {
      * Resolves to how many kept rows the blob did not carry. Direct, like the
      * rest of the import: `replaceSave` holds every save write off.
      *
-     * A blob's run whose bag is on its way home has all of it that the blob's
-     * bag and storage do not, what was owed for lack of room too. So what the
-     * ledger here has of that return is over: it counts copies that were in
-     * the bag just replaced, and would say they are still home.
+     * A blob's run has all of its bag that the blob's bag and storage do not,
+     * what was owed for lack of room too. So what the ledger here has of that
+     * bag's return is over (`returnOf`): it counts copies that were in the bag
+     * just replaced, and would say they are still home.
      */
     private async mergeRunStates(
         collections: Awaited<ReturnType<DatabaseService['collections']>>,
@@ -6009,11 +6085,8 @@ export class SaveService {
             }
         }
         const written = await this.writeCarriedRuns(collections, adopt);
-        await this.grants.forgetUnder(written.flatMap(row => {
-            // Said to be all home: the run brings nothing, so what is owed here stays owed
-            const way = storyFlags[parkedRunItemsFlag(row)] ? null : bagWayHome(storyFlags, row);
-            return way ? [bagOwedId(row, way.round, '')] : [];
-        }));
+        const returned = written.map(row => returnOf(row, storyFlags));
+        await this.grants.forget(grant => returned.some(over => over(grant)));
         const carried = new Set((blobRuns ?? []).map(suspendedRunKey));
         return keep.filter(row => !carried.has(suspendedRunKey(row))).length;
     }

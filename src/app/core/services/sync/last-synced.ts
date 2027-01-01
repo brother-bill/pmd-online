@@ -1,4 +1,5 @@
 import { slotScopedKey } from '../save-slots/save-slot-pointer';
+import { noteRunsSeen } from './runs-seen';
 
 /**
  * "Which cloud snapshot has this device already agreed with?", persisted.
@@ -97,6 +98,7 @@ export function acceptedRunKeys(stamp: LastSyncedStamp | null): ReadonlySet<stri
 /** Record what this device agreed on. Any push still unconfirmed is settled by it (`UNCONFIRMED_KEY`). */
 export function writeLastSynced(stamp: LastSyncedStamp): void {
     clearUnconfirmed();
+    noteRunsSeen(stamp.userId, stamp.suspendedRuns ?? []);
     try {
         localStorage.setItem(slotScopedKey(LAST_SYNCED_KEY), JSON.stringify(stamp));
     } catch {
@@ -169,6 +171,7 @@ function clearUnconfirmed(): void {
 
 /** A push is leaving: `stamp` names it, until an answer about it is recorded. */
 export function noteUnconfirmed(stamp: LastSyncedStamp): void {
+    noteRunsSeen(stamp.userId, stamp.suspendedRuns ?? []);
     try {
         const pushes = [...readUnconfirmed(), stamp].slice(-UNCONFIRMED_MAX);
         localStorage.setItem(slotScopedKey(UNCONFIRMED_KEY), JSON.stringify(pushes));

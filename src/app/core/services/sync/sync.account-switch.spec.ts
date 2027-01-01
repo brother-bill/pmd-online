@@ -10,6 +10,7 @@ import { TransferNoticeService } from '../transfer/transfer-notice.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
 import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fake-pmd-save';
+import { NOTHING_ON_THE_MOVE } from '../../../../testing/save-at-rest';
 import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { LAST_SYNCED_KEY } from './last-synced';
 import {
@@ -151,7 +152,7 @@ describe('SyncService: the local save belongs to an account', () => {
                         getStorage: async () => local.storage ?? [],
                         getMissions: async () => local.missions ?? [],
                         getSyncExtra: async () => undefined,
-                        finishBagReturns: async () => false,
+                        ...NOTHING_ON_THE_MOVE,
                         isFreshInstall: async () => fresh,
                         importBlob: async (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             if (importImpl) await importImpl(next);
