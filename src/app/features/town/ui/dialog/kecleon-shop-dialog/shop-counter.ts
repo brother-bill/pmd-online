@@ -1,7 +1,6 @@
 import { DOCUMENT, DestroyRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { cropOf } from '../../../../../shared/config/crops.config';
 import { packsOn } from '../../../../../shared/config/pack-assets';
-import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
@@ -59,7 +58,7 @@ import { rankForRp } from '../../../../dungeon/lib/progression';
 import { LostPictures } from '../../../../../shared/components/item-icon/lost-pictures';
 import { craftOutputName } from '../../../../../shared/lib/craft-resolver/craft-output-name';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { rowSlotsUsed, type SlotRow } from '../../../../../shared/lib/items/item-stacking';
 import { bagRoomFor, pickerMax } from '../../../../../shared/lib/items/storage-quantity';
 import { GARDEN_CAN_IDS, WATERING_CAN_ID, getItemDef } from '../../../../../shared/config/item-registry';
@@ -135,6 +134,8 @@ const OLD_FURNISHING: ReadonlySet<string> = new Set(['story.shop.kind.furniture'
  * is bought in one way wherever it is bought.
  */
 export abstract class ShopCounter {
+    /** Live, so every name and line follows a language switch. */
+    protected readonly t = injectText({ live: true });
     protected readonly save = inject(SaveService);
     protected readonly grants = inject(ItemGrantService);
     protected readonly sync = inject(SyncService);
@@ -152,9 +153,6 @@ export abstract class ShopCounter {
     protected readonly view2d = inject(View2dOnlyService);
     protected readonly dialogs = inject(DialogService);
     protected readonly destroyRef = inject(DestroyRef);
-    protected readonly trans = inject(TranslateService);
-    /** Read by `t`, so every name and line follows a language switch. */
-    protected readonly language = inject(PAGE_LANGUAGE);
     protected readonly injector = inject(Injector);
     protected readonly document = inject(DOCUMENT);
     protected readonly shopRefresh = inject(ShopRefreshService);
@@ -290,11 +288,6 @@ export abstract class ShopCounter {
      * (`PlantingGuideService.maybeShow`, #4607), and closing it returns there.
      */
     protected plantingGuideDue = false;
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        this.language();
-        return this.trans.instant(key, params) as string;
-    }
 
     /** A line said across the counter: `t`, with the keeper's name as `keeper`. */
     protected say(key: string, params?: Record<string, string | number>): string {

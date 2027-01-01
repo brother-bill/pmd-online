@@ -239,7 +239,9 @@ bold in the 18 dialogs that use it, and the 24px titles would shrink.
 - none (proposed for its own ticket): step 2, the guard in `pnpm run lint`.
 - none (proposed for its own ticket): step 3, the two rules-only components
   become second `styles` entries.
-- none (proposed for its own ticket): step 4, one translation helper.
+- none (done on 2027-01-01): step 4, one translation helper. Every component and
+  service uses `injectText()`, and the guard counts both. `StoryScript` keeps its
+  own, because it is handed its translator.
 - none (done on 2027-01-01): steps 5 to 10. The item icon's stand-in, the icon
   grid's styles, the shelf's focus moves, one name field, the golds' wrong spare
   values, `--pmd-hairline`, and names for the repeated colors.

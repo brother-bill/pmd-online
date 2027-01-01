@@ -1,13 +1,13 @@
 import { Injectable, computed, effect, inject, untracked } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { TranslationService } from '@singularity/ngx-utils';
 import {
     ZosmaCafePromptDialogComponent,
     type ZosmaCafePromptAnswer,
     type ZosmaCafePromptData,
     type ZosmaCafePromptKind,
 } from '../ui/dialog/zosma-cafe/zosma-cafe-prompt-dialog.component';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { zosmaCafeTheme } from '../config/zosma-cafe.config';
 import { getDish } from '../../../shared/config/cafe/recipes.config';
 import { cafeSecondsLeft, zosmaPresetSettings } from '../lib/kitchen/zosma-cafe-view';
@@ -50,12 +50,12 @@ const ORDER_NEWS_KEYS = {
  */
 @Injectable({ providedIn: 'root' })
 export class ZosmaCafePromptsService {
+    private readonly t = injectText();
     private readonly cafe = inject(ZosmaCafeService);
     private readonly party = inject(PartySessionService);
     private readonly dialogs = inject(DialogService);
     private readonly records = inject(RestaurantRecordsService);
     private readonly clock = inject(ServerClock);
-    private readonly trans = inject(TranslationService);
     private readonly announcer = inject(LiveAnnouncer);
     private readonly crashReports = inject(CrashReportService);
 
@@ -192,9 +192,5 @@ export class ZosmaCafePromptsService {
 
     private say(key: string, params?: object): void {
         this.announcer.announce(this.t(key, params), 'polite').catch(() => undefined);
-    }
-
-    private t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 }
