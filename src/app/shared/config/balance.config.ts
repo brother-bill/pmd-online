@@ -10027,7 +10027,8 @@ export const BALANCE = {
     squareV5AnswerLimitMs: 10_000,
     /**
      * How long v5's painting, or its houses, may go without one byte heard
-     * before the entry stands on the shipped square instead
+     * before the entry stands on the shipped square instead, and how long the
+     * shipped square may before its walkable stand-in is drawn
      * (`SceneLoadVisit.start`'s `quietLimitMs`). Silence, not the whole
      * download. Measured 2027-01-01 on an emulated phone
      * (`scripts/measure-square-painting.cjs`): the 91 KB painting took 1.6 s
@@ -10036,7 +10037,9 @@ export const BALANCE = {
      * 10 s bound on the whole download would have cost that last phone its
      * painting, and 10 s of silence is three times the worst heard.
      * With `squareV5AnswerLimitMs` before it, still inside
-     * `sceneLoading.timeLimitMs`.
+     * `sceneLoading.timeLimitMs`. All three limits run out one after another
+     * only on a link that answers each request late and then goes silent: the
+     * card asks at its limit there, and the stand-in lifts it a moment later.
      */
     squareV5QuietLimitMs: 10_000,
     /**
