@@ -58,7 +58,7 @@ export function isNeverCraftable(itemId: string): boolean {
     if (itemId.endsWith('_gummi') || itemId.startsWith('golden_')) return true;
     const def = getItemDef(itemId);
     if (!def) return false;
-    return NEVER_CRAFTABLE_CATEGORIES.has(def.category) || def.megaStone === true || def.evolutionItem === true;
+    return NEVER_CRAFTABLE_CATEGORIES.has(def.category) || def.megaStone === true || def.evolutionItem === true || def.formeFor !== undefined;
 }
 
 /**

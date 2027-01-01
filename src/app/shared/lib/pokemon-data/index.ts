@@ -86,6 +86,8 @@ export type { MegaForme } from './pmd-mega';
 export {
     bodyFaceSpecies,
     megaFormes,
+    bossMegaFormes,
+    megaOffer,
     primalFormes,
     primalSpeciesOf,
     megaStoneId,
@@ -125,6 +127,8 @@ export {
     FUSIONS,
     endedFusions,
     fusedFormeSpecies,
+    fusedWithWhom,
+    fusionLinks,
     inFusionMoves,
     moveInForme,
     plainMoves,

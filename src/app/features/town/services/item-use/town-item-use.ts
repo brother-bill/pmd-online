@@ -9,6 +9,8 @@ import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 import { rosterPickerOrder } from '../../../../shared/lib/team/roster-picker-order';
 import { planGummiFeed } from '../../../dungeon/lib/gummi-feed';
 import { LUMINOUS_RIBBON_ID, evolutionFitFor } from '../../../dungeon/lib/progression';
+import { fusionLinks } from '../../../../shared/lib/pokemon-data/fusions';
+import { baseFact, fusionPartners, partnerFact, type FusionFact, type FusionTeam } from '../../../dungeon/services/fusion/fusion-use';
 import { genderFact, type GenderBlocks } from './gender-use';
 
 /**
@@ -16,10 +18,11 @@ import { genderFact, type GenderBlocks } from './gender-use';
  * from the community list, 2026-12-04: "Eat Gummies and use TMs in Town"),
  * and giving one to a Pokémon to hold (owner, 2026-12-06).
  *
- * Five kinds of item, and only five: a Gummi (`iq-gain`), a TM
+ * Six kinds of item, and only six: a Gummi (`iq-gain`), a TM
  * (`teach-move`), a vitamin (a `permanent-stat` drink: Protein, Iron,
  * Calcium, Zinc; owner, 2026-12-22), the Mirror Ribbon (`genderItem`, doc
- * 111; town only) and any other held item (category `held`). Each
+ * 111; town only), a fusion tool (`formeFusion`, doc 113; town only, and
+ * never used up) and any other held item (category `held`). Each
  * changes ONE roster member for good, which is why they mean the same thing
  * in town as on a floor. Almost everything else in the bag is about a run
  * (HP, PP, belly, status, stages, a floor's room) and has nothing to act on
@@ -39,11 +42,12 @@ import { genderFact, type GenderBlocks } from './gender-use';
 /** Where the copy comes from: the bag, storage, or storage's locked bin. */
 export type TownItemSource = ItemSpendStep['from'];
 
-export type TownUseKind = 'gummi' | 'tm' | 'vitamin' | 'gender' | 'give';
+export type TownUseKind = 'gummi' | 'tm' | 'vitamin' | 'gender' | 'fuse' | 'give';
 
 /** What using this item in town means, or null when it has no use here. */
 export function townUseKind(def: ItemDef | undefined): TownUseKind | null {
     if (def?.genderItem) return 'gender';
+    if (def?.formeFusion) return 'fuse';
     switch (def?.effect.kind) {
         case 'iq-gain':
             return 'gummi';
@@ -100,8 +104,10 @@ export interface TownUseRow {
     /**
      * The item cannot apply here: a TM already known or not learnable, a
      * vitamin for a stat at its limit, a Mirror Ribbon for one that cannot
-     * change (`genderFact`), or a held item it cannot take (its own is stuck,
-     * or it holds this one already). Still listed.
+     * change (`genderFact`), a fusion tool for one that cannot fuse now
+     * (`baseFact`, `partnerFact`), or a held item it cannot take (its own is
+     * stuck, it holds this one already, or it is the partner inside a
+     * fusion). Still listed.
      */
     refused: boolean;
     /**
@@ -110,6 +116,32 @@ export interface TownUseRow {
      * when it has nothing to say.
      */
     evolution: readonly LogLine[];
+}
+
+/** What every row says, whatever the item. */
+function rowOf(entry: PmdRosterEntry): Omit<TownUseRow, 'fact' | 'refused'> {
+    return {
+        id: entry.id,
+        species: entry.species,
+        name: pokemonName(entry),
+        level: entry.level,
+        isLeader: entry.partySlot === 0,
+        inParty: entry.partySlot >= 0,
+        evolution: [],
+    };
+}
+
+/**
+ * A fusion tool's two lists (doc 113 §3). Without `base`, who uses it: every
+ * roster member, those it can do something for first, or a player would look
+ * for one Kyurem among a thousand. With `base`, everyone of a species it
+ * could fuse with, each with why it cannot be that one now.
+ */
+export function fusionRows(itemId: string, team: FusionTeam, base?: PmdRosterEntry): TownUseRow[] {
+    const row = (entry: PmdRosterEntry, fact: FusionFact): TownUseRow => ({ ...rowOf(entry), ...fact });
+    if (base) return townUseOrder(fusionPartners(itemId, base, team.roster)).map(entry => row(entry, partnerFact(base, entry, team)));
+    const rows = townUseOrder(team.roster).map(entry => row(entry, baseFact(itemId, entry, team)));
+    return [...rows.filter(({ refused }) => !refused), ...rows.filter(({ refused }) => refused)];
 }
 
 /**
@@ -138,23 +170,16 @@ export function townUseRows(
     blocks: GenderBlocks = {},
 ): TownUseRow[] {
     const effect = def.effect;
+    const { insideOf } = fusionLinks(roster);
     return townUseOrder(roster).map(entry => {
-        const base = {
-            id: entry.id,
-            species: entry.species,
-            name: pokemonName(entry),
-            level: entry.level,
-            isLeader: entry.partySlot === 0,
-            inParty: entry.partySlot >= 0,
-            evolution: [] as readonly LogLine[],
-        };
+        const base = rowOf(entry);
         if (effect.kind === 'teach-move') {
             const { fact, disabled } = tmTargetFact(effect.move, entry.moves, learnable[entry.id]);
             return { ...base, fact, refused: disabled };
         }
         if (def.genderItem) return { ...base, ...genderFact(entry, blocks) };
         if (townUseKind(def) === 'give') {
-            return { ...base, ...holdFact(def, entry), evolution: evolutionNotes(def, entry, itemName) };
+            return { ...base, ...holdFact(def, entry, insideOf.get(entry.id)), evolution: evolutionNotes(def, entry, itemName) };
         }
         if (effect.kind === 'permanent-stat') {
             const saved = entry.statBoosts?.[effect.stat];
@@ -227,9 +252,11 @@ export function evolutionNotes(
 /**
  * What a held-item row says: what the Pokémon holds now, and whether it can
  * take this one. A stuck item (doc 30 §1.4) does not come off, and a
- * Pokémon already holding this item has nothing to swap.
+ * Pokémon already holding this item has nothing to swap. What the partner
+ * inside a fusion holds stays in its hands (doc 113 §3).
  */
-function holdFact(def: ItemDef, entry: PmdRosterEntry): { fact: LogLine; refused: boolean } {
+function holdFact(def: ItemDef, entry: PmdRosterEntry, fusedInto?: PmdRosterEntry): { fact: LogLine; refused: boolean } {
+    if (fusedInto) return { fact: logLine('story.fusion.refused.taken', { name: pokemonName(fusedInto) }), refused: true };
     const held = entry.heldItem ? (getItemDef(entry.heldItem)?.name ?? entry.heldItem) : null;
     if (!held) return { fact: logLine('story.town_use.fact.holds_nothing'), refused: false };
     if (entry.heldItemSticky === true) return { fact: logLine('story.town_use.fact.stuck', { item: held }), refused: true };

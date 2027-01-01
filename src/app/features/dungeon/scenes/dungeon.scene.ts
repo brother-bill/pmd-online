@@ -598,6 +598,7 @@ import {
     clampIq,
     megaFormeByDisplayName,
     megaFormeByName,
+    megaOffer,
     PRIMAL_FORME,
     primalSpeciesOf,
     inFusionMoves,
@@ -16522,7 +16523,9 @@ export class DungeonScene extends BaseScene {
         // body). The roster entry can lag both: a carried board's held slot,
         // a move learned this run. Reading the entry here offered the row
         // and then spent the turn doing nothing (player report 2026-12-03).
-        return megaFormeFor({ ...entry, heldItem: live.heldItem ?? null, moves: live.moves }, 'evolved');
+        return megaOffer({
+            speciesName: entry.species, heldItem: live.heldItem, moves: live.moves, formeSpecies: live.formeSpecies,
+        });
     }
 
     /**
@@ -16830,6 +16833,11 @@ export class DungeonScene extends BaseScene {
         if (!forme) {
             // The turn is already spent (a buffered press whose stone came
             // off meanwhile): say why nothing happened.
+            const hint = megaFloorHint(adapter, new Set());
+            if (hint?.kind === 'waiting') {
+                this.dungeonTurnStore.addMessage(hint.line);
+                return;
+            }
             const key = primalSpeciesOf(adapter.speciesName, PRIMAL_FORME)
                 ? 'dungeon.log.combat.primal-failed'
                 : 'dungeon.log.combat.mega-failed';
@@ -16838,6 +16846,8 @@ export class DungeonScene extends BaseScene {
         }
 
         this.leaderMega = forme;
+        // Mega Zygarde leaves its Complete Forme behind (doc 114 §3.4).
+        this.leaderForme = undefined;
 
         // Swap the visual to the mega variant (falls back to base art if the
         // CDN lacks the mega sprite). The coat reads `leaderMega`, the forme
@@ -16877,8 +16887,11 @@ export class DungeonScene extends BaseScene {
         // stages, vitamins, IQ and its stat skills, gender. A fresh build of
         // the Mega species used to drop the last four, and a Mega that ends
         // (`endMegaIfStoneGone`) gives back exactly what it had before.
-        adapter.stats = reformStats(adapter.stats, adapter.speciesName, forme.megaSpecies);
+        // From the forme it is in: Mega Zygarde comes from Complete Zygarde
+        // and leaves it behind, so the stone coming off gives back its own.
+        adapter.stats = reformStats(adapter.stats, adapter.formeSpecies ?? adapter.speciesName, forme.megaSpecies);
         adapter.megaForme = forme.forme;
+        adapter.formeSpecies = undefined;
         // The badge rig was glued to the sprite `swapVisual` just replaced;
         // this is what rebuilds it on the new one. Without it a mega that is
         // still asleep — or still at -2 Defence — carries no indicator until

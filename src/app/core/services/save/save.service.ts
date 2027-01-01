@@ -108,6 +108,8 @@ import {
     addMoveRankPoints,
     moveRankPointsOf,
     endedFusions,
+    fusedWithWhom,
+    fusionLinks,
     plainMoves,
     withTrueFusions,
     withoutFusion,
@@ -421,8 +423,10 @@ export interface ItemSpendStep {
  * Why a Set-free was refused — the UI turns this into the keyed line.
  * `leader` only ever comes from `releaseFromRoster` (the player's release):
  * the transfers' `removeFromRoster` may take the leader and refill the slot.
+ * `fused` too: either one of a fusion (doc 113 §3). The transfers refuse it
+ * before they ask the server.
  */
-export type ReleaseRefusal = 'hero' | 'partner' | 'leader' | 'missing';
+export type ReleaseRefusal = 'hero' | 'partner' | 'leader' | 'fused' | 'missing';
 
 export interface ReleaseOutcome {
     /** Entries actually removed from the roster. */
@@ -1501,29 +1505,30 @@ export class SaveService {
      * look, `./town-look.ts`). Every town walker and the presence a party
      * sees in town read `look`; dungeons, the seal, the level and the stats
      * read `leader`. `look` falls back to the leader whenever the setting
-     * names nobody on the roster.
+     * names nobody on the roster, or the partner inside a fusion (doc 113 §3),
+     * which is the look again once the two are separated.
      */
     async getTownLook(): Promise<TownLook> {
-        const [profile, leader] = await Promise.all([this.getProfile(), this.getLeader()]);
+        const [profile, roster] = await Promise.all([this.getProfile(), this.getRoster()]);
+        const leader = roster.find(entry => entry.partySlot === 0);
         const id = townLookIdOf(profile);
-        if (!id || id === leader?.id) return { leader, look: leader };
-        const collections = await this.db.collections();
-        const doc = await collections.pmdRoster.findOne(id).exec();
-        return { leader, look: doc ? (doc.toJSON() as PmdRosterEntry) : leader };
+        if (!id || id === leader?.id || fusionLinks(roster).insideOf.has(id)) return { leader, look: leader };
+        return { leader, look: roster.find(entry => entry.id === id) ?? leader };
     }
 
     /**
      * Pick the Town look at Chansey, or clear it (null: the town draws the
      * leader again, whoever leads). The leader itself may be picked, which
      * keeps its look in town after another Pokémon takes the lead. False,
-     * writing nothing, when the id is not on the roster. The caller
-     * re-announces presence and marks the save dirty, as the leader swap does.
+     * writing nothing, when the id is not on the roster or is the partner
+     * inside a fusion (doc 113 §3). The caller re-announces presence and marks
+     * the save dirty, as the leader swap does.
      */
     async setTownLook(rosterId: string | null): Promise<boolean> {
         const target = rosterId;
         if (target !== null) {
-            const collections = await this.db.collections();
-            if (!(await collections.pmdRoster.findOne(target).exec())) return false;
+            const roster = await this.getRoster();
+            if (!roster.some(entry => entry.id === target) || fusionLinks(roster).insideOf.has(target)) return false;
         }
         await this.mutateProfile(current => {
             const settings = { ...(current.settings ?? {}) };
@@ -1914,6 +1919,8 @@ export class SaveService {
      *   desk asks the player to pick the next leader rather than picking it
      *   for them. (A transfer takes the leader and refills the slot itself,
      *   `dropAwayElsewhere`.)
+     * - **A fused pair is refused** (`fused`, doc 113 §3), both of them, even
+     *   asked for together: the player separates them first.
      *
      * One storage mutation for the lot, so a save swapped mid-release does
      * not get half of it.
@@ -1941,14 +1948,16 @@ export class SaveService {
     private async releaseFromRosterOwned(ids: readonly string[], thanksAt?: Date): Promise<PlayerReleaseOutcome> {
         const collections = await this.db.collections();
         const { heroRosterId, partnerRosterId } = await this.getProfile();
-        const refusedLeader: ReleaseOutcome['refused'] = [];
+        const fusions = fusionLinks(await this.getRoster());
+        const refusedHere: ReleaseOutcome['refused'] = [];
         const rest: string[] = [];
         for (const id of ids) {
             // An anchor says why it is an anchor (removeFromRoster's
             // refusal), even when it is leading too.
             const anchor = id === heroRosterId || id === partnerRosterId;
             const doc = anchor ? null : await collections.pmdRoster.findOne(id).exec();
-            if (doc?.partySlot === 0) refusedLeader.push({ id, reason: 'leader' });
+            if (doc?.partySlot === 0) refusedHere.push({ id, reason: 'leader' });
+            else if (!anchor && fusedWithWhom(fusions, id)) refusedHere.push({ id, reason: 'fused' });
             else rest.push(id);
         }
         const outcome = await this.removeFromRoster(rest);
@@ -1960,7 +1969,7 @@ export class SaveService {
             stored.push(item);
         }
         const thanks = thanksAt ? await this.oweSpareThanksOwned(outcome.freed, thanksAt) : null;
-        return { freed: outcome.freed, refused: [...refusedLeader, ...outcome.refused], stored, thanks };
+        return { freed: outcome.freed, refused: [...refusedHere, ...outcome.refused], stored, thanks };
     }
 
     /**
@@ -1971,8 +1980,10 @@ export class SaveService {
     async previewSpareThanks(ids: readonly string[], now: Date): Promise<DuplicateThanks | null> {
         const [profile, roster] = await Promise.all([this.getProfile(), this.getRoster()]);
         const asked = new Set(ids);
+        const fusions = fusionLinks(roster);
         const goes = (entry: PmdRosterEntry) =>
             asked.has(entry.id) &&
+            !fusedWithWhom(fusions, entry.id) &&
             entry.id !== profile.heroRosterId &&
             entry.id !== profile.partnerRosterId &&
             entry.partySlot !== 0;
@@ -2702,26 +2713,41 @@ export class SaveService {
      * which DELETES the key (schema v18, doc 113 §4). One write to the one
      * entry: the partner's is never touched, so a page that closes at any
      * moment leaves two complete Pokémon. Who may fuse with whom, and when, is
-     * the caller's check; this only stores. False when the member is not on
-     * the roster. The caller marks the save dirty for sync, as every roster
-     * write does.
+     * the caller's check (`FusionService`). False when the member is not on
+     * the roster, and for a note that would not be true (`endedFusions`): it
+     * is checked here, where no re-key can come between the look and the
+     * write. Taking a note off is never refused. The caller marks the save
+     * dirty for sync, as every roster write does.
      *
      * The form is how it looks in town too, so the change is announced on
      * `RosterIdentityService`, as `setForme`'s is.
      */
     async setFusedWith(id: string, partner: FusionNote | null): Promise<boolean> {
-        const { pmdRoster } = await this.db.collections();
-        const doc = await pmdRoster.findOne(id).exec();
-        if (!doc) return false;
-        const before = doc.toJSON() as PmdRosterEntry;
-        // A modify, not a patch, for the reason `setNickname` gives.
-        const written = await doc.incrementalModify(current => {
-            const plain = withoutFusion(current);
-            return partner ? { ...plain, fusedWith: { id: partner.id, species: partner.species } } : plain;
+        return this.rosterIdentity.use(async () => {
+            const { pmdRoster } = await this.db.collections();
+            const doc = await pmdRoster.findOne(this.rosterIdentity.currentId(id)).exec();
+            if (!doc) return false;
+            const note = partner && { id: this.rosterIdentity.currentId(partner.id), species: partner.species };
+            if (note && !(await this.fusionWouldHold(doc.id, note))) return false;
+            const before = doc.toJSON() as PmdRosterEntry;
+            // A modify, not a patch, for the reason `setNickname` gives.
+            const written = await doc.incrementalModify(current => {
+                const plain = withoutFusion(current);
+                return note ? { ...plain, fusedWith: note } : plain;
+            });
+            const after = written.toJSON() as PmdRosterEntry;
+            if (!sameNote(before.fusedWith, after.fusedWith)) this.rosterIdentity.publish({ before, after });
+            return true;
         });
-        const after = written.toJSON() as PmdRosterEntry;
-        if (!sameNote(before.fusedWith, after.fusedWith)) this.rosterIdentity.publish({ before, after });
-        return true;
+    }
+
+    /** Would `note` on `id` be true now, and end no other fusion? Only inside `rosterIdentity.use`. */
+    private async fusionWouldHold(id: string, note: FusionNote): Promise<boolean> {
+        const { pmdRoster } = await this.db.collections();
+        const roster = (await pmdRoster.find().exec()).map(doc => doc.toJSON() as PmdRosterEntry);
+        const ended = new Set(endedFusions(roster));
+        const next = roster.map(entry => (entry.id === id ? { ...entry, fusedWith: note } : entry));
+        return !endedFusions(next).some(other => other === id || !ended.has(other));
     }
 
     /**
@@ -3015,11 +3041,15 @@ export class SaveService {
 
     // ─── party management (doc 08 §5: editing only in the hub) ───
 
-    /** Promote a roster member to leader; the old leader takes its slot. */
+    /**
+     * Promote a roster member to leader; the old leader takes its slot. Never
+     * the partner inside a fusion (doc 113 §3), nor does it join the party
+     * (`moveToParty`).
+     */
     async setLeader(id: string): Promise<void> {
         const roster = await this.getRoster();
         const target = roster.find(r => r.id === this.rosterIdentity.currentId(id));
-        if (!target || target.partySlot === 0) return;
+        if (!target || target.partySlot === 0 || fusionLinks(roster).insideOf.has(target.id)) return;
         // From storage it would join the party: it needs a home (doc 65).
         if (target.partySlot < 0 && !housingFor(target, await this.campHousing(roster)).housed) return;
         const oldLeader = roster.find(r => r.partySlot === 0);
@@ -3036,6 +3066,7 @@ export class SaveService {
         const target = roster.find(r => r.id === id);
         if (!target) return false;
         if (target.partySlot >= 0) return true;
+        if (fusionLinks(roster).insideOf.has(target.id)) return false;
         // Homeless recruits rest in storage until their camp is bought (doc 65).
         if (!housingFor(target, await this.campHousing(roster)).housed) return false;
         const occupied = roster.map(r => r.partySlot);

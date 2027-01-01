@@ -67,7 +67,7 @@ import { heldBonuses } from '../../app/features/dungeon/lib/turn-system/held-ite
 import { applyFoeStrength, createEntityStats, getBossMoveset, getDefaultMoveset, reformStats } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity, FoeStrength } from '../../app/features/dungeon/lib/turn-system/entity-types';
 import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrants';
-import { getPMDMove } from '../../app/shared/lib/pokemon-data';
+import { getPMDMove, megaFormeByName, megaOffer } from '../../app/shared/lib/pokemon-data';
 import { floorSeedFrom, mixSeed } from '../../app/shared/lib/util/rng';
 import { experienceCatchUp } from '../../app/shared/lib/xp-engine/xp-engine';
 import { NATURAL_REGEN, naturalRegenPerTurn, type NaturalRegenRule } from '../../app/features/dungeon/lib/turn-system/natural-regen';
@@ -148,6 +148,14 @@ export interface PitSimOptions {
      * on). Absent: it stays in its own forme.
      */
     abilityForme?: boolean;
+    /** The first leader takes its Mega on the first turn of a fight the menu offers it (`megaOffer`), and the turn is spent. */
+    megaWhenOffered?: boolean;
+    /**
+     * What a level adds to a leader that is Mega from the start is its own
+     * species' growth, as the game has it today for every Mega but Zygarde's
+     * (`applyLevelUpsWithSummary`). Absent: the Mega's numbers at every level.
+     */
+    growsAsOwn?: boolean;
     /** The player weighs a move by the stat behind it too, when it picks one and when it learns one. Absent: by its power alone. */
     weighsStats?: boolean;
     /** As `SimOptions.sleepPercent`: a what-if for the sleeping wild Pokémon. */
@@ -179,6 +187,8 @@ export interface PitSimRun {
     metAsleep: number;
     /** Floors the leader's ability changed its forme on (`abilityForme`). */
     changedOn: number;
+    /** The floor the leader took its Mega on (`megaWhenOffered`), or 0 when it never did. */
+    megaOn: number;
 }
 
 /** The share of its PP a member drinks a Max Elixir under. */
@@ -207,6 +217,7 @@ export class PitRunSim extends OpeningRunSim {
     private fellToHouse = false;
     private measuring = false;
     private changedOn = 0;
+    private megaOn = 0;
     private readonly expFit = new WeakMap<DungeonEntity, number>();
 
     constructor(private readonly pit: PitSimOptions) {
@@ -249,7 +260,7 @@ export class PitRunSim extends OpeningRunSim {
         const { endLevels, leaderFaints, met, metAsleep } = this.finish();
         return {
             reached, restFloors: this.restFloors, turnsRested: this.turnsRested, bought: this.bought, restocks: this.restocks,
-            level: endLevels[0] ?? 0, miniBosses: this.miniBosses, fellToMiniBoss: this.fellToMiniBoss, houses: this.houses, fellToHouse: this.fellToHouse, faints: leaderFaints, met, metAsleep, changedOn: this.changedOn,
+            level: endLevels[0] ?? 0, miniBosses: this.miniBosses, fellToMiniBoss: this.fellToMiniBoss, houses: this.houses, fellToHouse: this.fellToHouse, faints: leaderFaints, met, metAsleep, changedOn: this.changedOn, megaOn: this.megaOn,
         };
     }
 
@@ -287,6 +298,18 @@ export class PitRunSim extends OpeningRunSim {
         this.changeForme('turnEnd');
     }
 
+    /** The Mega Evolve action, as the scene makes it (`megaEvolveLeader`). */
+    protected override changesItself(leader: DungeonEntity): boolean {
+        if (!this.pit.megaWhenOffered || leader !== this.teams[0]?.leader) return false;
+        const forme = megaOffer(leader);
+        if (!forme) return false;
+        leader.stats = reformStats(leader.stats, leader.formeSpecies ?? leader.speciesName, forme.megaSpecies);
+        leader.megaForme = forme.forme;
+        leader.formeSpecies = undefined;
+        this.megaOn = this.floor;
+        return true;
+    }
+
     protected override statBehind(entity: DungeonEntity, category: string): number {
         return this.pit.weighsStats ? (category === 'Physical' ? entity.stats.atk : entity.stats.spAtk) : 1;
     }
@@ -312,7 +335,14 @@ export class PitRunSim extends OpeningRunSim {
     protected override statsAt(member: DungeonEntity, level: number): DungeonEntity['stats'] {
         const form = this.pit.leaderForm;
         if (!form || member !== this.teams[0]?.leader) return super.statsAt(member, level);
-        const stats = createEntityStats(form.species ?? member.formeSpecies ?? member.speciesName, level);
+        const mega = member.megaForme ? megaFormeByName(member.speciesName, member.megaForme)?.megaSpecies : undefined;
+        const stats = createEntityStats(form.species ?? mega ?? member.formeSpecies ?? member.speciesName, level);
+        if (this.pit.growsAsOwn && form.species) {
+            const own = (at: number) => createEntityStats(member.speciesName, at);
+            const [atStart, ownAtStart, ownNow] = [createEntityStats(form.species, PIT_ENTRY_LEVEL), own(PIT_ENTRY_LEVEL), own(level)];
+            for (const key of ['maxHp', 'atk', 'def', 'spAtk', 'spDef', 'speed'] as const) stats[key] = atStart[key] + ownNow[key] - ownAtStart[key];
+            stats.hp = stats.maxHp;
+        }
         const held = heldBonuses({ heldItem: member.heldItem, stats });
         for (const key of ['atk', 'def', 'spAtk', 'spDef'] as const) stats[key] += held?.[key] ?? 0;
         return stats;

@@ -631,6 +631,11 @@ export class OpeningRunSim {
     /** The end of one turn of a fight, everybody's. */
     protected turnEnded(): void {}
 
+    /** Does the leader spend this turn on a change of its own (Mega Evolving)? */
+    protected changesItself(_leader: DungeonEntity): boolean {
+        return false;
+    }
+
     /** What the player weighs a move's power by, besides its type. */
     protected statBehind(_entity: DungeonEntity, _category: string): number {
         return 1;
@@ -660,7 +665,7 @@ export class OpeningRunSim {
                 dropCharge(entity);
                 continue;
             }
-            if (body.leader && this.eat(body)) continue;
+            if (body.leader && (this.changesItself(entity) || this.eat(body))) continue;
             this.claimed = new Set(this.living().filter(e => e !== entity).map(e => `${e.position.x},${e.position.y}`));
             const decided = takeChargedRelease(entity) ?? EnemyAI.decide(entity, this.context, false);
             const action = body.leader && !decided.chargedRelease ? this.playerChoice(entity) ?? decided : decided;

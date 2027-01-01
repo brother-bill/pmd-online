@@ -1,8 +1,9 @@
 /**
  * Formes a held item gives (doc 109 §4): one row a forme. Primal Kyogre and
- * Primal Groudon, Origin Dialga, Palkia and Giratina, and Ogerpon in each of
- * its three masks so far; a later forme (Arceus's Plates, Silvally's
- * Memories) is another row. A species may have several, one an item.
+ * Primal Groudon, Origin Dialga, Palkia and Giratina, Ogerpon in each of
+ * its three masks, and Mega Zygarde (doc 114), whose stone is its boss's and
+ * not a counter's; a later forme (Arceus's Plates, Silvally's Memories) is
+ * another row. A species may have several, one an item.
  *
  * HOW the item changes its holder is the row's `how`:
  *
@@ -54,6 +55,10 @@ export interface HeldFormeRow {
     readonly moveTypes?: Readonly<Record<string, TypeName>>;
     /** The item is a mask its holder puts on, and the log says so (`formeChangeLine`). */
     readonly mask?: true;
+    /** The forme its leader has to be in to act (doc 114 §3.4): Mega Zygarde comes from Complete Zygarde only. */
+    readonly from?: string;
+    /** More roster species that take this forme: the 10% Zygarde turns Complete too. */
+    readonly alsoOf?: readonly string[];
 }
 
 /** One of Ogerpon's masks (doc 109 §11): Ivy Cudgel takes `type`, and all its moves are stronger. */
@@ -80,7 +85,14 @@ export const HELD_FORMES: readonly HeldFormeRow[] = [
     ogerponMask('wellspring_mask', 'Wellspring', 'Water'),
     ogerponMask('hearthflame_mask', 'Hearthflame', 'Fire'),
     ogerponMask('cornerstone_mask', 'Cornerstone', 'Rock'),
+    { itemId: 'zygardite', itemName: 'Zygardite', species: 'Zygarde', forme: 'Zygarde-Mega', how: 'action', from: 'Zygarde-Complete', alsoOf: ['Zygarde-10%'] },
 ];
+
+/**
+ * The rows town shows in presence `tf`. Mega Zygarde's is a Mega, so it goes
+ * in `tm`, where every game and the town relay know the word (doc 114 §7).
+ */
+const TOWN_ROWS = HELD_FORMES.filter(row => !row.forme.endsWith('-Mega'));
 
 /** The forme suffix a Primal goes by, where a Mega's is 'Mega' or 'Mega-X' (`MegaForme.forme`). */
 export const PRIMAL_FORME = 'Primal';
@@ -129,18 +141,18 @@ export function heldFormeRowOf(formeSpecies: string | null | undefined): HeldFor
  * 'Origin', 'Wellspring') or the partner it is fused with ('Black', doc 113), or '' for none.
  */
 export function townFormeOf(entry: FusedEntry & { readonly heldItem?: string | null }): string {
-    const row = heldFormeByItem(entry.heldItem);
+    const row = TOWN_ROWS.find(held => held.itemId === entry.heldItem);
     return row && same(row.species, entry.species) ? row.forme.slice(row.species.length + 1) : fusionTownForme(entry);
 }
 
 /** The forme species a town suffix names for `species` ('Origin' → 'Dialga-Origin', 'Black' → 'Kyurem-Black'), or undefined. */
 export function townFormeSpecies(species: string | undefined, suffix: string | null | undefined): string | undefined {
     if (!species || !suffix) return undefined;
-    return HELD_FORMES.find(row => same(row.species, species) && row.forme === `${row.species}-${suffix}`)?.forme
+    return TOWN_ROWS.find(row => same(row.species, species) && row.forme === `${row.species}-${suffix}`)?.forme
         ?? FUSIONS.find(row => same(row.base, species) && suffixOf(row) === suffix)?.forme;
 }
 
 /** Every suffix `townFormeOf` can give, '' apart: the closed set presence `tf` carries. */
 export const TOWN_FORMES: readonly string[] = [
-    ...new Set([...HELD_FORMES.map(row => row.forme.slice(row.species.length + 1)), ...FUSIONS.map(suffixOf)]),
+    ...new Set([...TOWN_ROWS.map(row => row.forme.slice(row.species.length + 1)), ...FUSIONS.map(suffixOf)]),
 ];

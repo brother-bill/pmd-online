@@ -6,8 +6,8 @@
  * **Nothing moves.** The partner stays in the box as it is, and the base
  * Pokémon's roster entry gets one note (`fusedWith`, roster schema v18) that
  * names it. Fusing and separating each write one entry, and a lost note leaves
- * two complete Pokémon. Nothing in the game writes a note yet: the items that
- * do are doc 113 §8, step 4.
+ * two complete Pokémon. `FusionService` writes it, in town, for the three items
+ * of doc 113 §3.
  *
  * `entryFormeSpecies` (battle-formes.ts) is the one answer to "which form is
  * this Pokémon in" and reads the note through `fusedFormeSpecies`. A reader
@@ -36,6 +36,8 @@ export interface FusionRow {
     readonly forme: string;
     /** What the player calls it. */
     readonly displayName: string;
+    /** The registry id of the item that fuses them in town, and separates them. */
+    readonly itemId: string;
     /**
      * The moves that read as another while the two are one, in the same slot
      * (doc 113 §2): the save's name to the form's.
@@ -45,26 +47,28 @@ export interface FusionRow {
 
 export const FUSIONS: readonly FusionRow[] = [
     {
-        base: 'Kyurem', partner: 'Zekrom', forme: 'Kyurem-Black', displayName: 'Black Kyurem',
+        base: 'Kyurem', partner: 'Zekrom', forme: 'Kyurem-Black', displayName: 'Black Kyurem', itemId: 'dna_splicers',
         moves: { 'Scary Face': 'Fusion Bolt', 'Glaciate': 'Freeze Shock' },
     },
     {
-        base: 'Kyurem', partner: 'Reshiram', forme: 'Kyurem-White', displayName: 'White Kyurem',
+        base: 'Kyurem', partner: 'Reshiram', forme: 'Kyurem-White', displayName: 'White Kyurem', itemId: 'dna_splicers',
         moves: { 'Scary Face': 'Fusion Flare', 'Glaciate': 'Ice Burn' },
     },
     {
-        base: 'Necrozma', partner: 'Solgaleo', forme: 'Necrozma-Dusk-Mane', displayName: 'Dusk Mane Necrozma',
+        base: 'Necrozma', partner: 'Solgaleo', forme: 'Necrozma-Dusk-Mane', displayName: 'Dusk Mane Necrozma', itemId: 'n_solarizer',
         moves: { 'Photon Geyser': 'Sunsteel Strike' },
     },
     {
-        base: 'Necrozma', partner: 'Lunala', forme: 'Necrozma-Dawn-Wings', displayName: 'Dawn Wings Necrozma',
+        base: 'Necrozma', partner: 'Lunala', forme: 'Necrozma-Dawn-Wings', displayName: 'Dawn Wings Necrozma', itemId: 'n_lunarizer',
         moves: { 'Photon Geyser': 'Moongeist Beam' },
     },
 ];
 
 /** A species or move name reduced the dex's way: 'Dusk Mane' → 'duskmane'. */
 const toId = (name: unknown): string => (typeof name === 'string' ? name.toLowerCase().replace(/[^a-z0-9]/g, '') : '');
-const same = (a: unknown, b: unknown): boolean => toId(a) !== '' && toId(a) === toId(b);
+/** Loose species (or move) match, the dex's way: 'kyurem' is 'Kyurem', and 'Kyurem-Black' is not. */
+export const sameSpecies = (a: unknown, b: unknown): boolean => toId(a) !== '' && toId(a) === toId(b);
+const same = sameSpecies;
 
 /** What a fusion is read from: a roster entry fits. */
 export interface FusedEntry {
@@ -85,6 +89,16 @@ export function fusionOf(entry: FusedEntry): FusionRow | undefined {
  */
 export function fusedFormeSpecies(entry: FusedEntry): string | undefined {
     return fusionOf(entry)?.forme;
+}
+
+/** The fusions `itemId` makes: both of Kyurem's for the DNA Splicers, none for any other item. */
+export function fusionsByItem(itemId: string): readonly FusionRow[] {
+    return FUSIONS.filter(row => row.itemId === itemId);
+}
+
+/** The fusion `base` and `partner` make, by their species, or undefined. */
+export function fusionBetween(base: string, partner: string): FusionRow | undefined {
+    return FUSIONS.find(row => same(row.base, base) && same(row.partner, partner));
 }
 
 /** The suffix a fused Pokémon shows in town ('Black', 'Dusk-Mane'), or '' for none: presence `tf`. */
@@ -179,4 +193,41 @@ export function endedFusions(roster: readonly FusionMember[]): string[] {
 export function withTrueFusions<Member extends FusionMember>(roster: readonly Member[]): readonly Member[] {
     const ended = new Set(endedFusions(roster));
     return ended.size === 0 ? roster : roster.map(member => (ended.has(member.id) ? withoutFusion(member) : member));
+}
+
+// ─── who is in one ───
+
+/** Who is fused with whom now, both ways, by roster id. */
+export interface FusionLinks<Member> {
+    /** The partner inside, by its own id: the Pokémon it is fused into. */
+    readonly insideOf: ReadonlyMap<string, Member>;
+    /** The fused Pokémon, by its own id: its partner. */
+    readonly partnerOf: ReadonlyMap<string, Member>;
+}
+
+/**
+ * The fusions of a WHOLE roster that are true now (`endedFusions`): a partner
+ * an older tab put in the party is nobody's. What everything asks before it
+ * lets a Pokémon leave the team, join the party or change hands (doc 113 §3).
+ */
+export function fusionLinks<Member extends FusionMember>(roster: readonly Member[]): FusionLinks<Member> {
+    const insideOf = new Map<string, Member>();
+    const partnerOf = new Map<string, Member>();
+    const fused = roster.filter(member => member.fusedWith);
+    if (fused.length > 0) {
+        const ended = new Set(endedFusions(roster));
+        const byId = new Map(roster.map(member => [member.id, member]));
+        for (const base of fused) {
+            const partner = ended.has(base.id) ? undefined : byId.get(base.fusedWith!.id);
+            if (!partner) continue;
+            insideOf.set(partner.id, base);
+            partnerOf.set(base.id, partner);
+        }
+    }
+    return { insideOf, partnerOf };
+}
+
+/** The other one of the pair `id` is in, whichever of the two it is, or undefined. */
+export function fusedWithWhom<Member>({ insideOf, partnerOf }: FusionLinks<Member>, id: string): Member | undefined {
+    return insideOf.get(id) ?? partnerOf.get(id);
 }

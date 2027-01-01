@@ -14,6 +14,8 @@ import {
     FUSIONS,
     endedFusions,
     fusedFormeSpecies,
+    fusedWithWhom,
+    fusionLinks,
     fusionOf,
     inFusionMoves,
     moveInForme,
@@ -198,6 +200,29 @@ describe('endedFusions', () => {
         const calyrex: FusionMember = { id: 'c', species: 'Calyrex', partySlot: -1, fusedWith: { id: 'g', species: 'Glastrier' } };
         expect(endedFusions([calyrex, { id: 'g', species: 'Glastrier', partySlot: -1 }])).toEqual([]);
         expect(endedFusions([calyrex])).toEqual(['c']);
+    });
+});
+
+describe('fusionLinks', () => {
+    const mon = (id: string, species: string, partySlot = -1, fusedWith?: { id: string; species: string }): FusionMember => ({ id, species, partySlot, ...(fusedWith && { fusedWith }) });
+    const note = { id: 'z', species: 'Zekrom' };
+
+    it('names each one of a pair by the other', () => {
+        const [kyurem, zekrom, other] = [mon('k', 'Kyurem', 0, note), mon('z', 'Zekrom'), mon('o', 'Zekrom')];
+        const links = fusionLinks([other, zekrom, kyurem]);
+        expect([fusedWithWhom(links, 'k'), fusedWithWhom(links, 'z'), fusedWithWhom(links, 'o')]).toEqual([zekrom, kyurem, undefined]);
+        expect([links.insideOf.has('z'), links.insideOf.has('k')]).toEqual([true, false]);
+    });
+
+    it('takes no note that is no longer true for a fusion', () => {
+        for (const zekrom of [mon('z', 'Zekrom', 1), mon('z', 'Reshiram'), mon('y', 'Zekrom')]) {
+            const links = fusionLinks([mon('k', 'Kyurem', 0, note), zekrom]);
+            expect(links.insideOf.size + links.partnerOf.size).toBe(0);
+        }
+        // Two notes, one partner: the first by id has it, as the check has it (`endedFusions`).
+        const links = fusionLinks([mon('k2', 'Kyurem', -1, note), mon('k1', 'Kyurem', -1, note), mon('z', 'Zekrom')]);
+        expect(links.insideOf.get('z')?.id).toBe('k1');
+        expect([...links.partnerOf.keys()]).toEqual(['k1']);
     });
 });
 

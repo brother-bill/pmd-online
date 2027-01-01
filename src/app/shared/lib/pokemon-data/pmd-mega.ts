@@ -18,7 +18,9 @@ import { pmdGenerations as gens } from './pmd-generations';
  * Primal Kyogre and Primal Groudon change the same way (doc 109): the
  * `action` rows of `HELD_FORMES` are read into the same lookups, their orb in
  * the stone's place, under the forme suffix 'Primal'. `megaFormes()` lists
- * the Megas alone, since a stone is sold and an orb is not.
+ * the Megas alone, since a stone is sold and an orb is not. Mega Zygarde
+ * (doc 114) is such a row too: a Mega in every word, look and wire key, whose
+ * stone is its boss's, so it is `bossMegaFormes`' and not `megaFormes`'.
  *
  * Nothing here has a runtime cost beyond one dex sweep, on the first read
  * (not at module load: the dex is a chunk the front door awaits, PMD-04).
@@ -47,6 +49,8 @@ export interface MegaForme {
     ability: string;
     /** Base-stat total (flavor for the shop tooltip). */
     bst: number;
+    /** The forme a body has to be in to take this one (`HeldFormeRow.from`): 'Zygarde-Complete' for Mega Zygarde. */
+    from?: string;
 }
 
 /** Rayquaza's canon move-trigger (Dragon Ascent, no stone). */
@@ -69,6 +73,7 @@ function buildMegaFormes(): MegaForme[] {
     for (const sp of gen.species) {
         const forme = sp.forme ?? '';
         if (!/^Mega/.test(forme) || !sp.baseSpecies) continue;
+        if (HELD_FORMES.some(row => row.forme === sp.name)) continue;
         const stoneName = (sp as { requiredItem?: string }).requiredItem ?? '';
         // Stone-gated OR Rayquaza's move-gated mega — nothing else qualifies.
         const viaMove = !stoneName && sp.baseSpecies === 'Rayquaza' ? RAYQUAZA_MOVE : undefined;
@@ -90,8 +95,8 @@ function buildMegaFormes(): MegaForme[] {
     return out;
 }
 
-/** The Primals: the `action` rows of `HELD_FORMES`, with the dex's own stats, types and ability. */
-function buildPrimalFormes(): MegaForme[] {
+/** The `action` rows of `HELD_FORMES`, the Primals and Mega Zygarde, with the dex's own stats, types and ability. */
+function buildActionFormes(): MegaForme[] {
     const gen = gens.get(9);
     return HELD_FORMES.filter(row => row.how === 'action').flatMap(row => {
         const sp = gen.species.get(row.forme);
@@ -106,6 +111,7 @@ function buildPrimalFormes(): MegaForme[] {
             types: [...sp.types],
             ability: Object.values(sp.abilities)[0] as string,
             bst: Object.values(sp.baseStats).reduce((a, b) => a + (b as number), 0),
+            ...(row.from && { from: row.from }),
         }];
     });
 }
@@ -115,6 +121,8 @@ interface MegaTables {
     readonly megas: readonly MegaForme[];
     /** The Primals (`primalFormes`). */
     readonly primals: readonly MegaForme[];
+    /** The Megas whose stone is a boss's (`bossMegaFormes`). */
+    readonly bossMegas: readonly MegaForme[];
     readonly byStoneId: ReadonlyMap<string, MegaForme>;
     readonly byBase: ReadonlyMap<string, readonly MegaForme[]>;
 }
@@ -125,14 +133,18 @@ let tables: MegaTables | undefined;
 function megaTables(): MegaTables {
     if (tables) return tables;
     const megas = buildMegaFormes();
-    const primals = buildPrimalFormes();
-    const all = [...megas, ...primals];
+    const actions = buildActionFormes();
+    const primals = actions.filter(m => isPrimalForme(m.forme));
+    const bossMegas = actions.filter(m => !isPrimalForme(m.forme));
+    const all = [...megas, ...actions];
     const byBase = new Map<string, MegaForme[]>();
     for (const m of all) {
-        const key = normSpecies(m.baseSpecies);
-        (byBase.get(key) ?? byBase.set(key, []).get(key)!).push(m);
+        const alsoOf = HELD_FORMES.find(row => row.forme === m.megaSpecies)?.alsoOf ?? [];
+        for (const key of [m.baseSpecies, ...alsoOf].map(normSpecies)) {
+            (byBase.get(key) ?? byBase.set(key, []).get(key)!).push(m);
+        }
     }
-    tables = { megas, primals, byStoneId: new Map(all.filter(m => m.stoneId).map(m => [m.stoneId, m])), byBase };
+    tables = { megas, primals, bossMegas, byStoneId: new Map(all.filter(m => m.stoneId).map(m => [m.stoneId, m])), byBase };
     return tables;
 }
 
@@ -144,6 +156,11 @@ export function megaFormes(): readonly MegaForme[] {
 /** Primal Kyogre and Primal Groudon (doc 109), in the shape the Mega path reads. */
 export function primalFormes(): readonly MegaForme[] {
     return megaTables().primals;
+}
+
+/** Mega Zygarde (doc 114): a Mega whose stone no counter sells, so no list of stones has it. */
+export function bossMegaFormes(): readonly MegaForme[] {
+    return megaTables().bossMegas;
 }
 
 /**
@@ -168,14 +185,14 @@ export function resolveMega(
     if (!heldItemId) return undefined;
     const forme = megaTables().byStoneId.get(heldItemId);
     if (!forme) return undefined;
-    return sameSpecies(forme.baseSpecies, baseSpecies) ? forme : undefined;
+    return megaTables().byBase.get(normSpecies(baseSpecies))?.includes(forme) ? forme : undefined;
 }
 
 /**
  * The mega forme a party member is ELIGIBLE for right now (2026-07-16),
  * covering both paths: a held stone, OR Rayquaza knowing Dragon Ascent
- * (no stone). Returns undefined when it can't mega. This is what the
- * in-battle "Mega Evolve" action gates on.
+ * (no stone). Returns undefined when it can't mega. Also what keeps a Mega
+ * its Mega: the in-battle action itself asks `megaOffer`.
  */
 export function megaEligibility(
     baseSpecies: string,
@@ -192,6 +209,29 @@ export function megaEligibility(
         }
     }
     return undefined;
+}
+
+/** A body as the Mega Evolve action reads it (a `DungeonEntity` fits). */
+export interface MegaCandidate {
+    readonly speciesName: string;
+    readonly heldItem?: string | null;
+    readonly moves?: readonly string[];
+    /** The Mega it is in already, if any. */
+    readonly megaForme?: string;
+    /** The forme a move, an ability or an item put it in. */
+    readonly formeSpecies?: string;
+}
+
+/**
+ * The forme a leader can take NOW: the one it is eligible for, while it is in
+ * none, and for Mega Zygarde only once it is Complete (`MegaForme.from`). The
+ * menu's row, the action and the floor's hint all ask this, so none of them
+ * can promise what another refuses.
+ */
+export function megaOffer(body: MegaCandidate): MegaForme | undefined {
+    if (body.megaForme) return undefined;
+    const forme = megaEligibility(body.speciesName, body.heldItem, body.moves);
+    return forme && (!forme.from || sameSpecies(forme.from, body.formeSpecies ?? body.speciesName)) ? forme : undefined;
 }
 
 /**
@@ -226,9 +266,12 @@ export function megaFormeByDisplayName(baseSpecies: string, displayName: string)
 /**
  * The species a dungeon body's face is drawn as: its Primal's, else the forme
  * a move or ability put it in (`currentFormeSpecies`), else its own. A Mega
- * keeps its species' face, which SpriteCollab has no other for.
+ * keeps its species' face, which SpriteCollab has no other for, but for Mega
+ * Zygarde, which has one.
  */
 export function bodyFaceSpecies(species: string, formeSpecies?: string | null, megaForme?: string | null): string {
+    const mega = megaForme ? megaFormeByName(species, megaForme) : undefined;
+    if (mega?.from) return mega.megaSpecies;
     return primalSpeciesOf(species, megaForme) ?? currentFormeSpecies(species, formeSpecies);
 }
 

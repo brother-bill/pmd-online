@@ -541,6 +541,19 @@ export interface ItemDef {
      * is `HELD_FORMES` and the dex, held equal by `held-formes.spec.ts`.
      */
     formeMask?: { readonly type: string; readonly ability: string };
+    /**
+     * The forme its Pokémon has to be in before the item works ('Complete' for
+     * the Zygardite, doc 114), for the item's words. The rule is
+     * `HELD_FORMES`' `from`. Set on no other row.
+     */
+    formeFrom?: string;
+    /**
+     * A tool that fuses its `formeFor` species with another Pokémon in town
+     * and separates them (doc 113 §3), for the item's words: the species it
+     * can take in. Never held and never used up, so its category is `tool`.
+     * The rule is `FUSIONS`, held equal by `fusion-items.spec.ts`.
+     */
+    formeFusion?: readonly string[];
     /** An evolution item (doc 16): consumed at the Luminous Spring, not equippable. */
     evolutionItem?: boolean;
     /**
@@ -645,7 +658,7 @@ function def(item: ItemDef): ItemDef {
 /** A forme item's row: held, one a player, and on no shelf, floor or counter (`ItemDef.formeFor`). */
 function formeItem(
     id: string, name: string, texture: string, formeFor: string, formeBoosts?: readonly string[],
-    mask?: Pick<ItemDef, 'icon' | 'formeMask'>,
+    more?: Pick<ItemDef, 'icon' | 'formeMask' | 'formeFrom'>,
 ): ItemDef {
     return def({
         id,
@@ -662,8 +675,19 @@ function formeItem(
         vaultEligible: false,
         formeFor,
         ...(formeBoosts && { formeBoosts }),
-        ...mask,
+        ...more,
     });
+}
+
+/** A fusion tool's row (doc 113 §3): a forme item that is used in town, never held, and waits for its own icon. */
+function fusionTool(
+    id: string, name: string, icon: string, formeFor: string, formeFusion: readonly string[], article?: IndefiniteArticle,
+): ItemDef {
+    return {
+        ...formeItem(id, name, '', formeFor, undefined, { icon }),
+        ...(article && { article }),
+        category: 'tool', effect: { kind: 'none' }, formeFusion,
+    };
 }
 
 // ─── gummis (IQ, doc 16) ───
@@ -2100,6 +2124,16 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         formeItem('wellspring_mask', 'Wellspring Mask', '', 'Ogerpon', undefined, { icon: 'item/Wellspring_Mask.None.png', formeMask: { type: 'Water', ability: 'Water Absorb' } }),
         formeItem('hearthflame_mask', 'Hearthflame Mask', '', 'Ogerpon', undefined, { icon: 'item/Hearthflame_Mask.None.png', formeMask: { type: 'Fire', ability: 'Mold Breaker' } }),
         formeItem('cornerstone_mask', 'Cornerstone Mask', '', 'Ogerpon', undefined, { icon: 'item/Cornerstone_Mask.None.png', formeMask: { type: 'Rock', ability: 'Sturdy' } }),
+        // Found once `BALANCE.zygardeMega` is on (doc 114). Its own icon waits on
+        // `PENDING_UPLOAD`, and the green stone stands in until then.
+        formeItem('zygardite', 'Zygardite', 'Stone_Green.None', 'Zygarde', undefined, { icon: 'item/Mega_Zygardite.None.png', formeFrom: 'Complete' }),
+
+        // ─── fusion tools (doc 113 §3) ───
+        // Nothing hands one out until `BALANCE.fusions` is on. No stand-in, as
+        // with the masks: each waits for its own icon (`PENDING_UPLOAD`).
+        fusionTool('dna_splicers', 'DNA Splicers', 'item/DNA_Splicers.None.png', 'Kyurem', ['Zekrom', 'Reshiram'], 'some'),
+        fusionTool('n_solarizer', 'N-Solarizer', 'item/N-Solarizer.None.png', 'Necrozma', ['Solgaleo']),
+        fusionTool('n_lunarizer', 'N-Lunarizer', 'item/N-Lunarizer.None.png', 'Necrozma', ['Lunala']),
 
         // ─── TMs (single-use, learnset-checked) ───
         // Generated from TM_LIST above — the disc colour is the move's
@@ -2274,13 +2308,16 @@ export const MIRROR_RIBBON_ID = 'mirror_ribbon';
 
 /**
  * In the registry, but handed out by nothing until its switch is on: the
- * Mirror Ribbon (`BALANCE.genderItem`) and Ogerpon's masks
- * (`BALANCE.ogerponMasks`). Every source and every public list of items
- * leaves such a row out; a copy somebody holds all the same still works.
+ * Mirror Ribbon (`BALANCE.genderItem`), Ogerpon's masks
+ * (`BALANCE.ogerponMasks`), the Zygardite (`BALANCE.zygardeMega`) and the
+ * fusion tools (`BALANCE.fusions`). Every source and every public list of
+ * items leaves such a row out; a copy somebody holds all the same still works.
  */
-export function isHeldBackItem(item: Pick<ItemDef, 'genderItem' | 'formeMask'>): boolean {
+export function isHeldBackItem(item: Pick<ItemDef, 'genderItem' | 'formeMask' | 'formeFrom' | 'formeFusion'>): boolean {
     return (item.genderItem === true && !BALANCE.genderItem.dropsEnabled)
-        || (item.formeMask !== undefined && !BALANCE.ogerponMasks.dropsEnabled);
+        || (item.formeMask !== undefined && !BALANCE.ogerponMasks.dropsEnabled)
+        || (item.formeFrom !== undefined && !BALANCE.zygardeMega.dropsEnabled)
+        || (item.formeFusion !== undefined && !BALANCE.fusions.dropsEnabled);
 }
 
 // ─── The Specs: two rules, two predicates, read nowhere else (doc 06 §3.7–§3.8) ───
@@ -2643,11 +2680,23 @@ function maskItemText(species: string, { type, ability }: NonNullable<ItemDef['f
     return `An ${species} holding it is Grass- and ${type}-type with ${ability}, its Ivy Cudgel is ${type}-type, and all its moves are 20% stronger. ${FORME_ITEM_SAFE_TEXT}`;
 }
 
+/** The Zygardite's whole rule (doc 114 §3.4): a Mega Stone that waits for another forme. */
+function bossMegaStoneText(species: string, from: string): string {
+    return `Lets a ${from} ${species} leader holding it become Mega ${species}: choose Mega Evolve in the dungeon menu. It costs a turn and lasts the expedition. ${FORME_ITEM_SAFE_TEXT}`;
+}
+
+/** A fusion tool's whole rule (doc 113 §3). Short: the bag's Info box shows four lines. */
+function fusionToolText(species: string, partners: readonly string[]): string {
+    return `Used in town, from the bag or storage: fuses ${species} with a ${partners.join(' or ')} from the box, or separates them again. It is never used up. ${FORME_ITEM_SAFE_TEXT}`;
+}
+
 /** What every forme item is spared (`isFormeItem`). */
 const FORME_ITEM_SAFE_TEXT = 'Foes cannot take it, and a fallen team keeps it.';
 
-function formeItemText({ formeFor = '', formeBoosts, formeMask }: ItemDef): string {
+function formeItemText({ formeFor = '', formeBoosts, formeMask, formeFrom, formeFusion }: ItemDef): string {
+    if (formeFusion) return fusionToolText(formeFor, formeFusion);
     if (formeMask) return maskItemText(formeFor, formeMask);
+    if (formeFrom) return bossMegaStoneText(formeFor, formeFrom);
     return formeBoosts ? originItemText(formeFor, formeBoosts) : primalOrbText(formeFor);
 }
 
@@ -2676,6 +2725,7 @@ export function describeItem(itemId: string): string {
     // or used at a station or a plot, never from the bag.
     if (def.id === COMPOST_ITEM_ID) return 'Garden compost. Spread it on a seed, sprout or bud to grow it one stage. A flower takes one a day.';
     if (def.category === 'material') return 'A crafting material. It is spent at a crafting station, not used from the bag.';
+    if (def.formeFusion) return formeItemText(def);
     if (def.category === 'tool') return GARDEN_TOOL_TEXT[def.id] ?? 'A crafting tool. It is kept, never used up.';
     // Both act at the Luminous Spring and nowhere else, and "no effect when
     // eaten" left players guessing which evolutions the Ribbon covers

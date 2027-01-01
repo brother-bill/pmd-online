@@ -6,9 +6,12 @@ import { DEPOSIT_BOXES } from '../../config/deposit-box.config';
 import { depositBoxPrizesFor } from '../items/deposit-box';
 import { isNeverCraftable } from '../craft-resolver/craft-catalog';
 import { currentFormeSpecies, entryFormeSpecies, formeMoveType, heldFormeTarget, isBattleFormeOf } from './battle-formes';
-import { HELD_FORMES, heldFormeByItem, isPrimalForme, townFormeOf, townFormeSpecies } from './held-formes';
+import { HELD_FORMES, TOWN_FORMES, heldFormeByItem, isPrimalForme, townFormeOf, townFormeSpecies } from './held-formes';
+import { spriteVariantFor } from '../sprites/sprite-variant';
 import {
     bodyFaceSpecies,
+    bossMegaFormes,
+    megaOffer,
     megaEligibility,
     megaFormeByDisplayName,
     megaFormeByName,
@@ -25,7 +28,8 @@ import { pmdGenerations } from './pmd-generations';
  */
 
 const gen = pmdGenerations.get(9);
-const PRIMALS = HELD_FORMES.filter(row => row.how === 'action');
+const PRIMALS = HELD_FORMES.filter(row => row.how === 'action' && !row.from);
+const ZYGARDITE = HELD_FORMES.find(row => row.itemId === 'zygardite')!;
 
 describe('HELD_FORMES', () => {
     it.each(HELD_FORMES.map(row => [row.forme, row] as const))('%s is the dex’s forme of its species, by its item', (_forme, row) => {
@@ -39,7 +43,7 @@ describe('HELD_FORMES', () => {
     });
 
     it('has a row for every forme item, and one item a row', () => {
-        const items = Object.values(ITEM_REGISTRY).filter(item => item.formeFor).map(item => item.id);
+        const items = Object.values(ITEM_REGISTRY).filter(item => item.formeFor && !item.formeFusion).map(item => item.id);
         expect(items.sort()).toEqual(HELD_FORMES.map(row => row.itemId).sort());
         expect(new Set(items).size).toBe(HELD_FORMES.length);
     });
@@ -142,6 +146,56 @@ describe('Ogerpon’s masks (doc 109 §11)', () => {
                     .toBe(other === row ? null : other.forme);
             }
         }
+    });
+});
+
+describe('the Zygardite (doc 114 §3.4, §4)', () => {
+    const mega = megaFormeByName('Zygarde', 'Mega')!;
+    const zygarde = { speciesName: 'Zygarde', heldItem: 'zygardite', moves: [] };
+
+    it('is the dex’s Mega Zygarde, for both of the species that turn Complete', () => {
+        const dex = gen.species.get('Zygarde-Mega')!;
+        expect(mega).toMatchObject({ megaSpecies: 'Zygarde-Mega', forme: 'Mega', displayName: 'Mega Zygarde', stoneId: 'zygardite', types: ['Dragon', 'Ground'], ability: 'Aura Break', from: 'Zygarde-Complete', bst: 778 });
+        expect(dex.baseStats).toEqual({ hp: 216, atk: 70, def: 91, spa: 216, spd: 85, spe: 100 });
+        expect(bossMegaFormes()).toEqual([mega]);
+        for (const species of ['Zygarde', 'Zygarde-10%']) {
+            expect(resolveMega(species, 'zygardite')).toBe(mega);
+            expect(megaEligibility(species, 'zygardite')).toBe(mega);
+            expect(megaFormeByName(species, 'Mega')).toBe(mega);
+        }
+        expect(resolveMega('Garchomp', 'zygardite')).toBeUndefined();
+    });
+
+    it('is offered only to a Complete one that is not Mega yet, and every other stone as before', () => {
+        expect(megaOffer(zygarde)).toBeUndefined();
+        expect(megaOffer({ ...zygarde, formeSpecies: 'Zygarde-Complete' })).toBe(mega);
+        expect(megaOffer({ ...zygarde, speciesName: 'Zygarde-10%', formeSpecies: 'Zygarde-Complete' })).toBe(mega);
+        expect(megaOffer({ ...zygarde, formeSpecies: 'Zygarde-Complete', megaForme: 'Mega' })).toBeUndefined();
+        expect(megaOffer({ ...zygarde, formeSpecies: 'Zygarde-Complete', heldItem: null })).toBeUndefined();
+        expect(megaOffer({ speciesName: 'Garchomp', heldItem: 'garchompite' })?.megaSpecies).toBe('Garchomp-Mega');
+        expect(megaOffer({ speciesName: 'Rayquaza', moves: ['Dragon Ascent'] })?.megaSpecies).toBe('Rayquaza-Mega');
+    });
+
+    it('is no counter’s stone, and the only species let in from the dex’s future', () => {
+        expect(megaFormes().some(forme => forme.baseSpecies === 'Zygarde')).toBe(false);
+        expect(megaFormes().length).toBe(Object.values(ITEM_REGISTRY).filter(item => item.megaStone).length + 1);
+        const future = [...gen.species].filter(species => species.isNonstandard === 'Future').map(species => species.name);
+        expect(future).toEqual(['Zygarde-Mega']);
+        expect(gen.items.get('Zygardite')).toBeUndefined();
+    });
+
+    it('shows in town in the Megas’ key, never in the form key', () => {
+        expect(TOWN_FORMES).not.toContain('Mega');
+        expect(townFormeOf({ species: 'Zygarde', heldItem: 'zygardite' })).toBe('');
+        expect(townFormeSpecies('Zygarde', 'Mega')).toBeUndefined();
+        expect(spriteVariantFor({ species: 'Zygarde', heldItem: 'zygardite' }, 'held-stone')).toMatchObject({ mega: 'Mega' });
+    });
+
+    it('is on no public list until its switch is on, and says it needs Complete Forme', () => {
+        const item = ITEM_REGISTRY['zygardite'];
+        expect(isHeldBackItem(item)).toBe(!BALANCE.zygardeMega.dropsEnabled);
+        expect(ZYGARDITE.from).toBe(`${ZYGARDITE.species}-${item.formeFrom}`);
+        expect(describeItem('zygardite')).toBe('Lets a Complete Zygarde leader holding it become Mega Zygarde: choose Mega Evolve in the dungeon menu. It costs a turn and lasts the expedition. Foes cannot take it, and a fallen team keeps it.');
     });
 });
 

@@ -255,7 +255,10 @@ export function applyPeerPresenceToMirror(
     if (peer.fm !== undefined) {
         const forme = mirrorForme(mirror, peer.fm);
         if (forme !== mirror.formeSpecies) {
+            const from = mirrorStatsSpecies(mirror);
             mirror.formeSpecies = forme;
+            // Presence sends no speed: Complete Zygarde is slower than its own form.
+            mirror.stats.speed = reformStats(mirror.stats, from, mirrorStatsSpecies(mirror)).speed;
             const rebuilt = createEntityStats(mirrorStatsSpecies(mirror), mirror.stats.level);
             mirror.stats.types = rebuilt.types;
             delete mirror.stats.typeShift;
@@ -358,7 +361,10 @@ export function megaEvolveMirror(mirror: RemotePeerEntity, displayName: string):
     const reformed = reformStats(stats, mirrorStatsSpecies(mirror), forme.megaSpecies);
     stats.maxHp = reformed.maxHp;
     stats.hp = reformed.hp;
-    return setMirrorMega(mirror, forme.forme);
+    setMirrorMega(mirror, forme.forme);
+    // Mega Zygarde left its Complete Forme for it, as the owner's own body did.
+    mirror.formeSpecies = undefined;
+    return true;
 }
 
 /**

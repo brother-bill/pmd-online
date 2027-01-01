@@ -4,6 +4,7 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { getItemDef } from '../../../../shared/config/item-registry';
+import { fusionLinks } from '../../../../shared/lib/pokemon-data/fusions';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 
@@ -22,6 +23,8 @@ export type HeldItemRefusal =
     | 'missing'
     /** No bag slot for the item coming off (the bag's rank cap). */
     | 'no-room'
+    /** It is the partner inside a fusion (doc 113 §3): what it holds stays in its hands. */
+    | 'fused'
     /** A take from a Pokémon holding nothing. */
     | 'nothing';
 
@@ -40,6 +43,8 @@ export type HeldItemOutcome =
           name: string;
           /** The item it holds, for the stuck and no-room lines. */
           held: string | null;
+          /** The Pokémon it is fused into, by name, for the `fused` line. */
+          into?: string;
       };
 
 /** Is this item one a Pokémon can hold (category `held`)? */
@@ -63,6 +68,8 @@ export function isHoldable(itemId: string): boolean {
  *   frees, so what comes off goes into the bag first, and the spend from
  *   storage follows; a spend that fails then takes it back out.
  * - **Stuck items** (doc 30 §1.4) never come off, by a give or a take.
+ * - **The partner inside a fusion** (doc 113 §3) keeps what it holds, and is
+ *   given nothing, until the two are separated.
  * - **The leader**: a stone given or taken changes the forme teammates see
  *   (`PeerPresence.tm`), so presence is re-derived after the leader's item
  *   changes.
@@ -84,6 +91,8 @@ export class HeldItemService {
         const member = await this.member(memberId);
         if (!member) return refused('no-member', null);
         if (!isHoldable(itemId)) return refused('not-held', member);
+        const into = await this.fusedInto(member);
+        if (into) return { ...refused('fused', member), into };
         // Refused BEFORE anything moves: a swap is a removal of what is
         // already held, and a stuck item does not come off.
         if (this.isStuck(member)) return refused('stuck', member);
@@ -116,6 +125,8 @@ export class HeldItemService {
         if (!member) return refused('no-member', null);
         const held = member.heldItem;
         if (!held) return refused('nothing', member);
+        const into = await this.fusedInto(member);
+        if (into) return { ...refused('fused', member), into };
         if (this.isStuck(member)) return refused('stuck', member);
         // Cap-checked rather than cap-bypassing: refusing is honest and
         // recoverable (the item stays held), where overfilling was neither.
@@ -125,6 +136,12 @@ export class HeldItemService {
         await this.save.updateRosterEntry(member.id, { heldItem: null });
         await this.afterChange(member);
         return { kind: 'took', name: pokemonName(member), itemId: held };
+    }
+
+    /** The name of the Pokémon `member` is fused into, or null. */
+    private async fusedInto(member: PmdRosterEntry): Promise<string | null> {
+        const base = fusionLinks(await this.save.getRoster()).insideOf.get(member.id);
+        return base ? pokemonName(base) : null;
     }
 
     /** Into the bag under its cap, offering the make-room panel once. */
@@ -149,7 +166,7 @@ export class HeldItemService {
     }
 }
 
-function refused(reason: HeldItemRefusal, member: PmdRosterEntry | null): HeldItemOutcome {
+function refused(reason: HeldItemRefusal, member: PmdRosterEntry | null): Extract<HeldItemOutcome, { kind: 'refused' }> {
     return {
         kind: 'refused',
         reason,

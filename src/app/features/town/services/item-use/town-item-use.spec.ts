@@ -44,6 +44,13 @@ describe('town item use — which items', () => {
         for (const id of ['life_seed', 'joy_seed', 'golden_seed']) expect(townUseKind(def(id)), id).toBeNull();
     });
 
+    it('a fusion tool is used from the bag and storage, and never given to hold (doc 113 §3)', () => {
+        for (const id of ['dna_splicers', 'n_solarizer', 'n_lunarizer']) {
+            expect(townUseKind(def(id)), id).toBe('fuse');
+            expect([isTownUsable(id), isTownGiveable(id)], id).toEqual([true, false]);
+        }
+    });
+
     it('a held item is given to hold (owner, 2026-12-06), and money is not one', () => {
         expect(townUseKind(def('power_band'))).toBe('give');
         expect(isTownUsable('special_band')).toBe(true);
