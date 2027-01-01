@@ -7,10 +7,9 @@
  *       every base camp terrain in 3D at High, bare (no player furniture),
  *       by day and at golden hour, from the stage camera's home stop and one
  *       turn to the right: <dir>/terrain-<name>-<time>-<angle>.png
- *   node scripts/title-capture/preview-stills.mjs room --out <dir> [--tag a]
  *   node scripts/title-capture/preview-stills.mjs camp --out <dir> [--tag a] [--times golden,day] [--angles home,pond]
- *       the `home` / `camp3d` shot of edit.json staged exactly as the beat
- *       stages it: <dir>/room-<tag>.png, camp-<tag>[-<angle>]-<time>.png
+ *       the `camp3d` shot of edit.json staged exactly as the beat stages
+ *       it: <dir>/camp-<tag>[-<angle>]-<time>.png
  *       (an angle other than `home` is one of camp3d.stillAngles)
  *
  * One browser at a time, closed between terrains (a capture box is short of
@@ -20,7 +19,7 @@
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
-import { APP_DIR, HERE, launchBrowser, loadChromium, openClient, placePieces, serveStatic, setHudHidden, sleep, until, waitForSquare } from './lib.mjs';
+import { APP_DIR, HERE, launchBrowser, loadChromium, openClient, serveStatic, setHudHidden, sleep, until } from './lib.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => {
@@ -126,20 +125,6 @@ export async function openGround(page, spots, log) {
     return null;
 }
 
-/** Clean plate for the 3D room: camera tools, prompts and the HUD dock hidden. */
-export async function hideRoomChrome(page) {
-    await page.evaluate(() => {
-        document.getElementById('title-capture-hide-room')?.remove();
-        const tag = document.createElement('style');
-        tag.id = 'title-capture-hide-room';
-        tag.textContent = [
-            'app-home-3d-view .stage-tools, app-home-3d-view .prompt-chip, app-home-3d-view .sign-chip',
-            'app-home-3d-view .name-chip, app-home-3d-view .chat-chip, app-toast-host, app-hud-dock',
-        ].join(', ') + ' { visibility: hidden !important; }';
-        document.head.appendChild(tag);
-    });
-}
-
 /** A bare camp on `terrain`, in 3D at High, the house up. */
 export async function openCamp3d(browser, url, { terrain, tier = TIER, starter = 'Pikachu' }) {
     const initScript = { content: `try { ${HIGH_GRAPHICS} localStorage.setItem('pmd:camp-renderer-v2', '3d'); } catch {}` };
@@ -213,146 +198,41 @@ async function terrains(url, chromium) {
     }
 }
 
-/** The `home` shot's room, dressed and entered, in 3D at High. */
-export async function stageRoom(browser, url, shot, log) {
-    // The 2D renderers for the staging visit only (the editor stalls beside a High 3D view on a software rasterizer);
-    // the reload below brings the room up in 3D at High, the camp outside left in 2D.
-    const initScript = {
-        content: `try { if (!sessionStorage.getItem('tc-staged')) { sessionStorage.setItem('tc-staged', '1'); localStorage.setItem('pmd:camp-renderer-v2', '2d'); localStorage.setItem('pmd:home-renderer', '2d'); } } catch {}`,
-    };
-    const { page } = await openClient(browser, url, { starter: shot.starter ?? 'Pikachu', name: 'Pikachu', log, initScript });
-    await page.evaluate(async ({ pieces, swatches, tier }) => {
-        await window.__pmdTestApi.setHomeTier(tier);
-        for (const id of swatches) await window.__pmdTestApi.addToBag(id, 1);
-        for (const [id, n] of pieces) await window.__pmdTestApi.addToBag(id, n);
-    }, {
-        pieces: Object.entries(shot.pieces.reduce((m, p) => ({ ...m, [p.id]: (m[p.id] ?? 0) + 1 }), {})),
-        swatches: shot.swatches ?? [],
-        tier: shot.tier ?? 2,
-    });
-    log('   home: tier set, bag filled');
-    await setHudHidden(page, true);
-    await page.evaluate(() => window.__pmdTestApi.openPlot());
-    await until(page, () => window.__pmdTestApi.currentScene() === 'PlotScene', { label: 'the plot', timeout: 60_000 });
-    await sleep(2000);
-    log('   home: on the plot, opening the editor');
-    await page.evaluate(() => window.__pmdTestApi.homeEditor.open());
-    await sleep(600);
-    await page.evaluate(() => window.__pmdTestApi.homeEditor.inside(true));
-    await sleep(300);
-    for (const id of shot.swatches ?? []) {
-        const ok = await page.evaluate(s => window.__pmdTestApi.homeEditor.swatch(s), id);
-        if (!ok) throw new Error(`the editor refused swatch ${id}`);
-        await sleep(300);
-    }
-    const refused = await placePieces(page, shot.pieces, log, 'home');
-    const st = await page.evaluate(() => {
-        const s = window.__pmdTestApi.homeEditor.state();
-        return { roomId: s.roomId, entry: s.entry, placed: s.placed.length };
-    });
-    log(`   home: ${JSON.stringify(st)} refused ${refused.length}`);
-    await page.evaluate(() => window.__pmdTestApi.homeEditor.close());
-    await sleep(2500);
-    await page.evaluate(high => {
-        new Function(high)();
-        localStorage.setItem('pmd:home-renderer', '3d');
-    }, HIGH_GRAPHICS);
-    await page.reload({ waitUntil: 'load' });
-    await until(page, () => !!window.__pmdTestApi, { label: 'test api', timeout: 90_000 });
-    await page.getByRole('option', { name: /^play$/i }).click();
-    await waitForSquare(page);
-    await setHudHidden(page, true);
-    await page.evaluate(() => window.__pmdTestApi.openPlot());
-    await until(page, () => window.__pmdTestApi.currentScene() === 'PlotScene', { label: 'the plot again', timeout: 60_000 });
-    await sleep(2000);
-    let inside = false;
-    for (let i = 0; i < 20 && !inside; i++) {
-        inside = await page.evaluate(() => window.__pmdTestApi.openPlotHouse());
-        if (!inside) await sleep(500);
-    }
-    if (!inside) throw new Error('never got inside the house');
-    log('   home: inside');
-    await hideRoomChrome(page);
-    await sleep(shot.settleMs ?? 6000);
-    for (const name of shot.preButtons ?? []) {
-        await pressViewButton(page, name).catch(e => log(`   home: ${e.message}`));
-        await sleep(800);
-    }
-    const view = await page.evaluate(() => {
-        const s = window.__pmdTestApi.home3d?.state?.();
-        return s ? { frames: s.frames, quality: s.quality, size: s.size, placed: s.placed, camera: s.camera, modelled: s.modelled?.length } : null;
-    });
-    log(`   home 3D: ${JSON.stringify(view).slice(0, 600)}`);
-    return { page, refused };
-}
-
-async function still(url, chromium, mode) {
+/** The `camp3d` shot's staged camp. */
+async function still(url, chromium) {
     const EDIT = JSON.parse(readFileSync(join(HERE, 'edit.json'), 'utf8'));
     const tag = opt('tag', 'a');
     const browser = await launchBrowser(chromium);
     try {
-        if (mode === 'room') {
-            const { page } = await stageRoom(browser, url, EDIT.shots.home, log);
-            // The leader walks in from the door and turns back to the camera, every step on a stopped clock (as
-            // `holdStride`): a key held on the real clock under a software rasterizer walked it the length of the
-            // room into the hearth. `stillSteps`: [{ key, frames }], 4 px a frame; the last is the stride in the picture.
-            const pos = () => page.evaluate(() => ({ me: window.__pmdTestApi.playerPos(), facing: window.__pmdTestApi.playerFacing?.() }));
-            log(`   room: leader in at ${JSON.stringify(await pos())}`);
-            await page.evaluate(() => window.__tcClock.freeze());
-            for (let i = 0; i < 12; i++) {
-                await page.evaluate(() => window.__tcClock.advance(34));
-                await sleep(300);
+        // `--times golden,day` shoots the staged camp at each; `--angles home,pond` adds the view turned one
+        // stop and stepped to the pond's side of the yard: camp-<tag>[-pond]-<time>.png.
+        const times = opt('times', opt('time', '') || EDIT.shots.camp3d.timeOfDay || 'golden').split(',');
+        const angles = opt('angles', 'home').split(',');
+        const { v6Beats } = await import('./beats-v6.mjs');
+        const beats = v6Beats({ EDIT: { ...EDIT, shots: { ...EDIT.shots, camp3d: { ...EDIT.shots.camp3d, stillOnly: true, timeOfDay: times[0] } } }, FPS: EDIT.fps, log });
+        const { page } = await beats.camp3d({ browser, url });
+        const shot = EDIT.shots.camp3d;
+        await page.evaluate(() => window.__pmdTestApi.camp3d.pace(3));
+        for (const angle of angles) {
+            const alt = angle !== 'home' ? shot.stillAngles?.[angle] : null;
+            if (angle !== 'home' && !alt) throw new Error(`edit.json camp3d.stillAngles has no "${angle}"`);
+            for (const name of alt?.buttons ?? []) {
+                await pressViewButton(page, name);
+                await sleep(2500);
             }
-            const steps = EDIT.shots.home.stillSteps ?? [{ key: 'ArrowUp', frames: 20 }, { key: 'ArrowDown', frames: 3 }];
-            for (const [i, step] of steps.entries()) {
-                await page.keyboard.down(step.key);
-                for (let f = 0; f < step.frames; f++) {
-                    await page.evaluate(() => window.__tcClock.advance(34));
-                    await sleep(300);
-                }
-                // the last key stays down: the picture is mid-stride
-                if (i < steps.length - 1) {
-                    await page.keyboard.up(step.key);
-                    await page.evaluate(() => window.__tcClock.advance(34));
-                    await sleep(300);
-                }
-                log(`   room: ${step.key} x${step.frames} -> ${JSON.stringify(await pos())}`);
-            }
-            await sleep(2500);
-            await page.screenshot({ path: join(OUT, `room-${tag}.png`), timeout: 240_000 });
-            await page.keyboard.up(steps[steps.length - 1].key);
-            await page.evaluate(() => window.__tcClock.thaw());
-        } else {
-            // `--times golden,day` shoots the staged camp at each; `--angles home,pond` adds the view turned one
-            // stop and stepped to the pond's side of the yard: camp-<tag>[-pond]-<time>.png.
-            const times = opt('times', opt('time', '') || EDIT.shots.camp3d.timeOfDay || 'golden').split(',');
-            const angles = opt('angles', 'home').split(',');
-            const { v6Beats } = await import('./beats-v6.mjs');
-            const beats = v6Beats({ EDIT: { ...EDIT, shots: { ...EDIT.shots, camp3d: { ...EDIT.shots.camp3d, stillOnly: true, timeOfDay: times[0] } } }, FPS: EDIT.fps, log });
-            const { page } = await beats.camp3d({ browser, url });
-            const shot = EDIT.shots.camp3d;
-            await page.evaluate(() => window.__pmdTestApi.camp3d.pace(3));
-            for (const angle of angles) {
-                const alt = angle !== 'home' ? shot.stillAngles?.[angle] : null;
-                if (angle !== 'home' && !alt) throw new Error(`edit.json camp3d.stillAngles has no "${angle}"`);
-                for (const name of alt?.buttons ?? []) {
-                    await pressViewButton(page, name);
-                    await sleep(2500);
-                }
-                const from = alt?.walker ?? shot.stillWalker ?? shot.walker;
+            const from = alt?.walker ?? shot.stillWalker ?? shot.walker;
+            if (from) await page.evaluate(([x, y]) => window.__pmdTestApi.placeWalker(x, y), from);
+            await sleep(3000);
+            const key = await holdStride(page, alt?.strideKey ?? shot.stillStrideKey ?? 'ArrowDown');
+            for (const time of times) {
+                await page.evaluate(t => window.__pmdTestApi.camp3d.setTimeOfDay(t), time);
                 if (from) await page.evaluate(([x, y]) => window.__pmdTestApi.placeWalker(x, y), from);
-                await sleep(3000);
-                const key = await holdStride(page, alt?.strideKey ?? shot.stillStrideKey ?? 'ArrowDown');
-                for (const time of times) {
-                    await page.evaluate(t => window.__pmdTestApi.camp3d.setTimeOfDay(t), time);
-                    if (from) await page.evaluate(([x, y]) => window.__pmdTestApi.placeWalker(x, y), from);
-                    await redraw(page);
-                    await page.screenshot({ path: join(OUT, `camp-${tag}${angle === 'home' ? '' : `-${angle}`}-${time}.png`), timeout: 240_000 });
-                    log(`   camp ${angle} ${time}: ${JSON.stringify(await page.evaluate(() => ({ prompt: window.__pmdTestApi.camp3d.state().prompt, me: window.__pmdTestApi.playerPos(), stop: window.__pmdTestApi.camp3d.state().stop, dist: window.__pmdTestApi.camp3d.state().dist })))}`);
-                }
-                await releaseStride(page, key);
-                log(`   camp ${angle}: ${JSON.stringify(await page.evaluate(() => ({ prompt: window.__pmdTestApi.camp3d.state().prompt, me: window.__pmdTestApi.playerPos(), stop: window.__pmdTestApi.camp3d.state().stop, dist: window.__pmdTestApi.camp3d.state().dist })))}`);
+                await redraw(page);
+                await page.screenshot({ path: join(OUT, `camp-${tag}${angle === 'home' ? '' : `-${angle}`}-${time}.png`), timeout: 240_000 });
+                log(`   camp ${angle} ${time}: ${JSON.stringify(await page.evaluate(() => ({ prompt: window.__pmdTestApi.camp3d.state().prompt, me: window.__pmdTestApi.playerPos(), stop: window.__pmdTestApi.camp3d.state().stop, dist: window.__pmdTestApi.camp3d.state().dist })))}`);
             }
+            await releaseStride(page, key);
+            log(`   camp ${angle}: ${JSON.stringify(await page.evaluate(() => ({ prompt: window.__pmdTestApi.camp3d.state().prompt, me: window.__pmdTestApi.playerPos(), stop: window.__pmdTestApi.camp3d.state().stop, dist: window.__pmdTestApi.camp3d.state().dist })))}`);
         }
     } finally {
         await browser.close().catch(() => {});
@@ -367,7 +247,7 @@ async function main() {
     const chromium = await loadChromium();
     try {
         if (mode === 'terrains') await terrains(server.url, chromium);
-        else if (mode === 'room' || mode === 'camp') await still(server.url, chromium, mode);
+        else if (mode === 'camp') await still(server.url, chromium);
         else throw new Error(`unknown mode "${mode}"`);
     } finally {
         server.close();

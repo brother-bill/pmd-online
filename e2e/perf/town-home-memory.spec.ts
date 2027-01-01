@@ -230,21 +230,16 @@ test('what the town and a home hold', async ({ baseURL }, testInfo) => {
             // Every cell once, each with the next piece; a few at a time, as the bag has room.
             const { placed, refused } = await page.evaluate(async ids => {
                 const api = (window as any).__pmdTestApi;
-                const editor = api.homeEditor;
                 const refused = new Set<string>();
                 let placed = 0;
                 for (let cell = 0; cell < 49; cell += 7) {
                     const row = Array.from({ length: 7 }, (_, x) => ids[(cell + x) % ids.length]);
-                    for (const id of row) await api.addToBag(id, 1);
-                    if (!(await editor.open())) { refused.add('the editor'); break; }
-                    for (let i = 0; i < 4 && editor.state().roomId !== 'yard'; i++) editor.room(i);
                     for (const [x, id] of row.entries()) {
-                        editor.select(id);
-                        editor.cursor(x, cell / 7);
-                        if (!(await editor.place())) refused.add(String(editor.state().announcement));
+                        await api.addToBag(id, 1);
+                        const put = await api.placeInYard(id, [{ x, y: cell / 7 }]);
+                        placed += put.placed;
+                        for (const why of put.refused) refused.add(why);
                     }
-                    placed = editor.state().placed.length;
-                    editor.close();
                 }
                 return { placed, refused: [...refused] };
             }, pieces);
