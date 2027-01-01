@@ -151,6 +151,20 @@ describe('a strike’s type, by the rules the bout was sealed under', () => {
         expect(Math.max(...landed())).toBeGreaterThan(5);
     });
 
+    it.each([
+        ['Steel Roller', 'Golduck'], ['Poltergeist', 'Golduck'], ['Synchronoise', 'Snorlax'], ['Sky Drop', 'Pidgeot'],
+    ])('%s on a %s: 1 a hit by rules 1 and 2, and never used by rules 3, where it would fail', (move, foe) => {
+        const used = (rules: ColosseumRules) => {
+            const sim = new ColosseumSim({ ...MATCHUP, red: [f('Mew', 30, [move])], blue: [f(foe, 30, ['Splash'])] }, { seed: 1, record: true, rules });
+            const hits: (number | undefined)[] = [];
+            while (!sim.result) for (const e of sim.step()) if (e.k === 'strike' && e.id === 'r0' && e.move === move) hits.push(...e.hits.map(h => h.dmg));
+            return hits;
+        };
+        expect(used(2)).toEqual(used(1));
+        expect(new Set(used(2).filter(dmg => dmg))).toEqual(new Set([1]));
+        expect(used(3)).toEqual([]);
+    });
+
     it('a move that always had one type plays alike under 2 and 3', () => {
         expect(damage(3, ['Tauros', 'Raging Bull', 'Snorlax'])).toEqual(damage(2, ['Tauros', 'Raging Bull', 'Snorlax']));
     });

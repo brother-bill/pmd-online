@@ -228,7 +228,8 @@ The audit's unchecked count is 0.
   a grounded user, and Expanding Force ×1.5 on Psychic Terrain
   (`floor-conditions.ts`, `BALANCE.terrainPulseScale`,
   `BALANCE.expandingForceScale`). Ice Spinner ends the terrain on the
-  cast-level floor path, so a miss ends it too.
+  cast-level floor path, so a miss ends it too, and since 2027-01-01 so does
+  Steel Roller (§3.18).
 - **Given a floor reach** (two, #7114, 2026-12-19): Expanding Force reaches
   every foe in the room on Psychic Terrain, and Grassy Glide is the
   two-tile dash on Grassy Terrain, each under a grounded user
@@ -1914,6 +1915,8 @@ system asks both through `turn-system/move-conditions.ts`. The facts are the
 ROM's own handlers (pret/pmd-sky, pmdsky-debug's names).
 Captivate joined them on 2026-12-29: a status move, so it has no damage half,
 and its gender test is `needsOppositeGender`.
+On 2027-01-01 the four main-series moves below joined, which no Explorers game
+has. Each dealt 1 and logged a plain hit where it should fail.
 
 | Move | Rule (EoS) | Source |
 |---|---|---|
@@ -1925,6 +1928,10 @@ and its gender test is `needsOppositeGender`.
 | Last Resort | the main series': fails until each other move has been used on this floor; its own 140 power | owner 2026-12-25 |
 | Snore | used by a sleeper, by itself, when a foe strikes it; hits every foe beside it (owner 2026-12-31; Explorers: only the one that struck); fails awake | `DoMoveSnore` |
 | Skull Bash | one Defense step on the charge turn | §3.8 |
+| Steel Roller (2027-01-01) | fails with no terrain on the floor; ends the terrain it is used on, as Ice Spinner does | main series |
+| Poltergeist (2027-01-01) | fails on a target that holds no item | main series |
+| Synchronoise (2027-01-01) | fails on each target that shares no type with the user, by the types both have now (doc 98) | main series |
+| Sky Drop (2027-01-01) | fails on a Flying type, on a body of 200 kg and up (Heavy Metal and Light Metal counted), and under Gravity | main series |
 | Captivate (2026-12-29) | Sp. Atk down two steps, only on the opposite gender: no effect on the same gender, with a genderless Pokémon on either side, or on a target with Oblivious | `DoMoveCaptivate` |
 
 - **Asleep** is any of the three sleeps, and Comatose, which this game treats
@@ -1953,6 +1960,30 @@ and its gender test is `needsOppositeGender`.
 - **Behavior (decided): no AI picks Captivate where it would fail.** Explorers'
   AI skips only the same gender (`src/move_checks.c`), and wastes the turn on a
   genderless target.
+- **The four of 2027-01-01** say "...but it failed!" and spend their PP, like
+  every other failed move. Steel Roller and a Sky Drop under Gravity fail
+  before they aim (`castFails`); the rest fail target by target
+  (`moveFailsOn`), so a Synchronoise hits the foe beside its user that shares a
+  type and fails on the next one.
+  - **The damage calculator's own copy of these conditions is switched off**
+    (`conditionIsTheTurnSystems`). It knows no floor, item or changed type, and
+    its 0 became the hit of 1.
+  - **No other move does this.** Every damaging move (589) was struck through
+    the real resolver on 2027-01-01: 220,286 strikes over 14 targets, 15
+    floors, ten states on either body, with and without items, and at low HP.
+    The other 1s were weak moves on sturdy targets and the HP moves on a
+    target with 2 HP left.
+    `every-move-damage.spec.ts` fails on a move of 60 power or more that deals 1.
+  - **Behavior (decided): Sky Drop's target is judged as it comes down.** The
+    charge turn aims at nobody here, so a use that will fail still charges.
+  - **Behavior (decided): in a party** the host settles the strike, and its log
+    is what every screen prints. An older client prints the same line, which it
+    already has. For a foe's move it prints "missed", because the wire says
+    only that the hit did nothing; a client from this build works out that it
+    failed. An older client does not end the terrain under a Steel Roller on
+    its own screen, and keeps it there until it runs out. With an older host
+    the move still hits for 1.
+  - A Colosseum bout sealed by rules 1 or 2 keeps the 1 (doc 64 §11.7).
 - **The cure rides the hit** (`ReplicatedHit.cured`), so a teammate's own
   game wakes it too. A nap ended by a Wake-Up Slap pays no heal.
 - **Snore strikes out of turn**, on Shell Trap's path
@@ -1969,7 +2000,8 @@ and its gender test is `needsOppositeGender`.
   Attack and Sp. Atk, doubled in sun, on 2026-12-10, and the description
   says that.
 - **Tests.** `sky-conditions.spec.ts`, one group a move, through the real
-  resolver, and a real `TurnEngine` for Snore.
+  resolver, and a real `TurnEngine` for Snore. `failing-moves.spec.ts` for the
+  four of 2027-01-01.
 
 ### 3.19 Items moved by a move (rider)
 
@@ -2078,11 +2110,9 @@ Level 50 Mew, each target at level 50 (every one dealt 1 before):
   the lists this game reads. Asked for by name they read as Tackle and dealt 1;
   now they are themselves (`dexMove`). Pika Papow and Veevee Volley are 102,
   their power at full friendship. Nothing teaches one.
-- **Poltergeist and Steel Roller** are the calculator's own rule: no damage
-  without the target's item, or without a terrain. It was told of neither, so
-  they dealt 1 always. Now they deal their power where the rule is met. Where
-  it is not they still deal 1, and the log shows a plain hit, not a failure
-  (Open items).
+- **Poltergeist and Steel Roller** dealt 1 always: the calculator gives them
+  no damage without an item or a terrain, and it was told of neither. They
+  deal their power now, and fail where their condition is not met (§3.18).
 - A Colosseum bout sealed by rules 1 or 2 keeps the 1 (doc 64 §11.7).
 
 ## 4. The balance system for moves EoS never had
@@ -2375,10 +2405,10 @@ commit or branch in this checkout on 2026-12-03, so both are **in flight**:
 
 ## Open items
 
-- none (new on 2027-01-01, no ticket yet: Steel Roller without a terrain and
-  Poltergeist on a target with no item deal 1 and log a plain hit, where the
-  main series says they fail. So does Synchronoise on a target that shares no
-  type, and Sky Drop on a Flying type or a body of 200 kg. §3.21)
+- none (new on 2027-01-01, no ticket yet: Sky Drop's move card says "User and
+  foe fly up turn 1. Damages on turn 2.", the dex's line. Only the user goes up
+  here, and the card does not say when it fails. Move descriptions have no es or
+  ja rows, so a new line waits for them. §3.18)
 - none (new on 2027-01-01, no ticket yet: the turn system reads a move's
   contact flag, secondary effects and critical ratio from the generation 9 list
   alone, so V-create lowers no stats, Burn Up does not spend the Fire type, and

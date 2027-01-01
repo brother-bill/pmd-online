@@ -154,13 +154,9 @@ describe('a strike the calculator was told too little about', () => {
         expect(strike(body('Mew', undefined, { oldMoveTypes: true }), foe('Snorlax'), 'Cut').damage).toEqual([1, 1]);
     });
 
-    it('Steel Roller lands its power on a terrain, and Poltergeist on a target with an item', () => {
-        expect(strike(body('Mew'), foe('Snorlax'), 'Steel Roller', { conditions: ['grassyTerrain'] }).damage[0]).toBeGreaterThan(20);
-        expect(strike(body('Mew'), foe('Snorlax'), 'Steel Roller').damage).toEqual([1, 1]);
-        const holder = foe('Golem');
-        holder.heldItem = 'oran_berry';
-        expect(strike(body('Mew'), holder, 'Poltergeist').damage[0]).toBeGreaterThan(20);
-        expect(strike(body('Mew'), foe('Golem'), 'Poltergeist').damage).toEqual([1, 1]);
+    it.each(['Steel Roller', 'Poltergeist', 'Synchronoise', 'Sky Drop'])('%s has its power, and its condition is the turn system’s (`failing-moves.spec.ts`)', move => {
+        expect(strike(body('Mew'), foe('Snorlax'), move).damage[0]).toBeGreaterThan(10);
+        expect(strike(body('Mew', undefined, { oldMoveTypes: true }), foe('Snorlax'), move).damage).toEqual([1, 1]);
     });
 });
 

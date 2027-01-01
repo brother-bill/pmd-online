@@ -260,7 +260,7 @@ import {
     isHealBlockedMove,
     isSoundMove,
     strikesOnCast,
-    TERRAIN_ENDING_MOVE,
+    TERRAIN_ENDING_MOVES,
     TERRAINS,
     TOGGLED_CONDITIONS,
     WEATHER_SETTING_MOVES,
@@ -12732,12 +12732,14 @@ export class TurnEngine implements TurnEngineContext {
      * Dungeon moves 2/2: lay the floor condition a move names, on the same
      * paths the weather moves take (every screen on a shared floor runs this
      * for every cast it sees). A room already standing ENDS instead (Gates to
-     * Infinity); a terrain replaces any other terrain, and Ice Spinner ends it.
+     * Infinity); a terrain replaces any other terrain, and Ice
+     * Spinner and Steel Roller end it.
      */
     private checkFloorConditionMove(moveName: string): void {
-        // Ice Spinner (main series, in no Mystery Dungeon game) ends the
-        // terrain, on the same cast-level path as the moves that lay one.
-        if (moveName === TERRAIN_ENDING_MOVE) {
+        // Ice Spinner and Steel Roller (main series, in no Mystery Dungeon
+        // game) end the terrain, on the same cast-level path as the moves that
+        // lay one.
+        if (TERRAIN_ENDING_MOVES.has(moveName)) {
             const terrain = activeTerrain(this.getFloorConditions());
             if (terrain) {
                 this.store.clearFloorCondition(terrain);

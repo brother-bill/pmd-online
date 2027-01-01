@@ -28,6 +28,7 @@ import { formeMoveType } from './battle-formes';
 import { resolveMovePower } from './pmd-move-power';
 import { clampMoveRank, moveRankStep, rankedPower } from './move-ranks';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
+import { conditionIsTheTurnSystems } from './move-rules/conditional';
 import { splitsRampagePower } from './move-rules/multi-hit';
 import {
     abilityWeightScalar,
@@ -351,12 +352,11 @@ function computePMDDamage(
     // and this game's numbers: with no data of its own the calc rolled it at
     // power 0, and every hit dealt 1. An old bout keeps that 1.
     const row = old || gen.moves.get(moveName) ? undefined : unlistedMoveRow(adapted, genNum);
-    // Poltergeist and Steel Roller deal nothing in the calc without the
-    // target's item or a terrain. It is told of neither, so where this use
-    // has what its move asks for, the move loses the name the calc asks by.
-    const conditionMet = !old && (
-        (adapted.id === 'poltergeist' && context.defenderHoldsItem === true) ||
-        (adapted.id === 'steelroller' && context.terrain !== undefined));
+    // Steel Roller, Poltergeist, Synchronoise and Sky Drop: the calc deals 0
+    // where its own reading of their condition is not met. The turn system
+    // fails such a use before any damage is asked for (`failsOnTarget`,
+    // `castFails`), so here the move loses the name the calc asks by.
+    const turnSystemsCondition = !old && conditionIsTheTurnSystems(adapted.id);
     const move = new StrikeMove(gen, moveName, {
         // A renamed override prevents Smogon's name-based variable-power
         // switch from replacing EoS power with the mainline rule. Store it in
@@ -372,10 +372,10 @@ function computePMDDamage(
                 ...(settledType ? { type: settledType } : {}),
                 ...strikes,
             },
-        } : row || conditionMet || settledType || powerOnly || context.hitsOverride !== undefined ? {
+        } : row || turnSystemsCondition || settledType || powerOnly || context.hitsOverride !== undefined ? {
             overrides: {
                 ...row,
-                ...(conditionMet ? { name: RESOLVED_MOVE_NAME } : {}),
+                ...(turnSystemsCondition ? { name: RESOLVED_MOVE_NAME } : {}),
                 ...(settledType ? { type: settledType } : {}),
                 ...(powerOnly ? { basePower: power } : {}),
                 ...strikes,
