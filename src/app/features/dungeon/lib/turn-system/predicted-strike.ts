@@ -1,4 +1,4 @@
-import { getPMDMove, type PMDMove } from '../../../../shared/lib/pokemon-data';
+import { bodyMoveUser, getPMDMove, userMoveEffect, type PMDMove } from '../../../../shared/lib/pokemon-data';
 import { REGULAR_ATTACK_MOVE } from './combat-resolver';
 import type { MoveVfxHit } from './combat-vfx';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
@@ -27,7 +27,7 @@ export function predictStrikeVfx(
     const moveName = action.moveName ?? REGULAR_ATTACK_MOVE;
     let move: PMDMove | null = null;
     try {
-        move = getPMDMove(moveName);
+        move = userMoveEffect(getPMDMove(moveName), bodyMoveUser(attacker));
     } catch {
         move = null;
     }
