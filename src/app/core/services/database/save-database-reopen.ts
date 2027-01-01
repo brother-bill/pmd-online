@@ -89,6 +89,15 @@ interface TrackedInstance {
     subscription: Subscription | null;
 }
 
+/** A collection whose first read failed, and what the read was rejected with. */
+export interface UnreadableCollection {
+    readonly collection: string;
+    readonly error: unknown;
+}
+
+/** An id no document has: reading it opens the collection's file and finds nothing. */
+const NO_DOCUMENT = '\u0000first-read';
+
 /** How many documents one page of the read takes. */
 const READ_PAGE = 500;
 
@@ -252,6 +261,43 @@ export class SaveReopen {
                 tracked.early.clear();
                 tracked.revisions = revisions;
             }),
+        );
+    }
+
+    /**
+     * One small read of every collection, all at once: the ones it failed in.
+     * RxDB's Dexie storage never waits for a collection's file to open, so an
+     * open that succeeded has only proved the internal store's
+     * (`save-unreadable.ts`). Read past RxDB's queries, so none of them
+     * answers from what it holds. A read with no answer
+     * within `ms` is not counted.
+     */
+    async unreadable(ms: number): Promise<UnreadableCollection[]> {
+        const failed: UnreadableCollection[] = [];
+        const reads = [...this.instances].map(({ instance, reader }) =>
+            reader.findDocumentsById([NO_DOCUMENT], false).catch((error: unknown) => {
+                failed.push({ collection: collectionOf(instance), error });
+            }),
+        );
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const late = new Promise<void>(resolve => (timer = setTimeout(resolve, ms)));
+        await Promise.race([Promise.all(reads), late]);
+        clearTimeout(timer);
+        return [...failed];
+    }
+
+    /**
+     * Open the connections of `collections` again, each dropped first if
+     * Dexie still holds it. Settles once every one has answered, opened or
+     * not; `unreadable` then says which can be read.
+     */
+    async openAgain(collections: readonly string[]): Promise<void> {
+        // The newest of a name: a recreate leaves the connection before it here.
+        const newest = new Map([...this.connections].map(connection => [connection.name, connection]));
+        await Promise.allSettled(
+            [...newest.values()]
+                .filter(connection => collections.some(collection => connection.name?.endsWith(`--${collection}`)))
+                .map(connection => openAgain(connection, connection.backendDB())),
         );
     }
 

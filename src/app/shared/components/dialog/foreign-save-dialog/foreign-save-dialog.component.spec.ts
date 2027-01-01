@@ -56,6 +56,17 @@ describe('ForeignSaveDialogComponent', () => {
         expect(el.querySelector('caption')?.textContent).toContain('The save on this device');
     });
 
+    it.each([
+        ['another account’s save', {}, 'This save is from another account'],
+        ['a save that could not be kept', { kept: false, privateSave: true as const }, 'This save is from another account'],
+        ['a restore cut short', { interrupted: true }, 'This save did not finish loading'],
+        ['the guest’s save', { guest: true as const }, 'Move your guest save into this account?'],
+    ])('titles %s in the frame’s header, so a phone’s header band does not hide it', async (_, offer, title) => {
+        const { el } = await render({ local: local(), kept: true, ...offer });
+        expect([...el.querySelectorAll('h2')].map(h => h.textContent?.trim())).toEqual([title]);
+        expect(el.querySelector('.frame-head h2.title')).not.toBeNull();
+    });
+
     it('says the other account keeps its copy, or that it could not', async () => {
         const kept = await render({ local: local(), kept: true });
         expect(kept.el.textContent).toContain('keeps its copy on this device');

@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, inject } from '@angular/core';
 import type { SessionAccountChange } from '@singularity/ngx-auth';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../i18n/inject-text';
 import { PlayerAliasService } from '../alias/player-alias.service';
 import { ScreenNoticeService } from '../screen-notice/screen-notice.service';
 import { PmdAuthService } from './pmd-auth.service';
@@ -26,10 +26,10 @@ import { PmdAuthService } from './pmd-auth.service';
  */
 @Injectable({ providedIn: 'root' })
 export class AccountElsewhereService {
+    private readonly t = injectText();
     private readonly auth = inject(PmdAuthService);
     private readonly aliases = inject(PlayerAliasService);
     private readonly notices = inject(ScreenNoticeService);
-    private readonly trans = inject(TranslationService);
     private readonly destroyRef = inject(DestroyRef);
     private started = false;
 
@@ -54,9 +54,5 @@ export class AccountElsewhereService {
               ? this.t('authSignIn.elsewhere.signedInAs', { email })
               : this.t('authSignIn.elsewhere.signedIn');
         this.notices.show({ text, dismissLabel: this.t('authSignIn.elsewhere.dismiss') });
-    }
-
-    private t(key: string, params?: Record<string, string>): string {
-        return String(this.trans.instant(key, params));
     }
 }

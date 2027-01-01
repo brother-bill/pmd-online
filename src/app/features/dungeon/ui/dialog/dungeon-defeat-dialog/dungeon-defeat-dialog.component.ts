@@ -20,7 +20,7 @@ import type { DamageSourceName } from '../../../lib/turn-system/defeat-report';
     imports: [LibGameButtonDirective, PmdDialogFrameComponent, AccordionGroup, AccordionPanel, AccordionTrigger, DungeonLogPagesComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.dungeon.defeat.title')">
-            <h2 class="title" id="defeat-title">{{ headline() }}</h2>
+            <h2 class="title" id="defeat-title" pmdDialogHeader>{{ headline() }}</h2>
             <p id="defeat-status">
                 @if (cause; as hit) {
                     {{ t('story.dungeon.defeat.health', { hp: hit.hpBefore, max: hit.maxHp }) }}

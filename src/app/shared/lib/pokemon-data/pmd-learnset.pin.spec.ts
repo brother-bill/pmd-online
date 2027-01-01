@@ -9,6 +9,8 @@ import { levelUpLearnset } from './pmd-learnset';
  *
  * Every species the dex holds under `pmdExists` (generation 9, the default),
  * in the dex's order, each as `name|level:move,level:move;`, through FNV-1a.
+ * But for Mega Zygarde (doc 114), which came in after the pin and is no wild
+ * species: it learns what Zygarde does.
  */
 const LEARNSET_PIN = 872715813;
 
@@ -28,6 +30,10 @@ describe('levelUpLearnset pin (#6785)', () => {
         let count = 0;
         for (const species of pmdGenerations.get(9).species) {
             const rows = await levelUpLearnset(species.name);
+            if (species.name === 'Zygarde-Mega') {
+                expect(rows).toEqual(await levelUpLearnset('Zygarde'));
+                continue;
+            }
             text += `${species.name}|${rows.map(([lv, move]) => `${lv}:${move}`).join(',')};`;
             count++;
         }

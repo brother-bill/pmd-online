@@ -71,7 +71,8 @@ describe('item registry (doc 06)', () => {
             // that gives a Pokémon another forme (doc 109).
             if (item.category === 'exclusive' || item.formeFor) {
                 expect([item.buyPrice, item.sellPrice, item.shopWeight], key).toEqual([0, 0, 0]);
-                expect(item.texture.endsWith('.None')).toBe(true);
+                // A mask or a fusion tool has no sprite at all until its own is drawn (doc 109 §11, doc 113 §10).
+                expect(item.texture.endsWith('.None'), key).toBe(!item.formeMask && !item.formeFusion);
                 continue;
             }
             expect(item.buyPrice).toBeGreaterThan(item.sellPrice);
@@ -242,7 +243,8 @@ describe('item registry (doc 06)', () => {
  */
 describe('crafting materials and tools (doc 53 §1)', () => {
     const materials = Object.values(ITEM_REGISTRY).filter(item => item.category === 'material');
-    const tools = Object.values(ITEM_REGISTRY).filter(item => item.category === 'tool');
+    // The fusion tools (doc 113) are no crafting tools: a boss's alone, with no price.
+    const tools = Object.values(ITEM_REGISTRY).filter(item => item.category === 'tool' && !item.formeFusion);
     const crafting = new Set([...materials, ...tools].map(item => item.id));
 
     it('carries the 35 materials and 16 crafting tools, plus the three Watering Cans and the Lucky Charm', () => {

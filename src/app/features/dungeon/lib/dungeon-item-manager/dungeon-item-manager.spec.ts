@@ -82,7 +82,8 @@ describe('DungeonItemManager.ensureItemTexturesLoaded', () => {
 
         await manager.ensureItemTexturesLoaded();
 
-        expect(timeouts.length).toBe(Object.keys(ITEM_CONFIGS).length);
+        // An item with no sprite on the CDN at all is not asked for (Ogerpon's masks).
+        expect(timeouts.length).toBe(Object.values(ITEM_CONFIGS).filter(config => config.texture).length);
         expect(new Set(timeouts)).toEqual(new Set([BALANCE.sceneLoading.fileTimeoutMs]));
     });
 

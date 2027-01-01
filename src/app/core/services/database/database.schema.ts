@@ -113,7 +113,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1–2 = party, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 17,
+    version: 18,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -351,6 +351,22 @@ export const pmdRosterSchema = {
             minimum: 1,
             maximum: 4294967295,
         },
+        /**
+         * v18: the Pokémon it is fused with (doc 113 §4), by roster id and
+         * species: a Kyurem whose partner is a Zekrom is Black Kyurem. The
+         * partner's own document is untouched, so taking this one key off
+         * separates them. Absent = not fused, which is every Pokémon saved
+         * before this. The bounds are the contract's and this id's own. Read
+         * through `entryFormeSpecies`, never raw.
+         */
+        fusedWith: {
+            type: 'object',
+            properties: {
+                id: { type: 'string', maxLength: 64 },
+                species: { type: 'string', maxLength: 64 },
+            },
+            required: ['id', 'species'],
+        },
     },
     required: [
         'id',
@@ -384,7 +400,8 @@ export const pmdRosterSchema = {
  * skill on, which is what every skill always was), v16 `look` (a saved
  * Pokémon arrives in its usual colors, which is what it always wore), v17
  * `spotSeed` (a saved Spinda arrives with none and derives its pattern from
- * its id, so it keeps the one it is first drawn with). All
+ * its id, so it keeps the one it is first drawn with), v18 `fusedWith` (a
+ * saved Pokémon arrives fused with nobody, which is what it was). All
  * optional, none reshaping what was already stored — a saved Pokémon keeps
  * everything it had and simply arrives with nothing stuck to it and nothing
  * linked, which is what it was.
@@ -407,6 +424,7 @@ export const pmdRosterMigrations = {
     15: (doc: unknown) => doc,
     16: (doc: unknown) => doc,
     17: (doc: unknown) => doc,
+    18: (doc: unknown) => doc,
 };
 
 /**

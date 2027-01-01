@@ -7,6 +7,7 @@ import { clampHomeTier } from '../../../shared/config/home.config';
 import { resolveRoomEffects } from '../lib/room-effects';
 import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import type { RoomMood } from '../../../shared/config/room-effects.config';
+import { fusionLinks } from '../../../shared/lib/pokemon-data/fusions';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 
 /**
@@ -21,6 +22,8 @@ import type { PmdRosterEntry } from '../../../core/services/database/database.se
 export type ResidentRefusal =
     | 'in-party'
     | 'is-partner'
+    /** The partner inside a fusion (doc 113 §3). */
+    | 'fused'
     | 'house-full'
     | 'already-resident'
     | 'not-found';
@@ -57,14 +60,16 @@ export class HomeResidentsService {
     /**
      * The roster entries currently living at home. A resident taken back
      * into the party leaves the house VIEW without losing its room — it is
-     * on expedition, not evicted (doc 22 §7), so the id stays in the doc.
+     * on expedition, not evicted (doc 22 §7), so the id stays in the doc. So
+     * does the partner inside a fusion, until the two are separated.
      */
     async residents(): Promise<PmdRosterEntry[]> {
         const [ids, roster] = await Promise.all([this.residentIds(), this.save.getRoster()]);
         const byId = new Map(roster.map(r => [r.id, r]));
+        const { insideOf } = fusionLinks(roster);
         return ids
             .map(id => byId.get(id))
-            .filter((entry): entry is PmdRosterEntry => !!entry && entry.partySlot === -1);
+            .filter((entry): entry is PmdRosterEntry => !!entry && entry.partySlot === -1 && !insideOf.has(entry.id));
     }
 
     /** Storage-slot roster members who could move in. */
@@ -75,10 +80,12 @@ export class HomeResidentsService {
             this.save.getProfile(),
         ]);
         const resident = new Set(ids);
+        const { insideOf } = fusionLinks(roster);
         return roster.filter(
             entry =>
                 entry.partySlot === -1 &&
                 !resident.has(entry.id) &&
+                !insideOf.has(entry.id) &&
                 entry.id !== profile.partnerRosterId,
         );
     }
@@ -95,6 +102,7 @@ export class HomeResidentsService {
         if (entry.partySlot !== -1) return { ok: false, reason: 'in-party' };
         // The Partner clings (doc 13 §2) — refused with a line, not silently
         if (profile.partnerRosterId === rosterId) return { ok: false, reason: 'is-partner' };
+        if (fusionLinks(roster).insideOf.has(rosterId)) return { ok: false, reason: 'fused' };
 
         const ids = asIds(home.residents);
         if (ids.includes(rosterId)) return { ok: false, reason: 'already-resident' };

@@ -36,7 +36,7 @@ import { QUIZ_STARTER_SPECIES } from '../src/app/features/story/scenes/personali
 import { PMD_ABILITY_EFFECTS } from '../src/app/shared/lib/pokemon-data/pmd-ability-effects';
 import { calcAbilityActsOn, calcAbilityOf, calculatePMDDamage, isCalcAbility } from '../src/app/shared/lib/pokemon-data/pmd-damage';
 import { pmdGenerations } from '../src/app/shared/lib/pokemon-data/pmd-generations';
-import { megaFormes, primalFormes } from '../src/app/shared/lib/pokemon-data/pmd-mega';
+import { bossMegaFormes, megaFormes, primalFormes } from '../src/app/shared/lib/pokemon-data/pmd-mega';
 import { eosAbilities } from '../src/app/shared/lib/pokemon-data/pmd-species-adapter';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -74,7 +74,7 @@ export function holders(): Holder[] {
         if (abilities.length === 0) continue;
         out.push({ name: species.name, num: species.num, abilities, inGame: met.has(species.name) });
     }
-    for (const mega of [...megaFormes(), ...primalFormes()]) {
+    for (const mega of [...megaFormes(), ...primalFormes(), ...bossMegaFormes()]) {
         out.push({
             name: mega.megaSpecies,
             num: gen.species.get(mega.baseSpecies)?.num ?? 0,

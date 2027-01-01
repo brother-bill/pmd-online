@@ -39,6 +39,7 @@ export class DungeonItemManager {
 
     preloadItemTextures() {
         Object.values(ITEM_CONFIGS).forEach(config => {
+            if (!config.texture) return;
             this.logger.debug('[Items] queued', config.texture, this.getItemTexturePath(config));
             // Use the class method instead of the standalone function
             const texturePath = this.getItemTexturePath(config);
@@ -58,7 +59,7 @@ export class DungeonItemManager {
     async ensureItemTexturesLoaded(floorItemKeys: Iterable<string> = []): Promise<void> {
         // Find any item textures that aren't in the Texture Manager yet
         const missing = Object.values(ITEM_CONFIGS).filter(
-            cfg => !this.scene.textures.exists(cfg.texture),
+            cfg => cfg.texture && !this.scene.textures.exists(cfg.texture),
         );
         const arts = new Map<string, FloorItemArt>();
         for (const itemKey of floorItemKeys) {
@@ -163,7 +164,9 @@ export class DungeonItemManager {
         const worldX = (x + 0.5) * this.tileSize;
         const worldY = (y + 0.5) * this.tileSize;
 
-        const sprite = this.scene.add.sprite(worldX, worldY, config.texture);
+        // With no item sprite at all (`ItemDef.texture` empty) Phaser would draw its
+        // transparent default, and nobody could see what lies there.
+        const sprite = this.scene.add.sprite(worldX, worldY, config.texture || '__MISSING');
 
         const scale = 1;
         sprite.setScale(scale);

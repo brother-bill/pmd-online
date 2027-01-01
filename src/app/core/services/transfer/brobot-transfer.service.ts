@@ -28,6 +28,7 @@ import {
     type PmdRequestResult,
     type PmdResponseSchema,
 } from '../../../shared/lib/http/pmd-request';
+import { fusedWithWhom, fusionLinks } from '../../../shared/lib/pokemon-data/fusions';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
@@ -67,13 +68,14 @@ export type TravellingListState =
 /**
  * Why a Bring or Send back did not happen. Each has its own line
  * (`refusalKey`), and the ones this client decides — `roster-full`,
- * `in-party` — never reach the network at all.
+ * `fused`, `in-party` — never reach the network at all.
  */
 export type TransferRefusal =
     | 'signed-out'
     | 'offline'
     | 'unavailable'
     | 'roster-full'
+    | 'fused'
     | 'in-party'
     | 'not-linked'
     | 'not-found'
@@ -114,7 +116,8 @@ export type LinkStartOutcome = 'navigating' | 'signed-out' | 'offline' | 'unavai
  * - **Send back** removes the entry. A party member is refused here, before
  *   any request — it has to be benched at the team desk first, because a
  *   Pokémon the player is about to take into a dungeon vanishing from the
- *   party is a worse surprise than one more click.
+ *   party is a worse surprise than one more click. Either one of a fusion
+ *   (doc 113 §3) is refused the same way, until the two are separated.
  *
  * The rest of the game never waits on any of this (the offline rule): the
  * only callers are the storage pane and the settings row, both of which say
@@ -202,9 +205,9 @@ export class BrobotTransferService {
     // ── send-back: PMD → brobot ─────────────────────────────────────────────
 
     async sendBack(pokemon: TravellingPokemon): Promise<TransferOutcome> {
-        const entry = pokemon.registerId
-            ? ((await this.save.getRoster()).find(r => r.id === pokemon.registerId) ?? null)
-            : null;
+        const roster = pokemon.registerId ? await this.save.getRoster() : [];
+        const entry = roster.find(r => r.id === pokemon.registerId) ?? null;
+        if (entry && fusedWithWhom(fusionLinks(roster), entry.id)) return { ok: false, reason: 'fused' };
         if (entry && entry.partySlot >= 0) return { ok: false, reason: 'in-party' };
 
         // brobot is handed the level the register MIRRORS, which is whatever
@@ -364,6 +367,8 @@ export function refusalKey(reason: TransferRefusal): string {
             return 'transfer.refusal.unavailable';
         case 'roster-full':
             return 'transfer.refusal.rosterFull';
+        case 'fused':
+            return 'transfer.refusal.fused';
         case 'in-party':
             return 'transfer.refusal.inParty';
         case 'not-linked':

@@ -63,7 +63,7 @@ import type {
     PartyTargetMember,
     PartyTargetRow,
 } from '../../../../shared/lib/items/item-target';
-import { isPrimalForme, megaEligibility } from '../../../../shared/lib/pokemon-data';
+import { formeMoveType, isPrimalForme, megaOffer, plainMoves } from '../../../../shared/lib/pokemon-data';
 import { canLearnMove, chainBlockAt, joinMoves, joinRefusal, linkBoxRequiredAt } from '../../lib/progression';
 import { dropFloorGains } from '../../lib/floor-gains';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -950,12 +950,13 @@ export class DungeonGroundMenuComponent {
     protected readonly canRest = computed(() => this.runService.isActive() && !this.tutorialSkip.visible());
     /**
      * The forme the leader can change into now (it holds a stone, knows
-     * Dragon Ascent, or holds its Primal orb, doc 109), or null: none, or it
-     * is in one already.
+     * Dragon Ascent, or holds its Primal orb, doc 109; a Zygarde with its
+     * Zygardite only once it is Complete, doc 114), or null: none, or it is in
+     * one already.
      */
     private readonly megaOffer = computed(() => {
         const p = this.store.playerEntity();
-        return (p && !p.megaForme && megaEligibility(p.speciesName, p.heldItem, p.moves)) || null;
+        return (p && megaOffer(p)) || null;
     });
     protected readonly canMega = computed(() => this.megaOffer() !== null);
     private readonly destroyRef = inject(DestroyRef);
@@ -1441,7 +1442,8 @@ export class DungeonGroundMenuComponent {
             species: entity.speciesName,
             isLeader: entity.isPlayer === true,
             stats: entity.stats,
-            moves: entity.moves,
+            // As a disc names them: a fused Pokémon's Fusion Bolt is its Scary Face (doc 113 §2)
+            moves: plainMoves(entity.speciesName, entity.moves),
             moveSlots: entity.moveSlots,
             statuses: entity.statuses,
         }));
@@ -2988,7 +2990,11 @@ export class DungeonGroundMenuComponent {
               : isDryMove(slot)
                 ? this.t('dungeon.hud.moves.no_pp')
                 : '';
-        return this.groundMoveRow(slot.name, { now: slot.currentPp, max: slot.maxPp }, state, state !== '');
+        const row = this.groundMoveRow(slot.name, { now: slot.currentPp, max: slot.maxPp }, state, state !== '');
+        // The type its forme gives the move, as its card shows it (`liveDetails`).
+        const leader = this.store.playerEntity();
+        const type = leader && formeMoveType(leader.speciesName, leader.formeSpecies, slot.name);
+        return type ? { ...row, type } : row;
     }
 
     /** A move row's accessible name (`moveRowAriaLabel`), with this page's states. */

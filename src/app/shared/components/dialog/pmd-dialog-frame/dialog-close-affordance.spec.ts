@@ -67,36 +67,6 @@ const FRAME_SOURCE = readFileSync(
     'utf8',
 );
 
-/**
- * The frames whose header row is EMPTY on purpose, because no X ever shows
- * there: each is opened with `disableClose`, and `openedIn` is the file that
- * says so (the audit below reads it there). A frame binding a literal
- * `[closable]="false"` needs no entry. Nothing else goes on this list: a
- * closable dialog titles itself in the header.
- */
-const NO_X_FRAMES: Record<string, { component: string; openedIn: string }> = {
-    'src/app/features/dungeon/ui/dialog/dungeon-defeat-dialog/dungeon-defeat-dialog.component.ts': {
-        component: 'DungeonDefeatDialogComponent',
-        openedIn: 'src/app/features/dungeon/ui/hud/dungeon-result-overlay.component.ts',
-    },
-    'src/app/features/multiplayer/ui/dialog/spar-result-dialog/spar-result-dialog.component.ts': {
-        component: 'SparResultDialogComponent',
-        openedIn: 'src/app/features/dungeon/scenes/dungeon.scene.ts',
-    },
-    'src/app/shared/components/dialog/save-database-failure-dialog/save-database-failure-dialog.component.ts': {
-        component: 'SaveDatabaseFailureDialogComponent',
-        openedIn: 'src/app/core/services/database/save-database-failure-host.service.ts',
-    },
-    'src/app/shared/components/dialog/save-conflict-dialog/save-conflict-dialog.component.ts': {
-        component: 'SaveConflictDialogComponent',
-        openedIn: 'src/app/core/services/sync/save-conflict-host.service.ts',
-    },
-    'src/app/shared/components/dialog/foreign-save-dialog/foreign-save-dialog.component.ts': {
-        component: 'ForeignSaveDialogComponent',
-        openedIn: 'src/app/core/services/sync/save-conflict-host.service.ts',
-    },
-};
-
 /** Every non-spec component source (and template file) under src/app. */
 function templateSources(dir: string): readonly string[] {
     return appSourceFiles(dir, { extensions: ['.ts', '.html'] });
@@ -107,6 +77,8 @@ interface FrameUse {
     readonly attrs: string;
     /** Whether a DIRECT child of the frame, outside any control-flow block, is `pmdDialogHeader`. */
     readonly projectsHeader: boolean;
+    /** Every `<h1>` and `<h2>` in the frame outside a `pmdDialogHeader`; `top` is a direct child, in a block or not. */
+    readonly bodyHeadings: readonly { readonly top: boolean; readonly tag: string }[];
 }
 
 const VOID_ELEMENTS = new Set(['area', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'wbr']);
@@ -133,18 +105,28 @@ function frameUses(template: string): FrameUse[] {
         let depth = 0;
         let blocks = 0;
         let projectsHeader = false;
+        /** The depth of the `pmdDialogHeader` being read, if any. */
+        let header: number | null = null;
+        const bodyHeadings: { top: boolean; tag: string }[] = [];
         for (let t = token.exec(text); t; t = token.exec(text)) {
             if (t[5] === '{') blocks++;
             else if (t[5] === '}') blocks--;
             else if (t[1]) {
                 if (depth === 0 && t[2] === 'app-pmd-dialog-frame') break;
                 depth--;
+                if (depth === header) header = null;
             } else {
-                if (depth === 0 && blocks === 0 && /\bpmdDialogHeader\b/.test(t[3])) projectsHeader = true;
-                if (!t[4] && !VOID_ELEMENTS.has(t[2].toLowerCase())) depth++;
+                const opens = !t[4] && !VOID_ELEMENTS.has(t[2].toLowerCase());
+                const inHeader = depth === 0 && blocks === 0 && /\bpmdDialogHeader\b/.test(t[3]);
+                if (inHeader) projectsHeader = true;
+                if (inHeader && opens) header = depth;
+                if (!inHeader && header === null && /^h[12]$/i.test(t[2])) {
+                    bodyHeadings.push({ top: depth === 0, tag: template.slice(t.index, t.index + t[0].length) });
+                }
+                if (opens) depth++;
             }
         }
-        uses.push({ attrs, projectsHeader });
+        uses.push({ attrs, projectsHeader, bodyHeadings });
     }
     return uses;
 }
@@ -497,14 +479,20 @@ describe('dialog frame: the header X', () => {
     });
 });
 
-describe('dialog frame: a header row never holds only the X', () => {
+describe('dialog frame: the title is in the header', () => {
     /*
      * Hub UI audit 2026-11-06: the Persian Bank, Play Together, the Quiz
      * Tent's confirm and four more titled themselves in the BODY, so the
      * frame drew a header band holding nothing but the X (~70px on a
      * phone, which pushed the bank's deeds below the fold on a landscape
-     * one) and the title sat under it. A closable frame passes `title` or
-     * projects its heading as a top-level `[pmdDialogHeader]` child.
+     * one) and the title sat under it.
+     *
+     * A dialog with no X was let off until 2027-01-01. On a phone the frame
+     * draws the title row's band whether or not a title is in it, so those
+     * dialogs (the three about saves, the defeat, the spar's result) had
+     * their title and first lines hidden behind it. So no frame is let off
+     * for having no X: it passes `title` or projects its heading as a
+     * top-level `[pmdDialogHeader]` child.
      */
     const uses = templateSources(join(APP_ROOT, 'src/app')).flatMap(file => {
         const source = appSourceText(file);
@@ -512,6 +500,9 @@ describe('dialog frame: a header row never holds only the X', () => {
         const name = relative(APP_ROOT, file);
         return inlineTemplates(source, file).flatMap(t => frameUses(t).map(use => ({ file: name, ...use })));
     });
+    const titled = (use: FrameUse) => use.projectsHeader || /(?:^|\s)\[?title\]?=/.test(use.attrs);
+    /** A place walked into has no header row at all, whatever closes it (the frame's own rule). */
+    const isPlace = (use: FrameUse) => /size\]?="[^"]*\bplace\b/.test(use.attrs);
 
     it('finds the frames it audits', () => {
         // A parser that found nothing would pass everything.
@@ -519,32 +510,23 @@ describe('dialog frame: a header row never holds only the X', () => {
         expect(uses.filter(use => use.projectsHeader).length).toBeGreaterThan(40);
     });
 
-    it('titles every closable frame in its header', () => {
-        const xOnly = uses
-            .filter(use => !use.projectsHeader)
-            .filter(use => !/(?:^|\s)\[?title\]?=/.test(use.attrs))
+    it('titles every frame in its header', () => {
+        const untitled = uses
+            .filter(use => !titled(use) && !isPlace(use))
+            // A scene that shows no title at all (the story box, the evolution
+            // scene): the next test holds it to having none.
             .filter(use => !/\[closable\]="false"/.test(use.attrs))
-            // A place walked into never shows an X, whatever closes it (the frame's own rule).
-            .filter(use => !/size\]?="[^"]*\bplace\b/.test(use.attrs))
-            .filter(use => !(use.file in NO_X_FRAMES))
             .map(use => use.file);
-        expect(xOnly, 'pass `title`, or move the heading into a top-level [pmdDialogHeader] child').toEqual([]);
+        expect(untitled, 'pass `title`, or move the heading into a top-level [pmdDialogHeader] child').toEqual([]);
     });
 
-    it('lists only frames that really have no X, and that still exist', () => {
-        for (const [file, { component, openedIn }] of Object.entries(NO_X_FRAMES)) {
-            const own = uses.filter(use => use.file === file);
-            expect(own.length, `${file} no longer draws a frame`).toBeGreaterThan(0);
-            expect(
-                own.every(use => !use.projectsHeader && !/(?:^|\s)\[?title\]?=/.test(use.attrs)),
-                `${file} has a header now; take it off NO_X_FRAMES`,
-            ).toBe(true);
-            const opener = readFileSync(join(APP_ROOT, openedIn), 'utf8');
-            expect(
-                new RegExp(`${component},\\s*\\{[^}]*disableClose:\\s*true`).test(opener),
-                `${openedIn} must open ${component} with disableClose, or it shows an X over an empty header`,
-            ).toBe(true);
-        }
+    it('leaves no title in the body', () => {
+        // Under a titled header, a heading deeper in the body is a section's
+        // (Settings' pages); one that is the frame's own child is a title.
+        const stray = uses
+            .filter(use => !isPlace(use))
+            .flatMap(use => use.bodyHeadings.filter(h => h.top || !titled(use)).map(h => `${use.file}: ${h.tag}`));
+        expect(stray, 'move it into a top-level [pmdDialogHeader] child').toEqual([]);
     });
 
     it('reads a nested or block-wrapped heading as NOT projected', () => {
@@ -566,5 +548,15 @@ describe('dialog frame: a header row never holds only the X', () => {
         expect(nested.map(u => u.projectsHeader)).toEqual([false]);
         expect(blocked.map(u => u.projectsHeader)).toEqual([false]);
         expect(direct.map(u => u.projectsHeader)).toEqual([true]);
+    });
+
+    it('tells a title in the body from one in the header', () => {
+        const tops = (body: string) =>
+            frameUses(`<app-pmd-dialog-frame label="x">${body}</app-pmd-dialog-frame>`)[0].bodyHeadings.map(h => h.top);
+        expect(tops('<h2 class="title">T</h2><p>b</p>')).toEqual([true]);
+        expect(tops('@if (a) { <h2 class="title">T</h2> <p>b</p> }')).toEqual([true]);
+        expect(tops('<h2 pmdDialogHeader>T</h2><div><h2>Section</h2></div>')).toEqual([false]);
+        expect(tops('<div pmdDialogHeader><div><h2>T</h2></div><input /></div><p>b</p>')).toEqual([]);
+        expect(tops('<div pmdDialogHeader><h2>T</h2></div><h2>Again</h2>')).toEqual([true]);
     });
 });

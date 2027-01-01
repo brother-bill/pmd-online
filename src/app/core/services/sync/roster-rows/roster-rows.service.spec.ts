@@ -485,6 +485,83 @@ describe('RosterRowsService', () => {
         expect(server.changes).toHaveLength(1);
     });
 
+    // ─── a fusion (doc 113 §4) ───
+
+    /** A Kyurem here, and a Zekrom in the box. */
+    async function pair(): Promise<{ kyurem: string; zekrom: string }> {
+        const kyurem = await save().addToRoster('Kyurem', 50);
+        const zekrom = await save().addToRoster('Zekrom', 50);
+        for (const { id } of [kyurem, zekrom]) await save().updateRosterEntry(id, { partySlot: -1 });
+        return { kyurem: kyurem.id, zekrom: zekrom.id };
+    }
+
+    it('pushes fusing and separating as one change each, to the one Pokémon', async () => {
+        const { kyurem, zekrom } = await pair();
+        await begin();
+        await save().setFusedWith(kyurem, { id: zekrom, species: 'Zekrom' });
+        await flushed();
+        expect(server.entry(kyurem)?.fusedWith).toEqual({ id: zekrom, species: 'Zekrom' });
+        await save().setFusedWith(kyurem, null);
+        await flushed();
+        expect('fusedWith' in server.entry(kyurem)!).toBe(false);
+        expect(server.changes.map(change => change.id)).toEqual([kyurem, kyurem]);
+    });
+
+    it('takes in a pair another device caught and fused, whole, and repaints the one that changed', async () => {
+        const { kyurem } = await pair();
+        await begin();
+        const seen: (string | undefined)[] = [];
+        TestBed.inject(RosterIdentityService).changes.subscribe(({ after }) => seen.push(after.fusedWith?.id));
+        const plain = server.entry(kyurem)!;
+        server.put({ ...plain, fusedWith: { id: 'theirs', species: 'Reshiram' } });
+        server.put({ ...plain, id: 'theirs', species: 'Reshiram', dexNo: 643 });
+        answered();
+        await vi.waitFor(async () => expect((await named('Kyurem')).fusedWith?.id).toBe('theirs'));
+        await vi.waitFor(() => expect(seen).toEqual(['theirs']));
+        await pause(60);
+        expect((await named('Kyurem')).fusedWith?.id).toBe('theirs');
+        expect(rows().whole()).toBe(true);
+    });
+
+    it('ends a fusion whose partner another device set free or put in its party, once all of that is in', async () => {
+        const { kyurem, zekrom } = await pair();
+        await save().setFusedWith(kyurem, { id: zekrom, species: 'Zekrom' });
+        await begin();
+        server.put({ ...server.entry(zekrom)!, partySlot: 2 });
+        answered();
+        await vi.waitFor(async () => expect('fusedWith' in (await named('Kyurem'))).toBe(false));
+        expect((await named('Zekrom')).partySlot).toBe(2);
+        await flushed();
+        expect('fusedWith' in server.entry(kyurem)!).toBe(false);
+
+        await save().updateRosterEntry(zekrom, { partySlot: -1 });
+        await save().setFusedWith(kyurem, { id: zekrom, species: 'Zekrom' });
+        await flushed();
+        server.put(null, zekrom);
+        answered();
+        await vi.waitFor(async () => expect('fusedWith' in (await named('Kyurem'))).toBe(false));
+    });
+
+    it('is no whole roster while one row won over a change here and those beside it are unread', async () => {
+        const { kyurem, zekrom } = await pair();
+        await save().updateRosterEntry(zekrom, { partySlot: 2 });
+        await begin();
+        expect(rows().whole()).toBe(true);
+        // Another device took Zekrom out of the party and fused the two; only Kyurem's row is met by a change here.
+        server.put({ ...server.entry(zekrom)!, partySlot: -1 });
+        server.put({ ...server.entry(kyurem)!, fusedWith: { id: zekrom, species: 'Zekrom' } });
+        await save().updateRosterEntry(kyurem, { level: 51 });
+        await vi.waitFor(async () => expect((await named('Kyurem')).fusedWith?.id).toBe(zekrom));
+        expect((await named('Zekrom')).partySlot).toBe(2);
+        expect(rows().whole()).toBe(false);
+
+        answered();
+        await vi.waitFor(async () => expect((await named('Zekrom')).partySlot).toBe(-1));
+        await vi.waitFor(() => expect(rows().whole()).toBe(true));
+        await pause(60);
+        expect((await named('Kyurem')).fusedWith?.id).toBe(zekrom);
+    });
+
     /** Links and switched-off IQ skills on the Pikachu here. */
     async function arranged(): Promise<string> {
         const { id } = await named('Pikachu');

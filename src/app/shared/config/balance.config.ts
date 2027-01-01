@@ -1652,6 +1652,41 @@ export const BALANCE = {
         seededGenerator: 24,
     },
     /**
+     * Ogerpon's three masks, from her own boss in Uproar Forest (doc 109 §11).
+     * The odds and the certain win are `formeItems`' own (the owner's rule).
+     *
+     * - `dropsEnabled`: a switch of their own, off until the owner turns it
+     *   on. It needs the server that knows the three items (pmd-contracts'
+     *   lists, and the town relay's `tf`) and their icons. Off, her boss drops
+     *   none and no public page names them.
+     */
+    ogerponMasks: {
+        dropsEnabled: false as boolean,
+    },
+    /**
+     * Mega Zygarde (doc 114 §3.4): the Zygardite from Zygarde's own boss. Its
+     * odds and the certain win are `formeItems`' own.
+     *
+     * - `dropsEnabled`: a switch of its own, off until the owner turns it on.
+     *   `zygardeComplete` has to be on first, and the server has to know the
+     *   item (pmd-contracts' lists). Off, the boss drops none and no public
+     *   page names it.
+     */
+    zygardeMega: {
+        dropsEnabled: false as boolean,
+    },
+    /**
+     * The fusion tools: the DNA Splicers, the N-Solarizer and the N-Lunarizer
+     * (doc 113 §3).
+     *
+     * - `dropsEnabled`: the switch, off until the owner has seen the Pit's
+     *   numbers (§7). Off, nothing hands a tool out and no public page names
+     *   one. Separating never asks it.
+     */
+    fusions: {
+        dropsEnabled: false as boolean,
+    },
+    /**
      * The Mirror Ribbon, which changes a Pokémon's gender (doc 111).
      *
      * - `dropsEnabled`: the switch, on since 2026-12-29. Off,
@@ -2909,12 +2944,29 @@ export const BALANCE = {
          */
         settleMs: 250,
         /**
+         * How long the open waits for one small read of every collection
+         * (`SaveReopen.unreadable`) before it goes on without the answer. A
+         * healthy read takes milliseconds, and a file the browser cannot open
+         * says so at once; this only keeps a read that never answers from
+         * holding the boot.
+         */
+        firstReadMs: 5_000,
+        /**
          * The bound on the whole reopen: opening the connections and reading
          * every collection to check it. A healthy one is well under a second
          * on a phone; past this the save is treated as closed and the Reload
          * prompt goes up, rather than holding every write for good.
          */
         timeoutMs: 15_000,
+    },
+
+    /**
+     * A live read of the save that failed (`retryFailedRead`) is made again
+     * after `firstMs`, then twice as long each time, up to `maxMs`.
+     */
+    saveReadRetry: {
+        firstMs: 1_000,
+        maxMs: 30_000,
     },
 
     /**

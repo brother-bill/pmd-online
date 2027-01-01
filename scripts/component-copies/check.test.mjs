@@ -99,6 +99,28 @@ test('a per-file count may not rise, and a fall asks for the baseline to be lowe
     assert.deepEqual(lowered(found, held({ [id]: { translator: 1 } })).files, { [id]: { translator: 1 } });
 });
 
+test('a t() of its own counts in every class that can inject the shared one', () => {
+    const own = 't(key: string) { return this.trans.instant(key); }';
+    const counted = {
+        'src/app/a.component.ts': component('[]', own),
+        'src/app/b.directive.ts': `@Directive({ selector: '[b]' })\nexport class B { ${own} }\n`,
+        'src/app/c.service.ts': `@Injectable({ providedIn: 'root' })\nexport class C { ${own} }\n`,
+        'src/app/d-store.ts': `@Injectable()\nexport class D { ${own} }\n`,
+        // A base class has no decorator; its injected field tells.
+        'src/app/e-base.ts': `export abstract class E { protected readonly trans = inject(TranslateService); ${own} }\n`,
+    };
+    const found = scanned({
+        ...counted,
+        // Handed its translator, so it cannot inject one.
+        'src/app/script.ts': `export class Script { constructor(private readonly trans: TranslationService) {} ${own} }\n`,
+        'src/app/shared.service.ts': '@Injectable()\nexport class S { private readonly t = injectText(); }\n',
+    });
+    assert.deepEqual([...found.files.keys()].sort(), Object.keys(counted));
+    for (const entry of found.files.values()) assert.equal(entry.translator, 1);
+    assert.equal(found.components, 1);
+    assert.equal(hold(found, held({})).failures.length, 5);
+});
+
 test('exact copies: over the ceiling fails, under it is a reminder', () => {
     const found = scanned({
         'src/app/a.component.ts': component(`[\`${CARD}\`]`),

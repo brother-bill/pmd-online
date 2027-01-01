@@ -84,6 +84,26 @@ describe('HomeResidentsService (doc 22 §7)', () => {
         expect(await service.assign('p')).toEqual({ ok: false, reason: 'is-partner' });
     });
 
+    it('has no room, no view and no offer for the partner inside a fusion, and keeps the room it had (doc 113 §3)', async () => {
+        const { service, save } = setup(s => {
+            s.home['residents'] = ['zekrom'];
+            s.roster = [member('kyurem', -1, 'Kyurem'), member('zekrom', -1, 'Zekrom')];
+        });
+        const note = (on: boolean) => Object.assign(save.roster[0], { fusedWith: on ? { id: 'zekrom', species: 'Zekrom' } : undefined });
+        const ids = (rows: readonly { id: string }[]) => rows.map(({ id }) => id);
+        expect(ids(await service.residents())).toEqual(['zekrom']);
+        note(true);
+        expect(await service.residents()).toEqual([]);
+        expect(ids(await service.candidates())).toEqual(['kyurem']);
+        save.home['residents'] = [];
+        expect(ids(await service.candidates())).toEqual(['kyurem']);
+        expect(await service.assign('zekrom')).toEqual({ ok: false, reason: 'fused' });
+        expect(await service.assign('kyurem')).toEqual({ ok: true });
+        save.home['residents'] = ['zekrom'];
+        note(false);
+        expect(ids(await service.residents())).toEqual(['zekrom']);
+    });
+
     it('refuses when the house is full', async () => {
         const { service } = setup(s => {
             s.home = { id: 'main', tier: 1 }; // capacity 1
