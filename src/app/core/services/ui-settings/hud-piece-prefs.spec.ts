@@ -1,16 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { parseHudPiecePrefs } from './hud-piece-prefs';
+import { type HudPlace, parseHudPiecePrefs } from './hud-piece-prefs';
 import { UiSettingsService } from './ui-settings.service';
 
 const KEY = 'pmd:ui-settings';
+const PIECES = 'pmd:hud-pieces';
+const CORNER: HudPlace = { x: 'right', dxEm: 1.5, y: 'bottom', dyEm: 0 };
 
-/** The dungeon's move bar's width (owner, 2026-12-31), kept per device by piece id. */
+/** The dungeon HUD's pieces as the player sized and placed them (owner, 2026-12-31; doc 116), kept per device by piece id. */
 describe('HUD piece preferences', () => {
-    beforeEach(() => localStorage.removeItem(KEY));
-    afterEach(() => {
-        TestBed.resetTestingModule();
-        localStorage.removeItem(KEY);
-    });
+    afterEach(() => TestBed.resetTestingModule());
 
     const fresh = () => {
         TestBed.resetTestingModule();
@@ -31,10 +29,73 @@ describe('HUD piece preferences', () => {
         for (const widthEm of ['12', 0, -3, Number.NaN, Infinity, 5000, null]) {
             expect(parseHudPiecePrefs({ 'move-bar': { widthEm } }), String(widthEm)).toEqual({});
         }
-        expect(parseHudPiecePrefs({ 'move-bar': { widthEm: 9, extra: 1 }, minimap: { widthEm: 9 } })).toEqual({ 'move-bar': { widthEm: 9 } });
+        expect(parseHudPiecePrefs({ 'move-bar': { widthEm: 9, extra: 1 }, teapot: { widthEm: 9 } })).toEqual({ 'move-bar': { widthEm: 9 } });
         const settings = fresh();
         settings.setHudPiece('move-bar', { widthEm: 9 });
         settings.setHudPiece('move-bar', { widthEm: Number.NaN });
         expect(settings.hudPiece('move-bar')).toEqual({ widthEm: 9 });
+    });
+
+    it('keeps a place and a size for every piece, and drops a place that cannot be one', () => {
+        const settings = fresh();
+        settings.setHudPiece('minimap', { widthEm: 12, place: CORNER });
+        settings.setHudPiece('requests', { heightEm: 6 });
+        const after = fresh();
+        expect(after.hudPiece('minimap')).toEqual({ widthEm: 12, place: CORNER });
+        expect(after.hudPiece('requests')).toEqual({ heightEm: 6 });
+        for (const broken of [{ x: 'center' }, { y: 'middle' }, { dxEm: -1 }, { dyEm: '2' }, { dxEm: Number.NaN }, { dyEm: 5000 }]) {
+            const place = { ...CORNER, ...broken } as HudPlace;
+            expect(parseHudPiecePrefs({ minimap: { widthEm: 9, place } }), JSON.stringify(broken)).toEqual({ minimap: { widthEm: 9 } });
+            after.setHudPiece('minimap', { widthEm: 3, place });
+            expect(after.hudPiece('minimap'), 'the whole change is ignored').toEqual({ widthEm: 12, place: CORNER });
+        }
+        expect(parseHudPiecePrefs({ floor: { place: { ...CORNER, x: 'middle' } } }).floor?.place?.dxEm).toBe(0);
+    });
+
+    it('changes one thing of a piece and leaves the rest of it', () => {
+        const settings = fresh();
+        settings.setHudPiece('move-bar', { place: CORNER });
+        settings.setHudPiece('move-bar', { widthEm: 9 });
+        expect(settings.hudPiece('move-bar')).toEqual({ widthEm: 9, place: CORNER });
+        settings.setHudPiece('move-bar', { widthEm: undefined });
+        expect(settings.hudPiece('move-bar')).toEqual({ place: CORNER });
+        settings.setHudPiece('move-bar', { place: undefined });
+        expect(settings.hudPiece('move-bar')).toBeUndefined();
+    });
+
+    it('takes over the bar\'s width a build before this one stored', () => {
+        localStorage.setItem(KEY, JSON.stringify({ v: 1, scale: 1, hudPieces: { 'move-bar': { widthEm: 9 } } }));
+        const settings = fresh();
+        expect(settings.hudPiece('move-bar')).toEqual({ widthEm: 9 });
+        settings.setHudPiece('minimap', { place: CORNER });
+        expect(fresh().hudPiece('move-bar')).toEqual({ widthEm: 9 });
+    });
+
+    it('keeps the places when a tab from before the update saves a setting (doc 116, trap 6)', () => {
+        fresh().setHudPiece('minimap', { place: CORNER });
+        // That tab writes the whole blob, with the one piece and field it knows.
+        const older = JSON.stringify({ v: 1, scale: 1.25, hudPieces: { 'move-bar': { widthEm: 9 } } });
+        localStorage.setItem(KEY, older);
+        expect(fresh().hudPiece('minimap')).toEqual({ place: CORNER });
+        // And what was reset does not come back from it.
+        fresh().resetHudPiece('minimap');
+        localStorage.setItem(KEY, older);
+        expect(JSON.parse(localStorage.getItem(PIECES)!)).toEqual({});
+        expect(fresh().hudPiece('move-bar')).toBeUndefined();
+    });
+
+    it('two tabs of this build keep each other\'s pieces', () => {
+        const first = fresh();
+        const second = fresh();
+        first.setHudPiece('minimap', { place: CORNER });
+        second.setHudPiece('requests', { widthEm: 9 });
+        second.setScale(1.25);
+        const after = fresh();
+        expect([after.hudPiece('minimap'), after.hudPiece('requests')]).toEqual([{ place: CORNER }, { widthEm: 9 }]);
+    });
+
+    it('starts from the usual HUD when what is stored is broken', () => {
+        localStorage.setItem(PIECES, '{no');
+        expect(fresh().hudPiece('move-bar')).toBeUndefined();
     });
 });
