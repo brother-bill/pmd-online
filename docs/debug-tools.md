@@ -87,10 +87,11 @@ opens it again. **Close** takes the tab away too.
 
 ### The move cards on a phone on its side, on trial
 
-`?dev&sideways-moves=a`, `b` or `c` draws one of three layouts for the move
-cards on a floor of a phone on its side with the touch buttons up, behind the
-same gate (`SidewaysTrialService`). Without the query, or behind a shut gate,
-nothing changes.
+`?dev&sideways-moves=b` draws the layout on trial for a floor of a phone on
+its side with the touch buttons up, behind the same gate
+(`SidewaysTrialService`): one-line move cards at the very foot, and !, the
+log's button and START at the top, beside the party panel. Without the query,
+or behind a shut gate, nothing changes.
 
 ### The map browser and its banner
 

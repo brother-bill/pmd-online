@@ -6,10 +6,10 @@ import { TouchDeckService } from '../../../../core/services/touch-device/touch-d
 import { SidewaysTrialService, sidewaysTrialAsked } from './sideways-trial.service';
 
 describe('sidewaysTrialAsked', () => {
-    it('reads the three layouts and nothing else', () => {
-        expect(['a', 'b', 'c'].map(id => sidewaysTrialAsked(`?dev&sideways-moves=${id}`))).toEqual(['a', 'b', 'c']);
-        for (const search of ['', '?dev', '?sideways-moves', '?sideways-moves=d', '?sideways-moves=A']) {
-            expect(sidewaysTrialAsked(search), search).toBeNull();
+    it('reads the one layout and nothing else', () => {
+        expect(sidewaysTrialAsked('?dev&sideways-moves=b')).toBe(true);
+        for (const search of ['', '?dev', '?sideways-moves', '?sideways-moves=a', '?sideways-moves=B']) {
+            expect(sidewaysTrialAsked(search), search).toBe(false);
         }
     });
 });
@@ -18,7 +18,7 @@ describe('SidewaysTrialService', () => {
     const before = window.location.href;
     afterEach(() => window.history.replaceState(null, '', before));
 
-    function layout(at: { search?: string; allowed?: boolean; onSide?: boolean; deck?: boolean }) {
+    function on(at: { search?: string; allowed?: boolean; onSide?: boolean; deck?: boolean }) {
         window.history.replaceState(null, '', `/${at.search ?? '?dev&sideways-moves=b'}`);
         TestBed.configureTestingModule({
             providers: [
@@ -27,11 +27,11 @@ describe('SidewaysTrialService', () => {
                 { provide: TouchDeckService, useValue: { corners: signal(at.deck ?? true) } },
             ],
         });
-        return TestBed.inject(SidewaysTrialService).layout();
+        return TestBed.inject(SidewaysTrialService).on();
     }
 
-    it('is the layout asked for, on a floor of a phone on its side with the touch buttons up', () => {
-        expect(layout({})).toBe('b');
+    it('is on, on a floor of a phone on its side with the touch buttons up', () => {
+        expect(on({})).toBe(true);
     });
 
     it.each([
@@ -40,6 +40,6 @@ describe('SidewaysTrialService', () => {
         ['a phone held upright, a computer, or off a floor', { onSide: false }],
         ['the touch buttons are hidden', { deck: false }],
     ])('is what ships: %s', (_, at) => {
-        expect(layout(at)).toBeNull();
+        expect(on(at)).toBe(false);
     });
 });

@@ -216,8 +216,8 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
              (PhoneLayoutService.hudFolded); the bar also folds for any
              scene, since the story box sits over it. -->
         <app-dungeon-bar-layouts />
-        @if (sidewaysTrial(); as trial) {
-        <app-dungeon-sideways-trial [layout]="trial" />
+        @if (sidewaysTrial()) {
+        <app-dungeon-sideways-trial />
         }
         <!-- Off the board before the team: the picture is dark, and the
              HUD stays up over it (what folds for it: FloorWaitFold). -->
@@ -1099,8 +1099,8 @@ export class DungeonHudOverlayComponent {
     /** The touch buttons are up over the bottom corners: the dock and the log are along the top. */
     protected readonly corners = inject(TouchDeckService).corners;
     protected readonly pictureLog = inject(PictureLogService);
-    /** A layout on trial behind the Dev tools' gate; null for every player. */
-    protected readonly sidewaysTrial = inject(SidewaysTrialService).layout;
+    /** The layout on trial behind the Dev tools' gate: never a player's. */
+    protected readonly sidewaysTrial = inject(SidewaysTrialService).on;
     /** How much of the HUD gives way to the waiting screen (`FloorWaitFold`). */
     protected readonly waitFold = inject(FloorWaitService).fold.asReadonly();
     private readonly ui = inject(UiSettingsService);
