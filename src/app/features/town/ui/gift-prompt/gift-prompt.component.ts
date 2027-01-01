@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { GiftService } from '../../../../core/services/grant/gift.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../../shared/enums/scenes';
@@ -128,10 +128,10 @@ export const GIFT_PROMPT_PAD_BUTTONS = { open: LibGamepadButton.X, dismiss: LibG
     ],
 })
 export class GiftPromptComponent {
+    protected readonly t = injectText();
     private readonly gifts = inject(GiftService);
     private readonly scenes = inject(SceneService);
     private readonly dialogs = inject(DialogService);
-    private readonly trans = inject(TranslationService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -180,10 +180,6 @@ export class GiftPromptComponent {
     /** Pad glyphs on the buttons, while a pad is what the player is holding. */
     protected padHints(): boolean {
         return this.inputDevice.device() === 'gamepad';
-    }
-
-    protected t(key: string): string {
-        return String(this.trans.instant(key));
     }
 
     protected noteReturn(event: FocusEvent): void {

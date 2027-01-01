@@ -9,8 +9,8 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../core/services/asset.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { RegionIconComponent } from '../../../../shared/components/region-icon/region-icon.component';
 import {
     WORLD_MAP,
@@ -519,10 +519,10 @@ let routeMaskIds = 0;
     ],
 })
 export class StoryMapOverlayComponent {
+    protected readonly t = injectText();
     private readonly maps = inject(StoryMapService);
     private readonly art = inject(WorldMapArtService);
     private readonly assets = inject(AssetService);
-    private readonly trans = inject(TranslationService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     protected readonly stage = WORLD_MAP;
@@ -652,10 +652,6 @@ export class StoryMapOverlayComponent {
 
     protected placeName(place: StoryMapPlace): string {
         return this.t(storyMapPlaceKey(place));
-    }
-
-    protected t(key: string, params?: Record<string, string>): string {
-        return String(this.trans.instant(key, params));
     }
 
     private list(names: readonly string[]): string {

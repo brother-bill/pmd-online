@@ -8,9 +8,9 @@ import {
 } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { LibGameButtonDirective, LibSoundFxService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DailyCycleService } from '../../../../../core/services/daily-cycle/daily-cycle.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { MINIGAME_VISITS } from '../../../../../core/services/play-numbers/minigame-visits';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -435,12 +435,12 @@ interface Hole {
     ],
 })
 export class DailyDigComponent {
+    protected readonly t = injectText();
     private readonly daily = inject(DailyCycleService);
     private readonly town = inject(TownRecordsService);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly grants = inject(ItemGrantService);
-    private readonly trans = inject(TranslationService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly destroyRef = inject(DestroyRef);
     /** This stay at the patch, for the player numbers. */
@@ -744,11 +744,5 @@ export class DailyDigComponent {
 
     private itemName(itemId: string): string {
         return itemNameText(itemId, (key, params) => this.t(key, params));
-    }
-
-    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
@@ -12,6 +11,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { FRIEND_AREAS_DIALOG } from '../../../../../core/dialogs/friend-areas.dialog';
 import type { FriendAreasMode } from '../../../../../core/dialogs/friend-areas.dialog';
 import { injectDialogData, injectDialogRef } from '../../../../../core/services/dialog/dialog-key';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { pokemonName, type Nicknamed } from '../../../../../shared/lib/team/pokemon-nickname';
 
 /**
@@ -217,11 +217,11 @@ interface CampRow {
     ],
 })
 export class FriendAreasDialogComponent {
+    readonly t = injectText();
     static readonly dialogKey = FRIEND_AREAS_DIALOG;
 
     readonly dialogRef = injectDialogRef(FRIEND_AREAS_DIALOG);
     private readonly data = injectDialogData(FRIEND_AREAS_DIALOG);
-    private readonly trans = inject(TranslationService);
     private readonly camps = inject(CampsService);
     private readonly save = inject(SaveService);
     private readonly dialogs = inject(DialogService);
@@ -268,11 +268,6 @@ export class FriendAreasDialogComponent {
 
     constructor() {
         void this.refresh();
-    }
-
-    t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     private campName(slug: FriendAreaSlug): string {

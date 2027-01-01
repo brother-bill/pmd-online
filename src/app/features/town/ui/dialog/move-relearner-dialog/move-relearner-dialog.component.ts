@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import {
     LibGameButtonDirective,
     LibGameMenuComponent,
@@ -15,6 +14,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import {
     eggMoveBaseSpecies,
@@ -35,7 +35,6 @@ import {
     type MoveRowPp,
 } from '../../../../../shared/components/move-row/move-row-label';
 import type { CraftIngredient } from '../../../../../shared/config/craft-recipes.config';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
@@ -422,11 +421,9 @@ let nextDetailsId = 0;
     ],
 })
 export class MoveRelearnerDialogComponent {
+    protected readonly t = injectText({ live: true });
     protected readonly dialogRef = inject(DialogRef);
     private readonly save = inject(SaveService);
-    private readonly trans = inject(TranslationService);
-    /** Read by `t`, so every name and line follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
     private readonly dialogs = inject(DialogService);
     private readonly sync = inject(SyncService);
 
@@ -505,11 +502,6 @@ export class MoveRelearnerDialogComponent {
             if (this.roster() !== roster) return;
             this.learners.update(map => new Map(map).set(move, found));
         });
-    }
-
-    protected t(key: string, params?: object): string {
-        this.language();
-        return String(this.trans.instant(key, params));
     }
 
     /** Profile, roster and materials, re-read after every purchase so each purse is live. */

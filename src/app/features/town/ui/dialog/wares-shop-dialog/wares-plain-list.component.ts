@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, input, output, viewChild } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 
 /** One thing for sale, in words. */
@@ -82,6 +82,7 @@ export interface PlainWare {
     ],
 })
 export class WaresPlainListComponent {
+    protected readonly translate = injectText();
     readonly rows = input.required<readonly PlainWare[]>();
     readonly purse = input('');
     /** How the last purchase went. */
@@ -103,7 +104,6 @@ export class WaresPlainListComponent {
         for (const ware of this.rows()) rooms.set(ware.room, [...(rooms.get(ware.room) ?? []), ware]);
         return [...rooms].map(([name, wares]) => ({ name, wares }));
     });
-    private readonly translations = inject(TranslationService);
     private readonly head = viewChild<string, ElementRef<HTMLElement>>('head', { read: ElementRef });
 
     constructor() {
@@ -122,10 +122,6 @@ export class WaresPlainListComponent {
 
     protected t(key: 'shelf.today' | 'goIn' | 'retry' | 'exit' | 'ready' | 'plainInfo' | 'buy'): string {
         return this.translate(`packRooms.wares.${key}`);
-    }
-
-    protected translate(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
     }
 
     protected factsOf({ size, owned, refusal }: PlainWare): string {

@@ -23,6 +23,7 @@ import {
     type GuildEmblemSymbol,
 } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
 import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
@@ -377,6 +378,7 @@ interface PartPicker {
     ],
 })
 export class GuildFormComponent {
+    protected readonly t = injectText();
     private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
@@ -516,11 +518,6 @@ export class GuildFormComponent {
             untracked(() => this.closeKeyboard(false));
             queueMicrotask(() => (field === 'name' ? this.nameField() : this.tagField())?.nativeElement.focus());
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected isPicked(part: PartPicker['part'], id: string): boolean {

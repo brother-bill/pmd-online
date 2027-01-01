@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import type { Signal } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGameCheckboxDirective, LibGameChoiceDirective } from '@singularity/ngx-ui';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 
 /** What the storage window shows here, live, and the moves it makes when pressed. */
@@ -147,8 +147,8 @@ export interface StoreRefillView {
     ],
 })
 export class StoreRefillDialogComponent {
+    protected readonly t = injectText();
     protected readonly view = inject<StoreRefillView>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
 
     /**
      * The box is set again once it is written: a switch put back before the
@@ -159,10 +159,5 @@ export class StoreRefillDialogComponent {
         const box = event.target as HTMLInputElement;
         await this.view.setKeepStarred(box.checked);
         box.checked = this.view.keepStarred();
-    }
-
-    protected t(key: string): string {
-        const value = this.trans.instant(key);
-        return typeof value === 'string' ? value : key;
     }
 }

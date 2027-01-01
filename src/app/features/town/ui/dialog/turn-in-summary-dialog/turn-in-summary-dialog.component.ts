@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
@@ -105,7 +105,7 @@ import type { TurnInSummaryData } from './turn-in-summary';
     ],
 })
 export class TurnInSummaryDialogComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly data = inject<TurnInSummaryData>(DIALOG_DATA);
     protected readonly headingId = 'turn-in-summary-heading';
@@ -119,10 +119,5 @@ export class TurnInSummaryDialogComponent {
 
     protected iconFailed(itemId: string): void {
         this.brokenIcons.update(ids => new Set(ids).add(itemId));
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

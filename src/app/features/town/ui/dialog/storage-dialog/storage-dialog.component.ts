@@ -38,7 +38,6 @@ import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { searchText } from '../../../../../shared/lib/util/search-text';
 import { CRAFTING_TABLE_ID } from '../../../../../shared/config/furniture-registry';
 import { PrizeHomeLoader } from '../../../../home/services/prize-home.lazy';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { EGG_ART } from '../../../../../shared/config/egg-art.config';
 import { AssetService } from '../../../../../core/services/asset.service';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
@@ -94,6 +93,7 @@ import { eggReady, eggStateLines } from '../../../lib/eggs/egg-state';
 import { EggHatchDialogComponent } from '../egg-hatch-dialog/egg-hatch-dialog.component';
 import type { EggHatchOutcome } from '../../../services/egg-hatch.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import type { PmdEgg } from '../../../../../shared/lib/records/egg-records';
 
 /**
@@ -1270,6 +1270,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
     ],
 })
 export class StorageDialogComponent {
+    protected readonly t = injectText({ live: true });
     static readonly dialogKey = STORAGE_DIALOG;
 
     private readonly data = injectDialogData(STORAGE_DIALOG);
@@ -1278,8 +1279,6 @@ export class StorageDialogComponent {
     private readonly grants = inject(ItemGrantService);
     private readonly crashReports = inject(CrashReportService);
     private readonly trans = inject(TranslateService);
-    /** Read by `t`, so every name and line follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
     private readonly dialog = inject(DialogService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -1353,11 +1352,6 @@ export class StorageDialogComponent {
     protected readonly shortBodyMin =
         `calc(${SHORT_SHELF_MIN_ROWS * (ITEM_TILE_SHORT_HEIGHT + ITEM_TILE_GAP) - ITEM_TILE_GAP + 1}px` +
         ` + ${SHORT_SHELF_FOOT_REAL_PX} * var(--ui-real-px, 1px))`;
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        this.language();
-        return this.trans.instant(key, params) as string;
-    }
 
     protected kindLabel(kind: StorageKind): string {
         return this.t(STORAGE_KIND_KEYS[kind]);

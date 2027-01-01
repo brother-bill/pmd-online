@@ -11,9 +11,9 @@ import {
 } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective, LibGameGlyphComponent, LibGamepadButton, LibGamepadService, type LibGamepadInput } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../../core/services/asset.service';
 import { BattleSfxService } from '../../../../../core/services/battle-sfx/battle-sfx.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -362,9 +362,9 @@ const SPARKLES = [
     ],
 })
 export class EvolutionSceneDialogComponent {
+    protected readonly t = injectText();
     protected readonly data = inject<EvolutionSceneData>(DIALOG_DATA);
     private readonly dialogRef = inject<DialogRef<EvolutionSceneResult>>(DialogRef);
-    private readonly trans = inject(TranslationService);
     private readonly assets = inject(AssetService);
     private readonly sfx = inject(BattleSfxService);
     private readonly pad = inject(LibGamepadService);
@@ -451,11 +451,6 @@ export class EvolutionSceneDialogComponent {
         void this.prepare();
         // The CDK's first-tabbable usually lands here too; this does not lean on it.
         afterNextRender(() => this.focusAdvance());
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /** A click or tap: the button's own, or anywhere on the page. */

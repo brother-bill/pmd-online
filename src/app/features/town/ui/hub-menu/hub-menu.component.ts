@@ -15,7 +15,6 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGameCountComponent, LibGamepadService, LibGamepadButton, LibKeyActivation } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
@@ -57,7 +56,6 @@ import {
     teamHelpedBy,
 } from '../../../../shared/lib/items/exclusive-team-helps';
 import { itemNameText } from '../../../../shared/lib/items/item-name';
-import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 import { getPMDMove, moveRankAria, moveRankKey, moveRankPointsOf, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
@@ -97,6 +95,7 @@ import type { RankBadgeView } from '../../../../shared/config/rank.config';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { PORTRAIT_FILL_SCENES } from '../../../../core/components/phaser-game/game-aspect';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { sceneEscOpensMenu, sceneHasHubMenu } from '../../../../shared/config/scene-registry';
 import { portraitOf } from '../../../../shared/lib/portraits/species-portrait';
 import type { BagHolder } from '../../../../shared/components/bag-row/bag-holder.component';
@@ -1085,6 +1084,15 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
     ],
 })
 export class HubMenuComponent {
+    /**
+     * Every row and page title is keyed (`story.hub_menu.*`, plus the keys
+     * the Co-op, Zosma and Last Expedition rows already had), the rank line
+     * under the title included (`story.hub_menu.rank`). Its one English
+     * param is the ladder's own name (`rankForRp`): the registries' names
+     * are English by design for now, like the combat log's species and move
+     * params.
+     */
+    protected readonly t = injectText({ live: true });
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
     protected readonly hubMenu = inject(HubMenuService);
@@ -1113,22 +1121,6 @@ export class HubMenuComponent {
     private readonly worldMap = inject(WorldMapService);
     private readonly gallery = inject(AssetGalleryService);
     private readonly townTravel = inject(TownTravelService);
-    /**
-     * Every row and page title is keyed (`story.hub_menu.*`, plus the keys
-     * the Co-op, Zosma and Last Expedition rows already had), the rank line
-     * under the title included (`story.hub_menu.rank`). Its one English
-     * param is the ladder's own name (`rankForRp`): the registries' names
-     * are English by design for now, like the combat log's species and move
-     * params.
-     */
-    private readonly trans = inject(TranslationService);
-    /** Read by `t()`, so everything it translates follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
-
-    protected t(key: string, params?: object): string {
-        this.language();
-        return String(this.trans.instant(key, params));
-    }
 
     /**
      * Zosma's row: a world is configured and the beta gate has not shut it.

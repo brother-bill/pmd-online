@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, DOCUMENT, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import type { DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { GIFT_LIMITS, type GiftAnswers, type PlayerGift, type PlayerReportReason } from '@singularity/pmd-contracts';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { GiftService, isMessageOnly, type GiftItemLanding } from '../../../../../core/services/grant/gift.service';
 import { giftRefusalKey, refusalEndsGift, type GiftRefusal } from '../../../../../core/services/grant/gift-rules';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
@@ -537,6 +537,7 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
     ],
 })
 export class GiftsDialogComponent {
+    protected readonly t = injectText();
     /**
      * Online only (gifts are sent through api-time): in the community build `DialogService.open`
      * shows the "not available in this build" notice instead
@@ -544,7 +545,6 @@ export class GiftsDialogComponent {
      */
     static readonly onlineOnly = { titleKey: 'story.gift.title.mailbox' } as const;
 
-    private readonly trans = inject(TranslationService);
     private readonly gifts = inject(GiftService);
     private readonly story = inject(StoryStateService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -796,10 +796,6 @@ export class GiftsDialogComponent {
 
     private itemName(itemId: string): string {
         return itemNameText(itemId, (key, params) => this.t(key, params));
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 
     private record(giftId: string, result: CardResult): void {

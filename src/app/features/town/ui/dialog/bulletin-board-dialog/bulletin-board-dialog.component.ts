@@ -123,6 +123,7 @@ import { PmdDialogScrollDirective } from '../../../../../shared/components/dialo
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { BULLETIN_BOARD_DIALOG, type QuestBoardId } from '../../../../../core/dialogs/bulletin-board.dialog';
 import { injectDialogData, injectDialogRef } from '../../../../../core/services/dialog/dialog-key';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 
 /**
@@ -949,6 +950,7 @@ interface BoardRow {
     ],
 })
 export class BulletinBoardDialogComponent {
+    protected readonly t = injectText();
     static readonly dialogKey = BULLETIN_BOARD_DIALOG;
 
     protected readonly dialogRef = injectDialogRef(BULLETIN_BOARD_DIALOG);
@@ -1789,11 +1791,6 @@ export class BulletinBoardDialogComponent {
     protected openSeededEntry(): void {
         this.dialogRef.close();
         EventBus.emit(AppEvents.OPEN_SEEDED_ENTRY, { mode: 'daily' });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /** A short screen: the notes fold behind a disclosure. */
