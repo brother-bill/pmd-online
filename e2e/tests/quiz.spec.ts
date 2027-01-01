@@ -95,7 +95,10 @@ import type { Locator, Page, Route } from '@playwright/test';
  * 1280x720, the 360x780 phone and that phone on its side, none clipped.
  * The third test then opens "None of these, let me choose" (owner
  * 2026-12-02): all thirty-five starters in a grid that fills 1280x720,
- * 1366x768 and 1024x768 and fits the 360x780 phone with its focus in view, every one reached with the arrow key
+ * 1366x768 and 1024x768 and fits the 360x780 phone with its focus in view (on
+ * its side, where the footer scrolls with the list, every tile and button can be
+ * scrolled to, the focus stays in view through a turn, and choosing brings the
+ * whole question into view), every one reached with the arrow key
  * alone, and Back to the three cards. It reloads on that grid, and Play comes
  * back to the same three Pokémon; takes one from the grid, its tile marked
  * Female by the table and made Male on the confirm step (owner 2026-12-23), reloads on
@@ -115,6 +118,12 @@ const DESKTOP = { width: 1280, height: 720 } as const;
 const PHONE = { label: '360x780 portrait', width: 360, height: 780 } as const;
 /** The same phone on its side, the shortest box the three cards stand in. */
 const PHONE_SIDEWAYS = { label: '780x360 landscape', width: 780, height: 360 } as const;
+/** That and two more phones on their sides, for the full list. */
+const PHONES_SIDEWAYS = [
+    PHONE_SIDEWAYS,
+    { label: '844x390 landscape', width: 844, height: 390 },
+    { label: '667x375 landscape', width: 667, height: 375 },
+] as const;
 /** Computers whose box is not the desktop's: a laptop's, and a 4:3 one, which is taller. */
 const LAPTOPS = [
     { label: '1366x768', width: 1366, height: 768 },
@@ -357,6 +366,68 @@ async function expectGenderChoiceFits(page: Page, label: string): Promise<void> 
 }
 
 /**
+ * The list on a phone held sideways, where the window is one scrolling column
+ * and its footer goes by with the rest (owner 2027-01-01): what has the focus
+ * is in view as it stands, and every tile and button can be scrolled to and is
+ * whole there, a real tap target with its words uncut. The column is put back
+ * where it was.
+ */
+async function expectListReachable(page: Page, label: string): Promise<void> {
+    await expect
+        .poll(
+            () =>
+                page.evaluate(() => {
+                    const found: string[] = [];
+                    const host = document.querySelector('app-starter-choice-dialog');
+                    const column = host?.querySelector<HTMLElement>('.frame-column');
+                    if (!host || !column) return ['no list'];
+                    const whole = (el: Element) => {
+                        const r = el.getBoundingClientRect();
+                        const box = column.getBoundingClientRect();
+                        return r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= Math.max(0, box.top) - 1 &&
+                            r.bottom <= Math.min(innerHeight, box.bottom) + 1;
+                    };
+                    const focus = document.activeElement;
+                    if (!focus || !column.contains(focus)) found.push('the focus left the dialog');
+                    else if (!whole(focus)) found.push(`the focus, "${focus.textContent?.trim()}", is out of view`);
+                    const stood = column.scrollTop;
+                    const tiles = [...host.querySelectorAll<HTMLElement>('.grid .tile')];
+                    const buttons = [...host.querySelectorAll<HTMLElement>('.confirm button')];
+                    if (tiles.length === 0) found.push('no tiles rendered');
+                    if (buttons.length === 0) found.push('no buttons');
+                    for (const el of [...tiles, ...buttons]) {
+                        const name = el.dataset['species'] ?? el.textContent?.trim();
+                        el.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                        const r = el.getBoundingClientRect();
+                        if (!whole(el)) found.push(`"${name}" cannot be scrolled to whole`);
+                        // The grid clips what does not fit its page, wherever the column stands.
+                        const clip = el.closest('.grid')?.getBoundingClientRect();
+                        if (clip && (r.top < clip.top - 1 || r.bottom > clip.bottom + 1 || r.left < clip.left - 1 || r.right > clip.right + 1)) {
+                            found.push(`"${name}" is clipped by the grid`);
+                        }
+                        if (r.width < 24 || r.height < 24) found.push(`"${name}" is ${r.width}x${r.height}`);
+                        for (const text of el.querySelectorAll<HTMLElement>('.tile-name-text, .tile-types, .suggested')) {
+                            if (text.scrollWidth > text.clientWidth + 1) found.push(`"${text.textContent}" is cut in ${name}'s tile`);
+                        }
+                    }
+                    column.scrollTop = stood;
+                    return found;
+                }),
+            { message: label, timeout: 10_000 },
+        )
+        .toEqual([]);
+}
+
+/** The question and all its answers are on screen together, as they stand. */
+async function expectQuestionInView(page: Page, label: string): Promise<void> {
+    await expect(starterChoice(page).locator('.confirm .question'), label).toBeInViewport({ ratio: 1 });
+    await expect(starterChoice(page).locator('.confirm button'), label).toHaveCount(4);
+    for (const button of await starterChoice(page).locator('.confirm button').all()) {
+        await expect(button, label).toBeInViewport({ ratio: 1 });
+    }
+}
+
+/**
  * Answer the first option of every question until the quiz completes, and
  * return how many questions were asked. Waits on the question itself, not
  * the answer label: different questions can share a first answer ("Yes.").
@@ -416,7 +487,8 @@ async function settled(page: Page, width: number): Promise<void> {
         const scale = parseFloat(root.getPropertyValue('--ui-scale'));
         const boxW = parseFloat(root.getPropertyValue('--ui-box-w'));
         const boxH = parseFloat(root.getPropertyValue('--ui-box-h'));
-        return !!container && Math.abs(container.width - expected) < 1 &&
+        // The container is whole px: 845 wide on an 844x390 phone.
+        return !!container && Math.abs(container.width - expected) <= 1 &&
             Math.abs(boxW * scale - container.width) < 1 && Math.abs(boxH * scale - container.height) < 1;
     }, width);
 }
@@ -885,11 +957,30 @@ test.describe('personality quiz through the real scenes', () => {
                 // re-chunks takes the focus back from Yes.
                 expect(await listWindow.getAttribute('data-pmd-icon-window'), 'choosing re-paged the list').toBe(browsing);
                 await expect(starterChoice(page).getByRole('button', { name: /yes/i })).toBeFocused();
+                const female = starterChoice(page).getByRole('button', { name: 'Female', exact: true });
                 await page.keyboard.press('ArrowLeft');
-                await expect(starterChoice(page).getByRole('button', { name: 'Female', exact: true })).toBeFocused();
+                await expect(female).toBeFocused();
+                // Turned on its side and back: the footer scrolls with the list
+                // there, and the button that had the focus keeps it, in view.
                 await settleAt(page, PHONE_SIDEWAYS);
-                await expectStarterGridFits(page, `${PHONE_SIDEWAYS.label} confirm`);
+                await expectListReachable(page, `${PHONE_SIDEWAYS.label} confirm`);
                 await expectGenderChoiceFits(page, `${PHONE_SIDEWAYS.label} confirm`);
+                await expectQuestionInView(page, `${PHONE_SIDEWAYS.label} turned`);
+                await expect(female).toBeFocused();
+                await settleAt(page, PHONE);
+                await expectStarterGridFits(page, `${PHONE.label} turned back`);
+                await expect(female).toBeFocused();
+                // A tile chosen on its side, with the list at its top, brings
+                // the whole question into view.
+                for (const size of PHONES_SIDEWAYS) {
+                    await starterChoice(page).getByRole('button', { name: /choose again/i }).click();
+                    await settleAt(page, size);
+                    await expectListReachable(page, `${size.label} list`);
+                    await starterChoice(page).locator('.frame-column').evaluate(column => column.scrollTo(0, 0));
+                    await page.keyboard.press('Enter');
+                    await expect(starterChoice(page).getByRole('button', { name: /yes/i })).toBeFocused();
+                    await expectQuestionInView(page, `${size.label} chosen`);
+                }
                 await starterChoice(page).getByRole('button', { name: /choose again/i }).click();
                 await settleAt(page, DESKTOP);
                 // Back: the three cards again, the first holding the focus.
@@ -933,7 +1024,6 @@ test.describe('personality quiz through the real scenes', () => {
                 await expect(starterChoice(page)).toContainText(`Start as ${chosen}?`);
                 const yes = starterChoice(page).getByRole('button', { name: /yes/i });
                 await expect(yes).toBeFocused();
-                const female = starterChoice(page).getByRole('button', { name: 'Female', exact: true });
                 const male = starterChoice(page).getByRole('button', { name: 'Male', exact: true });
                 await expect(female).toHaveAttribute('aria-pressed', 'true');
                 await page.keyboard.press('ArrowLeft');

@@ -45,6 +45,7 @@ export function visibleHeight(box: HTMLElement): number {
  * `scrollIntoView` would move every ancestor that scrolls as well: a phone's
  * dialog is one scrolling column, and a list or a rail inside it that brings
  * its own row into view would take the column off what the player is at.
+ * A target taller than what shows stops at its top.
  */
 export function revealInRegion(region: HTMLElement, target: Element): void {
     const box = region.getBoundingClientRect();
@@ -53,7 +54,8 @@ export function revealInRegion(region: HTMLElement, target: Element): void {
     const zoom = region.clientHeight > 0 && box.height > 0 ? box.height / region.clientHeight : 1;
     const pinned = pinnedInsets(region);
     const top = box.top + pinned.top * zoom;
-    const over = at.top < top ? at.top - top : Math.max(0, at.bottom - (box.bottom - pinned.bottom * zoom));
+    const under = Math.max(0, at.bottom - (box.bottom - pinned.bottom * zoom));
+    const over = Math.min(at.top - top, under);
     if (over !== 0) region.scrollTop += over / zoom;
 }
 
