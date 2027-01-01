@@ -1454,8 +1454,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /** Down the stairs into the hall (a lazy scene), the walker held under the fade. */
     private async goDownGuildStairs(data: object = { from: Scenes.HubWorld }): Promise<void> {
-        if (this.player) this.player.inputLocked = true;
-        await this.transitionToLazy(Scenes.GuildHall, data);
+        await this.leaveFor(Scenes.GuildHall, () => this.transitionToLazy(Scenes.GuildHall, data), { fadeMs: 0 });
     }
 
     /**
@@ -1664,15 +1663,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // The camera stays where the tour left it rather than jumping back to
         // the walker under the fade (the scene's end re-followed the walker).
         holdCameraAt(this.cameras.main, left);
-        if (this.player) this.player.inputLocked = true;
         if (next === 'hall') {
             // Straight down the stairs beside the desk, arriving at their foot.
             await this.goDownGuildStairs(guildTourHandOffData('hall', Scenes.HubWorld));
             return;
         }
-        await this.fadeOut(500);
-        if (!alive()) return;
-        await this.transitionTo(Scenes.DistrictNorth, guildTourHandOffData('grounds', 'hub'));
+        await this.leaveFor(
+            Scenes.DistrictNorth,
+            () => this.transitionTo(Scenes.DistrictNorth, guildTourHandOffData('grounds', 'hub')),
+            { fadeMs: 500, live: alive },
+        );
     }
 
     /**

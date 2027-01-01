@@ -265,8 +265,8 @@ function hubStandIn(options: { answer?: string; fail?: boolean; leaveDuringTour?
             return result;
         }),
         fadeOut: vi.fn(async () => undefined),
-        transitionTo: vi.fn(async () => undefined),
-        transitionToLazy: vi.fn(async () => undefined),
+        transitionTo: vi.fn(async function (this: { leavingFor?: string }, key: string) { this.leavingFor = key; }),
+        transitionToLazy: vi.fn(async function (this: { leavingFor?: string }, key: string) { this.leavingFor = key; }),
     });
     return { scene, crashReports, marked, said: tour.said, camera };
 }
@@ -415,8 +415,8 @@ function groundsStandIn(options: { remembered?: string[]; colosseum?: boolean; f
         }),
         exitRects: new Map([['hub', { x: 112, y: 680, w: 96, h: 16 }]]),
         fadeOut: vi.fn(async () => undefined),
-        transitionTo: vi.fn(async () => undefined),
-        transitionToLazy: vi.fn(async () => undefined),
+        transitionTo: vi.fn(async function (this: { leavingFor?: string }, key: string) { this.leavingFor = key; }),
+        transitionToLazy: vi.fn(async function (this: { leavingFor?: string }, key: string) { this.leavingFor = key; }),
     });
     return { scene, crashReports, said, camera };
 }

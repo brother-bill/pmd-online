@@ -1080,6 +1080,7 @@ export class TouchControlsComponent {
         for (const [type, listener] of pointer) window.addEventListener(type, listener as EventListener, options);
         const touch = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
         for (const type of touch) window.addEventListener(type, this.onTouch as EventListener, options);
+        this.documentRef.addEventListener('visibilitychange', this.onVisibility);
         this.watchLayout();
         // Swapped under a thumb (Settings picked with another finger), or held
         // aside under one: let go, so neither control leaves its direction held.
@@ -1094,8 +1095,8 @@ export class TouchControlsComponent {
         this.destroyRef.onDestroy(() => {
             for (const [type, listener] of pointer) window.removeEventListener(type, listener as EventListener, options);
             for (const type of touch) window.removeEventListener(type, this.onTouch as EventListener, options);
-            for (const button of [...this.heldButtons]) this.setButton(button, false);
-            this.letGoDpad();
+            this.documentRef.removeEventListener('visibilitychange', this.onVisibility);
+            this.letGoAll();
             this.updateStick(0, 0); // also ends a running menu repeat
             setVirtualPadEnabled(false);
         });
@@ -1224,6 +1225,11 @@ export class TouchControlsComponent {
      */
     private readonly onPointerDown = (event: PointerEvent): void => {
         if (event.button > 0) return;
+        // A primary touch is the only finger on the glass, so anything still
+        // held belongs to one whose end never came (an app switch or a
+        // rotation under it). Kept, that finger would own the stick for good,
+        // or leave Y down, which turns the walker and takes no step.
+        if (event.isPrimary && event.pointerType === 'touch') this.letGoAll();
         const under = this.underQuestion(event);
         const face = under ? this.faceAt(under) : null;
         if (face !== null) {
@@ -1271,6 +1277,19 @@ export class TouchControlsComponent {
         if (event.pointerId !== this.stickPointer) return;
         event.stopPropagation();
         this.letGoStick();
+    };
+
+    /** Every finger off the deck at once: the stick, the D-pad and the buttons. */
+    private letGoAll(): void {
+        for (const button of [...this.heldButtons]) this.setButton(button, false);
+        this.letGoDpad();
+        if (this.stickPointer !== null) this.letGoStick();
+        this.stickTouches.clear();
+    }
+
+    /** A hidden page hears no finger lift. */
+    private readonly onVisibility = (): void => {
+        if (this.documentRef.hidden) this.letGoAll();
     };
 
     private letGoStick(): void {

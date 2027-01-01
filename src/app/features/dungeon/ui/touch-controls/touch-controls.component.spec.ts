@@ -181,6 +181,73 @@ describe('TouchControlsComponent floating stick', () => {
         expect(axes().x).toBeCloseTo(1);
     });
 
+    /**
+     * A finger whose end the page never hears (the phone switched apps, or
+     * turned, under it). `isPrimary` on a touch is the browser saying no
+     * other finger is down, so whatever the deck still holds is gone.
+     */
+    describe('a finger whose end never came (in-game report 2027-01-01)', () => {
+        const firstFinger = (target: EventTarget, x: number, y: number, pointerId: number) => {
+            target.dispatchEvent(new PointerEvent('pointerdown', {
+                bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId, pointerType: 'touch', isPrimary: true,
+            }));
+            fixture.detectChanges();
+        };
+
+        it('does not keep the stick from the next one', () => {
+            pointer('pointerdown', zone, 120, 420, 1);
+            pointer('pointermove', zone, 170, 420, 1);
+            expect(axes().x).toBeCloseTo(1);
+            firstFinger(zone, 60, 400, 2);
+            expect(axes()).toEqual({ x: 0, y: 0 });
+            expect(base.style.left, 'planted under the new finger').toBe('10px');
+            pointer('pointermove', zone, 60, 350, 2);
+            expect(axes().y).toBeCloseTo(-1);
+        });
+
+        it('does not leave Y held, which turns the walker in place and takes no step', () => {
+            pointer('pointerdown', root.querySelector('button.face-y')!, 500, 500, 1);
+            expect(virtualGamepad()!.buttons[LibGamepadButton.Y].pressed).toBe(true);
+            firstFinger(zone, 120, 420, 2);
+            pointer('pointermove', zone, 170, 420, 2);
+            expect(virtualGamepad()!.buttons[LibGamepadButton.Y].pressed).toBe(false);
+            expect(axes().x).toBeCloseTo(1);
+        });
+
+        it('lets everything go when the page is hidden, and walks again on return', () => {
+            pointer('pointerdown', zone, 120, 420, 1);
+            pointer('pointermove', zone, 170, 420, 1);
+            pointer('pointerdown', root.querySelector('button.face-y')!, 500, 500, 2);
+            const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+            document.dispatchEvent(new Event('visibilitychange'));
+            hidden.mockRestore();
+            fixture.detectChanges();
+            expect(axes()).toEqual({ x: 0, y: 0 });
+            expect(virtualGamepad()!.buttons.some(button => button.pressed)).toBe(false);
+            pointer('pointerdown', zone, 120, 420, 3);
+            pointer('pointermove', zone, 120, 370, 3);
+            expect(axes().y).toBeCloseTo(-1);
+        });
+
+        it('a touchcancel, and a viewport that shrinks under the thumb, both leave a stick that works', () => {
+            pointer('pointerdown', zone, 120, 420, 1);
+            pointer('pointermove', zone, 170, 420, 1);
+            pointer('pointercancel', zone, 170, 420, 1);
+            zone.dispatchEvent(new Event('touchcancel', { bubbles: true }));
+            expect(axes()).toEqual({ x: 0, y: 0 });
+
+            pointer('pointerdown', zone, 120, 420, 2);
+            vi.mocked(zone.getBoundingClientRect).mockReturnValue(new DOMRect(0, 200, 200, 120));
+            window.dispatchEvent(new Event('resize'));
+            pointer('pointermove', zone, 170, 420, 2);
+            expect(axes().x, 'the drag goes on').toBeCloseTo(1);
+            pointer('pointerup', zone, 170, 420, 2);
+            pointer('pointerdown', zone, 100, 260, 3);
+            pointer('pointermove', zone, 50, 260, 3);
+            expect(axes().x).toBeCloseTo(-1);
+        });
+    });
+
     it('claims the bare canvas inside the zone box and keeps it from the game', () => {
         const down = pointer('pointerdown', canvas, 100, 500);
         expect(down.defaultPrevented).toBe(true);
