@@ -1,6 +1,6 @@
 # 115. Paradox Pokémon: where players could meet them
 
-_Provenance: **a plan, for the owner to answer (§8)**, written by fleet job
+_Provenance: **a plan, approved by the owner on 2027-01-01 with every recommendation of §8**, written by fleet job
 12692 on 2027-01-01. Nothing is built and nothing in the game changes. The game
 was read and measured at pmd-online `60c62a642`, the shared library at
 pmd-shared `f429afb`, and the art on the asset host the same day. What the plan

@@ -1,6 +1,6 @@
 # 116. Move and resize the dungeon HUD
 
-_Provenance: **a plan, for the owner to answer** (fleet job 12693, 2027-01-01),
+_Provenance: **a plan, approved by the owner on 2027-01-01 with every recommendation of §9** (fleet job 12693, 2027-01-01),
 from the owner's idea of 2026-12-31: "add the ability to resize any panel/ui hud
 element or move them based on the player's preference, and an easy way to reset it
 if its not in the default. but that needs more testing." It changes nothing in the
@@ -23,13 +23,7 @@ when the pieces do not fit.
 | **Reset** | "Reset all" in the same place, "Put back" for one piece, "Undo" for a slip, and one button in Settings |
 | **Phones** | The panels stay where they are. The touch buttons can be made bigger and swap sides |
 
-**The owner's five questions are in §9.** Nothing is built before the answers,
-and nothing goes to players before the release (§8).
-
-_A drawing of the proposed mode over a real floor. The minimap is picked._
-
-_An example: map and requests on the left, party on the right, HP over the moves.
-In the real thing the party's fold tab would change sides too._
+**The five questions are in §9, all answered as recommended.** Nothing goes to players before the release (§8).
 
 ## §2 What was measured
 
