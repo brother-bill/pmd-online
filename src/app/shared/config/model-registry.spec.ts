@@ -53,6 +53,9 @@ function uncredited(registry: Readonly<Record<string, ModelRow>>, record: Manual
         .map(([id]) => id);
 }
 
+/** A model of the old furniture, or of a starter's tent or house: its file is still served, and nothing stands it. */
+const isOldFurnitureModel = (id: string): boolean => Object.hasOwn(OLD_FURNITURE_ROWS, id) || /^house_(h1s\d+|tent_[a-z]+)$/.test(id);
+
 describe('MODEL_REGISTRY', () => {
     it('every shipped model has a kind: "model" row in manual.json', () => {
         expect(uncredited(MODEL_REGISTRY, manual)).toEqual([]);
@@ -83,9 +86,8 @@ describe('MODEL_REGISTRY', () => {
     it('a model row in manual.json names a registry row, or a model of the old furniture still on the CDN', () => {
         const paths = new Set(MODEL_IDS.map(id => MODEL_REGISTRY[id].path));
         // The files of the old pieces and the starters' tents and houses are still served, so their credits stay.
-        const retired = (id: string) => Object.hasOwn(OLD_FURNITURE_ROWS, id) || /^house_(h1s\d+|tent_[a-z]+)$/.test(id);
         const strays = manual.assets.filter(asset => asset.kind === 'model' && !paths.has(asset.path));
-        expect(strays.map(asset => asset.path.replace(/^models\/|\.glb$/g, '')).filter(id => !retired(id))).toEqual([]);
+        expect(strays.map(asset => asset.path.replace(/^models\/|\.glb$/g, '')).filter(id => !isOldFurnitureModel(id))).toEqual([]);
     });
 
     it.each(MODEL_IDS)('%s lives at models/<id>.glb with a usable scale and lift', id => {
@@ -267,7 +269,7 @@ const RETIRED_CAMP_MODELS: ReadonlySet<string> = new Set([
 ]);
 
 describe.each([
-    { folder: STAGED_MODELS, expected: ['house_tent_mudkip', 'house_house', 'campfire', 'well', 'stump_table', 'barrel', 'scenery_boulder', 'bed', 'plant_leafy'] },
+    { folder: STAGED_MODELS, expected: ['house_house', 'campfire', 'barrel', 'scenery_boulder', 'bed', 'plant_leafy'] },
     { folder: STAGED_CAMP_MODELS, expected: ['scenery_spring_ledge', 'scenery_cave_mouth'] },
 ])('MODEL_REGISTRY — shipped rows are staged in $folder', ({ folder, expected }) => {
     const present = existsSync(join(folder, 'manifest.json'));
@@ -277,9 +279,9 @@ describe.each([
     // Rows another batch staged elsewhere are theirs to check; these are this folder's.
     const ids = MODEL_IDS.filter(id => MODEL_REGISTRY[id].status === 'shipped' && staged.models[id]);
 
-    it.skipIf(!present)('stages its models, every one shipped but the removed camps\'', () => {
+    it.skipIf(!present)('stages its models, every one shipped but the removed camps\' and the old furniture\'s', () => {
         expect(ids).toEqual(expect.arrayContaining(expected));
-        expect(Object.keys(staged.models).filter(id => !ids.includes(id as (typeof ids)[number]) && !RETIRED_CAMP_MODELS.has(id))).toEqual([]);
+        expect(Object.keys(staged.models).filter(id => !ids.includes(id as (typeof ids)[number]) && !RETIRED_CAMP_MODELS.has(id) && !isOldFurnitureModel(id))).toEqual([]);
     });
 
     it.skipIf(!present).each(ids)('%s has every tier on disk, at the size the manifest says', id => {
