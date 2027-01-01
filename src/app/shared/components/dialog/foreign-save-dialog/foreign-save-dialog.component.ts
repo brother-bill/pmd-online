@@ -56,8 +56,8 @@ export type ForeignSaveChoice = 'adopt' | 'new';
     imports: [LibGameButtonDirective, PmdDialogFootRowDirective, PmdDialogFrameComponent, TranslatePipe],
     template: `
         <app-pmd-dialog-frame [label]="labelKey | translate">
+            <h2 class="title" pmdDialogHeader>{{ titleKey | translate }}</h2>
             @if (data.guest) {
-                <h2 class="title">{{ 'save_recovery.foreign.title_guest' | translate }}</h2>
                 <p class="body">
                     {{ 'save_recovery.foreign.body_guest' | translate }}
                     @if (data.kept) {
@@ -101,7 +101,6 @@ export type ForeignSaveChoice = 'adopt' | 'new';
                     </button>
                 </div>
             } @else if (data.privateSave) {
-                <h2 class="title">{{ 'save_recovery.foreign.title_other_account' | translate }}</h2>
                 <p class="body">
                     {{ 'save_recovery.foreign.body_other_account' | translate }}
                     {{ 'save_recovery.foreign.not_kept' | translate }}
@@ -116,7 +115,6 @@ export type ForeignSaveChoice = 'adopt' | 'new';
                     </button>
                 </div>
             } @else if (data.interrupted) {
-                <h2 class="title">{{ 'save_recovery.foreign.title_interrupted' | translate }}</h2>
                 <p class="body">
                     {{ 'save_recovery.foreign.body_interrupted' | translate }}
                     @if (data.kept) {
@@ -133,7 +131,6 @@ export type ForeignSaveChoice = 'adopt' | 'new';
                     </button>
                 </div>
             } @else {
-                <h2 class="title">{{ 'save_recovery.foreign.title_other_account' | translate }}</h2>
                 <p class="body">
                     {{ 'save_recovery.foreign.body_other_account' | translate }}
                     @if (data.kept) {
@@ -285,6 +282,13 @@ export class ForeignSaveDialogComponent {
         : this.data.interrupted
           ? 'save_recovery.foreign.label_interrupted'
           : 'save_recovery.foreign.label_other_account';
+
+    /** The heading. One for every branch, because only a top-level child of the frame reaches its header. */
+    protected readonly titleKey = this.data.guest
+        ? 'save_recovery.foreign.title_guest'
+        : this.data.interrupted && !this.data.privateSave
+          ? 'save_recovery.foreign.title_interrupted'
+          : 'save_recovery.foreign.title_other_account';
 
     /** Registered Pokémon that would stay on the account that sealed them; 0 says nothing. */
     protected readonly leftBehind = this.data.registeredLeftBehind ?? 0;
