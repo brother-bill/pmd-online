@@ -6,7 +6,7 @@ import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { logLine, type LogLine } from '../../../shared/lib/log-line/log-line';
-import { getPMDMove } from '../../../shared/lib/pokemon-data';
+import { entryMoveUser, getPMDMove } from '../../../shared/lib/pokemon-data';
 import { pokemonName } from '../../../shared/lib/team/pokemon-nickname';
 import { evolutionMoves, normalizeMoveLinks } from '../../dungeon/lib/progression';
 import { ppAfterSeedMoves, walkOfferedMoves } from '../../dungeon/services/stat-item-feed/stat-item-feed';
@@ -64,7 +64,7 @@ export class EvolutionMovesService {
     private async askForget(member: PmdRosterEntry, moves: readonly string[], move: string): Promise<string | null> {
         const ref = this.dialogs.openDialog(
             MOVE_REPLACE_DIALOG,
-            { data: { speciesName: pokemonName(member), newMove: move, currentMoves: [...moves] } },
+            { data: { speciesName: pokemonName(member), newMove: move, currentMoves: [...moves], user: entryMoveUser(member) } },
             // The press that closed the evolution scene may still be down when it opens.
             { prompt: true },
         );

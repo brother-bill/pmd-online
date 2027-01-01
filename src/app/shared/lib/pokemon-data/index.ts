@@ -43,6 +43,7 @@ export {
     classifyMove,
     inferVfxAnchor,
     pmdGenerations,
+    userMoveDetails,
 } from './pmd-move-adapter';
 // The dex behind `pmdGenerations` is a chunk the front door awaits (PMD-04).
 export { isPmdDexLoaded, loadPmdDex, warmPmdDex } from './pmd-generations';
@@ -101,7 +102,7 @@ export {
 // Formes a move switches (Relic Song: Meloetta's Aria and Pirouette), or an
 // ability (Schooling, Shields Down, Hunger Switch, Zero to Hero, Stance Change, Tera Shift,
 // Disguise, Ice Face, Gulp Missile)
-export type { AbilityFormePair, BattleForme, BattleFormePair, BattleFormeToggle } from './battle-formes';
+export type { AbilityFormePair, BattleForme, BattleFormePair, BattleFormeToggle, MoveUser } from './battle-formes';
 export {
     abilityFormePair,
     abilityFormeTarget,
@@ -111,8 +112,10 @@ export {
     battleFormeDisplayName,
     battleFormeName,
     battleFormeSpecies,
+    bodyMoveUser,
     currentFormeSpecies,
     entryFormeSpecies,
+    entryMoveUser,
     heldFormeTarget,
     formeAfterMove,
     isBattleFormeOf,

@@ -1,5 +1,6 @@
 import { Injectable, computed, signal, type Signal } from '@angular/core';
 import { BALANCE } from '../../config/balance.config';
+import type { MoveUser } from '../../lib/pokemon-data';
 import { clamp } from '../../lib/util/clamp';
 
 /** One move button the preview can stand beside. */
@@ -7,6 +8,8 @@ export interface MovePreviewAnchor {
     readonly element: HTMLElement;
     /** The move's name, as `moveDetails()` reads it. */
     readonly move: Signal<string>;
+    /** Whose move it is, or null where the list is nobody's. */
+    readonly user: Signal<MoveUser | null>;
     /** Where the card may go, in order of preference, beside the anchor's move list. */
     readonly sides: Signal<readonly MovePreviewSide[]>;
 }
@@ -186,6 +189,9 @@ export class MovePreviewController {
 
     /** The move the card shows. */
     readonly move = computed(() => this.active()?.move() ?? null);
+
+    /** Whose move it is, for the type its forme gives the move. */
+    readonly user = computed(() => this.active()?.user() ?? null);
 
     /** The hover's end, while the pointer crosses the ground between a move and a card that stands apart. */
     private crossing: ReturnType<typeof setTimeout> | undefined;

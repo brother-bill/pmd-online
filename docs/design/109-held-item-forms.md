@@ -364,9 +364,17 @@ item pages do not name them.
   game only names the item to it (`formeItemOf`). So it counts once; a test holds
   the ratio. The regular attack is not a move and stays as it is, and so does
   damage that is a share of HP, as with every damage bonus.
-- **Ivy Cudgel's type** is `moveTypes` in the mask's row. The move card and the
-  dungeon menu show it. They show Aura Wheel's real type now too, by the same
-  lookup.
+- **Ivy Cudgel's type** is `moveTypes` in the mask's row. Every screen that shows
+  a move of one Pokémon shows it, in the picture, the color and the row's name for
+  a screen reader: the move cards, the queued move's ring, the dungeon menu (the
+  leader's and a partner's moves, Link moves, the PP picker, and the box under
+  them), the town menu, the Team page's Info, the relearner, the Pit's tutor and
+  move picker, the "forget a move" question, and the Colosseum's move card. They
+  ask `userMoveDetails(move, user)`, where `user` is the Pokémon and its form now
+  (`bodyMoveUser` for a dungeon body, `entryMoveUser` for a saved one), so a later
+  row with `moveTypes` needs nothing more. Aura Wheel goes by the same lookup. A
+  TM, the wiki's move list and a shop's shelf are about no one Pokémon and show
+  the move's own type.
 - **An Ogerpon stored as a mask's form,** from another game, is always in it.
 
 **Getting them.** §3's rules and odds: only from her own boss in Uproar Forest

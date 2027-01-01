@@ -601,6 +601,7 @@ import {
     megaOffer,
     PRIMAL_FORME,
     primalSpeciesOf,
+    bodyMoveUser,
     inFusionMoves,
     plainMoves,
     withoutFusion,
@@ -18883,6 +18884,7 @@ export class DungeonScene extends BaseScene {
                 speciesName: entityName(entity),
                 newMove,
                 currentMoves: [...currentMoves],
+                user: bodyMoveUser(entity),
                 ...(home ? { home } : {}),
             },
             // The role lives on the CDK container, not the frame
