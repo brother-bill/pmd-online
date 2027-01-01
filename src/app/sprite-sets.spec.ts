@@ -86,6 +86,9 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     // A form with no sprite on a species that has one, wild in Deep Boulder
     // Quarry as the doll (`SPRITELESS_FORMS`, owner 2026-12-29).
     'Stunfisk-Galar': ['substitute'],
+    // The same, by doc 113 §10.
+    'Necrozma-Dawn-Wings': ['substitute'],
+    'Necrozma-Dusk-Mane': ['substitute'],
     // ── A form with no sprite: another form of the species stands in. The
     // manifest names a default it does not carry (`baseVariantId`), or the
     // forme's SpriteCollab form (`speciesFormVariant`) has a portrait and no
@@ -100,8 +103,6 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     'Gourgeist-Small': ['stand-in 0000 for 0001'],
     'Keldeo-Resolute': ['stand-in 0000 for 0001'],
     Miraidon: ['stand-in 0001 for 0000'],
-    'Necrozma-Dawn-Wings': ['stand-in 0000 for 0002'],
-    'Necrozma-Dusk-Mane': ['stand-in 0000 for 0001'],
     // The one female forme with a portrait and no sprite (checked 2026-12-24).
     'Oinkologne-F': ['stand-in 0000 for 0000/0000/0002'],
     'Pikachu-Alola': ['stand-in 0000 for 0013'],

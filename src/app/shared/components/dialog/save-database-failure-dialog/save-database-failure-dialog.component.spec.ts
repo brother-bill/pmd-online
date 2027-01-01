@@ -92,6 +92,11 @@ describe('SaveDatabaseFailureDialogComponent', () => {
         expect(el.querySelector('details')?.textContent).toContain('RxStorageInstanceDexie is closed');
     });
 
+    it('its title is in the frame\'s header, so on a phone neither it nor the message is under the header band', async () => {
+        const { el } = await render();
+        expect(el.querySelector('.frame-head h2.title')?.textContent).toContain("Your save couldn't be opened");
+    });
+
     it('points at other tabs only when another tab is the likely cause', async () => {
         expect((await render()).el.textContent).not.toContain('another tab');
         TestBed.resetTestingModule();

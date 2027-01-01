@@ -7,7 +7,7 @@ import { isRecord } from '../../../../shared/lib/util/is-record';
 import { mintId } from '../../../../shared/lib/util/mint-id';
 import { PmdAuthService } from '../../auth/pmd-auth.service';
 import { CrashReportService } from '../../crash-report/crash-report.service';
-import { DatabaseService } from '../../database/database.service';
+import { DatabaseService, type PmdRosterEntry } from '../../database/database.service';
 import { pmdRosterSchema } from '../../database/database.schema';
 import { MapPreviewStateService } from '../../dev-state/map-preview-state.service';
 import { StoryDevStateService } from '../../dev-state/story-dev-state.service';
@@ -249,6 +249,10 @@ export class RosterRowsService implements RosterRowsSync {
         });
     }
 
+    whole(): boolean {
+        return this.run?.replication?.whole() ?? true;
+    }
+
     unbacked(): ReadonlySet<string> {
         return new Set(readRosterRows()?.unbacked);
     }
@@ -421,6 +425,7 @@ export class RosterRowsService implements RosterRowsSync {
             full: count => this.tellFull(count),
             drop: rows => this.drop(run, rows),
             adopted: pairs => this.adopted(run, pairs),
+            pulled: () => void this.endFalseFusions(run),
             behind: since => this.server !== null && this.fits(run.record) && this.server.seq > since,
             pulling: () => this.pulling(),
             holdSave: written => this.holdSave(run, written),
@@ -562,16 +567,24 @@ export class RosterRowsService implements RosterRowsSync {
         try {
             await this.save.settlePartySlots(pairs.map(pair => pair.after.id));
             for (const { before, after } of pairs) {
-                if (before && LOOKS.some(field => before[field] !== after[field])) this.identity.publish({ before, after });
+                if (before && LOOKS.some(look => look(before) !== look(after))) this.identity.publish({ before, after });
             }
         } catch (error) {
             this.crashReports.reportRejection('sync/roster-rows-adopted')(error);
         }
     }
+
+    /** What another device changed is in, all of it: a fusion it ended ends here too (doc 113 §4). */
+    private async endFalseFusions(run: Run): Promise<void> {
+        if (!this.isCurrent(run)) return;
+        await this.save.endFalseFusions().catch(this.crashReports.reportRejection('sync/end-false-fusions'));
+    }
 }
 
 /** What a Pokémon's body is drawn from (`RosterIdentityService`). */
-const LOOKS = ['species', 'forme', 'look', 'shiny'] as const;
+const LOOKS: readonly ((entry: PmdRosterEntry) => unknown)[] = [
+    entry => entry.species, entry => entry.forme, entry => entry.look, entry => entry.shiny, entry => entry.fusedWith?.id,
+];
 
 /**
  * How far into the server's rows a new start already is. Only a roster that is

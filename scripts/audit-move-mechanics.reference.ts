@@ -286,7 +286,7 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Ice_Spinner_(move)`,
     },
     ivycudgel: {
-        explorers: 'No Mystery Dungeon game. Main series: high critical-hit ratio; Grass-type in the Teal Mask, the other masks retype it. Every Ogerpon here is the Teal Mask (the boss spawns as species 1017, and no mask is an item), so plain Grass damage with the ratio the crit roll reads is the move.',
+        explorers: 'No Mystery Dungeon game. Main series: high critical-hit ratio; Grass-type in the Teal Mask, the other masks retype it. Here the same: the boss is always the Teal Mask, and a held mask gives its type (`formeMoveType`, doc 109 §11), with the ratio the crit roll reads.',
         differs: false,
         gap: '',
         owner: 'none',

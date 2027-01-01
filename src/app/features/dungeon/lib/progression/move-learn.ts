@@ -1,4 +1,4 @@
-import { EGG_MOVE_POOL, learnsetHas, levelUpLearnset, movesLearnedAt, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import { EGG_MOVE_POOL, learnsetHas, levelUpLearnset, moveInForme, movesLearnedAt, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { DungeonEntity } from '../turn-system/entity-types';
 import { moveRankPpBonus } from '../turn-system/body-move-ranks';
@@ -127,6 +127,12 @@ export async function canLearnMove(
 export interface TmLearner {
     speciesName: string;
     moves: readonly string[];
+    /**
+     * The form a body is in (`DungeonEntity.formeSpecies`). A fused one takes
+     * the move under its form's name (`moveInForme`, doc 113 §2); the learnset
+     * is still asked for the move on the disc, by its species.
+     */
+    formeSpecies?: string;
 }
 
 /**
@@ -157,17 +163,18 @@ export async function teachMoveFromTm(
     move: string,
     chooseForget: () => Promise<string | null | undefined>,
 ): Promise<TmTeachOutcome> {
-    if (learner.moves.includes(move)) return { kind: 'knows' };
+    const taught = moveInForme(move, learner.formeSpecies);
+    if (learner.moves.includes(taught)) return { kind: 'knows' };
     if (!(await canLearnMove(learner.speciesName, move))) return { kind: 'cannot' };
     const moves = [...learner.moves];
     if (moves.length < 4) {
-        moves.push(move);
+        moves.push(taught);
         return { kind: 'learned', moves, forgot: null };
     }
     const forget = (await chooseForget()) ?? null;
     const index = forget ? moves.indexOf(forget) : -1;
     if (!forget || index === -1) return { kind: 'kept' };
-    moves[index] = move;
+    moves[index] = taught;
     return { kind: 'learned', moves, forgot: forget };
 }
 
@@ -273,6 +280,9 @@ export interface LevelUpMoveDeps {
  * `TurnEngineContext.learnLevelUpMoves`). Before 2026-12-05 the item path
  * raised the stats and learned nothing: a Tentacool fed a Golden Seed went
  * up five levels with the moves of the first (Discord report).
+ *
+ * A body in a fused form learns under the form's name (`moveInForme`, doc 113
+ * §2): a level-80 Black Kyurem's Glaciate is Freeze Shock.
  */
 export async function learnLevelUpMoves(
     entity: DungeonEntity,
@@ -282,7 +292,7 @@ export async function learnLevelUpMoves(
 ): Promise<void> {
     for (let level = oldLevel + 1; level <= newLevel; level++) {
         const learned = await movesLearnedAtLevel(entity.speciesName, level);
-        for (const moveName of learned) {
+        for (const moveName of learned.map(move => moveInForme(move, entity.formeSpecies))) {
             if (entity.moves.includes(moveName)) continue;
             if (entity.moves.length < 4) {
                 entity.moves.push(moveName);

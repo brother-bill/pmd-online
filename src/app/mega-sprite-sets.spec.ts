@@ -184,8 +184,9 @@ describe('the formes a held item gives draw their own art, by form number (doc 1
         const entry = sets.sprites[getPMDSpriteInfo(row.species).spriteId];
         const variants = manifestVariants(asManifest(entry));
         const form = formeFormVariant(row.forme)!;
-        expect(form).toBe('0001');
-        for (const [shiny, id] of [[false, '0001'], [true, '0001/0001']] as const) {
+        // The only form of the species but for Ogerpon's masks, in the tracker's order.
+        expect(form).toBe({ 'Ogerpon-Hearthflame': '0002', 'Ogerpon-Cornerstone': '0003' }[row.forme] ?? '0001');
+        for (const [shiny, id] of [[false, form], [true, `${form}/0001`]] as const) {
             const coat = { form, ...(shiny ? { shiny: true } : {}) };
             expect(pickSpriteVariant(variants, coat)?.id).toBe(id);
             expect(pickSpriteVariant(variants, coat)?.name).toMatch(new RegExp(`^${row.forme.split('-')[1]}`));

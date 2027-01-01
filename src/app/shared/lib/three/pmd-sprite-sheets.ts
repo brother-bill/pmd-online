@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { ANIMATION_FALLBACKS, FISHING_ANIMATION_FALLBACKS } from '../../config/sprite-animation-sets';
+import { spriteDirectoryOf } from '../../config/substitute-art';
 import type { OffsetData } from '../sprites/accessory-pose';
 import type { AnimationMetadata, PokemonManifest } from '../../types/sprite-manifest';
 import { fitSheetToGpu, type TextureLimited } from '../rendering/fold-sheet';
@@ -137,7 +138,8 @@ export class PmdSpriteSheets {
     }
 
     /**
-     * The sheet for `dexId` with the animations `set` names (a role set —
+     * The sheet for `dexId` (the Substitute doll's for a form with no sprite of
+     * its own, `spriteDirectoryOf`) with the animations `set` names (a role set —
      * never a full variant), in the coat, form and look `coat` asks for
      * (`drawnVariantId`, the picker every reader of a manifest shares): the
      * nearest art there is when the species lacks one. A look drawn with
@@ -153,7 +155,7 @@ export class PmdSpriteSheets {
      */
     load(dexId: string, set: readonly string[], coat: SpriteVariant = {}): Promise<PmdSpriteSheet> {
         if (this.disposed) return Promise.reject(new Error('PmdSpriteSheets: disposed'));
-        const id = dexId.padStart(4, '0');
+        const id = spriteDirectoryOf(dexId.padStart(4, '0'), coat.form);
         const want = id === '0327' ? coat : { ...coat, spots: 0 };
         const key = `${id}${spriteVariantKey(want)}|${set.join(',')}`;
         let pending = this.cache.get(key);

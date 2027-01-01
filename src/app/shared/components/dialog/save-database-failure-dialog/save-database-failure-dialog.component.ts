@@ -82,7 +82,7 @@ export type RecoveryStep =
     imports: [LibGameButtonDirective, PmdDialogFrameComponent, TranslatePipe],
     template: `
         <app-pmd-dialog-frame [label]="'save_recovery.db_failure.title' | translate">
-            <h2 class="title">{{ 'save_recovery.db_failure.title' | translate }}</h2>
+            <h2 class="title" pmdDialogHeader>{{ 'save_recovery.db_failure.title' | translate }}</h2>
             <p class="body" id="save-db-failure-body">
                 {{ 'save_recovery.db_failure.body' | translate }}
             </p>

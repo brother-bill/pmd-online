@@ -87,12 +87,21 @@ describe('itemIconChain', () => {
         expect(itemIconChain('plain_seed')).toEqual([{ path: `item/${getItemDef('plain_seed')!.texture}.png`, strip: false }]);
     });
 
-    it("draws the Life Seed's own picture, with the blue seed behind it, and gives no other item an `icon`", () => {
+    it("draws the Life Seed's own picture, with the blue seed behind it, and gives only the undrawn masks another `icon`", () => {
         expect(itemIconChain('life_seed')).toEqual([
             { path: 'item/Seed_Life.None.png', strip: false },
             { path: 'item/Seed_Blue.None.png', strip: false },
         ]);
-        expect(Object.values(ITEM_REGISTRY).filter(def => def.icon).map(def => def.id)).toEqual(['life_seed']);
+        expect(Object.values(ITEM_REGISTRY).filter(def => def.icon).map(def => def.id)).toEqual(['life_seed', 'wellspring_mask', 'hearthflame_mask', 'cornerstone_mask']);
+    });
+
+    it('asks for a mask’s own icon and for no stand-in, so a bag shows its "?" until the icon is drawn (doc 109 §11)', () => {
+        const bare = Object.values(ITEM_REGISTRY).filter(def => !def.texture);
+        expect(bare.map(def => def.id)).toEqual(['wellspring_mask', 'hearthflame_mask', 'cornerstone_mask']);
+        for (const def of bare) {
+            const path = `item/${def.name.replace(' ', '_')}.None.png`;
+            expect(itemIconChain(def.id)).toEqual([{ path, strip: false }]);
+        }
     });
 
     it('has nothing for an id the registry does not know', () => {

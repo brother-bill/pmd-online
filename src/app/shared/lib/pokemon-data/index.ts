@@ -74,6 +74,7 @@ export {
     TOWN_FORMES,
     formeItemBoosting,
     heldFormeByItem,
+    heldFormeRowOf,
     heldFormeSpecies,
     isPrimalForme,
     townFormeOf,
@@ -117,6 +118,19 @@ export {
     storedFormeValue,
     townFormeChoices,
 } from './battle-formes';
+
+// Two Pokémon in one form (doc 113): Black and White Kyurem, Dusk Mane and Dawn Wings
+export type { FusionNote, FusionRow } from './fusions';
+export {
+    FUSIONS,
+    endedFusions,
+    fusedFormeSpecies,
+    inFusionMoves,
+    moveInForme,
+    plainMoves,
+    withTrueFusions,
+    withoutFusion,
+} from './fusions';
 
 // Ability effects (PMD-authentic descriptions + structured mechanics)
 export type { PMDAbilityEffect, PMDAbilityMechanic } from './pmd-ability-effects';

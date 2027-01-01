@@ -7,7 +7,8 @@ abilities, and the 20% bonus. **The drops are on since 2026-12-29** (the owner;
 `BALANCE.formeItems.dropsEnabled`), and need the server that knows the five items. The plan's
 numbers in §6 were measured at pmd-online `99c56f872` with the wiki's damage
 calculator, the Pit's with `pnpm sim:pit-formes`. The forms and their art come
-from [the variant scan](../variant-scan-2026-12.md), sections 7 and 10._
+from [the variant scan](../variant-scan-2026-12.md), sections 7 and 10. Ogerpon's three
+masks (§11) were added on 2027-01-01 by fleet job 12682, their drops off._
 
 ## §1 The answer
 
@@ -124,8 +125,9 @@ One table, `HELD_FORMES`, with one row for each form:
   built and whenever its held item changes.
 - **Later forms are rows.** Arceus's 17 Plates, Silvally's 17 Memories,
   Genesect's 4 Drives, Ogerpon's 3 masks, and the Rusted Sword and Shield are
-  all `held`. One lookup has to grow for them: `pairForSpecies` returns one pair
-  for a species, and Arceus needs 17.
+  all `held`. The lookups take several forms for one species since Ogerpon's
+  masks (§11: `pairsForSpecies`, and `formeItemsOfBoss` for the drop), so Arceus's
+  17 need no more.
 
 **As built:** `HELD_FORMES` in `held-formes.ts`. The registry row of an item
 carries `formeFor`, which is what keeps it off every shelf, floor, box, market
@@ -342,7 +344,95 @@ changes to the new name.
 | Lustrous Globe | `Lustrous_Globe.None.png` | A large, pale pink pearl | `Crystal_Pink`, also an exclusive item's |
 | Griseous Core | `Griseous_Core.None.png` | A large, rough golden crystal | `Stone_Gold` |
 
+## §11 Ogerpon's three masks
+
+Players asked for them, and the owner said yes on 2026-12-31. Built with the
+`held` rule of §4. **The drops are off** (`BALANCE.ogerponMasks.dropsEnabled`), a
+switch of their own: while it is off her boss gives none, and the wiki and the
+item pages do not name them.
+
+| Mask | Type | Ability | Ivy Cudgel |
+|---|---|---|---|
+| None | Grass | Defiant | Grass |
+| Wellspring Mask | Grass/Water | Water Absorb | Water |
+| Hearthflame Mask | Grass/Fire | Mold Breaker | Fire |
+| Cornerstone Mask | Grass/Rock | Sturdy | Rock |
+
+- **Her stats do not change,** so neither does her HP. There are no Terastal forms.
+- **All her moves are 20% stronger with any of the three.** The damage calculator
+  has this rule already, for an Ogerpon in the form who holds that mask, and the
+  game only names the item to it (`formeItemOf`). So it counts once; a test holds
+  the ratio. The regular attack is not a move and stays as it is, and so does
+  damage that is a share of HP, as with every damage bonus.
+- **Ivy Cudgel's type** is `moveTypes` in the mask's row. The move card and the
+  dungeon menu show it. They show Aura Wheel's real type now too, by the same
+  lookup.
+- **An Ogerpon stored as a mask's form,** from another game, is always in it.
+
+**Getting them.** §3's rules and odds: only from her own boss in Uproar Forest
+(102nd), 10% for each win after the first clear, certain by the tenth. New here:
+
+- One mask at a time, always one the player does not have, each as likely.
+- After a mask the count starts again, so all three take 30 wins at the most and
+  about 20 on average.
+- With all three, nothing more drops. A mask that is gone can come again.
+- In a party the roll is shared, and each player gets a mask they lack, so two
+  players can get different ones.
+- A run that is settled twice (a reload at the results) gives one mask and counts
+  once. That now goes by the run's own entry in the item ledger, for the five
+  older items too.
+
+**The story** has masks as props in Act 4 and its own key items by these names.
+Those are other records (`story-key-items.config.ts`), and nothing there changed.
+
+**In a party.** The other players' games now take the ability with the form, and
+take both at once when the mask goes on or off. Before, they took the types a
+moment later and the ability only with the owner's next attack, so foes hit an
+Ogerpon in the Wellspring Mask as if Water Absorb were not there. Origin
+Giratina's Levitate had the same delay.
+
+**Server.** Its item lists need the three ids, and the town server's `tf` three
+more words: `Wellspring`, `Hearthflame`, `Cornerstone`. `tf` may grow: an older
+game reads a word it does not know as none, and an older town server drops that
+one field. The order is §8's: the pmd-shared pull request, the server and the
+town server, the game, then the switch.
+
+**Art.** Every sprite and portrait file the three forms use is on our server,
+plain and shiny (768 files asked for on 2027-01-01, all there). SpriteCollab also
+has an `Appeal` pose for each that the server lacks, as it does for plain
+Ogerpon; the one emote that uses it plays `Pose`, `Swing` or `Idle`.
+
+**The icons do not exist yet, and there is no stand-in.** Nothing on the server
+looks like a mask in the item style. Until the files are there a bag shows its
+"?" and a mask on the floor shows as a missing picture. Once they are, they show
+with no change to the game. Each is a 16×16 PNG in `item/`:
+
+| File needed | What it is in the main series |
+|---|---|
+| `Wellspring_Mask.None.png` | A pale, sad face with closed eyes, in a blue hood shaped like a drop |
+| `Hearthflame_Mask.None.png` | A fierce red face with fangs, and golden flames around the top |
+| `Cornerstone_Mask.None.png` | A gray stone face with yellow eyes, tusks and bright blue at the sides |
+
+**The Pit,** measured as in §6 (`PIT_SIM_LEADERS=Ogerpon PIT_SIM_SEEDS=9 pnpm
+sim:pit-formes`, 2027-01-01, 27 runs a row, the same floors in every row):
+
+| Leader | Mean floor | Half get to | Best tenth from | Past floor 50 | Against plain Ogerpon |
+|---|---|---|---|---|---|
+| Ogerpon | 52.9 | 50 | 62 | 37% | |
+| Ogerpon with a Power Band | 62.7 | 64 | 72 | 89% | +9.8 ± 2.9 |
+| Wellspring Mask | 57.4 | 60 | 66 | 67% | +4.6 ± 2.5 |
+| Hearthflame Mask | 59.3 | 60 | 66 | 85% | +6.4 ± 2.4 |
+| Cornerstone Mask | 61.5 | 62 | 68 | 93% | +8.6 ± 2.5 |
+
+- **No mask takes her deeper than a Power Band does,** and a mask takes the band's
+  place. Every one is a clear gain over nothing. No run got past floor 100.
+
 ## Open items
+
+- none (the owner's to turn on: `BALANCE.ogerponMasks.dropsEnabled`, once the
+  pmd-shared lists are live on the server and the town server, and the three icons
+  of §11 are uploaded)
+- none (proposed by fleet job 12682, no ticket yet: the three mask icons of §11)
 
 - none (the owner's to turn on: `BALANCE.formeItems.dropsEnabled`, once the
   pmd-shared lists are live on the server)

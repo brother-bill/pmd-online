@@ -415,7 +415,12 @@ export interface ItemDef {
      */
     article?: IndefiniteArticle;
     category: ItemCategoryId;
-    /** CDN item/{texture}.png — must pass scripts/audit-item-assets.ts. */
+    /**
+     * CDN item/{texture}.png — must pass scripts/audit-item-assets.ts. Empty
+     * for an item with no picture on the CDN at all, not even a stand-in: its
+     * `icon` is the file it waits for, and until then a bag draws its "?" and
+     * the floor Phaser's missing texture (Ogerpon's masks, doc 109 §11).
+     */
     texture: string;
     /**
      * The item's own picture (`item/<name>.None.png`), drawn ahead of
@@ -530,6 +535,12 @@ export interface ItemDef {
      * `held-formes.spec.ts`: this leaf imports no dex. A Primal orb has none.
      */
     formeBoosts?: readonly string[];
+    /**
+     * What one of Ogerpon's masks makes of her, for the item's words (doc 109
+     * §11): the second type, which Ivy Cudgel takes, and the ability. The rule
+     * is `HELD_FORMES` and the dex, held equal by `held-formes.spec.ts`.
+     */
+    formeMask?: { readonly type: string; readonly ability: string };
     /** An evolution item (doc 16): consumed at the Luminous Spring, not equippable. */
     evolutionItem?: boolean;
     /**
@@ -632,7 +643,10 @@ function def(item: ItemDef): ItemDef {
 }
 
 /** A forme item's row: held, one a player, and on no shelf, floor or counter (`ItemDef.formeFor`). */
-function formeItem(id: string, name: string, texture: string, formeFor: string, formeBoosts?: readonly string[]): ItemDef {
+function formeItem(
+    id: string, name: string, texture: string, formeFor: string, formeBoosts?: readonly string[],
+    mask?: Pick<ItemDef, 'icon' | 'formeMask'>,
+): ItemDef {
     return def({
         id,
         name,
@@ -648,6 +662,7 @@ function formeItem(id: string, name: string, texture: string, formeFor: string, 
         vaultEligible: false,
         formeFor,
         ...(formeBoosts && { formeBoosts }),
+        ...mask,
     });
 }
 
@@ -2079,6 +2094,12 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         formeItem('adamant_crystal', 'Adamant Crystal', 'Crystal_Blue.None', 'Dialga', ['Steel', 'Dragon']),
         formeItem('lustrous_globe', 'Lustrous Globe', 'Crystal_Pink.None', 'Palkia', ['Water', 'Dragon']),
         formeItem('griseous_core', 'Griseous Core', 'Stone_Gold.None', 'Giratina', ['Ghost', 'Dragon']),
+        // Ogerpon's masks (doc 109 §11), found once `BALANCE.ogerponMasks` is
+        // on. No stand-in: nothing on the CDN looks like a mask, so each waits
+        // for its own icon (`PENDING_UPLOAD`) and shows as plainly missing.
+        formeItem('wellspring_mask', 'Wellspring Mask', '', 'Ogerpon', undefined, { icon: 'item/Wellspring_Mask.None.png', formeMask: { type: 'Water', ability: 'Water Absorb' } }),
+        formeItem('hearthflame_mask', 'Hearthflame Mask', '', 'Ogerpon', undefined, { icon: 'item/Hearthflame_Mask.None.png', formeMask: { type: 'Fire', ability: 'Mold Breaker' } }),
+        formeItem('cornerstone_mask', 'Cornerstone Mask', '', 'Ogerpon', undefined, { icon: 'item/Cornerstone_Mask.None.png', formeMask: { type: 'Rock', ability: 'Sturdy' } }),
 
         // ─── TMs (single-use, learnset-checked) ───
         // Generated from TM_LIST above — the disc colour is the move's
@@ -2253,11 +2274,13 @@ export const MIRROR_RIBBON_ID = 'mirror_ribbon';
 
 /**
  * In the registry, but handed out by nothing until its switch is on: the
- * Mirror Ribbon (`BALANCE.genderItem`). Every source and every public list of
- * items leaves such a row out; a copy somebody holds all the same still works.
+ * Mirror Ribbon (`BALANCE.genderItem`) and Ogerpon's masks
+ * (`BALANCE.ogerponMasks`). Every source and every public list of items
+ * leaves such a row out; a copy somebody holds all the same still works.
  */
-export function isHeldBackItem(item: Pick<ItemDef, 'genderItem'>): boolean {
-    return item.genderItem === true && !BALANCE.genderItem.dropsEnabled;
+export function isHeldBackItem(item: Pick<ItemDef, 'genderItem' | 'formeMask'>): boolean {
+    return (item.genderItem === true && !BALANCE.genderItem.dropsEnabled)
+        || (item.formeMask !== undefined && !BALANCE.ogerponMasks.dropsEnabled);
 }
 
 // ─── The Specs: two rules, two predicates, read nowhere else (doc 06 §3.7–§3.8) ───
@@ -2615,11 +2638,18 @@ function originItemText(species: string, boosts: readonly string[]): string {
     return `A ${species} holding it is in its Origin Forme, and its ${boosts.join('- and ')}-type moves are 20% stronger. ${FORME_ITEM_SAFE_TEXT}`;
 }
 
+/** A mask's whole rule (doc 109 §11): it too works by itself, and on every move. */
+function maskItemText(species: string, { type, ability }: NonNullable<ItemDef['formeMask']>): string {
+    return `An ${species} holding it is Grass- and ${type}-type with ${ability}, its Ivy Cudgel is ${type}-type, and all its moves are 20% stronger. ${FORME_ITEM_SAFE_TEXT}`;
+}
+
 /** What every forme item is spared (`isFormeItem`). */
 const FORME_ITEM_SAFE_TEXT = 'Foes cannot take it, and a fallen team keeps it.';
 
-const formeItemText = (species: string, boosts: readonly string[] | undefined): string =>
-    boosts ? originItemText(species, boosts) : primalOrbText(species);
+function formeItemText({ formeFor = '', formeBoosts, formeMask }: ItemDef): string {
+    if (formeMask) return maskItemText(formeFor, formeMask);
+    return formeBoosts ? originItemText(formeFor, formeBoosts) : primalOrbText(formeFor);
+}
 
 /**
  * The Luminous Ribbon's whole rule (`evolution.ts`): it stands in for an
@@ -2659,7 +2689,7 @@ export function describeItem(itemId: string): string {
     if (def.exclusive) return describeExclusiveItem(def.exclusive);
     // A stone's whole use is the Mega Evolve row, which nothing else in the
     // game points at (player report 2026-12-03).
-    const parts: string[] = [def.megaFor ? megaStoneText(def.megaFor) : def.formeFor ? formeItemText(def.formeFor, def.formeBoosts) : describeItemEffect(def.effect)];
+    const parts: string[] = [def.megaFor ? megaStoneText(def.megaFor) : def.formeFor ? formeItemText(def) : describeItemEffect(def.effect)];
     // Second, because the bag's Info box shows four lines and cuts the rest.
     const craft = def.category === 'berry' ? berryCraftText(def.id) : undefined;
     if (craft) parts.push(craft);
