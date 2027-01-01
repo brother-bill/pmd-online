@@ -113,9 +113,7 @@ describe('DialogService.claimInput — a panel that takes the pad', () => {
         expect(closed).toHaveBeenCalledTimes(1);
         expect(surfaceCancel).not.toHaveBeenCalled();
 
-        // Held on, it repeats, and is still the prompt's; the next B is the surface's.
-        padDown(PAD.CANCEL);
-        expect(surfaceCancel).not.toHaveBeenCalled();
+        // The next B is the surface's.
         buttons.next({ action: PAD.CANCEL, type: 'up' });
         padDown(PAD.CANCEL);
         expect(surfaceCancel).toHaveBeenCalledTimes(1);

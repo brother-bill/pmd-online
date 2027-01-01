@@ -301,8 +301,6 @@ export class DialogService {
      * the beat that raised it is not an answer (`ConfirmGrace`).
      */
     private padConfirmHeld = false;
-    /** The pad's B is down and was pressed on a dialog: its repeats may close another, never answer for a claimed panel. */
-    private dialogHasCancel = false;
     /** What each confirm that is down was pressed on: its repeats press nothing else. */
     private readonly confirmHold = new ConfirmHold();
     /** A direction key held since before `ignoreHeldDirections` was asked for: its repeats move nothing. */
@@ -382,8 +380,11 @@ export class DialogService {
         this.gamepad.registerAction(PAD_ACTIONS.CONFIRM, {
             gamepad: { buttons: [LibGamepadButton.A] },
         });
+        // No repeat: one B closes one thing. Held, it would go on to the
+        // dialog underneath, or close the dialog it had just opened.
         this.gamepad.registerAction(PAD_ACTIONS.CANCEL, {
             gamepad: { buttons: [LibGamepadButton.B] },
+            repeat: false,
         });
         // The triggers page a scroll region — the same source a cursor list
         // and the icon grid page on (`DialogPageInputService`), so "LT/RT is
@@ -401,7 +402,6 @@ export class DialogService {
             if (event.action === PAD_ACTIONS.CONFIRM && !heldConfirm) this.confirmHold.press(PAD_CONFIRM, null);
             const confirmAnswers =
                 event.action === PAD_ACTIONS.CONFIRM ? this.trackPadConfirm(event.type) : true;
-            if (event.action === PAD_ACTIONS.CANCEL && event.type === 'up') this.dialogHasCancel = false;
             if (event.type !== 'down' || !this.driving() || this.selfDriven()) return;
             this.markPressHandled(event);
             switch (event.action) {
@@ -449,11 +449,9 @@ export class DialogService {
                     // over the panel since (`claimOnTop`).
                     const claim = this.inputClaims[this.inputClaims.length - 1];
                     if (claim && this.claimOnTop()) {
-                        // Still held from the dialog it closed over the panel.
-                        if (!this.dialogHasCancel) claim.cancel();
+                        claim.cancel();
                         break;
                     }
-                    this.dialogHasCancel = true;
                     // An open ngx-ui info tip on the focused "i" answers B
                     // the way it answers Escape: it closes, the dialog stays.
                     if (this.dismissFocusedInfoTip()) break;
@@ -1369,17 +1367,13 @@ export class DialogService {
     }
 
     /**
-     * A B already held closes nothing more until it is let go: the pad
-     * repeats a held button, so the B that put the chat away over the pond
-     * would leave the pond on its next repeat. Armed once the press's own
-     * dispatch is over, since its repeat is only scheduled then. The pad
-     * service keeps that press's release to itself, so it is ended here.
+     * A B already held closes nothing more until it is let go. The dialog
+     * layer's own B has no repeat, so this only says it for a surface that
+     * hands the pad back in the middle of a press (the chat and the emote
+     * wheel over the pond). Armed once the press's own dispatch is over.
      */
     ignoreHeldCancel(): void {
-        queueMicrotask(() => {
-            this.gamepad.armConfirmGrace([PAD_ACTIONS.CANCEL], { graceMs: 0 });
-            this.dialogHasCancel = false;
-        });
+        queueMicrotask(() => this.gamepad.armConfirmGrace([PAD_ACTIONS.CANCEL], { graceMs: 0 }));
     }
 
     /**
@@ -1423,6 +1417,8 @@ export class DialogService {
 
     /** The dialog on top as the latest Escape went down, before anything answered it. */
     private escapeTop: DialogRef<unknown> | undefined;
+    /** Was a dialog or a claimed panel up as the latest Escape went down? Then that press is theirs until it is let go. */
+    private escapeTaken = false;
 
     /**
      * Was the latest Escape pressed over ANOTHER dialog than `ref`? For a
@@ -1435,12 +1431,28 @@ export class DialogService {
         return this.escapeTop !== undefined && this.escapeTop !== ref;
     }
 
+    /**
+     * True for a repeat of a held Escape that a dialog has, or has had: one
+     * press closes one thing. CDK closes a dialog on any Escape keydown,
+     * repeats included, so held, the key closed the dialog it had just
+     * opened, or the next one down, and then reached the game behind them.
+     *
+     * Nothing waits for the key to come up: a fresh press is never a repeat,
+     * so it works even when the release went to another window.
+     */
+    private isHeldEscape(event: KeyboardEvent): boolean {
+        if (event.key !== 'Escape') return false;
+        if (event.repeat) return this.escapeTaken || this.driving();
+        this.escapeTop = this.openRefs.at(-1);
+        this.escapeTaken = this.driving();
+        return false;
+    }
+
     private readonly onKeydown = (event: KeyboardEvent): void => {
-        if (event.key === 'Escape') this.escapeTop = this.openRefs.at(-1);
         if (!event.repeat && ConfirmGrace.activates(event.key)) {
             this.confirmHold.press(event.key, event.target instanceof Element ? event.target : null);
         }
-        if (this.isHeldDirection(event) || this.isHeldConfirm(event)) {
+        if (this.isHeldEscape(event) || this.isHeldDirection(event) || this.isHeldConfirm(event)) {
             event.preventDefault();
             event.stopPropagation();
             return;
