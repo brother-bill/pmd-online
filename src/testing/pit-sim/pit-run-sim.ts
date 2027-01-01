@@ -67,7 +67,8 @@ import { heldBonuses } from '../../app/features/dungeon/lib/turn-system/held-ite
 import { applyFoeStrength, createEntityStats, getBossMoveset, getDefaultMoveset, reformStats } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity, FoeStrength } from '../../app/features/dungeon/lib/turn-system/entity-types';
 import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrants';
-import { getPMDMove, megaFormeByName, megaOffer } from '../../app/shared/lib/pokemon-data';
+import { getPMDMove, megaFormeByName, megaOffer, moveInForme } from '../../app/shared/lib/pokemon-data';
+import { movesInForme } from '../../app/shared/lib/pokemon-data/fusions';
 import { floorSeedFrom, mixSeed } from '../../app/shared/lib/util/rng';
 import { experienceCatchUp } from '../../app/shared/lib/xp-engine/xp-engine';
 import { NATURAL_REGEN, naturalRegenPerTurn, type NaturalRegenRule } from '../../app/features/dungeon/lib/turn-system/natural-regen';
@@ -136,7 +137,8 @@ export interface PitSimOptions {
     /**
      * What the first leader holds and is while it leads (doc 109 §6): the forme
      * its numbers are the dex's of, its Mega or Primal suffix, and its held
-     * item, whose flat bonus and forme bonus both count. Every fight of the
+     * item, whose flat bonus and forme bonus both count. A fusion's signature
+     * moves are swapped in, as in the game (doc 113 §2). Every fight of the
      * run then stands under the sky the abilities on the floor bring, so a
      * plain Groudon has its sun too. Absent: the leader as it is, and no sky.
      */
@@ -329,6 +331,9 @@ export class PitRunSim extends OpeningRunSim {
         leader.heldItem = form.heldItem ?? null;
         if (form.mega) leader.megaForme = form.mega;
         else if (form.species) leader.formeSpecies = form.species;
+        // A fused Pokémon walks in with its form's moves (doc 113 §2); every other forme keeps its own
+        leader.moves = movesInForme(leader.moves, leader.formeSpecies);
+        this.pp.initEntity(leader.id, leader.moves);
         leader.stats = { ...this.statsAt(leader, leader.stats.level), xp: leader.stats.xp };
     }
 
@@ -499,6 +504,7 @@ export class PitRunSim extends OpeningRunSim {
     /** The best attacks this member could know at its level, each in place of a weaker one, `limit` at most. How many it took. */
     private async relearn(member: DungeonEntity, limit = Infinity, maxPower = Infinity): Promise<number> {
         const stock = (await relearnableMoves(member.speciesName, member.stats.level))
+            .map(move => moveInForme(move, member.formeSpecies))
             .filter(move => !member.moves.includes(move) && tutorMovePower(move) <= maxPower)
             .sort((a, b) => this.worth(member, b) - this.worth(member, a));
         let bought = 0;
@@ -526,7 +532,7 @@ export class PitRunSim extends OpeningRunSim {
         if (this.pit.careless) return super.learnMoves(member, level);
         // The newest moves of the level's own kit are what the level-up offers
         void getDefaultMoveset(member.speciesName, level).then(moves => {
-            for (const move of moves) this.take(member, move);
+            for (const move of moves) this.take(member, moveInForme(move, member.formeSpecies));
         });
     }
 

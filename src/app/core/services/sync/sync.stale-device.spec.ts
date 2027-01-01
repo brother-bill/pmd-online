@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
+import { withRunOver } from '../save/runs-over';
 import { SaveService } from '../save/save.service';
 import { SceneService } from '../scene/scene.service';
 import { LAST_USER_HINT_KEY, PmdAuthService } from '../auth/pmd-auth.service';
@@ -353,7 +354,7 @@ describe('SyncService: an old device and a newer cloud save (user 2321)', () => 
         });
 
         describe('with a run in it, and then "Use the cloud save" after another device\'s push', () => {
-            const RUN = { dungeonId: 'sky-tower', runSeed: 7, floorNumber: 3, belly: 80, status: 'active' as const, rescueJobId: null };
+            const RUN = { dungeonId: 'sky-tower', runSeed: 7, coatSalt: 99, floorNumber: 3, belly: 80, status: 'active' as const, rescueJobId: null };
             const BAG = { oran_berry: 3, apple_red: 2 };
             /** Every copy there is here: the bag, storage and the parked runs. */
             async function items(): Promise<Record<string, number>> {
@@ -408,18 +409,13 @@ describe('SyncService: an old device and a newer cloud save (user 2321)', () => 
                 expect(await items()).toEqual(BAG);
             });
 
-            /**
-             * KNOWN GAP (doc 09, "Items on their way home", "Not built"): the
-             * cloud copy has the bag at home and nothing
-             * in it names the run. It reads the same as a cloud copy that never
-             * heard of the run, whose bag would then be lost, so it stays.
-             */
-            it.fails('a run played to its end on the other device is not here a second time', async () => {
+            it('a run played to its end on the other device is not here a second time', async () => {
                 const sync = await firstBoot();
                 await vi.advanceTimersByTimeAsync(10_000);
                 await park();
                 await useTheCloudSave(sync, () => {
-                    cloud = { ...cloud!, suspendedRuns: [], bag: Object.entries(BAG).map(([itemId, qty]) => ({ itemId, qty })) };
+                    const settings = withRunOver(cloud!.profile.settings, RUN);
+                    cloud = { ...cloud!, profile: { ...cloud!.profile, settings }, suspendedRuns: [], bag: Object.entries(BAG).map(([itemId, qty]) => ({ itemId, qty })) };
                 });
                 expect(await items()).toEqual(BAG);
             });

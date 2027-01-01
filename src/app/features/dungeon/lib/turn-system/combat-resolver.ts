@@ -84,7 +84,6 @@ import { statLabel } from '../../../../shared/lib/log-line/stat-label';
 import {
     blocksIncomingCrits,
     critAssured,
-    destinyBondedTo,
     floatsOverGround,
     hasStatus,
     isCharged,
@@ -179,6 +178,7 @@ import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver, liveMoveReach } from './range-resolver';
 import type { StrikeReach } from './range-resolver';
+import { allyHoldsForBond, bondedOnFloor } from './spare-bonded-foe';
 import { allyHoldsForShopkeeper } from './spare-shopkeeper';
 import { addTimedTravelSpeed } from './travel-speed';
 import { floorConditionDamageScale, isAloft, isGrounded } from './floor-conditions';
@@ -1928,7 +1928,8 @@ export class CombatResolver {
      * the seeded stream, say which, and resolve it in the caller's place —
      * the called move's own range, accuracy, damage and effects, at no PP of
      * its own. Nothing to call is a failure, and so is an ally's pick that
-     * would reach only a calm shopkeeper (`allyHoldsForShopkeeper`), unless it is
+     * would reach only a calm shopkeeper (`allyHoldsForShopkeeper`) or a foe it
+     * leaves alone for its Destiny Bond (`allyHoldsForBond`), unless it is
      * confused. The pick is drawn first either way, so the stream does not
      * move. On a shared floor this runs where the strike resolves, so the
      * host picks and every screen plays what it picked.
@@ -1973,7 +1974,8 @@ export class CombatResolver {
         }
         if (
             called && !action.confused &&
-            allyHoldsForShopkeeper(attacker, called, action.direction ?? attacker.direction, context)
+            (allyHoldsForShopkeeper(attacker, called, action.direction ?? attacker.direction, context) ||
+                allyHoldsForBond(attacker, called, action.direction ?? attacker.direction, context))
         ) {
             called = undefined;
         }
@@ -2451,9 +2453,7 @@ export class CombatResolver {
         also?: DungeonEntity,
     ): void {
         if (damage <= 0) return;
-        const bodies = context.getAllCombatants?.() ?? [];
-        const candidates = also && !bodies.includes(also) ? [...bodies, also] : bodies;
-        for (const body of destinyBondedTo(victim, candidates)) {
+        for (const body of bondedOnFloor(victim, context, also)) {
             context.recordFatalDamage?.(body, { source: victim.speciesName, move: 'Destiny Bond', damage });
             body.stats.hp -= damage;
             messages.push(

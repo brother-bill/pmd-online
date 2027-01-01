@@ -866,6 +866,14 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected outdoorLightingReady(): Promise<void> {
         return this.districtLighting?.ready() ?? Promise.resolve();
     }
+    /**
+     * The map is up and the player is free to walk it: no story, dialog, road
+     * out or room door, each of which may hold the camera shut a while.
+     */
+    override pictureDue(): boolean {
+        return this.revealAt !== null && this.acceptsInput && !this.cutsceneActive && !this.departing &&
+            !this.dialogBusy && this.player?.inputLocked === false;
+    }
     /** When this visit's fade-in began (`performance.now()`), or null before it has. */
     revealStartedAt(): number | null {
         return this.revealAt ?? null;
@@ -1336,9 +1344,14 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     /**
      * The map is missing or not ready, and this visit stops staging. A
      * subclass may offer a recoverable fallback; `isCurrent` says whether
-     * this exact visit is still the scene's own.
+     * this exact visit is still the scene's own. Without one the build fails
+     * out loud: the loading card offers Try again and the main menu, and the
+     * error is reported. Settling here instead lifted the card onto a camera
+     * still at alpha 0, a black town with its HUD up and nothing said.
      */
-    protected async onDistrictUnavailable(_isCurrent: () => boolean): Promise<void> {}
+    protected async onDistrictUnavailable(isCurrent: () => boolean): Promise<void> {
+        if (isCurrent()) throw new Error(`${this.descriptor.key}: the map did not load`);
+    }
 
     /** Props, stations and stores — the player and camera already exist. */
     protected async onDistrictCreate(): Promise<void> {}

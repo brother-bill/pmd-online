@@ -14,6 +14,8 @@ import { LAST_USER_HINT_KEY, PmdAuthService } from '../auth/pmd-auth.service';
 import { DatabaseService } from '../database/database.service';
 import { DialogService } from '../dialog/dialog.service';
 import { ItemGrantService } from '../grant/item-grant.service';
+import { ENDED_HERE_KEY } from '../save/ended-here';
+import { RUNS_OVER_SETTING } from '../save/runs-over';
 import { SaveService } from '../save/save.service';
 import { SceneService } from '../scene/scene.service';
 import { FakeCollection, FakeDatabaseService } from './restore-db.testing';
@@ -36,6 +38,36 @@ export type Items = Record<string, number>;
 export interface Device {
     readonly db: FakeDatabaseService;
     storage: [string, string][];
+    /**
+     * It runs a build from before saves listed the runs they ended
+     * (`save/runs-over.ts`), which reads nothing of that text and sends back
+     * the one it took with its save (`carried`).
+     */
+    older?: { carried?: string };
+}
+
+type Settings = Record<string, string | number | boolean>;
+
+function withRunsOverText(settings: Settings | undefined, text: string | undefined): Settings | undefined {
+    const { [RUNS_OVER_SETTING]: _former, ...rest } = settings ?? {};
+    return text === undefined ? settings && rest : { ...rest, [RUNS_OVER_SETTING]: text };
+}
+
+const runsOverText = (blob: PmdSaveBlob | undefined) => blob?.profile.settings?.[RUNS_OVER_SETTING] as string | undefined;
+
+/** The same save with this text of runs that are over, or with none. */
+function blobWithText(blob: PmdSaveBlob, text: string | undefined): PmdSaveBlob {
+    const { settings, ...profile } = blob.profile;
+    const next = withRunsOverText(settings, text);
+    return { ...blob, profile: { ...profile, ...(next ? { settings: next } : {}) } };
+}
+
+/** An older device gets this build: its save has the text it carried, and there are no notes of its own. */
+export function updateBuild(device: Device): void {
+    const [profile] = device.db.store['pmdProfile'].rows;
+    profile['settings'] = withRunsOverText(profile['settings'] as Settings | undefined, device.older?.carried) ?? {};
+    device.storage = device.storage.filter(([key]) => key !== ENDED_HERE_KEY);
+    delete device.older;
 }
 
 export function newDevice(): Device {
@@ -64,11 +96,15 @@ export class OwedItemsWorld {
         if (!url.includes('/pmd/save')) return { status: 200, body: {} };
         const as = this.server.user?.id;
         if (as === undefined) return { status: 401, body: {} };
-        if (method === 'GET') return { status: 200, body: { blob: this.clouds.get(as) ?? null } };
+        const older = this.device?.older;
+        if (method === 'GET') {
+            const stored = this.clouds.get(as) ?? null;
+            return { status: 200, body: { blob: stored && older ? blobWithText(stored, undefined) : stored } };
+        }
         if (method !== 'PUT') return { status: 200, body: {} };
         if (this.answer === 'unsent') return { status: 503, body: {} };
         const { basedOnRevision: _base, expectedAccountId: _account, ...blob } = structuredClone(body as PmdSaveBlob & Record<string, unknown>);
-        this.clouds.set(as, blob as PmdSaveBlob);
+        this.clouds.set(as, older ? blobWithText(blob as PmdSaveBlob, older.carried) : (blob as PmdSaveBlob));
         return this.answer === 'lost' ? { status: 503, body: {} } : { status: 200, body: { savedAt: blob.savedAt } };
     }
 
@@ -104,6 +140,14 @@ export class OwedItemsWorld {
             ],
         });
         const save = TestBed.inject(SaveService);
+        const { older } = device;
+        if (older && user !== null) {
+            const importBlob = save.importBlob.bind(save);
+            vi.spyOn(save, 'importBlob').mockImplementation((...args) => {
+                older.carried = runsOverText(this.clouds.get(user));
+                return importBlob(...args);
+            });
+        }
         await seed?.(save);
         if (user !== null) localStorage.setItem(LAST_USER_HINT_KEY, JSON.stringify({ id: user }));
         TestBed.inject(PmdAuthService);

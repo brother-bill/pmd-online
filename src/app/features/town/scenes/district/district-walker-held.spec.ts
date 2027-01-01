@@ -119,3 +119,30 @@ describe('DistrictScene.inputHolds', () => {
         expect(open(over).call('inputHolds')).toEqual(holds);
     });
 });
+
+describe('DistrictScene.pictureDue', () => {
+    const standing = { revealAt: 1, visitArrival: { settled: true } };
+    it('is a map that is up with its walker free', () => {
+        expect(standIn(DistrictScene.prototype, standing).call('pictureDue')).toBe(true);
+    });
+
+    it.each<[string, Record<string, unknown>]>([
+        ['still being built', { revealAt: null }],
+        ['still loading', { inputHeld: true }],
+        ['telling a story', { cutsceneActive: true }],
+        ['leaving', { departing: true }],
+        ['behind a dialog or a room door', { dialogBusy: true }],
+        ['holding its walker', { player: { inputLocked: true } }],
+        ['without a walker', { player: undefined }],
+    ])('is not one %s', (_what, over) => {
+        expect(standIn(DistrictScene.prototype, { ...standing, ...over }).call('pictureDue')).toBe(false);
+    });
+
+    it('opens a shut camera again, through a fade-in that frees whatever waited on a fade-out', () => {
+        const camera = { setVisible: vi.fn(() => camera), setAlpha: vi.fn(() => camera), fadeIn: vi.fn() };
+        standIn(DistrictScene.prototype, { cameras: { main: camera } }).call('reopenPicture');
+        expect(camera.setAlpha).toHaveBeenCalledWith(1);
+        expect(camera.setVisible).toHaveBeenCalledWith(true);
+        expect(camera.fadeIn).toHaveBeenCalledOnce();
+    });
+});

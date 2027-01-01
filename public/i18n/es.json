@@ -6523,7 +6523,7 @@
                 "phone": "teléfono",
                 "tablet": "tableta"
             },
-            "privacy": "Se envía con tu informe: tu número de cuenta (o «invitado»), la versión del juego, dónde estás en el juego, tu dispositivo y navegador, los mensajes de error recientes y el estado de tu conexión en línea. Los demás jugadores solo aparecen como P1, P2, etc., nunca con su nombre ni su dirección.",
+            "privacy": "Se envía con tu informe: tu número de cuenta (o «invitado»), la versión del juego, en qué punto del juego y de la historia estás, qué Pokémon es tu líder, tu dispositivo, navegador y gráficos, los mensajes de error recientes, los archivos que no se cargaron y el estado de tu conexión en línea. Los demás jugadores solo aparecen como P1, P2, etc., nunca con su nombre ni su dirección.",
             "route": {
                 "direct-lan": "directa en red local",
                 "direct-nat": "directa a través de NAT",

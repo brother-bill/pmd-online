@@ -238,6 +238,15 @@ const WITHOUT_PACK: Readonly<Record<string, BootNoticeRow>> = {
                 gap: 24px;
             }
 
+            /* The way out of a load that failed, often on a phone, where the
+               card is drawn at a third of its size: a finger's height and
+               readable text in real px. */
+            .actions button {
+                min-height: calc(44px / var(--ui-scale, 1));
+                padding-inline: calc(16px / var(--ui-scale, 1));
+                font-size: max(calc(10px * var(--ui-font-scale, 1)), calc(14px / var(--ui-scale, 1)));
+            }
+
             @keyframes curtain-cover {
                 from { opacity: 0; }
                 to { opacity: 1; }

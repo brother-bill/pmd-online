@@ -53,7 +53,7 @@ overlay, so it covers the incoming scene's HUD too).
 | `slowAfterMs` 5 s, or health `slow` | "The connection is slow. Still loading…" |
 | health `offline` | "No connection. Waiting for it to come back…", at once. |
 | the build threw | "This is taking too long." with **Try again** and **Main menu**. |
-| `timeLimitMs` 30 s | The curtain comes up, always (§6). A scene that has begun its create keeps the screen; a handoff that never landed is given up, and the player is still where they were. |
+| `timeLimitMs` 30 s | The curtain comes up if there is a picture under it (§6): a scene that has begun its create keeps the screen, and a door whose chunk never landed is given up, with the player still where they were. With no picture there yet, "This is taking too long." with **Try again** and **Main menu**. |
 
 - **The hold.** A place's name stays up at least `placeTitleHoldMs` (600 ms)
   and a floor's at least `floorCardHoldMs` (900 ms), so a cached door reads as
@@ -221,10 +221,16 @@ under it failed (`colosseum-reload`: "click on colosseum-speed-3 blocked by
 - **It takes no pointer input.** `.curtain` is `pointer-events: none` in
   every state (covering, loading, lifting); only the stall's buttons take a
   click (`scene-loading-curtain.component.spec.ts`).
-- **The time limit always lifts it.** At `timeLimitMs` a scene that has
-  begun `create` (`markCreated`) gets the screen, whatever its create is
-  still doing. A handoff that never landed is cleared, and a door whose
-  chunk arrives after that does not fire.
+- **The time limit lifts it off a picture, never off black.** At
+  `timeLimitMs` a scene that has begun `create` (`markCreated`) gets the
+  screen, whatever its create is still doing. A handoff that never landed is
+  cleared, and a door whose chunk arrives after that does not fire. Two
+  scenes have nothing to show, and keep the card, stalled, with Try again and
+  Main menu: one whose own camera is still shut (a town map holds it at alpha
+  0 until it is staged), and one that has begun (`markStarted`) but is still
+  in its preload, since the scene it took over from is stopped by then. Both
+  used to lift onto a black picture under a live HUD, with no error anywhere
+  (in-game reports 2026-12-29). A late arrival still lifts the card by itself.
 - **A scene that leaves before arriving takes its own curtain with it**
   (`abandonVisit` at shutdown), even when it leaves by a bare
   `scene.start`. A `restartVisit` rebuild keeps the curtain it put down.
@@ -232,7 +238,8 @@ under it failed (`colosseum-reload`: "click on colosseum-speed-3 blocked by
   ready point.** The Colosseum lifts at `hud.setStage('ready')`, before
   `sync()`.
 - **A failed build still clears.** Try again and Main menu are offered,
-  and the time limit stays armed behind them.
+  and the time limit stays armed behind them. A town map whose JSON never
+  came is a failed build too (`onDistrictUnavailable`).
 - **Nothing opens under the curtain.** The square's entry flow (the
   expedition board, gifts, story) waits on `whenClear` before it opens
   anything. The board is `disableClose`, so one that came up while the
@@ -243,6 +250,27 @@ under it failed (`colosseum-reload`: "click on colosseum-speed-3 blocked by
   drives leaving a run through each of its exits (arrival, time limit,
   failure, Try again, a refused handoff, the party Follow) and asserts the
   input comes back.
+
+After the card, `black-picture-watch.ts` (the shell) is the last resort for a
+town map that is up, free to walk and still black, whatever the cause: it
+opens a camera left shut, builds the graphics again once, and then shows the
+render-failure page. `scripts/probe-black-town.cjs` drives each known way
+there on an emulated phone.
+
+**What the next black-screen report tells us.** The in-game bug report carries
+two extra rows in its error list (`picture-facts.ts`). Read them in this order:
+
+| Row and words | What it means |
+|---|---|
+| `state/picture`: `curtain … stalled`, and `state/player`: `waiting 1: <file>` | A file was asked for and never came. The file is named. |
+| `state/picture`: `context LOST` | The browser took the graphics and did not give them back. |
+| `state/picture`: `loop 0 in 250 ms` | Phaser's loop stopped. The throw that stopped it is an error row above. |
+| `state/picture`: `camera 0` or `fade 1`, with `curtain up` | The map was ready and its camera was left shut. |
+| `state/picture`: `picture BLACK` with the camera open | The GPU dropped the draws or the textures. `webgl` and `max` name the chip and its limits. |
+| `state/player`: `no answer N: <files>` | Requests a blocker or a dropped link ate, newest first. |
+
+`state/player` also names the leader by dex number and coat, and the last
+story beat seen.
 
 ## §7 Open items
 

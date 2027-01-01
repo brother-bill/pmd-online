@@ -88,12 +88,13 @@ describe('SaveService.resetAllButTeam', () => {
     it('starts over with the Pokémon there are, who leads them and the team\'s name', async () => {
         const { save } = await harness();
         const hero = await save.completeQuiz('Hardy', 'Eevee');
-        await save.updateProfile({ teamName: 'Embers', rankPoints: 500, storyFlags: { seen: true } });
+        await save.updateProfile({ teamName: 'Embers', rankPoints: 500, storyFlags: { seen: true }, settings: { sound: 'on', runsOver: 'abcdefg' } });
         const { quizNature, quizCompletedAt } = await save.getProfile();
 
         await save.resetAllButTeam();
 
         expect((await save.getRoster()).map(({ id }) => id)).toEqual([hero.id]);
-        expect(await save.getProfile()).toMatchObject({ teamName: 'Embers', heroRosterId: hero.id, quizNature, quizCompletedAt, money: 0, rankPoints: 0, storyFlags: {} });
+        expect(await save.getProfile()).toMatchObject({ teamName: 'Embers', heroRosterId: hero.id, quizNature, quizCompletedAt, money: 0, rankPoints: 0, storyFlags: {}, settings: { sound: 'on' } });
+        expect((await save.getProfile()).settings).not.toHaveProperty('runsOver');
     });
 });

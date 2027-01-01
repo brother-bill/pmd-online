@@ -174,6 +174,17 @@ Board rules implemented in `RangeResolver`:
   first body instead. The rule is the same for the leader, a partner and a
   wild Pokémon, and the AI aims by it. A calm shopkeeper is on no one's
   side, so he still stops the move.
+- **A foe with a Destiny Bond on the team** is left alone by a partner while
+  the damage passed back could knock a teammate out (a player's idea, owner
+  2027-01-01). The partner's highest possible hit on it, over every move it
+  may use and its regular attack, is held against the HP of whoever the foe
+  has linked: the leader, a partner, an escort or the striker itself. At or
+  above it, the partner picks another foe, aims no area move that would
+  catch this one, or keeps to the leader. Below it, it fights as always. The
+  question is asked again as each swing comes, so two partners cannot add up
+  to a knockout. The player's own attacks never change. On a party floor the
+  floor host decides for the escorts, so every member sees one answer. Code:
+  `spare-bonded-foe.ts`.
 - **Room moves in hallways** reach only a 2-tile pocket around the user
   (canon), instead of flooding the corridor. The pocket is every tile
   within 2 steps over open ground, room tiles included: Explorers of Sky

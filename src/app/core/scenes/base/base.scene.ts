@@ -110,6 +110,7 @@ export class BaseScene extends Scene {
         }), true);
         this.logger.info('INIT', data);
         this.sceneService.setCurrentScene(this);
+        this.sceneLoading?.markStarted(this.scene.key);
         this.events.on(Phaser.Scenes.Events.SHUTDOWN, this.handleShutdown, this);
         this.events.on(Phaser.Scenes.Events.DESTROY, this.handleDestroy, this);
         this.releaseHandoffStill?.();
@@ -246,7 +247,7 @@ export class BaseScene extends Scene {
         // one rather than adding to the old.
         spriteLoadMeter.beginScope(this.scene.key);
         this.applyPhysicsDebug();
-        this.sceneLoading?.markCreated(this.scene.key);
+        this.sceneLoading?.markCreated(this.scene.key, () => this.cameraShut());
         const ready = this.debugVisitReady;
         this.debugVisitReady = undefined;
         let creation: void | Promise<void>;
@@ -277,6 +278,27 @@ export class BaseScene extends Scene {
                 throw error;
             },
         ), false, 'create');
+    }
+
+    /**
+     * Should the player be looking at this scene's own picture right now? Asked
+     * by the watch for a town that stays black (`black-picture-watch.ts`); a
+     * scene that can be dark on purpose at any time answers no, as this does.
+     */
+    pictureDue(): boolean {
+        return false;
+    }
+
+    /** Show the picture again, whatever left the camera shut. The fade-in takes over a fade-out still waited on. */
+    reopenPicture(): void {
+        const camera = this.cameras.main;
+        camera.setVisible(true).setAlpha(1);
+        camera.fadeIn(BALANCE.sceneLoading.fadeInMs, 0, 0, 0);
+    }
+
+    /** This scene's camera draws nothing: a town map holds it at alpha 0 until it is staged. */
+    private cameraShut(): boolean {
+        return this.cameras?.main?.alpha === 0;
     }
 
     /** Takes this visit's TRANSITION_OUT listener off (`stillObjectsForHandoff`). */

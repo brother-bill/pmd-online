@@ -110,10 +110,10 @@ describe('returnParkedGoods', () => {
         expect(p.clearRunState).not.toHaveBeenCalled();
     });
 
-    it('clears an empty run without writing anything else', async () => {
+    it('clears an empty run, which the save lists as over all the same', async () => {
         const p = port();
         expect(await returnParkedGoods(row({ inventory: [] }), p)).toEqual({ items: 0, money: 0 });
-        expect(p.log).toEqual(['clear tiny-woods']);
+        expect(p.log).toEqual(['bag ', 'clear tiny-woods']);
     });
 
     it('counts every stack', () => {

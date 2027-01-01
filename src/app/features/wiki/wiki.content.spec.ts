@@ -13,7 +13,7 @@ import {
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     bagSlotSentence, itemTable, lookalikeTable, setOutStackBullets, storageStackSentence,
-    FOOD_TABLE, formeItemTopics, genderItemTopics, zygardeTopics, PRIMAL_REVERSION_ROW, HAUL_TABLE, HELD_TABLE,
+    FOOD_TABLE, formeItemTopics, fusionTopics, genderItemTopics, zygardeTopics, PRIMAL_REVERSION_ROW, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_TYPE_LINKS, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
@@ -61,7 +61,7 @@ import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter'
 import { DEFAULT_PMD_STAT_STAGES, type PMDDamageContext } from '../../shared/lib/pokemon-data/pmd-types';
 import { EVOLUTION_STALL_DUNGEONS } from '../../shared/config/shops/evolution-stall.config';
 import { createEntityStats } from '../dungeon/lib/turn-system/entity-stats-factory';
-import { fusionLinks } from '../../shared/lib/pokemon-data/fusions';
+import { FUSIONS, fusionLinks } from '../../shared/lib/pokemon-data/fusions';
 import { HELD_FORMES } from '../../shared/lib/pokemon-data/held-formes';
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
@@ -1730,6 +1730,32 @@ describe('wiki: Mega Zygarde (doc 114 §3.4)', () => {
         expect(text).toContain(`${createEntityStats('Zygarde-Mega', 100).spAtk} Sp. Atk at level 100, where its Complete Forme has ${createEntityStats('Zygarde-Complete', 100).spAtk}`);
         expect(text).toContain('a 10% chance, and win number 10');
         expect(formeItemTopics(true, true, true)[0].table!.rows).toContainEqual(['Zygardite', 'Zygarde', 'Mega Zygarde', '', 'Southern Cavern']);
+    });
+});
+
+describe('wiki: fusions (doc 113)', () => {
+    it('are on no page until a boss drops the tools', () => {
+        expect(fusionTopics(false)).toEqual([]);
+        const live = JSON.stringify(WIKI_SECTIONS.flatMap(section => section.topics));
+        for (const word of ['Fusing two Pokémon', 'DNA Splicers', 'N-Solarizer', 'N-Lunarizer', 'Dusk Mane', 'White Kyurem']) {
+            expect(live.includes(word), word).toBe(BALANCE.fusions.dropsEnabled);
+        }
+    });
+
+    it('on, say the rule with the game’s numbers, every move that changes, and each item with its boss', () => {
+        const [page] = fusionTopics(true);
+        const text = page.paragraphs!.join(' ');
+        expect(text).toContain('Kyurem with Zekrom or Reshiram and Necrozma with Solgaleo or Lunala');
+        expect(text).toContain('a 10% chance, and win number 10');
+        for (const { moves } of FUSIONS) {
+            for (const [plain, read] of Object.entries(moves)) expect(text).toContain(`${plain} becomes ${read}`);
+        }
+        expect(page.table!.rows).toEqual([
+            ['DNA Splicers', 'Kyurem', 'Zekrom', 'Black Kyurem', 'Dragon and Ice', 'Teravolt', 'Vast Ice Mountain'],
+            ['DNA Splicers', 'Kyurem', 'Reshiram', 'White Kyurem', 'Dragon and Ice', 'Turboblaze', 'Vast Ice Mountain'],
+            ['N-Solarizer', 'Necrozma', 'Solgaleo', 'Dusk Mane Necrozma', 'Psychic and Steel', 'Prism Armor', 'Solar Cave'],
+            ['N-Lunarizer', 'Necrozma', 'Lunala', 'Dawn Wings Necrozma', 'Psychic and Ghost', 'Prism Armor', 'Moonlit Courtyard'],
+        ]);
     });
 });
 

@@ -1490,14 +1490,18 @@ describe('DistrictScene admits a mounted map before staging it', () => {
         expect(h.fixture.shapes).toEqual([]);
     });
 
-    it('the defaults keep today’s path: every map is admitted, and the fallback is a no-op', async () => {
+    it('by default every map is admitted', async () => {
         const h = stagingHarness();
         await h.create();
         expect(h.steps).toEqual(['adopt', 'lighting', 'ambience', 'leader', 'walker']);
-        const missing = stagingHarness({ missingMap: true });
+    });
+
+    it('a map JSON that never arrived fails the build, so the loading card stalls instead of lifting onto black', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
-        await expect(missing.create()).resolves.toBeUndefined();
+        const missing = stagingHarness({ missingMap: true });
+        await expect(missing.create()).rejects.toThrow('map did not load');
         expect(missing.steps).toEqual([]);
+        expect(missing.camera.setAlpha).not.toHaveBeenCalledWith(1);
     });
 
     it('a painting that did not load degrades visibly: the stand-in, a line in words, a degradation report', async () => {

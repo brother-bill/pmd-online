@@ -1,8 +1,9 @@
-import { isEggItem } from '../../config/item-registry';
+import { getItemDef, isEggItem } from '../../config/item-registry';
 
 /**
  * What never leaves the run bag by the player's own hand: the Egg (doc 91
- * §8), and a treasure hunt client's box while its job is open (doc 05 §1).
+ * §8), a treasure hunt client's box while its job is open (doc 05 §1), and a
+ * fusion tool, which works in town only and is never held (doc 113 §14).
  * The one rule every way out asks: Place, Throw, Give, the full-bag swap,
  * Kecleon's counter, Swalot's trade and an SOS's thank-you.
  *
@@ -10,6 +11,10 @@ import { isEggItem } from '../../config/item-registry';
  * tell them apart, so the rule counts: a box may go while enough of its kind
  * stay behind for every client. With one of the player's own beside the
  * client's, one may go, and the one left is the client's.
+ *
+ * The orbs, the Origin items, the masks and the Zygardite are not here: a
+ * player may throw one, put it down or leave it, like any other held item
+ * (owner 2027-01-01).
  */
 
 interface BagSlot {
@@ -32,11 +37,11 @@ export function isHeldForClient(
     return inventory.reduce((held, slot) => (slot.itemKey === itemKey ? held + slot.count : held), 0) <= clients;
 }
 
-/** Whether `itemKey` stays in the bag: the Egg, or a client's box. */
+/** Whether `itemKey` stays in the bag: the Egg, a fusion tool, or a client's box. */
 export function staysInBag(
     itemKey: string,
     inventory: readonly BagSlot[],
     clientBoxes?: readonly string[],
 ): boolean {
-    return isEggItem(itemKey) || isHeldForClient(itemKey, inventory, clientBoxes);
+    return isEggItem(itemKey) || getItemDef(itemKey)?.formeFusion !== undefined || isHeldForClient(itemKey, inventory, clientBoxes);
 }

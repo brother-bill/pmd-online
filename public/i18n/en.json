@@ -8415,7 +8415,7 @@
                 "phone": "phone",
                 "tablet": "tablet"
             },
-            "privacy": "Sent with your report: your account number (or 'guest'), the game version, where you are in the game, your device and browser, recent error messages, and how your online connection is doing. Other players appear only as P1, P2 and so on, never by name or address.",
+            "privacy": "Sent with your report: your account number (or 'guest'), the game version, where you are in the game and its story, which Pokémon leads, your device, browser and graphics, recent error messages, files that didn't load, and how your online connection is doing. Other players appear only as P1, P2 and so on, never by name or address.",
             "route": {
                 "direct-lan": "direct LAN",
                 "direct-nat": "direct through NAT",

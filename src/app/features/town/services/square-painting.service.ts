@@ -10,6 +10,7 @@ import { SQUARE_V5_PREFIX } from '../scenes/hub-world/square-v5-layout';
 import { SQUARE_V5_FIXED_FILES, SQUARE_V5_MANIFEST, parseSquareV5Manifest, squareV5ManifestPath } from '../scenes/hub-world/square-v5-manifest';
 import type { SquareV5Files } from '../scenes/hub-world/square-v5-manifest';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { timeoutSignal } from '../../../shared/lib/util/timeout-signal';
 
 /** `?square-v5-base=<url>`, persisted: a folder holding v5's export (`square-v5.json` and its files). */
 export const SQUARE_V5_BASE_KEY = 'pmd:square-v5-base';
@@ -97,12 +98,17 @@ export class SquarePaintingService {
      * entry asks again. Which contract is current comes from the manifest
      * first (`v5Files`), then the contract and its atlas index (`v5Atlas`)
      * are asked for together: two round trips, not three.
+     *
+     * All of it has `BALANCE.squareV5AnswerLimitMs`. A request that is taken
+     * and never answered counts as no answer: the shipped square this time,
+     * v5 asked for again on the next entry.
      */
     v5Contract(): Promise<SquareV5Contract | null> {
         if (!this.v5Answer) {
-            const files = this.v5Files();
-            const read = files.then(found => (found ? this.fetchContract(found) : null));
-            const index = files.then(found => (found?.atlas ? this.fetchAtlasIndex(this.v5Url(found.atlas)) : null));
+            const limit = timeoutSignal(BALANCE.squareV5AnswerLimitMs);
+            const files = this.v5Files(limit);
+            const read = files.then(found => (found ? this.fetchContract(found, limit) : null));
+            const index = files.then(found => (found?.atlas ? this.fetchAtlasIndex(this.v5Url(found.atlas), limit) : null));
             this.v5Answer = read.then(answer => answer?.contract ?? null);
             this.v5AtlasAnswer = Promise.all([files, read, index]).then(([found, answer, body]) => readAtlas(found?.atlas ?? '', answer, body));
         }
@@ -127,11 +133,11 @@ export class SquarePaintingService {
      * that is not readable, is the fixed names too. Null when the manifest
      * got no answer at all, which forgets this attempt like the contract's.
      */
-    private async v5Files(): Promise<SquareV5Files | null> {
+    private async v5Files(signal: AbortSignal): Promise<SquareV5Files | null> {
         if (this.v5Base()) return SQUARE_V5_FIXED_FILES;
         let res: Response;
         try {
-            res = await fetch(this.v5Url(squareV5ManifestPath(Date.now(), BALANCE.squareV5ManifestFreshMs)));
+            res = await fetch(this.v5Url(squareV5ManifestPath(Date.now(), BALANCE.squareV5ManifestFreshMs)), { signal });
         } catch {
             this.forgetV5();
             return null;
@@ -141,6 +147,10 @@ export class SquarePaintingService {
         try {
             body = await res.json();
         } catch {
+            if (signal.aborted) {
+                this.forgetV5();
+                return null;
+            }
             console.warn(`[SquareV5] ${SQUARE_V5_MANIFEST} is not JSON; reading the fixed names`);
             return SQUARE_V5_FIXED_FILES;
         }
@@ -155,11 +165,11 @@ export class SquarePaintingService {
         this.v5AtlasAnswer = undefined;
     }
 
-    private async fetchContract(files: SquareV5Files): Promise<{ contract: SquareV5Contract; fingerprint: string } | null> {
+    private async fetchContract(files: SquareV5Files, signal: AbortSignal): Promise<{ contract: SquareV5Contract; fingerprint: string } | null> {
         const name = files.contract;
         let res: Response;
         try {
-            res = await fetch(this.v5Url(name));
+            res = await fetch(this.v5Url(name), { signal });
         } catch {
             this.forgetV5();
             return null;
@@ -171,7 +181,8 @@ export class SquarePaintingService {
             text = await res.text();
             body = JSON.parse(text);
         } catch {
-            console.warn(`[SquareV5] ${name} is not JSON`);
+            if (signal.aborted) this.forgetV5();
+            else console.warn(`[SquareV5] ${name} is not JSON`);
             return null;
         }
         const { contract, problems } = parseSquareV5Contract(body);
@@ -187,9 +198,9 @@ export class SquarePaintingService {
     }
 
     /** The atlas index's body, or null when there is none (a 404 is the ordinary answer for a local export). */
-    private async fetchAtlasIndex(url: string): Promise<unknown> {
+    private async fetchAtlasIndex(url: string, signal: AbortSignal): Promise<unknown> {
         try {
-            const res = await fetch(url);
+            const res = await fetch(url, { signal });
             return res.ok ? await res.json() : null;
         } catch {
             return null;

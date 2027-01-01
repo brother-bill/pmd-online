@@ -251,14 +251,16 @@ export class GraphicsSettingsService {
      * The watchdog saw the view hold under its threshold: Auto drops one
      * preset. Null when there is nothing to do (not Auto, or Low or
      * `software` already: the watch never steps a GPU to `software`).
-     * `tell` is true the first time on this device.
+     * `tell` is true the first time on this device. `quiet` is for a step
+     * with no 3D view on screen, where the notice's words would be wrong: it
+     * is never told, and the first real one still is.
      */
-    autoStepDown(): GraphicsStepDown | null {
+    autoStepDown(quiet = false): GraphicsStepDown | null {
         const current = this.preset();
         if (this._mode() !== 'auto' || !current || current === 'low' || current === SOFTWARE_PRESET) return null;
         const preset = stepDownGraphicsPreset(current);
-        const tell = !this.stepDownTold;
-        this.stepDownTold = true;
+        const tell = !quiet && !this.stepDownTold;
+        if (tell) this.stepDownTold = true;
         this._auto.set({ preset, probed: true });
         this.save();
         return { preset, tell };
