@@ -32,7 +32,7 @@ const SCREEN: BootScreen = {
     url: `${ORIGIN}/?title=0`,
     readyState: 'complete',
     documentAgeMs: 61_234,
-    notice: 'Still loading: your connection to our servers is slow | Downloading the game…',
+    notice: 'Still loading. This can take a little longer after an update. | Downloading the game…',
     appRootChildren: 0,
     bootHook: true,
     testApi: false,
@@ -125,7 +125,7 @@ describe('formatBootStall', () => {
             screen: SCREEN,
         });
         expect(report).toContain('openApp failed after 60.0s: openApp: the game had not booted 60s');
-        expect(report).toContain('Boot screen: Still loading: your connection to our servers is slow | Downloading the game…');
+        expect(report).toContain('Boot screen: Still loading. This can take a little longer after an update. | Downloading the game…');
         expect(report).toContain('app-root children 0 · __pmdBoot present · __pmdTestApi absent');
         const pending = report.split('\n').filter(line => /^\s+\d.*(GET|POST) /.test(line));
         expect(pending[0]).toContain('58.5s  GET script     /chunk-HUNG.js');

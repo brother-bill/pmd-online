@@ -236,6 +236,27 @@ describe('SyncService: the save Play routes from', () => {
         expect(state.profile.teamName).toBe('Team Mature');
     });
 
+    it('tells a server that gave no answer from a save on this device that could not be read', async () => {
+        const sync = makeService();
+        signedIn = true;
+        ready.resolve();
+        reply = () => ({ status: 503, body: {} });
+        expect(await sync.readyForPlay()).toBe('unanswered');
+        expect(sync.serverAnswered()).toBe(false);
+
+        // The cloud save came; the local one is what failed. Still undecided, and nothing imported over it.
+        reply = serveCloud;
+        vi.spyOn(TestBed.inject(SaveService), 'getProfile').mockRejectedValue(new DOMException('Unable to open database file on disk', 'UnknownError'));
+        expect(await sync.readyForPlay()).toBe('unanswered');
+        expect(sync.serverAnswered()).toBe(true);
+        expect(imported).toEqual([]);
+
+        // The next pull that gets no answer says so again.
+        reply = () => ({ status: 503, body: {} });
+        expect(await sync.readyForPlay()).toBe('unanswered');
+        expect(sync.serverAnswered()).toBe(false);
+    });
+
     it('a question about the save is asking, not ready', async () => {
         signedIn = true;
         // The account's own game with progress, never synced here, against a
