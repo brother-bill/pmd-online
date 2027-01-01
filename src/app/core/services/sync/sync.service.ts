@@ -117,6 +117,7 @@ import {
 } from '../save/suspended-runs';
 import { withSettledHands } from '../save/parked-hands';
 import { runsWithoutWhatIsHome, withoutLanded } from '../save/homeward-upload';
+import { withinFlagRoom } from '../save/flag-room';
 import { withOwedCounted } from '../save/owed-upload';
 import { storageWithRestocksBack } from '../save/pit-restock';
 import { sosWalletAway, sosWalletHeldFlag, sosWalletIsAway } from '../save/sos-wallet';
@@ -1027,12 +1028,12 @@ export class SyncService {
             };
         });
         // What had no room is on this device's ledger alone: in the copy it waits in storage.
-        const stored = withOwedCounted(withoutLanded(storageWithRestocksBack(storage, parked)), uploaded.storyFlags, owed.counted);
+        const stored = withOwedCounted(withoutLanded(storageWithRestocksBack(storage, parked)), uploaded.storyFlags, owed.counted, owed.paid);
         // A run waiting on an SOS stays on this device, and a restore clears
         // it. So the cloud copy counts the wallet a run holds as still in the
         // purse, from the SOS until the resume: restoring it can never lose
         // that Poké, nor pay it twice (`SaveService.mergeRunStates`).
-        const profile = { ...wallet, storyFlags: stored.storyFlags, money: wallet.money + this.sosWalletOf(wallet, parkedBefore, parked) };
+        const profile = { ...wallet, storyFlags: withinFlagRoom(stored.storyFlags, parked), money: wallet.money + this.sosWalletOf(wallet, parkedBefore, parked) };
         // The slot's lineage stamp (`verified-base.ts`), copied forward as it
         // is: local play never changes it.
         const verifiedBase = readVerifiedBase(this.slot);

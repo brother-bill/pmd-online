@@ -2,7 +2,7 @@ import { PmdAuthService } from '../auth/pmd-auth.service';
 import { Injectable, inject } from '@angular/core';
 import { DatabaseService, tutorialSkipGrantOwner, type PmdGrantOutcome, type PmdPendingGrant } from '../database/database.service';
 import { localRows } from '../database/local-rows';
-import { owedFlag } from '../save/owed-upload';
+import { hadReward, owedFlag } from '../save/owed-upload';
 
 /**
  * The owed-grant ledger (`pmdLocal` kind `grant`, the `pmdPendingGrants`
@@ -78,6 +78,8 @@ export class PendingGrantStore {
         const existing = await localRows(collections.pmdLocal, 'grant').findOne(grant.id);
         if (!owned()) return 'settled';
         if (existing) return existing.status === 'settled' ? 'settled' : 'duplicate';
+        if (await this.hadElsewhere(grant.id)) return 'settled';
+        if (!owned()) return 'settled';
         if (tutorialSkipGrantOwner(grant.id) !== null && !(await this.db.tutorialSkipGrantCanEnqueue({ ...grant, qty }))) return 'settled';
         if (!owned()) return 'settled';
         const row: PmdPendingGrant = {
@@ -124,10 +126,22 @@ export class PendingGrantStore {
         return (await localRows(collections.pmdLocal, 'grant').find()).map(doc => doc.toJSON());
     }
 
+    /**
+     * The row under `id`. A reward this save had on another device, whose
+     * ledger has the row, reads as settled in storage (`hadReward`), which is
+     * where the copy that came here has it or had it.
+     */
     async get(id: string): Promise<PmdPendingGrant | null> {
         const collections = await this.db.collections();
         const doc = await localRows(collections.pmdLocal, 'grant').findOne(id);
-        return doc ? (doc.toJSON() as PmdPendingGrant) : null;
+        if (doc) return doc.toJSON() as PmdPendingGrant;
+        return (await this.hadElsewhere(id)) ? { id, itemId: '', qty: 1, status: 'settled', outcome: 'storage', createdAt: '' } : null;
+    }
+
+    /** Does the save itself say it has had this reward, with no row of it here? */
+    private async hadElsewhere(id: string): Promise<boolean> {
+        const profile = await (await this.db.collections()).pmdProfile.findOne('main').exec();
+        return hadReward(profile?.storyFlags ?? {}, id);
     }
 
     /**

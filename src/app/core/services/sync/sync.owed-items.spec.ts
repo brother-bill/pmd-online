@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
+import { SAVE_LIMITS } from '@singularity/pmd-contracts';
 import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { PAGE_DIED, stopAtWrite } from '../../../../testing/stop-at-write';
 import type { FakeCollection as WritableCollection } from '../database/database.testing';
+import { OWED_COUNTED_MAX } from '../save/owed-upload';
 import { MINUTE, OwedItemsWorld, fullHome, itemsIn, itemsOn, makeRoom, newDevice, type Device } from './owed-items.testing';
 import { writeSaveOwner } from './save-owner';
 
@@ -72,6 +74,34 @@ describe('SyncService: an item with no room at home', () => {
         await page.save.removeFromBag('filler_0', 1);
         expect(await page.save.withdrawLockedFromStorage(ITEM)).toBe(true);
         expect(itemsOn(there)).toEqual({ [ITEM]: 1 });
+    });
+
+    it('a save with years of receipts is still one the server takes, with every kind that grows past the limit', async () => {
+        const page = await owed();
+        const KINDS = ['parked.items.a@', 'parked.money.a@', 'collapse.completed.', 'collapse.penalty.', 'raid.claimed.', 'guild.night.', 'gift.money.'];
+        const catalog = Object.fromEntries(Array.from({ length: 3_800 }, (_, i) => [`catalog-${i}`, true]));
+        await page.save.updateProfile({ storyFlags: { ...catalog, ...Object.fromEntries(KINDS.flatMap(kind => Array.from({ length: 1_000 }, (_, i) => [`${kind}${i}`, true]))) } });
+        const local = Object.keys((await page.save.getProfile()).storyFlags).length;
+
+        const { storyFlags } = (await page.sync.buildSaveBlob()).profile;
+
+        expect(Object.keys(storyFlags)).toHaveLength(SAVE_LIMITS.recordEntriesMax);
+        expect(Object.keys(storyFlags).filter(flag => flag.startsWith('catalog-'))).toHaveLength(3_800);
+        expect(Object.keys(storyFlags).some(flag => flag.startsWith('due.'))).toBe(true);
+        expect(Object.keys((await page.save.getProfile()).storyFlags), 'the device keeps them all').toHaveLength(local);
+    });
+
+    it('more owed than a copy counts: the rest stays owed here, and each is there once', async () => {
+        const page = await owed();
+        for (let n = 0; n < OWED_COUNTED_MAX; n++) {
+            await vi.advanceTimersByTimeAsync(10);
+            await page.grants.grant({ id: `mission:more-${n}:reward`, itemId: 'oran_berry', qty: 1 });
+        }
+        const blob = await page.sync.buildSaveBlob();
+        expect(itemsIn(blob)).toEqual({ [ITEM]: 1, oran_berry: OWED_COUNTED_MAX - 1 });
+        await page.sync.restoreFromServer(blob, A);
+        expect(itemsOn(here)).toEqual({ [ITEM]: 1, oran_berry: OWED_COUNTED_MAX });
+        expect(await page.grants.owedCount()).toBe(1);
     });
 
     it('once delivered here it is not counted a second time', async () => {

@@ -8,5 +8,5 @@ import type { SaveService } from '../app/core/services/save/save.service';
 export const NOTHING_ON_THE_MOVE: Pick<SaveService, 'finishBagReturns' | 'atRest' | 'owedForCopy'> = {
     finishBagReturns: () => Promise.resolve(false),
     atRest: read => read(),
-    owedForCopy: () => Promise.resolve({ counted: [], ledger: [] }),
+    owedForCopy: () => Promise.resolve({ counted: [], paid: [], ledger: [] }),
 };

@@ -30,7 +30,7 @@ import { PendingGrantStore } from '../grant/pending-grant.store';
 import { landedAt, readGrantSpace, splitGrant, type GrantSpace, type GrantSplit } from '../grant/grant-space';
 import { boostReturnReceipt, boostReturnsMarked, copiesReceived, grantReceipt, hasReceipt, leftBagMoves, leftBagReceipt, refillMoves, refillReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
 import { landedOf, type LandedRow } from './homeward-upload';
-import type { OwedCopies } from './owed-upload';
+import { OWED_COUNTED_MAX, givenFlag, type OwedCopies, type PaidRow } from './owed-upload';
 import {
     pitRestockHolds,
     pitRestockIncoming,
@@ -317,6 +317,8 @@ export interface ImportBlobOptions {
 export interface OwedForCopy {
     /** What the copy counts in storage's locked bin (`withOwedCounted`). */
     readonly counted: readonly OwedCopies[];
+    /** What the ledger has settled (`paidFlag`). */
+    readonly paid: readonly PaidRow[];
     /** The ledger as it is for that copy, to keep beside one that stays on this device. */
     readonly ledger: readonly PmdPendingGrant[];
 }
@@ -4662,7 +4664,8 @@ export class SaveService {
      *   (`runsWithoutWhatIsHome`);
      * - what the copy's own profile pays by itself (spares' thanks, and Gold's
      *   old bow on a save it is not for);
-     * - an Egg, which storage never lists.
+     * - an Egg, which storage never lists;
+     * - any past `OWED_COUNTED_MAX`, the newest.
      */
     async owedForCopy(profile: Pick<PmdProfile, 'rankPoints' | 'storyFlags' | 'settings'>, runs: readonly PmdRunState[]): Promise<OwedForCopy> {
         const inRuns = runs.flatMap(run => {
@@ -4676,13 +4679,23 @@ export class SaveService {
         const counted: OwedCopies[] = [];
         for (const row of await this.grants.queued()) {
             // All landed and not yet settled is none to count, and still a debt the copy has paid
-            if (!leftOut(row)) counted.push({ id: row.id, itemId: row.itemId, qty: await this.copiesNotLanded(row), createdAt: row.createdAt });
+            if (!leftOut(row) && counted.length < OWED_COUNTED_MAX) counted.push({ id: row.id, itemId: row.itemId, qty: await this.copiesNotLanded(row), createdAt: row.createdAt });
         }
         const counts = new Set(counted.map(({ id }) => id));
-        const ledger = (await this.grants.all())
+        const rows = await this.grants.all();
+        const ledger = rows
             .filter(row => !inARun(row.id) && tutorialSkipGrantOwner(row.id) === null)
             .map((row): PmdPendingGrant => counts.has(row.id) ? { ...row, status: 'settled', outcome: 'storage', settledAt: new Date().toISOString() } : row);
-        return { counted, ledger };
+        return { counted, paid: rows.filter(row => row.status === 'settled'), ledger };
+    }
+
+    /** Note in the save that a reward asked for on every visit was given (`GrantRequest.everyVisit`), once. */
+    async noteGiven(id: string, owned: () => boolean): Promise<void> {
+        const flag = givenFlag(id);
+        if ((await this.findProfile())?.storyFlags[flag]) return;
+        await this.mutateProfile(current => ({
+            patch: owned() ? { storyFlags: { ...current.storyFlags, [flag]: true } } : {}, result: null,
+        }), { housekeeping: true });
     }
 
     /** How many of an owed row's copies are not in the bag or storage yet: a closed tab can leave some there. */

@@ -130,7 +130,7 @@ older build reads it too. The player finds them in storage's waiting copies,
 with no make-room panel. The device's own rows are not changed, and the panel
 is still what it shows.
 
-Each one also leaves a story flag in the copy, `owed.<when>.<hash>`, by the
+Each one also leaves a story flag in the copy, `due.<when>.<hash>`, by the
 ledger row's id and the moment it was owed. The flag is the proof: a cloud save
 that has it grew from one that counted the item, whoever stored it last.
 
@@ -148,11 +148,54 @@ lost with an upload's answer, and the flag is not.
   its receipts, so no copy is in both places or in neither.
 - Left on the device alone: an Egg (storage never lists one), and what the save
   pays by itself (spares' thanks, and Gold's old bow where it is not due).
+- A copy counts at most 80 owed items, the oldest first (a full bag is 56). Any
+  past that stay on the device's ledger alone, still owed.
 - **Size.** The rows cost nothing the worst case does not count: it has locked
-  copies in every storage row. The flags are new: 3,415 bytes for a full bag of
-  56 with no room, over the 64 flags of earlier items a save carries on. The
-  worst honest PUT, 2,091,154 bytes, becomes 2,094,569 of the 2,097,152 that
-  fit the ceiling twice, so about 2.5 KB is left.
+  copies in every storage row. The flags are new: 4,877 bytes with every kind
+  full (80 owed, 64 earlier, 32 settled), and about 400 for the prize walls'
+  (below). The contract's worst PUT, 2,091,154 bytes, becomes about 2,096,400
+  of the 2,097,152 its test allows, half the 4 MiB the server takes. That test
+  counts 256 story flags, and an honest save can have far more (next point), so
+  the half is a margin and not the limit.
+- **Count.** The server takes 4,096 flags (`SAVE_LIMITS.recordEntriesMax`) and
+  refuses the whole save past that. With every kind the game or the roster
+  bounds at its most there are 3,876, 2,000 of them for a full roster
+  (`save-list-keepers.spec.ts` adds them up). Seven kinds of receipt are bounded
+  by nothing and only grow: a run ended from town or given up (two each), a raid
+  week, a guild night, a money gift. So a copy that would go over leaves out the
+  oldest of those, and no more than it must (`flag-room.ts`). They speak for
+  things nobody can ask for again, and the device keeps them.
+
+**A reward is had once by the save, not once by the device** (added
+2027-01-01, `paid-once-across-devices.spec.ts`). The ledger refuses a reward
+asked for twice, and it stays on its device, while many of those who ask keep
+their own record in the save. On another device the same reward was asked for
+again and given again, owed or long landed. Now `PendingGrantStore` also refuses
+an id whose `due.` flag the save has, or whose `paid.` flag: a copy carries one
+for the newest 32 rewards its ledger has settled. To the one who asks it reads
+as settled in storage, so a rescue thank-you is then collected on the server.
+A run's own loot is never refused this way: a seed can be played twice, and two
+devices count its rounds apart.
+
+| Who asks `ItemGrantService.grant` | Could it pay twice on another device? |
+|---|---|
+| Rescue thank-you (journal `queued`) | Yes, for as long as the item waited and until the next visit after it landed |
+| Mission reward, SOS offer, treasure, Dust; rank prizes | Yes, in a copy made between the item and the status `claimed` |
+| Hatched Egg's item; tutorial materials | Yes, in a copy made before it was marked |
+| End of a run: first clear, boss, haul, a passed boss's gift, a Pit mini boss | Yes, when the copy still holds the run |
+| Honey | Yes, in a copy that read the garden just before it settled |
+| Yard, dojo and pond prizes | Yes, always: the wall asks for all of them on every visit. Here too, once 64 later rewards had pushed them off the ledger |
+| Admin and mail gifts | Not on another device (the server answers only the one that accepted). Here, after another save came in, yes |
+| A boss's forme item | No: it looks in storage first, and no boss drops two |
+| Dig, sentry duty, harvest, blooms, weeds, camp pickups, dojo first clear, café stars, quests and milestones, Post Vault | No: the day, the plant or the claim is written first |
+| Fishing catches, swaps, crafts, purchases, trades | No: the id is new each time, or its record never leaves the device |
+| A quest's keepsake, spares' thanks, tutorial skip | No: storage, the profile's own record, or its completed mark is asked first |
+
+The prize walls ask for good, so the newest 32 cannot hold them. They say so
+(`GrantRequest.everyVisit`), and the save notes each prize by name
+(`given.<id>`, 12 prizes). A prize bought before this is noted on the first
+visit after the update. If that device's ledger had already forgotten it, or the
+visit is on a new device, it is handed over that one last time, as before.
 
 **2. A run that ended here stays ended** (`sync.finished-run-once.spec.ts`).
 The two rules in the list above.
@@ -189,8 +232,8 @@ It needs the save to say which runs it ended, the way it says what it counts:
 a story flag for each parked row that is resumed or ended, by
 `suspendedRunKey`, kept for the newest 64. A restore then drops the device's
 row, and what its return owes, when the cloud save has the flag. As short as
-the flags above that is about 1.9 KB of the 2.5 KB left, so it should come with
-a look at the ceiling. A cloud save from an older build has no such flag and
+the flags above that is about 1.9 KB, more than is left under the contract's
+half, so it should come with a look at that margin. A cloud save from an older build has no such flag and
 reads as it does now.
 
 ## §3 api-time `pmd` module (new)
@@ -327,6 +370,12 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
   collections into one `pmdLocal` collection so the save fits rxdb 17's
   free-tier cap of 13 (§1). The rxdb 17 bump it makes possible is doc 74's
   own open item, under #7231.
+- none (needs its own ticket: pmd-contracts is another repository) The worst
+  save of `test/save-size.spec.ts` counts 256 story flags, and an honest one can
+  have 3,876; `test/save-keepers.spec.ts` names a catalog as their only keeper.
+- none (needs its own ticket: on `main` before this) "Use the cloud save" gives
+  back the tickets of a prize bought since, and the ledger then refuses the prize
+  when it is bought again.
 - none (needs its own ticket: a flag for each ended run, and a look at the save
   ceiling) A run ended or played on on another device can leave its bag here a
   second time (§2, "Not built").

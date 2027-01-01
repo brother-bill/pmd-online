@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import type { Provider } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { vi } from 'vitest';
@@ -53,6 +54,9 @@ export class OwedItemsWorld {
     readonly clouds = new Map<number, PmdSaveBlob>();
     /** How the next PUTs go: stored and answered, stored with the answer lost, or never stored. */
     answer: 'heard' | 'lost' | 'unsent' = 'heard';
+    /** What a spec's own services need beside the save's, for every page. */
+    constructor(private readonly extra: () => Provider[] = () => []) {}
+
     private readonly server: FakeAuthServer = { user: null, refreshStatus: 401 };
     private device: Device | null = null;
 
@@ -96,6 +100,7 @@ export class OwedItemsWorld {
                 { provide: DialogService, useValue: { open: () => { throw new Error('no panel here'); } } },
                 { provide: RUN_IN_PLAY, useValue: { inPlay: () => false } },
                 { provide: SceneService, useValue: { getCurrentScene: () => ({ scene: { key: Scenes.Title } }) } },
+                ...this.extra(),
             ],
         });
         const save = TestBed.inject(SaveService);

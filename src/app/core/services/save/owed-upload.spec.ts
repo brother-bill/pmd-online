@@ -1,7 +1,8 @@
 import { SAVE_LIMITS, serializedSaveBytes } from '@singularity/pmd-contracts';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
-import { RANK_TIERS } from '../../../shared/config/rank.config';
-import { OWED_FLAGS_KEPT, owedFlag, withOwedCounted, type OwedCopies } from './owed-upload';
+import { withinFlagRoom } from './flag-room';
+import { OWED_COUNTED_MAX, OWED_FLAGS_KEPT, PAID_FLAGS_KEPT, givenFlag, hadReward, owedFlag, paidFlag, withOwedCounted, type OwedCopies } from './owed-upload';
+import { owedPokeFlag } from './save.service';
 
 const owed = (n: number, over: Partial<OwedCopies> = {}): OwedCopies => ({
     id: `mission:${n}:reward`, itemId: 'oran_berry', qty: 1, createdAt: new Date(Date.parse('2026-12-15T12:00:00.000Z') + n).toISOString(), ...over,
@@ -34,16 +35,61 @@ describe('items with no room at home, in a copy of the save', () => {
         expect(Object.keys(storyFlags).sort()).toEqual(['intro', ...earlier.slice(5), ...mine.map(owedFlag)].sort());
     });
 
-    it('a full bag with no room, over a full set of earlier flags, adds under 4 KB and a row an item at most', () => {
-        const slots = Math.max(...RANK_TIERS.map(tier => tier.bagSlots));
-        const longest = Object.keys(ITEM_REGISTRY).sort((a, b) => b.length - a.length).slice(0, slots);
-        const flags = Object.fromEntries(Array.from({ length: OWED_FLAGS_KEPT }, (_, n) => [owedFlag(owed(n)), true]));
-        const bag = longest.map((itemId, n) => owed(1_000 + n, { itemId, qty: 99 }));
-        const { storage, storyFlags } = withOwedCounted([], flags, bag);
-        expect(storage).toHaveLength(slots);
-        // The flags are what the worst honest save does not count yet: its every storage row has locked copies
-        expect(serializedSaveBytes(storyFlags)).toBeLessThan(4_000);
-        expect(Math.max(...Object.keys(storyFlags).map(flag => flag.length))).toBeLessThanOrEqual(SAVE_LIMITS.recordKeyMax);
+    it('as many as it counts, over full sets of earlier flags, add under 5.2 KB', () => {
+        const flags = Object.fromEntries([
+            ...Array.from({ length: OWED_FLAGS_KEPT }, (_, n) => owedFlag(owed(n))),
+            ...Array.from({ length: PAID_FLAGS_KEPT }, (_, n) => paidFlag(owed(n))),
+        ].map(flag => [flag, true]));
+        const longest = Object.keys(ITEM_REGISTRY).sort((a, b) => b.length - a.length).slice(0, OWED_COUNTED_MAX);
+        const { storage, storyFlags } = withOwedCounted([], flags, longest.map((itemId, n) => owed(1_000 + n, { itemId, qty: 99 })));
+        expect(storage).toHaveLength(OWED_COUNTED_MAX);
+        expect(Object.keys(storyFlags)).toHaveLength(OWED_COUNTED_MAX + OWED_FLAGS_KEPT + PAID_FLAGS_KEPT);
         console.info(`owed-upload: ${serializedSaveBytes(storyFlags)} bytes of flags, ${serializedSaveBytes(storage)} of rows`);
+        expect(serializedSaveBytes(storyFlags)).toBeLessThan(5_200);
+        expect(Math.max(...Object.keys(storyFlags).map(flag => flag.length))).toBeLessThanOrEqual(SAVE_LIMITS.recordKeyMax);
+    });
+
+    it('the café\'s pay receipts are not its own, however many there are', () => {
+        const receipts = Object.fromEntries(Array.from({ length: 100 }, (_, n) => [owedPokeFlag(`cafe-${n}`), true]));
+        expect(withOwedCounted([], receipts, [owed(1)]).storyFlags).toEqual({ ...receipts, [owedFlag(owed(1))]: true });
+    });
+
+    describe('a reward the save has had (`hadReward`)', () => {
+        const row = owed(1);
+        it.each([['owed', owedFlag(row)], ['settled', paidFlag({ ...row, settledAt: '2026-12-16T00:00:00.000Z' })], ['given', givenFlag(row.id)]])(
+            'is known by its id from the flag of one that was %s', (_was, flag) => {
+                expect(hadReward({ [flag]: true }, row.id)).toBe(true);
+                expect(hadReward({ [flag]: true }, owed(2).id)).toBe(false);
+            });
+
+        it('but never a run\'s own loot, whose seed can be played twice', () => {
+            const loot = owed(1, { id: 'loot:sky-tower:7:oran_berry' });
+            expect(hadReward({ [owedFlag(loot)]: true }, loot.id)).toBe(false);
+            expect(withOwedCounted([], {}, [], [loot]).storyFlags).toEqual({});
+        });
+    });
+});
+
+describe('the story flags of a copy never outnumber what the server takes', () => {
+    const many = (n: number, flag: (i: number) => string) => Object.fromEntries(Array.from({ length: n }, (_, i) => [flag(i), true]));
+    const RUN = { id: 'sky-tower', dungeonId: 'sky-tower', runSeed: 7, floorNumber: 3, belly: 80, inventory: [], status: 'active' as const, rescueJobId: null, updatedAt: '2020-01-01T00:00:00.000Z' };
+
+    it('under the limit nothing is left out', () => {
+        const flags = many(SAVE_LIMITS.recordEntriesMax, i => `guild.night.${i}`);
+        expect(withinFlagRoom(flags, [])).toEqual(flags);
+    });
+
+    it('over it, receipts of what is long over go, the oldest first, and no more than must', () => {
+        const flags = { intro: true, ...many(SAVE_LIMITS.recordEntriesMax + 9, i => `guild.night.${i}`) };
+        const kept = withinFlagRoom(flags, []);
+        expect(Object.keys(kept)).toHaveLength(SAVE_LIMITS.recordEntriesMax);
+        expect(kept['intro']).toBe(true);
+        expect(Object.keys(flags).filter(flag => !(flag in kept))).toEqual(Array.from({ length: 10 }, (_, i) => `guild.night.${i}`));
+    });
+
+    it('a run still there keeps its receipt, however old', () => {
+        const mine = `parked.items.${RUN.dungeonId}@${RUN.updatedAt}`;
+        const flags = { [mine]: true, ...many(SAVE_LIMITS.recordEntriesMax + 50, i => `parked.items.tiny-woods@${2021 + i}`) };
+        expect(withinFlagRoom(flags, [RUN])[mine]).toBe(true);
     });
 });
