@@ -377,9 +377,12 @@ item pages do not name them.
   the move's own type.
 - **Its hit effect** is the mask's too. Neither Ivy Cudgel nor Aura Wheel has a
   picture of its own, so each draws its type's effect, and `userMoveEffect(move,
-  user)` picks it from the type above: water, embers or rocks for a mask, and a
-  dark burst with no lightning bolt for Hangry Mode. The attacker sends the effect
-  with its strike, so every player in a party sees the same one.
+  user)` picks it: water, embers or rocks for a mask, and a dark burst with no
+  lightning bolt for Hangry Mode. In a strike it goes by the type the strike has
+  (`strikeUser`, over `strikeMoveType`), so the same holds for Revelation Dance,
+  Terrain Pulse, and a move an ability or Ion Deluge retypes. Raging Bull goes by
+  Tauros' breed, and Weather Ball plays its one sheet for the sky. The attacker
+  sends the effect with its strike, so every player in a party sees the same one.
 - **In the Colosseum** a mask that is only held does nothing. A fighter stored in a
   mask's form has that type on its card, in its strikes and their effect, and in
   the count behind the Tera Shard (`teraTypeFor`).

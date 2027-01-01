@@ -10,6 +10,7 @@
  * the resolver, in the order they always had.
  */
 import {
+    bodyMoveUser,
     formeItemBoosting,
     formeMoveType,
     getMoveMechanics,
@@ -24,7 +25,7 @@ import {
     stageToMultiplier,
     variableMoveType,
 } from '../../../../shared/lib/pokemon-data';
-import type { PMDBattleStats, PMDDamageContext, PMDMove } from '../../../../shared/lib/pokemon-data';
+import type { PMDBattleStats, PMDDamageContext, PMDMove, StrikeUser } from '../../../../shared/lib/pokemon-data';
 import type { TypeName } from '@pkmn/data';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { workingHeldItem } from './held-item-gate';
@@ -356,6 +357,17 @@ export function strikeMoveType(
         effectType,
         ...(formeType && move && formeType !== move.type ? { formeType } : {}),
     };
+}
+
+/**
+ * `attacker` as the user of `move` this use, for the effect it draws
+ * (`userMoveEffect`): with the type the strike has. A status move strikes
+ * nobody, so only the user's form speaks for it.
+ */
+export function strikeUser(attacker: DungeonEntity, move: PMDMove, context: TurnEngineContext): StrikeUser | undefined {
+    const user = bodyMoveUser(attacker);
+    const strikeType = move.category === 'Status' ? undefined : strikeMoveType(attacker, move, context).effectType;
+    return user && strikeType ? { ...user, strikeType } : user;
 }
 
 /**

@@ -35,7 +35,7 @@ export {
 } from './pmd-type-effectiveness';
 
 // Move adapter
-export type { MoveDetails, MoveTextTranslate } from './pmd-move-adapter';
+export type { MoveDetails, MoveTextTranslate, StrikeUser } from './pmd-move-adapter';
 export {
     getPMDMove,
     describeMove,

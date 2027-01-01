@@ -269,12 +269,13 @@ function adaptMove(move: Move): PMDMove {
         // `particleFallbackKey` is carried even when the key is
         // hand-authored: an authored key can rot (a renamed sheet) and the
         // cost of the extra string is nil.
-        ...typeEffect(move.id, type),
+        particleFallbackKey: fallbackParticleKeyForType(type),
         // Beams (doc 30 §3.3, A5). `beamKey` always draws; `beamFallbackKey`
         // only stands in for the type BURST when the move's own particle key
         // resolves to nothing — which is why the type table is the floor
         // under the hand-authored row rather than the other way round.
         beamKey: override?.beamKey,
+        beamFallbackKey: override?.beamFallbackKey ?? fallbackBeamKeyForType(type),
         beamShape: override?.beamShape,
         ...(vfxAnchor === 'user' ? { vfxAnchor } : {}),
 
@@ -283,14 +284,6 @@ function adaptMove(move: Move): PMDMove {
     };
     assertMovePower(adapted);
     return adapted;
-}
-
-/** What `moveId` draws as a `type` move when it has no sheet of its own: the type's burst, and the beam in its place. */
-function typeEffect(moveId: string, type: TypeName): Pick<PMDMove, 'particleFallbackKey' | 'beamFallbackKey'> {
-    return {
-        particleFallbackKey: fallbackParticleKeyForType(type),
-        beamFallbackKey: PMD_MOVE_OVERRIDES[moveId]?.beamFallbackKey ?? fallbackBeamKeyForType(type),
-    };
 }
 
 /**
@@ -364,17 +357,64 @@ export function userMoveDetails(moveName: string, user?: MoveUser | null): MoveD
     return type ? { ...details, type } : details;
 }
 
+/** The user of one strike: whose move it is, and the type the strike has where a floor has settled it. */
+export interface StrikeUser extends MoveUser {
+    /**
+     * The type this use hits as (the turn system's `strikeMoveType`): the
+     * weather's for Weather Ball, the terrain's for Terrain Pulse, the user's
+     * live type for Revelation Dance, an ability's or Ion Deluge's for a
+     * Normal move. Absent, only what the user's species decides is known.
+     */
+    readonly strikeType?: TypeName;
+}
+
+/**
+ * The moves the damage roll itself types by its user's form, by move id and
+ * then the form's id (`@smogon/calc`: Raging Bull by Tauros' breed, Aura Wheel
+ * for a Morpeko whose SPECIES is its Hangry Mode). `strikeMoveType` does not
+ * know these yet, so its type-keyed reactions still read the dex's type.
+ */
+const FORM_ROLLED_TYPES: Readonly<Record<string, Readonly<Record<string, TypeName>>>> = {
+    ragingbull: { taurospaldeacombat: 'Fighting', taurospaldeablaze: 'Fire', taurospaldeaaqua: 'Water' },
+    aurawheel: { morpekohangry: 'Dark' },
+};
+
+/** The type `move` is drawn as when `user` uses it, or undefined when nothing but the move decides it. */
+function drawnType(move: PMDMove, user: StrikeUser): TypeName | undefined {
+    const form = user.formeSpecies ?? user.species;
+    const rolled = FORM_ROLLED_TYPES[move.id]?.[form.toLowerCase().replace(/[^a-z0-9]/g, '')];
+    const settled = rolled ?? user.strikeType;
+    if (settled) return settled;
+    // No floor to ask (a teammate's moves, fetched ahead): Revelation Dance is its user's own first type.
+    if (PMD_MOVE_OVERRIDES[move.id]?.damageRule === 'user-type') return gens.get(9).species.get(form)?.types[0];
+    return formeMoveType(user.species, user.formeSpecies, move.id);
+}
+
 /**
  * `move` as it is drawn when `user` uses it: its type's effect is the one of
- * the type `user`'s forme gives it (`formeMoveType`), so Hangry Mode's Aura
- * Wheel is a Dark burst and not a bolt. Only the effect: `type` stays the
- * dex's, which the damage roll reads beside the forme's (`strikeMoveType`).
- * The same move for anyone else. Everything that draws a strike asks this,
- * so the attacker's screen and its teammates' show one effect.
+ * the type the strike has, so Hangry Mode's Aura Wheel is a Dark burst and not
+ * a bolt, and a Fire type's Revelation Dance is embers. A move with a sheet of
+ * its own still draws that sheet. Only the effect: `type` stays the dex's,
+ * which the damage roll reads beside the strike's (`strikeMoveType`).
+ * Everything that draws a strike asks this, so the attacker's screen and its
+ * teammates' show one effect.
  */
-export function userMoveEffect(move: PMDMove, user?: MoveUser | null): PMDMove {
-    const type = user ? formeMoveType(user.species, user.formeSpecies, move.id) : undefined;
-    return type && type !== move.type ? { ...move, ...typeEffect(move.id, type) } : move;
+export function userMoveEffect(move: PMDMove, user?: StrikeUser | null): PMDMove {
+    const type = user ? drawnType(move, user) : undefined;
+    if (!type) return move;
+    // Weather Ball's sheets are one per sky: the plain ball, the fire, the
+    // water. Its bare name plays all of them at once. A sky with no sheet
+    // (rock, ice) misses on purpose and draws the type's effect.
+    const drawn = move.id === 'weatherball'
+        ? { ...move, particleKey: type === move.type ? 'Weather_Ball.None' : `Weather_Ball_${type}` }
+        : move;
+    if (type === move.type) return drawn;
+    return {
+        ...drawn,
+        // The type's own beam, never the move's: a Thunder Shock that hits as Normal is no bolt.
+        particleFallbackKey: fallbackParticleKeyForType(type),
+        beamFallbackKey: fallbackBeamKeyForType(type),
+    };
 }
 
 /** A screen's translate call, as `describeMove` asks for one. */
