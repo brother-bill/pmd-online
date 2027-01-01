@@ -64,6 +64,7 @@ function render(
                 // The Items/Throw titles' counter; its live wiring is the bag spec's
                 inventorySlots: () => inventory.length,
                 bagCap: () => 16,
+                strikeFloor: signal({ weather: null, conditions: [] }),
                 playerEntity: signal(party.leader ?? null),
                 allyEntities: signal(party.allies ?? []),
                 downedTeammates: signal(party.downed ?? []),

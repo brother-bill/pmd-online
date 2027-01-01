@@ -7293,6 +7293,7 @@ export class TurnEngine implements TurnEngineContext {
             statuses: player.statuses.map(s => ({ ...s })),
             heldItem: this.playerAdapter.heldItem ?? null,
             heldItemSticky: this.playerAdapter.heldItemSticky === true,
+            ...this.gasOver(this.playerAdapter),
             ...this.mapRevealsOf(this.playerAdapter),
         });
 
@@ -7344,11 +7345,17 @@ export class TurnEngine implements TurnEngineContext {
                 statuses: shown.statuses.map(s => ({ ...s })),
                 heldItem: ally.heldItem ?? null,
                 heldItemSticky: ally.heldItemSticky === true,
+                ...this.gasOver(ally),
                 ...this.mapRevealsOf(ally),
             });
         }
 
         return snapshots;
+    }
+
+    /** The floor's Neutralizing Gas, for a team body's snapshot: a move card under one shows no converted type. */
+    private gasOver({ neutralizingGas }: DungeonEntity): Pick<DungeonEntitySnapshot, 'neutralizingGas'> {
+        return neutralizingGas ? { neutralizingGas } : {};
     }
 
     /** Frisk, for a team body's snapshot: nothing at all when its ability shows nothing. */
@@ -9460,6 +9467,7 @@ export class TurnEngine implements TurnEngineContext {
     /** Set from the run's dungeon (dungeon.scene); Hidden Power reads it. */
     setDungeonId(id: string | undefined): void {
         this.dungeonId = id;
+        this.store.setDungeonId?.(id);
     }
 
     getDungeonId(): string | undefined {

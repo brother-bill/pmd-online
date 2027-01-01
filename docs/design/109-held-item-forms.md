@@ -372,7 +372,13 @@ item pages do not name them.
   move picker, the "forget a move" question, and the Colosseum's move card. They
   ask `userMoveDetails(move, user)`, where `user` is the Pokémon and its form now
   (`bodyMoveUser` for a dungeon body, `entryMoveUser` for a saved one), so a later
-  row with `moveTypes` needs nothing more. Aura Wheel goes by the same lookup. A
+  row with `moveTypes` needs nothing more. Aura Wheel goes by the same lookup,
+  and so do Raging Bull (the Tauros breed) and Revelation Dance (the user's first
+  type). On a dungeon floor the move cards, the ground menu's move pages and the
+  queued-move ring show the type the next strike would have instead
+  (`liveMoveUser`, over `strikeMoveType`): Weather Ball has the sky's, Terrain
+  Pulse the terrain's. A question that outlasts the floor (learn this move, forget
+  that one) keeps to what the Pokémon alone decides. A
   TM, the wiki's move list and a shop's shelf are about no one Pokémon and show
   the move's own type.
 - **Its hit effect** is the mask's too. Neither Ivy Cudgel nor Aura Wheel has a

@@ -24,6 +24,7 @@ import { defenseStageMultiplier, offenseStageMultiplier } from './pmd-types';
 import { isHalvedImmunity, pmdCompositeEffectiveness, PMD_NOT_EFFECTIVE, PMD_NEUTRAL } from './pmd-type-effectiveness';
 import { pmdGenerations as gens } from './pmd-generations';
 import { getPMDMove } from './pmd-move-adapter';
+import { formeMoveType } from './battle-formes';
 import { resolveMovePower } from './pmd-move-power';
 import { clampMoveRank, moveRankStep, rankedPower } from './move-ranks';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
@@ -294,9 +295,17 @@ function computePMDDamage(
     const defenderWeight = defender.species.weightkg * abilityWeightScalar(defenderAbilities);
     // The live body's types when the caller has them (an explosion halves on
     // Fire), else the species'.
+    const old = context.oldMoveTypes === true;
+    // Revelation Dance's type is the attacker's first, so its types are asked
+    // for the same way; a typeless body (`TYPELESS`) has none to give.
+    const ownTypes = (attacker.types as TypeName[]).filter(type => type !== TYPELESS);
     const resolved = resolveMovePower(
         adapted,
-        context.defenderTypes ? context : { ...context, defenderTypes: [...defender.types] },
+        {
+            ...context,
+            defenderTypes: context.defenderTypes ?? [...defender.types],
+            ...(old ? {} : { attackerTypes: context.attackerTypes ?? ownTypes }),
+        },
         defenderWeight,
         attackerWeight,
     );
@@ -328,7 +337,17 @@ function computePMDDamage(
     // Double Kick's strikes into the one the dungeon asked for (2026-12-25,
     // doc 83 §3.1). `clone()` keeps the overrides too.
     const strikes = context.hitsOverride !== undefined ? { multihit: context.hitsOverride } : {};
-    const move = new Move(gen, moveName, {
+    // The type this use strikes as, before an ability converts it: the
+    // caller's answer (`strikeMoveType`), else what this call can settle
+    // itself, by the same rules (the wiki's calculator names two species and
+    // a sky). Undefined is the dex's own type.
+    const settledType = old
+        ? resolved.type ?? (rule && power !== undefined ? undefined : context.moveType)
+        : context.moveType
+          ?? (attackerHas('normalize') && !context.typeless ? 'Normal' : undefined)
+          ?? resolved.type
+          ?? formeMoveType(attackerName, undefined, adapted.id);
+    const move = new StrikeMove(gen, moveName, {
         // A renamed override prevents Smogon's name-based variable-power
         // switch from replacing EoS power with the mainline rule. Store it in
         // overrides too: calculate() clones the Move before using it.
@@ -337,16 +356,14 @@ function computePMDDamage(
                 name: 'PMD resolved move' as Move['name'],
                 basePower: power,
                 category: adapted.category,
-                // Hidden Power / Natural Gift: this use's type, which every
-                // type-keyed step below (STAB, the PMD chart) then reads.
-                ...(resolved.type ? { type: resolved.type } : {}),
+                // This use's type, which every type-keyed step below (STAB,
+                // the PMD chart) then reads.
+                ...(settledType ? { type: settledType } : {}),
                 ...strikes,
             },
-        } : context.moveType || powerOnly || context.hitsOverride !== undefined ? {
-            // Ion Deluge (dungeon moves 2/2): the floor retypes a Normal
-            // move, read by the same type-keyed steps.
+        } : settledType || powerOnly || context.hitsOverride !== undefined ? {
             overrides: {
-                ...(context.moveType ? { type: context.moveType } : {}),
+                ...(settledType ? { type: settledType } : {}),
                 ...(powerOnly ? { basePower: power } : {}),
                 ...strikes,
             },
@@ -367,15 +384,20 @@ function computePMDDamage(
     // first, wins over a conversion.
     const typeConversion = context.typeless || attackerHas('normalize')
         ? undefined
-        : convertedMoveType(attackerAbilities, adapted.id, move.type);
+        : convertedMoveType(attackerAbilities, adapted.id, move.type, old);
     const typeThisUse = (typeConversion?.type ?? move.type) as TypeName;
-    if (attackerAbilities.some(convertsMoveType)) {
+    // One type for the roll and the chart: the calculator works a few moves'
+    // types out again by their name (Raging Bull, Terrain Pulse, Weather
+    // Ball), without the floor or the body this use was settled with.
+    if (!old) move.strikeAs(typeThisUse);
+    const converts = (name: string): boolean => convertsMoveType(name, old);
+    if (attackerAbilities.some(converts)) {
         const calcList = typeConversion
             ? [typeConversion.ability, ...attackerAbilities.filter(name => name !== typeConversion.ability)]
-            : attackerAbilities.filter(name => !convertsMoveType(name));
+            : attackerAbilities.filter(name => !converts(name));
         attacker.ability = calcAbility(calcAbilityFor(calcList, 'attacker', context.attackerAbilities, context.attackerAbility));
     }
-    if (trace && typeConversion) trace.typeConversion = { ability: typeConversion.ability, from: move.type, to: typeConversion.type };
+    if (trace && typeConversion?.stronger) trace.typeConversion = { ability: typeConversion.ability, from: move.type, to: typeConversion.type };
 
     // Typeless (the PMD regular attack): neutralize the DEFENDER's types
     // before the base roll rather than dividing the type factor out
@@ -555,7 +577,7 @@ function computePMDDamage(
 
     // Get base calculation from @smogon/calc
     const result = calculate(gen, attacker, defender, move, field);
-    if (trace) traceMainline(trace, gen, result, context.isCritical ?? false, typeConversion !== undefined);
+    if (trace) traceMainline(trace, gen, result, context.isCritical ?? false, typeConversion?.stronger === true);
 
     // Extract the mainline damage range
     const [minDmg, maxDmg] = result.range();
@@ -1163,6 +1185,33 @@ class BodyPokemon extends Pokemon {
         (copy as unknown as { live?: PMDBattleStats }).live = this.live;
         layLiveStats(copy, this.live);
         layTypes(copy, this.types);
+        return copy;
+    }
+}
+
+/**
+ * The calc's `Move` held to one type. `calculate` clones the move it is given
+ * and writes over its type the one it works out from the move's NAME, without
+ * the floor or the body this use was settled with: Raging Bull was rolled as
+ * the breed's and read on the chart as Normal. After `strikeAs`, that write
+ * lands as the type this use strikes as, whatever it says. Until it, the move
+ * reads as its type before an ability converts it, which the calc asks to add
+ * a conversion's fifth of power. Never told (an old Colosseum bout, a move the
+ * calc has no type for), it is the calc's own move.
+ */
+class StrikeMove extends Move {
+    private settled?: TypeName;
+
+    strikeAs(type: TypeName | undefined): void {
+        if (type === undefined) return;
+        this.settled = type;
+        let now = this.type;
+        Object.defineProperty(this, 'type', { configurable: true, enumerable: true, get: () => now, set: () => { now = type; } });
+    }
+
+    override clone(): StrikeMove {
+        const copy = Object.setPrototypeOf(super.clone(), StrikeMove.prototype) as StrikeMove;
+        copy.strikeAs(this.settled);
         return copy;
     }
 }

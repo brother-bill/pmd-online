@@ -129,7 +129,7 @@ describe('Refrigerate, Aerilate, Pixilate: a Normal move is converted for the wh
         expect(TYPE_CONVERSION_EXEMPT_MOVES.has('weatherball')).toBe(true);
         expect(convertedMoveType(['Pixilate'], 'weatherball', 'Normal')).toBeUndefined();
         expect(convertedMoveType(['Pixilate'], 'hiddenpower', 'Normal')).toBeUndefined();
-        expect(convertedMoveType(['Pixilate'], 'tackle', 'Normal')).toEqual({ type: 'Fairy', ability: 'Pixilate' });
+        expect(convertedMoveType(['Pixilate'], 'tackle', 'Normal')).toEqual({ type: 'Fairy', ability: 'Pixilate', stronger: true });
         // …and the calculator is kept to the same rule: a clear-sky Weather
         // Ball, which this game renames for its own rule, rolls as without it.
         const withIt = calculatePMDDamage('Altaria', 'Rattata', 'Weather Ball', { ...ctx, attackerAbilities: ['Pixilate'] });

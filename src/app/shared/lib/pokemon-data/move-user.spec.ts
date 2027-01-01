@@ -30,6 +30,20 @@ describe('userMoveDetails', () => {
         expect(userMoveDetails('Aura Wheel', { species: 'Morpeko', formeSpecies: 'Morpeko-Hangry' }).type).toBe('Dark');
         expect(userMoveDetails('Aura Wheel', { species: 'Morpeko' }).type).toBe('Electric');
     });
+
+    it('with no floor to ask, a move shows what its user alone decides: a breed, a first type', () => {
+        const type = (species: string, move: string) => userMoveDetails(move, entryMoveUser({ species, moves: [move] })).type;
+        expect(['Tauros', 'Tauros-Paldea-Combat', 'Tauros-Paldea-Blaze', 'Tauros-Paldea-Aqua'].map(s => type(s, 'Raging Bull')))
+            .toEqual(['Normal', 'Fighting', 'Fire', 'Water']);
+        expect(['Oricorio', 'Oricorio-Sensu', 'Mew'].map(s => type(s, 'Revelation Dance'))).toEqual(['Fire', 'Ghost', 'Psychic']);
+        expect(['Weather Ball', 'Terrain Pulse'].map(move => type('Castform', move))).toEqual(['Normal', 'Normal']);
+    });
+
+    it('the floor’s answer comes first, and where it has none the user’s own stands', () => {
+        const typeNow = (move: string) => (move === 'Weather Ball' ? ('Water' as const) : undefined);
+        expect(userMoveDetails('Weather Ball', { species: 'Castform', typeNow }).type).toBe('Water');
+        expect(userMoveDetails('Raging Bull', { species: 'Tauros-Paldea-Blaze', typeNow }).type).toBe('Fire');
+    });
 });
 
 /** The effect drawn when a move has no sheet of its own, which is its type's: the type its user's form gives it. */
@@ -53,7 +67,7 @@ describe('userMoveEffect', () => {
     });
 
     it('a Morpeko whose species is its Hangry Mode draws Dark, as its damage rolls', () => {
-        const hangry = userMoveEffect(getPMDMove('Aura Wheel'), { species: 'Morpeko-Hangry', strikeType: 'Electric' });
+        const hangry = userMoveEffect(getPMDMove('Aura Wheel'), { species: 'Morpeko-Hangry' });
         expect([hangry.particleFallbackKey, hangry.beamFallbackKey]).toEqual([fallbackParticleKeyForType('Dark'), undefined]);
     });
 
