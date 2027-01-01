@@ -113,3 +113,19 @@ describe('the sim\'s attacker reactions, per hit', () => {
         for (const e of log) if (e.k === 'strike') for (const h of e.hits) expect(Object.keys(h).every(k => ['id', 'dmg', 'crit', 'eff', 'miss', 'status', 'healed'].includes(k))).toBe(true);
     });
 });
+
+/** What the presenter draws a strike's effect from (`userMoveEffect`): beside the log, as the reactions are. */
+it.each([
+    ['Oricorio-Sensu', 'Revelation Dance', 'Ghost'], ['Pikachu', 'Thunder Shock', 'Electric'], ['Castform', 'Weather Ball', 'Normal'],
+])('%s\'s %s is recorded as a %s strike', (species, moveName, type) => {
+    const sim = new ColosseumSim(matchup([f(species, 20, [moveName])], [f('Snorlax', 20, ['Tackle'])]), { seed: 3, record: true });
+    for (let turn = 0; turn < 30 && !sim.result; turn++) {
+        const events = sim.step();
+        const at = events.findIndex(e => e.k === 'strike' && e.id === 'r0' && e.move === moveName);
+        if (at < 0) continue;
+        expect(sim.strikeTypes.get(at)).toBe(type);
+        expect(events[at]).not.toHaveProperty('type');
+        return;
+    }
+    throw new Error('r0 never struck');
+});

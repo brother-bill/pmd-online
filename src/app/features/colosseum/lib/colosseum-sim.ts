@@ -1,3 +1,4 @@
+import type { TypeName } from '@pkmn/data';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DIRECTION_OFFSETS } from '../../../shared/lib/grid/grid-util';
@@ -16,6 +17,7 @@ import type { StatusType } from '../../../shared/types/status';
 import type { GridPosition } from '../../../shared/types/grid';
 import { getPMDMove } from '../../../shared/lib/pokemon-data';
 import { PPTracker } from '../../dungeon/lib/turn-system/pp-tracker';
+import { strikeUser } from '../../dungeon/lib/turn-system/strike-inputs';
 import { isSoundMove } from '../../dungeon/lib/turn-system/move-support';
 import {
     isAffliction,
@@ -359,6 +361,8 @@ export class ColosseumSim {
     private log: ColosseumEvent[] = [];
     /** The turn's attacker reactions, beside `log` (never in it: the fingerprint hashes the log). */
     private reactionLog = new Map<number, Map<number, ColosseumReaction>>();
+    /** The type each of the turn's strikes had, beside `log` as `reactionLog` is. */
+    private typeLog = new Map<number, TypeName>();
     /** Damage the recorded strike dealt to a body none of its hits names (`noteBondShare`), logged as ticks after it. */
     private shares: { id: string; dmg: number }[] = [];
     /** The recorded strike being resolved, its attacker watched hit by hit. */
@@ -478,6 +482,15 @@ export class ColosseumSim {
         return this.reactionLog;
     }
 
+    /**
+     * The type each of the last `step()`'s strikes had, by its index in the
+     * events (empty unless `record`): what its effect is drawn from
+     * (`userMoveEffect`). Beside the log, as `reactions` is.
+     */
+    get strikeTypes(): ReadonlyMap<number, TypeName> {
+        return this.typeLog;
+    }
+
     /** Every fighter, fainted included, for the presenter and the specs. */
     get entities(): readonly ColosseumBody[] {
         return this.fighters.map(f => f.entity);
@@ -492,6 +505,7 @@ export class ColosseumSim {
         if (this.outcome) return [];
         this.log = this.turnNumber === 0 ? [...this.bellEvents] : [];
         this.reactionLog = new Map();
+        this.typeLog = new Map();
         try {
             withGameplayRng(this.stream, () => this.playTurn());
         } finally {
@@ -706,6 +720,7 @@ export class ColosseumSim {
         // rules 1 it went off anyway.
         if (this.rules >= 2 && action.chargedRelease && this.moveShut(entity, moveName)) return;
         let results: CombatResult[];
+        let strikeType: TypeName | undefined;
         const sashes = this.anySash ? (this.sashes = { before: this.hpBefore(), held: new Map() }) : null;
         const watch = this.record ? (this.watch = { attacker: entity, before: null, byResult: new Map() }) : null;
         try {
@@ -713,6 +728,7 @@ export class ColosseumSim {
                 results = this.struggle(entity);
             } else if (action.chargedRelease || this.pp.canUseMove(entity.id, moveName)) {
                 if (!action.chargedRelease) this.pp.deductPP(entity.id, moveName);
+                if (this.record) strikeType = strikeUser(entity, getPMDMove(moveName), this.context)?.strikeType;
                 results = CombatResolver.resolve(entity, { ...action, moveName }, this.context);
                 if (fighter.choice && !fighter.locked && !action.chargedRelease) fighter.locked = moveName;
             } else if (!entity.moves.includes(moveName)) {
@@ -748,6 +764,7 @@ export class ColosseumSim {
                 if (r.healed) hit.healed = r.healed;
                 hits.push(hit);
             }
+            if (strikeType) this.typeLog.set(this.log.length, strikeType);
             if (reactions.size > 0) this.reactionLog.set(this.log.length, reactions);
             this.log.push({ k: 'strike', id: entity.id, move: moveName, dir: entity.direction, hits });
             for (const { id, dmg } of this.shares) this.log.push({ k: 'tick', id, dmg });
