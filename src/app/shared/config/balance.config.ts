@@ -2706,12 +2706,13 @@ export const BALANCE = {
     },
 
     /**
-     * A boss cutscene's wait on its assets (owner playtest 2026-11-04: the
-     * party stood frozen ~15 s before a Keeper's intro on a slow link).
+     * A cutscene's wait on its assets (owner playtest 2026-11-04: the party
+     * stood frozen ~15 s before a Keeper's intro on a slow link). The town's
+     * story scenes, which hold the walker, wait for their portraits as long.
      */
     cutsceneAssets: {
         /**
-         * How long the intro waits for its speakers' portraits before it
+         * How long the scene waits for its speakers' portraits before it
          * plays on with whatever arrived. The rest keep loading behind the
          * scene, and a line whose face is not in yet loads it itself
          * (`StoryTextDialogComponent.loadPortrait`). Measured on the live

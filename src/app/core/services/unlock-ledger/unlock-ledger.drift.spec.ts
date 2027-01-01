@@ -172,6 +172,27 @@ describe('unlock ledger drift — the store’s rows through the server’s chec
         });
     });
 
+    it('flags nothing, then or later, for a row whose progress could not be read at all', async () => {
+        const { store, db } = build({ clearedIds: ['tiny-woods'], unlockedIds: ['tiny-woods', 'mt-steel'], arrivedRegionIds: ['home-shore'] });
+        const player = profile();
+        const run = { dungeonId: 'mt-steel', floor: 9, seed: '7' };
+
+        at('2026-09-23T00:30:00.000Z');
+        await store.record('baseline', 'baseline', await store.snapshot(player, { homeTier: 0 }));
+        vi.useRealTimers();
+        const read = vi.spyOn(db.service, 'getProgress').mockRejectedValue(new Error('The read failed'));
+        const unread = await store.snapshot(player, { run });
+        read.mockRestore();
+        at('2026-09-23T00:40:00.000Z');
+        await store.record('dungeon-clear', 'mt-steel', unread);
+        db.update({ clearedIds: ['tiny-woods', 'mt-steel'] });
+        at('2026-09-23T00:50:00.000Z');
+        await store.record('rank-tier', '2', await store.snapshot({ ...player, rankPoints: 1_500 }));
+
+        expect(unread).toMatchObject({ clearedIds: [], unlockedIds: [], regionIds: [], run });
+        expect(judged(db.rows)).toEqual({ 'baseline:baseline': null, 'dungeon-clear:mt-steel': null, 'rank-tier:2': null });
+    });
+
     it('names the doors a pre-web or F3-reset save actually has open', async () => {
         // No `unlockedIds` on the doc: the game opens dungeon 1 through the
         // chain backfill, and the baseline must say so — `[]` made the next

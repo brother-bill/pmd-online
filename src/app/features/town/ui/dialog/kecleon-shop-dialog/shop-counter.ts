@@ -194,6 +194,8 @@ export abstract class ShopCounter {
      * bag in `refresh`.
      */
     protected readonly buyback = signal<ShopBuybackRow[]>([]);
+    /** False until that is read: a Buy back tab with nothing on it is not yet one with nothing sold. */
+    protected readonly buybackRead = signal(false);
     /**
      * The game day the Buy back tab is for: `DailyCycleService`'s key at
      * every counter, the Wares included (their stock's day is api-time's,
@@ -490,17 +492,27 @@ export abstract class ShopCounter {
      * has closed.
      */
     private async bookedToday(): Promise<PmdTownRecords | null> {
-        const read = () => this.save.getTownRecords();
+        return this.untilRead('KecleonShop.booked', () => this.save.getTownRecords(), () => {
+            this.stockLoaded.set(false);
+            this.stock.set([]);
+            this.freshStock.set([]);
+        });
+    }
+
+    /**
+     * What `read` answers, asked again for as long as the window is open and
+     * it fails. The first failure is reported and runs `failed`. Null once
+     * the window has closed.
+     */
+    private async untilRead<T>(where: string, read: () => Promise<T>, failed?: () => void): Promise<T | null> {
         try {
-            const records = await read();
-            return this.destroyRef.destroyed ? null : records;
+            const answer = await read();
+            return this.destroyRef.destroyed ? null : answer;
         } catch (error) {
-            this.crashReports.reportRejection('KecleonShop.booked')(error);
+            this.crashReports.reportRejection(where)(error);
         }
         if (this.destroyRef.destroyed) return null;
-        this.stockLoaded.set(false);
-        this.stock.set([]);
-        this.freshStock.set([]);
+        failed?.();
         return firstValueFrom(defer(read).pipe(retryFailedRead(), takeUntilDestroyed(this.destroyRef)), { defaultValue: null });
     }
 
@@ -1203,6 +1215,7 @@ export abstract class ShopCounter {
                 this.sellableHere(row.itemId),
             ),
         );
+        this.buybackRead.set(true);
     }
 
     protected async refresh(): Promise<void> {
@@ -1317,6 +1330,8 @@ export abstract class ShopCounter {
                 }
             }
         }).catch(this.crashReports.reportRejection('KecleonShop.leader'));
-        this.refresh().catch(this.crashReports.reportRejection('KecleonShop.refresh'));
+        // A read that failed is asked again: nothing else would fill the Buy
+        // back tab, or the shelves built from the save, before the next trade.
+        this.untilRead('KecleonShop.refresh', () => this.refresh()).catch(this.crashReports.reportRejection('KecleonShop.refresh'));
     }
 }

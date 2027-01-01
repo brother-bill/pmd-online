@@ -179,6 +179,7 @@ function setup(roster: PmdRosterEntry[], opts: {
         pmdStorage: new FakeCollection('itemId', []),
         pmdMissions: new FakeCollection('id', []),
         pmdTownRecords: new FakeCollection('id', []),
+        pmdProgress: new FakeCollection('id', []),
     };
     const user = signal<{ id: number } | null>(opts.signedIn === false ? null : { id: 42 });
     const version = signal(0);
