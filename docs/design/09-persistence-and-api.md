@@ -139,6 +139,7 @@ that has it grew from one that counted the item, whoever stored it last.
 | Its flag is in the cloud save | settled: the copies are in that save, or were used there |
 | No flag (owed since, or the upload never landed) | stays owed |
 | It is from the return of a run the cloud save still holds | forgotten: the run brings it |
+| It is a prize the cloud save did not buy, owed or landed | forgotten: the tickets are back (below) |
 
 This replaces the plan to name the told grants in the sync stamp. The stamp is
 lost with an upload's answer, and the flag is not.
@@ -197,6 +198,55 @@ The prize walls ask for good, so the newest 32 cannot hold them. They say so
 visit after the update. If that device's ledger had already forgotten it, or the
 visit is on a new device, it is handed over that one last time, as before.
 
+**A purchase the save does not have** (added 2027-01-01,
+`prize-bought-again.spec.ts`). The other way round: the ledger also remembers
+what the save does *not* have. "Use the cloud save" can bring back a save from
+before a purchase, tickets and all. The ledger still had the purchase, so the
+prize was paid for again and never came. The save's own list of prizes decides
+now (`shared/lib/records/prize-grants.ts`), at two moments:
+
+- When a save comes in (`importSaveBlob`), the ledger forgets every prize that
+  save did not buy, still owed or long landed.
+- Before a prize is paid for, or furniture is hauled up at the pond
+  (`SaveService.forgetPrizeNotHad`), what the ledger or the save's flags say of
+  a prize the save does not have is dropped. This is for a device that took a
+  cloud save on an earlier build, and for the flags it then sent.
+
+A prize the save did buy is never forgotten, so it still comes once.
+
+*A prize lost this way before the fix does not come on the next visit.* That
+save says the prize was bought, this device's ledger says it was handed over,
+and the piece is not there. The same is true of a player who sold, traded or
+threw theirs away, which the old furniture allowed until 2026-12-23, and they
+would get a second one. A player who took the older save and has not bought the
+prize again yet does get it when they do.
+
+Who else asks under a fixed id, and is refused after a restore to a save from
+before it:
+
+| Who asks | The same loss? |
+|---|---|
+| Yard, dojo and pond furniture; furniture hauled up at the pond | It was. Fixed |
+| Phrases, emotes, rod skins, worn pieces, art-pack prizes | No: the mark is in the save itself and goes back with it |
+| Furniture, looks and café pieces bought with Poké; counter purchases | No: no fixed id, or the owned list in the save |
+| Story quest's item | No: reopened by the restored save's own claims (`reopenStoryRewards`) |
+| Job's item, SOS offer, treasure, Dust | Yes, when that job is turned in again. The Poké and rank points do come |
+| Rank prizes; first clear of a dungeon or a dojo bout; tutorial materials; café milestones | Yes, when earned again |
+| Hatched Egg's item | Yes, when the Egg hatches again |
+| Boss, haul, a passed boss's gift, a Pit mini boss, a boss's forme item | Yes, when the older save still holds that very run and it is played to its end again |
+| Dig, sentry duty, harvest, blooms, Honey, camp pickups, café stars and quests | Yes, on the same game day only |
+| Weeds | Yes, for the same patch |
+| Post Vault withdrawal the server has not heard arrived (bag limits on) | It was. Fixed: the save's own claim (`collectedIds`) is asked first, so a first claim drops what the ledger has |
+| Rescue thank-you | Yes, only while the server has not heard that it arrived |
+| Admin and mail gifts | No: accepted once on the server, and not asked for again |
+| A run's own loot | No: forgotten with its run (`returnOf`) |
+| Fishing catches, swaps, crafts, spares' thanks, a quest's keepsake, trades, tutorial skip | No: the id is new each time, or the ledger it belongs to stays on the device too |
+
+None of the ones left is paid for. They are `it.fails` in the same spec, by
+kind. The prizes' rule needs the save to say, for each, that it has not had the
+reward, and only some of them keep such a record: a copy names its newest 32
+rewards (`paid.`), and one from an earlier build names none.
+
 **2. A run that ended here stays ended** (`sync.finished-run-once.spec.ts`).
 The two rules in the list above.
 
@@ -228,13 +278,213 @@ cloud save not saying which runs are over:
   that has it all at home, and "Keep this device's save" takes the played-on
   run over, since that moment of it was never here.
 
-It needs the save to say which runs it ended, the way it says what it counts:
-a story flag for each parked row that is resumed or ended, by
-`suspendedRunKey`, kept for the newest 64. A restore then drops the device's
-row, and what its return owes, when the cloud save has the flag. As short as
-the flags above that is about 1.9 KB, more than is left under the contract's
-half, so it should come with a look at that margin. A cloud save from an older build has no such flag and
-reads as it does now.
+It needs the save to say which runs it ended. The plan for that is the next
+section.
+
+### Plan: how a save records the runs it ended
+
+_Provenance: written by an automated job (2027-01-01) as a proposal. Nothing
+in it is built or approved. Sizes were measured that day with pmd-contracts'
+own worst-case save (`test/save-size.spec.ts` at `c382611`) and this game's
+catalogs, as UTF-8 bytes of the JSON, which is what the server counts._
+
+**In short.** Name a run by its seed and coat salt, not by the moment it was
+parked. Keep the names of the last 64 ended runs as one string in the profile's
+settings: **462 bytes**, not 1.9 KB. No server release, no new wire field, no
+schema bump, no new player text. The size test then gets honest counts and a
+bound of two thirds of the limit instead of half. The limit itself, 4 MiB,
+stays.
+
+#### 1. The true worst case
+
+| The largest save an honest player can send | Bytes | The 4 MiB limit is |
+|---|---|---|
+| A. As the size test builds it (256 story flags) | 2,091,154 | 2.01x |
+| B. A with the 3,876 flags an honest save can have | 2,259,431 | 1.86x |
+| C. B with receipts up to the 4,096 flags the server takes | 2,275,131 | 1.84x |
+| **D. C with what the test leaves out** (below) | **2,353,222** | **1.78x** |
+| E. D with today's real item and dungeon lists in place of the test's stand-ins | 2,226,816 | 1.88x |
+| F. D with every IQ skill off on all 1,000 Pokémon and half of them fused | 2,985,222 | 1.41x |
+
+- Left out today: a nickname, a star and a look on every Pokémon (69,000), the
+  lineage stamp (636) and a Rest and leave's run (8,392, sent beside the save).
+- The flags are 178,152 bytes in B, where the test has 9,875. Of those, 115,001
+  are the two flags each Pokémon can have, and 33,707 the story beats, counted
+  at the test's generous 1,024.
+- In no row above: the journal of rescue thank-yous, at most 479 bytes each and
+  kept for a week. Nothing bounds a week. 200 of them, the busiest week
+  `save-list-keepers.spec.ts` imagines, add 96 KB to D, which step 1 should
+  count too.
+- So the 750 bytes left under half are not real. An honest worst case is over
+  half already, today's lists included, and 1.84 MB under the limit.
+
+#### 2. What the server takes
+
+| Check | Limit | The worst case |
+|---|---|---|
+| The body of `PUT /pmd/save` | 4,194,304 bytes; one more is a 413 `save.tooLarge` | D is 56% of it, F 71% |
+| The proxies in front of it | about 20 MB | never reached first |
+| Story flags | 4,096, each name at most 128 characters | 3,876, and a copy trims itself to fit (`flag-room.ts`) |
+| Settings | 4,096, each text at most 4,096 characters | about 1,060 |
+| The story flags' or the settings' bytes | none of their own | |
+| The daily headroom check | warns at 80% of a limit (3,355,443 bytes) | F is under it |
+
+Half is a rule of the test alone. Nothing on the server knows it.
+
+#### 3. Should the test's bound move?
+
+**Yes, the test's, and not the limit.** The test is there to fail before a
+player's upload does. Counting 256 flags, it cannot.
+
+| Option | What it costs |
+|---|---|
+| Leave both | The test goes on measuring a save smaller than real ones. The record below fits by about 250 bytes, and the next field does not |
+| **Honest counts, bound at two thirds (recommended)** | One pull request in pmd-contracts, tests and comments only, nothing to deploy. D has 442,980 bytes left, or about 347,000 with a full week of thank-yous. The early warning comes later than at half, by choice |
+| Honest counts, limit raised to 5 MiB to stay under half | api-time deploys first. Each upload may cost it a quarter more to parse, check and store. A kept save (`PARKED_SAVE_MAX_CHARS`) and a save file follow the limit, and a browser keeps about 5 million characters for the whole site, so a save at the new limit could not be kept on the device at all |
+| Honest counts, trim until under half | 256,000 bytes to find. Only the roster has them |
+
+In the recommended option the test builds D and holds it to
+`maxBodyBytes / 1.5` (2,796,202). F, 24,000 switches pressed by hand, is held
+to 80% of the limit (3,355,443), where the server's own check starts to warn.
+Today's extreme tests ask for 1.5x and would fail with honest flags. A save
+without its roster keeps the 2x rule.
+
+#### 4. The roster as rows (PR 3466)
+
+| The same save sent without its roster | Bytes | The limit is |
+|---|---|---|
+| A | 1,169,178 | 3.59x |
+| D | 1,362,246 | 3.08x |
+
+That is what an ordinary checkpoint sends once PR 3466 is out. The roster still
+goes up whole with "Keep this device's save", a loaded file, rows that did not
+get through in time, and a server without rows. So the worst case stays D, and
+PR 3466 neither makes room for this plan nor has to wait for it. Both change
+`SyncService.putOnce` and the restore beside it: whichever is second merges the
+other first.
+
+#### 5. Why a record is needed at all
+
+A cloud save without a run can mean two things: the run ended there, or that
+save never heard of it. In the second case this device has the only copy of the
+bag. So absence is no proof, and neither is a time ("everything in this dungeon
+up to 12:00 is over" would also drop a run parked here that no other device
+knew). Whatever is unsure stays, as now: a second copy is better than a lost one.
+
+**What is there already:**
+
+- A run ended **from town** leaves `parked.items.<run>` for good, and it travels
+  in the save. A device holding that run as it was parked at that moment reads
+  it and adds nothing. Only a run played on in between slips past.
+- A run **played to its end** deletes its marks with its row, because every run
+  ends and they would pile up. They also name the last moment of the run, and
+  the device that is behind knows an earlier one. Keeping them (4,535 bytes for
+  64) would not close the gap.
+- The row has `runSeed` and `coatSalt`, the salt rolled when the run starts and
+  kept by every resume. Together with the dungeon they name the run itself, at
+  every floor. The Pit's mini boss already pays under those two. No new field.
+
+#### 6. Options for the record
+
+64 runs each. "Kept by an older client": an older build that takes the save and
+uploads it again still has the record in it.
+
+| Option | Bytes | Server release | Kept by an older client | Closes |
+|---|---|---|---|---|
+| 0. None: only name runs by seed and salt, on the device | 0 | no | | 1 of the 3 tests |
+| **1. One text in `profile.settings`, 7 characters a run (recommended, with 0)** | **462** | **no** | **yes** | **all 3** |
+| 2. A story flag a run with its time, as sketched before | 1,856, and 64 of the 220 free flags | no | yes | all 3, with 0 |
+| 3. A field of its own in the contract | 654 | api-time first, or it is dropped in silence | no, dropped at its next upload | all 3, with 0 |
+| 4. Ended rows left in `suspendedRuns` | 8,256 | no | no, such rows are skipped | all 3, with 0 |
+| 5. The server says whether a lost upload was stored | 0 | api-time | yes | 1 at most: its history is spaced copies, not every upload |
+
+Option 1 at other lengths: 32 runs are 238 bytes, 128 are 910. 64 is what the
+device already remembers (`RUNS_SEEN_KEPT`). A device more than 64 ended runs
+behind gets what it gets today. Settings already hold records like this one
+(`spareThanks`, `favoriteItems`).
+
+**Recommended: 0 and 1.** With the record in, D is 2,353,684 bytes.
+
+#### 7. How it works
+
+`runName` is `hashString` of dungeon, seed and salt in base 36, always 7
+characters. `settings.runsOver` is the names in the order the runs ended,
+newest last, with nothing between them. Two runs share a name by accident about
+once in 67 million looks at a full list.
+
+- **Written** in the profile write that says all of the bag is home, before the
+  row is deleted: a run played to its end, ended from town, or given up after
+  an SOS. A name already there moves to the end.
+- **The save is the proof.** The list is in the save that holds the bag, so an
+  older save brought back brings its own list. "Keep this device's save" never
+  merges the cloud's list in: this save does not have those bags.
+- A run that is parked in the same save counts as a run, whatever the list says.
+
+| On this device | In the cloud save | What happens |
+|---|---|---|
+| The run is parked | The same run, later on | "Use the cloud save" takes the later one |
+| The run ended | The same run, later on | It is not taken over |
+| The run is parked | Ended, by the list | "Use the cloud save" drops the row; the question says it ended on another device, with today's line |
+| The run ended, and something is still owed | Ended, by the list | "Use the cloud save" drops what is owed: that save has the bag |
+
+The first two need no list (option 0). **Four cases keep today's rule, so that
+nothing is lost:**
+
+- The row has no salt: from before salts, or a floor that replays as it was. A
+  seed alone can be played twice.
+- This device has been in that run more than once (a party's run entered
+  again): the name cannot say which time.
+- An upload that says this device ended the run has left here, answered or not.
+  The list may then be this device's own word, and what it owes beyond what a
+  copy counts (an Egg, or any past 80 items) is nowhere else.
+- The run waits for a rescue: that one has its own receipts.
+
+For the second row and the last, the device notes in localStorage, beside
+`runs-seen.ts`, each run that ended here: its name, what its loot is owed under,
+and whether an upload has said so. About 4 KB, never sent.
+
+**Trimming.** `parked.items`, `parked.money`, `collapse.completed` and
+`collapse.penalty` of runs that are gone are only read again by a device that
+still holds the run, and today they go only when the save is out of flags.
+Keeping the newest 64 in every uploaded copy takes up to 11,166 bytes off the
+worst case, 24 times what the list adds. It is a step of its own, because older
+builds read those receipts and not the list.
+
+#### 8. Releases, and what older clients do
+
+| Step | Where | Needs |
+|---|---|---|
+| 1. Honest counts and the new bounds in the size test | pmd-contracts, no deploy | nothing |
+| 2. Runs by name, and the note of runs that ended here (option 0) | pmd-online | nothing |
+| 3. `settings.runsOver`, written and read (option 1) | pmd-online, can ship with 2 | 2. Under half even without 1, by about 250 bytes |
+| 4. Trim the old receipts | pmd-online | 3, out for a few weeks |
+
+api-time has nothing to release in any step.
+
+| Client | What it does with the list |
+|---|---|
+| Older, takes a save with a list | Keeps it as a setting it does not read, and sends it back unchanged |
+| Older, ends a run | Adds no name. The other device then does what it does today: keeps its copy |
+| Older, holds a run the list names | Keeps it, as today |
+| New, takes a save without a list | Nothing is known to be over: today's rule |
+| Rolled back after step 3 | As an older one. The list stays true, only older |
+
+An older client can therefore leave the gap open, and no mix of builds can lose
+a bag. "Reset all but the team" in the dev tools keeps the settings, so it has
+to clear `runsOver`.
+
+#### 9. What the build has to prove
+
+- The three `it.fails` become `it`: one in `sync.stale-device.spec.ts` (step 3)
+  and two in `sync.finished-run-once.spec.ts` ("one floor on" in step 2, "to its
+  end" in step 3). Their run gets a salt, as every ordinary run has.
+- The sweep over every order of events in `sync.finished-run-once.spec.ts` gains
+  two: the other device plays the run on, and plays it to its end. Both answers,
+  nothing doubled and nothing lost.
+- Each of the four cases of §7 keeps its bag, the Egg included.
+- A run keeps its name through every park, a resume, a Rest and leave brought
+  back from the server, and a party's run followed again.
+- A save with a list goes through an older build's restore and upload unchanged.
 
 ## §3 api-time `pmd` module (new)
 
@@ -373,12 +623,18 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - none (needs its own ticket: pmd-contracts is another repository) The worst
   save of `test/save-size.spec.ts` counts 256 story flags, and an honest one can
   have 3,876; `test/save-keepers.spec.ts` names a catalog as their only keeper.
-- none (needs its own ticket: on `main` before this) "Use the cloud save" gives
-  back the tickets of a prize bought since, and the ledger then refuses the prize
-  when it is bought again.
-- none (needs its own ticket: a flag for each ended run, and a look at the save
-  ceiling) A run ended or played on on another device can leave its bag here a
-  second time (§2, "Not built").
+  Step 1 of the plan for ended runs (§2): honest counts, bounds of two thirds
+  and 80% of the limit.
+- #8408 After "Use the cloud save" the ledger still refuses rewards earned again
+  that the older save never had: a job's item, a rank prize, a first clear and
+  the others marked Yes in §2, "A purchase the save does not have".
+- none (no record tells who they are) A prize lost that way before the fix stays
+  lost (§2, the same place).
+- #8406 A run ended or played on on another device can leave its bag here a
+  second time. Steps 2 and 3 of the plan for ended runs (§2): runs by name, and
+  `settings.runsOver`.
+- none (needs its own ticket, a few weeks after step 3 is out) Step 4 of the same
+  plan: the newest 64 receipts of ended runs in an uploaded copy, no more.
 - none (Google sign-in cannot be driven headlessly) The login leg of the
   save round trip in `e2e/tests/persistence.spec.ts`: the signed-in
   fork-resolution path has unit coverage only (Definition of done, last box).

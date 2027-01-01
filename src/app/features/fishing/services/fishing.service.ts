@@ -760,6 +760,7 @@ export class FishingService {
                 return landedIn;
             }
             case 'furniture': {
+                await this.save.forgetPrizeNotHad(fishingPrizeGrantId(junk.id));
                 const kept = await this.records.mutateFishing(rec => {
                     const owned = rec.prizesOwned ?? [];
                     if (owned.includes(junk.id)) return { rec, result: false };
@@ -863,6 +864,7 @@ export class FishingService {
     async buyPrize(prizeId: string): Promise<FishingPurchase> {
         const prize = fishingPrizesOffered().find(p => p.id === prizeId);
         if (!prize) return 'refused';
+        await this.save.forgetPrizeNotHad(fishingPrizeGrantId(prize.id));
         const bought = await this.records.mutateFishing(rec => {
             const result = buyPrize(rec, prize.id, prize.costTickets);
             return { rec: result.rec, result: result.bought };
