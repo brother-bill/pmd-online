@@ -395,7 +395,7 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
             const { after, openDialog } = await evolveInto(el, 'Sylveon', 'Swift');
             expect(openDialog).toHaveBeenCalledExactlyOnceWith(
                 MOVE_REPLACE_DIALOG,
-                { data: { speciesName: 'Sylveon', newMove: 'Disarming Voice', currentMoves: FOUR } },
+                { data: { speciesName: 'Sylveon', newMove: 'Disarming Voice', currentMoves: FOUR, user: { species: 'Sylveon' } } },
                 { prompt: true },
             );
             expect(after.moves).toEqual(['Quick Attack', 'Disarming Voice', 'Bite', 'Copycat']);

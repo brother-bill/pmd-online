@@ -255,7 +255,7 @@ describe('StatItemFeedService — Joy and Golden Seeds', () => {
         expect(h.opened).toEqual([
             {
                 key: MOVE_REPLACE_DIALOG,
-                data: { speciesName: 'Bulbasaur', newMove: 'Poison Powder', currentMoves: FOUR },
+                data: { speciesName: 'Bulbasaur', newMove: 'Poison Powder', currentMoves: FOUR, user: { species: 'Bulbasaur' } },
                 options: { prompt: true },
             },
             {
@@ -264,6 +264,7 @@ describe('StatItemFeedService — Joy and Golden Seeds', () => {
                     speciesName: 'Bulbasaur',
                     newMove: 'Sleep Powder',
                     currentMoves: ['Tackle', 'Poison Powder', 'Vine Whip', 'Leech Seed'],
+                    user: { species: 'Bulbasaur' },
                 },
                 options: { prompt: true },
             },

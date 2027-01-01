@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { MoveReplaceDialogComponent, type MoveReplaceData } from './move-replace-dialog.component';
 import { moveDetails, moveRangeShortKey } from '../../../../../shared/lib/pokemon-data';
 import { EN_PACK, enInstant } from '../../../../../../testing/en-pack';
+import { FORME_MOVES } from '../../../../../../testing/forme-move-cases';
 
 /**
  * The keep-4 prompt (doc 03 §5): the new move and the four known ones, each
@@ -72,6 +73,16 @@ describe('MoveReplaceDialogComponent', () => {
         expect(buttons.map(button => button.querySelector('app-move-box')?.getAttribute('data-move'))).toEqual(
             DATA.currentMoves,
         );
+    });
+
+    it.each(FORME_MOVES)('$move offered to or known by $forme is $type', ({ species, forme, move, type, plain }) => {
+        const user = { species, formeSpecies: forme };
+        const known = { speciesName: species, newMove: 'Growl', currentMoves: [move, 'Ember', 'Scratch', 'Tackle'] };
+        expect(open({ ...known, user }).box(move).type).toBe(type);
+        TestBed.resetTestingModule();
+        expect(open({ ...known, newMove: move, currentMoves: ['Ember', 'Scratch', 'Growl', 'Tackle'], user }).box(move).type).toBe(type);
+        TestBed.resetTestingModule();
+        expect(open(known).box(move).type).toBe(plain);
     });
 
     it('has the waiting party’s line, empty while nobody waits (doc 97 §5.2)', () => {
