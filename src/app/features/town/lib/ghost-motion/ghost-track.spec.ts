@@ -208,6 +208,54 @@ describe('GhostTrack: a walker drawn between reports', () => {
         });
     });
 
+    describe('reports that land bunched: one held up, the next right behind it', () => {
+        const everyMs = 200; // The party link's send gap.
+        const sentAt = Array.from({ length: 31 }, (_, i) => i * everyMs);
+        /** Report 10 lands `lateMs` late; the link keeps order, so none overtakes it. */
+        const bunched = (lateMs: number) => sentAt.map((t, i) => (i < 10 ? t : Math.max(t, sentAt[10] + lateMs)));
+        const sprint = BALANCE.walkerRunPxPerSecond / 1000;
+        /** The fastest a body is drawn: the catch-up, while its delay settles down. */
+        const fastest = sprint * tuning.catchUpPace * (1 + tuning.slewDown);
+
+        for (const [pace, speed] of [['walk', BALANCE.walkerWalkPxPerSecond / 1000], ['sprint', sprint]] as const) {
+            for (const fps of [30, 60]) {
+                it(`a ${pace} at ${fps} fps catches up at a run, never in a jump, and is soon back at its own pace`, () => {
+                    for (const lateMs of [100, 150, 170, 190, 199, 380, 399, 590]) {
+                        const xs = walk(bunched(lateMs), speed, 1000 / fps, 6_000, sentAt);
+                        for (let i = 1; i < xs.length; i++) {
+                            const step = xs[i].x - xs[i - 1].x;
+                            expect(step, `${lateMs} ms late, at ${xs[i].t}`).toBeGreaterThanOrEqual(0);
+                            expect(step, `${lateMs} ms late, at ${xs[i].t}`).toBeLessThanOrEqual((fastest * 1000) / fps + 1e-6);
+                        }
+                        const [a, b] = xs.slice(-2);
+                        expect((b.x - a.x) / (b.t - a.t), `${lateMs} ms late, afterwards`).toBeCloseTo(speed, 6);
+                        // No further behind than the delay: the lateness is not carried on.
+                        expect(b.x).toBeCloseTo((b.t - 2 * everyMs) * speed, 6);
+                    }
+                });
+            }
+        }
+
+        it('a stop right behind a late report ends the walk where it ended', () => {
+            const track = new GhostTrack({ t: 0, x: 0, y: 0, mv: 1 });
+            for (let t = 200; t <= 1_000; t += 200) track.push({ t, x: t * sprint, y: 0, mv: 1 });
+            track.push({ t: 1_390, x: 1_200 * sprint, y: 0, mv: 1 });
+            track.push({ t: 1_400, x: 1_400 * sprint, y: 0, mv: 1 });
+            // Same place, standing now: it lands before the paced report's own time.
+            track.push({ t: 1_410, x: 1_400 * sprint, y: 0, mv: 0 });
+            expect(track.latest()).toMatchObject({ x: 1_400 * sprint, mv: 0 });
+            expect(track.latest().t).toBeGreaterThan(1_410);
+            expect(track.sample(3_000)).toMatchObject({ x: 1_400 * sprint, moving: false });
+        });
+
+        it('measures the link by when reports landed, not by where they were paced to', () => {
+            const track = new GhostTrack({ t: 0, x: 0, y: 0, mv: 1 });
+            for (const t of [190, 200, 390, 400, 590]) track.push({ t, x: t * sprint * 2, y: 0, mv: 1 });
+            // Gaps of 190, 10, 190, 10 and 190.
+            expect(track.delay.medianGap()).toBe(190);
+        });
+    });
+
     it('reports the facing and walk of the segment drawn, and its delta', () => {
         const track = new GhostTrack({ t: 0, x: 0, y: 0, dir: 'right', mv: 1 });
         track.push({ t: 100, x: 10, y: 0, dir: 'right', mv: 1 });
