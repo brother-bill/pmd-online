@@ -1000,7 +1000,7 @@ Open item below.
   `AWAITING_CONTRACTS`.
 - none (no category ticket owns it; a ticket is filed when a kit or disc
   first needs the move) Poltergeist is held: it should fail against a
-  target with an empty hand, and plays as plain damage.
+  target with an empty hand, and deals it 1 (doc 83 §3.21).
 - #6499 done: the rule keeps Agility, Air Slash and Bug Buzz on sale, as
   Scarlet and Violet TMs.
 - #6508 done: the band stays as it is, and every new disc is in its unique
