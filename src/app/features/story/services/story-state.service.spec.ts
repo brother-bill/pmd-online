@@ -75,6 +75,15 @@ const PICK = entry('pick', 'Pikachu', 25, 1, '2026-09-01T00:01:00Z');
 const RECRUIT = entry('recruit', 'Riolu', 447, -1, '2026-09-10T00:00:00Z');
 const ANCHORS = { heroRosterId: 'hero', partnerRosterId: 'pick' };
 
+describe('StoryStateService.beatsSeen()', () => {
+    it('counts the beats seen and names the one marked last, never one taken back', async () => {
+        const service = Object.assign(Object.create(StoryStateService.prototype) as StoryStateService, {
+            save: { getProfile: async () => ({ story: { v: 2, beats: { 'spine.square.pond': true, 'spine.act1.tutorial': true, 'spine.act1.undone': false }, choices: {} } }) },
+        });
+        expect(await service.beatsSeen()).toEqual({ last: 'spine.act1.tutorial', seen: 2 });
+    });
+});
+
 describe('StoryStateService.cast()', () => {
     it('removes the Moltres quarrel choice when resetting Act 1', async () => {
         const { story } = setup([STARTER, PICK], { ...ANCHORS, storyFlags: {} });

@@ -2121,13 +2121,17 @@ export const BALANCE = {
      * before warnings), and `recentErrorMessageChars` the most characters of
      * each one's message it keeps. `sendTimeoutMs` is how long
      * `BugReportService.send` waits for api-time's answer before it tells
-     * the player the report did not go (`offline`). Not balance: a give-up
-     * bound.
+     * the player the report did not go (`offline`). `loopReadMs` is how long
+     * the report watches Phaser's loop to say whether it steps, and
+     * `saveReadMs` how long it waits for the save to say who leads
+     * (`PictureFactsService`). Not balance: give-up bounds.
      */
     bugReport: {
         recentErrors: 5,
         recentErrorMessageChars: 300,
         sendTimeoutMs: 15_000,
+        loopReadMs: 250,
+        saveReadMs: 1_000,
     },
 
     /**
@@ -6360,6 +6364,21 @@ export const BALANCE = {
     },
 
     /**
+     * A town map that is ready for the player and draws nothing but black
+     * (`black-picture-watch.ts`). `blackAfterMs` is how long it may before
+     * each step back to a picture is tried: the camera opened again, then the
+     * graphics built afresh, then the render-failure page. Longer than any
+     * fade. `sampleEveryMs` is how often the picture is read off the GPU once
+     * it has been seen whole; until then it is read at every check. Tuning by
+     * feel, not measured.
+     */
+    blackPicture: {
+        blackAfterMs: 6_000,
+        checkEveryMs: 1_000,
+        sampleEveryMs: 30_000,
+    },
+
+    /**
      * The loading curtain over every scene handoff (doc 66,
      * `SceneLoadingService`).
      */
@@ -9997,6 +10016,16 @@ export const BALANCE = {
      * is one miss per edge location, on a file of about 100 bytes.
      */
     squareV5ManifestFreshMs: 60_000,
+    /**
+     * How long one square entry waits for v5's manifest, contract and atlas
+     * index together before it stands on the shipped square instead
+     * (`SquarePaintingService.v5Contract`). `fetch` has no bound of its own,
+     * and the square's camera is shut meanwhile: one request that never
+     * answered was a black square for good. Well inside
+     * `sceneLoading.timeLimitMs`, so the shipped square still has time to
+     * load. Not measured: a give-up bound.
+     */
+    squareV5AnswerLimitMs: 10_000,
     /**
      * Walk-up radius for the `[E]` prompt on every outdoor map: the square,
      * the west road, and the districts.

@@ -144,6 +144,11 @@ import {
     type TextureFailure,
 } from './webgl-resource-guard';
 import { watchLostContext } from './webgl-context-watch';
+import { blackPictureReport, rebuildGraphics, watchBlackPicture, type PictureRemedy } from './black-picture-watch';
+import { BaseScene } from '../../core/scenes/base/base.scene';
+import { FailedRequestsService } from '../../core/services/failed-requests/failed-requests.service';
+import { GraphicsSettingsService } from '../../core/services/graphics/graphics-settings.service';
+import { gpuLimits } from '../../shared/lib/rendering/gpu-limits';
 import { requestSimpleGraphics, takeSimpleGraphicsRequest } from './simple-graphics-request';
 import { loopStoppedReport, watchGameLoop } from './game-loop-watch';
 import { SceneLoadingService } from '../../core/services/scene/scene-loading.service';
@@ -222,6 +227,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly bootWatch = inject(BootWatchService);
     private readonly sceneLoading = inject(SceneLoadingService);
     private readonly figureSnapshots = inject(FigureSnapshotHost);
+    private readonly graphics = inject(GraphicsSettingsService);
 
     /**
      * Why this browser cannot draw the game with WebGL, while the
@@ -345,6 +351,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     protected readonly storyDevSlot = inject(StoryDevStateService).devSlot;
 
     constructor() {
+        inject(FailedRequestsService).start();
         inject(SparArenaEntryService).start();
         inject(TouchDeckService).start();
         this.uprightLayout.start();
@@ -466,6 +473,8 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             () => !!this.sceneService.currentScene() && translationReady() && fontReady() && borderReady(),
         );
 
+        effect(() => this.reportStalledCard());
+
         // Into or out of a portrait-fill scene: the box changes shape with the
         // host class, so re-fit once Angular has applied it.
         effect(() => {
@@ -528,6 +537,11 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private releaseSfxGuard?: () => void;
     private releaseLoopWatch?: () => void;
     private releaseContextWatch?: () => void;
+    private releasePictureWatch?: () => void;
+    /** What a black picture was already reported for (`blackPictureReport`): each remedy once a page. */
+    private readonly blackPictureReported = new Set<PictureRemedy>();
+    /** The last visit whose stalled card was reported. */
+    private stalledVisitReported?: number;
     private releaseFigureSnapshots?: () => void;
     /** The one stopped-loop report a page sends (`loopStoppedReport`). */
     private loopStopReported = false;
@@ -578,6 +592,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             this.releaseSfxGuard,
             this.releaseLoopWatch,
             this.releaseContextWatch,
+            this.releasePictureWatch,
             this.releaseFigureSnapshots,
         ]) {
             release?.();
@@ -592,6 +607,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         this.releaseSfxGuard = undefined;
         this.releaseLoopWatch = undefined;
         this.releaseContextWatch = undefined;
+        this.releasePictureWatch = undefined;
         this.releaseFigureSnapshots = undefined;
     }
 
@@ -696,6 +712,12 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         game.resume();
     }
 
+    /** The scene the picture watch asks; none under the loading card, which is meant to be black. */
+    private pictureScene(): BaseScene | null {
+        const scene = this.sceneService.getCurrentScene();
+        return scene instanceof BaseScene && !this.sceneLoading.curtain() ? scene : null;
+    }
+
     private presentRenderFailure(failure: RenderFailure): void {
         // The splash and the slow-boot watch belong to a boot that is over.
         retireBootSplash(document, { reducedMotion: prefersReducedMotion() });
@@ -725,7 +747,42 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         });
     }
 
-    /** One handled report per program that would not build (`guardShaderPrograms`); the game plays on. */
+    /**
+     * The town has been black with nothing to say why (`watchBlackPicture`).
+     * The camera is opened again, or the graphics are built afresh at the next
+     * step down (Auto's own), and what is still black then gets the
+     * render-failure page, whose Try again and simple graphics are the ways
+     * out there are. Each step is reported once a page.
+     */
+    private onBlackPicture(game: Phaser.Game, step: PictureRemedy, blackMs: number): void {
+        if (game !== this.game) return;
+        const scene = this.sceneService.getCurrentScene();
+        if (!this.blackPictureReported.has(step)) {
+            this.blackPictureReported.add(step);
+            const report = blackPictureReport(step, { blackMs, scene: scene?.scene.key ?? null, gpu: gpuLimits(game.renderer)?.name ?? null });
+            this.crashReports.captureDegradation(report.where, report.message, report.tags);
+        }
+        if (step === 'open-camera') {
+            if (scene instanceof BaseScene) scene.reopenPicture();
+            return;
+        }
+        if (step === 'rebuild-graphics') {
+            this.graphics.autoStepDown();
+            rebuildGraphics(game.renderer);
+            return;
+        }
+        game.pause();
+        this.presentRenderFailure({ reason: 'no-webgl', stage: 'black' });
+    }
+
+    /** A card that stalled is what a player calls a black screen: said once a visit, where nothing else threw. */
+    private reportStalledCard(): void {
+        const curtain = this.sceneLoading.curtain();
+        if (!curtain?.stalled || curtain.canReload || curtain.visit === this.stalledVisitReported) return;
+        this.stalledVisitReported = curtain.visit;
+        this.crashReports.captureDegradation('scene-loading-stalled', 'A scene did not finish loading', { scene: curtain.target });
+    }
+
     /**
      * Phaser's loop stopped stepping (`watchGameLoop`): a loading curtain
      * down now, or put down later, stalls with Reload instead of waiting on
@@ -744,6 +801,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         this.crashReports.captureDegradation(report.where, report.message, report.tags);
     }
 
+    /** One handled report per program that would not build (`guardShaderPrograms`); the game plays on. */
     private onShaderFailed(game: Phaser.Game, failure: ShaderFailure): void {
         if (game !== this.game) return;
         const gl = (game.renderer as { gl?: WebGLRenderingContext | null } | null)?.gl;
@@ -861,6 +919,13 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
                 stayedLost: () => this.onContextStayedLost(game),
                 recovered: () => this.onContextRecovered(game),
             });
+            // …nor a town that is up and draws nothing but black, which no
+            // event announces (black-picture-watch.ts)
+            this.releasePictureWatch = watchBlackPicture(game, () => this.pictureScene(), {
+                remedy: (step, blackMs) => this.onBlackPicture(game, step, blackMs),
+            });
+            // Asked while the context can still answer, for a later report.
+            gpuLimits(game.renderer);
         }
         // The walker's keys (SPACE, arrows, WASD) are captured window-wide
         // the moment a scene builds its player; scope the preventDefault so

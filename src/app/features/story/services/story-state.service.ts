@@ -148,6 +148,13 @@ export class StoryStateService {
         return record.beats[`spine.${beat}`] === true;
     }
 
+    /** How many beats this save has seen, and the one marked last (a beat's key is added as it is marked); for the bug report. */
+    async beatsSeen(): Promise<{ readonly last: string | null; readonly seen: number }> {
+        const { beats } = await this.record();
+        const seen = Object.keys(beats).filter(beat => beats[beat]);
+        return { last: seen.at(-1) ?? null, seen: seen.length };
+    }
+
     async markBeat(beat: string, owned: () => boolean = () => true): Promise<void> {
         if (!owned()) return;
         const already = await this.hasBeat(beat);
