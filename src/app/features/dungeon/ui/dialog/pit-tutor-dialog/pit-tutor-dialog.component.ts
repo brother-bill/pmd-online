@@ -122,7 +122,7 @@ let nextDetailsId = 0;
 
                 @if (shownMove(); as move) {
                 <div class="details" aria-live="polite" aria-atomic="true">
-                    <app-move-details [id]="detailsId" [move]="move" />
+                    <app-move-details [id]="detailsId" [move]="move" [user]="member()?.user" />
                 </div>
                 }
             </div>
@@ -232,7 +232,7 @@ export class PitTutorDialogComponent {
     private readonly pending = signal('');
     protected readonly detailsId = `pit-tutor-details-${nextDetailsId++}`;
 
-    private readonly member = computed(() => this.data.members.find(member => member.id === this.memberId()) ?? null);
+    protected readonly member = computed(() => this.data.members.find(member => member.id === this.memberId()) ?? null);
 
     protected readonly options = computed<LibGameMenuOption<string>[]>(() => {
         switch (this.step()) {
@@ -316,7 +316,7 @@ export class PitTutorDialogComponent {
 
     private row(name: string, note = ''): TutorRow {
         const full = getPMDMove(name).pp;
-        return { name, ...moveRowFacts(name), pp: { now: full, max: full }, note };
+        return { name, ...moveRowFacts(name, this.member()?.user), pp: { now: full, max: full }, note };
     }
 
     private rowAria(row: TutorRow): string {

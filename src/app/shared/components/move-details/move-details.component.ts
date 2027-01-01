@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { moveDetails, type MoveDetails } from '../../lib/pokemon-data';
+import { userMoveDetails, type MoveDetails, type MoveUser } from '../../lib/pokemon-data';
 import type { PMDMoveRange, PMDMoveTarget } from '../../lib/pokemon-data';
 import { TypeChipComponent } from '../type-chip/type-chip.component';
 
@@ -17,7 +17,7 @@ export const moveCategoryKey = (category: MoveDetails['category']): string =>
 /**
  * One move's details as a labelled panel: name, type (as a type chip),
  * category, power, accuracy, PP, range, target and effect. Display only, with
- * no control in it. The numbers come from `moveDetails()`, the field names
+ * no control in it. The numbers come from `userMoveDetails()`, the field names
  * and the range, target and category words from `story.moveDetails.*`, and
  * the move's name, type and effect stay registry English (the content rules),
  * marked `lang="en"` so a reader in another language voices them as English.
@@ -171,9 +171,12 @@ export class MoveDetailsComponent {
     /** The move to show, by name; null or empty shows the pick-a-move line. */
     readonly move = input<string | null | undefined>(null);
 
+    /** Whose move it is, for the type its forme gives the move; absent, the move's own. */
+    readonly user = input<MoveUser | null | undefined>(null);
+
     protected readonly details = computed(() => {
         const name = this.move();
-        return name ? moveDetails(name) : null;
+        return name ? userMoveDetails(name, this.user()) : null;
     });
 
     protected readonly categoryKey = computed(() => {

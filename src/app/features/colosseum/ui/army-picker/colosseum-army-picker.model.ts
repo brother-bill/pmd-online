@@ -1,5 +1,5 @@
 import type { TypeName } from '@pkmn/data';
-import { calcPMDTypeEffectiveness, getPMDMove, getPMDSpecies, isNearNeutral, moveDamageRule, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import { calcPMDTypeEffectiveness, getPMDMove, getPMDSpecies, isNearNeutral, moveDamageRule, pmdGenerations, userMoveDetails } from '../../../../shared/lib/pokemon-data';
 import { portraitOf, type PortraitSubject } from '../../../../shared/lib/portraits/species-portrait';
 import { validNickname } from '../../../../shared/lib/team/pokemon-nickname';
 import type { ArmyMemberSource, OwnCopy } from '../../lib/colosseum-army';
@@ -130,10 +130,11 @@ function superEffect(attacker: ColosseumFighterSpec, defender: ColosseumFighterS
     let best = 0;
     for (const name of attacker.moves) {
         if (!pitMoveDamages(name)) continue;
-        const move = getPMDMove(name);
-        const rule = moveDamageRule(move.id);
-        if (rule === 'fixed' || rule === 'ohko' || rule === 'resolver' || move.id === 'flyingpress') continue;
-        const factor = calcPMDTypeEffectiveness(move.type as TypeName, types, pmdGenerations.get(9));
+        const move = userMoveDetails(name, attacker);
+        const id = getPMDMove(name).id;
+        const rule = moveDamageRule(id);
+        if (rule === 'fixed' || rule === 'ohko' || rule === 'resolver' || id === 'flyingpress') continue;
+        const factor = calcPMDTypeEffectiveness(move.type, types, pmdGenerations.get(9));
         if (factor > 1 && !isNearNeutral(factor)) best = Math.max(best, factor);
     }
     return best;

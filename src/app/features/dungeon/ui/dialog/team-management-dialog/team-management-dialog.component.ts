@@ -98,6 +98,7 @@ import {
     pmdGenerations,
     battleFormeDisplayName,
     entryFormeSpecies,
+    entryMoveUser,
     fusedFormeSpecies,
     fusedWithWhom,
     fusionLinks,
@@ -115,7 +116,7 @@ import {
     knowsOnlyFirstIqSkills,
 } from '../../../../../shared/lib/pokemon-data';
 import { fusionOf, type FusionLinks } from '../../../../../shared/lib/pokemon-data/fusions';
-import type { BattleForme, BattleFormeToggle, LookSource, MoveRankProgress } from '../../../../../shared/lib/pokemon-data';
+import type { BattleForme, BattleFormeToggle, LookSource, MoveRankProgress, MoveUser } from '../../../../../shared/lib/pokemon-data';
 import { speciesFormVariant } from '../../../../../shared/lib/sprites/sprite-variant';
 import { MoveRankMeterComponent } from '../../../../../shared/components/move-rank/move-rank-meter.component';
 import { MoveColumnsDirective } from '../../../../../shared/components/move-row/move-columns.directive';
@@ -164,6 +165,8 @@ interface MemberTypeWords {
 
 /** Expanded per-member card (doc 08 §5 info panels). */
 interface MemberDetails {
+    /** The member as the user of `moves`, for the type its form gives one. */
+    moveUser: MoveUser;
     types: MemberTypeWords[];
     ability: string;
     iq: string;
@@ -672,7 +675,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                             <app-move-rank-meter [progress]="mv.rank" />
                             }
                         </app-move-row>
-                        <app-move-info-tip [move]="mv.name" [points]="mv.points" />
+                        <app-move-info-tip [move]="mv.name" [points]="mv.points" [user]="d.moveUser" />
                         <!-- The wiki, open on this move (doc 101 §8, ticket 13). -->
                         <app-wiki-move-button [move]="mv.name" [compact]="true" />
                     </li>
@@ -3596,12 +3599,13 @@ export class TeamManagementDialogComponent {
 
         const rankPoints = this.rankPoints();
         const translate = (key: string, params?: Record<string, unknown>) => this.t(key, params);
+        const user = entryMoveUser(member);
         const moves = inFusionMoves(member).moves.map((name, i): MemberMoveDetail => {
             const move = getPMDMove(name);
             // A save can hold more than the move's own max (a rank or an IQ skill
             // raises it in a dungeon); the row stops at the max, as the hub menu's does.
             const pp = { now: Math.min(member.pp?.[i] ?? move.maxPp, move.maxPp), max: move.maxPp };
-            const facts = moveRowFacts(name);
+            const facts = moveRowFacts(name, user);
             const points = rankPoints[moveRankKey(name)] ?? 0;
             const rank = moveRankProgressFor(name, points);
             const state = pp.now <= 0 ? this.t('dungeon.hud.moves.no_pp') : '';
@@ -3652,6 +3656,7 @@ export class TeamManagementDialogComponent {
             resist,
             held,
             moves,
+            moveUser: user,
             footer,
         };
     }
