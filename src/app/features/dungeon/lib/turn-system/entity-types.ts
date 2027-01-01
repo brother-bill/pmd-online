@@ -767,8 +767,9 @@ export interface DungeonEntity {
     formeSpecies?: string;
     /**
      * A Colosseum fighter of a bout sealed under rules 1 or 2
-     * (`colosseum-rules.ts`): its moves keep the types they had then, so the
-     * bout replays to the blow. Set by the Colosseum sim and nothing else.
+     * (`colosseum-rules.ts`): its moves keep the types they had then, and the
+     * 1 damage a move the calculator had no data for dealt, so the bout
+     * replays to the blow. Set by the Colosseum sim and nothing else.
      */
     oldMoveTypes?: true;
     /**

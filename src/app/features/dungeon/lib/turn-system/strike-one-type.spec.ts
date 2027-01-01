@@ -103,8 +103,8 @@ describe('the strikes that had two types', () => {
     });
 
     it('no other damaging move has two, on any of these floors', () => {
-        // Flying Press hits with two types by its own rule. The calculator has no row for the other four.
-        const leftOut = ['Flying Press', 'Burn Up', 'Cut', 'Hold Back', 'V-create', 'Struggle', 'Trump Card'];
+        // Flying Press hits with two types by its own rule.
+        const leftOut = ['Flying Press', 'Struggle', 'Trump Card'];
         const moves = [...pmdGenerations.get(9).moves].map(move => move.name).filter(name => {
             const move = getPMDMove(name);
             return move.category !== 'Status' && moveDamageRule(move.id) !== 'resolver' && !leftOut.includes(name);
@@ -145,6 +145,22 @@ describe('what the one type changes in a fight', () => {
         const mid = (ability: string, move: string) => strike(body('Aurorus', ability), foe('Mew'), move).damage[1];
         expect(mid('Refrigerate', 'Body Slam') / strike(body('Aurorus', 'Snow Warning'), foe('Mew'), 'Ice Punch').damage[1]).toBeCloseTo((85 * 1.2) / 75, 1);
         expect(mid('Liquid Voice', 'Hyper Voice') / mid('Snow Warning', 'Hyper Voice')).toBeCloseTo(1, 1);
+    });
+});
+
+describe('a strike the calculator was told too little about', () => {
+    it('Cut lands its power, and a fighter of an old bout still deals its 1', () => {
+        expect(strike(body('Mew'), foe('Snorlax'), 'Cut').damage[0]).toBeGreaterThan(10);
+        expect(strike(body('Mew', undefined, { oldMoveTypes: true }), foe('Snorlax'), 'Cut').damage).toEqual([1, 1]);
+    });
+
+    it('Steel Roller lands its power on a terrain, and Poltergeist on a target with an item', () => {
+        expect(strike(body('Mew'), foe('Snorlax'), 'Steel Roller', { conditions: ['grassyTerrain'] }).damage[0]).toBeGreaterThan(20);
+        expect(strike(body('Mew'), foe('Snorlax'), 'Steel Roller').damage).toEqual([1, 1]);
+        const holder = foe('Golem');
+        holder.heldItem = 'oran_berry';
+        expect(strike(body('Mew'), holder, 'Poltergeist').damage[0]).toBeGreaterThan(20);
+        expect(strike(body('Mew'), foe('Golem'), 'Poltergeist').damage).toEqual([1, 1]);
     });
 });
 
