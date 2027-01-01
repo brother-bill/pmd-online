@@ -241,6 +241,12 @@ describe('the Dev tools hub: who gets it', () => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F3' }));
         fixture.detectChanges();
         expect(el.querySelector('.debug-panel')).toBeNull();
+        // Held, it is one press, and still not the browser's find.
+        const held = new KeyboardEvent('keydown', { key: 'F3', repeat: true, cancelable: true });
+        document.dispatchEvent(held);
+        fixture.detectChanges();
+        expect(el.querySelector('.debug-panel')).toBeNull();
+        expect(held.defaultPrevented).toBe(true);
     });
 });
 

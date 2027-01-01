@@ -17,6 +17,7 @@ import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { createEntityStats } from '../../lib/turn-system/entity-stats-factory';
 import { enNode } from '../../../../../testing/en-pack';
 import { fakeGamepadService, type FakeGamepadService } from '../../../../../testing/fake-gamepad';
+import { holdPadButton } from '../../../../../testing/hold-pad-button';
 import { HudAnnouncerService } from './hud-announcer.service';
 
 /**
@@ -36,7 +37,7 @@ function lookup(key: string): string {
 
 const BAG_PAD = 'dungeonGroundMenuBag';
 
-function render({ items = ['oran_berry', 'escape_orb'] }: { items?: string[] } = {}) {
+function render({ items = ['oran_berry', 'escape_orb'], realPad = false }: { items?: string[]; realPad?: boolean } = {}) {
     const pad = new Subject<{ type: string; action: string }>();
     const dialogOpen = { value: false };
     const gamepad: FakeGamepadService = fakeGamepadService({ buttonEvents: pad });
@@ -49,7 +50,7 @@ function render({ items = ['oran_berry', 'escape_orb'] }: { items?: string[] } =
             { provide: DialogService, useValue: { hasOpenDialogs: () => dialogOpen.value, handledPadPress: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: TranslationService, useValue: { instant: (key: string) => lookup(key) } },
-            { provide: LibGamepadService, useValue: gamepad },
+            ...(realPad ? [] : [{ provide: LibGamepadService, useValue: gamepad }]),
         ],
     });
     const store = TestBed.inject(DungeonTurnStore);
@@ -213,12 +214,12 @@ describe('ground menu — the bag key (dhud.bag, #6105)', () => {
         const view = render();
         const registered = () =>
             view.gamepad.registerAction.mock.calls.filter(([action]) => action === BAG_PAD).at(-1)?.[1];
-        expect(registered()).toEqual({ gamepad: { buttons: [] } });
+        expect(registered()).toEqual({ gamepad: { buttons: [] }, repeat: false });
 
         view.bindings.setBinding(INPUT_ACTIONS.DUNGEON_BAG, { buttons: [LibGamepadButton.L3] });
         view.fixture.detectChanges();
         TestBed.tick();
-        expect(registered()).toEqual({ gamepad: { buttons: [LibGamepadButton.L3] } });
+        expect(registered()).toEqual({ gamepad: { buttons: [LibGamepadButton.L3] }, repeat: false });
 
         // The bound button opens and closes the bag like the key
         view.padPress(BAG_PAD);
@@ -263,5 +264,40 @@ describe('ground menu — a round that is held up', () => {
         view.store.syncEntities([{ ...leader, stats: { ...leader.stats, hp: 0 } }]);
         view.key('Escape');
         expect(view.state()).toBe('closed');
+    });
+});
+
+describe('ground menu: a held menu button or key is one press', () => {
+    it.each([['START', LibGamepadButton.START], ['X', LibGamepadButton.X]])('the pad\'s %s opens the menu and leaves it open', (_name, button) => {
+        const view = render({ realPad: true });
+        const states = new Set<string>();
+        holdPadButton(TestBed.inject(LibGamepadService), button, () => states.add(view.state()));
+        expect([...states]).toEqual(['main']);
+        holdPadButton(TestBed.inject(LibGamepadService), button);
+        expect(view.state()).toBe('closed');
+    });
+
+    it('a pad button bound to the bag opens it and leaves it open', () => {
+        const view = render({ realPad: true });
+        view.bindings.setBinding(INPUT_ACTIONS.DUNGEON_BAG, { buttons: [LibGamepadButton.L3] });
+        view.fixture.detectChanges();
+        TestBed.tick();
+        const states = new Set<string>();
+        holdPadButton(TestBed.inject(LibGamepadService), LibGamepadButton.L3, () => states.add(view.state()));
+        expect([...states]).toEqual(['items']);
+    });
+
+    it('Escape opens the menu and leaves it open, and the next Escape closes it for good', () => {
+        const view = render();
+        view.key('Escape');
+        for (let i = 0; i < 4; i++) {
+            expect(view.key('Escape', { repeat: true }).defaultPrevented).toBe(true);
+            expect(view.state()).toBe('main');
+        }
+        view.key('Escape');
+        for (let i = 0; i < 4; i++) {
+            view.key('Escape', { repeat: true });
+            expect(view.state()).toBe('closed');
+        }
     });
 });

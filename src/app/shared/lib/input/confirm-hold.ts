@@ -13,6 +13,25 @@ export const HOLD_SUBJECT_ATTR = 'data-pmd-hold-subject';
  */
 export const HOLD_READS_ON_ATTR = 'data-pmd-hold-reads-on';
 
+/** A multi-select list's options are toggles too; a text field that opens a list is not one. */
+const TOGGLES = [
+    '[aria-pressed]',
+    '[aria-expanded]:not(input)',
+    'input[type="checkbox"]',
+    '[role="checkbox"]',
+    '[role="switch"]',
+    '[role="menuitemcheckbox"]',
+    '[aria-multiselectable="true"] [role="option"]',
+].join(', ');
+
+/**
+ * Does a press on this control flip it? Then a held confirm is one press: its
+ * repeats would flip it on and off for as long as the button is down.
+ */
+export function isToggle(control: EventTarget | null): boolean {
+    return control instanceof Element && control.matches(TOGGLES);
+}
+
 interface Pressed {
     readonly control: Element | null;
     readonly subject: string | null;
@@ -31,7 +50,8 @@ const NOWHERE: Pressed = { control: null, subject: null, readsOn: null };
  * list: at the shop it sold the bag.
  *
  * Copies of the same thing still go while the button is down, because the
- * control and its subject stay what they were. Once a repeat has met another
+ * control and its subject stay what they were. A toggle (`isToggle`) has no
+ * copies, so a repeat never goes on with one. Once a repeat has met another
  * control the press is spent, even if focus comes back: only letting go and
  * pressing again acts.
  *
@@ -50,7 +70,7 @@ export class ConfirmHold {
     /** A repeat of it: is this still the control it was pressed on? */
     continues(source: string, control: Element): boolean {
         const from = this.pressed.get(source);
-        if (from && same(from, read(control))) return true;
+        if (from && !isToggle(control) && same(from, read(control))) return true;
         this.pressed.set(source, NOWHERE);
         return false;
     }
