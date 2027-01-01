@@ -8,8 +8,12 @@ and the numbers measured at pmd-online `3daa825e8`. It builds on
 
 _**Step 2 is built** (fleet job 12695, 2027-01-01, approved by the owner the same
 day): Power Construct as in §3.1 to §3.3, **switched off**
-(`BALANCE.zygardeComplete.enabled`). §5.3 has its numbers in the Pit. The rest is
-still a plan._
+(`BALANCE.zygardeComplete.enabled`). §5.3 has its numbers in the Pit._
+
+_**Steps 1, 3, 4 and 5 are built** (fleet job 12705, 2027-01-01): Mega Zygarde at
+its full 216 Sp. Atk, the Zygardite, and its drop, **switched off**
+(`BALANCE.zygardeMega.dropsEnabled`). §3.4 says what was built and §5.4 has the
+numbers. The icon of §10 is still to be drawn._
 
 ## §1 The answer
 
@@ -114,6 +118,19 @@ of 175. After a reload the floor begins again, so above half it is in its own fo
 - **In town** a leader holding its Zygardite walks as the Mega, as others do.
 - **Its own move, Nihil Light, stays out.** The game does not have it. Zygarde
   learns Core Enforcer, which has the same power, type and category.
+
+**As built:**
+
+- The stone is a row of `HELD_FORMES` with two words of its own: `from`, the form
+  the leader has to be in, and `alsoOf`, because the 10% form takes it too.
+  `megaOffer` is the one question the menu, the action and the hint all ask.
+- The change starts from the form the body is in and leaves Complete behind. So a
+  stone that comes off gives back the own form, and at half its HP or less Zygarde
+  turns Complete again at the end of that turn.
+- Mega Zygarde grows with its own numbers when it gains a level. Every other Mega
+  still grows as its plain species (§5.4).
+- A parked run keeps the HP of the own form, as for Complete.
+- The Mega has a portrait of its own, and is drawn from `0718/0005`.
 
 ### §3.5 The boss stays as it is
 
@@ -243,6 +260,46 @@ The same simulator, now with the game's own rules for the change
   PIT_SIM_SEEDS=42 pnpm sim:pit-formes`. The first variable is the player of §5.2,
   who picks moves by the better attacking stat.
 
+### §5.4 The Mega in the Pit, as built
+
+The same simulator and player, 126 runs a row, with the built rules: the leader
+turns Complete, and the next turn of the fight it takes its Mega (`megaOffer`),
+which costs the turn.
+
+| Leader | Mean floor | Best tenth from | Deepest | Past floor 100 | Against the plain leader |
+|---|---|---|---|---|---|
+| Zygarde | 63.4 ± 1.4 | 74 | 91 | 0% | |
+| Zygarde, turns Complete | 67.7 ± 1.4 | 79 | 85 | 0% | +4.2 ± 1.2 |
+| **Mega Zygarde, once it is Complete** | **87.9 ± 1.8** | **100** | **118** | **6%** | **+24.5 ± 2.0** |
+| **Mega Zygarde from the first floor** | **93.2 ± 1.9** | **104** | **121** | **13%** | **+29.8 ± 2.0** |
+| The same with 180 Sp. Atk, once it is Complete | 82.5 ± 2.0 | 96 | 111 | 3% | +19.0 ± 2.2 |
+| The same with 180 Sp. Atk, from the first floor | 81.7 ± 2.0 | 96 | 113 | 2% | +18.3 ± 2.3 |
+| _Rayquaza_ | 82.1 ± 1.9 | 99 | 103 | 1% | |
+| _Mega Rayquaza from the first floor_ | 97.6 ± 1.4 | 106 | 120 | 15% | +15.5 ± 2.0 |
+| _Mega Rayquaza from the first floor, as it levels today_ | 86.0 ± 1.6 | 100 | 103 | 1% | +3.9 ± 2.0 |
+
+- **It passes the rule of §8.** From the first floor Mega Zygarde ends 4.4 ± 2.3
+  floors short of Mega Rayquaza, in the same measurement.
+- **The way a player gets it is nearly as strong.** It took its Mega on floor 31 on
+  average, and in every run. §5.2 had 76.4 for that row, with a change that was only
+  modeled.
+- **One thing the rule did not see.** The simulator gives every Mega its full numbers
+  at every level. The game does not: a Mega that gains a level grows as its plain
+  species (`applyLevelUpsWithSummary`), so one that Mega Evolves at level 5 is hardly
+  stronger than its plain self at level 60. The last row is Mega Rayquaza with that.
+  Against it, Mega Zygarde from the first floor is 7.2 ± 2.5 floors **deeper**, and
+  once it is Complete about level (+1.9 ± 2.4).
+- **Why Mega Zygarde does not do the same:** it has twice its species' base HP. With
+  the plain growth, taking the stone off would leave it with less HP than it came
+  with.
+- **So 180 was measured too.** It ends 4.3 ± 2.6 floors short of Mega Rayquaza as it
+  levels today, and 15.8 ± 2.4 short of the full one. Which number ships is the
+  owner's to say. The game has 216.
+
+To run it again: `PIT_SIM_WEIGHS_STATS=1 PIT_SIM_LEADERS=Zygarde,Rayquaza
+PIT_SIM_SEEDS=42 pnpm sim:pit-formes`, and `PIT_SIM_MEGA_ZYGARDE_SPA=180` for the
+rows with 180.
+
 ## §6 Other modes
 
 | | What happens |
@@ -262,24 +319,25 @@ The same simulator, now with the game's own rules for the change
 
 1. **The Zygardite would drop at once.** The boss drop reads every row of
    `HELD_FORMES`, and its switch is already on. The new row needs a switch of its
-   own, and so does its place in the wiki.
+   own, and so does its place in the wiki. _Done: `BALANCE.zygardeMega`._
 2. **Mega from Complete would count HP twice.** `megaEvolveLeader` works out the
    change from the plain species. A Complete Zygarde at level 50 would get 391 HP,
-   not 283. It has to start from the form the body is in.
+   not 283. It has to start from the form the body is in. _Done._
 3. **The stone generator would put the Zygardite on the Mega counter** for 3,000
    Poké, and in the best deposit boxes, as soon as the game knows the Mega. It has
    to skip it, and the item has to be marked as doc 109's are (`formeFor`).
+   _Done: `megaFormes` does not list it, `bossMegaFormes` does._
 4. **The town's form key must not get a new word.** `TOWN_FORMES` is made from
    `HELD_FORMES`, and the town server refuses anything there but Primal and Origin.
-   The Zygardite goes in the Megas' key.
+   The Zygardite goes in the Megas' key. _Done._
 5. **The table of ability forms has one species for each ability.** Power Construct
    needs two: the 50% and the 10% form. _Done in step 2: one row for each species._
 6. **A teammate's copy assumes that a change of form keeps the HP**
    (`reformMirror`). Zygarde is the first for which that is wrong. _Done in step 2._
 7. **Let in this one Mega by name,** not everything marked "Future". There are 49
-   of those.
+   of those. _Done._
 8. **There are two drawings of each form** on our server. The right ones are
-   `0718/0002` and `0718/0005`, not `0006` and `0007`.
+   `0718/0002` and `0718/0005`, not `0006` and `0007`. _Done, and held by a test._
 
 ## §8 Build steps
 
@@ -317,6 +375,9 @@ If the Mega fails, it is measured again with 180 Sp. Atk, and the owner is asked
 `seededGenerator` beside it first: it has to be the generator after the one that is
 live, or the Daily Descent would change in the middle of a day. While the switch is
 off, `zygarde-complete.spec.ts` fails when the two drift apart.
+
+**To turn the Zygardite on:** set `BALANCE.zygardeMega.dropsEnabled`, after Complete
+Zygarde and after a server that knows the item.
 
 **Tests that matter most:**
 
@@ -356,9 +417,10 @@ poses.
 
 ## Open items
 
-- none (waits for the owner's answers of §9: `zygarde-item-lists`)
+- none (built, in a pull request to pmd-shared, the server needs it before the drop is on: `zygarde-item-lists`)
 - none (built and switched off, turning it on is the owner's: `zygarde-complete`)
-- none (waits for the owner's answers of §9: `zygarde-mega`)
-- none (waits for the owner's answers of §9: `zygarde-pit-measure`)
-- none (waits for the owner's answers of §9: `zygardite-drop`)
-- none (waits for the owner's answers of §9: `zygarde-art`)
+- none (built, and out of reach while both switches are off: `zygarde-mega`)
+- none (measured, §5.4, whether 216 Sp. Atk stays is the owner's: `zygarde-pit-measure`)
+- none (built and switched off, turning it on is the owner's: `zygardite-drop`)
+- none (the Zygardite's icon is to be drawn, §10, and is on `PENDING_UPLOAD`: `zygarde-art`)
+- none (found here, a live rule the owner has to weigh, §5.4: every other Mega and both Primals gain levels as their plain species)

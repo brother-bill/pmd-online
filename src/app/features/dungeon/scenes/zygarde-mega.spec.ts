@@ -60,7 +60,7 @@ function floor(leaderEntry: PmdRosterEntry) {
         allyRoster: new Map(), player: { swapVisual: vi.fn() }, pokemonLoader: { loadPokemon }, dungeonTurnStore: store,
         session: { isActive: () => true }, floorSync: { submitIntent }, partyPresenceController: { publishSoon: vi.fn() },
         crashReports: { reportRejection: () => (error: unknown) => { throw error; } }, leaderDriver: () => ({}),
-    }) as DungeonScene & { leaderForme?: string };
+    }) as DungeonScene;
     const engine = new TurnEngine(store as never, grid, { getTileAt: () => null } as never, leader as never, {} as never);
     engine.onFormeChanged = changed => method('redrawBattleForme').call(scene, changed);
     (scene as unknown as { turnEngine: TurnEngine }).turnEngine = engine;
@@ -105,7 +105,7 @@ describe.each(FORMES)('%s', (species, own) => {
         expect(complete[1]).toBe(283);
         await f.mega();
         const dex = createEntityStats(MEGA, 50);
-        expect([f.leader.megaForme, f.leader.formeSpecies, f.scene.leaderForme]).toEqual(['Mega', undefined, undefined]);
+        expect([f.leader.megaForme, f.leader.formeSpecies, (f.scene as unknown as { leaderForme?: string }).leaderForme]).toEqual(['Mega', undefined, undefined]);
         expect(hpOf(f.leader)).toEqual(complete);
         for (const key of ['maxHp', 'atk', 'def', 'spAtk', 'spDef', 'speed', 'types', 'ability'] as const) expect(f.leader.stats[key], key).toEqual(dex[key]);
         expect(f.leader.stats).toMatchObject({ ability: 'Aura Break', types: ['Dragon', 'Ground'] });
