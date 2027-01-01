@@ -134,7 +134,7 @@
 .board tr.you th,
 .board tr.you td {
     font-weight: bold;
-    color: var(--pmd-gold-bright, #ffd86b);
+    color: var(--pmd-gold-bright);
 }
 
 @container ranking (max-width: 30em) {

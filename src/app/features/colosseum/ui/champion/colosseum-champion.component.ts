@@ -157,7 +157,7 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
                 font-weight: normal;
                 font-size: 1.69em;
                 line-height: 1.1;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .lede {
                 margin: 0;
@@ -187,7 +187,7 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
                 display: grid;
                 place-items: center;
                 background: rgba(0, 0, 0, 0.35);
-                border: 3px solid var(--pmd-gold, #f8d030);
+                border: 3px solid var(--pmd-gold);
                 border-radius: 4px;
                 overflow: hidden;
             }
@@ -241,7 +241,7 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
                 padding-top: 8px;
                 border-top: 2px solid rgba(255, 255, 255, 0.45);
                 font-size: 1.23em;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .renown p {
                 margin: 0;

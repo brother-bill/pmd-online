@@ -126,7 +126,7 @@ const DAY_MS = 86_400_000;
                 margin: 0 0 2px;
                 font-size: max(var(--ui-text-floor, 0px), 0.875rem);
                 line-height: 1.3;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             p {
                 margin: 0;
@@ -138,7 +138,7 @@ const DAY_MS = 86_400_000;
             }
             .best,
             .special {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .stepper {
                 display: flex;

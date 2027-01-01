@@ -27,6 +27,7 @@ import { PmdIconGridDirective } from '../../../../../shared/components/cursor-li
 import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/pmd-pager.directive';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
+import { injectShelfFocus } from '../../../../../shared/components/item-icon/shelf-focus';
 import type { ItemShelfDetail } from '../../../../../shared/components/item-icon/item-shelf.component';
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
@@ -40,7 +41,7 @@ import type {
 } from '../../../../../shared/components/trade-summary/trade-summary.component';
 import { describeItem } from '../../../../../shared/config/item-registry';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { LostPictures } from '../../../../../shared/components/item-icon/lost-pictures';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { isTradeable } from '../../../../../shared/lib/items/item-trade';
 import { tradeRowMost, wareOfRow, wareRow } from '../../../../../shared/lib/items/ware-trade';
@@ -208,7 +209,7 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                     }
                     </div>
 
-                    <app-pmd-item-shelf [detail]="panelDetail()" (back)="returnToShelf()">
+                    <app-pmd-item-shelf [detail]="panelDetail()" (back)="shelfFocus.back()">
                         <ul
                             class="grid"
                             ngGrid
@@ -237,8 +238,8 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                                         class="icon"
                                         appPmdItemTile
                                         [name]="cell.name"
-                                        [iconId]="hasIcon(cell.itemId) ? cell.itemId : null"
-                                        [glyph]="hasIcon(cell.itemId) || shown(cell) ? null : itemGlyph"
+                                        [iconId]="lost.showsIcon(cell.itemId) ? cell.itemId : null"
+                                        [glyph]="shown(cell) ? null : itemGlyph"
                                         [qty]="cell.qty"
                                         [detail]="tileNote(cell)"
                                         [mark]="cell.blocked !== null ? '🔒' : ''"
@@ -248,11 +249,10 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                                         ngGridCellWidget
                                         [attr.aria-disabled]="cell.blocked !== null ? 'true' : null"
                                         [attr.aria-label]="cellLabel(cell)"
-                                        (iconFailed)="iconFailed($event)"
-                                        (focus)="point(slot.index)"
-                                        (click)="openPanel(slot.index)">
+                                        (focus)="shelfFocus.point(slot.index)"
+                                        (click)="shelfFocus.open(slot.index)">
                                         @if (shown(cell); as url) {
-                                        <img class="picture" alt="" loading="lazy" [src]="url" (error)="iconFailed(cell.itemId)" />
+                                        <img class="picture" alt="" loading="lazy" [src]="url" (error)="lost.add(cell.itemId)" />
                                         }
                                     </button>
                                 </span>
@@ -270,10 +270,10 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                              the slot elements stay outside every @if. -->
                         <ng-container ngProjectAs="[pmdShelfArt]">
                             @if (selected(); as cell) {
-                            @if (hasIcon(cell.itemId)) {
-                            <app-item-icon class="art" [itemId]="cell.itemId" (failed)="iconFailed(cell.itemId)" />
+                            @if (lost.showsIcon(cell.itemId)) {
+                            <app-item-icon standIn class="art" [itemId]="cell.itemId" />
                             } @else if (shown(cell); as url) {
-                            <img class="art picture" alt="" [src]="url" (error)="iconFailed(cell.itemId)" />
+                            <img class="art picture" alt="" [src]="url" (error)="lost.add(cell.itemId)" />
                             } @else {
                             <span class="art glyph">{{ itemGlyph }}</span>
                             }
@@ -352,15 +352,14 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                                 data-lib-cursor
                                 [appPmdCursorRow]="slot"
                                 [name]="line.name"
-                                [iconId]="hasIcon(line.itemId) ? line.itemId : null"
-                                [glyph]="hasIcon(line.itemId) || shown(line) ? null : itemGlyph"
+                                [iconId]="lost.showsIcon(line.itemId) ? line.itemId : null"
+                                [glyph]="shown(line) ? null : itemGlyph"
                                 [qty]="line.qty"
                                 [attr.aria-label]="t('story.tradeSummary.line.item', { name: line.name, qty: line.qty })"
                                 [attr.tabindex]="slot.active ? 0 : -1"
-                                (iconFailed)="iconFailed($event)"
                                 (focus)="theirList.pointTo(slot.index)">
                                 @if (shown(line); as url) {
-                                <img class="picture" alt="" [src]="url" (error)="iconFailed(line.itemId)" />
+                                <img class="picture" alt="" [src]="url" (error)="lost.add(line.itemId)" />
                                 }
                             </li>
                             } @empty {
@@ -491,43 +490,8 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                 opacity: 1;
             }
 
-            /* No flex or overflow here: PmdIconGridDirective host-binds
-               flex: 1 1 0, min-height: 0 and overflow: hidden, so the
-               measured box is what the pane left. */
-            .grid {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--pmd-icon-gap);
-            }
-
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--pmd-icon-gap);
-                flex: 0 0 auto;
-                /* Centered once the cells stopped growing (appPmdIconGrid). */
-                margin-inline-start: var(--pmd-icon-inset, 0);
-            }
-
-            /* Only the tile's wrapper: the tile is a FIXED box the fit
-               directive sizes, so no min-width here. Padding stated: a
-               gridcell carries tabindex -1, which the global ring-clearance
-               floor matches, and the clearance belongs to the button. */
-            .cell {
-                display: block;
-                flex: 0 0 auto;
-                box-sizing: border-box;
-                padding: 0;
-            }
-
             .cell.empty {
-                flex: 1 1 auto;
-                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 
@@ -786,12 +750,12 @@ export class TradeDialogComponent {
 
     protected open(shelf: 'bag' | 'home'): void {
         this.shelf.set(shelf);
-        this.point(0);
+        this.shelfFocus.point(0);
     }
 
     protected search(query: string): void {
         this.query.set(query);
-        this.point(0);
+        this.shelfFocus.point(0);
     }
 
     private pictureOf(itemId: string): string | null {
@@ -801,7 +765,7 @@ export class TradeDialogComponent {
 
     /** Its picture, unless that would not load. */
     protected shown({ itemId, picture }: Pick<TradeCell, 'itemId' | 'picture'>): string | null {
-        return this.brokenIcons().has(itemId) ? null : picture;
+        return this.lost.has(itemId) ? null : picture;
     }
 
     private summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
@@ -908,6 +872,7 @@ export class TradeDialogComponent {
 
     private readonly cursor = signal(0);
     private readonly grid = viewChild<PmdIconGridDirective<TradeCell>>('grid');
+    protected readonly shelfFocus = injectShelfFocus({ grid: () => this.grid(), cursor: () => this.cursor });
 
     /** The stack the pane shows: the cursor's. Null for an empty bag (no pane). */
     protected readonly selected = computed<TradeCell | null>(() => {
@@ -1121,52 +1086,9 @@ export class TradeDialogComponent {
 
     // ─── icons ───
 
-    private readonly brokenIcons = signal(new Set<string>());
-
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
-    }
+    protected readonly lost = inject(LostPictures);
 
     // ─── the shelf and the pane ───
-
-    /** Every way of reaching a tile ends here, so one cursor serves all of them. */
-    protected point(index: number): void {
-        this.cursor.set(index);
-        this.grid()?.pointTo(index);
-    }
-
-    /**
-     * A tile was pressed (a click, a tap, Enter, Space or the pad's A):
-     * point at it and put focus in the pane, on the number when there is a
-     * choice of how many and on the first move otherwise. A stack with no
-     * move (blocked, the table full, nothing editable) keeps focus on its
-     * tile; the pane says why.
-     */
-    protected openPanel(index: number): void {
-        this.point(index);
-        // The READ phase: ngGrid puts focus back on its active cell in an
-        // afterRenderEffect of the same render a press causes, and a hook
-        // that ran before it would lose the focus to it.
-        afterNextRender({ read: () => this.focusPane() }, { injector: this.injector });
-    }
-
-    private focusPane(): void {
-        const pane = this.host.nativeElement.querySelector('.panel-actions');
-        const target =
-            pane?.querySelector<HTMLElement>('lib-game-stepper [role="spinbutton"]') ??
-            pane?.querySelector<HTMLElement>('button.action');
-        target?.focus();
-    }
-
-    /** Focus back on the cursor's tile (Escape or B from the pane, or a move made). */
-    protected returnToShelf(): void {
-        const index = this.cursor();
-        afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
-    }
 
     protected nudge(delta: number): void {
         if (this.pickMax() <= 0) return;
@@ -1205,13 +1127,13 @@ export class TradeDialogComponent {
         const rows = this.view().mine.filter(([itemId]) => itemId !== cell.itemId);
         if (rows.length >= BALANCE.trade.maxRows) return;
         this.data.actions.setOffer([...rows, [cell.itemId, amount]]);
-        this.returnToShelf();
+        this.shelfFocus.back();
     }
 
     protected remove(itemId: string): void {
         if (!this.view().canEdit) return;
         this.data.actions.setOffer(this.view().mine.filter(([id]) => id !== itemId));
-        this.returnToShelf();
+        this.shelfFocus.back();
     }
 
     protected toggleReady(): void {

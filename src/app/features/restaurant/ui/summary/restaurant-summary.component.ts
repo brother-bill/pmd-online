@@ -125,7 +125,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 font-size: 12px;
                 line-height: 1.3;
                 letter-spacing: 1px;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .title {
                 margin: 0 0 6px;
@@ -145,7 +145,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             h3 {
                 font-size: 14px;
                 font-weight: normal;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             ul {
                 padding-left: 18px;
@@ -171,7 +171,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                    edge drawn. White at 0.5 is >= 4.6:1 against both the dialog
                    frame's navy and this element's own fill (WCAG 1.4.11);
                    --hud-panel-border, at 0.28, is only 2.5:1. */
-                border: 1px solid rgba(255, 255, 255, 0.5);
+                border: 1px solid var(--pmd-control-edge);
                 border-radius: 4px;
                 background: rgba(255, 255, 255, 0.06);
             }
@@ -182,7 +182,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .tile .glyphs {
                 font-size: 14px;
                 line-height: 1;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
                 letter-spacing: 1px;
             }
             .tile.lost {
@@ -211,7 +211,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
             .pay p:first-child,
             .gold {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .pay p:first-child {
                 font-size: 15px;

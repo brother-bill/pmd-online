@@ -56,7 +56,7 @@ import { injectDialogData } from '../../../../../core/services/dialog/dialog-key
 import { CraftingService } from '../../../../../core/services/craft-bench/crafting.service';
 import { isFurniturePlaced, ownedCopies } from '../../../../../shared/lib/save-repair/transfer-recovery';
 import { rankForRp } from '../../../../dungeon/lib/progression';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { LostPictures } from '../../../../../shared/components/item-icon/lost-pictures';
 import { craftOutputName } from '../../../../../shared/lib/craft-resolver/craft-output-name';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
@@ -657,14 +657,10 @@ export abstract class ShopCounter {
      * link the CDN 404s fails later, in `ItemIconComponent`. A grid is where this shows: a row
      * said the NAME and an icon says nothing.
      */
-    protected readonly brokenIcons = signal(new Set<string>());
+    protected readonly lost = inject(LostPictures);
 
     protected hasIcon(key: string): boolean {
-        return hasItemIcon(key) && !this.brokenIcons().has(key);
-    }
-
-    protected iconFailed(key: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(key));
+        return this.lost.showsIcon(key);
     }
 
     /**
@@ -715,7 +711,7 @@ export abstract class ShopCounter {
 
     /** Sudowoodo's furniture is shown as it stands in the 3D home, never its 2D sprite (owner, 2026-12-21). */
     protected isPictured(key: string): boolean {
-        return this.kind === 'wares' && !this.brokenIcons().has(key) && pictureModelId(key) !== null;
+        return this.kind === 'wares' && !this.lost.has(key) && pictureModelId(key) !== null;
     }
 
     /** The flower a bed of seeds grows into, in the color it blooms (owner, 2026-12-24); null for any other ware. */

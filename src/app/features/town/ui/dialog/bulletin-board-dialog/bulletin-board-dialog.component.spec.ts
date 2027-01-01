@@ -570,7 +570,8 @@ describe('BulletinBoardDialogComponent', () => {
             const [row] = await rowsOf(posting('daily-x-1', { money: 10, rp: 5, item: 'oran_berry' }));
             row.querySelector('app-item-icon img')!.dispatchEvent(new Event('error'));
             fixture.detectChanges();
-            expect(row.querySelector('app-item-icon')).toBeNull();
+            expect(row.querySelector('app-item-icon img')).toBeNull();
+            expect(row.querySelector<HTMLElement>('app-item-icon')!.style.display).toBe('contents');
             expect(row.querySelector('.bonus')!.textContent).toBe('+ 🎁 Oran Berry');
         });
     });

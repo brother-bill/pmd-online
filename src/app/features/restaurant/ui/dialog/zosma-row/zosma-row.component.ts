@@ -329,7 +329,7 @@ interface WorldCount {
 
             .head .name {
                 font-size: 14px;
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
             }
 
             .gloss,
@@ -423,7 +423,7 @@ interface WorldCount {
             .recommended-tag,
             .party-tag,
             .here .action {
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
             }
 
             .actions:empty {
@@ -440,7 +440,7 @@ interface WorldCount {
                 list-style: none;
                 font-size: 12px;
                 font-variant-numeric: tabular-nums;
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
             }
 
         `,

@@ -182,7 +182,7 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
             expect(row.querySelector('.item-art')!.getAttribute('aria-hidden')).toBe('true');
         }
         // The arrival, the Oran Berry and the band have art; the bag's filler ids are no items.
-        expect(rows.filter(row => row.querySelector('app-item-icon'))).toHaveLength(3);
+        expect(rows.filter(row => row.querySelector('app-item-icon img'))).toHaveLength(3);
     });
 
     it('plans a whole haul cumulatively, not one item at a time', async () => {

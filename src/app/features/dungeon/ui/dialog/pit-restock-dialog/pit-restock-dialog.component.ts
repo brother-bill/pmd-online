@@ -24,13 +24,13 @@ import { PmdHoverDetailDirective, type PmdHoverDetail } from '../../../../../sha
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { PmdItemShelfComponent, type ItemShelfDetail } from '../../../../../shared/components/item-icon/item-shelf.component';
+import { injectShelfFocus } from '../../../../../shared/components/item-icon/shelf-focus';
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
 import { ITEM_TILE_HEIGHT, ITEM_TILE_SHORT_HEIGHT } from '../../../../../shared/components/item-icon/item-tile-fit';
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { describeItem, isEggItem } from '../../../../../shared/config/item-registry';
 import { bagLimitNote, stackNote } from '../../../../../shared/lib/items/bag-limit-note';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { isStackable, slotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import {
@@ -157,7 +157,7 @@ interface RestockRow {
             <!-- Rebuilt for each side, so no grid keeps the last one's cursor. -->
             @for (shown of [side()]; track shown) {
             <div class="pane" role="tabpanel" [id]="strip.panelId(shown)" [attr.aria-labelledby]="strip.tabId(shown)">
-                <app-pmd-item-shelf [detail]="detail()" [shortcutAction]="shortcut()" (back)="returnToShelf()">
+                <app-pmd-item-shelf [detail]="detail()" [shortcutAction]="shortcut()" (back)="shelfFocus.back()">
                     <ul
                         class="grid"
                         ngGrid
@@ -182,17 +182,16 @@ interface RestockRow {
                                     appPmdItemTile
                                     ngGridCellWidget
                                     [name]="row.name"
-                                    [iconId]="hasIcon(row.itemId) ? row.itemId : null"
-                                    [glyph]="hasIcon(row.itemId) ? null : '?'"
+                                    [iconId]="row.itemId"
+                                    glyph="?"
                                     [qty]="shown === 'take' ? row.stored : row.held"
                                     [detail]="tileNote(row)"
                                     [mark]="row.taking + row.storing > 0 ? '✓' : ''"
                                     [tone]="row.room > 0 ? 'plain' : 'blocked'"
                                     [active]="slot.active"
                                     [attr.aria-label]="cellLabel(row)"
-                                    (iconFailed)="iconFailed($event)"
-                                    (focus)="point(slot.index)"
-                                    (click)="openPane(slot.index)"></button>
+                                    (focus)="shelfFocus.point(slot.index)"
+                                    (click)="shelfFocus.open(slot.index)"></button>
                             </span>
                             }
                         </li>
@@ -214,9 +213,7 @@ interface RestockRow {
 
                     <ng-container ngProjectAs="[pmdShelfArt]">
                         @if (selected(); as row) {
-                        @if (hasIcon(row.itemId)) {
-                        <app-item-icon class="art" [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />
-                        } @else { ? }
+                        <app-item-icon standIn class="art" [itemId]="row.itemId">?</app-item-icon>
                         }
                     </ng-container>
                     <!-- A page owner: with focus in here LT/RT step the number, not the shelf. -->
@@ -241,7 +238,7 @@ interface RestockRow {
                             libGameBtn variant="secondary" class="action"
                             [disabled]="row.room === 0"
                             [attr.aria-label]="fillLabel(row) + ', ' + row.name"
-                            (click)="fill(row); returnToShelf()">
+                            (click)="fill(row); shelfFocus.back()">
                             {{ fillLabel(row) }}
                         </button>
                         <!-- Seen under the number, and heard as part of its value (qtyText). -->
@@ -331,7 +328,7 @@ interface RestockRow {
                 min-width: 0;
                 min-height: var(--ui-target-min, 24px);
                 background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.5);
+                border: 1px solid var(--pmd-control-edge);
                 border-radius: var(--ui-radius-sm);
                 color: inherit;
                 font: inherit;
@@ -356,37 +353,7 @@ interface RestockRow {
                 min-height: 0;
             }
 
-            /* The shelf's markup contract (pmd-icon-grid): rows that never
-               wrap, and a cell that is only its tile's wrapper. */
-            .grid {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--pmd-icon-gap);
-            }
-
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--pmd-icon-gap);
-                flex: 0 0 auto;
-                margin-inline-start: var(--pmd-icon-inset, 0);
-            }
-
-            .cell {
-                display: block;
-                flex: 0 0 auto;
-                box-sizing: border-box;
-                padding: 0;
-            }
-
-            /* Holds no button, so it is the focus target itself. */
             .cell.empty {
-                flex: 1 1 auto;
-                padding: var(--lib-game-ring-clearance);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
 
@@ -554,6 +521,7 @@ export class PitRestockDialogComponent {
 
     private readonly cursor = signal(0);
     private readonly grid = viewChild<PmdIconGridDirective<RestockRow>>('grid');
+    protected readonly shelfFocus = injectShelfFocus({ grid: () => this.grid(), cursor: () => this.cursor });
     private readonly stepper = viewChild(LibGameStepperComponent);
 
     /** The cursor's item, which the pane shows; null for an empty shelf. */
@@ -602,17 +570,6 @@ export class PitRestockDialogComponent {
         const why = row && count >= (max ?? count) ? this.whyNoMore(row) : '';
         return [this.t('story.storage.qty.valuetext', { count, max: max ?? count }), why].filter(Boolean).join('. ');
     };
-
-    /** Items whose every picture link failed. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
-
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
-    }
 
     /** "Taking 6 · Fills up to 10": the line under a tile's name, which has room for no more. */
     protected tileNote(row: RestockRow): string {
@@ -702,7 +659,7 @@ export class PitRestockDialogComponent {
     protected showKind(event: Event): void {
         const value = (event.target as HTMLSelectElement).value;
         this.kind.set(this.kinds().find(option => option.kind === value)?.kind ?? 'all');
-        this.point(0);
+        this.shelfFocus.point(0);
     }
 
     /** `qty` of it goes this side's way, and none the other. */
@@ -730,31 +687,7 @@ export class PitRestockDialogComponent {
     protected onQtyKeydown(event: KeyboardEvent): void {
         if (event.key !== 'Enter' || !(event.target as Element).matches('[role="spinbutton"]')) return;
         event.preventDefault();
-        this.returnToShelf();
-    }
-
-    protected point(index: number): void {
-        this.cursor.set(index);
-        this.grid()?.pointTo(index);
-    }
-
-    /**
-     * A tile was pressed: focus goes to the pane's first control. In the READ
-     * phase, because ngGrid puts focus back on its active cell in an
-     * afterRenderEffect of the same render.
-     */
-    protected openPane(index: number): void {
-        this.point(index);
-        afterNextRender({
-            read: () => this.host.nativeElement
-                .querySelector<HTMLElement>('.panel-actions [role="spinbutton"], .panel-actions button.action:not([disabled])')
-                ?.focus(),
-        }, { injector: this.injector });
-    }
-
-    protected returnToShelf(): void {
-        const index = this.cursor();
-        afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
+        this.shelfFocus.back();
     }
 
     protected confirm(): void {

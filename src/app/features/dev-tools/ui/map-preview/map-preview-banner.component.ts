@@ -165,7 +165,7 @@ const PAD = { BROWSE: 'mapPreviewBrowse', BACK: 'mapPreviewReturn' } as const;
                 width: max-content;
                 max-width: min(56em, calc(100vw - 16px));
                 padding: 0.55em 0.9em;
-                border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
+                border: max(1px, 0.08em) solid var(--pmd-control-edge);
                 border-radius: 0.5em;
                 background: var(--pmd-panel-bg);
                 color: #fff;
@@ -231,7 +231,7 @@ const PAD = { BROWSE: 'mapPreviewBrowse', BACK: 'mapPreviewReturn' } as const;
                 font: inherit;
                 font-size: 0.8em;
                 padding: 0 0.25em;
-                border: max(1px, 0.06em) solid rgba(255, 255, 255, 0.5);
+                border: max(1px, 0.06em) solid var(--pmd-control-edge);
                 border-radius: 0.2em;
                 color: var(--pmd-gold);
             }

@@ -25,7 +25,6 @@ import { BALANCE } from '../../../config/balance.config';
 import { describeItem } from '../../../config/item-registry';
 import { bagTmFacts } from '../../bag-row/bag-row-label';
 import { MoveBoxComponent } from '../../move-box/move-box.component';
-import { hasItemIcon } from '../../../lib/items/item-icon';
 import { itemNameText } from '../../../lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
@@ -179,9 +178,7 @@ const SOURCE_KEYS: Record<string, string> = {
                     <li class="row inline">
                         <span class="mark" aria-hidden="true">{{ row.fits ? '✔' : '✖' }}</span>
                         <span class="item-art" aria-hidden="true">
-                            @if (hasIcon(row.itemId)) {
-                            <app-item-icon [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />
-                            }
+                            <app-item-icon standIn [itemId]="row.itemId" />
                         </span>
                         <span class="name" appAutoScrollLine (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                         <span class="detail">×{{ row.qty }}</span>
@@ -209,9 +206,7 @@ const SOURCE_KEYS: Record<string, string> = {
                     @for (row of bag(); track row.itemId) {
                     <li class="row inline">
                         <span class="item-art" aria-hidden="true">
-                            @if (hasIcon(row.itemId)) {
-                            <app-item-icon [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />
-                            }
+                            <app-item-icon standIn [itemId]="row.itemId" />
                         </span>
                         <span class="name" appAutoScrollLine (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                         <span class="detail">×{{ row.qty }}</span>
@@ -271,9 +266,7 @@ const SOURCE_KEYS: Record<string, string> = {
                     @let row = slot.item;
                     <li class="row inline" [appPmdCursorRow]="slot" (focusin)="storageList.pointTo(slot.index)">
                         <span class="item-art" aria-hidden="true">
-                            @if (hasIcon(row.itemId)) {
-                            <app-item-icon [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />
-                            }
+                            <app-item-icon standIn [itemId]="row.itemId" />
                         </span>
                         <span class="name" appAutoScrollLine (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                         <span class="detail">×{{ row.qty }}</span>
@@ -518,8 +511,6 @@ export class MakeRoomDialogComponent {
     private readonly storagePiles = signal<OwnedPile[]>([]);
     protected readonly bag = computed<OwnedRow[]>(() => this.named(this.bagPiles()));
     protected readonly storage = computed<OwnedRow[]>(() => this.named(this.storagePiles()));
-    /** Items whose every icon link failed: the name stands alone. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
     protected readonly notice = signal('');
     protected readonly hovered = signal<string | null>(null);
     /** `'bag:<itemId>'` / `'vault:<itemId>'` while that row asks "Sure?". */
@@ -656,14 +647,6 @@ export class MakeRoomDialogComponent {
 
     private named(piles: readonly OwnedPile[]): OwnedRow[] {
         return piles.map(pile => ({ ...pile, name: this.itemLabel(pile.itemId) }));
-    }
-
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     private async refresh(): Promise<void> {

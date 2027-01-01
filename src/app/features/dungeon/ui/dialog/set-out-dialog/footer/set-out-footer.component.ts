@@ -272,7 +272,7 @@ import type { JoinablePartyRun } from './party-runs';
                 max-width: 24em;
                 margin: 0;
                 padding: calc(3px * var(--ui-chrome, 1)) var(--ui-space-3);
-                border: 1px solid var(--pmd-gold, rgba(255, 213, 79, 0.6));
+                border: 1px solid var(--pmd-gold);
                 border-radius: var(--ui-radius-sm);
                 background: rgba(255, 213, 79, 0.12);
                 color: var(--pmd-gold-bright);

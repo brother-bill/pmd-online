@@ -25,7 +25,6 @@ import { boardEgg } from '@singularity/pmd-contracts';
 import type { Mission, PmdMissionClaim } from '@singularity/pmd-contracts';
 import { dungeonNameById, getDungeonById, missionFloorFor } from '../../../../../shared/config/dungeon-registry';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { portraitCoatKey, portraitCoatOf } from '../../../../../shared/lib/portraits/portrait-face';
 import { spriteVariantFor } from '../../../../../shared/lib/sprites/sprite-variant';
@@ -404,7 +403,7 @@ interface BoardRow {
                                      one row worth taking over another, so it is
                                      ON the row. -->
                                 @if (row.bonus.length > 0) {
-                                <span class="bonus">@for (chip of row.bonus; track $index) {@if (!$first) {&ngsp;}{{ chip.text }}@if (showsIcon(chip.itemId)) {<app-item-icon class="item-art" [itemId]="chip.itemId" (failed)="iconFailed(chip.itemId)" />}}</span>
+                                <span class="bonus">@for (chip of row.bonus; track $index) {@if (!$first) {&ngsp;}{{ chip.text }}<app-item-icon standIn class="item-art" [itemId]="chip.itemId" />}</span>
                                 }
                                 <!-- A daily notice's Egg (doc 91 §3.1) is
                                      shown as EoS shows it, "???", and named
@@ -805,8 +804,8 @@ interface BoardRow {
                 gap: var(--ui-space-4);
                 box-sizing: border-box;
                 min-height: calc(38px * var(--ui-font-scale, 1));
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: var(--ui-radius-sm);
                 padding: 6px 8px;
                 margin-bottom: 4px;
@@ -833,8 +832,8 @@ interface BoardRow {
             /* The cursor's row, so the window's position reads without
                waiting for the focus ring on the button inside it. */
             .mission.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.18);
-                border-color: rgba(128, 216, 255, 0.5);
+                background: var(--pmd-cursor-row-fill);
+                border-color: var(--pmd-cursor-row-edge);
             }
 
             .lines {
@@ -1299,17 +1298,6 @@ export class BulletinBoardDialogComponent {
     /** Display name for the SOS thank-you item on rescue rows. */
     protected itemLabel(itemId: string): string {
         return itemNameText(itemId, (key, params) => this.t(key, params));
-    }
-
-    /** Items whose picture would not load: the name stands alone. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
-
-    protected showsIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
     }
 
     // ─── The one row shape, per tab (doc 29 §7b) ───

@@ -91,7 +91,7 @@ export const GIFT_PROMPT_PAD_BUTTONS = { open: LibGamepadButton.X, dismiss: LibG
                 max-width: min(24em, 92vw);
                 padding: 0.85em 1em;
                 /* The rejoin banner's panel (WCAG 1.4.11 for the edge). */
-                border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
+                border: max(1px, 0.08em) solid var(--pmd-control-edge);
                 border-radius: 0.5em;
                 background: var(--pmd-panel-bg);
                 color: #fff;

@@ -32,6 +32,7 @@ import { ItemIconComponent } from '../../../../../../shared/components/item-icon
 import { PmdItemTileComponent } from '../../../../../../shared/components/item-icon/item-tile.component';
 import { PmdItemTileFitDirective } from '../../../../../../shared/components/item-icon/item-tile-fit.directive';
 import { PmdItemShelfComponent } from '../../../../../../shared/components/item-icon/item-shelf.component';
+import { injectShelfFocus } from '../../../../../../shared/components/item-icon/shelf-focus';
 import type { ItemShelfDetail } from '../../../../../../shared/components/item-icon/item-shelf.component';
 import { PokemonIconComponent } from '../../../../../../shared/components/pokemon-icon/pokemon-icon.component';
 import { SpeciesArtCache } from '../../../../../../shared/components/species-art-note/species-art-cache';
@@ -46,7 +47,6 @@ import type {
 } from '../../../../../../shared/components/trade-summary/trade-summary.component';
 import { MARKET } from '../../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../../shared/config/item-registry';
-import { hasItemIcon } from '../../../../../../shared/lib/items/item-icon';
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
 import { speciesPortrait } from '../../../../../../shared/lib/portraits/species-portrait';
 import { clamp } from '../../../../../../shared/lib/util/clamp';
@@ -243,7 +243,7 @@ export class ParcelsCounterState {
         </div>
 
         @if (mode() !== 'send') {
-        <app-pmd-item-shelf class="parcel-shelf" [detail]="parcelDetail()" [preview]="true" (back)="returnToShelf()">
+        <app-pmd-item-shelf class="parcel-shelf" [detail]="parcelDetail()" [preview]="true" (back)="shelfFocus.back()">
             <ul
                 class="grid"
                 ngGrid
@@ -272,8 +272,8 @@ export class ParcelsCounterState {
                             [tone]="view.parcel.status === 'pending' ? 'plain' : 'blocked'"
                             [active]="slot.active"
                             [attr.aria-label]="parcelCellLabel(view)"
-                            (focus)="point(slot.index)"
-                            (click)="openPanel(slot.index)"></button>
+                            (focus)="shelfFocus.point(slot.index)"
+                            (click)="shelfFocus.open(slot.index)"></button>
                     </span>
                     }
                 </li>
@@ -336,7 +336,7 @@ export class ParcelsCounterState {
             </div>
         </app-pmd-item-shelf>
         } @else if (step() === 'good') {
-        <app-pmd-item-shelf class="parcel-shelf" [detail]="goodDetail()" (back)="returnToShelf()">
+        <app-pmd-item-shelf class="parcel-shelf" [detail]="goodDetail()" (back)="shelfFocus.back()">
             <ul
                 class="grid"
                 ngGrid
@@ -363,9 +363,8 @@ export class ParcelsCounterState {
                             [qty]="pick.kind === 'item' ? pick.qty : null"
                             [active]="slot.active"
                             [attr.aria-label]="pickLabel(pick)"
-                            (iconFailed)="iconFailed($event)"
-                            (focus)="point(slot.index)"
-                            (click)="openPanel(slot.index)">
+                            (focus)="shelfFocus.point(slot.index)"
+                            (click)="shelfFocus.open(slot.index)">
                             @if (pick.kind === 'pokemon') {
                             <app-pokemon-icon class="art" [portraitUrl]="art.url(pick.portrait) ?? undefined" [shiny]="pick.portrait.shiny" />
                             }
@@ -385,10 +384,8 @@ export class ParcelsCounterState {
                 @if (selectedPick(); as pick) {
                 @if (pick.kind === 'pokemon') {
                 <app-pokemon-icon class="art" [portraitUrl]="art.url(pick.portrait) ?? undefined" [shiny]="pick.portrait.shiny" />
-                } @else if (pickIcon(pick); as id) {
-                <app-item-icon class="art" [itemId]="id" (failed)="iconFailed(id)" />
                 } @else {
-                {{ pickGlyph(pick) }}
+                <app-item-icon standIn class="art" [itemId]="pickIcon(pick) ?? ''">{{ pickGlyph(pick) }}</app-item-icon>
                 }
                 }
             </ng-container>
@@ -438,7 +435,7 @@ export class ParcelsCounterState {
                 {{ t('story.market.parcels.back.good') }}
             </button>
         </div>
-        <app-pmd-item-shelf class="parcel-shelf" [detail]="whoDetail()" (back)="returnToShelf()">
+        <app-pmd-item-shelf class="parcel-shelf" [detail]="whoDetail()" (back)="shelfFocus.back()">
             <ul
                 class="grid"
                 ngGrid
@@ -466,8 +463,8 @@ export class ParcelsCounterState {
                             [active]="slot.active"
                             [attr.data-user]="row.friend.userId"
                             [attr.aria-label]="friendCellLabel(row.friend)"
-                            (focus)="point(slot.index)"
-                            (click)="openPanel(slot.index)">
+                            (focus)="shelfFocus.point(slot.index)"
+                            (click)="shelfFocus.open(slot.index)">
                             <app-pokemon-icon class="art" [portraitUrl]="leaderPortrait(row.friend)" />
                         </button>
                         } @else {
@@ -481,8 +478,8 @@ export class ParcelsCounterState {
                             [active]="slot.active"
                             data-user="other"
                             [attr.aria-label]="t('story.market.parcels.other.cell')"
-                            (focus)="point(slot.index)"
-                            (click)="openPanel(slot.index)"></button>
+                            (focus)="shelfFocus.point(slot.index)"
+                            (click)="shelfFocus.open(slot.index)"></button>
                         }
                     </span>
                     }
@@ -600,44 +597,8 @@ export class ParcelsCounterState {
                 --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
-            /* No flex or overflow here: PmdIconGridDirective host-binds
-               them, so the measured box is what the shelf had left. */
-            .grid {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--pmd-icon-gap);
-            }
-
-            /* Never wraps: a wrapped row is a row of another height, which
-               desynchronizes the measured window (doc 29 §6.1). */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--pmd-icon-gap);
-                flex: 0 0 auto;
-                margin-inline-start: var(--pmd-icon-inset, 0);
-            }
-
-            /* Only the tile's wrapper: the tile is a FIXED box the fit
-               directive sizes, and the ring clearance belongs to the button
-               inside it. */
-            .cell {
-                display: block;
-                flex: 0 0 auto;
-                box-sizing: border-box;
-                padding: 0;
-            }
-
-            /* The empty cell holds no widget, so it IS the focus target and
-               keeps the clearance floor. */
             .cell.empty {
-                flex: 1 1 auto;
-                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
 
@@ -717,7 +678,7 @@ export class ParcelsCounterState {
             }
 
             .own-id {
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
             }
 
             .friends-note {
@@ -797,8 +758,6 @@ export class ParcelsCounterComponent {
 
     /** Portraits: the vault's Pokémon and the friends' leaders, one lookup per species. */
     protected readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
-    /** Item ids whose every icon link failed: they draw the glyph instead. */
-    private readonly brokenIcons = signal(new Set<string>());
     /** A write is still landing: a second press waits for it. */
     private acting = false;
     /** The draft a send was refused for, so the step header says "Not sent" until it changes. */
@@ -807,6 +766,7 @@ export class ParcelsCounterComponent {
     private readonly parcelGrid = viewChild<PmdIconGridDirective<ParcelView>>('parcelGrid');
     private readonly goodGrid = viewChild<PmdIconGridDirective<VaultPick>>('goodGrid');
     private readonly whoGrid = viewChild<PmdIconGridDirective<WhoRow>>('whoGrid');
+    protected readonly shelfFocus = injectShelfFocus({ grid: () => this.activeGrid(), cursor: () => this.cursorSignal() });
     private readonly qtyStepper = viewChild<LibGameStepperComponent>('qtyStepper');
 
     /** The player's own Player ID, which a friend needs to send them a parcel. */
@@ -1179,17 +1139,11 @@ export class ParcelsCounterComponent {
     }
 
     protected pickIcon(pick: VaultPick): string | null {
-        if (pick.kind !== 'item') return null;
-        return hasItemIcon(pick.itemId) && !this.brokenIcons().has(pick.itemId) ? pick.itemId : null;
+        return pick.kind === 'item' ? pick.itemId : null;
     }
 
     protected pickGlyph(pick: VaultPick): string | null {
-        if (pick.kind === 'pokemon') return null;
-        return this.pickIcon(pick) ? null : TRADE_SUMMARY_ITEM_GLYPH;
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
+        return pick.kind === 'pokemon' ? null : TRADE_SUMMARY_ITEM_GLYPH;
     }
 
     /** The good as a parcel of `qty` names it: "Reviver Seed ×3", "Eevee Lv12". */
@@ -1266,38 +1220,6 @@ export class ParcelsCounterComponent {
         return this.step() === 'who' ? this.state.whoCursor : this.state.goodCursor;
     }
 
-    /** Every way of reaching a cell ends here, so one cursor serves all of them. */
-    protected point(index: number): void {
-        this.cursorSignal().set(index);
-        this.activeGrid()?.pointTo(index);
-    }
-
-    /**
-     * A cell was pressed: select it, and put focus on the pane's first
-     * control. A tile with nothing to do (a settled parcel) keeps focus on
-     * its cell; the pane says why. In the READ phase, for the shop's reason:
-     * ngGrid puts focus back on its active cell in an afterRenderEffect of
-     * the same render.
-     */
-    protected openPanel(index: number): void {
-        this.point(index);
-        afterNextRender({ read: () => this.focusPane() }, { injector: this.injector });
-    }
-
-    private focusPane(): void {
-        const pane = this.host.nativeElement.querySelector('.panel-actions');
-        const target =
-            pane?.querySelector<HTMLElement>('lib-game-stepper [role="spinbutton"]') ??
-            pane?.querySelector<HTMLElement>('input.player-id') ??
-            pane?.querySelector<HTMLElement>('button.action:not([disabled])');
-        target?.focus();
-    }
-
-    /** Focus back on the cursor's cell: Escape from the pane, a step back, or after a write. */
-    protected returnToShelf(): void {
-        afterNextRender(() => this.activeGrid()?.restoreCursor(this.cursorSignal()()), { injector: this.injector });
-    }
-
     private focusSoon(selector: string): void {
         afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
             injector: this.injector,
@@ -1333,12 +1255,12 @@ export class ParcelsCounterComponent {
         this.state.chosen.set({ key: pick.key, qty: this.pickQty() });
         this.step.set('who');
         void this.friendsService.refresh();
-        this.returnToShelf();
+        this.shelfFocus.back();
     }
 
     protected backToGood(): void {
         this.step.set('good');
-        this.returnToShelf();
+        this.shelfFocus.back();
     }
 
     // ─── step 2: who ───
@@ -1372,7 +1294,7 @@ export class ParcelsCounterComponent {
     protected backToWho(): void {
         this.step.set('who');
         void this.friendsService.refresh();
-        this.returnToShelf();
+        this.shelfFocus.back();
     }
 
     // ─── step 3: send ───
@@ -1432,7 +1354,7 @@ export class ParcelsCounterComponent {
             if (sentId !== null && !this.destroyRef.destroyed) {
                 const index = Math.max(0, this.state.outbox().findIndex(row => row.id === sentId));
                 this.state.sentCursor.set(index);
-                if (hadFocus) this.returnToShelf();
+                if (hadFocus) this.shelfFocus.back();
             }
         }
     }
@@ -1515,7 +1437,7 @@ export class ParcelsCounterComponent {
             await this.store.afterWrite();
         } finally {
             this.acting = false;
-            if (hadFocus && !this.destroyRef.destroyed) this.returnToShelf();
+            if (hadFocus && !this.destroyRef.destroyed) this.shelfFocus.back();
         }
     }
 }

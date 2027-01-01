@@ -65,7 +65,6 @@ import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
 import type { RankProgress } from '../../../lib/progression';
 import { getItemDef, describeItem } from '../../../../../shared/config/item-registry';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -557,7 +556,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         <div class="fact"><dt>{{ t('story.register.detail.exp') }}</dt><dd>{{ d.xp }}</dd></div>
                         @if (d.held) {
                         <!-- The effect text is English in every language, so only it says so. -->
-                        <div class="fact" data-testid="panel-held"><dt>{{ t('story.register.detail.held') }}</dt><dd>@if (showsIcon(d.held.itemId)) {<app-item-icon class="held-art" [itemId]="d.held.itemId" (failed)="iconFailed(d.held.itemId)" />}{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span>@if (d.held.move; as move) {<app-move-box size="compact" [move]="move" [whole]="true" />}</dd></div>
+                        <div class="fact" data-testid="panel-held"><dt>{{ t('story.register.detail.held') }}</dt><dd><app-item-icon standIn class="held-art" [itemId]="d.held.itemId" />{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span>@if (d.held.move; as move) {<app-move-box size="compact" [move]="move" [whole]="true" />}</dd></div>
                         }
                         @if (panelMember(); as pm) {
                         @if (art.status(memberPortrait(pm)); as status) {
@@ -674,9 +673,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         libGameBtn variant="secondary" class="action"
                         [attr.aria-label]="giveAria(entry.name)"
                         (click)="give(entry.itemId)">
-                        @if (showsIcon(entry.itemId)) {
-                        <app-item-icon class="held-art" [itemId]="entry.itemId" (failed)="iconFailed(entry.itemId)" />
-                        }
+                        <app-item-icon standIn class="held-art" [itemId]="entry.itemId" />
                         {{ entry.name }} ×{{ entry.qty }}
                     </button>
                     } @empty {
@@ -1014,7 +1011,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <p class="detail-row held-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.held') }}</span>
                         @if (m.heldItem; as held) {
-                        @if (showsIcon(held)) {<app-item-icon class="held-art" [itemId]="held" (failed)="iconFailed(held)" />}{{ itemName(held) }}@if (isHeldStuck(m)) {
+                        <app-item-icon standIn class="held-art" [itemId]="held" />{{ itemName(held) }}@if (isHeldStuck(m)) {
                         <span class="sticky-mark">🔒 {{ t('story.bag.sticky.marker') }}</span>
                         }
                         } @else {
@@ -1374,52 +1371,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 line-height: 1.2;
             }
 
-            .box-grid {
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--pmd-icon-gap);
-            }
-
-            /* Uniform by arithmetic, and it must NEVER wrap: a wrapped row is
-               a row of a different height, and one of those desynchronises
-               the measured window from what it measured (doc 29 §6.1). */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--pmd-icon-gap);
-                flex: 0 0 auto;
-                /* Centred once the cells stopped growing (appPmdIconGrid). */
-                margin-inline-start: var(--pmd-icon-inset, 0);
-            }
-
-            /* A box the grid sizes, counted off its minimum (appPmdIconGrid's
-               markup contract). No padding: a gridcell carries tabindex="-1", which the
-               styles.scss ring-clearance floor matches, and the cell never
-               takes the ring itself while it holds a widget — the button
-               inside it does, and keeps the floor. */
-            .cell {
-                display: block;
-                flex: 0 0 auto;
-                box-sizing: border-box;
-                /* At least the minimum, and the row shared out once measured
-                   (--pmd-icon-fill, appPmdIconGrid): the column count is taken
-                   off min-width, so the filled width cannot feed back into it. */
-                min-width: var(--pmd-icon-cell);
-                width: var(--pmd-icon-fill, var(--pmd-icon-cell));
-                height: var(--pmd-icon-fill, var(--pmd-icon-cell));
-                padding: 0;
-            }
-
-            /* …except the EMPTY cell, which holds no widget and therefore IS
-               the focus target. It keeps the floor. */
             .cell.empty {
-                width: auto;
-                min-width: 0;
-                height: auto;
-                flex: 1 1 auto;
-                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 
@@ -1431,8 +1384,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 box-sizing: border-box;
                 width: 100%;
                 height: 100%;
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: var(--ui-radius-sm);
                 color: inherit;
                 font: inherit;
@@ -1452,7 +1405,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             }
 
             .cell.party .icon.pmd-cursor-active {
-                border-color: rgba(128, 216, 255, 0.65);
+                border-color: var(--pmd-cursor-edge);
             }
 
             /* An open party slot: the frame and its slot word, nothing else. */
@@ -1473,8 +1426,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             /* The cursor cell, so the detail pane's subject is visible at a
                glance — alongside the focus ring, never instead of it. */
             .icon.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.22);
-                border-color: rgba(128, 216, 255, 0.65);
+                background: var(--pmd-cursor-fill);
+                border-color: var(--pmd-cursor-edge);
             }
 
             /* One select mode can never mark: the ⚓ on the face and the words in
@@ -1510,7 +1463,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 min-height: 0;
                 overflow: hidden;
                 padding-left: calc(10px * var(--ui-chrome, 1));
-                border-left: 1px solid rgba(255, 255, 255, 0.2);
+                border-left: 1px solid var(--pmd-divider);
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
@@ -1529,7 +1482,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 flex: 0 0 auto;
                 padding: var(--ui-space-3) 0 0;
                 border-left: 0;
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
                 /* Up against the box's last row (hub UI audit 2026-11-06: a
                    short roster left ~200px between the box and the details
                    on a 390x844 phone). The box keeps the whole height it
@@ -4025,17 +3978,6 @@ export class TeamManagementDialogComponent {
 
     protected itemName(itemId: string): string {
         return itemNameText(itemId, (key, params) => this.t(key, params));
-    }
-
-    /** Items whose every icon link failed: the name stands alone. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
-
-    protected showsIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     /**

@@ -224,7 +224,7 @@ const RESET_FAILED_KEYS: Record<Exclude<SaveResetOutcome, 'reset'>, string> = {
             .controls-title {
                 margin-top: 8px;
                 padding-top: 12px;
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
             }
 
             .slot-list {

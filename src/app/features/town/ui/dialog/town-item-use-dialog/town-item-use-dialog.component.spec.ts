@@ -462,11 +462,12 @@ describe('town item use dialog — the item in Spanish, with its picture', () =>
         await ui.ready();
         const title = root(ui).querySelector('h2')!;
         const icon = title.querySelector('app-item-icon img')!;
-        expect(title.querySelector('app-item-icon')!.classList).not.toContain('missing');
+        expect(title.querySelector<HTMLElement>('app-item-icon')!.style.display).toBe('');
         expect(icon.getAttribute('alt')).toBe('');
         icon.dispatchEvent(new Event('error'));
         ui.fixture.detectChanges();
-        expect(title.querySelector('app-item-icon')!.classList).toContain('missing');
+        // No box left where it was: the title stands alone.
+        expect(title.querySelector<HTMLElement>('app-item-icon')!.style.display).toBe('contents');
         expect(title.querySelector('img')).toBeNull();
         expect(title.textContent).toBe('Use the Grass Gummi on…');
     });

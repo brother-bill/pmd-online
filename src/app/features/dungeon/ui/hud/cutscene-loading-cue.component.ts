@@ -56,7 +56,7 @@ import { HudAnnouncerService } from './hud-announcer.service';
             }
 
             .spinner {
-                color: var(--pmd-gold-bright, #ffe08a);
+                color: var(--pmd-gold-bright);
             }
 
             .label {

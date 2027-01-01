@@ -291,8 +291,8 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
             min-height: var(--view3d-row-tool);
             justify-content: center;
         }
-        .tool lib-icon { font-size: 1.2em; color: var(--pmd-gold, #ffd76a); }
-        .tool app-hud-icon { font-size: 1.2em; color: var(--pmd-gold, #ffd76a); }
+        .tool lib-icon { font-size: 1.2em; color: var(--pmd-gold); }
+        .tool app-hud-icon { font-size: 1.2em; color: var(--pmd-gold); }
         :host(.drawn) .tool :is(lib-icon, app-hud-icon) { color: inherit; }
         .label { white-space: nowrap; }
         /* A phone's screen (owner 2026-12-01, an iPhone 13 Pro: "showing 6

@@ -137,7 +137,7 @@ describe('PmdTradeSummaryComponent', () => {
     it('draws the glyph, never a "?", for an item with no icon', () => {
         const { el } = render({ give: [{ kind: 'item', itemId: 'no_such_item', qty: 1 }] });
         const dd = cell(el, 'give').querySelector('dd')!;
-        expect(dd.querySelector('app-item-icon')).toBeNull();
+        expect(dd.querySelector('img')).toBeNull();
         expect(text(dd.querySelector('.glyph'))).toBe(TRADE_SUMMARY_ITEM_GLYPH);
         expect(text(dd)).not.toContain('?');
         // An id the registry does not know is named as itself rather than blank.
@@ -150,7 +150,7 @@ describe('PmdTradeSummaryComponent', () => {
         img.dispatchEvent(new Event('error'));
         fixture.detectChanges();
         const dd = cell(el, 'get').querySelector('dd')!;
-        expect(dd.querySelector('app-item-icon')).toBeNull();
+        expect(dd.querySelector('img')).toBeNull();
         expect(text(dd.querySelector('.glyph'))).toBe(TRADE_SUMMARY_ITEM_GLYPH);
     });
 

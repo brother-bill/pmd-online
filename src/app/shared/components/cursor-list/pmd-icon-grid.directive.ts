@@ -202,15 +202,18 @@ export function fitIconColumns(
  *
  * Two things the consumer owes the measurement:
  *
- * - **Cells of a known size**, laid out in a row that does not wrap (a flex
- *   row of `flex: 0 0 auto` cells is the shape every adopter uses). The
+ * - **Cells of a known size**, laid out in a row that does not wrap. The
+ *   host's class `pmd-icon-grid` brings that row and its cells
+ *   (`src/styles/_icon-grid.scss`), so a consumer states `--pmd-icon-gap` and
+ *   writes no rule for either. The
  *   column count is `floor(box / cell stride)`, capped at `maxColumns`
  *   (`BALANCE.iconGridMaxColumns`), and a row that WRAPS is a row of
  *   non-uniform height, which desynchronises the measured window from what
  *   it measured. The stride comes from the cell's `min-width` when it states
  *   one, and from its drawn width when it does not:
- *   - **A cell that FILLS** states `min-width: var(--pmd-icon-cell)` and
- *     `width`/`height: var(--pmd-icon-fill, var(--pmd-icon-cell))`. The
+ *   - **A cell that FILLS** is had by stating `--pmd-icon-cell`, its minimum:
+ *     the shared rules read it as `min-width`, and size the cell by
+ *     `--pmd-icon-fill` once measured. The
  *     directive publishes `--pmd-icon-fill` on itself, the row shared out
  *     over the columns (`fitIconColumns`), so a capped row grows its cells
  *     instead of leaving a strip of empty box — up to the size where the
@@ -218,7 +221,7 @@ export function fitIconColumns(
  *     over is `--pmd-icon-inset`, which the row takes as
  *     `margin-inline-start` to sit centred. The count is taken off the
  *     minimum, never the filled width, so the two cannot feed each other.
- *   - **A FIXED cell** (no `min-width`) is counted off its drawn width,
+ *   - **A FIXED cell** (no `--pmd-icon-cell`) is counted off its drawn width,
  *     which must not depend on how many cells are in the row, or the count
  *     is circular.
  * - **A container bounded by something other than this grid** — a frame
@@ -231,6 +234,8 @@ export function fitIconColumns(
     standalone: true,
     exportAs: 'appPmdIconGrid',
     host: {
+        // The rows' and the cells' rules: src/styles/_icon-grid.scss.
+        class: 'pmd-icon-grid',
         // `role="grid"` comes from `ngGrid` itself — which is also what makes
         // DialogService stop consuming the arrows (its ARROW_OWNER_SELECTOR
         // already matches `[role="grid"]`, so this needs no second selector).

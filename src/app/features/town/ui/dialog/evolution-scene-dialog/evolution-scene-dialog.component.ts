@@ -287,7 +287,7 @@ const SPARKLES = [
                 position: absolute;
                 left: 50%;
                 top: 50%;
-                color: var(--pmd-gold-bright, #ffe680);
+                color: var(--pmd-gold-bright);
                 font-size: 18px;
                 line-height: 1;
                 opacity: 0;

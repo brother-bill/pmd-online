@@ -141,7 +141,7 @@ type BoardWeek = 'this' | 'last';
                 line-height: 1.4;
             }
             .best {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .state:empty {
                 margin: 0;
@@ -175,7 +175,7 @@ type BoardWeek = 'this' | 'last';
             .board tr.you th,
             .board tr.you td {
                 font-weight: bold;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
         `,
     ],

@@ -1,14 +1,11 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    DestroyRef,
     computed,
-    effect,
     inject,
     signal,
     viewChild,
 } from '@angular/core';
-import type { ElementRef } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -18,14 +15,13 @@ import { PlayerAliasService } from '../../../../../core/services/alias/player-al
 import type { PlayerNameOutcome } from '../../../../../core/services/alias/player-alias.service';
 import { DISPLAY_NAME_DIALOG } from '../../../../../core/dialogs/display-name.dialog';
 import type { DisplayNameDialogData, DisplayNameDialogResult } from '../../../../../core/dialogs/display-name.dialog';
-import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { injectText } from '../../../../../core/services/i18n/inject-text';
-import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';
 import { checkNameText } from '../../../../../shared/lib/team/team-name';
 import type { TeamNameCheck, TeamNameRefusal } from '../../../../../shared/lib/team/team-name';
-import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
+import { PmdNameFieldComponent } from '../../../../../shared/components/name-field/name-field.component';
 
 /** Literal keys, so `validate:story-keys` and `i18n-keys.spec.ts` see every reason. */
 export const DISPLAY_NAME_REFUSAL_KEYS: Readonly<Record<TeamNameRefusal, string>> = {
@@ -105,55 +101,26 @@ export function isChosenName(alias: string): boolean {
     selector: 'app-display-name-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFootRowDirective, PmdDialogFrameComponent, ChatKeyboardComponent],
+    imports: [LibGameButtonDirective, PmdDialogFootRowDirective, PmdDialogFrameComponent, PmdNameFieldComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.settings.account.name.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.settings.account.name.title') }}</h2>
             <form class="form" novalidate (submit)="onSubmit($event)">
                 <p class="body">{{ body }}</p>
-                <label class="label" for="pmd-display-name">{{ t('story.settings.account.name.label') }}</label>
-                <input
-                    #field
-                    id="pmd-display-name"
-                    class="field"
-                    type="text"
-                    autocomplete="off"
-                    spellcheck="false"
-                    cdkFocusInitial
-                    [attr.maxlength]="max"
-                    [value]="draft()"
-                    [readOnly]="keyboardOpen() || saving()"
-                    [attr.aria-invalid]="!!shownError() || null"
-                    aria-describedby="pmd-display-name-hint pmd-display-name-error"
-                    (input)="onInput($event)"
-                    (click)="onFieldClick()" />
-                <p class="note" id="pmd-display-name-hint">
-                    {{ t('story.settings.account.name.count', { n: count(), max: max }) }}
-                    · {{ t('story.settings.account.name.hint', { max: max, count: changesPerWindow, hours: windowHours }) }}
-                </p>
-                <p class="error" id="pmd-display-name-error" aria-live="polite">
-                    @if (shownError(); as why) {
-                    <span aria-hidden="true">✖</span> {{ why }}
-                    }
-                </p>
-                <button
-                    type="button"
-                    libGameBtn variant="secondary" class="small keyboard-toggle"
-                    [attr.aria-expanded]="keyboardOpen()"
-                    (click)="toggleKeyboard()">
-                    {{ t(keyboardOpen() ? 'story.settings.account.name.hideKeyboard' : 'story.settings.account.name.keyboard') }}
-                </button>
-                @if (keyboardOpen()) {
-                <div #keys class="keys">
-                    <app-chat-keyboard
-                        [text]="draft()"
-                        (textChange)="setDraft($event)"
-                        [maxChars]="max"
-                        [padNav]="false"
-                        [sendLabel]="t('story.settings.account.name.save')"
-                        (send)="onSubmit()" />
-                </div>
-                }
+                <app-pmd-name-field
+                    focusFirst
+                    fieldId="pmd-display-name"
+                    [label]="t('story.settings.account.name.label')"
+                    [max]="max"
+                    [hint]="hint()"
+                    [error]="shownError()"
+                    [busy]="saving()"
+                    showKeysKey="story.settings.account.name.keyboard"
+                    hideKeysKey="story.settings.account.name.hideKeyboard"
+                    [sendLabel]="t('story.settings.account.name.save')"
+                    [text]="draft()"
+                    (textChange)="setDraft($event)"
+                    (send)="onSubmit()" />
                 <!-- Inside the form rather than in the frame's footer slot:
                      projection reaches only the frame's direct children, and
                      Save has to be this form's submit button. -->
@@ -198,54 +165,10 @@ export function isChosenName(alias: string): boolean {
                 line-height: 1.5;
             }
 
-            .label {
-                font-size: 13px;
-                line-height: 1.3;
-            }
-
-            .field {
-                min-height: 32px;
-                /* Room for the dialogs' one inset focus ring (styles.scss),
-                   which is painted 5px in from the border edge. */
-                padding: 6px 8px;
-                /* A color, not --pmd-menu-border (a border-IMAGE value). White
-                   at 0.5 holds 4.6:1 against the frame's navy (WCAG 1.4.11),
-                   the team-name field's measurement. */
-                border: 1px solid rgba(255, 255, 255, 0.5);
-                background: rgba(0, 0, 0, 0.35);
-                color: inherit;
-                font: inherit;
-                font-size: 14px;
-                line-height: 1.3;
-            }
-
-            .field[aria-invalid='true'] {
-                border-color: #ff9b8f;
-            }
-
-            .note,
-            .error {
+            .note {
                 margin: 0;
                 font-size: max(var(--ui-text-floor, 0px), 11px);
                 line-height: 1.35;
-            }
-
-            .error {
-                min-height: 1.35em;
-                color: #ff9b8f;
-            }
-
-            .keyboard-toggle {
-                align-self: flex-start;
-            }
-
-            .lib-game-btn.small {
-                font-size: max(var(--ui-text-floor, 0px), 11px);
-                padding: 6px 10px;
-            }
-
-            .keys {
-                font-size: max(var(--ui-text-floor, 0px), 11px);
             }
 
             .actions {
@@ -262,8 +185,6 @@ export class DisplayNameDialogComponent {
     static readonly dialogKey = DISPLAY_NAME_DIALOG;
 
     private readonly trans = inject(TranslationService);
-    private readonly dialogs = inject(DialogService);
-    private readonly inputDevice = inject(InputDeviceService);
     private readonly aliases = inject(PlayerAliasService);
     protected readonly dialogRef = inject<DialogRef<DisplayNameDialogResult, DisplayNameDialogComponent>>(DialogRef);
     private readonly data = inject<DisplayNameDialogData>(DIALOG_DATA);
@@ -279,18 +200,14 @@ export class DisplayNameDialogComponent {
         : this.t('story.settings.account.name.body');
 
     protected readonly draft = signal(this.data.unfit ? '' : (this.chosen ?? ''));
-    protected readonly keyboardOpen = signal(false);
     protected readonly saving = signal(false);
     /** The player has typed, or pressed Save: from here on a refusal is shown. */
     private readonly touched = signal(false);
     /** What the server said about the last attempt, until the draft changes. */
     private readonly serverError = signal<string | null>(null);
 
-    private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
-    private readonly keys = viewChild<ElementRef<HTMLElement>>('keys');
-    private releaseClaim: (() => void) | null = null;
+    private readonly field = viewChild.required(PmdNameFieldComponent);
 
-    protected readonly count = computed(() => this.draft().trim().length);
     private readonly check = computed(() => checkDisplayName(this.draft()));
     protected readonly shownError = computed(() => {
         const server = this.serverError();
@@ -300,37 +217,15 @@ export class DisplayNameDialogComponent {
         return this.t(DISPLAY_NAME_REFUSAL_KEYS[check.reason], { max: this.max });
     });
 
-    constructor() {
-        // B closes the on-screen keyboard, not the dialog; the pad's walk stays on its keys.
-        effect(() => {
-            const keys = this.keys()?.nativeElement;
-            if (keys && !this.releaseClaim) {
-                this.releaseClaim = this.dialogs.claimInput({ element: keys, cancel: () => this.closeKeyboard() });
-            } else if (!keys && this.releaseClaim) {
-                this.releaseKeyboardClaim();
-            }
-        });
-        inject(DestroyRef).onDestroy(() => this.releaseKeyboardClaim());
+    /** Under the field: how many letters are in it, and what a name may be. */
+    protected hint(): string {
+        return `${this.t('story.settings.account.name.count', { n: this.draft().trim().length, max: this.max })} · ${this.t('story.settings.account.name.hint', { max: this.max, count: this.changesPerWindow, hours: this.windowHours })}`;
     }
 
     protected setDraft(value: string): void {
         this.draft.set(value);
         this.touched.set(true);
         this.serverError.set(null);
-    }
-
-    protected onInput(event: Event): void {
-        this.setDraft((event.target as HTMLInputElement).value);
-    }
-
-    /** A on the field (the pad's click) brings up the keys; a mouse or a finger types as usual. */
-    protected onFieldClick(): void {
-        if (this.inputDevice.device() === 'gamepad') this.keyboardOpen.set(true);
-    }
-
-    protected toggleKeyboard(): void {
-        if (this.keyboardOpen()) this.closeKeyboard();
-        else this.keyboardOpen.set(true);
     }
 
     /** Enter, Save, or the on-screen keyboard's Save key. */
@@ -417,20 +312,8 @@ export class DisplayNameDialogComponent {
     }
 
     private showErrorAtField(): void {
-        this.closeKeyboard();
-        this.field()?.nativeElement.focus();
-    }
-
-    private closeKeyboard(): void {
-        if (!this.keyboardOpen()) return;
-        this.keyboardOpen.set(false);
-        this.releaseKeyboardClaim();
-        queueMicrotask(() => this.field()?.nativeElement.focus());
-    }
-
-    private releaseKeyboardClaim(): void {
-        this.releaseClaim?.();
-        this.releaseClaim = null;
+        this.field().closeKeys();
+        this.field().focus();
     }
 }
 

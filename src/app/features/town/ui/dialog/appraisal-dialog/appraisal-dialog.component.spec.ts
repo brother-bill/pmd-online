@@ -177,7 +177,7 @@ describe('AppraisalDialogComponent', () => {
             buttons()[0].querySelector('img')?.dispatchEvent(new Event('error'));
             await settle();
         }
-        expect(buttons()[0].querySelector('app-item-icon')).toBeNull();
+        expect(buttons()[0].querySelector('img')).toBeNull();
         expect(buttons()[0].querySelectorAll('.item-art')).toHaveLength(1);
     });
 

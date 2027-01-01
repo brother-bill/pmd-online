@@ -44,7 +44,7 @@ import { RestaurantTutorialCoachStore } from './restaurant-tutorial-coach.store'
                 padding: 6px 16px;
                 background: var(--pmd-panel-bg);
                 color: var(--pmd-panel-text);
-                border: 2px solid var(--pmd-gold, #f8d030);
+                border: 2px solid var(--pmd-gold);
                 border-radius: 4px;
                 text-align: center;
                 cursor: pointer;

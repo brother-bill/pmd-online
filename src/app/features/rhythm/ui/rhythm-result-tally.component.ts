@@ -58,7 +58,7 @@ interface TallyRow {
                 gap: 14px;
                 padding: 3px 8px;
                 border-radius: 2px;
-                background: rgba(255, 255, 255, 0.07);
+                background: var(--pmd-card-fill);
             }
             .tally dt,
             .tally dd {

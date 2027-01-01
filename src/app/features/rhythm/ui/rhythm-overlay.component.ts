@@ -815,7 +815,7 @@ function rowGone(status: RhythmRowStatus): boolean {
             }
             .song {
                 margin: 0;
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
                 font-size: calc(16px * var(--ui-font-scale, 1));
                 line-height: 0.95;
                 text-align: left;
@@ -878,7 +878,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                 transform-origin: left center;
                 /* Gold, the app's accent, rather than a gradient that appears
                    nowhere else. 8.6:1 against the track it sits in (1.4.11). */
-                background: var(--pmd-gold, #ffd76a);
+                background: var(--pmd-gold);
                 /* No transition: the width IS the clock, and easing it would
                    make the bar lie about where the song is. */
             }
@@ -947,7 +947,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                 content: '';
                 position: absolute;
                 inset: -6px;
-                border: 4px solid var(--pmd-gold, #ffd76a);
+                border: 4px solid var(--pmd-gold);
                 border-radius: 6px;
                 pointer-events: none;
                 animation: glow-a 700ms ease-out forwards;
@@ -981,9 +981,9 @@ function rowGone(status: RhythmRowStatus): boolean {
                 padding: 4px 12px;
                 white-space: nowrap;
                 background: var(--rh-panel-bg);
-                border: 2px solid var(--pmd-gold, #ffd76a);
+                border: 2px solid var(--pmd-gold);
                 border-radius: var(--rh-radius);
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;
                 pointer-events: none;
@@ -1085,7 +1085,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                 --rh-tier: #9dffb0;
             }
             .combo-tower[data-tier='3'] {
-                --rh-tier: var(--pmd-gold, #ffd76a);
+                --rh-tier: var(--pmd-gold);
             }
             .combo-tower[data-tier='4'] {
                 --rh-tier: #ff9de2;
@@ -1132,7 +1132,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                 --rh-lane: #7fe0ff;
             }
             [data-lane='down'] {
-                --rh-lane: var(--pmd-gold, #ffd76a);
+                --rh-lane: var(--pmd-gold);
             }
             [data-lane='up'] {
                 --rh-lane: #ff9de2;
@@ -1248,9 +1248,9 @@ function rowGone(status: RhythmRowStatus): boolean {
                 width: var(--rh-ring);
                 height: var(--rh-ring);
                 margin: 0;
-                border: 5px solid var(--pmd-gold, #ffd76a);
+                border: 5px solid var(--pmd-gold);
                 border-radius: 50%;
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
                 background: rgba(255, 215, 106, 0.08);
             }
             .grade-letter {
@@ -1295,7 +1295,7 @@ function rowGone(status: RhythmRowStatus): boolean {
             }
             .bar-fill {
                 height: 100%;
-                background: var(--pmd-gold, #ffd76a);
+                background: var(--pmd-gold);
             }
             .notes-hit {
                 margin: 6px 0 0;
@@ -1320,7 +1320,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                 gap: 16px;
                 margin: 0;
                 padding: 8px 12px;
-                border: 2px solid var(--pmd-gold, #ffd76a);
+                border: 2px solid var(--pmd-gold);
                 border-radius: 2px;
                 background: rgba(255, 215, 106, 0.1);
             }
@@ -1330,7 +1330,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                 letter-spacing: 0.08em;
             }
             .payout-value {
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
                 font-size: calc(17px * var(--ui-font-scale, 1));
                 line-height: 1.1;
             }

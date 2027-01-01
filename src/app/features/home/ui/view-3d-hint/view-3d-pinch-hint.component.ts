@@ -43,7 +43,7 @@ export const PINCH_HINT_FADE_MS = 600;
             border-radius: 50%;
             background: var(--dhud-panel-bg, rgba(11, 22, 51, 0.72));
             border: 1px solid var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
-            color: var(--pmd-gold, #ffd76a);
+            color: var(--pmd-gold);
             opacity: 1;
             transition: opacity 600ms ease-out;
         }

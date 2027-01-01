@@ -231,6 +231,10 @@ test.describe('Enter and Space press every button-like control', () => {
             await page.keyboard.press('Escape');
             await expect(lines).toHaveCount(0);
             await expect(page.locator('.pmd-dialog-pane')).toHaveCount(2);
+            // The ledger puts focus back on the row's Lines one render after
+            // the close (`focusLater`). A key sent before that lands on
+            // Lines and opens the scene's lines again over the ledger.
+            await expect(page.locator('[data-testid="scene-ledger"] [data-lines]').first()).toBeFocused();
             // The ledger's second tab opens the scene editor (doc 90 §4,
             // PS-8). Its outline rows, the scene's entry (Fold, Move, Add a
             // scene, the stage and music pickers) and its Play are walked;

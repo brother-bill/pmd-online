@@ -509,7 +509,7 @@ interface VisitRow {
                waiting for the focus ring on the card inside it. */
             .row.pmd-cursor-active .card {
                 border-color: var(--pmd-gold);
-                background: rgba(128, 216, 255, 0.18);
+                background: var(--pmd-cursor-row-fill);
             }
 
             .row.empty {

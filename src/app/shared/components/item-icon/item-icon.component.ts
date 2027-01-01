@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { AssetService } from '../../../core/services/asset.service';
 import { itemIconChain } from '../../lib/items/item-icon';
+import { LostPictures } from './lost-pictures';
 
 /**
  * An item's icon, drawn from `itemIconChain()` — the furniture piece's own
@@ -28,16 +29,28 @@ import { itemIconChain } from '../../lib/items/item-icon';
  * `width`/`height` on it already): a size container cannot be sized by its
  * content.
  *
- * A link that fails to load walks to the next one. When the chain runs out,
- * `failed` fires once and the host draws its own stand-in (a "?" in storage,
- * a glyph at the counter); this component never shows a broken-image mark.
- * An id with an EMPTY chain draws nothing and fires nothing — the host asks
- * `hasItemIcon()` first and never mounts one for it.
+ * A link that fails to load walks to the next one; a broken-image mark is
+ * never shown. When there is no picture left, or there never was one:
+ *
+ * - With `standIn`, what the host writes inside is drawn in the icon's place
+ *   (a "?" in storage, a parcel at a counter) and the icon's own box is gone,
+ *   as if the host had written its stand-in there. Nothing written, nothing
+ *   drawn:
+ *
+ *   ```html
+ *   <app-item-icon standIn class="art" [itemId]="id"><span class="art glyph">?</span></app-item-icon>
+ *   ```
+ *
+ *   The dialog's other icons of that item follow at once (`LostPictures`).
+ * - Without it, the box stays and is empty, so nothing beside it moves.
+ *   `failed` fires once when a chain runs out, never for an EMPTY one: ask
+ *   `hasItemIcon()` first.
  */
 @Component({
     selector: 'app-item-icon',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: { '[style.display]': "standIn() && !icon() ? 'contents' : null" },
     template: `
         @if (icon(); as current) { @if (current.strip) {
         <span class="frame">
@@ -45,7 +58,9 @@ import { itemIconChain } from '../../lib/items/item-icon';
         </span>
         } @else {
         <img class="still" alt="" [attr.loading]="lazy() ? 'lazy' : null" [src]="url(current.path)" (error)="next()" />
-        } }
+        } } @else if (standIn()) {
+        <ng-content />
+        }
     `,
     styles: [
         `
@@ -86,12 +101,16 @@ import { itemIconChain } from '../../lib/items/item-icon';
 })
 export class ItemIconComponent {
     private readonly assets = inject(AssetService);
+    private readonly lost = inject(LostPictures);
 
     readonly itemId = input.required<string>();
     /** Load the picture when it nears the screen: for a long list that scrolls. */
     readonly lazy = input(false, { transform: booleanAttribute });
 
-    /** Every link failed, or there were none: the host draws its stand-in. */
+    /** With no picture to draw, draw what is written inside, and no box. */
+    readonly standIn = input(false, { transform: booleanAttribute });
+
+    /** Every link failed. */
     readonly failed = output<void>();
 
     private readonly chain = computed(() => itemIconChain(this.itemId()));
@@ -99,7 +118,9 @@ export class ItemIconComponent {
     /** Which link is showing; back to the best one whenever the id changes. */
     private readonly link = linkedSignal({ source: this.chain, computation: () => 0 });
 
-    protected readonly icon = computed(() => this.chain()[this.link()]);
+    protected readonly icon = computed(() =>
+        this.standIn() && this.lost.has(this.itemId()) ? undefined : this.chain()[this.link()],
+    );
 
     protected url(path: string): string {
         return this.assets.getAssetUrl(path);
@@ -108,6 +129,8 @@ export class ItemIconComponent {
     protected next(): void {
         const at = this.link() + 1;
         this.link.set(at);
-        if (at >= this.chain().length) this.failed.emit();
+        if (at < this.chain().length) return;
+        if (this.standIn()) this.lost.add(this.itemId());
+        this.failed.emit();
     }
 }

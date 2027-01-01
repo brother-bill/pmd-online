@@ -14,10 +14,10 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
-import { injectText } from '../../../../core/services/i18n/inject-text';
-import { BALANCE } from '../../../../shared/config/balance.config';
-import { virtualStickDeflected } from '../../../../shared/lib/input/virtual-pad';
-import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { injectText } from '../../../core/services/i18n/inject-text';
+import { BALANCE } from '../../config/balance.config';
+import { virtualStickDeflected } from '../../lib/input/virtual-pad';
+import { InputDeviceService } from '../../../core/services/input/input-device.service';
 
 const PAD = {
     chatKeyUp: { button: LibGamepadButton.DPAD_UP, key: 'ArrowUp' },
@@ -65,7 +65,7 @@ type EditKey = 'backspace' | 'space' | 'shift' | 'symbols' | 'send';
         .key-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.2em; margin-bottom: 0.2em; }
         .edit-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         .lib-game-btn { width: 100%; min-width: 0; min-height: 44px; padding: 0.25em; font: inherit; line-height: 1.25; overflow-wrap: anywhere; }
-        [aria-pressed="true"] { color: var(--pmd-gold, #ffd76a); border-color: currentColor; }
+        [aria-pressed="true"] { color: var(--pmd-gold); border-color: currentColor; }
     `],
 })
 export class ChatKeyboardComponent {

@@ -173,7 +173,7 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
             .title {
                 margin: 0 0 6px;
                 font-size: calc(16px * var(--ui-font-scale, 1));
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .intro,
             .keys,
@@ -186,13 +186,13 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
                 color: var(--pmd-info, #9fd3ff);
             }
             .status {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .bet {
                 margin: 10px 0 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(13px * var(--ui-font-scale, 1)));
                 line-height: 1;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .placement-menu {
                 display: flex;
