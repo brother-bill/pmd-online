@@ -218,7 +218,6 @@ describe("index.html's inline boot notice", () => {
         };
 
         it('takes the worker and its caches away first, and nothing else', async () => {
-            advance(TIMES.stuckAfterMs);
             part('.reload')?.click();
             expect(reload).not.toHaveBeenCalled();
             await vi.advanceTimersByTimeAsync(0);
@@ -256,6 +255,21 @@ describe("index.html's inline boot notice", () => {
             await vi.advanceTimersByTimeAsync(0);
             expect(reload).toHaveBeenCalledTimes(1);
             expect(sessionStorage.length).toBe(1);
+        });
+
+        it('does so by itself when the files never come: the copy has them on the device, so it is broken', async () => {
+            await vi.advanceTimersByTimeAsync(TIMES.stuckAfterMs - TIMES.tickMs);
+            expect(reload).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(TIMES.tickMs);
+            expect(unregister).toHaveBeenCalledTimes(1);
+            expect(reload).toHaveBeenCalledTimes(1);
+        });
+
+        it('leaves a page without an offline copy to the player: its connection may only be slow', async () => {
+            vi.stubGlobal('navigator', { serviceWorker: { controller: null } });
+            await vi.advanceTimersByTimeAsync(TIMES.stuckAfterMs * 2);
+            expect(reload).not.toHaveBeenCalled();
+            expect(visible(part('.reload'))).toBe(true);
         });
 
         it('a game that started gets its one try back', () => {

@@ -443,10 +443,9 @@
                 var over = false;
                 var padWasDown = false;
                 var reloading = false;
-                // The offline copy (the service worker) answers every load with
-                // the same files. When it has lost one the game starts with,
-                // and the server has moved on to a newer build, a plain reload
-                // ends on this screen again for good, and what repairs it
+                // The offline copy (the service worker) answers for the game's
+                // files. One that lost a file, or that stopped answering, ends
+                // every plain reload on this screen again, and what repairs it
                 // (AppUpdateService) is in the game that cannot start. So a
                 // reload from here first takes the copy away: the worker and
                 // its `ngsw:` caches, never a save. Only while the server
@@ -478,13 +477,9 @@
                         })
                         .then(go, go);
                 }
-                // The first script, or one it cannot run without, did not
-                // come: nothing of the game is there to try again. Once a tab.
-                function onScriptError(event) {
-                    var script = event.target;
-                    if (over || !script || script.tagName !== 'SCRIPT' || script.type !== 'module') return;
-                    failed = true;
-                    render();
+                // The same without a press, once a tab: a copy has its files on
+                // this device, so one that is stuck is broken, not slow.
+                function freshOnce() {
                     try {
                         if (!navigator.serviceWorker.controller || sessionStorage.getItem(FRESH_KEY)) return;
                         sessionStorage.setItem(FRESH_KEY, '1');
@@ -492,6 +487,14 @@
                         return;
                     }
                     reloadFresh();
+                }
+                // The first script, or one it cannot run without, did not
+                // come: nothing of the game is there to try again.
+                function onScriptError(event) {
+                    var script = event.target;
+                    if (over || !script || script.tagName !== 'SCRIPT' || script.type !== 'module') return;
+                    failed = true;
+                    render();
                 }
                 part('.slow').textContent = t.slow;
                 part('.stuck').textContent = t.stuck;
@@ -511,6 +514,7 @@
                     part('.stuck').hidden = !stuck;
                     part('.actions').hidden = !stuck;
                     part('.retry').hidden = !retry;
+                    if (stuck && !retry) freshOnce();
                 }
                 function retryNow() {
                     var run = retry;
