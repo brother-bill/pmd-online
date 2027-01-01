@@ -13,7 +13,7 @@ import { DatabaseService, type PmdPitPartyMember, type PmdRunState } from '../..
 import type { FakeCollection as WritableCollection } from '../../../../core/services/database/database.testing';
 import { ownHandItems } from '../../../../core/services/save/parked-hands';
 import { SaveService } from '../../../../core/services/save/save.service';
-import { bagWayHome } from '../../../../core/services/save/suspended-runs';
+import { bagWayHome, parkedRunItemsFlag, suspendedRunKey } from '../../../../core/services/save/suspended-runs';
 import { FakeCollection, FakeDatabaseService } from '../../../../core/services/sync/restore-db.testing';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { returnParkedGoods } from './parked-run-guard';
@@ -248,6 +248,59 @@ describe.each([false, true])('the cloud save of a bag on its way home (bag limit
             await save.importBlob(blob);
             await save.finishBagReturns();
             expect(sum(homeOf(homeRows(first.db)), owedBy(first.db), runBag(rows(first.db, 'pmdRunState'))), at).toEqual(all);
+        });
+    });
+
+    /**
+     * KNOWN GAP (doc 09, "What a cloud save does not know of items on their
+     * way home"): nothing failed here. The run is over, its row is deleted,
+     * and what had no room is on this device's grant ledger alone.
+     */
+    it.fails.each<Way>(['clear', 'guard'])('what had no room at home comes with the save to another device (%s)', async way => {
+        const first = await stage({ way, tight: true });
+        await bringHome(first.save, first.db, first.parked, way);
+        const blob = JSON.parse(JSON.stringify(await first.sync.buildSaveBlob())) as PmdSaveBlob;
+        expect(await restoredElsewhere(blob)).toEqual(sum(first.before, handedOver(way)));
+    });
+
+    describe.each<Way>(['clear', 'collapse', 'guard'])('"Use the cloud save" on this device (%s)', way => {
+        /** The save taken back, runs merged, by a device that was told of the runs in `heard`. */
+        async function takenBack(db: FakeDatabaseService, blob: PmdSaveBlob, heard: readonly string[]): Promise<Bag> {
+            const { save } = open(db);
+            await save.importBlob(blob, { keepSuspendedRuns: true, acceptedRuns: new Set(heard) });
+            expect(rows(db, 'pmdRunState')).toHaveLength((blob.suspendedRuns as PmdRunState[]).length);
+            await save.finishBagReturns();
+            return sum(homeOf(homeRows(db)), owedBy(db), runBag(rows(db, 'pmdRunState')));
+        }
+
+        it.each([false, true])('brings every copy once, though the device never heard it was stored (home nearly full: %s)', async tight => {
+            await atEveryWrite({ way, tight }, async ({ at, first, blob, all }) => {
+                first.page.revive();
+                expect(await takenBack(first.db, blob, []), at).toEqual(all);
+            });
+        });
+
+        it.each([false, true])('and once the device has put the rest away itself, with what had no room owed (heard: %s)', async heard => {
+            await atEveryWrite({ way, tight: true }, async ({ at, first, blob, runs, all }) => {
+                first.page.revive();
+                await open(first.db).save.finishBagReturns();
+                // A run that was over when the save was built left what it is owed on this device alone
+                expect(await takenBack(first.db, blob, heard ? runs.map(suspendedRunKey) : []), at).toEqual(all);
+            });
+        });
+    });
+
+    it('a save from a build that left what is owed out of it does not take it off this device', async () => {
+        await atEveryWrite({ way: 'guard', tight: true }, async ({ at, first, blob, all }) => {
+            const [row] = rows<PmdRunState>(first.db, 'pmdRunState');
+            const { storyFlags } = rows<{ storyFlags: Record<string, boolean> }>(first.db, 'pmdProfile')[0];
+            if (!row || !storyFlags[parkedRunItemsFlag(row)]) return;
+            first.page.revive();
+            const before = { ...blob, profile: { ...blob.profile, storyFlags }, suspendedRuns: [JSON.parse(JSON.stringify(row))] };
+            const { save } = open(first.db);
+            await save.importBlob(before, { keepSuspendedRuns: true });
+            await save.finishBagReturns();
+            expect(sum(homeOf(homeRows(first.db)), owedBy(first.db)), at).toEqual(all);
         });
     });
 });

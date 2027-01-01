@@ -6,8 +6,10 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { makeElementsVisible } from '../../../../testing/fakes/offset-parent';
 import { enTranslation } from '../../../../testing/fakes/translation';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
 import type { ArmyMember } from '../lib/colosseum-army';
 import { settleArmyRun, startArmyRun } from '../lib/colosseum-army-run';
@@ -216,6 +218,24 @@ describe('the Colosseum\'s panels under an open dialog', () => {
             } finally {
                 vi.useRealTimers();
             }
+        });
+
+        it('a pad\'s B held on the dialog it closes does not leave the placement, and its next press does', async () => {
+            await openDialog();
+            const { store } = await place();
+            vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval'] });
+            try {
+                pad.setVirtualButton(LibGamepadButton.B, true);
+                expect(dialogs.hasOpenDialogs()).toBe(false);
+                TestBed.tick();
+                vi.advanceTimersByTime(3000);
+                expect(store.edit()).not.toBeNull();
+                pad.setVirtualButton(LibGamepadButton.B, false);
+            } finally {
+                vi.useRealTimers();
+            }
+            press(LibGamepadButton.B);
+            expect(store.edit()).toBeNull();
         });
 
         it('a dialog opened from it hands the focus back to the button that opened it, not to Start', async () => {
@@ -516,6 +536,109 @@ describe('the Colosseum\'s panels under an open dialog', () => {
             expect(hopPreview).toHaveBeenCalledTimes(1);
             key('z');
             expect(hopPreview).toHaveBeenCalledTimes(2);
+        });
+
+        describe('a press that a dialog had is not the HUD\'s as well', () => {
+            /** Hold a pad button as the dialog closes, long enough to repeat, then let it go. */
+            const holdThrough = (button: number, close: () => void) => {
+                vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval'] });
+                try {
+                    pad.setVirtualButton(button, true);
+                    close();
+                    expect(dialogs.hasOpenDialogs()).toBe(false);
+                    TestBed.tick();
+                    vi.advanceTimersByTime(3000);
+                    pad.setVirtualButton(button, false);
+                } finally {
+                    vi.useRealTimers();
+                }
+            };
+
+            it('a pad\'s Y held as the dialog closes does not turn the pilot, and its next press does', async () => {
+                const hopPreview = vi.fn();
+                const store = await mountHud({ hopPreview });
+                watch(store);
+                store.setHop(ORDER);
+                await settle();
+                const ref = await openDialog();
+                hopPreview.mockClear();
+                holdThrough(LibGamepadButton.Y, () => ref.close());
+                expect(hopPreview).not.toHaveBeenCalled();
+                press(LibGamepadButton.Y);
+                expect(hopPreview).toHaveBeenCalledTimes(1);
+            });
+
+            it.each(['KIT', 'LOG', 'CONTROL', 'ITEM', 'PAUSE'] as const)('the %s button held as the dialog closes does nothing, and its next press does', async name => {
+                const asked: string[] = [];
+                const store = await mountHud({ setPaused: () => asked.push('pause'), hopToggle: () => asked.push('control'), itemToggle: () => asked.push('item') });
+                watch(store);
+                await settle();
+                vi.spyOn(store, 'togglePanel').mockImplementation(panel => void asked.push(panel ?? 'none'));
+                const button = TestBed.inject(InputBindingsService).buttonsFor(INPUT_ACTIONS[`COLOSSEUM_${name}`])[0]!;
+                const ref = await openDialog();
+                holdThrough(button, () => ref.close());
+                expect(asked).toEqual([]);
+                press(button);
+                expect(asked).toHaveLength(1);
+            });
+
+            it('the pad\'s B held on the dialog it closes does not hand back the pilot, and its next press does', async () => {
+                const hopOrder = vi.fn();
+                const store = await mountHud({ hopOrder });
+                watch(store);
+                store.setHop(ORDER);
+                await settle();
+                await openDialog();
+                holdThrough(LibGamepadButton.B, () => undefined);
+                expect(hopOrder).not.toHaveBeenCalled();
+                press(LibGamepadButton.B);
+                expect(hopOrder).toHaveBeenCalledExactlyOnceWith('release');
+            });
+
+            describe('and does not skip the hold on the winners', () => {
+                const hold = async () => {
+                    const skipHold = vi.fn();
+                    const store = await mountHud({ skipHold });
+                    watch(store);
+                    await settle();
+                    return { store, skipHold };
+                };
+                const tap = (target: HTMLElement) => {
+                    target.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+                    target.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+                    target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+                };
+                const WAYS: [string, () => void][] = [
+                    ['Escape', () => key('Escape')],
+                    ['a held Escape', () => {
+                        key('Escape');
+                        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', repeat: true, bubbles: true, cancelable: true }));
+                    }],
+                    ['the pad\'s B', () => press(LibGamepadButton.B)],
+                    ['the pad\'s A on its button', () => press(LibGamepadButton.A)],
+                    ['a held B', () => holdThrough(LibGamepadButton.B, () => undefined)],
+                    ['a held A', () => holdThrough(LibGamepadButton.A, () => undefined)],
+                    ['a tap on its button', () => tap(document.querySelector<HTMLElement>('.dialog-one')!)],
+                    ['a tap beside it', () => tap(document.querySelector<HTMLElement>('.cdk-overlay-backdrop')!)],
+                ];
+                for (const begins of ['before the dialog opens', 'under the dialog'] as const) {
+                    it.each(WAYS)(`%s that closes the dialog, the hold begun ${begins}; the next press does`, async (_way, close) => {
+                        const { store, skipHold } = await hold();
+                        if (begins === 'before the dialog opens') store.setHolding(true);
+                        const ref = await openDialog();
+                        store.setHolding(true);
+                        await settle();
+                        document.querySelector<HTMLElement>('.dialog-one')!.addEventListener('click', () => ref.close());
+                        document.querySelector<HTMLElement>('.dialog-one')!.focus();
+                        close();
+                        expect(dialogs.hasOpenDialogs()).toBe(false);
+                        await settle();
+                        expect(skipHold).not.toHaveBeenCalled();
+                        press(LibGamepadButton.X);
+                        expect(skipHold).toHaveBeenCalledTimes(1);
+                    });
+                }
+            });
         });
 
         it('How to play, which pauses the bout, gives the focus back to its button and not to Resume', async () => {

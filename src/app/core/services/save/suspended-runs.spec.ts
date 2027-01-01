@@ -672,6 +672,11 @@ describe('suspended runs in the save blob', () => {
         it('never keeps a rescue\'s row, whatever the cloud holds', () => {
             expect(mergeSuspendedRuns([run({ status: 'awaiting-rescue' })], [], new Set()).keep).toEqual([]);
         });
+
+        it('the very row the cloud copy holds is the cloud copy\'s, heard of or not', () => {
+            const partHome = run({ inventory: [] });
+            expect(mergeSuspendedRuns([run(), magma()], [partHome], new Set())).toEqual({ keep: [magma()], adopt: [partHome] });
+        });
     });
 
     describe('before the restore-or-keep question (`cloudRunsToAdopt`)', () => {
