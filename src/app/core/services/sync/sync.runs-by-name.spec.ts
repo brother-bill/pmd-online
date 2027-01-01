@@ -48,14 +48,20 @@ describe('SyncService: runs by name', () => {
     const cloud = () => world.clouds.get(A)!;
     const edit = (change: (blob: PmdSaveBlob) => PmdSaveBlob) => world.clouds.set(A, change(structuredClone(cloud())));
 
-    /** A's game here with one free slot, uploaded with `run` parked in it. */
-    async function parkedHere(run: Parked): Promise<Page> {
+    /** A's game here with one free slot. */
+    async function playing(): Promise<Page> {
         const page = await world.open(here, A, async save => {
             await fullHome(save);
             await save.removeFromBag('filler_0', 1);
             writeSaveOwner(A);
         });
         await wait();
+        return page;
+    }
+
+    /** `run` parked here and uploaded. */
+    async function parkedHere(run: Parked, started?: Page): Promise<Page> {
+        const page = started ?? (await playing());
         await here.db.saveRunState(run);
         await wait();
         expect(await page.sync.pushSnapshot()).toBe(true);
@@ -144,8 +150,8 @@ describe('SyncService: runs by name', () => {
         describe('it is a party\'s run gone into again', () => {
             const again = { apple_red: 1 };
             /** Over here, and said so in the cloud. */
-            async function endedHere(): Promise<void> {
-                const page = await parkedHere(withBag(BAG));
+            async function endedHere(started?: Page): Promise<void> {
+                const page = await parkedHere(withBag(BAG), started);
                 await page.save.settleRunBag({ ...RUN }, loot(BAG), { to: 'bag', round: 1 });
                 await wait();
                 expect(await page.sync.pushSnapshot()).toBe(true);
@@ -168,10 +174,10 @@ describe('SyncService: runs by name', () => {
             });
 
             it('on a device whose cloud save lists the visit before: its row stays', async () => {
-                await world.open(here, A, async save => { await fullHome(save); await save.removeFromBag('filler_0', 1); writeSaveOwner(A); });
-                await wait();
-                await otherDevice(({ save }) => save.earnMoney(1));
-                await endedHere();
+                expect(await (await playing()).sync.pushSnapshot()).toBe(true);
+                // It has the save from before that visit
+                await world.open(there, A);
+                await endedHere(await world.open(here, A));
                 await wait();
                 const page = await world.open(there, A, save => goneIn({ save } as Page));
                 expect(page.sync.conflict()?.suspendedRuns).toEqual([{ dungeonId: 'sky-tower', floor: 3, items: 1, keptOnCloudChoice: true }]);
