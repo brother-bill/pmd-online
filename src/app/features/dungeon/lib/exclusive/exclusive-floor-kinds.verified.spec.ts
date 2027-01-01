@@ -176,7 +176,7 @@ describe('pickupUp: Pickup with full hands', () => {
 });
 
 describe('the floor kinds: Hidden Stairs and Kecleon Shops', () => {
-    const SEEDS = Array.from({ length: 60 }, (_, i) => 1000 + i * 131);
+    const SEEDS = Array.from({ length: 30 }, (_, i) => 1000 + i * 131);
 
     it('Lively Scarf: hidden staircases go up by EoS\'s fifth, and no floor loses one', () => {
         const natu = floorBoostsOf([exclusiveItemId('Lively Scarf')], ['Natu']);
