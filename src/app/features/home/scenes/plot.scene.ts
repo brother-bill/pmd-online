@@ -940,19 +940,14 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * The structure on screen: the host's while visiting, ours at home. A
-     * starter's tent is the plain tent and their house the plain house, for
-     * everyone (owner 2026-12-21, `drawableHouse`).
+     * The structure on screen: the host's while visiting, ours at home, as
+     * the CDN can draw it (`drawableHouse`).
      */
     private viewStructure(): HouseDef {
         return drawableOnCdn(this.standingStructure(), this.sheetLoader);
     }
 
-    /**
-     * The structure the plot stands, before what 2D draws for it: the host's
-     * while visiting, ours at home. The camp's 3D view asks for its model,
-     * which a starter line has its own of (`camp3dHouseModelIds`).
-     */
+    /** The structure the plot stands: the host's while visiting, ours at home. */
     private standingStructure(): HouseDef {
         const snapshot = this.visits.snapshot();
         return snapshot
@@ -2377,7 +2372,6 @@ export class PlotScene extends DistrictScene {
             this.visits.snapshot();
             this.editor.tier();
             this.terrains.house();
-            this.terrains.heroTheme();
             this.view2d.camp();
             this.spotsUnchecked = true;
         });
@@ -3145,7 +3139,6 @@ export class PlotScene extends DistrictScene {
             this.editor.rooms();
             this.editor.tier();
             this.terrains.house();
-            this.terrains.heroTheme();
             this.terrains.def();
             // 2D-only mode coming or going (a failed camp view, a retry)
             // moves the ground and the pieces on screen.
@@ -3290,8 +3283,7 @@ export class PlotScene extends DistrictScene {
 
     /** A structure with the ground its 3D model stands on, at the model's full size. */
     private houseOf(drawn: HouseDef): { readonly house: PlotHouse; readonly id: string } {
-        const intended = this.standingStructure();
-        const id = camp3dHouseModelId({ structure: drawn.id, packModel: packHouseFor(this.homeLevel()), ...(intended.id !== drawn.id ? { intended: intended.id } : {}) });
+        const id = camp3dHouseModelId({ structure: drawn.id, packModel: packHouseFor(this.homeLevel()) });
         return { house: { ...drawn, model: houseModelFootprintPx(id) }, id };
     }
 
@@ -6697,13 +6689,12 @@ export class PlotScene extends DistrictScene {
 
     /**
      * The structure on the door as the camp's 3D view stands it, or null
-     * while its sheet is not up; `intended` as the camp's facts carry it,
-     * so the view asks the camp's model chain (doc 77 §3.2, B1).
+     * while its sheet is not up.
      */
     private campHouse(): CampHouse | null {
         const house = this.viewStructure();
         return this.sheetLoader.exists('objects', house.sheet)
-            ? { def: house, visual: this.loadedHouseVisual(house), intended: this.standingStructure(), modelScale: this.fittedHouse(house).scale, level: this.homeLevel() }
+            ? { def: house, visual: this.loadedHouseVisual(house), modelScale: this.fittedHouse(house).scale, level: this.homeLevel() }
             : null;
     }
 

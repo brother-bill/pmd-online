@@ -1,6 +1,5 @@
 import { DOCUMENT, DestroyRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { cropOf } from '../../../../../shared/config/crops.config';
-import { packsOn } from '../../../../../shared/config/pack-assets';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -20,7 +19,6 @@ import {
     WORKSHOP_STATIONS,
     WORKSHOP_TOOLS,
     scrollWareRecipe,
-    swatchShelf,
     wardrobeWareAccessory,
     wareKindKey,
     waresStockShelves,
@@ -67,8 +65,6 @@ import { registryItemId } from '../../../../../shared/config/treasure-box.config
 import { unlockedWildRows } from '../../../../../shared/lib/garden/garden';
 import { isWateringCan } from '../../../../../shared/lib/garden/garden-tend';
 import { PlantingGuideService } from '../../../../home/services/planting-guide.service';
-import { compareBySet } from '../../../../home/lib/furniture-sets';
-import { FURNITURE_SETS } from '../../../../home/config/furniture-sets.config';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { ShopRefreshService } from '../../../services/shop-refresh.service';
@@ -88,7 +84,6 @@ import { pictureModelId } from '../../../../../shared/components/item-icon/model
 import type { EmotePreviewSpeaker } from '../../../../multiplayer/ui/emote-preview/emote-preview-art.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
-import { SWATCH_FIT_TABLE } from '../../../../../shared/lib/home-layout/swatch-fit.token';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
 export interface BagRow {
@@ -118,14 +113,16 @@ function affordable(prices: readonly number[], money: number): number {
     return short < 0 ? prices.length : short;
 }
 
-/** Whether a ware is the old furniture, or the recipe for a piece of it; a garden bed's recipe stays. */
-function furnishesTheOldHome(itemKey: string): boolean {
+/**
+ * Whether a ware furnishes a home, or is the recipe for a piece that does.
+ * Furniture is the art packs', sold in the shop the player walks round; this
+ * counter keeps the garden's: flowers, a crop's bed and its recipe.
+ */
+function furnishesAHome(itemKey: string): boolean {
     const made = scrollWareRecipe(itemKey)?.output;
     if (made) return made.kind === 'furniture' && !cropOf(made.id) && !isFlowerRow(made.id);
-    return OLD_FURNISHING.has(wareKindKey(itemKey));
+    return wareKindKey(itemKey) === 'story.shop.kind.furniture';
 }
-/** The kinds of ware the packs' shop takes the place of. */
-const OLD_FURNISHING: ReadonlySet<string> = new Set(['story.shop.kind.furniture', 'story.shop.kind.wallpaper', 'story.shop.kind.flooring']);
 
 /**
  * A shop counter with no look of its own: what it has for sale today, what
@@ -141,7 +138,6 @@ export abstract class ShopCounter {
 
     protected readonly data = this.openedWith();
     protected readonly progress = inject(ProgressService);
-    protected readonly swatchFit = inject(SWATCH_FIT_TABLE);
     protected readonly records = inject(TownRecordsService);
     protected readonly emotes = inject(EmoteService);
     protected readonly wardrobe = inject(WardrobeOwnershipService);
@@ -188,12 +184,6 @@ export abstract class ShopCounter {
     protected readonly keeperKey =
         this.kind === 'wares' ? 'story.shop.keeper.sudowoodo' : 'story.shop.keeper.kecleon';
 
-    /**
-     * The furniture is the art packs', sold in the shop the player walks
-     * round: this counter keeps what is no furniture, and the old pieces are
-     * sold nowhere (owner 2026-12-22).
-     */
-    protected readonly besidePacks = this.kind === 'wares' && packsOn();
     protected readonly money = signal(0);
     protected readonly stock = signal<ShopStockEntry[]>([]);
     protected readonly bag = signal<BagRow[]>([]);
@@ -307,16 +297,6 @@ export abstract class ShopCounter {
     }
 
     /**
-     * The Wares counter's swatch shelf (doc 22 §5.3): never a daily roll,
-     * always the whole catalogue this save has EARNED by clearing dungeons,
-     * less what the fit table does not offer (#4727). An owned swatch the
-     * table hides still sells back here: the Sell list reads the bag.
-     */
-    protected readonly swatches = computed(() =>
-        this.kind === 'wares' ? swatchShelf(this.progress.clearedIds(), this.swatchFit) : [],
-    );
-
-    /**
      * The emote shelf (doc 23 §11.4): the whole catalogue minus what you
      * already own, never a daily roll. Reads the service's `owned` signal,
      * so a purchase takes its own row off the shelf without a refresh.
@@ -347,7 +327,7 @@ export abstract class ShopCounter {
      * Haggler IQ (doc 16): `HAGGLER_DISCOUNT` (0.2) while the team leader
      * has it unlocked. It reaches the day's STOCK (a Kecleon counter's roll,
      * the Mega counter, the Wares furniture from api-time) and the Sell tab,
-     * here at the square only: the rows built from the save (swatches, the
+     * here at the square only: the rows built from the save (the
      * garden, the workshop, the Wardrobe, emotes, the ground) keep their
      * list price, and a dungeon Kecleon stall has no Haggler term at all
      * (`kecleon-shop.config.ts`). `economy-claims.spec.ts` pins both.
@@ -399,11 +379,8 @@ export abstract class ShopCounter {
         return this.favorites().has(row.itemId) ? Math.min(1, loose) : loose;
     }
     /**
-     * The day's cells as the Wares shelves them: grouped by furniture set,
-     * in the sets table's order, then by name, with the pieces in no set
-     * after (#4820 part 5). A tab filters this list, so every furniture
-     * shelf comes out in that order. Only the day's roll is sorted: the
-     * rows built from the save (swatches, the garden, the workshop) keep
+     * The day's cells as the Wares shelves them: by name. Only the day's roll
+     * is sorted: the rows built from the save (the garden, the workshop) keep
      * their own order after it. The other counters keep the stock's.
      */
     protected readonly shelvedStock = computed(() => {
@@ -411,18 +388,9 @@ export abstract class ShopCounter {
         if (this.kind !== 'wares') return stock;
         const lang = documentLocale(this.document);
         return [...stock].sort(
-            (a, b) =>
-                compareBySet(a.itemKey, b.itemKey) ||
-                this.rowName(a.itemKey).localeCompare(this.rowName(b.itemKey), lang),
+            (a, b) => this.rowName(a.itemKey).localeCompare(this.rowName(b.itemKey), lang),
         );
     });
-
-    /**
-     * The set members this player owns, one copy or more: in the bag, in
-     * the storeroom or placed at home (a placed piece is still theirs).
-     * Read with the bag in `refresh`, so a purchase moves the count.
-     */
-    protected readonly ownedSetPieces = signal<ReadonlySet<string>>(new Set());
 
     /** Bag rows with the Haggler sell bonus applied (what sell() pays): the registry's sell price × 1.2, rounded. */
     protected readonly pricedBag = computed(() =>
@@ -477,20 +445,19 @@ export abstract class ShopCounter {
     /**
      * Everything this counter will sell today, before the tab filter: the
      * day's stock plus — at the Wares counter — the shelves built from the
-     * save, the swatch shelf among them, which are not a roll at all. One
-     * list, so a tab is a FILTER rather than a third source, and `act()` has
-     * one place to look a cell's id up.
+     * save, which are not a roll at all. One list, so a tab is a FILTER
+     * rather than a third source, and `act()` has one place to look a cell's
+     * id up.
      */
     protected readonly buyable = computed<ShopStockEntry[]>(() => [
         ...this.shelvedStock(),
-        ...this.swatches(),
         ...this.garden(),
         ...flowerSeedShelf(this.serverStock()?.dayKey ?? ''),
         ...this.workshop(),
         ...this.wardrobeRows(),
         ...this.emoteRows(),
         ...this.ground(),
-    ].filter(({ itemKey }) => !this.besidePacks || !furnishesTheOldHome(itemKey)));
+    ].filter(({ itemKey }) => this.kind !== 'wares' || !furnishesAHome(itemKey)));
 
     /**
      * A Kecleon counter's day roll, less what this counter has already sold
@@ -1292,13 +1259,6 @@ export abstract class ShopCounter {
             stations: new Set(WORKSHOP_STATIONS.filter(id => (isConvertedFurniture(id) ? hasTable : owned(id) || isFurniturePlaced(home.rooms, id)))),
             tools: new Set(WORKSHOP_TOOLS.filter(owned)),
         });
-        this.ownedSetPieces.set(
-            new Set(
-                FURNITURE_SETS.flatMap(set => set.members).filter(
-                    id => owned(id) || isFurniturePlaced(home.rooms, id),
-                ),
-            ),
-        );
     }
 
     /** What it was opened for; a counter that is no window of its own says so itself. */

@@ -8,12 +8,12 @@ import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../app/shared/lib
  * so the specs that show a reader asks the placement, never the row, build
  * the case here.
  *
- * `clay_vase` is a small 1×1 object row, a plain card picture, with a model
+ * `pot` is a small 1×1 object row, a plain card picture, with a model
  * slot of its own, allowed indoors and in the yard. Its host is `table`
- * (2×2) in a room and `plank_table` (2×1) in the yard, both real registry
+ * (2×2) in a room and `crafting_table` (2×1) in the yard, both real registry
  * rows, because `surfaceHostAt` reads the registry for a host.
  */
-export const DECOR_ON_HOST = { decor: 'clay_vase', roomHost: 'table', yardHost: 'plank_table' } as const;
+export const DECOR_ON_HOST = { decor: 'pot', roomHost: 'table', yardHost: 'crafting_table' } as const;
 
 export interface DecorOnHost {
     readonly room: RoomLayout;

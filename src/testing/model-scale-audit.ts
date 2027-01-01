@@ -3,9 +3,8 @@ import { CAMP_SCENERY, SCENERY_FOOTPRINT } from '../app/features/home/config/cam
 import { PLOT_SIGN_ART } from '../app/features/home/config/road-sign';
 import { FURNITURE_MODEL_BOUNDS, type FurnitureModelBounds } from '../app/features/home/config/furniture-model-bounds.generated';
 import { furniture3dFitRow } from '../app/features/home/config/furniture-3d-fit.config';
-import { FURNITURE_3D_HEIGHTS, furniture3dHeightBand } from '../app/features/home/config/furniture-3d-heights.config';
+import { furniture3dHeightBand } from '../app/features/home/config/furniture-3d-heights.config';
 import {
-    FURNITURE_TENT_ID,
     LEADER_WORLD,
     MODEL_SCALE_CLASSES,
     MODEL_SCALE_EXCEPTIONS,
@@ -111,17 +110,15 @@ function row(
 }
 
 /**
- * A furniture model's class: its own (`MODEL_SCALE_FURNITURE_CLASS`, a
- * starter's tent), else its fit band's (`furniture3dHeightBand`): a `top`
- * is a `table`, or a `counter` when its top stands over a table's.
+ * A furniture model's class: its own (`MODEL_SCALE_FURNITURE_CLASS`), else
+ * its fit band's (`furniture3dHeightBand`): a `top` is a `table`.
  */
 export function furnitureScaleClass(def: FurnitureDef, modelId: string): ModelScaleClass {
     const own = MODEL_SCALE_FURNITURE_CLASS[modelId];
     if (own) return own;
-    if (FURNITURE_TENT_ID.test(modelId)) return 'tent';
     const band = furniture3dHeightBand(def);
     switch (band.band) {
-        case 'top': return (band.max ?? 0) > FURNITURE_3D_HEIGHTS.tableTopCells * HOME_3D.cellWorld + EPS ? 'counter' : 'table';
+        case 'top': return 'table';
         case 'picture': return 'large';
         default: return band.band;
     }
@@ -136,7 +133,7 @@ export function furnitureScaleClass(def: FurnitureDef, modelId: string): ModelSc
 export function furnitureScaleBand(def: FurnitureDef, modelId: string): { readonly target: number; readonly min: number; readonly max: number } {
     const cls = furnitureScaleClass(def, modelId);
     const world = modelScaleBandWorld(cls);
-    if (MODEL_SCALE_FURNITURE_CLASS[modelId] || FURNITURE_TENT_ID.test(modelId) || cls === 'large') return world;
+    if (MODEL_SCALE_FURNITURE_CLASS[modelId] || cls === 'large') return world;
     const band = furniture3dHeightBand(def);
     return { target: Math.min(world.target, band.max ?? world.target), min: band.min, max: band.max ?? world.max };
 }
@@ -226,15 +223,13 @@ function campRows(): ModelScaleRow[] {
     const out: (ModelScaleRow | null)[] = [];
     const registry = MODEL_REGISTRY as Readonly<Record<string, ModelRow>>;
     for (const id of Object.keys(registry)) {
-        // A furniture model (the Little House, `house_normal`) is a furniture row, stood by the fit.
-        if (id in FURNITURE_MODEL_BOUNDS) continue;
-        if (id.startsWith('house_')) out.push(ownSizeRow(id, id, 'structure', id.startsWith('house_tent') ? 'tent' : 'structure'));
+        if (id.startsWith('house_')) out.push(ownSizeRow(id, id, 'structure', id === 'house_tent' ? 'tent' : 'structure'));
         else if (id.startsWith('pickup_')) out.push(ownSizeRow(id, id, 'pickup', 'pickup'));
         else if (id.startsWith('flower_') || id.startsWith('crop_')) out.push(ownSizeRow(id, id, 'garden', 'flower'));
     }
     out.push(ownSizeRow(WARES_STALL_MODEL, WARES_STALL_MODEL, 'stall', 'stall'));
     // Every signpost on the camp: the crossroads model scaled whole to its card's height (`camp3dStandLotSignModel`).
-    const bounds = FURNITURE_MODEL_BOUNDS[CAMP_3D_LOT_SIGN_MODEL];
+    const bounds = CAMP_MODEL_BOUNDS[CAMP_3D_LOT_SIGN_MODEL];
     if (bounds) {
         const file = sizeOf(bounds);
         const h = PLOT_SIGN_ART.feetRow * HOME_3D.worldPerTexel;

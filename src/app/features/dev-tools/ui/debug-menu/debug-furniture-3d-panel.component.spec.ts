@@ -14,6 +14,9 @@ import {
     rowVerdict,
 } from '../../../home/lib/furniture-3d-coverage';
 import { DebugFurniture3dPanelComponent } from './debug-furniture-3d-panel.component';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * Dev tools → Furniture in 3D: the coverage list by name, its count line,

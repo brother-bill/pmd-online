@@ -618,6 +618,7 @@ export class OpeningRunSim {
         });
         for (let t = 0; t < ENCOUNTER_TURN_LIMIT; t++) {
             withGameplayRng(this.stream, () => this.playTurn());
+            this.turnEnded();
             if (this.teams.every(tm => tm.leaderDown || tm.leader.stats.hp <= 0)) return false;
             if (this.living('wild').length === 0) break;
         }
@@ -625,6 +626,14 @@ export class OpeningRunSim {
         // Statuses wear off on the walk.
         for (const e of this.teamBodies()) this.status.clearAll(e);
         return true;
+    }
+
+    /** The end of one turn of a fight, everybody's. */
+    protected turnEnded(): void {}
+
+    /** What the player weighs a move's power by, besides its type. */
+    protected statBehind(_entity: DungeonEntity, _category: string): number {
+        return 1;
     }
 
     private place(entity: DungeonEntity, side: Body['side'], pos: GridPosition): void {
@@ -716,7 +725,7 @@ export class OpeningRunSim {
                     const stab = entity.stats.types.includes(move.type) ? 1.5 : 1;
                     const eff = calcPMDTypeEffectiveness(move.type, at.stats.types, GEN);
                     // PMD's 0 is "never misses".
-                    const score = move.basePower * stab * eff * (move.accuracy > 0 ? move.accuracy / 100 : 1);
+                    const score = move.basePower * stab * eff * (move.accuracy > 0 ? move.accuracy / 100 : 1) * this.statBehind(entity, move.category);
                     if (!best || score > best.score) best = { score, action: { type: 'attack', moveName, direction: dir } };
                     break;
                 }

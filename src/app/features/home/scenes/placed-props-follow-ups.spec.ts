@@ -9,6 +9,9 @@ import { furnitureBloom } from '../lib/furniture-glow';
 import { drawPlacedItem, placedPropLighting, placedPropName } from './placed-props';
 import type { PlacedPropOptions } from './placed-props';
 import type { FlowerStripSway } from './flower-strip-sway';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 

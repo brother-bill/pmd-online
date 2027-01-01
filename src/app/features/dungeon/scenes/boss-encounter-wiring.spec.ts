@@ -221,7 +221,7 @@ describe('boss encounter scene wiring', () => {
                 shopTheftValue: () => 0, runMoney: () => 0,
             },
             progression: { recordClear: vi.fn(async () => undefined) },
-            townRecords: { recordFoodRestock: vi.fn(async () => undefined) },
+            townRecords: { recordFoodRestock: vi.fn(async () => undefined), recordDungeonClear: async () => undefined },
             storyDirector: { recordFullClear: vi.fn(async () => undefined) }, auth: { accountVersion: 0 },
             grants: { grant: vi.fn(async (_grant: { id: string; itemId: string; qty: number; source: string }) => undefined) },
             crafting: { load: vi.fn(async () => new Set<string>()), learn: vi.fn(async () => []) },

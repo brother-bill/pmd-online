@@ -33,6 +33,8 @@ export interface FakePresence {
     hp: number;
     maxHp: number;
     inCutscene?: number;
+    /** The dungeon their run is in, as the real presence names it. */
+    dungeonId?: string;
 }
 
 /**

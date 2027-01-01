@@ -11,6 +11,9 @@ import { graphicsPreset, withGraphicsControl, type GraphicsPreset } from '../../
 import { campFireAlive } from './camp-3d-fire-host';
 import { burnsAsCampFire, Camp3dLights, campLightPool, campLightStrength, type Camp3dLampSource } from './camp-3d-lights';
 import { campTimeBlend } from './camp-time-of-day';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * The camp's furniture lights (the camp 3D furniture lights ticket): the

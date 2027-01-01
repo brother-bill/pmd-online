@@ -11,6 +11,9 @@ import { FURNITURE_MODEL_BOUNDS } from '../../config/furniture-model-bounds.gene
 import { home3dModelSpots } from './home-3d-models';
 import { home3dPieces, home3dShell } from './home-3d-layout';
 import { Home3dRoom, type Home3dModelSource } from './home-3d-room';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * Every furniture model stands ON what is under it (owner 2026-11-23, on
@@ -113,9 +116,9 @@ describe('every furniture model stands on what is under it: what it covers', () 
             && MODEL_REGISTRY[def.id as keyof typeof MODEL_REGISTRY]?.status === 'shipped'
             && FURNITURE_MODEL_BOUNDS[def.id] !== undefined);
         expect(new Set([...objects, ...surfaces].map(def => def.id))).toEqual(new Set(shipped.map(def => def.id)));
-        expect(objects.length).toBeGreaterThan(200);
-        expect(surfaces.length).toBeGreaterThanOrEqual(15);
-        expect(hosts.length).toBeGreaterThanOrEqual(30);
+        expect(objects.length).toBeGreaterThan(40);
+        expect(surfaces.length).toBeGreaterThanOrEqual(3);
+        expect(hosts.length).toBeGreaterThanOrEqual(5);
     });
 
     it('takes the title film\'s plants and pots into it', () => {

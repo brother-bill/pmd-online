@@ -2323,7 +2323,7 @@ export interface AbilityFormeChange {
 
 /** True when `entity` is in the alternate forme of `ability`'s pair. */
 function inAlternateForme(entity: DungeonEntity, ability: string): boolean {
-    const pair = abilityFormePair(ability);
+    const pair = abilityFormePair(ability, entity.speciesName);
     const forme = entity.formeSpecies;
     return !!pair && forme !== undefined && forme.toLowerCase() === pair.alternate.species.toLowerCase();
 }
@@ -2332,9 +2332,10 @@ function inAlternateForme(entity: DungeonEntity, ability: string): boolean {
  * Formes that change mid-floor (#6486, part 18): the forme this body's
  * ability switches it to at `moment`, or null when it stays as it is.
  * `turnEnd` (the end of each of its turns): Schooling and Shields Down
- * read its HP against their share (`hpAbove`), Hunger Switch flips.
- * `floorEntry` (a floor begins with it there): the HP readings again, and
- * Tera Shift. `leavingFloor` (the stairs, a pitfall, a leader stepping
+ * read its HP against their share (`hpAbove`), Power Construct too, one way
+ * (`hpAtOrBelow`), and Hunger Switch flips. `floorEntry` (a floor begins with
+ * it there): the HP readings again, Power Construct's both ways, and Tera
+ * Shift. `leavingFloor` (the stairs, a pitfall, a leader stepping
  * down): Zero to Hero. Only a body of the pair's species, standing, ever
  * changes (`abilityFormeTarget`). Reads no RNG.
  */
@@ -2349,6 +2350,12 @@ export function abilityFormeAt(entity: DungeonEntity, moment: FormeAbilityMoment
                     alternate = entity.stats.hp > entity.stats.maxHp * (mechanic.fraction ?? 0);
                 }
                 break;
+            case 'hpAtOrBelow': {
+                const low = entity.stats.hp <= entity.stats.maxHp * (mechanic.fraction ?? 0);
+                // For the floor: only a new one takes it back.
+                if (moment === 'floorEntry' || (moment === 'turnEnd' && low)) alternate = low;
+                break;
+            }
             case 'eachTurn':
                 if (moment === 'turnEnd') alternate = !inAlternateForme(entity, name);
                 break;

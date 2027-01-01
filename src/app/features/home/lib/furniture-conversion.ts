@@ -1,9 +1,8 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { CRAFT_RECIPES, CRAFT_TABLE_UPGRADES, RETIRED_STATION_LEVEL } from '../../../shared/config/craft-recipes.config';
+import { CRAFT_TABLE_UPGRADES, RETIRED_STATION_LEVEL } from '../../../shared/config/craft-recipes.config';
 import { CRAFTING_TABLE_WARE } from '../../../shared/config/crafting-table-piece';
 import { CRAFTING_TABLE_ID } from '../../../shared/config/furniture-registry';
-import { isReplacedFurniture } from '../../../shared/config/furniture-old.config';
-import { FURNITURE_REFUNDS, FURNITURE_SWAPS } from '../../../shared/config/furniture-swaps.config';
+import { FURNITURE_REFUNDS, FURNITURE_SWAPS, OLD_SCROLLS } from '../../../shared/config/furniture-swaps.config';
 import { PACK_PRIZES } from '../../../shared/config/pack-prizes.config';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
@@ -83,7 +82,7 @@ export const OLD_FURNITURE: ReadonlyMap<string, OldPiece> = new Map<string, OldP
  * each once.
  */
 export const LOST_RECIPES = 'recipe_scrolls';
-const SCROLL_RECIPES: ReadonlySet<string> = new Set(CRAFT_RECIPES.filter(({ learn, output }) => learn === 'scroll' && output.kind === 'furniture' && isReplacedFurniture(output.id)).map(({ id }) => id));
+const SCROLL_RECIPES: ReadonlySet<string> = new Set(OLD_SCROLLS);
 
 /** What a player learned from scrolls and can make no more. A starter's recipe, and one a story or a rank taught, was never paid for. */
 export function lostRecipes(known: readonly string[]): Counts {

@@ -27,6 +27,7 @@
  *   tick. A type AI Brooch gave (EX-6g) goes with the item, here.
  */
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { moveMaxHp } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { addCombatBonus } from '../turn-system/combat-bonus';
 import type { EntityStats } from '../turn-system/entity-types';
 import { EXCLUSIVE_GRANT_STATS, type ExclusiveGrant } from './exclusive-bag-hook';
@@ -42,9 +43,10 @@ export function applyExclusiveGrant(stats: EntityStats, grant: ExclusiveGrant): 
     const kept: NonNullable<EntityStats['exclusiveGrant']> = {};
     for (const stat of EXCLUSIVE_GRANT_STATS) {
         // Max HP stops at the most a Pokémon has, so the body notes what it
-        // was really given, and that much comes off again.
+        // was really given, and that much comes off again. One in a forme that
+        // is past it keeps the whole amount under the limit (`moveMaxHp`).
         const amount =
-            stat === 'maxHp'
+            stat === 'maxHp' && !stats.maxHpCut
                 ? Math.min(grant.maxHp ?? 0, Math.max(0, BALANCE.boostLimits.maxHp - stats.maxHp + (had.maxHp ?? 0)))
                 : (grant[stat] ?? 0);
         if (amount) kept[stat] = amount;
@@ -52,9 +54,9 @@ export function applyExclusiveGrant(stats: EntityStats, grant: ExclusiveGrant): 
         if (!delta) continue;
         changed = true;
         if (stat === 'maxHp') {
-            stats.maxHp += delta;
-            if (delta < 0) stats.hp = Math.min(stats.hp, stats.maxHp);
-            else if (stats.hp > 0) stats.hp += delta;
+            const moved = moveMaxHp(stats, delta);
+            if (moved < 0) stats.hp = Math.min(stats.hp, stats.maxHp);
+            else if (stats.hp > 0) stats.hp += moved;
         } else {
             stats[stat] += delta;
             addCombatBonus(stats, stat, delta);

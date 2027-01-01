@@ -8,11 +8,6 @@ import { emptyCampaignsRecord, migrateStoryRecord } from '../../story/lib/story-
 import { storyCampaigns } from '../../story/lib/campaign-registry';
 import { runStoryMoment } from '../../story/lib/story-director';
 import { buildGateSnapshot } from '../../story/services/gate-snapshot';
-import { heroStarterTheme } from './home.service';
-import { drawableHouse, homeStructureFor } from '../../../shared/config/home/house-registry';
-import type { HouseDef } from '../../../shared/config/home/house-registry';
-import { houseSheetUsable } from '../lib/house-visual';
-import type { SheetEntry } from '../../../shared/lib/rendering/sheet-manifest';
 
 function setup(held: string[], cleared: string[] = [], home: { tier?: number } = { tier: 0 }, storyFlags: Record<string, boolean> = {}, tutorialSettled = true) {
     const profile = {
@@ -114,63 +109,6 @@ describe('cold Play destination for the e2e seeds', () => {
         const before = structuredClone(profile);
         expect(await service.coldStartAtHome()).toBe(atHome);
         expect(profile).toEqual(before);
-    });
-});
-
-/**
- * `e2e/tests/home-arrival.spec.ts`'s plot, from its seed: the fixture's reset
- * stamps the quiz starter (`DEFAULT_STARTER`, Charmander) as the story hero,
- * the test recruits Pikachu as Partner and sets tier 1. Read through the real
- * cast reader, that is Charmander's line, and tier 1 stands its house (#1365),
- * not the plain one the e2e expected until 2026-11-14 (build-sites run
- * 43572939467). The plain house there could only come from a manifest
- * without the hero row, which the last case pins.
- */
-describe('the e2e seed\'s tier-1 house', () => {
-    const roster = [
-        { id: 'hero', species: 'Charmander', dexNo: 4, partySlot: 0, recruitedAt: '2026-11-14T08:00:00.000Z' },
-        { id: 'partner', species: 'Pikachu', dexNo: 25, partySlot: 1, recruitedAt: '2026-11-14T08:00:00.001Z' },
-    ];
-    const profile = { heroRosterId: 'hero', partnerRosterId: 'partner' };
-
-    function reader(): StoryStateService {
-        // The real cast reader over the seeded save; a write would throw on the missing method.
-        const story = Object.create(StoryStateService.prototype) as StoryStateService;
-        Object.assign(story, {
-            save: { getProfile: async () => profile, getRoster: async () => roster },
-            trans: { instant: (key: string) => key },
-        });
-        return story;
-    }
-
-    /** A manifest row on the accepted 448×336 grid, as the CDN's objects manifest carries it. */
-    function row(key: string): SheetEntry {
-        return {
-            key, name: key.split('.')[0], suffix: key.split('.')[1], image: `${key}.png`, json: `${key}.json`,
-            width: 448, height: 336, rows: 3, frames_per_row: 4, frame_width: 112, frame_height: 112,
-            row_directions: ['closed', 'ajar', 'open'], flip_hint: false,
-        } as SheetEntry;
-    }
-
-    /** What the plot draws (`drawableOnCdn`) against a manifest of these keys. */
-    function onCdn(def: HouseDef, keys: string[]): string {
-        const rows = new Map(keys.map(key => [key, row(key)]));
-        return drawableHouse(def, sheet => houseSheetUsable(def, sheet, key => rows.get(key))).id;
-    }
-
-    it('is Charmander\'s line, whose house is h1s02', async () => {
-        const theme = await heroStarterTheme(reader());
-        expect(theme).toBe('charmander');
-        expect(homeStructureFor('house', 1, theme).id).toBe('h1s02');
-        // Tier 0 would have been the hero's tent, which is what the deed replaces.
-        expect(homeStructureFor('house', 0, theme).id).toBe('tent_charmander');
-    });
-
-    it('draws the plain house in 2D, whether or not the CDN still carries h1s02\'s sheets', async () => {
-        const standing = homeStructureFor('house', 1, await heroStarterTheme(reader()));
-        const plain = ['House_Normal_V2.None', 'House_Normal_V2.Night'];
-        expect(onCdn(standing, [...plain, 'House_Hero_Charmander_V1.None', 'House_Hero_Charmander_V1.Night'])).toBe('house');
-        expect(onCdn(standing, plain)).toBe('house');
     });
 });
 

@@ -32,6 +32,10 @@ which the view's `scene.start()` sits outside of on purpose).
 
 ---
 
+> **No starter tents or houses since 2027-01-01** ([doc 22 §5.2a](22-home-building.md)).
+> What this document says of `house_tent_*` and `house_h1s01` to `house_h1s16`
+> is the record of how they were built.
+
 > **Four camps since 2026-12-25.** The Garden, the Snow and the Canyon were
 > removed with the home rebuild (`RETIRED_CAMPS` in `terrain-registry.ts`): a
 > base there moves to the Forest or the Cliff with its house and yard, and

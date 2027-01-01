@@ -7,6 +7,9 @@ import { EXTERIOR_ID, footprintSize, type PlacedItem, type RoomLayout } from '..
 import { decorOnHost } from '../../../../testing/decor-on-host';
 import { FURNITURE_3D_FIT_ROWS, furniture3dFitRow } from '../config/furniture-3d-fit.config';
 import { FURNITURE_3D_FIT, furniture3dAnchorShift, furniture3dFit, furniture3dSpotPlan, furniture3dWalls } from './furniture-3d-fit';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * The one fit rule (owner 2026-11-24: "can nothing sit flush next to each

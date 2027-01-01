@@ -1,5 +1,4 @@
 import type { StageTime } from '../../../../shared/lib/three/stage-time';
-import type { FurnitureMaterialGrade } from '../../../../shared/config/furniture-material-grades.config';
 import { FURNITURE_REGISTRY, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import {
     MODEL_REGISTRY,
@@ -60,9 +59,9 @@ export interface ModelViewerEntry {
 /** The camp's own set dressing before it had a family prefix (`forest-tree`, `camp-fire`). */
 const LEGACY_SCENERY: ReadonlySet<string> = new Set(['forest-tree', 'forest-stump', 'forest-rock', 'camp-fire']);
 
-/** A furniture row that is a sign or a board: lettering a model has to keep readable. */
+/** A sign: lettering a model has to keep readable. */
 function isSign(id: string): boolean {
-    return id === 'sign' || id.startsWith('sign_') || id.endsWith('_board');
+    return id === 'sign' || id.startsWith('sign_');
 }
 
 /**
@@ -78,8 +77,8 @@ export function modelViewerKind(id: string, furniture: Readonly<Record<string, F
     // Whiscash Pond's own (`LAKE_MODEL_IDS`), sized in lake units, not the camp's.
     if (id.startsWith('lake_')) return 'lake';
     if (id.startsWith('scenery_') || LEGACY_SCENERY.has(id)) return 'scenery';
+    if (isSign(id)) return 'sign';
     if (Object.prototype.hasOwnProperty.call(furniture, id)) {
-        if (isSign(id)) return 'sign';
         return ROOM_MODEL_FURNITURE.includes(id) ? 'furniture-room' : 'furniture-yard';
     }
     return 'scenery';
@@ -332,12 +331,6 @@ export interface ModelViewerStageDeps {
     readonly manifest: () => Promise<ModelManifest | null>;
     /** The registry the library reads; absent, `MODEL_REGISTRY`. */
     readonly registry?: Readonly<Record<string, ModelRow>>;
-    /**
-     * The color grades the library applies (`PmdModelLibrary`'s `grades`);
-     * absent, the shipped table. The material audit's "before" capture
-     * passes none.
-     */
-    readonly grades?: Readonly<Record<string, FurnitureMaterialGrade>>;
     readonly reducedMotion: boolean;
     readonly onTimeout?: (url: string, elapsedMs: number) => void;
     /** A frame threw; the loop has stopped. */

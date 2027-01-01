@@ -32,11 +32,12 @@ export interface BootPage {
     storage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
     /** Does the server answer for the page now? */
     reachable(): Promise<boolean>;
-    reload(): void;
+    /** `fresh`: without this browser's offline copy, which may be what lacks the file. */
+    reload(fresh: boolean): void;
 }
 
 /** `beforeReload` puts back what this load took off the page (`returnBrowserAuthCallback`). */
-export function browserBootPage(beforeReload: () => void): BootPage {
+export function browserBootPage(beforeReload: () => void, reloadFresh?: () => void): BootPage {
     return {
         storage: () => window.sessionStorage,
         reachable: () =>
@@ -44,9 +45,10 @@ export function browserBootPage(beforeReload: () => void): BootPage {
                 response => response.ok,
                 () => false,
             ),
-        reload: () => {
+        reload: fresh => {
             beforeReload();
-            window.location.reload();
+            if (fresh && reloadFresh) reloadFresh();
+            else window.location.reload();
         },
     };
 }
@@ -60,6 +62,9 @@ export function browserBootPage(beforeReload: () => void): BootPage {
  *   game's own notice for the browser's error page.
  * - A browser that refuses storage could not count, so it gives up at once
  *   and the player gets the notice's Reload button.
+ * - The first try is a plain reload: most failures are a connection that
+ *   dropped for a moment. From the second on the offline copy goes first: a
+ *   copy that lost a file gives the same failure on every plain reload.
  * - `onWaiting` is handed a function that ends the wait now (the notice's
  *   Try again), and `null` once the wait is over.
  */
@@ -72,7 +77,7 @@ export async function reloadForMissingCode(
         await waitOrSkip(delaysMs[tried], onWaiting);
         if (!noteTries(page, tried + 1)) return 'gave-up';
         if (await page.reachable()) {
-            page.reload();
+            page.reload(tried > 0);
             return 'reloading';
         }
     }

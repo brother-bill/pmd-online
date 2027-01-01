@@ -43,10 +43,10 @@
  *
  *     furniture  every id `isWaresRollCandidate` accepts (an ITEM_REGISTRY
  *                furniture row with shopWeight > 0, not a mega stone, not
- *                `isCraftGated('furniture', id)`)
+ *                `isCraftGated('furniture', id)`, not in `OLD_CRAFTED`)
  *                id = item id, shelf = the furniture def's category,
  *                buyPrice / sellPrice / shopWeight = the ItemDef's,
- *                set = true when any FURNITURE_SETS row lists the id
+ *                set = true for a piece of `OLD_SET_PIECES`
  *                (the Wares set slots draw from these, owner 2026-11-24)
  *     wardrobe   `waresAccessories()` minus `isCraftGated('accessory', id)`
  *                id = wardrobeWareId(def.id), shelf 'wardrobe', slot = def.slot,
@@ -79,8 +79,8 @@ import { join } from 'node:path';
 import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID, isFormeItem, isLookalikeFamily } from '../src/app/shared/config/item-registry.ts';
 import type { ItemDef } from '../src/app/shared/config/item-registry.ts';
 import { isTreasureBox } from '../src/app/shared/config/treasure-box.config.ts';
-import { getFurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
-import { FURNITURE_SETS } from '../src/app/features/home/config/furniture-sets.config.ts';
+import { getFurniturePiece } from '../src/app/shared/config/furniture-registry.ts';
+import { OLD_CRAFTED, OLD_SET_PIECES } from './old-wares.ts';
 import { waresAccessories } from '../src/app/shared/config/accessories.config.ts';
 import { BALANCE } from '../src/app/shared/config/balance.config.ts';
 import { CRAFT_RECIPES, PACK_PIECE_RECIPES } from '../src/app/shared/config/craft-recipes.config.ts';
@@ -174,7 +174,7 @@ const OFF_MARKET_CATEGORIES: ReadonlySet<ItemDef['category']> = new Set(['materi
  * materials. Omitted for the same byte-identical reason. The Crafting Table
  * is Kecleon's (`source: 'wares'`), so it is an ordinary furniture row.
  */
-const isCraftedOnly = (item: ItemDef): boolean => getFurnitureDef(item.id)?.source === 'craft';
+const isCraftedOnly = (item: ItemDef): boolean => getFurniturePiece(item.id)?.source === 'craft';
 
 /**
  * The lookalikes and the Plain Seed (doc 06 §3.12, #6643) are omitted too,
@@ -233,15 +233,6 @@ interface WaresRow {
 }
 
 /**
- * Every furniture id a set lists (`FURNITURE_SETS`, the app's sets table).
- * The flag is what api-time's two daily set slots draw from
- * (docs/art/furniture-sets-2026-11, "Set slots in the daily Wares roll"),
- * since pmd-contracts has no sets table of its own. A set added or edited
- * there therefore moves this file and api-time's roll.
- */
-const SET_MEMBER_IDS: ReadonlySet<string> = new Set(FURNITURE_SETS.flatMap(set => set.members));
-
-/**
  * The Wares floors, for the furniture floor's reason: each kind arrives from a
  * runtime fold (the furniture registry into ITEM_REGISTRY, the accessory and
  * recipe catalogues through their builders). A fold that comes back empty must
@@ -252,12 +243,12 @@ const MIN_WARES_WARDROBE_ROWS = 30;
 const MIN_WARES_SCROLL_ROWS = 60;
 
 const waresFurniture: WaresRow[] = Object.values(ITEM_REGISTRY)
-    .filter(item => isWaresRollCandidate(item.id))
+    .filter(item => isWaresRollCandidate(item.id) && !OLD_CRAFTED.has(item.id))
     .map(item => {
-        const def = getFurnitureDef(item.id);
+        const def = getFurniturePiece(item.id);
         if (!def) {
             console.error(
-                `✖ Wares candidate "${item.id}" has no FURNITURE_REGISTRY row, so it has no shelf — ` +
+                `✖ Wares candidate "${item.id}" has no furniture row, so it has no shelf — ` +
                     'refusing to write a Wares catalog with a row api-time cannot place.',
             );
             process.exit(1);
@@ -266,7 +257,7 @@ const waresFurniture: WaresRow[] = Object.values(ITEM_REGISTRY)
             id: item.id,
             kind: 'furniture',
             shelf: def.category,
-            ...(SET_MEMBER_IDS.has(item.id) ? { set: true as const } : {}),
+            ...(OLD_SET_PIECES.has(item.id) ? { set: true as const } : {}),
             buyPrice: item.buyPrice,
             sellPrice: item.sellPrice,
             shopWeight: item.shopWeight,

@@ -19,6 +19,9 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { Scenes } from '../../../shared/enums/scenes';
 import { YARD_PLOTS } from '../../../shared/config/home/yard-plots.config';
 import { clampCenterToRoom } from '../../../shared/lib/rendering/room-camera-bounds';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 function placed(id: string, x: number, y: number, rot: 0 | 1 = 0): PlacedItem {
     return { instanceId: id, furnitureId: id, x, y, rot, layer: getFurnitureDef(id)!.layer };
