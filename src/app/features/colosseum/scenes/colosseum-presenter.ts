@@ -868,7 +868,10 @@ export class ColosseumPresenter {
             f.dir = strike.dir;
             let move: ReturnType<typeof getPMDMove> | undefined;
             try {
-                move = userMoveEffect(getPMDMove(strike.move), { species: f.species });
+                move = userMoveEffect(getPMDMove(strike.move), {
+                    species: f.species,
+                    ...(strike.type ? { strikeType: strike.type } : {}),
+                });
             } catch {
                 move = undefined;
             }

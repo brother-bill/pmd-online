@@ -28,7 +28,6 @@ import {
     leavesOneHp,
     liftedFromTarget,
     isStoringMove,
-    bodyMoveUser,
     getPMDMove,
     userMoveEffect,
     moveDamageRule,
@@ -68,6 +67,7 @@ import {
     strikeIsSureHit,
     strikeMoveAccuracy,
     strikeMoveType,
+    strikeUser,
     strikeSpeciesOf,
     type StrikeMoveType,
     type StrikeUse,
@@ -348,11 +348,12 @@ function isFoeBody(body: DungeonEntity): boolean {
  * they travel together (a key is useless to the renderer without its
  * fallback and its animation shape) and are spread at nine sites. A5 added
  * the three beam fields to the same bundle for the same reason. The effect is
- * the one `attacker`'s forme gives the move (`userMoveEffect`).
+ * the one of the type the strike has (`userMoveEffect`).
  */
 function moveVfx(
     attacker: DungeonEntity,
     used: PMDMove | null | undefined,
+    context: TurnEngineContext,
 ): Pick<
     CombatResult,
     | 'particleKey'
@@ -363,7 +364,7 @@ function moveVfx(
     | 'beamShape'
     | 'vfxAnchor'
 > {
-    const move = used && userMoveEffect(used, bodyMoveUser(attacker));
+    const move = used && userMoveEffect(used, strikeUser(attacker, used, context));
     return {
         particleKey: move?.particleKey,
         particleFallbackKey: move?.particleFallbackKey,
@@ -855,7 +856,7 @@ export class CombatResolver {
                     damage: 0,
                     messages: [],
                     targetDefeated: false,
-                    ...moveVfx(attacker, moveData),
+                    ...moveVfx(attacker, moveData, context),
                     attackerPosition: { ...attacker.position },
                 },
             ];
@@ -915,7 +916,7 @@ export class CombatResolver {
                     damage: 0,
                     messages: [logLine('dungeon.log.combat.failed')],
                     targetDefeated: false,
-                    ...moveVfx(attacker, moveData),
+                    ...moveVfx(attacker, moveData, context),
                     attackerPosition: { ...attacker.position },
                     // Never aimed, so it never left its user.
                     shotEnd: { ...attacker.position },
@@ -978,7 +979,7 @@ export class CombatResolver {
                     damage: 0,
                     messages: [stopped],
                     targetDefeated: false,
-                    ...moveVfx(attacker, moveData),
+                    ...moveVfx(attacker, moveData, context),
                     attackerPosition: { ...attacker.position },
                 },
             ];
@@ -1010,7 +1011,7 @@ export class CombatResolver {
                         damage: 0,
                         messages: [],
                         targetDefeated: false,
-                        ...moveVfx(attacker, moveData),
+                        ...moveVfx(attacker, moveData, context),
                         attackerPosition: { ...attacker.position },
                     },
                 ];
@@ -1040,7 +1041,7 @@ export class CombatResolver {
                     damage: 0,
                     messages: [],
                     targetDefeated: false,
-                    ...moveVfx(attacker, moveData),
+                    ...moveVfx(attacker, moveData, context),
                     attackerPosition: { ...attacker.position },
                     shotEnd: reach.end,
                 },
@@ -1154,7 +1155,7 @@ export class CombatResolver {
                     damage: 0,
                     messages: [],
                     targetDefeated: false,
-                    ...moveVfx(attacker, moveData),
+                    ...moveVfx(attacker, moveData, context),
                     attackerPosition: { ...attacker.position },
                 });
             }
@@ -1223,7 +1224,7 @@ export class CombatResolver {
             messages: [],
             targetDefeated: false,
             targetId: target?.id,
-            ...moveVfx(attacker, move),
+            ...moveVfx(attacker, move, context),
             attackerPosition: { ...attacker.position },
             targetPosition: target ? { ...target.position } : undefined,
         };
@@ -1387,7 +1388,7 @@ export class CombatResolver {
         // A trap that answers with its move remembers which move that is.
         const data = answersWithStrike(moveName) ? { moveName } : undefined;
         const lay = (body: DungeonEntity): CombatResult => ({
-            ...this.selfMoveResult(attacker, body, moveData),
+            ...this.selfMoveResult(attacker, body, moveData, context),
             // A state already up fails (StatusEngine.apply refuses a duplicate).
             statusApplied: context.applyStatusToEntity?.(body, state, undefined, data) ? [state] : [],
         });
@@ -1423,8 +1424,7 @@ export class CombatResolver {
             hit: true,
             damage: 0,
             targetDefeated: false,
-            particleKey: moveData?.particleKey,
-            animationType: moveData?.animationType,
+            ...moveVfx(attacker, moveData, context),
             attackerPosition: { ...attacker.position },
         };
         const failed = (): CombatResult[] => {
@@ -1499,7 +1499,7 @@ export class CombatResolver {
             damage: 0,
             messages: [],
             targetDefeated: false,
-            ...moveVfx(attacker, moveData),
+            ...moveVfx(attacker, moveData, context),
             attackerPosition: { ...attacker.position },
         };
 
@@ -1611,21 +1611,26 @@ export class CombatResolver {
             messages,
             targetDefeated: false,
             targetId: attacker.id,
-            ...moveVfx(attacker, moveData),
+            ...moveVfx(attacker, moveData, context),
             attackerPosition: { ...attacker.position },
             targetPosition: { ...attacker.position },
         };
     }
 
     /** What a self move that rolls nothing did to one body: the user, or a teammate it is shared with. */
-    private static selfMoveResult(attacker: DungeonEntity, body: DungeonEntity, moveData: PMDMove | null): CombatResult {
+    private static selfMoveResult(
+        attacker: DungeonEntity,
+        body: DungeonEntity,
+        moveData: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult {
         return {
             hit: true,
             damage: 0,
             messages: [],
             targetDefeated: false,
             targetId: body.id,
-            ...moveVfx(attacker, moveData),
+            ...moveVfx(attacker, moveData, context),
             attackerPosition: { ...attacker.position },
             targetPosition: { ...body.position },
         };
@@ -1692,7 +1697,7 @@ export class CombatResolver {
             hit: true,
             damage: 0,
             targetDefeated: false,
-            ...moveVfx(attacker, moveData),
+            ...moveVfx(attacker, moveData, context),
             attackerPosition: { ...attacker.position },
         };
         const team = RangeResolver.findTargetsInRange(attacker, HEALING_WISH_MOVE, context, action.confused)
@@ -1832,7 +1837,7 @@ export class CombatResolver {
             messages: [failed],
             targetDefeated: false,
             targetId: attacker.id,
-            ...moveVfx(attacker, moveData),
+            ...moveVfx(attacker, moveData, context),
             attackerPosition: { ...attacker.position },
             targetPosition: { ...attacker.position },
         };
@@ -1902,7 +1907,7 @@ export class CombatResolver {
             const line = warped ? logLine('dungeon.log.combat.teleported', { name: who(body) }) : held;
             context.addMessage(line);
             return {
-                ...this.selfMoveResult(attacker, body, moveData),
+                ...this.selfMoveResult(attacker, body, moveData, context),
                 messages: [line],
                 ...(theirs ? { warpedBy: TELEPORT_MOVE } : {}),
             };
@@ -1976,7 +1981,7 @@ export class CombatResolver {
                     damage: 0,
                     messages: [failed],
                     targetDefeated: false,
-                    ...moveVfx(attacker, moveData),
+                    ...moveVfx(attacker, moveData, context),
                     attackerPosition: { ...attacker.position },
                 },
             ];
@@ -2089,7 +2094,7 @@ export class CombatResolver {
                 messages: [line],
                 targetDefeated: false,
                 targetId: body.id,
-                ...moveVfx(attacker, moveData),
+                ...moveVfx(attacker, moveData, context),
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...body.position },
                 boostDeltas,
@@ -2115,7 +2120,7 @@ export class CombatResolver {
             hit: true,
             damage: 0,
             targetDefeated: false,
-            ...moveVfx(attacker, moveData),
+            ...moveVfx(attacker, moveData, context),
             attackerPosition: { ...attacker.position },
         };
         if (bodies.length === 0) {
@@ -2155,7 +2160,7 @@ export class CombatResolver {
             damage: 0,
             messages: [],
             targetDefeated: false,
-            ...moveVfx(attacker, moveData),
+            ...moveVfx(attacker, moveData, context),
             attackerPosition: { ...attacker.position },
         };
         const fail = (line: LogLine) => {
@@ -3183,6 +3188,9 @@ export class CombatResolver {
         } catch {
             move = null;
         }
+        // Read before the hit settles: what it does (a sky, a type) must not
+        // change what it is drawn as.
+        const vfx = moveVfx(attacker, move, context);
 
         // Protect and the team guards (doc 30 §1.1, doc 83 §3.14): no damage
         // and no status FROM MOVES of the kind the guard holds. Checked
@@ -3204,7 +3212,7 @@ export class CombatResolver {
                 messages: [blocked],
                 targetDefeated: false,
                 targetId: target.id,
-                ...moveVfx(attacker, move),
+                ...vfx,
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };
@@ -3239,7 +3247,7 @@ export class CombatResolver {
                 messages: [blocked],
                 targetDefeated: false,
                 targetId: target.id,
-                ...moveVfx(attacker, move),
+                ...vfx,
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };
@@ -3270,7 +3278,7 @@ export class CombatResolver {
                 targetDefeated: false,
                 targetId: target.id,
                 ...(Object.keys(raised).length > 0 ? { boostDeltas: raised } : {}),
-                ...moveVfx(attacker, move),
+                ...vfx,
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };
@@ -3299,7 +3307,7 @@ export class CombatResolver {
                     messages: [blocked],
                     targetDefeated: false,
                     targetId: target.id,
-                    ...moveVfx(attacker, move),
+                    ...vfx,
                     attackerPosition: { ...attacker.position },
                     targetPosition: { ...target.position },
                 };
@@ -3373,7 +3381,7 @@ export class CombatResolver {
                 messages: [refused],
                 targetDefeated: false,
                 targetId: target.id,
-                ...moveVfx(attacker, move),
+                ...vfx,
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
                 typeEffectiveness: 0,
@@ -3409,7 +3417,7 @@ export class CombatResolver {
                 messages: [missMsg],
                 targetDefeated: false,
                 targetId: target.id,
-                ...moveVfx(attacker, move),
+                ...vfx,
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };
@@ -3438,7 +3446,7 @@ export class CombatResolver {
                 messages: [blockMsg],
                 targetDefeated: false,
                 targetId: target.id,
-                ...moveVfx(attacker, move),
+                ...vfx,
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };
@@ -3552,7 +3560,7 @@ export class CombatResolver {
                 messages: [failed],
                 targetDefeated: false,
                 targetId: target.id,
-                ...moveVfx(attacker, move),
+                ...vfx,
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };
@@ -3614,7 +3622,7 @@ export class CombatResolver {
                 messages,
                 targetDefeated: false,
                 targetId: target.id,
-                ...moveVfx(attacker, move),
+                ...vfx,
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };
@@ -3669,7 +3677,7 @@ export class CombatResolver {
                 messages,
                 targetDefeated: false,
                 targetId: target.id,
-                ...moveVfx(attacker, move),
+                ...vfx,
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
                 boostDeltas,
@@ -3692,7 +3700,7 @@ export class CombatResolver {
                 damage: 0,
                 messages,
                 targetDefeated: false,
-                ...moveVfx(attacker, move),
+                ...vfx,
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };
@@ -3716,7 +3724,7 @@ export class CombatResolver {
                 messages,
                 targetDefeated: false,
                 targetId: target.id,
-                ...moveVfx(attacker, move),
+                ...vfx,
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
                 typeEffectiveness: damageResult.typeEffectiveness,
@@ -4293,7 +4301,7 @@ export class CombatResolver {
             messages,
             targetDefeated,
             targetId: target.id,
-            ...moveVfx(attacker, move),
+            ...vfx,
             attackerPosition: struckFrom,
             targetPosition: { ...target.position },
             isCritical: damageResult.isCritical,
@@ -4411,7 +4419,7 @@ export class CombatResolver {
             messages,
             targetDefeated,
             targetId: target.id,
-            ...moveVfx(attacker, move),
+            ...moveVfx(attacker, move, context),
             attackerPosition: { ...attacker.position },
             targetPosition: { ...target.position },
             typeEffectiveness,
@@ -4641,7 +4649,7 @@ export class CombatResolver {
             messages,
             targetDefeated: false,
             targetId: target.id,
-            ...moveVfx(attacker, move),
+            ...moveVfx(attacker, move, context),
             attackerPosition: { ...attacker.position },
             targetPosition: { ...target.position },
             statusApplied,
@@ -5640,7 +5648,7 @@ export class CombatResolver {
             messages: [avoided],
             targetDefeated: false,
             targetId: target.id,
-            ...moveVfx(attacker, move),
+            ...moveVfx(attacker, move, context),
             attackerPosition: { ...attacker.position },
             targetPosition: { ...target.position },
         };
@@ -5703,7 +5711,7 @@ export class CombatResolver {
             messages: [msg],
             targetDefeated,
             targetId: target.id,
-            ...moveVfx(attacker, moveData),
+            ...moveVfx(attacker, moveData, context),
             attackerPosition: { ...attacker.position },
             targetPosition: { ...target.position },
             ...(Object.keys(boostDeltas).length > 0 ? { boostDeltas } : {}),
@@ -5729,7 +5737,7 @@ export class CombatResolver {
             damage: 0,
             messages: [],
             targetDefeated: false,
-            ...moveVfx(attacker, moveData),
+            ...moveVfx(attacker, moveData, context),
             attackerPosition: { ...attacker.position },
         };
         const target = this.frontEntity(attacker, action, context);
@@ -5879,7 +5887,7 @@ export class CombatResolver {
             messages: [line],
             targetDefeated: false,
             targetId: attacker.id,
-            ...moveVfx(attacker, moveData),
+            ...moveVfx(attacker, moveData, context),
             attackerPosition: { ...attacker.position },
             targetPosition: { ...attacker.position },
         };
@@ -5939,7 +5947,7 @@ export class CombatResolver {
             damage: 0,
             messages: [],
             targetDefeated: false,
-            ...moveVfx(attacker, moveData),
+            ...moveVfx(attacker, moveData, context),
             attackerPosition: { ...attacker.position },
         };
         const fail = (key = 'dungeon.log.combat.failed', params?: LogParams) => {
@@ -6106,7 +6114,7 @@ export class CombatResolver {
             messages: [line],
             targetDefeated: false,
             targetId: target.id,
-            ...moveVfx(attacker, move),
+            ...moveVfx(attacker, move, context),
             attackerPosition: { ...attacker.position },
             targetPosition: { ...target.position },
             ...(heal > 0 ? { healed: heal } : {}),
