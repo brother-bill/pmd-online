@@ -12,7 +12,6 @@ import { ItemIconComponent } from '../../../../../shared/components/item-icon/it
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { describeExclusiveEffectOnly } from '../../../../../shared/config/exclusive-items/exclusive-effect-text';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { craftCounts } from '../../../../../shared/lib/craft-resolver/craft-resolver';
@@ -185,9 +184,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                         @if (selected(); as row) {
                         <div class="output">
                             <span class="thumb" aria-hidden="true">
-                                @if (hasIcon(row.outputId)) {
-                                <app-item-icon class="art" [itemId]="row.outputId" (failed)="iconFailed(row.outputId)" />
-                                }
+                                <app-item-icon standIn class="art" [itemId]="row.outputId" />
                             </span>
                             <span class="output-lines">
                                 <h3 class="output-name" [id]="detailId">{{ itemName(row.outputId) }}</h3>
@@ -571,7 +568,6 @@ export class SwapShopDialogComponent {
     private readonly party = signal<readonly PmdRosterEntry[]>([]);
     protected readonly loaded = computed(() => this.counts() !== null);
     private readonly busy = signal(false);
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
     protected readonly announcement = signal('');
 
     /** Every swap this build offers (`offeredSwaps`), read once. */
@@ -738,14 +734,6 @@ export class SwapShopDialogComponent {
 
     protected itemName(itemId: string): string {
         return getItemDef(itemId)?.name ?? itemId;
-    }
-
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set([...set, itemId]));
     }
 
     /**

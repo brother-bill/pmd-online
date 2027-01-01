@@ -36,7 +36,6 @@ import {
 } from '../../../../../shared/components/move-row/move-row-label';
 import type { CraftIngredient } from '../../../../../shared/config/craft-recipes.config';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { craftCounts, ingredientSpendPlan } from '../../../../../shared/lib/craft-resolver/craft-resolver';
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
@@ -235,7 +234,7 @@ let nextDetailsId = 0;
                             @if (onTmStock()) {
                             <span class="price materials">
                                 @for (part of move.materials; track part.itemId) {
-                                <span class="material">@if (hasIcon(part.itemId)) {<app-item-icon class="item-art" [itemId]="part.itemId" (failed)="iconFailed(part.itemId)" />}{{ part.text }}{{ $last ? '' : materialsSeparator() }}</span>
+                                <span class="material"><app-item-icon standIn class="item-art" [itemId]="part.itemId" />{{ part.text }}{{ $last ? '' : materialsSeparator() }}</span>
                                 }
                             </span>
                             }
@@ -243,7 +242,7 @@ let nextDetailsId = 0;
                             } @else {
                             <span>
                                 @for (itemId of rowArt(row.value); track itemId) {
-                                <app-item-icon class="item-art" [itemId]="itemId" (failed)="iconFailed(itemId)" />
+                                <app-item-icon standIn class="item-art" [itemId]="itemId" />
                                 }
                                 {{ row.label }}
                             </span>
@@ -754,24 +753,11 @@ export class MoveRelearnerDialogComponent {
     /** The pictures before a plain row's label: the materials that teaching the chosen TM move spends. */
     protected rowArt(value: string | undefined): readonly string[] {
         if (value !== TEACH || this.step() !== 'confirm' || this.page() !== 'tm') return [];
-        return tmTutorCost(this.pending())
-            .map(input => input.itemId)
-            .filter(itemId => this.hasIcon(itemId));
+        return tmTutorCost(this.pending()).map(input => input.itemId);
     }
 
     private itemName(itemId: string): string {
         return itemNameText(itemId, (key, params) => this.t(key, params));
-    }
-
-    /** Items whose every icon link failed: the name stands alone. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
-
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     /** The TM page's purse: how many of each tutor material the bag and storage hold. */

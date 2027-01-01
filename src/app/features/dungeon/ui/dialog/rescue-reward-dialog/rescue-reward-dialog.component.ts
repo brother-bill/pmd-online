@@ -21,7 +21,6 @@ import { ItemIconComponent } from '../../../../../shared/components/item-icon/it
 import { describeItem } from '../../../../../shared/config/item-registry';
 import { bagTmFacts } from '../../../../../shared/components/bag-row/bag-row-label';
 import { MoveBoxComponent } from '../../../../../shared/components/move-box/move-box.component';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** One item the rescued player can give: unstuck bag copies plus storage's. */
@@ -168,11 +167,9 @@ const OUTCOME_KEYS = {
                                 (pointerenter)="grid.hover($event, slot.index)"
                                 (focus)="grid.pointTo(slot.index)"
                                 (click)="choose(cell)">
-                                @if (showsIcon(cell.itemId)) {
-                                <app-item-icon class="art" [itemId]="cell.itemId" (failed)="iconFailed(cell.itemId)" />
-                                } @else {
-                                <span class="art glyph" aria-hidden="true">?</span>
-                                }
+                                <app-item-icon standIn class="art" [itemId]="cell.itemId">
+                                    <span class="art glyph" aria-hidden="true">?</span>
+                                </app-item-icon>
                                 @if (cell.key !== poke) {
                                 <span class="count" aria-hidden="true">×{{ cell.count }}</span>
                                 }
@@ -493,7 +490,6 @@ export class RescueRewardDialogComponent {
     protected readonly amount = signal(Math.min(this.maxPoke, 100));
     protected readonly phase = signal<'choosing' | 'sending' | 'done'>('choosing');
     protected readonly status = signal('');
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
 
     protected readonly amountValid = computed(() => {
         const amount = this.amount();
@@ -549,14 +545,6 @@ export class RescueRewardDialogComponent {
                   bag: String(cell.bag ?? cell.count),
                   storage: String(cell.storage ?? 0),
               });
-    }
-
-    protected showsIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     /** Choose a cell and move focus on to what comes next. */

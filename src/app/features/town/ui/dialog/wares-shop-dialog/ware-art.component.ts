@@ -48,7 +48,7 @@ import type { WaresCounter } from './wares-counter';
                     @if (bloom.value(); as flower) {
                         <img class="bloom" alt="" [src]="flower" />
                     } @else {
-                        <app-furniture-picture [itemId]="it.id" (failed)="from.noIcon(it.id)" />
+                        <app-furniture-picture [itemId]="it.id" />
                     }
                 }
                 @default {

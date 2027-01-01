@@ -40,7 +40,7 @@ import type {
 } from '../../../../../shared/components/trade-summary/trade-summary.component';
 import { describeItem } from '../../../../../shared/config/item-registry';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { LostPictures } from '../../../../../shared/components/item-icon/lost-pictures';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { isTradeable } from '../../../../../shared/lib/items/item-trade';
 import { tradeRowMost, wareOfRow, wareRow } from '../../../../../shared/lib/items/ware-trade';
@@ -237,8 +237,8 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                                         class="icon"
                                         appPmdItemTile
                                         [name]="cell.name"
-                                        [iconId]="hasIcon(cell.itemId) ? cell.itemId : null"
-                                        [glyph]="hasIcon(cell.itemId) || shown(cell) ? null : itemGlyph"
+                                        [iconId]="lost.showsIcon(cell.itemId) ? cell.itemId : null"
+                                        [glyph]="shown(cell) ? null : itemGlyph"
                                         [qty]="cell.qty"
                                         [detail]="tileNote(cell)"
                                         [mark]="cell.blocked !== null ? '🔒' : ''"
@@ -248,11 +248,10 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                                         ngGridCellWidget
                                         [attr.aria-disabled]="cell.blocked !== null ? 'true' : null"
                                         [attr.aria-label]="cellLabel(cell)"
-                                        (iconFailed)="iconFailed($event)"
                                         (focus)="point(slot.index)"
                                         (click)="openPanel(slot.index)">
                                         @if (shown(cell); as url) {
-                                        <img class="picture" alt="" loading="lazy" [src]="url" (error)="iconFailed(cell.itemId)" />
+                                        <img class="picture" alt="" loading="lazy" [src]="url" (error)="lost.add(cell.itemId)" />
                                         }
                                     </button>
                                 </span>
@@ -270,10 +269,10 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                              the slot elements stay outside every @if. -->
                         <ng-container ngProjectAs="[pmdShelfArt]">
                             @if (selected(); as cell) {
-                            @if (hasIcon(cell.itemId)) {
-                            <app-item-icon class="art" [itemId]="cell.itemId" (failed)="iconFailed(cell.itemId)" />
+                            @if (lost.showsIcon(cell.itemId)) {
+                            <app-item-icon standIn class="art" [itemId]="cell.itemId" />
                             } @else if (shown(cell); as url) {
-                            <img class="art picture" alt="" [src]="url" (error)="iconFailed(cell.itemId)" />
+                            <img class="art picture" alt="" [src]="url" (error)="lost.add(cell.itemId)" />
                             } @else {
                             <span class="art glyph">{{ itemGlyph }}</span>
                             }
@@ -352,15 +351,14 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                                 data-lib-cursor
                                 [appPmdCursorRow]="slot"
                                 [name]="line.name"
-                                [iconId]="hasIcon(line.itemId) ? line.itemId : null"
-                                [glyph]="hasIcon(line.itemId) || shown(line) ? null : itemGlyph"
+                                [iconId]="lost.showsIcon(line.itemId) ? line.itemId : null"
+                                [glyph]="shown(line) ? null : itemGlyph"
                                 [qty]="line.qty"
                                 [attr.aria-label]="t('story.tradeSummary.line.item', { name: line.name, qty: line.qty })"
                                 [attr.tabindex]="slot.active ? 0 : -1"
-                                (iconFailed)="iconFailed($event)"
                                 (focus)="theirList.pointTo(slot.index)">
                                 @if (shown(line); as url) {
-                                <img class="picture" alt="" [src]="url" (error)="iconFailed(line.itemId)" />
+                                <img class="picture" alt="" [src]="url" (error)="lost.add(line.itemId)" />
                                 }
                             </li>
                             } @empty {
@@ -801,7 +799,7 @@ export class TradeDialogComponent {
 
     /** Its picture, unless that would not load. */
     protected shown({ itemId, picture }: Pick<TradeCell, 'itemId' | 'picture'>): string | null {
-        return this.brokenIcons().has(itemId) ? null : picture;
+        return this.lost.has(itemId) ? null : picture;
     }
 
     private summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
@@ -1121,15 +1119,7 @@ export class TradeDialogComponent {
 
     // ─── icons ───
 
-    private readonly brokenIcons = signal(new Set<string>());
-
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
-    }
+    protected readonly lost = inject(LostPictures);
 
     // ─── the shelf and the pane ───
 

@@ -46,7 +46,6 @@ import type { TradeSummaryStatus } from '../../../../../../shared/components/tra
 import { TRADE_SUMMARY_ITEM_GLYPH } from '../../../../../../shared/components/trade-summary/trade-summary.component';
 import { MARKET } from '../../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../../shared/config/item-registry';
-import { hasItemIcon } from '../../../../../../shared/lib/items/item-icon';
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
 import { portraitOf } from '../../../../../../shared/lib/portraits/species-portrait';
 import { clamp } from '../../../../../../shared/lib/util/clamp';
@@ -270,7 +269,6 @@ export class StallCounterState {
                             [tone]="listing.status === 'active' ? 'plain' : 'blocked'"
                             [active]="slot.active"
                             [attr.aria-label]="listingCellLabel(listing)"
-                            (iconFailed)="iconFailed($event)"
                             (focus)="point(slot.index)"
                             (click)="openPanel(slot.index)">
                             @if (listing.kind === 'pokemon' && listing.pokemon) {
@@ -295,10 +293,8 @@ export class StallCounterState {
                 @if (selectedListing(); as row) {
                 @if (row.kind === 'pokemon' && row.pokemon) {
                 <app-pokemon-icon class="art" [portraitUrl]="art.url(portraitOf(row.pokemon)) ?? undefined" [shiny]="row.pokemon.shiny" />
-                } @else if (listingIcon(row); as id) {
-                <app-item-icon class="art" [itemId]="id" (failed)="iconFailed(id)" />
                 } @else {
-                {{ listingGlyph(row) }}
+                <app-item-icon standIn class="art" [itemId]="listingIcon(row) ?? ''">{{ listingGlyph(row) }}</app-item-icon>
                 }
                 }
             </ng-container>
@@ -346,7 +342,6 @@ export class StallCounterState {
                             detailTone="note"
                             [active]="slot.active"
                             [attr.aria-label]="pickCellLabel(pick)"
-                            (iconFailed)="iconFailed($event)"
                             (focus)="point(slot.index)"
                             (click)="openPanel(slot.index)">
                             @if (pick.kind === 'pokemon') {
@@ -370,10 +365,8 @@ export class StallCounterState {
                 @if (selectedPick(); as pick) {
                 @if (pick.kind === 'pokemon') {
                 <app-pokemon-icon class="art" [portraitUrl]="art.url(pick.portrait) ?? undefined" [shiny]="pick.portrait.shiny" />
-                } @else if (pickIcon(pick); as id) {
-                <app-item-icon class="art" [itemId]="id" (failed)="iconFailed(id)" />
                 } @else {
-                {{ pickGlyph(pick) }}
+                <app-item-icon standIn class="art" [itemId]="pickIcon(pick) ?? ''">{{ pickGlyph(pick) }}</app-item-icon>
                 }
                 }
             </ng-container>
@@ -669,8 +662,6 @@ export class StallCounterComponent {
     protected readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
     /** For the template: a listed Pokémon's own face (its coat and arrived form). */
     protected readonly portraitOf = portraitOf;
-    /** Item ids whose every icon link failed: they draw the glyph instead. */
-    private readonly brokenIcons = signal(new Set<string>());
     /** A write is still landing: a second press waits for it. */
     private acting = false;
     /**
@@ -867,32 +858,22 @@ export class StallCounterComponent {
         return pick.kind === 'item' ? itemName(this.store.labels, pick.itemId) : this.pickLabel(pick);
     }
 
-    private iconFor(itemId: string | null): string | null {
-        if (!itemId) return null;
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId) ? itemId : null;
-    }
-
     protected listingIcon(listing: Listing): string | null {
-        return listing.kind === 'item' ? this.iconFor(listing.itemId) : null;
+        return listing.kind === 'item' ? listing.itemId : null;
     }
 
     protected pickIcon(pick: VaultPick): string | null {
-        return pick.kind === 'item' ? this.iconFor(pick.itemId) : null;
+        return pick.kind === 'item' ? pick.itemId : null;
     }
 
     /** No art to draw: the parcel for an item, a "?" for a Pokémon row with no Pokémon. */
     protected listingGlyph(listing: Listing): string | null {
         if (listing.kind === 'pokemon') return listing.pokemon ? null : '?';
-        return this.listingIcon(listing) ? null : TRADE_SUMMARY_ITEM_GLYPH;
+        return TRADE_SUMMARY_ITEM_GLYPH;
     }
 
     protected pickGlyph(pick: VaultPick): string | null {
-        if (pick.kind === 'pokemon') return null;
-        return this.pickIcon(pick) ? null : TRADE_SUMMARY_ITEM_GLYPH;
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
+        return pick.kind === 'pokemon' ? null : TRADE_SUMMARY_ITEM_GLYPH;
     }
 
     protected closedMark(listing: Listing): string {

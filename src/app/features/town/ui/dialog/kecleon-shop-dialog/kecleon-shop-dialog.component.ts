@@ -562,11 +562,10 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                                 [active]="slot.active"
                                 ngGridCellWidget
                                 [attr.aria-label]="cellLabel(item)"
-                                (iconFailed)="iconFailed($event)"
                                 (focus)="point(slot.index)"
                                 (click)="openPanel(slot.index)">
                                 @if (isPictured(item.key)) {
-                                <app-furniture-picture class="art" [itemId]="item.key" (failed)="iconFailed(item.key)" />
+                                <app-furniture-picture class="art" [itemId]="item.key" />
                                 } @else if (!hasIcon(item.key)) { @if (previewFor(item.key); as preview) {
                                 <!-- A Wardrobe piece is its own pixel rows, not a bag icon;
                                      the viewBox's 2px margin keeps an 11px hat off
@@ -603,14 +602,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                      control-flow block cannot reach a named slot). -->
                 <ng-container ngProjectAs="[pmdShelfArt]">
                     @if (selected(); as row) {
-                    @if (hasIcon(row.key)) {
-                    <app-item-icon
-                        class="art"
-                        [itemId]="row.key"
-                        (failed)="iconFailed(row.key)" />
-                    } @else {
-                    {{ glyphFor(row.key) }}
-                    }
+                    <app-item-icon standIn class="art" [itemId]="row.key">{{ glyphFor(row.key) }}</app-item-icon>
                     }
                 </ng-container>
                 <!-- The ware on your own Pokémon: an emote playing the way
@@ -628,7 +620,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                     <!-- A seed shows what it grows into. -->
                     <app-flower-picture class="stage-preview furniture" data-testid="seed-preview" [species]="flower.species" [colour]="flower.colour" />
                     } @else if (isPictured(row.key)) {
-                    <app-furniture-picture class="stage-preview furniture" [itemId]="row.key" (failed)="iconFailed(row.key)" />
+                    <app-furniture-picture class="stage-preview furniture" [itemId]="row.key" />
                     } @else if (pieceFor(row.key); as piece) {
                     <app-worn-preview
                         class="stage-preview"

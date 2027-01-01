@@ -370,12 +370,11 @@ describe('expedition held items', () => {
     it('draws the "?" glyph for an item with no icon, and for one whose icon failed to load', () => {
         const h = render([{ itemKey: 'not_a_real_item', count: 4 }, { itemKey: 'oran_berry', count: 1 }]);
         const [unknown, oran] = items(h.el);
-        expect(unknown.querySelector('app-item-icon')).toBeNull();
+        expect(unknown.querySelector('img')).toBeNull();
         expect(unknown.querySelector('.glyph')!.getAttribute('aria-hidden')).toBe('true');
         expect(unknown.querySelector('.sr-only')!.textContent).toBe('story.expeditions.held-item(not_a_real_item,4)');
         oran.querySelector('img')!.dispatchEvent(new Event('error'));
         h.fixture.detectChanges();
-        expect(items(h.el)[1].querySelector('app-item-icon')).toBeNull();
         expect(items(h.el)[1].querySelector('.glyph')).not.toBeNull();
         expect(h.el.querySelector('.held img')).toBeNull();
         h.fixture.destroy();

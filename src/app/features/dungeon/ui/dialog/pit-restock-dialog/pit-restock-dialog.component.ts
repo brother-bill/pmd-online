@@ -30,7 +30,6 @@ import { PmdItemTileFitDirective } from '../../../../../shared/components/item-i
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { describeItem, isEggItem } from '../../../../../shared/config/item-registry';
 import { bagLimitNote, stackNote } from '../../../../../shared/lib/items/bag-limit-note';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { isStackable, slotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import {
@@ -182,15 +181,14 @@ interface RestockRow {
                                     appPmdItemTile
                                     ngGridCellWidget
                                     [name]="row.name"
-                                    [iconId]="hasIcon(row.itemId) ? row.itemId : null"
-                                    [glyph]="hasIcon(row.itemId) ? null : '?'"
+                                    [iconId]="row.itemId"
+                                    glyph="?"
                                     [qty]="shown === 'take' ? row.stored : row.held"
                                     [detail]="tileNote(row)"
                                     [mark]="row.taking + row.storing > 0 ? '✓' : ''"
                                     [tone]="row.room > 0 ? 'plain' : 'blocked'"
                                     [active]="slot.active"
                                     [attr.aria-label]="cellLabel(row)"
-                                    (iconFailed)="iconFailed($event)"
                                     (focus)="point(slot.index)"
                                     (click)="openPane(slot.index)"></button>
                             </span>
@@ -214,9 +212,7 @@ interface RestockRow {
 
                     <ng-container ngProjectAs="[pmdShelfArt]">
                         @if (selected(); as row) {
-                        @if (hasIcon(row.itemId)) {
-                        <app-item-icon class="art" [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />
-                        } @else { ? }
+                        <app-item-icon standIn class="art" [itemId]="row.itemId">?</app-item-icon>
                         }
                     </ng-container>
                     <!-- A page owner: with focus in here LT/RT step the number, not the shelf. -->
@@ -602,17 +598,6 @@ export class PitRestockDialogComponent {
         const why = row && count >= (max ?? count) ? this.whyNoMore(row) : '';
         return [this.t('story.storage.qty.valuetext', { count, max: max ?? count }), why].filter(Boolean).join('. ');
     };
-
-    /** Items whose every picture link failed. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
-
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
-    }
 
     /** "Taking 6 · Fills up to 10": the line under a tile's name, which has room for no more. */
     protected tileNote(row: RestockRow): string {

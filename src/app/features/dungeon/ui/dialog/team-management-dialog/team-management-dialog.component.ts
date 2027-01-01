@@ -65,7 +65,6 @@ import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
 import type { RankProgress } from '../../../lib/progression';
 import { getItemDef, describeItem } from '../../../../../shared/config/item-registry';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -557,7 +556,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         <div class="fact"><dt>{{ t('story.register.detail.exp') }}</dt><dd>{{ d.xp }}</dd></div>
                         @if (d.held) {
                         <!-- The effect text is English in every language, so only it says so. -->
-                        <div class="fact" data-testid="panel-held"><dt>{{ t('story.register.detail.held') }}</dt><dd>@if (showsIcon(d.held.itemId)) {<app-item-icon class="held-art" [itemId]="d.held.itemId" (failed)="iconFailed(d.held.itemId)" />}{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span>@if (d.held.move; as move) {<app-move-box size="compact" [move]="move" [whole]="true" />}</dd></div>
+                        <div class="fact" data-testid="panel-held"><dt>{{ t('story.register.detail.held') }}</dt><dd><app-item-icon standIn class="held-art" [itemId]="d.held.itemId" />{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span>@if (d.held.move; as move) {<app-move-box size="compact" [move]="move" [whole]="true" />}</dd></div>
                         }
                         @if (panelMember(); as pm) {
                         @if (art.status(memberPortrait(pm)); as status) {
@@ -674,9 +673,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         libGameBtn variant="secondary" class="action"
                         [attr.aria-label]="giveAria(entry.name)"
                         (click)="give(entry.itemId)">
-                        @if (showsIcon(entry.itemId)) {
-                        <app-item-icon class="held-art" [itemId]="entry.itemId" (failed)="iconFailed(entry.itemId)" />
-                        }
+                        <app-item-icon standIn class="held-art" [itemId]="entry.itemId" />
                         {{ entry.name }} ×{{ entry.qty }}
                     </button>
                     } @empty {
@@ -1014,7 +1011,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <p class="detail-row held-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.held') }}</span>
                         @if (m.heldItem; as held) {
-                        @if (showsIcon(held)) {<app-item-icon class="held-art" [itemId]="held" (failed)="iconFailed(held)" />}{{ itemName(held) }}@if (isHeldStuck(m)) {
+                        <app-item-icon standIn class="held-art" [itemId]="held" />{{ itemName(held) }}@if (isHeldStuck(m)) {
                         <span class="sticky-mark">🔒 {{ t('story.bag.sticky.marker') }}</span>
                         }
                         } @else {
@@ -4025,17 +4022,6 @@ export class TeamManagementDialogComponent {
 
     protected itemName(itemId: string): string {
         return itemNameText(itemId, (key, params) => this.t(key, params));
-    }
-
-    /** Items whose every icon link failed: the name stands alone. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
-
-    protected showsIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     /**

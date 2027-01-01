@@ -33,7 +33,6 @@ import type {
 import { EGG_ITEM_ID, describeItem, getItemDef, isEggItem } from '../../../../../shared/config/item-registry';
 import { rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
 import { bagLimitNote, stackNote } from '../../../../../shared/lib/items/bag-limit-note';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { searchText } from '../../../../../shared/lib/util/search-text';
 import { CRAFTING_TABLE_ID } from '../../../../../shared/config/furniture-registry';
@@ -106,7 +105,6 @@ import type { PmdEgg } from '../../../../../shared/lib/records/egg-records';
 type StorageSide = ItemSide | 'eggs';
 /** The two item lists: the tabs with a shelf. */
 type ItemSide = 'bag' | 'vault';
-
 
 /**
  * The lines that say who minds the counter, per door. Written out rather
@@ -579,8 +577,8 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                                 class="icon"
                                 appPmdItemTile
                                 [name]="item.name"
-                                [iconId]="hasIcon(item.itemId) ? item.itemId : null"
-                                [glyph]="hasIcon(item.itemId) ? null : '?'"
+                                [iconId]="item.itemId"
+                                glyph="?"
                                 [qty]="item.qty"
                                 [detail]="tileNote(item)"
                                 [mark]="item.locked || item.stickyQty > 0 ? '🔒' : ''"
@@ -589,7 +587,6 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                                 [active]="slot.active"
                                 ngGridCellWidget
                                 [attr.aria-label]="cellLabel(item)"
-                                (iconFailed)="iconFailed($event)"
                                 (focus)="point(slot.index)"
                                 (click)="openPanel(slot.index)"></button>
                         </span>
@@ -622,12 +619,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                      control-flow block cannot reach a named slot). -->
                 <ng-container ngProjectAs="[pmdShelfArt]">
                     @if (selected(); as cell) {
-                    @if (hasIcon(cell.itemId)) {
-                    <app-item-icon
-                        class="art"
-                        [itemId]="cell.itemId"
-                        (failed)="iconFailed(cell.itemId)" />
-                    } @else { ? }
+                    <app-item-icon standIn class="art" [itemId]="cell.itemId">?</app-item-icon>
                     }
                 </ng-container>
                 <!-- The moves, and the quantity picker before them. A page
@@ -746,9 +738,9 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                     <span class="egg-art" aria-hidden="true">
                         @if (!eggTabArtFailed()) {
                         <img class="egg-tab-art" alt="" [src]="eggTabArt" (error)="eggTabArtFailed.set(true)" />
-                        } @else if (hasIcon(eggItemId)) {
-                        <app-item-icon [itemId]="eggItemId" (failed)="iconFailed(eggItemId)" />
-                        } @else { ? }
+                        } @else {
+                        <app-item-icon standIn [itemId]="eggItemId">?</app-item-icon>
+                        }
                     </span>
                     <div class="egg-words">
                         <h3 class="egg-name" tabindex="-1" data-lib-focus-target>{{ eggName() }}</h3>
@@ -1824,24 +1816,6 @@ export class StorageDialogComponent {
             case 'side':
                 return this.t(this.side() === 'bag' ? this.voice.bagEmpty : this.voice.vaultEmpty);
         }
-    }
-
-    /**
-     * Item ids that have no art, so the cell draws a "?" instead of the
-     * browser's broken-image glyph. Two ways in, because there are two ways
-     * to have no art: an id the registry does not know (a save from a build
-     * that had it, a debug grant) has no icon to ask for at all, and an icon
-     * whose every link the CDN 404s fails later, in `ItemIconComponent`. A grid is where this
-     * shows: a row said the NAME and an icon says nothing.
-     */
-    private readonly brokenIcons = signal(new Set<string>());
-
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
     }
 
     protected describe(itemId: string): string {

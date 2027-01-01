@@ -36,7 +36,6 @@ import type {
 import { TRADE_SUMMARY_ITEM_GLYPH } from '../../../../../../shared/components/trade-summary/trade-summary.component';
 import { BALANCE, MARKET } from '../../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../../shared/config/item-registry';
-import { hasItemIcon } from '../../../../../../shared/lib/items/item-icon';
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
 import { clamp } from '../../../../../../shared/lib/util/clamp';
 import { TradePostStore } from '../trade-post-store';
@@ -222,7 +221,6 @@ let nextId = 0;
                             detailTone="note"
                             [active]="slot.active"
                             [attr.aria-label]="cellLabel(row)"
-                            (iconFailed)="iconFailed($event)"
                             (focus)="point(slot.index)"
                             (click)="openPanel(slot.index)">
                             @if (row.pick?.kind === 'pokemon') {
@@ -246,10 +244,8 @@ let nextId = 0;
                 @if (selected(); as row) {
                 @if (row.pick?.kind === 'pokemon') {
                 <app-pokemon-icon class="art" [portraitUrl]="portrait(row)" [shiny]="shiny(row)" />
-                } @else if (tileIcon(row); as id) {
-                <app-item-icon class="art" [itemId]="id" (failed)="iconFailed(id)" />
                 } @else {
-                {{ tileGlyph(row) }}
+                <app-item-icon standIn class="art" [itemId]="tileIcon(row) ?? ''">{{ tileGlyph(row) }}</app-item-icon>
                 }
                 }
             </ng-container>
@@ -444,8 +440,6 @@ export class VaultCounterComponent {
 
     /** Portraits for the Pokémon tiles, one lookup per species. */
     protected readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
-    /** Item ids whose every icon link failed: they draw the parcel instead. */
-    private readonly brokenIcons = signal(new Set<string>());
     /** A withdrawal is still landing: a second press waits for it. */
     private acting = false;
 
@@ -634,16 +628,13 @@ export class VaultCounterComponent {
     }
 
     protected tileIcon(row: VaultRow): string | null {
-        if (row.pick?.kind !== 'item') return null;
-        const id = row.pick.itemId;
-        return hasItemIcon(id) && !this.brokenIcons().has(id) ? id : null;
+        return row.pick?.kind === 'item' ? row.pick.itemId : null;
     }
 
     /** No art to draw: the coin for the wallet, the parcel for an item with no icon. */
     protected tileGlyph(row: VaultRow): string | null {
         if (row.pick === null) return COIN_GLYPH;
-        if (row.pick.kind === 'pokemon') return null;
-        return this.tileIcon(row) ? null : TRADE_SUMMARY_ITEM_GLYPH;
+        return row.pick.kind === 'pokemon' ? null : TRADE_SUMMARY_ITEM_GLYPH;
     }
 
     /** A shiny register row: its ✨ badge beside the portrait. */
@@ -653,10 +644,6 @@ export class VaultCounterComponent {
 
     protected portrait(row: VaultRow): string | undefined {
         return row.pick?.kind === 'pokemon' ? (this.art.url(row.pick.portrait) ?? undefined) : undefined;
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
     }
 
     /** What a focused tile announces. */

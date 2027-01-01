@@ -1,8 +1,14 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 
+import { LostPictures } from '../../../shared/components/item-icon/lost-pictures';
 import { DialogService } from './dialog.service';
+
+@Component({ standalone: true, template: '' })
+class PictureMemoryDialogComponent {
+    readonly lost = inject(LostPictures);
+}
 
 @Component({
     standalone: true,
@@ -544,5 +550,17 @@ describe('DialogService', () => {
             service.open(CursorListDialogComponent);
             expect(() => service.walkFocus(1)).not.toThrow();
         });
+    });
+});
+
+describe('the pictures a dialog could not load', () => {
+    it('are remembered by that dialog alone, so the next one asks again', () => {
+        const dialogs = TestBed.inject(DialogService);
+        const open = () => dialogs.open(PictureMemoryDialogComponent).componentInstance!.lost;
+        const first = open();
+        first.add('oran_berry');
+        expect(first.has('oran_berry')).toBe(true);
+        expect(open().has('oran_berry')).toBe(false);
+        dialogs.closeAll();
     });
 });

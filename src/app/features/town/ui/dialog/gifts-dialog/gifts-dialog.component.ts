@@ -8,7 +8,6 @@ import { giftRefusalKey, refusalEndsGift, type GiftRefusal } from '../../../../.
 import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
@@ -153,7 +152,7 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
                     <p class="detail">{{ t('story.gift.moves', { moves: mon.moves.join(', ') }) }}</p>
                     }
                     @if (heldItemName(gift); as item) {
-                    <p class="detail">@if (mon.heldItem; as id) {@if (showsIcon(id)) {<app-item-icon class="item-art" [itemId]="id" (failed)="iconFailed(id)" />}}{{ t('story.gift.holding', { item: item }) }}</p>
+                    <p class="detail">@if (mon.heldItem; as id) {<app-item-icon standIn class="item-art" [itemId]="id" />}{{ t('story.gift.holding', { item: item }) }}</p>
                     }
                     } @else if (gift.money !== null) {
                     <p class="name" [id]="'gift-name-' + gift.id">
@@ -171,7 +170,7 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
                     </p>
                     <ul class="item-rows">
                         @for (row of rows; track row.itemId) {
-                        <li class="detail">@if (showsIcon(row.itemId)) {<app-item-icon class="item-art" [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />}{{ rowText(row.itemId, row.qty) }}</li>
+                        <li class="detail"><app-item-icon standIn class="item-art" [itemId]="row.itemId" />{{ rowText(row.itemId, row.qty) }}</li>
                         }
                     </ul>
                     } @else {
@@ -575,17 +574,6 @@ export class GiftsDialogComponent {
     protected readonly drafts = signal<ReadonlyMap<string, ReplyDraft>>(new Map());
     /** The gift a reply is in flight for. */
     protected readonly sending = signal<string | null>(null);
-
-    /** Items whose picture would not load: the name stands alone. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
-
-    protected showsIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
-    }
 
     constructor() {
         if (this.data.mode === 'mailbox') void this.load();

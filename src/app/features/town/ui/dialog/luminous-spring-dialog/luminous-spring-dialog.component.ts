@@ -39,7 +39,6 @@ import { HUB_CLOCK_PHASE_KEYS, formatTownTime } from '../../hub-clock/hub-clock.
 import { REGIONS } from '../../../../../shared/config/regions/regions.config';
 import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { itemSources } from '../../../../../shared/lib/items/treasure-rates';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { emitColumn } from '../../../../dungeon/lib/sheets/column-vfx';
@@ -248,10 +247,8 @@ interface EvolutionRow {
                             <small class="cost">{{ t('story.spring.cost-ribbon') }}</small>
                             } @else if (option.condition === 'item') {
                             <small class="cost">
-                                @if (option.evoItem && hasIcon(option.evoItem)) {
-                                <span class="item-art" aria-hidden="true">
-                                    <app-item-icon class="art" [itemId]="option.evoItem" (failed)="iconFailed(option.evoItem)" />
-                                </span>
+                                @if (option.evoItem; as item) {
+                                <app-item-icon standIn class="item-art" aria-hidden="true" [itemId]="item" />
                                 }
                                 ({{ costItemName(option) }})
                             </small>
@@ -323,11 +320,7 @@ interface EvolutionRow {
                                 {{ need.text }}
                                 @if (need.item; as item) {
                                 <span class="item">
-                                    @if (hasIcon(item.id)) {
-                                    <span class="item-art" aria-hidden="true">
-                                        <app-item-icon class="art" [itemId]="item.id" (failed)="iconFailed(item.id)" />
-                                    </span>
-                                    }
+                                    <app-item-icon standIn class="item-art" aria-hidden="true" [itemId]="item.id" />
                                     {{ item.name }}
                                 </span>
                                 <span class="have">{{ haveText(item) }}</span>
@@ -496,12 +489,9 @@ interface EvolutionRow {
 
             .item-art {
                 display: inline-flex;
-                vertical-align: middle;
-            }
-
-            .item-art .art {
                 width: 18px;
                 height: 18px;
+                vertical-align: middle;
             }
 
             .have {
@@ -553,7 +543,6 @@ export class LuminousSpringDialogComponent {
         const read = this.read();
         return read ? this.rowsOf(read) : [];
     });
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
     protected readonly ribbons = signal(0);
     protected readonly notice = signal('');
     /** The game clock when the rows were last read (`SPRING_CLOCK_TICK_MS`). */
@@ -761,14 +750,6 @@ export class LuminousSpringDialogComponent {
     /** What the team calls this Pokémon: its nickname, else its species. */
     protected nameOf(member: PmdRosterEntry): string {
         return pokemonName(member);
-    }
-
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set([...set, itemId]));
     }
 
     /** "You have none", or where the copies the player does have are. */

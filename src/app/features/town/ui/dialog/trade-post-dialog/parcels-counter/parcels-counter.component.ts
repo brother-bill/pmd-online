@@ -46,7 +46,6 @@ import type {
 } from '../../../../../../shared/components/trade-summary/trade-summary.component';
 import { MARKET } from '../../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../../shared/config/item-registry';
-import { hasItemIcon } from '../../../../../../shared/lib/items/item-icon';
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
 import { speciesPortrait } from '../../../../../../shared/lib/portraits/species-portrait';
 import { clamp } from '../../../../../../shared/lib/util/clamp';
@@ -363,7 +362,6 @@ export class ParcelsCounterState {
                             [qty]="pick.kind === 'item' ? pick.qty : null"
                             [active]="slot.active"
                             [attr.aria-label]="pickLabel(pick)"
-                            (iconFailed)="iconFailed($event)"
                             (focus)="point(slot.index)"
                             (click)="openPanel(slot.index)">
                             @if (pick.kind === 'pokemon') {
@@ -385,10 +383,8 @@ export class ParcelsCounterState {
                 @if (selectedPick(); as pick) {
                 @if (pick.kind === 'pokemon') {
                 <app-pokemon-icon class="art" [portraitUrl]="art.url(pick.portrait) ?? undefined" [shiny]="pick.portrait.shiny" />
-                } @else if (pickIcon(pick); as id) {
-                <app-item-icon class="art" [itemId]="id" (failed)="iconFailed(id)" />
                 } @else {
-                {{ pickGlyph(pick) }}
+                <app-item-icon standIn class="art" [itemId]="pickIcon(pick) ?? ''">{{ pickGlyph(pick) }}</app-item-icon>
                 }
                 }
             </ng-container>
@@ -797,8 +793,6 @@ export class ParcelsCounterComponent {
 
     /** Portraits: the vault's Pokémon and the friends' leaders, one lookup per species. */
     protected readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
-    /** Item ids whose every icon link failed: they draw the glyph instead. */
-    private readonly brokenIcons = signal(new Set<string>());
     /** A write is still landing: a second press waits for it. */
     private acting = false;
     /** The draft a send was refused for, so the step header says "Not sent" until it changes. */
@@ -1179,17 +1173,11 @@ export class ParcelsCounterComponent {
     }
 
     protected pickIcon(pick: VaultPick): string | null {
-        if (pick.kind !== 'item') return null;
-        return hasItemIcon(pick.itemId) && !this.brokenIcons().has(pick.itemId) ? pick.itemId : null;
+        return pick.kind === 'item' ? pick.itemId : null;
     }
 
     protected pickGlyph(pick: VaultPick): string | null {
-        if (pick.kind === 'pokemon') return null;
-        return this.pickIcon(pick) ? null : TRADE_SUMMARY_ITEM_GLYPH;
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
+        return pick.kind === 'pokemon' ? null : TRADE_SUMMARY_ITEM_GLYPH;
     }
 
     /** The good as a parcel of `qty` names it: "Reviver Seed ×3", "Eevee Lv12". */

@@ -11,7 +11,6 @@ import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { WikiMoveButtonComponent } from '../../../../../shared/components/wiki-move-button/wiki-move-button.component';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { getItemDef } from '../../../../../shared/config/item-registry';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import type { TmLearnability } from '../../../../../shared/lib/items/item-target';
 import { translateLine } from '../../../../../shared/lib/log-line/log-line';
@@ -70,7 +69,7 @@ export interface TownItemUseData {
     host: { '(keydown)': 'onListKey($event)' },
     template: `
         <app-pmd-dialog-frame [label]="title()">
-            <h2 class="title" pmdDialogHeader><app-item-icon class="item-art" [class.missing]="iconMissing()" [itemId]="itemId" (failed)="iconFailed.set(true)" />{{ title() }}</h2>
+            <h2 class="title" pmdDialogHeader><app-item-icon standIn class="item-art" [itemId]="itemId" />{{ title() }}</h2>
             <p class="hint">{{ hint() }}</p>
             <p class="left">{{ leftLine() }}</p>
             @if (byTheHandful && (left() ?? 0) > 1) {
@@ -129,10 +128,6 @@ export interface TownItemUseData {
                 margin-block: -0.5em;
                 margin-inline-end: 0.3em;
                 vertical-align: middle;
-            }
-
-            .item-art.missing {
-                display: none;
             }
 
             .hint,
@@ -207,10 +202,6 @@ export class TownItemUseDialogComponent {
     protected readonly qty = signal(1);
     /** A use is several awaits long; a second press inside it is dropped. */
     private busy = false;
-
-    /** No picture, or one that would not load: the title stands alone. */
-    protected readonly iconFailed = signal(false);
-    protected readonly iconMissing = computed(() => this.iconFailed() || !hasItemIcon(this.itemId));
 
     /** The first roster, pile and learnset read; a spec awaits it. */
     readonly loaded: Promise<void>;

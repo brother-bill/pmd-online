@@ -42,7 +42,6 @@ import type {
 import { TRADE_SUMMARY_ITEM_GLYPH } from '../../../../../../shared/components/trade-summary/trade-summary.component';
 import { MARKET } from '../../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../../shared/config/item-registry';
-import { hasItemIcon } from '../../../../../../shared/lib/items/item-icon';
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
 import { portraitOf, speciesPortrait } from '../../../../../../shared/lib/portraits/species-portrait';
 import { TradePostStore } from '../trade-post-store';
@@ -316,7 +315,6 @@ export class MarketCounterState {
                             [tone]="blocked(listing) ? 'blocked' : 'plain'"
                             [active]="slot.active"
                             [attr.aria-label]="cellLabel(listing)"
-                            (iconFailed)="iconFailed($event)"
                             (focus)="point(slot.index)"
                             (click)="openPanel(slot.index)">
                             @if (listing.kind === 'pokemon' && listing.pokemon) {
@@ -372,10 +370,8 @@ export class MarketCounterState {
                 @if (selected(); as row) {
                 @if (row.kind === 'pokemon' && row.pokemon) {
                 <app-pokemon-icon class="art" [portraitUrl]="art.url(portraitOf(row.pokemon)) ?? undefined" [shiny]="row.pokemon.shiny" />
-                } @else if (tileIcon(row); as id) {
-                <app-item-icon class="art" [itemId]="id" (failed)="iconFailed(id)" />
                 } @else {
-                {{ tileGlyph(row) }}
+                <app-item-icon standIn class="art" [itemId]="tileIcon(row) ?? ''">{{ tileGlyph(row) }}</app-item-icon>
                 }
                 }
             </ng-container>
@@ -632,8 +628,6 @@ export class MarketCounterComponent {
     protected readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
     /** For the template: a listed Pokémon's own face (its coat and arrived form). */
     protected readonly portraitOf = portraitOf;
-    /** Item ids whose every icon link failed: they draw the glyph instead. */
-    private readonly brokenIcons = signal(new Set<string>());
 
     /** The cursor, mirrored out of the grid so the pane can read it. */
     private readonly cursor = signal(0);
@@ -840,20 +834,13 @@ export class MarketCounterComponent {
     }
 
     protected tileIcon(listing: Listing): string | null {
-        if (listing.kind !== 'item' || !listing.itemId) return null;
-        return hasItemIcon(listing.itemId) && !this.brokenIcons().has(listing.itemId)
-            ? listing.itemId
-            : null;
+        return listing.kind === 'item' ? listing.itemId : null;
     }
 
     /** No art to draw: the parcel for an item, a "?" for a Pokémon row with no Pokémon. */
     protected tileGlyph(listing: Listing): string | null {
         if (listing.kind === 'pokemon') return listing.pokemon ? null : '?';
-        return this.tileIcon(listing) ? null : TRADE_SUMMARY_ITEM_GLYPH;
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
+        return TRADE_SUMMARY_ITEM_GLYPH;
     }
 
     protected markFor(listing: Listing): string {

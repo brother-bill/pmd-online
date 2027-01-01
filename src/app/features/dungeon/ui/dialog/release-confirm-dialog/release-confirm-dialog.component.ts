@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -9,7 +9,6 @@ import { PmdDialogScrollDirective } from '../../../../../shared/components/dialo
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import type { DuplicateThanks } from '../../../../../shared/lib/roster/duplicate-thanks';
@@ -100,7 +99,7 @@ export interface ReleaseConfirmData {
                             <span class="shiny"><span aria-hidden="true">✨ </span>{{ t('story.register.release.shiny') }}</span>
                             }
                         </span>
-                        <span class="held" [class.nothing]="!member.heldItemName">@if (iconOf(member); as id) {<app-item-icon class="held-art" [itemId]="id" (failed)="iconFailed(id)" />}{{ holds(member) }}</span>
+                        <span class="held" [class.nothing]="!member.heldItemName">@if (member.heldItemId; as id) {<app-item-icon standIn class="held-art" [itemId]="id" />}{{ holds(member) }}</span>
                         @if (member.registered) {
                         <span class="sealed">{{ t('story.register.release.sealed') }}</span>
                         }
@@ -264,18 +263,6 @@ export class ReleaseConfirmDialogComponent {
             lines.push(this.t('story.register.release.thanks_leftover', { per, shiny, points: thanks.leftover }));
         }
         return lines;
-    }
-
-    /** Items whose every icon link failed: the words stand alone. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
-
-    protected iconOf(member: ReleaseConfirmMember): string | null {
-        const id = member.heldItemId;
-        return id && hasItemIcon(id) && !this.brokenIcons().has(id) ? id : null;
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     protected holds(member: ReleaseConfirmMember): string {

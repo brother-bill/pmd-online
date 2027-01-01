@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { ItemIconComponent } from './item-icon.component';
 
 /** What the tile's line under the name is: a price in gold, or a plain note. */
@@ -42,10 +43,10 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
  * Its size comes from the grid's `PmdItemTileFitDirective` (`--pmd-tile-w`,
  * `--pmd-tile-h`); outside one it draws at the tile minimum.
  *
- * Art, first match wins: `iconId` draws that item's bag icon (`failed`
- * reports a dead icon so the host can hand a glyph instead), `glyph` draws
- * that text, and with neither the host's projected content is the art (the
- * Wardrobe's pixel previews).
+ * Art, first match wins: `iconId` draws that item's bag icon, and `glyph` in
+ * its place when there is none to draw; `glyph` alone draws that text; and
+ * with neither the host's projected content is the art (the Wardrobe's pixel
+ * previews).
  *
  * In `LIB_DIRS` (the item-icon folder), so its hover state lives here, once,
  * rather than in each dialog's styles.
@@ -55,7 +56,7 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
     selector: 'button[appPmdItemTile], li[appPmdItemTile]',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ItemIconComponent],
+    imports: [ItemIconComponent, NgTemplateOutlet],
     host: {
         class: 'pmd-item-tile',
         '[class.pmd-cursor-active]': 'active()',
@@ -65,9 +66,11 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
     template: `
         <span class="art-box">
             @if (iconId(); as id) {
-            <app-item-icon class="art" [itemId]="id" (failed)="iconFailed.emit(id)" />
-            } @else if (glyph(); as text) {
-            <span class="art glyph" aria-hidden="true">{{ text }}</span>
+            <app-item-icon standIn class="art" [itemId]="id">
+                <ng-container [ngTemplateOutlet]="text" />
+            </app-item-icon>
+            } @else if (glyph()) {
+            <ng-container [ngTemplateOutlet]="text" />
             } @else {
             <ng-content />
             }
@@ -89,6 +92,9 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
         @if (mark()) {
         <span class="mark" aria-hidden="true">{{ mark() }}</span>
         }
+        <ng-template #text>
+            @if (glyph(); as text) {<span class="art glyph" aria-hidden="true">{{ text }}</span>}
+        </ng-template>
     `,
     styles: [
         `
@@ -267,7 +273,7 @@ export class PmdItemTileComponent {
     readonly name = input.required<string>();
     /** An item id to draw its bag icon; null for a glyph or projected art. */
     readonly iconId = input<string | null>(null);
-    /** Text art when there is no icon ("?", an emote's glyph). */
+    /** Text art ("?", an emote's glyph): by itself, or for an `iconId` with no picture. */
     readonly glyph = input<string | null>(null);
     /** The badge on the art; null shows none (a one-of-a-kind ware). */
     readonly qty = input<number | null>(null);
@@ -286,7 +292,4 @@ export class PmdItemTileComponent {
     readonly tone = input<ItemTileTone>('plain');
     /** The grid's cursor is on this tile. */
     readonly active = input(false);
-
-    /** Every link of `iconId`'s icon failed: the host draws a stand-in. */
-    readonly iconFailed = output<string>();
 }

@@ -35,7 +35,6 @@ import type { TradeSummaryStatus } from '../../../../../../shared/components/tra
 import { TRADE_SUMMARY_ITEM_GLYPH } from '../../../../../../shared/components/trade-summary/trade-summary.component';
 import { MARKET } from '../../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../../shared/config/item-registry';
-import { hasItemIcon } from '../../../../../../shared/lib/items/item-icon';
 import { clamp } from '../../../../../../shared/lib/util/clamp';
 import { TradePostStore } from '../trade-post-store';
 import type { CounterLoader, TradePostSummary } from '../trade-post-store';
@@ -202,8 +201,8 @@ export class ImportsCounterState {
                             appPmdItemTile
                             ngGridCellWidget
                             [name]="itemName(good.itemId)"
-                            [iconId]="tileIcon(good)"
-                            [glyph]="tileIcon(good) ? null : itemGlyph"
+                            [iconId]="good.itemId"
+                            [glyph]="itemGlyph"
                             [qty]="blocked(good) ? null : good.qty"
                             [detail]="tileDetail(good)"
                             [detailTone]="blocked(good) ? 'note' : 'price'"
@@ -211,7 +210,6 @@ export class ImportsCounterState {
                             [tone]="blocked(good) ? 'blocked' : 'plain'"
                             [active]="slot.active"
                             [attr.aria-label]="cellLabel(good)"
-                            (iconFailed)="iconFailed($event)"
                             (focus)="point(slot.index)"
                             (click)="openPanel(slot.index)">
                         </button>
@@ -231,11 +229,7 @@ export class ImportsCounterState {
 
             <ng-container ngProjectAs="[pmdShelfArt]">
                 @if (selected(); as good) {
-                @if (tileIcon(good); as id) {
-                <app-item-icon class="art" [itemId]="id" (failed)="iconFailed(id)" />
-                } @else {
-                {{ itemGlyph }}
-                }
+                <app-item-icon standIn class="art" [itemId]="good.itemId">{{ itemGlyph }}</app-item-icon>
                 }
             </ng-container>
             <!-- The prices, How many, the total and the one move. A page
@@ -472,8 +466,6 @@ export class ImportsCounterComponent {
     protected readonly offers = this.state.offers;
     protected readonly mode = this.state.mode;
 
-    /** Item ids whose every icon link failed: they draw the parcel instead. */
-    private readonly brokenIcons = signal(new Set<string>());
     /** A trade is still landing: a second press waits for it. */
     private acting = false;
     /**
@@ -733,14 +725,6 @@ export class ImportsCounterComponent {
     /** A stock row with none left today. The sell shelf has no such tile. */
     protected blocked(good: ImportGood): boolean {
         return this.mode() === 'buy' && good.qty === 0;
-    }
-
-    protected tileIcon(good: ImportGood): string | null {
-        return hasItemIcon(good.itemId) && !this.brokenIcons().has(good.itemId) ? good.itemId : null;
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
     }
 
     /** The tile's line: the price this way in gold, or "Sold out today" in words. */
