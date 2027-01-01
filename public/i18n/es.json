@@ -6272,6 +6272,14 @@
                     "nintendo": "Nintendo (X arriba)",
                     "xbox": "Xbox (Y arriba)"
                 },
+                "touchSize": {
+                    "label": "Tamaño de los botones táctiles",
+                    "hint": "El tamaño del stick o la cruceta y de los botones A, B, X e Y. En una pantalla pequeña solo crecen hasta donde hay sitio."
+                },
+                "touchSwap": {
+                    "label": "Cambiar de lado",
+                    "hint": "Sí: el stick o la cruceta va a la derecha, y A, B, X e Y a la izquierda. L y R se quedan donde están."
+                },
                 "referenceAria": "Referencia de controles",
                 "title": "Controles",
                 "quickSlotsInstant": {

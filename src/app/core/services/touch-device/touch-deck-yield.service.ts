@@ -31,6 +31,10 @@ const EDGES = ['left', 'top', 'right', 'bottom'] as const satisfies readonly (ke
  *   and prompts run under both. While it is held the stick takes no touch on
  *   the bare canvas either, so the game under it gets the tap.
  *
+ * With the sides swapped (Settings, Controls) the stick stands under R and the
+ * diamond under L. A hold is of an EDGE, so `holdEnd` then hides R and the
+ * stick, and `holdStick` L and the diamond.
+ *
  * A surface whose size changes while it is up says where it is instead
  * (`cover`), and the deck works out which of its controls that box reaches
  * (`coveredControls`, touch-deck-band.ts). The chat's composer on a floor does:
@@ -47,13 +51,13 @@ export class TouchDeckYieldService {
     private readonly startHolders = signal<ReadonlySet<string>>(new Set());
     private readonly stickHolders = signal<ReadonlySet<string>>(new Set());
 
-    /** Some surface covers the deck's end cluster: R and the face buttons step aside. */
+    /** Some surface covers the deck's end cluster: R and the face buttons (swapped, the stick) step aside. */
     readonly endYielded = computed(() => this.endHolders().size > 0);
 
     /** Some surface covers the foot of the screen: START and ! step aside. */
     readonly startYielded = computed(() => this.startHolders().size > 0);
 
-    /** Some surface covers the left of the screen: the stick and L step aside. */
+    /** Some surface covers the left of the screen: L and the stick (swapped, the face buttons) step aside. */
     readonly stickYielded = computed(() => this.stickHolders().size > 0);
 
     /** Hold the end cluster aside as `holder` (true) or let go (false). Idempotent per holder. */

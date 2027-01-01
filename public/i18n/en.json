@@ -8278,6 +8278,14 @@
                     "nintendo": "Nintendo (X on top)",
                     "xbox": "Xbox (Y on top)"
                 },
+                "touchSize": {
+                    "label": "Touch button size",
+                    "hint": "How big the stick or D-pad and the A, B, X and Y buttons are. On a small screen they grow only as far as there is room."
+                },
+                "touchSwap": {
+                    "label": "Swap sides",
+                    "hint": "On: the stick or D-pad is on the right, and A, B, X and Y are on the left. L and R stay where they are."
+                },
                 "quickSlotsInstant": {
                     "label": "Quick slots use instantly",
                     "hint": "Off: a quick item slot opens the item's actions (Use, Give, Throw), as the bag does. On: pressing a slot uses the item at once."

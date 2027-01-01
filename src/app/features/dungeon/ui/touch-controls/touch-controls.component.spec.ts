@@ -561,6 +561,32 @@ describe('TouchControlsComponent floating stick', () => {
             expect(canvasHears()).toEqual({ heard: [], prevented: true });
         });
 
+        it('with the sides swapped, goes with the right edge and not with the left', () => {
+            screen(844, 390);
+            TestBed.inject(UiSettingsService).setTouchSidesSwapped(true);
+            hold(true);
+            expect(canvasHears()).toEqual({ heard: [], prevented: true });
+            hold(false);
+            const end = (held: boolean) => {
+                TestBed.inject(TouchDeckYieldService).holdEnd('test', held);
+                fixture.detectChanges();
+            };
+            end(true);
+            expect(canvasHears()).toEqual({ heard: ['pointerdown', 'touchstart'], prevented: false });
+            end(false);
+            expect(canvasHears()).toEqual({ heard: [], prevented: true });
+        });
+
+        it('lets go of a stick already under a thumb when the sides are swapped', () => {
+            screen(844, 390);
+            pointer('pointerdown', canvas, 100, 500);
+            pointer('pointermove', canvas, 150, 500);
+            TestBed.inject(UiSettingsService).setTouchSidesSwapped(true);
+            fixture.detectChanges();
+            expect(axes()).toEqual({ x: 0, y: 0 });
+            expect(base.classList.contains('planted')).toBe(false);
+        });
+
         it('lets go of a stick already under a thumb', () => {
             screen(844, 390);
             pointer('pointerdown', canvas, 100, 500);
@@ -987,6 +1013,35 @@ describe('TouchControlsComponent story band', () => {
         deck.holdStick('test', false);
         TestBed.tick();
         expect(sides()).toEqual(['142px', '180px']);
+        fixture.destroy();
+    });
+
+    it('measures itself again when the sides are swapped, and a left edge held aside gives back the face buttons\' side', async () => {
+        const html = document.documentElement;
+        vi.spyOn(html, 'clientWidth', 'get').mockReturnValue(844);
+        vi.spyOn(html, 'clientHeight', 'get').mockReturnValue(390);
+        const fixture = create();
+        const host = fixture.nativeElement as HTMLElement;
+        const settings = TestBed.inject(UiSettingsService);
+        const place = (selector: string, width: number, usual: number, swapped: number) =>
+            vi.spyOn(host.querySelector(selector)!, 'getBoundingClientRect')
+                .mockImplementation(() => new DOMRect(settings.touchSidesSwapped() ? swapped : usual, 378 - width, width, width));
+        place('.stick-base', 110, 24, 710);
+        place('.diamond', 148, 672, 24);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        window.dispatchEvent(new Event('resize'));
+        TestBed.tick();
+        const sides = () => ['left', 'right'].map(side => html.style.getPropertyValue(`--pmd-touch-bar-${side}`));
+        expect(sides()).toEqual(['142px', '180px']);
+        settings.setTouchSidesSwapped(true);
+        TestBed.tick();
+        expect(host.querySelector('.deck')!.classList.contains('swapped')).toBe(true);
+        expect(sides()).toEqual(['180px', '142px']);
+        TestBed.inject(TouchDeckYieldService).holdStick('test', true);
+        TestBed.tick();
+        expect(sides()).toEqual(['0px', '142px']);
+        settings.setTouchSidesSwapped(false);
         fixture.destroy();
     });
 
@@ -1586,6 +1641,19 @@ describe('TouchControlsComponent D-pad', () => {
         document.body.append(hud);
         expect(pointer('pointerdown', edge - 1, 0, hud).defaultPrevented).toBe(false);
         hud.remove();
+    });
+
+    it('reaches onto the deck\'s own padding, where a small pad upright has its 44px arm, and no further', () => {
+        create(stub());
+        const deck = root.querySelector<HTMLElement>('.deck')!;
+        const edge = (3 * BALANCE.touchDpad.armMinPx) / 2;
+        expect(pointer('pointerdown', -edge + 1, 0, deck).defaultPrevented).toBe(true);
+        expect(axes()).toEqual([-1, 0]);
+        frame();
+        frame();
+        pointer('pointerup', -edge + 1, 0, deck);
+        expect(pointer('pointerdown', -edge - 2, 0, deck).defaultPrevented).toBe(false);
+        expect(axes()).toEqual([0, 0]);
     });
 
     it('lets go of a held arm when the setting changes or the deck goes away', () => {
