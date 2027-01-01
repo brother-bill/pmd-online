@@ -88,7 +88,7 @@ export interface ReleaseConfirmData {
                 @for (line of thanksLines; track $index) {
                 <p class="intro thanks">{{ line }}</p>
                 }
-                <ul class="members" [attr.aria-label]="t('story.register.release.list_label')">
+                <ul class="members pmd-rows" [attr.aria-label]="t('story.register.release.list_label')">
                     @for (member of data.members; track $index) {
                     <li class="member">
                         <span class="who">
@@ -153,12 +153,7 @@ export interface ReleaseConfirmData {
             }
 
             .members {
-                list-style: none;
                 margin: 0 0 var(--ui-space-4);
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                gap: var(--ui-space-2);
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.35;
             }
@@ -212,11 +207,6 @@ export interface ReleaseConfirmData {
                 }
             }
 
-            .actions {
-                display: flex;
-                gap: var(--ui-space-4);
-                justify-content: flex-end;
-            }
         `,
     ],
 })

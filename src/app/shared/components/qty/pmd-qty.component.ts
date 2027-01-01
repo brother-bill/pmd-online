@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, booleanAttribute, inject, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input, model, viewChild } from '@angular/core';
 import {
     LibGameButtonDirective,
     LibGameStepperComponent,
@@ -17,8 +17,11 @@ const CORRECTION_KEYS: Readonly<Record<LibGameStepperCorrection['reason'], strin
 };
 
 /**
- * How many: a minus, the number and a plus (ngx-ui's stepper), for feeding
- * Gummis, the juice bar and the Kecleon counters.
+ * How many: a minus, the number and a plus (ngx-ui's stepper). Every dialog
+ * that asks for a number of things asks with this one, so it looks the same
+ * and a held minus or plus goes on everywhere (owner, 2027-01-01). An amount
+ * of money is not one: a price, a deposit and a withdrawal are typed in a
+ * field of their own.
  *
  * Feeding (owner, 2026-12-06: "having to eat hundreds of gummies… just takes
  * too long") has the number typed in too, and an All button that sets it to
@@ -28,8 +31,9 @@ const CORRECTION_KEYS: Readonly<Record<LibGameStepperCorrection['reason'], strin
  * Keys are the stepper's: Up/Down by one, PageUp/PageDown by
  * `BALANCE.storageQtyBigStep`, Home/End to the ends, digits typed in. The
  * dialog walk leaves Up/Down to the number (`data-pmd-arrow-owner`), and
- * Left/Right walk on to the minus, the plus and what is beside them. A held
- * minus or plus goes on (`PmdHoldStepsDirective`).
+ * Left/Right walk on to the minus, the plus and what is beside them. Enter on
+ * the number is the dialog's, which hears it on this element. A held minus or
+ * plus goes on (`PmdHoldStepsDirective`).
  */
 @Component({
     selector: 'app-pmd-qty',
@@ -46,12 +50,12 @@ const CORRECTION_KEYS: Readonly<Record<LibGameStepperCorrection['reason'], strin
                 [min]="min()"
                 [max]="max()"
                 [bigStep]="bigStep"
-                [label]="t('story.storage.qty.label')"
+                [label]="label() ?? t('story.storage.qty.label')"
                 [decreaseLabel]="t('story.storage.qty.less')"
                 [increaseLabel]="t('story.storage.qty.more')"
-                [valueText]="qtyText"
+                [valueText]="valueText() ?? qtyText"
                 [correctionText]="correctionText"
-                [spinbuttonAttrs]="spinbuttonAttrs"
+                [spinbuttonAttrs]="spinbuttonAttrs()"
                 (keydown)="onKeydown($event)" />
             @if (!stepOnly()) {
             <button
@@ -68,6 +72,11 @@ const CORRECTION_KEYS: Readonly<Record<LibGameStepperCorrection['reason'], strin
     `,
     styles: [
         `
+            :host {
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+            }
+
             .row {
                 display: flex;
                 flex-wrap: wrap;
@@ -89,15 +98,31 @@ export class PmdQtyComponent {
     readonly min = input(1);
     /** No typing and no All: the number between its minus and its plus. */
     readonly stepOnly = input(false, { transform: booleanAttribute });
+    /** The number's name, where the dialog shows one of its own beside it. */
+    readonly label = input<string | null>(null);
+    /** What is heard for the number, where "3 of 10" is not all of it. */
+    readonly valueText = input<LibGameStepperValueText | null>(null);
+    /**
+     * Up/Down change the number. False leaves them to the dialog's walk, which
+     * then passes over it (the Crafting window, whose amount is on the way down
+     * to Craft).
+     */
+    readonly ownsArrows = input(true, { transform: booleanAttribute });
     /** The group's name, and what a typed count above `max` is told. */
     readonly groupKey = input('story.gummi_feed.qty_group');
     readonly aboveKey = input(CORRECTION_KEYS.above);
 
     protected readonly bigStep = BALANCE.storageQtyBigStep;
-    protected readonly spinbuttonAttrs = {
-        'data-pmd-arrow-owner': true,
+    protected readonly spinbuttonAttrs = computed(() => ({
+        'data-pmd-arrow-owner': this.ownsArrows(),
         'aria-keyshortcuts': 'PageUp PageDown Home End',
-    } as const;
+    }));
+    private readonly stepper = viewChild.required(LibGameStepperComponent);
+
+    /** Step by `delta`, within the ends: the triggers', and PageUp/PageDown's from a button beside it. */
+    stepBy(delta: number): void {
+        this.stepper().stepBy(delta);
+    }
 
     /**
      * The number owns the arrows and has no use for Left/Right, so they go

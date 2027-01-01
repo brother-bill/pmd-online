@@ -17,7 +17,7 @@ import { RecruitRegisterPaneComponent } from './recruit-register-pane.component'
     template: `
         <app-pmd-dialog-frame [label]="t('story.register.list.title')" scroll="none" fillBody="rest">
             <h2 class="title" pmdDialogHeader>{{ t('story.register.list.title') }}</h2>
-            <p class="intro" pmdDialogHeader>{{ t('story.register.list.intro') }}</p>
+            <p class="intro pmd-small-print" pmdDialogHeader>{{ t('story.register.list.intro') }}</p>
             <app-recruit-register-pane [inDialog]="true" (closed)="dialogRef.close()" />
         </app-pmd-dialog-frame>
     `,
@@ -33,8 +33,6 @@ import { RecruitRegisterPaneComponent } from './recruit-register-pane.component'
 
             .intro {
                 margin: var(--ui-space-1) 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
                 color: var(--pmd-info);
             }
         `,

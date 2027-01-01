@@ -82,7 +82,7 @@ const OPENING = { window: 1.8, door: 1.4, arch: 3 } as const;
                     <button type="button" libGameBtn variant="secondary" class="more" [attr.data-add]="more.side" [attr.aria-label]="t('add.' + more.side)" [style]="more.box" (click)="add(more.side)">+</button>
                 }
             </div>
-            <p class="note hint">{{ t('hint') }}</p>
+            <p class="note hint pmd-small-print pmd-small-print--soft">{{ t('hint') }}</p>
 
             @if (room(); as chosen) {
                 <app-panel-section icon="kind" [label]="t('roomIs', { room: nameOf(chosen) })" [info]="t('kindInfo')">
@@ -145,7 +145,6 @@ const OPENING = { window: 1.8, door: 1.4, arch: 3 } as const;
             .edge::after { content: ''; position: absolute; inset: 5px 35%; border-radius: 2px; background: var(--pmd-gold); }
             .edge.level::after { inset: 35% 5px; }
             .more { position: absolute; display: flex; align-items: center; justify-content: center; width: max(16px, var(--ui-target-min)); height: max(16px, var(--ui-target-min)); padding: 0; line-height: 1; transform: translate(-50%, -50%); }
-            .hint { font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1))); opacity: 0.85; }
             .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 4px; --lib-game-btn-padding: 2px; }
             .tile { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
             .scroll .tile { font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1))); }

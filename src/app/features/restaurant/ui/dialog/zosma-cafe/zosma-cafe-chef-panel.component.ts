@@ -59,7 +59,7 @@ export interface ChefPanelCrewEvent {
         <h3 class="heading">{{ t('story.zosma.cafe.chef.heading') }}</h3>
 
         <div class="row">
-            <span class="state">{{ t(settings().open === 1 ? 'story.zosma.cafe.chef.isOpen' : 'story.zosma.cafe.chef.isClosed') }}</span>
+            <span class="state pmd-small-print">{{ t(settings().open === 1 ? 'story.zosma.cafe.chef.isOpen' : 'story.zosma.cafe.chef.isClosed') }}</span>
             <button
                 type="button"
                 libGameBtn
@@ -80,10 +80,10 @@ export interface ChefPanelCrewEvent {
             (commit)="rename.emit($event)" />
 
         <h4 class="sub" [id]="menuHeadingId">{{ t('story.zosma.cafe.chef.menu') }}</h4>
-        <p class="note" [id]="menuNoteId" aria-live="polite">{{ menuNote() }}</p>
+        <p class="note pmd-small-print" [id]="menuNoteId" aria-live="polite">{{ menuNote() }}</p>
         <ul
             #menuList
-            class="list"
+            class="list pmd-rows"
             ngListbox
             data-pmd-arrow-owner
             [multi]="true"
@@ -111,7 +111,7 @@ export interface ChefPanelCrewEvent {
         <h4 class="sub" [id]="themeHeadingId">{{ t('story.zosma.cafe.chef.theme') }}</h4>
         <ul
             #themeList
-            class="list"
+            class="list pmd-rows"
             ngListbox
             data-pmd-arrow-owner
             focusMode="roving"
@@ -141,9 +141,9 @@ export interface ChefPanelCrewEvent {
 
         <h4 class="sub">{{ t('story.zosma.cafe.chef.crew', { n: crew().length, max: crewMax }) }}</h4>
         @if (cooks().length === 0 && requests().length === 0) {
-            <p class="note">{{ t('story.zosma.cafe.chef.noCrew') }}</p>
+            <p class="note pmd-small-print">{{ t('story.zosma.cafe.chef.noCrew') }}</p>
         }
-        <ul class="people">
+        <ul class="people pmd-rows">
             @for (peer of cooks(); track peer) {
                 <li class="person">
                     <span>{{ t('story.zosma.cafe.chef.cook', { name: aliasOf()(peer) }) }}</span>
@@ -198,20 +198,9 @@ export interface ChefPanelCrewEvent {
                 gap: 8px;
                 margin-bottom: 6px;
             }
-            .state,
-            .note {
-                margin: 0;
-                font-size: 0.75rem;
-                line-height: 1.5;
-            }
             .list,
             .people {
-                list-style: none;
                 margin: 0 0 6px;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                gap: 2px;
             }
             .option {
                 display: flex;

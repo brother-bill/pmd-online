@@ -431,9 +431,9 @@ test.describe('the Trade Post by keyboard', () => {
         // How many: starts at the whole stack; one fewer.
         const howMany = dialog.getByRole('spinbutton', { name: M.list.qty.label, exact: true });
         await expect(howMany).toBeFocused();
-        await expect(howMany).toHaveAttribute('aria-valuetext', fill(M.list.qty.valuetext, { count: 40, max: 40 }));
+        await expect(howMany).toHaveAttribute('aria-valuetext', fill(EN.story.storage.qty.valuetext, { count: 40, max: 40 }));
         await page.keyboard.press('ArrowDown');
-        await expect(howMany).toHaveAttribute('aria-valuetext', fill(M.list.qty.valuetext, { count: 39, max: 40 }));
+        await expect(howMany).toHaveAttribute('aria-valuetext', fill(EN.story.storage.qty.valuetext, { count: 39, max: 40 }));
 
         // Enter goes on to the price, which starts at Kecleon's; one more.
         const total = price * qty;
@@ -490,9 +490,9 @@ test.describe('the Trade Post by keyboard', () => {
         await page.keyboard.press('Enter');
         const parcelQty = dialog.getByRole('spinbutton', { name: M.list.qty.label, exact: true });
         await expect(parcelQty).toBeFocused();
-        await expect(parcelQty).toHaveAttribute('aria-valuetext', fill(M.list.qty.valuetext, { count: 1, max: 2 }));
+        await expect(parcelQty).toHaveAttribute('aria-valuetext', fill(EN.story.storage.qty.valuetext, { count: 1, max: 2 }));
         await page.keyboard.press('ArrowUp');
-        await expect(parcelQty).toHaveAttribute('aria-valuetext', fill(M.list.qty.valuetext, { count: 2, max: 2 }));
+        await expect(parcelQty).toHaveAttribute('aria-valuetext', fill(EN.story.storage.qty.valuetext, { count: 2, max: 2 }));
         await page.keyboard.press('Enter');
         await expect(dialog.getByRole('button', { name: fill(M.parcels.nextAria, { good: 'Reviver Seed ×2' }), exact: true })).toBeFocused();
         await page.keyboard.press('Enter');

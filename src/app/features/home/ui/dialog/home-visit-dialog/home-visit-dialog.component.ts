@@ -441,7 +441,7 @@ interface VisitRow {
                 }
                 }
 
-                <p class="notice" role="status" data-pmd-foot-line>{{ notice() }}</p>
+                <p class="notice pmd-small-print" role="status" data-pmd-foot-line>{{ notice() }}</p>
 
                 @if (visiting() && !friendsFace) {
                 <div class="actions">
@@ -671,16 +671,8 @@ interface VisitRow {
             }
 
             .notice {
-                margin: 0;
-                min-height: calc(13px * var(--ui-font-scale, 1));
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                min-height: 1.35em;
                 color: var(--pmd-info);
-            }
-
-            .actions {
-                display: flex;
-                justify-content: flex-end;
-                gap: 6px;
             }
 
             .row-actions,

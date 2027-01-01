@@ -182,18 +182,13 @@ const NOTE_KEYS: Readonly<Record<Period, Readonly<Record<DailyBoardNote, string>
                 margin: 0;
             }
 
-            .days,
-            .actions {
+            .days {
                 display: flex;
                 gap: var(--ui-space-4);
             }
 
             .days {
                 margin: 0 0 calc(8px * var(--ui-chrome, 1));
-            }
-
-            .actions {
-                justify-content: flex-end;
             }
 
             .day,

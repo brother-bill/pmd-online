@@ -109,7 +109,7 @@ describe('Trade Post: the Vault counter', () => {
     const panelTitle = () => element.querySelector('.panel .panel-title')!.textContent!.trim();
     const panelSub = () => element.querySelector('.panel .panel-sub')!.textContent!.trim();
     const panelDesc = () => element.querySelector('.panel .panel-desc')!.textContent!.trim();
-    const qtyField = () => element.querySelector<HTMLElement>('.moves lib-game-stepper.qty [role="spinbutton"]');
+    const qtyField = () => element.querySelector<HTMLElement>('.moves .qty [role="spinbutton"]');
     const move = (kind: 'one' | 'some' | 'all') =>
         element.querySelector<HTMLButtonElement>(`.moves button[data-move="${kind}"]`);
     const moves = () => [...element.querySelectorAll<HTMLButtonElement>('.moves button[data-move]')];
@@ -253,7 +253,7 @@ describe('Trade Post: the Vault counter', () => {
             expect(valueOf(qty)).toBe(1);
             expect(qty.getAttribute('aria-valuemin')).toBe('1');
             expect(qty.getAttribute('aria-valuemax')).toBe('5');
-            expect(qty.getAttribute('aria-valuetext')).toBe(say('story.market.list.qty.valuetext', { count: 1, max: 5 }));
+            expect(qty.getAttribute('aria-valuetext')).toBe(say('story.storage.qty.valuetext', { count: 1, max: 5 }));
             await press(qty, 'ArrowDown');
             expect(valueOf(qtyField())).toBe(1);
             await press(qtyField()!, 'ArrowUp');
@@ -316,7 +316,7 @@ describe('Trade Post: the Vault counter', () => {
             await open({ items: [vaultItem(1, 'oran_berry', 40)] });
             await pressCell(0);
             await press(qtyField()!, 'PageUp');
-            expect(valueOf(qtyField())).toBe(1 + MARKET.withdrawQtyBigStep);
+            expect(valueOf(qtyField())).toBe(1 + BALANCE.storageQtyBigStep);
             await press(qtyField()!, 'PageDown');
             expect(valueOf(qtyField())).toBe(1);
         });

@@ -57,13 +57,6 @@
     color: var(--pmd-gold);
 }
 
-.note,
-.status {
-    margin: 0;
-    font-size: var(--cafe-note);
-    line-height: 1.35;
-}
-
 .rows {
     display: grid;
     gap: var(--ui-space-2);
@@ -145,13 +138,6 @@
 }
 
 // The footer: the next step first and filled, the way out last and apart.
-.actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ui-space-3);
-}
-
 .actions > .apart {
     margin-inline-start: auto;
 }

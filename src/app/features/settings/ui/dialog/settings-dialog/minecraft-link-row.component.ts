@@ -97,11 +97,11 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
                         {{ t('minecraftLink.copy') }}
                     </button>
                 </div>
-                <p id="minecraft-link-command" class="chat-hint account-hint">{{ commandText(code) }}</p>
-                <p id="minecraft-link-expiry" class="chat-hint account-hint">{{ expiryText() }}</p>
-                <p class="chat-hint account-hint" role="status" aria-live="polite">{{ copyText() }}</p>
+                <p id="minecraft-link-command" class="chat-hint account-hint pmd-small-print">{{ commandText(code) }}</p>
+                <p id="minecraft-link-expiry" class="chat-hint account-hint pmd-small-print">{{ expiryText() }}</p>
+                <p class="chat-hint account-hint pmd-small-print" role="status" aria-live="polite">{{ copyText() }}</p>
             } @else {
-                <p class="chat-hint account-hint">{{ t('minecraftLink.codeMissing') }}</p>
+                <p class="chat-hint account-hint pmd-small-print">{{ t('minecraftLink.codeMissing') }}</p>
             }
             <div class="account-actions">
                 @if (!store.code()) {
@@ -118,8 +118,8 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
         }
 
         @if (store.phase() === 'awaitingConfirmation') {
-            <p id="minecraft-link-confirm" class="chat-hint account-hint">{{ confirmText() }}</p>
-            <p class="chat-hint account-hint">{{ expiryText() }}</p>
+            <p id="minecraft-link-confirm" class="chat-hint account-hint pmd-small-print">{{ confirmText() }}</p>
+            <p class="chat-hint account-hint pmd-small-print">{{ expiryText() }}</p>
             <div class="account-actions">
                 <button type="button" libGameBtn variant="secondary" class="minecraft-confirm" aria-describedby="minecraft-link-confirm"
                     [attr.aria-disabled]="store.blocked() ? 'true' : null" (click)="confirm($event)">
@@ -132,8 +132,8 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
             </div>
         }
 
-        <p class="chat-hint account-hint">{{ t('minecraftLink.hint') }}</p>
-        <p class="chat-hint account-hint minecraft-notice" role="status" aria-live="polite" aria-atomic="true">{{ noticeText() }}</p>
+        <p class="chat-hint account-hint pmd-small-print">{{ t('minecraftLink.hint') }}</p>
+        <p class="chat-hint account-hint minecraft-notice pmd-small-print" role="status" aria-live="polite" aria-atomic="true">{{ noticeText() }}</p>
     `,
     styles: [
         `
@@ -204,8 +204,6 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
 
             .chat-hint {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.5;
             }
         `,
     ],

@@ -52,9 +52,9 @@ type SendState = 'idle' | 'sending' | 'failed' | 'outdated';
             <h2 class="title" id="online-consent-title" pmdDialogHeader>{{ 'online_consent.title' | translate }}</h2>
             <p class="body notice" id="online-consent-notice">{{ 'online_consent.notice' | translate }}</p>
             <p class="body">{{ 'online_consent.offline_note' | translate }}</p>
-            <p class="status" role="status" data-testid="online-consent-status">{{ statusText() }}</p>
+            <p class="status pmd-small-print" role="status" data-testid="online-consent-status">{{ statusText() }}</p>
 
-            <div class="choices" appPmdDialogFootRow>
+            <div class="actions" appPmdDialogFootRow>
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="action"
@@ -94,16 +94,11 @@ type SendState = 'idle' | 'sending' | 'failed' | 'outdated';
             }
 
             .status {
-                min-height: 1.3em;
-                margin: 0;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.3;
+                min-height: 1.35em;
                 color: var(--pmd-warn);
             }
 
-            .choices {
-                display: grid;
-                grid-template-columns: 1fr 1fr;
+            .actions {
                 padding-top: var(--ui-space-4, 8px);
             }
 
@@ -111,7 +106,6 @@ type SendState = 'idle' | 'sending' | 'failed' | 'outdated';
             .action {
                 --lib-game-btn-font-size: calc(14px * var(--ui-font-scale, 1));
                 min-height: calc(44 * var(--ui-real-px, 1px));
-                margin-inline: var(--ui-space-3, 6px);
                 padding: var(--ui-space-3, 6px);
             }
 

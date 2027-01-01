@@ -60,7 +60,7 @@ interface Refusal {
     template: `
         <app-pmd-dialog-frame [label]="t(I + '.title')" [title]="t(I + '.title')">
             <div class="import" data-testid="story-import">
-                <p class="note">{{ t(I + '.hint') }}</p>
+                <p class="note pmd-small-print">{{ t(I + '.hint') }}</p>
                 <button #pick type="button" libGameBtn class="wide" data-testid="story-import-pick" (click)="pickFile()">
                     {{ t(I + '.pick') }}</button>
                 <!-- The browser's own picker, opened by the button above. No accept
@@ -68,12 +68,12 @@ interface Refusal {
                      or nothing at all; a file that is not a story is refused in words. -->
                 <input #fileInput type="file" class="file-input" tabindex="-1" aria-hidden="true" (change)="fileChosen($event)" />
                 <label class="field-label" for="story-import-paste">{{ t(I + '.paste.label') }}</label>
-                <textarea id="story-import-paste" class="text-field" rows="4" spellcheck="false" autocomplete="off"
+                <textarea id="story-import-paste" class="text-field pmd-text-field" rows="4" spellcheck="false" autocomplete="off"
                     data-testid="story-import-paste" [value]="pasted()" (input)="paste($event)"></textarea>
                 <button type="button" libGameBtn variant="secondary" class="wide" data-testid="story-import-read"
                     [disabled]="pasted().trim() === ''" (click)="readPasted()">{{ t(I + '.paste.read') }}</button>
 
-                <p class="status" role="status" data-testid="story-import-status">{{ status() }}</p>
+                <p class="status pmd-small-print" role="status" data-testid="story-import-status">{{ status() }}</p>
 
                 @if (refusal(); as refused) {
                     <div class="refusal" data-testid="story-import-refused" [attr.data-reason]="refused.reason">
@@ -85,7 +85,7 @@ interface Refusal {
                                 }
                             </ul>
                             @if (refused.problems.length > shownProblems().length) {
-                                <p class="note">{{ t(I + '.refused.more', { n: '' + (refused.problems.length - shownProblems().length) }) }}</p>
+                                <p class="note pmd-small-print">{{ t(I + '.refused.more', { n: '' + (refused.problems.length - shownProblems().length) }) }}</p>
                             }
                         }
                     </div>
@@ -116,8 +116,6 @@ interface Refusal {
                 gap: 8px;
             }
 
-            .note,
-            .status,
             .field-label,
             .problems {
                 margin: 0;
@@ -155,15 +153,10 @@ interface Refusal {
             }
 
             .text-field {
-                box-sizing: border-box;
                 width: 100%;
-                color: inherit;
-                background: rgba(0, 0, 0, 0.45);
-                border: 1px solid var(--pmd-control-edge);
                 font: inherit;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.35;
-                padding: 6px 8px;
                 resize: vertical;
             }
 

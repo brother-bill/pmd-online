@@ -45,10 +45,10 @@ import { RoomIconComponent } from '../room-icon/room-icon.component';
                 <button type="button" libGameBtn variant="secondary" data-testid="home-wall-in" [attr.aria-disabled]="!inward() || null" (click)="shift(-1)"><app-room-icon name="in" />{{ t('in') }}</button>
             </div>
             @if (stretch.way.kind === 'window') {
-                <h4 class="sub">{{ t('windows') }}</h4>
+                <h4 class="sub pmd-small-print">{{ t('windows') }}</h4>
                 <app-look-picker kind="Window" [label]="t('windows')" [looks]="windows()" [chosen]="stretch.way.window" (picked)="glaze($event)" />
             }
-            <h4 class="sub">{{ t('looks') }}</h4>
+            <h4 class="sub pmd-small-print">{{ t('looks') }}</h4>
             <app-look-picker kind="Wall" [label]="t('looks')" [looks]="walls()" [chosen]="look()" (picked)="color($event)" />
             <button type="button" libGameBtn variant="secondary" class="all" data-testid="home-paint-all" (click)="colorAll()"><app-room-icon name="paint" />{{ t('everywhere') }}</button>
         }
@@ -64,7 +64,7 @@ import { RoomIconComponent } from '../room-icon/room-icon.component';
             .two button, .all { display: flex; align-items: center; justify-content: center; gap: 5px; }
             .line { display: flex; align-items: center; gap: 4px; }
             .grow { flex: 1 1 auto; }
-            .sub { margin: 2px 0 0; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.3; }
+            .sub { margin: 2px 0 0; }
         `,
     ],
 })

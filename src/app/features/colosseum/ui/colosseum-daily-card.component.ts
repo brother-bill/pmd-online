@@ -80,7 +80,7 @@ import { ColosseumDailyBoardDialogComponent } from './dialog/colosseum-daily-boa
                 <label class="note" for="colosseum-daily-line">{{ t('story.colosseum.daily.lineLabel') }}</label>
                 <textarea
                     id="colosseum-daily-line"
-                    class="line"
+                    class="line pmd-text-field"
                     data-testid="colosseum-daily-line"
                     aria-describedby="colosseum-daily-outcomes"
                     readonly
@@ -142,15 +142,8 @@ import { ColosseumDailyBoardDialogComponent } from './dialog/colosseum-daily-boa
                 resize: none;
                 /* As tall as the line wraps to, at any text size. */
                 field-sizing: content;
-                padding: 8px 10px;
-                font-family: inherit;
                 font-size: max(var(--ui-text-floor, 0px), calc(13px * var(--ui-font-scale, 1)));
                 line-height: 1.4;
-                color: #fff;
-                background: rgba(0, 0, 0, 0.45);
-                /* White at 0.5 on the panel's navy: the field's edge (WCAG 1.4.11). */
-                border: 2px solid var(--pmd-control-edge);
-                border-radius: 4px;
             }
             .note:empty,
             .status:empty {

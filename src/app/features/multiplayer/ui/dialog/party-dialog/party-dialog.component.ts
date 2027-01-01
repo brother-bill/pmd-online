@@ -150,21 +150,21 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
                 [attr.aria-labelledby]="strip.tabId('party')">
             <app-zosma-row (rosterRequested)="openRoster()" />
             @if (session.unavailable()) {
-            <p class="notice">{{ t(session.noWebRtc() ? 'story.party.dialog.no-webrtc' : 'story.party.dialog.unavailable') }}</p>
+            <p class="notice pmd-small-print">{{ t(session.noWebRtc() ? 'story.party.dialog.no-webrtc' : 'story.party.dialog.unavailable') }}</p>
             } @if (session.isActive()) {
             <p class="code-row">
                 {{ t('story.party.dialog.code-label') }} <strong class="code">{{ session.shareCode() }}</strong>
             </p>
-            <p class="hint">{{ t('story.party.dialog.share-hint', { count: session.maxPlayers - 1 }) }}</p>
+            <p class="hint pmd-small-print pmd-small-print--soft">{{ t('story.party.dialog.share-hint', { count: session.maxPlayers - 1 }) }}</p>
             <!-- The 2026-09-12 playtest found chat by not finding it. This is
                  the screen a player is already on when they want to talk to
                  the people they just invited, so it is where the shortcut
                  goes; the widget's own hint row is the other copy. -->
-            <p class="hint">{{ chatHint() }}</p>
+            <p class="hint pmd-small-print pmd-small-print--soft">{{ chatHint() }}</p>
             <ul class="peer-list">
-                <li class="peer self">{{ t('story.party.dialog.you') }}</li>
+                <li class="peer self pmd-card">{{ t('story.party.dialog.you') }}</li>
                 @for (peer of session.peers(); track peer.peerId) {
-                <li class="peer">
+                <li class="peer pmd-card">
                     <app-rank-badge [rank]="rankBadge(peer)" />
                     <span class="peer-name">{{ peer.name }} ({{ peer.species }})</span>
                     <button
@@ -178,19 +178,19 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
                     </button>
                 </li>
                 } @empty {
-                <li class="peer waiting">{{ t('story.party.dialog.waiting-teammates') }}</li>
+                <li class="peer waiting pmd-card">{{ t('story.party.dialog.waiting-teammates') }}</li>
                 }
             </ul>
             @if (session.peers().length > 0) {
             @if (tradeBlockText(); as reason) {
-            <p class="trade-note blocked" [id]="blockedId">{{ reason }}</p>
+            <p class="trade-note blocked pmd-small-print" [id]="blockedId">{{ reason }}</p>
             }
             @if (restriction.restricted()) {
             <button type="button" libGameBtn variant="secondary" class="trade why-closed" (click)="restriction.explain()">
                 {{ trans.instant('player_notices.restriction.why') }}
             </button>
             }
-            <p class="trade-note" role="status">{{ tradeNotice() }}</p>
+            <p class="trade-note pmd-small-print" role="status">{{ tradeNotice() }}</p>
             }
             <!-- HP, conditions and measured ping for everyone listed above:
                  the town's one live view of them since the town menu's
@@ -212,7 +212,7 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
                          longer than six, and truncating it before
                          normalizeShareCode repairs it rejects a good code. -->
                     <input
-                        class="code-input"
+                        class="code-input pmd-text-field"
                         [id]="codeInputId"
                         [value]="joinCode()"
                         (input)="joinCode.set(asInput($event).value)"
@@ -227,12 +227,12 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
             } @if (session.refusedFull(); as code) {
             <!-- The session has already left: this replaces the join notice
                  rather than contradicting it. -->
-            <p class="notice" role="alert">{{ fullNotice(code) }}</p>
+            <p class="notice pmd-small-print" role="alert">{{ fullNotice(code) }}</p>
             } @else if (joinNotice(); as text) {
             <!-- One element whose words follow the session: it says
                  "waiting" until a teammate's link is live, then "connected"
                  once — a single announcement, not one per transport step. -->
-            <p class="notice join-notice" role="status">{{ text }}</p>
+            <p class="notice join-notice pmd-small-print" role="status">{{ text }}</p>
             @if (offerSignIn()) {
             <button type="button" libGameBtn variant="secondary" class="sign-in-join" (click)="signIn()">{{ t('story.party.dialog.sign-in') }}</button>
             }
@@ -240,14 +240,14 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
             <button type="button" libGameBtn variant="secondary" class="retry-join" (click)="retryJoin()">{{ t('story.party.dialog.retry') }}</button>
             }
             } @else if (notice()) {
-            <p class="notice" role="status">{{ notice() }}</p>
+            <p class="notice pmd-small-print" role="status">{{ notice() }}</p>
             }
             @if (unfinished().length > 0) {
             <section class="unfinished" [attr.aria-labelledby]="unfinishedId">
                 <h3 class="unfinished-heading" [id]="unfinishedId">
                     {{ trans.instant('story.trade.pending.heading') }}
                 </h3>
-                <ul class="unfinished-list">
+                <ul class="unfinished-list pmd-rows">
                     @for (row of unfinished(); track row.id) {
                     <li class="unfinished-row">
                         <p class="unfinished-text">
@@ -313,12 +313,6 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
                 font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
-            .hint {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                opacity: 0.7;
-            }
-
             .peer-list {
                 list-style: none;
                 margin: 0;
@@ -329,10 +323,6 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
                 display: flex;
                 align-items: center;
                 gap: 4px;
-                background: var(--pmd-card-fill);
-                border: 1px solid var(--pmd-card-edge);
-                border-radius: 4px;
-                padding: 5px 8px;
                 margin-bottom: 4px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
@@ -346,9 +336,6 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
             }
 
             .trade-note {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.4;
                 color: var(--pmd-info);
             }
 
@@ -370,15 +357,6 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
                 margin: 0;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.4;
-            }
-
-            .unfinished-list {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                gap: 4px;
             }
 
             .unfinished-row {
@@ -425,15 +403,10 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
             .code-input {
                 flex: 0 1 9em;
                 min-width: 0;
-                background: rgba(255, 255, 255, 0.1);
-                border: 1px solid rgba(255, 255, 255, 0.4);
-                border-radius: 4px;
-                color: white;
                 font: inherit;
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 letter-spacing: 3px;
                 text-transform: uppercase;
-                padding: 6px 8px;
             }
 
             /* The example, legible (about 7:1 on the field) rather than the
@@ -446,8 +419,6 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
             }
 
             .notice {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
         `,

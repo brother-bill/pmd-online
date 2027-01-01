@@ -243,7 +243,7 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
                 <p class="report-hint">{{ t('dungeon.seeded.board.report.hint', { name: target.alias }) }}</p>
                 <label class="report-label" [for]="reportFormId + '-note'">{{ t('dungeon.seeded.board.report.note_label') }}</label>
                 <textarea
-                    class="report-note"
+                    class="report-note pmd-text-field"
                     data-testid="seeded-board-report-note"
                     rows="3"
                     [id]="reportFormId + '-note'"
@@ -380,18 +380,13 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
                 margin: 0;
             }
 
-            .modes,
-            .actions {
+            .modes {
                 display: flex;
                 gap: var(--ui-space-4);
             }
 
             .modes {
                 margin: 0 0 calc(8px * var(--ui-chrome, 1));
-            }
-
-            .actions {
-                justify-content: flex-end;
             }
 
             .run,
@@ -484,18 +479,10 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
             }
 
             .report-note {
-                box-sizing: border-box;
                 width: 100%;
                 resize: none;
-                padding: 8px 10px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.4;
-                color: #fff;
-                background: rgba(0, 0, 0, 0.45);
-                /* White at 0.5 against the frame's navy and this fill, as the
-                   result screen's share field (WCAG 1.4.11). */
-                border: 2px solid var(--pmd-control-edge);
-                border-radius: 4px;
             }
 
             .report-actions {

@@ -363,7 +363,7 @@ describe('Trade Post: the Parcels counter', () => {
             expect(field(header(), 'step')).toContain(enText('story.market.parcels.step.good'));
             expect(field(header(), 'get')).toContain(enText('story.market.parcels.gift'));
             await activate(cells()[0]);
-            const qty = element.querySelector<HTMLElement>('.form lib-game-stepper.qty [role="spinbutton"]')!;
+            const qty = element.querySelector<HTMLElement>('.form app-pmd-qty.qty [role="spinbutton"]')!;
             expect(document.activeElement).toBe(qty);
             expect(qty.getAttribute('aria-valuenow')).toBe('1');
             expect(qty.getAttribute('aria-valuemax')).toBe('5');

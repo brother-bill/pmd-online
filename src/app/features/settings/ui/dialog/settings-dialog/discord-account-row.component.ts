@@ -64,9 +64,9 @@ const LINK_START_KEYS: Record<Exclude<DiscordLinkStart, 'navigating'>, string> =
                     {{ linked() ? t('accountMethods.discord.unlink') : t('accountMethods.discord.link') }}
                 </button>
             </div>
-            <p id="discord-account-hint" class="chat-hint account-hint">{{ t('accountMethods.discord.hint') }}</p>
+            <p id="discord-account-hint" class="chat-hint account-hint pmd-small-print">{{ t('accountMethods.discord.hint') }}</p>
             <p
-                class="chat-hint account-hint"
+                class="chat-hint account-hint pmd-small-print"
                 data-testid="settings-discord-account-notice"
                 role="status"
                 aria-live="polite"
@@ -100,8 +100,6 @@ const LINK_START_KEYS: Record<Exclude<DiscordLinkStart, 'navigating'>, string> =
 
             .chat-hint {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.5;
             }
         `,
     ],

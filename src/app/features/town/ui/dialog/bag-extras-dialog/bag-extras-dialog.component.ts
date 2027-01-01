@@ -114,10 +114,6 @@ const WORDS: Readonly<Record<BagExtrasData['why'], { title: string; intro: strin
                 color: var(--pmd-warn);
             }
 
-            .actions {
-                display: flex;
-                justify-content: flex-end;
-            }
         `,
     ],
 })

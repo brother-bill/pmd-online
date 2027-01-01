@@ -3891,9 +3891,10 @@ export const BALANCE = {
      */
     bagLimits: { enabled: true as boolean },
     /**
-     * How far one PageUp/PageDown or trigger press moves Kangaskhan's
-     * quantity picker (owner playtest 2026-09-27, "a lot of button presses
-     * … especially multiples"). Arrows and −/+ move it by one.
+     * How far one PageUp/PageDown or trigger press moves a dialog's How many
+     * (`app-pmd-qty`), in storage, the shops and the Trade Post (owner
+     * playtest 2026-09-27, "a lot of button presses … especially
+     * multiples"). Arrows and −/+ move it by one.
      */
     storageQtyBigStep: 10,
     /**
@@ -11648,26 +11649,18 @@ export const MARKET = {
      * locking the counter for a minute. Rows past it simply wait.
      */
     recoveryPerPass: 5,
-    /** Your stall's How many: PageUp/PageDown (and LT/RT in the pane) step by this. */
-    listQtyBigStep: 10,
     /**
      * Your stall's Asking price: PageUp/PageDown (and LT/RT in the pane) step
      * by this many Poké. Home/End reach the Post's bounds, and the field
      * takes typed digits for anything else.
      */
     listPriceBigStep: 100,
-    /** The Vault counter's How many for an item: PageUp/PageDown (and LT/RT in the pane) step by this. */
-    withdrawQtyBigStep: 10,
     /**
      * The Vault counter's How many for the wallet's Poké: PageUp/PageDown
      * (and LT/RT in the pane) step by this many. Home/End reach one Poké and
      * the whole withdrawable balance, and the field takes typed digits.
      */
     withdrawPokeBigStep: 100,
-    /** Kecleon Imports' How many, buying or selling: PageUp/PageDown (and LT/RT in the pane) step by this. */
-    importQtyBigStep: 10,
-    /** The Parcels counter's How many, sending an item: PageUp/PageDown (and LT/RT in the pane) step by this. */
-    parcelQtyBigStep: 10,
 } as const;
 
 /**

@@ -57,7 +57,7 @@ export interface ConfirmData {
             <h2 class="title" pmdDialogHeader>@if (data.icon; as icon) {<app-hud-icon class="title-icon" [name]="icon" />}{{ data.title }}</h2>
             <p class="body">{{ data.body }}</p>
             @if (data.note) {
-            <p class="note">{{ data.note }}</p>
+            <p class="note pmd-small-print pmd-small-print--soft">{{ data.note }}</p>
             }
             <div class="actions" pmdDialogFooter>
                 <button type="button" libGameBtn variant="secondary" (click)="dialogRef.close(true)">
@@ -102,16 +102,8 @@ export interface ConfirmData {
 
             .note {
                 margin: calc(-1 * var(--ui-space-4)) 0 calc(14px * var(--ui-chrome, 1));
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.4;
-                opacity: 0.85;
             }
 
-            .actions {
-                display: flex;
-                gap: var(--ui-space-4);
-                justify-content: flex-end;
-            }
         `,
     ],
 })

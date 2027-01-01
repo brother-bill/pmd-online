@@ -71,12 +71,6 @@ export const PLANTING_GUIDE_WIKI_SECTION = 'flowers';
                 padding-left: 20px;
             }
 
-            .actions {
-                display: flex;
-                justify-content: center;
-                padding-top: 8px;
-            }
-
             .more {
                 padding: 8px 12px;
                 font-size: calc(12px * var(--ui-font-scale, 1));

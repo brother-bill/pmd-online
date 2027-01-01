@@ -68,13 +68,14 @@ let nextPromptId = 0;
                     }
                 </div>
             </div>
-            <button
-                pmdDialogFooter
-                type="button"
-                libGameBtn variant="secondary" class="skip"
-                (click)="dialogRef.close(null)">
-                {{ 'story.moves.replace.skip' | translate: { move: data.newMove } }}
-            </button>
+            <div class="actions" pmdDialogFooter>
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="skip"
+                    (click)="dialogRef.close(null)">
+                    {{ 'story.moves.replace.skip' | translate: { move: data.newMove } }}
+                </button>
+            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -141,7 +142,6 @@ let nextPromptId = 0;
             }
 
             .skip {
-                align-self: flex-end;
                 padding: 7px 12px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
             }

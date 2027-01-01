@@ -78,7 +78,7 @@ type LanternView = 'wall' | 'groups' | 'words';
 
             @switch (view()) {
                 @case ('wall') {
-                    <p class="hint">{{ t('story.lanterns.wall.intro') }}</p>
+                    <p class="hint pmd-small-print pmd-small-print--soft">{{ t('story.lanterns.wall.intro') }}</p>
                     <ul class="rows" [attr.aria-label]="t('story.lanterns.wall.list')">
                         @for (row of rows(); track $index) {
                             <li [class.own]="row.kind === 'own'">
@@ -90,17 +90,17 @@ type LanternView = 'wall' | 'groups' | 'words';
                         }
                     </ul>
                     @if (litLine()) {
-                        <p class="lit">{{ litLine() }}</p>
+                        <p class="lit pmd-small-print pmd-small-print--soft">{{ litLine() }}</p>
                     }
                     @if (!canWrite()) {
-                        <p class="once">{{ t('story.lanterns.wall.once-a-day') }}</p>
+                        <p class="once pmd-small-print">{{ t('story.lanterns.wall.once-a-day') }}</p>
                     }
                 }
                 <!-- The lists own Up/Down: the dialog layer forwards the d-pad
                      to them as arrow keys, and its A and B are the pad's only
                      ones here. Left/Right go to the buttons (onListKey). -->
                 @case ('groups') {
-                    <p class="hint">{{ t('story.lanterns.picker.hint') }}</p>
+                    <p class="hint pmd-small-print pmd-small-print--soft">{{ t('story.lanterns.picker.hint') }}</p>
                     <div class="list" data-pmd-arrow-owner>
                         <lib-game-menu
                             [options]="groupOptions()"
@@ -119,7 +119,7 @@ type LanternView = 'wall' | 'groups' | 'words';
                     </div>
                 }
                 @case ('words') {
-                    <p class="hint">{{ groupTitle() }}</p>
+                    <p class="hint pmd-small-print pmd-small-print--soft">{{ groupTitle() }}</p>
                     <div class="list" data-pmd-arrow-owner>
                         <lib-game-menu
                             [options]="wordOptions()"
@@ -140,7 +140,7 @@ type LanternView = 'wall' | 'groups' | 'words';
             }
 
             @if (notice()) {
-                <p class="notice" role="status">{{ notice() }}</p>
+                <p class="notice pmd-small-print" role="status">{{ notice() }}</p>
             }
 
             <div class="actions" pmdDialogFooter>
@@ -175,13 +175,6 @@ type LanternView = 'wall' | 'groups' | 'words';
             .once,
             .notice {
                 margin: 0 0 8px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.4;
-            }
-
-            .hint,
-            .lit {
-                opacity: 0.8;
             }
 
             .rows {
@@ -211,11 +204,6 @@ type LanternView = 'wall' | 'groups' | 'words';
                 color: var(--pmd-gold);
             }
 
-            .actions {
-                display: flex;
-                gap: 8px;
-                justify-content: flex-end;
-            }
         `,
     ],
 })

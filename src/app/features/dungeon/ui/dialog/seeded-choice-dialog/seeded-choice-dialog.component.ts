@@ -69,12 +69,6 @@ export interface SeededChoiceData {
                 line-height: 1.5;
             }
 
-            .actions {
-                display: flex;
-                flex-wrap: wrap;
-                gap: var(--ui-space-4);
-                justify-content: flex-end;
-            }
         `,
     ],
 })

@@ -384,7 +384,7 @@ interface BoardRow {
                     #list="appPmdCursorList"
                     [ariaLabel]="listLabel()">
                     @for (slot of list.window(); track slot.item.id) { @let row = slot.item;
-                    <li class="mission" [appPmdCursorRow]="slot">
+                    <li class="mission pmd-card" [appPmdCursorRow]="slot">
                         <!-- A guildmate's SOS (doc 102 §4 idea 4) carries
                              the guild's emblem. It is decoration: the words
                              beside it, and the button's name, say it. -->
@@ -435,7 +435,7 @@ interface BoardRow {
                         </button>
                     </li>
                     } @empty {
-                    <li class="mission empty">{{ emptyMessage() }}</li>
+                    <li class="mission empty pmd-card">{{ emptyMessage() }}</li>
                     }
                 </ul>
                 </div>
@@ -456,7 +456,7 @@ interface BoardRow {
                  screen reader has not seen before it speaks is one it may
                  not announce, and the turn-in's pending line is usually the
                  visit's first notice. -->
-            <p class="notice" role="status" [class.idle]="!notice()">{{ notice() }}</p>
+            <p class="notice pmd-small-print" role="status" [class.idle]="!notice()">{{ notice() }}</p>
         </app-pmd-dialog-frame>
         <!-- The tab's prose: the daily tab's notes, in the panel or inside
              the short screen's disclosure, or the Accepted tab's "Turned
@@ -803,10 +803,6 @@ interface BoardRow {
                 gap: var(--ui-space-4);
                 box-sizing: border-box;
                 min-height: calc(38px * var(--ui-font-scale, 1));
-                background: var(--pmd-card-fill);
-                border: 1px solid var(--pmd-card-edge);
-                border-radius: var(--ui-radius-sm);
-                padding: 6px 8px;
                 margin-bottom: 4px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
@@ -929,8 +925,6 @@ interface BoardRow {
 
             .notice {
                 margin: var(--ui-space-4) 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.2;
                 color: var(--pmd-info);
             }
 

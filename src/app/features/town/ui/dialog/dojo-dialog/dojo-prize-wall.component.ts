@@ -58,7 +58,7 @@ const DELIVERED: Readonly<Record<DojoDelivery, string>> = {
              message is one many screen readers never announce. -->
         <div class="bar">
             <p class="balance">{{ t('story.dojo.prizes.balance', { n: tickets() }) }}</p>
-            <p class="notice" role="status" aria-live="polite">{{ notice() }}</p>
+            <p class="notice pmd-small-print" role="status" aria-live="polite">{{ notice() }}</p>
         </div>
         <div class="pane">
             <ul
@@ -182,10 +182,7 @@ const DELIVERED: Readonly<Record<DojoDelivery, string>> = {
             /* Room for two lines, so a result never takes a row off the list. */
             .notice {
                 flex: 1 1 calc(180px * var(--ui-font-scale, 1));
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
-                min-height: 2.6em;
+                min-height: 2.7em;
                 color: var(--pmd-info);
             }
         `,

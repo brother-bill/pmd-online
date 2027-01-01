@@ -141,7 +141,7 @@ const DONE: ReadonlySet<Phase> = new Set<Phase>(['sent', 'fallback-sent']);
                 <textarea
                     id="issue-report-message"
                     cdkFocusInitial
-                    class="message"
+                    class="message pmd-text-field"
                     rows="5"
                     [attr.maxlength]="maxChars"
                     [readOnly]="phase() === 'sending'"
@@ -194,6 +194,7 @@ const DONE: ReadonlySet<Phase> = new Set<Phase>(['sent', 'fallback-sent']);
                     <textarea
                         #fallbackField
                         id="issue-report-text"
+                        class="pmd-text-field"
                         rows="8"
                         readonly
                         spellcheck="false"
@@ -275,14 +276,10 @@ const DONE: ReadonlySet<Phase> = new Set<Phase>(['sent', 'fallback-sent']);
             }
 
             textarea {
-                box-sizing: border-box;
                 width: 100%;
                 min-height: 80px;
                 max-height: calc(30vh * var(--ui-dialog-zoom-inv));
                 resize: vertical;
-                color: inherit;
-                background: rgba(0, 0, 0, 0.45);
-                border: 1px solid var(--pmd-control-edge);
                 font: inherit;
                 line-height: 1.35;
             }
@@ -341,14 +338,6 @@ const DONE: ReadonlySet<Phase> = new Set<Phase>(['sent', 'fallback-sent']);
                 display: flex;
                 flex-direction: column;
                 gap: 6px;
-            }
-
-            .actions {
-                display: flex;
-                flex-wrap: wrap;
-                justify-content: flex-end;
-                gap: 8px;
-                margin-top: 8px;
             }
 
             /* Sent: nothing left to do but close, and that is the X's. */

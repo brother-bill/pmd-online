@@ -61,14 +61,14 @@ export interface LevelSyncData {
             <app-pmd-scroll-shell>
             <div class="brief" appPmdDialogScroll>
                 @if (cap(); as levelCap) {
-                <p class="lede">{{ t('story.dojo.sync.lede', { cap: levelCap }) }}</p>
-                <p class="lede">{{ t('story.dojo.sync.moves-note') }}</p>
+                <p class="lede pmd-small-print pmd-small-print--soft">{{ t('story.dojo.sync.lede', { cap: levelCap }) }}</p>
+                <p class="lede pmd-small-print pmd-small-print--soft">{{ t('story.dojo.sync.moves-note') }}</p>
                 } @else {
-                <p class="lede">{{ t('story.dojo.sync.open-lede') }}</p>
-                <p class="lede">{{ t('story.dojo.sync.open-cost') }}</p>
+                <p class="lede pmd-small-print pmd-small-print--soft">{{ t('story.dojo.sync.open-lede') }}</p>
+                <p class="lede pmd-small-print pmd-small-print--soft">{{ t('story.dojo.sync.open-cost') }}</p>
                 }
 
-                <ul class="rows">
+                <ul class="rows pmd-rows">
                     @for (row of data.rows; track row.rosterId) {
                     <li class="row">
                         <span class="row-title">
@@ -94,9 +94,9 @@ export interface LevelSyncData {
                 </ul>
 
                 @if (cap() !== null && !anyCapped()) {
-                <p class="lede">{{ t('story.dojo.sync.none') }}</p>
+                <p class="lede pmd-small-print pmd-small-print--soft">{{ t('story.dojo.sync.none') }}</p>
                 }
-                <p class="lede">{{ t('story.dojo.sync.no-writes') }}</p>
+                <p class="lede pmd-small-print pmd-small-print--soft">{{ t('story.dojo.sync.no-writes') }}</p>
             </div>
             </app-pmd-scroll-shell>
 
@@ -135,16 +135,10 @@ export interface LevelSyncData {
 
             .lede {
                 margin: 0 0 8px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                opacity: 0.85;
             }
 
             .rows {
-                list-style: none;
                 margin: 0 0 10px;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
                 gap: 8px;
             }
 
@@ -177,12 +171,6 @@ export interface LevelSyncData {
                 opacity: 0.8;
             }
 
-            .actions {
-                display: flex;
-                gap: 8px;
-                justify-content: flex-end;
-                margin-left: auto;
-            }
         `,
     ],
 })

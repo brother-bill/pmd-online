@@ -67,20 +67,20 @@ const OUTCOME_KEYS: Readonly<Record<Exclude<RegisterOutcome, 'registered'>, stri
     host: { '[class.in-dialog]': 'inDialog()', '[style.--rows]': 'rows().length' },
     template: `
         @if (!online) {
-        <app-online-unavailable class="note" />
+        <app-online-unavailable class="note pmd-small-print" />
         } @else if (!signedIn()) {
-        <p class="note">{{ t('story.register.guest') }}</p>
+        <p class="note pmd-small-print">{{ t('story.register.guest') }}</p>
         } @else if (rows().length === 0 && open.state() === 'unheard') {
-        <p class="note" role="status">{{ t('story.register.list.unheard') }}</p>
+        <p class="note pmd-small-print" role="status">{{ t('story.register.list.unheard') }}</p>
         <div class="actions">
             <button type="button" libGameBtn variant="secondary" class="action" (click)="read()">
                 {{ t('story.register.list.action.retry') }}
             </button>
         </div>
         } @else if (rows().length === 0 && open.state() !== 'read') {
-        <p class="note" role="status">{{ t('story.register.list.loading') }}</p>
+        <p class="note pmd-small-print" role="status">{{ t('story.register.list.loading') }}</p>
         } @else {
-        <p class="tally" role="status">{{ tally() }}</p>
+        <p class="tally pmd-small-print" role="status">{{ tally() }}</p>
         @if (rows().length > 0) {
         <!-- The columns' names: each row's button says them in words. -->
         <div class="cells head" aria-hidden="true">
@@ -129,15 +129,15 @@ const OUTCOME_KEYS: Readonly<Record<Exclude<RegisterOutcome, 'registered'>, stri
             </ul>
         </div>
         @if (open.unsent() > 0) {
-        <p class="note dim">{{ t(open.unsent() === 1 ? 'story.register.list.unsent_one' : 'story.register.list.unsent_other', { count: open.unsent() }) }}</p>
+        <p class="note dim pmd-small-print">{{ t(open.unsent() === 1 ? 'story.register.list.unsent_one' : 'story.register.list.unsent_other', { count: open.unsent() }) }}</p>
         }
         @if (notice()) {
-        <p class="notice" role="status">{{ notice() }}</p>
+        <p class="notice pmd-small-print" role="status">{{ notice() }}</p>
         }
         <!-- One row where it fits: every line down here is a row of the
              list on a phone held sideways. -->
         <div class="foot">
-            <div class="info" role="note">{{ info() }}</div>
+            <div class="info pmd-small-print pmd-small-print--soft" role="note">{{ info() }}</div>
             <app-pmd-cursor-rail [list]="list" />
             <div class="actions">
                 @if (rows().length > 0) {
@@ -180,8 +180,6 @@ const OUTCOME_KEYS: Readonly<Record<Exclude<RegisterOutcome, 'registered'>, stri
             .notice {
                 flex: 0 0 auto;
                 margin: 0 0 var(--ui-space-3);
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.35;
             }
 
             .tally {
@@ -190,7 +188,6 @@ const OUTCOME_KEYS: Readonly<Record<Exclude<RegisterOutcome, 'registered'>, stri
 
             .note.dim {
                 margin: var(--ui-space-1) 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 
@@ -397,9 +394,6 @@ const OUTCOME_KEYS: Readonly<Record<Exclude<RegisterOutcome, 'registered'>, stri
                 flex: 1 1 calc(200px * var(--ui-font-scale, 1));
                 height: calc(2 * 1.35em);
                 overflow: hidden;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
-                opacity: 0.9;
             }
 
             .actions {

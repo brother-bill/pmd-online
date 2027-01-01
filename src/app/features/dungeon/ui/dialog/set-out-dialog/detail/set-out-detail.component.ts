@@ -223,7 +223,7 @@ export type SetOutSection = 'requests' | 'wildlife' | 'materials' | 'rules';
         </button>
         }
         @if (storyNotice()) {
-        <p class="notice" role="status">{{ storyNotice() }}</p>
+        <p class="notice pmd-small-print" role="status">{{ storyNotice() }}</p>
         }
 
         <!-- The rest opens by section (#6365 item 2): each header is a
@@ -273,9 +273,9 @@ export type SetOutSection = 'requests' | 'wildlife' | 'materials' | 'rules';
                 }
             </ul>
             } @else if (d.storyQuests.length > 0) {
-            <p class="note">{{ t('set_out.requests.none_board') }}</p>
+            <p class="note pmd-small-print">{{ t('set_out.requests.none_board') }}</p>
             } @else {
-            <p class="note">{{ t('set_out.requests.none') }}</p>
+            <p class="note pmd-small-print">{{ t('set_out.requests.none') }}</p>
             }
         </lib-expansion-panel>
         }
@@ -357,12 +357,12 @@ export type SetOutSection = 'requests' | 'wildlife' | 'materials' | 'rules';
             </ul>
             }
             @if (d.partyCapNote) {
-            <p class="note">{{ d.partyCapNote }}</p>
+            <p class="note pmd-small-print">{{ d.partyCapNote }}</p>
             }
         </lib-expansion-panel>
         }
         } @else {
-        <p class="empty">{{ emptyText() }}</p>
+        <p class="empty pmd-small-print">{{ emptyText() }}</p>
         }
     `,
     styles: [
@@ -737,7 +737,6 @@ export type SetOutSection = 'requests' | 'wildlife' | 'materials' | 'rules';
             .notice,
             .empty {
                 margin: 0 0 var(--ui-space-4);
-                font-size: 12px;
                 color: var(--pmd-info);
             }
         `,

@@ -82,19 +82,19 @@ const TICK_MS = 500;
         <app-pmd-dialog-frame [title]="signName()" [label]="t('story.zosma.cafe.title', { name: signName() })">
             @if (cafe(); as c) {
                 <section class="sign" [attr.aria-label]="t('story.zosma.cafe.sign.heading')">
-                    <p class="line">{{ line(chefLine()) }}</p>
-                    <p class="line">
+                    <p class="line pmd-small-print">{{ line(chefLine()) }}</p>
+                    <p class="line pmd-small-print">
                         <span aria-hidden="true">{{ serving() ? '●' : '○' }}</span>
                         {{ line(openLine()) }}
                     </p>
-                    <p class="line look">{{ themeLook() }}</p>
+                    <p class="line look pmd-small-print">{{ themeLook() }}</p>
                 </section>
 
                 @if (statusLine(); as status) {
-                    <p class="status">{{ line(status) }}</p>
+                    <p class="status pmd-small-print">{{ line(status) }}</p>
                 }
                 @if (waitLine(); as wait) {
-                    <p class="line">{{ line(wait) }}</p>
+                    <p class="line pmd-small-print">{{ line(wait) }}</p>
                 }
                 @if (c.waitlist.length > 0) {
                     <h3 class="heading" [id]="waitHeadingId">{{ t('story.zosma.cafe.wait.heading') }}</h3>
@@ -137,7 +137,7 @@ const TICK_MS = 500;
                         }
                     </div>
                     @if (!data.eligible) {
-                        <p class="note">{{ t('story.zosma.cafe.volunteer.ineligible') }}</p>
+                        <p class="note pmd-small-print">{{ t('story.zosma.cafe.volunteer.ineligible') }}</p>
                     }
                 }
 
@@ -148,7 +148,7 @@ const TICK_MS = 500;
                                 {{ t('story.zosma.cafe.kitchen.join') }}
                             </button>
                         } @else if (kitchen.inCrewKitchen()) {
-                            <p class="note">{{ t('story.zosma.cafe.kitchen.inside') }}</p>
+                            <p class="note pmd-small-print">{{ t('story.zosma.cafe.kitchen.inside') }}</p>
                         }
                     </div>
                 }
@@ -183,16 +183,16 @@ const TICK_MS = 500;
                                 (order)="order($event)"
                                 (cancelOrder)="cancel($event)" />
                         } @else {
-                            <p class="note">{{ t('story.zosma.cafe.board.closed') }}</p>
+                            <p class="note pmd-small-print">{{ t('story.zosma.cafe.board.closed') }}</p>
                         }
                     }
                 }
             } @else {
-                <p class="note">{{ t('story.zosma.cafe.gone') }}</p>
+                <p class="note pmd-small-print">{{ t('story.zosma.cafe.gone') }}</p>
             }
             <p class="sr-only announce" aria-live="polite" aria-atomic="true">{{ spoken() }}</p>
             @if (canReport()) {
-                <div class="foot" pmdDialogFooter>
+                <div class="actions foot" pmdDialogFooter>
                     <button type="button" libGameBtn variant="secondary" class="report" (click)="report()">
                         {{ t('story.zosma.cafe.report.button') }}
                     </button>
@@ -214,8 +214,6 @@ const TICK_MS = 500;
             .status,
             .note {
                 margin: 0 0 4px;
-                font-size: 0.75rem;
-                line-height: 1.5;
             }
             .look {
                 opacity: 0.85;
@@ -235,15 +233,13 @@ const TICK_MS = 500;
                 font-size: 0.75rem;
                 line-height: 1.5;
             }
-            .actions,
-            .foot {
+            .actions {
                 display: flex;
                 flex-wrap: wrap;
                 gap: 8px;
                 margin: 6px 0;
             }
             .foot {
-                justify-content: flex-end;
                 margin: 0;
             }
             [aria-disabled='true'] {

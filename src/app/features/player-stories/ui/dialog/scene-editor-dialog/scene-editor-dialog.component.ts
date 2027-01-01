@@ -28,11 +28,11 @@ import { SceneEditorComponent } from './scene-editor.component';
             <app-scene-editor #editor />
         } @placeholder {
             <app-pmd-dialog-frame [label]="t('story.playerStories.editor.title')" [title]="t('story.playerStories.editor.title')" scroll="none">
-                <p class="note" role="status">{{ t('story.playerStories.editor.loading') }}</p>
+                <p class="note pmd-small-print" role="status">{{ t('story.playerStories.editor.loading') }}</p>
             </app-pmd-dialog-frame>
         } @error {
             <app-pmd-dialog-frame [label]="t('story.playerStories.editor.title')" [title]="t('story.playerStories.editor.title')" scroll="none">
-                <p class="note" role="alert">{{ t('story.playerStories.editor.loadFailed') }}</p>
+                <p class="note pmd-small-print" role="alert">{{ t('story.playerStories.editor.loadFailed') }}</p>
             </app-pmd-dialog-frame>
         }
     `,
@@ -42,11 +42,6 @@ import { SceneEditorComponent } from './scene-editor.component';
                 display: contents;
             }
 
-            .note {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
-                line-height: 1.5;
-            }
         `,
     ],
 })

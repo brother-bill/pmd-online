@@ -61,12 +61,12 @@ const MEAL_OUTCOME_KEYS: Readonly<Record<CafeMealOutcome, string>> = {
     template: `
         <h3 class="heading" [id]="headingId">{{ t('story.zosma.cafe.board.heading') }}</h3>
         @if (dishes().length === 0) {
-            <p class="note">{{ t('story.zosma.cafe.board.noMenu') }}</p>
+            <p class="note pmd-small-print">{{ t('story.zosma.cafe.board.noMenu') }}</p>
         } @else {
-            <p class="note price">{{ t('story.zosma.cafe.board.price', { price }) }}</p>
+            <p class="note price pmd-small-print">{{ t('story.zosma.cafe.board.price', { price }) }}</p>
             <ul
                 #list
-                class="menu"
+                class="menu pmd-rows"
                 ngListbox
                 data-pmd-arrow-owner
                 focusMode="roving"
@@ -83,11 +83,11 @@ const MEAL_OUTCOME_KEYS: Readonly<Record<CafeMealOutcome, string>> = {
                 }
             </ul>
             @if (mealLine(); as line) {
-                <p class="note meal">{{ line }}</p>
+                <p class="note meal pmd-small-print">{{ line }}</p>
             }
         }
         @if (openOrder(); as order) {
-            <p class="status" [id]="noteId">
+            <p class="status pmd-small-print" [id]="noteId">
                 {{ t('story.zosma.cafe.board.yours', { dish: dishName(order.dish), state: stateName(order) }) }}
                 {{ t('story.zosma.cafe.board.oneAtATime') }}
             </p>
@@ -98,7 +98,7 @@ const MEAL_OUTCOME_KEYS: Readonly<Record<CafeMealOutcome, string>> = {
             }
         } @else {
             @if (servedOrder(); as served) {
-                <p class="status">
+                <p class="status pmd-small-print">
                     {{ t('story.zosma.cafe.board.served', { dish: dishName(served.dish) }) }}
                     @if (mealOutcomeKey(served); as outcome) {
                         {{ t(outcome, { price }) }}
@@ -106,7 +106,7 @@ const MEAL_OUTCOME_KEYS: Readonly<Record<CafeMealOutcome, string>> = {
                 </p>
             }
             @if (short()) {
-                <p class="note short">{{ t('story.zosma.cafe.board.short', { price, money: money() }) }}</p>
+                <p class="note short pmd-small-print">{{ t('story.zosma.cafe.board.short', { price, money: money() }) }}</p>
             }
             @if (dishes().length > 0) {
                 <button
@@ -134,16 +134,9 @@ const MEAL_OUTCOME_KEYS: Readonly<Record<CafeMealOutcome, string>> = {
             .note,
             .status {
                 margin: 4px 0;
-                font-size: 0.75rem;
-                line-height: 1.5;
             }
             .menu {
-                list-style: none;
                 margin: 0 0 6px;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                gap: 2px;
             }
             .dish {
                 display: flex;

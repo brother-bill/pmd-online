@@ -97,7 +97,7 @@ interface PartPicker {
             </app-guild-band>
             <!-- A pair under 3:1 stays allowed; the form says so in words
                  (the art order's Behavior (decided)), never a refusal. -->
-            <p class="note low-pair" aria-live="polite">
+            <p class="note low-pair pmd-small-print" aria-live="polite">
                 @if (shows().rest && lowPair()) {
                 {{ t('story.guild_roll.found.low-pair') }}
                 }
@@ -107,7 +107,7 @@ interface PartPicker {
             <label class="label" [for]="ids.name">{{ t('story.guild_roll.found.name') }}</label>
             <input
                 #nameField
-                class="field"
+                class="field pmd-text-field"
                 type="text"
                 autocomplete="off"
                 spellcheck="false"
@@ -119,8 +119,8 @@ interface PartPicker {
                 [attr.aria-describedby]="ids.nameHint + ' ' + ids.nameError"
                 (input)="onInput('name', $event)"
                 (click)="keys.fieldClicked('name')" />
-            <p class="note" [id]="ids.nameHint">{{ t('story.guild_roll.found.name-hint', { min: limits.nameMinChars, max: limits.nameMaxChars }) }}</p>
-            <p class="error" [id]="ids.nameError" aria-live="polite">
+            <p class="note pmd-small-print" [id]="ids.nameHint">{{ t('story.guild_roll.found.name-hint', { min: limits.nameMinChars, max: limits.nameMaxChars }) }}</p>
+            <p class="error pmd-small-print" [id]="ids.nameError" aria-live="polite">
                 @if (nameRefusal(); as why) {<span aria-hidden="true">✖</span> {{ why }}}
             </p>
             }
@@ -129,7 +129,7 @@ interface PartPicker {
             <label class="label" [for]="ids.tag">{{ t('story.guild_roll.found.tag') }}</label>
             <input
                 #tagField
-                class="field tag"
+                class="field tag pmd-text-field"
                 type="text"
                 autocomplete="off"
                 spellcheck="false"
@@ -141,8 +141,8 @@ interface PartPicker {
                 [attr.aria-describedby]="ids.tagHint + ' ' + ids.tagError"
                 (input)="onInput('tag', $event)"
                 (click)="keys.fieldClicked('tag')" />
-            <p class="note" [id]="ids.tagHint">{{ t('story.guild_roll.found.tag-hint', { min: limits.tagMinChars, max: limits.tagMaxChars }) }}</p>
-            <p class="error" [id]="ids.tagError" aria-live="polite">
+            <p class="note pmd-small-print" [id]="ids.tagHint">{{ t('story.guild_roll.found.tag-hint', { min: limits.tagMinChars, max: limits.tagMaxChars }) }}</p>
+            <p class="error pmd-small-print" [id]="ids.tagError" aria-live="polite">
                 @if (tagRefusal(); as why) {<span aria-hidden="true">✖</span> {{ why }}}
             </p>
             }
@@ -198,13 +198,13 @@ interface PartPicker {
                 <input type="checkbox" libGameCheckbox [checked]="openToNew()" (change)="toggleOpen($event)" />
                 <span>{{ t('story.guild_roll.found.open') }}</span>
             </label>
-            <p class="note">{{ t('story.guild_roll.found.open-hint') }}</p>
+            <p class="note pmd-small-print">{{ t('story.guild_roll.found.open-hint') }}</p>
             @if (offersJoinFreely()) {
             <label libGameChoice class="open-row join-freely">
                 <input type="checkbox" libGameCheckbox [checked]="joinFreely()" [attr.aria-describedby]="ids.joinHint" (change)="toggleJoinFreely($event)" />
                 <span>{{ t('story.guild_roll.edit.join-freely') }}</span>
             </label>
-            <p class="note" [id]="ids.joinHint">{{ t('story.guild_roll.edit.join-freely-hint') }}</p>
+            <p class="note pmd-small-print" [id]="ids.joinHint">{{ t('story.guild_roll.edit.join-freely-hint') }}</p>
             }
             </div>
             }
@@ -212,7 +212,7 @@ interface PartPicker {
             <!-- api-time's refusal that is about neither field, right above the
                  button that was pressed: the dialog's notice is at its top,
                  out of sight of a long form's foot (in-game report, 2026-12-19). -->
-            <p class="error form-refusal" role="alert">
+            <p class="error form-refusal pmd-small-print" role="alert">
                 @if (formRefusal(); as why) {<span aria-hidden="true">✖</span> {{ why }}}
             </p>
             <!-- Inside the form rather than a footer slot: projection reaches
@@ -255,12 +255,6 @@ interface PartPicker {
 
             .field {
                 min-height: 32px;
-                padding: 6px 8px;
-                /* A color, not --pmd-menu-border (a border-IMAGE value): white
-                   at 0.5 holds 4.6:1 on the frame's navy (WCAG 1.4.11). */
-                border: 1px solid var(--pmd-control-edge);
-                background: var(--pmd-field-fill);
-                color: inherit;
                 font: inherit;
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1.3;
@@ -277,13 +271,6 @@ interface PartPicker {
 
             .low-pair:empty {
                 display: none;
-            }
-
-            .note,
-            .error {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
             }
 
             .error {

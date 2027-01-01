@@ -57,9 +57,9 @@ export interface CafeMarkEvent {
     template: `
         <h3 class="heading" [id]="headingId">{{ t('story.zosma.cafe.orders.heading', { n: open().length }) }}</h3>
         @if (open().length === 0) {
-            <p class="empty">{{ t('story.zosma.cafe.orders.empty') }}</p>
+            <p class="empty pmd-small-print">{{ t('story.zosma.cafe.orders.empty') }}</p>
         } @else {
-            <ul class="orders" [attr.aria-labelledby]="headingId">
+            <ul class="orders pmd-rows" [attr.aria-labelledby]="headingId">
                 @for (row of rows(); track row.id) {
                     <li class="order">
                         <span class="what">{{ row.line }}</span>
@@ -91,19 +91,6 @@ export interface CafeMarkEvent {
                 font-size: 0.8125rem;
                 line-height: 1.4;
                 color: var(--pmd-gold);
-            }
-            .empty {
-                margin: 0;
-                font-size: 0.75rem;
-                line-height: 1.5;
-            }
-            .orders {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                gap: 4px;
             }
             .order {
                 display: flex;

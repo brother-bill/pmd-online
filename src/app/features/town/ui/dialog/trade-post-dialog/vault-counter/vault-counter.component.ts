@@ -9,6 +9,7 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
+import { PmdQtyComponent } from '../../../../../../shared/components/qty/pmd-qty.component';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { LibGameButtonDirective, LibGameStepperComponent } from '@singularity/ngx-ui';
 import type { LibGameStepperCorrection, LibGameStepperValueText } from '@singularity/ngx-ui';
@@ -134,7 +135,7 @@ let nextId = 0;
  * - **Pokémon**: the portrait (`app-pokemon-icon`) and "Name Lv n", or the
  *   species alone when the Register has no level for it.
  *
- * The pane says what the good is, then How many: a `lib-game-stepper`
+ * The pane says what the good is, then How many: an `app-pmd-qty`
  * bounded by the stack and the wire's cap (`MARKET_CONFIG.maxListingQty`
  * an item, `MARKET_CONFIG.maxPrice` Poké; the wallet's field takes typed
  * digits and corrects them out loud). A Pokémon is one and has no stepper.
@@ -177,6 +178,7 @@ let nextId = 0;
     imports: [
         LibGameButtonDirective,
         LibGameStepperComponent,
+        PmdQtyComponent,
         Grid,
         GridRow,
         GridCell,
@@ -278,24 +280,19 @@ let nextId = 0;
                         [spinbuttonAttrs]="spinbuttonAttrs"
                         (keydown)="onQtyKeydown($event)" />
                     } @else {
-                    <lib-game-stepper
+                    <app-pmd-qty
+                        stepOnly
                         #qtyStepper
                         class="qty"
                         [value]="pickQty()"
                         (valueChange)="setQty($event)"
-                        [min]="1"
                         [max]="maxQty()"
-                        [bigStep]="qtyBigStep"
                         [label]="qtyLabel()"
-                        [decreaseLabel]="t('story.market.list.qty.less')"
-                        [increaseLabel]="t('story.market.list.qty.more')"
-                        [valueText]="qtyText"
-                        [spinbuttonAttrs]="spinbuttonAttrs"
                         (keydown)="onQtyKeydown($event)" />
                     }
                 </div>
                 }
-                <p class="lands" [id]="landsId">{{ t(keysFor(row).lands) }}</p>
+                <p class="lands pmd-small-print" [id]="landsId">{{ t(keysFor(row).lands) }}</p>
                 <div class="buttons">
                     @for (move of moves(); track move.kind) {
                     <button
@@ -359,9 +356,6 @@ let nextId = 0;
             }
 
             .lands {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
                 color: var(--pmd-gold-bright);
             }
 
@@ -387,7 +381,6 @@ export class VaultCounterComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
 
-    protected readonly qtyBigStep = MARKET.withdrawQtyBigStep;
     protected readonly pokeBigStep = MARKET.withdrawPokeBigStep;
     /** The dialog walk leaves Up/Down to the number (`DialogService`'s arrow owners). */
     protected readonly spinbuttonAttrs = {
@@ -416,7 +409,7 @@ export class VaultCounterComponent {
 
     private readonly vaultGrid = viewChild<PmdIconGridDirective<VaultRow>>('vaultGrid');
     protected readonly shelfFocus = injectShelfFocus({ grid: () => this.vaultGrid(), cursor: () => this.cursor });
-    private readonly qtyStepper = viewChild<LibGameStepperComponent>('qtyStepper');
+    private readonly qtyStepper = viewChild<LibGameStepperComponent | PmdQtyComponent>('qtyStepper');
 
     protected readonly selected = computed<VaultRow | null>(() => {
         const rows = this.vaultRows();
@@ -501,9 +494,6 @@ export class VaultCounterComponent {
             itemId: row.pick?.kind === 'item' ? row.pick.itemId : null,
         };
     });
-
-    protected readonly qtyText: LibGameStepperValueText = (count, { max }) =>
-        this.t('story.market.list.qty.valuetext', { count, max: max ?? count });
 
     protected readonly pokeText: LibGameStepperValueText = (value, { max }) =>
         this.t('story.market.vault.poke.valuetext', { value, max: max ?? value });
@@ -670,7 +660,7 @@ export class VaultCounterComponent {
 
     /** LT/RT (and the dialog's page keys) in the pane: How many, by its big step. */
     protected nudge(direction: 1 | -1): void {
-        const big = this.selected()?.pick === null ? this.pokeBigStep : this.qtyBigStep;
+        const big = this.selected()?.pick === null ? this.pokeBigStep : BALANCE.storageQtyBigStep;
         this.qtyStepper()?.stepBy(direction * big);
     }
 

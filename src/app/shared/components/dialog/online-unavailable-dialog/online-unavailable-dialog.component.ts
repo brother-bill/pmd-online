@@ -44,10 +44,6 @@ import { injectText } from '../../../../core/services/i18n/inject-text';
                 font-size: calc(14px * var(--ui-font-scale, 1));
             }
 
-            .actions {
-                display: flex;
-                justify-content: flex-end;
-            }
         `,
     ],
 })

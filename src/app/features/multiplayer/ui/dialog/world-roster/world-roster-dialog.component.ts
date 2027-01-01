@@ -49,10 +49,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             <div class="content">
                 <app-zosma-row [rosterButton]="false" />
                 @if (session.inWorld()) {
-                <p class="count" role="status">{{ t('story.zosma.roster.count', { count: rows().length }) }}</p>
-                <ul class="rows" [attr.aria-label]="t('story.zosma.roster.list')">
+                <p class="count pmd-small-print" role="status">{{ t('story.zosma.roster.count', { count: rows().length }) }}</p>
+                <ul class="rows pmd-rows" [attr.aria-label]="t('story.zosma.roster.list')">
                     @for (row of rows(); track row.id) {
-                    <li class="row" [class.self]="row.isSelf" [class.party]="row.yourParty" [class.muted]="row.muted">
+                    <li class="row pmd-card" [class.self]="row.isSelf" [class.party]="row.yourParty" [class.muted]="row.muted">
                         <div class="who">
                             <span class="name">{{ row.name }}</span>
                             @if (row.tag; as tag) {
@@ -106,7 +106,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                             }
                         </div>
                         @if (outcomeOf(row); as outcome) {
-                        <p class="invite-status" role="status">{{ t(outcomeKeys[outcome], { name: row.name }) }}</p>
+                        <p class="invite-status pmd-small-print" role="status">{{ t(outcomeKeys[outcome], { name: row.name }) }}</p>
                         }
                     </li>
                     }
@@ -114,10 +114,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 @if (onlyYou()) {
                 <!-- Only you: say who shows up here, and how to play with a friend
                      (owner 2026-12-02: players took the game-wide count for this list). -->
-                <p class="notice only-you">{{ t('story.zosma.roster.only-you') }}</p>
+                <p class="notice only-you pmd-small-print">{{ t('story.zosma.roster.only-you') }}</p>
                 }
                 } @else {
-                <p class="notice">{{ t('story.zosma.roster.not-in') }}</p>
+                <p class="notice pmd-small-print">{{ t('story.zosma.roster.not-in') }}</p>
                 }
             </div>
         </app-pmd-dialog-frame>
@@ -138,29 +138,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 line-height: 1.35;
             }
 
-            .count,
-            .notice {
-                margin: 0;
-                font-size: 12px;
-            }
-
-            .rows {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
-            }
-
             .row {
                 display: flex;
                 flex-direction: column;
                 gap: 3px;
-                padding: 6px 8px;
-                background: rgba(255, 255, 255, 0.06);
-                border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: 4px;
             }
 
             .row.self,
@@ -217,8 +198,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
 
             .invite-status {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), 11px);
                 color: var(--pmd-info);
             }
 

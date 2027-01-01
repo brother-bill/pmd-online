@@ -57,7 +57,7 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
     template: `
         <app-pmd-dialog-frame [label]="t('story.restaurant.reward.boardTitle')">
             <h2 class="title" pmdDialogHeader>{{ t('story.restaurant.reward.boardTitle') }}</h2>
-            <p class="head" pmdDialogHeader>
+            <p class="head pmd-small-print" pmdDialogHeader>
                 {{ t('story.restaurant.reward.level', { level: level() }) }} ·
                 {{ t('story.restaurant.cosmetic.purse', { money: money() }) }}
             </p>
@@ -73,13 +73,13 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
             <div class="pane" role="tabpanel" [id]="strip.panelId(key)" [attr.aria-labelledby]="strip.tabId(key)">
                 @switch (key) {
                     @case ('quests') {
-                        <p class="hint">{{ t('story.restaurant.quest.intro') }}</p>
+                        <p class="hint pmd-small-print">{{ t('story.restaurant.quest.intro') }}</p>
                         <ul class="rows">
                             @for (row of quests(); track row.def.id) {
                                 <li class="row">
                                     <div class="what">
                                         <span>{{ questText(row.def) }}</span>
-                                        <span class="note">
+                                        <span class="note pmd-small-print pmd-small-print--soft">
                                             {{ t('story.restaurant.quest.progress', { at: row.progress, n: row.def.target }) }}
                                             ·
                                             @if (rewardItemId(row.def); as itemId) {
@@ -109,7 +109,7 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
                                 <li class="row" [class.locked]="!hasMilestone(m.id)">
                                     <div class="what">
                                         <span>{{ t(milestoneKey(m.id)) }}</span>
-                                        <span class="note">
+                                        <span class="note pmd-small-print pmd-small-print--soft">
                                             @for (f of m.furniture; track f.itemId) {
                                                 <app-item-icon class="item-icon" [itemId]="f.itemId" />
                                             }
@@ -133,7 +133,7 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
                                         <div class="what">
                                             <span>{{ t(cosmeticKey(c.id)) }}</span>
                                             @if (!owns(c)) {
-                                                <span class="note">{{ t('story.restaurant.cosmetic.price', { money: c.price }) }}</span>
+                                                <span class="note pmd-small-print pmd-small-print--soft">{{ t('story.restaurant.cosmetic.price', { money: c.price }) }}</span>
                                             }
                                         </div>
                                         @if (wearing(c)) {
@@ -160,7 +160,7 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
             </div>
             } }
 
-            <p class="status" role="status" aria-live="polite">{{ status() }}</p>
+            <p class="status pmd-small-print" role="status" aria-live="polite">{{ status() }}</p>
             <div class="actions" pmdDialogFooter>
                 <button type="button" libGameBtn variant="secondary" (click)="close('records')">
                     {{ t('story.restaurant.reward.records') }}
@@ -175,13 +175,6 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
             }
             .title {
                 margin: 0 0 4px;
-            }
-            .head,
-            .hint,
-            .status {
-                margin: 0;
-                font-size: 12px;
-                line-height: 1.4;
             }
             .status:empty {
                 display: none;
@@ -228,10 +221,6 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
                 flex: 1;
                 display: grid;
             }
-            .note {
-                font-size: 12px;
-                opacity: 0.8;
-            }
             /* Decoration beside the item's name, on the text's own line. */
             .item-icon {
                 display: inline-flex;
@@ -250,11 +239,6 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
                 border-radius: 3px;
                 border: 1px solid rgba(0, 0, 0, 0.5);
                 flex: none;
-            }
-            .actions {
-                display: flex;
-                gap: 8px;
-                justify-content: flex-end;
             }
         `,
     ],

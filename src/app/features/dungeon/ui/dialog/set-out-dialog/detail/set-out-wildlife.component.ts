@@ -69,7 +69,7 @@ const FACE_BATCH = 4;
                 </div>
             }
             @if (w.note) {
-                <p class="note">{{ w.note }}</p>
+                <p class="note pmd-small-print">{{ w.note }}</p>
             }
         }
     `,
@@ -118,8 +118,6 @@ const FACE_BATCH = 4;
 
             .note {
                 margin: var(--ui-space-1) 0 0;
-                font-size: 12px;
-                line-height: 1.25;
                 color: var(--pmd-info);
             }
         `,

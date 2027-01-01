@@ -56,9 +56,6 @@ export const COUNTER_STYLES = `
         display: flex;
         align-items: center;
         gap: 8px;
-        background: var(--pmd-card-fill);
-        border: 1px solid var(--pmd-card-edge);
-        border-radius: 4px;
         padding: 3px 8px;
         margin-bottom: 2px;
         font-size: calc(12px * var(--ui-font-scale, 1));
@@ -79,16 +76,7 @@ export const COUNTER_STYLES = `
     }
 
     .note {
-        margin: 0;
-        font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
         color: #ff8a65;
-    }
-
-    .actions {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        margin-top: 8px;
     }
 
     .action {
@@ -110,7 +98,7 @@ export const COUNTER_STYLES = `
             <p class="body">{{ t('story.shop.checkout.lede') }}</p>
             <ul class="rows">
                 @for (line of data.lines; track line.itemKey) {
-                <li class="row">
+                <li class="row pmd-card">
                     <span class="name"
                         ><app-item-mention [itemId]="line.itemKey">{{ itemName(line.itemKey) }}@if (line.count > 1) { <small>×{{ line.count }}</small> }</app-item-mention></span
                     >
@@ -122,7 +110,7 @@ export const COUNTER_STYLES = `
                 {{ t('story.shop.checkout.total', { total: data.total, money: data.money }) }}
             </p>
             @if (!data.canPay) {
-            <p class="note">{{ t('story.shop.checkout.short') }}</p>
+            <p class="note pmd-small-print">{{ t('story.shop.checkout.short') }}</p>
             }
             <div class="actions" pmdDialogFooter>
                 <button

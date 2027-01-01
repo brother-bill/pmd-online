@@ -135,11 +135,11 @@ interface Candidate {
         <!-- Pokémon travel through api-time (brobot, Minecraft): the
              community build has no server, so the pane says so. -->
         @if (!online) {
-        <app-online-unavailable class="note" />
+        <app-online-unavailable class="note pmd-small-print" />
         } @else if (picking()) {
-        <p class="note cap">{{ t('minecraftTravel.picker.intro') }}</p>
+        <p class="note cap pmd-small-print">{{ t('minecraftTravel.picker.intro') }}</p>
         @if (unregisteredCount() > 0) {
-        <p class="note dim cap">
+        <p class="note dim cap pmd-small-print">
             {{ t('minecraftTravel.picker.unregistered', { count: unregisteredCount() }) }}
         </p>
         }
@@ -153,7 +153,7 @@ interface Candidate {
             [ariaLabel]="t('minecraftTravel.picker.listLabel')">
             @for (slot of list.window(); track slot.item.entry.id) {
             @let row = slot.item;
-            <li class="row" [appPmdCursorRow]="slot">
+            <li class="row pmd-card" [appPmdCursorRow]="slot">
                 <app-pokemon-icon
                     class="portrait-cell"
                     [portraitUrl]="art.url(portraitOf(row.entry)) ?? undefined"
@@ -178,11 +178,11 @@ interface Candidate {
                 </button>
             </li>
             } @empty {
-            <li class="row empty">{{ t('minecraftTravel.picker.empty') }}</li>
+            <li class="row empty pmd-card">{{ t('minecraftTravel.picker.empty') }}</li>
             }
         </ul>
         <app-pmd-cursor-rail [list]="list" />
-        <div class="info" role="note">{{ pickerInfo() }}</div>
+        <div class="info pmd-small-print pmd-small-print--soft" role="note">{{ pickerInfo() }}</div>
         <p class="art-line" appAutoScrollLine><app-species-art-note [status]="pickerArt()" /></p>
         <div class="actions foot">
             <button type="button" libGameBtn variant="secondary" class="action" (click)="closePicker()">
@@ -213,13 +213,13 @@ interface Candidate {
         @if (showBrobot()) {
         @switch (brobotState().kind) {
         @case ('loading') {
-        <p class="note" role="status">{{ t('transfer.pane.loading') }}</p>
+        <p class="note pmd-small-print" role="status">{{ t('transfer.pane.loading') }}</p>
         }
         @case ('signed-out') {
-        <p class="note">{{ t('transfer.pane.signedOut') }}</p>
+        <p class="note pmd-small-print">{{ t('transfer.pane.signedOut') }}</p>
         }
         @case ('offline') {
-        <p class="note">{{ t('transfer.pane.offline') }}</p>
+        <p class="note pmd-small-print">{{ t('transfer.pane.offline') }}</p>
         <div class="actions">
             <button type="button" libGameBtn variant="secondary" class="action" (click)="refreshBrobot()">
                 {{ t('transfer.pane.retry') }}
@@ -227,7 +227,7 @@ interface Candidate {
         </div>
         }
         @case ('unavailable') {
-        <p class="note">{{ t('transfer.pane.unavailable') }}</p>
+        <p class="note pmd-small-print">{{ t('transfer.pane.unavailable') }}</p>
         <div class="actions">
             <button type="button" libGameBtn variant="secondary" class="action" (click)="refreshBrobot()">
                 {{ t('transfer.pane.retry') }}
@@ -235,8 +235,8 @@ interface Candidate {
         </div>
         }
         @case ('unlinked') {
-        <p class="note">{{ t('transfer.pane.unlinked') }}</p>
-        <p class="note dim">{{ t('transfer.pane.capNote', { cap: levelCap }) }}</p>
+        <p class="note pmd-small-print">{{ t('transfer.pane.unlinked') }}</p>
+        <p class="note dim pmd-small-print">{{ t('transfer.pane.capNote', { cap: levelCap }) }}</p>
         <div class="actions">
             <button
                 type="button"
@@ -248,7 +248,7 @@ interface Candidate {
         </div>
         }
         @case ('linked') {
-        <p class="note dim cap">{{ t('transfer.pane.capNote', { cap: levelCap }) }}</p>
+        <p class="note dim cap pmd-small-print">{{ t('transfer.pane.capNote', { cap: levelCap }) }}</p>
         }
         }
         }
@@ -256,13 +256,13 @@ interface Candidate {
         @if (showMinecraft()) {
         @switch (minecraftState().kind) {
         @case ('loading') {
-        <p class="note" role="status">{{ t('minecraftTravel.pane.loading') }}</p>
+        <p class="note pmd-small-print" role="status">{{ t('minecraftTravel.pane.loading') }}</p>
         }
         @case ('signed-out') {
-        <p class="note">{{ t('minecraftTravel.pane.signedOut') }}</p>
+        <p class="note pmd-small-print">{{ t('minecraftTravel.pane.signedOut') }}</p>
         }
         @case ('offline') {
-        <p class="note">{{ t('minecraftTravel.pane.offline') }}</p>
+        <p class="note pmd-small-print">{{ t('minecraftTravel.pane.offline') }}</p>
         <div class="actions">
             <button type="button" libGameBtn variant="secondary" class="action" (click)="refreshMinecraft()">
                 {{ t('minecraftTravel.pane.retry') }}
@@ -270,7 +270,7 @@ interface Candidate {
         </div>
         }
         @case ('unavailable') {
-        <p class="note">{{ t('minecraftTravel.pane.unavailable') }}</p>
+        <p class="note pmd-small-print">{{ t('minecraftTravel.pane.unavailable') }}</p>
         <div class="actions">
             <button type="button" libGameBtn variant="secondary" class="action" (click)="refreshMinecraft()">
                 {{ t('minecraftTravel.pane.retry') }}
@@ -278,7 +278,7 @@ interface Candidate {
         </div>
         }
         @case ('not-available') {
-        <p class="note">{{ t('minecraftTravel.pane.notAvailable') }}</p>
+        <p class="note pmd-small-print">{{ t('minecraftTravel.pane.notAvailable') }}</p>
         <div class="actions">
             <button type="button" libGameBtn variant="secondary" class="action" (click)="refreshMinecraft()">
                 {{ t('minecraftTravel.pane.retry') }}
@@ -286,8 +286,8 @@ interface Candidate {
         </div>
         }
         @case ('unlinked') {
-        <p class="note">{{ t('minecraftTravel.pane.unlinked') }}</p>
-        <p class="note dim">{{ t('minecraftTravel.pane.capNote', { cap: levelCap }) }}</p>
+        <p class="note pmd-small-print">{{ t('minecraftTravel.pane.unlinked') }}</p>
+        <p class="note dim pmd-small-print">{{ t('minecraftTravel.pane.capNote', { cap: levelCap }) }}</p>
         <div class="actions">
             <button type="button" libGameBtn variant="secondary" class="action" (click)="refreshMinecraft()">
                 {{ t('minecraftTravel.pane.checkAgain') }}
@@ -295,9 +295,9 @@ interface Candidate {
         </div>
         }
         @case ('linked') {
-        <p class="note dim cap">{{ t('minecraftTravel.pane.capNote', { cap: levelCap }) }}</p>
+        <p class="note dim cap pmd-small-print">{{ t('minecraftTravel.pane.capNote', { cap: levelCap }) }}</p>
         @if (minecraftName(); as name) {
-        <p class="note dim cap">{{ t('minecraftTravel.pane.deliverTo', { name }) }}</p>
+        <p class="note dim cap pmd-small-print">{{ t('minecraftTravel.pane.deliverTo', { name }) }}</p>
         }
         }
         }
@@ -317,7 +317,7 @@ interface Candidate {
             [ariaLabel]="listLabel()">
             @for (slot of list.window(); track slot.item.key) {
             @let row = slot.item;
-            <li class="row" [appPmdCursorRow]="slot">
+            <li class="row pmd-card" [appPmdCursorRow]="slot">
                 <app-pokemon-icon
                     class="portrait-cell"
                     [portraitUrl]="art.url(rowPortrait(row)) ?? undefined"
@@ -349,11 +349,11 @@ interface Candidate {
                 </button>
             </li>
             } @empty {
-            <li class="row empty">{{ emptyText() }}</li>
+            <li class="row empty pmd-card">{{ emptyText() }}</li>
             }
         </ul>
         <app-pmd-cursor-rail [list]="list" />
-        <div class="info" role="note">{{ infoText() }}</div>
+        <div class="info pmd-small-print pmd-small-print--soft" role="note">{{ infoText() }}</div>
         <p class="art-line" appAutoScrollLine><app-species-art-note [status]="cursorArt()" /></p>
         }
         @if (showMinecraft() && minecraftState().kind === 'linked') {
@@ -369,7 +369,7 @@ interface Candidate {
         }
         }
         @if (notice()) {
-        <p class="notice" role="status">{{ notice() }}</p>
+        <p class="notice pmd-small-print" role="status">{{ notice() }}</p>
         }
     `,
     styles: [
@@ -386,13 +386,10 @@ interface Candidate {
             .note {
                 flex: 0 0 auto;
                 margin: var(--ui-space-2) 0 var(--ui-space-4);
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.35;
             }
 
             .note.dim {
-                opacity: 0.8;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                opacity: 0.85;
             }
 
             .note.cap {
@@ -478,9 +475,6 @@ interface Candidate {
                 gap: var(--ui-space-1) var(--ui-space-4);
                 box-sizing: border-box;
                 min-height: calc(36px * var(--ui-font-scale, 1));
-                background: var(--pmd-card-fill);
-                border: 1px solid var(--pmd-card-edge);
-                border-radius: var(--ui-radius-sm);
                 padding: var(--ui-space-1) var(--ui-space-4);
                 margin-bottom: var(--ui-space-1);
                 font-size: calc(12px * var(--ui-font-scale, 1));
@@ -613,9 +607,6 @@ interface Candidate {
                 height: calc(2 * 1.35em);
                 overflow: hidden;
                 margin-top: var(--ui-space-2);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
-                opacity: 0.85;
             }
 
             /* The cursor Pokémon's art status: one line, which scrolls
@@ -632,8 +623,6 @@ interface Candidate {
             .notice {
                 flex: 0 0 auto;
                 margin: var(--ui-space-2) 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.2;
                 color: var(--pmd-info);
             }
         `,

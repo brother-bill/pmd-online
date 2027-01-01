@@ -53,7 +53,7 @@ const weekdayDate = (weekday: number) => new Date(2024, 0, 7 + weekday);
             </fieldset>
             <div class="part">
                 <label class="part-name" [for]="ids.time">{{ t('story.guild_roll.night.form.time') }}</label>
-                <select class="time" [id]="ids.time" (change)="onTime($event)">
+                <select class="time pmd-text-field" [id]="ids.time" (change)="onTime($event)">
                     @for (time of times(); track time.minutes) {
                     <option [value]="time.minutes" [selected]="minutes() === time.minutes">{{ time.name }}</option>
                     }
@@ -134,10 +134,6 @@ const weekdayDate = (weekday: number) => new Date(2024, 0, 7 + weekday);
                 display: block;
                 clear: both;
                 min-width: 8em;
-                padding: 6px 8px;
-                border: 1px solid var(--pmd-control-edge);
-                background: rgba(0, 0, 0, 0.35);
-                color: inherit;
                 font: inherit;
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1.4;

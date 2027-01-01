@@ -90,11 +90,6 @@ const SPEAK_DELAY_MS = 150;
             .time {
                 color: var(--pmd-warn);
             }
-            .actions {
-                display: flex;
-                gap: 8px;
-                justify-content: flex-end;
-            }
         `,
     ],
 })

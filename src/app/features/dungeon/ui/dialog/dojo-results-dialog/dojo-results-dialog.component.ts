@@ -45,8 +45,8 @@ export interface DojoResultsData {
             [label]="t('story.dojo.results.title')"
             [title]="heading()"
             [subtitle]="t('story.dojo.results.subtitle')">
-            <p class="announce" role="status" aria-live="polite">{{ announcement() }}</p>
-            <ul class="lines">
+            <p class="announce pmd-small-print" role="status" aria-live="polite">{{ announcement() }}</p>
+            <ul class="lines pmd-rows">
                 @if (data.beltEarned) {
                 <li>🥋 {{ t('story.dojo.results.belt', { belt: beltName(data.beltEarned) }) }}</li>
                 }
@@ -93,17 +93,11 @@ export interface DojoResultsData {
 
             .announce {
                 margin: 0 0 10px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
                 color: var(--pmd-info);
             }
 
             .lines {
-                list-style: none;
                 margin: 0 0 10px;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                gap: 5px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
 

@@ -190,7 +190,7 @@ const OUTCOME_KEYS = {
             <!-- ONE footer element, outside every control-flow block: content
                  inside an if block cannot reach the frame's footer slot. -->
             <div class="footer" pmdDialogFooter data-pmd-foot-line>
-                <div class="info" [class.moves]="offersTm">
+                <div class="info pmd-small-print pmd-small-print--soft" [class.moves]="offersTm">
                     <p>{{ infoText() }}</p>
                     @if (cursorMove(); as move) {
                     <app-move-box size="compact" [move]="move" [whole]="true" />
@@ -214,7 +214,7 @@ const OUTCOME_KEYS = {
                 </label>
                 }
 
-                <p class="status" role="status">{{ status() }}</p>
+                <p class="status pmd-small-print" role="status">{{ status() }}</p>
 
                 <div class="actions">
                     @if (phase() === 'done') {
@@ -350,13 +350,10 @@ const OUTCOME_KEYS = {
             .info,
             .status {
                 margin: 6px 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
             }
 
             .info {
-                min-height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1));
-                opacity: 0.85;
+                min-height: 2.7em;
             }
 
             .info > p {
@@ -397,9 +394,6 @@ const OUTCOME_KEYS = {
             }
 
             .actions {
-                display: flex;
-                justify-content: flex-end;
-                gap: 8px;
                 margin-top: 8px;
             }
 

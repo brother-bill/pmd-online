@@ -195,7 +195,7 @@ interface Hole {
         <details>
             <summary tabindex="0">{{ t('story.daily.dig.how') }}</summary>
             <p class="line">{{ t('story.daily.dig.intro') }}</p>
-            <p class="hint">{{ t('story.daily.dig.keys') }}</p>
+            <p class="hint pmd-small-print pmd-small-print--soft">{{ t('story.daily.dig.keys') }}</p>
         </details>
         }
     `,
@@ -237,11 +237,6 @@ interface Hole {
 
             .notice:empty {
                 margin: 0;
-            }
-
-            .hint {
-                opacity: 0.75;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             details {

@@ -231,10 +231,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 margin-right: 4px;
                 vertical-align: middle;
             }
-            .actions {
-                display: flex;
-                justify-content: flex-end;
-            }
         `,
     ],
 })

@@ -64,7 +64,6 @@ const APPRAISAL_STYLES = `
 
     .note {
         margin: 8px 0 0;
-        font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
         color: var(--pmd-gold-bright);
     }
 
@@ -126,7 +125,7 @@ type Outcome = { boxId: string; prizeId: string } | 'nobag';
                 </div>
             </app-pmd-scroll-shell>
             @if (outcomeText(); as text) {
-            <p class="note" role="status">
+            <p class="note pmd-small-print" role="status">
                 @if (prizeIcon(); as itemId) {
                 <span class="item-art" aria-hidden="true">
                     <app-item-icon standIn [itemId]="itemId" />

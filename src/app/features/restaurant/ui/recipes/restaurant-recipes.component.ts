@@ -33,7 +33,7 @@ import type { RecipeIngredient, RestaurantRecipesData } from './restaurant-recip
             <h2 class="title" pmdDialogHeader tabindex="-1" data-lib-focus-target cdkFocusInitial>
                 {{ t('story.restaurant.recipes.title') }}
             </h2>
-            <p class="intro">{{ t('story.restaurant.recipes.intro') }}</p>
+            <p class="intro pmd-small-print">{{ t('story.restaurant.recipes.intro') }}</p>
             @for (section of sections; track section.id) {
                 <section [attr.aria-labelledby]="'recipes-' + section.id">
                     <h3 [id]="'recipes-' + section.id">{{ t(section.headingKey) }}</h3>
@@ -127,11 +127,6 @@ import type { RecipeIngredient, RestaurantRecipesData } from './restaurant-recip
             }
             .title {
                 margin: 0;
-            }
-            .intro {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), 0.75rem);
-                line-height: 1.35;
             }
             h3 {
                 margin: 10px 0 6px;

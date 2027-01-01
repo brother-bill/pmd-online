@@ -104,7 +104,7 @@ const KEYS_PER_ROW = 8;
             <section class="outbox" aria-labelledby="pmd-rescue-outbox-title">
                 <h3 class="section" id="pmd-rescue-outbox-title">{{ t('story.rescue_code.outbox.title') }}</h3>
                 <p class="body">{{ t('story.rescue_code.outbox.body') }}</p>
-                <ul class="rows">
+                <ul class="rows pmd-rows">
                     @for (entry of outbox(); track entry.code) {
                     <li class="row">
                         <span class="where">{{ outboxWhere(entry) }}</span>
@@ -132,7 +132,7 @@ const KEYS_PER_ROW = 8;
                     }
                 </ul>
                 <!-- Not a live region: libCopy has already announced it. -->
-                <p class="status copy-status">{{ lastOutboxCopy()?.message() }}</p>
+                <p class="status copy-status pmd-small-print">{{ lastOutboxCopy()?.message() }}</p>
             </section>
             }
 
@@ -144,7 +144,7 @@ const KEYS_PER_ROW = 8;
                     <label class="sr-only" for="pmd-rescue-out">{{ t('story.rescue_code.handout_label') }}</label>
                     <input
                         id="pmd-rescue-out"
-                        class="code-field"
+                        class="code-field pmd-text-field"
                         type="text"
                         readonly
                         spellcheck="false"
@@ -163,7 +163,7 @@ const KEYS_PER_ROW = 8;
                     </button>
                 </div>
                 <!-- Not a live region: libCopy has already announced it. -->
-                <p class="status copy-status">{{ handoutCopy.message() }}</p>
+                <p class="status copy-status pmd-small-print">{{ handoutCopy.message() }}</p>
             </section>
             }
 
@@ -174,7 +174,7 @@ const KEYS_PER_ROW = 8;
                     <input
                         #entry
                         id="pmd-rescue-in"
-                        class="code-field"
+                        class="code-field pmd-text-field"
                         type="text"
                         autocomplete="off"
                         spellcheck="false"
@@ -192,7 +192,7 @@ const KEYS_PER_ROW = 8;
                     </button>
                 </div>
 
-                <p class="status" id="pmd-rescue-status" role="status">{{ status() }}</p>
+                <p class="status pmd-small-print" id="pmd-rescue-status" role="status">{{ status() }}</p>
 
                 <!-- The pad's keyboard. Hidden from assistive tech is WRONG
                      here (it is the only way some players type at all), so it
@@ -300,7 +300,7 @@ const KEYS_PER_ROW = 8;
                     }}</label>
                     <input
                         id="pmd-rescue-share-out"
-                        class="code-field"
+                        class="code-field pmd-text-field"
                         type="text"
                         readonly
                         spellcheck="false"
@@ -320,7 +320,7 @@ const KEYS_PER_ROW = 8;
                     </button>
                 </div>
                 <!-- Not a live region: libCopy has already announced it. -->
-                <p class="status copy-status">{{ shareCopy.message() }}</p>
+                <p class="status copy-status pmd-small-print">{{ shareCopy.message() }}</p>
                 <div class="field-row actions-row">
                     <button type="button" libGameBtn variant="secondary" (click)="rerollShare()">
                         {{ t('story.rescue_code.mission.reroll') }}
@@ -333,7 +333,7 @@ const KEYS_PER_ROW = 8;
                         {{ t('story.rescue_code.mission.start') }}
                     </button>
                 </div>
-                <p class="status" id="pmd-rescue-share-status" role="status">{{ shareNotice() }}</p>
+                <p class="status pmd-small-print" id="pmd-rescue-share-status" role="status">{{ shareNotice() }}</p>
                 } @else {
                 <p class="body">{{ t('story.rescue_code.mission.none_open') }}</p>
                 }
@@ -377,29 +377,16 @@ const KEYS_PER_ROW = 8;
             .code-field {
                 flex: 1;
                 min-width: 0;
-                padding: 8px 10px;
                 font-family: ui-monospace, "Courier New", monospace;
                 font-size: calc(15px * var(--ui-font-scale, 1));
                 line-height: 1.4;
                 letter-spacing: 0.08em;
                 text-transform: uppercase;
-                color: #fff;
-                background: rgba(0, 0, 0, 0.45);
-                /* A colour, not --pmd-menu-border: that token is a
-                   border-IMAGE value (url(...) 8), which makes a border
-                   shorthand invalid, so the declaration was dropped and no
-                   edge drawn. White at 0.5 is >= 4.6:1 against both the dialog
-                   frame's navy and this element's own fill (WCAG 1.4.11);
-                   --hud-panel-border, at 0.28, is only 2.5:1. */
-                border: 2px solid var(--pmd-control-edge);
-                border-radius: 4px;
             }
 
             .status {
                 margin: 8px 0 10px;
-                min-height: 2.8em;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.4;
+                min-height: 2.7em;
             }
 
             /* A copy outcome takes room only while it has something to say. */
@@ -437,15 +424,6 @@ const KEYS_PER_ROW = 8;
                 padding: 6px 5px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.2;
-            }
-
-            .rows {
-                margin: 0;
-                padding: 0;
-                list-style: none;
-                display: flex;
-                flex-direction: column;
-                gap: 4px;
             }
 
             .row {

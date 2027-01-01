@@ -150,9 +150,9 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
                             {{ statusText() }}
                         </p>
                         @if (state() === 'signed-out') {
-                        <p class="card-hint" data-testid="settings-player-guest-hint">{{ t('story.settings.account.guestNumber') }}</p>
+                        <p class="card-hint pmd-small-print pmd-small-print--soft" data-testid="settings-player-guest-hint">{{ t('story.settings.account.guestNumber') }}</p>
                         @if (homeScreenHint) {
-                        <p class="card-hint" data-testid="settings-keep-save-hint">{{ t('story.settings.account.keepSaveIos') }}</p>
+                        <p class="card-hint pmd-small-print pmd-small-print--soft" data-testid="settings-keep-save-hint">{{ t('story.settings.account.keepSaveIos') }}</p>
                         }
                         }
                         <p class="card-time" data-testid="settings-time-played">{{ timePlayed() }}</p>
@@ -267,11 +267,6 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
                 font-weight: bold;
                 font-size: calc(15px * var(--ui-font-scale, 1));
                 color: var(--pmd-gold);
-            }
-
-            .card-hint {
-                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
-                opacity: 0.8;
             }
 
             .account-action {

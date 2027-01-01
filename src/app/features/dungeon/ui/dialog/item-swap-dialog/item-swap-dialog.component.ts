@@ -78,13 +78,14 @@ export interface ItemSwapData {
                 </button>
                 }
             </div>
-            <button
-                pmdDialogFooter
-                type="button"
-                libGameBtn variant="secondary" class="action skip"
-                (click)="dialogRef.close(null)">
-                {{ t('dungeon.swap.leave', { item: itemName(data.newItemKey) }) }}
-            </button>
+            <div class="actions" pmdDialogFooter>
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="action skip"
+                    (click)="dialogRef.close(null)">
+                    {{ t('dungeon.swap.leave', { item: itemName(data.newItemKey) }) }}
+                </button>
+            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -133,8 +134,6 @@ export interface ItemSwapData {
 
             .action.skip {
                 opacity: 0.8;
-                align-self: flex-end;
-                margin-top: 8px;
             }
         `,
     ],

@@ -182,10 +182,10 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 {{ playData.sharing() ? t('story.settings.playData.on') : t('story.settings.playData.off') }}
                             </span>
                         </label>
-                        <p id="share-play-data-hint" class="chat-hint account-hint">
+                        <p id="share-play-data-hint" class="chat-hint account-hint pmd-small-print pmd-small-print--soft">
                             {{ auth.isSignedIn() ? t('story.settings.playData.hint') : t('story.settings.playData.hintGuest') }}
                         </p>
-                        <p class="chat-hint account-hint">
+                        <p class="chat-hint account-hint pmd-small-print pmd-small-print--soft">
                             <a class="privacy-link" href="/privacy/" hreflang="en" target="_blank" rel="noopener"
                                 data-testid="settings-privacy-link"
                                 >{{ t('story.settings.playData.privacy') }}<span class="sr-only"> {{ t('story.settings.credits.newTab') }}</span></a
@@ -222,7 +222,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 </ul>
                                 }
                                 @if (identities.length <= 1 && listedIdentities().length) {
-                                    <p id="last-identity-reason" class="chat-hint account-hint">{{ t('accountMethods.lastIdentity') }}</p>
+                                    <p id="last-identity-reason" class="chat-hint account-hint pmd-small-print pmd-small-print--soft">{{ t('accountMethods.lastIdentity') }}</p>
                                 }
                                 @if (auth.googleLinkAvailable() && !hasProvider('google')) {
                                     <div class="account-row">
@@ -232,10 +232,10 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 }
                                 <app-discord-account-row />
                             } @else {
-                                <p class="chat-hint account-hint">{{ t('accountMethods.unknown') }}</p>
+                                <p class="chat-hint account-hint pmd-small-print pmd-small-print--soft">{{ t('accountMethods.unknown') }}</p>
                             }
                         } @else {
-                            <p class="chat-hint account-hint">{{ t('accountMethods.signedOut') }}</p>
+                            <p class="chat-hint account-hint pmd-small-print pmd-small-print--soft">{{ t('accountMethods.signedOut') }}</p>
                         }
                         <!-- Existing transfer linking is independent of sign-in readiness/profile loading. -->
                         <h2 class="title controls-title">{{ t('transfer.settings.title') }}</h2>
@@ -249,8 +249,8 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 </button>
                             }
                         </div>
-                        <p class="chat-hint account-hint">{{ t('transfer.settings.hint') }}</p>
-                        <p class="chat-hint account-hint" role="status" aria-live="polite" aria-atomic="true">{{ linkNotice() }}</p>
+                        <p class="chat-hint account-hint pmd-small-print pmd-small-print--soft">{{ t('transfer.settings.hint') }}</p>
+                        <p class="chat-hint account-hint pmd-small-print pmd-small-print--soft" role="status" aria-live="polite" aria-atomic="true">{{ linkNotice() }}</p>
                         <app-minecraft-link-row />
                         <app-discord-link-row />
                         }
@@ -327,7 +327,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 }}
                             </span>
                         </label>
-                        <p id="mute-in-background-hint" class="chat-hint">
+                        <p id="mute-in-background-hint" class="chat-hint pmd-small-print pmd-small-print--soft">
                             {{ t('story.settings.audio.backgroundHint') }}
                         </p>
 
@@ -349,7 +349,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 (input)="onRhythmTiming($event)" />
                             <span class="pct" aria-hidden="true">{{ rhythmTimingText() }}</span>
                         </div>
-                        <p id="rhythm-timing-hint" class="chat-hint">{{ t('story.settings.audio.rhythmTimingHint') }}</p>
+                        <p id="rhythm-timing-hint" class="chat-hint pmd-small-print pmd-small-print--soft">{{ t('story.settings.audio.rhythmTimingHint') }}</p>
                         }
                         @case ('interface') {
                         <h2 class="title controls-title">{{ t('story.settings.interface.title') }}</h2>
@@ -369,7 +369,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 (input)="onUiScale($event)" />
                             <span class="pct" aria-hidden="true">{{ scalePct() }}%</span>
                         </div>
-                        <p id="ui-scale-hint" class="chat-hint scale-hint">
+                        <p id="ui-scale-hint" class="chat-hint scale-hint pmd-small-print pmd-small-print--soft">
                             {{ t('story.settings.interface.scaleHint') }}
                         </p>
                         <div class="scale-actions">
@@ -406,7 +406,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 }}
                             </span>
                         </label>
-                        <p id="reduce-motion-hint" class="chat-hint">
+                        <p id="reduce-motion-hint" class="chat-hint pmd-small-print pmd-small-print--soft">
                             {{ t('story.settings.interface.motionHint') }}
                         </p>
 
@@ -427,7 +427,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 }}
                             </span>
                         </label>
-                        <p id="always-daytime-hint" class="chat-hint">
+                        <p id="always-daytime-hint" class="chat-hint pmd-small-print pmd-small-print--soft">
                             {{ t('story.settings.interface.daytimeHint') }}
                         </p>
 
@@ -458,12 +458,12 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 }
                             </div>
                         </div>
-                        <p id="language-hint" class="chat-hint">
+                        <p id="language-hint" class="chat-hint pmd-small-print pmd-small-print--soft">
                             {{ t('story.settings.language.hint') }}
                         </p>
                         <!-- Always in the DOM (and never display:none), so the sentence
                              is announced when a pick makes a restart necessary. -->
-                        <p class="language-pending" role="status" aria-live="polite">{{ languagePending() ? t('story.settings.language.pending') : '' }}</p>
+                        <p class="language-pending pmd-small-print pmd-small-print--soft" role="status" aria-live="polite">{{ languagePending() ? t('story.settings.language.pending') : '' }}</p>
                         @if (languagePending()) {
                             <div class="scale-actions">
                                 <button type="button" libGameBtn variant="secondary" class="language-restart" (click)="restart()">
@@ -495,7 +495,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                     }}
                                 </span>
                             </label>
-                            <p id="full-screen-hint" class="chat-hint">
+                            <p id="full-screen-hint" class="chat-hint pmd-small-print pmd-small-print--soft">
                                 {{ t('story.settings.interface.fullScreenHint') }}
                             </p>
                             <!-- Always in the DOM, so the sentence is announced when the
@@ -503,7 +503,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                  it accepts: FullscreenService.toggle). -->
                             <p class="full-screen-refused" role="status" aria-live="polite">{{ fullScreenRefused() ? t('story.settings.interface.fullScreenRefused') : '' }}</p>
                         } @else if (fullScreenRow() === 'unsupported') {
-                            <p id="full-screen-hint" class="chat-hint">
+                            <p id="full-screen-hint" class="chat-hint pmd-small-print pmd-small-print--soft">
                                 {{ t('story.settings.interface.fullScreenUnsupported') }}
                             </p>
                         }
@@ -532,7 +532,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 }
                             </div>
                         </div>
-                        <p id="read-aloud-hint" class="chat-hint">
+                        <p id="read-aloud-hint" class="chat-hint pmd-small-print pmd-small-print--soft">
                             {{ t('story.settings.interface.readAloud.hint') }}
                         </p>
 
@@ -562,7 +562,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 }
                             </div>
                         </div>
-                        <p id="chat-ui-hint" class="chat-hint">{{ t('story.chat.ui.hint') }}</p>
+                        <p id="chat-ui-hint" class="chat-hint pmd-small-print pmd-small-print--soft">{{ t('story.chat.ui.hint') }}</p>
 
                         <!-- Reset chat position and size (#6128 item 4): only while the
                              chat shows (Hide has no panel to put back), chat unlocked or
@@ -581,8 +581,8 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                     {{ t('story.chat.layoutReset.label') }}
                                 </button>
                             </div>
-                            <p id="chat-layout-reset-hint" class="chat-hint">{{ t('story.chat.layoutReset.hint') }}</p>
-                            <p class="chat-layout-reset-status" role="status" aria-live="polite">{{ chatLayoutResetAnnounced() && uiSettings.chatLayout() === undefined ? t('story.chat.layoutReset.done') : '' }}</p>
+                            <p id="chat-layout-reset-hint" class="chat-hint pmd-small-print pmd-small-print--soft">{{ t('story.chat.layoutReset.hint') }}</p>
+                            <p class="chat-layout-reset-status pmd-small-print pmd-small-print--soft" role="status" aria-live="polite">{{ chatLayoutResetAnnounced() && uiSettings.chatLayout() === undefined ? t('story.chat.layoutReset.done') : '' }}</p>
                         }
 
                         <!-- The dungeon's move bar, made narrow by its left edge (owner
@@ -597,7 +597,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 {{ t('dungeon.hud.bar.reset.label') }}
                             </button>
                         </div>
-                        <p class="move-bar-reset-status" role="status" aria-live="polite">{{ moveBarResetAnnounced() && uiSettings.hudPiece('move-bar') === undefined ? t('dungeon.hud.bar.reset.done') : '' }}</p>
+                        <p class="move-bar-reset-status pmd-small-print pmd-small-print--soft" role="status" aria-live="polite">{{ moveBarResetAnnounced() && uiSettings.hudPiece('move-bar') === undefined ? t('dungeon.hud.bar.reset.done') : '' }}</p>
 
                         <!-- The café's order slips, moved and sized the same way
                              (owner 2026-12-25), so their way back is beside the chat's. -->
@@ -612,8 +612,8 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 {{ t('story.restaurant.hud.slips.reset.label') }}
                             </button>
                         </div>
-                        <p id="cafe-slips-reset-hint" class="chat-hint">{{ t('story.restaurant.hud.slips.reset.hint') }}</p>
-                        <p class="cafe-slips-reset-status" role="status" aria-live="polite">{{ cafeSlipsResetAnnounced() && !uiSettings.panelsChosen() ? t('story.restaurant.hud.slips.reset.done') : '' }}</p>
+                        <p id="cafe-slips-reset-hint" class="chat-hint pmd-small-print pmd-small-print--soft">{{ t('story.restaurant.hud.slips.reset.hint') }}</p>
+                        <p class="cafe-slips-reset-status pmd-small-print pmd-small-print--soft" role="status" aria-live="polite">{{ cafeSlipsResetAnnounced() && !uiSettings.panelsChosen() ? t('story.restaurant.hud.slips.reset.done') : '' }}</p>
 
                         <!-- Team Talk only while there is a chat to talk in: unlocked,
                              and shown. -->
@@ -630,10 +630,10 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                     {{ chat.teamTalkOn() ? t('story.chat.on') : t('story.chat.off') }}
                                 </span>
                             </label>
-                            <p class="chat-hint">{{ t('story.chat.settingsHint') }}</p>
+                            <p class="chat-hint pmd-small-print pmd-small-print--soft">{{ t('story.chat.settingsHint') }}</p>
                             <!-- What is kept of it, and what a tap on a line does: it was
                                  in the chat's own help until that went (doc 23 §4). -->
-                            <p class="chat-hint chat-session-notice">{{ t('story.chat.sessionNotice') }}</p>
+                            <p class="chat-hint chat-session-notice pmd-small-print pmd-small-print--soft">{{ t('story.chat.sessionNotice') }}</p>
                         }
 
                         <!-- Friends chat (doc 84 §4.2, §4.4): the opt-in, off by default,
@@ -654,8 +654,8 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                     {{ friendMessages.enabled() ? t('story.chat.on') : t('story.chat.off') }}
                                 </span>
                             </label>
-                            <p id="friend-messages-hint" class="chat-hint">{{ t('story.chat.friends.hint') }}</p>
-                            <p id="friend-messages-warning" class="chat-hint">{{ t('story.chat.friends.historyNotice') }}</p>
+                            <p id="friend-messages-hint" class="chat-hint pmd-small-print pmd-small-print--soft">{{ t('story.chat.friends.hint') }}</p>
+                            <p id="friend-messages-warning" class="chat-hint pmd-small-print pmd-small-print--soft">{{ t('story.chat.friends.historyNotice') }}</p>
                             <div class="scale-actions">
                                 <button
                                     type="button"
@@ -666,7 +666,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                     {{ t('story.chat.friends.clear') }}
                                 </button>
                             </div>
-                            <p class="chat-layout-reset-status" role="status" aria-live="polite">{{ friendMessagesCleared() ? t('story.chat.friends.cleared') : '' }}</p>
+                            <p class="chat-layout-reset-status pmd-small-print pmd-small-print--soft" role="status" aria-live="polite">{{ friendMessagesCleared() ? t('story.chat.friends.cleared') : '' }}</p>
 
                             <!-- The Guild channel (doc 102 §4, idea 3): off by default, on the
                                  same terms, since it also decides which guildmates see them
@@ -684,7 +684,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                     {{ guildMessages.enabled() ? t('story.chat.on') : t('story.chat.off') }}
                                 </span>
                             </label>
-                            <p id="guild-chat-hint" class="chat-hint">{{ t('story.chat.guild.hint') }}</p>
+                            <p id="guild-chat-hint" class="chat-hint pmd-small-print pmd-small-print--soft">{{ t('story.chat.guild.hint') }}</p>
                         }
                         }
                         @case ('controls') {
@@ -716,7 +716,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                     }
                                 </div>
                             </div>
-                            <p id="on-screen-controls-hint" class="chat-hint">
+                            <p id="on-screen-controls-hint" class="chat-hint pmd-small-print pmd-small-print--soft">
                                 {{ t('story.settings.controls.onScreen.hint') }}
                             </p>
                             <!-- What the deck steers with (UiSettingsService.touchPad): the
@@ -743,7 +743,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                     }
                                 </div>
                             </div>
-                            <p id="touch-pad-hint" class="chat-hint">
+                            <p id="touch-pad-hint" class="chat-hint pmd-small-print pmd-small-print--soft">
                                 {{ t('story.settings.controls.touchPad.hint') }}
                             </p>
                             <!-- Where the deck puts X, Y, A and B (UiSettingsService.touchFaceLayout):
@@ -770,7 +770,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                     }
                                 </div>
                             </div>
-                            <p id="touch-face-layout-hint" class="chat-hint">
+                            <p id="touch-face-layout-hint" class="chat-hint pmd-small-print pmd-small-print--soft">
                                 {{ t('story.settings.controls.faceLayout.hint') }}
                             </p>
                             <!-- How big the deck's stick and face buttons are, and which side
@@ -796,7 +796,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                     }
                                 </div>
                             </div>
-                            <p id="touch-size-hint" class="chat-hint">
+                            <p id="touch-size-hint" class="chat-hint pmd-small-print pmd-small-print--soft">
                                 {{ t('story.settings.controls.touchSize.hint') }}
                             </p>
                             <label libGameChoice class="toggle-row">
@@ -816,7 +816,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                     }}
                                 </span>
                             </label>
-                            <p id="touch-swap-hint" class="chat-hint">
+                            <p id="touch-swap-hint" class="chat-hint pmd-small-print pmd-small-print--soft">
                                 {{ t('story.settings.controls.touchSwap.hint') }}
                             </p>
                         }
@@ -840,7 +840,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 }}
                             </span>
                         </label>
-                        <p id="mouse-walk-hint" class="chat-hint">
+                        <p id="mouse-walk-hint" class="chat-hint pmd-small-print pmd-small-print--soft">
                             {{ t('story.settings.controls.mouseWalk.hint') }}
                         </p>
                         <!-- A left press while the right button aims attacks that way
@@ -863,7 +863,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 }}
                             </span>
                         </label>
-                        <p id="mouse-attack-hint" class="chat-hint">
+                        <p id="mouse-attack-hint" class="chat-hint pmd-small-print pmd-small-print--soft">
                             {{ t('story.settings.controls.mouseAttack.hint') }}
                         </p>
                         <!-- A dungeon HUD quick slot opens the stack's action list by
@@ -887,7 +887,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 }}
                             </span>
                         </label>
-                        <p id="quick-slots-instant-hint" class="chat-hint">
+                        <p id="quick-slots-instant-hint" class="chat-hint pmd-small-print pmd-small-print--soft">
                             {{ t('story.settings.controls.quickSlotsInstant.hint') }}
                         </p>
                         <!-- A move that would catch a teammate asks first, once a
@@ -910,7 +910,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 }}
                             </span>
                         </label>
-                        <p id="warn-friendly-fire-hint" class="chat-hint">
+                        <p id="warn-friendly-fire-hint" class="chat-hint pmd-small-print pmd-small-print--soft">
                             {{ t('story.settings.controls.warnFriendlyFire.hint') }}
                         </p>
                         <ul class="controls" [attr.aria-label]="t('story.settings.controls.referenceAria')">
@@ -973,7 +973,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
             <!-- How the rows move (DialogService): Up/Down walk them, Left/Right
                  change a slider or a choice. Not on touch, which has no arrows. -->
             @if (inputDevice.device() !== 'touch') {
-                <p class="nav-hint" pmdDialogFooter>{{ t('story.settings.navHint') }}</p>
+                <p class="nav-hint pmd-small-print pmd-small-print--soft" pmdDialogFooter>{{ t('story.settings.navHint') }}</p>
             }
         </app-pmd-dialog-frame>
     `,
@@ -1093,12 +1093,6 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                 opacity: 0.85;
             }
 
-            .nav-hint {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                opacity: 0.85;
-            }
-
             .version-line {
                 display: grid;
                 grid-template-columns: 120px 1fr;
@@ -1212,8 +1206,6 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                desktop 10px wins, as before. */
             .chat-hint {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                opacity: 0.7;
             }
 
             .scale-hint {
@@ -1234,10 +1226,6 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
             .account-row .lib-game-btn[aria-disabled='true'],
             .chat-hint.account-hint {
                 opacity: 1;
-            }
-
-            .chat-hint.account-hint {
-                line-height: 1.5;
             }
 
             /* The static page beside the game: a plain link, with a tap floor and room for the inset focus ring. */
@@ -1274,8 +1262,6 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
             .move-bar-reset-status,
             .cafe-slips-reset-status {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                opacity: 0.7;
             }
 
             .language-pending:empty,

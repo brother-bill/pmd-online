@@ -25,7 +25,7 @@ import { CONNECTION_STATUS_URL } from '../../../config/connection.config';
             <p class="body" role="status">{{ t(stateKey()) }}</p>
             <p class="body">{{ t('connection_health.dialog.saved') }}</p>
             <p class="body">{{ t('connection_health.dialog.retrying') }}</p>
-            <p class="body note">
+            <p class="note pmd-small-print">
                 {{ t('connection_health.dialog.more') }}
                 <a [href]="statusUrl" target="_blank" rel="noopener">{{ t('connection_health.status_link') }}</a>
             </p>
@@ -50,18 +50,10 @@ import { CONNECTION_STATUS_URL } from '../../../config/connection.config';
                 line-height: 1.2;
             }
 
-            .note {
-                font-size: 12px;
-            }
-
             .note a {
                 color: var(--pmd-gold);
             }
 
-            .actions {
-                display: flex;
-                justify-content: flex-end;
-            }
         `,
     ],
 })

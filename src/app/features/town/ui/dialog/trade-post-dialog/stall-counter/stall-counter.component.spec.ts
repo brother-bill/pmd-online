@@ -105,7 +105,7 @@ describe('Trade Post: the Sell counter', () => {
         )!;
     const panelTitle = () => element.querySelector('.panel .panel-title')!.textContent!.trim();
     const panelSub = () => element.querySelector('.panel .panel-sub')!.textContent!.trim();
-    const qtyField = () => element.querySelector<HTMLElement>('lib-game-stepper.qty [role="spinbutton"]');
+    const qtyField = () => element.querySelector<HTMLElement>('app-pmd-qty.qty [role="spinbutton"]');
     const priceField = () => element.querySelector<HTMLInputElement>('lib-game-stepper.price input[role="spinbutton"]');
     const listButton = () => element.querySelector<HTMLButtonElement>('.form button.list');
     const notice = () => element.querySelector('.footer .notice')!.textContent!.trim();
@@ -296,7 +296,7 @@ describe('Trade Post: the Sell counter', () => {
             expect(qty.hasAttribute('data-pmd-arrow-owner')).toBe(true);
             expect(valueOf(qty)).toBe(5);
             expect(qty.getAttribute('aria-valuemax')).toBe('5');
-            expect(qty.getAttribute('aria-valuetext')).toBe(say('story.market.list.qty.valuetext', { count: 5, max: 5 }));
+            expect(qty.getAttribute('aria-valuetext')).toBe(say('story.storage.qty.valuetext', { count: 5, max: 5 }));
             await press(qty, 'ArrowUp');
             expect(valueOf(qtyField())).toBe(5);
             await press(qtyField()!, 'ArrowDown');

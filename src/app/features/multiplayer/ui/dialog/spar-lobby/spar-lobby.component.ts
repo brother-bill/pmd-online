@@ -36,17 +36,17 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="lobby">
-            <p class="blurb">{{ t('story.dojo.lobby.blurb') }}</p>
+            <p class="blurb pmd-small-print pmd-small-print--soft">{{ t('story.dojo.lobby.blurb') }}</p>
 
             @if (session.unavailable()) {
-            <p class="notice" role="status">{{ t(session.noWebRtc() ? 'story.party.dialog.no-webrtc' : 'story.dojo.lobby.offline') }}</p>
+            <p class="notice pmd-small-print" role="status">{{ t(session.noWebRtc() ? 'story.party.dialog.no-webrtc' : 'story.dojo.lobby.offline') }}</p>
             }
 
             <!-- ─── seats ─── -->
             <h3 class="section">{{ t('story.dojo.lobby.seats') }}</h3>
-            <ul class="seat-list">
+            <ul class="seat-list pmd-rows">
                 @for (seat of seatRows(); track seat.peerId) {
-                <li class="seat">
+                <li class="seat pmd-card">
                     <span class="team" aria-hidden="true">{{ seat.shape }}</span>
                     <span class="seat-name">
                         {{ seat.name }}
@@ -59,7 +59,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     }}</span>
                 </li>
                 } @empty {
-                <li class="seat empty">{{ t('story.dojo.lobby.seats-empty') }}</li>
+                <li class="seat empty pmd-card">{{ t('story.dojo.lobby.seats-empty') }}</li>
                 }
             </ul>
 
@@ -96,30 +96,30 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             </div>
             <!-- aria-disabled, never [disabled]: whoever reaches the button hears why -->
             @if (restriction.restricted()) {
-            <p class="notice" [id]="closedId">{{ t('story.dojo.lobby.restricted') }}</p>
+            <p class="notice pmd-small-print" [id]="closedId">{{ t('story.dojo.lobby.restricted') }}</p>
             <button type="button" libGameBtn variant="secondary" class="why-closed" (click)="restriction.explain()">
                 {{ t('player_notices.restriction.why') }}
             </button>
             }
             <!-- The lobby host decides every seat; until it answers, say so -->
             @if (dojo.seatRequestPending()) {
-            <p class="hint" role="status">{{ t('story.dojo.lobby.seat-asking') }}</p>
+            <p class="hint pmd-small-print pmd-small-print--soft" role="status">{{ t('story.dojo.lobby.seat-asking') }}</p>
             }
 
             <!-- Unseated party peers watch; they never join the fight. Each
                  one takes their own seat: nobody is seated on their behalf. -->
             <h3 class="section">{{ t('story.dojo.lobby.spectators') }}</h3>
-            <ul class="seat-list">
+            <ul class="seat-list pmd-rows">
                 @for (peer of unseated(); track peer.peerId) {
-                <li class="seat watching">
+                <li class="seat watching pmd-card">
                     <span aria-hidden="true">👁</span>
                     <span class="seat-name">{{ peer.name }}</span>
                 </li>
                 } @empty {
-                <li class="seat empty">{{ t('story.dojo.lobby.spectators-none') }}</li>
+                <li class="seat empty pmd-card">{{ t('story.dojo.lobby.spectators-none') }}</li>
                 }
             </ul>
-            <p class="hint">{{ t('story.dojo.lobby.spectator-note') }}</p>
+            <p class="hint pmd-small-print pmd-small-print--soft">{{ t('story.dojo.lobby.spectator-note') }}</p>
 
             <!-- ─── ruleset ─── -->
             <h3 class="section">{{ t('story.dojo.rules.title') }}</h3>
@@ -190,7 +190,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     </button>
                 </dd>
             </dl>
-            <p class="hint">
+            <p class="hint pmd-small-print pmd-small-print--soft">
                 {{
                     dojo.ruleset().levelSync
                         ? t('story.dojo.rules.level-cap-note')
@@ -211,7 +211,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                         remaining: dojo.ticketsEarnableToday()
                     })
                 }}
-                <span class="hint">{{ t('story.dojo.lobby.tickets-shared') }}</span>
+                <span class="hint pmd-small-print pmd-small-print--soft">{{ t('story.dojo.lobby.tickets-shared') }}</span>
             </p>
             <button
                 type="button"
@@ -222,10 +222,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             </button>
             <!-- The refusal is announced, not merely shown: a greyed-out
                  button that will not explain itself is the failure mode -->
-            <p class="notice" role="status">{{ blockedMessage() }}</p>
+            <p class="notice pmd-small-print" role="status">{{ blockedMessage() }}</p>
             <!-- A start some seat never received, or refused, is called off, not decided -->
             @if (dojo.abortedStart(); as aborted) {
-            <p class="notice" role="status">
+            <p class="notice pmd-small-print" role="status">
                 {{ t(aborted.why === 'refused' ? 'story.dojo.lobby.aborted-refused' : 'story.dojo.match.aborted') }}
             </p>
             }
@@ -246,34 +246,14 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 color: var(--pmd-gold-bright);
             }
 
-            .blurb,
-            .hint {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                opacity: 0.7;
-            }
-
             .why-closed {
                 align-self: flex-start;
-            }
-
-            .seat-list {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                gap: 3px;
             }
 
             .seat {
                 display: flex;
                 align-items: center;
                 gap: 6px;
-                background: var(--pmd-card-fill);
-                border: 1px solid var(--pmd-card-edge);
-                border-radius: 4px;
-                padding: 4px 8px;
             }
 
             .seat.empty {
@@ -340,9 +320,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
 
             .notice {
-                margin: 0;
-                min-height: calc(14px * var(--ui-font-scale, 1));
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                min-height: 1.35em;
                 color: var(--pmd-info);
             }
         `,

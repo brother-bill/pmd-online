@@ -154,7 +154,6 @@ interface WardrobeChoice {
         .choice.locked { opacity: 0.75; }
         .choice.locked .swatch { opacity: 0.45; }
         .earn { flex-basis: 100%; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
-        .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
         /* The strip is two rows here, over a list that keeps its rows. */
         @media (max-width: 500px) {
             .pane { height: 400px; max-height: calc(70dvh * var(--ui-dialog-zoom-inv, 0.3333)); }

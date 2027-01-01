@@ -136,10 +136,10 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
             @if (!messagesArrived) {
             <p class="note">{{ t(data.mode === 'arrival' ? 'story.gift.intro.arrival' : 'story.gift.intro.mailbox') }}</p>
             }
-            <ul class="gifts">
+            <ul class="gifts pmd-rows">
                 @for (gift of cards(); track gift.id) {
                 @let result = results().get(gift.id);
-                <li class="gift" [class.letter]="isLetter(gift)" [class.money]="gift.money !== null" [class.items]="gift.items !== null">
+                <li class="gift pmd-card" [class.letter]="isLetter(gift)" [class.money]="gift.money !== null" [class.items]="gift.items !== null">
                     @if (gift.pokemon; as mon) {
                     <p class="name" [id]="'gift-name-' + gift.id" [attr.aria-label]="nameAria(gift)">
                         <span aria-hidden="true">{{ name(gift) }}@if (mon.shiny) {<span class="shiny"> ★</span>}@if (genderGlyph(gift); as glyph) {<span class="gender"> {{ glyph }}</span>}</span>
@@ -240,7 +240,7 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
                     @let draft = drafts().get(gift.id) ?? emptyDraft;
                     @if (gift.reply; as reply) {
                     @if (draft.sent) {
-                    <p class="reply-sent" tabindex="-1" data-lib-focus-target [id]="'gift-reply-sent-' + gift.id">
+                    <p class="reply-sent pmd-small-print" tabindex="-1" data-lib-focus-target [id]="'gift-reply-sent-' + gift.id">
                         {{ t('story.gift.reply.sent') }}
                     </p>
                     }
@@ -251,10 +251,11 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
                     } @else if (canReply(gift)) {
                     <div class="reply">
                         <label class="reply-label" [for]="'gift-reply-' + gift.id">{{ t('story.gift.reply.label') }}</label>
-                        <p class="reply-description" [id]="'gift-reply-desc-' + gift.id">
+                        <p class="reply-description pmd-small-print" [id]="'gift-reply-desc-' + gift.id">
                             {{ t('story.gift.reply.description', { max: replyMax }) }}
                         </p>
                         <textarea
+                            class="pmd-text-field"
                             [id]="'gift-reply-' + gift.id"
                             rows="4"
                             [attr.maxlength]="replyMax"
@@ -263,10 +264,10 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
                             [attr.aria-invalid]="draft.error ? 'true' : null"
                             [attr.aria-describedby]="'gift-reply-desc-' + gift.id + ' gift-reply-count-' + gift.id + ' gift-reply-error-' + gift.id"
                             (input)="onDraft(gift.id, $event)"></textarea>
-                        <p class="reply-count" [id]="'gift-reply-count-' + gift.id">
+                        <p class="reply-count pmd-small-print pmd-small-print--soft" [id]="'gift-reply-count-' + gift.id">
                             {{ t('story.gift.reply.remaining', { count: replyMax - draft.text.length }) }}
                         </p>
-                        <p class="reply-error" role="alert" [id]="'gift-reply-error-' + gift.id">{{ draft.error ?? '' }}</p>
+                        <p class="reply-error pmd-small-print" role="alert" [id]="'gift-reply-error-' + gift.id">{{ draft.error ?? '' }}</p>
                         @if (sending() === gift.id) {
                         <p class="result" role="status">{{ t('story.gift.reply.sending') }}</p>
                         }
@@ -283,11 +284,11 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
                     }
                 </li>
                 } @empty {
-                <li class="gift empty">{{ t('story.gift.empty') }}</li>
+                <li class="gift empty pmd-card">{{ t('story.gift.empty') }}</li>
                 }
             </ul>
             @if (hasDecidable()) {
-            <p class="hint">{{ t('story.gift.finalNote') }}</p>
+            <p class="hint pmd-small-print pmd-small-print--soft">{{ t('story.gift.finalNote') }}</p>
             }
             }
             }
@@ -301,8 +302,7 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
                 width: 440px;
             }
 
-            .note,
-            .hint {
+            .note {
                 margin: 0 0 10px;
                 font-size: 13px;
                 line-height: 1.5;
@@ -310,24 +310,10 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
 
             .hint {
                 margin: 8px 0 0;
-                font-size: max(var(--ui-text-floor, 0px), 11px);
-                opacity: 0.8;
             }
 
             .gifts {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
                 gap: 8px;
-            }
-
-            .gift {
-                padding: 8px 10px;
-                border: 1px solid rgba(255, 255, 255, 0.3);
-                border-radius: 4px;
-                background: var(--pmd-card-fill);
             }
 
             .gift.empty {
@@ -479,18 +465,8 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
                 color: var(--pmd-gold);
             }
 
-            .reply-description,
-            .reply-count,
-            .reply-error,
-            .reply-sent {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), 11px);
-                line-height: 1.45;
-            }
-
             .reply-count {
                 align-self: flex-end;
-                opacity: 0.8;
                 font-variant-numeric: tabular-nums;
             }
 
@@ -504,19 +480,14 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
 
             .reply-sent {
                 margin-top: 6px;
-                font-size: 12px;
                 color: var(--pmd-ok);
             }
 
             textarea {
-                box-sizing: border-box;
                 width: 100%;
                 min-height: 72px;
                 max-height: calc(30vh * var(--ui-dialog-zoom-inv));
                 resize: vertical;
-                color: inherit;
-                background: rgba(0, 0, 0, 0.45);
-                border: 1px solid var(--pmd-control-edge);
                 font: inherit;
                 font-size: 12px;
                 line-height: 1.35;

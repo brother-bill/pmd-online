@@ -136,11 +136,11 @@ export type DojoChoice = DojoBoutChoice;
                 [attr.aria-labelledby]="strip.tabId(tab())">
                 @if (tab() === 'mazes') {
                 @if (!short()) {
-                <p class="lede">{{ t('story.dojo.mazes.lede') }}</p>
+                <p class="lede pmd-small-print pmd-small-print--soft">{{ t('story.dojo.mazes.lede') }}</p>
                 <!-- Level sync is stated HERE as well as in the pre-bout
                      brief: a rule that only appears at the door is one the
                      player cannot plan a team around. -->
-                <p class="lede">{{ t('story.dojo.mazes.sync-lede') }}</p>
+                <p class="lede pmd-small-print pmd-small-print--soft">{{ t('story.dojo.mazes.sync-lede') }}</p>
                 }
                 <!-- On a short screen, ONE line: the toggle, the tickets and
                      the info tip the prose folded into (see the class doc).
@@ -161,7 +161,7 @@ export type DojoChoice = DojoBoutChoice;
                         {{ openMat() ? '✓ ' : '' }}{{ t('story.dojo.mazes.open-mat') }}
                     </button>
                     @if (!short()) {
-                    <span class="open-mat-note">{{ openMatNote() }}</span>
+                    <span class="open-mat-note pmd-small-print pmd-small-print--soft">{{ openMatNote() }}</span>
                     }
                 </p>
                 <p class="tickets" role="status" aria-live="polite">
@@ -180,7 +180,7 @@ export type DojoChoice = DojoBoutChoice;
                 </div>
                 <div class="pane">
                     <ul
-                        class="rows ladder"
+                        class="rows ladder pmd-rows"
                         [appPmdCursorList]="bouts"
                         pageSize="auto"
                         #list="appPmdCursorList"
@@ -222,7 +222,7 @@ export type DojoChoice = DojoBoutChoice;
                 } @else if (tab() === 'spar') {
                 <!-- Nothing here is pressable, so nothing takes a cursor;
                      the tab strip keeps focus, and the body scrolls. -->
-                <p class="lede">{{ t('story.dojo.spar.start') }}</p>
+                <p class="lede pmd-small-print pmd-small-print--soft">{{ t('story.dojo.spar.start') }}</p>
                 @let tally = sparRecord();
                 <h3 class="spar-heading" id="dojo-spar-record">{{ t('story.dojo.spar.record') }}</h3>
                 <dl class="spar-record" aria-labelledby="dojo-spar-record">
@@ -240,14 +240,14 @@ export type DojoChoice = DojoBoutChoice;
                     </div>
                 </dl>
                 @if (tally.wins + tally.losses + tally.draws === 0) {
-                <p class="lede empty">{{ t('story.dojo.spar.empty') }}</p>
+                <p class="lede empty pmd-small-print pmd-small-print--soft">{{ t('story.dojo.spar.empty') }}</p>
                 }
-                <p class="lede">{{ t('story.dojo.spar.claimed') }}</p>
+                <p class="lede pmd-small-print pmd-small-print--soft">{{ t('story.dojo.spar.claimed') }}</p>
                 } @else if (tab() === 'prizes') {
                 <app-dojo-prize-wall [(record)]="record" />
                 } @else {
-                <p class="lede">{{ t('story.dojo.belts.lede') }}</p>
-                <ul class="rows">
+                <p class="lede pmd-small-print pmd-small-print--soft">{{ t('story.dojo.belts.lede') }}</p>
+                <ul class="rows pmd-rows">
                     @for (belt of belts; track belt) {
                     <li class="row">
                         <span class="row-title">
@@ -264,8 +264,8 @@ export type DojoChoice = DojoBoutChoice;
                     </li>
                     }
                 </ul>
-                <p class="lede">{{ t('story.dojo.belts.prizes') }}</p>
-                <ul class="rows">
+                <p class="lede pmd-small-print pmd-small-print--soft">{{ t('story.dojo.belts.prizes') }}</p>
+                <ul class="rows pmd-rows">
                     @for (bout of boutsWithPrizes; track bout.id) {
                     <li class="row">
                         <span class="row-title">{{ boutName(bout) }}</span>
@@ -330,12 +330,9 @@ export type DojoChoice = DojoBoutChoice;
 
             .lede {
                 margin: 0 0 8px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                opacity: 0.85;
             }
 
             .lede.empty {
-                opacity: 0.7;
                 font-style: italic;
             }
 
@@ -389,11 +386,6 @@ export type DojoChoice = DojoBoutChoice;
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 padding: 6px 8px;
                 flex: none;
-            }
-
-            .open-mat-note {
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                opacity: 0.8;
             }
 
             /* A tall screen: no box of its own, so the toggle and the
@@ -482,11 +474,7 @@ export type DojoChoice = DojoBoutChoice;
             }
 
             .rows {
-                list-style: none;
                 margin: 0 0 10px;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
                 gap: 8px;
             }
 

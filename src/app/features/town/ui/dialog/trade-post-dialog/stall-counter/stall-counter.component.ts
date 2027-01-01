@@ -11,6 +11,7 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
+import { PmdQtyComponent } from '../../../../../../shared/components/qty/pmd-qty.component';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import {
     LibGameButtonDirective,
@@ -43,7 +44,7 @@ import { PokemonIconComponent } from '../../../../../../shared/components/pokemo
 import { SpeciesArtCache } from '../../../../../../shared/components/species-art-note/species-art-cache';
 import type { TradeSummaryStatus } from '../../../../../../shared/components/trade-summary/trade-summary.component';
 import { TRADE_SUMMARY_ITEM_GLYPH } from '../../../../../../shared/components/trade-summary/trade-summary.component';
-import { MARKET } from '../../../../../../shared/config/balance.config';
+import { BALANCE, MARKET } from '../../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../../shared/config/item-registry';
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
 import { portraitOf } from '../../../../../../shared/lib/portraits/species-portrait';
@@ -150,7 +151,7 @@ export class StallCounterState {
  *   one still for sale, Take down, whose confirmation says what goes back to
  *   the Vault.
  * - **List something new.** A tile per Vault good. Its pane is the form,
- *   one step a line: How many (a `lib-game-stepper` bounded by the stack and
+ *   one step a line: How many (an `app-pmd-qty` bounded by the stack and
  *   `MARKET_CONFIG.maxListingQty`), the Asking price each (an editable
  *   `lib-game-stepper` bounded by `priceBoundsFor`, which corrects a typed
  *   price out loud and never clamps it silently), "Use Kecleon's price" when
@@ -180,6 +181,7 @@ export class StallCounterState {
     imports: [
         LibGameButtonDirective,
         LibGameStepperComponent,
+        PmdQtyComponent,
         LibRovingToolbarDirective,
         LibRovingToolbarItemDirective,
         Grid,
@@ -381,19 +383,14 @@ export class StallCounterState {
                 @if (maxQty() > 1) {
                 <div class="step">
                     <span class="step-label" aria-hidden="true">{{ t('story.market.list.qty.label') }}</span>
-                    <lib-game-stepper
+                    <app-pmd-qty
+                        stepOnly
                         #qtyStepper
                         class="qty"
                         [value]="listQty()"
                         (valueChange)="qty.set($event)"
-                        [min]="1"
                         [max]="maxQty()"
-                        [bigStep]="qtyBigStep"
                         [label]="t('story.market.list.qty.label')"
-                        [decreaseLabel]="t('story.market.list.qty.less')"
-                        [increaseLabel]="t('story.market.list.qty.more')"
-                        [valueText]="qtyText"
-                        [spinbuttonAttrs]="spinbuttonAttrs"
                         (keydown)="onQtyKeydown($event)" />
                 </div>
                 }
@@ -414,7 +411,7 @@ export class StallCounterState {
                         [correctionText]="correctionText"
                         [spinbuttonAttrs]="spinbuttonAttrs"
                         (keydown)="onPriceKeydown($event)" />
-                    <p class="hint">{{ t('story.market.list.price.hint', priceBounds()) }}</p>
+                    <p class="hint pmd-small-print">{{ t('story.market.list.price.hint', priceBounds()) }}</p>
                     @if (referencePrice(pick); as reference) {
                     <button
                         type="button"
@@ -425,13 +422,13 @@ export class StallCounterState {
                     }
                 </div>
                 @if (quote(); as quote) {
-                <p class="fee" [id]="feeId">{{ t('story.market.list.fee', { fee: quote.fee }) }}</p>
-                <p class="proceeds" [id]="proceedsId">
+                <p class="fee pmd-small-print" [id]="feeId">{{ t('story.market.list.fee', { fee: quote.fee }) }}</p>
+                <p class="proceeds pmd-small-print" [id]="proceedsId">
                     {{ t('story.market.list.proceeds', { total: quote.total, tax: quote.tax, net: quote.net }) }}
                 </p>
                 <!-- Compared with null: an empty wallet is 0, and short. -->
                 @if (feeShort() !== null) {
-                <p class="short" role="note">{{ t('story.market.list.feeShort', { wallet: feeShort()!, fee: quote.fee }) }}</p>
+                <p class="short pmd-small-print" role="note">{{ t('story.market.list.feeShort', { wallet: feeShort()!, fee: quote.fee }) }}</p>
                 }
                 <button
                     type="button"
@@ -560,15 +557,6 @@ export class StallCounterState {
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
-            .form .hint,
-            .fee,
-            .proceeds,
-            .short {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
-            }
-
             .form .hint {
                 flex-basis: 100%;
             }
@@ -599,7 +587,6 @@ export class StallCounterComponent {
     private readonly destroyRef = inject(DestroyRef);
 
     protected readonly modes = MODES;
-    protected readonly qtyBigStep = MARKET.listQtyBigStep;
     protected readonly priceBigStep = MARKET.listPriceBigStep;
     /** The dialog walk leaves Up/Down to the number (`DialogService`'s arrow owners). */
     protected readonly spinbuttonAttrs = {
@@ -635,7 +622,7 @@ export class StallCounterComponent {
     private readonly listingGrid = viewChild<PmdIconGridDirective<Listing>>('listingGrid');
     private readonly pickGrid = viewChild<PmdIconGridDirective<VaultPick>>('pickGrid');
     protected readonly shelfFocus = injectShelfFocus({ grid: () => this.activeGrid(), cursor: () => this.cursorSignal() });
-    private readonly qtyStepper = viewChild<LibGameStepperComponent>('qtyStepper');
+    private readonly qtyStepper = viewChild<PmdQtyComponent>('qtyStepper');
     private readonly priceStepper = viewChild<LibGameStepperComponent>('priceStepper');
 
     /** Only `active` rows occupy a stall slot; sold and expired ones are history. */
@@ -745,9 +732,6 @@ export class StallCounterComponent {
             itemId: pick.kind === 'item' ? pick.itemId : null,
         };
     });
-
-    protected readonly qtyText: LibGameStepperValueText = (count, { max }) =>
-        this.t('story.market.list.qty.valuetext', { count, max: max ?? count });
 
     protected readonly priceText: LibGameStepperValueText = (value, { min, max }) =>
         this.t('story.market.list.price.valuetext', { value, min, max: max ?? value });
@@ -937,9 +921,9 @@ export class StallCounterComponent {
     /** LT/RT (and the dialog's page keys) in the form: the focused number, by its big step. */
     protected nudge(direction: 1 | -1): void {
         const active = this.host.nativeElement.ownerDocument.activeElement;
-        const qtyStepper = this.host.nativeElement.querySelector('lib-game-stepper.qty');
+        const qtyStepper = this.host.nativeElement.querySelector('app-pmd-qty');
         if (qtyStepper?.contains(active)) {
-            this.qtyStepper()?.stepBy(direction * this.qtyBigStep);
+            this.qtyStepper()?.stepBy(direction * BALANCE.storageQtyBigStep);
         } else {
             this.priceStepper()?.stepBy(direction * this.priceBigStep);
         }

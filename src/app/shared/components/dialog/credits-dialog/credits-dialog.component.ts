@@ -84,7 +84,7 @@ export function openCredits(dialogs: DialogService): void {
                 }
             </section>
 
-            <p class="note">{{ t('story.settings.credits.englishNote') }}</p>
+            <p class="note pmd-small-print pmd-small-print--soft">{{ t('story.settings.credits.englishNote') }}</p>
 
             <div class="notices" lang="en">
                 @for (section of credits.notices; track $index) {
@@ -126,21 +126,21 @@ export function openCredits(dialogs: DialogService): void {
 
             <section class="artists" aria-labelledby="credits-artists">
                 <h3 id="credits-artists" class="section-heading">{{ t('story.settings.credits.spriteArtists') }}</h3>
-                <p class="note">{{ t('story.settings.credits.spriteArtistsHint') }}</p>
+                <p class="note pmd-small-print pmd-small-print--soft">{{ t('story.settings.credits.spriteArtistsHint') }}</p>
                 <ul class="names" lang="en">
                     @for (name of credits.spriteArtists.names; track name) {
                         <li>{{ name }}</li>
                     }
                 </ul>
                 @if (credits.spriteArtists.unnamed) {
-                    <p class="note">{{ unnamedArtists() }}</p>
+                    <p class="note pmd-small-print pmd-small-print--soft">{{ unnamedArtists() }}</p>
                 }
             </section>
 
             @if (credits.assetRoles.length) {
                 <section class="file-credits" aria-labelledby="credits-files">
                     <h3 id="credits-files" class="section-heading">{{ t('story.settings.credits.fileCredits') }}</h3>
-                    <p class="note">{{ t('story.settings.credits.fileCreditsHint') }}</p>
+                    <p class="note pmd-small-print pmd-small-print--soft">{{ t('story.settings.credits.fileCreditsHint') }}</p>
                     <dl class="fields" lang="en">
                         @for (group of credits.assetRoles; track group.role) {
                             <div class="field">
@@ -180,9 +180,6 @@ export function openCredits(dialogs: DialogService): void {
 
             .note {
                 margin: 0 0 10px;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
-                opacity: 0.8;
             }
 
             .notice-section,

@@ -169,7 +169,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
             <!-- One hint line for both steps: a node inside an @if cannot
                  reach the frame's header slot, so the condition is inside it. -->
-            <p class="hint" pmdDialogHeader>
+            <p class="hint pmd-small-print pmd-small-print--soft" pmdDialogHeader>
                 @if (pile(); as chosen) {
                 <app-item-icon class="hint-icon" [itemId]="chosen.itemId" aria-hidden="true" />
                 <span>{{ memberLine() }}</span>
@@ -390,7 +390,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
                  wherever the cursor is; the region is always there, so a
                  screen reader hears the first line too. -->
             <div class="actions" pmdDialogFooter>
-                <p class="notice" role="status" aria-live="polite" aria-atomic="true" data-pmd-foot-line>{{ notice() }}</p>
+                <p class="notice pmd-small-print" role="status" aria-live="polite" aria-atomic="true" data-pmd-foot-line>{{ notice() }}</p>
                 @if (pile() || mixing()) {
                 <button type="button" libGameBtn variant="secondary" class="other" (click)="back()">
                     {{ t(pile()?.source === 'mixed' ? 'story.restaurant.juice_bar.berry.member.change' : 'story.restaurant.juice_bar.other') }}
@@ -416,9 +416,6 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
                 align-items: center;
                 gap: var(--ui-space-3, 6px);
                 margin: 0 0 var(--ui-space-3, 6px);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.4;
-                opacity: 0.85;
             }
 
             .hint-icon {
@@ -450,21 +447,8 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
                 min-height: var(--ui-target-min, 24px);
             }
 
-            .qty {
-                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
-            }
-
-            .actions {
-                display: flex;
-                align-items: center;
-                gap: 12px;
-            }
-
             .notice {
                 flex: 1 1 auto;
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.4;
                 color: var(--pmd-gold);
             }
 

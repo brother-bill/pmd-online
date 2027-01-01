@@ -124,21 +124,21 @@ let nextDialogId = 0;
             [subtitle]="subtitle()">
             <div class="content">
                 @if (!session.isActive()) {
-                <p class="notice">{{ t('story.party.status.solo') }}</p>
+                <p class="notice pmd-small-print">{{ t('story.party.status.solo') }}</p>
                 } @else {
-                <p class="count" role="status">
+                <p class="count pmd-small-print" role="status">
                     {{ t('story.party.status.count', { count: presentCount() }) }}
                 </p>
                 @if (linkHintKey(); as hintKey) {
                 <!-- A degraded link says so in one plain line (owner 2026-12-02). -->
-                <p class="link-hint" role="status">{{ t(hintKey) }}</p>
+                <p class="link-hint pmd-small-print" role="status">{{ t(hintKey) }}</p>
                 }
-                <ul class="members" [attr.aria-label]="t('story.party.status.list')">
+                <ul class="members pmd-rows" [attr.aria-label]="t('story.party.status.list')">
                     @for (row of rows(); track row.peerId) {
                     <!-- Each row is named by its heading, so a screen reader
                          moving item to item hears who it is first -->
                     <li
-                        class="member"
+                        class="member pmd-card"
                         [attr.aria-labelledby]="idBase + '-' + $index"
                         [class.self]="row.isSelf"
                         [class.gone]="row.connection?.state === 'disconnected'">
@@ -165,7 +165,7 @@ let nextDialogId = 0;
                                 >
                                 }
                             </h3>
-                            <p class="detail">
+                            <p class="detail pmd-small-print">
                                 @if (regionIcon(row); as icon) {
                                 <!-- Decorative: the line beside it names the place (R4) -->
                                 <app-region-icon class="where-icon" [region]="icon" [size]="16" />
@@ -187,8 +187,8 @@ let nextDialogId = 0;
                                 </span>
                                 }
                             </div>
-                            <p class="conditions">{{ conditionsText(row) }}</p>
-                            <p class="link" [attr.data-state]="row.connection?.state ?? 'self'">
+                            <p class="conditions pmd-small-print">{{ conditionsText(row) }}</p>
+                            <p class="link pmd-small-print" [attr.data-state]="row.connection?.state ?? 'self'">
                                 <span class="glyph" aria-hidden="true">{{ connectionGlyph(row) }}</span>
                                 {{ connectionText(row) }}
                             </p>
@@ -199,10 +199,10 @@ let nextDialogId = 0;
                 @if (meshGaps().length > 0) {
                 <!-- A member a teammate reaches and this device does not
                      (party-mesh.ts): listed apart, never as a member we hold -->
-                <h3 class="gaps-heading" [id]="idBase + '-gaps'">{{ t('story.party.status.mesh.heading') }}</h3>
-                <ul class="members gaps" [attr.aria-labelledby]="idBase + '-gaps'">
+                <h3 class="gaps-heading pmd-small-print" [id]="idBase + '-gaps'">{{ t('story.party.status.mesh.heading') }}</h3>
+                <ul class="members gaps pmd-rows" [attr.aria-labelledby]="idBase + '-gaps'">
                     @for (gap of meshGaps(); track gap.peerId) {
-                    <li class="member gone unlinked" [attr.aria-labelledby]="idBase + '-gap-' + $index">
+                    <li class="member gone unlinked pmd-card" [attr.aria-labelledby]="idBase + '-gap-' + $index">
                         <span class="portrait" aria-hidden="true">
                             @if (art.url(gap.portrait); as url) {
                             <img class="art" [src]="url" alt="" />
@@ -214,8 +214,8 @@ let nextDialogId = 0;
                             <h4 class="name-line" [id]="idBase + '-gap-' + $index">
                                 <span class="name">{{ gap.name }}</span>
                             </h4>
-                            <p class="detail">{{ gap.species }}</p>
-                            <p class="link" data-state="unlinked">
+                            <p class="detail pmd-small-print">{{ gap.species }}</p>
+                            <p class="link pmd-small-print" data-state="unlinked">
                                 <span class="glyph" aria-hidden="true">⇢</span>
                                 {{ gap.line }}
                             </p>
@@ -224,9 +224,9 @@ let nextDialogId = 0;
                     }
                 </ul>
                 }
-                <p class="note">{{ t('story.party.status.note') }}</p>
+                <p class="note pmd-small-print pmd-small-print--soft">{{ t('story.party.status.note') }}</p>
                 @if (floorSync.hostId()) {
-                <p class="note host-note">{{ t('story.party.status.host-note') }}</p>
+                <p class="note host-note pmd-small-print pmd-small-print--soft">{{ t('story.party.status.host-note') }}</p>
                 }
                 }
             </div>
@@ -248,38 +248,11 @@ let nextDialogId = 0;
                 gap: 8px;
             }
 
-            .notice,
-            .count,
-            .gaps-heading,
-            .note,
-            .link-hint {
-                margin: 0;
-                font-size: 12px;
-            }
-
-            .note {
-                font-size: max(var(--ui-text-floor, 0px), 11px);
-                opacity: 0.75;
-            }
-
             .link-hint {
                 color: var(--pmd-warn);
             }
 
-            .members {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
-            }
-
             .member {
-                background: rgba(255, 255, 255, 0.06);
-                border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: 4px;
-                padding: 6px 8px;
                 display: flex;
                 align-items: flex-start;
                 gap: 8px;
@@ -365,13 +338,6 @@ let nextDialogId = 0;
             /* The word carries "poor"; the warn colour only repeats it */
             .link[data-state='poor'] {
                 color: var(--pmd-warn);
-            }
-
-            .detail,
-            .conditions,
-            .link {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), 11px);
             }
 
             .detail .seal {

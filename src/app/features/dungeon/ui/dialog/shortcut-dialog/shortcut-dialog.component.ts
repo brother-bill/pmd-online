@@ -29,7 +29,7 @@ export type ShortcutAnswer = 'shortcut' | 'stairs' | 'stay';
         <app-pmd-dialog-frame [label]="title">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <p class="body">{{ t('story.dungeon.shortcut.body', { floor: offer.landing, count: offer.skipped }) }}</p>
-            <p class="note">{{ t('story.dungeon.shortcut.target', { target: offer.targetFloor }) }}</p>
+            <p class="note pmd-small-print pmd-small-print--soft">{{ t('story.dungeon.shortcut.target', { target: offer.targetFloor }) }}</p>
             <div class="actions" pmdDialogFooter>
                 <button type="button" libGameBtn variant="secondary" data-testid="shortcut-take" (click)="dialogRef.close('shortcut')">
                     {{ t('story.dungeon.shortcut.take', { floor: offer.landing }) }}
@@ -68,17 +68,8 @@ export type ShortcutAnswer = 'shortcut' | 'stairs' | 'stay';
 
             .note {
                 margin: 0 0 calc(14px * var(--ui-chrome, 1));
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.4;
-                opacity: 0.85;
             }
 
-            .actions {
-                display: flex;
-                flex-wrap: wrap;
-                gap: var(--ui-space-4);
-                justify-content: flex-end;
-            }
         `,
     ],
 })

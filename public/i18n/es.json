@@ -794,9 +794,7 @@
             "close": "Cerrar",
             "amount": {
                 "label": "Cantidad",
-                "less": "Uno menos",
                 "materials": "Con tus materiales puedes hacer hasta {{max}}.",
-                "more": "Uno más",
                 "owed": "No hay sitio en tu bolsa ni en el almacén. Aun así puedes fabricar uno; te esperará en el pueblo.",
                 "room": "Hay sitio para {{max}} entre tu bolsa y el almacén.",
                 "stack": "Hasta {{max}} de una vez: una pila completa."
@@ -2688,10 +2686,7 @@
                 "ok": "{{good}} está en el mercado por {{price}}P.",
                 "fail": "Pelipper sella el formulario: RECHAZADO. No se ha puesto nada a la venta.",
                 "qty": {
-                    "label": "Cantidad",
-                    "less": "Uno menos",
-                    "more": "Uno más",
-                    "valuetext": "{{count}} de {{max}}"
+                    "label": "Cantidad"
                 },
                 "listings": "Tus anuncios",
                 "button": "Poner a la venta por {{total}}P",
@@ -10819,12 +10814,6 @@
                 "put": "Poner en la mesa",
                 "update": "Cambiar la cantidad",
                 "putAria": "Ofrecer {{count}} {{item}}"
-            },
-            "qty": {
-                "label": "Cuántos",
-                "less": "Uno menos",
-                "more": "Uno más",
-                "valuetext": "{{count}} de {{max}}"
             },
             "notice": {
                 "full": "En la mesa caben {{max}} tipos de objeto. Quita uno primero."

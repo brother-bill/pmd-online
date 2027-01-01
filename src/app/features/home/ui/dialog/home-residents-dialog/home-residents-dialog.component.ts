@@ -148,7 +148,7 @@ type ResidentSide = 'here' | 'waiting';
                          second thing to read. Storage and the shop make the
                          identical move. -->
                     @if (nearDetail()) {
-                    <p class="info info-top" role="note">{{ infoText() }}</p>
+                    <p class="info info-top pmd-small-print pmd-small-print--soft" role="note">{{ infoText() }}</p>
                     }
                     <ul
                         class="grid"
@@ -222,7 +222,7 @@ type ResidentSide = 'here' | 'waiting';
                             </span>
                             <div class="panel-lines">
                                 <h3 class="panel-title">{{ nameOf(entry) }}</h3>
-                                <p class="panel-sub">{{ summary(entry) }}</p>
+                                <p class="panel-sub pmd-small-print pmd-small-print--soft">{{ summary(entry) }}</p>
                             </div>
                         </div>
                         <div class="panel-actions">
@@ -270,11 +270,11 @@ type ResidentSide = 'here' | 'waiting';
                      goes with it. -->
                 @if (!nearDetail()) {
                 <div class="foot-row" data-pmd-foot-line>
-                    <p class="info" role="note">{{ infoText() }}</p>
+                    <p class="info pmd-small-print pmd-small-print--soft" role="note">{{ infoText() }}</p>
                 </div>
                 }
                 @if (notice()) {
-                <p class="notice" role="status" data-pmd-foot-line>{{ notice() }}</p>
+                <p class="notice pmd-small-print" role="status" data-pmd-foot-line>{{ notice() }}</p>
                 }
             </div>
         </app-pmd-dialog-frame>
@@ -451,9 +451,6 @@ type ResidentSide = 'here' | 'waiting';
 
             .panel-sub {
                 margin: var(--ui-space-1) 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
-                opacity: 0.85;
             }
 
             .panel-actions {
@@ -485,10 +482,6 @@ type ResidentSide = 'here' | 'waiting';
                 min-width: 0;
                 height: calc(1.35 * 11px * var(--ui-font-scale, 1));
                 overflow: hidden;
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
-                opacity: 0.9;
             }
 
             /* Same pane, same reserved line, one row higher up: between the
@@ -519,8 +512,6 @@ type ResidentSide = 'here' | 'waiting';
 
             .notice {
                 margin: var(--ui-space-3) 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.2;
                 color: var(--pmd-info);
             }
         `,

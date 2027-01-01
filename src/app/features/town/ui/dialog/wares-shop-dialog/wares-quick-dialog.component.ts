@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { PmdQtyComponent } from '../../../../../shared/components/qty/pmd-qty.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { LIB_GAME_CHOICE, LibGameButtonDirective, LibGameScrollStripComponent, LibGameStepperComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
+import { LIB_GAME_CHOICE, LibGameButtonDirective, LibGameScrollStripComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { manyQuestion } from '../../../../../core/services/dialog/many-question';
@@ -39,7 +40,7 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [WaresSale, WaresCounter, QuickWares],
-    imports: [...LIB_GAME_CHOICE, LibGameButtonDirective, LibGameScrollStripComponent, LibGameStepperComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective, NgTemplateOutlet, OnlineUnavailableComponent, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent, PmdTabStripComponent, RoomIconComponent, WareArtComponent],
+    imports: [...LIB_GAME_CHOICE, LibGameButtonDirective, LibGameScrollStripComponent, PmdQtyComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective, NgTemplateOutlet, OnlineUnavailableComponent, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent, PmdTabStripComponent, RoomIconComponent, WareArtComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('packRooms.wares.menu.quick')" [size]="phone() ? 'screen' : 'full'" scroll="child">
             <div class="head" pmdDialogHeader data-pmd-frame-split>
@@ -91,7 +92,7 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
                                     <button type="button" libGameBtn variant="secondary" class="choose" data-control="choose" (click)="choose(ware)">{{ t('story.camp.ware.browse') }}<span class="sr-only">{{ ware.name }}</span></button>
                                 }
                                 @if (count > 0 && ware.most > 1) {
-                                    <lib-game-stepper class="many" [value]="count" (valueChange)="shop.take(ware, $event)" [min]="0" [max]="ware.most" [label]="t('packRooms.wares.whole.amount', { name: ware.name })" [decreaseLabel]="t('story.storage.qty.less')" [increaseLabel]="t('story.storage.qty.more')" [spinbuttonAttrs]="spinbuttonAttrs" />
+                                    <app-pmd-qty stepOnly class="many" [value]="count" (valueChange)="shop.take(ware, $event)" [min]="0" [max]="ware.most" [label]="t('packRooms.wares.whole.amount', { name: ware.name })" />
                                 }
                             </li>
                         }
@@ -108,7 +109,7 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
                     }
                 </p>
                 @if (shop.tab() !== 'ground') {
-                    <div class="ways">
+                    <div class="ways actions">
                         @if (shop.lines().length) {
                             <button type="button" libGameBtn variant="secondary" data-testid="quick-untick" (click)="untick()">{{ t('packRooms.wares.quick.untick') }}</button>
                         }
@@ -127,7 +128,7 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
                         }
                     </span>
                     @if (ware.closed ?? (shop.noSpace().has(ware.id) ? noSpaceText : null); as why) {
-                        <span class="why">{{ why }}</span>
+                        <span class="why pmd-small-print">{{ why }}</span>
                     }
                 </span>
             </ng-template>
@@ -160,8 +161,8 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
             .place .pick { flex-direction: column; align-items: stretch; }
             .words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
             .price, .purse, .total { color: var(--pmd-gold); }
-            .facts { display: flex; flex-wrap: wrap; column-gap: var(--ui-space-3); color: rgb(255 255 255 / 0.8); font-size: max(var(--ui-text-floor, 0px), 11px); }
-            .why { color: var(--pmd-warn); font-size: max(var(--ui-text-floor, 0px), 11px); }
+            .facts { display: flex; flex-wrap: wrap; column-gap: var(--ui-space-3); color: rgb(255 255 255 / 0.8); }
+            .why { color: var(--pmd-warn); }
             .choose { align-self: stretch; --lib-game-btn-padding: 4px 8px; }
             .many { align-self: flex-end; }
             .till { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-space-2) var(--ui-space-4); }
@@ -169,7 +170,7 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
             .notice:empty { display: none; }
             .notice.failed { color: var(--pmd-warn); }
             .sums { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 0 var(--ui-space-4); }
-            .ways { flex: 0 1 auto; display: flex; gap: var(--ui-space-2); margin-inline-start: auto; --lib-game-btn-padding: 6px 12px; }
+            .ways { flex: 0 1 auto; margin-inline-start: auto; --lib-game-btn-padding: 6px 12px; }
             .pay { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 96px; --room-icon-size: var(--ui-icon-sm); }
         `,
     ],
@@ -185,7 +186,6 @@ export class WaresQuickDialogComponent {
 
     protected readonly looks = LOOKS_ROOM;
     /** The dialog walk leaves Up and Down to the number (`DialogService`'s arrow owners). */
-    protected readonly spinbuttonAttrs = { 'data-pmd-arrow-owner': true } as const;
     protected readonly noSpaceText = this.t('packRooms.wares.quick.noSpace');
     /** The last word of a window that was opened from here. */
     private readonly windowSaid = signal('');

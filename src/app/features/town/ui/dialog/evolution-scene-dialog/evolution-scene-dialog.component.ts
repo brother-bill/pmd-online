@@ -176,7 +176,7 @@ const SPARKLES = [
                 }
             </div>
             <p class="line" aria-live="polite">{{ line() }}</p>
-            <div class="foot" pmdDialogFooter>
+            <div class="actions" pmdDialogFooter>
                 <button
                     #advanceButton
                     type="button"
@@ -301,11 +301,6 @@ const SPARKLES = [
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1.3;
                 text-align: center;
-            }
-
-            .foot {
-                display: flex;
-                justify-content: flex-end;
             }
 
             .advance {

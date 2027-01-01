@@ -130,9 +130,9 @@ const RESET_FAILED_KEYS: Record<Exclude<SaveResetOutcome, 'reset'>, string> = {
             }
         </ul>
         @if (blockText(); as reason) {
-            <p id="save-slots-block" class="chat-hint account-hint">{{ reason }}</p>
+            <p id="save-slots-block" class="chat-hint account-hint pmd-small-print">{{ reason }}</p>
         }
-        <p class="chat-hint account-hint">{{ t('saveSlots.hint') }}</p>
+        <p class="chat-hint account-hint pmd-small-print">{{ t('saveSlots.hint') }}</p>
         <div class="account-row" data-testid="save-file-download">
             <span class="account-status" id="save-download-status">
                 <strong>{{ t('saveSlots.file.download.title') }}</strong>
@@ -206,9 +206,9 @@ const RESET_FAILED_KEYS: Record<Exclude<SaveResetOutcome, 'reset'>, string> = {
             </button>
         </div>
         @if (slots.resetBlock() === 'signedIn') {
-            <p id="save-reset-block" class="chat-hint account-hint">{{ t(signedInKey) }}</p>
+            <p id="save-reset-block" class="chat-hint account-hint pmd-small-print">{{ t(signedInKey) }}</p>
         }
-        <p class="chat-hint account-hint" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
+        <p class="chat-hint account-hint pmd-small-print" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
     `,
     styles: [
         `
@@ -270,8 +270,6 @@ const RESET_FAILED_KEYS: Record<Exclude<SaveResetOutcome, 'reset'>, string> = {
 
             .chat-hint {
                 margin: -6px 0 12px;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.5;
             }
         `,
     ],

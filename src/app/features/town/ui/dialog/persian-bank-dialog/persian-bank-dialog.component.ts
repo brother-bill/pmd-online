@@ -46,7 +46,7 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
                 <span class="balance" role="status">{{ t('story.bank.carried', { amount: '' + money() }) }}</span>
                 <span class="balance banked" role="status">{{ t('story.bank.banked', { amount: '' + banked() }) }}</span>
             </p>
-            <p class="hint">{{ t('story.bank.hint') }}</p>
+            <p class="hint pmd-small-print pmd-small-print--soft">{{ t('story.bank.hint') }}</p>
 
             <!-- The minus and plus come after the field, so the dialog still
                  opens on it, and a pad reaches both on its focus walk. The
@@ -56,7 +56,7 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
                 <label class="amount-label" id="bank-amount-label" for="bank-amount">{{ t('story.bank.amount') }}</label>
                 <input
                     id="bank-amount"
-                    class="amount"
+                    class="amount pmd-text-field"
                     type="number"
                     inputmode="numeric"
                     min="1"
@@ -243,7 +243,7 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
             }
 
             @if (notice()) {
-            <p class="notice" role="status">{{ notice() }}</p>
+            <p class="notice pmd-small-print" role="status">{{ notice() }}</p>
             }
         </app-pmd-dialog-frame>
     `,
@@ -274,9 +274,6 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
             .hint {
                 margin: 0 0 10px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
-                color: rgba(255, 255, 255, 0.85);
             }
 
             .amount-row {
@@ -294,13 +291,8 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
                 flex: 1;
                 min-width: 0;
                 appearance: textfield;
-                background: rgba(255, 255, 255, 0.08);
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                color: inherit;
                 font: inherit;
                 font-size: calc(13px * var(--ui-font-scale, 1));
-                padding: 6px 8px;
             }
 
             .amount::-webkit-inner-spin-button,
@@ -329,7 +321,6 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
             .notice {
                 margin: 8px 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 

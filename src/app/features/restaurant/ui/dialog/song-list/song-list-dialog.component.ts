@@ -90,7 +90,7 @@ export interface SongListDialogData {
                  however short the screen (a landscape phone at a large UI
                  size has no height left for a line of its own). -->
             <div class="actions" pmdDialogFooter>
-                <p class="notice" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
+                <p class="notice pmd-small-print" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
                 <button type="button" libGameBtn variant="secondary" class="close" (click)="close()">
                     {{ t('story.restaurant.songs.close') }}
                 </button>
@@ -132,18 +132,9 @@ export interface SongListDialogData {
             .toque {
                 font-size: 1.125rem;
             }
-            .actions {
-                display: flex;
-                flex: 0 1 auto;
-                align-items: center;
-                gap: 12px;
-            }
             .notice {
                 flex: 1 1 auto;
                 min-width: 0;
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), 0.75rem);
-                line-height: 1.3;
                 color: var(--pmd-gold);
             }
             .close {

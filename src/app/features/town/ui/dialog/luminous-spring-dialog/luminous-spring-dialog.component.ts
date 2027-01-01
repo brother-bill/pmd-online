@@ -207,25 +207,25 @@ interface EvolutionRow {
     template: `
         <app-pmd-dialog-frame [label]="t('story.spring.title')">
             <h2 class="title fallback-face" pmdDialogHeader>✨ {{ t('story.spring.title') }}</h2>
-            <p class="hint">
+            <p class="hint pmd-small-print pmd-small-print--soft">
                 {{ t('story.spring.hint') }}
                 @if (ribbons() > 0) { {{ t('story.spring.ribbons', { count: ribbons() }) }} }
             </p>
-            <p class="hint">{{ t('story.spring.ribbon-covers') }}</p>
+            <p class="hint pmd-small-print pmd-small-print--soft">{{ t('story.spring.ribbon-covers') }}</p>
             @if (regionalSpring; as spring) {
-            <p class="hint">{{ t(spring.hintKey) }}</p>
+            <p class="hint pmd-small-print pmd-small-print--soft">{{ t(spring.hintKey) }}</p>
             }
             @if (hasHours()) {
-            <p class="hint clock" data-testid="spring-clock">{{ clockLine() }}</p>
-            <p class="hint" data-testid="spring-form-rule">{{ t('story.spring.form-rule') }}</p>
+            <p class="hint clock pmd-small-print pmd-small-print--soft" data-testid="spring-clock">{{ clockLine() }}</p>
+            <p class="hint pmd-small-print pmd-small-print--soft" data-testid="spring-form-rule">{{ t('story.spring.form-rule') }}</p>
             }
             <!-- Above the rows: below them it was under the fold on a short screen. -->
             @if (notice()) {
-            <p class="notice" role="status">{{ notice() }}</p>
+            <p class="notice pmd-small-print" role="status">{{ notice() }}</p>
             }
             <ul class="rows">
                 @for (row of rows(); track row.member.id) {
-                <li class="row">
+                <li class="row pmd-card">
                     <span class="name">
                         {{ nameOf(row.member) }} <small>{{ t('common_units.level', { level: row.member.level }) }}</small>
                     </span>
@@ -281,7 +281,7 @@ interface EvolutionRow {
                     }
                     }
                     @if (row.hours.length > 0) {
-                    <ul class="hours">
+                    <ul class="hours pmd-rows">
                         @for (form of row.hours; track form.toSpecies) {
                         <li class="hour" [class.now]="form.now" [attr.data-hour]="form.hour">
                             @if (form.option; as option) {
@@ -340,7 +340,7 @@ interface EvolutionRow {
                     }
                 </li>
                 } @empty {
-                <li class="row quiet">
+                <li class="row quiet pmd-card">
                     {{ t('story.spring.empty') }}
                 </li>
                 }
@@ -360,8 +360,6 @@ interface EvolutionRow {
 
             .hint {
                 margin: 0 0 10px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                opacity: 0.7;
             }
 
             .rows {
@@ -375,10 +373,6 @@ interface EvolutionRow {
                 flex-wrap: wrap;
                 align-items: center;
                 gap: 4px 10px;
-                background: var(--pmd-card-fill);
-                border: 1px solid var(--pmd-card-edge);
-                border-radius: 4px;
-                padding: 6px 8px;
                 margin-bottom: 4px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
             }
@@ -414,12 +408,6 @@ interface EvolutionRow {
 
             .hours {
                 flex: 1 0 100%;
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                gap: 4px;
             }
 
             .hour {
@@ -512,7 +500,6 @@ interface EvolutionRow {
 
             .notice {
                 margin: 8px 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
         `,

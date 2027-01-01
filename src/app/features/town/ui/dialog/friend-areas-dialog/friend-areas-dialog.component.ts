@@ -53,9 +53,9 @@ interface CampRow {
     template: `
         <app-pmd-dialog-frame [label]="title()" scroll="none">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
-            <p class="intro" pmdDialogHeader role="note" data-testid="camp-intro">{{ intro() }}</p>
+            <p class="intro pmd-small-print" pmdDialogHeader role="note" data-testid="camp-intro">{{ intro() }}</p>
             @if (waitingLine(); as line) {
-            <p class="waiting" pmdDialogHeader role="note" data-testid="camp-waiting">{{ line }}</p>
+            <p class="waiting pmd-small-print" pmdDialogHeader role="note" data-testid="camp-waiting">{{ line }}</p>
             }
 
             <div class="pane">
@@ -93,7 +93,7 @@ interface CampRow {
             </div>
 
             <div class="footer" pmdDialogFooter>
-                <p class="notice" role="status" data-testid="camp-notice" data-pmd-foot-line>{{ notice() }}</p>
+                <p class="notice pmd-small-print" role="status" data-testid="camp-notice" data-pmd-foot-line>{{ notice() }}</p>
                 @if (mode === 'shop') {
                 <p class="money">{{ t('story.camp.list.money', { money: money() }) }}</p>
                 }
@@ -115,8 +115,6 @@ interface CampRow {
             .intro,
             .waiting {
                 margin: 0 0 6px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
             }
 
             .waiting {
@@ -202,9 +200,6 @@ interface CampRow {
 
             .notice {
                 flex: 1;
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
             }
 
             .money {

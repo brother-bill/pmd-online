@@ -453,7 +453,7 @@ export const PINNED_MAX_SHARE = 0.5;
                         <h2 class="frame-title">{{ title() }}</h2>
                     }
                     @if (subtitle()) {
-                        <p class="frame-subtitle">{{ subtitle() }}</p>
+                        <p class="frame-subtitle pmd-small-print pmd-small-print--soft">{{ subtitle() }}</p>
                     }
                     <ng-content select="[pmdDialogHeader]" />
                 </div>
@@ -848,8 +848,6 @@ export const PINNED_MAX_SHARE = 0.5;
 
             .frame-subtitle {
                 margin: var(--ui-space-2, 4px) 0 0;
-                font-size: max(var(--ui-text-floor, 0px), 11px);
-                opacity: 0.75;
             }
 
             .frame-body {

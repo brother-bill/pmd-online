@@ -5,7 +5,7 @@ import { pressActivationKey } from '@singularity/ngx-ui';
 import { MARKET_CONFIG, importBidFor, tradeRuleFor } from '@singularity/pmd-contracts';
 import type { ImportStockRow, VaultResponse } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../../core/services/dialog/dialog.service';
-import { MARKET } from '../../../../../../shared/config/balance.config';
+import { BALANCE, MARKET } from '../../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../../shared/config/item-registry';
 import { enText } from '../../../../../../../testing/en-pack';
 import {
@@ -111,7 +111,7 @@ describe('Trade Post: the Imports counter', () => {
             price.querySelector('dt')!.textContent!.trim(),
             price.querySelector('dd')!.textContent!.trim(),
         ]);
-    const qtyField = () => element.querySelector<HTMLElement>('.trade lib-game-stepper.qty [role="spinbutton"]');
+    const qtyField = () => element.querySelector<HTMLElement>('.trade app-pmd-qty.qty [role="spinbutton"]');
     const total = () => element.querySelector('.trade .total')?.textContent?.trim() ?? null;
     const button = () => element.querySelector<HTMLButtonElement>('.trade button.trade-button');
     const dayLimit = () => element.querySelector('.trade .day-limit');
@@ -285,7 +285,7 @@ describe('Trade Post: the Imports counter', () => {
             expect(qty.hasAttribute('data-pmd-arrow-owner')).toBe(true);
             expect(valueOf(qty)).toBe(1);
             expect(maxOf(qty)).toBe(UNITS);
-            expect(qty.getAttribute('aria-valuetext')).toBe(say('story.market.list.qty.valuetext', { count: 1, max: UNITS }));
+            expect(qty.getAttribute('aria-valuetext')).toBe(say('story.storage.qty.valuetext', { count: 1, max: UNITS }));
             await press(qty, 'ArrowDown');
             expect(valueOf(qtyField())).toBe(1);
             await press(qtyField()!, 'ArrowUp');
@@ -425,7 +425,7 @@ describe('Trade Post: the Imports counter', () => {
             await toSell();
             await pressCell(0);
             await press(qtyField()!, 'PageUp');
-            expect(valueOf(qtyField())).toBe(1 + MARKET.importQtyBigStep);
+            expect(valueOf(qtyField())).toBe(1 + BALANCE.storageQtyBigStep);
             await press(qtyField()!, 'PageDown');
             expect(valueOf(qtyField())).toBe(1);
         });

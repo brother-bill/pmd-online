@@ -317,7 +317,7 @@ describe('StorageDialogComponent', () => {
         vi.spyOn(save, 'getStorage').mockResolvedValue([{ itemId: 'iron', qty: 20, lockedQty: 0 }]);
         const el = await render();
         const label = () => cells(el)[0].querySelector('button')!.getAttribute('aria-label')!;
-        const most = () => el.querySelector('.qty-picker [role="spinbutton"]')!.getAttribute('aria-valuemax');
+        const most = () => el.querySelector('app-pmd-qty [role="spinbutton"]')!.getAttribute('aria-valuemax');
         expect(label()).toMatch(/×25 · story\.storage\.slots · story\.storage\.stacks-in-storage$/);
         // Every one of them fits beside the 20 in storage
         expect(most()).toBe('25');
@@ -574,7 +574,7 @@ describe('StorageDialogComponent', () => {
 
     /** The picker's number, and a key pressed on whatever holds it. */
     function spin(el: HTMLElement): HTMLElement {
-        return el.querySelector<HTMLElement>('.qty-picker [role="spinbutton"]')!;
+        return el.querySelector<HTMLElement>('app-pmd-qty [role="spinbutton"]')!;
     }
 
     function press(target: Element, key: string): void {
@@ -601,7 +601,7 @@ describe('StorageDialogComponent', () => {
         expect(spin(el).getAttribute('aria-valuenow')).toBe('1');
         expect(spin(el).getAttribute('aria-valuetext')).toBe('story.storage.qty.valuetext');
 
-        const [less, more] = el.querySelectorAll<HTMLButtonElement>('.qty-step');
+        const [less, more] = el.querySelectorAll<HTMLButtonElement>('.lib-game-stepper__step');
         expect(less.getAttribute('aria-label')).toBe('story.storage.qty.less');
         expect(less.getAttribute('aria-disabled')).toBe('true');
         more.click();
@@ -1129,7 +1129,7 @@ describe('StorageDialogComponent', () => {
         const grid = el.querySelector<HTMLElement>('.grid')!;
         expect(el.querySelector('.head-row .filter')).toBeNull();
         expect(el.querySelector('.pane ~ .filter, .filter')).not.toBeNull();
-        expect(el.querySelector('.foot-row .pack-bag')).not.toBeNull();
+        expect(el.querySelector('.footer .actions .pack-bag')).not.toBeNull();
         expect(el.querySelector('.shelf-foot.row')).toBeNull();
         expect(el.querySelector('h2.title')!.classList.contains('sr-only')).toBe(false);
         expect(grid.style.getPropertyValue('--pmd-tile-h')).toBe('46px');
@@ -1150,7 +1150,7 @@ describe('StorageDialogComponent', () => {
         expect(foot.querySelector('.section')).not.toBeNull();
         expect(foot.querySelector('app-pmd-cursor-rail')).not.toBeNull();
         expect(foot.querySelector('.pack-bag')).not.toBeNull();
-        expect(el.querySelector('.foot-row')).toBeNull();
+        expect(el.querySelector('.footer .actions')).toBeNull();
         expect(el.querySelectorAll('.pack-bag')).toHaveLength(1);
         expect(el.querySelector<HTMLElement>('.grid')!.style.getPropertyValue('--pmd-tile-h')).toBe('40px');
         // Where the frame fills the phone, the shelf takes what the screen
@@ -1169,7 +1169,7 @@ describe('StorageDialogComponent', () => {
         expect(el.querySelector('.head-row .filter')).toBeNull();
         expect(el.querySelector('.head-row lib-game-search')).toBeNull();
         expect(el.querySelectorAll('lib-game-search')).toHaveLength(1);
-        expect(el.querySelector('.foot-row .pack-bag')).not.toBeNull();
+        expect(el.querySelector('.footer .actions .pack-bag')).not.toBeNull();
         expect(el.querySelector('.shelf-foot.row')).toBeNull();
     });
 
@@ -1680,7 +1680,7 @@ describe('StorageDialogComponent', () => {
             grid.pointTo(WINDOW);
             fixture.detectChanges();
             await openCell(el, 0);
-            el.querySelectorAll<HTMLButtonElement>('.qty-step')[1].click();
+            el.querySelectorAll<HTMLButtonElement>('.lib-game-stepper__step')[1].click();
             fixture.detectChanges();
             expect(el.querySelector('[role="spinbutton"]')!.getAttribute('aria-valuenow')).toBe('2');
             filter(el, 'crafting');
@@ -1690,7 +1690,7 @@ describe('StorageDialogComponent', () => {
             expect(paneTitle(el)).toBe('Wood');
             expect(el.querySelector('[role="spinbutton"]')!.getAttribute('aria-valuenow')).toBe('1');
             await openCell(el, 0);
-            el.querySelectorAll<HTMLButtonElement>('.qty-step')[1].click();
+            el.querySelectorAll<HTMLButtonElement>('.lib-game-stepper__step')[1].click();
             fixture.detectChanges();
             actions(el)[0].click();
             await settle();
@@ -1928,7 +1928,7 @@ describe('StorageDialogComponent', () => {
             const el = await renderRows();
             await openCell(el, 2);
             expect(paneTitle(el)).toBe('Wood');
-            el.querySelectorAll<HTMLButtonElement>('.qty-step')[1].click();
+            el.querySelectorAll<HTMLButtonElement>('.lib-game-stepper__step')[1].click();
             fixture.detectChanges();
             expect(el.querySelector('[role="spinbutton"]')!.getAttribute('aria-valuenow')).toBe('2');
             type(el, 'seed');

@@ -707,6 +707,91 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         expect(offenders.sort(), 'a title size or weight of its own; styles.scss owns both').toEqual(ownSize);
     });
 
+    /** A component with a dialog frame, as `[path, source]`; a template of its own is its `.html`. */
+    const framedSources = (): [string, string][] => {
+        const found = appSourceFiles('src/app', { extensions: ['.ts', '.html'] })
+            .map(file => relative(APP_ROOT, file))
+            .filter(file => /\.component\.(?:ts|html)$/.test(file))
+            .map((file): [string, string] => [file, read(file)])
+            .filter(([, source]) => source.includes('<app-pmd-dialog-frame'));
+        expect(found.length, 'framed components found').toBeGreaterThan(100);
+        return found;
+    };
+    const dialogParts = read('src/styles/_dialog-parts.scss');
+
+    it('gives every dialog one row of buttons at its foot, in _dialog-parts.scss alone', () => {
+        // Owner, 2027-01-01: at the right, 8px apart. Before, 54 dialogs each
+        // had a row, with 9 gaps and 3 sides (docs/audit/repeated-dialog-code.md, E).
+        const rule = /app-pmd-dialog-frame \.frame-foot \.actions\.actions,\s*app-pmd-dialog-frame \.pmd-frame-foot-row\.actions\.actions \{([^}]*)\}/.exec(
+            dialogParts,
+        )?.[1];
+        expect(rule, 'the shared button row rule').toBeDefined();
+        for (const line of ['display: flex;', 'flex-flow: row wrap;', 'justify-content: flex-end;', 'gap: var(--ui-space-4);']) {
+            expect(rule).toContain(line);
+        }
+
+        // A footer with a button in it writes `class="actions"`. Not these:
+        const other: Record<string, string> = {
+            'map-browser-dialog.component.ts': 'a dev tool',
+            'music-page-dialog.component.html': 'a dev tool',
+            'credits-roll-dialog.component.ts': 'the controls of a film, under its middle',
+            'foreign-save-dialog.component.ts': 'answers under the columns of a table',
+            'save-conflict-dialog.component.ts': 'answers under the columns of a table',
+            'partner-select-dialog.component.ts': 'a wide button that says what it waits for',
+            'starter-choice-dialog.component.ts': 'the question of the quiz, and its answers under it',
+            'pit-tutor-dialog.component.ts': 'the purse, and Back beside it',
+            'team-management-dialog.component.ts': 'the page rail, and the tools beside it',
+            'wares-room-list-dialog.component.ts': 'the sum, and Buy beside it',
+        };
+        const without = framedSources().filter(([, source]) => {
+            const slot = /<(\w[\w-]*)((?:[^<>"]|"[^"]*")*?\s(?:pmdDialogFooter|appPmdDialogFootRow)(?:[^<>"]|"[^"]*")*)>/g;
+            return [...source.matchAll(slot)].some(({ 1: tag, 2: attributes, 0: open, index }) => {
+                const tags = new RegExp(`<(/?)${tag}\\b`, 'g');
+                tags.lastIndex = index + open.length;
+                let depth = 1;
+                let end = tags.exec(source);
+                while (end && (depth += end[1] ? -1 : 1) > 0) end = tags.exec(source);
+                const inside = source.slice(index + open.length, end?.index);
+                return (tag === 'button' || inside.includes('libGameBtn')) && !/class="[^"]*\bactions\b/.test(attributes + inside);
+            });
+        });
+        expect(without.map(([file]) => file.split('/').pop()).sort(), 'a footer whose buttons are not in an `.actions` row').toEqual(
+            Object.keys(other).sort(),
+        );
+    });
+
+    it('has one small print, and no dialog makes its own smaller or fainter', () => {
+        // 112 variants before (docs/audit/repeated-dialog-code.md, B).
+        const print = /\.pmd-small-print\.pmd-small-print \{([^}]*)\}/.exec(dialogParts)?.[1];
+        expect(print).toMatch(/font-size: max\(var\(--ui-text-floor, 0px\), calc\(11px \* var\(--ui-font-scale, 1\)\)\);/);
+        expect(print).toMatch(/line-height: 1\.35;/);
+        expect(/\.pmd-small-print--soft \{\s*opacity: 0\.85;\s*\}/.test(dialogParts)).toBe(true);
+
+        const offenders = framedSources().flatMap(([file, source]) => {
+            const classes = new Set(
+                [...source.matchAll(/class="([^"]*\bpmd-small-print\b[^"]*)"/g)]
+                    .flatMap(match => match[1].split(/\s+/))
+                    .filter(name => name && !name.startsWith('pmd-small-print')),
+            );
+            return innermostBlocks(source)
+                .filter(([selector, body]) => {
+                    const own = selector.split('*/').pop()!.trim().split(',').map(part => part.trim());
+                    return own.some(part => /^\.[\w-]+$/.test(part) && classes.has(part.slice(1))) && /(?:font-size|line-height):/.test(body);
+                })
+                .map(([selector]) => `${file} ${selector.split('*/').pop()!.trim()}`);
+        });
+        expect(offenders, 'a size or line box on small print; _dialog-parts.scss owns both').toEqual([]);
+    });
+
+    it('asks how many with the one picker: a bare stepper is only for money', () => {
+        const own = appSourceFiles('src/app/features')
+            .map(file => relative(APP_ROOT, file))
+            .filter(file => file.endsWith('.component.ts') && !file.includes('/wiki/') && !file.includes('/dev-tools/'))
+            .filter(file => read(file).includes('<lib-game-stepper'));
+        // The price of a listing, and the Poké taken out of the vault.
+        expect(own.map(file => file.split('/').pop()).sort()).toEqual(['stall-counter.component.ts', 'vault-counter.component.ts']);
+    });
+
     it('marks every English title the game font cannot draw, and only those', () => {
         // The half the language cannot key: an ENGLISH title with a fallback
         // glyph in it ("Team & Guild Register", the Luminous Spring's

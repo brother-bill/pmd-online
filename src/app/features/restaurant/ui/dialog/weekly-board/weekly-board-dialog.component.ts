@@ -121,17 +121,13 @@ type BoardWeek = 'this' | 'last';
                 /* The results' width: it opens over them, and covers them. */
                 width: min(600px, calc(94vw * var(--ui-dialog-zoom-inv, 1)));
             }
-            .weeks,
-            .actions {
+            .weeks {
                 display: flex;
                 flex-wrap: wrap;
                 gap: 8px;
             }
             .weeks {
                 margin-bottom: 8px;
-            }
-            .actions {
-                justify-content: flex-end;
             }
             .about,
             .best,

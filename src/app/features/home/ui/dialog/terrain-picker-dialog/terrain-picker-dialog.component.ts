@@ -99,7 +99,7 @@ interface TerrainRow {
              for. The frame's own label input is what hands the name up. -->
         <app-pmd-dialog-frame [label]="title">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
-            <p class="intro" pmdDialogHeader role="note">{{ intro() }}</p>
+            <p class="intro pmd-small-print" pmdDialogHeader role="note">{{ intro() }}</p>
 
             <ul class="camps" [attr.aria-label]="t('story.home.terrain.list')">
                 @for (row of rows(); track row.id) {
@@ -130,7 +130,7 @@ interface TerrainRow {
             </ul>
 
             <div class="footer" pmdDialogFooter>
-                <p class="notice" role="status">{{ notice() }}</p>
+                <p class="notice pmd-small-print" role="status">{{ notice() }}</p>
             </div>
         </app-pmd-dialog-frame>
     `,
@@ -148,8 +148,6 @@ interface TerrainRow {
 
             .intro {
                 margin: 0 0 6px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
             }
 
             .camps {
@@ -222,9 +220,6 @@ interface TerrainRow {
 
             .notice {
                 flex: 1;
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
             }
         `,
     ],

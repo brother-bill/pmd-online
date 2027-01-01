@@ -93,9 +93,9 @@ type AssistKey = keyof KitchenAssists;
                     [ariaLabel]="t('story.restaurant.lobby.title')" />
             </div>
 
-            <p class="status" role="status" aria-live="polite">{{ status() }}</p>
+            <p class="status pmd-small-print" role="status" aria-live="polite">{{ status() }}</p>
             @if (cafeLocked()) {
-                <p class="note">{{ t('story.restaurant.lobby.cafeCard') }}</p>
+                <p class="note pmd-small-print">{{ t('story.restaurant.lobby.cafeCard') }}</p>
             }
 
             <div
@@ -129,7 +129,7 @@ type AssistKey = keyof KitchenAssists;
                             }
                         </ul>
                         @if (lobby.spectators().length > 0) {
-                            <p class="note">
+                            <p class="note pmd-small-print">
                                 {{ t('story.restaurant.lobby.spectators', { n: lobby.spectators().length }) }}
                             </p>
                         }
@@ -157,7 +157,7 @@ type AssistKey = keyof KitchenAssists;
                         }
                     </div>
                 } @else if (!shown()) {
-                    <p class="note">{{ t('story.restaurant.lobby.waitingForCard', { host: hostName() }) }}</p>
+                    <p class="note pmd-small-print">{{ t('story.restaurant.lobby.waitingForCard', { host: hostName() }) }}</p>
                 } @else if (tab() === 'blueprint') {
                     <!-- Where to cook beside how hard it is: both in view at once on a wide screen. -->
                     <div class="columns">
@@ -223,7 +223,7 @@ type AssistKey = keyof KitchenAssists;
                                     </button>
                                 </div>
                             }
-                            <p class="note">{{ t('story.restaurant.lobby.assistsNote') }}</p>
+                            <p class="note pmd-small-print">{{ t('story.restaurant.lobby.assistsNote') }}</p>
                             <app-restaurant-assists />
                         </div>
 
@@ -239,14 +239,14 @@ type AssistKey = keyof KitchenAssists;
                                     [announce]="true"
                                     (commit)="renameCafe($event)" />
                                 @if (signFailed()) {
-                                    <p class="note" role="alert">{{ t('story.restaurant.sign.saveFailed') }}</p>
+                                    <p class="note pmd-small-print" role="alert">{{ t('story.restaurant.sign.saveFailed') }}</p>
                                 }
                             </div>
                         }
                     </div>
                 } @else if (tab() === 'menu') {
                     <div class="menu-head">
-                        <p class="note">
+                        <p class="note pmd-small-print">
                             {{ t('story.restaurant.lobby.menuCount', { n: shown()!.menu.length, min: menuMin, max: menuMax }) }}
                         </p>
                         @if (cardEditable()) {
@@ -305,7 +305,7 @@ type AssistKey = keyof KitchenAssists;
                         }
                     </ul>
                     @if (lobby.checkpoints().length === 0) {
-                        <p class="note">{{ t('story.restaurant.lobby.noCheckpoints') }}</p>
+                        <p class="note pmd-small-print">{{ t('story.restaurant.lobby.noCheckpoints') }}</p>
                     }
                     @if (!shown()!.run?.resume) {
                         <button

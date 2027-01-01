@@ -187,7 +187,7 @@ type LoadState = 'loading' | 'ready' | 'error';
                 }
                 @if (standing.invites.length > 0) {
                 <app-guild-section icon="email" [heading]="t('story.guild_roll.invites.heading')">
-                <ul class="requests">
+                <ul class="requests pmd-rows">
                     @for (invite of standing.invites; track invite.id) {
                     <li class="request invite">
                         <app-guild-emblem class="row-emblem" [emblem]="invite.guild.emblem" />
@@ -213,7 +213,7 @@ type LoadState = 'loading' | 'ready' | 'error';
                 }
                 @if (standing.applications.length > 0) {
                 <app-guild-section icon="schedule" [heading]="t('story.guild_roll.applied.heading')">
-                <ul class="requests">
+                <ul class="requests pmd-rows">
                     @for (application of standing.applications; track application.id) {
                     <li class="request">
                         <app-guild-emblem class="row-emblem" [emblem]="application.guild.emblem" />
@@ -325,7 +325,7 @@ type LoadState = 'loading' | 'ready' | 'error';
                 @if (isOwnGuild(guild) && manages()) {
                 <app-guild-section icon="add_comment" [heading]="t('story.guild_roll.applications.heading')">
                 @if (applications().length > 0) {
-                <ul class="requests">
+                <ul class="requests pmd-rows">
                     @for (application of applications(); track application.id) {
                     <li class="request application">
                         <app-guild-face [player]="application.player" [emblem]="guild.emblem" />
@@ -404,7 +404,7 @@ type LoadState = 'loading' | 'ready' | 'error';
                 <p class="intro">{{ t('story.guild_roll.invite.intro') }}</p>
                 @if (invitable(); as friends) {
                 @if (friends.length > 0) {
-                <ul class="requests">
+                <ul class="requests pmd-rows">
                     @for (friend of friends; track friend.userId) {
                     <li class="request friend">
                         @if (mine()?.membership; as membership) {
@@ -518,15 +518,6 @@ type LoadState = 'loading' | 'ready' | 'error';
                 padding: 6px;
                 border-radius: 6px;
                 background: rgba(255, 255, 255, 0.06);
-            }
-
-            .requests {
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
-                margin: 0;
-                padding: 0;
-                list-style: none;
             }
 
             .request-text,

@@ -9,10 +9,11 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
+import { PmdQtyComponent } from '../../../../../shared/components/qty/pmd-qty.component';
 import { NgTemplateOutlet } from '@angular/common';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { LibGameButtonDirective, LibGameStepperComponent, type LibGameStepperValueText } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, type LibGameStepperValueText } from '@singularity/ngx-ui';
 import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { storageAfter, type RestockItem, type RestockMoves } from '../../../../../core/services/save/pit-restock';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
@@ -109,7 +110,7 @@ interface RestockRow {
         GridRow,
         ItemIconComponent,
         LibGameButtonDirective,
-        LibGameStepperComponent,
+        PmdQtyComponent,
         MoveWaitLineComponent,
         NgTemplateOutlet,
         PmdCursorRailComponent,
@@ -140,7 +141,7 @@ interface RestockRow {
             <ng-template #filter>
                 <label class="filter">
                     <span>{{ t('story.storage.filter.label') }}</span>
-                    <select class="filter-input" [value]="kind()" (change)="showKind($event)">
+                    <select class="filter-input pmd-text-field" [value]="kind()" (change)="showKind($event)">
                         @for (option of kinds(); track option.kind) {
                         <option [value]="option.kind">{{ option.label }}</option>
                         }
@@ -148,7 +149,7 @@ interface RestockRow {
                 </label>
             </ng-template>
             <app-move-wait-line />
-            <p class="lede" [class.sr-only]="short()">{{ t('story.pit-restock.lede') }}</p>
+            <p class="lede pmd-small-print" [class.sr-only]="short()">{{ t('story.pit-restock.lede') }}</p>
 
             @if (!short()) {
             <ng-container [ngTemplateOutlet]="filter" />
@@ -220,17 +221,13 @@ interface RestockRow {
                     <div class="moves" pmdShelfActions appPmdPager (pmdPageTurn)="nudge($event)">
                         @if (selected(); as row) {
                         @if (row.available > 1) {
-                        <lib-game-stepper
+                        <app-pmd-qty
+                            stepOnly
                             [value]="row.picked"
                             (valueChange)="pick(row.itemId, $event)"
                             [min]="0"
                             [max]="row.room"
-                            [bigStep]="bigStep"
-                            [label]="t('story.storage.qty.label')"
-                            [decreaseLabel]="t('story.storage.qty.less')"
-                            [increaseLabel]="t('story.storage.qty.more')"
                             [valueText]="qtyText"
-                            [spinbuttonAttrs]="spinbuttonAttrs"
                             (keydown)="onQtyKeydown($event)" />
                         }
                         <button
@@ -243,7 +240,7 @@ interface RestockRow {
                         </button>
                         <!-- Seen under the number, and heard as part of its value (qtyText). -->
                         @if (whyNoMore(row); as why) {
-                        <p class="why">{{ why }}</p>
+                        <p class="why pmd-small-print">{{ why }}</p>
                         }
                         }
                     </div>
@@ -326,11 +323,9 @@ interface RestockRow {
                 flex: 0 1 auto;
                 min-width: 0;
                 min-height: var(--ui-target-min, 24px);
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid var(--pmd-control-edge);
-                border-radius: var(--ui-radius-sm);
-                color: inherit;
                 font: inherit;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1;
             }
 
             .over {
@@ -341,8 +336,6 @@ interface RestockRow {
 
             .lede {
                 margin: 0 0 var(--ui-space-3);
-                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
             }
 
             .pane {
@@ -368,15 +361,8 @@ interface RestockRow {
                 gap: var(--ui-space-3);
             }
 
-            .moves lib-game-stepper {
-                font-size: calc(12px * var(--ui-font-scale, 1));
-            }
-
             .why {
                 flex: 1 0 100%;
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
                 color: var(--pmd-warn);
             }
 
@@ -443,13 +429,6 @@ export class PitRestockDialogComponent {
     protected readonly short = inject(PmdPointerMediaService).shortScreen;
     protected readonly tileHeight = ITEM_TILE_HEIGHT;
     protected readonly shortTileHeight = ITEM_TILE_SHORT_HEIGHT;
-    protected readonly bigStep = BALANCE.storageQtyBigStep;
-    /** The dialog walk leaves Up/Down to the number (`DialogService`'s arrow owners). */
-    protected readonly spinbuttonAttrs = {
-        'data-pmd-arrow-owner': true,
-        'aria-keyshortcuts': 'PageUp PageDown Home End',
-    } as const;
-
     protected readonly side = signal<Side>('take');
     protected readonly tabs = computed<PmdTab<Side>[]>(() => [
         { key: 'take', label: this.t('story.storage.vault') },
@@ -521,7 +500,7 @@ export class PitRestockDialogComponent {
     private readonly cursor = signal(0);
     private readonly grid = viewChild<PmdIconGridDirective<RestockRow>>('grid');
     protected readonly shelfFocus = injectShelfFocus({ grid: () => this.grid(), cursor: () => this.cursor });
-    private readonly stepper = viewChild(LibGameStepperComponent);
+    private readonly stepper = viewChild(PmdQtyComponent);
 
     /** The cursor's item, which the pane shows; null for an empty shelf. */
     protected readonly selected = computed<RestockRow | null>(() => {
@@ -679,7 +658,7 @@ export class PitRestockDialogComponent {
     }
 
     protected nudge(direction: 1 | -1): void {
-        this.stepper()?.stepBy(direction * this.bigStep);
+        this.stepper()?.stepBy(direction * BALANCE.storageQtyBigStep);
     }
 
     /** The number is set as it is stepped, so Enter on it only goes back to the shelf. */

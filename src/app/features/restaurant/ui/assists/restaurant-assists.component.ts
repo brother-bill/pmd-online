@@ -52,7 +52,7 @@ const WORK_LABELS: Readonly<Record<WorkMode, { label: string; help: string }>> =
                     {{ t(workKey(work())) }}
                 </button>
             </div>
-            <p class="note" id="restaurant-work-help">{{ t(workHelpKey(work())) }}</p>
+            <p class="note pmd-small-print" id="restaurant-work-help">{{ t(workHelpKey(work())) }}</p>
             <div class="stepper">
                 <span class="stepper-label">{{ t('story.restaurant.a11y.assists.patienceLines') }}</span>
                 <button
@@ -64,7 +64,7 @@ const WORK_LABELS: Readonly<Record<WorkMode, { label: string; help: string }>> =
                     {{ t(patienceLines() ? 'story.restaurant.a11y.assists.on' : 'story.restaurant.a11y.assists.off') }}
                 </button>
             </div>
-            <p class="note">{{ t('story.restaurant.a11y.assists.note') }}</p>
+            <p class="note pmd-small-print">{{ t('story.restaurant.a11y.assists.note') }}</p>
         </div>
     `,
     styles: [
@@ -85,8 +85,6 @@ const WORK_LABELS: Readonly<Record<WorkMode, { label: string; help: string }>> =
             }
             .note {
                 margin: 2px 0 6px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                line-height: 1.35;
             }
         `,
     ],

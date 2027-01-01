@@ -173,7 +173,7 @@ const SOURCE_KEYS: Record<string, string> = {
             <app-pmd-scroll-shell fill>
             <div class="lists" appPmdDialogScroll>
                 <h3 class="section">{{ t('story.grant.incomingSection') }}</h3>
-                <ul class="rows">
+                <ul class="rows pmd-rows">
                     @for (row of incoming(); track row.key) {
                     <li class="row inline">
                         <span class="mark" aria-hidden="true">{{ row.fits ? '✔' : '✖' }}</span>
@@ -202,7 +202,7 @@ const SOURCE_KEYS: Record<string, string> = {
                     {{ t('story.grant.bagSection') }}
                     <span class="usage">{{ bagSlotsUsed(space()) }}/{{ space().bagCap }}</span>
                 </h3>
-                <ul class="rows">
+                <ul class="rows pmd-rows">
                     @for (row of bag(); track row.itemId) {
                     <li class="row inline">
                         <span class="item-art" aria-hidden="true">
@@ -257,7 +257,7 @@ const SOURCE_KEYS: Record<string, string> = {
                 <!-- A page of rows at a time: storage can hold a thousand kinds,
                      and drawing them all took the panel over 20 seconds. -->
                 <ul
-                    class="rows"
+                    class="rows pmd-rows"
                     [appPmdCursorList]="storage()"
                     [pageSize]="storageRows"
                     #storageList="appPmdCursorList"
@@ -312,12 +312,12 @@ const SOURCE_KEYS: Record<string, string> = {
             </app-pmd-scroll-shell>
 
             @if (notice()) {
-            <p class="notice" role="status">{{ notice() }}</p>
+            <p class="notice pmd-small-print" role="status">{{ notice() }}</p>
             }
 
             <!-- An item's description is English in every language; the
                  move box under a TM's marks its own English. -->
-            <div class="info" [class.moves]="listsTm()" role="note" pmdDialogFooter>
+            <div class="info pmd-small-print pmd-small-print--soft" [class.moves]="listsTm()" role="note" pmdDialogFooter>
                 <span [attr.lang]="hovered() ? 'en' : null">{{ infoText() }}</span>
                 @if (hoveredMove(); as move) {
                 <app-move-box size="compact" [move]="move" [whole]="true" />
@@ -325,9 +325,11 @@ const SOURCE_KEYS: Record<string, string> = {
             </div>
             <!-- Never disabled: this is the exit that cannot depend on space,
                  so a cutscene can always carry on. -->
-            <button type="button" libGameBtn variant="secondary" class="continue" pmdDialogFooter (click)="finish()">
-                {{ continueLabel() }}
-            </button>
+            <div class="actions" pmdDialogFooter>
+                <button type="button" libGameBtn variant="secondary" class="continue" (click)="finish()">
+                    {{ continueLabel() }}
+                </button>
+            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -376,15 +378,6 @@ const SOURCE_KEYS: Record<string, string> = {
                 justify-content: flex-start;
                 flex-wrap: wrap;
                 column-gap: 16px;
-            }
-
-            .rows {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                gap: 4px;
             }
 
             .row {
@@ -459,14 +452,10 @@ const SOURCE_KEYS: Record<string, string> = {
 
             .notice {
                 margin: 8px 0 0;
-                font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
             .info {
                 margin-top: 8px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                opacity: 0.85;
-                line-height: 1.5;
             }
 
             /* With a TM listed, the lines its description and its move
@@ -476,9 +465,11 @@ const SOURCE_KEYS: Record<string, string> = {
                 min-height: calc(6 * 1.5em);
             }
 
+            .actions {
+                margin-top: var(--ui-space-3);
+            }
+
             .continue {
-                margin-top: 10px;
-                align-self: flex-end;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 padding: 6px 14px;
             }

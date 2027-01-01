@@ -275,13 +275,18 @@ function paneAt(width: number, height: number) {
     return { magnification, chrome, frameCss, frameTop: (height - frameCss) / 2, frameWidth };
 }
 
+/** One line of the shared small print (`_dialog-parts.scss`). */
+function smallPrintLine(): number {
+    const css = rule(source('src/styles/_dialog-parts.scss'), '.pmd-small-print.pmd-small-print');
+    expect(css).toMatch(/calc\(11px \* var\(--ui-font-scale, 1\)\)/);
+    expect(css).toMatch(/line-height:\s*1\.35;/);
+    return 11 * 1.35;
+}
+
 /** The subtitle's line and margin, from its rule. */
 function subtitleCost(): number {
-    const css = rule(SHELL, '.subtitle');
-    expect(css).toMatch(/margin:\s*0 0 6px;/);
-    expect(css).toMatch(/calc\(11px \* var\(--ui-font-scale, 1\)\)/);
-    expect(css).toMatch(/line-height:\s*1\.4;/);
-    return 11 * 1.4 + 6;
+    expect(rule(SHELL, '.subtitle')).toMatch(/margin:\s*0 0 6px;/);
+    return smallPrintLine() + 6;
 }
 
 /**
@@ -382,15 +387,16 @@ function lines(text: string, px: number, width: number): number {
  */
 function paneToDescription(paneWidth: number, chrome: number, title: string, sub: string, description: string): number {
     expect(rule(SHELF, '.panel-title')).toMatch(/calc\(15px \* var\(--ui-font-scale, 1\)\);\s*line-height:\s*1\.1;/);
-    expect(rule(SHELF, '.panel-sub')).toMatch(/line-height:\s*1\.3;/);
-    expect(rule(SHELF, '.panel-desc')).toMatch(/line-height:\s*1\.35;/);
+    // The facts and the description are the shared small print.
+    for (const line of ['panel-sub', 'panel-desc']) expect(SHELF).toContain(`class="${line} pmd-small-print `);
+    const print = smallPrintLine();
     const text = paneWidth - 2 - 2 * 10 * chrome - 6 * chrome;
     const beside = text - 40 - 8 * chrome;
     const head = Math.max(
         40,
-        lines(title, 15, beside) * 15 * 1.1 + 2 * chrome + lines(sub, 11, beside) * 11 * 1.3,
+        lines(title, 15, beside) * 15 * 1.1 + 2 * chrome + lines(sub, 11, beside) * print,
     );
-    return 2 + 2 * 8 * chrome + head + 8 * chrome + lines(description, 11, text) * 11 * 1.35;
+    return 2 + 2 * 8 * chrome + head + 8 * chrome + lines(description, 11, text) * print;
 }
 
 /** The journey's first pick, as the pane says it. */
