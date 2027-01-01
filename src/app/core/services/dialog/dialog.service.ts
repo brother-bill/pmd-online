@@ -467,8 +467,14 @@ export class DialogService {
                 ...(continuation ? ['pmd-dialog-continuation'] : []),
                 ...(config?.panelClass ? [config.panelClass].flat() : []),
             ],
-            // No dialog here passes providers of its own.
-            providers: [{ provide: LostPictures, useFactory: () => new LostPictures(), deps: [] }],
+            // What its pictures could not load is remembered while it is open,
+            // beside whatever the caller provides.
+            providers: (ref, dialogConfig, container) => [
+                { provide: LostPictures, useFactory: () => new LostPictures(), deps: [] },
+                ...(typeof config?.providers === 'function'
+                    ? config.providers(ref, dialogConfig, container)
+                    : (config?.providers ?? [])),
+            ],
         };
         const ref = this.dialog.open(component, mergedConfig);
         this.arrival.set(ref, ++this.arrivals);

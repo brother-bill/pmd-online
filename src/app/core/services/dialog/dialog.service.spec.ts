@@ -1,4 +1,5 @@
-import { Component, inject } from '@angular/core';
+import type { DialogConfig } from '@angular/cdk/dialog';
+import { Component, InjectionToken, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 
@@ -561,6 +562,16 @@ describe('the pictures a dialog could not load', () => {
         first.add('oran_berry');
         expect(first.has('oran_berry')).toBe(true);
         expect(open().has('oran_berry')).toBe(false);
+        dialogs.closeAll();
+    });
+
+    it('leave what the caller provides in place', () => {
+        const dialogs = TestBed.inject(DialogService);
+        const WHO = new InjectionToken<string>('who');
+        const who = (providers: DialogConfig['providers']) =>
+            dialogs.open(PictureMemoryDialogComponent, { providers }).componentRef!.injector.get(WHO);
+        expect(who([{ provide: WHO, useValue: 'a list' }])).toBe('a list');
+        expect(who(() => [{ provide: WHO, useValue: 'a function' }])).toBe('a function');
         dialogs.closeAll();
     });
 });
