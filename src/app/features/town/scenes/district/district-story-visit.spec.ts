@@ -4,6 +4,7 @@ import { DistrictScene } from './district.scene';
 import { DistrictLightingVisit } from '../../../../core/scenes/district-kit/district-lighting';
 import { CutsceneStage } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryCast } from '../../../story/services/story-state.service';
 
@@ -64,7 +65,27 @@ function expectReplacementUntouched(h: ReturnType<typeof harness>, next: ReturnT
     expect(h.sitters).not.toHaveBeenCalled(); expect(h.visible).not.toHaveBeenCalled();
     expect(h.follow).not.toHaveBeenCalled(); expect(h.session.updateLocalStatus).not.toHaveBeenCalled();
 }
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+describe('a story on a link its portraits do not come over', () => {
+    it.each([['its speakers', 1], ['the one who remembers the first leader', 2]] as const)('waits a bounded time for %s, then plays and gives the walker back', async (_who, stuckAt) => {
+        vi.useFakeTimers();
+        const h = harness();
+        h.cast.mockResolvedValue(changedCast);
+        let asked = 0;
+        h.portraits.preloadPortraitsFor.mockImplementation(() => ++asked === stuckAt ? new Promise<void>(() => undefined) : Promise.resolve());
+        const play = vi.fn(async () => 'played');
+        const pending = h.scene.start(play);
+        await vi.advanceTimersByTimeAsync(BALANCE.cutsceneAssets.portraitWaitMs - 1);
+        expect(play).not.toHaveBeenCalled();
+        expect(h.player.inputLocked).toBe(true);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(play).toHaveBeenCalledOnce();
+        await expect(pending).resolves.toBe('played');
+        expect(h.player.inputLocked).toBe(false);
+        expect(asked).toBe(2);
+    });
+});
 
 describe('district story visit ownership', () => {
     it('retires a pending portrait warm without presenting on or unlocking a replacement visit', async () => {

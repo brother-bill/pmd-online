@@ -1,7 +1,4 @@
-import { BALANCE } from '../../../shared/config/balance.config';
 import { bossEncounter } from '../config/boss-encounters.config';
-import type { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
-import { bounded } from '../../../core/scenes/base/camera-fade';
 import { CUTSCENE_WALK_ANIMATIONS, LITTLE_DANCE_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { isKeeperDirection, isKeeperStagingDirection, keeperSceneBeats, type KeeperSceneSpec } from './keeper-scene';
@@ -16,26 +13,9 @@ import { isKeeperDirection, isKeeperStagingDirection, keeperSceneBeats, type Kee
  * Phaser textures were never read (the story box shows the portrait
  * service's decoded blob URLs), so the portraits now go straight through
  * `PortraitLoaderService`, which fetches them in parallel on their own and
- * shares each file between every caller asking for it.
+ * shares each file between every caller asking for it, and the intro waits
+ * for them a bounded time (`warmPortraitsBounded`).
  */
-
-/**
- * Warm every emotion of `dexNos`' portraits and wait for them at most `ms`.
- * The warm keeps going past the bound, so later lines find their faces
- * ready; a line whose face is not in yet loads that one file itself
- * (`StoryTextDialogComponent.loadPortrait`). Never throws.
- */
-export async function warmPortraitsBounded(
-    portraits: Pick<PortraitLoaderService, 'preloadPortraitsFor'>,
-    dexNos: readonly number[],
-    ms: number = BALANCE.cutsceneAssets.portraitWaitMs,
-): Promise<'ready' | 'timeout'> {
-    const warm = portraits.preloadPortraitsFor([...new Set(dexNos)]).then(
-        () => 'ready' as const,
-        () => 'ready' as const,
-    );
-    return (await bounded(warm, ms)) ?? 'timeout';
-}
 
 /** Who stands on a story Keeper's stage besides the Keeper (both its scenes), by species and dex number. */
 export function keeperCastOf(dungeonId: string): { species: string[]; dexNos: number[] } {

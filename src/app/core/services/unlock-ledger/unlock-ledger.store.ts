@@ -77,6 +77,9 @@ export class UnlockLedgerStore {
      */
     static readonly DB_BUDGET_MS = 2_000;
 
+    /** Waits before each new try of a progress read that failed (`snapshot`). Short: a rank-up or a beat waits them out. */
+    static readonly READ_AGAIN_MS: readonly number[] = [50, 250];
+
     /**
      * Build the prerequisite snapshot for an unlock happening RIGHT NOW.
      *
@@ -105,7 +108,13 @@ export class UnlockLedgerStore {
         // breaks a rank-up: a stand-in without the method throws SYNCHRONOUSLY
         // (before there is a promise to attach a handler to), a real failure
         // rejects, and an unopened database neither — see `DB_BUDGET_MS`.
-        const progress = known ?? (await this.progress());
+        // One that fails is asked again within the same budget: the row is a
+        // statement about now, and `[]` says "nothing cleared", not "unknown".
+        // Past it the row goes in with empty lists all the same. The check
+        // flags what a row claims, never what it leaves out, and a grant with
+        // no row at all would flag the honest ones after it. Filling the lists
+        // in later is what the ledger must not do (above).
+        const progress = known ?? (await this.budgeted(() => this.progressAskedAgain(), null));
         const beats = Object.entries(profile.story?.beats ?? {})
             .filter(([, done]) => done === true)
             // Gates speak service-level ids (`act1.awakening`); the record
@@ -151,6 +160,16 @@ export class UnlockLedgerStore {
      */
     async progress(): Promise<PmdProgress | null> {
         return this.budgeted<PmdProgress | null>(() => this.db.getProgress(), null);
+    }
+
+    private progressAskedAgain(waits = UnlockLedgerStore.READ_AGAIN_MS): Promise<PmdProgress> {
+        const [wait, ...later] = waits;
+        const read = this.db.getProgress();
+        if (wait === undefined) return read;
+        return read.catch(async () => {
+            await new Promise(resolve => setTimeout(resolve, wait));
+            return this.progressAskedAgain(later);
+        });
     }
 
     /**
