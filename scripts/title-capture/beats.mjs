@@ -22,7 +22,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { nextFrames, openClient, setHudHidden, sleep, startFilm, until, walkOnFilm } from './lib.mjs';
+import { nextFrames, openClient, setHudHidden, sleep, startFilm, until } from './lib.mjs';
 
 export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3 }) {
     const boot = (browser, url, extra = {}) =>
@@ -483,39 +483,6 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3
         return { film, page };
     }
 
-    /**
-     * Home, decked out: the room re-skinned from animated swatches (a floor
-     * and a wall that move on their own) and furnished, then filmed as a
-     * visitor first sees it.
-     *
-     * Decorating happens from the PLOT, before stepping inside: the room is
-     * built from the saved layout on entry and is not repainted under the
-     * walker's feet, so a swatch applied from within is saved but invisible
-     * until the next visit. The editor can target the interior from outside
-     * (`homeEditor.inside(true)`), which is what makes this a single entry.
-     */
-    async function home({ browser, url }) {
-        const shot = EDIT.shots.home;
-        // Staged as the owner's preview still is (preview-stills.mjs): the
-        // room dressed in the editor, entered in 3D at the High preset.
-        const { stageRoom } = await import('./preview-stills.mjs');
-        const { page } = await stageRoom(browser, url, shot, log);
-        // A walked take starts at the door (stageRoom hides the "[E] Leave" prompt) and walks in on the film's
-        // own clock; a standing take steps off the door first, in real time.
-        for (const step of shot.walk ? [] : shot.stillWalk ?? [{ key: 'ArrowUp', ms: shot.stepInMs ?? 650 }]) {
-            await page.keyboard.down(step.key);
-            await sleep(step.ms);
-            await page.keyboard.up(step.key);
-        }
-        await sleep(800);
-        const film = await startFilm(page, { fps: FPS });
-        // `walk` is honored, but the 3D room's walker moves on real time, not the film clock (a held key crosses
-        // the floor in a few film frames), so edit.json leaves it out until the game steps that walker by game time.
-        if (shot.walk) await walkOnFilm(page, film, shot.walk);
-        else await film.seconds(shot.seconds);
-        return { film, page };
-    }
-
     // ─── kept from the first cut, not in the current edit ───────────────
 
     const press = (page, text) => page.locator('button', { hasText: text }).first().click({ timeout: 10_000 });
@@ -616,5 +583,5 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3
         return { film, page };
     }
 
-    return { hub, north, south, dungeons, stadium, fishing, home, bosses, casino, coin, dojo, post };
+    return { hub, north, south, dungeons, stadium, fishing, bosses, casino, coin, dojo, post };
 }

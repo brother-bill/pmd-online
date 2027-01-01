@@ -33,8 +33,8 @@
  *
  * `--lit` stages a yard first, the way `title-capture/beats-v6.mjs`'s
  * `camp3d` does: the camp in 2D, `setHomeTier(LIT.tier)`, the pieces into
- * the bag, the yard editor placing each (`homeEditor.select/cursor/place`)
- * on the free cell nearest the leader's start, then a reload into 3D. The
+ * the bag, each put down (`placeInYard`) on the free cell nearest the
+ * leader's start, then a reload into 3D. The
  * pieces are every fire and lamp `LIT.pieces` names, so later tickets can
  * show flames, lamp light and the house's chimney.
  *
@@ -51,12 +51,10 @@
  * Files carry `-at-fire`, `-turn<n>`, `-pictures` and `-near`.
  *
  * `--piece=<id>[,<id>...]` stages ONE named piece per camp visit, as
- * `--lit` stages its yard (the 2D editor, the free cell nearest the
- * leader's start, a reload into 3D), and stands the walker a cell west of
+ * `--lit` stages its yard (the free cell nearest the leader's start, a
+ * reload into 3D), and stands the walker a cell west of
  * it, so `--near` frames its flame: the lantern and candle rows of
- * `CAMP_3D_PIECE_FLAMES`, which `--lit`'s tier-1 yard had no cell left for
- * (the fire follow-up, 2026-11-25). A piece that sits on another
- * (`PIECE_STAGES`: the candle on a driftwood table) brings it. Each id is
+ * `CAMP_3D_PIECE_FLAMES` that still stand in a yard. Each id is
  * its own context, so its own save; files carry `-piece-<id>`.
  *
  * `--at=x,y` stands the walker on that plot px first (`placeWalker`) and
@@ -163,19 +161,13 @@ for (const t of TERRAINS) if (!ALL_TERRAINS.includes(t)) throw new Error(`unknow
 
 /**
  * The lit yard: the plain house's tier, and every fire and lamp piece
- * placed in this order (the two-cell sets first, while the cells nearest the
- * leader are still free).
+ * the game still stands, in this order.
  */
 const LIT_YARD = {
     tier: 1,
-    pieces: ['campfire_set', 'explorer_campfire_set', 'campfire', 'beach_tiki_torch', 'lantern_stone', 'lantern_paper', 'iron_lantern'],
+    pieces: ['campfire', 'lantern_stone', 'lantern_paper'],
 };
-/**
- * `--piece`: what a named piece needs placed first, in order, the piece last.
- * The candle is a `surface` piece: it stands on a table's top or nowhere.
- */
-const PIECE_STAGES = { candle: ['driftwood_table', 'candle'] };
-/** The yard grid's cell, plot px (the 2D editor's tile). */
+/** The yard grid's cell, plot px. */
 const YARD_CELL_PX = 16;
 
 /**
@@ -200,7 +192,7 @@ const FRAME_MS = 1000 / 30;
 const INIT = `try {
     localStorage.setItem('pmd:graphics', JSON.stringify({ v: 1, mode: '${PRESET}' }));
     localStorage.setItem('pmd:camp-renderer-v2', sessionStorage.getItem('camp-look-renderer') || '3d');
-    localStorage.setItem('pmd:home-renderer', '2d');
+   
 } catch {}`;
 const VIRTUAL_CLOCK = fs.readFileSync(path.join(__dirname, 'title-capture', 'virtual-clock.js'), 'utf8');
 
@@ -336,7 +328,7 @@ async function openPlot(page) {
 }
 
 /**
- * `--lit`'s yard, in the 2D editor: the tier, the pieces in the bag, each
+ * `--lit`'s yard, staged in 2D: the tier, the pieces in the bag, each
  * placed on the free cell nearest the leader's start. Returns the cells.
  */
 async function stageLitYard(page, terrain, pieces = LIT_YARD.pieces) {
@@ -348,13 +340,6 @@ async function stageLitYard(page, terrain, pieces = LIT_YARD.pieces) {
         for (const id of pieces) await api.addToBag(id, 1);
     }, { terrain, ...LIT_YARD, pieces, ...(STRUCTURE ? { tier: STRUCTURE.tier, house: STRUCTURE.house } : {}) });
     await openPlot(page);
-    const ready = await page.evaluate(async () => {
-        const editor = window.__pmdTestApi.homeEditor;
-        if (!(await editor.open())) return false;
-        for (let index = 0; index < 4 && editor.state().roomId !== 'yard'; index++) editor.room(index);
-        return editor.state().roomId === 'yard';
-    });
-    if (!ready) throw new Error(`${terrain}: the yard could not be furnished`);
     const placed = await page.evaluate(async ({ pieces, cellPx }) => {
         const api = window.__pmdTestApi;
         const { spawn, yard } = api.plotBase();
@@ -366,9 +351,7 @@ async function stageLitYard(page, terrain, pieces = LIT_YARD.pieces) {
         for (const id of pieces) {
             let where = null;
             for (const cell of cells) {
-                api.homeEditor.select(id);
-                api.homeEditor.cursor(cell.x, cell.y);
-                if (await api.homeEditor.place()) {
+                if ((await api.placeInYard(id, [{ x: cell.x, y: cell.y }])).placed) {
                     where = { x: cell.x, y: cell.y };
                     break;
                 }
@@ -379,17 +362,16 @@ async function stageLitYard(page, terrain, pieces = LIT_YARD.pieces) {
     }, { pieces, cellPx: YARD_CELL_PX });
     for (const p of placed) if (!p.at) log(`   ${terrain}: could not place ${p.id} anywhere in the yard`);
     log(`   ${terrain}: lit yard ${placed.filter(p => p.at).map(p => `${p.id}@${p.at.x},${p.at.y}`).join(' ')}`);
-    await page.evaluate(() => window.__pmdTestApi.homeEditor.close());
     const want = placed.filter(p => p.at).length;
-    await page.waitForFunction(n => !window.__pmdTestApi.homeEditor.state().open && window.__pmdTestApi.plotBase().yard.placed >= n, want, { timeout: 60_000 });
-    // The editor's save lands asynchronously; give it a moment before the reload drops the page.
+    await page.waitForFunction(n => window.__pmdTestApi.plotBase().yard.placed >= n, want, { timeout: 60_000 });
+    // The save lands asynchronously; give it a moment before the reload drops the page.
     await page.waitForTimeout(2500);
     return placed;
 }
 
 async function camp(browser, terrain, results, piece = null) {
     log(`${terrain}: opening the camp${LIT ? ' (lit yard)' : ''}${piece ? ` (${piece} alone)` : ''}`);
-    const staging = piece ? PIECE_STAGES[piece] ?? [piece] : LIT ? LIT_YARD.pieces : null;
+    const staging = piece ? [piece] : LIT ? LIT_YARD.pieces : null;
     const context = await browser.newContext({
         baseURL: BASE,
         viewport: { width: SIZE[0], height: SIZE[1] },

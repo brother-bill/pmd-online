@@ -539,6 +539,16 @@ placed item → it returns to the palette), **swatch** (wallpaper/floor picker),
 `SyncService.markDirty()` (`sync.service.ts:62`) — the same throttle every
 other hub write uses.
 
+**What is left of it (2027-01-01).** The rooms' editor went with the old
+rooms (§6.1), and the half of `HomeEditorStore` only it used went after:
+its open state, Free placement, the Bag drawer, the piece toolbar,
+wallpaper and floors, and every spoken line but a refusal. The store keeps
+the load and repair of an old save, what the garden writes, and taking up,
+turning, putting down, putting away and undoing one piece in the yard, which
+only `YardBedsService` drives. The plot scene draws a plain room: no pieces,
+no room effects, no yard pane, and a key that only leaves, goes through the
+inner door or talks. The paragraphs below are the record of how it was.
+
 **Decluttered (2026-11-20, #4474 part 3).** The owner found the decorating
 UI "cluttered and complex". What changed, and where each line went:
 
@@ -1262,10 +1272,8 @@ standard gates green in both repos; Playwright skipped; `git status
 
 ## Open items
 
-- none (proposed as fleet tickets by job 12337) What the old rooms leave
-  behind: the half of `HomeEditorStore` that only their editor used, the
-  indoor drawing and verbs of `PlotScene`, the old rows of the Controls
-  screen, and the shared 3D files still under `view-3d/home` (§6.1).
+- none (proposed as a fleet ticket by job 12337) The shared 3D files still
+  under `view-3d/home` (§6.1).
 - none (proposed as fleet tickets by job 12687) What the old furniture leaves
   behind (§5.2a): the old rows of pmd-contracts' market table, library and
   server first; the neighbors' homes, the camp's fire and four kinds of floor

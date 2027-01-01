@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -10,6 +10,7 @@ import { View3dSwitchService } from '../../../../home/services/view-3d-switch.se
 import {
     CAMP_3D_CAMERA_ACTIONS,
     DEFAULT_INPUT_BINDINGS,
+    FIXED_ACTIONS,
     HELD_ACTIONS,
     HOME_3D_CAMERA_ACTIONS,
     INPUT_ACTION_GROUPS,
@@ -41,10 +42,7 @@ import {
     padButtonName,
     padRouteNames,
 } from '../../../../../shared/lib/controls-labels/controls-labels';
-import { CONTROLS_DIALOG } from '../../../../../core/dialogs/controls.dialog';
-import { injectDialogData, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import { injectText } from '../../../../../core/services/i18n/inject-text';
-import type { Provider } from '@angular/core';
 
 /** The pad action this dialog listens on while it is waiting for a press. */
 const CAPTURE_ACTION = 'controlsCapture';
@@ -79,7 +77,7 @@ interface ControlsSection {
  * (doc 22 §9 — the store existed, and only `__pmdTestApi.remapInput` could
  * reach it).
  *
- * Every action in `ALL_INPUT_ACTIONS`, grouped by the surface it is live on
+ * Every action a player can change (not `FIXED_ACTIONS`), grouped by the surface it is live on
  * (`INPUT_ACTION_GROUPS`), each row saying its keys and pad buttons in words.
  * "Change" puts the row into CAPTURE: the next key or pad button pressed
  * becomes that action's key or button (replacing the old ones on that side
@@ -323,7 +321,6 @@ interface ControlsSection {
 })
 export class ControlsDialogComponent {
     protected readonly t = injectText();
-    static readonly dialogKey = CONTROLS_DIALOG;
 
     protected readonly bindings = inject(InputBindingsService);
     private readonly dialogService = inject(DialogService);
@@ -335,7 +332,6 @@ export class ControlsDialogComponent {
     protected readonly restAction = INPUT_ACTIONS.DUNGEON_REST;
     protected readonly groupLabelKeys = GROUP_LABEL_KEYS;
     protected readonly groupIntroKeys = GROUP_INTRO_KEYS;
-    private readonly data = injectDialogData(CONTROLS_DIALOG);
 
     private readonly home3d = inject(View3dSwitchService);
 
@@ -363,12 +359,13 @@ export class ControlsDialogComponent {
             const listsHere = (g: InputActionGroup, action: InputAction) =>
                 g.actions.includes(action) && !(g.listedBelow ?? []).includes(action);
             const listed = (action: InputAction) => earlier.some(g => listsHere(g, action));
+            const rows = (action: InputAction) => this.offered(action) && !FIXED_ACTIONS.includes(action);
             const below = (action: InputAction) => (group.listedBelow ?? []).includes(action);
             return {
                 id: group.id,
-                actions: group.actions.filter(action => this.offered(action) && !listed(action) && !below(action)),
-                shared: group.actions.filter(action => this.offered(action) && listed(action) && !below(action)),
-                below: group.actions.filter(action => this.offered(action) && below(action)),
+                actions: group.actions.filter(action => rows(action) && !listed(action) && !below(action)),
+                shared: group.actions.filter(action => rows(action) && listed(action) && !below(action)),
+                below: group.actions.filter(action => rows(action) && below(action)),
             };
         },
     ).filter(section => section.actions.length > 0);
@@ -410,27 +407,11 @@ export class ControlsDialogComponent {
                 }
                 this.commit(action, { button: event.button }, event.button);
             });
-        const section = this.data?.section;
-        if (section) afterNextRender(() => this.openAt(section));
         inject(DestroyRef).onDestroy(() => {
             win?.removeEventListener('keydown', this.onKeydown, true);
             win?.removeEventListener('keyup', this.onKeyup, true);
             this.dropPad();
         });
-    }
-
-    /**
-     * Scroll a section to the top of the panel and put focus on its first
-     * Change, so a keyboard or pad press lands in it and a screen reader
-     * hears the section's name on the way in. A section that is not listed
-     * (its feature is off) leaves the dialog at the top, on its first row.
-     */
-    private openAt(section: InputActionGroupId): void {
-        const root = this.statusLine().nativeElement.closest('app-controls-dialog') ?? this.document;
-        const group = root.querySelector<HTMLElement>(`section[data-group="${section}"]`);
-        group?.scrollIntoView?.({ block: 'start' });
-        const first = (group ?? root).querySelector<HTMLButtonElement>('.binding-actions button');
-        first?.focus({ preventScroll: group !== null });
     }
 
     /**
@@ -699,9 +680,4 @@ export class ControlsDialogComponent {
         this.swallowKeyup = null;
         event.preventDefault();
     };
-}
-
-/** `CONTROLS_DIALOG` is this component. Provided once, in `app.config.ts`. */
-export function provideControlsDialog(): Provider {
-    return provideDialog(ControlsDialogComponent);
 }

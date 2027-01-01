@@ -22,20 +22,14 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.HOME_CONFIRM]: 'story.controls.action.homeSelectPlace',
     [INPUT_ACTIONS.HOME_BACK]: 'story.controls.action.homeBack',
     [INPUT_ACTIONS.HOME_ROTATE]: 'story.controls.action.homeRotate',
-    [INPUT_ACTIONS.HOME_FREE]: 'story.controls.action.homeFree',
-    [INPUT_ACTIONS.HOME_PUT_AWAY]: 'story.controls.action.homePutAway',
-    [INPUT_ACTIONS.HOME_ROOM_NEXT]: 'story.controls.action.homeRoomNext',
-    [INPUT_ACTIONS.HOME_UNDO]: 'story.controls.action.homeUndo',
-    [INPUT_ACTIONS.HOME_DONE]: 'story.controls.action.homeDone',
     [INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN]: 'story.controls.action.homeCameraZoomIn',
     [INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT]: 'story.controls.action.homeCameraZoomOut',
     [INPUT_ACTIONS.HOME_CAMERA_RECENTRE]: 'story.controls.action.homeCameraRecentre',
     [INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT]: 'story.controls.action.campCameraTurnLeft',
     [INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT]: 'story.controls.action.campCameraTurnRight',
     [INPUT_ACTIONS.CAMP_HUD_FOCUS]: 'story.controls.action.campHudFocus',
-    [INPUT_ACTIONS.HOME_EDITOR]: 'story.controls.action.homeEditor',
+    [INPUT_ACTIONS.HOME_EDITOR]: 'story.controls.action.decorate',
     [INPUT_ACTIONS.HOME_VIEW_3D]: 'story.controls.action.homeView3d',
-    [INPUT_ACTIONS.HOME_CONTROLS]: 'story.controls.action.homeControls',
     [INPUT_ACTIONS.HOME_RESIDENTS]: 'story.controls.action.homeResidents',
     [INPUT_ACTIONS.HOME_SONG]: 'story.controls.action.homeSong',
     [INPUT_ACTIONS.HOME_INTERACT]: 'story.controls.action.homeInteract',
@@ -86,9 +80,8 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
 export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {
     walking: 'story.controls.group.walking',
     dungeon: 'story.controls.group.dungeon',
-    homeEditor: 'story.controls.group.homeEditor',
-    home3d: 'story.controls.group.home3d',
     camp3d: 'story.controls.group.camp3d',
+    cafePlan: 'story.controls.group.cafePlan',
     plot: 'story.controls.group.plot',
     dialogs: 'story.controls.group.dialogs',
     bag: 'story.controls.group.bag',
@@ -117,23 +110,16 @@ export const FLOOR_USE_KEYS: Readonly<Record<FloorPadUse, string>> = {
 
 /**
  * What a section says above its rows, where a surface has more to it than
- * its bindable keys: the home editor's loop in one sentence and its touch
- * route, and the 3D view's pointer and touch gestures (and, on a yard over
- * the camp, its turns). These used to be
- * printed on the editor itself (owner playtest 2026-10-07: "the home editor
- * is already overwhelming"); the editor's "Controls" button opens this
- * dialog at the section.
+ * its bindable keys: the 3D camp's pointer and touch gestures, and the café
+ * floor plan's loop in one sentence and its touch route.
  */
 export const GROUP_INTRO_KEYS: Readonly<Partial<Record<InputActionGroupId, readonly string[]>>> = {
     // Turn in place (`face-in-place.ts`, wiki comments 2026-12-09): the
     // dungeon's fixed hold, live on every town map too, so it has no row to
     // remap; this line is where a player finds it.
     walking: ['story.controls.intro.walkingTurn'],
-    homeEditor: ['story.home.editor.how', 'story.controls.intro.homeTouch'],
-    // The second line: the camp's turns, live beside the docked editor once
-    // the yard is drawn on the 3D camp (doc 77 §2.3).
-    home3d: ['story.controls.intro.home3d', 'story.controls.intro.home3dCampTurn'],
     camp3d: ['story.controls.intro.camp3d'],
+    cafePlan: ['story.restaurant.planning.layout.how', 'story.restaurant.planning.layout.touch'],
     // The pointer's routes in a dungeon (#4540): click or tap to walk, the
     // right button held to turn (and the left one to attack that way), and
     // what stops a walk. Then Wait: its keys are its own row (owner

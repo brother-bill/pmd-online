@@ -19,28 +19,16 @@ import {
 } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { isConvertedPiece } from '../../../shared/config/furniture-old.config';
-import {
-    getSwatchDef,
-    sanitizeSwatchRef,
-    swatchRef,
-} from '../../../shared/config/swatch-registry';
-import type { SwatchDef, SwatchRef } from '../../../shared/config/swatch-registry';
-import { compareSwatchFit, swatchOffered } from '../../../shared/config/swatch-fit.config';
-import { hiddenIn3d } from '../../../shared/config/flat-furniture-3d.config';
-import { SWATCH_FIT_TABLE } from '../../../shared/lib/home-layout/swatch-fit.token';
+import { sanitizeSwatchRef } from '../../../shared/config/swatch-registry';
 import { SHOVEL_ITEM_ID, isFlowerRow } from '../../../shared/config/flower-genetics';
 import { sanitizeFlowerState, sownBedState } from '../../../shared/lib/garden/garden';
-import { headingPose, isGardenPiece, placementCoord, quantizeTile } from '../../../shared/lib/home-snapshot/placement-pose';
-import { headingToQuarterTurn, normalizeHeading } from '../../../shared/lib/grid/heading';
-import { BALANCE } from '../../../shared/config/balance.config';
+import { headingPose, placementCoord } from '../../../shared/lib/home-snapshot/placement-pose';
 import type { FlowerState } from '../../../shared/lib/garden/garden';
 import {
     EXTERIOR_ID,
-    footprintBox,
     footprintCells,
     PERCH_RULES,
     isNewerLayoutRules,
-    isPerched,
     itemAt,
     layerAllowed,
     perchedPlacement,
@@ -48,34 +36,30 @@ import {
     roomSlotCap,
     roomsForTier,
     savedSize,
-    slotCap,
     surfaceHostAt,
     validatePlacement,
     yardShape,
 } from '../../../shared/lib/home-layout/placement';
-import { snapFreePose } from '../../../shared/lib/home-layout/snap';
 import type {
     Cell,
-    FootprintBox,
     PlacedItem,
     PlacementResult,
     RoomLayout,
 } from '../../../shared/lib/home-layout/placement';
 
 /**
- * The home placement editor's state (design doc 22 §5.4, T2b).
- *
- * The palette (Angular) and the cursor (Phaser) are two VIEWS of this one
- * store — neither owns state, so keyboard, gamepad and touch all drive the
- * same six operations and no input world can do something another cannot.
- * That is what makes "a full place/rotate/undo/done cycle by keyboard alone
- * and by pad alone" a unit test rather than a manual pass.
+ * The home as it was saved before the art packs' rooms: the rooms and the yard
+ * of `pmdHome`, and the few moves the garden beds still need (design doc 22
+ * §5.4, §6.1). The rooms' own editor is gone; what is left reads and repairs
+ * an old save (`loadForView`), says where Decorate stands (`entry`), writes
+ * what the garden changes (`applyRooms`), and takes up, turns, puts down and
+ * puts away one piece for `YardBedsService`.
  *
  * Every commit writes `pmdHome` immediately and marks the sync throttle
  * dirty: there is no Save button to forget, and a closed tab loses nothing.
  */
 
-/** One row of the palette: a piece you own, and how many of it. */
+/** A piece you own, and how many of it. */
 export interface CatalogueRow {
     furnitureId: string;
     def: FurnitureDef;
@@ -83,47 +67,12 @@ export interface CatalogueRow {
     owned: number;
 }
 
-/** A wallpaper/floor you own, offered by the swatch picker. */
-export interface SwatchRow {
-    swatchId: string;
-    def: SwatchDef;
-}
-
-/** Announcements are keys, not prose — the overlay translates and speaks. */
-export interface EditorAnnouncement {
+/** A line for the player: a key, not prose. Whoever shows it translates it. */
+export interface EditorNotice {
     key: string;
     params?: Record<string, string>;
-    /** Bumped on every announcement so a repeated message still re-reads. */
-    seq: number;
-    /**
-     * i18n key for the piece the message is ABOUT, when it names one.
-     *
-     * Not the name itself: `{{item}}` used to be filled with `def.label`,
-     * which is the registry's English fallback, so "Table placed." was
-     * English inside a Japanese sentence. That was survivable while this
-     * channel was `sr-only` and is not now that it is a line on screen
-     * (CLAUDE.md: story text is keyed, never inlined). The overlay resolves
-     * this into `params.item` with the same translator it renders with.
-     */
+    /** i18n key for the piece the line is ABOUT, when it names one: `{{item}}`. */
     itemKey?: string;
-    /**
-     * Params whose VALUES are i18n keys — a set's name and what it gives the
-     * room (doc 58 §4.2.1) — resolved by the overlay with the same translator
-     * as `itemKey`, for the same reason: a name resolved here would be
-     * English inside every other language's sentence.
-     */
-    paramKeys?: Record<string, string>;
-    /**
-     * Whether this is the editor saying NO.
-     *
-     * Carried as a flag rather than sniffed out of the key prefix by the
-     * overlay, because it decides how the line is drawn and "does the key
-     * start with `blocked.`" is the kind of string test that is true until
-     * somebody adds a refusal that does not (`none-left`, `nothing-here`,
-     * `swatch-locked` — three that already do not). Every refusal goes
-     * through `refuse()`; `announce()` is for everything else.
-     */
-    tone: 'info' | 'refusal';
 }
 
 /** A placed piece and the room it stands in — where a lifted piece came from. */
@@ -137,11 +86,7 @@ type UndoStep =
     | { kind: 'place'; roomId: string; item: PlacedItem }
     | { kind: 'pick-up'; roomId: string; item: PlacedItem }
     /** A lifted piece set down somewhere new: `from` is where it stood. */
-    | { kind: 'move'; from: Placement; instanceId: string }
-    | { kind: 'swatch'; roomId: string; section: 'wall' | 'floor'; previous?: SwatchRef };
-
-/** Re-exported for the T2b call sites; the rule lives in `placement`. */
-export { exteriorSize } from '../../../shared/lib/home-layout/placement';
+    | { kind: 'move'; from: Placement; instanceId: string };
 
 @Injectable({ providedIn: 'root' })
 export class HomeEditorStore {
@@ -155,14 +100,8 @@ export class HomeEditorStore {
     private readonly loans = inject(PlotLoansService);
     /** 2D-only mode (owner 2026-12-21): nothing is customizable while the camp or the room is drawn in 2D only. */
     private readonly view2d = inject(View2dOnlyService);
-    /** What the editor offers of the owned swatches (#4727). */
-    private readonly swatchFit = inject(SWATCH_FIT_TABLE);
 
     // ─── state ───
-
-    private readonly _open = signal(false);
-    /** The plot scene reads this as the third `isUiCaptured` term. */
-    readonly open = this._open.asReadonly();
 
     private readonly _tier = signal(0);
     readonly tier = this._tier.asReadonly();
@@ -206,56 +145,30 @@ export class HomeEditorStore {
         () => this._rooms()[this._activeRoom()],
     );
 
+    /** The cell the next lift, placement or put away is about. */
     private readonly _cursor = signal<Cell>({ x: 0, y: 0 });
-    readonly cursor = this._cursor.asReadonly();
-    /** The cursor exactly as a pointer last put it (`pointTo`), the very object; null before any. */
-    private readonly _pointerCursor = signal<Cell | null>(null);
-    /**
-     * Is the cursor where a pointer put it (a hover's preview, a tap, a
-     * placement), with no key, pad, room switch or other write since? A 3D
-     * view holds its camera still while it is (`Camp3dScene.setCursor`):
-     * a camera that follows a pointed cursor moves the room under the
-     * pointer, and the next click lands a cell off the ghost.
-     */
-    readonly cursorByPointer = computed(() => {
-        const pointed = this._pointerCursor();
-        return pointed !== null && pointed === this._cursor();
-    });
 
     private readonly _rot = signal(0);
-    readonly rot = this._rot.asReadonly();
 
     /**
      * The piece in hand's free heading in degrees (doc 73 §2.2), or null
-     * when it faces a quarter-turn and `rot` says it all. Set by a Free turn
-     * and by lifting a piece that has one; a Snap turn clears it, so Snap
-     * writes a placement exactly as it did before doc 73.
+     * when it faces a quarter-turn and `rot` says it all. Only a piece that
+     * was saved with one has one: it keeps it until it is turned.
      */
     private readonly _heading = signal<number | null>(null);
 
-    /**
-     * Free placement (doc 73 §6, owner 2026-11-06): arrows nudge the piece
-     * in hand by `BALANCE.homeFreeNudgeTiles`, a turn adds
-     * `BALANCE.homeFreeTurnDegrees`, and the pointer places where it points
-     * rather than on a cell. Snap is the default and is the editor as it
-     * was. Lasts until the editor closes, and is never saved.
-     */
-    private readonly _free = signal(false);
-    readonly freePlacement = this._free.asReadonly();
-
-    /** The piece the cursor is carrying, or null when browsing/picking up. */
+    /** The piece in hand, or null with empty hands. */
     private readonly _held = signal<string | null>(null);
 
     /**
      * The placed piece in hand, when what is carried was LIFTED off the floor
-     * rather than taken from the palette — and the room and cell it was
+     * rather than taken out of storage, and the room and cell it was
      * lifted from.
      *
-     * While it is set the piece is out of `_rooms` (so validity, the slot
-     * count and both renderers see the room without it, and the ghost is the
-     * only place it is drawn) but NOT out of the save: `homePatch` writes it
+     * While it is set the piece is out of `_rooms` (so validity and the slot count
+     * see the room without it) but NOT out of the save: `homePatch` writes it
      * back at this origin on every persist that is not the move or the
-     * put-away itself. A swatch, a garden roll or anything else saved
+     * put-away itself. A garden roll or anything else saved
      * mid-carry therefore writes the room as it was, never a room with a
      * hole where the player's furniture stood. Nothing is debited or credited
      * by a lift, so there is nothing to journal: a closed tab simply reloads
@@ -263,113 +176,34 @@ export class HomeEditorStore {
      */
     private readonly _lifted = signal<Placement | null>(null);
     /**
-     * Does the bag hold a Shovel (v2)? Read with the palette
+     * Does the bag hold a Shovel (v2)? Read with the catalogue
      * (`refreshCatalogue`), because `lift` is sync: moving a flower whole
      * takes a Shovel, and without one a flower is refused (Pick it, or Store
      * it, instead). With one, the lift below already keeps the flower's
      * state, which IS the transplant.
      */
     private readonly _hasShovel = signal(false);
-    readonly hasShovel = this._hasShovel.asReadonly();
 
-    /**
-     * The Bag drawer (#4474 part 3): the editor's one panel of things to
-     * put down, with Furniture, Sets and Wall & floor as its tabs. Open
-     * while the editor opens with empty hands; a piece taken into hand
-     * closes it (the room is where it goes next), and the Bag button or
-     * Back opens it again. Shared by the 2D editor and the docked one, so
-     * a switch of view keeps it as it was.
-     *
-     * The value is a fresh object per opening: `row` is the Furniture row
-     * it should land on (the piece just put back), and a reopening while
-     * already open is still a change the views can focus on.
-     */
-    private readonly _bag = signal<{ readonly row: string | null } | null>(null);
-    /** Is the Bag drawer open? Never while the editor is closed. */
-    readonly bagOpen = computed(() => this._open() && this._bag() !== null);
-    /** Each opening of the drawer (a new object), or null while it is shut. */
-    readonly bagOpening = computed(() => (this._open() ? this._bag() : null));
-
-    /** Is the piece in hand one lifted off the floor (a move), not a palette take? */
-    readonly lifting = computed(() => this._lifted() !== null);
-    /** The placed piece in hand when it was lifted, its own state and all (a bed's flower), or null: what the 3D ghost is drawn as. */
+    /** The placed piece in hand when it was lifted, its own state and all (a bed's flower), or null. */
     readonly liftedItem = computed<PlacedItem | null>(() => this._lifted()?.item ?? null);
     readonly heldFurnitureId = this._held.asReadonly();
-    readonly heldDef = computed(() => {
+    private readonly heldDef = computed(() => {
         const id = this._held();
         return id ? getFurnitureDef(id) : undefined;
-    });
-
-    /**
-     * Does the piece in hand move and turn in Free steps right now? Free
-     * placement is on, a piece is held, and it is not a garden piece: beds
-     * and crops always sit on their cell (doc 73 §6, `isGardenPiece`).
-     * Empty hands browse by whole tiles in either mode, because what the
-     * cursor points at then is a cell.
-     */
-    readonly fineSteps = computed(() => {
-        const def = this.heldDef();
-        return this._free() && !!def && !isGardenPiece(def.id);
-    });
-
-    /**
-     * The held piece's heading in whole degrees, for the HUD line that
-     * keeps a free heading visible while 2D draws its nearest quarter-turn
-     * (doc 73 §6). Null with empty hands.
-     */
-    readonly heldHeading = computed<number | null>(() => {
-        if (!this._held()) return null;
-        return this._heading() ?? this._rot() * 90;
-    });
-
-    /** The cell under the cursor: the cursor itself in Snap, the cell its point is in in Free. */
-    readonly cursorCell = computed<Cell>(() => {
-        const cursor = this._cursor();
-        return { x: Math.floor(cursor.x), y: Math.floor(cursor.y) };
-    });
-
-    /**
-     * Where the piece in hand would stand and how much floor it takes: the
-     * candidate's own anchor (a garden piece on its cell, anything else on
-     * the 1/16-tile quantum) and its footprint box at its heading, which is
-     * what the rules test. Null with empty hands. The plot scene draws the
-     * cursor from this, so the outline is the box that is checked.
-     */
-    readonly heldBox = computed<FootprintBox | null>(() => {
-        const def = this.heldDef();
-        if (!def) return null;
-        const cursor = this._cursor();
-        const heading = this._heading();
-        return footprintBox(def, {
-            x: placementCoord(def, cursor.x),
-            y: placementCoord(def, cursor.y),
-            rot: this._rot() as PlacedItem['rot'],
-            ...(heading !== null ? { heading } : {}),
-        });
     });
 
     private readonly _catalogue = signal<CatalogueRow[]>([]);
     readonly catalogue = this._catalogue.asReadonly();
 
-    private readonly _swatches = signal<SwatchRow[]>([]);
-    readonly swatches = this._swatches.asReadonly();
+    private readonly _refusal = signal<EditorNotice | null>(null);
+    /** What was refused last, for whoever asked to say in words. */
+    readonly refusal = this._refusal.asReadonly();
 
-    private readonly _announcement = signal<EditorAnnouncement | null>(null);
-    readonly announcement = this._announcement.asReadonly();
-
-    private readonly _reconciliationNotice = signal<EditorAnnouncement | null>(null);
+    private readonly _reconciliationNotice = signal<EditorNotice | null>(null);
     readonly reconciliationNotice = this._reconciliationNotice.asReadonly();
-    private announceSeq = 0;
 
     private readonly _undo = signal<UndoStep | null>(null);
     readonly canUndo = computed(() => this._undo() !== null);
-
-    /**
-     * The placed piece whose actions are open (#4474's toolbar): the room
-     * and instance it was opened on, or null. Read through `pieceMenu`,
-     * never directly, because a raw id can outlive its piece.
-     */
-    private readonly _pieceMenu = signal<{ roomId: string; instanceId: string } | null>(null);
 
     /** Monotonic instance counter — never Date.now() (doc 22 §4). */
     private instanceCounter = 0;
@@ -379,11 +213,7 @@ export class HomeEditorStore {
 
     // ─── derived ───
 
-    /**
-     * Live validity of the carried piece at the cursor. The overlay renders
-     * this as BOTH a tint and the words "fits"/"blocked", never colour alone
-     * (doc 22 §10 / WCAG 1.4.1).
-     */
+    /** May the carried piece stand at the cursor, and if not, why. */
     readonly validity = computed<PlacementResult | null>(() => {
         const held = this._held();
         const room = this.room();
@@ -399,124 +229,21 @@ export class HomeEditorStore {
         return def && this.room() ? this.heldCandidate(def) : null;
     });
 
-    /**
-     * Would the piece in hand go on a host's top here (#4859)? A `perch` row
-     * aimed inside a host with a free slot; false for anything else, and
-     * with empty hands.
-     */
-    readonly heldOnTop = computed<boolean>(() => {
-        const def = this.heldDef();
-        if (!def?.perch || !this.room()) return false;
-        return isPerched(def, this.heldCandidate(def));
-    });
-
-    readonly validityKey = computed(() => {
-        const result = this.validity();
-        if (!result) return null;
-        // Said, not only drawn: a perch piece over a table goes on its top.
-        if (result.ok) return this.heldOnTop() ? 'story.home.editor.fits-on-top' : 'story.home.editor.fits';
-        return refusalKey(result.reason);
-    });
-
     /** The placed piece under the cursor — what Lift or Put away would take. */
     readonly itemUnderCursor = computed<PlacedItem | undefined>(() => {
         const room = this.room();
-        return room ? itemAt(room, this.cursorCell()) : undefined;
-    });
-
-    /**
-     * The instance id the piece toolbar is open on, or null. VISIBLE, not
-     * stored: it is the open menu's piece only while that piece is still
-     * the one under the cursor, in the room on screen, with empty hands. A
-     * piece put away, undone or lifted can
-     * therefore never leave a toolbar pointing at nothing.
-     */
-    readonly pieceMenu = computed<string | null>(() => {
-        const menu = this._pieceMenu();
-        if (!menu || !this._open() || this._held()) return null;
-        if (this.room()?.id !== menu.roomId) return null;
-        return this.itemUnderCursor()?.instanceId === menu.instanceId ? menu.instanceId : null;
-    });
-
-    /**
-     * Can "Place another" carry one more of the piece under the cursor? It
-     * reads the palette's count, so a piece whose last copy stands here
-     * says no before it is pressed.
-     */
-    readonly canPlaceAnother = computed(() => {
-        const target = this.itemUnderCursor();
-        return !!target && this.ownedCount(target.furnitureId) > 0;
-    });
-
-    /** Interior rooms share one cap; the yard has its own (doc 22 §9). */
-    readonly slotsUsed = computed(() => {
-        const rooms = this._rooms();
-        const exterior = this.room()?.id === EXTERIOR_ID;
-        return rooms
-            .filter(r => (r.id === EXTERIOR_ID) === exterior)
-            .reduce((sum, r) => sum + r.placed.length, 0);
-    });
-
-    /**
-     * The active bucket's cap (`roomSlotCap`). The yard's is `exteriorSlotCap`
-     * over the yard as it stands (#4606): a bought size can raise it above
-     * the tier's own.
-     */
-    readonly slotsTotal = computed(() => {
-        const room = this.room();
-        return room ? roomSlotCap(this._tier(), room) : slotCap(this._tier(), false);
+        const { x, y } = this._cursor();
+        // A piece lifted from between two cells leaves the cursor there.
+        return room ? itemAt(room, { x: Math.floor(x), y: Math.floor(y) }) : undefined;
     });
 
     // ─── lifecycle ───
 
     /**
-     * Load the saved home and open the editor. Refuses at tier 0: a tent has
-     * no grid to place anything on, and saying so is friendlier than an
-     * editor with nowhere to put a chair.
-     */
-    async openEditor(): Promise<boolean> {
-        // 2D-only mode offers no Decorate (`entry`), and no other way in opens it either.
-        if (this.view2d.locked()) return false;
-        if (this.refuseWhileSaving()) return false;
-        // MP-1 (doc 22 §6): a visitor renders, never writes. The visit store
-        // has no write path at all, so this refusal is not the guard — it is
-        // the *explanation*, said out loud instead of a dead button.
-        if (this.visits.readOnly()) {
-            this.refuse('story.home.visit.read-only');
-            return false;
-        }
-        const beforeLoad = this._announcement();
-        const door = this.doorEpoch;
-        if (!(await this.load())) {
-            this.refuse('story.home.editor.no-room');
-            return false;
-        }
-        // The player left the room while the home was read: the editor would
-        // open with no room under it (`doorEpoch`).
-        if (door !== this.doorEpoch) return false;
-        // The storage dialog's own rebalance, run once on open: it promotes
-        // over-cap deliveries back into usable storage when the storeroom has
-        // room for them. A locked copy is one the editor cannot debit, so
-        // healing what the cap already allows before drawing the palette beats
-        // refusing at the commit. Idempotent, deterministic, and it changes
-        // only the usable/locked split — never what the player owns.
-        await this.save.normalizeStorageOverflow();
-        if (door !== this.doorEpoch) return false;
-        // Every session opens in Snap (doc 73 §6): Free is never saved.
-        this._free.set(false);
-        this._bag.set(this._held() === null ? { row: null } : null);
-        this._open.set(true);
-        if (this._announcement() === beforeLoad || this._announcement()?.tone !== 'refusal') {
-            this.announce('story.home.editor.opened');
-        }
-        return true;
-    }
-
-    /**
-     * Load the home WITHOUT opening the editor. The plot scene needs the
-     * rooms to draw the house whether or not anyone is decorating it, and
-     * having one loader means the picture and the editor can never disagree
-     * about what is placed where.
+     * Load the home. The plot scene needs the rooms to draw the yard whether
+     * or not anyone is furnishing it, and having one loader means the picture
+     * and the beds (`YardBedsService`) can never disagree about what is
+     * placed where.
      */
     async loadForView(): Promise<boolean> {
         if (this.refuseWhileSaving()) return false;
@@ -530,10 +257,9 @@ export class HomeEditorStore {
         this.putLiftedBack();
         this._saving.set(true);
         try {
-            // Before the layout and the palette are read, not after: both are
+            // Before the layout and the catalogue are read, not after: both are
             // built from the same two collections an interrupted transfer left
-            // disagreeing, and this is the single loader the plot scene and the
-            // editor both come through (doc 22 §5.4).
+            // disagreeing, and this is the single loader (doc 22 §5.4).
             await this.recovery.recover();
             const home = await this.save.getHome();
             const tier = home.tier ?? 0;
@@ -550,7 +276,6 @@ export class HomeEditorStore {
             this.setTurn(0);
             this._held.set(null);
             this._undo.set(null);
-            this._pieceMenu.set(null);
             this.instanceCounter = this.highestCounter() + 1;
             await this.refreshCatalogue();
             return true;
@@ -628,8 +353,6 @@ export class HomeEditorStore {
                     // says so: "no longer fit" would read as a lost piece.
                     key: fromDoorway > 0 ? 'story.home.editor.reconciled-doorway' : 'story.home.editor.reconciled',
                     params: { count: String(returned) },
-                    tone: 'info',
-                    seq: ++this.announceSeq,
                 });
             }
         }
@@ -694,13 +417,6 @@ export class HomeEditorStore {
     private houseOwner: object | null = null;
     /** The yard's way in (`setHouseDoor`'s `walkIn`): the scene opens its furnishing. */
     private walkIn: (() => void) | null = null;
-    /**
-     * Counts doors shut under the player. An `openEditor` whose load spans
-     * one does not open: pressed F, then walked out before the save read
-     * came back, the editor used to open over the camp outside, with no
-     * room under it and the walker held.
-     */
-    private doorEpoch = 0;
     /** The blocked entry's line, said where the player pressed it (the dock), until the door changes. */
     private readonly _doorNotice = signal<{ key: string; params?: Record<string, string>; seq: number } | null>(null);
     readonly doorNotice = this._doorNotice.asReadonly();
@@ -711,15 +427,10 @@ export class HomeEditorStore {
     }
 
     setHouseDoor(door: HouseDoor | null, owner: object | null = null, walkIn: (() => void) | null = null): void {
-        const wasInside = this.insideHouse();
         this.houseOwner = owner;
         this.walkIn = door?.place === 'yard' ? walkIn : null;
         if (!sameHouseDoor(this._door(), door)) this._doorNotice.set(null);
         this._door.set(door);
-        if (wasInside && !this.insideHouse()) this.doorEpoch++;
-        if (!this.insideHouse() && this._open()) {
-            this.close();
-        }
     }
 
     /**
@@ -756,127 +467,25 @@ export class HomeEditorStore {
         }
     }
 
-    /**
-     * Done. Everything is already saved locally; this drops the overlay and
-     * offers the finished house to the two visiting layers (doc 22 §6.2):
-     * the server copy through the publish throttle — Done, never a placement
-     * — and any live visitor standing in the room right now.
-     */
-    close(): void {
-        if (this.refuseWhileSaving()) return;
-        this._pieceMenu.set(null);
-        this.putLiftedBack();
-        this._free.set(false);
-        this._open.set(false);
-        this._held.set(null);
-        this._undo.set(null);
-        this.homes.markDirty();
-        this.visits.notifyHomeChanged();
-        this.announce('story.home.editor.closed');
-    }
-
     // ─── cursor and selection ───
 
-    /**
-     * Arrow presses, `dx`/`dy` of them (one, from a key): whole tiles in
-     * Snap, nudges (`BALANCE.homeFreeNudgeTiles`) when the piece in hand
-     * moves in Free steps (`fineSteps`).
-     *
-     * Snap from a point between grid lines — a piece lifted where Free put
-     * it, or a cursor Free left there — goes to the next grid line in the
-     * direction pressed, so one press in Snap always lands back on the grid.
-     * On a whole tile that is the tile beside it, which is the editor as it
-     * always was.
-     */
-    moveCursor(dx: number, dy: number): void {
-        if (this.refuseWhileSaving()) return;
-        const before = this._cursor();
-        const fine = this.fineSteps();
-        const step = (at: number, d: number): number => {
-            if (d === 0) return at;
-            if (fine) return quantizeTile(at + d * BALANCE.homeFreeNudgeTiles);
-            return d > 0 ? Math.floor(at) + d : Math.ceil(at) + d;
-        };
-        const next = this.clamp({ x: step(before.x, dx), y: step(before.y, dy) });
-        if (next.x === before.x && next.y === before.y) return;
-        this._cursor.set(next);
-        this.closeMenuOffPiece();
-    }
-
-    /**
-     * Touch: tap a cell to move the cursor there (no drag-only ops, 2.5.7).
-     * In Free the scene hands over a point rather than a cell, and it lands
-     * on the placement quantum.
-     */
+    /** Point at a cell of the room, clamped to it. */
     setCursor(cell: Cell): void {
         if (this.refuseWhileSaving()) return;
-        this.pointTo(this.clamp(this.onQuantum(cell)));
-        this.closeMenuOffPiece();
-    }
-
-    /**
-     * Hover previews the actual pointed cell (or Free's point), including
-     * refused room edges. The cell the pointer already holds writes nothing,
-     * so a view may ask every frame (`Camp3dViewComponent.framed`).
-     */
-    previewAt(cell: Cell): void {
-        if (this._saving() || !this._held()) return;
-        const next = this.onQuantum(cell);
-        const now = this._cursor();
-        if (this.cursorByPointer() && now.x === next.x && now.y === next.y) return;
-        this.pointTo(next);
-        this.closeMenuOffPiece();
-    }
-
-    /** The cursor, moved by a pointer: `cursorByPointer` holds until anything else moves it. */
-    private pointTo(cell: Cell): void {
-        this._cursor.set(cell);
-        this._pointerCursor.set(cell);
-    }
-
-    /**
-     * Free placement on or off (doc 73 §6): the editor's key, its pad
-     * button and the HUD's toggle all come here, and so does the line a
-     * screen reader hears. Nothing in hand moves or turns: the next press
-     * steps in the new mode, and a piece already standing between grid
-     * lines stays there until it is moved.
-     */
-    toggleFreePlacement(): void {
-        const on = !this._free();
-        this._free.set(on);
-        this.announce(on ? 'story.home.editor.free-on' : 'story.home.editor.free-off');
+        this._cursor.set(this.clamp(cell));
     }
 
     selectRoom(index: number): void {
         if (this.refuseWhileSaving()) return;
         if (index < 0 || index >= this._rooms().length) return;
-        this._pieceMenu.set(null);
         this._activeRoom.set(index);
         this._cursor.set(this.clamp({ x: 1, y: 1 }));
     }
 
-    /**
-     * The next room, wrapping — the pad's and the keyboard's route to the
-     * yard, which used to be reachable only by tapping or tabbing to a room
-     * button. It says where it went because the canvas changing under a
-     * screen reader says nothing; `selectRoom` does not, because the plot
-     * scene also calls it for every door the player walks through.
-     */
-    nextRoom(): boolean {
-        if (this.refuseWhileSaving()) return false;
-        const rooms = this._rooms();
-        if (rooms.length < 2) return false;
-        const next = (this._activeRoom() + 1) % rooms.length;
-        this.selectRoom(next);
-        this.announce('story.home.editor.room-shown', `story.home.room.${rooms[next].id}`);
-        return true;
-    }
-
-    /** Pick a piece out of the palette; the cursor starts carrying it. */
+    /** Take a piece out of storage or the bag to carry; null lets go of the one in hand. */
     select(furnitureId: string | null): void {
         if (this.refuseWhileSaving()) return;
         if (furnitureId === null) {
-            this._pieceMenu.set(null);
             this.putLiftedBack();
             this._held.set(null);
             return;
@@ -888,143 +497,24 @@ export class HomeEditorStore {
             this.refuse('story.home.editor.none-left', def.nameKey);
             return;
         }
-        // A palette take swaps out a lifted piece: it goes back where it was.
+        // A take from storage swaps out a lifted piece: it goes back where it was.
         this.putLiftedBack();
-        this._pieceMenu.set(null);
         this._held.set(furnitureId);
-        this._bag.set(null);
         this.setTurn(0);
-        this.announce('story.home.editor.selected', def.nameKey);
     }
 
     /**
-     * "Place another" (#4474): carry one more of the piece under the
-     * cursor, from the storeroom or the bag. It is the palette's take of
-     * that row (`select`), so it refuses the same way when none is left
-     * (`canPlaceAnother` says so before the press) and a copy taken here is
-     * debited only when it is placed.
-     */
-    placeAnother(): boolean {
-        if (this.refuseWhileSaving()) return false;
-        const target = this.itemUnderCursor();
-        if (!target) {
-            this.refuse('story.home.editor.nothing-here');
-            return false;
-        }
-        this.select(target.furnitureId);
-        return this._held() === target.furnitureId;
-    }
-
-    // ─── the piece toolbar's state (#4474) ───
-
-    /**
-     * Open the actions of the placed piece under the cursor — what the
-     * toolbar is drawn for. Empty hands only: with a piece in hand the bar
-     * is that piece's, and needs no opening. Says why when there is no
-     * piece to open it on, in the words Lift and Put away already use.
-     */
-    openPieceMenu(): boolean {
-        if (this.refuseWhileSaving()) return false;
-        const room = this.room();
-        const target = this.itemUnderCursor();
-        if (!this._open() || this._held() || !room || !target) {
-            this.refuse('story.home.editor.nothing-here');
-            return false;
-        }
-        this._pieceMenu.set({ roomId: room.id, instanceId: target.instanceId });
-        return true;
-    }
-
-    /** The toolbar's Close (or Escape): the actions go, the piece stays. */
-    closePieceMenu(): void {
-        this._pieceMenu.set(null);
-    }
-
-    /**
-     * Open the Bag drawer (the Bag button, Back with empty hands), landing
-     * on `row` in Furniture when it is given. Nothing while the editor is
-     * closed.
-     */
-    openBag(row: string | null = null): void {
-        if (!this._open()) return;
-        this._bag.set({ row });
-    }
-
-    /** Shut the Bag drawer (the Bag button again): the room has the whole view. */
-    closeBag(): void {
-        this._bag.set(null);
-    }
-
-    /**
-     * The cursor moved: a menu whose piece it no longer covers closes for
-     * good, so walking back onto the piece does not reopen it by surprise.
-     */
-    private closeMenuOffPiece(): void {
-        const menu = this._pieceMenu();
-        if (menu && this.itemUnderCursor()?.instanceId !== menu.instanceId) this._pieceMenu.set(null);
-    }
-
-    /**
-     * Put the carried piece back without placing it — the "cancel" half of
-     * the editor's back button. Nothing is committed, so this is only the
-     * held state plus the words for it (the palette row's `aria-pressed`
-     * follows `heldFurnitureId` and un-presses itself). A LIFTED piece goes
-     * back to the cell it was lifted from, turned the way it was; the save
-     * never stopped having it there, so that is memory only too.
-     */
-    cancelHeld(): void {
-        if (this.refuseWhileSaving()) return;
-        if (!this._held()) return;
-        const held = this._held();
-        const lifted = this.putLiftedBack();
-        this._held.set(null);
-        this.setTurn(0);
-        if (lifted) {
-            this.announce('story.home.editor.lift-cancelled', getFurnitureDef(lifted.furnitureId)?.nameKey);
-            return;
-        }
-        // A palette piece goes back into the Bag, so the Bag opens on its row.
-        this._bag.set({ row: held });
-        this.announce('story.home.editor.empty-hands');
-    }
-
-    /**
-     * The 3D view's rule for the hand (#4720): a piece 3D draws nothing for
-     * (`hiddenIn3d`) cannot be taken from the palette there, so one in hand
-     * goes back into the Bag, as `cancelHeld` puts it, and the line says
-     * why. A LIFTED one stays in hand: it is already placed, its cells are
-     * still its own and the 3D cell pick lifts it, so it can be moved or
-     * stored there (the cursor shows its footprint's fill only). Nothing
-     * while a save is in flight: the docked editor asks again once it
-     * lands. Returns whether a piece went back.
-     */
-    putBackHiddenIn3d(): boolean {
-        const held = this._held();
-        if (this._saving() || !held || this._lifted() || !hiddenIn3d({ id: held })) return false;
-        this._held.set(null);
-        this._pieceMenu.set(null);
-        this.setTurn(0);
-        this._bag.set({ row: held });
-        this.announce('story.home.editor.2d-only');
-        return true;
-    }
-
-    /**
-     * Lift the placed piece under the cursor to move it — Enter / pad A /
-     * the action bar's "Lift" with empty hands (`confirm`).
-     *
-     * Moving used to be put away → find it in the palette → take it (which
-     * forgot its rotation) → turn it again → place. Now the piece itself is
-     * carried, turned the way it stood, and the cursor jumps to its anchor so
-     * the ghost starts exactly where the piece was. Nothing is written: see
-     * `_lifted` for why a lift needs no save and cannot leave a hole.
+     * Lift the placed piece under the cursor to move it. The piece itself is
+     * carried, turned the way it stood, and the cursor jumps to its anchor.
+     * Nothing is written: see `_lifted` for why a lift needs no save and
+     * cannot leave a hole.
      *
      * Refused while something sits ON the piece: a table carried away from
      * its vase would leave the vase standing on nothing.
      */
     lift(): boolean {
         if (this.refuseWhileSaving()) return false;
-        // Whatever is already in hand goes back first: a palette piece never
+        // Whatever is already in hand goes back first: a piece from storage never
         // left the storeroom, and a lifted one returns to its own cell.
         if (this._held()) {
             this.putLiftedBack();
@@ -1051,13 +541,10 @@ export class HomeEditorStore {
             ...r,
             placed: r.placed.filter(p => p.instanceId !== target.instanceId),
         }));
-        this._pieceMenu.set(null);
         this._lifted.set({ roomId: room.id, item: target });
         this._held.set(target.furnitureId);
-        this._bag.set(null);
         this.setTurn(target.rot, target.heading ?? null);
         this._cursor.set({ x: target.x, y: target.y });
-        this.announce('story.home.editor.lifted', def?.nameKey);
         return true;
     }
 
@@ -1072,106 +559,7 @@ export class HomeEditorStore {
             this.refuse('story.home.editor.no-rotation', def.nameKey);
             return;
         }
-        if (this.fineSteps()) {
-            const heading = nextFreeHeading(def, this._heading() ?? this._rot() * 90);
-            this.setTurn(headingToQuarterTurn(heading), heading);
-            // The degrees, because 2D draws only the nearest quarter-turn and
-            // the turn would otherwise be invisible as well as unspoken.
-            this.announce('story.home.editor.rotated-free', def.nameKey, { degrees: String(heading) });
-            return;
-        }
         this.setTurn(nextRotation(def, this._rot()));
-        this.announce('story.home.editor.rotated', def.nameKey);
-    }
-
-    /**
-     * Turn the placed piece under the cursor where it stands (#4474's
-     * Rotate with empty hands): the next quarter-turn in Snap, the next
-     * Free heading step in Free — `rotate`'s rule, from the pose the piece
-     * stands at. It is ONE layout write, recorded as a 'move' so undo turns
-     * it back, and no inventory transfer.
-     *
-     * Never a lift and a place: a turn that does not fit is refused with
-     * the placement's own reason and the piece never leaves its cell, so
-     * there is no lift to cancel and nothing to say about one. With a
-     * piece in hand the turn is that piece's (`rotate`).
-     */
-    async rotatePlaced(): Promise<boolean> {
-        if (this.refuseWhileSaving()) return false;
-        if (this._held()) {
-            const before = this.heldHeading();
-            this.rotate();
-            return this.heldHeading() !== before;
-        }
-        const room = this.room();
-        const target = this.itemUnderCursor();
-        const def = target ? getFurnitureDef(target.furnitureId) : undefined;
-        if (!room || !target || !def) {
-            this.refuse('story.home.editor.nothing-here');
-            return false;
-        }
-        if (this.refuseNewerRules(target)) return false;
-        if (def.rotations === 1) {
-            this.refuse('story.home.editor.no-rotation', def.nameKey);
-            return false;
-        }
-        if (this.carriesLoad(room, target)) {
-            this.refuse('story.home.editor.lift-loaded', def.nameKey);
-            return false;
-        }
-        const free = this._free() && !isGardenPiece(def.id);
-        const stood = target.heading ?? target.rot * 90;
-        const heading = free ? nextFreeHeading(def, stood) : null;
-        const { heading: _was, ...rest } = target;
-        const turned: PlacedItem = {
-            ...rest,
-            ...(heading === null
-                ? { rot: nextRotation(def, target.rot) as PlacedItem['rot'] }
-                : turnPose(def, headingToQuarterTurn(heading), heading)),
-        };
-        const fits = (lot: RoomLayout) =>
-            validatePlacement({ ...this.contextFor(lot), movingInstanceId: target.instanceId }, turned);
-        const result = fits(room);
-        if (!result.ok) {
-            this.refuse(refusalKey(result.reason), def.nameKey);
-            return false;
-        }
-        const say = () => {
-            if (heading !== null) this.announce('story.home.editor.rotated-free', def.nameKey, { degrees: String(heading) });
-            else this.announce('story.home.editor.rotated', def.nameKey);
-        };
-        const swap = (placed: PlacedItem[]) =>
-            placed.map(item => item.instanceId === target.instanceId ? turned : item);
-        const undo: UndoStep = { kind: 'move', from: { roomId: room.id, item: target }, instanceId: target.instanceId };
-        this._saving.set(true);
-        try {
-            const rooms = this._rooms().map(r => r.id === room.id ? { ...r, placed: swap(r.placed) } : r);
-            await this.save.updateHome(this.homePatch(rooms));
-            this._rooms.set(rooms);
-            this._undo.set(undo);
-            this.sync.markDirty();
-            this.keepCursorOn(turned);
-            say();
-            return true;
-        } catch {
-            this.refuse('story.home.editor.save-failed', def.nameKey);
-            return false;
-        } finally {
-            this._saving.set(false);
-        }
-    }
-
-    /**
-     * A turn can swing a long piece off the cell the cursor was on. The
-     * cursor follows it to a cell it still covers, so the turned piece is
-     * still the one under the cursor and its toolbar stays open on it.
-     */
-    private keepCursorOn(item: PlacedItem): void {
-        const room = this.room();
-        const def = getFurnitureDef(item.furnitureId);
-        if (!room || !def || this.itemUnderCursor()?.instanceId === item.instanceId) return;
-        const cell = footprintCells(def, item).find(at => itemAt(room, at)?.instanceId === item.instanceId);
-        if (cell) this._cursor.set(this.clamp(cell));
     }
 
     /** The turn in hand: a quarter-turn, and the free heading it rounds from (or none). */
@@ -1180,7 +568,7 @@ export class HomeEditorStore {
         this._heading.set(heading);
     }
 
-    // ─── the four commits ───
+    // ─── the commits ───
 
     /** Place the carried piece at the cursor — or set a lifted one down there. */
     async place(): Promise<boolean> {
@@ -1205,7 +593,6 @@ export class HomeEditorStore {
                 return false;
             }
             const rooms = this._rooms().map(r => r.id === room.id ? { ...room, placed: [...room.placed, candidate] } : r);
-            this.announce('story.home.editor.saving');
             if (lifted) {
                 // A move is ONE layout write and no transfer: the piece was
                 // never out of the save, it only changes cell. The new rooms
@@ -1217,13 +604,12 @@ export class HomeEditorStore {
                 this.setTurn(0);
                 this._undo.set({ kind: 'move', from: lifted, instanceId: candidate.instanceId });
                 this.sync.markDirty();
-                this.announce('story.home.editor.moved', def.nameKey);
                 return true;
             }
             const patch = this.homePatch(rooms);
             if (!(await this.save.placeHomeItem(def.id, patch))) {
                 // The debit reads usable storage and the bag. A copy parked in
-                // the locked over-cap bin is in neither, so the palette can
+                // the locked over-cap bin is in neither, so the catalogue can
                 // honestly say you own one while this refuses — heal that one
                 // piece and try again rather than lying about the count.
                 const unstuck = await this.unstickLockedCopy(def.id);
@@ -1248,7 +634,6 @@ export class HomeEditorStore {
                 .filter(row => row.owned > 0));
             if (!this.ownedCount(def.id)) this._held.set(null);
             this.sync.markDirty();
-            this.announce('story.home.editor.placed', def.nameKey);
             return true;
         } catch {
             this.refuse('story.home.editor.save-failed', def.nameKey);
@@ -1259,51 +644,14 @@ export class HomeEditorStore {
     }
 
     /**
-     * Aim and place in ONE gesture — the pointer's route (playtest
-     * 2026-09-15: "when I pick a piece, it's hard to place it down after
-     * picking it up. It just dead clicks a lot").
-     *
-     * A click on the room used to do nothing but move the cursor, so with a
-     * chair in hand the player clicked the floor, watched an outline move,
-     * and clicked again. Nothing refused it and nothing said so, which is
-     * exactly what a dead click is. The pointer now means what it looks like
-     * it means, and it is still ONE commit path: this moves the cursor and
-     * calls `place()`, so a mouse cannot do anything Enter and pad A cannot.
-     *
-     * Out of the room is REFUSED OUT LOUD rather than ignored. `setCursor`
-     * clamps, so a click past the edge would otherwise place the piece at the
-     * nearest legal cell — a silent placement somewhere the player did not
-     * point — and swallowing it instead is the dead click again.
-     */
-    async placeAt(cell: Cell): Promise<boolean> {
-        if (this.refuseWhileSaving()) return false;
-        const def = this.heldDef();
-        const room = this.room();
-        if (!def || !room) {
-            this.refuse('story.home.editor.nothing-held');
-            return false;
-        }
-        if (cell.x < 0 || cell.y < 0 || cell.x >= room.w || cell.y >= room.h) {
-            this.refuse(refusalKey('out-of-bounds'), def.nameKey);
-            return false;
-        }
-        this.pointTo(this.onQuantum(cell));
-        return this.place();
-    }
-
-    /**
-     * "Put away" (the action bar, Delete): send a piece back to the
-     * storeroom. A lifted piece in hand goes; otherwise the piece under the
-     * cursor does, as "Pick up" always did — with a palette piece still in
-     * hand, which never left the storeroom and stays in hand for the next
-     * placement.
+     * Send a piece back to the storeroom: the lifted one in hand, otherwise
+     * the one under the cursor. A piece just taken from storage never left
+     * it, and stays in hand.
      */
     async putAway(): Promise<boolean> {
         if (this.refuseWhileSaving()) return false;
         const lifted = this._lifted();
-        const stored = lifted ? await this.storeLifted(lifted) : await this.storeUnderCursor();
-        if (stored) this._pieceMenu.set(null);
-        return stored;
+        return lifted ? this.storeLifted(lifted) : this.storeUnderCursor();
     }
 
     /**
@@ -1327,7 +675,6 @@ export class HomeEditorStore {
             this._undo.set({ kind: 'pick-up', roomId: lifted.roomId, item: lifted.item });
             this.sync.markDirty();
             await this.refreshCatalogue();
-            this.announce('story.home.editor.picked-up', def?.nameKey);
             return true;
         } finally {
             this._saving.set(false);
@@ -1372,56 +719,6 @@ export class HomeEditorStore {
             this._undo.set({ kind: 'pick-up', roomId: room.id, item: target });
             this.sync.markDirty();
             await this.refreshCatalogue();
-            this.announce(
-                'story.home.editor.picked-up',
-                def?.nameKey,
-                def ? undefined : { item: target.furnitureId },
-            );
-            return true;
-        } finally {
-            this._saving.set(false);
-        }
-    }
-
-    /**
-     * Enter / pad A: places the carried piece; with empty hands it LIFTS the
-     * piece under the cursor to move it (the Animal Crossing convention).
-     * Storing one is Put away's job, one press away.
-     */
-    async confirm(): Promise<boolean> {
-        return this._held() ? this.place() : this.lift();
-    }
-
-    /** Re-skin the active room from an owned swatch (doc 22 §5.3). */
-    async applySwatch(swatchId: string): Promise<boolean> {
-        if (this.refuseWhileSaving()) return false;
-        this._saving.set(true);
-        try {
-            const room = this.room();
-            const def = getSwatchDef(swatchId);
-            if (!room || !def) return false;
-            if (room.id === EXTERIOR_ID) {
-                this.refuse('story.home.editor.no-swatch-outdoors');
-                return false;
-            }
-            if (!this._swatches().some(s => s.swatchId === swatchId)) {
-                this.refuse('story.home.editor.swatch-locked', def.themeKey);
-                return false;
-            }
-            const previous = def.section === 'wall' ? room.wallpaper : room.floor;
-            this.mutateRoom(room.id, r =>
-                def.section === 'wall'
-                    ? { ...r, wallpaper: swatchRef(def) }
-                    : { ...r, floor: swatchRef(def) },
-            );
-            this._undo.set({ kind: 'swatch', roomId: room.id, section: def.section, previous });
-            await this.persist();
-            this.announce(
-                def.section === 'wall'
-                    ? 'story.home.editor.wallpaper-set'
-                    : 'story.home.editor.floor-set',
-                def.themeKey,
-            );
             return true;
         } finally {
             this._saving.set(false);
@@ -1430,18 +727,12 @@ export class HomeEditorStore {
 
     /**
      * One level of undo (doc 22 §5.4): the last commit, kept as a reversible
-     * diff. Deliberately single-level — a decorating session is dozens of
+     * diff. Deliberately single-level — furnishing a yard is dozens of
      * small commits, and a deep stack would need its own inventory ledger to
      * stay honest about where each piece went.
      */
     async undo(): Promise<boolean> {
         if (this.refuseWhileSaving()) return false;
-        const undone = await this.undoAtHome();
-        if (undone) this._pieceMenu.set(null);
-        return undone;
-    }
-
-    private async undoAtHome(): Promise<boolean> {
         this._saving.set(true);
         try {
             const step = this._undo();
@@ -1456,12 +747,6 @@ export class HomeEditorStore {
                 this._held.set(null);
                 this.setTurn(0);
             }
-            // Undoing a place or a pick-up IS a transfer, so those two cases
-            // commit through the journalled paths themselves — which also
-            // write the layout. Only the swatch case still needs the blanket
-            // persist below; writing the same rooms twice would be harmless
-            // but would open a second transfer-shaped window for nothing.
-            let committed = false;
             switch (step.kind) {
                 case 'place': {
                     // Same shape as `storeUnderCursor`: drop the placement in memory,
@@ -1482,7 +767,6 @@ export class HomeEditorStore {
                         );
                         return false;
                     }
-                    committed = true;
                     break;
                 }
                 case 'pick-up': {
@@ -1501,7 +785,6 @@ export class HomeEditorStore {
                     }
                     this._rooms.set(rooms);
                     this.sync.markDirty();
-                    committed = true;
                     break;
                 }
                 case 'move': {
@@ -1513,21 +796,10 @@ export class HomeEditorStore {
                     await this.save.updateHome(this.homePatch(rooms));
                     this._rooms.set(rooms);
                     this.sync.markDirty();
-                    committed = true;
-                    break;
-                }
-                case 'swatch': {
-                    this.mutateRoom(step.roomId, r =>
-                        step.section === 'wall'
-                            ? { ...r, wallpaper: step.previous }
-                            : { ...r, floor: step.previous },
-                    );
                     break;
                 }
             }
-            if (!committed) await this.persist();
             await this.refreshCatalogue();
-            this.announce('story.home.editor.undone');
             return true;
         } finally {
             this._saving.set(false);
@@ -1549,7 +821,7 @@ export class HomeEditorStore {
      * picked-up piece unplaceable forever (owner report 2026-09-20). See
      * `SaveService.takeHomeItem` for the full note.
      *
-     * Editor commands pass the layout without the placement. Load-time repairs
+     * Commits pass the layout without the placement. Load-time repairs
      * supply a raw persistence patch and publish the removal only after success.
      */
     private async returnToInventory(
@@ -1600,7 +872,7 @@ export class HomeEditorStore {
             // Locked over-cap copies count as owned — because they ARE, and
             // because `unstickLockedCopy` can nearly always get one out. The
             // one case it cannot (bag and storeroom both full) is announced as
-            // `stuck-in-storage`, not hidden: a palette that quietly dropped
+            // `stuck-in-storage`, not hidden: a list that quietly dropped
             // the row would leave the player with no way to ask why.
             counts.set(entry.itemId, (counts.get(entry.itemId) ?? 0) + entry.qty + entry.lockedQty);
         }
@@ -1622,18 +894,6 @@ export class HomeEditorStore {
                 }))
                 .sort((a, b) => a.def.label.localeCompare(b.def.label)),
         );
-
-        // What the fit table does not offer (#4727) is left out, so it cannot
-        // be applied; it stays owned (and sells back at the Wares counter),
-        // and a room already wearing one keeps it, undo included.
-        this._swatches.set(
-            [...counts.keys()]
-                .map(id => ({ id, def: getSwatchDef(id) }))
-                .filter((row): row is { id: string; def: SwatchDef } => !!row.def)
-                .filter(row => swatchOffered(row.def, this.swatchFit))
-                .map(row => ({ swatchId: row.id, def: row.def }))
-                .sort((a, b) => compareSwatchFit(a.def, b.def, this.swatchFit)),
-        );
     }
 
     // ─── the garden (doc 31 §2.1, D4) ───
@@ -1641,11 +901,11 @@ export class HomeEditorStore {
     /**
      * Write one flower's state and save. Returns false when there is no such
      * flower — the caller has already resolved a target, so a miss here means
-     * the layout moved under it (an editor commit, a visit ending) and the
+     * the layout moved under it (a bed put down, a visit ending) and the
      * honest answer is "that did not happen".
      *
-     * Deliberately NOT routed through the undo stack: undo walks back the
-     * EDITOR's commits (doc 22 §5.4), and watering is not one. Un-watering a
+     * Deliberately NOT routed through the undo stack: undo walks back a
+     * piece put down or away (doc 22 §5.4), and watering is not one. Un-watering a
      * flower is not a thing a player can mean.
      */
     async setFlowerState(
@@ -1670,8 +930,7 @@ export class HomeEditorStore {
      *
      * A roll can grow a dozen flowers, wilt three and drop two seedlings; done
      * one `setFlowerState` at a time that is seventeen saves and seventeen
-     * sync marks for a single morning. It also has to be atomic against the
-     * editor: a roll that landed half-applied would leave the yard drawn from
+     * sync marks for a single morning. It also has to be atomic: a roll that landed half-applied would leave the yard drawn from
      * two different days.
      *
      * Rooms are matched by id and anything unrecognised is ignored, so a caller
@@ -1683,13 +942,13 @@ export class HomeEditorStore {
             current.map(room => byId.get(room.id) ?? room),
         );
         this.keepLiftedOutOfRooms();
-        // A seedling is a placement the editor did not make, so its instance
+        // A seedling is a placement nobody's hand made, so its instance
         // counter has to move too — otherwise the next piece placed by hand
         // could collide with a seed bred this morning.
         this.instanceCounter = Math.max(this.instanceCounter, this.highestCounter() + 1);
         await this.persist();
         // Visitors see stages (doc 31 §2.1), so a roll is a layout change like
-        // any other: the same two notifications an editor commit sends.
+        // any other, and says so to both visiting layers.
         this.homes.markDirty();
         this.visits.notifyHomeChanged();
     }
@@ -1785,13 +1044,13 @@ export class HomeEditorStore {
             const item = entry as Partial<PlacedItem>;
             const def = item.furnitureId ? getFurnitureDef(item.furnitureId) : undefined;
             // A save from a build that knew a piece this build does not must
-            // not crash the editor; drop the row and keep the room.
+            // not crash the load; drop the row and keep the room.
             if (!def || typeof item.x !== 'number' || typeof item.y !== 'number') continue;
             // A row laid out under newer placement rules (#4859) is kept
             // exactly as stored: its layer, its height, every field this
             // build has never heard of. Normalizing it here is what would
-            // undo a looser rule the next time this device saves. The editor
-            // refuses to lift, turn or put one away (`refuseNewerRules`).
+            // undo a looser rule the next time this device saves. This store
+            // refuses to lift or put one away (`refuseNewerRules`).
             if (isNewerLayoutRules(item) && typeof item.instanceId === 'string' && item.instanceId.length > 0) {
                 placed.push(structuredClone(entry) as PlacedItem);
                 continue;
@@ -1856,7 +1115,7 @@ export class HomeEditorStore {
 
     /**
      * The piece in hand at the cursor, as `place()` would write it: a new
-     * piece from the palette or the lifted one, set on a host's top when it
+     * piece from storage or the lifted one, set on a host's top when it
      * is a `perch` row aimed at one (`perchedPlacement`, #4859).
      */
     private heldCandidate(def: FurnitureDef): PlacedItem {
@@ -1905,35 +1164,9 @@ export class HomeEditorStore {
         }, item.instanceId);
     }
 
-    /**
-     * The turn a placement is written with: `rot`, and a `heading` only
-     * when the hand has a free one (doc 73 §2.2), read by the same rule as
-     * a stored row (`headingPose`). A quarter-turn writes no heading, so
-     * Snap's rows are exactly the rows every build before doc 73 wrote.
-     */
+    /** The turn a placement is written with (`turnPose`). */
     private turnInHand(def: FurnitureDef): Pick<PlacedItem, 'rot' | 'heading'> {
         return turnPose(def, this._rot(), this._heading());
-    }
-
-    /**
-     * A pointed point on the placement quantum in Free, pulled flush onto a
-     * room edge, the back wall line or a neighbor's edge within
-     * `BALANCE.homeFreeSnapTiles` when the rules accept it there
-     * (`snapFreePose`, #4859); a cell (already whole) as it is in Snap.
-     *
-     * Only a POINTED position comes here (`setCursor`, `previewAt`,
-     * `placeAt`: pointer, touch and the 3D drag). `moveCursor`'s nudges stay
-     * exact 1/16 steps, so a key or pad press moves exactly what it says.
-     */
-    private onQuantum(cell: Cell): Cell {
-        if (!this.fineSteps()) return cell;
-        const point = { x: quantizeTile(cell.x), y: quantizeTile(cell.y) };
-        const def = this.heldDef();
-        const room = this.room();
-        if (!def || !room) return point;
-        const { room: _room, ...rules } = this.contextFor(room);
-        const snapped = snapFreePose(room, def, { ...point, ...this.turnInHand(def) }, this._lifted()?.item.instanceId, rules);
-        return { x: snapped.x, y: snapped.y };
     }
 
     /**
@@ -2018,65 +1251,16 @@ export class HomeEditorStore {
         };
     }
 
-    private announce(
-        key: string,
-        itemKey?: string,
-        params?: Record<string, string>,
-        paramKeys?: Record<string, string>,
-    ): void {
-        this._announcement.set({
-            key,
-            params,
-            ...(itemKey ? { itemKey } : {}),
-            ...(paramKeys ? { paramKeys } : {}),
-            seq: ++this.announceSeq,
-            tone: 'info',
-        });
+    /** Say no, in words (WCAG 4.1.3): the key, and what fills it. */
+    private refuse(key: string, itemKey?: string, params?: Record<string, string>): void {
+        this._refusal.set({ key, params, ...(itemKey ? { itemKey } : {}) });
     }
-
-    /**
-     * The editor saying no, in words (doc 22 §10 / WCAG 4.1.3).
-     *
-     * Same channel as `announce`, one flag apart — the overlay draws a
-     * refusal differently and must not have to recognise one by its key.
-     */
-    private refuse(
-        key: string,
-        itemKey?: string,
-        params?: Record<string, string>,
-        paramKeys?: Record<string, string>,
-    ): void {
-        this._announcement.set({
-            key,
-            params,
-            ...(itemKey ? { itemKey } : {}),
-            ...(paramKeys ? { paramKeys } : {}),
-            seq: ++this.announceSeq,
-            tone: 'refusal',
-        });
-    }
-}
-
-/**
- * The next Free heading clockwise from `from`: `BALANCE.homeFreeTurnDegrees`
- * on, past any heading whose nearest quarter-turn the piece has no art for
- * (a two-way fence skips its back), because a placement's `rot` must be one
- * of its `rotations` and `rot` is the heading's quarter-turn. One rule for
- * the piece in hand and the piece turned where it stands.
- */
-function nextFreeHeading(def: FurnitureDef, from: number): number {
-    let heading = from;
-    for (let turn = 0; turn < 360; turn += BALANCE.homeFreeTurnDegrees) {
-        heading = normalizeHeading(heading + BALANCE.homeFreeTurnDegrees);
-        if (headingToQuarterTurn(heading) < def.rotations) return heading;
-    }
-    return 0;
 }
 
 /**
  * The turn a placement is written with: `rot`, and a `heading` only when
  * there is a free one (doc 73 §2.2), read by the same rule as a stored row
- * (`headingPose`). A quarter-turn writes no heading, so Snap's rows are
+ * (`headingPose`). A quarter-turn writes no heading, so its rows are
  * exactly the rows every build before doc 73 wrote.
  */
 function turnPose(def: FurnitureDef, rot: number, heading: number | null): Pick<PlacedItem, 'rot' | 'heading'> {

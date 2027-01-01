@@ -450,8 +450,8 @@ export class YardBedsService implements YardBeds {
 
     /** The store says why in its own line; it is shown here. */
     private repeatRefusal(): void {
-        const said = this.store.announcement();
-        if (said?.tone !== 'refusal') return;
+        const said = this.store.refusal();
+        if (!said) return;
         this.refusal.set(this.t(said.key, { ...said.params, ...(said.itemKey && { item: this.t(said.itemKey) }) }));
     }
 
