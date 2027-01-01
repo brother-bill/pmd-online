@@ -213,3 +213,37 @@ export function hudTopRow(at: {
     const center = most < least ? most : Math.min(most, Math.max(least, middle));
     return { vitals, shift: Math.round(center - middle), pillMax };
 }
+
+/** Between the map and the requests under it on a phone on its side: the frame's row gap there. */
+const SIDE_GAP = 6;
+
+/**
+ * What the right side of a phone on its side needs over the touch button R,
+ * design px from the frame's top. All of it is measured with no button in
+ * mind, so the answer never turns on itself.
+ */
+export function sideRoom(at: {
+    /** The map's own height less its drawing's: the plate, and any line of words under it. */
+    round: number;
+    /** Where the map ends. */
+    mapFoot: number;
+    /** The folded requests' height, 0 with none. */
+    requests: number;
+    /** Where the grid puts the requests. */
+    requestsTop: number;
+}): {
+    /** What the map's drawing leaves of the room. */
+    readonly under: number;
+    /** Where the folded requests end. */
+    readonly foot: number;
+    /** How far up they can go. */
+    readonly slack: number;
+} {
+    if (at.requests <= 0) return { under: at.round, foot: 0, slack: 0 };
+    const card = at.requests + 2;
+    return {
+        under: at.round + SIDE_GAP + card,
+        foot: at.requestsTop + card,
+        slack: Math.max(0, at.requestsTop - at.mapFoot - SIDE_GAP),
+    };
+}

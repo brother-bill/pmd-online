@@ -549,6 +549,21 @@ interface WallLayer {
                 max-height: min(240px, 0.28 * var(--ui-box-h, 1080px));
             }
 
+            /* A phone on its side with its touch buttons up: as tall as what
+               R leaves (--dhud-map-most), so nothing of it is under a button
+               (#8414). Never under 24 CSS px, the least a press needs. */
+            :host-context(.hud-frame.sideways.deck-corners) .minimap-plate .minimap-canvas {
+                $most: max(calc(24 * var(--ui-real-px, 1px)), var(--dhud-map-most, #{$max-height}));
+                width: auto;
+                height: auto;
+                max-height: min(#{$max-height}, #{$most});
+            }
+
+            :host-context(.hud-frame.sideways.deck-corners) .minimap-plate.small .minimap-canvas {
+                $most: max(calc(24 * var(--ui-real-px, 1px)), var(--dhud-map-most, 240px));
+                max-height: min(240px, #{$most});
+            }
+
             /* Hidden: the plate goes, the Specs and Blinder lines stay (they
                are the only words for what the map would show) */
             .minimap-plate.hidden {
