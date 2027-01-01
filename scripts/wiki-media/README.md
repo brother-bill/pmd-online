@@ -33,7 +33,7 @@ ffmpeg is found the same way the title capture finds it: `$FFMPEG`, then
 |---|---|
 | At most 12 pictures (`WIKI_MEDIA_MAX`) | `capture.mjs`, `wiki-media.spec.ts` |
 | Each file under 400 KB (`WIKI_MEDIA_MAX_BYTES`) | `encode.mjs` lowers a loop's quality, then fails; `wiki-media.spec.ts` |
-| 2D scenes only: software rendering is slow, and both base views start in 2D | `shots.mjs` (`TWO_D`) |
+| 2D scenes only: software rendering is slow, and the camp starts in 2D | `shots.mjs` (`TWO_D`) |
 | Every picture is WebP at a fixed 960×540 | `encode.mjs`, `wiki-media.spec.ts` |
 | A loop is an animated WebP with a still poster, never GIF, WebM or Ogg | `encode.mjs`, `wiki-media.spec.ts` |
 | Alt text in en, es and ja (`story.wiki.media.*`) | `wiki-media.spec.ts`, `i18n-keys.spec.ts` |

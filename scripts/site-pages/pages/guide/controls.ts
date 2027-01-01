@@ -28,6 +28,7 @@ import { CAMP_3D_TERRAINS } from '../../../../src/app/shared/config/camp-3d-pilo
 import {
     CAMP_3D_CAMERA_ACTIONS,
     DEFAULT_INPUT_BINDINGS,
+    FIXED_ACTIONS,
     GLOBAL_ACTIONS,
     HOME_3D_CAMERA_ACTIONS,
     INPUT_ACTION_GROUPS,
@@ -145,6 +146,7 @@ export function sectionActions(groups: readonly InputActionGroup[] = INPUT_ACTIO
             actions: group.actions.filter(
                 action =>
                     offered(action) &&
+                    !FIXED_ACTIONS.includes(action) &&
                     !groups.slice(0, index).some(earlier => listsHere(earlier, action)) &&
                     !(group.listedBelow ?? []).includes(action),
             ),

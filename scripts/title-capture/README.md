@@ -59,8 +59,9 @@ and the `ffprobe` of the mp4. Re-shoot one beat with `capture.mjs <beat>`
 each, `dungeon-<id>.mp4` / `boss-<id>.mp4`). Changing a trim, a transition,
 a push-in or the word's size is an `edit.json` edit and a re-stitch, never a
 re-capture. `capture.mjs all` also films the beats the current edit does not
-use (north, south, fishing, home, casino, coin, dojo, post — `shots` keeps
-their parameters, so a later cut can take them back without re-tuning).
+use (north, south, fishing, casino, coin, dojo, post — `shots` keeps
+their parameters, so a later cut can take them back without re-tuning). The `home` clip the
+earlier cuts use is not filmed any more: it showed the old home's 3D room.
 `dungeons` and `bosses` film all three floors and all four roars; this cut
 uses one of each.
 
@@ -193,8 +194,8 @@ dev / `environment.debugHooks` / `?debug` gate as the rest:
 - `forceMonsterHouse(radius)` — spring a real Monster House wave around the
   leader, which is how a floor gets a crowd to film.
 - `startRhythmRun()` — the Stadium's rhythm game, from the club floor.
-- `homeEditor.swatch(id)` — re-skin the room from an owned swatch; the house
-  shot uses the animated ones (`swatch_wall_updraft`, `swatch_floor_signal`).
+- `placeInYard(id, [{ x, y }])` — put an owned piece down on a cell of the
+  yard; the `camp3d` shot stages its campsite with it.
 - `titleNumbers()` — dungeons, Pokémon, moves, items, IQ skills and the
   dungeon list, read from the registries the wiki reads. A `{placeholder}`
   in `words` is filled from this at capture time (`capture/numbers.json`);

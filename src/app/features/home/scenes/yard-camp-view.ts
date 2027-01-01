@@ -79,7 +79,7 @@ export function campPlotFacts(ground: CampGround, yard: CampYard, house: CampHou
 }
 
 /** The camp's door on its map: the first `house` point on the "Stations" layer, as the yard pane reads it. Undefined without one. */
-export function campDoor(map: Pick<DistrictMapData, 'stations'>): MapPoint | undefined {
+function campDoor(map: Pick<DistrictMapData, 'stations'>): MapPoint | undefined {
     const station = map.stations.find(point => point.name === 'house');
     return station ? { x: station.x, y: station.y } : undefined;
 }

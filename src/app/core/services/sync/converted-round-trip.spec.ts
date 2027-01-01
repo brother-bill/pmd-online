@@ -46,8 +46,8 @@ describe('a converted save, played on', () => {
 
     const place = async (x: number, y: number) => {
         editor.select('barrel');
-        const ok = await editor.placeAt({ x, y });
-        if (!ok) throw new Error(JSON.stringify(editor.announcement()));
+        editor.setCursor({ x, y });
+        if (!(await editor.place())) throw new Error(JSON.stringify(editor.refusal()));
     };
 
     it('is there after an import', async () => { expect(await kept()).toEqual([packHome]); });
@@ -57,11 +57,11 @@ describe('a converted save, played on', () => {
         expect(await kept()).toEqual([packHome]);
         editor.select(null); editor.setCursor({ x: 3, y: 3 });
         expect(editor.lift()).toBe(true);
-        const moved = await editor.placeAt({ x: 4, y: 4 });
-        expect(moved, JSON.stringify(editor.announcement())).toBe(true);
+        editor.setCursor({ x: 4, y: 4 });
+        expect(await editor.place(), JSON.stringify(editor.refusal())).toBe(true);
         expect(await kept()).toEqual([packHome]);
         editor.setCursor({ x: 4, y: 4 });
-        expect(await editor.putAway(), JSON.stringify(editor.announcement())).toBe(true);
+        expect(await editor.putAway(), JSON.stringify(editor.refusal())).toBe(true);
         await place(3, 3);
         const { home } = await wire();
         expect((home as Record<string, unknown>[])[0]['placed']).toEqual([packHome]);
