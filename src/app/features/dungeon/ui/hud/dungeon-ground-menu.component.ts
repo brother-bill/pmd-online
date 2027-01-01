@@ -2187,7 +2187,7 @@ export class DungeonGroundMenuComponent {
         // Sort's buttons are the player's binding, so a remap re-registers it
         effect(() => {
             const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.BAG_SORT);
-            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.SORT, { gamepad: { buttons: [...buttons] } }));
+            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.SORT, { gamepad: { buttons: [...buttons] }, repeat: false }));
         });
         // So are the bag key's (none ship, `dhud.bag`): a bound button works at
         // once, except one of the floor's own (a binding saved before the

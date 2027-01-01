@@ -4,7 +4,7 @@ vi.mock('phaser', async () =>
 );
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
@@ -15,6 +15,7 @@ import { DungeonRunService } from '../../services/dungeon-run.service';
 import { createEntityStats } from '../../lib/turn-system/entity-stats-factory';
 import { enNode } from '../../../../../testing/en-pack';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
+import { holdPadButton } from '../../../../../testing/hold-pad-button';
 import { HudAnnouncerService } from './hud-announcer.service';
 import { resolveQuickSlots } from '../../../../shared/lib/quick-slots/quick-slots';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
@@ -38,7 +39,7 @@ function lookup(key: string): string {
 const PICKED_UP = ['power_band', 'escape_orb', 'oran_berry', 'iron_thorn', 'nectar', 'reviver_seed'];
 const SORTED = ['nectar', 'oran_berry', 'reviver_seed', 'escape_orb', 'iron_thorn', 'power_band'];
 
-function render(fill: (store: InstanceType<typeof DungeonTurnStore>) => void) {
+function render(fill: (store: InstanceType<typeof DungeonTurnStore>) => void, realPad = false) {
     const pad = new Subject<{ type: string; action: string }>();
     const submitAction = vi.fn();
     TestBed.resetTestingModule();
@@ -50,7 +51,7 @@ function render(fill: (store: InstanceType<typeof DungeonTurnStore>) => void) {
             { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: TranslationService, useValue: { instant: (key: string) => lookup(key) } },
-            { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
+            ...(realPad ? [] : [{ provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) }]),
         ],
     });
     const store = TestBed.inject(DungeonTurnStore);
@@ -190,6 +191,16 @@ describe('ground menu — Sort on the Items page (doc 85 §9 Q1)', () => {
         expect(fresh.bagKeys()).toEqual(SORTED);
         // Focus stayed in the bag list
         expect(document.activeElement?.classList.contains('item-entry')).toBe(true);
+    });
+
+    it('a held Y sorts once: it does not go on to say the bag is already in order', () => {
+        const view = render(pickUp, true);
+        view.key('Escape');
+        view.click('Items');
+        view.announce.mockClear();
+        holdPadButton(TestBed.inject(LibGamepadService), LibGamepadButton.Y);
+        expect(view.bagKeys()).toEqual(SORTED);
+        expect(view.announce.mock.calls.map(([line]) => line)).toEqual(['Bag sorted.']);
     });
 
     it('is the Items page only: Throw has no Sort, and S there does nothing', () => {

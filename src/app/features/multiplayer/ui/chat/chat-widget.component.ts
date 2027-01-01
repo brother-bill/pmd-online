@@ -3138,8 +3138,10 @@ export class ChatWidgetComponent {
         this.gamepad.registerAction(PAD_ACTIONS.TOGGLE, {
             gamepad: { buttons: [LibGamepadButton.SELECT] },
         });
+        // No repeat: held, RB would open the list again, its cursor back at the top.
         this.gamepad.registerAction(PAD_ACTIONS.QUICK, {
             gamepad: { buttons: [LibGamepadButton.RB] },
+            repeat: false,
         });
         this.gamepad.registerAction(PAD_ACTIONS.CLOSE, {
             gamepad: { buttons: [LibGamepadButton.B] },
