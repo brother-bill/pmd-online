@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { consoleArgs, stopConsoleArgs } from '../helpers/console-args';
 import { test, expect } from '../helpers/fixtures';
 import { openApp } from '../helpers/boot';
+import { answerSaveQuestion } from '../helpers/save-question';
 
 /**
  * Two pages of one browser context over one IndexedDB (PMD-ONLINE-G, the
@@ -122,7 +123,7 @@ test.describe('the save with a second tab open', () => {
         expect(after).toContain('this write was not attempted');
 
         // Reload reopens the save as it was when it closed.
-        await Promise.all([a.waitForEvent('load'), reload.click()]);
+        await Promise.all([a.waitForEvent('load'), answerSaveQuestion(reload)]);
         await a.waitForFunction(() => !!(window as any).__pmdTestApi, undefined, { timeout: 60_000 });
         expect(await money(a)).toBe(kept);
         await expect(closedPrompt(a)).toHaveCount(0);
