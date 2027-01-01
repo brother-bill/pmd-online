@@ -120,6 +120,8 @@ export class GhostTrack {
     readonly delay: InterpDelay;
     /** The instant last drawn (`sample`'s render time), or null before the first. */
     private drawnT: number | null = null;
+    /** When the newest report landed. Its snap's `t` is later when `push` paced it. */
+    private landedT: number;
 
     /** `runPxPerSecond` is the room's own sprint pace (the club's is scaled up). */
     constructor(
@@ -130,6 +132,7 @@ export class GhostTrack {
     ) {
         this.delay = new InterpDelay(tuning);
         this.snaps.push(first);
+        this.landedT = first.t;
         this.delay.observe(first.t, first.mv === 1);
     }
 
@@ -152,31 +155,48 @@ export class GhostTrack {
      * than gliding over the whole pause. A report that came after the body
      * had already run out of track holds it until the instant last drawn:
      * it sets off from where it stands on screen, not from partway along.
+     *
+     * Reports sent evenly can land bunched: one is held up (a busy device,
+     * a resend on the ordered channel) and the next comes right behind it.
+     * Drawn by when they landed, the body crossed a whole send's ground in a
+     * frame or two. So a report's place in the track is no sooner than
+     * `catchUpPace` sprints could bring the body there; it runs the late
+     * ground off and is back on the reports' own times after it.
      */
     push(report: GhostSnap): void {
         const prev = this.latest();
-        let snap = report;
         // Never behind the newest: the same instant replaces it.
-        if (snap.t <= prev.t) snap = { ...snap, t: prev.t };
-        const moved = Math.hypot(snap.x - prev.x, snap.y - prev.y);
+        const landed = Math.max(report.t, this.landedT);
+        const gapMs = landed - this.landedT;
+        this.landedT = landed;
+        const moved = Math.hypot(report.x - prev.x, report.y - prev.y);
         const prevMoving = prev.mv === undefined ? moved > 0.5 : prev.mv === 1;
-        this.delay.observe(snap.t, prevMoving);
-        if (moved > this.reach(prev, snap)) {
+        this.delay.observe(landed, prevMoving);
+        if (moved > this.reach(prev, report, gapMs)) {
             this.snaps.length = 0;
-            this.snaps.push(snap);
+            this.snaps.push({ ...report, t: landed });
             return;
         }
-        if (snap.t === prev.t) {
-            this.snaps[this.snaps.length - 1] = snap;
+        if (gapMs === 0) {
+            this.snaps[this.snaps.length - 1] = { ...report, t: prev.t };
             return;
         }
         let holdT = this.drawnT ?? prev.t;
-        if (snap.t - prev.t > this.tuning.maxGapMs) {
+        if (gapMs > this.tuning.maxGapMs) {
             const lead = this.delay.medianGap() ?? this.tuning.initialMs / this.tuning.multiple;
-            holdT = Math.max(holdT, prev.t + 1, snap.t - lead);
+            holdT = Math.max(holdT, prev.t + 1, landed - lead);
         }
-        if (holdT > prev.t && holdT < snap.t) this.snaps.push({ ...prev, t: holdT });
-        this.snaps.push(snap);
+        const held = holdT > prev.t && holdT < landed;
+        const setsOffT = held ? holdT : prev.t;
+        const t = Math.max(landed, setsOffT + (1_000 * moved) / (this.runPxPerSecond * this.tuning.catchUpPace));
+        if (t === prev.t) {
+            // Paced past this landing already, and no further to go: the
+            // newest report's own state (a stop) at the same place and time.
+            this.snaps[this.snaps.length - 1] = { ...report, t };
+            return;
+        }
+        if (held) this.snaps.push({ ...prev, t: holdT });
+        this.snaps.push({ ...report, t });
         while (this.snaps.length > this.tuning.maxSnaps) this.snaps.shift();
     }
 
@@ -187,10 +207,10 @@ export class GhostTrack {
      * all for a peer standing at both ends, who sent nothing because they
      * went nowhere: such a move is a warp however long they had stood.
      */
-    private reach(prev: GhostSnap, next: GhostSnap): number {
+    private reach(prev: GhostSnap, next: GhostSnap, landedGapMs: number): number {
         if (prev.mv === 0 && next.mv === 0) return this.warpPx;
         const seenGap = prev.seenAt === undefined || next.seenAt === undefined ? 0 : next.seenAt - prev.seenAt;
-        const gapMs = Math.min(this.tuning.maxGapMs, Math.max(next.t - prev.t, seenGap));
+        const gapMs = Math.min(this.tuning.maxGapMs, Math.max(landedGapMs, seenGap));
         return this.warpPx + (this.runPxPerSecond * gapMs) / 1000;
     }
 

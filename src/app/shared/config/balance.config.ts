@@ -1393,6 +1393,11 @@ export const BALANCE = {
      * A change of delay is eased, never jumped (a jump moves every ghost at
      * once): it moves at most `slewUp` (or `slewDown`) ms per ms, so a ghost
      * plays at 75% to 110% speed for a moment while it settles.
+     *
+     * Reports that land bunched (one held up, the next right behind it) are
+     * spread out: between two of them a ghost is never drawn faster than
+     * `catchUpPace` times a sprint, before that easing. Above 1, or a
+     * sprinter held up once would stay behind until they stopped.
      */
     ghostInterp: {
         floorMs: 120,
@@ -1404,6 +1409,7 @@ export const BALANCE = {
         maxGapMs: 1_000,
         slewUp: 0.25,
         slewDown: 0.1,
+        catchUpPace: 1.75,
         /** Reports kept per ghost; at 10 Hz two seconds, far past any delay. */
         maxSnaps: 20,
     },
