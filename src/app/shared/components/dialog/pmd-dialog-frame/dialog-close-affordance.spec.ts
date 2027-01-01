@@ -83,10 +83,6 @@ const NO_X_FRAMES: Record<string, { component: string; openedIn: string }> = {
         component: 'SparResultDialogComponent',
         openedIn: 'src/app/features/dungeon/scenes/dungeon.scene.ts',
     },
-    'src/app/shared/components/dialog/save-database-failure-dialog/save-database-failure-dialog.component.ts': {
-        component: 'SaveDatabaseFailureDialogComponent',
-        openedIn: 'src/app/core/services/database/save-database-failure-host.service.ts',
-    },
     'src/app/shared/components/dialog/save-conflict-dialog/save-conflict-dialog.component.ts': {
         component: 'SaveConflictDialogComponent',
         openedIn: 'src/app/core/services/sync/save-conflict-host.service.ts',
