@@ -138,7 +138,7 @@ import type { RecipeIngredient, RestaurantRecipesData } from './restaurant-recip
                 margin: 10px 0 6px;
                 font-size: 0.875rem;
                 line-height: 1.3;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             ul,
             ol {

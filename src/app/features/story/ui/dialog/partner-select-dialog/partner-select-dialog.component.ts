@@ -197,7 +197,7 @@ interface PartnerCard {
                glance — alongside the focus ring, never instead of it. */
             .card.pmd-cursor-active {
                 background: rgba(128, 216, 255, 0.16);
-                border-color: rgba(128, 216, 255, 0.65);
+                border-color: var(--pmd-cursor-edge);
             }
 
             /* The chosen card. After the cursor rule, so a card that is both

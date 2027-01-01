@@ -146,7 +146,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
 
             .row-state {
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
                 opacity: 1;
             }
 

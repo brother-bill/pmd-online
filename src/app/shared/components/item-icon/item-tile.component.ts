@@ -114,8 +114,8 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
                 width: var(--pmd-tile-w, 140px);
                 height: var(--pmd-tile-h, 46px);
                 text-align: start;
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: var(--ui-radius-sm);
                 color: inherit;
                 font: inherit;
@@ -149,8 +149,8 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
             /* The cursor's tile, so the window's position is visible at a
                glance: alongside the focus ring, never instead of it. */
             :host(.pmd-cursor-active) {
-                background: rgba(128, 216, 255, 0.22);
-                border-color: rgba(128, 216, 255, 0.65);
+                background: var(--pmd-cursor-fill);
+                border-color: var(--pmd-cursor-edge);
             }
 
             /* The one art size for every item list (the owner found the

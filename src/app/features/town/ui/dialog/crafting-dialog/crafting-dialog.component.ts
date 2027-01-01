@@ -750,7 +750,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 gap: var(--ui-space-2);
                 flex: none;
                 padding-top: var(--ui-space-3);
-                border-top: 1px solid var(--pmd-hairline, rgb(255 255 255 / 0.18));
+                border-top: 1px solid var(--pmd-hairline);
             }
 
             .make {

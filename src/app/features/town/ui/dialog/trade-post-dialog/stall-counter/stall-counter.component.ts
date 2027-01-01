@@ -486,12 +486,12 @@ export class StallCounterState {
                 width: 10px;
                 height: 10px;
                 box-sizing: border-box;
-                border: 1px solid var(--pmd-gold, #d4af37);
+                border: 1px solid var(--pmd-gold);
                 border-radius: 2px;
             }
 
             .pip.used {
-                background: var(--pmd-gold, #d4af37);
+                background: var(--pmd-gold);
             }
 
             /* A line of its own, between the meter and the toolbar. */
@@ -575,7 +575,7 @@ export class StallCounterState {
 
             .fee,
             .proceeds {
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
             }
 
             .short {

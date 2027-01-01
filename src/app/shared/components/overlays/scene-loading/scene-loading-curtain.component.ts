@@ -200,7 +200,7 @@ const WITHOUT_PACK: Readonly<Record<string, BootNoticeRow>> = {
 
             .detail {
                 font-size: calc(22px * var(--ui-font-scale, 1));
-                color: var(--pmd-gold-bright, #ffe08a);
+                color: var(--pmd-gold-bright);
             }
 
             /* A fixed box under the title, so the card does not move when
@@ -224,11 +224,11 @@ const WITHOUT_PACK: Readonly<Record<string, BootNoticeRow>> = {
             /* lib-progress-bar in the curtain's gold: the fill and the
                border, over the HUD panel's dark track. */
             .bar {
-                --lib-pb-color: var(--pmd-gold, #e8b848);
+                --lib-pb-color: var(--pmd-gold);
                 --lib-pb-track: var(--pmd-panel-bg);
                 width: 360px;
                 height: 12px;
-                border: 2px solid var(--pmd-gold, #e8b848);
+                border: 2px solid var(--pmd-gold);
                 border-radius: 0;
             }
 

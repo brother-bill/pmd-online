@@ -135,7 +135,7 @@ const weekdayDate = (weekday: number) => new Date(2024, 0, 7 + weekday);
                 clear: both;
                 min-width: 8em;
                 padding: 6px 8px;
-                border: 1px solid rgba(255, 255, 255, 0.5);
+                border: 1px solid var(--pmd-control-edge);
                 background: rgba(0, 0, 0, 0.35);
                 color: inherit;
                 font: inherit;
@@ -157,7 +157,7 @@ const weekdayDate = (weekday: number) => new Date(2024, 0, 7 + weekday);
             }
 
             .error {
-                color: #ff9b8f;
+                color: var(--pmd-error);
             }
 
             .error:empty {

@@ -198,7 +198,7 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
                 margin: 4px 0 0;
                 font-size: 14px;
                 font-weight: normal;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .rows {
                 list-style: none;
@@ -218,7 +218,7 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
                    edge drawn. White at 0.5 is >= 4.6:1 against both the dialog
                    frame's navy and this element's own fill (WCAG 1.4.11);
                    --hud-panel-border, at 0.28, is only 2.5:1. */
-                border: 1px solid rgba(255, 255, 255, 0.5);
+                border: 1px solid var(--pmd-control-edge);
                 border-radius: 4px;
             }
             .row.locked {
@@ -242,7 +242,7 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
                 vertical-align: middle;
             }
             .done {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
                 font-size: 12px;
             }
             .swatch {

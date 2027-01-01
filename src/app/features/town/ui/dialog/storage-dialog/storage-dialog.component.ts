@@ -6,7 +6,6 @@ import {
     Injector,
     afterNextRender,
     computed,
-    effect,
     inject,
     signal,
     viewChild,
@@ -77,7 +76,8 @@ import type { BagRefill } from '../../../../../shared/lib/quick-slots/bag-refill
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective, LibGameSearchComponent } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
-import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
+import { ChatKeyboardComponent } from '../../../../../shared/components/chat-keyboard/chat-keyboard.component';
+import { injectFieldKeys } from '../../../../../shared/components/chat-keyboard/field-keys';
 import { filterStorageList, isSearching, storageEmptyReason } from '../../../lib/storage/storage-search';
 import { NgTemplateOutlet } from '@angular/common';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
@@ -415,7 +415,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                  Escape clears what is typed (and only closes the dialog
                  once the field is empty), its clear button puts focus back
                  in the field, and a pad's A on it opens the on-screen keys
-                 below (onSearchClick). -->
+                 below (injectFieldKeys). -->
             <ng-template #finders>
             <!-- Not on the Eggs tab: one Egg at most, nothing to find. -->
             @if (side() !== 'eggs') {
@@ -440,8 +440,8 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 [label]="t('story.storage.search.label')"
                 [placeholder]="t('story.storage.search.placeholder')"
                 [clearLabel]="t('story.storage.search.clear')"
-                [readonly]="keysOpen()"
-                (fieldClick)="onSearchClick()" />
+                [readonly]="keys.open() !== null"
+                (fieldClick)="keys.fieldClicked('search')" />
             </div>
             }
             </ng-template>
@@ -452,14 +452,14 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                  closes the keys rather than the dialog: the team name's
                  and the café sign's pattern. They type into the same query,
                  so the shelf narrows as the player picks letters. -->
-            @if (keysOpen()) {
-            <div #keys class="search-keys">
+            @if (keys.open()) {
+            <div #keysBox class="search-keys">
                 <app-chat-keyboard
                     [text]="query()"
                     (textChange)="setQuery($event)"
                     [padNav]="false"
                     [sendLabel]="t('story.storage.search.done')"
-                    (send)="closeKeys()" />
+                    (send)="keys.close()" />
             </div>
             }
             <!-- How many piles the search left, said once the player has
@@ -910,7 +910,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 --lib-game-search-border-color: rgba(255, 255, 255, 0.5);
             }
 
-            /* The pad's keys under the search (onSearchClick). */
+            /* The pad's keys under the search (injectFieldKeys). */
             .search-keys {
                 flex: 0 0 auto;
                 margin-bottom: var(--ui-space-3);
@@ -1315,11 +1315,10 @@ export class StorageDialogComponent {
      * the bag finds them in storage too.
      */
     protected readonly query = signal('');
-    /** The pad's on-screen keys are up under the search. */
-    protected readonly keysOpen = signal(false);
-    private readonly keys = viewChild<ElementRef<HTMLElement>>('keys');
+    private readonly keysBox = viewChild<ElementRef<HTMLElement>>('keysBox');
     private readonly search = viewChild(LibGameSearchComponent);
-    private releaseKeysClaim: (() => void) | null = null;
+    /** The pad's on-screen keys under the search. */
+    protected readonly keys = injectFieldKeys<'search'>({ box: this.keysBox, focus: () => this.search()?.focus() });
 
     /** Typed, cleared, Escape, or the pad's keys: the list narrows as it changes. */
     protected setQuery(value: string): void {
@@ -1338,27 +1337,6 @@ export class StorageDialogComponent {
         this.grid()?.pointTo(0);
         this.pick.set(null);
         this.notice.set('');
-    }
-
-    /**
-     * A on the field (the pad's click) brings up the on-screen keys; a
-     * mouse, a finger or a keyboard types as usual.
-     */
-    protected onSearchClick(): void {
-        if (this.inputDevice.device() === 'gamepad') this.keysOpen.set(true);
-    }
-
-    /** The keys' Done, or B on them: put them away and focus back in the field. */
-    protected closeKeys(): void {
-        if (!this.keysOpen()) return;
-        this.keysOpen.set(false);
-        this.dropKeysClaim();
-        queueMicrotask(() => this.search()?.focus());
-    }
-
-    private dropKeysClaim(): void {
-        this.releaseKeysClaim?.();
-        this.releaseKeysClaim = null;
     }
 
     /** The search's result count for a screen reader; nothing while not searching. */
@@ -1744,16 +1722,6 @@ export class StorageDialogComponent {
     constructor() {
         void inject(PrizeHomeLoader).tableWaits().then(waits => this.tableWaits.set(waits));
         void this.refresh();
-        // B closes the on-screen keys, not the dialog; the pad's walk stays on them.
-        effect(() => {
-            const keys = this.keys()?.nativeElement;
-            if (keys && !this.releaseKeysClaim) {
-                this.releaseKeysClaim = this.dialog.claimInput({ element: keys, cancel: () => this.closeKeys() });
-            } else if (!keys && this.releaseKeysClaim) {
-                this.dropKeysClaim();
-            }
-        });
-        this.destroyRef.onDestroy(() => this.dropKeysClaim());
     }
 
     /**

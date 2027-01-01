@@ -69,7 +69,7 @@ export const SCENE_WAIT_PAD_BUTTON = LibGamepadButton.Y;
                 padding: 0.65em 1em;
                 /* A color, not --pmd-menu-border (a border-IMAGE value).
                    White at 0.5 over --pmd-panel-bg is 5.2:1 (WCAG 1.4.11). */
-                border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
+                border: max(1px, 0.08em) solid var(--pmd-control-edge);
                 border-radius: 0.5em;
                 background: var(--pmd-panel-bg);
                 color: #fff;

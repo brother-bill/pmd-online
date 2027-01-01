@@ -119,9 +119,9 @@ import type { DayCardText } from './restaurant-day-card.model';
                 width: 1.8em;
                 height: 1.8em;
                 overflow: hidden;
-                border: 2px solid var(--pmd-gold, #f8d030);
+                border: 2px solid var(--pmd-gold);
                 border-radius: 4px;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
                 font-size: calc(20px * var(--ui-font-scale, 1));
                 line-height: 0.625;
                 text-align: center;
@@ -145,7 +145,7 @@ import type { DayCardText } from './restaurant-day-card.model';
                 margin: 0;
                 padding: 8px 12px;
                 background: var(--pmd-panel-bg);
-                border: 2px solid var(--pmd-gold, #f8d030);
+                border: 2px solid var(--pmd-gold);
                 border-radius: 4px;
                 color: var(--pmd-panel-text);
                 font-size: calc(16px * var(--ui-font-scale, 1));
@@ -155,7 +155,7 @@ import type { DayCardText } from './restaurant-day-card.model';
             .title {
                 display: block;
                 font-size: calc(18px * var(--ui-font-scale, 1));
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             /* Joins the panel to the badge, so a pointer on its way down keeps it open. */
             .rule::before {
@@ -172,7 +172,7 @@ import type { DayCardText } from './restaurant-day-card.model';
             .note {
                 display: block;
                 margin-top: 4px;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
         `,
     ],

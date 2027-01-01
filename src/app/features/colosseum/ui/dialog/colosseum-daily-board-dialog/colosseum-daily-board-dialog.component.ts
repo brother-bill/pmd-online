@@ -205,7 +205,7 @@ const NOTE_KEYS: Readonly<Record<Period, Readonly<Record<DailyBoardNote, string>
             }
 
             .day {
-                color: var(--pmd-gold-bright, #ffd86b);
+                color: var(--pmd-gold-bright);
             }
 
             .line:empty {

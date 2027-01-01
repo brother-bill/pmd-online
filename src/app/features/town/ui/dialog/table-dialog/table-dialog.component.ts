@@ -333,7 +333,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                 margin: 10px 0 4px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 font-weight: normal;
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
             }
 
             ul,
@@ -406,7 +406,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                 margin: 0 0 8px;
                 min-height: calc(15px * var(--ui-font-scale, 1));
                 font-size: calc(12px * var(--ui-font-scale, 1));
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
             }
 
             /* No scroller of its own: the frame body owns the dialog's only

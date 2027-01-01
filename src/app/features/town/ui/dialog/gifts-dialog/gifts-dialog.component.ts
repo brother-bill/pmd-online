@@ -327,7 +327,7 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
                 padding: 8px 10px;
                 border: 1px solid rgba(255, 255, 255, 0.3);
                 border-radius: 4px;
-                background: rgba(255, 255, 255, 0.07);
+                background: var(--pmd-card-fill);
             }
 
             .gift.empty {
@@ -357,7 +357,7 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
 
             .chip {
                 padding: 0 6px;
-                border: 1px solid rgba(255, 255, 255, 0.5);
+                border: 1px solid var(--pmd-control-edge);
                 border-radius: 8px;
                 font-size: max(var(--ui-text-floor, 0px), 11px);
                 line-height: 1.5;
@@ -516,7 +516,7 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
                 resize: vertical;
                 color: inherit;
                 background: rgba(0, 0, 0, 0.45);
-                border: 1px solid rgba(255, 255, 255, 0.5);
+                border: 1px solid var(--pmd-control-edge);
                 font: inherit;
                 font-size: 12px;
                 line-height: 1.35;

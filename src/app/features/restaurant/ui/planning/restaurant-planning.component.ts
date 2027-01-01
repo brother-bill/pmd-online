@@ -689,7 +689,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                 padding: 3px 4px;
                 text-align: left;
                 font-weight: normal;
-                border-bottom: 1px solid var(--pmd-hairline, rgb(255 255 255 / 0.18));
+                border-bottom: 1px solid var(--pmd-hairline);
             }
 
             .ledger thead th {

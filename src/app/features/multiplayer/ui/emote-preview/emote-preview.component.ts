@@ -158,7 +158,7 @@ export type EmotePreviewArt = 'loading' | 'portrait' | 'sprite' | 'particle' | '
                 height: var(--stage-height, 148px);
                 padding: var(--ui-space-2, 4px);
                 overflow: hidden;
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: var(--ui-radius-sm, 4px);
                 background: rgba(255, 255, 255, 0.05);
             }

@@ -146,7 +146,7 @@ interface ResultFact {
             }
 
             .run {
-                color: var(--pmd-gold-bright, #ffd86b);
+                color: var(--pmd-gold-bright);
             }
 
             .heading {
@@ -180,7 +180,7 @@ interface ResultFact {
             .reward {
                 margin: 0 0 calc(10px * var(--ui-chrome, 1));
                 padding: 8px 10px;
-                border: 1px solid rgba(255, 255, 255, 0.5);
+                border: 1px solid var(--pmd-control-edge);
                 border-radius: 4px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.5;
@@ -190,7 +190,7 @@ interface ResultFact {
                 margin: 0 0 4px;
                 font-size: inherit;
                 line-height: 1.4;
-                color: var(--pmd-gold-bright, #ffd86b);
+                color: var(--pmd-gold-bright);
             }
 
             .reward-lines {
@@ -216,7 +216,7 @@ interface ResultFact {
                 margin: 0 0 4px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.4;
-                color: var(--pmd-gold-bright, #ffd86b);
+                color: var(--pmd-gold-bright);
             }
 
             .line {
@@ -231,7 +231,7 @@ interface ResultFact {
                 background: rgba(0, 0, 0, 0.45);
                 /* White at 0.5 against the frame's navy and this fill, as the
                    Share seed field's edge (WCAG 1.4.11). */
-                border: 2px solid rgba(255, 255, 255, 0.5);
+                border: 2px solid var(--pmd-control-edge);
                 border-radius: 4px;
             }
 

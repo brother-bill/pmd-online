@@ -295,8 +295,8 @@ const OUTCOME_KEYS = {
                 box-sizing: border-box;
                 width: 100%;
                 height: 100%;
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: 4px;
                 color: white;
                 font-family: inherit;
@@ -308,8 +308,8 @@ const OUTCOME_KEYS = {
             }
 
             .icon.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.22);
-                border-color: rgba(128, 216, 255, 0.65);
+                background: var(--pmd-cursor-fill);
+                border-color: var(--pmd-cursor-edge);
             }
 
             /* After the cursor rule, so a cell that is both reads as chosen;

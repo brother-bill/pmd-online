@@ -953,7 +953,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 box-sizing: border-box;
                 height: var(--stage-height);
                 padding: var(--ui-space-2, 4px);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: var(--ui-radius-sm, 4px);
                 background: rgba(255, 255, 255, 0.05);
             }

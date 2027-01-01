@@ -241,7 +241,7 @@ const RANGES: readonly RangeControl[] = [
             .title {
                 margin: var(--ui-space-4) 0 calc(14px * var(--ui-chrome, 1));
                 padding-top: var(--ui-space-5);
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
                 font-size: calc(16px * var(--ui-font-scale, 1));
             }
 

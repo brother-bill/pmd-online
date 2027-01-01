@@ -328,7 +328,7 @@ interface RestockRow {
                 min-width: 0;
                 min-height: var(--ui-target-min, 24px);
                 background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.5);
+                border: 1px solid var(--pmd-control-edge);
                 border-radius: var(--ui-radius-sm);
                 color: inherit;
                 font: inherit;

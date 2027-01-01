@@ -269,7 +269,7 @@ export interface ItemShelfDetail {
                 box-sizing: border-box;
                 padding: var(--ui-space-4) calc(10px * var(--ui-chrome, 1));
                 background: rgba(12, 18, 38, 0.98);
-                border: 1px solid var(--pmd-gold, #d4af37);
+                border: 1px solid var(--pmd-gold);
                 border-radius: calc(6px * var(--ui-chrome, 1));
             }
 

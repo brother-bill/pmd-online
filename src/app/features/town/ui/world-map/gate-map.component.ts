@@ -380,11 +380,11 @@ const MIN_HIT_PX = 24;
 
             /* The scene curtain's bar, at the panel's size. */
             .loading-bar {
-                --lib-pb-color: var(--pmd-gold, #e8b848);
+                --lib-pb-color: var(--pmd-gold);
                 --lib-pb-track: var(--pmd-panel-bg);
                 width: min(160px, 60%);
                 height: 6px;
-                border: 1px solid var(--pmd-gold, #e8b848);
+                border: 1px solid var(--pmd-gold);
                 border-radius: 0;
             }
 
@@ -472,7 +472,7 @@ const MIN_HIT_PX = 24;
             .road-arrived,
             .road-home,
             .road-next {
-                stroke: var(--pmd-gold, #ffd76a);
+                stroke: var(--pmd-gold);
             }
 
             .road-highlight {
@@ -553,7 +553,7 @@ const MIN_HIT_PX = 24;
                 width: 42px;
                 height: 42px;
                 transform: translateX(-50%);
-                background: var(--pmd-gold, #ffd76a);
+                background: var(--pmd-gold);
                 clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
             }
 
@@ -662,7 +662,7 @@ const MIN_HIT_PX = 24;
 
             .pin-story {
                 border-radius: 30px;
-                background: var(--pmd-gold, #ffd76a);
+                background: var(--pmd-gold);
                 color: #3a230e;
             }
 
@@ -704,7 +704,7 @@ const MIN_HIT_PX = 24;
             }
 
             .node-slot.pmd-cursor-active .node {
-                outline: 2px solid var(--pmd-gold-bright, #ffe082);
+                outline: 2px solid var(--pmd-gold-bright);
                 outline-offset: 1px;
             }
 

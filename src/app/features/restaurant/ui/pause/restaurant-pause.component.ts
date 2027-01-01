@@ -61,7 +61,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 font-size: 13px;
                 line-height: 1.3;
                 text-align: center;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .menu {
                 display: grid;

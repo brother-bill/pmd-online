@@ -330,8 +330,8 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
                 display: flex;
                 align-items: center;
                 gap: 4px;
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: 4px;
                 padding: 5px 8px;
                 margin-bottom: 4px;
@@ -409,7 +409,7 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
                 gap: 4px;
                 margin-top: 6px;
                 padding-top: 10px;
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
             }
 
             .join-label {

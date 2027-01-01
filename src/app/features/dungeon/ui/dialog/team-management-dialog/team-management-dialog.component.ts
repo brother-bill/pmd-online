@@ -1384,8 +1384,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 box-sizing: border-box;
                 width: 100%;
                 height: 100%;
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: var(--ui-radius-sm);
                 color: inherit;
                 font: inherit;
@@ -1405,7 +1405,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             }
 
             .cell.party .icon.pmd-cursor-active {
-                border-color: rgba(128, 216, 255, 0.65);
+                border-color: var(--pmd-cursor-edge);
             }
 
             /* An open party slot: the frame and its slot word, nothing else. */
@@ -1426,8 +1426,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             /* The cursor cell, so the detail pane's subject is visible at a
                glance — alongside the focus ring, never instead of it. */
             .icon.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.22);
-                border-color: rgba(128, 216, 255, 0.65);
+                background: var(--pmd-cursor-fill);
+                border-color: var(--pmd-cursor-edge);
             }
 
             /* One select mode can never mark: the ⚓ on the face and the words in
@@ -1463,7 +1463,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 min-height: 0;
                 overflow: hidden;
                 padding-left: calc(10px * var(--ui-chrome, 1));
-                border-left: 1px solid rgba(255, 255, 255, 0.2);
+                border-left: 1px solid var(--pmd-divider);
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
@@ -1482,7 +1482,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 flex: 0 0 auto;
                 padding: var(--ui-space-3) 0 0;
                 border-left: 0;
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
                 /* Up against the box's last row (hub UI audit 2026-11-06: a
                    short roster left ~200px between the box and the details
                    on a 390x844 phone). The box keeps the whole height it

@@ -286,7 +286,7 @@ export function boardRows(view: MinigameView): { index: number; cells: BoardGrid
                which is now the rule everywhere. */
 
             .cell.is-selected {
-                box-shadow: inset 0 0 0 3px var(--pmd-gold, #e0b83c);
+                box-shadow: inset 0 0 0 3px var(--pmd-gold);
             }
 
             /* The hint is a SHAPE with a light border; colour is decoration.
@@ -301,7 +301,7 @@ export function boardRows(view: MinigameView): { index: number; cells: BoardGrid
                 height: calc(var(--cell) * 0.2);
                 border-radius: 50%;
                 border: max(1px, calc(var(--cell) * 0.045)) solid rgba(255, 255, 255, 0.92);
-                background: var(--pmd-gold-bright, #ffd54f);
+                background: var(--pmd-gold-bright);
             }
 
             /* Fills the padding box, which IS the ring clearance above — so

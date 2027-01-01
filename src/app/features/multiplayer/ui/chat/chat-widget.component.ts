@@ -31,7 +31,7 @@ import {
     type LibGameMenuOption,
     type LibGameMenuSelectEvent,
 } from '@singularity/ngx-ui';
-import { ChatKeyboardComponent } from './chat-keyboard.component';
+import { ChatKeyboardComponent } from '../../../../shared/components/chat-keyboard/chat-keyboard.component';
 import { ChatLineActionsComponent } from './chat-line-actions.component';
 import { ChatFriendPickerComponent } from './chat-friend-picker.component';
 import { ChatQuickLabelComponent } from './chat-quick-label.component';

@@ -804,8 +804,8 @@ interface BoardRow {
                 gap: var(--ui-space-4);
                 box-sizing: border-box;
                 min-height: calc(38px * var(--ui-font-scale, 1));
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: var(--ui-radius-sm);
                 padding: 6px 8px;
                 margin-bottom: 4px;
@@ -832,8 +832,8 @@ interface BoardRow {
             /* The cursor's row, so the window's position reads without
                waiting for the focus ring on the button inside it. */
             .mission.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.18);
-                border-color: rgba(128, 216, 255, 0.5);
+                background: var(--pmd-cursor-row-fill);
+                border-color: var(--pmd-cursor-row-edge);
             }
 
             .lines {

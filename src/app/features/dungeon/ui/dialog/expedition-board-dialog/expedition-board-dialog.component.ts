@@ -192,8 +192,8 @@ export type ExpeditionBoardResult =
                 display: flex;
                 align-items: center;
                 gap: 8px;
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: 4px;
                 padding: 6px 8px;
                 margin-bottom: 4px;

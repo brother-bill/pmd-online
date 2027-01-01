@@ -180,6 +180,31 @@
     --pmd-info: #80d8ff;
     --pmd-ok: #a5d6a7;
     --pmd-warn: #ffcc80;
+    //   --pmd-error a refusal, said beside its field: always with a ✖ or
+    //               words, never the color alone.
+    --pmd-error: #ff9b8f;
+
+    // White lines and fills over a dialog's navy, one MEANING each
+    // (docs/audit/repeated-dialog-code.md §3). A component writes the name,
+    // never the white.
+    //   --pmd-control-edge  an edge that must be seen: a typed field, a chip,
+    //                       a notice over the canvas. 4.6:1 on the frame's
+    //                       navy (WCAG 1.4.11).
+    //   --pmd-card-edge     round a card, a row or an item tile.
+    //   --pmd-card-fill     what such a card is filled with.
+    //   --pmd-divider       between two parts of one page.
+    //   --pmd-hairline      between two rows of figures, and over a total.
+    --pmd-control-edge: rgba(255, 255, 255, 0.5);
+    --pmd-card-edge: rgba(255, 255, 255, 0.2);
+    --pmd-card-fill: rgba(255, 255, 255, 0.07);
+    --pmd-divider: rgba(255, 255, 255, 0.2);
+    --pmd-hairline: rgba(255, 255, 255, 0.18);
+    // Where the cursor is, in --pmd-info at part strength: beside the focus
+    // ring, never instead of it. A tile of a grid, and a row of a list.
+    --pmd-cursor-fill: rgba(128, 216, 255, 0.22);
+    --pmd-cursor-edge: rgba(128, 216, 255, 0.65);
+    --pmd-cursor-row-fill: rgba(128, 216, 255, 0.18);
+    --pmd-cursor-row-edge: rgba(128, 216, 255, 0.5);
     // Something waiting on the player: the ONE count badge, ngx-ui's
     // `lib-game-count` (friend requests, unread chat). Gold since the redo
     // (owner 2026-12-10: the red dot with its white ring read as a phone's
@@ -860,7 +885,7 @@ app-chat-widget {
     --lib-game-btn-bg-selected: #585c4f;
     --lib-game-btn-bg-selected-hover: #74704a;
     --lib-game-btn-border-color: var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
-    --lib-game-btn-border-color-hover: var(--pmd-gold, #ffd76a);
+    --lib-game-btn-border-color-hover: var(--pmd-gold);
     --lib-game-btn-color: #fff;
 }
 

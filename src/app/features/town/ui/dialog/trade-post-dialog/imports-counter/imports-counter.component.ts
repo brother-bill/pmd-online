@@ -357,7 +357,7 @@ export class ImportsCounterState {
             }
 
             .price.this-way dd {
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
             }
 
             .step {
@@ -389,7 +389,7 @@ export class ImportsCounterState {
                 margin: 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
             }
 
             .action {

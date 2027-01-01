@@ -474,8 +474,8 @@ interface Candidate {
                 gap: var(--ui-space-1) var(--ui-space-4);
                 box-sizing: border-box;
                 min-height: calc(36px * var(--ui-font-scale, 1));
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: var(--ui-radius-sm);
                 padding: var(--ui-space-1) var(--ui-space-4);
                 margin-bottom: var(--ui-space-1);
@@ -483,8 +483,8 @@ interface Candidate {
             }
 
             .row.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.18);
-                border-color: rgba(128, 216, 255, 0.5);
+                background: var(--pmd-cursor-row-fill);
+                border-color: var(--pmd-cursor-row-edge);
             }
 
             .row.empty {
@@ -584,8 +584,8 @@ interface Candidate {
             }
 
             .chip.here {
-                border-color: var(--pmd-gold, #d4af37);
-                color: var(--pmd-gold-bright, #ffe082);
+                border-color: var(--pmd-gold);
+                color: var(--pmd-gold-bright);
             }
 
             .action {

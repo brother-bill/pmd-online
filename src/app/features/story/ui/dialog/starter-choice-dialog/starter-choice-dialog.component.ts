@@ -480,7 +480,7 @@ interface StarterCard {
             .suggested {
                 font-size: 0.75rem;
                 line-height: 1.1;
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
             }
 
             .hint {

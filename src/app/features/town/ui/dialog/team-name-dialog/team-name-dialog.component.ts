@@ -3,21 +3,18 @@ import {
     Component,
     DestroyRef,
     computed,
-    effect,
     inject,
     signal,
     viewChild,
 } from '@angular/core';
-import type { ElementRef } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { TeamNameService } from '../../../services/team/team-name.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';
-import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
+import { PmdNameFieldComponent } from '../../../../../shared/components/name-field/name-field.component';
 import {
     DEFAULT_TEAM_NAME,
     TEAM_NAME_MAX_LENGTH,
@@ -69,56 +66,25 @@ export type TeamNameDialogResult = string;
     selector: 'app-team-name-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFootRowDirective, PmdDialogFrameComponent, ChatKeyboardComponent],
+    imports: [LibGameButtonDirective, PmdDialogFootRowDirective, PmdDialogFrameComponent, PmdNameFieldComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
             <form class="form" novalidate (submit)="onSubmit($event)">
                 <p class="body">{{ body() }}</p>
-                <label class="label" for="pmd-team-name">{{ t('story.team_name.label') }}</label>
-                <input
-                    #field
-                    id="pmd-team-name"
-                    class="field"
-                    type="text"
-                    autocomplete="off"
-                    spellcheck="false"
-                    cdkFocusInitial
-                    [attr.maxlength]="max"
-                    [value]="draft()"
+                <app-pmd-name-field
+                    focusFirst
+                    fieldId="pmd-team-name"
+                    [label]="t('story.team_name.label')"
+                    [max]="max"
                     [placeholder]="defaultName"
-                    [readOnly]="keyboardOpen() || saving()"
-                    [attr.aria-invalid]="!!shownRefusal() || null"
-                    aria-describedby="pmd-team-name-hint pmd-team-name-error"
-                    (input)="onInput($event)"
-                    (click)="onFieldClick()" />
-                <p class="note" id="pmd-team-name-hint">
-                    {{ t('story.team_name.count', { n: count(), max: max }) }}
-                    · {{ t('story.team_name.hint', { max: max }) }}
-                </p>
-                <p class="error" id="pmd-team-name-error" aria-live="polite">
-                    @if (shownRefusal(); as why) {
-                    <span aria-hidden="true">✖</span> {{ why }}
-                    }
-                </p>
-                <button
-                    type="button"
-                    libGameBtn variant="secondary" class="small keyboard-toggle"
-                    [attr.aria-expanded]="keyboardOpen()"
-                    (click)="toggleKeyboard()">
-                    {{ t(keyboardOpen() ? 'story.team_name.hideKeyboard' : 'story.team_name.keyboard') }}
-                </button>
-                @if (keyboardOpen()) {
-                <div #keys class="keys">
-                    <app-chat-keyboard
-                        [text]="draft()"
-                        (textChange)="setDraft($event)"
-                        [maxChars]="max"
-                        [padNav]="false"
-                        [sendLabel]="t('story.team_name.save')"
-                        (send)="onSubmit()" />
-                </div>
-                }
+                    [hint]="hint()"
+                    [error]="shownRefusal()"
+                    [busy]="saving()"
+                    [sendLabel]="t('story.team_name.save')"
+                    [text]="draft()"
+                    (textChange)="setDraft($event)"
+                    (send)="onSubmit()" />
                 <!-- Inside the form rather than in the frame's footer slot:
                      projection reaches only the frame's direct children, and
                      Save has to be this form's submit button. -->
@@ -151,56 +117,6 @@ export type TeamNameDialogResult = string;
                 line-height: 1.5;
             }
 
-            .label {
-                font-size: 13px;
-                line-height: 1.3;
-            }
-
-            .field {
-                min-height: 32px;
-                /* Room for the dialogs' one inset focus ring (styles.scss),
-                   which is painted 5px in from the border edge. */
-                padding: 6px 8px;
-                /* A colour, not --pmd-menu-border (a border-IMAGE value). White
-                   at 0.5 holds 4.6:1 against the frame's navy (WCAG 1.4.11),
-                   the café sign field's measurement. */
-                border: 1px solid rgba(255, 255, 255, 0.5);
-                background: rgba(0, 0, 0, 0.35);
-                color: inherit;
-                font: inherit;
-                font-size: 14px;
-                line-height: 1.3;
-            }
-
-            .field[aria-invalid='true'] {
-                border-color: #ff9b8f;
-            }
-
-            .note,
-            .error {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), 11px);
-                line-height: 1.35;
-            }
-
-            .error {
-                min-height: 1.35em;
-                color: #ff9b8f;
-            }
-
-            .keyboard-toggle {
-                align-self: flex-start;
-            }
-
-            .lib-game-btn.small {
-                font-size: max(var(--ui-text-floor, 0px), 11px);
-                padding: 6px 10px;
-            }
-
-            .keys {
-                font-size: max(var(--ui-text-floor, 0px), 11px);
-            }
-
             .actions {
                 display: flex;
                 flex-wrap: wrap;
@@ -212,8 +128,6 @@ export type TeamNameDialogResult = string;
 })
 export class TeamNameDialogComponent {
     protected readonly t = injectText();
-    private readonly dialogs = inject(DialogService);
-    private readonly inputDevice = inject(InputDeviceService);
     private readonly teamNames = inject(TeamNameService);
     private readonly crashReports = inject(CrashReportService);
     protected readonly dialogRef =
@@ -226,16 +140,13 @@ export class TeamNameDialogComponent {
     protected readonly defaultName = DEFAULT_TEAM_NAME;
 
     protected readonly draft = signal(this.data.mode === 'rename' ? this.data.current : '');
-    protected readonly keyboardOpen = signal(false);
     protected readonly saving = signal(false);
     /** The player has typed, or pressed Save: from here on a refusal is shown. */
     private readonly touched = signal(false);
     private readonly saveFailed = signal(false);
     private saved = false;
 
-    private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
-    private readonly keys = viewChild<ElementRef<HTMLElement>>('keys');
-    private releaseClaim: (() => void) | null = null;
+    private readonly field = viewChild.required(PmdNameFieldComponent);
 
     protected readonly title = computed(() => {
         if (this.unfit) return this.t('story.team_name.title_unfit');
@@ -249,7 +160,6 @@ export class TeamNameDialogComponent {
         if (this.unfit) return this.t('story.team_name.later');
         return this.first ? this.t('story.team_name.keep', { name: this.defaultName }) : this.t('story.team_name.cancel');
     });
-    protected readonly count = computed(() => this.draft().trim().length);
     private readonly check = computed((): TeamNameCheck => {
         const check = checkTeamName(this.draft());
         // The one name known to be refused that this device's own rule lets through.
@@ -263,17 +173,7 @@ export class TeamNameDialogComponent {
     });
 
     constructor() {
-        // B closes the on-screen keyboard, not the dialog; the pad's walk stays on its keys.
-        effect(() => {
-            const keys = this.keys()?.nativeElement;
-            if (keys && !this.releaseClaim) {
-                this.releaseClaim = this.dialogs.claimInput({ element: keys, cancel: () => this.closeKeyboard() });
-            } else if (!keys && this.releaseClaim) {
-                this.releaseKeyboardClaim();
-            }
-        });
         inject(DestroyRef).onDestroy(() => {
-            this.releaseKeyboardClaim();
             // The one-time prompt is answered by ANY way out — Keep, ESC, B,
             // a scene handoff — so it is asked once, as promised, and the
             // Tab menu's row is where a player changes their mind.
@@ -286,24 +186,15 @@ export class TeamNameDialogComponent {
         });
     }
 
+    /** Under the field: how many letters are in it, and what a name may be. */
+    protected hint(): string {
+        return `${this.t('story.team_name.count', { n: this.draft().trim().length, max: this.max })} · ${this.t('story.team_name.hint', { max: this.max })}`;
+    }
+
     protected setDraft(value: string): void {
         this.draft.set(value);
         this.touched.set(true);
         this.saveFailed.set(false);
-    }
-
-    protected onInput(event: Event): void {
-        this.setDraft((event.target as HTMLInputElement).value);
-    }
-
-    /** A on the field (the pad's click) brings up the keys; a mouse or a finger types as usual. */
-    protected onFieldClick(): void {
-        if (this.inputDevice.device() === 'gamepad') this.keyboardOpen.set(true);
-    }
-
-    protected toggleKeyboard(): void {
-        if (this.keyboardOpen()) this.closeKeyboard();
-        else this.keyboardOpen.set(true);
     }
 
     /** Enter, Save, or the on-screen keyboard's Save key. */
@@ -319,8 +210,8 @@ export class TeamNameDialogComponent {
         this.saveFailed.set(false);
         const check = this.check();
         if (!check.ok) {
-            this.closeKeyboard();
-            this.field()?.nativeElement.focus();
+            this.field().closeKeys();
+            this.field().focus();
             return;
         }
         // Renaming to the name it already has is a Cancel, not a write.
@@ -340,18 +231,6 @@ export class TeamNameDialogComponent {
         } finally {
             this.saving.set(false);
         }
-    }
-
-    private closeKeyboard(): void {
-        if (!this.keyboardOpen()) return;
-        this.keyboardOpen.set(false);
-        this.releaseKeyboardClaim();
-        queueMicrotask(() => this.field()?.nativeElement.focus());
-    }
-
-    private releaseKeyboardClaim(): void {
-        this.releaseClaim?.();
-        this.releaseClaim = null;
     }
 }
 

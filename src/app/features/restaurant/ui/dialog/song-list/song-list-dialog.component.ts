@@ -144,7 +144,7 @@ export interface SongListDialogData {
                 margin: 0;
                 font-size: max(var(--ui-text-floor, 0px), 0.75rem);
                 line-height: 1.3;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .close {
                 flex: 0 0 auto;

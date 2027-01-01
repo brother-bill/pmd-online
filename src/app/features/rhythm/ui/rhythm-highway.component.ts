@@ -223,7 +223,7 @@ export interface RhythmJudgementFlash {
                 --rh-lane: #7fe0ff;
             }
             [data-lane='down'] {
-                --rh-lane: var(--pmd-gold, #ffd76a);
+                --rh-lane: var(--pmd-gold);
             }
             [data-lane='up'] {
                 --rh-lane: #ff9de2;
@@ -460,7 +460,7 @@ export interface RhythmJudgementFlash {
                 letter-spacing: 0.14em;
             }
             .card-title {
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
                 font-size: min(calc(24px * var(--ui-font-scale, 1)), calc(var(--rh-bh) * 0.07));
                 line-height: 0.85;
             }
@@ -494,9 +494,9 @@ export interface RhythmJudgementFlash {
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                border: 5px solid var(--pmd-gold, #ffd76a);
+                border: 5px solid var(--pmd-gold);
                 border-radius: 50%;
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
                 font-size: min(calc(48px * var(--ui-font-scale, 1)), calc(var(--rh-bh) * 0.13), 45cqh);
                 line-height: 0.7;
                 font-variant-numeric: tabular-nums;

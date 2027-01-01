@@ -336,7 +336,7 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
             .deeds {
                 margin-top: 10px;
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
                 padding-top: 8px;
             }
 
@@ -417,7 +417,7 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
             .yard {
                 margin-top: 10px;
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
                 padding-top: 8px;
             }
 

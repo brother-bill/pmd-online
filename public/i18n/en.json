@@ -12559,8 +12559,6 @@
             "label": "Nickname",
             "count": "{{n}} / {{max}}",
             "hint": "Up to {{max}} characters. Leave it empty to call it {{species}} again.",
-            "keyboard": "On-screen keyboard",
-            "hideKeyboard": "Hide the keyboard",
             "save": "Save nickname",
             "clear": "Clear nickname",
             "cancel": "Cancel",

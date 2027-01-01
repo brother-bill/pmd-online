@@ -51,7 +51,7 @@ import { CommunityLinksService } from '../../../services/community-links/communi
             .controls-title {
                 margin-top: var(--ui-space-4);
                 padding-top: var(--ui-space-5);
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
             }
 
             .account-row {

@@ -100,7 +100,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                    shorthand invalid, so the declaration was dropped and no
                    edge drawn. White at 0.5 over --pmd-panel-bg is 5.2:1
                    (WCAG 1.4.11); --hud-panel-border, at 0.28, is only 2.4:1. */
-                border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
+                border: max(1px, 0.08em) solid var(--pmd-control-edge);
                 border-radius: 0.5em;
                 background: var(--pmd-panel-bg);
                 color: #fff;

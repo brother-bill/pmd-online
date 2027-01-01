@@ -355,8 +355,8 @@ type ResidentSide = 'here' | 'waiting';
                 /* No padding of its own: styles.scss's --lib-game-ring-clearance
                    floor is the one that applies, so the inset focus ring has
                    the band it needs and the audit has nothing to argue with. */
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: var(--ui-radius-sm);
                 color: inherit;
                 font: inherit;
@@ -371,8 +371,8 @@ type ResidentSide = 'here' | 'waiting';
             /* The cursor cell, so the window's position is visible at a
                glance — alongside the focus ring, never instead of it. */
             .icon.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.22);
-                border-color: rgba(128, 216, 255, 0.65);
+                background: var(--pmd-cursor-fill);
+                border-color: var(--pmd-cursor-edge);
             }
 
             /* The panel's large face. A cell's face is app-pokemon-icon
@@ -401,7 +401,7 @@ type ResidentSide = 'here' | 'waiting';
                 box-sizing: border-box;
                 padding: var(--ui-space-4) calc(10px * var(--ui-chrome, 1));
                 background: rgba(12, 18, 38, 0.98);
-                border: 1px solid var(--pmd-gold, #d4af37);
+                border: 1px solid var(--pmd-gold);
                 border-radius: calc(6px * var(--ui-chrome, 1));
             }
 
