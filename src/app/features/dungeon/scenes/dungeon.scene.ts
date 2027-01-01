@@ -4262,6 +4262,7 @@ export class DungeonScene extends BaseScene {
                 joiningInProgress,
                 ...(alreadyPlayed ? { alreadyPlayed } : {}),
                 place: this.exitPlace,
+                dungeonId: this.partyDungeonId(),
                 missionIds: this.activeMissions?.map(entry => entry.mission.id) ?? [],
                 escorts: this.floorEscortSnapshots(),
                 missionItems: [...(this.missionItemTiles ?? [])].map(
