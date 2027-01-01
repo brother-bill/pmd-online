@@ -1292,14 +1292,15 @@ export class ColosseumHudComponent {
         });
         destroyRef.onDestroy(() => holdPad(false));
 
-        // The two panels on the pad, for as long as the overlay is up.
+        // The HUD's toggles on the pad, for as long as the overlay is up. No
+        // repeat: a held button is one press, or it flips them on and off.
         let registered = false;
         effect(() => {
             const active = this.store.active();
             untracked(() => {
                 if (active && !registered) {
                     for (const action of COLOSSEUM_ACTIONS) {
-                        this.gamepad.registerAction(action, { gamepad: { buttons: [...this.bindings.buttonsFor(action)] } });
+                        this.gamepad.registerAction(action, { gamepad: { buttons: [...this.bindings.buttonsFor(action)] }, repeat: false });
                     }
                     registered = true;
                 } else if (!active && registered) {

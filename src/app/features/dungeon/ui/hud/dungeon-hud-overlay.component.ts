@@ -2094,25 +2094,26 @@ export class DungeonHudOverlayComponent {
     /**
      * The pad's half of the mode: R3 (or whatever `dhud.hud-focus` is bound
      * to, minus the floor's own buttons) steps it like F6; inside it the d-pad walks the focused group as
-     * arrow keys, A presses the focused control and B leaves.
+     * arrow keys, A presses the focused control and B leaves. R3, L3 and A
+     * do not repeat: held, they would flip the mode or a fold on and off.
      */
     private registerFocusPad(): void {
         effect(() => {
             const buttons = hudPadButtons(this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_HUD_FOCUS));
-            untracked(() => this.gamepad.registerAction(HUD_FOCUS_PAD.TOGGLE, { gamepad: { buttons } }));
+            untracked(() => this.gamepad.registerAction(HUD_FOCUS_PAD.TOGGLE, { gamepad: { buttons }, repeat: false }));
         });
         effect(() => {
             const buttons = hudPadButtons(this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_MAP_WALK));
-            untracked(() => this.gamepad.registerAction(HUD_FOCUS_PAD.MAP, { gamepad: { buttons } }));
+            untracked(() => this.gamepad.registerAction(HUD_FOCUS_PAD.MAP, { gamepad: { buttons }, repeat: false }));
         });
         const fixed: [string, number][] = [
             [HUD_FOCUS_PAD.UP, LibGamepadButton.DPAD_UP],
             [HUD_FOCUS_PAD.DOWN, LibGamepadButton.DPAD_DOWN],
             [HUD_FOCUS_PAD.LEFT, LibGamepadButton.DPAD_LEFT],
             [HUD_FOCUS_PAD.RIGHT, LibGamepadButton.DPAD_RIGHT],
-            [HUD_FOCUS_PAD.CONFIRM, LibGamepadButton.A],
             [HUD_FOCUS_PAD.BACK, LibGamepadButton.B],
         ];
+        this.gamepad.registerAction(HUD_FOCUS_PAD.CONFIRM, { gamepad: { buttons: [LibGamepadButton.A] }, repeat: false });
         for (const [action, button] of fixed) this.gamepad.registerAction(action, { gamepad: { buttons: [button] } });
         this.gamepad
             .buttonEvents()

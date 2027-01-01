@@ -8,7 +8,8 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
 import { moveDetails } from '../../../../shared/lib/pokemon-data';
-import { LibGamepadService, LibSoundFxService, pressActivationKey } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService, LibSoundFxService, pressActivationKey } from '@singularity/ngx-ui';
+import { holdPadButton } from '../../../../../testing/hold-pad-button';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enInstant } from '../../../../../testing/en-pack';
 import { FORME_MOVES } from '../../../../../testing/forme-move-cases';
@@ -717,6 +718,33 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
             expect(openDialog).toHaveBeenLastCalledWith(TownItemUseDialogComponent, {
                 data: { itemId: 'zinc', source: 'bag' },
             });
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('a held START or Escape opens the menu and leaves it open', () => {
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            extra: [{ provide: LibGamepadService, useClass: LibGamepadService }],
+        });
+        const open = () => {
+            fixture.detectChanges();
+            return (fixture.nativeElement as HTMLElement).querySelector('.ground-menu') !== null;
+        };
+        const escape = (repeat: boolean) =>
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape', repeat, cancelable: true }));
+        try {
+            const seen: boolean[] = [];
+            holdPadButton(TestBed.inject(LibGamepadService), LibGamepadButton.START, () => seen.push(open()));
+            expect(new Set(seen)).toEqual(new Set([true]));
+            escape(false);
+            expect(open()).toBe(false);
+            escape(false);
+            escape(true);
+            escape(true);
+            expect(open()).toBe(true);
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();

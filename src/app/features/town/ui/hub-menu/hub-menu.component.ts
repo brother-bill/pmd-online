@@ -1698,8 +1698,10 @@ export class HubMenuComponent {
     }
 
     private registerPadActions(): void {
+        // No repeat: held, START would open and shut the menu in turn.
         this.gamepad.registerAction(PAD_ACTIONS.TOGGLE, {
             gamepad: { buttons: [LibGamepadButton.START] },
+            repeat: false,
         });
         this.gamepad.registerAction(PAD_ACTIONS.UP, {
             gamepad: { buttons: [LibGamepadButton.DPAD_UP] },
@@ -1778,7 +1780,8 @@ export class HubMenuComponent {
         switch (event.key) {
             case 'Escape':
                 event.preventDefault();
-                this.closeMenu();
+                // Not the Escape that opened it, still held.
+                if (!event.repeat) this.closeMenu();
                 break;
             case 'ArrowUp':
                 event.preventDefault();

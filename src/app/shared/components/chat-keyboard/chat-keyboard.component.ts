@@ -16,6 +16,7 @@ import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { injectText } from '../../../core/services/i18n/inject-text';
 import { BALANCE } from '../../config/balance.config';
+import { isToggle } from '../../lib/input/confirm-hold';
 import { virtualStickDeflected } from '../../lib/input/virtual-pad';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 
@@ -104,6 +105,8 @@ export class ChatKeyboardComponent {
     private readonly inputDevice = inject(InputDeviceService);
     private readonly destroyRef = inject(DestroyRef);
     private stickDirection = '';
+    /** The pad actions that are down: a further "down" of one is a repeat. */
+    private readonly held = new Set<string>();
 
     private padRegistered = false;
 
@@ -116,8 +119,13 @@ export class ChatKeyboardComponent {
             this.padRegistered = true;
         });
         this.pad.buttonEvents().pipe(takeUntilDestroyed()).subscribe(event => {
+            const held = this.held.has(event.action);
+            if (event.type === 'down') this.held.add(event.action);
+            else this.held.delete(event.action);
             if (event.type !== 'down' || this.disabled() || !this.padNav()) return;
             const binding = PAD[event.action as keyof typeof PAD];
+            // A held A types on and deletes on, but flips Shift or Symbols once.
+            if (held && binding?.key === 'Enter' && isToggle(this.host.nativeElement.ownerDocument.activeElement)) return;
             if (binding) this.navigate(binding.key);
         });
         // One step per deliberate stick deflection; d-pad holds use the

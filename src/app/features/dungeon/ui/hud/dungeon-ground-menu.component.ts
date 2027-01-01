@@ -2156,9 +2156,11 @@ export class DungeonGroundMenuComponent {
 
     private registerPadActions(): void {
         // START or X both toggle — X matches the hub's interact button, so
-        // one thumb button covers "open the menu / interact" everywhere
+        // one thumb button covers "open the menu / interact" everywhere. No
+        // repeat, here or on the bag key: held, it would open and shut in turn.
         this.gamepad.registerAction(PAD_ACTIONS.TOGGLE, {
             gamepad: { buttons: [LibGamepadButton.START, LibGamepadButton.X] },
+            repeat: false,
         });
         this.gamepad.registerAction(PAD_ACTIONS.UP, {
             gamepad: { buttons: [LibGamepadButton.DPAD_UP] },
@@ -2191,7 +2193,7 @@ export class DungeonGroundMenuComponent {
         // Controls dialog refused those gives way to the floor, #6105)
         effect(() => {
             const buttons = floorFreeButtons(this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_BAG));
-            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.BAG, { gamepad: { buttons } }));
+            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.BAG, { gamepad: { buttons }, repeat: false }));
         });
     }
 
@@ -2594,6 +2596,12 @@ export class DungeonGroundMenuComponent {
         // HUD focus mode (doc 69 §6.2) owns the keyboard: Tab walks the
         // HUD's controls there and Escape leaves the mode, neither opens us
         if (this.store.hudFocusActive()) return;
+        // A held Escape is one press: its repeats would open and shut the
+        // menu in turn, or open it after the press that closed something else
+        if (event.key === 'Escape' && event.repeat) {
+            event.preventDefault();
+            return;
+        }
         // Tab is never ours: it moves focus as the browser moves it, as in
         // town (owner 2026-12-01). ESC (and START on a pad) is the game's
         // menu key everywhere; with

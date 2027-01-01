@@ -20,7 +20,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 import { ConfirmGrace } from '../../../shared/lib/input/confirm-grace';
-import { ConfirmHold } from '../../../shared/lib/input/confirm-hold';
+import { ConfirmHold, isToggle } from '../../../shared/lib/input/confirm-hold';
 import { PointerGrace } from '../../../shared/lib/input/pointer-grace';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 import { DialogPageInputService, PMD_PAGE_OWNER_ATTR } from '../input/dialog-page-input.service';
@@ -1443,6 +1443,13 @@ export class DialogService {
         if (this.isHeldDirection(event) || this.isHeldConfirm(event)) {
             event.preventDefault();
             event.stopPropagation();
+            return;
+        }
+        // Anywhere in the game, dialog or none: the browser clicks a button
+        // again on every repeat of a held Enter, which flips a toggle on and
+        // off. Only the click is canceled, as in `refusesConfirmKey`.
+        if (event.repeat && event.key === 'Enter' && isToggle(event.target)) {
+            event.preventDefault();
             return;
         }
         if (!this.driving() || this.selfDriven()) return;

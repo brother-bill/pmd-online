@@ -5,6 +5,7 @@ import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singula
 import { TranslationService } from '@singularity/ngx-utils';
 import { makeElementsVisible } from '../../../../testing/fakes/offset-parent';
 import { enTranslation } from '../../../../testing/fakes/translation';
+import { holdPadButton } from '../../../../testing/hold-pad-button';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
@@ -638,6 +639,36 @@ describe('the Colosseum\'s panels under an open dialog', () => {
                         expect(skipHold).toHaveBeenCalledTimes(1);
                     });
                 }
+            });
+        });
+
+        describe('a held button or key is one press, with no dialog open', () => {
+            const ACTIONS = ['KIT', 'LOG', 'CONTROL', 'ITEM', 'PAUSE'] as const;
+            const bout = async () => {
+                const asked: string[] = [];
+                const store = await mountHud({ setPaused: () => asked.push('PAUSE'), hopToggle: () => asked.push('CONTROL'), itemToggle: () => asked.push('ITEM') });
+                watch(store);
+                await settle();
+                vi.spyOn(store, 'togglePanel').mockImplementation(panel => void asked.push(panel?.toUpperCase() ?? 'none'));
+                return asked;
+            };
+
+            it.each(ACTIONS)('the pad\'s %s button', async name => {
+                const asked = await bout();
+                const button = TestBed.inject(InputBindingsService).buttonsFor(INPUT_ACTIONS[`COLOSSEUM_${name}`])[0]!;
+                holdPadButton(pad, button);
+                expect(asked).toEqual([name]);
+                press(button);
+                expect(asked).toEqual([name, name]);
+            });
+
+            it.each(ACTIONS)('the %s key', async name => {
+                const asked = await bout();
+                const held = TestBed.inject(InputBindingsService).keysFor(INPUT_ACTIONS[`COLOSSEUM_${name}`])[0]!;
+                for (const repeat of [false, true, true, true]) {
+                    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: held, repeat, bubbles: true, cancelable: true }));
+                }
+                expect(asked).toEqual([name]);
             });
         });
 

@@ -99,7 +99,8 @@ export class TutorialSkipComponent {
             const button = this.skip()?.nativeElement;
             untracked(() => button?.focus());
         });
-        this.pad.registerAction(PAD.menu, { gamepad: { buttons: [LibGamepadButton.START] } });
+        // No repeat: held, START would open and shut the menu in turn.
+        this.pad.registerAction(PAD.menu, { gamepad: { buttons: [LibGamepadButton.START] }, repeat: false });
         this.pad.registerAction(PAD.select, { gamepad: { buttons: [LibGamepadButton.A] } });
         this.pad.registerAction(PAD.back, { gamepad: { buttons: [LibGamepadButton.B] } });
         this.pad.buttonEvents().pipe(takeUntilDestroyed(destroy)).subscribe(event => {
