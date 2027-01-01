@@ -23,6 +23,7 @@ import { SCENE_EDITOR_DIALOG, type SceneEditorDialogData } from '../../../../../
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { injectDialogData } from '../../../../../core/services/dialog/dialog-key';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { MusicService } from '../../../../../core/services/music/music.service';
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
@@ -921,6 +922,7 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
     ],
 })
 export class SceneEditorComponent {
+    protected readonly t = injectText();
     protected readonly K = K;
     protected readonly session = inject(SceneEditorSession);
     private readonly trans = inject(TranslationService);
@@ -2039,12 +2041,6 @@ export class SceneEditorComponent {
     private saveWords(state: SceneEditorSaveState): string {
         if (this.loadState() !== 'opened') return '';
         return this.t(`${K}.save.${state}`, { n: String(this.findings().length) });
-    }
-
-    /** Key → words; a missing key renders AS the key (authors see gaps). */
-    protected t(key: string, params?: Record<string, string>): string {
-        const value: unknown = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /** A key's words, or null when the pack has none (an anchor we have no name for). */
