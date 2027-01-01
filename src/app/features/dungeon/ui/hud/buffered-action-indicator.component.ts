@@ -10,7 +10,8 @@ import { HudIconComponent, type HudIconName } from '../../../../shared/component
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
 import { TypeIconComponent } from '../../../../shared/components/type-icon/type-icon.component';
 import { hasItemIcon } from '../../../../shared/lib/items/item-icon';
-import { moveDetails } from '../../../../shared/lib/pokemon-data/pmd-move-adapter';
+import { bodyMoveUser, userMoveDetails, type MoveUser } from '../../../../shared/lib/pokemon-data';
+import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 
 /** The one picture in the waiting ring. */
 export type BufferedActionPicture =
@@ -20,12 +21,13 @@ export type BufferedActionPicture =
 
 /**
  * What the ring is drawn around: a move's type, as on its card (a move has no
- * picture of its own), an item's own picture, or a glyph for the rest.
+ * picture of its own), an item's own picture, or a glyph for the rest. `user`
+ * is whose turn it waits for: its forme can change the move's type.
  */
-export function bufferedActionPicture(action: EntityAction): BufferedActionPicture {
+export function bufferedActionPicture(action: EntityAction, user?: MoveUser): BufferedActionPicture {
     if (action.type === 'attack') {
         return action.moveName
-            ? { kind: 'move', type: moveDetails(action.moveName).type }
+            ? { kind: 'move', type: userMoveDetails(action.moveName, user).type }
             : { kind: 'glyph', name: 'combat' };
     }
     if (action.type === 'fish') return { kind: 'glyph', name: 'fish' };
@@ -248,6 +250,7 @@ export class BufferedActionIndicatorComponent {
     protected readonly t = injectText();
     private readonly actions = inject(DungeonActionService);
     private readonly inputDevice = inject(InputDeviceService);
+    private readonly store = inject(DungeonTurnStore);
 
     /** `chip`: the words, in the panel. `ring`: the button beside it, and the live region. */
     readonly form = input<'chip' | 'ring'>('chip');
@@ -261,10 +264,15 @@ export class BufferedActionIndicatorComponent {
         return action ? this.line(action) : null;
     });
 
+    /** The leader as its moves' user: the same object until its species or forme changes. */
+    private readonly leader = computed(() => bodyMoveUser(this.store.playerEntity()), {
+        equal: (a, b) => a?.species === b?.species && a?.formeSpecies === b?.formeSpecies,
+    });
+
     /** The ring's picture; a glyph once an item's own fails to load. */
     protected readonly picture = linkedSignal(() => {
         const action = this.actions.buffered();
-        return action ? bufferedActionPicture(action) : null;
+        return action ? bufferedActionPicture(action, this.leader()) : null;
     });
 
     protected noPicture(): void {

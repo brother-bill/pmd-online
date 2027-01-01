@@ -6,7 +6,7 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { MOVE_REPLACE_DIALOG } from '../../../../core/dialogs/move-replace.dialog';
 import { getItemDef, type ItemDef } from '../../../../shared/config/item-registry';
-import { getPMDMove } from '../../../../shared/lib/pokemon-data';
+import { entryMoveUser, getPMDMove } from '../../../../shared/lib/pokemon-data';
 import type { TmLearnability } from '../../../../shared/lib/items/item-target';
 import { canLearnMove, normalizeMoveLinks, ppAfterTm, teachMoveFromTm } from '../../../dungeon/lib/progression';
 import { townUseKind, type TownItemSource } from './town-item-use';
@@ -274,7 +274,7 @@ export class TownItemUseService {
     private async askForget(member: PmdRosterEntry, move: string): Promise<string | null> {
         const ref = this.dialogs.openDialog(
             MOVE_REPLACE_DIALOG,
-            { data: { speciesName: pokemonName(member), newMove: move, currentMoves: [...member.moves] } },
+            { data: { speciesName: pokemonName(member), newMove: move, currentMoves: [...member.moves], user: entryMoveUser(member) } },
             // The A that picked the Pokémon may still be down when it opens.
             { prompt: true },
         );

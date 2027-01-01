@@ -38,7 +38,7 @@ import type { CraftIngredient } from '../../../../../shared/config/craft-recipes
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { craftCounts, ingredientSpendPlan } from '../../../../../shared/lib/craft-resolver/craft-resolver';
-import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
+import { entryMoveUser, getPMDMove } from '../../../../../shared/lib/pokemon-data';
 import {
     TM_TUTOR_MATERIALS,
     canPayTutor,
@@ -253,7 +253,7 @@ let nextDetailsId = 0;
 
                 @if (shownMove() !== null) {
                 <div class="details" aria-live="polite" aria-atomic="true">
-                    <app-move-details [id]="detailsId" [move]="shownMove()" />
+                    <app-move-details [id]="detailsId" [move]="shownMove()" [user]="moveUser()" />
                     @if (otherLearners(); as line) {
                     <p class="others">{{ line }}</p>
                     }
@@ -459,6 +459,12 @@ export class MoveRelearnerDialogComponent {
     protected readonly member = computed(
         () => this.party().find(entry => entry.id === this.memberId()) ?? null,
     );
+
+    /** The chosen member as its moves' user, for the type its form gives one. */
+    protected readonly moveUser = computed(() => {
+        const member = this.member();
+        return member ? entryMoveUser(member) : null;
+    });
 
     /** The player hatched the chosen Pokémon, so its egg moves cost less. */
     private readonly hatched = computed(() => {
@@ -707,7 +713,7 @@ export class MoveRelearnerDialogComponent {
 
     private moveRow(name: string, state: string, price: string, materials: readonly MaterialPart[] = []): RelearnerMoveRow {
         const full = getPMDMove(name).pp;
-        return { name, ...moveRowFacts(name), pp: { now: full, max: full }, state, price, materials };
+        return { name, ...moveRowFacts(name, this.moveUser()), pp: { now: full, max: full }, state, price, materials };
     }
 
     /**

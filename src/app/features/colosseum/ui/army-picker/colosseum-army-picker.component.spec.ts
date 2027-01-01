@@ -6,6 +6,7 @@ import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait
 import type { PortraitManifest } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { MovePreviewComponent } from '../../../../shared/components/move-details/move-preview.component';
 import { ColosseumArmyPickerComponent } from './colosseum-army-picker.component';
+import { FORME_MOVES } from '../../../../../testing/forme-move-cases';
 import {
     ARMY_PICKER_CARD_COLUMNS,
     ARMY_PICKER_OFFER_COLUMNS,
@@ -137,6 +138,19 @@ describe('ColosseumArmyPickerComponent', () => {
     });
 
     describe('a move shows its details in the preview card', () => {
+        it.each(FORME_MOVES)('$move of a $forme is $type, and its fit is read by that type', async c => {
+            const masked = card('o0', c.forme, [c.move]);
+            const { sync, details, moveButton } = await setup({ mode: 'recruit', offers: [masked], opponent: OPPONENT });
+            moveButton('o0', c.move).focus();
+            sync();
+            expect(details().querySelector('app-type-chip')!.textContent!.trim()).toBe(c.type);
+            // One foe each type is strong against and the move's own is not.
+            const weak = { Water: 'Charmander', Fire: 'Bulbasaur', Rock: 'Pidgey' }[c.type]!;
+            const foe = card('b0', weak, ['Growl'], { source: 'opponent' });
+            expect(cardFit(masked, [foe]).strong).toEqual([weak]);
+            expect(cardFit(card('o0', c.species, [c.move]), [foe]).strong).toEqual([]);
+        });
+
         it('on keyboard or pad focus, and the button is described by the card', async () => {
             const { sync, details, shown, moveButton } = await setup();
             const button = moveButton('o1', 'Ember');

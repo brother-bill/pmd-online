@@ -26,7 +26,7 @@ import {
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { PIT_ENTRY_LEVEL } from '../../../../../shared/config/pit-config';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
-import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
+import { entryMoveUser, getPMDMove } from '../../../../../shared/lib/pokemon-data';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { MAX_MOVES } from '../../../../../shared/types/pokemon';
 import { MoveWaitLineComponent } from '../../../../multiplayer/ui/move-wait-line.component';
@@ -182,7 +182,7 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
                             appPmdDialogScroll>
                             <span class="sr-only" [id]="detailsLabelId">{{ t('set_out.pit_moves.details') }}</span>
                             @if (shownMove(); as move) {
-                            <app-move-details [id]="detailsId" [move]="move" />
+                            <app-move-details [id]="detailsId" [move]="move" [user]="moveUser()" />
                             }
                         </div>
                     </app-pmd-scroll-shell>
@@ -405,6 +405,11 @@ export class PitMovesDialogComponent {
         this.party().map(entry => ({ key: entry.id, label: pokemonName(entry) })),
     );
     protected readonly member = computed(() => this.party().find(entry => entry.id === this.memberId()) ?? null);
+    /** The member as its copy's moves' user: the copy takes the item along, so its form too. */
+    protected readonly moveUser = computed(() => {
+        const member = this.member();
+        return member ? entryMoveUser(member) : null;
+    });
     private readonly sheet = computed(() => this.sheets().get(this.memberId()) ?? null);
     protected readonly choosable = computed(() => {
         const sheet = this.sheet();
@@ -488,7 +493,7 @@ export class PitMovesDialogComponent {
 
     private row(name: string, chosen: boolean): PitMoveRow {
         const full = getPMDMove(name).pp;
-        const facts = { name, ...moveRowFacts(name), pp: { now: full, max: full } };
+        const facts = { name, ...moveRowFacts(name, this.moveUser()), pp: { now: full, max: full } };
         const state = chosen ? this.t('set_out.pit_moves.chosen') : '';
         const aria = moveRowAriaLabel({ ...facts, states: [state] }, (key, params) =>
             this.t(key, params as Record<string, string | number>),

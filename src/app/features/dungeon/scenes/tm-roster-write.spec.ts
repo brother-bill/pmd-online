@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TranslationService } from '@singularity/ngx-utils';
 
@@ -431,4 +432,12 @@ describe('a TM taught to a Pit copy is kept by the roster member', () => {
         // The copy's new set is parked with the spent bag all the same
         expect(h.quicksaveRun).toHaveBeenCalledTimes(1);
     });
+});
+
+it('the keep-4 prompt is told whose moves they are, form and all (doc 109 §11)', async () => {
+    const open = vi.fn((_dialog: unknown, _config: { data: unknown }) => ({ closed: of(null) }));
+    const scene = { dialogService: { open }, run: { isPit: () => false } } as unknown as DungeonScene;
+    const body = { ...entity('p', 'Ogerpon', 30, ['Growl'], true), formeSpecies: 'Ogerpon-Wellspring' };
+    await DungeonScene.prototype['promptMoveReplace'].call(scene, body, 'Ivy Cudgel', body.moves);
+    expect(open.mock.calls[0][1].data).toMatchObject({ user: { species: 'Ogerpon', formeSpecies: 'Ogerpon-Wellspring' } });
 });

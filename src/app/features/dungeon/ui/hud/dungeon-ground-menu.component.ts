@@ -63,7 +63,7 @@ import type {
     PartyTargetMember,
     PartyTargetRow,
 } from '../../../../shared/lib/items/item-target';
-import { formeMoveType, isPrimalForme, megaOffer, plainMoves } from '../../../../shared/lib/pokemon-data';
+import { bodyMoveUser, isPrimalForme, megaOffer, plainMoves, type MoveUser } from '../../../../shared/lib/pokemon-data';
 import { canLearnMove, chainBlockAt, joinMoves, joinRefusal, linkBoxRequiredAt } from '../../lib/progression';
 import { dropFloorGains } from '../../lib/floor-gains';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -336,6 +336,8 @@ let nextMoveBoxId = 0;
 interface GroundMoveBox {
     readonly name: string;
     readonly pp: MoveRowPp | null;
+    /** Whose move it is: its forme can change the type. */
+    readonly user: MoveUser | undefined;
     /** The team's rank points, or undefined where the page shows no rank. */
     readonly rankPoints: number | undefined;
     /** The page's own line, translated, or ''. */
@@ -618,6 +620,7 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                 [attr.id]="moveBoxId"
                 [move]="box.name"
                 [pp]="box.pp"
+                [user]="box.user"
                 [rankPoints]="box.rankPoints"
                 [hint]="box.hint" />
             } @else {
@@ -1076,9 +1079,12 @@ export class DungeonGroundMenuComponent {
 
     /** The arranged member's move slots, live off the entity sync. */
     protected readonly arrangedSlots = computed(() => {
+        return this.arrangedMemberId() ? (this.arrangedEntity()?.moveSlots ?? []) : this.moveSlots();
+    });
+    /** The member being arranged, live. */
+    private readonly arrangedEntity = computed(() => {
         const id = this.arrangedMemberId();
-        if (!id) return this.moveSlots();
-        return this.store.allyEntities().find(ally => ally.id === id)?.moveSlots ?? [];
+        return id ? this.store.allyEntities().find(ally => ally.id === id) : this.store.playerEntity();
     });
 
     protected readonly inventoryItems = computed((): InventoryItem[] => {
@@ -1142,7 +1148,13 @@ export class DungeonGroundMenuComponent {
         if (state === 'moves') {
             const slot = this.moveSlots()[idx];
             if (!slot) return null;
-            return { name: slot.name, pp: { now: slot.currentPp, max: slot.maxPp }, rankPoints: slot.rankPoints, hint: '' };
+            return {
+                name: slot.name,
+                pp: { now: slot.currentPp, max: slot.maxPp },
+                user: bodyMoveUser(this.store.playerEntity()),
+                rankPoints: slot.rankPoints,
+                hint: '',
+            };
         }
         if (state === 'ally-moves') {
             const member = this.selectedMember();
@@ -1156,6 +1168,7 @@ export class DungeonGroundMenuComponent {
             return {
                 name,
                 pp,
+                user: bodyMoveUser(member),
                 rankPoints: slot?.rankPoints,
                 // What switching a move off does, the page's own rule.
                 hint: this.t('story.party.moves.hint', { name: this.selectedMemberName() }),
@@ -1170,6 +1183,7 @@ export class DungeonGroundMenuComponent {
             return {
                 name: row.name,
                 pp: slot ? { now: slot.currentPp, max: slot.maxPp } : null,
+                user: bodyMoveUser(this.restoreTarget()),
                 rankPoints: undefined,
                 hint: '',
             };
@@ -1541,13 +1555,11 @@ export class DungeonGroundMenuComponent {
      * page renders: one list of moves in one order, whether you are picking
      * one to cast or one to top up.
      */
-    private readonly restoreTargetSlots = computed(() => {
+    private readonly restoreTargetSlots = computed(() => this.restoreTarget()?.moveSlots ?? []);
+    private readonly restoreTarget = computed(() => {
         const id = this.restoreTargetId();
         const leader = this.store.playerEntity();
-        const entity = id
-            ? [leader, ...this.store.allyEntities()].find(member => member?.id === id)
-            : leader;
-        return entity?.moveSlots ?? [];
+        return id ? [leader, ...this.store.allyEntities()].find(member => member?.id === id) : leader;
     });
 
     protected readonly restoreRows = computed<MoveRestoreRow[]>(() => moveRestoreRows(this.restoreTargetSlots()));
@@ -1635,7 +1647,7 @@ export class DungeonGroundMenuComponent {
                 return this.linkRows().map(row => {
                     const slot = slots[row.index];
                     const pp = slot ? { now: slot.currentPp, max: slot.maxPp } : null;
-                    const move = this.groundMoveRow(row.name, pp, row.fact, row.refused);
+                    const move = this.groundMoveRow(row.name, pp, this.arrangedEntity(), row.fact, row.refused);
                     return groundRow(row.name, () => this.chooseLinkRow(row.index), {
                         mark: row.mark,
                         move,
@@ -1685,7 +1697,7 @@ export class DungeonGroundMenuComponent {
                     const pp = slot ? { now: slot.currentPp, max: slot.maxPp } : null;
                     // A full slot says so as its state word, and is refused.
                     const full = row.disabled ? this.targetFact(row) : '';
-                    const move = this.groundMoveRow(row.name, pp, full);
+                    const move = this.groundMoveRow(row.name, pp, this.restoreTarget(), full);
                     return groundRow(row.name, () => this.restoreMove(row.name), {
                         move,
                         refused: row.disabled,
@@ -2972,9 +2984,19 @@ export class DungeonGroundMenuComponent {
         return (slot.alliesInBlast ?? 0) > 0 ? 'armed' : 'listed';
     }
 
-    /** What `app-move-row` draws for a move: its registry facts, its PP and its state word. */
-    private groundMoveRow(name: string, pp: MoveRowPp | null, state = '', stateAlert = false): GroundMoveRow {
-        return { name, ...moveRowFacts(name), pp, state, stateAlert };
+    /**
+     * What `app-move-row` draws for a move: its registry facts, with the type
+     * `member`'s forme gives it (as the move card shows it), its PP and its
+     * state word.
+     */
+    private groundMoveRow(
+        name: string,
+        pp: MoveRowPp | null,
+        member: Parameters<typeof bodyMoveUser>[0],
+        state = '',
+        stateAlert = false,
+    ): GroundMoveRow {
+        return { name, ...moveRowFacts(name, bodyMoveUser(member)), pp, state, stateAlert };
     }
 
     /**
@@ -2990,11 +3012,8 @@ export class DungeonGroundMenuComponent {
               : isDryMove(slot)
                 ? this.t('dungeon.hud.moves.no_pp')
                 : '';
-        const row = this.groundMoveRow(slot.name, { now: slot.currentPp, max: slot.maxPp }, state, state !== '');
-        // The type its forme gives the move, as its card shows it (`liveDetails`).
-        const leader = this.store.playerEntity();
-        const type = leader && formeMoveType(leader.speciesName, leader.formeSpecies, slot.name);
-        return type ? { ...row, type } : row;
+        const pp = { now: slot.currentPp, max: slot.maxPp };
+        return this.groundMoveRow(slot.name, pp, this.store.playerEntity(), state, state !== '');
     }
 
     /** A move row's accessible name (`moveRowAriaLabel`), with this page's states. */
@@ -3438,7 +3457,7 @@ export class DungeonGroundMenuComponent {
                     : null;
             // On / Off is the state word, Off in the alert color (and an
             // empty PP column's own red), never color alone.
-            const row = this.groundMoveRow(move, pp, state, isOff);
+            const row = this.groundMoveRow(move, pp, member, state, isOff);
             return groundRow(move, () => this.toggleAllyMove(move), {
                 move: row,
                 mark: mark || undefined,

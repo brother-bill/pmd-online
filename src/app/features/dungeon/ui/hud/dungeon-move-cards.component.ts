@@ -4,11 +4,11 @@ import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
 import { floorMoveReach } from '../../lib/turn-system/floor-conditions';
 import {
-    formeMoveType,
-    moveDetails,
+    bodyMoveUser,
     moveRangeShortKey,
     moveRankAria,
     moveRankProgressFor,
+    userMoveDetails,
     MOVE_RANGE_SHORT_KEYS,
     type MoveDetails,
     type MoveRankProgress,
@@ -47,7 +47,7 @@ export const MOVE_CARD_RANGE_KEYS = MOVE_RANGE_SHORT_KEYS;
  * (`floorMoveReach`, doc 83 §3.13): Expanding Force reads Room on Psychic
  * Terrain and Grassy Glide reads 2 tiles on Grassy Terrain, under a grounded
  * leader, so the card says what the press will do. The type is the one the
- * leader's forme gives the move (`formeMoveType`: Ivy Cudgel has the worn
+ * leader's forme gives the move (`userMoveDetails`: Ivy Cudgel has the worn
  * mask's, Aura Wheel Morpeko's mode's).
  */
 export function liveDetails(
@@ -55,9 +55,7 @@ export function liveDetails(
     leader: (Parameters<typeof floorMoveReach>[1] & { speciesName: string; formeSpecies?: string }) | undefined,
     conditions: Parameters<typeof floorMoveReach>[2],
 ): MoveDetails {
-    const dex = moveDetails(moveName);
-    const type = leader && formeMoveType(leader.speciesName, leader.formeSpecies, moveName);
-    const details = type ? { ...dex, type } : dex;
+    const details = userMoveDetails(moveName, bodyMoveUser(leader));
     const reach = leader && conditions.length > 0 ? floorMoveReach(moveName, leader, conditions) : undefined;
     return reach ? { ...details, range: reach.range, target: reach.target } : details;
 }

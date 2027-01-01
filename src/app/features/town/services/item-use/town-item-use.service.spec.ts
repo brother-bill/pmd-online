@@ -321,7 +321,7 @@ describe('TownItemUseService — TMs', () => {
         expect(h.opened).toEqual([
             {
                 key: MOVE_REPLACE_DIALOG,
-                data: { speciesName: 'Bulbasaur', newMove: MOVE, currentMoves: four },
+                data: { speciesName: 'Bulbasaur', newMove: MOVE, currentMoves: four, user: { species: 'Bulbasaur' } },
                 options: { prompt: true },
             },
         ]);

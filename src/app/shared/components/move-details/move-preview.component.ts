@@ -45,7 +45,7 @@ import { MOVE_PREVIEW_AVOID, MovePreviewController, moveListOf, placeMovePreview
         '(pointerenter)': 'controller.keepHover()',
         '(pointerleave)': 'onPointerLeave($event)',
     },
-    template: `<app-move-details [id]="controller.id" [move]="controller.move()" />`,
+    template: `<app-move-details [id]="controller.id" [move]="controller.move()" [user]="controller.user()" />`,
     styles: [
         `
             :host {
