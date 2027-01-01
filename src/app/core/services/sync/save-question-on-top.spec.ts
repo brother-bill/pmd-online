@@ -8,6 +8,8 @@ import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { Subject } from 'rxjs';
 
 import { makeElementsVisible } from '../../../../testing/fakes/offset-parent';
+import { fakePopoverTopLayer } from '../../../../testing/fakes/popover-top-layer';
+import type { FakeTopLayer } from '../../../../testing/fakes/popover-top-layer';
 import { MenuOverlayComponent } from '../../../shared/components/menu/menu-overlay/menu-overlay.component';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DatabaseService } from '../database/database.service';
@@ -30,8 +32,8 @@ import type { ForeignSaveOffer, SaveConflict } from './sync.service';
  * own, and overlays paint in the order they opened: a save question raised
  * while the menu was still loading was covered by the menu's rows, and its
  * answers could not be tapped. The real host, menu and dialogs run here.
- * jsdom has no Popover API, so `popovers()` stands one in for the browsers
- * that have it, and the plain runs are the ones that do not (iOS 16).
+ * jsdom has no Popover API, so `fakePopoverTopLayer()` stands one in for the
+ * browsers that have it, and the plain runs are the ones that do not (iOS 16).
  */
 
 function blob(teamName: string): PmdSaveBlob {
@@ -80,40 +82,11 @@ describe('a save question stays on top', () => {
     let dialogs: DialogService;
     let undoVisible: () => void;
 
-    /** The top layer as a browser keeps it: shown last is painted last, and hiding or removing leaves it. */
-    function popovers(): void {
-        const layer: HTMLElement[] = [];
-        const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
-        const leave = (host: HTMLElement) => {
-            if (layer.includes(host)) layer.splice(layer.indexOf(host), 1);
-        };
-        proto['showPopover'] = function (this: HTMLElement) {
-            if (layer.includes(this)) throw new DOMException('already open', 'InvalidStateError');
-            layer.push(this);
-        };
-        proto['hidePopover'] = function (this: HTMLElement) {
-            leave(this);
-            if (this.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-        };
-        // A node taken out of the page, or moved in it, leaves the top layer.
-        const before = Element.prototype.before;
-        Element.prototype.before = function (this: Element, ...nodes: (Node | string)[]) {
-            for (const node of nodes) if (node instanceof HTMLElement) leave(node);
-            before.apply(this, nodes);
-        };
-        topLayer = () => layer.filter(host => host.isConnected);
-        undoPopovers = () => {
-            delete proto['showPopover'];
-            delete proto['hidePopover'];
-            Element.prototype.before = before;
-        };
-    }
-    let topLayer: (() => HTMLElement[]) | null = null;
-    let undoPopovers: (() => void) | null = null;
+    let topLayer: FakeTopLayer | null = null;
 
     const hosts = () => [...document.querySelectorAll<HTMLElement>('.cdk-overlay-container > :not(.cdk-overlay-backdrop)')];
     /** What is painted last. */
-    const top = () => (topLayer?.() ?? hosts()).at(-1);
+    const top = () => (topLayer?.hosts() ?? hosts()).at(-1);
     const expectOnTop = (selector: string) => {
         expect(top()?.querySelector(selector), `${selector} is not the top layer`).toBeTruthy();
         // Full screen puts the open popovers back in document order.
@@ -198,8 +171,8 @@ describe('a save question stays on top', () => {
         dialogs.closeAll();
         TestBed.inject(MenuControllerService).clear();
         TestBed.resetTestingModule();
-        undoPopovers?.();
-        undoPopovers = topLayer = null;
+        topLayer?.undo();
+        topLayer = null;
         undoVisible();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
     });
@@ -211,10 +184,12 @@ describe('a save question stays on top', () => {
     ] as const;
 
     describe.each([
-        ['popovers', popovers],
-        ['no Popover API', () => undefined],
+        ['popovers', fakePopoverTopLayer],
+        ['no Popover API', () => null],
     ])('%s', (_api, install) => {
-        beforeEach(() => install());
+        beforeEach(() => {
+            topLayer = install();
+        });
 
         it.each(QUESTIONS)('%s, asked before the upright phone’s menu loaded', async (_name, selector, ask, outcomes) => {
             ask();
