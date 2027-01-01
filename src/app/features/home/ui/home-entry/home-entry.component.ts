@@ -46,7 +46,7 @@ let reasonIds = 0;
             <button type="button" libGameBtn variant="secondary" class="dock-button decorate"
                 [attr.aria-disabled]="blockedReason() ? 'true' : null"
                 [attr.aria-describedby]="blockedReason() ? reasonId : null"
-                (click)="releasePointerFocus($event); decorate()">{{ inputDevice.boundPrompt(t('story.home.editor.action.decorate'), actions.HOME_EDITOR) }}</button>
+                (click)="releasePointerFocus($event); decorate()">{{ inputDevice.boundPrompt(trans.instant('story.home.editor.action.decorate'), actions.HOME_EDITOR) }}</button>
             @if (blockedReason(); as reason) {
             <span class="sr-only" [id]="reasonId">{{ reason }}</span>
             }
@@ -58,7 +58,7 @@ let reasonIds = 0;
         }
         @if (store.insideHouse()) {
         <ng-template appHudDockItem [dockOrder]="21">
-            <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="releasePointerFocus($event); openResidents()">{{ inputDevice.boundPrompt(t('story.home.residents.title'), actions.HOME_RESIDENTS) }}</button>
+            <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="releasePointerFocus($event); openResidents()">{{ inputDevice.boundPrompt(trans.instant('story.home.residents.title'), actions.HOME_RESIDENTS) }}</button>
         </ng-template>
         }
         <!-- The song at home, camp and house (owner 2026-12-29), wherever the
@@ -84,7 +84,7 @@ let reasonIds = 0;
             padding: 0.3em 0.6em;
             border-radius: 0.25em;
             background: var(--pmd-panel-bg);
-            color: var(--pmd-warn, #ffd479);
+            color: var(--pmd-warn);
             font-size: 0.75em;
             line-height: 1.3;
             pointer-events: none;
@@ -116,23 +116,23 @@ export class HomeEntryComponent {
     private readonly gamepad = inject(LibGamepadService);
     private readonly bindings = inject(InputBindingsService);
     private readonly dialogs = inject(DialogService);
-    private readonly trans = inject(TranslationService);
+    protected readonly trans = inject(TranslationService);
     protected readonly reasonId = `home-entry-reason-${++reasonIds}`;
 
     protected readonly decorateShown = computed(() => this.store.entry().kind !== 'hidden');
     /** Why Decorate does not open here, or null where it does. */
     protected readonly blockedReason = computed(() => {
         const entry = this.store.entry();
-        return entry.kind === 'blocked' ? this.t(DECORATE_BLOCK_KEYS[entry.block]) : null;
+        return entry.kind === 'blocked' ? this.trans.instant(DECORATE_BLOCK_KEYS[entry.block]) : null;
     });
     /** A blocked press's line, beside Decorate until the door changes. */
     protected readonly doorNotice = computed(() => {
         const notice = this.store.doorNotice();
-        return notice ? this.t(notice.key, notice.params) : null;
+        return notice ? this.trans.instant(notice.key, notice.params) : null;
     });
     protected readonly reconciliationNotice = computed(() => {
         const notice = this.store.reconciliationNotice();
-        return notice ? this.t(notice.key, notice.params) : null;
+        return notice ? this.trans.instant(notice.key, notice.params) : null;
     });
 
     constructor() {
@@ -185,10 +185,5 @@ export class HomeEntryComponent {
     protected openResidents(): void {
         if (this.dialogs.hasOpenDialogs()) return;
         this.dialogs.open(HomeResidentsDialogComponent, { backdropClass: 'cdk-overlay-transparent-backdrop' });
-    }
-
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }
