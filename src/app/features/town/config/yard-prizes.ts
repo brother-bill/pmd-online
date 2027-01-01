@@ -194,12 +194,3 @@ export function yardPrizesOffered(): readonly YardPrize[] {
 export function getYardPrize(id: string): YardPrize | undefined {
     return [...YARD_PRIZES, ...PACK_YARD_PRIZES].find(prize => prize.id === id);
 }
-
-/**
- * The grant id a furniture prize is delivered under. Deterministic, so the
- * delivery is once-only however many times the wall re-runs it
- * (`ItemGrantService` refuses a settled id).
- */
-export function yardPrizeGrantId(prizeId: string): string {
-    return `yard:prize:${prizeId}`;
-}
