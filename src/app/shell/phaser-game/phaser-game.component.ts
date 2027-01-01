@@ -767,7 +767,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             return;
         }
         if (step === 'rebuild-graphics') {
-            this.graphics.autoStepDown();
+            this.graphics.autoStepDown(true);
             rebuildGraphics(game.renderer);
             return;
         }

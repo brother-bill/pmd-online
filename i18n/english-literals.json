@@ -484,7 +484,7 @@
         },
         "src/app/features/settings/services/bug-report/bug-report-payload.ts": {
             "count": 1,
-            "reason": "TODO: classify"
+            "reason": "internal 1: the report's OS family for the developer reading it, never translated, like the browser name"
         },
         "src/app/features/settings/services/bug-report/picture-facts.ts": {
             "count": 1,

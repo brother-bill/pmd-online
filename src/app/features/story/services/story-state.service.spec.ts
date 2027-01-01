@@ -77,9 +77,9 @@ const ANCHORS = { heroRosterId: 'hero', partnerRosterId: 'pick' };
 
 describe('StoryStateService.beatsSeen()', () => {
     it('counts the beats seen and names the one marked last, never one taken back', async () => {
-        const service = Object.assign(Object.create(StoryStateService.prototype) as StoryStateService, {
-            save: { getProfile: async () => ({ story: { v: 2, beats: { 'spine.square.pond': true, 'spine.act1.tutorial': true, 'spine.act1.undone': false }, choices: {} } }) },
-        });
+        const service = Object.create(StoryStateService.prototype) as StoryStateService;
+        const beats = { 'spine.square.pond': true, 'spine.act1.tutorial': true, 'spine.act1.undone': false };
+        Object.assign(service, { save: { getProfile: async () => ({ story: { v: 2, beats, choices: {} } }) } });
         expect(await service.beatsSeen()).toEqual({ last: 'spine.act1.tutorial', seen: 2 });
     });
 });
