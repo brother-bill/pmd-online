@@ -17,7 +17,6 @@ import {
     footprintCells,
     footprintSize,
     isNewerLayoutRules,
-    isPerched,
     isWallCell,
     itemAt,
     layerAllowed,
@@ -671,9 +670,6 @@ describe('small decor on a top (#4859, perch rows)', () => {
         expect(layerAllowed(doll, 'floor')).toBe(false);
         expect(layerAllowed(getFurnitureDef('chest')!, 'surface')).toBe(false);
         expect(layerAllowed(getFurnitureDef('vase')!, 'surface')).toBe(true);
-        expect(isPerched(doll, { layer: 'surface' })).toBe(true);
-        expect(isPerched(doll, { layer: 'object' })).toBe(false);
-        expect(isPerched(getFurnitureDef('vase')!, { layer: 'surface' })).toBe(false);
     });
 
     it('rides on its host: no wall for a walker, no door it can seal, never the host itself', () => {

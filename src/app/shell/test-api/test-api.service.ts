@@ -118,11 +118,11 @@ import { HomeService } from '../../features/home/services/home.service';
 import { HomeVisitStore } from '../../features/home/services/home-visit.store';
 import { GardenService } from '../../features/home/services/garden.service';
 import { HomeEditorStore } from '../../features/home/services/home-editor.store';
+import { EXTERIOR_ID } from '../../shared/lib/home-layout/placement';
 import { CAMP_PICKED_FLAG, HomeTerrainService } from '../../features/home/services/home-terrain.service';
 import { HomeDeedsService } from '../../features/home/services/home-deeds.service';
 import { isCampId } from '../../shared/config/terrain-registry';
 import { getHouse } from '../../shared/config/home/house-registry';
-import { resolveRoomEffects } from '../../features/home/lib/room-effects';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { ALL_INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
 import type { InputAction } from '../../shared/config/input-bindings.config';
@@ -2877,7 +2877,8 @@ export class TestApiService implements TestApiHookSink {
                     // handed the next one a square whose hub menu could not
                     // open (story-dev-panel, build-sites 41622249864).
                     if (this.worldMap.isOpen()) this.worldMap.close();
-                    this.homeEditor.close();
+                    // A garden bed still in hand goes back where it stood.
+                    this.homeEditor.select(null);
                     // The pond and the camp's view are AWAITED: each 3D view wakes
                     // Phaser's loop as it is destroyed, a change detection after
                     // the close, and that wake must land before the park below
@@ -3341,78 +3342,35 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
-             * The home editor (doc 22 §5.4), driven through its own store
-             * rather than through canvas input — the overlay's keyboard and
-             * pad walks have their own specs, and a probe that wants to
-             * assert a PLACED PROP should not have to re-drive them.
+             * Put one owned piece down on each of these cells of the yard, as
+             * the yard's garden beds are (`YardBedsService` drives the same
+             * store): what `placed` stands and what `refused` the rest, by
+             * the refusal's key. The home is read first, so a bed just added
+             * to the bag counts.
              *
-             * `place()` returns the store's own verdict, so a refusal (a
-             * blocked door, a yard-only piece indoors, an empty storeroom)
-             * reads as false here instead of as a missing sprite later.
-             *
-             *   await __pmdTestApi.homeEditor.open()
-             *   __pmdTestApi.homeEditor.select('stump_chair')
-             *   __pmdTestApi.homeEditor.cursor(2, 3)
-             *   await __pmdTestApi.homeEditor.place()   // → true
+             *   await __pmdTestApi.addToBag('flowers_town_3', 2)
+             *   await __pmdTestApi.placeInYard('flowers_town_3', [{ x: 2, y: 5 }, { x: 3, y: 5 }])
+             *   // → { placed: 2, refused: [] }
              */
-            homeEditor: {
-                open: () => this.homeEditor.openEditor(),
-                inside: (inside = true) => this.homeEditor.setInsideHouse(inside),
-                room: (index: number) => this.homeEditor.selectRoom(index),
-                select: (furnitureId: string | null) => this.homeEditor.select(furnitureId),
-                cursor: (x: number, y: number) => this.homeEditor.setCursor({ x, y }),
-                rotate: () => this.homeEditor.rotate(),
-                /** Free placement on or off (doc 73 §6), as G / R3 / the HUD toggle do. */
-                free: () => this.homeEditor.toggleFreePlacement(),
-                /** One arrow press: a tile in Snap, a nudge with a piece in hand in Free. */
-                move: (dx: number, dy: number) => this.homeEditor.moveCursor(dx, dy),
-                place: () => this.homeEditor.place(),
-                /** Enter / pad A with empty hands: carry the piece under the cursor. */
-                lift: () => this.homeEditor.lift(),
-                putAway: () => this.homeEditor.putAway(),
-                close: () => this.homeEditor.close(),
-                /**
-                 * Re-skin the room from an owned swatch (doc 22 §5.3, and
-                 * doc 31 §2.2's animated shape). The store's own verdict, so
-                 * "you do not own that one" reads as false here rather than
-                 * as a wall that did not change later.
-                 *
-                 *   await __pmdTestApi.addToBag('swatch_floor_tidepool', 1)
-                 *   await __pmdTestApi.homeEditor.open()
-                 *   await __pmdTestApi.homeEditor.swatch('swatch_floor_tidepool')
-                 */
-                swatch: (swatchId: string) => this.homeEditor.applySwatch(swatchId),
-                state: () => ({
-                    open: this.homeEditor.open(),
-                    roomId: this.homeEditor.room()?.id ?? null,
-                    placed: (this.homeEditor.room()?.placed ?? []).map(p => ({ ...p })),
-                    held: this.homeEditor.heldDef()?.id ?? null,
-                    free: this.homeEditor.freePlacement(),
-                    /** Is the Bag drawer open (#4474 part 3)? */
-                    bag: this.homeEditor.bagOpen(),
-                    cursor: { ...this.homeEditor.cursor() },
-                    heading: this.homeEditor.heldHeading(),
-                    announcement: this.homeEditor.announcement()?.key ?? null,
-                    /** The Decorate entry (`decorate-entry.ts`): hidden, open, walk-in, or blocked and why. */
-                    entry: { ...this.homeEditor.entry() },
-                    /** A blocked press's line, while it shows beside Decorate. */
-                    doorNotice: this.homeEditor.doorNotice()?.key ?? null,
-                    /** The two surfaces, in whichever shape they are in. */
-                    wallpaper: this.homeEditor.room()?.wallpaper ?? null,
-                    floor: this.homeEditor.room()?.floor ?? null,
-                }),
+            placeInYard: async (furnitureId: string, cells: readonly { x: number; y: number }[]) => {
+                const store = this.homeEditor;
+                // Somebody else's yard is not ours to plant, and a tent has none.
+                if (this.homeVisits.readOnly()) return { placed: 0, refused: ['story.home.visit.read-only'] };
+                await store.loadForView();
+                const yard = store.rooms().findIndex(room => room.id === EXTERIOR_ID);
+                if (yard < 0) return { placed: 0, refused: ['no-yard'] };
+                store.selectRoom(yard);
+                const refused: string[] = [];
+                for (const cell of cells) {
+                    store.select(furnitureId);
+                    store.setCursor(cell);
+                    const held = store.heldFurnitureId() === furnitureId;
+                    if (!held || !(await store.place())) refused.push(store.refusal()?.key ?? 'unknown-piece');
+                }
+                store.select(null);
+                store.selectRoom(0);
+                return { placed: cells.length - refused.length, refused };
             },
-
-            /**
-             * What the room on screen DOES (doc 31 §2.2, D3): ambience, bgm,
-             * mood and light, resolved from its wallpaper + floor + rugs.
-             *
-             * Read from the room the EDITOR is looking at, not from the
-             * scene, so a probe can assert the resolution without a house
-             * being open — and the scene resolves the same thing from the
-             * same pure function.
-             */
-            roomEffects: () => resolveRoomEffects(this.homeEditor.room()),
 
             /**
              * Take the west road to the plot (doc 22 §2) without walking it.

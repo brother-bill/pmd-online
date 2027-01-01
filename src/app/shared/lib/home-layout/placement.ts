@@ -144,11 +144,6 @@ export function layerAllowed(def: Pick<FurnitureDef, 'layer' | 'perch'>, layer: 
     return layer === def.layer || (layer === 'surface' && def.perch === true && def.layer === 'object');
 }
 
-/** Is this placement a `perch` row standing on a host's top? */
-export function isPerched(def: Pick<FurnitureDef, 'layer' | 'perch'>, item: Pick<PlacedItem, 'layer'>): boolean {
-    return item.layer === 'surface' && def.layer !== 'surface' && layerAllowed(def, item.layer);
-}
-
 /** A room in the house, or the yard when `id` is EXTERIOR_ID. */
 export interface RoomLayout {
     id: string;

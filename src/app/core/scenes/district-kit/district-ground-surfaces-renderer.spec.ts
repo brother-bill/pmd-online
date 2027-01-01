@@ -1,8 +1,4 @@
 import type Phaser from 'phaser';
-import { buildInteriorSet } from '../../../features/home/scenes/interior-set';
-import { HOME_STYLES } from '../../../shared/config/home/home-style.config';
-import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
-import { yardGroundSupportTiles } from '../../../shared/lib/home-draw/yard-ground';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestEventEmitter } from '../../../../testing/phaser.mock';
 import { DistrictLighting } from './district-lighting';
@@ -136,34 +132,5 @@ describe('support asset loading belongs to the visit', () => {
         events.emit(event); await rejected;
         expect(load.listenerCount('complete')).toBe(0); expect(events.listenerCount('shutdown')).toBe(0);
         load.emit('complete');
-    });
-});
-
-
-describe('actual Phaser yard support rendering', () => {
-    it('draws the camp cut then identical native support tiles, and frees them on editor redraw/close', () => {
-        const f = fixture();
-        const cut = { region: { x: 159, y: 191, w: 114, h: 130 }, at: { x: -9, y: -11 } };
-        const supports = yardGroundSupportTiles(readGroundSurfaces(json), cut);
-        const set = buildInteriorSet({ scene: f.scene, room: { id: EXTERIOR_ID, w: 9, h: 9, placed: [] },
-            style: HOME_STYLES.house, originX: 100, originY: 200, debug: false,
-            text: () => { throw new Error('No text in the empty yard'); }, nameOf: def => def.label, atlasKey: key => key,
-            yardGround: () => ({ ground: { texture: 'original-painting', cut }, house: null, supports }),
-        });
-        const painting = f.images.find(image => image.key === 'original-painting')!;
-        expect(painting).toMatchObject({ x: 91, y: 189 });
-        const patches = f.images.filter(image => image.key === GROUND_TIMBER_TEXTURE);
-        expect(patches).toHaveLength(supports.length);
-        for (const [i, patch] of patches.entries()) {
-            const tile = supports[i];
-            expect(patch.x).toBe(100 + tile.at.x); expect(patch.y).toBe(200 + tile.at.y);
-            expect(f.frames.get(patch.frame)).toEqual({ index: 0, ...tile.source });
-            expect(patch.depth).toBeGreaterThan(painting.depth);
-        }
-        set.destroy();
-        expect(patches.every(patch => patch.destroy.mock.calls.length === 1)).toBe(true);
-        // The pre-existing painting registration is owned by its sprite; these are the new support leases.
-        expect(f.lights.slice(1)).toHaveLength(patches.length);
-        expect(f.lights.slice(1).every(light => light.destroy.mock.calls.length === 1)).toBe(true);
     });
 });

@@ -6,12 +6,11 @@ import {
     AMBIENCE_EMITTERS,
     AMBIENCE_PARTICLE,
     LIGHT_TINT,
-    MOOD_BEHAVIOUR,
     ROOM_EFFECT_FIELDS,
 } from '../../../shared/config/room-effects.config';
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
-import { ambienceEmitterCells, resolveRoomEffects, roomEffectSources, sameRoomEffects } from './room-effects';
+import { ambienceEmitterCells, resolveRoomEffects, roomEffectSources } from './room-effects';
 
 /**
  * What a room DOES, resolved (design doc 31 §2.2, ticket D3).
@@ -131,25 +130,15 @@ describe('the effects vocabulary is closed (doc 31 §2.2)', () => {
         }
     });
 
-    it('gives every declared mood a behaviour the scene can read', () => {
-        // A mood with no row in `MOOD_BEHAVIOUR` is a tag the residents
-        // cannot act on — a declaration that looks live and does nothing.
+    it('gives every declared ambience and light a look', () => {
         const rows = SWATCH_LIST.map(s => ({ id: s.id, effects: s.effects })).filter((row): row is { id: string; effects: RoomEffects } => !!row.effects);
         expect(rows.length).toBeGreaterThan(0);
         for (const row of rows) {
-            if (row.effects.mood) expect(MOOD_BEHAVIOUR[row.effects.mood], row.id).toBeDefined();
             if (row.effects.ambience) {
                 expect(AMBIENCE_PARTICLE[row.effects.ambience], row.id).toBeTruthy();
             }
             if (row.effects.light) expect(LIGHT_TINT[row.effects.light], row.id).toBeDefined();
         }
-    });
-
-    it('compares two resolutions field by field', () => {
-        expect(sameRoomEffects({}, {})).toBe(true);
-        expect(sameRoomEffects({ mood: 'cosy' }, { mood: 'cosy' })).toBe(true);
-        expect(sameRoomEffects({ mood: 'cosy' }, { mood: 'lively' })).toBe(false);
-        expect(sameRoomEffects({ mood: 'cosy' }, { mood: 'cosy', light: 'dawn' })).toBe(false);
     });
 });
 

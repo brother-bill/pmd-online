@@ -255,28 +255,17 @@ export async function setHudHidden(page, hidden, { overlays = false, hud = true 
 }
 
 /**
- * Place a shot's pieces through the open home editor: `{ id, x, y, rot }`,
- * `rot` the quarter turns to give the piece before it is set down. Returns
- * the pieces the editor refused (off the room, on another piece, on the
- * door's path), so a staging run can say so instead of filming a gap.
+ * Put a shot's pieces down in the yard: `{ id, x, y }`, each already in the
+ * bag. Returns the ones it refused (off the yard, on another piece, a piece
+ * the game no longer has), so a staging run can say so instead of filming a gap.
  */
 export async function placePieces(page, pieces, log, label = 'stage') {
     const refused = [];
     for (const piece of pieces) {
-        const placed = await page.evaluate(
-            async ([id, x, y, rot]) => {
-                const e = window.__pmdTestApi.homeEditor;
-                e.select(id);
-                for (let i = 0; i < rot; i++) e.rotate();
-                e.cursor(x, y);
-                return e.place();
-            },
-            [piece.id, piece.x, piece.y, piece.rot ?? 0],
-        );
-        if (!placed) {
+        const put = await page.evaluate(({ id, x, y }) => window.__pmdTestApi.placeInYard(id, [{ x, y }]), piece);
+        if (!put.placed) {
             refused.push(piece);
-            log?.(`   ${label}: could not place ${piece.id} at ${piece.x},${piece.y}`);
-            await page.evaluate(() => window.__pmdTestApi.homeEditor.select(null));
+            log?.(`   ${label}: could not place ${piece.id} at ${piece.x},${piece.y}: ${put.refused.join(', ')}`);
         }
         await sleep(150);
     }
