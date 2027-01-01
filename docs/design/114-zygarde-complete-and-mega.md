@@ -1,4 +1,4 @@
-# 113. Complete Zygarde and Mega Zygarde
+# 114. Complete Zygarde and Mega Zygarde
 
 _Provenance: **a plan, for the owner to answer** (fleet job 12684, 2027-01-01).
 Players ask for "Zygarde 100% with Mega", and the owner said on 2026-12-31 to
