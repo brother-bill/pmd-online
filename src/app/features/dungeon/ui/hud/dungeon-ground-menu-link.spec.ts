@@ -76,6 +76,7 @@ function render(moves: string[], links: boolean[], linkBoxes: number, extra: Pro
                 // for nothing, so the menu counts what `looseCount` counts.
                 looseCount: (itemKey: string) =>
                     bag.reduce((n, i) => (i.itemKey === itemKey ? n + i.count : n), 0),
+                strikeFloor: signal({ weather: null, conditions: [] }),
                 playerEntity: signal(leader(moves, links)),
                 allyEntities: signal([]),
                 downedTeammates: signal([]),

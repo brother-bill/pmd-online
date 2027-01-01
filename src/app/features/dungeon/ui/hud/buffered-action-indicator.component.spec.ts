@@ -208,6 +208,22 @@ describe('BufferedActionIndicatorComponent', () => {
             expect(drawn()).toBe(c.plain);
         });
 
+        it('a queued Weather Ball is drawn as the sky’s type, and follows the sky while it waits', () => {
+            const view = render('ring');
+            const store = TestBed.inject(DungeonTurnStore);
+            store.syncEntities([{
+                id: 'player', speciesName: 'Castform', pokemonId: '0000', position: { x: 1, y: 1 }, direction: 'down',
+                stats: createEntityStats('Castform', 5), moves: ['Weather Ball'], moveSlots: [], isPlayer: true, isAlly: false,
+            } satisfies DungeonEntitySnapshot]);
+            view.actions.park({ type: 'attack', moveName: 'Weather Ball' });
+            view.update();
+            const drawn = () => view.host.querySelector('app-type-icon.picture')!.getAttribute('data-type');
+            expect(drawn()).toBe('Normal');
+            store.setWeather('rain', 5);
+            view.update();
+            expect(drawn()).toBe('Water');
+        });
+
         it('draws the bag when the item’s picture does not load', () => {
             const view = render('ring');
             view.actions.park({ type: 'useItem', itemKey: 'oran_berry' });

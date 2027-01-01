@@ -1191,11 +1191,13 @@ class BodyPokemon extends Pokemon {
 
 /**
  * The calc's `Move` held to one type. `calculate` clones the move it is given
- * and then writes the type it works out from the move's name over it, so a
- * type only put in the overrides did not last: Raging Bull was rolled as the
- * breed's and read on the chart as Normal. `strikeAs` keeps the type it is
- * told, through the clone and that write. Never told (an old Colosseum bout,
- * a move the calc has no type for), it is the calc's own move.
+ * and writes over its type the one it works out from the move's NAME, without
+ * the floor or the body this use was settled with: Raging Bull was rolled as
+ * the breed's and read on the chart as Normal. After `strikeAs`, that write
+ * lands as the type this use strikes as, whatever it says. Until it, the move
+ * reads as its type before an ability converts it, which the calc asks to add
+ * a conversion's fifth of power. Never told (an old Colosseum bout, a move the
+ * calc has no type for), it is the calc's own move.
  */
 class StrikeMove extends Move {
     private settled?: TypeName;
@@ -1203,7 +1205,8 @@ class StrikeMove extends Move {
     strikeAs(type: TypeName | undefined): void {
         if (type === undefined) return;
         this.settled = type;
-        Object.defineProperty(this, 'type', { configurable: true, enumerable: true, get: () => type, set: () => undefined });
+        let now = this.type;
+        Object.defineProperty(this, 'type', { configurable: true, enumerable: true, get: () => now, set: () => { now = type; } });
     }
 
     override clone(): StrikeMove {
