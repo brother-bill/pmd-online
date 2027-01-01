@@ -92,6 +92,11 @@ Snapshot-based, coarse, conflict-simple:
   (`noteUnconfirmed`) and recognized by the next pull, so nobody is asked to
   choose between their save and itself. What is left is a push by another
   device inside that minute: api-time refuses only an older `savedAt`.
+- **A parked run the cloud copy holds itself is the cloud copy's**, by
+  `suspendedRunKey` (`mergeSuspendedRuns`), even when this device never heard
+  that the upload was stored: the row being there is the proof. With it goes
+  what this device's grant ledger has of that run's return, which counts
+  copies that were in the bag just replaced (`PendingGrantStore.forgetUnder`).
 - The profile's `updatedAt` is when the save was last played, which the
   question shows. The square's once-per-save stamps and backfills write with
   `mutateProfile(…, { housekeeping: true })`, which leaves it alone.
@@ -102,6 +107,43 @@ Snapshot-based, coarse, conflict-simple:
   RP awards on the server's copy, rescue jobs) get server-side sanity checks
   (e.g. can't complete a rescue for a dungeon index above your synced
   unlock).
+
+### What a cloud save does not know of items on their way home
+
+Two gaps, each an `it.fails` test that goes red the day it is closed.
+
+**1. Items with no room at home** (`bag-return-upload.spec.ts`). Once a
+finished run's row is deleted, what had no room is on this device's grant
+ledger alone (`pmdLocal` kind `grant`). A restore on another device never
+brings it. Nothing has to fail for this: a full bag and a full storage are
+enough, from the upload at the run's end until the player makes room. The same
+holds for every other owed grant (a mission's item, a rank prize).
+
+Not built. Two ways, measured 2027-01-01 against `test/save-size.spec.ts`,
+where the worst honest PUT is 2,091,154 bytes. It has to fit the 4 MiB ceiling
+twice, so about 6 KB is left for anything new.
+
+| | A. A field of its own (`owedGrants`) | B. Counted in the uploaded storage (recommended) |
+|---|---|---|
+| Where | a new top-level field of `PmdSaveBlobSchema`, one row per grant | `storage[].lockedQty`, the withdraw-only copies a collapse already leaves there |
+| 3 items | 457 bytes | 145 bytes |
+| A whole bag, 56 stacks, longest ids | 10,335 bytes | 3,628 bytes |
+| Worst case | 45,185 bytes at 256 rows: the ceiling has to go up | nothing new: one row per item id, which the worst case already counts |
+| Keeper | a new one (ids are per run, so no catalog bounds them) | `storage`'s own, the item registry |
+| Ships | pmd-contracts, then api-time, then the game: an older api-time drops the field without a word | the game alone; older builds read it too |
+| Code | about 40 lines and 3 specs in pmd-contracts, 120 lines here | about 90 lines here |
+| The player, on the other device | the make-room panel, as here | the items are in storage's waiting copies, with no panel |
+
+Both need the same second half: the sync stamp (`LastSyncedStamp`, on the
+device, not on the wire) also names the grants the server was told of, and a
+restore of the same account's save drops those from the ledger. Without it,
+"Use the cloud save" on the same device pays them twice.
+
+**2. A run ended on another device, after an upload whose answer was lost**
+(`sync.stale-device.spec.ts`). The cloud copy has the bag at home and names no
+run. That is also what a cloud copy looks like that never heard of the run, and
+there the device's row is the only copy of the bag. So the run stays, and can be
+a second one. Closing it needs the save to say which runs it ended.
 
 ## §3 api-time `pmd` module (new)
 
@@ -237,6 +279,10 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
   collections into one `pmdLocal` collection so the save fits rxdb 17's
   free-tier cap of 13 (§1). The rxdb 17 bump it makes possible is doc 74's
   own open item, under #7231.
+- none (waits for a pick between options A and B in §2) Items with no room at
+  home are in no cloud save.
+- none (needs a place in the save, so it waits for the same pick) A run ended
+  on another device can stay here a second time after a lost answer (§2).
 - none (Google sign-in cannot be driven headlessly) The login leg of the
   save round trip in `e2e/tests/persistence.spec.ts`: the signed-in
   fork-resolution path has unit coverage only (Definition of done, last box).
