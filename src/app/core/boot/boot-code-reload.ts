@@ -63,10 +63,8 @@ export function browserBootPage(beforeReload: () => void, reloadFresh?: () => vo
  * - A browser that refuses storage could not count, so it gives up at once
  *   and the player gets the notice's Reload button.
  * - The first try is a plain reload: most failures are a connection that
- *   dropped for a moment. From the second on the offline copy goes first. A
- *   copy that lost a file, of a build the server no longer has, gives the
- *   same failure on every plain reload (a player, 2026-12-31: three hours on
- *   "Downloading the game…").
+ *   dropped for a moment. From the second on the offline copy goes first: a
+ *   copy that lost a file gives the same failure on every plain reload.
  * - `onWaiting` is handed a function that ends the wait now (the notice's
  *   Try again), and `null` once the wait is over.
  */
