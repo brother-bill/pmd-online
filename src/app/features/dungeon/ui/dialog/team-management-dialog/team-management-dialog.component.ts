@@ -29,6 +29,7 @@ import { OpenReceiptsService } from '../../../../../core/services/registry/open-
 import { registerByDate } from '../../../../../shared/lib/registry/register-by-date';
 import { RegistryService } from '../../../../../core/services/registry/registry.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { injectDialogPageBack } from '../../../../../core/services/dialog/dialog-page-back';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -2714,6 +2715,8 @@ export class TeamManagementDialogComponent {
     );
 
     constructor() {
+        // A Pokémon's page, Give and IQ stand in place of the box: B and Escape are their Back.
+        injectDialogPageBack(() => this.panel() !== 'list', () => this.closePanel());
         void this.refresh();
         void this.save.getProfile().then(p => this.rank.set(rankProgress(p.rankPoints)));
         if (BALANCE.recruitReceipts && this.online && this.signedIn()) {

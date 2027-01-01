@@ -2,7 +2,10 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { LibGamepadButton } from '@singularity/ngx-ui';
+import { onTestFinished, vi } from 'vitest';
 import { EN_PACK, enText } from '../../../../../../testing/en-pack';
+import { holdPad, pressEscape, rendered } from '../../../../../../testing/hold-confirm';
 import { FORME_MOVES } from '../../../../../../testing/forme-move-cases';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { ownNoteLine } from '../../../../multiplayer/lib/party-wait-lines';
@@ -47,7 +50,7 @@ describe('PitTutorDialogComponent', () => {
             providers: [
                 { provide: DialogRef, useValue: { close } },
                 { provide: DIALOG_DATA, useValue: { ...SHEET, ...patch } },
-                { provide: DialogService, useValue: { walkFocus } },
+                { provide: DialogService, useValue: { walkFocus, claimInput: () => () => undefined } },
                 { provide: TranslationService, useValue: { instant: text } },
             ],
         });
@@ -122,6 +125,38 @@ describe('PitTutorDialogComponent', () => {
         await pick(TEACH);
         expect(close).toHaveBeenCalledExactlyOnceWith({ memberId: 'roster-bulba', move: 'Growth', forget: null });
     });
+
+    for (const [name, press] of [
+        ['B', () => holdPad(LibGamepadButton.B)],
+        ['Escape', pressEscape],
+    ] as const) {
+        it(`one ${name} is one page under the real dialog layer, and the first page's closes the counter`, async () => {
+            TestBed.configureTestingModule({
+                imports: [TranslateModule.forRoot()],
+                providers: [{ provide: TranslationService, useValue: { instant: text } }],
+            });
+            vi.useFakeTimers();
+            onTestFinished(() => void vi.useRealTimers());
+            const closed = vi.fn();
+            TestBed.inject(DialogService).open(PitTutorDialogComponent, { data: SHEET }).closed.subscribe(closed);
+            await rendered();
+            const option = (start: string) =>
+                [...document.querySelectorAll<HTMLElement>('app-pit-tutor-dialog [role="option"]')].find(r =>
+                    (r.getAttribute('aria-label') ?? r.textContent ?? '').trim().startsWith(start));
+            option('Cinder')!.click();
+            await rendered();
+            option('Ember')!.click();
+            await rendered();
+            expect(option(TEACH)).toBeDefined();
+            await press();
+            expect(option('Ember')).toBeDefined();
+            await press();
+            expect(option('Cinder')).toBeDefined();
+            expect(closed).not.toHaveBeenCalled();
+            await press();
+            expect(closed).toHaveBeenCalledOnce();
+        });
+    }
 
     it('goes back a page at a time from the last question, ordering nothing', async () => {
         await open();

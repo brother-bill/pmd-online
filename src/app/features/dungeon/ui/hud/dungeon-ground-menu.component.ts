@@ -2181,8 +2181,11 @@ export class DungeonGroundMenuComponent {
             gamepad: { buttons: [LibGamepadButton.A] },
             repeat: false,
         });
+        // One press, one step back: held, it went on through every page, or
+        // from the dialog it had just closed into the menu under it.
         this.gamepad.registerAction(PAD_ACTIONS.BACK, {
             gamepad: { buttons: [LibGamepadButton.B] },
+            repeat: false,
         });
         // Sort's buttons are the player's binding, so a remap re-registers it
         effect(() => {

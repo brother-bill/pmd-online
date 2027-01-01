@@ -20,6 +20,8 @@ import {
 import type { LanternWall, LanternWord, LanternWordGroup, StoryLantern } from '@singularity/pmd-contracts';
 import { LANTERN_DIALOG } from '../../../../../core/dialogs/lantern.dialog';
 import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import { injectDialogPageBack } from '../../../../../core/services/dialog/dialog-page-back';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { LanternTownsfolkRow } from '../../../config/lantern-townsfolk.config';
@@ -61,12 +63,14 @@ type LanternView = 'wall' | 'groups' | 'words';
  * into the picker (`mode: 'pick'`), when Back from the headings closes it
  * and nothing is written. Keyboard, pad and touch are the menus' and the
  * buttons': arrows, the d-pad, Enter, Space and A pick, Escape and B step
- * back. Closes with the word written, or null.
+ * back one page (`injectDialogPageBack`). Closes with the word written, or
+ * with nothing.
  */
 @Component({
     selector: 'app-lantern-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: { '(keydown)': 'onListKey($event)' },
     imports: [PmdDialogFrameComponent, LibGameMenuComponent, LibGameMenuRowDirective, LibGameButtonDirective],
     template: `
         <app-pmd-dialog-frame [label]="title()">
@@ -92,37 +96,46 @@ type LanternView = 'wall' | 'groups' | 'words';
                         <p class="once">{{ t('story.lanterns.wall.once-a-day') }}</p>
                     }
                 }
+                <!-- The lists own Up/Down: the dialog layer forwards the d-pad
+                     to them as arrow keys, and its A and B are the pad's only
+                     ones here. Left/Right go to the buttons (onListKey). -->
                 @case ('groups') {
                     <p class="hint">{{ t('story.lanterns.picker.hint') }}</p>
-                    <lib-game-menu
-                        [options]="groupOptions()"
-                        [(activeIndex)]="groupCursor"
-                        [ariaLabel]="t('story.lanterns.picker.groups')"
-                        (selected)="onGroup($event)"
-                        (back)="back()">
-                        <ng-template [libGameMenuRow]="groupOptions()" let-row>
-                            <span>{{ row.label }}</span>
-                            @if (row.description) {
-                                <span class="mark">{{ row.description }}</span>
-                            }
-                        </ng-template>
-                    </lib-game-menu>
+                    <div class="list" data-pmd-arrow-owner>
+                        <lib-game-menu
+                            [options]="groupOptions()"
+                            [gamepadEnabled]="false"
+                            [crossAxisNav]="false"
+                            [(activeIndex)]="groupCursor"
+                            [ariaLabel]="t('story.lanterns.picker.groups')"
+                            (selected)="onGroup($event)">
+                            <ng-template [libGameMenuRow]="groupOptions()" let-row>
+                                <span>{{ row.label }}</span>
+                                @if (row.description) {
+                                    <span class="mark">{{ row.description }}</span>
+                                }
+                            </ng-template>
+                        </lib-game-menu>
+                    </div>
                 }
                 @case ('words') {
                     <p class="hint">{{ groupTitle() }}</p>
-                    <lib-game-menu
-                        [options]="wordOptions()"
-                        [(activeIndex)]="wordCursor"
-                        [ariaLabel]="groupTitle()"
-                        (selected)="onWord($event)"
-                        (back)="back()">
-                        <ng-template [libGameMenuRow]="wordOptions()" let-row>
-                            <span>{{ row.label }}</span>
-                            @if (row.description) {
-                                <span class="mark">{{ row.description }}</span>
-                            }
-                        </ng-template>
-                    </lib-game-menu>
+                    <div class="list" data-pmd-arrow-owner>
+                        <lib-game-menu
+                            [options]="wordOptions()"
+                            [gamepadEnabled]="false"
+                            [crossAxisNav]="false"
+                            [(activeIndex)]="wordCursor"
+                            [ariaLabel]="groupTitle()"
+                            (selected)="onWord($event)">
+                            <ng-template [libGameMenuRow]="wordOptions()" let-row>
+                                <span>{{ row.label }}</span>
+                                @if (row.description) {
+                                    <span class="mark">{{ row.description }}</span>
+                                }
+                            </ng-template>
+                        </lib-game-menu>
+                    </div>
                 }
             }
 
@@ -216,6 +229,7 @@ export class LanternDialogComponent {
     private readonly lanterns = inject(LanternWallService);
     private readonly storyState = inject(StoryStateService);
     private readonly injector = inject(Injector);
+    private readonly dialogs = inject(DialogService);
     private readonly closeBtn = viewChild<ElementRef<HTMLButtonElement>>('closeBtn');
 
     protected readonly view = signal<LanternView>(this.data.mode === 'pick' ? 'groups' : 'wall');
@@ -239,6 +253,7 @@ export class LanternDialogComponent {
     readonly loaded: Promise<void>;
 
     constructor() {
+        injectDialogPageBack(() => this.hasPageBack(), () => this.back());
         this.loaded = this.load();
     }
 
@@ -373,6 +388,19 @@ export class LanternDialogComponent {
         } finally {
             this.busy = false;
         }
+    }
+
+    /** Is there a page to go back to? Not from the wall, nor from the headings the festival opened on. */
+    private hasPageBack(): boolean {
+        return this.view() === 'words' || (this.view() === 'groups' && this.data.mode === 'wall');
+    }
+
+    /** Left/Right leave the list for the dialog's walk; Up/Down stay the list's. */
+    protected onListKey(event: KeyboardEvent): void {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        if (!(event.target instanceof Element) || !event.target.closest('.list')) return;
+        event.preventDefault();
+        this.dialogs.walkFocus(event.key === 'ArrowRight' ? 1 : -1);
     }
 
     /** Escape, B or Back: words → headings → the wall (or, from the festival, closed). */

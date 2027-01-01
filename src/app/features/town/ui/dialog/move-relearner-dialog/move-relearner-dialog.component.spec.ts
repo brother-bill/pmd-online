@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { onTestFinished, vi } from 'vitest';
 
@@ -15,7 +16,7 @@ import { linkBoxRequiredAt } from '../../../../dungeon/lib/progression';
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
 import { moveRowAriaLabel, moveRowFacts } from '../../../../../shared/components/move-row/move-row-label';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { holdKey, rendered } from '../../../../../../testing/hold-confirm';
+import { holdKey, holdPad, pressEscape, rendered } from '../../../../../../testing/hold-confirm';
 import { EN_PACK, enInstant, enText } from '../../../../../../testing/en-pack';
 import { FORME_MOVES } from '../../../../../../testing/forme-move-cases';
 import { switchablePack } from '../../../../../../testing/switchable-pack';
@@ -238,6 +239,44 @@ describe('the counter opens on the team', () => {
         expect(footButtons()).toEqual([enText('story.relearner.back')]);
         expect(root.querySelector('.foot .purse')).not.toBeNull();
     });
+});
+
+describe('back, under the real dialog layer', () => {
+    for (const [name, back] of [
+        ['B', () => holdPad(LibGamepadButton.B)],
+        ['Escape', pressEscape],
+    ] as const) {
+        it(`one ${name} is one page, and the first page's closes the counter`, async () => {
+            TestBed.configureTestingModule({
+                imports: [TranslateModule.forRoot()],
+                providers: [
+                    { provide: SaveService, useValue: makeSave() },
+                    { provide: TranslationService, useValue: transStub },
+                    { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                ],
+            });
+            vi.useFakeTimers();
+            onTestFinished(() => void vi.useRealTimers());
+            const closed = vi.fn();
+            const ref = TestBed.inject(DialogService).open(MoveRelearnerDialogComponent);
+            ref.closed.subscribe(closed);
+            await rendered();
+            const counter = ref.componentInstance as unknown as Internals;
+            for (const value of ['roster-1', 'relearn']) {
+                const option = counter.options().find(row => row.value === value)!;
+                counter.onSelected({ index: 0, option });
+                await rendered();
+            }
+            expect(counter.step()).toBe('move');
+            await back();
+            expect(counter.step()).toBe('page');
+            await back();
+            expect(counter.step()).toBe('member');
+            expect(closed).not.toHaveBeenCalled();
+            await back();
+            expect(closed).toHaveBeenCalledOnce();
+        });
+    }
 });
 
 describe('the relearn page', () => {
