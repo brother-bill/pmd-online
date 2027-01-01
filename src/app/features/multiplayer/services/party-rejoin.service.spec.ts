@@ -154,10 +154,10 @@ describe('PartyRejoinService', () => {
     });
 
     describe('a link lost in play takes the rejoin path (Sentry 2026-12-02)', () => {
-        const lose = (cause: 'ice-disconnected' | 'ice-failed' | 'unbound' | 'stalled' | 'graceful', peersLeft = 0, restart: 'tried' | 'none' = 'none'): void => {
+        const lose = (cause: 'ice-disconnected' | 'ice-failed' | 'unbound' | 'stalled' | 'graceful', peersLeft = 0, restart: 'tried' | 'none' = 'none', slept?: true): void => {
             (session as unknown as { _peers: { set(v: unknown[]): void } })._peers.set([]);
-            (eventLog as unknown as { onLinkLost: (lost: { cause: string; peersLeft: number; restart: string }) => void })
-                .onLinkLost({ cause, peersLeft, restart });
+            (eventLog as unknown as { onLinkLost: (lost: { cause: string; peersLeft: number; restart: string; slept?: true }) => void })
+                .onLinkLost({ cause, peersLeft, restart, slept });
             TestBed.tick();
         };
 
@@ -189,6 +189,56 @@ describe('PartyRejoinService', () => {
             await Promise.resolve();
             expect(rejoin.lostLink()).toBe(false);
             expect(session.joined).toEqual(['QK7PW3', 'QK7PW3']);
+        });
+
+        it('walking home after the link is back asks nobody where the run is', () => {
+            lose('ice-disconnected');
+            session.peerAppears();
+            expect(rejoin.status()).toBe('rejoined');
+            const follow = vi.fn();
+            rejoin.followRejoinedParty(follow);
+            expect(session.whereRequests).toBe(0);
+            expect(rejoin.followPending()).toBe(false);
+        });
+
+        describe('while our own page slept', () => {
+            beforeEach(async () => {
+                lose('graceful', 0, 'none', true);
+                expect([rejoin.status(), rejoin.lostLink()]).toEqual(['rejoining', true]);
+                await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
+                expect(rejoin.status()).toBe('empty');
+            });
+
+            it('keeps the room when the window ends, and a teammate who comes back later settles it', () => {
+                expect(session.isActive()).toBe(true);
+                expect(recallParty()?.code).toBe('QK7PW3');
+                session.peerAppears();
+                expect(rejoin.status()).toBe('rejoined');
+            });
+
+            it('Try again waits again in that room, and Dismiss keeps it and its code', async () => {
+                const { leaves } = session;
+                rejoin.tryAgain();
+                expect([rejoin.status(), rejoin.lostLink()]).toEqual(['rejoining', true]);
+                await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
+                expect(rejoin.status()).toBe('empty');
+                rejoin.dismiss();
+                expect(rejoin.notifying()).toBe(false);
+                expect(session.leaves).toBe(leaves);
+                expect(recallParty()?.code).toBe('QK7PW3');
+            });
+
+            it('the banner goes when the player leaves the party, or opens another', () => {
+                session.joinParty('ABCDEF');
+                TestBed.tick();
+                expect([rejoin.status(), rejoin.notifying()]).toEqual(['idle', false]);
+                expect(session.shareCode()).toBe('ABCDEF');
+            });
+
+            it('says so when the party filled our seat meanwhile', () => {
+                session.refusedAsFull();
+                expect(rejoin.status()).toBe('full');
+            });
         });
 
         it('leaves the party alone when teammates are still linked', () => {

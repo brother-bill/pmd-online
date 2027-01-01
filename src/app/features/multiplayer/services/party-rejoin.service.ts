@@ -156,6 +156,13 @@ export class PartyRejoinService {
     /** The room this attempt opened. Same-code replacement rooms differ here. */
     private activeSessionEpoch: number | null = null;
     /**
+     * The link was lost while OUR page slept, so the teammates' window opened
+     * long before ours and may be over. Theirs is then the Try again that
+     * counts, and it has to find us here: the room stays open when our own
+     * window runs out, as it did before this page was told anything.
+     */
+    private staysInRoom = false;
+    /**
      * A join is in flight. A signal, not a flag: the live-link effect below
      * returns early on it, and has to run again when it clears, or a peer
      * that connected mid-join would wait out the whole window.
@@ -203,7 +210,7 @@ export class PartyRejoinService {
             const refused = this.session.refusedFull();
             const status = this._status();
             if (refused === null || refused !== this._code()) return;
-            if (status !== 'rejoining' && status !== 'rejoined') return;
+            if (!this.waitingInRoom(status) && status !== 'rejoined') return;
             this.cycle += 1;
             this.clearWindow();
             this.activeSessionEpoch = null;
@@ -215,7 +222,7 @@ export class PartyRejoinService {
         // but it is an application message and must not be the only thing
         // standing between a live host and the "nobody is there" verdict.
         effect(() => {
-            if (this._status() !== 'rejoining') return;
+            if (!this.waitingInRoom(this._status())) return;
             if (this.session.refusedFull() === this._code()) return;
             if (this.opening()) return;
             if (!this.ownsActiveAttempt()) {
@@ -250,6 +257,10 @@ export class PartyRejoinService {
     tryAgain(): void {
         if (!this.canTryAgain()) return;
         const remembered = recallParty();
+        if (remembered && this.staysInRoom && this.ownsActiveAttempt()) {
+            this.holdRoom(remembered);
+            return;
+        }
         if (!remembered || remembered.code !== this._code() || this.session.isActive()) {
             mplog('host', `try again: party ${this._code() ?? ''} is no longer the one to try`);
             this.abandonSupersededAttempt();
@@ -286,11 +297,12 @@ export class PartyRejoinService {
     /**
      * Hide the banner. After `empty` this also forgets the code: Try again
      * was the offer, and declining it is the player saying they are done.
-     * Every other state keeps whatever the room is doing.
+     * Every other state keeps whatever the room is doing, and so does a room
+     * we stay in (`staysInRoom`): the party dialog is where it is left.
      */
     dismiss(): void {
         this._dismissed.set(true);
-        if (this._status() === 'empty' && recallParty()?.code === this._code()) forgetParty();
+        if (this._status() === 'empty' && !this.staysInRoom && recallParty()?.code === this._code()) forgetParty();
     }
 
     /** Try again on a room no relay delivers for: the same room, opened afresh. The player's press, so the gate asks. */
@@ -314,7 +326,8 @@ export class PartyRejoinService {
      * what happens at the END of an expedition — without the latch, walking
      * home from a floor your teammates are still on would ask the question
      * and march you straight back down. The one exception is a window the
-     * player opened with Try again, which asks again when it succeeds.
+     * player opened with Try again, which asks again when it succeeds. A link
+     * lost in play and found again asks nothing: that page never lost its place.
      *
      * Asked fresh rather than cached from the handshake: a player who sat on
      * the title card is a party that may have descended two floors since.
@@ -323,7 +336,7 @@ export class PartyRejoinService {
      * can be before the far end's is.
      */
     followRejoinedParty(follow: (run: RunStartPayload | null) => void): void {
-        if (this.followed) return;
+        if (this.followed || this._lostLink()) return;
         if (
             this._status() === 'idle' ||
             this._status() === 'empty' ||
@@ -495,6 +508,9 @@ export class PartyRejoinService {
      * `joinForWindow`). A drop with teammates still linked keeps the party
      * playing, as before. Either way the lost link is re-paired with a relay
      * allowed (`repairWithRelay`).
+     *
+     * When it was our own page that slept, the window ends the same on the
+     * banner, but the room is kept (`staysInRoom`).
      */
     private linkLost(lost: PartyLinkLost): void {
         if (!this.session.isActive()) return;
@@ -505,11 +521,17 @@ export class PartyRejoinService {
         const remembered = recallParty();
         const code = this.session.shareCode();
         if (!remembered || code === null || remembered.code !== normalizeShareCode(code)) return;
+        this.staysInRoom = lost.slept === true;
+        mplog('host', `link lost (${lost.cause}${this.staysInRoom ? ', our page slept' : ''}): holding party ${remembered.code}…`);
+        this.holdRoom(remembered);
+    }
+
+    /** One window in the room we are still in, for a lost link. */
+    private holdRoom(remembered: RememberedParty): void {
         this._code.set(remembered.code);
         this._dismissed.set(false);
         this._lostLink.set(true);
         this.setStatus('rejoining');
-        mplog('host', `link lost (${lost.cause}): holding party ${remembered.code}…`);
         const cycle = ++this.cycle;
         this.activeSessionEpoch = this.session.connectionEpoch();
         this.clearWindow();
@@ -549,6 +571,7 @@ export class PartyRejoinService {
      * player's own press, so it asks (`ask`).
      */
     private openWindow(remembered: RememberedParty, consent: 'ask' | 'quiet'): void {
+        this.staysInRoom = false;
         this._code.set(remembered.code);
         this._dismissed.set(false);
         this.setStatus('rejoining');
@@ -630,10 +653,15 @@ export class PartyRejoinService {
             this.windowTimer = setTimeout(() => this.windowClosed(remembered, cycle), step);
             return;
         }
+        const verdict = this.session.joinUnanswered() === 'no-signaling' ? 'offline' : 'empty';
+        if (this.staysInRoom) {
+            this.settle(verdict);
+            return;
+        }
         this.activeSessionEpoch = null;
         // Settled BEFORE the leave, so nothing reads our own leave as a room
         // somebody else replaced this attempt with.
-        this.settle(this.session.joinUnanswered() === 'no-signaling' ? 'offline' : 'empty');
+        this.settle(verdict);
         void this.session.leaveParty();
         restoreParty(remembered);
     }
@@ -781,6 +809,11 @@ export class PartyRejoinService {
         const settled = this.onSettled;
         this.onSettled = null;
         settled?.();
+    }
+
+    /** A window is open, or is over in a room we stay in: a teammate who turns up settles it. */
+    private waitingInRoom(status: RejoinStatus): boolean {
+        return status === 'rejoining' || (this.staysInRoom && (status === 'empty' || status === 'offline'));
     }
 
     private ownsActiveAttempt(): boolean {

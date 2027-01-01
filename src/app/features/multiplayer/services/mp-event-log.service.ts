@@ -50,6 +50,7 @@ import { PARTY_SIGNALING_RELAYS } from '../config/signaling.config';
 import { SignalingClock, type SignalingSocket } from '../lib/signaling-clock';
 import { SIGNALING_KIND, SignalingDelivery, signalingTags, signalingVerdict, type RelaySocketReading } from '../lib/signaling-delivery';
 import type { LinkDropRestartEvent, LinkUpkeepSink } from '../lib/peer-link-upkeep';
+import { PageSleep } from '../lib/page-sleep';
 
 /** Round trips kept per peer for `summary()` — the party service keeps as many. */
 const RTT_SAMPLES_KEPT = 12;
@@ -171,6 +172,8 @@ export interface PartyLinkLost {
     peersLeft: number;
     /** A drop restart was tried on the link before it closed (`peer-link-upkeep.ts`). */
     restart: 'tried' | 'none';
+    /** Our own page had just slept (`PageSleep`): the far side let us go a while ago, and may have left the room since. */
+    slept?: true;
 }
 
 /**
@@ -354,10 +357,14 @@ export class MpEventLogService {
      * (`bindPeerConnection`). By peer id; ended with the link.
      */
     private readonly fallbackLinks = new Map<string, { transitions: ObservedConnectionDiagnostics['transitions']; stop: () => void }>();
+    /** Whether our own page slept, from the party's heartbeat (`pageBeat`). */
+    private readonly pageSleep = new PageSleep();
     /**
      * A party link was lost for a reason other than a teammate leaving
      * (`graceful`): the rejoin path holds the room for it
-     * (`PartyRejoinService`). One listener, set by that service's `start`.
+     * (`PartyRejoinService`). One that reads as graceful the moment our page
+     * wakes from a long sleep is lost too: the party let us go meanwhile.
+     * One listener, set by that service's `start`.
      */
     onLinkLost?: (lost: PartyLinkLost) => void;
     /**
@@ -711,6 +718,11 @@ export class MpEventLogService {
         this.push({ room: 'party', dir: 'sys', kind: 'link-silent', peer: this.aliases.alias(peerId) });
     }
 
+    /** The party's heartbeat ran: our page is awake. */
+    pageBeat(): void {
+        this.pageSleep.beat(Date.now());
+    }
+
     /** An admitted party peer arrived: a peer that dropped within the window has recovered. */
     private notePeerAdmitted(peerId: string): void {
         this.noteFirstPeer(peerId);
@@ -758,8 +770,16 @@ export class MpEventLogService {
             page: this.pageHidden ? 'hidden' : 'visible',
             timer: setTimeout(() => this.reportLinkDrop(peerId), BALANCE.partyLinkRecoverWindowMs),
         });
-        this.push({ room: 'party', dir: 'sys', kind: 'link-drop', peer: alias, detail: cause });
-        if (cause !== 'graceful') this.onLinkLost?.({ cause, peersLeft: this.linkedPeers.size, restart: restart ? 'tried' : 'none' });
+        // The far side closing on a page that slept reads as a teammate
+        // leaving. It is counted as one (`cause`), but the player lost a link.
+        const awake = this.pageSleep.awakeFor(Date.now());
+        const closedAsleep = cause === 'graceful' && awake !== null && awake <= BALANCE.partyPingProbeMs;
+        this.push({ room: 'party', dir: 'sys', kind: 'link-drop', peer: alias, detail: closedAsleep ? `${cause} page-slept` : cause });
+        if (cause === 'graceful' && !closedAsleep) return;
+        // A close that never reached us is noticed by ICE, or at the latest by
+        // our own pings (`letSilentPeerGo`): 15 s after waking in a browser.
+        const slept = awake !== null && awake <= BALANCE.partyPingStaleMs + 2 * BALANCE.partyPingProbeMs;
+        this.onLinkLost?.({ cause, peersLeft: this.linkedPeers.size, restart: restart ? 'tried' : 'none', ...(slept ? { slept } : {}) });
     }
 
     /**
@@ -1217,6 +1237,7 @@ export class MpEventLogService {
             for (const peer of [...this.fallbackLinks.keys()]) this.endFallbackLink(peer);
             this.stalledLinks.clear();
             this.dropRestarts.clear();
+            this.pageSleep.reset();
         }
         else if (kind === 'peerJoin' && extra.peer) this.notePeerAdmitted(extra.peer);
         else if (kind === 'peerLeave' && extra.peer) this.noteLinkDrop(extra.peer);
