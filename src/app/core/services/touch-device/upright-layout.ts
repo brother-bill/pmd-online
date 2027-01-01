@@ -44,24 +44,39 @@ export interface UprightPlan {
     readonly grows: boolean;
 }
 
+const within = (low: number, value: number, high: number): number => Math.min(Math.max(low, value), high);
+
 /**
- * What the touch buttons take of an upright screen this wide, px: the deck's
- * padding, the row, and three face buttons with their gaps. The stylesheet's
- * `--pmd-upright-deck` is the same sum (upright-layout.spec.ts holds the two).
+ * One face button on an upright screen, px, at the player's size (1 is the
+ * usual one; Settings, Touch button size): never under 44, and grown only as
+ * far as the stick and a short screen leave room. The stylesheet's
+ * `--pmd-touch-face` is the same sum (upright-layout.spec.ts holds the two).
  */
-export function uprightDeckPx(width: number): number {
-    return 122 + 3 * Math.min(Math.max(48, width * 0.15), 72);
+export function uprightFacePx({ width, height }: UprightScreen, size = 1): number {
+    const usual = within(48, width * 0.15, 72);
+    const beside = (width - 28 - within(110, width * 0.34, 170)) / 3;
+    const under = (height - 122 - width * 0.57) / 3;
+    return Math.max(44, Math.min(usual * size, Math.max(usual, Math.min(beside, under))));
+}
+
+/**
+ * What the touch buttons take of an upright screen, px: the deck's padding,
+ * the row, and three face buttons with their gaps, as `--pmd-upright-deck`.
+ */
+export function uprightDeckPx(screen: UprightScreen, size = 1): number {
+    return 122 + 3 * uprightFacePx(screen, size);
 }
 
 /** The row fits over the stick: what the buttons leave the picture is at least the strip it was. */
-function rowFits({ width, height }: UprightScreen): boolean {
-    return height - uprightDeckPx(width) >= (width * GAME_HEIGHT) / gameWidthForViewport(width, height, true);
+function rowFits(screen: UprightScreen, size: number): boolean {
+    const { width, height } = screen;
+    return height - uprightDeckPx(screen, size) >= (width * GAME_HEIGHT) / gameWidthForViewport(width, height, true);
 }
 
-export function uprightPlan(place: UprightPlace | null, screen: UprightScreen | null): UprightPlan | null {
+export function uprightPlan(place: UprightPlace | null, screen: UprightScreen | null, size = 1): UprightPlan | null {
     if (!place || !screen || !(screen.width > 0) || screen.width > UPRIGHT.maxWidthPx) return null;
     if (place === 'town') return { place, rowLow: screen.height >= UPRIGHT.tallFromPx, grows: false };
-    const rowLow = rowFits(screen);
+    const rowLow = rowFits(screen, size);
     return { place, rowLow, grows: rowLow };
 }
 

@@ -6272,6 +6272,14 @@
                     "nintendo": "Nintendo（Xが上）",
                     "xbox": "Xbox（Yが上）"
                 },
+                "touchSize": {
+                    "label": "タッチボタンの大きさ",
+                    "hint": "スティック（十字キー）とA・B・X・Yボタンの大きさです。小さい画面では、入る大きさまでしか大きくなりません。"
+                },
+                "touchSwap": {
+                    "label": "左右を入れかえる",
+                    "hint": "オン：スティック（十字キー）が右、A・B・X・Yが左になります。LとRの場所は変わりません。"
+                },
                 "referenceAria": "そうさ一覧",
                 "title": "そうさ",
                 "quickSlotsInstant": {
