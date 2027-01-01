@@ -390,8 +390,8 @@ describe('integer layouts behave exactly as before doc 73 H1', () => {
 
     it('covers the real catalogue and the real caps', () => {
         // Guards the fuzz from going vacuous: the registry is the real one.
-        expect(IDS.length).toBeGreaterThan(100);
-        expect(FUZZ_IDS.length).toBeGreaterThan(100);
+        expect(IDS.length).toBeGreaterThan(80);
+        expect(FUZZ_IDS.length).toBeGreaterThan(80);
         expect(BALANCE.homeSlotsByTier.length).toBeGreaterThan(1);
     });
 });

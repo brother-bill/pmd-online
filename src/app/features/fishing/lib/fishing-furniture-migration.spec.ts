@@ -1,5 +1,5 @@
 import { FISHING_JUNK, FISHING_PRIZES } from '../../../shared/config/fishing/fishing.config';
-import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { getFurniturePiece } from '../../../shared/config/furniture-registry';
 import { emptyFishingRecord, fishingPrizeGrantId, furnitureOwed } from '../../../shared/lib/fishing-records/fishing-records';
 import type { PmdFishingRecord } from '../../../shared/types/records/fishing';
 
@@ -38,9 +38,9 @@ describe('an existing owner gets the piece they were sold (fishing furniture bac
         ]);
     });
 
-    it('every owed piece is a registry row the editor can place', () => {
+    it('every owed piece is a piece the game has', () => {
         for (const row of furnitureOwed(LEGACY_OWNER)) {
-            expect(getFurnitureDef(row.furnitureId), row.furnitureId).toBeDefined();
+            expect(getFurniturePiece(row.furnitureId), row.furnitureId).toBeDefined();
         }
     });
 

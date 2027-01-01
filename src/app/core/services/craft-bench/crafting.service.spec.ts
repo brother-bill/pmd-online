@@ -14,8 +14,6 @@ import { WardrobeOwnershipService } from '../wardrobe/wardrobe-ownership.service
 import { CraftingService } from './crafting.service';
 import { CRAFT_TABLE_UPGRADES, RETIRED_STATION_LEVEL, starterCraftRecipeIds, type CraftRecipeDef } from '../../../shared/config/craft-recipes.config';
 import { rankForRp } from '../../../features/dungeon/lib/progression';
-import { RANK_TIERS } from '../../../shared/config/rank.config';
-import { rankTierPaidFlag } from '../../../shared/lib/rank/rank-rewards';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FURNITURE_REGISTRY } from '../../../shared/config/furniture-registry';
 
@@ -143,27 +141,22 @@ describe('CraftingService — known recipes', () => {
     });
 });
 
-describe('CraftingService.learnTaught — the story and the ranks (doc 53 §15)', () => {
+describe('CraftingService.learnTaught — what the story teaches (doc 53 §15)', () => {
     const TAUGHT_PROFILE = {
-        // Bronze today, Silver before a theft: the paid flags remember it.
-        rankPoints: RANK_TIERS[1].rpNeeded,
-        storyFlags: { [rankTierPaidFlag(2)]: true, [rankTierPaidFlag(3)]: true },
-        story: { beats: { 'spine.act1.lugia': true, 'spine.act2.groudon': false }, choices: {} },
+        story: { beats: { 'spine.act1.guild-induction': true, 'spine.act2.groudon': false }, choices: {} },
     };
 
     it('teaches a save what it already passed, writes once, then nothing', async () => {
         const h = setup({ profile: TAUGHT_PROFILE, townRecords: [{ id: 'main', crafting: { v: 1, known: ['iron_ingot'] } }] });
         const upsert = vi.spyOn(h.collections.pmdTownRecords, 'upsert');
-        expect((await h.crafting.learnTaught()).sort()).toEqual(['statue_lugia', 'trophy_bronze', 'trophy_silver']);
+        expect(await h.crafting.learnTaught()).toEqual(['guild_badge']);
         expect(upsert).toHaveBeenCalledTimes(1);
-        expect(h.collections.pmdTownRecords.rows[0]['crafting']).toEqual({
-            v: 1, known: ['iron_ingot', 'statue_lugia', 'trophy_bronze', 'trophy_silver'],
-        });
-        expect(h.crafting.known().has('trophy_silver')).toBe(true);
+        expect(h.collections.pmdTownRecords.rows[0]['crafting']).toEqual({ v: 1, known: ['guild_badge', 'iron_ingot'] });
+        expect(h.crafting.known().has('guild_badge')).toBe(true);
 
         expect(await h.crafting.learnTaught()).toEqual([]);
         expect(upsert).toHaveBeenCalledTimes(1);
-        expect((await h.reload().crafting.load()).has('statue_lugia')).toBe(true);
+        expect((await h.reload().crafting.load()).has('guild_badge')).toBe(true);
     });
 
     it('teaches a new save nothing and writes nothing', async () => {
@@ -188,7 +181,7 @@ describe('CraftingService.craft — refusals write nothing', () => {
             townRecords: [{ id: 'main', crafting: { v: 1, known: TOP_TABLE } }],
         });
         const before = snapshot(h.collections);
-        const result = await h.crafting.craft('plank_shelf');
+        const result = await h.crafting.craft('toolbox');
         expect(result).toMatchObject({ ok: false, reason: 'not-known' });
         expect(snapshot(h.collections)).toBe(before);
     });

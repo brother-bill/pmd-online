@@ -4,10 +4,8 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { clampHomeTier } from '../../../shared/config/home.config';
-import { furnitureSetsIn } from '../lib/furniture-sets';
 import { resolveRoomEffects } from '../lib/room-effects';
 import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
-import type { FurnitureSetId } from '../config/furniture-sets.config';
 import type { RoomMood } from '../../../shared/config/room-effects.config';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 
@@ -132,14 +130,9 @@ export class HomeResidentsService {
         const lineCount = typeof roomOrLineCount === 'number' ? roomOrLineCount : RESIDENT_LINES;
         const moods = RESIDENT_MOODS;
         const seed = hashString(`${dayKey}:${entry.id}`);
-        const context = furnitureSetsIn(room)
-            .filter(progress => progress.complete)
-            .map(progress => SET_LINES[progress.set.id]);
         const roomMood = resolveRoomEffects(room).mood;
-        if (roomMood) context.push(ROOM_MOOD_LINES[roomMood]);
-        // Keep today's original rotation as one option, even in a finished room.
-        const choice = seed % (context.length + 1);
-        if (choice < context.length) return context[choice];
+        // In a room with a mood, its line is one of two: the rotation stays the other.
+        if (roomMood && seed % 2 === 0) return ROOM_MOOD_LINES[roomMood];
         const mood = moods[seed % moods.length];
         const line = (Math.floor(seed / moods.length) % lineCount) + 1;
         return `story.home.resident.${mood}.${line}`;
@@ -162,19 +155,6 @@ export class HomeResidentsService {
 }
 
 // Explicit keys keep this closed vocabulary in the i18n literal-key scan.
-const SET_LINES: Record<FurnitureSetId, string> = {
-    cottage: 'story.home.resident.set.cottage',
-    cafe: 'story.home.resident.set.cafe',
-    crystal: 'story.home.resident.set.crystal',
-    music: 'story.home.resident.set.music',
-    spooky: 'story.home.resident.set.spooky',
-    winter: 'story.home.resident.set.winter',
-    hearth: 'story.home.resident.set.hearth',
-    brook: 'story.home.resident.set.brook',
-    chart: 'story.home.resident.set.chart',
-    burrow: 'story.home.resident.set.burrow',
-    ember: 'story.home.resident.set.ember',
-};
 const ROOM_MOOD_LINES: Record<RoomMood, string> = {
     cosy: 'story.home.resident.room-mood.cosy',
     lively: 'story.home.resident.room-mood.lively',

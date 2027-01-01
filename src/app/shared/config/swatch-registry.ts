@@ -378,15 +378,6 @@ export function swatchPrice(): { buy: number; sell: number } {
     return { buy: BALANCE.wallpaperPrice, sell: BALANCE.swatchSellPrice };
 }
 
-/**
- * The swatches a save may buy: those whose dungeon has been cleared
- * (doc 22 §5.3). Pure over the cleared set, so two players who cleared the
- * same dungeons see the same catalogue.
- */
-export function unlockedSwatches(cleared: ReadonlySet<string>): SwatchDef[] {
-    return SWATCH_LIST.filter(s => cleared.has(s.dungeonId));
-}
-
 /** The ref a swatch writes onto a room — the art, without the shape tag. */
 export function swatchRef(def: SwatchDef): SwatchRef {
     if (def.art.kind === 'sheet') {

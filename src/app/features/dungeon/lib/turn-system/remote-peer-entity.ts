@@ -416,8 +416,9 @@ function mirrorStatsSpecies(mirror: RemotePeerEntity): string {
  * The floor host resolving the owner's own strike switched the mirror's
  * forme (Relic Song, `resolvePartyStrike`): the same body in `formeSpecies`
  * (`reformStats`, the engine's `changeForme` rule), changed IN PLACE, because
- * the resolver watches this very `stats` object's HP. HP is left as it is
- * (the formes the table names share their base HP). False when it is not one
+ * the resolver watches this very `stats` object's HP. HP keeps its share,
+ * which for two formes of the same base HP (all a strike can switch today)
+ * is the same number. False when it is not one
  * of the mirror's species' formes, or the mirror is already in it. Draws
  * nothing and logs nothing: the owner re-forms its own body from the
  * strike's `self.forme` and tells the party itself.
@@ -429,6 +430,7 @@ export function reformMirror(mirror: RemotePeerEntity, formeSpecies: string): bo
     const stats = mirror.stats;
     const reformed = reformStats(stats, mirror.formeSpecies ?? mirror.speciesName, target ?? mirror.speciesName);
     stats.maxHp = reformed.maxHp;
+    stats.hp = reformed.hp;
     stats.atk = reformed.atk;
     stats.def = reformed.def;
     stats.spAtk = reformed.spAtk;

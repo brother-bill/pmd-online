@@ -14,7 +14,6 @@ import {
     scrollWareRecipe,
     shelfWithDelivery,
     stockQty,
-    swatchShelf,
     wardrobeWareAccessory,
     wardrobeWareId,
     CAMP_WARE_ID,
@@ -26,19 +25,19 @@ import {
     workshopShelf,
 } from './shop.config';
 import type { ShopStockEntry } from './shop.config';
-import { WARES_CATALOG, WARES_CONFIG, waresPurchaseVerdict, waresStockForDayKey } from '@singularity/pmd-contracts';
+import { WARES_CONFIG, waresPurchaseVerdict, waresStockForDayKey } from '@singularity/pmd-contracts';
 import { CRAFT_RECIPES, isCraftOffered, offeredCraftRecipes, starterCraftRecipeIds } from '../craft-recipes.config';
 import { convertFurniture, usePacks } from '../pack-assets';
 import { CRAFTING_TABLE_ID, furniturePrice, getFurnitureDef } from '../furniture-registry';
+import { isReplacedFurniture } from '../furniture-old.config';
+import { OLD_SCROLLS } from '../furniture-swaps.config';
 import { ACCESSORIES, waresAccessories } from '../accessories.config';
 import { getEmoteDef } from '../emotes/emote-registry';
 import { greenCounterOdds } from '../../lib/items/treasure-rates';
 import { ITEM_CONFIGS } from '../../types/dungeon-item-types';
 import { GARDEN_CAN_IDS, ITEM_REGISTRY, WATERING_CAN_ID } from '../item-registry';
 import { BALANCE } from '../balance.config';
-import { DUNGEON_REGISTRY } from '../dungeon-registry';
 import { SWATCH_LIST } from '../swatch-registry';
-import type { SwatchFitTable } from '../swatch-fit.config';
 import EN from '../../../../../public/i18n/en.json';
 
 describe('dailyShopStock', () => {
@@ -231,6 +230,8 @@ describe('maxPerStock: one of a kind on a Kecleon counter (owner playtest 2026-1
     });
 });
 
+/** A row the server still lists for an older build: old furniture, and the scrolls that taught it. */
+const retiredRow = (itemKey: string): boolean => isReplacedFurniture(itemKey) || OLD_SCROLLS.some(id => scrollWareId(id) === itemKey);
 /** api-time's rows for a game day, exactly as `GET /pmd/wares` carries them. */
 const serverRows = (dayKey: string) => waresStockForDayKey(dayKey)!;
 const nothingOwned = { ownedAccessories: new Set<string>(), knownRecipes: new Set<string>() };
@@ -254,9 +255,9 @@ const withTheConversion = (): void => {
 describe("Sudowoodo Wares — api-time's day stock, shelved (#4598)", () => {
     withTheConversion();
 
-    it('shelves every row of the server stock exactly once, at its list price and quantity', () => {
+    it('shelves every row of the server stock exactly once, at its list price and quantity, bar the old furniture and its scrolls', () => {
         for (const day of ['2026-01-01', '2026-09-09', '2026-10-15', '2026-12-10']) {
-            const rows = serverRows(day).filter(({ itemKey }) => !knownFromTheStart(itemKey));
+            const rows = serverRows(day).filter(({ itemKey }) => !knownFromTheStart(itemKey) && !retiredRow(itemKey));
             const { furniture, wardrobe, scrolls } = waresStockShelves(serverRows(day), nothingOwned);
             const shelved = [...furniture, ...wardrobe, ...scrolls];
             expect(shelved.map(entry => entry.itemKey).sort(), day).toEqual(rows.map(row => row.itemKey).sort());
@@ -271,13 +272,11 @@ describe("Sudowoodo Wares — api-time's day stock, shelved (#4598)", () => {
         }
     });
 
-    it("agrees with api-time's purchase check for a year of days, the set slots included", () => {
+    it("agrees with api-time's purchase check for a year of days, and never shelves old furniture", () => {
         // The dialog checks a shelved row as { dayKey, itemKey, qty: 1, the
         // row's list price } (`KecleonShopDialogComponent.serverAllows`); api-time judges it
         // with waresPurchaseVerdict over its own roll of the same day key.
-        const SET_ROWS = new Set(WARES_CATALOG.filter(row => row.set === true).map(row => row.id));
         const disagree: string[] = [];
-        let setRows = 0;
         for (let d = 0; d < 365; d++) {
             const day = dayKeyAfter('2027-01-01', d);
             const rows = serverRows(day);
@@ -286,15 +285,10 @@ describe("Sudowoodo Wares — api-time's day stock, shelved (#4598)", () => {
             for (const entry of shelved) {
                 const verdict = waresPurchaseVerdict(day, { dayKey: day, itemKey: entry.itemKey, qty: 1, buyPrice: entry.buyPrice });
                 if (!verdict.ok) disagree.push(`${day} ${entry.itemKey}: ${verdict.code}`);
-            }
-            // Every set row the server stocks is one this build can shelve.
-            for (const row of rows.filter(candidate => SET_ROWS.has(candidate.itemKey))) {
-                setRows++;
-                if (!furniture.some(entry => entry.itemKey === row.itemKey)) disagree.push(`${day} ${row.itemKey}: not shelved`);
+                if (retiredRow(entry.itemKey)) disagree.push(`${day} ${entry.itemKey}: old furniture`);
             }
         }
         expect(disagree).toEqual([]);
-        expect(setRows).toBeGreaterThanOrEqual(365 * WARES_CONFIG.setSlots);
     });
 
     it('names a furniture row and prices its sell-back from the registry', () => {
@@ -429,72 +423,13 @@ describe('flowerSeedShelf: the breeds that take turns (owner, 2026-12-22)', () =
     });
 });
 
-describe('swatchShelf (doc 22 §5.3)', () => {
-    it('is empty until a dungeon has been cleared', () => {
-        expect(swatchShelf(new Set())).toEqual([]);
-    });
-
-    /** Every atlas offered at `fine`: the grades are this spec's, not T3's (#4732). */
-    const allFine: SwatchFitTable = Object.fromEntries(
-        DUNGEON_REGISTRY.map(d => [d.tileset, { wall: 'fine', floor: 'fine' }]),
-    );
-
-    it('shows both swatches of every cleared dungeon, priced from BALANCE', () => {
-        const first = DUNGEON_REGISTRY[0];
-        const shelf = swatchShelf(new Set([first.id]), allFine);
-        expect(shelf.length).toBe(2);
-        for (const row of shelf) {
-            expect(row.buyPrice).toBe(BALANCE.wallpaperPrice);
-            expect(row.sellPrice).toBe(BALANCE.swatchSellPrice);
-            expect(ITEM_CONFIGS[row.itemKey]).toBeDefined();
-        }
-    });
-
-    it('is stably ordered for the same clears', () => {
-        const cleared = new Set(DUNGEON_REGISTRY.slice(0, 5).map(d => d.id));
-        expect(swatchShelf(cleared)).toEqual(swatchShelf(cleared));
-    });
-
-    it('leaves an unsuited swatch off and puts best first, then fine, each by id (#4727)', () => {
-        const dungeons = DUNGEON_REGISTRY.slice(0, 3);
-        const [unsuited, fine, best] = dungeons;
-        const fit: SwatchFitTable = {
-            ...allFine,
-            [unsuited.tileset]: { wall: 'unsuited', floor: 'unsuited' },
-            [best.tileset]: { wall: 'best', floor: 'fine' },
-        };
-        const ids = swatchShelf(new Set(dungeons.map(d => d.id)), fit).map(row => row.itemKey);
-        const id = (section: string, tileset: string) => `swatch_${section}_${tileset.toLowerCase()}`;
-        expect(ids).toEqual([
-            id('wall', best.tileset),
-            ...[id('floor', best.tileset), id('wall', fine.tileset), id('floor', fine.tileset)]
-                .sort((a, b) => a.localeCompare(b)),
-        ]);
-    });
-
-    it('still offers an animated swatch whose still atlas is unsuited', () => {
-        const sheet = SWATCH_LIST.find(s => s.art.kind === 'sheet')!;
-        const dungeon = DUNGEON_REGISTRY.find(d => d.id === sheet.dungeonId)!;
-        const fit: SwatchFitTable = {
-            ...allFine,
-            [dungeon.tileset]: { wall: 'unsuited', floor: 'unsuited' },
-        };
-        expect(swatchShelf(new Set([dungeon.id]), fit).map(row => row.itemKey)).toEqual([sheet.id]);
-    });
-
-    it('never shelves a retired wall, which still sells back as an item, and shelves the still floors (#7148 item 5)', () => {
-        const retired = SWATCH_LIST.filter(s => s.retired);
-        const still = SWATCH_LIST.filter(s => s.stillTile);
-        expect(retired.length).toBe(2);
-        expect(still.length).toBe(3);
-        const cleared = new Set([...retired, ...still].map(s => s.dungeonId));
-        const shelf = swatchShelf(cleared, allFine).map(row => row.itemKey);
-        for (const def of retired) {
-            expect(shelf, def.id).not.toContain(def.id);
+describe('wall and floor swatches (#7148 item 5)', () => {
+    it('are on no counter, and one a player has still sells back as an item', () => {
+        for (const def of SWATCH_LIST) {
+            expect(waresCategory(def.id), def.id).toBeUndefined();
             expect(ITEM_CONFIGS[def.id], def.id).toBeDefined();
             expect(SHOP_PRICING[def.id]?.sellPrice, def.id).toBe(BALANCE.swatchSellPrice);
         }
-        for (const def of still) expect(shelf, def.id).toContain(def.id);
     });
 });
 
@@ -639,29 +574,9 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
     );
     const gatedFurniture = gatedRecipes.filter(recipe => recipe.output.kind === 'furniture').map(recipe => recipe.output.id);
 
-    /**
-     * What this ruling took off the Wares stock: the pieces that had a recipe
-     * AND a `shopWeight`. Pinned by name so a piece can only leave (or come
-     * back to) the counter in a diff someone reads.
-     */
-    const LEFT_THE_COUNTER = [
-        'banner', 'bed', 'bookshelf', 'candle', 'chair_soft', 'clock', 'cushion', 'flowerbed', 'lamp',
-        'mailbox', 'painting_large', 'painting_small', 'plant_leafy', 'plant_tall', 'rug_round', 'vase',
-        'well', 'window',
-        // Crafting v2 (doc 53 §15): statues, plush and base decorations.
-        'beach_sandcastle', 'berry_basket_blue', 'berry_basket_red', 'block_guild', 'campfire', 'chest',
-        'cottage_birdhouse', 'crate', 'crystal_cluster', 'crystal_geode', 'doll_bulbasaur', 'doll_charmander',
-        'doll_eevee', 'doll_jigglypuff', 'doll_mudkip', 'doll_psyduck', 'doll_squirtle', 'doll_togepi',
-        'explorer_bag', 'explorer_compass', 'explorer_globe', 'explorer_map', 'extra_fireplace_tools',
-        'festival_daruma', 'festival_lantern_stand', 'festival_wind_chime', 'garden_bird_bath',
-        'garden_lantern_post', 'garden_scarecrow', 'mission_board', 'picnic_blanket', 'rug_long', 'sign',
-        'spooky_gravestone', 'statue_dungeon', 'statue_friend', 'statue_guild', 'tile_switch', 'tile_wonder',
-        'toys_kite', 'toys_plush', 'wall_guild_tapestry',
-    ].sort();
-
     it('gates every furniture and wardrobe piece a recipe makes', () => {
         for (const recipe of pieceRecipes) expect(gatedRecipes.includes(recipe), recipe.id).toBe(true);
-        expect(gatedFurniture.filter(id => ITEM_REGISTRY[id].shopWeight > 0).sort()).toEqual(LEFT_THE_COUNTER);
+        expect(gatedFurniture.filter(id => ITEM_REGISTRY[id].shopWeight > 0).sort()).toEqual(['flowerbed', 'tile_switch', 'tile_wonder']);
         // Crafting stock is not a piece: the workshop decides what of it to sell.
         for (const id of [...WORKSHOP_TOOLS, ...WORKSHOP_MATERIALS, 'plank', 'nails']) {
             expect(isCraftGated('furniture', id), id).toBe(false);
@@ -682,11 +597,6 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
         }
         expect(slipped).toEqual([]);
         expect(rolled).toBeGreaterThan(0);
-    });
-
-    it('leaves the server several full days of furniture from the pieces no recipe makes', () => {
-        const buyable = Object.values(ITEM_REGISTRY).filter(item => isWaresRollCandidate(item.id));
-        expect(buyable.length).toBeGreaterThanOrEqual(3 * WARES_CONFIG.stockSize.max);
     });
 
     it('keeps the Crafting Table for sale on the workshop shelf, and none of the stations it took over', () => {
@@ -711,7 +621,7 @@ describe('crafting gates its pieces (the owner, 2026-10-05; doc 53 §13 Q2)', ()
         }
         expect(onShelf.has(CRAFTING_TABLE_ID)).toBe(true);
         for (const recipe of gatedRecipes.filter(isCraftOffered)) {
-            // A story or rank recipe is taught by its gate, and never sold.
+            // A story recipe is taught by its gate, and never sold.
             const learnable = recipe.learn === 'starter' || recipe.taughtBy !== undefined || onShelf.has(scrollWareId(recipe.id));
             expect(learnable, `${recipe.id}: no learn source`).toBe(true);
             if (recipe.taughtBy) expect(onShelf.has(scrollWareId(recipe.id)), `${recipe.id}: sold as a scroll`).toBe(false);
@@ -752,14 +662,12 @@ describe('wareKindKey', () => {
     const text = (key: string): string | undefined => kinds[key.replace('story.shop.kind.', '')];
 
     it('names every ware a counter can show, in en.json', () => {
-        const allCleared = new Set(Object.keys(DUNGEON_REGISTRY));
         const ids = [
             ...Object.keys(ITEM_REGISTRY),
             ...SWATCH_LIST.map(swatch => swatch.id),
             ...emoteShelf(new Set()).map(entry => entry.itemKey),
             ...waresAccessories().map(def => wardrobeWareId(def.id)),
             ...CRAFT_RECIPES.map(recipe => scrollWareId(recipe.id)),
-            ...swatchShelf(allCleared).map(entry => entry.itemKey),
             TERRAIN_WARE_ID,
             CAMP_WARE_ID,
         ];
@@ -795,7 +703,6 @@ describe('wareKindKey', () => {
         const floor = SWATCH_LIST.find(swatch => swatch.section !== 'wall')!;
         expect(wareKindKey(wall.id)).toBe('story.shop.kind.wallpaper');
         expect(wareKindKey(floor.id)).toBe('story.shop.kind.flooring');
-        const stool = Object.keys(ITEM_REGISTRY).find(id => getFurnitureDef(id) && !getFurnitureDef(id)!.station && waresCategory(id) === 'seating')!;
-        expect(wareKindKey(stool)).toBe('story.shop.kind.furniture');
+        for (const id of ['kotatsu', 'bench']) expect(wareKindKey(id), id).toBe('story.shop.kind.furniture');
     });
 });

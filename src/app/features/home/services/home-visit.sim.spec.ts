@@ -16,7 +16,6 @@ import { PlayerAliasService } from '../../../core/services/alias/player-alias.se
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
-import { StoryStateService } from '../../story/services/story-state.service';
 import { tentRoom } from '../../../shared/lib/home-layout/placement';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import { residentLook, type HomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
@@ -182,8 +181,8 @@ function ownerHome(): HomeSnapshot {
                 h: 6,
                 placed: [
                     {
-                        instanceId: 'chest-1',
-                        furnitureId: 'chest',
+                        instanceId: 'crate-1',
+                        furnitureId: 'crate',
                         x: 2,
                         y: 2,
                         rot: 0,
@@ -359,7 +358,7 @@ describe('two-peer home visiting (doc 22 §6.1, T2c acceptance)', () => {
         const received = visitor.store.snapshot()!;
         received.rooms[0].placed.push({
             instanceId: 'hostile-1',
-            furnitureId: 'chest',
+            furnitureId: 'crate',
             x: 5,
             y: 5,
             rot: 0,
@@ -401,7 +400,7 @@ describe('two-peer home visiting (doc 22 §6.1, T2c acceptance)', () => {
         const state = await visit;
 
         expect(state.status).toBe('ready');
-        expect(state.snapshot!.rooms[0].placed[0].furnitureId).toBe('chest');
+        expect(state.snapshot!.rooms[0].placed[0].furnitureId).toBe('crate');
     });
 
     it('an owner whose house cannot be built sends nothing, and the visitor is told so', async () => {
@@ -563,19 +562,17 @@ describe('two-peer home visiting (doc 22 §6.1, T2c acceptance)', () => {
 
 /**
  * A tier-0 host through the REAL producer: `HomeService.buildMine` over a
- * campsite save, a story cast and nobody signed in, served by the real host
- * tick. Only the save, the cast, the residents and the party are stand-ins.
+ * campsite save and nobody signed in, served by the real host tick. Only the
+ * save, the residents and the party are stand-ins.
  */
 function makeCampsitePeer(id: string, bus: Bus) {
     const session = new FakeSession(id, bus);
-    const cast = { hero: 'Pikachu' as string | null };
     const looks = new Map<string, AccessoryLook>();
     const save = {
         // Private on purpose: visibility gates the server copy, not a party
         // visitor on the doorstep (`serveVisitors`).
         getHome: vi.fn(async () => ({ id: 'main', tier: 0, terrain: 'cavestop', house: 'house', visibility: 'private', updatedAt: '' })),
         getProfile: vi.fn(async () => ({ teamName: 'Camp Team', rankPoints: 0 })),
-        // Today's leader is on another starter line: the tent must not follow it.
         getLeader: vi.fn(async () => ({ species: 'Squirtle' })),
         updateHome: vi.fn(),
     };
@@ -588,14 +585,6 @@ function makeCampsitePeer(id: string, bus: Bus) {
             { provide: HomeResidentsService, useValue: { residents: async () => [{ id: 'r-pichu', species: 'Pichu', shiny: true }] } },
             // Each resident's saved look and nudges, by roster id (parent #7316).
             { provide: AppearanceService, useValue: { getLook: async (id: string) => looks.get(id) ?? { ids: [], fit: {} } } },
-            {
-                provide: StoryStateService,
-                useValue: {
-                    cast: async () => cast.hero
-                        ? { original: { hero: { species: cast.hero }, partner: { species: 'Eevee' } }, current: { hero: { species: 'Eevee' } } }
-                        : null,
-                },
-            },
             // The host only builds its snapshot here: nothing is published.
             { provide: HttpClient, useValue: {} },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
@@ -603,7 +592,7 @@ function makeCampsitePeer(id: string, bus: Bus) {
             { provide: HomeVisitStore, useClass: HomeVisitStore, deps: [] },
         ],
     });
-    return { id, session, save, cast, looks, store: injector.get(HomeVisitStore) };
+    return { id, session, save, looks, store: injector.get(HomeVisitStore) };
 }
 
 describe('visiting a tier-0 campsite (doc 22 §3.3, the canonical tent)', () => {
@@ -626,7 +615,7 @@ describe('visiting a tier-0 campsite (doc 22 §3.3, the canonical tent)', () => 
         vi.unstubAllGlobals();
     });
 
-    it('a signed-out host sends its starter tent on its own ground, with no request', async () => {
+    it('a signed-out host sends its tent on its own ground, with no request', async () => {
         const visit = visitor.store.begin({ kind: 'live', peerId: host.id, teamName: 'Camp Team' });
         await hostTick(host);
         const state = await visit;
@@ -635,7 +624,7 @@ describe('visiting a tier-0 campsite (doc 22 §3.3, the canonical tent)', () => 
         expect(bus.sends[0]).toMatchObject({ from: host.id, to: visitor.id });
         expect(state.status).toBe('ready');
         expect(state.snapshot).toMatchObject({
-            tier: 0, terrain: 'cavestop', house: 'tent_pikachu', teamName: 'Camp Team', leaderSpecies: 'Squirtle',
+            tier: 0, terrain: 'cavestop', house: 'tent', teamName: 'Camp Team', leaderSpecies: 'Squirtle',
             residents: [{ species: 'Pichu', shiny: true }],
         });
         expect(JSON.parse(JSON.stringify(state.snapshot!.rooms))).toEqual([tentRoom()]);
@@ -657,26 +646,13 @@ describe('visiting a tier-0 campsite (doc 22 §3.3, the canonical tent)', () => 
         expect(residentLook(state.snapshot!.residents[0])).toEqual({ ids: ['straw-hat'], fit });
     });
 
-    it('re-sends the tent when the host\'s hero evolves, and stands the plain tent for an absent cast', async () => {
-        const visit = visitor.store.begin({ kind: 'live', peerId: host.id, teamName: 'Camp Team' });
-        await hostTick(host);
-        await visit;
-        host.cast.hero = 'Charizard';
-        await hostTick(host);
-        expect(visitor.store.snapshot()!.house).toBe('tent_charmander');
-        host.cast.hero = null;
-        await hostTick(host);
-        expect(visitor.store.snapshot()!.house).toBe('tent');
-        expect(bus.sends).toHaveLength(3);
-    });
-
     it('the visitor only renders: read-only, and nothing reaches the host\'s save', async () => {
         const visit = visitor.store.begin({ kind: 'live', peerId: host.id, teamName: 'Camp Team' });
         await hostTick(host);
         await visit;
         expect(visitor.store.readOnly()).toBe(true);
         visitor.store.snapshot()!.rooms[0].placed.push({
-            instanceId: 'hostile-1', furnitureId: 'chest', x: 1, y: 1, rot: 0, layer: 'object',
+            instanceId: 'hostile-1', furnitureId: 'crate', x: 1, y: 1, rot: 0, layer: 'object',
         });
         expect(host.save.updateHome).not.toHaveBeenCalled();
         expect((visitor.store as unknown as Record<string, unknown>)['save']).toBeUndefined();

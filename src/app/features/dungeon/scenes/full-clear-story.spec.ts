@@ -40,7 +40,7 @@ function settlingScene({ endReason = 'clear' as EndReason, raid = false, pit = f
         },
         progress: { isCleared: () => true },
         progression: { recordClear: vi.fn(async () => undefined) },
-        townRecords: { recordFoodRestock: vi.fn(async () => undefined) },
+        townRecords: { recordFoodRestock: vi.fn(async () => undefined), recordDungeonClear: async () => undefined },
         storyDirector: {
             recordFullClear: vi.fn(async (_owned?: () => boolean) => { order.push('full-clear'); }),
         },

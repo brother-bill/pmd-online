@@ -14,13 +14,6 @@ import { houseModelSetbackWorld } from '../lib/house-model-footprint';
 export interface Home3dYardHouse {
     /** Which structure this is (`HouseDef.id`): the camp's 3D view keys its model slot on it. */
     readonly structure: HouseId;
-    /**
-     * The structure the plot stands for this owner, when 2D draws another
-     * (`drawableHouse`: a hero house drawn as the plain house, a starter's
-     * tent as the plain tent). The camp asks its model first: 3D keeps the
-     * starter lines' own models (`camp3dHouseModelIds`).
-     */
-    readonly intended?: HouseId;
     /** The packs' house of this home's level (`packHouseFor`), asked for first; absent for the tent and the tiny house. */
     readonly packModel?: string;
     readonly sheet: string;
@@ -53,17 +46,15 @@ export interface Home3dYardHouse {
 /**
  * The yard's structure for the 3D view: sheet, display size, door, and the
  * resolved authored sheets — copied, with no clock and no pose in them.
- * `intended` is the structure before 2D's stand-in (`drawableHouse`),
- * carried only when it differs from `house`; `modelScale` only when it is
- * not 1. `level` is the home's, for the packs' house.
+ * `modelScale` is carried only when it is not 1. `level` is the home's, for
+ * the packs' house.
  */
 export function home3dYardHouse(
-    house: HouseDef, door: { readonly x: number; readonly y: number }, visual: ResolvedHouseVisual | null, intended?: HouseDef,
+    house: HouseDef, door: { readonly x: number; readonly y: number }, visual: ResolvedHouseVisual | null,
     modelScale = 1, level = 0,
 ): Home3dYardHouse {
     const packModel = packsOn() ? packHouseFor(level) : undefined;
-    const slots = [intended && intended.id !== house.id ? intended.id : undefined, house.id]
-        .filter((id): id is HouseId => id !== undefined).map(houseModelId).concat(packModel ?? []);
+    const slots = [houseModelId(house.id), ...(packModel ? [packModel] : [])];
     const modelSetbacks = Object.fromEntries(slots.flatMap(id => {
         const setback = houseModelSetbackWorld(id);
         return setback > 0 ? [[id, setback]] : [];
@@ -72,7 +63,6 @@ export function home3dYardHouse(
         structure: house.id,
         ...(modelScale !== 1 ? { modelScale } : {}),
         ...(Object.keys(modelSetbacks).length ? { modelSetbacks } : {}),
-        ...(intended && intended.id !== house.id ? { intended: intended.id } : {}),
         ...(packModel ? { packModel } : {}),
         sheet: house.sheet,
         w: house.art.w,

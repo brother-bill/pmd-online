@@ -6,6 +6,9 @@ import { artSize, feetOffset } from '../home-draw/furniture-draw';
 import { furniture3dKind, turnaroundFrame } from './furniture-3d-kind';
 import { turnClockwise } from './facing';
 import type { Furniture3dRow } from './furniture-3d-kind';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * The 3D kind of a furniture row (design doc 58 §2.4, ticket H58-F1a).

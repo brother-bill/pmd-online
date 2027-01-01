@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { esInstant } from '../../../../../testing/es-pack';
-import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
+import { getFurniturePiece } from '../../../../shared/config/furniture-registry';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { RestaurantSummaryComponent } from './restaurant-summary.component';
 import type { RestaurantSummaryData } from './restaurant-summary.model';
@@ -95,7 +95,7 @@ describe('RestaurantSummaryComponent milestone rewards', () => {
             ],
         };
         const notes = [...render(data, esInstant).querySelectorAll('section .note')];
-        const table = esInstant(getFurnitureDef('stump_table_indoors')!.nameKey);
+        const table = esInstant(getFurniturePiece('stump_table_indoors')!.nameKey);
         expect(notes.map(note => note.textContent?.trim())).toEqual([`Da: ${table} ×2`, 'Da: Boina de crítico']);
         expect(notes.map(note => note.querySelectorAll('app-item-icon').length)).toEqual([1, 0]);
     });

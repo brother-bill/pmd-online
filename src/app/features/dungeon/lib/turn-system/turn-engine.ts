@@ -106,7 +106,7 @@ import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/
 import type { ShinyCoat } from '../../../../shared/lib/recruit-ask/recruit-ask';
 import {
     answersAsleep,
-    battleFormeDisplayName,
+    battleFormeName,
     heldFormeTarget,
     isBattleFormeOf,
     DEFAULT_PMD_STAT_STAGES,
@@ -9261,6 +9261,13 @@ export class TurnEngine implements TurnEngineContext {
         return this.seededModifierId;
     }
 
+    /** Whether Power Construct acts on this run (`powerConstructPlays`). Set by the scene as each floor starts. */
+    private powerConstruct = true;
+
+    setPowerConstruct(plays: boolean): void {
+        this.powerConstruct = plays;
+    }
+
     /** Well rested's max-belly bonus (doc 58 §4.2, item 5). 0 = not rested. */
     private restedBellyBonus = 0;
     /**
@@ -10474,7 +10481,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!quiet) {
             this.addMessage('dungeon.log.combat.forme-changed', {
                 name: who(body),
-                forme: battleFormeDisplayName(formeSpecies) ?? formeSpecies,
+                forme: battleFormeName(formeSpecies),
             });
         }
         this.store.syncEntities(this.snapshotEntities());
@@ -10568,6 +10575,7 @@ export class TurnEngine implements TurnEngineContext {
      */
     private applyFormeAbility(body: DungeonEntity, moment: FormeAbilityMoment): boolean {
         const change = abilityFormeAt(body, moment);
+        if (change?.ability === 'Power Construct' && !this.powerConstruct) return false;
         return change !== null && this.changeForme(body, change.forme, change.quiet);
     }
 

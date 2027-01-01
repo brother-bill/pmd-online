@@ -62,9 +62,9 @@ import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-
 import { relearnableMoves } from '../../app/features/dungeon/lib/progression/move-learn';
 import { tutorMovePower } from '../../app/features/dungeon/lib/progression/pit-tutor';
 import { pitMiniBossItems, pitMiniBossSpecies } from '../../app/features/dungeon/lib/pit-mini-boss';
-import { resolveFloorWeatherSetter } from '../../app/features/dungeon/lib/turn-system/ability-engine';
+import { abilityFormeAt, resolveFloorWeatherSetter, type FormeAbilityMoment } from '../../app/features/dungeon/lib/turn-system/ability-engine';
 import { heldBonuses } from '../../app/features/dungeon/lib/turn-system/held-item-gate';
-import { applyFoeStrength, createEntityStats, getBossMoveset, getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import { applyFoeStrength, createEntityStats, getBossMoveset, getDefaultMoveset, reformStats } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity, FoeStrength } from '../../app/features/dungeon/lib/turn-system/entity-types';
 import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrants';
 import { getPMDMove } from '../../app/shared/lib/pokemon-data';
@@ -141,6 +141,15 @@ export interface PitSimOptions {
      * plain Groudon has its sun too. Absent: the leader as it is, and no sky.
      */
     leaderForm?: { readonly species?: string; readonly mega?: string; readonly heldItem?: string };
+    /**
+     * The first leader's ability changes its forme as the engine has it
+     * (`abilityFormeAt`, `reformStats`): read at the end of each turn of a
+     * fight and as a floor begins (doc 114: Power Construct, with its switch
+     * on). Absent: it stays in its own forme.
+     */
+    abilityForme?: boolean;
+    /** The player weighs a move by the stat behind it too, when it picks one and when it learns one. Absent: by its power alone. */
+    weighsStats?: boolean;
     /** As `SimOptions.sleepPercent`: a what-if for the sleeping wild Pokémon. */
     sleepPercent?: (dungeonLevel: number) => number;
     /** A what-if for how the team heals as it walks. Absent is the Pit's own flat rate. */
@@ -168,6 +177,8 @@ export interface PitSimRun {
     faints: number;
     met: number;
     metAsleep: number;
+    /** Floors the leader's ability changed its forme on (`abilityForme`). */
+    changedOn: number;
 }
 
 /** The share of its PP a member drinks a Max Elixir under. */
@@ -195,6 +206,7 @@ export class PitRunSim extends OpeningRunSim {
     private houses = 0;
     private fellToHouse = false;
     private measuring = false;
+    private changedOn = 0;
     private readonly expFit = new WeakMap<DungeonEntity, number>();
 
     constructor(private readonly pit: PitSimOptions) {
@@ -215,6 +227,7 @@ export class PitRunSim extends OpeningRunSim {
         for (let floor = 1; floor <= this.pit.lastFloor; floor++) {
             this.enter(floor);
             this.arriveOnFloor();
+            this.changeForme('floorEntry');
             this.drinkElixirs();
             if (this.pit.rest && isPitRestFloor(this.pit.seed, floor, this.pit.rest.rule, this.mini)) {
                 await this.restFloor(this.pit.rest.use);
@@ -236,7 +249,7 @@ export class PitRunSim extends OpeningRunSim {
         const { endLevels, leaderFaints, met, metAsleep } = this.finish();
         return {
             reached, restFloors: this.restFloors, turnsRested: this.turnsRested, bought: this.bought, restocks: this.restocks,
-            level: endLevels[0] ?? 0, miniBosses: this.miniBosses, fellToMiniBoss: this.fellToMiniBoss, houses: this.houses, fellToHouse: this.fellToHouse, faints: leaderFaints, met, metAsleep,
+            level: endLevels[0] ?? 0, miniBosses: this.miniBosses, fellToMiniBoss: this.fellToMiniBoss, houses: this.houses, fellToHouse: this.fellToHouse, faints: leaderFaints, met, metAsleep, changedOn: this.changedOn,
         };
     }
 
@@ -260,6 +273,29 @@ export class PitRunSim extends OpeningRunSim {
         return this.sky;
     }
 
+    /** The leader's own ability changing its forme, through the engine's rules. */
+    private changeForme(moment: FormeAbilityMoment): void {
+        const leader = this.teams[0]?.leader;
+        const change = this.pit.abilityForme && leader ? abilityFormeAt(leader, moment) : null;
+        if (!leader || !change) return;
+        leader.stats = reformStats(leader.stats, leader.formeSpecies ?? leader.speciesName, change.forme);
+        leader.formeSpecies = change.forme === leader.speciesName ? undefined : change.forme;
+        if (leader.formeSpecies) this.changedOn++;
+    }
+
+    protected override turnEnded(): void {
+        this.changeForme('turnEnd');
+    }
+
+    protected override statBehind(entity: DungeonEntity, category: string): number {
+        return this.pit.weighsStats ? (category === 'Physical' ? entity.stats.atk : entity.stats.spAtk) : 1;
+    }
+
+    /** How good an attack is in this body's hands, before a target's types. */
+    private worth(member: DungeonEntity, move: string): number {
+        return attackValue(member, move) * this.statBehind(member, categoryOf(move));
+    }
+
     /** Put the leader in `leaderForm`: its item in its hands, its stats at its level in the forme. */
     private dress(): void {
         const form = this.pit.leaderForm;
@@ -276,7 +312,7 @@ export class PitRunSim extends OpeningRunSim {
     protected override statsAt(member: DungeonEntity, level: number): DungeonEntity['stats'] {
         const form = this.pit.leaderForm;
         if (!form || member !== this.teams[0]?.leader) return super.statsAt(member, level);
-        const stats = createEntityStats(form.species ?? member.speciesName, level);
+        const stats = createEntityStats(form.species ?? member.formeSpecies ?? member.speciesName, level);
         const held = heldBonuses({ heldItem: member.heldItem, stats });
         for (const key of ['atk', 'def', 'spAtk', 'spDef'] as const) stats[key] += held?.[key] ?? 0;
         return stats;
@@ -434,7 +470,7 @@ export class PitRunSim extends OpeningRunSim {
     private async relearn(member: DungeonEntity, limit = Infinity, maxPower = Infinity): Promise<number> {
         const stock = (await relearnableMoves(member.speciesName, member.stats.level))
             .filter(move => !member.moves.includes(move) && tutorMovePower(move) <= maxPower)
-            .sort((a, b) => attackValue(member, b) - attackValue(member, a));
+            .sort((a, b) => this.worth(member, b) - this.worth(member, a));
         let bought = 0;
         for (const move of stock) if (bought >= limit || !this.take(member, move)) return bought; else bought++;
         return bought;
@@ -442,15 +478,15 @@ export class PitRunSim extends OpeningRunSim {
 
     /** Learn `move` if it beats an attack this member has, or fills a free slot. */
     private take(member: DungeonEntity, move: string): boolean {
-        const value = attackValue(member, move);
+        const value = this.worth(member, move);
         if (value <= 0 || member.moves.includes(move)) return false;
         if (member.moves.length < 4) {
             member.moves.push(move);
             this.pp.addMove(member.id, move);
             return true;
         }
-        const weakest = member.moves.reduce((a, b) => (attackValue(member, b) < attackValue(member, a) ? b : a));
-        if (value <= attackValue(member, weakest)) return false;
+        const weakest = member.moves.reduce((a, b) => (this.worth(member, b) < this.worth(member, a) ? b : a));
+        if (value <= this.worth(member, weakest)) return false;
         member.moves[member.moves.indexOf(weakest)] = move;
         this.pp.replaceMove(member.id, weakest, move);
         return true;
@@ -518,6 +554,14 @@ export class PitRunSim extends OpeningRunSim {
             out.push(boss);
         }
         return out;
+    }
+}
+
+function categoryOf(name: string): string {
+    try {
+        return getPMDMove(name).category;
+    } catch {
+        return 'Status';
     }
 }
 

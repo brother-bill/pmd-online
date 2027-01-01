@@ -17,6 +17,9 @@ import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import { YARD_GAME_IDS } from '../../../shared/lib/minigames/yard-games';
 import { MAX_ID_CHARS, parseTableHello } from '../../multiplayer/lib/parse';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * The walk-up verbs (design doc 31 §2.3, ticket D2).

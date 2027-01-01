@@ -176,7 +176,8 @@ function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
         case 'fieldStatBoost':
             return mechanic.scalar;
         case 'formeChange':
-            return mechanic.fraction;
+            // Power Construct's share has its own words below
+            return mechanic.when === 'hpAtOrBelow' ? undefined : mechanic.fraction;
         default:
             return undefined;
     }
@@ -626,6 +627,7 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             out.push(
                 {
                     hpAbove: /^As a floor begins with it there, and at the end of each of its turns/,
+                    hpAtOrBelow: new RegExp(`^At the end of one of its turns with ${SHARE_WORDS[mechanic.fraction ?? 0]} of its maximum HP or less, .* keeps it until the floor ends`),
                     eachTurn: /^At the end of each of its turns/,
                     leavingFloor: /by leaving a floor through the stairs or a pitfall, or as a team leader by handing the lead/,
                     floorEntry: /^As a floor begins with it there/,

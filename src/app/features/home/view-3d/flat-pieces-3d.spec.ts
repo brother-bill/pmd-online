@@ -27,6 +27,9 @@ import {
 } from './home/home-3d-layout';
 import { home3dModelSpot, home3dModelSpots, home3dStandModel, home3dYardStandsModel } from './home/home-3d-models';
 import { Home3dRoom, type Home3dModelSource, type Home3dTextureSource } from './home/home-3d-room';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * #4720 fault 2, for floor and rug rows: a row with something standing in

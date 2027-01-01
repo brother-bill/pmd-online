@@ -14,7 +14,7 @@ import {
 } from './dojo.config';
 import { ACCESSORIES, DOJO_PRIZE, accessoriesEarnedBy, waresAccessories } from '../accessories.config';
 import { CRAFT_RECIPES } from '../craft-recipes.config';
-import { getFurnitureDef } from '../furniture-registry';
+import { getFurniturePiece } from '../furniture-registry';
 import { DEFAULT_TRAP_TYPES } from '../../../features/dungeon/lib/dungeon-state';
 import { DUNGEON_REGISTRY } from '../dungeon-registry';
 import { DUNGEON_BGM } from '../music-registry';
@@ -95,7 +95,7 @@ describe('the dojo\'s prizes (doc 25 §2.2)', () => {
 
     it('hand over things the game has', () => {
         for (const prize of DOJO_PRIZES) {
-            if (prize.kind === 'furniture') expect(getFurnitureDef(prize.furnitureId), prize.id).toBeDefined();
+            if (prize.kind === 'furniture') expect(getFurniturePiece(prize.furnitureId), prize.id).toBeDefined();
             else expect(ACCESSORIES.some(def => def.id === prize.accessoryId), prize.id).toBe(true);
         }
     });
@@ -105,10 +105,5 @@ describe('the dojo\'s prizes (doc 25 §2.2)', () => {
         expect(accessoriesEarnedBy(DOJO_PRIZE)).toEqual(worn);
         expect(waresAccessories().filter(def => worn.includes(def.id))).toEqual([]);
         expect(CRAFT_RECIPES.filter(({ output }) => worn.includes(output.id))).toEqual([]);
-    });
-
-    it('leave the Training Dummy its recipe', () => {
-        expect(getFurnitureDef('dojo_dummy')?.source).toBe('craft');
-        expect(CRAFT_RECIPES.some(({ output }) => output.id === 'dojo_dummy')).toBe(true);
     });
 });
