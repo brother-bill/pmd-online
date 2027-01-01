@@ -675,7 +675,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1638,
+            "count": 1639,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/components/qty/pmd-qty.component.ts": {
@@ -847,7 +847,7 @@
             "reason": "data-known: the four fused forms' names and the moves they swap, English like a Mega's displayName and every move name (abilities, species and formes are #5348); nothing shows them yet"
         },
         "src/app/shared/lib/pokemon-data/held-formes.ts": {
-            "count": 11,
+            "count": 12,
             "reason": "data-known 32: Relic Song (moves stay English, owner 2026-12-03), the ten forme abilities' names, and their formes' names (Zygarde's three are keyed for the log), English like a Mega's displayName (abilities, species and formes are #5348)"
         },
         "src/app/shared/lib/pokemon-data/legendary.ts": {
