@@ -10,8 +10,9 @@ import { HudIconComponent, type HudIconName } from '../../../../shared/component
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
 import { TypeIconComponent } from '../../../../shared/components/type-icon/type-icon.component';
 import { hasItemIcon } from '../../../../shared/lib/items/item-icon';
-import { bodyMoveUser, userMoveDetails, type MoveUser } from '../../../../shared/lib/pokemon-data';
+import { userMoveDetails, type MoveUser } from '../../../../shared/lib/pokemon-data';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
+import { liveMoveUser } from '../../lib/turn-system/strike-inputs';
 
 /** The one picture in the waiting ring. */
 export type BufferedActionPicture =
@@ -22,7 +23,7 @@ export type BufferedActionPicture =
 /**
  * What the ring is drawn around: a move's type, as on its card (a move has no
  * picture of its own), an item's own picture, or a glyph for the rest. `user`
- * is whose turn it waits for: its forme can change the move's type.
+ * is whose turn it waits for: its forme, and the floor, can change the move's type.
  */
 export function bufferedActionPicture(action: EntityAction, user?: MoveUser): BufferedActionPicture {
     if (action.type === 'attack') {
@@ -264,16 +265,17 @@ export class BufferedActionIndicatorComponent {
         return action ? this.line(action) : null;
     });
 
-    /** The leader as its moves' user: the same object until its species or forme changes. */
-    private readonly leader = computed(() => bodyMoveUser(this.store.playerEntity()), {
-        equal: (a, b) => a?.species === b?.species && a?.formeSpecies === b?.formeSpecies,
-    });
+    /** What the buffered action is drawn as: the same object until that changes, however often the leader does. */
+    private readonly drawnAs = computed(
+        () => {
+            const action = this.actions.buffered();
+            return action ? bufferedActionPicture(action, liveMoveUser(this.store.playerEntity(), this.store.strikeFloor())) : null;
+        },
+        { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+    );
 
     /** The ring's picture; a glyph once an item's own fails to load. */
-    protected readonly picture = linkedSignal(() => {
-        const action = this.actions.buffered();
-        return action ? bufferedActionPicture(action, this.leader()) : null;
-    });
+    protected readonly picture = linkedSignal(() => this.drawnAs());
 
     protected noPicture(): void {
         this.picture.set({ kind: 'glyph', name: 'bag' });

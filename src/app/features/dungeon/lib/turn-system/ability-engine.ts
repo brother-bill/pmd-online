@@ -534,7 +534,7 @@ export function abilityConvertedMoveType(
     moveId: string,
     type: string | undefined,
 ): TypeName | undefined {
-    return convertedMoveType(activeAbilities(attacker), moveId, type)?.type;
+    return convertedMoveType(activeAbilities(attacker), moveId, type, attacker.oldMoveTypes)?.type;
 }
 
 /**

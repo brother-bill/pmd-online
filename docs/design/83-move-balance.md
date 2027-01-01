@@ -2020,6 +2020,37 @@ pmdsky-debug's names.
 - **Tests.** `eos-item-and-hold-moves.spec.ts` drives all ten moves through
   the real resolver and turn engine, the party hand-offs included.
 
+### 3.20 One type a strike
+
+A strike has one type, and `strikeMoveType` settles it: the damage
+calculator rolls it, the type chart and the "super effective" line read it, and
+so do the absorbing abilities, a thaw and the move card. The calculator works a
+few moves' types out again by their name, so pmd-damage holds its move to the
+settled type (`StrikeMove`). Until 2027-01-01 these were rolled as one type and
+read as another (found by sweeping every damaging move):
+
+| Move | Rolled as | Read as | Now |
+|---|---|---|---|
+| Raging Bull, by a Paldean Tauros | the breed's type | Normal | the breed's |
+| Revelation Dance | the user's first type | Normal on the chart | the user's |
+| Terrain Pulse on a terrain | Normal | the terrain's | the terrain's |
+| Weather Ball in snow | Normal | Ice | Ice |
+| Aura Wheel, by a Morpeko stored as its Hangry Mode | Dark | Electric | Dark |
+| A Normal move with a power rule (Facade, Flail, Crush Grip, Wring Out, Present, Spit Up, Smelling Salts, Trump Card, a clear-sky Weather Ball, a berryless Natural Gift, a Normal type's Revelation Dance) under Ion Deluge | Normal | Electric by abilities, Normal on the chart | Electric |
+| Any move with a power rule, by a Normalize holder | its own type | Normal by abilities, its own on the chart | Normal |
+| A sound move, by a Liquid Voice holder | Water | its own | Water |
+| A Normal move, by a Galvanize holder | Electric | Normal | Electric |
+
+- Normalize turns Hidden Power, Weather Ball and Natural Gift Normal too. The
+  main series changed its mind on those after generation 4; the game already
+  took Explorers of Sky's "every move", and only the roll disagreed.
+- A Galvanize holder's regular attack is typeless, as Refrigerate's is. The
+  calculator had turned it Electric.
+- Flying Press still hits with two types, which is its own rule.
+- Tera Starstorm by a Stellar Terapagos is Normal throughout: no player has
+  that form, and there is no Tera type here for Stellar to mean anything.
+- A Colosseum bout sealed before keeps both types (doc 64 §11.7, rules 3).
+
 ## 4. The balance system for moves EoS never had
 
 These rules apply only when §2 reaches step 3 for that field. An EoS row

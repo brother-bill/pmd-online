@@ -75,6 +75,7 @@ function render(initialMoves: string[], initialLinks: boolean[]) {
                 runMoney: () => 0,
                 inventory: signal([]),
                 looseCount: () => 0,
+                strikeFloor: signal({ weather: null, conditions: [] }),
                 playerEntity: player,
                 allyEntities: signal([]),
                 downedTeammates: signal([]),

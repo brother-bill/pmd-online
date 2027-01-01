@@ -1,6 +1,7 @@
 import { estimateOdds } from './colosseum-odds';
 import { makePiece } from './colosseum-kit';
 import { armyLevelFor, armyPitFor } from './colosseum-army';
+import type { ColosseumRules } from './colosseum-rules';
 import { evolvedSpecies, kitReinforcements, kittedMatchup, teraTypeFor, tutoredMoves } from './colosseum-kit-effects';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ColosseumSim, formationArea, spawnTiles } from './colosseum-sim';
@@ -164,6 +165,14 @@ describe('kit effects in the bout', () => {
         expect(against(c.forme, c.move)).toBe(against('Mew', same[c.type]!));
         expect(against(c.forme, c.move)).not.toBe(plain);
         expect(against(c.species, c.move, c.itemId)).toBe(plain);
+    });
+
+    it('Tera Shard counts a breed’s Raging Bull as the breed’s type, and by the old rules as Normal', () => {
+        const against = (species: string, move: string, rules?: ColosseumRules) =>
+            teraTypeFor(matchup([CHARMANDER], [f(species, 20, [move])]), 'red', rules);
+        expect(against('Tauros-Paldea-Aqua', 'Raging Bull')).toBe(against('Mew', 'Surf'));
+        expect(against('Tauros-Paldea-Aqua', 'Raging Bull', 2)).toBe(against('Mew', 'Tackle'));
+        expect(against('Tauros-Paldea-Aqua', 'Raging Bull')).not.toBe(against('Mew', 'Tackle'));
     });
 
     it('Focus Sash leaves a knocked-out fighter at 1 HP once, and the log adds up', () => {

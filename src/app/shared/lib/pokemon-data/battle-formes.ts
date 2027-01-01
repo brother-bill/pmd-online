@@ -456,14 +456,34 @@ export function abilityFormeTo(
 }
 
 /**
+ * The moves a SPECIES types, by move id and then the species' id, where no
+ * forme change is behind it: Raging Bull is its Tauros breed's type (main
+ * series), and a Morpeko stored as its Hangry Mode is always in it.
+ */
+const SPECIES_MOVE_TYPES: Readonly<Record<string, Readonly<Record<string, TypeName>>>> = {
+    ragingbull: { taurospaldeacombat: 'Fighting', taurospaldeablaze: 'Fire', taurospaldeaaqua: 'Water' },
+    aurawheel: { morpekohangry: 'Dark' },
+};
+
+/**
  * The type `moveId` has for a body in `formeSpecies` when the forme decides
  * it (Aura Wheel: Electric in Full Belly Mode, Dark in Hangry Mode; Ivy
- * Cudgel: its mask's, doc 109 §11), or undefined for every other move and
- * body. `species` is the body's identity; `formeSpecies` its forme now
- * (absent = the base). An Ogerpon stored as a mask's forme, from another
- * game, is always in it.
+ * Cudgel: its mask's, doc 109 §11; Raging Bull: the Tauros breed's), or
+ * undefined for every other move and body. `species` is the body's identity;
+ * `formeSpecies` its forme now (absent = the base). An Ogerpon stored as a
+ * mask's forme, from another game, is always in it.
  */
 export function formeMoveType(species: string, formeSpecies: string | undefined, moveId: string): TypeName | undefined {
+    const own = SPECIES_MOVE_TYPES[toId(moveId)]?.[toId(formeSpecies ?? species)];
+    return own ?? oldFormeMoveType(species, formeSpecies, moveId);
+}
+
+/**
+ * `formeMoveType` before it knew `SPECIES_MOVE_TYPES`: for a Colosseum bout
+ * sealed while those moves were still read as their dex type
+ * (`DungeonEntity.oldMoveTypes`), and nothing else.
+ */
+export function oldFormeMoveType(species: string, formeSpecies: string | undefined, moveId: string): TypeName | undefined {
     const held = heldFormeRowOf(formeSpecies ?? species)?.moveTypes?.[toId(moveId)];
     if (held) return held;
     const pair = abilityPairForSpecies(species);
@@ -476,11 +496,19 @@ export function formeMoveType(species: string, formeSpecies: string | undefined,
 /**
  * Whose move a screen shows: the species and the forme it is in now (absent =
  * its own). Hand it to whatever draws the move (`userMoveDetails`,
- * `moveRowFacts`, the move box's `user`) and the type is its forme's.
+ * `moveRowFacts`, the move box's `user`) and the type is the one it gives it.
  */
 export interface MoveUser {
     readonly species: string;
     readonly formeSpecies?: string;
+    /**
+     * The type this body's next use of a move would strike as, where a floor
+     * can say (the turn system's `liveMoveUser`): its sky, its terrain, the
+     * body's state and abilities. It answers undefined for a move that
+     * strikes nobody. Absent off a floor, where only the user's own part is
+     * known.
+     */
+    readonly typeNow?: (moveName: string) => TypeName | undefined;
 }
 
 /** A dungeon body, live or as the HUD's snapshot, as the user of its moves. */
