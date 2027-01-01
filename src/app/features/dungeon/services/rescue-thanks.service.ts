@@ -8,6 +8,7 @@ import {
     RescueThanksReceiptSchema,
     pmdRescue,
 } from '@singularity/pmd-contracts';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { isRescueGiftItem } from '../../../shared/lib/items/rescue-gift';
 import type {
     RescueThanks,
@@ -15,7 +16,6 @@ import type {
     RescueThanksJournal,
     RescueThanksReceipt,
 } from '@singularity/pmd-contracts';
-import { TranslationService } from '@singularity/ngx-utils';
 import { getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { itemNameText } from '../../../shared/lib/items/item-name';
 import {
@@ -126,6 +126,7 @@ function refusalOf(body: unknown): RescueThanksRefusal | null {
  */
 @Injectable({ providedIn: 'root' })
 export class RescueThanksService {
+    private readonly text = injectText();
     private readonly auth = inject(PmdAuthService);
     private readonly db = inject(DatabaseService);
     private readonly save = inject(SaveService);
@@ -137,7 +138,6 @@ export class RescueThanksService {
     private readonly sync = inject(SyncService);
     private readonly dialogs = inject(DialogService);
     private readonly rewardScene = inject(RewardSceneService);
-    private readonly trans = inject(TranslationService);
     /** The thank-you routes, through their route definitions (`pmdRouteSend`). */
     private readonly http = inject(HttpClient);
 
@@ -618,10 +618,5 @@ export class RescueThanksService {
     /** An item's name in the player's language: for the screen only, a gift travels as its id. */
     private itemName(itemId: string): string {
         return itemNameText(itemId, (key, params) => this.text(key, params));
-    }
-
-    private text(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

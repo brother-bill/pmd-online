@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { itemNameText } from '../../../shared/lib/items/item-name';
 import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -97,6 +98,7 @@ const SAY_CONFIG: StorySayConfig = {
  */
 @Injectable({ providedIn: 'root' })
 export class RewardSceneService {
+    private readonly t = injectText();
     private readonly sceneService = inject(SceneService);
     private readonly storySay = inject(StorySayService);
     private readonly storyState = inject(StoryStateService);
@@ -191,11 +193,6 @@ export class RewardSceneService {
             padHint: this.t('story.reward.skip.padHint'),
             skip: () => skip.skip(),
         };
-    }
-
-    private t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     private chime(last: boolean): void {

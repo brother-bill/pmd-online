@@ -14,8 +14,8 @@
  * 1. The visually hidden class (`.sr-only`, `.lib-sr-only`, `.visually-hidden`)
  *    is declared NOWHERE here: ngx-ui's is on every page (`theme.theme()` in
  *    `src/styles.scss`) and is `!important`. Write `class="sr-only"`.
- * 2. A component's own `t()`, its own `iconFailed`, and raw colors in its
- *    styles: a number for each file in `baseline.json`, which only falls. Over
+ * 2. A component's, directive's or service's own `t()`, a component's own
+ *    `iconFailed`, and raw colors in its styles: a number for each file in `baseline.json`, which only falls. Over
  *    it fails; under it fails too, until `--write` lowers it, so a fix leaves no
  *    room for a new one (as `eslint-rules/lib-allowlist.mjs`). A file that is
  *    not listed may have none. A moved file takes its entry along by hand.

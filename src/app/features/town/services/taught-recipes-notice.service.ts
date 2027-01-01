@@ -1,5 +1,5 @@
 import { DOCUMENT, Injectable, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { CraftingService } from '../../../core/services/craft-bench/crafting.service';
 import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
 import { craftOutputName } from '../../../shared/lib/craft-resolver/craft-output-name';
@@ -12,9 +12,9 @@ import { documentLocale } from '../../../shared/lib/util/intl-locale';
  */
 @Injectable({ providedIn: 'root' })
 export class TaughtRecipesNoticeService {
+    private readonly t = injectText();
     private readonly crafting = inject(CraftingService);
     private readonly notices = inject(ScreenNoticeService);
-    private readonly trans = inject(TranslationService);
     private readonly document = inject(DOCUMENT);
 
     /** Recipes learned without a word, a notice being in the way, for the next one. */
@@ -66,10 +66,5 @@ export class TaughtRecipesNoticeService {
     /** `names` as a short list in the active pack's language ("a, b, c"). */
     private listText(names: readonly string[]): string {
         return new Intl.ListFormat(documentLocale(this.document), { type: 'unit', style: 'short' }).format(names);
-    }
-
-    private t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }
