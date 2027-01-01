@@ -17,7 +17,7 @@ import { ProgressService } from '../progress/progress.service';
 import { SaveService } from '../save/save.service';
 import { writeLastSynced } from '../sync/last-synced';
 import { RECONCILE_LEASE_KEY } from '../sync/reconcile-lease';
-import { writeSaveOwner } from '../sync/save-owner';
+import { readSetAsideSave, writeSaveOwner } from '../sync/save-owner';
 import { SyncService } from '../sync/sync.service';
 import { DatabaseService } from './database.service';
 import { SAVE_INDEXED_DB } from './save-indexed-db';
@@ -84,6 +84,8 @@ describe('a read of the save that failed once', () => {
     /** The transactions to refuse: how many of `collection`'s to let through first, and how many to refuse then. */
     let refuse: { collection: string; after: number; times: number } | null;
     let refused: number;
+    /** The save an admin put in place of the cloud's: every PUT is refused for it until this device adopted it. */
+    let superseded: PmdSaveBlob | null;
     const subscriptions: Subscription[] = [];
 
     function failNextRead(collection: string, { after = 0, times = 1 } = {}): void {
@@ -101,7 +103,13 @@ describe('a read of the save that failed once', () => {
                 ...provideFakeAuthSession(server),
                 ...provideFakePmdSave(request => {
                     sent.push(request);
-                    if (request.method === 'GET') return { status: 200, body: { blob: cloud } };
+                    if (request.method === 'GET') {
+                        return { status: 200, body: superseded ? { blob: superseded, revision: 3 } : { blob: cloud } };
+                    }
+                    if (!request.url.includes('/pmd/save')) return { status: 200, body: {} };
+                    if (superseded && (request.body as { basedOnRevision?: number }).basedOnRevision !== 3) {
+                        return { status: 409, body: { statusCode: 409, code: 'save.superseded', message: 'save.superseded' } };
+                    }
                     cloud = request.body as PmdSaveBlob;
                     return { status: 200, body: { savedAt: cloud.savedAt } };
                 }),
@@ -147,6 +155,7 @@ describe('a read of the save that failed once', () => {
         sent = [];
         refuse = null;
         refused = 0;
+        superseded = null;
         const transaction = FakeIDBDatabase.prototype.transaction;
         vi.spyOn(FakeIDBDatabase.prototype, 'transaction').mockImplementation(function (this: InstanceType<typeof FakeIDBDatabase>, ...args) {
             if (refuse && this.name.startsWith(`rxdb-dexie-${name}--`) && this.name.endsWith(`--${refuse.collection}`)) {
@@ -300,6 +309,90 @@ describe('a read of the save that failed once', () => {
         expect(await page.sync.pushSnapshot()).toBe(true);
         expect(refused).toBe(1);
         expect(cloud!.suspendedRuns).toMatchObject([{ dungeonId: 'tiny-woods', inventory: [{ itemKey: 'heal_seed', count: 2 }] }]);
+    });
+
+    it('no upload goes without the parked runs: refused while they cannot be read, owed, and whole at the next try', async () => {
+        server.user = ACCOUNT;
+        const page = loadPage();
+        page.signIn();
+        await page.db.ready;
+        await page.sync.readyForPlay();
+        await page.db.saveRunState({
+            dungeonId: 'tiny-woods', runSeed: 77, floorNumber: 2, belly: 50, status: 'active',
+            inventory: [{ itemKey: 'heal_seed', count: 2, sticky: false }],
+        });
+        expect(await page.sync.pushSnapshot()).toBe(true);
+        expect(cloud!.suspendedRuns).toHaveLength(1);
+        await page.save.mutateProfile(({ money }) => ({ patch: { money: money + 1 }, result: null }));
+        sent = [];
+        const runs = (await page.db.collections()).pmdRunState;
+        (runs as unknown as { _queryCache: { _map: Map<string, unknown> } })._queryCache._map.clear();
+        // Every read of them this upload makes: the bag returns', and the two around the profile.
+        failNextRead('pmdRunState', { times: 3 });
+
+        expect(await page.sync.pushSnapshot()).toBe(false);
+        expect(refused).toBe(3);
+        expect(sent.filter(({ method }) => method === 'PUT')).toEqual([]);
+        expect(cloud!.suspendedRuns).toHaveLength(1);
+        expect(page.sync['pushTimer']).not.toBeNull();
+
+        expect(await page.sync.pushSnapshot()).toBe(true);
+        expect(cloud).toMatchObject({ profile: { money: 121 }, suspendedRuns: [{ dungeonId: 'tiny-woods' }] });
+    });
+
+    describe('a restore that could not read the save it replaces', () => {
+        const teamHere = async ({ save }: Page) => (await save.getProfile()).teamName;
+        const forget = async ({ db }: Page) => {
+            const { pmdBag } = await db.collections();
+            (pmdBag as unknown as { _queryCache: { _map: Map<string, unknown> } })._queryCache._map.clear();
+        };
+
+        it('"Use the cloud save" replaces nothing, asks again, and keeps the copy as it is at the next answer', async () => {
+            localStorage.clear();
+            writeSaveOwner(ACCOUNT.id);
+            cloud = { ...playedSave(), savedAt: '2026-12-01T20:00:00.000Z' };
+            cloud.profile.teamName = 'Team Elsewhere';
+            server.user = ACCOUNT;
+            const page = await play();
+            page.signIn();
+            await vi.waitFor(() => expect(page.sync.conflict()).not.toBeNull());
+            // Played on while the question was up.
+            await page.save.mutateProfile(({ money }) => ({ patch: { money: money + 30 }, result: null }));
+            await forget(page);
+            failNextRead('pmdBag');
+
+            await page.sync.keepServerSave();
+            expect(refused).toBe(1);
+            expect(await teamHere(page)).toBe('Team Played');
+            expect(page.sync.conflict()).not.toBeNull();
+
+            await page.sync.keepServerSave();
+            expect(await teamHere(page)).toBe('Team Elsewhere');
+            expect(page.sync.conflict()).toBeNull();
+            expect(readSetAsideSave()?.blob).toMatchObject({ profile: { teamName: 'Team Played', money: 150 } });
+        });
+
+        it('a save replaced on the server is adopted at the next try, with the copy', async () => {
+            server.user = ACCOUNT;
+            const page = await play();
+            page.signIn();
+            await page.sync.readyForPlay();
+            superseded = { ...playedSave(), savedAt: '2026-12-31T21:00:00.000Z' };
+            superseded.profile.teamName = 'Team Restored';
+            await page.save.mutateProfile(({ money }) => ({ patch: { money: money + 30 }, result: null }));
+            await page.save.getBag();
+            // The PUT's own build reads the bag, then the copy's: the second one fails.
+            const build = page.sync.buildSaveBlob.bind(page.sync);
+            vi.spyOn(page.sync, 'buildSaveBlob').mockImplementationOnce(build)
+                .mockRejectedValueOnce(new DOMException('The read failed', 'UnknownError'));
+
+            expect(await page.sync.pushSnapshot()).toBe(false);
+            expect(await teamHere(page)).toBe('Team Played');
+
+            await page.sync.pushSnapshot();
+            expect(await teamHere(page)).toBe('Team Restored');
+            expect(readSetAsideSave()?.blob).toMatchObject({ profile: { teamName: 'Team Played', money: 150 } });
+        });
     });
 
     it('a first sign-in that could not read this device’s save never pushes it over the cloud’s unasked', async () => {

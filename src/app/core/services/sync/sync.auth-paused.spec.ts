@@ -112,6 +112,7 @@ describe('SyncService: a save refused 401 after a failed renewal', () => {
                 {
                     provide: DatabaseService,
                     useValue: {
+                        listRunStates: async () => [],
                         getProgress: async () => local.progress,
                         recreated: () => false, dexNoRepair: () => null,
                         recreate: async () => true,

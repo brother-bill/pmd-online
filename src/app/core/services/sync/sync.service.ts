@@ -382,6 +382,15 @@ export type PlaySaveState = 'guest' | 'ready' | 'asking' | 'unanswered';
 type PutOutcome = 'pushed' | 'failed' | 'unanswered' | 'adopted' | 'too-large';
 
 /**
+ * Did building the save fail on what it says (`PmdSaveBlobSchema`) rather than
+ * on a read? It would every time; a read that failed answers the next time.
+ * Duck-typed like `isSaveSizeRefusal`.
+ */
+function breaksTheContract(error: unknown): boolean {
+    return Array.isArray((error as { issues?: unknown } | null)?.issues);
+}
+
+/**
  * How one checkpoint ended (`SyncService.checkpoint`): the save reached the
  * server (or already matched it), something held it back on purpose (signed
  * out, a question on screen, a refusal, a preview), or the server gave no
@@ -974,9 +983,9 @@ export class SyncService {
      * bag it carries (`suspendedRunsForBlob`), so a run parked here comes
      * back with the save on another device, or after a restore. Sent `[]`
      * with none: an absent field is a client from before it, which says
-     * nothing about runs (`blobSuspendedRuns`), and so is a save whose runs
-     * could not be read (`parkedRunsForBlob`), rather than one that says it
-     * has none.
+     * nothing about runs (`blobSuspendedRuns`). Runs that cannot be read are
+     * no save at all, like anything else here: the one stored in its place
+     * would be the cloud's only copy, without them.
      */
     async buildSaveBlob(): Promise<PmdSaveBlob> {
         // A finished run's bag is all in its run or all home: a save read
@@ -997,8 +1006,7 @@ export class SyncService {
                 this.save.getSyncExtra('home'),
                 this.save.getSyncExtra('townRecords'),
             ]);
-        const parked = await this.parkedRunsForBlob();
-        const runs = parked && suspendedRunsForBlob(parked);
+        const parked = await this.db.listRunStates();
         // A run waiting on an SOS stays on this device, and a restore clears
         // it. So the cloud copy counts the wallet a run holds as still in the
         // purse, from the SOS until the resume: restoring it can never lose
@@ -1018,12 +1026,12 @@ export class SyncService {
             profile,
             roster: roster.map(rosterEntryForWire),
             bag,
-            storage: storageWithRestocksBack(storage, parked ?? []),
+            storage: storageWithRestocksBack(storage, parked),
             progress,
             missions,
             ...(home === undefined ? {} : { home }),
             ...(townRecords === undefined ? {} : { townRecords: townRecordsForSave(townRecords) }),
-            ...(runs === null ? {} : { suspendedRuns: runs }),
+            suspendedRuns: suspendedRunsForBlob(parked),
             // The server's clock where this device has measured it, so a
             // device clock that is off does not stamp its save older or
             // newer than it is against every other device's.
@@ -1038,9 +1046,9 @@ export class SyncService {
     }
 
     /**
-     * Poké of `profile` its runs hold. A save whose runs cannot be read while
-     * a wallet may be in one is not built at all: it would say that Poké does
-     * not exist, and the next restore would make it so.
+     * Poké of `profile` its runs hold. A save whose runs could not be read
+     * before the profile while a wallet may be in one is not built at all: it
+     * would say that Poké does not exist, and the next restore would make it so.
      */
     private sosWalletOf(profile: PmdProfile, ...readings: (PmdRunState[] | null)[]): number {
         const read = readings.filter(rows => rows !== null);
@@ -1052,7 +1060,7 @@ export class SyncService {
         return sosWalletAway(profile, ...read);
     }
 
-    /** Every parked run on the device, for `buildSaveBlob`, or null when they cannot be read. */
+    /** Every parked run on the device, for `buildSaveBlob`'s first look, or null when they cannot be read. */
     private async parkedRunsForBlob(): Promise<PmdRunState[] | null> {
         try {
             return await this.db.listRunStates();
@@ -1202,8 +1210,9 @@ export class SyncService {
     /**
      * A checkpoint the server gave no answer to stays owed: armed again for
      * the next window (unless one is already armed), until a push lands. A
-     * push that lands later covers it (`coverCheckpoint`). Never on a refusal
-     * or a held push: those have their own way back.
+     * push that lands later covers it (`coverCheckpoint`). So does one that
+     * could not read the save it was to send, or to put aside. Never on a
+     * refusal or a held push: those have their own way back.
      */
     private keepCheckpoint(): void {
         if (this.pushTimer || this._authPaused() || this.offerOpen()) return;
@@ -1643,6 +1652,9 @@ export class SyncService {
                 if (isSaveSizeRefusal(error)) {
                     return this.refusedTooLarge('schema', null, saveSizeFields(error), await this.rosterOverNotice(error));
                 }
+                // A read that failed: nothing goes up from it, and the next
+                // window builds the save again.
+                if (!breaksTheContract(error)) this.keepCheckpoint();
                 throw error;
             }
             // The account this push is for, named in it (ticket #4061):
@@ -2251,6 +2263,11 @@ export class SyncService {
      * in it. `keepBetter` keeps a copy already put aside that has real
      * progress from being replaced by one that has none: a new game put
      * aside is worth less than the save it would push out.
+     *
+     * Rejects when the save cannot be READ: a read that failed says nothing
+     * about what is there, so the caller replaces nothing and tries again.
+     * One that reads and is no valid save (`breaksTheContract`) would fail the
+     * same way every time, and is not waited for.
      */
     private async setAsideCurrentSave(reason: SetAsideReason, keepBetter = false): Promise<boolean> {
         if (readPendingRestore()) return false;
@@ -2258,8 +2275,9 @@ export class SyncService {
         try {
             if (await this.save.isFreshInstall()) return false;
             local = await this.buildSaveBlob();
-        } catch {
-            return false;
+        } catch (error) {
+            if (breaksTheContract(error)) return false;
+            throw error;
         }
         return this.setAsideLocalSave(local, reason, keepBetter);
     }
@@ -2717,7 +2735,8 @@ export class SyncService {
     /**
      * A PUT came back `save.superseded`: read the server copy and adopt it,
      * holding the push gate while it lands. False when the copy cannot be
-     * read (offline mid-refusal) — the next push is refused again and retries.
+     * read (offline mid-refusal), or this device's save cannot be put aside
+     * first — the next push is refused again and retries.
      */
     private async adoptSuperseded(): Promise<boolean> {
         return this.hold(
@@ -2726,9 +2745,9 @@ export class SyncService {
                 if (!server) return false;
                 const importsBefore = this.imports;
                 const noticeBefore = this.notices.notice();
-                await this.adoptServerSave(server);
+                const adopted = await this.adoptServerSave(server);
                 this.reloadIfRestoredInPlay(importsBefore, noticeBefore);
-                return true;
+                return adopted;
             })(),
         );
     }
@@ -2744,23 +2763,33 @@ export class SyncService {
      * reloads so every service starts from the empty save; the line is parked
      * to be said after the reload. A device with nothing local to throw away
      * just records the revision.
+     *
+     * False, with nothing replaced and the revision not adopted, when this
+     * device's save could not be read to be put aside: the next checkpoint
+     * finds the server's copy again.
      */
     private async adoptServerSave(
         server: ServerSave,
         localIsFresh = false,
         userId: number | null = this.userId(),
-    ): Promise<void> {
+    ): Promise<boolean> {
         if (server.blob) {
             // The save the Guild's copy replaces stays on this device.
-            if (!localIsFresh) await this.setAsideCurrentSave('adopted', true);
+            try {
+                if (!localIsFresh) await this.setAsideCurrentSave('adopted', true);
+            } catch (error) {
+                this.crashReports.reportRejection('sync/set-aside')(error);
+                this.keepCheckpoint();
+                return false;
+            }
             await this.restoreFromServer(server.blob, userId);
             this.adoptRevision(server.revision, userId);
             this.notices.show('transfer.sync.adopted');
-            return;
+            return true;
         }
         if (localIsFresh || !this.slotResetBy(server)) {
             this.adoptRevision(server.revision, userId);
-            return;
+            return true;
         }
         const notice = server.perSlot ? SLOT_RESET_ELSEWHERE_NOTICE : 'transfer.sync.startedOver';
         // Another tab of this device took this very reset already, and threw
@@ -2772,7 +2801,7 @@ export class SyncService {
             this.revisionBase = device;
             parkRevisionNotice(notice);
             this.reloadPage();
-            return;
+            return true;
         }
         if (await this.db.recreate()) {
             clearLoadedFile(userId);
@@ -2780,6 +2809,7 @@ export class SyncService {
             parkRevisionNotice(notice);
         }
         this.reloadPage();
+        return true;
     }
 
     /**
@@ -3036,7 +3066,7 @@ export class SyncService {
      * Decide, and act, against the server's answer. Null when nothing could
      * be decided for this session: the save has an owner and the account
      * signed in is not known yet, the session moved during the reads, or the
-     * local save cannot be assembled to be weighed or asked about.
+     * local save cannot be assembled to be weighed, asked about or put aside.
      */
     private async resolveAgainst(pulled: ServerSave, session: number): Promise<SyncOutcome | null> {
         const serverBlob = pulled.blob;
@@ -3093,7 +3123,7 @@ export class SyncService {
         // content comparison — pushing ours would be the overwrite the
         // handshake exists to stop, and the server would refuse it anyway.
         if (this.replacedSince(pulled, stamp)) {
-            await this.adoptServerSave(pulled, localIsFresh, userId);
+            if (!(await this.adoptServerSave(pulled, localIsFresh, userId))) return null;
             return { action: 'restore-silent', done: true };
         }
         // Every branch below ends agreeing with THIS revision — in sync,
@@ -3773,7 +3803,10 @@ export class SyncService {
         this.reloadInto(CHANGED_ELSEWHERE_RELOAD_NOTICE);
     }
 
-    /** The prompt's "use the cloud save" branch. */
+    /**
+     * The prompt's "use the cloud save" branch. When this device's save cannot
+     * be read to be put aside, nothing is replaced and the question stays up.
+     */
     async keepServerSave(): Promise<void> {
         const pending = this._conflict();
         if (!pending) return;
@@ -3788,6 +3821,12 @@ export class SyncService {
             await (pending.freshOverProgress
                 ? this.setAsideCurrentSave('fresh-over-mature', true)
                 : this.setAsideCurrentSave('chose-cloud'));
+        } catch (error) {
+            // Still a question, so the lease stays with it.
+            this.crashReports.reportRejection('sync/set-aside')(error);
+            return;
+        }
+        try {
             const told = (pending.suspendedRuns ?? []).filter(note => note.sos).map(note => note.dungeonId);
             await this.restoreFromServer(pending.server, this.userId(), told);
             // The account's own cloud save is what this device holds now.
