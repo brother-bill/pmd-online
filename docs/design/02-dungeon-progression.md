@@ -376,7 +376,10 @@ from rules, committed as generated data. Hand edits are kept apart (§5.1):
    (Dialga in Temporal Tower, Groudon in Steam Cave) stay (owner, 2026-12-23).
    Gouging Fire and Raging Bolt were ours and left Future Temporal Tower. The
    dex data gives them no tag, so `isNeverWild` names them, and Iron Boulder
-   and Iron Crown with them.
+   and Iron Crown with them. **Paradox Pokémon:** the generator leaves all 20
+   out too, but 16 live in one late dungeon each, by hand
+   ([doc 115](115-paradox-pokemon.md), owner 2027-01-01). Those four have no
+   place.
 6. **No crowd favorites.** A species already at 4% or more of the spawns in
    three dungeons is passed over while others fit (2026-12-23, #7679).
 
@@ -408,8 +411,9 @@ next run changes many tables. Expect to go through the overrides again then.
 
 The overrides hold the 18 Alolan forms, the 26 Galarian, Hisuian and Paldean
 ones ([doc 109](109-regional-forms-wave-2.md)), the swaps, raised weights and new
-homes of [the spawn variety audit](../audit/spawn-variety.md), and the two
-legendary Pokémon taken out.
+homes of [the spawn variety audit](../audit/spawn-variety.md), the 16 Paradox
+Pokémon ([doc 115](115-paradox-pokemon.md)), and the two legendary Pokémon taken
+out.
 
 ### §5.2 Sleeping wild Pokémon
 

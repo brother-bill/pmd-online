@@ -1,8 +1,9 @@
 # 115. Paradox Pokémon: where players could meet them
 
-_Provenance: **a plan, approved by the owner on 2027-01-01 with every recommendation of §8**, written by fleet job
-12692 on 2027-01-01. Nothing is built and nothing in the game changes. The game
-was read and measured at pmd-online `60c62a642`, the shared library at
+_Provenance: **a plan, approved by the owner on 2027-01-01 with every recommendation of §8**, written by
+fleet job 12692 on 2027-01-01. **The game's part (§7, steps 1 and 2) is built, as floor
+version 24, and merges after the server's part (§6).** §2 and "today" below are from
+before it. The game was read and measured at pmd-online `60c62a642`, the shared library at
 pmd-shared `f429afb`, and the art on the asset host the same day. What the plan
 settles itself is marked **(decided)**; the owner can overrule any of it._
 
@@ -208,6 +209,52 @@ each place is a row somebody chose.
 - `sprite-sets.spec.ts` lists the two dolls, so it fails the day their art lands.
 - `floor-purity.spec.ts` keeps its fingerprints: no tile, item or trap moves.
 
+### As built (fleet job 12763)
+
+- The rows are `PARADOX` in `dungeon-spawn-overrides.ts`, the groups `PARADOX_IQ`
+  (`pmd-iq-paradox.ts`), and `paradox-spawns.spec.ts` holds §3's table.
+- **The spawn shares of old rows moved by a rounding step.** Hisuian Arcanine is 1.9%
+  of Golden Chamber (2.0%), and Explorers of Sky's own Pokémon are 56, 61 and 51% of
+  Tiny Meadow, Deep Dusk Forest and Rock Path (57, 62 and 52%).
+- **Version 24 is the number `BALANCE.zygardeComplete.seededGenerator` was waiting
+  for.** Complete Zygarde is off, so nothing changes for players. But the Daily
+  Descent and the Weekly Trial no longer hold it back: turned on later under version
+  24, it would change a day or week that has begun. So either it is turned on in the
+  release that brings 24, and the number stays, or the number goes to 25. Until one
+  of the two, one test of `zygarde-complete.spec.ts` fails on purpose.
+- Seen in the running game: [Brute Bonnet on B26F of Howling Forest
+  Depths](previews/paradox-pokemon/1-brute-bonnet.png) and [Iron Jugulis on B29F of
+  Dusk Forest](previews/paradox-pokemon/2-iron-jugulis.png), each the doll under its
+  own name.
+
+### The patch note
+
+For the release that carries version 24.
+
+- **English:** Sixteen Paradox Pokémon now live in the wild, one in each of sixteen
+  late dungeons, from Howling Forest Depths on. They are rare, and only on the deeper
+  half of the floors. Brute Bonnet and Iron Jugulis have no sprite yet, so they look
+  like a Substitute doll. Each of the sixteen now belongs to the IQ group of the
+  Pokémon it resembles, so one you already own may know other IQ skills. Its IQ stays.
+  Today's Daily Descent and this week's Weekly Trial start again on new floors, and
+  rescue codes and shared seeds from before the update no longer work.
+- **Español:** Dieciséis Pokémon Paradoja viven ahora en estado salvaje, uno en cada
+  una de dieciséis mazmorras avanzadas, desde Fondo del Bosque Aullido. Son raros y
+  solo aparecen en la mitad más profunda de los pisos. Brute Bonnet (Furioseta) e Iron
+  Jugulis (Ferrocuello) aún no tienen sprite, así que aparecen como Sustituto. Cada uno
+  de los dieciséis pertenece ahora al grupo de CI del Pokémon al que se parece, así que
+  uno que ya tengas puede conocer otras habilidades de CI. Su CI se conserva. El
+  Descenso diario de hoy y la Prueba semanal de esta semana empiezan de nuevo en pisos
+  nuevos, y los códigos de rescate y las semillas compartidas de antes de la
+  actualización ya no sirven.
+- **日本語:** パラドックスポケモン16種が野生で登場します。とおぼえのもり 奥地から先の
+  16のダンジョンに1種ずつ、後半のフロアだけにまれに現れます。Brute
+  Bonnet（アラブルタケ）とIron Jugulis（テツノコウベ）はまだドット絵がないため、
+  みがわりの姿で登場します。16種それぞれのIQグループは、似ているポケモンと同じに
+  なりました。すでに仲間にいる場合、使えるIQスキルが変わることがありますが、IQは
+  そのままです。今日のデイリー ダンジョンと今週のウィークリー しれんは新しいフロアで
+  最初からになり、アップデート前の救助コードと共有シードは使えなくなります。
+
 ## §8 Questions for the owner
 
 | # | Question | Recommendation | Why | The other way |
@@ -220,10 +267,12 @@ each place is a row somebody chose.
 
 ## Open items
 
-- #8411 `paradox-wild`.
-- #8411 `paradox-iq`.
+- #8411 done: `paradox-wild` and `paradox-iq`, floor version 24. It merges after the
+  next two.
 - #8412 `paradox-lists`.
 - none (the operator's server batch takes it once #8412 is merged) `paradox-server`.
+- none (the operator's call when this merges: `zygardeComplete.seededGenerator`, 24 or
+  25, §7 "As built")
 - none (waiting for SpriteCollab: the sprites of Brute Bonnet and Iron Jugulis, and
   Iron Treads' walk, attack and hurt)
 - none (the owner's call, Q2: a place for Gouging Fire, Raging Bolt, Iron Boulder and
