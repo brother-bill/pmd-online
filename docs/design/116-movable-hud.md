@@ -216,7 +216,7 @@ row is only in the Dev tools hub.
 | 5. Settings and release | The one reset button, es and ja, a test round with players, then the row in the menu | Small |
 | 6. Touch buttons | §6. Needs none of the other steps | Medium |
 
-**Step 1 as built** (2027-01-01). Nothing draws from it yet.
+**Step 1 as built** (2027-01-01).
 
 - `hud-layout.ts` (`layoutHud`) is §4 as one function, in the HUD's design px. Its
   specs run on the real HUD's boxes in six windows at three text sizes
@@ -230,6 +230,41 @@ row is only in the Dev tools hub.
 - With the log in its corner at 1920×1080 the bar has only its usual place: to put it
   on the left or in the middle, the player moves the log first (rule 1).
 
+**Step 2 as built** (2027-01-01; [pictures](../reference/movable-hud/index.md)).
+`HudArranger` (`hud-arranger.ts`) draws the HUD from `layoutHud` once a piece has a
+place or a size. Nothing in the game sets one yet.
+
+- **With nothing chosen it touches nothing**, and the grid lays the HUD out as before.
+  Compared with the build before it in 24 windows and text sizes, every piece is on
+  the same pixel. So it is on 33 touch screens and text sizes, even with an arrangement
+  stored, since the usual layout stays there (§5).
+- With something chosen, each measure first takes the styles off, reads where the grid
+  puts the pieces, asks `layoutHud`, and stands every piece there out of the grid. So no
+  piece slides into a gap (trap 3).
+- **Text over normal shows the usual layout** until step 4 gives it an arrangement of
+  its own (`PhoneLayoutService.hudArrangeable`).
+- **The log is not moved by it yet** (step 4). It stands first, where it is, and the
+  pieces land clear of it. A log the player floats keeps off the pieces by itself.
+- A piece in its usual place stays up through a scripted scene, as today. Rule 8's fold
+  is for a piece that stands somewhere else.
+- The party panel is placed by the height its full cards ask for, and its cards get
+  smaller only where that height is not free.
+- A floor warning stands under what was put in its place, unless that is over the
+  leader: then it covers the piece for the few seconds it is up.
+
+**The touch buttons and large text** (measured 2027-01-01, buttons at their usual
+size). This is today's layout, which step 2 leaves as it is. The moves bar and the log
+were clear on all of these; the map, and on the smallest phone the party panel, were not:
+
+| Phone on its side | Text 1 | Text 1.5 | Text 2 |
+|---|---|---|---|
+| 568×320 | party panel 20 px | map 33 px | map 44 px |
+| 640×360 | clear | clear | map 38 px |
+| 667×375 | clear | clear | map 23 px |
+| 740×360 | clear | clear | map 38 px |
+| 844×390 | clear | clear | map 8 px |
+| 932×430, and tablets from 1024×768 | clear | clear | clear |
+
 **What a place is.** The edge or corner a piece is nearest to, and its distance
 from it in the HUD's own unit, so a place at the right edge stays there in a wider
 window. The center line across counts as an edge, so a centered
@@ -237,7 +272,7 @@ piece stays centered. The log saves a share of the screen instead and keeps it. 
 both do about equally well (measured). The difference is a piece that changes its
 height: halfway down the screen, a share would move it each time it folds.
 
-**Traps in today's code:**
+**Traps in the code before step 2** (1 to 5 are closed by it, 6 by step 1, 7 by step 6):
 
 1. **The camera believes HP and Belly are on top.** `publishTop` reads where they
    end as "covered from the top", and the Pit's mini boss arena zooms by it. Moved
@@ -275,7 +310,8 @@ with players before step 5 turns it on.
 ## Open items
 
 - #8413 done: step 1, `hud-layout-rules` (the store and `layoutHud`, §8).
-- #8414 Step 2, `hud-pieces-stand-freely`.
+- #8414 done: step 2, `hud-pieces-stand-freely` (the HUD draws from `layoutHud`, traps 1 to 5, §8).
+- none (to be filed: on a phone on its side the map runs under R at the largest text, and on 568×320 at 1.5 times too, where the party panel also touches a button at normal text; measured in §8, there before step 2).
 - #8415 Step 3, `hud-arrange-mode`.
 - #8416 Step 4, `hud-arrange-all-pieces`.
 - #8417 Step 5, `hud-arrange-release`.

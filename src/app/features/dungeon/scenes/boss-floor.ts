@@ -2955,6 +2955,7 @@ export class BossFloor {
         return [
             ...view(hud, 'top'),
             ...view(this.bossSceneBoxCovers ?? this.estimateBossSceneBox(canvas), 'bottom'),
+            ...view(this.host.phoneLayout.hudFolded() ? [] : measureHudCovers(document, 'bottom'), 'bottom'),
         ];
     }
 

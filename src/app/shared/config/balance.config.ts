@@ -9805,6 +9805,17 @@ export const BALANCE = {
     },
 
     /**
+     * The dungeon HUD's pieces a player can size (doc 116 §3), in the HUD's
+     * design px: how narrow and how wide, and `height`, the least one is drawn
+     * at where the room is short. The player's map is the small one of M.
+     */
+    hudPieces: {
+        minimap: { least: 240, most: 600, height: 120 },
+        party: { least: 300, most: 480, height: 120 },
+        requests: { least: 240, most: 480, height: 48 },
+    },
+
+    /**
      * An open quick wheel kept between the HUD's panels on a computer (owner
      * 2026-12-24, `quick-wheel-layout.ts`).
      *

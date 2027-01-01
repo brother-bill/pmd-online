@@ -72,6 +72,7 @@ import { AudioGraphService } from '../../core/services/audio-graph/audio-graph.s
 import { AudioSettingsService } from '../../core/services/audio-settings/audio-settings.service';
 import { AmbienceService } from '../../core/services/ambience/ambience.service';
 import { MUSIC_BASE_VOLUME, MusicService } from '../../core/services/music/music.service';
+import { HUD_PIECES, type HudPiecePrefsMap } from '../../core/services/ui-settings/hud-piece-prefs';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { QuickSlotsService } from '../../features/dungeon/services/quick-slots/quick-slots.service';
 import { districtTextureLedger, pokemonSheetsHeld, textureBudgetReport, textureRows } from '../../shared/lib/rendering/district-texture-budget';
@@ -5307,6 +5308,13 @@ export class TestApiService implements TestApiHookSink {
             touchButtons: (size: Parameters<UiSettingsService['setTouchButtonSize']>[0], swapped = false) => {
                 this.uiSettings.setTouchButtonSize(size);
                 this.uiSettings.setTouchSidesSwapped(swapped);
+            },
+            /** The dungeon HUD's pieces as a player placed and sized them (doc 116), live and kept; `{}` is the usual layout. */
+            hudPieces: (pieces: HudPiecePrefsMap) => {
+                for (const id of HUD_PIECES) {
+                    this.uiSettings.resetHudPiece(id);
+                    if (pieces[id]) this.uiSettings.setHudPiece(id, pieces[id]);
+                }
             },
             /** Record one dungeon HUD choice, as its setting or fold does (`DungeonHudPrefs`). */
             setDungeonHud: (...choice: Parameters<UiSettingsService['setDungeonHud']>) => this.uiSettings.setDungeonHud(...choice),

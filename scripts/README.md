@@ -241,7 +241,7 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 | [`probe-gate-row-clip.cjs`](probe-gate-row-clip.cjs) | The dungeon gate's rows and focus ring at two font scales |
 | [`probe-hover-detail.cjs`](probe-hover-detail.cjs) | Where the storage grid's hover card lands |
 | [`probe-list-keys.cjs`](probe-list-keys.cjs) | A keyboard-only walk of every retro-list chooser (doc 29 §7b) |
-| [`probe-hud-fit.cjs`](probe-hud-fit.cjs) | Which dungeon HUD panels are past the screen's edge or over each other, per window and text size |
+| [`probe-hud-fit.cjs`](probe-hud-fit.cjs) | Which dungeon HUD panels are past the screen's edge or over each other, per window and text size; `PMD_PROBE_PIECES` puts pieces where a player would |
 | [`capture-hud-small-screens.cjs`](capture-hud-small-screens.cjs) | The dungeon bar on small screens: its shape, its smallest control and the floor counter's distance from the middle per window, zoom and HUD size; its pictures; where a dragged window changes it; and what the keyboard, a pad, a mouse and a finger reach (`docs/reference/hud-small-screens/`) |
 | [`probe-quick-wheel.cjs`](probe-quick-wheel.cjs) | Which HUD panels an open quick wheel covers, per screen size and UI size |
 | [`probe-register-keys.cjs`](probe-register-keys.cjs) | A keyboard-only walk of the Team & Guild Register |
