@@ -161,14 +161,31 @@ export async function storyBoxAtRest(maxMs: number, doc: Document = document): P
 }
 
 /**
+ * Worn by every piece of the dungeon HUD while the player's own layout is up
+ * (`hud-arranger.ts`): the edge it is nearest to, `top` or `bottom`. Without
+ * it a piece is where it always was, at the top.
+ */
+export const HUD_EDGE_ATTR = 'data-hud-edge';
+/** Worn by one that is out of a scripted scene's way: it stood where the story box is. */
+export const HUD_AWAY_ATTR = 'data-hud-away';
+
+/** The pieces at `edge`; the requests only where the player moved a piece, since they are in nobody's way under the map. */
+function measurePieces(doc: Document, selector: string, edge: 'top' | 'bottom'): CssRect[] {
+    return Array.from(doc.querySelectorAll(selector))
+        .filter(el => (el.closest(`[${HUD_EDGE_ATTR}]`)?.getAttribute(HUD_EDGE_ATTR) ?? 'top') === edge && !el.closest(`[${HUD_AWAY_ATTR}]`))
+        .flatMap(el => visibleRect(el) ?? []);
+}
+
+/**
  * The dungeon HUD's top edge, element by element (the rest is clear). The
  * pieces, not the overlay's regions around them (`.party-region`,
  * `.map-slot`): a region spans its whole grid area, and framing around that
- * would give away floor the HUD does not cover.
+ * would give away floor the HUD does not cover. `bottom` is for the pieces
+ * the player stood in the lower half, which a cast stands above.
  */
-export function measureHudCovers(doc: Document = document): CssRect[] {
+export function measureHudCovers(doc: Document = document, edge: 'top' | 'bottom' = 'top'): CssRect[] {
     // The party panel is one box since 2026-11-04 (status, leader, team).
-    return measureAll(doc, '.side-panel, app-dungeon-vitals, app-dungeon-floor-pill, app-dungeon-minimap');
+    return measurePieces(doc, `.side-panel, app-dungeon-vitals, app-dungeon-floor-pill, app-dungeon-minimap, [${HUD_EDGE_ATTR}] .tracker`, edge);
 }
 
 /**
@@ -177,12 +194,14 @@ export function measureHudCovers(doc: Document = document): CssRect[] {
  * playtest 2026-11-04: Calyrex and his steeds stood on the screen's top
  * edge, level with the pill, because no HUD piece sat right above them).
  * The side panel and the minimap stay pieces; they reach far lower than the
- * pill, and a band at their bottoms would give away half the screen.
+ * pill, and a band at their bottoms would give away half the screen. A pill
+ * the player stood at the bottom has no such row: a band down there left the
+ * cast no room at all.
  */
 export function measureHudTopBand(canvas: Pick<CssRect, 'left' | 'width'>, doc: Document = document): CssRect[] {
-    const pill = doc.querySelector('app-dungeon-floor-pill');
-    const r = pill ? visibleRect(pill) : null;
-    return r ? [{ left: canvas.left, top: r.top, width: canvas.width, height: r.height }] : [];
+    return measurePieces(doc, 'app-dungeon-floor-pill', 'top')
+        .slice(0, 1)
+        .map(r => ({ left: canvas.left, top: r.top, width: canvas.width, height: r.height }));
 }
 
 /** The live `--ui-magnification` (published on `:root`), or null before it is. */

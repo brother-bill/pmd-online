@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { HUD_OBSTACLE_ATTR, readHudObstacles } from '../hud-obstacle/hud-obstacle';
+import { HUD_OBSTACLES_MOVED, HUD_OBSTACLE_ATTR, readHudObstacles } from '../hud-obstacle/hud-obstacle';
 import type { NoticeRect } from '../screen-notice/screen-notice-placement';
 import { solveFloatingRect } from './panel-geometry';
 import type { PanelFrame } from './panel-geometry';
@@ -30,8 +30,8 @@ export interface PanelPlacementSource {
 /**
  * Where a floating panel is DRAWN, kept right while it floats: its layout
  * solved against the screen and every marked HUD piece
- * (`solveFloatingRect`), again on every change of the window or of a
- * piece's box. The chat (#6128) and the café's order slips share it. It
+ * (`solveFloatingRect`), again on every change of the window, of a piece's
+ * size, or of where the HUD stands its pieces. The chat (#6128) and the café's order slips share it. It
  * never writes a layout: a menu that pushes the panel aside lets it return
  * when it closes.
  */
@@ -98,7 +98,7 @@ export class FloatingPanelPlacement {
 
     private watch(): void {
         if (!this.listening) {
-            this.source.document.defaultView?.addEventListener('resize', this.onResize);
+            for (const moved of ['resize', HUD_OBSTACLES_MOVED]) this.source.document.defaultView?.addEventListener(moved, this.onResize);
             this.listening = true;
         }
         if (typeof ResizeObserver === 'undefined') return;
@@ -115,7 +115,7 @@ export class FloatingPanelPlacement {
     }
 
     private unwatch(): void {
-        if (this.listening) this.source.document.defaultView?.removeEventListener('resize', this.onResize);
+        if (this.listening) for (const moved of ['resize', HUD_OBSTACLES_MOVED]) this.source.document.defaultView?.removeEventListener(moved, this.onResize);
         this.listening = false;
         this.observer?.disconnect();
         this.observer = null;
