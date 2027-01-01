@@ -27,6 +27,13 @@ export const HUD_OBSTACLE_ATTR = 'data-hud-obstacle';
  */
 export const WHEEL_AVOID_ATTR = 'data-wheel-avoid';
 
+/**
+ * Sent on the window when the dungeon HUD stood its marked pieces somewhere
+ * else (`hud-arranger.ts`): a piece that moves and keeps its size tells no
+ * ResizeObserver, and a floating panel has to solve its place again.
+ */
+export const HUD_OBSTACLES_MOVED = 'pmd-hud-obstacles-moved';
+
 /** The client boxes of one element, `display: contents` read through its children. */
 function collectBoxes(element: Element, view: Window, out: NoticeRect[]): void {
     const style = view.getComputedStyle(element);

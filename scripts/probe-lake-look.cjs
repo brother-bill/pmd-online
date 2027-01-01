@@ -115,9 +115,21 @@ const LEADER = [0, 0.45, -2.9];
 
 const api = (page, fn, ...args) => page.evaluate(([fn, args]) => window.__pmdTestApi.lakeside[fn](...args), [fn, args]);
 
+/**
+ * Ask until the answer is true. The lake's look half answers with Promises,
+ * and `waitForFunction` passes on a Promise whatever it resolves to.
+ */
+async function until(ask, { timeout, polling }) {
+    const end = Date.now() + timeout;
+    while (!(await ask())) {
+        if (Date.now() > end) throw new Error(`not true within ${timeout}ms: ${ask}`);
+        await new Promise(done => setTimeout(done, polling));
+    }
+}
+
 async function drawn(page, count = SETTLE) {
     const from = await api(page, 'frames');
-    await page.waitForFunction(([n, c]) => window.__pmdTestApi.lakeside.frames().then(f => f > n + c), [from, count], { timeout: 300_000, polling: 250 });
+    await until(async () => (await api(page, 'frames')) > from + count, { timeout: 300_000, polling: 250 });
 }
 
 /** A call on the lake's `LookSwitches`, made once per scene. */
@@ -211,7 +223,7 @@ async function openLake(page, preset) {
     await page.waitForFunction(p => window.__pmdTestApi.lakeside.graphics().preset === p, preset, { timeout: 60_000 });
     await api(page, 'modelsSettled');
     // The leader is on the deck, or the lake has none to show.
-    await page.waitForFunction(() => window.__pmdTestApi.lakeside.look().then(l => !!l && l.target.sprites().length > 0), null, { timeout: 60_000, polling: 500 }).catch(() => console.log(' no leader drawn'));
+    await until(() => page.evaluate(() => window.__pmdTestApi.lakeside.look().then(l => !!l && l.target.sprites().length > 0)), { timeout: 60_000, polling: 500 }).catch(() => console.log(' no leader drawn'));
     await api(page, 'freeze', FROZEN_MS);
     await drawn(page, 6);
 }

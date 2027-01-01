@@ -30,6 +30,8 @@ export interface HudLayoutPiece {
     readonly least?: Size | undefined;
     /** It shrinks without changing its shape: the map. */
     readonly keepsShape?: boolean;
+    /** Something else draws it (the log, until doc 116's step 4): it stands where it is, before every other piece. */
+    readonly fixed?: boolean;
     /** The height its content asks for. Over its own height it gets what is free, and scrolls the rest (rule 4). */
     readonly fullHeight?: number | undefined;
 }
@@ -45,8 +47,8 @@ export interface HudLayoutInput {
     readonly pieces: Readonly<Partial<Record<HudLayoutId, HudLayoutPiece>>>;
     /** The piece in the player's hand, its `place` where it is held: it lands on free room at its full size and pushes nothing (rule 1). */
     readonly held?: HudLayoutId | undefined;
-    /** The story box of a scripted scene, while one is up. */
-    readonly story?: NoticeRect | undefined;
+    /** The story box of a scripted scene and its speaker's face, while one is up. */
+    readonly story?: readonly NoticeRect[] | undefined;
 }
 
 export interface HudLayout {
@@ -179,8 +181,10 @@ export function layoutHud(input: HudLayoutInput): HudLayout {
     // Face rides on the bar until it is moved.
     const rides = pieces.toolbar !== undefined && !pieces.toolbar.place;
     const last = ids.filter(id => id === held || (held === 'move-bar' && rides && id === 'toolbar'));
+    const first = ids.filter(id => pieces[id]!.fixed);
     const boxes: Partial<Record<HudLayoutId, NoticeRect>> = {};
-    for (const id of [...ids.filter(each => !last.includes(each)), ...last]) {
+    for (const id of first) boxes[id] = pieces[id]!.usual;
+    for (const id of [...ids.filter(each => !first.includes(each) && !last.includes(each)), ...last]) {
         const piece = pieces[id]!;
         let from = piece.usual;
         const bar = boxes['move-bar'];
@@ -197,5 +201,5 @@ export function layoutHud(input: HudLayoutInput): HudLayout {
         boxes[id] = grow(boxes[id]!, pieces[id]!.fullHeight ?? 0, others, input);
     }
     const { story } = input;
-    return { arranged: true, boxes, away: story ? ids.filter(id => covers(boxes[id]!, story)) : [] };
+    return { arranged: true, boxes, away: story ? ids.filter(id => story.some(box => covers(boxes[id]!, box))) : [] };
 }

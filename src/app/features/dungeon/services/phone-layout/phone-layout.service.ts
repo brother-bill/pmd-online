@@ -143,6 +143,17 @@ export class PhoneLayoutService {
 
     private readonly settings = inject(UiSettingsService);
 
+    /**
+     * The screen takes the player's own layout of the HUD (doc 116 §5,
+     * `HudArranger`). A phone, the slim bar and a tablet with its touch buttons
+     * up keep the usual one. So does a text size over normal, until it has an
+     * arrangement of its own (§8, step 4).
+     */
+    readonly hudArrangeable = computed(() => {
+        const shape = this.barShape();
+        return !this.phone() && !this.deck.shown() && shape !== null && shape !== 'row' && this.settings.scale() <= 1;
+    });
+
     private readonly besideBar = signal<{ readonly px: number; readonly emPx: number } | null>(null, {
         equal: (a, b) => a?.px === b?.px && a?.emPx === b?.emPx,
     });

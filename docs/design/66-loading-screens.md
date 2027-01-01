@@ -248,6 +248,12 @@ under it failed (`colosseum-reload`: "click on colosseum-speed-3 blocked by
 
   A painting that never answers used to hold the card until its 30 s limit.
   The plain map is up after 13 s now (`scripts/probe-black-town.cjs`).
+
+  These files carry no 20 s request bound (`fileTimeoutMs`) beside the limit
+  on silence: it cut off a painting that was still arriving, and Phaser asked
+  for it again from its first byte, three times over. The plain map has the
+  same limit on silence. When it goes silent too, the walkable stand-in is
+  drawn in its place.
 - **A scene that leaves before arriving takes its own curtain with it**
   (`abandonVisit` at shutdown), even when it leaves by a bare
   `scene.start`. A `restartVisit` rebuild keeps the curtain it put down.

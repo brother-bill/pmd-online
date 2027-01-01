@@ -633,6 +633,14 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected readonly resolvesDescriptorLate: boolean = false;
 
     /**
+     * For a map that resolves late: how long its files may go without one
+     * byte heard before the map is built without them (`SceneLoadVisit.start`):
+     * the stand-in for a painting, a failed build for a map file. Unset, each
+     * file has the scene's request bound instead.
+     */
+    protected readonly mapQuietLimitMs?: number;
+
+    /**
      * Placeholder markers and the click logger show only while Dev tools →
      * Maps → Collider markers is on (off by default, behind the developer
      * gate). Read as each map is built, so a flip applies on the next entry.
@@ -957,7 +965,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 const descriptor = await this.resolveDescriptor();
                 if (!alive()) return;
                 this.descriptor = descriptor;
-                await this.ensureDistrictAssets(this.descriptor);
+                await this.ensureDistrictAssets(this.descriptor, this.mapQuietLimitMs);
                 if (!alive()) return;
             }
 

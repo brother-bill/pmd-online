@@ -449,9 +449,10 @@ async function answerToTheEnd(page: Page): Promise<number> {
             )
             .toBeTruthy();
     }
-    await page.waitForFunction(() => (window as any).__pmdTestApi.isQuizCompleted(), undefined, {
-        timeout: 15_000,
-    });
+    // A Promise, so `expect.poll`: `waitForFunction` would pass on any answer.
+    await expect
+        .poll(() => page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted()), { timeout: 15_000 })
+        .toBe(true);
     return asked;
 }
 

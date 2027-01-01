@@ -69,14 +69,15 @@ export class SceneLoadVisit {
      * `quietLimitMs` is for a batch the scene can do without: when not one
      * byte of it has come for that long, what is left of it fails at once,
      * with no retry, and this answers `quiet`. It is silence that is bounded,
-     * never the whole download, so a slow link that is still delivering keeps
-     * its files.
+     * never the whole download, so such a batch gets no request bound: the
+     * bound ends a request that is still delivering, and Phaser then asks for
+     * the file again from its first byte.
      */
     start(quietLimitMs?: number): Promise<SceneLoadEnd> {
         this.check();
         const queued = (this.scene.load as Partial<Phaser.Loader.LoaderPlugin>).list;
         const files = queuedTimedFiles(queued);
-        capQueuedFileTimeouts(files, BALANCE.sceneLoading.fileTimeoutMs);
+        if (quietLimitMs === undefined) capQueuedFileTimeouts(files, BALANCE.sceneLoading.fileTimeoutMs);
         return new Promise<SceneLoadEnd>((resolve, reject) => {
             const quiet = quietLimitMs === undefined
                 ? null

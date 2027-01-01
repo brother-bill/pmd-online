@@ -6,6 +6,7 @@ import noShellImport from './eslint-rules/no-shell-import.mjs';
 import featureOrder from './eslint-rules/feature-order.mjs';
 import noInjectorGet from './eslint-rules/no-injector-get.mjs';
 import noRawFrameListener from './eslint-rules/no-raw-frame-listener.mjs';
+import noAsyncWaitPredicate from './eslint-rules/no-async-wait-predicate.mjs';
 import interactionStyles, { plainTextParser } from './eslint-rules/no-component-interaction-styles.mjs';
 import noPrivateScale from './eslint-rules/no-private-scale.mjs';
 import focusableHasRing from './eslint-rules/focusable-has-ring.mjs';
@@ -25,6 +26,7 @@ const pmd = {
         'feature-order': featureOrder,
         'no-injector-get': noInjectorGet,
         'no-raw-frame-listener': noRawFrameListener,
+        'no-async-wait-predicate': noAsyncWaitPredicate,
         'no-component-interaction-styles': interactionStyles,
         'no-private-scale': noPrivateScale,
         'focusable-has-ring': focusableHasRing,
@@ -96,6 +98,14 @@ config.push({
     ignores: ['**/*.spec.ts'],
     plugins: { pmd },
     rules: { 'pmd/no-raw-frame-listener': 'error' },
+});
+
+// Playwright's `waitForFunction` takes a Promise as true, so an async
+// predicate waits for nothing (#8433).
+config.push({
+    files: ['e2e/**/*.ts'],
+    plugins: { pmd },
+    rules: { 'pmd/no-async-wait-predicate': 'error' },
 });
 
 // The shared UI lib owns every control's focus, hover and selected state, so
