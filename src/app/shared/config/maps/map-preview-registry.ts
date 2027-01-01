@@ -132,11 +132,9 @@ const CAMP_ROWS: readonly MapPreviewEntry[] = mapsOfKind('base-camp').map(file =
 });
 
 const INTERIORS: readonly MapPreviewEntry[] = [
-    { id: 'interiors:home-room', name: 'Your house (main room)', group: 'interiors', reached: 'Plot → house door',
+    { id: 'interiors:home-room', name: 'The plain 2D room', group: 'interiors', reached: 'Plot → house door',
         target: { kind: 'scene', scene: Scenes.HomeRoom },
-        note: "Your own room as saved; a save at home tier 0 shows the tent's room." },
-    { id: 'interiors:home-3d', name: 'House in 3D', group: 'interiors', reached: 'Home editor → 3D toggle',
-        target: null, note: 'A three.js overlay over the house (BALANCE.home3dEnabled), not a scene of its own.' },
+        note: 'What a device that cannot draw 3D gets in place of the furnished rooms.' },
     { id: 'interiors:hut', name: 'Hut (maps/hut.json)', group: 'interiors', reached: 'Nothing loads it',
         target: null, note: 'An imported map with no scene or code path.' },
     { id: 'interiors:post-office', name: 'Pelipper Post Office (maps/postoffice.json)', group: 'interiors',

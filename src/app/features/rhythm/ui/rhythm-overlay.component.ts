@@ -730,14 +730,6 @@ function rowGone(status: RhythmRowStatus): boolean {
                 display: block;
                 pointer-events: none;
             }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip-path: inset(50%);
-                white-space: nowrap;
-            }
 
             /* Design space: .overlay-wrapper's transform already applies
                --ui-scale, so a raw px value IS the scaled one, and anything

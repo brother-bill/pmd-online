@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { PlotFacts } from '../../services/camp-3d-walk.service';
-import type { Home3dYardHouse } from '../../services/home-3d-overlay.service';
+import type { Home3dYardHouse } from '../../services/home-3d-yard-house';
 import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import { CAMP_HOUSE_CHIMNEYS } from '../../config/camp-house-chimneys.config';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';

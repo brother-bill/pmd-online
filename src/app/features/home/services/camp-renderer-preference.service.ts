@@ -1,10 +1,12 @@
 import { Injectable, computed, signal } from '@angular/core';
 
-import type { HomeRenderer } from './home-renderer-preference.service';
+export type HomeRenderer = '2d' | '3d';
 
 /** Where the choice was kept while there was one, until 2026-12-21; and before that, until 2026-11-05. */
 export const CAMP_RENDERER_STORAGE_KEY = 'pmd:camp-renderer-v2';
 export const CAMP_RENDERER_PREVIEW_KEY = 'pmd:camp-renderer';
+/** The old rooms' own choice, until 2026-12-21. */
+export const HOME_RENDERER_STORAGE_KEY = 'pmd:home-renderer';
 
 /**
  * Which picture of the outdoor plot is wanted: always the 3D one (owner
@@ -28,7 +30,7 @@ export class CampRendererPreferenceService {
 
     constructor() {
         try {
-            for (const key of [CAMP_RENDERER_STORAGE_KEY, CAMP_RENDERER_PREVIEW_KEY]) localStorage.removeItem(key);
+            for (const key of [CAMP_RENDERER_STORAGE_KEY, CAMP_RENDERER_PREVIEW_KEY, HOME_RENDERER_STORAGE_KEY]) localStorage.removeItem(key);
         } catch {
             /* Storage may be blocked; then nothing is stored in it either. */
         }

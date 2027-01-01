@@ -911,14 +911,6 @@ const PAD_HOLDER = 'colosseum-hud';
                 line-height: 1.15;
                 padding: var(--lib-game-ring-clearance) 12px;
             }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-            }
         `,
     ],
 })

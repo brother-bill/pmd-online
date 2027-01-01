@@ -3,10 +3,7 @@ import type { LibGamepadDeviceFamily } from '@singularity/ngx-ui';
 import { Subject, NEVER } from 'rxjs';
 
 /**
- * The home editor's test doubles, shared by every spec that mounts the real
- * `HomeEditorStore` and `HomeEditorComponent` — the editor's own spec, and
- * the 3D view's input-matrix and a11y specs (ticket #1583, step 3), which
- * mount the same editor docked in the full view.
+ * An in-memory save and a pad, for the specs that need either as the real services answer.
  */
 
 /** The same in-memory save layer shape the store spec uses. */

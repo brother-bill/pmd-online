@@ -17,20 +17,18 @@ afterEach(() => usePacks(false));
 const [{ snapshot: HOST }] = MODEL_HOMES;
 const BROKEN = { ...HOST, pack: { rooms: [], ways: {}, pieces: [] } };
 
-function plot({ snapshot = null, visiting = snapshot !== null, camp = false, room = false, cannotDraw = false }: {
-    snapshot?: HomeSnapshot | null; visiting?: boolean; camp?: boolean; room?: boolean; cannotDraw?: boolean;
+function plot({ snapshot = null, visiting = snapshot !== null, camp = false }: {
+    snapshot?: HomeSnapshot | null; visiting?: boolean; camp?: boolean;
 } = {}) {
     const own: RoomLayout = { id: 'main', w: 8, h: 6, placed: [] };
-    const home3dWalk = { enterRoom: vi.fn(), willShow: () => false };
     const ways = { enterPackHome: vi.fn(async () => undefined), visitPackHome: vi.fn(async () => undefined), enterInterior: vi.fn(async () => undefined) };
     const scene = Object.assign(Object.create(PlotScene.prototype) as object, {
-        view2d: { camp: () => camp, room: () => room, cannotDraw: () => cannotDraw },
+        view2d: { camp: () => camp },
         visits: { snapshot: () => snapshot, readOnly: () => visiting },
         editor: { room: () => own },
         visitedRoomId: () => 'main',
         dialogService: { hasOpenDialogs: () => false },
         throughDoor: vi.fn(async () => undefined),
-        home3dWalk,
         ...ways,
     });
     const call = <T>(name: string, ...args: unknown[]): T => Reflect.get(PlotScene.prototype, name).call(scene, ...args) as T;
@@ -38,7 +36,7 @@ function plot({ snapshot = null, visiting = snapshot !== null, camp = false, roo
         call('openAnchor', 'door');
         return Object.entries(ways).filter(([, way]) => way.mock.calls.length).map(([name]) => name);
     };
-    return { scene: scene as typeof scene & { throughDoor: ReturnType<typeof vi.fn> }, call, opened, home3dWalk };
+    return { scene: scene as typeof scene & { throughDoor: ReturnType<typeof vi.fn> }, call, opened };
 }
 
 describe('a host\'s door', () => {
@@ -67,24 +65,11 @@ describe('a host\'s door', () => {
 });
 
 describe('the 2D room of a visit', () => {
-    it('is plain where the packs are, though only the camp\'s 3D failed, and has no 3D of the old room', () => {
-        usePacks();
-        const failed = plot({ snapshot: HOST, camp: true });
+    it('is plain, with the packs and without them', () => {
         expect(HOST.rooms[0].placed.length).toBeGreaterThan(0);
-        expect(failed.call('viewRoom')).toEqual({ id: 'main', w: 8, h: 6, placed: [] });
-        failed.call('enterWalk');
-        expect(failed.home3dWalk.enterRoom).not.toHaveBeenCalled();
-    });
-
-    it('still tells a device that draws no 3D why, and is the host\'s own without the packs', () => {
-        usePacks();
-        const flat = plot({ snapshot: HOST, camp: true, room: true, cannotDraw: true });
-        flat.call('enterWalk');
-        expect(flat.home3dWalk.enterRoom).toHaveBeenCalledOnce();
-        usePacks(false);
-        const old = plot({ snapshot: HOST });
-        expect(old.call<RoomLayout>('viewRoom').placed).toEqual(HOST.rooms[0].placed);
-        old.call('enterWalk');
-        expect(old.home3dWalk.enterRoom).toHaveBeenCalledOnce();
+        for (const packs of [true, false]) {
+            usePacks(packs);
+            expect(plot({ snapshot: HOST, camp: true }).call('viewRoom')).toEqual({ id: 'main', w: 8, h: 6, placed: [] });
+        }
     });
 });

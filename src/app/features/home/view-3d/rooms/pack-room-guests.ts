@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
+import type { Home3dRoomFrame } from '../../services/home-3d-frame';
 import type { FloorPoint } from './pack-room';
 import type { PackSet, PackUse } from './pack-room-set';
 import type { RoomGuest } from './pack-room-together';

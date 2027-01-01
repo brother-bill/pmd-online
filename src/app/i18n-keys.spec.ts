@@ -78,7 +78,7 @@ import { CONSUMABLE_IDS } from './features/colosseum/lib/colosseum-consumables';
 import { DUNGEON_REGISTRY } from './shared/config/dungeon-registry';
 import { EMOTE_REGISTRY } from './shared/config/emotes/emote-registry';
 import { FLOWER_COLOURS, FLOWER_SPECIES } from './shared/config/flower-genetics';
-import { FURNITURE_LAYERS, FURNITURE_REGISTRY } from './shared/config/furniture-registry';
+import { FURNITURE_REGISTRY } from './shared/config/furniture-registry';
 import { HOME_TIERS } from './shared/config/home.config';
 import { HUB_CAST, HUB_CHATTER, chatterLineKeys } from './shared/config/town/hub-chatter';
 import { QUICK_CHAT_GROUPS } from './features/multiplayer/config/quick-chat.config';
@@ -96,7 +96,6 @@ import { RPS_LINE_SUFFIXES, RPS_OPPONENTS } from './shared/config/town/rps-oppon
 import { STORY_QUESTS } from './features/story/config/story-quests';
 import { STARTER_HOME_THEMES } from './shared/config/home/starter-home.config';
 import type { BazaarServiceKind } from './features/dungeon/config/secret-bazaar.config';
-import type { SwatchSection } from './shared/config/swatch-registry';
 import { FRIEND_AREA_SLUGS } from './shared/lib/camp-housing/camps.config';
 import { TOWN_FEATURES } from './shared/config/town/town-features';
 import { PERSONA_LINE_SUFFIXES, YARD_PERSONAS } from './shared/config/yard-personas';
@@ -594,10 +593,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
 
     // ── home ──
     'story.home.furniture.*': one(Object.keys(FURNITURE_REGISTRY)),
-    'story.home.layer.*': one(FURNITURE_LAYERS),
-    'story.home.editor.section.*': one(members<SwatchSection>()(['wall', 'floor'])),
-    // home-editor's private Pane.
-    'story.home.editor.tab.*': one(['palette', 'sets', 'swatches']),
     'story.home.editor.blocked.*': one(
         members<PlacementReason>()([
             'unknown-piece', 'out-of-bounds', 'occupied', 'wall-only-on-wall',

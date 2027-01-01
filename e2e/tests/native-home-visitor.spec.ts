@@ -68,7 +68,7 @@ function savedHomes(value: unknown): Record<string, unknown>[] {
  */
 test('an anonymous account-home visit to a host still on a home zone stands on the nearest camp and preserves the owner home', async ({ game }) => {
     const { page } = game;
-    await game.skipWithoutAssets(['feature/district/forest.png', 'feature/district/spring.png', 'objects/House_Normal.None.png', 'objects/Crate_Wood_Front.None.png']);
+    await game.skipWithoutAssets(['feature/district/forest.png', 'feature/district/spring.png', 'objects/House_Normal.None.png']);
     // These are transparent rendering preconditions, not an earned plot grant.
     await page.evaluate(async () => {
         const live = (window as unknown as { __pmdTestApi: Api }).__pmdTestApi;
@@ -130,7 +130,6 @@ test('an anonymous account-home visit to a host still on a home zone stands on t
         });
         expect(refusal.opened).toBe(false);
         expect(refusal.state).toMatchObject({ open: false, announcement: 'story.home.visit.read-only' });
-        await expect(page.locator('app-home-editor-dialog')).toHaveCount(0);
 
         // The outgoing Plot returns false during its real scene handoff.
         // Act once, then require the incoming room's actual staged state.
@@ -146,9 +145,9 @@ test('an anonymous account-home visit to a host still on a home zone stands on t
                 floorRows: new Set(floor.map(s => s.y)).size, cells: floor.every(s => s.w === 16 && s.h === 16) };
         })).toEqual({ count: 84, columns: 12, floorRows: 7, cells: true });
         // Actual builder draws floors on rows 1..h-1 and the wall on row 0: 12×8 room.
-        await expect.poll(() => page.evaluate(() =>
-            (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.sceneSprites('furniture-crate')))
-            .toContainEqual(expect.objectContaining({ texture: 'furniture-crate', w: 16, h: 16, visible: true }));
+        // The plain room: none of the host's old furniture (owner 2026-12-27).
+        expect(await page.evaluate(() =>
+            (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.sceneSprites('furniture-crate'))).toEqual([]);
         await test.info().attach('Native account-home room', { body: await page.screenshot(), contentType: 'image/png' });
 
         expect(await page.evaluate(() => (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.leaveHomeVisit())).toBe(true);

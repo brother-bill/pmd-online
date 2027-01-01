@@ -12,7 +12,7 @@ import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
 import { bellSwayAngle, bellSwayMs } from '../../lib/bell-sway';
 import { DIG_MARKER_COLOUR } from '../../lib/garden-verbs';
 import { ambienceEmitterCells } from '../../lib/room-effects';
-import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
+import type { Home3dRoomFrame } from '../../services/home-3d-frame';
 import type { WalkEffectFrame } from '../../services/walk-frame';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { Home3dDigOutline, home3dAmbienceSpots, home3dDigBars, home3dRingRocks } from './home-3d-effects';

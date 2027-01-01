@@ -893,16 +893,6 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 white-space: nowrap;
             }
 
-            /* The counter's spoken form; the used/max glyphs are aria-hidden */
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-            }
-
             .tabs {
                 display: block;
                 margin-bottom: var(--ui-space-4);

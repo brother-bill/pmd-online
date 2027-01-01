@@ -99,7 +99,7 @@ describe('TouchDeckYieldService', () => {
         expect(deck.slice(at, deck.indexOf('}', at))).toContain('visibility: hidden;');
     });
 
-    it('the deck hides R and the diamond, in landscape only, while yielded; the 2D editor holds it for its side sheet', () => {
+    it('the deck hides R and the diamond, in landscape only, while yielded', () => {
         const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf-8');
         const deck = read('src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts');
         expect(deck).toContain('[class.end-yielded]="deckYield.endYielded()"');
@@ -107,9 +107,5 @@ describe('TouchDeckYieldService', () => {
         expect(at).toBeGreaterThan(deck.lastIndexOf('@media (orientation: landscape) {', at));
         expect(deck.lastIndexOf('@media (orientation: landscape) {', at)).toBeGreaterThan(-1);
         expect(deck.slice(at, deck.indexOf('}', at))).toContain('visibility: hidden;');
-        const editor = read('src/app/features/home/ui/home-editor/home-editor.component.ts');
-        expect(editor).toMatch(/this\.store\.open\(\) && this\.store\.bagOpen\(\) && this\.phoneShape\.sideSheet\(\) && !this\.home3d\.isOpen\(\)/);
-        expect(editor).toContain("this.deckYield.holdEnd('home-editor-2d', held)");
-        expect(editor).toContain("this.deckYield.holdEnd('home-editor-2d', false)");
     });
 });

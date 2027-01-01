@@ -63,7 +63,9 @@ export class HomeSongService {
     });
     /** The title of the home's song playing now, or null while something else plays, or nothing. */
     private readonly titleKey = computed(() => TITLE_KEYS[this.music.track() ?? ''] ?? null);
-    private opener: (() => void) | null = null;
+    private readonly opener = signal<(() => void) | null>(null);
+    /** The player is at their own home: the song's button is there, in the HUD dock or the camp's 3D row. */
+    readonly offered = computed(() => this.opener() !== null);
 
     choose(choice: HomeSong | null): void {
         this._choice.set(choice);
@@ -88,17 +90,17 @@ export class HomeSongService {
         return this.t(this.music.track() ? 'story.home.song.playing-other' : 'story.home.song.playing-none');
     }
 
-    /** The scene the player is home in opens the choice; the returned function takes it back. */
+    /** The scene the player is home in opens the choice, for as long as the home is theirs; the returned function takes it back. */
     setOpener(open: () => void): () => void {
-        this.opener = open;
+        this.opener.set(open);
         return () => {
-            if (this.opener === open) this.opener = null;
+            if (this.opener() === open) this.opener.set(null);
         };
     }
 
     /** The song button, wherever it is drawn. */
     openMenu(): void {
-        this.opener?.();
+        this.opener()?.();
     }
 
     private t(key: string, params?: Record<string, string>): string {

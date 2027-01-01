@@ -1,33 +1,22 @@
 import type { PlotExitFact, PlotFacts, PlotPoint } from '../services/plot-scene-source';
 import { home3dYardHouse } from '../services/home-3d-yard-house';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
-import { campDressingItems } from '../config/camp-dressing.config';
 import { arrivalPoint, belowTextureKey, districtExitRects } from '../../../core/scenes/district-kit/district-descriptor';
 import { exitSigns } from '../../../core/scenes/district-kit/district-exit-signs';
 import type { ExitSign } from '../../../core/scenes/district-kit/district-exit-signs';
 import type { DistrictMapData, MapPoint } from '../../../core/scenes/district-kit/district-map';
 import type { HouseDef } from '../../../shared/config/home/house-registry';
 import type { TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
-import { EXTERIOR_ID, yardShape } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
-import { yardOrigin } from './base-ground';
-import { campWalls } from './camp-walls';
-import type { StandingSpots } from './camp-spots-check';
-import { plotPropColliders } from './plot-prop-colliders';
 
 /*
- * The owner's camp as its 3D view's facts (`PlotFacts`), from either side
- * of the door (doc 77 §2.2, A4).
- *
- * The outdoor plot reads them off the map it mounted (`PlotScene.campFacts`).
- * The room scene never mounts the camp: the docked editor's Yard sits on it,
- * so it reads the same camp off the CACHED map the yard pane already cuts
- * its ground from (`PlotScene.yardOnCamp`), through `yardCampFacts`. Both
- * end in `campPlotFacts`, so the two cannot drift: what differs is only
- * where the map's numbers came from.
+ * The camp as its 3D view's facts (`PlotFacts`): `campPlotFacts` for the
+ * outdoor plot, off the map it mounted (`PlotScene.campFacts`), and
+ * `campGround` for a camp's map read without mounting it.
  */
 
-import { waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';
+import { waresStallFor, waresStandPoint } from '../config/wares-stall';
 /** The structure on the door before it has a door: the drawn def, its sheets, and the def before the CDN's stand-in. */
 export interface CampHouse {
     readonly def: HouseDef;
@@ -70,7 +59,7 @@ export function campExitFacts(signs: readonly Pick<ExitSign, 'dir' | 'trigger' |
 }
 
 /**
- * THE camp facts, for the outdoor plot and the room scene alike. A camp
+ * THE camp facts. A camp
  * with no yard room yet still gets an empty one while its own pieces stand
  * (the campfire stands on the yard's grid). The yard room is handed on as
  * it is, never copied: the camp compares it by identity (`PlotGardenFrame`).
@@ -132,94 +121,3 @@ export function campGround(terrain: Pick<TerrainDef, 'id' | 'descriptor'>, map: 
     };
 }
 
-/**
- * The camp's own pieces that stand on this yard, as the outdoor plot stands
- * them (`PlotScene.refreshPropColliders`): none off the solid-prop camps,
- * else each one `plotPropColliders` keeps (one the owner's pieces cover
- * yields, one that would cut a route goes), from the map's own collision,
- * spawn, walk-up points and road home.
- *
- * One difference, said here: off the four camps (`campWalls`), the map's RAW
- * colliders, since the room scene mounts no ground supports
- * (`activeGroundSurfaces`). A support only ever opens ground, so this can
- * only keep fewer pieces than the camp does.
- */
-export function standingCampDressing(input: {
-    readonly terrain: Pick<TerrainDef, 'id' | 'descriptor' | 'water'>;
-    readonly map: DistrictMapData;
-    readonly door: MapPoint;
-    readonly origin: MapPoint;
-    readonly size: { readonly w: number; readonly h: number };
-    readonly placed: readonly PlacedItem[];
-    readonly house: HouseDef | null;
-    /** Where Sudowoodo's stall stands; absent, where the camp puts it. */
-    readonly shop?: MapPoint | null;
-}): PlacedItem[] {
-    const { terrain, map } = input;
-    // Empty off the solid-prop camps (`campDressingFor`).
-    const dressing = campDressingItems(terrain.id, input.size);
-    if (!dressing.length) return [];
-    const stations: MapPoint[] = [];
-    for (const station of map.stations) {
-        if (station.name === 'sign' || (station.name === 'pond' && terrain.water)) stations.push({ x: station.x, y: station.y });
-    }
-    // Sudowoodo's stall, a walk-up and solid, as the outdoor plot has it on the owner's camp.
-    const wares = input.shop ?? waresStallFor(terrain.id);
-    if (wares) stations.push({ ...wares });
-    // The walls the walker meets on the camp (`campWalls`), as the outdoor plot guards its routes with.
-    const walls = campWalls(terrain.id) ?? map.colliders;
-    const props = plotPropColliders({
-        door: input.door,
-        house: input.house,
-        placed: input.placed,
-        origin: input.origin,
-        map: { colliders: wares ? [...walls, waresStallCollider(wares)] : walls, widthPx: map.widthPx, heightPx: map.heightPx },
-        spawn: map.anchors.get('spawn') ?? arrivalPoint(terrain.descriptor, map).spawn,
-        stations,
-        exit: districtExitRects(terrain.descriptor, map).get('hub'),
-        dressing,
-    });
-    const standing = new Set(props.dressing.map(piece => piece.instanceId));
-    return dressing.filter(item => standing.has(item.instanceId));
-}
-
-/** What the room scene knows about the owner's yard: whose camp, its cached map, today's tier, the yard room and the structure on the door. */
-export interface YardCampInput {
-    readonly terrain: Pick<TerrainDef, 'id' | 'descriptor' | 'water'>;
-    /** The camp's map, read off the tilemap cache (`readDistrictMap`). */
-    readonly map: DistrictMapData;
-    readonly tier: number;
-    /** The editor's yard room, or null before its first piece. */
-    readonly yard: RoomLayout | null;
-    /** The structure drawn on the door, or null while its sheet is not up. */
-    readonly house: CampHouse | null;
-    /** Where the owner has the house and the shop; absent, where the camp puts them. */
-    readonly spots?: Pick<StandingSpots, 'door' | 'shop'>;
-}
-
-/**
- * The camp under the owner's yard as the room scene sees it (doc 77 §2.2,
- * A4): the outdoor plot's facts for the same camp, read off the cached map.
- * The yard's grid is centred on the map's door at today's tier
- * (`yardOrigin`), the house stands on that door, and the dressing is what
- * the camp would stand there. Undefined on a map with no door.
- */
-export function yardCampFacts(input: YardCampInput): PlotFacts | undefined {
-    const camp = campGround(input.terrain, input.map);
-    if (!camp) return undefined;
-    const { spots } = input;
-    const ground: CampGround = spots ? { ...camp, door: spots.door, ...(spots.door.x !== camp.door.x || spots.door.y !== camp.door.y ? { home: camp.door } : {}), wares: spots.shop && waresStandPoint(spots.shop) } : camp;
-    const size = input.yard ? { w: input.yard.w, h: input.yard.h } : yardShape(input.tier);
-    const origin = yardOrigin(camp.door, input.tier, size);
-    const dressing = standingCampDressing({
-        terrain: input.terrain,
-        map: input.map,
-        door: ground.door,
-        origin,
-        size,
-        placed: input.yard?.placed ?? [],
-        house: input.house?.def ?? null,
-        shop: spots?.shop,
-    });
-    return campPlotFacts(ground, { origin, size, room: input.yard, dressing }, input.house);
-}

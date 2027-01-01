@@ -1,7 +1,7 @@
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
-import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
-import { pieceCellInReach, pieceWalkTarget, roomCellCentre, roomTileToWorld } from './walk-3d-click';
+import { CELL_PX, cellToWorld } from '../../../shared/lib/home-draw/furniture-draw';
+import { pieceCellInReach, pieceWalkTarget } from './walk-3d-click';
 
 /**
  * Click to walk in the plot's 3D views (owner 2026-11-21): the piece a click
@@ -41,7 +41,7 @@ describe('pieceWalkTarget', () => {
 describe('pieceCellInReach', () => {
     const chair = pieceWalkTarget(ROOM, ORIGIN, 'chair-1')!;
     const hammock = pieceWalkTarget(ROOM, ORIGIN, 'hammock-1')!;
-    const standOn = (x: number, y: number) => roomCellCentre(ORIGIN, { x, y });
+    const standOn = (x: number, y: number) => cellToWorld(ORIGIN, x + 0.5, y + 0.5);
 
     it('reaches a piece from the four cells beside it, as the interact key does', () => {
         expect(pieceCellInReach(chair, ORIGIN, standOn(3, 3))).toEqual({ x: 3, y: 2 });
@@ -62,9 +62,3 @@ describe('pieceCellInReach', () => {
     });
 });
 
-describe('room points', () => {
-    it('puts a fractional room tile and a cell centre into scene px off the room origin', () => {
-        expect(roomTileToWorld(ORIGIN, { x: 2.25, y: 4.5 })).toEqual({ x: ORIGIN.x + 2.25 * CELL_PX, y: ORIGIN.y + 4.5 * CELL_PX });
-        expect(roomCellCentre(ORIGIN, { x: 2, y: 4 })).toEqual({ x: ORIGIN.x + 2.5 * CELL_PX, y: ORIGIN.y + 4.5 * CELL_PX });
-    });
-});

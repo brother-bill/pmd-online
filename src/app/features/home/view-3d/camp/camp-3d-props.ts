@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import type { PlotFacts, PlotPoint, PlotTap } from '../../services/camp-3d-walk.service';
-import type { Home3dYardHouse } from '../../services/home-3d-overlay.service';
+import type { Home3dYardHouse } from '../../services/home-3d-yard-house';
 import type { WalkPickupFrame } from '../../services/walk-frame';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { dressingHasFire } from '../../config/camp-dressing.config';

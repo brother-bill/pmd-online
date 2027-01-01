@@ -65,12 +65,16 @@ describe('the song at home', () => {
         const { songs } = build();
         const [first, second] = [vi.fn(), vi.fn()];
         songs.openMenu();
+        expect(songs.offered(), 'no home to be in').toBe(false);
         const release = songs.setOpener(first);
-        songs.setOpener(second);
+        const releaseSecond = songs.setOpener(second);
         release();
+        expect(songs.offered()).toBe(true);
         songs.openMenu();
         expect(first).not.toHaveBeenCalled();
         expect(second).toHaveBeenCalledOnce();
+        releaseSecond();
+        expect(songs.offered()).toBe(false);
     });
 });
 

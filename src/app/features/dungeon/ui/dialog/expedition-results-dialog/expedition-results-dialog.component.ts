@@ -312,17 +312,6 @@ export interface ExpeditionResultsData {
                 color: var(--pmd-info);
             }
 
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                padding: 0;
-                margin: -1px;
-                overflow: hidden;
-                clip: rect(0, 0, 0, 0);
-                white-space: nowrap;
-            }
-
             .party {
                 margin-top: 10px;
                 border-top: 1px solid rgba(255, 255, 255, 0.25);

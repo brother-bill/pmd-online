@@ -9,8 +9,8 @@ vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).
 
 /**
  * 2D-only mode on the plot (owner 2026-12-21, `View2dOnlyService`): a device
- * that cannot draw 3D, or a surface whose 3D failed this session, sees ONE
- * default camp and a default room. What is drawn changes; the save does not.
+ * that cannot draw 3D, or whose 3D failed this session, sees ONE default camp
+ * and the plain room. What is drawn changes; the save does not.
  */
 
 function piece(instanceId: string, x: number, y: number): PlacedItem {
@@ -28,9 +28,9 @@ function cabin(): RoomLayout {
     return { id: 'main', w: 12, h: 8, wallpaper: { tileset: 'wall', variant: 'stripes' }, floor: { tileset: 'floor', variant: 'oak' }, placed: [BED] };
 }
 
-function scene(opts: { camp?: boolean; room?: boolean; table?: boolean; snapshot?: { terrain: string; rooms: RoomLayout[] } | null } = {}) {
+function scene(opts: { camp?: boolean; table?: boolean; snapshot?: { terrain: string; rooms: RoomLayout[] } | null } = {}) {
     const plot = Object.assign(Object.create(PlotScene.prototype) as PlotScene, {
-        view2d: { camp: () => opts.camp ?? false, room: () => opts.room ?? false },
+        view2d: { camp: () => opts.camp ?? false },
         visits: { snapshot: () => opts.snapshot ?? null, readOnly: () => !!opts.snapshot },
         editor: { rooms: () => [yard(), cabin()], room: () => cabin() },
         terrains: { def: () => terrainFor('cliff') },
@@ -47,7 +47,6 @@ describe('PlotScene in 2D-only mode (owner 2026-12-21)', () => {
         const { call } = scene();
         expect(call<TerrainDef>('viewTerrain').id).toBe('cliff');
         expect(call<RoomLayout>('yardRoom').placed).toEqual([BENCH]);
-        expect(call<RoomLayout>('viewRoom').placed).toEqual([BED]);
     });
 
     it('stands every camp on the one default camp, with none of the yard\'s pieces; the save keeps them', () => {
@@ -83,18 +82,16 @@ describe('PlotScene in 2D-only mode (owner 2026-12-21)', () => {
     it('does the same on a visit: the host\'s camp is the default camp too, with none of its pieces', () => {
         const host = { terrain: 'cavestop', rooms: [yard(), cabin()] };
         expect(scene({ snapshot: host }).call<TerrainDef>('viewTerrain').id, 'out of the mode: the host\'s ground').toBe('cavestop');
-        const { call } = scene({ camp: true, room: true, snapshot: host });
+        const { call } = scene({ camp: true, snapshot: host });
         expect(call<TerrainDef>('viewTerrain').id).toBe(DEFAULT_TERRAIN);
         expect(call<RoomLayout>('yardRoom').placed).toEqual([]);
         expect(call<RoomLayout>('viewRoom').placed).toEqual([]);
     });
 
-    it('draws the room as the default room: nothing placed, no wallpaper or floor, the same size', () => {
-        const { call } = scene({ room: true });
-        expect(call<RoomLayout>('viewRoom')).toEqual({ id: 'main', w: 12, h: 8, placed: [] });
-        // The camp is a surface of its own: its 3D may still be up.
-        expect(call<TerrainDef>('viewTerrain').id).toBe('cliff');
-        expect(call<RoomLayout>('yardRoom').placed).toEqual([BENCH]);
+    it('draws the room plain whatever the camp is in: nothing placed, no wallpaper or floor, the same size', () => {
+        for (const camp of [false, true]) {
+            expect(scene({ camp }).call<RoomLayout>('viewRoom')).toEqual({ id: 'main', w: 12, h: 8, placed: [] });
+        }
     });
 });
 
@@ -106,10 +103,10 @@ describe('PlotScene in the simple camp a player chose, where the home in 3D is a
         let simple = true;
         let frame = (): void => undefined;
         const plot = Object.assign(Object.create(PlotScene.prototype) as PlotScene, {
-            view2d: { camp: () => simple, room: () => simple, simple: () => simple, cannotDraw: () => false, choose: vi.fn((to: boolean) => { simple = to; }) },
+            view2d: { camp: () => simple, simple: () => simple, cannotDraw: () => false, choose: vi.fn((to: boolean) => { simple = to; }) },
             visits: { readOnly: () => false },
             roomScene: {},
-            home3dWalk: { to3d: vi.fn(), enterRoom: vi.fn() }, camp3dWalk: { to3d: vi.fn() },
+            camp3dWalk: { to3d: vi.fn() },
             dialogService: { hasOpenDialogs: vi.fn(() => false) },
             crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
             isUiCaptured: () => false,
@@ -118,14 +115,8 @@ describe('PlotScene in the simple camp a player chose, where the home in 3D is a
         });
         const call = <T>(name: string, ...args: unknown[]): T => Reflect.get(PlotScene.prototype, name).call(plot, ...args) as T;
         call('watchSimpleRoom');
-        return { plot: plot as unknown as Record<'home3dWalk' | 'view2d' | 'dialogService', Record<string, Mock<(to?: boolean) => unknown>>> & { leaveInterior: Mock }, call, frame: () => frame() };
+        return { plot: plot as unknown as Record<'camp3dWalk' | 'view2d' | 'dialogService', Record<string, Mock<(to?: boolean) => unknown>>> & { leaveInterior: Mock }, call, frame: () => frame() };
     }
-
-    it('enters its plain room with no 3D of it to walk', () => {
-        const { plot, call } = inside();
-        call('enterWalk');
-        expect(plot.home3dWalk['enterRoom']).not.toHaveBeenCalled();
-    });
 
     it('lets the player out onto their camp once 3D is chosen again in there, when Settings has closed, and once', () => {
         const { plot, call, frame } = inside();
@@ -133,7 +124,7 @@ describe('PlotScene in the simple camp a player chose, where the home in 3D is a
         expect(plot.leaveInterior).not.toHaveBeenCalled();
         call('try3dView');
         expect(plot.view2d['choose']).toHaveBeenCalledWith(false);
-        expect(plot.home3dWalk['to3d']).not.toHaveBeenCalled();
+        expect(plot.camp3dWalk['to3d']).not.toHaveBeenCalled();
         plot.dialogService['hasOpenDialogs'].mockReturnValue(true);
         frame();
         expect(plot.leaveInterior).not.toHaveBeenCalled();
@@ -143,11 +134,10 @@ describe('PlotScene in the simple camp a player chose, where the home in 3D is a
         expect(plot.leaveInterior).toHaveBeenCalledOnce();
     });
 
-    it('goes back to 3D in the room itself where there are no packs: it is the same room', () => {
+    it('stays in the plain room where there are no packs: it is the only room there is', () => {
         const { plot, call, frame } = inside(false);
         call('try3dView');
-        expect(plot.home3dWalk['to3d']).toHaveBeenCalledOnce();
-        plot.view2d['choose'](false);
+        expect(plot.view2d['choose']).toHaveBeenCalledWith(false);
         frame();
         expect(plot.leaveInterior).not.toHaveBeenCalled();
     });
