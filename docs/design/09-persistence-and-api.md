@@ -577,7 +577,10 @@ keeps the client and api-time consuming identical schema + seed logic.
     (`SyncService.readyForPlay`, joining the reconcile in flight, never a
     second pull). No answer within `SAVE_SYNC.playWaitMs` (8 s), or an
     error: a device with a game of its own plays it as before, and a device
-    with a new save is offered Play offline or Try again. A new game played
+    with a new save is offered Play offline or Try again. A device whose
+    save could not be read either is offered Reload or Try again, never Play
+    offline, which would start a new game over it (and when the server did
+    answer, `serverAnswered`, only the usual "The game didn't open"). A new game played
     offline stays unowned and never replaces a cloud save with progress
     (`freshOverMature`).
   - **A save is never imported under a running scene.** A restore that

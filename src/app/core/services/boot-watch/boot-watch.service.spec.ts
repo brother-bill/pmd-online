@@ -54,3 +54,23 @@ describe('BootWatchService — the host a boot file failed from', () => {
         expect(watch.failedHost()).toBeNull();
     });
 });
+
+describe("the notice's Reload", () => {
+    const page = window as { __pmdBoot?: unknown };
+    afterEach(() => {
+        delete page.__pmdBoot;
+        TestBed.resetTestingModule();
+    });
+
+    it("is the page's fresh reload, as the notice says, also after the hand-over", () => {
+        const reloadFresh = vi.fn(), handOver = vi.fn();
+        page.__pmdBoot = { handOver, reloadFresh };
+        TestBed.configureTestingModule({ providers: [{ provide: BOOT_WATCH_CLOCK, useValue: () => 0 }] });
+        const watch = TestBed.inject(BootWatchService);
+        watch.start();
+        expect(handOver).toHaveBeenCalledTimes(1);
+        watch.reload();
+        expect(reloadFresh).toHaveBeenCalledTimes(1);
+        watch.finish();
+    });
+});

@@ -138,11 +138,11 @@
         "dismiss": "Ocultar este aviso"
     },
     "boot_notice": {
-        "slow": "Sigue cargando: tu conexión con nuestros servidores va lenta",
+        "slow": "Sigue cargando. Puede tardar un poco más después de una actualización.",
         "host_failed": "Sigue cargando: no hay respuesta de {{host}}, el servidor del que vienen los archivos del juego",
         "host_hint": "Puede que tu conexión funcione bien: algo puede estar bloqueando ese servidor, como un filtro de red o un cortafuegos, o el servidor puede estar caído. Con otra red quizá funcione.",
         "progress": "{{step}} {{percent}} %",
-        "stuck": "Esto está tardando mucho más de lo normal.",
+        "stuck": "Esto está tardando demasiado. Pulsa Recargar para obtener una copia nueva del juego. Tu partida no se tocará.",
         "retry": "Reintentar",
         "reload": "Recargar",
         "status_link": "¿Qué está pasando?",
@@ -22347,7 +22347,10 @@
             "offlineTitle": "No se pudo cargar tu partida",
             "offlineBody": "El servidor no respondió, así que no se pudo comprobar tu partida en la nube. Inténtalo de nuevo o juega sin conexión: una partida nueva empezada ahora se queda en este dispositivo y nunca sustituye a tu partida en la nube.",
             "playOffline": "Jugar sin conexión",
-            "tryAgain": "Reintentar"
+            "tryAgain": "Reintentar",
+            "unreadableTitle": "No se pudo leer tu partida",
+            "unreadableBody": "El juego no pudo leer la partida de este dispositivo y el servidor no respondió. No se ha borrado nada. Recarga el juego o inténtalo de nuevo en un momento.",
+            "reload": "Recargar"
         },
         "play": {
             "loading": "Abriendo el juego…",

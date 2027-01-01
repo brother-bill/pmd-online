@@ -3014,7 +3014,7 @@ export const BALANCE = {
     },
 
     bootWatch: {
-        /** "Still loading: your connection to our servers is slow", with progress. */
+        /** "Still loading. This can take a little longer after an update.", with progress. */
         slowAfterMs: 8_000,
         /** …and Try again / Reload beside it. */
         stuckAfterMs: 30_000,
