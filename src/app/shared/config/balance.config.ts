@@ -2961,6 +2961,15 @@ export const BALANCE = {
     },
 
     /**
+     * A live read of the save that failed (`retryFailedRead`) is made again
+     * after `firstMs`, then twice as long each time, up to `maxMs`.
+     */
+    saveReadRetry: {
+        firstMs: 1_000,
+        maxMs: 30_000,
+    },
+
+    /**
      * A newer build asking the other tabs for the save before it migrates it
      * (`save-handover.ts`).
      */

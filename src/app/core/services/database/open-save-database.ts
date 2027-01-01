@@ -1,6 +1,7 @@
 import type { RxCollectionCreator, RxDatabase, RxDocumentData, RxStorage } from 'rxdb';
 import { timeoutSignal } from '../../../shared/lib/util/timeout-signal';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { forgetFailedReads } from './failed-save-read';
 import { foldRetiredCollections, type FoldOrphan, type FoldStep, type SaveFold } from './save-fold';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import {
@@ -350,6 +351,7 @@ export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promis
                 ]),
             );
             await database.addCollections(manual);
+            for (const collection of Object.values(database.collections)) forgetFailedReads(collection);
             const migrating: string[] = [];
             for (const name of Object.keys(options.collections)) {
                 current = name;

@@ -149,7 +149,7 @@ function suspendedRunLineKey(note: SuspendedRunNote): string {
     imports: [DeviceClockNoticeComponent, LibGameButtonDirective, PmdDialogFootRowDirective, PmdDialogFrameComponent, TranslatePipe],
     template: `
         <app-pmd-dialog-frame [label]="'save_recovery.conflict.label' | translate">
-            <h2 class="title">{{ 'save_recovery.conflict.title' | translate }}</h2>
+            <h2 class="title" pmdDialogHeader>{{ 'save_recovery.conflict.title' | translate }}</h2>
             @if (freshOverProgress) {
                 <p class="body">
                     {{ 'save_recovery.conflict.fresh.body' | translate }}

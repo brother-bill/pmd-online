@@ -11,7 +11,7 @@ import { Injectable, inject, isDevMode } from '@angular/core';
 import type { AcquisitionSlotGrant, ArrivedAs, Mission, PmdMissionClaim, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
 import { gameDayKey, hashString, PmdSaveBlobSchema } from '@singularity/pmd-contracts';
 import type { MangoQuerySelector, MangoQuerySortPart } from 'rxdb';
-import { filter, from, map, switchMap, type Observable } from 'rxjs';
+import { defer, filter, from, map, switchMap, type Observable } from 'rxjs';
 import { tutorialSkipCompletedFlag, tutorialSkipInstanceFlag, tutorialSkipGrantId, tutorialSkipGrantOwner, type TutorialSkipSettlement, DatabaseService } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import type {
@@ -202,6 +202,7 @@ import {
 import type { ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { coatSaltOn } from '../../../shared/lib/registry/late-number';
 import { rowsToJoin, waitingRowsOf, withJoined } from '../../../shared/lib/registry/waiting-receipts';
+import { retryFailedRead } from '../database/failed-save-read';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 import { localRows } from '../database/local-rows';
 import type { PmdLocalKind } from '../database/database.schema';
@@ -592,7 +593,7 @@ export class SaveService {
      */
     profileChanges(): Observable<PmdProfile> {
         return from(this.db.collections()).pipe(
-            switchMap(collections => collections.pmdProfile.findOne(PROFILE_ID).$),
+            switchMap(collections => defer(() => collections.pmdProfile.findOne(PROFILE_ID).$).pipe(retryFailedRead())),
             filter(doc => doc !== null),
             map(doc => doc.toJSON() as PmdProfile),
             switchMap(profile => from(this.db.saveSettled()).pipe(map(() => profile))),
