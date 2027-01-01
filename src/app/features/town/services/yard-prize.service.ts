@@ -6,11 +6,12 @@ import { ChatService } from '../../multiplayer/services/chat.service';
 import { PrizeHomeLoader } from '../../home/services/prize-home.lazy';
 import { isConvertedFurniture } from '../../../shared/config/furniture-old.config';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import { getYardPrize, yardPrizeGrantId, yardPrizesOffered } from '../config/yard-prizes';
+import { getYardPrize, yardPrizesOffered } from '../config/yard-prizes';
 import type { YardPrize } from '../config/yard-prizes';
 import {
     claimYardPrize,
     emptyYardRecords,
+    yardPrizeGrantId,
     yardRecordsForDay,
 } from '../../../shared/lib/minigames/yard-tickets';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
@@ -88,6 +89,7 @@ export class YardPrizeService {
             return { ok: false, reason: 'unknown', records: await this.ledger(), short: 0 };
         }
 
+        await this.save.forgetPrizeNotHad(yardPrizeGrantId(prize.id));
         const now = this.clock.now();
         const claim = await this.save.mutateTownRecords<Claim>(current => {
             const stored = current.yard ?? emptyYardRecords();

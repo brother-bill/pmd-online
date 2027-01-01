@@ -30,7 +30,7 @@ import { PendingGrantStore } from '../grant/pending-grant.store';
 import { landedAt, readGrantSpace, splitGrant, type GrantSpace, type GrantSplit } from '../grant/grant-space';
 import { boostReturnReceipt, boostReturnsMarked, copiesReceived, grantReceipt, hasReceipt, leftBagMoves, leftBagReceipt, refillMoves, refillReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
 import { landedOf, type LandedRow } from './homeward-upload';
-import { OWED_COUNTED_MAX, givenFlag, type OwedCopies, type PaidRow } from './owed-upload';
+import { OWED_COUNTED_MAX, givenFlag, hadReward, withoutReward, type OwedCopies, type PaidRow } from './owed-upload';
 import {
     pitRestockHolds,
     pitRestockIncoming,
@@ -154,6 +154,7 @@ import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/craf
 import { townRecordsForSave } from '../../../shared/lib/records/device-only-records';
 import { eggRecordOf, withEggPlace } from '../../../shared/lib/records/egg-records';
 import { mergePlaytime, playtimeRecordOf, samePlaytime, type PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
+import { isPrizeNotHad } from '../../../shared/lib/records/prize-grants';
 import {
     applyCampLedger,
     campAskedFlag,
@@ -4698,6 +4699,30 @@ export class SaveService {
         }), { housekeeping: true });
     }
 
+    /**
+     * Ask this before a prize is paid for or hauled up (`prize-grants.ts`).
+     * While the save does not have it, whatever is remembered of `grantId`,
+     * on this device's ledger or in the save's flags, is of a purchase that
+     * went with a replaced save, and would refuse the piece now paid for. A
+     * prize the save has is left alone, so it still comes once. In the save
+     * queue, which every ledger write waits for: a purchase made meanwhile
+     * is never the one forgotten.
+     */
+    async forgetPrizeNotHad(grantId: string): Promise<void> {
+        await this.db.withSaveMutation(this.db.saveGeneration, () => true, async owned => {
+            if (await this.grants.get(grantId) && isPrizeNotHad(await this.getTownRecords(), grantId)) await this.forgetReward(grantId, owned);
+        });
+    }
+
+    /** Nothing here says any more that the reward `id` was had: no ledger row, no flag. The caller holds the save and knows that it was not. */
+    private async forgetReward(id: string, owned: () => boolean): Promise<void> {
+        if (!owned()) return;
+        await this.grants.forget(row => row.id === id);
+        await this.mutateProfile(({ storyFlags }) => ({
+            patch: owned() && hadReward(storyFlags, id) ? { storyFlags: withoutReward(storyFlags, id) } : {}, result: null,
+        }), { housekeeping: true });
+    }
+
     /** How many of an owed row's copies are not in the bag or storage yet: a closed tab can leave some there. */
     private async copiesNotLanded(row: PmdPendingGrant): Promise<number> {
         const { pmdBag, pmdStorage } = await this.db.collections();
@@ -6001,6 +6026,11 @@ export class SaveService {
         // names another device's key, or this one's over an older register,
         // and this device asks for its own.
         await this.importSyncExtra('townRecords', townRecordsForSave(blob.townRecords));
+        // A prize bought since this save was made: its tickets are back, so it
+        // is neither owed nor had, and can be bought again. By the records as
+        // they now are, which a save from before them leaves alone.
+        const [bought] = (await this.getSyncExtra('townRecords')) ?? [];
+        await this.grants.forget(({ id }) => isPrizeNotHad(bought, id));
         const recipesKept = await this.keepKnownRecipes(knownBefore);
         const playtimeRaised = playtimeBefore ? await this.keepPlaytime(playtimeBefore) : false;
 
@@ -6560,8 +6590,11 @@ export class SaveService {
             case 'item': {
                 const { itemId, qty } = payload;
                 if (BALANCE.bagLimits.enabled) {
+                    const deliveryId = `vault-withdrawal:${id}`;
+                    // Claimed for the first time by this save: what the ledger knows of it is a replaced save's
+                    await this.db.withSaveMutation(this.db.saveGeneration, () => true, owned => this.forgetReward(deliveryId, owned));
                     // What fits in the bag, the rest in storage (doc 104 §7)
-                    const { toBag, toStorage } = await this.deliverToBag(itemId, qty, `vault-withdrawal:${id}`);
+                    const { toBag, toStorage } = await this.deliverToBag(itemId, qty, deliveryId);
                     return { applied: true, kind: 'item', itemId, toBag, toStorage };
                 }
                 const toBag = (await this.addToBag(itemId, qty, { enforceCap: true })) ? qty : 0;
