@@ -44,6 +44,9 @@ import { waresStallCollider, waresStallFor } from '../config/wares-stall';
 import { HOUSE_MODEL_HALF_EXTENTS } from '../config/house-model-bounds.generated';
 import { HOME_3D } from '../../../shared/config/home-3d.config';
 import { MODEL_REGISTRY, houseModelId } from '../../../shared/config/model-registry';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * The pilot camp's prop colliders (ticket #3303 step 3): the box maths, the
@@ -217,11 +220,9 @@ describe('the house is the ground its 3D model stands on (owner playtest 2026-11
         }
     });
 
-    it('collides with the model the camp will stand: the owner\'s own structure first, then the one drawn', () => {
-        // A hero house whose sheets are not up yet is drawn as the plain house but stands its own model.
-        const hero = HOUSES.find(def => def.id.startsWith('h1s'))!;
-        expect(camp3dHouseModelId({ structure: 'house', intended: hero.id })).toBe(houseModelId(hero.id));
-        expect(camp3dHouseModelId({ structure: 'house' })).toBe('house_house');
+    it('collides with the model the camp will stand: the packs\' house only where it has a file', () => {
+        expect(camp3dHouseModelId({ structure: 'house', packModel: 'house_farm_1' })).toBe('house_house');
+        expect(camp3dHouseModelId({ structure: 'dome' })).toBe(houseModelId('dome'));
     });
 });
 

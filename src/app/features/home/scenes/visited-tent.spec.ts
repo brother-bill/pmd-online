@@ -12,7 +12,6 @@ import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
-import { StoryStateService } from '../../story/services/story-state.service';
 import { houseForTier } from '../../../shared/config/home/house-registry';
 import type { HouseDef } from '../../../shared/config/home/house-registry';
 import { terrainFor } from '../../../shared/config/terrain-registry';
@@ -28,15 +27,15 @@ vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).
  * then the plot scene's own accessors — the structure, the room scene's
  * descriptor, the ground, the yard and the door's rooms.
  *
- * The visitor is deliberately everything the host is not: another starter
- * line, a furnished tier-3 house and a yard, on other ground. None of it may
+ * The visitor is deliberately everything the host is not: a furnished tier-3
+ * house and a yard, on other ground. None of it may
  * reach the picture.
  */
 
 const HOST = 'host-peer';
 
-/** The host's device: a campsite save, a Pikachu hero, nobody signed in. */
-async function hostCampsite(hero: string | null = 'Pikachu'): Promise<unknown> {
+/** The host's device: a campsite save, nobody signed in. */
+async function hostCampsite(): Promise<unknown> {
     const injector = Injector.create({
         providers: [
             { provide: PmdAuthService, useValue: { accountVersion: 0, isSignedIn: () => false, renewSession: async () => false } },
@@ -51,10 +50,6 @@ async function hostCampsite(hero: string | null = 'Pikachu'): Promise<unknown> {
             },
             { provide: HomeResidentsService, useValue: { residents: async () => [{ species: 'Pichu', shiny: false }] } },
             { provide: AppearanceService, useValue: { getLook: async () => ({ ids: [], fit: {} }) } },
-            {
-                provide: StoryStateService,
-                useValue: { cast: async () => hero ? { original: { hero: { species: hero }, partner: { species: 'Eevee' } } } : null },
-            },
             // The host only builds its snapshot here: nothing is published.
             { provide: HttpClient, useValue: {} },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
@@ -107,7 +102,7 @@ const methods = PlotScene.prototype as unknown as {
 
 /** The visitor's plot scene, with the visitor's own home behind every spy. */
 function visitorScene(store: HomeVisitStore, opts: { roomScene: boolean; live?: readonly string[] }) {
-    const live = opts.live ?? ['Tent.Flip', 'Tent_Pikachu.None'];
+    const live = opts.live ?? ['Tent.Flip'];
     const tilemaps = new Map<string, { data: { width: number; height: number } }>();
     const editor = {
         loadForView: vi.fn(async () => true),
@@ -118,8 +113,7 @@ function visitorScene(store: HomeVisitStore, opts: { roomScene: boolean; live?: 
     const terrains = {
         load: vi.fn(async () => 'forest'),
         def: (): TerrainDef => terrainFor('forest'),
-        // The visitor's own hero is a Charmander: their tent, never the host's.
-        structureFor: vi.fn((tier: number) => houseForTier('house', tier, 'tent_charmander')),
+        structureFor: vi.fn((tier: number) => houseForTier('house', tier)),
     };
     const subject = Object.assign(Object.create(PlotScene.prototype) as object, {
         view2d: { camp: () => false, room: () => false },
@@ -141,27 +135,13 @@ function visitorScene(store: HomeVisitStore, opts: { roomScene: boolean; live?: 
 }
 
 describe('visiting a tier-0 campsite, through the real producer', () => {
-    it('draws the regular tent, and stands the host\'s starter tent for 3D, never the visitor\'s', async () => {
-        const { store } = await visitWith(await hostCampsite());
+    it.each(['house', 'tent_pikachu'])('stands the tent for a host that sends %s', async house => {
+        const { store } = await visitWith({ ...(await hostCampsite()) as object, house });
         expect(store.visit()?.status).toBe('ready');
         const { call, terrains } = visitorScene(store, { roomScene: false });
         expect(call('viewStructure').id).toBe('tent');
-        expect(call('standingStructure').id).toBe('tent_pikachu');
+        expect(call('standingStructure').id).toBe('tent');
         expect(terrains.structureFor).not.toHaveBeenCalled();
-    });
-
-    it('an evolved host hero stands its line\'s tent; an absent cast, the plain tent', async () => {
-        const evolved = visitorScene((await visitWith(await hostCampsite('Raichu'))).store, { roomScene: false });
-        expect(evolved.call('standingStructure').id).toBe('tent_pikachu');
-        expect(evolved.call('viewStructure').id).toBe('tent');
-        const absent = visitorScene((await visitWith(await hostCampsite(null))).store, { roomScene: false });
-        expect(absent.call('standingStructure').id).toBe('tent');
-        expect(absent.call('viewStructure').id).toBe('tent');
-    });
-
-    it('a client without the starter\'s 2D sheet draws the same tent', async () => {
-        const { store } = await visitWith(await hostCampsite());
-        expect(visitorScene(store, { roomScene: false, live: ['Tent.Flip'] }).call('viewStructure').id).toBe('tent');
     });
 
     it('stands on the host\'s ground, with no yard of the visitor\'s', async () => {

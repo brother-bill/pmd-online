@@ -34,6 +34,9 @@ import {
 } from './home-3d-layout';
 import { Home3dRoom, type Home3dTextureSource, type Home3dYardArt } from './home-3d-room';
 import { Home3dLamps, home3dLampSources } from './home-3d-lamps';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /** Scope the GPU fake to this scene, leaving other specs' three.js untouched. */
 class HeadlessHome3dScene extends Home3dScene {

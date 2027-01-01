@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { rescueShortcutLength, rescueShortcutMaxSkipped, type Mission } from '@singularity/pmd-contracts';
+import { rescueShortcutChance, rescueShortcutLength, rescueShortcutMaxSkipped, rescueShortcuts, type Mission } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { CapRunKind } from '../progression/first-clear-cap';
 import {
@@ -7,6 +7,7 @@ import {
     rescueUnderWay,
     runMayHaveShortcuts,
     shortcutAtStairs,
+    shortcutRankTier,
     storySceneFloors,
     type ShortcutJob,
     type ShortcutRun,
@@ -51,6 +52,51 @@ describe('which runs may have shortcuts (doc 105 §3)', () => {
 
 it('ships switched on', () => {
     expect(BALANCE.rescueShortcuts.enabled).toBe(true);
+});
+
+describe('the odds by rank and by clears of the dungeon (doc 105 §4)', () => {
+    const NORMAL = 1;
+    const GOLD = 4;
+    const DIAMOND = 5;
+    const GUILDMASTER = 10;
+    const percent = (rankTier: number, clears: number) => Math.round(rescueShortcutChance(shortcutRankTier(rankTier, clears)) * 100);
+
+    it.each([
+        // clears: 0, 9, 10, 14, 15, 20, 25, 30, 34, 35, 500
+        ['Normal', NORMAL, [0, 0, 25, 25, 30, 35, 40, 45, 45, 50, 50]],
+        ['Gold', GOLD, [0, 0, 25, 25, 30, 35, 40, 45, 45, 50, 50]],
+        ['Diamond', DIAMOND, [25, 25, 25, 25, 30, 35, 40, 45, 45, 50, 50]],
+        ['Hyper', 8, [40, 40, 40, 40, 45, 50, 50, 50, 50, 50, 50]],
+        ['Guildmaster', GUILDMASTER, [50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50]],
+    ])('%s', (_name, tier, expected) => {
+        expect([0, 9, 10, 14, 15, 20, 25, 30, 34, 35, 500].map(clears => percent(tier, clears))).toEqual(expected);
+    });
+
+    it('under ten clears are the rank\'s own, and never leave the ranks there are', () => {
+        for (let tier = NORMAL; tier <= GUILDMASTER; tier++) {
+            for (let clears = 0; clears <= 60; clears++) {
+                const held = shortcutRankTier(tier, clears);
+                if (clears < 10) expect(held).toBe(tier);
+                // The wire takes 1 to 10 (`parseRunStart`), and the server allows for every rank there is
+                expect(Number.isInteger(held) && held >= tier && held <= GUILDMASTER, `${tier}, ${clears}`).toBe(true);
+            }
+        }
+    });
+
+    it('a clear more keeps every shortcut a rescue under way had, in its place and as long', () => {
+        let added = 0;
+        for (let id = 0; id < 300; id++) {
+            const rescue = { rescueId: `player-rescue-${id}`, targetFloor: 98 };
+            let before = rescueShortcuts({ ...rescue, rankTier: NORMAL });
+            for (let clears = 1; clears <= 40; clears++) {
+                const now = rescueShortcuts({ ...rescue, rankTier: shortcutRankTier(NORMAL, clears) });
+                expect(now).toEqual(expect.arrayContaining(before));
+                added += now.length - before.length;
+                before = now;
+            }
+        }
+        expect(added).toBeGreaterThan(300);
+    });
 });
 
 describe('which rescue the shortcuts are for (doc 105 §3)', () => {

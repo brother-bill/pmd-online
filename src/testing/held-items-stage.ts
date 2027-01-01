@@ -134,7 +134,7 @@ async function heldItemsStage(dungeon: DungeonDef | null, { hands = {}, bag = {}
             // The end of a run (`RETURN_TO_HUB`), as far as it is not the held items'
             activeMissions: [], missionClientSprites: new Map(), collectPartySummary: () => [], nameText: (key: string) => key,
             progress: { isCleared: () => true }, progression: { recordClear: async () => undefined },
-            townRecords: { recordFoodRestock: async () => undefined },
+            townRecords: { recordFoodRestock: async () => undefined, recordDungeonClear: async () => undefined },
             dialogService: { open: () => ({ closed: of(undefined) }) },
             pickupSfx: { pickedUp: vi.fn() }, redrawFloorItems: vi.fn(),
             pokemonLoader: { loadPokemon: async () => ({}) },

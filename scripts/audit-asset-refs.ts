@@ -54,7 +54,7 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FURNITURE_REGISTRY } from '../src/app/shared/config/furniture-registry.ts';
+import { FURNITURE_PIECES, getFurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
 import { MODEL_REGISTRY, type ModelRow } from '../src/app/shared/config/model-registry.ts';
 import { DUNGEON_REGISTRY } from '../src/app/shared/config/dungeon-registry.ts';
 import { STORY_RUNS } from '../src/app/features/story/config/story-runs.config.ts';
@@ -166,8 +166,8 @@ function modelProbes(manifest: Readonly<Record<string, Readonly<Record<string, n
 
 function objectProbes(): Probe[] {
     const probes: Probe[] = [];
-    for (const [id, def] of Object.entries(FURNITURE_REGISTRY)) {
-        for (const texture of [def.baseTexture, def.rotatedTexture]) {
+    for (const { id, baseTexture } of FURNITURE_PIECES) {
+        for (const texture of [baseTexture, getFurnitureDef(id)?.rotatedTexture]) {
             if (texture) probes.push({ key: `objects/${texture}.png`, group: 'objects', why: `furniture ${id}` });
         }
     }

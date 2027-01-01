@@ -2,7 +2,7 @@
  * The 3D look probe (doc 79, parent #4819; owner 2026-11-23: placed objects
  * in the 3D room and the camp "don't feel like they're in the same
  * area/room"). Measures, one switch at a time, what each suspect does to
- * the picture. Modeled on `probe-flat-pieces-3d.cjs`. Boots a BUILT e2e app
+ * the picture. Boots a BUILT e2e app
  * (debugHooks open `__pmdTestApi` and with it the views' `camp3d` / `home3d`
  * probes), gives the save a tier-2 home on the Forest, and reads:
  *

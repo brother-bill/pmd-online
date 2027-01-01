@@ -571,14 +571,14 @@ describe('CraftingDialogComponent', () => {
     describe('v2: filter, silhouettes, sources and amount (doc 53 §15)', () => {
         it('filters the list by what a recipe makes, with one radio per category the station has', async () => {
             await open();
-            expect(filterLabels()).toEqual(['All', 'Furniture', 'Statues', 'Wardrobe', 'Power-ups', 'Tools', 'Materials']);
+            expect(filterLabels()).toEqual(['All', 'Furniture', 'Wardrobe', 'Power-ups', 'Tools', 'Materials']);
             expect(document.querySelector('.filters')!.getAttribute('role')).toBe('radiogroup');
             expect(filters()[0].checked).toBe(true);
             // All the radios share one name, so the walk treats them as one row.
             expect(new Set(filters().map(input => input.name)).size).toBe(1);
-            filters()[5].click();
+            filters()[4].click();
             await settle();
-            expect(filters()[5].checked).toBe(true);
+            expect(filters()[4].checked).toBe(true);
             expect(rowNames().slice(0, 2)).toEqual(['Hammer', 'Saw']);
             expect(detailName()).toBe('Hammer');
             // A station switch shows everything again.
@@ -610,34 +610,24 @@ describe('CraftingDialogComponent', () => {
             await settle();
         }
 
-        it('says which rank teaches a rank recipe, on the row, in the detail and when Craft refuses', async () => {
-            await openWithOnlyLocked('trophy_gold');
-            expect(rows().at(-1)!.textContent).toContain('Locked: from a rank-up');
-            expect(detailName()).toBe('Undiscovered statue');
-            expect(document.querySelector('.source')!.textContent).toBe(
-                'You have not learned this recipe yet. You learn it on reaching Gold rank.',
-            );
-            expect(why()).toBe('Reach Gold rank to learn this recipe first.');
-        });
-
         it('says the story teaches a story recipe, and names neither the piece nor the beat', async () => {
-            await openWithOnlyLocked('statue_lugia');
+            await openWithOnlyLocked('guild_badge');
             expect(rows().at(-1)!.textContent).toContain('Locked: from the story');
             expect(document.querySelector('.source')!.textContent).toBe(
                 'You have not learned this recipe yet. You learn it as the story goes on.',
             );
             expect(why()).toBe('You learn this recipe as the story goes on.');
-            expect(document.querySelector('cdk-dialog-container')!.textContent).not.toContain('Lugia');
+            expect(document.querySelector('cdk-dialog-container')!.textContent).not.toContain('Guild badge');
         });
 
-        it('learns what the story and the ranks have taught when it opens', async () => {
+        it('learns what the story has taught when it opens', async () => {
             learnTaught.mockImplementation(async () => {
-                known.update(ids => new Set([...ids, 'trophy_bronze']));
-                return ['trophy_bronze'];
+                known.update(ids => new Set([...ids, 'guild_badge']));
+                return ['guild_badge'];
             });
             await open({ station: 'anvil' });
             expect(learnTaught).toHaveBeenCalledTimes(1);
-            expect(rowNames().slice(0, 2)).toEqual(['Iron Ingot', 'Bronze Trophy']);
+            expect(rowNames().slice(0, 2)).toEqual(['Iron Ingot', 'Guild badge']);
         });
 
         it('still opens the bench when that fails, and reports it', async () => {
@@ -664,7 +654,7 @@ describe('CraftingDialogComponent', () => {
             rowOf('Copper Watering Can').click();
             await settle();
             expect(from('Watering Can')).toBe('Get it: Sudowoodo Wares');
-            rowOf('Blue Berry Basket').click();
+            rowOf('Berry Snack').click();
             await settle();
             expect(from('Oran Berry')).toContain("Kecleon's counter");
         });

@@ -24,10 +24,13 @@ The owner set these on 2026-12-25:
 - **Where:** both kinds of rescue, a player's SOS and a rescue from the
   bulletin board, with a target on B21F or deeper, in a dungeon the team has
   cleared before.
-- **Who:** teams of **Diamond** rank (2,000 rescue points) and up.
+- **Who:** teams of **Diamond** rank (2,000 rescue points) and up, and since
+  2026-12-31 a team of any rank in a dungeon it has cleared **10 times** (§4,
+  "By clears").
 - **How often:** one roll for every 20 floors above the target. Each comes up
   **25%** of the time at Diamond, and 5 points more for each rank above it, up
-  to **50%** at Guildmaster.
+  to **50%** at Guildmaster. Every 5 clears after the 10th add 5 points too, up
+  to the same 50%.
 - **Fixed for each rescue:** the rolls come from the rescue itself. Reloading,
   leaving and coming back, or parking the run never changes them.
 - **What it skips:** 10 to 20 floors, landing at least 2 floors above the
@@ -86,7 +89,7 @@ So the rescue gets a few rolls, by its depth:
 
 | Rank | Rescue points | Each roll | Any shortcut to B30F | To B50F | To B98F |
 |---|---|---|---|---|---|
-| Normal to Gold | 0 to 1,999 | none | none | none | none |
+| Normal to Gold, under 10 clears | 0 to 1,999 | none | none | none | none |
 | **Diamond** | 2,000 | 25% | 25% | 44% | 68% |
 | Super | 4,000 | 30% | 30% | 51% | 76% |
 | Ultra | 7,500 | 35% | 35% | 58% | 82% |
@@ -98,6 +101,44 @@ So the rescue gets a few rolls, by its depth:
 **Why Diamond.** It is the fifth of ten ranks. A team there has done many
 rescues, and the five ranks above it still have something to climb for. Super
 and Hyper hand over only Poké today, so better odds are a reward they lack.
+
+### By clears
+
+The owner's second measure (2026-12-31, from a player's suggestion): how often
+the team has cleared this very dungeon.
+
+- **10 clears** open its shortcuts below Diamond, at Diamond's 25% a roll.
+- **Every 5 more** add 5 points a roll, at every rank, up to 50% in all.
+
+| Clears of the dungeon | Normal to Gold | Diamond | Super | Ultra | Hyper | Master | Guildmaster |
+|---|---|---|---|---|---|---|---|
+| 1 to 9 | none | 25% | 30% | 35% | 40% | 45% | 50% |
+| 10 to 14 | 25% | 25% | 30% | 35% | 40% | 45% | 50% |
+| 15 to 19 | 30% | 30% | 35% | 40% | 45% | 50% | 50% |
+| 20 to 24 | 35% | 35% | 40% | 45% | 50% | 50% | 50% |
+| 25 to 29 | 40% | 40% | 45% | 50% | 50% | 50% | 50% |
+| 30 to 34 | 45% | 45% | 50% | 50% | 50% | 50% | 50% |
+| 35 and more | 50% | 50% | 50% | 50% | 50% | 50% | 50% |
+
+**How it is built.** One rank is 5 points, and so are 5 clears, so the clears
+raise the rank tier the rule is asked about (`shortcutRankTier`, its numbers in
+`BALANCE.rescueShortcuts`). The rule itself does not change:
+
+- A rescue under way keeps every shortcut it had, at the same stairs and as
+  long. More clears can only add some, as a higher rank does.
+- A party is told one tier, that of the player who set out with their clears
+  counted. A member on an older version works out the same shortcuts from it.
+- The server allows for the most floors a rescue to that depth can skip at any
+  rank (§9), so it needs no change and nothing has to go live first.
+
+**What counts.** Every clear that marks the dungeon as cleared, also one made
+in somebody else's party, once for each run. A raid, the Pit and a story run
+are not clears of a dungeon. The count is in the save
+(`PmdTownRecords.dungeonClears`) and goes with it to another device.
+
+**Older clears are not known.** The save only said that a dungeon was cleared,
+never how often. The count starts with the update that brings it, and a dungeon
+cleared before that starts at 1.
 
 ### How far
 
@@ -212,9 +253,9 @@ floor of a dungeon to the last, so a team that can walk on can also land.
 
 ## §7 Co-op
 
-- **Whose rank counts:** the player who set out. It goes out with the run's
-  start, so every member works out the same shortcuts, and a member who comes
-  later is told too.
+- **Whose rank and clears count:** the player who set out. The tier goes out
+  with the run's start, so every member works out the same shortcuts, and a
+  member who comes later is told too.
 - **When it is offered:** only while every member in the dungeon stands on this
   floor. Nobody is left 20 floors behind.
 - **Who decides:** everybody.
@@ -319,9 +360,11 @@ and Japanese; the wiki is English only.
 | Log, after a no | Not everybody wants the shortcut. Your team takes the stairs. |
 | Log, on landing | You come out on B{{floor}}F. You skipped {{count}} floors. |
 | Results screen | Floors skipped by shortcut: {{count}} |
-| Rank-up to Diamond, the first time only | You can now find shortcuts on rescues deeper than B20F. |
+| Rank-up to Diamond, the first time only | You can now find shortcuts on rescues deeper than B20F, in any dungeon you have cleared. |
 | Rank-up above Diamond, the first time only | You will find shortcuts on long rescues more often. |
-| Wiki | On a rescue deeper than B20F, in a dungeon you have cleared, a team of Diamond rank or higher sometimes finds a shortcut at the stairs. It skips 10 to 20 floors. You always walk at least half of the way. |
+| Wiki | On a rescue deeper than B20F, in a dungeon you have cleared, a team sometimes finds a shortcut at the stairs. It skips 10 to 20 floors. You always walk at least half of the way. |
+| Wiki | You find shortcuts from Diamond rank up, or at any rank in a dungeon you have cleared 10 times. There is one chance for every 20 floors above the rescue, and each is 25% to start with. Every rank above Diamond adds 5 points, and so do every 5 clears of that dungeon after the first 10, up to 50%. |
+| Wiki | In a party, everybody must have cleared the dungeon, and the rank and clears of the player who set out count. A dungeon you cleared before the game began to count starts at 1 clear. |
 
 **"Stay here" has the focus** when the question opens, as Cancel does at the
 stairs today, so a press already on its way does nothing. All three answers
@@ -446,3 +489,7 @@ Yes to every recommendation (2026-12-25).
 - #8016 done: `shortcut-words`, the results line, the rank-up lines, the wiki,
   Spanish and Japanese.
 - #8017 done: `shortcut-on`, the playtest (§10) and the switch.
+- none (built with this line): the odds by clears (§4) and the count of clears
+  on the save.
+- none (proposed, no ticket yet): show the player how often they have cleared a
+  dungeon. Nothing but the wiki says that clears count.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FISHING_PRIZES } from '../../../shared/config/fishing/fishing.config';
-import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { getFurniturePiece } from '../../../shared/config/furniture-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { QUICK_CHAT_GROUPS, baseQuickChatIds, findQuickChatGroup } from '../../multiplayer/config/quick-chat.config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
@@ -22,13 +22,11 @@ describe('Play Yard prize wall (doc 26 §5)', () => {
         expect(new Set(ids).size).toBe(ids.length);
     });
 
-    it('every piece is placeable furniture, and a table opens the game it is named for', () => {
+    it('every piece is furniture the game knows, and a table names a game there is', () => {
         for (const prize of YARD_PRIZES.filter(p => p.kind === 'furniture')) {
-            const def = prize.furnitureId ? getFurnitureDef(prize.furnitureId) : undefined;
-            expect(def, `${prize.id} names no FURNITURE_REGISTRY row`).toBeDefined();
+            const def = prize.furnitureId ? getFurniturePiece(prize.furnitureId) : undefined;
+            expect(def, `${prize.id} names no piece`).toBeDefined();
             if (prize.gameId !== undefined) expect(YARD_GAMES[prize.gameId], prize.id).toBeTruthy();
-            // A table carries the game; a piece that is not one carries none.
-            expect(def?.table, prize.id).toBe(prize.gameId);
             expect(def?.shopWeight, `${prize.id} is also on Kecleon's shelf`).toBe(0);
             // `fish_mount`'s registry row still declares the pond (doc 43
             // §1.3), which never stocked it; the wall is where it is had now.

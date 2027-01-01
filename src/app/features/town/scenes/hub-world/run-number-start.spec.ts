@@ -47,7 +47,7 @@ describe('a run\'s number, from the square', () => {
         vi.restoreAllMocks();
     });
 
-    function square(opts: { party?: boolean; states?: PmdRunState[]; number?: () => Promise<RunNumber | NoRunNumber> } = {}) {
+    function square(opts: { party?: boolean; clears?: number; states?: PmdRunState[]; number?: () => Promise<RunNumber | NoRunNumber> } = {}) {
         const requestRunNumber = vi.fn(async (ask: { dungeonId: string }) => (opts.number ? opts.number() : answerFor(ask.dungeonId)));
         const told: Partial<RunStartPayload>[] = [];
         /** What the run stood at as the square was left: the first floor builds from it. */
@@ -59,7 +59,7 @@ describe('a run\'s number, from the square', () => {
             run,
             guildRegistry: { requestRunNumber },
             // The starter's rank goes out with a party's start (doc 105 §7)
-            save: { getProfile: async () => ({ rankPoints: 0 }) },
+            save: { getProfile: async () => ({ rankPoints: 0 }) }, townRecords: { dungeonClears: async (id: string) => (id === DUNGEON.id ? opts.clears ?? 0 : 0) },
             gatheringLine: new GatheringLineService(),
             db: { listRunStates: async () => opts.states ?? [] },
             crashReports: { reportRejection: (where: string) => () => reported.push(where) },
@@ -110,6 +110,12 @@ describe('a run\'s number, from the square', () => {
         expect(s.told).toHaveLength(1);
         expect(s.told[0]).toMatchObject({ contentsSalt: run.contentsSalt(), coatSalt: COATS, numberKey: NUMBER });
         expect(s.left).toEqual([{ coats: COATS, key: NUMBER }]);
+    });
+
+    it.each([[9, 1], [10, 5], [20, 7]])('a party is told the tier its shortcuts go by: a starter of the first rank with %i clears, tier %i (doc 105 §4)', async (clears, rankTier) => {
+        const s = square({ party: true, clears });
+        await s.call('launchRun', DUNGEON);
+        expect(s.told[0].shortcuts).toEqual({ rankTier, skipped: 0, landing: 0 });
     });
 
     it('with no answer, or a failed one, the run sets out on its own coats', async () => {

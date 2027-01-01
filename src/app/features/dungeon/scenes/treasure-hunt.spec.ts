@@ -102,7 +102,7 @@ describe('the treasure hunt job', () => {
         const returnLoot = vi.spyOn(save, 'settleRunBag');
         const card = { up: false };
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
-            run, saveService: save, dungeonTurnStore: store, auth: { accountVersion: 1 },
+            run, saveService: save, townRecords: { dungeonClears: async () => 0 }, dungeonTurnStore: store, auth: { accountVersion: 1 },
             // Read as the run's jobs load, for its shortcuts (doc 105)
             storyDirector: { floorBeatsAt: async () => [] },
             trans: { instant: (key: string) => key },

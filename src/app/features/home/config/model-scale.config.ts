@@ -59,7 +59,6 @@ export type ModelScaleClass =
     | 'stool'
     | 'seat'
     | 'table'
-    | 'counter'
     | 'surface'
     | 'bed'
     | 'piece'
@@ -92,7 +91,7 @@ export interface ModelScaleClassRow {
  * its highest point), as each view stands it: the fit for a furniture model,
  * the row's size for the rest.
  *
- * The furniture classes `stool`, `seat`, `table`, `counter`, `surface` and
+ * The furniture classes `stool`, `seat`, `table`, `surface` and
  * `piece` are the fit audit's height bands (`FURNITURE_3D_HEIGHTS.bands`, in
  * table tops of 0.425 world units) restated in leader heights; a table's own
  * top (`furniture3dTopCells`) caps its band. `model-scale.spec.ts` holds the
@@ -103,7 +102,6 @@ export const MODEL_SCALE_CLASSES: Readonly<Record<ModelScaleClass, ModelScaleCla
     stool: { target: 0.4, min: 0.227, max: 0.453, what: 'a seat with no back: its seat no higher than the table it is pulled up to (a chair seat stands here too)' },
     seat: { target: 0.55, min: 0.227, max: 0.68, what: 'a chair, a sofa, a bench: a seat at a stool\'s height and a back over it, under the leader\'s chin' },
     table: { target: 0.453, min: 0.181, max: 0.453, what: 'a table: its top a crate high (0.425 world units), under a Pokémon\'s shoulder' },
-    counter: { target: 0.533, min: 0.181, max: 0.533, what: 'a counter or a desk, worked at standing: a little over a table, a cell high' },
     surface: { target: 0.25, min: 0, max: 0.453, what: 'a thing on a table (a vase, a candle): no taller than the table under it' },
     bed: { target: 0.65, min: 0.3, max: 1.4, what: 'a bed: its mattress at a stool\'s height, its headboard or bunk under the leader\'s height and a half' },
     piece: { target: 0.7, min: 0, max: 1.133, what: 'any other piece of one or two cells (a wardrobe, a clock, a fridge, a statue): it may top the leader, by a fifth at most' },
@@ -123,30 +121,13 @@ export const MODEL_SCALE_CLASSES: Readonly<Record<ModelScaleClass, ModelScaleCla
 /**
  * The furniture models whose class is not their fit band's: by model id.
  * Every other furniture model takes its class from `furniture3dHeightBand`
- * (a `top` band is a `table`, or a `counter` when its top is over a
- * table's; `picture` is `large`).
+ * (a `top` band is a `table`; `picture` is `large`).
  */
 export const MODEL_SCALE_FURNITURE_CLASS: Readonly<Partial<Record<string, ModelScaleClass>>> = {
     fence: 'fence',
-    hedge: 'fence',
     bed: 'bed',
-    bed_double: 'bed',
-    bunk_bed: 'bed',
-    bed_canopy: 'bed',
-    patchwork_quilt_bed: 'bed',
-    garden_lantern_post: 'lampPost',
-    beach_tiki_torch: 'lampPost',
-    guild_lantern: 'lampPost',
     sign: 'sign',
-    sign_crossroads: 'sign',
-    mission_board: 'sign',
-    outlaw_board: 'sign',
-    cafe_menu_board: 'sign',
-    market_stall: 'stall',
     tent: 'tent',
-    tent_plain: 'tent',
-    tent_camping: 'tent',
-    tree_town: 'tree',
 };
 
 /**
@@ -161,15 +142,7 @@ export const MODEL_SCALE_EXCEPTIONS: Readonly<Partial<Record<string, string>>> =
     // wide, the file fills the footprint's depth at 0.87 L. Raising it by data would stand it a cell and a half past
     // its footprint, into its neighbors' cells.
     tent: 'the footprint (3 × 2 cells) holds the square tent file only at 0.87 L; a tent the leader walks into wants a 3 × 3 footprint, or a re-export wider than deep',
-    // A 2 x 1 stall (1 x 0.5 world units) whose file is nearly as deep as wide: its depth holds it at 0.64 L.
-    market_stall: 'the footprint (2 × 1 cells) holds the deep stall file only at 0.64 L; a stall a keeper stands behind wants a 2 × 2 footprint, or a re-export a third as deep as wide',
-    // Emberglow Parlor's chimney breast hangs on the wall at its picture's 2.5 cells, from the fireplace's
-    // mantel to the ceiling (art-order/ember.json); the room hangs a wall model at its picture's height.
-    ember_chimney_breast: 'a wall piece that rises from the fireplace to the ceiling: it hangs at its picture\'s 2.5 cells (1.33 L), over the leader\'s head by design, never standing on the floor',
 };
-
-/** A furniture tent of a starter (`tent_<starter>`) is a tent. */
-export const FURNITURE_TENT_ID = /^tent_/;
 
 /** Each landscape kind's class (`SCENERY_KINDS`), every kind named. */
 export const MODEL_SCALE_SCENERY_CLASS: Readonly<Record<SceneryKind, ModelScaleClass>> = {

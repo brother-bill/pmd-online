@@ -55,7 +55,7 @@ town keyframe each camp row stands for (`pinnedTownLight`: day 10:00,
 golden the evening keyframe 16:00, night 21:00). A test-API hook
 `setHomeHouse(id)` stands a second home style (the dome) without a deed.
 
-**`scripts/probe-3d-look.cjs`**, modeled on `probe-flat-pieces-3d.cjs`. It
+**`scripts/probe-3d-look.cjs`**. It
 boots the BUILT e2e app under SwiftShader, gives the save a tier-2 home on
 the Forest and places three yard pieces (`barrel`, `crate`, `logs_small`,
 all shipped glTF models) and three room pieces (`crate`, `plant_leafy`,

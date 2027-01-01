@@ -4,11 +4,10 @@ import { ITEM_CONFIGS } from '../../types/dungeon-item-types';
 import { GARDEN_CAN_IDS, ITEM_REGISTRY, WATERING_CAN_ID } from '../item-registry';
 import type { ItemCategoryId } from '../item-registry';
 import { BALANCE } from '../balance.config';
-import { getSwatchDef, unlockedSwatches } from '../swatch-registry';
-import { SWATCH_FIT, compareSwatchFit, swatchOffered, type SwatchFitTable } from '../swatch-fit.config';
+import { getSwatchDef } from '../swatch-registry';
 import { emotePrice, getEmoteDef, shopEmotes } from '../emotes/emote-registry';
 import type { EmoteDef } from '../emotes/emote-registry';
-import { CRAFTING_TABLE_ID, getFurnitureDef } from '../furniture-registry';
+import { CRAFTING_TABLE_ID, getFurniturePiece } from '../furniture-registry';
 import { CRAFT_RECIPES, getCraftRecipe, isCraftOffered } from '../craft-recipes.config';
 import type { CraftRecipeDef } from '../craft-recipes.config';
 import type { FurnitureCategory } from '../furniture-registry';
@@ -48,13 +47,7 @@ export interface ShopStockEntry {
     qty: number;
     buyPrice: number;
     sellPrice: number;
-    /**
-     * One-of-a-kind, so a "×1" beside its name is noise. True for swatches
-     * (you own a wallpaper or you do not); the counter reads this rather than
-     * asking which TAB it is on, which is what lets one tab mix a furniture
-     * row from the day's stock with the swatch shelf (doc 31 §4 D1, the
-     * Floor tab).
-     */
+    /** One-of-a-kind, so a "×1" beside its name is noise; the counter reads this rather than asking which TAB it is on. */
     unique?: boolean;
     /**
      * Sold by the bundle (the workshop's bulk materials, doc 53 §2.3): one
@@ -64,13 +57,10 @@ export interface ShopStockEntry {
 }
 
 /**
- * The Wares counter's tab strip (doc 31 §4 D1 / §2.3).
- *
- * Nine of the ten come off the furniture row's own `category`; `wallpaper` is
- * the swatch registry's, which is why this union is wider than
- * `FurnitureCategory` rather than the same type reused.
+ * The shelves of the Wares counter. The furniture is the art packs', sold in
+ * the shop the player walks round (`wares-shop-dialog/`).
  */
-export type WaresCategory = FurnitureCategory | 'wallpaper' | 'emotes' | 'ground' | 'wardrobe';
+export type WaresCategory = Extract<FurnitureCategory, 'plants' | 'workshop'> | 'emotes' | 'ground' | 'wardrobe';
 
 /**
  * The Wares row that moves your whole base (design doc 33 §3, W5a).
@@ -116,65 +106,27 @@ export function groundShelf(): ShopStockEntry[] {
     ];
 }
 
-/**
- * In tab order, which is doc 31 §4 D1's order and not alphabetical: indoor
- * furnishings first (the shelves you browse), then the surfaces you cover —
- * rugs, wallpaper, floor — last, because those are the ones you pick once.
- */
+/** In tab order: what stands in the yard and what is made first, then the ground under it all, then the two shelves that go on you. */
 export const WARES_CATEGORIES: readonly { key: WaresCategory; label: string }[] = [
-    { key: 'seating', label: 'Seating' },
-    { key: 'tables', label: 'Tables' },
-    { key: 'storage', label: 'Storage' },
-    { key: 'wall-art', label: 'Wall art' },
-    { key: 'statues', label: 'Statues' },
     { key: 'plants', label: 'Plants' },
-    { key: 'outdoor', label: 'Outdoor' },
-    { key: 'rugs', label: 'Rugs' },
-    { key: 'wallpaper', label: 'Wallpaper' },
-    { key: 'floor', label: 'Floor' },
-    // Crafting (doc 53 §2.3): the stations, the basic tools, bulk
-    // materials and the day's recipe scrolls. After the furnishing shelves,
-    // because most of it is what you MAKE furnishings with.
+    // Crafting (doc 53 §2.3): the Crafting Table, the basic tools, bulk
+    // materials and the day's recipe scrolls.
     { key: 'workshop', label: 'Workshop' },
-    // The ground itself (doc 33 §3, W5a) — after the surfaces you cover,
-    // because it is the surface under all of them.
     { key: 'ground', label: 'Ground' },
-    // Last, the two shelves that are not a THING for the house (doc 23
-    // §11.4) — a hat and an emote go on you, not in a room.
     { key: 'wardrobe', label: 'Wardrobe' },
     { key: 'emotes', label: 'Emotes' },
 ] as const;
 
 /**
- * The shelves that hold ART — every tab except Emotes, Ground and Wardrobe.
- *
- * The distinction earns its keep in exactly one place: the placeholder-art
- * ledger (doc 31 §7) groups by shop shelf so "what is missing from Seating"
- * carries between the two surfaces, and it can only do that for shelves
- * whose rows are pieces someone has to draw. An emote's art is a
- * SpriteCollab animation, a CDN portrait or a text glyph, and an
- * accessory is pixel rows in `accessories.config.ts` — there is no
- * placeholder to track and no row for the audit to file.
- *
- * Derived, not re-listed, so a new art shelf lands in both by default and
- * only a deliberate non-art tab has to be named here.
- */
-export const WARES_ART_CATEGORIES: readonly { key: WaresCategory; label: string }[] =
-    WARES_CATEGORIES.filter(tab => tab.key !== 'emotes' && tab.key !== 'ground' && tab.key !== 'wardrobe');
-
-/**
  * Which shelf an id belongs on, or undefined for anything that is not sold at
- * the Wares counter. A swatch answers from its SECTION (a wall swatch is a
- * wallpaper, a floor swatch is a floor); everything else from the furniture
- * row's `category`.
+ * the Wares counter. A flower bed answers from the furniture row's
+ * `category`; no other piece of furniture is sold there.
  */
 export function waresCategory(itemKey: string): WaresCategory | undefined {
     // The ground row is not furniture, not a swatch and not an item — it is
     // the camp under all three (doc 33 §3, W5a).
     if (itemKey === TERRAIN_WARE_ID || itemKey === CAMP_WARE_ID) return 'ground';
     if (wardrobeWareAccessory(itemKey)) return 'wardrobe';
-    const swatch = getSwatchDef(itemKey);
-    if (swatch) return swatch.section === 'wall' ? 'wallpaper' : 'floor';
     // An emote is not in ITEM_REGISTRY at all (doc 23 §11.4) — it takes no
     // bag slot and cannot be sold back — so it answers from its own registry.
     if (getEmoteDef(itemKey)) return 'emotes';
@@ -190,7 +142,8 @@ export function waresCategory(itemKey: string): WaresCategory | undefined {
     // a recipe, not an item, and its tools and bulk materials are the
     // shelf's whole point. The Crafting Table answers from its own row.
     if (scrollWareRecipe(itemKey) || WORKSHOP_STOCK.has(itemKey)) return 'workshop';
-    return getFurnitureDef(itemKey)?.category;
+    const category = getFurniturePiece(itemKey)?.category;
+    return category === 'plants' || category === 'workshop' ? category : undefined;
 }
 
 /**
@@ -213,9 +166,8 @@ export function wareKindKey(itemKey: string): string {
     if (itemKey === CAMP_WARE_ID) return 'story.shop.kind.camp';
     if (scrollWareRecipe(itemKey)) return 'story.shop.kind.recipe';
     if (itemKey === WATERING_CAN_ID || GARDEN_CAN_IDS.includes(itemKey)) return 'story.shop.kind.gardenTool';
-    const furniture = getFurnitureDef(itemKey);
-    if (furniture) {
-        if (furniture.station) return 'story.shop.kind.station';
+    if (itemKey === CRAFTING_TABLE_ID) return 'story.shop.kind.station';
+    if (getFurniturePiece(itemKey)) {
         return isFlowerRow(itemKey) ? 'story.shop.kind.flower' : 'story.shop.kind.furniture';
     }
     const item = ITEM_REGISTRY[itemKey];
@@ -517,41 +469,9 @@ export function isWaresRollCandidate(itemId: string): boolean {
 }
 
 /**
- * The swatch shelf at the Wares counter (doc 22 §5.3). Deliberately NOT a
- * daily roll: like the mega counter, the whole catalogue you have EARNED is
- * always there. What varies between players is which dungeons they cleared,
- * which is the fiction gating the list — "you can only decorate with a place
- * you remember" — not a dice roll they have to wait out.
- *
- * The fit table (#4727) then decides what of that is OFFERED: an
- * `unsuited` theme is left off (it still sells back, through the bag), and
- * the rest sort `best` first, then by id, so two saves with the same clears
- * render the same shelf.
- */
-export function swatchShelf(
-    cleared: ReadonlySet<string>,
-    fit: SwatchFitTable = SWATCH_FIT,
-): ShopStockEntry[] {
-    return unlockedSwatches(cleared)
-        .filter(swatch => swatchOffered(swatch, fit))
-        .sort((a, b) => compareSwatchFit(a, b, fit))
-        .map(swatch => {
-            const pricing = SHOP_PRICING[swatch.id];
-            return {
-                itemKey: swatch.id,
-                name: ITEM_CONFIGS[swatch.id]?.name ?? swatch.id,
-                qty: 1,
-                buyPrice: pricing?.buyPrice ?? BALANCE.wallpaperPrice,
-                sellPrice: pricing?.sellPrice ?? BALANCE.swatchSellPrice,
-                unique: true,
-            };
-        });
-}
-
-/**
  * The emote shelf at the Wares counter (doc 23 §11.4).
  *
- * Not a daily roll, for the swatch shelf's reasons: the catalogue is the
+ * Not a daily roll: the catalogue is the
  * same for everyone, what varies is what you have bought, and a cosmetic you
  * might have to wait a week for is a cosmetic you stop looking for.
  *
@@ -587,7 +507,7 @@ export function emoteShelf(owned: ReadonlySet<string>): ShopStockEntry[] {
  * The garden shelf at the Wares counter (doc 31 §2.1, D4) — a Watering Can
  * and whichever Wild variants the Garden Ledger has earned.
  *
- * Not a daily roll, for the two reasons the swatch shelf is not one. The can
+ * Not a daily roll, for two reasons. The can
  * is a TOOL the whole feature is gated on ("one-time buy"), and a tool you
  * might have to wait a week for is a feature you might have to wait a week
  * for. The Wild rows are a REWARD — what varies between players is what they
@@ -628,7 +548,7 @@ export function gardenShelf(options: {
     }
     for (const rowId of options.wildRows) {
         const pricing = SHOP_PRICING[rowId];
-        const def = getFurnitureDef(rowId);
+        const def = getFurniturePiece(rowId);
         if (!pricing || !def) continue;
         entries.push({
             itemKey: rowId,
@@ -882,7 +802,7 @@ export function waresStockShelves(
             continue;
         }
         const item = ITEM_REGISTRY[row.itemKey];
-        if (item?.category !== 'furniture' || item.retired) continue;
+        if (item?.category !== 'furniture' || item.retired || item.replaced) continue;
         shelves.furniture.push({
             itemKey: row.itemKey,
             name: ITEM_CONFIGS[row.itemKey]?.name ?? item.name,

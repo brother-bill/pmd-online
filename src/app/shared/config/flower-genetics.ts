@@ -158,8 +158,7 @@ export const FLOWER_SPECIES_ROW: Readonly<Record<FlowerSpecies, string>> = Objec
  * They are five-frame sheets in `objects/manifest.json`, but not sway
  * strips: the garden draws ONE frame of each, the stage's
  * (`FLOWER_STRIP_FRAMES`), so nothing plays them as an animation. The
- * manifest specs and the projection audit read this set to tell the two
- * kinds of strip apart.
+ * manifest specs read this set to tell the two kinds of strip apart.
  */
 export const FLOWER_STAGE_STRIP_SHEETS: ReadonlySet<string> = new Set(
     FLOWER_SPECIES.flatMap(species => {

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { FURNITURE_REFUNDS, FURNITURE_SWAPS } from '../../../shared/config/furniture-swaps.config';
-import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { hashString } from '@singularity/pmd-contracts';
+import { FURNITURE_REFUNDS, FURNITURE_SWAPS, OLD_SCROLLS } from '../../../shared/config/furniture-swaps.config';
+import { getFurniturePiece } from '../../../shared/config/furniture-registry';
 import { PACK_PRIZES } from '../../../shared/config/pack-prizes.config';
-import { convert, LOST_RECIPES, lostRecipes, takePrize, NOTHING_CONVERTED, OLD_FURNITURE, oldPieces, readConverted, type Counts, type OldPiece } from './furniture-conversion';
+import { convert, craftedBefore, LOST_RECIPES, lostRecipes, takePrize, NOTHING_CONVERTED, OLD_FURNITURE, oldPieces, readConverted, type Counts, type OldPiece } from './furniture-conversion';
 
 const pay = (money = 0, yard = 0, fishing = 0) => ({ money, yard, fishing });
 const TABLE = new Map<string, OldPiece>([
@@ -86,11 +87,40 @@ describe('the recipes that are paid back', () => {
     });
 });
 
+describe('an old save with every old piece and every old recipe', () => {
+    /**
+     * What it came to on the build before the old rows, recipes and sets left
+     * the game (main at 3daa825e8), as one number over the new furniture, what
+     * was paid and what the player is told. Another number is another amount
+     * for somebody: never pin a new one to make this pass.
+     */
+    const AS_BEFORE = 3586192327;
+    const sorted = (counts: Counts) => Object.fromEntries(Object.entries(counts).sort(([a], [b]) => (a < b ? -1 : 1)));
+
+    it('comes to exactly what it did, once', () => {
+        const ids = [...OLD_FURNITURE.keys()].sort();
+        expect(ids).toHaveLength(346);
+        const rooms = [{ placed: ids.map((furnitureId, i) => ({ instanceId: `p${i}`, furnitureId, x: 0, y: 0 })) }];
+        const rows = ids.flatMap((itemId, i) => [{ itemId, qty: 1 + i % 3 }, { itemId, qty: 0, lockedQty: i % 2 }]);
+        // Every recipe there was for old furniture, the nine nobody paid a scroll for among them.
+        const known = [...OLD_SCROLLS, 'rustic_stool', 'fiber_mat', 'twig_wreath', 'woven_basket', 'statue_lugia', 'statue_jirachi', 'statue_manaphy', 'statue_groudon', 'trophy_bronze', 'trophy_silver', 'trophy_gold', 'trophy_diamond', 'trophy_master'];
+        const have = { ...oldPieces(rooms, rows), ...lostRecipes(known), ...craftedBefore([], { anvil: 1 }) };
+        const bare: { readonly owned: Counts; readonly converted: typeof NOTHING_CONVERTED } = { owned: {}, converted: NOTHING_CONVERTED };
+        const home = convert(bare, have);
+        const { done, paid, due } = home.converted;
+        expect(hashString(JSON.stringify([sorted(home.owned), sorted(done), paid, due.map(each => ({ ...each, from: sorted(each.from) }))]))).toBe(AS_BEFORE);
+        expect(convert(home, have)).toBe(home);
+        // And once over a save that was written and read back.
+        const read = { ...home, converted: readConverted(JSON.parse(JSON.stringify(home.converted))) };
+        expect(convert(read, have)).toBe(read);
+    });
+});
+
 describe('the table', () => {
     it('names each old piece once, and only pieces the game has', () => {
         const ids = [...FURNITURE_SWAPS, ...FURNITURE_REFUNDS].map(([id]) => id);
         expect(new Set(ids).size).toBe(ids.length);
-        expect(ids.filter(id => !getFurnitureDef(id))).toEqual([]);
+        expect(ids.filter(id => !getFurniturePiece(id))).toEqual([]);
         expect(OLD_FURNITURE.size).toBe(ids.length);
     });
 });

@@ -1739,8 +1739,7 @@ export class DebugMenuComponent {
         return `Cleared ${def.displayName} (d${def.index})`;
     };
 
-    /** Every dungeon cleared at once — also opens the Wares swatch shelf,
-     *  which gates on the cleared set (`unlockedSwatches`, doc 22 §5.3). */
+    /** Every dungeon cleared at once. */
     protected readonly clearAllDungeons = async (): Promise<string> => {
         for (const def of DUNGEON_REGISTRY) {
             await this.progress.markCleared(def.index, def.id);

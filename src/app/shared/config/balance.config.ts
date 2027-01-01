@@ -1602,16 +1602,23 @@ export const BALANCE = {
     },
     /**
      * Shortcuts on long rescues (doc 105): at the stairs of a few floors, a
-     * team of a high enough rank may skip 10 to 20 floors.
+     * team of a high enough rank, or with enough clears of that dungeon, may
+     * skip 10 to 20 floors.
      *
      * - `enabled`: the switch, on since 2026-12-26. Off, no run may have one
      *   (`runMayHaveShortcuts`).
+     * - `clearsToOpen`: clears of a dungeon that open its shortcuts below the
+     *   first rank that finds them, at that rank's odds (owner, 2026-12-31).
+     * - `clearsPerTier`: every this many more clears count as one rank, which
+     *   is 5 points a roll, up to the last rank's 50% (`shortcutRankTier`).
      *
      * The rule's own numbers are `RESCUE_SHORTCUTS` in pmd-contracts: the
      * server allows for the same ones.
      */
     rescueShortcuts: {
         enabled: true as boolean,
+        clearsToOpen: 10,
+        clearsPerTier: 5,
     },
     /**
      * The items that give a legendary its other forme, from its own boss (doc

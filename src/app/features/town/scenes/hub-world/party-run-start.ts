@@ -51,8 +51,9 @@ export interface PartyRunStartDeps {
      */
     runNumber?: Promise<void>;
     /**
-     * This player's rank tier, which decides the run's shortcuts for the whole
-     * party (doc 105 §7), or null while they are switched off. Absent (a
+     * The rank tier the run's shortcuts go by for the whole party (doc 105
+     * §7): this player's own, raised by their clears of the dungeon
+     * (`shortcutRankTier`), or null while they are switched off. Absent (a
      * spec): the run start says nothing of them.
      */
     shortcutRank?: () => Promise<number | null>;

@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
     FURNITURE_MATERIAL_GRADES,
+    GRADE_TARGETS,
     type FurnitureMaterialGrade,
 } from '../../config/furniture-material-grades.config';
-import { FURNITURE_PALETTE } from '../../config/furniture-palette.config';
 import { deltaE, hexToRgb, rgbToLab, type Lab } from '../color/cielab';
 import {
     applyMaterialGrade,
@@ -56,7 +56,7 @@ describe('gradeLab', () => {
     it('lands a lone source on its palette entry exactly', () => {
         for (const grade of [TABLE, BED]) {
             const moved = gradeLab(lab(grade.remaps[0].source.hex), compileMaterialGrade(grade));
-            expect(deltaE(moved, FURNITURE_PALETTE[grade.remaps[0].target].lab)).toBeLessThan(0.5);
+            expect(deltaE(moved, GRADE_TARGETS[grade.remaps[0].target])).toBeLessThan(0.5);
         }
     });
 
@@ -65,8 +65,8 @@ describe('gradeLab', () => {
         const [light, dark] = [lab('#b4b4b3'), lab('#949595')];
         expect(part.L).toBeCloseTo((light.L * 0.3 + dark.L * 0.23) / 0.53, 5);
         const stone = compileMaterialGrade(STONE);
-        expect(deltaE(gradeLab(part, stone), FURNITURE_PALETTE.riverStone.lab)).toBeLessThan(0.5);
-        const target = FURNITURE_PALETTE.riverStone.lab.L;
+        expect(deltaE(gradeLab(part, stone), GRADE_TARGETS.riverStone)).toBeLessThan(0.5);
+        const target = GRADE_TARGETS.riverStone.L;
         expect(gradeLab(light, stone).L).toBeGreaterThan(target);
         expect(gradeLab(dark, stone).L).toBeLessThan(target);
     });
@@ -74,7 +74,7 @@ describe('gradeLab', () => {
     it("keeps a texel's shading: a texel darker than the source by L* 10 lands L* 10 under the target", () => {
         const source = lab('#b1460f');
         const shaded = gradeLab({ ...source, L: source.L - 10 }, compileMaterialGrade(TABLE));
-        expect(shaded.L).toBeCloseTo(FURNITURE_PALETTE.orchardOak.lab.L - 10, 0);
+        expect(shaded.L).toBeCloseTo(GRADE_TARGETS.orchardOak.L - 10, 0);
     });
 
     it('leaves a color the model keeps, and a color past the tolerance', () => {
@@ -98,7 +98,7 @@ describe('gradeLab', () => {
         const [wood, blanket] = [lab('#aa571f'), lab('#d6181b')];
         const halfway = { L: (wood.L + blanket.L) / 2, a: (wood.a + blanket.a) / 2, b: (wood.b + blanket.b) / 2 };
         const moved = deltaE(gradeLab(halfway, bed), halfway);
-        const full = deltaE(wood, FURNITURE_PALETTE.orchardOak.lab);
+        const full = deltaE(wood, GRADE_TARGETS.orchardOak);
         expect(moved).toBeGreaterThan(0.2 * full);
         expect(moved).toBeLessThan(0.8 * full);
     });
@@ -150,7 +150,7 @@ describe('applyMaterialGrade', () => {
 
     it('lets two grades of one shape share a program, each with its own numbers', () => {
         const other: FurnitureMaterialGrade = {
-            remaps: [{ source: { hex: '#cd4c1c', share: 1 }, shades: [], toleranceDeltaE: 18, target: 'hearthWalnut' }],
+            remaps: [{ source: { hex: '#cd4c1c', share: 1 }, shades: [], toleranceDeltaE: 18, target: 'honeyPine' }],
             keep: [],
         };
         const [a, b] = [new THREE.MeshStandardMaterial(), new THREE.MeshStandardMaterial()];
@@ -232,7 +232,7 @@ describe('gradeModel and materialGradeFor', () => {
             if (!grade) return [`${id}: no grade`];
             expect(materialGradeFor(id)).toBe(grade);
             return row.remaps.flatMap((remap, r) => {
-                const target = FURNITURE_PALETTE[remap.target].lab;
+                const target = GRADE_TARGETS[remap.target];
                 // The part's color, moved at full weight, is the entry.
                 const part = deltaE(remapLab(partColor(remap), grade.remaps[r]), target) > 0.5 ? [`${id}: part`] : [];
                 // A lone source is itself a texel the grade moves all the way.

@@ -3,8 +3,7 @@ import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { FURNITURE_MATERIAL_GRADES, type FurnitureAuditColor } from './furniture-material-grades.config';
-import { FURNITURE_PALETTE_IDS } from './furniture-palette.config';
+import { FURNITURE_MATERIAL_GRADES, GRADE_TARGETS, type FurnitureAuditColor } from './furniture-material-grades.config';
 import { MODEL_REGISTRY, type ModelRow } from './model-registry';
 
 interface AuditRow {
@@ -18,7 +17,7 @@ const AUDIT = JSON.parse(
 ) as { readonly rows: readonly AuditRow[] };
 const AUDIT_ROWS = new Map(AUDIT.rows.map(row => [row.id, row]));
 
-/** The proposal's fate table: the ids it marks remap. */
+/** The proposal's fate table: the ids it marks remap, the game's own and the old furniture's. */
 const PROPOSAL = readFileSync(resolve(process.cwd(), 'docs/art/furniture-sets-2026-11/README.md'), 'utf8');
 const REMAP_FATES = [...PROPOSAL.matchAll(/^\| `([a-z0-9_]+)` \| [a-z-]+ \| remap \|/gm)].map(match => match[1]);
 
@@ -26,9 +25,8 @@ const GRADES = Object.entries(FURNITURE_MATERIAL_GRADES);
 const MODELS: Readonly<Record<string, ModelRow>> = MODEL_REGISTRY;
 
 describe('FURNITURE_MATERIAL_GRADES', () => {
-    it('grades exactly the models the proposal marks remap', () => {
-        expect(REMAP_FATES.length).toBeGreaterThan(100);
-        expect(Object.keys(FURNITURE_MATERIAL_GRADES).sort()).toEqual([...REMAP_FATES].sort());
+    it('grades exactly the models the proposal marks remap that the game still stands', () => {
+        expect(Object.keys(FURNITURE_MATERIAL_GRADES).sort()).toEqual(REMAP_FATES.filter(id => id in MODELS).sort());
     });
 
     it('keys every grade by a shipped MODEL_REGISTRY row', () => {
@@ -36,11 +34,12 @@ describe('FURNITURE_MATERIAL_GRADES', () => {
         expect(unshipped).toEqual([]);
     });
 
-    it('moves every remap onto a palette entry', () => {
+    it('moves every remap onto one of the targets, and every target has one', () => {
         const wrong = GRADES.flatMap(([id, grade]) =>
-            grade.remaps.filter(remap => !FURNITURE_PALETTE_IDS.includes(remap.target)).map(remap => `${id}: ${remap.target}`),
+            grade.remaps.filter(remap => !(remap.target in GRADE_TARGETS)).map(remap => `${id}: ${remap.target}`),
         );
         expect(wrong).toEqual([]);
+        expect([...new Set(GRADES.flatMap(([, grade]) => grade.remaps.map(remap => remap.target)))].sort()).toEqual(Object.keys(GRADE_TARGETS).sort());
         expect(GRADES.filter(([, grade]) => grade.remaps.length === 0).map(([id]) => id)).toEqual([]);
     });
 

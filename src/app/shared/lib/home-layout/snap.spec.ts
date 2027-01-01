@@ -5,6 +5,9 @@ import { EXTERIOR_ID, footprintBox, perchedPlacement, validatePlacement } from '
 import type { PlacedItem, Pose, RoomLayout } from './placement';
 import { snapFreePose } from './snap';
 import type { SnapRules } from './snap';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /** An 8×6 cabin room (tier 1) unless a row says otherwise. */
 function room(placed: PlacedItem[] = [], overrides: Partial<RoomLayout> = {}): RoomLayout {

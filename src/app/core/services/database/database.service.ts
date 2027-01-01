@@ -53,6 +53,7 @@ import type { StoredRestaurantRecord } from '../../../shared/types/records/resta
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
 import type { PmdBossesTakenRecord } from '../../../shared/lib/boss-taken/boss-taken';
+import type { PmdDungeonClearsRecord } from '../../../shared/lib/records/dungeon-clears';
 import { isSameCoat, withRecruitAsk, withoutRecruitAsk, type PmdRecruitAsk, type ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
 import type { PmdEggsRecord } from '../../../shared/lib/records/egg-records';
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
@@ -830,6 +831,12 @@ export interface PmdTownRecords {
      */
     bossesTaken?: PmdBossesTakenRecord;
     /**
+     * How often each dungeon was cleared (doc 105 §4, schema v13). Written
+     * only through `TownRecordsService.recordDungeonClear`; read with
+     * `TownRecordsService.dungeonClears`.
+     */
+    dungeonClears?: PmdDungeonClearsRecord;
+    /**
      * Shop refreshes per day (doc 08 §3.1): tracks cost escalation. Its
      * `food` field is the green counter's food delivery after a dungeon
      * clear, read with `foodRestockOf` (`food-restock.ts`); it does not
@@ -1062,6 +1069,8 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // resumed run may not give twice). Absent = none noted — identity.
             // v12 added optional `pendingReceipts` (doc 28 §3.1.16, each yes
             // to a Pokémon until it is settled). Absent = none waits — identity.
+            // v13 added optional `dungeonClears` (doc 105 §4, how often each
+            // dungeon was cleared). Absent = none counted yet — identity.
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1075,6 +1084,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 10: (d: unknown) => d,
                 11: (d: unknown) => d,
                 12: (d: unknown) => d,
+                13: (d: unknown) => d,
             },
         },
         pmdBag: {

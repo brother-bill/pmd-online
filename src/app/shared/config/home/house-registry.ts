@@ -24,57 +24,15 @@
  * the eaves hang over, which is how a real house sits in a real garden.
  */
 import type { HomeStyleId } from './home-style.config';
-import { STARTER_HOME_THEMES, starterHomeTheme } from './starter-home.config';
-import type { StarterHomeTheme } from './starter-home.config';
-
-/**
- * A starter line's tent (`starter-home.config.ts`). In 2D it is the plain
- * tent like everybody's (owner 2026-12-21); the id only picks the 3D model.
- */
-export type StarterTentId = `tent_${StarterHomeTheme}`;
-
-/**
- * The hero codes of the themed tier-1 houses (ticket #2474), exactly the
- * first child's table (`docs/art/themed-house-2020/compatibility.json` →
- * `identifier_proposal.hero_codes`). A code is never reused for a new
- * meaning: an id a peer published yesterday still has to name the same
- * design tomorrow.
- */
-export const HERO_HOUSE_CODES = {
-    bulbasaur: '01',
-    charmander: '02',
-    squirtle: '03',
-    pikachu: '04',
-    chikorita: '05',
-    cyndaquil: '06',
-    totodile: '07',
-    treecko: '08',
-    torchic: '09',
-    mudkip: '10',
-    turtwig: '11',
-    chimchar: '12',
-    piplup: '13',
-    shinx: '14',
-    riolu: '15',
-    phanpy: '16',
-} as const satisfies Record<StarterHomeTheme, string>;
-
-/**
- * A tier-1 house in the hero's starter design: `h1s` and the hero code, so
- * `h1s02` is the Charmander line's. Never stored on `pmdHome.house` (the
- * pick stays `house`); it is what the snapshot carries for a host whose
- * house is standing, so a visitor's 3D camp stands the host's model, not
- * their own. In 2D it is the plain house (owner 2026-12-21).
- */
-export type HeroHouseId = `h1s${(typeof HERO_HOUSE_CODES)[StarterHomeTheme]}`;
 
 /**
  * Which structure is on the plot. Stored on `pmdHome.house`, and carried by
- * the home snapshot as the structure actually standing (so a starter tent's
- * or a hero house's id rides the wire, and an older build clamps it to the
- * plain house, which `houseForTier` turns back into a tent at tier 0).
+ * the home snapshot as the structure actually standing. A build from before
+ * 2027 also names a starter's own tent or house there (`tent_<starter>`,
+ * `h1sNN`): those are the plain house here, which `houseForTier` turns into
+ * the tent at tier 0.
  */
-export type HouseId = 'tent' | 'house' | 'dome' | 'hut' | StarterTentId | HeroHouseId;
+export type HouseId = 'tent' | 'house' | 'dome' | 'hut';
 
 export interface HouseDef {
     id: HouseId;
@@ -164,20 +122,6 @@ const TENT: HouseDef = {
 };
 
 /**
- * One starter line's tent: an identity, not a picture. It is the plain tent
- * in every field but its id and name, because 2D draws one tent for everyone
- * (owner 2026-12-21). The id rides the home snapshot and names the 3D
- * camp's model (`house_tent_<starter>`). Closed at the sixteen lines that
- * have a model: a new starter needs no row and stands the plain tent.
- */
-function starterTent(theme: StarterHomeTheme): HouseDef {
-    return { ...TENT, id: `tent_${theme}`, nameKey: `story.home.house.tent_${theme}.name` };
-}
-
-const STARTER_TENTS: readonly HouseDef[] = STARTER_HOME_THEMES.map(starterTent);
-const STARTER_TENT_IDS: ReadonlySet<HouseId> = new Set(STARTER_TENTS.map(house => house.id));
-
-/**
  * The plain house as it stood before the redraw: one held 112² frame. Kept
  * whole so a CDN without the accepted V2 sheets draws exactly this.
  */
@@ -211,19 +155,6 @@ const HOUSE: HouseDef = {
         legacy: LEGACY_HOUSE,
     },
 };
-
-/**
- * One starter line's tier-1 house (ticket #2474), an identity like
- * `starterTent`: 2D draws the plain house for everyone, and the id names the
- * 3D camp's model (`house_h1sNN`). Closed at the same sixteen lines.
- */
-function heroHouse(theme: StarterHomeTheme): HouseDef {
-    return { ...HOUSE, id: `h1s${HERO_HOUSE_CODES[theme]}`, nameKey: `story.home.house.hero_${theme}.name` };
-}
-
-const HERO_HOUSES: readonly HouseDef[] = STARTER_HOME_THEMES.map(heroHouse);
-const HERO_HOUSE_BY_THEME = new Map(STARTER_HOME_THEMES.map((theme, index) => [theme, HERO_HOUSES[index]]));
-const HERO_HOUSE_IDS: ReadonlySet<HouseId> = new Set(HERO_HOUSES.map(house => house.id));
 
 export const HOUSES: readonly HouseDef[] = [
     TENT,
@@ -261,10 +192,6 @@ export const HOUSES: readonly HouseDef[] = [
         style: 'hut',
         nameKey: 'story.home.house.hut.name',
     },
-    // ─── the sixteen starter tents (tier 0 only, never picked) ───
-    ...STARTER_TENTS,
-    // ─── the sixteen hero houses (tier 1+, never picked: `homeStructureFor`) ───
-    ...HERO_HOUSES,
 ] as const;
 
 export const DEFAULT_HOUSE: HouseId = 'house';
@@ -287,84 +214,26 @@ export function sanitizeHouseId(value: unknown): HouseId {
     return typeof value === 'string' && getHouse(value) ? (value as HouseId) : DEFAULT_HOUSE;
 }
 
-/** The plain tent or one of the starter tents — what tier 0 may stand up. */
-export function isTentFamily(id: string | undefined): boolean {
-    return id === 'tent' || STARTER_TENT_IDS.has(id as HouseId);
-}
-
-/**
- * The starter tent for a hero of this species, or undefined for a species
- * on no starter line (which stands the plain tent).
- */
-export function starterTentFor(species: string | undefined): StarterTentId | undefined {
-    const theme = starterHomeTheme(species);
-    return theme ? `tent_${theme}` : undefined;
-}
-
-/** One of the sixteen hero houses (`h1s01`–`h1s16`). */
-export function isHeroHouse(id: string | undefined): id is HeroHouseId {
-    return HERO_HOUSE_IDS.has(id as HouseId);
-}
-
-/** The hero house of a starter line. */
-export function heroHouseFor(theme: StarterHomeTheme): HouseDef {
-    return HERO_HOUSE_BY_THEME.get(theme)!;
-}
-
-/**
- * MY structure's identity (what 2D draws of it is `drawableHouse`'s answer:
- * the plain tent or house, whatever the line): the one resolver for the plot at home
- * (`HomeTerrainService.structureFor`) and the snapshot a visitor receives
- * (`HomeService.buildMine`), so the two can never disagree.
- *
- * `heroTheme` is the ORIGINAL hero's line (`starterHomeTheme`), never the
- * leader's and never the ground's: the partner picked the ground, and the
- * saved ground stays whatever it is. At tier 0 it is the hero's tent. From
- * the deed on, whenever the structure standing is the house, it is the
- * hero's house; the dome and the hut stay as picked. No theme (a hero on no
- * starter line, an unreadable cast) is the plain house. The stored pick is
- * only read, never rewritten: `pmdHome.house` stays `house`.
- */
-export function homeStructureFor(house: HouseId, tier: number, heroTheme?: StarterHomeTheme): HouseDef {
-    // A hero house in the pick (a later build's save) is the house: the
-    // design is the hero's to pick, not the save's.
-    const pick = isHeroHouse(house) ? DEFAULT_HOUSE : house;
-    const standing = houseForTier(pick, tier, heroTheme ? `tent_${heroTheme}` : undefined);
-    if (standing.id !== DEFAULT_HOUSE || !heroTheme) return standing;
-    return heroHouseFor(heroTheme);
-}
-
 /**
  * What actually stands on the plot at this tier.
  *
- * Tier 0 is a tent whatever the save says — the campsite is a campsite. It is
- * the plain tent unless a tent-family id is PASSED (`tent`, the hero's
- * starter tent, at home) or STORED (`house`, a host's snapshot naming the
- * tent they stand in). Above tier 0 a tent of either kind is the plain house,
- * and a structure the player has not reached the tier for degrades to it too
- * rather than refusing to draw. Every direction is a clamp, not a refusal: a
- * save that arrives from a later build naming `hut` at tier 1 is a save we
- * can still draw a house for. A hero house (a host's snapshot) stands as
- * itself from tier 1 and is the plain tent at tier 0. Which hero house is
- * MINE is `homeStructureFor`'s question, not this one's.
+ * Tier 0 is a tent whatever the save says: the campsite is a campsite. Above
+ * it a tent is the plain house, and a structure the player has not reached
+ * the tier for degrades to it too rather than refusing to draw. Every
+ * direction is a clamp, not a refusal: a save that arrives from a later build
+ * naming `hut` at tier 1 is a save we can still draw a house for. The plot at
+ * home (`HomeTerrainService.structureFor`) and the snapshot a visitor
+ * receives (`HomeService.buildMine`) both ask here, so the two can never
+ * disagree. The stored pick is only read, never rewritten.
  */
-export function houseForTier(house: HouseId, tier: number, tent?: HouseId): HouseDef {
-    if (tier <= 0) {
-        const themed = [tent, house].find(id => isTentFamily(id));
-        return getHouse(themed) ?? TENT;
-    }
+export function houseForTier(house: HouseId, tier: number): HouseDef {
+    if (tier <= 0) return TENT;
     const def = getHouse(house) ?? getHouse(DEFAULT_HOUSE)!;
-    if (isTentFamily(def.id) || def.minTier > tier) return getHouse(DEFAULT_HOUSE)!;
-    return def;
+    return def.id === 'tent' || def.minTier > tier ? getHouse(DEFAULT_HOUSE)! : def;
 }
 
 /**
  * The structure to DRAW, given what the live `objects/` manifest carries.
- *
- * One tent and one house for everyone (owner 2026-12-21): a starter's tent
- * is the plain tent and a hero house is the plain house, at home and on a
- * visit, whatever sheets the CDN has. The structure's own id still reaches the
- * 3D camp as `intended` (`home3dYardHouse`), which stands that line's model.
  *
  * A replacement sheet that has not landed is its `legacy` definition: the V2
  * house falls to the legacy painting, which has no `visual` and ends the
@@ -378,7 +247,5 @@ export function houseForTier(house: HouseId, tier: number, tent?: HouseId): Hous
  * the manifest does not list is never requested.
  */
 export function drawableHouse(house: HouseDef, exists: (sheet: string) => boolean): HouseDef {
-    if (isTentFamily(house.id)) return TENT;
-    const drawn = isHeroHouse(house.id) ? HOUSE : house;
-    return drawn.visual && !exists(drawn.sheet) ? drawn.visual.legacy : drawn;
+    return house.visual && !exists(house.sheet) ? house.visual.legacy : house;
 }
