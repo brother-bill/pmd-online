@@ -15,9 +15,9 @@ import { CAMP_3D } from '../../../home/config/camp-3d.config';
 import { Camp3dLights, type Camp3dLampSource } from '../../../home/view-3d/camp/camp-3d-lights';
 import { campStageRows } from '../../../home/view-3d/camp/camp-3d-look';
 import { CAMP_TIMES, campTimeBlend } from '../../../home/view-3d/camp/camp-time-of-day';
-import { home3dLampSources } from '../../../home/view-3d/home/home-3d-lamps';
-import { home3dPiece } from '../../../home/view-3d/home/home-3d-layout';
-import { home3dModelSpots, home3dStandModel, type Home3dModelSpot } from '../../../home/view-3d/home/home-3d-models';
+import { home3dLampSources } from '../../../home/view-3d/shared/home-3d-lamps';
+import { home3dPiece } from '../../../home/view-3d/shared/home-3d-layout';
+import { home3dModelSpots, home3dStandModel, type Home3dModelSpot } from '../../../home/view-3d/shared/home-3d-models';
 import { MODEL_VIEWER } from '../../config/model-viewer.config';
 import {
     modelViewerFrame,

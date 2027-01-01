@@ -8,7 +8,7 @@ import type { Camp3dWalkService, PlotFacts } from '../../services/camp-3d-walk.s
 import { qualityOfPreset, type GraphicsChoicePreset, type GraphicsQuality } from '../../../../shared/lib/graphics/graphics-settings';
 import { LookSwitches, type LookTarget } from '../../../../shared/lib/three/look-switches';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
-import type { Home3dActorReach } from '../home/home-3d-actors';
+import type { Home3dActorReach } from '../shared/home-3d-actors';
 import type { Camp3dScene, Camp3dWalkerClearance } from './camp-3d-scene';
 import type { CampTimeBlend, CampTimeOfDay } from './camp-time-of-day';
 

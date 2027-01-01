@@ -233,12 +233,11 @@ export class StageSetCamera {
 
     /**
      * The view framed the set at `dist`: go there, and make it where
-     * `recentre` comes back to. Within `minDistance` and `fitMaxDistance`
-     * (`maxDistance` without one).
+     * `recentre` comes back to. Within the clamps.
      */
     fitTo(dist: number): void {
         if (!Number.isFinite(dist)) return;
-        this.startDistance = clamp(dist, this.config.minDistance, this.config.fitMaxDistance ?? this.config.maxDistance);
+        this.startDistance = this.clampDistance(dist);
         this.playerDist = this.startDistance;
     }
 
@@ -403,7 +402,7 @@ export class StageSetCamera {
 
     /** The zoom's clamps: out to `maxDistance`, or to a fit that stands farther. */
     private clampDistance(dist: number): number {
-        return clamp(dist, this.config.minDistance, Math.max(this.config.maxDistance, this.startDistance));
+        return clamp(dist, this.config.minDistance, this.config.maxDistance);
     }
 }
 

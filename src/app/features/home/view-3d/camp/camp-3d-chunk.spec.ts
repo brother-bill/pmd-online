@@ -14,14 +14,13 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  * 1. **Its size.** Bundled as the app build does it, with everything the
  *    main chunk already carries marked external, so what is measured is
  *    what the first switch to 3D on a camp downloads: three.js,
- *    `shared/lib/three`, the home pieces the camp builds on and this
+ *    `shared/lib/three`, the shared pieces the camp builds on and this
  *    folder. The post chain (`camp-3d-post.ts` over the shared
  *    `stage-post.ts` and three's postprocessing addons, loaded the first
  *    time a setting asks for AO or bloom) is its own chunk, a dynamic
- *    import, so it is left out, and so is the yard editor's layer (`camp-3d-editor.ts`
- *    with the room's cursor and see-through, loaded after the camp's first
- *    drawn frame or at the editor's first call): the walk's first paint
- *    needs neither. The blade lawn (`camp-3d-blade-grass.ts`, a camp
+ *    import, so it is left out, and so is what the walk's first paint does
+ *    not need (`camp-3d-walk-chunk.ts`, loaded after the camp's first drawn
+ *    frame or at the first click). The blade lawn (`camp-3d-blade-grass.ts`, a camp
  *    whose biome grows blades asks for it at build) is a chunk of its own
  *    too: every camp with grass grows blades since 2026-11-23, and the
  *    tufts stay behind in this chunk for a biome row without them. So is
@@ -45,7 +44,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    size, `TexelScaleEase`). So is the watered beds' sparkle player
  *    (`particle-sheet-player.ts` and the flipbook under it), asked for the
  *    first time a bed is wet (`Camp3dGardenMarks`): the camp names a
- *    sheet's picture through `particle-sheet-path.ts` alone. The editor's chunk also
+ *    sheet's picture through `particle-sheet-path.ts` alone. The walk's chunk also
  *    carries the hover outline (`object-outline-rings.ts`) and the dig
  *    target, the watering and the emote particles (`camp-3d-effects.ts`,
  *    `home-3d-emote-particles.ts`): the camp builds them from it once it
@@ -77,7 +76,7 @@ const APP_ROOT = ['.', 'apps/pmd-online']
     .map(path => join(process.cwd(), path))
     .find(root => existsSync(join(root, 'src/app/features/home/view-3d/camp')))!;
 const FEATURE_DIR = join(APP_ROOT, 'src/app/features/home/view-3d/camp');
-const HOME_DIR = join(APP_ROOT, 'src/app/features/home/view-3d/home');
+const SHARED_DIR = join(APP_ROOT, 'src/app/features/home/view-3d/shared');
 const THREE_LIB_DIR = join(APP_ROOT, 'src/app/shared/lib/three');
 const ENTRY = join(FEATURE_DIR, 'camp-3d-view.component.ts');
 const HOST = join('src', 'app', 'features', 'home', 'ui', 'camp-3d', 'camp-3d-walk-host.component.ts');
@@ -114,10 +113,10 @@ const BUNDLE_SCRIPT = String.raw`
 const { createRequire } = require('node:module');
 const { join, sep } = require('node:path');
 const { gzipSync } = require('node:zlib');
-const { APP_ROOT, FEATURE_DIR, HOME_DIR, THREE_LIB_DIR, ENTRY } = process.env;
+const { APP_ROOT, FEATURE_DIR, SHARED_DIR, THREE_LIB_DIR, ENTRY } = process.env;
 const fromApp = createRequire(join(APP_ROOT, 'package.json'));
 const esbuild = createRequire(fromApp.resolve('@angular/build/package.json'))('esbuild');
-const own = [FEATURE_DIR, HOME_DIR, THREE_LIB_DIR];
+const own = [FEATURE_DIR, SHARED_DIR, THREE_LIB_DIR];
 esbuild.build({
     entryPoints: [ENTRY], bundle: true, write: false, minify: true, treeShaking: true, metafile: true,
     format: 'esm', target: 'es2022', platform: 'browser', logLevel: 'silent',
@@ -155,7 +154,7 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
     const measured = (): { raw: number; gzip: number; inputs: string[]; shaders: string[] } =>
         JSON.parse(
             execFileSync(process.execPath, ['-e', BUNDLE_SCRIPT], {
-                env: { ...process.env, APP_ROOT, FEATURE_DIR, HOME_DIR, THREE_LIB_DIR, ENTRY },
+                env: { ...process.env, APP_ROOT, FEATURE_DIR, SHARED_DIR, THREE_LIB_DIR, ENTRY },
                 encoding: 'utf-8',
                 timeout: 60_000,
             }),
@@ -177,9 +176,8 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         expect(loaders).toEqual([]);
         // The post chain the camp shares with the room (`stage-post.ts`) and its addons ride the post's chunk, never this one.
         expect(inputs.filter(input => /stage-post\.ts|postprocessing\//.test(input))).toEqual([]);
-        // The yard editor's layer is its own chunk too (`Camp3dScene.loadEditor`), and the room's cursor with it.
-        const editor = inputs.filter(input => /camp-3d-editor\.ts|home-3d-cursor\.ts|home-3d-see-through\.ts/.test(input));
-        expect(editor).toEqual([]);
+        // What the walk's first paint does not need is its own chunk too (`Camp3dScene.loadWalkChunk`).
+        expect(inputs.filter(input => /camp-3d-walk-chunk\.ts/.test(input))).toEqual([]);
         // …and a click's picks with it (`Camp3dScene.walkPick`): the ground march, the exit's wider hit and the pointing hand.
         expect(inputs.filter(input => /camp-3d-walk-pick\.ts|camp-3d-exit-hit\.ts|camp-3d-walk-hover\.ts/.test(input))).toEqual([]);
         // So is the Forest's blade lawn (`Camp3dScene.loadBladeGrass`, its builder and shader), asked for at build.
@@ -211,10 +209,10 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         expect(inputs.filter(input => /camp-3d-snowfall\.ts/.test(input))).toEqual([]);
         // And the Cliff's cloud sea (`Camp3dScene.loadClouds`), asked for under a drop alone.
         expect(inputs.filter(input => /camp-3d-clouds\.ts/.test(input))).toEqual([]);
-        // And every particle flipbook: the sparkle's player is the garden marks' dynamic import, the rest ride the editor's chunk.
+        // And every particle flipbook: the sparkle's player is the garden marks' dynamic import, the rest ride the walk's chunk.
         expect(inputs.filter(input => /particle-flipbook\.ts|particle-sheet-player\.ts/.test(input))).toEqual([]);
         // The hover outline's hull and ring (`ObjectOutline`, `object-outline-rings.ts`) and the dig target, the watering and
-        // the emote particles ride in the editor's chunk (`Camp3dScene.outlineLayer`, `walkEffectsLayer`). A whole FILE goes
+        // the emote particles ride in the walk's chunk (`Camp3dScene.outlineLayer`, `walkEffectsLayer`). A whole FILE goes
         // to one chunk, so the props' `isOutlineMesh` is read from `object-outline.ts`, which holds no ring.
         expect(inputs.filter(input => /object-outline-rings\.ts|camp-3d-effects\.ts|home-3d-emote-particles\.ts/.test(input))).toEqual([]);
         const rings = readFileSync(join(THREE_LIB_DIR, 'object-outline-rings.ts'), 'utf-8');

@@ -14,9 +14,9 @@ import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../share
 import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
 import { campTestField, FLAT_VALUE, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
 import { decorOnHost } from '../../../../../testing/decor-on-host';
-import type { Home3dArt, Home3dSheetLookup } from '../home/home-3d-art';
-import { home3dPieces, HOME_3D_WORLD_PER_PX, type Home3dDefLookup } from '../home/home-3d-layout';
-import type { Home3dTextureSource } from '../home/home-3d-room';
+import type { Home3dImageArt, Home3dSheetLookup } from '../shared/home-3d-art';
+import { home3dPieces, HOME_3D_WORLD_PER_PX, type Home3dDefLookup } from '../shared/home-3d-layout';
+import type { Home3dTextureSource } from '../shared/home-3d-piece-mesh';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { asCrop, initialFlowerState } from '../../../../shared/lib/garden/garden';
 import {
@@ -77,8 +77,8 @@ const YARD: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [card, table, fl
 
 const flatHeight = (FLAT_VALUE * CAMP_3D.heightWorld) / 255;
 
-function textures(failing: (art: Home3dArt) => boolean = () => false): Home3dTextureSource & { loads: Home3dArt[] } {
-    const loads: Home3dArt[] = [];
+function textures(failing: (art: Home3dImageArt) => boolean = () => false): Home3dTextureSource & { loads: Home3dImageArt[] } {
+    const loads: Home3dImageArt[] = [];
     return {
         loads,
         load: art => {
@@ -797,7 +797,7 @@ describe('the camp\'s ground pickups (#3303, step 6)', () => {
     });
 
     it('a pickup whose picture never comes is the 2D stand-in\'s brown dot', async () => {
-        const props = new Camp3dProps(facts(), campTestField(), textures(art => art.kind === 'image' && art.image.startsWith('item/')), { sheets, defs });
+        const props = new Camp3dProps(facts(), campTestField(), textures(art => art.image.startsWith('item/')), { sheets, defs });
         props.syncPickups([{ id: 'odd', itemId: 'no_such_item', x: 100, y: 230 }, PICKUPS[0]]);
         await settle();
         for (const name of ['camp-3d-pickup:odd', 'camp-3d-pickup:fallen-branch']) {
@@ -1147,72 +1147,15 @@ describe('the seat under a sitter (doc 77 §6)', () => {
     });
 });
 
-describe('Camp3dProps — the yard editor\'s looks (doc 77 §2.2, A2)', () => {
-    const lambert = (mesh: THREE.Mesh) => mesh.material as THREE.MeshLambertMaterial;
-    const pictureOf = (props: Camp3dProps, id: string) => props.pieceMeshes().find(mesh => mesh.userData['instanceId'] === id)!;
-
-    it('lists the owner\'s standing pieces by instance id: a picture, or the model standing for it; never a decal or the dressing', async () => {
+describe('Camp3dProps — the yard it stands, and the house see-through', () => {
+    it('hands out the owner\'s yard without the camp\'s dressing, and the piece drawn for an id: its model, else its picture', async () => {
         const models = modelSource({ bench: () => fakeModel(2) });
         const dressing = [{ ...item('table', 0, 5), instanceId: 'camp-table' }];
         const props = new Camp3dProps(facts({ yard: MODEL_YARD, dressing }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
         await settle();
-        const standing = props.editorStanding();
-        expect([...standing.keys()].sort()).toEqual([bench.instanceId, card.instanceId, table.instanceId].sort());
-        expect(standing.get(bench.instanceId)!.userData['model']).toBe('bench');
-        expect(standing.get(card.instanceId)).toBe(pictureOf(props, card.instanceId));
         expect(props.editorYard()).toEqual({ layout: MODEL_YARD, origin: FLAT_YARD_ORIGIN });
-        props.dispose();
-    });
-
-    it('leaves the lit piece exactly as drawn and fades the see-through one, cut scaled to match, giving the walk\'s look back exactly', async () => {
-        const props = new Camp3dProps(facts(), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
-        await settle();
-        const lit = lambert(pictureOf(props, card.instanceId));
-        const faded = lambert(pictureOf(props, table.instanceId));
-        const walk = (m: THREE.MeshLambertMaterial) => ({ color: m.color.getHex(), opacity: m.opacity, alphaTest: m.alphaTest, transparent: m.transparent, depthWrite: m.depthWrite });
-        const before = [walk(lit), walk(faded)];
-        props.setPieceLooks(card.instanceId, new Set([table.instanceId]));
-        // The highlight is the scene's outline (`pieceObjects`), never a change to the piece.
-        expect(walk(lit)).toEqual(before[0]);
-        expect(props.pieceObjects(card.instanceId)).toEqual([pictureOf(props, card.instanceId)]);
-        expect(faded.opacity).toBeCloseTo(HOME_3D.seeThrough.opacity, 6);
-        expect(faded.alphaTest).toBeCloseTo(before[1].alphaTest * HOME_3D.seeThrough.opacity, 6);
-        expect([faded.transparent, faded.depthWrite]).toEqual([true, false]);
-        expect(props.pieceLooks()).toEqual({ lit: card.instanceId, faded: [table.instanceId] });
-        props.setPieceLooks(null, new Set());
-        expect([walk(lit), walk(faded)]).toEqual(before);
-        props.dispose();
-    });
-
-    it('keeps a modelled piece its model while it is lit or faded: the same meshes, no picture, no second ask (owner 2026-11-20)', async () => {
-        const models = modelSource({ bench: () => fakeModel(1) });
-        const props = new Camp3dProps(facts({ yard: MODEL_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
-        await settle();
-        const model = props.modelObjects().find(object => object.userData['model'] === 'bench')!;
-        let mesh!: THREE.Mesh;
-        model.traverse(child => { if (!mesh && (child as THREE.Mesh).isMesh) mesh = child as THREE.Mesh; });
-        const { geometry } = mesh;
-        const shared = mesh.material as THREE.MeshStandardMaterial;
-        const asked = models.asked.length;
-        const counts = props.counts();
-        // Its picture went when the model came: nothing is kept to swap back in.
-        expect(props.pieceMeshes().filter(each => each.userData['instanceId'] === bench.instanceId)).toEqual([]);
-        props.setPieceLooks(bench.instanceId, new Set());
-        expect(props.pieceObjects(bench.instanceId)).toEqual([model]);
-        expect([model.visible, model.parent, mesh.geometry, mesh.material]).toEqual([true, props.group, geometry, shared]);
-        props.setPieceLooks(null, new Set([bench.instanceId]));
-        // Faded in place, in its own copy of the library's material.
-        const copy = mesh.material as THREE.MeshStandardMaterial;
-        expect(copy).not.toBe(shared);
-        expect(copy.opacity).toBeCloseTo(HOME_3D.seeThrough.opacity, 6);
-        expect([copy.transparent, copy.depthWrite, shared.opacity, shared.transparent]).toEqual([true, false, 1, false]);
-        expect([model.visible, mesh.geometry, props.pieceObjects(bench.instanceId)]).toEqual([true, geometry, [model]]);
-        props.setPieceLooks(null, new Set());
-        expect([copy.opacity, copy.transparent, copy.depthWrite]).toEqual([1, false, true]);
-        expect(models.asked.length).toBe(asked);
-        expect(props.pieceMeshes().filter(each => each.userData['instanceId'] === bench.instanceId)).toEqual([]);
-        // The walk counts what it counted before the editor looked.
-        expect(props.counts()).toEqual(counts);
+        expect(props.pieceObjects(bench.instanceId).map(object => object.userData['model'])).toEqual(['bench']);
+        expect(props.pieceObjects(card.instanceId)).toEqual(props.pieceMeshes().filter(mesh => mesh.userData['instanceId'] === card.instanceId));
         props.dispose();
     });
 
@@ -1319,7 +1262,7 @@ describe('Camp3dProps — a restage per piece (doc 77 §2.2, A3)', () => {
         const fresh = props.pieceMeshes().filter(mesh => mesh.userData['instanceId'] === bench.instanceId);
         expect(fresh).toHaveLength(1);
         expect(fresh[0].parent).toBeNull();
-        expect(props.editorStanding().get(bench.instanceId)).toBe(old);
+        expect(props.pieceObjects(bench.instanceId)).toEqual([old]);
         expect(props.counts()).toEqual(counts);
         expect(props.blobs()).toEqual(blobs);
         await answer('bench');
@@ -1380,28 +1323,6 @@ describe('Camp3dProps — a restage per piece (doc 77 §2.2, A3)', () => {
         expect(benchAt(props)).toBe(old);
         expect(props.modelObjects().filter(object => object.userData['instanceId'] === bench.instanceId)).toEqual([old]);
         expect(props.pieceMeshes().filter(mesh => mesh.userData['instanceId'] === bench.instanceId)).toEqual([]);
-        props.dispose();
-    });
-
-    it('draws a rebuilt piece in the editor\'s looks under the same id: lit as its model, a faded neighbour faded', async () => {
-        const models = modelSource({ bench: () => fakeModel(1) });
-        const props = new Camp3dProps(facts({ yard: MODEL_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
-        await settle();
-        props.setPieceLooks(bench.instanceId, new Set([card.instanceId]));
-        const moved: RoomLayout = {
-            ...MODEL_YARD,
-            placed: MODEL_YARD.placed.map(each => (each === bench ? { ...bench, x: 1 } : each === card ? { ...card, x: 2 } : each)),
-        };
-        await props.restage(facts({ yard: moved }), DAY);
-        const model = benchAt(props)!;
-        expect(model.visible).toBe(true);
-        expect(props.pieceObjects(bench.instanceId)).toEqual([model]);
-        const cardMesh = props.pieceMeshes().find(mesh => mesh.userData['instanceId'] === card.instanceId)!;
-        expect((cardMesh.material as THREE.Material).opacity).toBeCloseTo(HOME_3D.seeThrough.opacity, 6);
-        expect(props.pieceLooks()).toEqual({ lit: bench.instanceId, faded: [card.instanceId] });
-        props.setPieceLooks(null, new Set());
-        expect(model.visible).toBe(true);
-        expect((cardMesh.material as THREE.Material).opacity).toBe(1);
         props.dispose();
     });
 

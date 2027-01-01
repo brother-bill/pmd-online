@@ -182,8 +182,6 @@ export interface PlotFrame {
 export interface PlotSceneSource {
     facts(): PlotFacts;
     frame(): PlotFrame | null;
-    /** The yard's garden this frame for a source with no walker, whose `frame()` is null. The camp's own never sets it: `PlotFrame.garden` carries it. */
-    garden?(): PlotGardenFrame | null;
     /**
      * A one-finger tap or a click on the 3D canvas (doc 77 §6, W2), which
      * hides the Phaser canvas and so its pointer: a seated leader stands up,

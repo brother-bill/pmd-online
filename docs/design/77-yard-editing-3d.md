@@ -2,7 +2,8 @@
 
 _The editor this page is about was deleted on 2026-12-27 ([doc 22 §6.1](22-home-building.md)):
 the yard is furnished from the packs' own rooms (`PackRoomDialogComponent`). What it
-says of the docked editor is history; the camp's own walk (§6) stands._
+says of the docked editor is history; the camp's own walk (§6) stands. The camp's
+editor layer (`Camp3dEditor`, §2.2) was deleted on 2027-01-01._
 
 **Status 2026-11-20: Option A taken up and BUILT (owner, 2026-11-20).** The
 docked editor edits the Yard over the 3D camp, and the flat 3D yard is no

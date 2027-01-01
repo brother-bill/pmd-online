@@ -12,7 +12,7 @@ the generated section is the reading, written by hand.
 What the models stand among, per world unit:
 
 - the room's floor and walls: the style's pictures at 16 art px a 0.5 cell,
-  **32 px**, sampled crisp; their corner-occlusion map 16;
+  **32 px**, sampled crisp;
 - the residents' billboards: **32 texels** in the room and the camp, 24 at
   the lake;
 - the camp ground: a vertex color every 8 painting px, **4 samples** (plus
@@ -189,7 +189,6 @@ Surfaces around the models, texture px (or color samples) per world unit:
 | surface | per world unit |
 |---|---|
 | room floor and walls (`CELL_PX` art px a `HOME_3D.cellWorld` cell) | 32 |
-| room corner occlusion map (`surfaces.occlusion.texelsPerCell`) | 16 |
 | billboards, room and camp (`1 / HOME_3D.worldPerTexel`) | 32 |
 | billboards, lake (`1 / FISHING_3D.worldPerTexel`) | 24 |
 | camp ground, vertex colored (`1 / (CAMP_3D.texelPx × worldPerPx)`) | 4 |

@@ -23,7 +23,7 @@ import { FURNITURE_MODEL_BOUNDS_MEASURED } from '../config/furniture-model-bound
 import { FURNITURE_3D_FIT_ROWS } from '../config/furniture-3d-fit.config';
 import { FURNITURE_3D_HEIGHTS, furniture3dHeightBand } from '../config/furniture-3d-heights.config';
 import { camp3dStandYardModel, camp3dYardPieces } from '../view-3d/camp/camp-3d-props';
-import { home3dHangModel, home3dModelSpot, home3dStandModel } from '../view-3d/home/home-3d-models';
+import { home3dModelSpot, home3dStandModel } from '../view-3d/shared/home-3d-models';
 
 /**
  * The fit audit of every furniture model (part of #4859; owner 2026-11-24
@@ -125,24 +125,17 @@ describe('the furniture fit audit: the height bands', () => {
 });
 
 describe('the furniture fit audit is the views\' own stand', () => {
-    it.each(rows.filter(row => row.layer !== 'surface').map(row => [row.furnitureId, row] as const))('room: %s stands the size the audit says, centered on its footprint', (id, row) => {
+    it.each(rows.filter(row => row.layer !== 'surface' && row.layer !== 'wall').map(row => [row.furnitureId, row] as const))('room: %s stands the size the audit says, centered on its footprint', (id, row) => {
         const def = getFurnitureDef(id)!;
         const spot = home3dModelSpot(furnitureFitRoom(def), furnitureFitPlacement(def));
         expect(spot?.modelId).toBe(row.modelId);
-        const wall = spot!.wall;
-        const box = worldBox(wall ? home3dHangModel(measuredFile(row.modelId), spot!, wall) : home3dStandModel(measuredFile(row.modelId), spot!));
+        const box = worldBox(home3dStandModel(measuredFile(row.modelId), spot!));
         const size = box.getSize(new THREE.Vector3());
         const centre = box.getCenter(new THREE.Vector3());
         expect(size.x).toBeCloseTo(row.stood.w, 6);
         expect(size.z).toBeCloseTo(row.stood.d, 6);
         expect(size.y).toBeCloseTo(row.stood.h, 6);
         expect(centre.x).toBeCloseTo(spot!.x, 6);
-        if (wall) {
-            // A wall row's model hangs: its back flat on the face, centered up the picture's height.
-            expect(box.min.z).toBeCloseTo(spot!.z, 6);
-            expect(centre.y).toBeCloseTo(wall.y + spot!.maxH / 2, 6);
-            return;
-        }
         // Whatever the file's pivot, its box stands on the footprint's middle and on the floor.
         expect(centre.z).toBeCloseTo(spot!.z, 6);
         expect(box.min.y).toBeCloseTo(0, 6);

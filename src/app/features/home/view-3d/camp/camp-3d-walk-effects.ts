@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 
 import { particleSheetPath } from '../../../../shared/lib/three/particle-sheet-path';
 import type { ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
-import { EmoteParticles } from '../home/home-3d-emote-particles';
+import { EmoteParticles } from '../shared/home-3d-emote-particles';
 import { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
 import type { CampHeightfield } from './camp-heightfield';
 

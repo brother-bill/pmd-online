@@ -19,7 +19,7 @@ import { StageSetCamera } from '../../../shared/lib/three/stage-set-camera';
 import { stageGradeValue, type StageGradeValue } from '../../../shared/lib/three/stage-grade';
 import { stageGradeOf } from '../../../shared/lib/three/stage-look';
 import { CampLook } from './camp/camp-3d-look';
-import { home3dLightRig } from './home/home-3d-scene';
+import { home3dLightRig } from './rooms/home-3d-scene';
 import { foliageUniforms } from './camp/camp-3d-materials';
 import { CAMP_TIMES } from './camp/camp-time-of-day';
 
@@ -33,7 +33,7 @@ import { CAMP_TIMES } from './camp/camp-time-of-day';
  *
  * - the camp's `CampLook` at each of its rows (day, golden hour, night),
  *   seen from the stage set's camera at each of its azimuth stops;
- * - the home room's warm indoor row and the yard's outdoor row
+ * - the home rooms' warm indoor row
  *   (`home3dLightRig`): a hemisphere fill and the key, tone-mapped by ACES
  *   at each row's exposure since 2026-11-25, as the camp is.
  *
@@ -311,21 +311,19 @@ function campRigs(): { rig: Rig; az: number }[] {
 }
 
 /**
- * The home's two rigs (`home3dLightRig`, `Home3dScene.light`): the room's warm
- * row and the yard's white one, each a hemisphere fill and the key, tone-mapped
+ * The rooms' rig (`home3dLightRig`, `Home3dScene.light`), before a set leans
+ * it: a warm row, a hemisphere fill and the key, tone-mapped
  * by ACES at the row's exposure since 2026-11-25, and graded by each of the
  * hour's rows (`HOME_3D.lighting.grade`) since 2026-11-26.
  */
 function homeRigs(): { rig: Rig; az: number }[] {
     const scene = new THREE.Scene();
     const rig = home3dLightRig(scene);
-    const out = (['indoor', 'outdoor'] as const).flatMap(row => {
-        rig.setBlend({ indoor: row === 'indoor' ? 1 : 0, outdoor: row === 'outdoor' ? 1 : 0 });
+    const out = (['room'] as const).flatMap(name => {
         rig.follow(new THREE.Vector3(0, 0.4, 0), 10);
         const key = rig.key.clone();
         key.target = rig.key.target.clone();
         const lights = [rig.fill.clone(), key];
-        const name = row === 'indoor' ? 'room' : 'yard';
         return (['day', 'dusk', 'night'] as const).flatMap(hour => {
             const grade = stageGradeOf(HOME_3D.lighting.grade[hour]);
             return STAGE_SET_CAMERA.stops.map(az => ({

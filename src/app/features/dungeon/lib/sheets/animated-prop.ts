@@ -187,33 +187,6 @@ export function usedStripFrame(
     return motion === 'opening' ? steps : last - steps;
 }
 
-/** A strip drawn on a placed piece, as a 3D view steps it (`Home3dStrips`). */
-export interface PieceStrip {
-    /** The piece's instance id. */
-    readonly key?: string;
-    readonly frames: number;
-    readonly play: { readonly fps: number; readonly onUse?: true };
-}
-
-/**
- * The frame a piece's used strip shows at `nowMs` from a list of runs (a
- * 3D frame's effects, `opening` and `closing`, each stamped `startedMs`),
- * or undefined for a strip not played by use and for a used one no run
- * names (by its `key`), which holds frame 0. It lives here, beside
- * `usedStripFrame`, so the 3D views' lazy chunk carries one call rather
- * than the lookup (`home-3d-chunk.spec.ts` holds that chunk to its size).
- */
-export function usedStripFrameAt(
-    runs: readonly { readonly kind: string; readonly instanceId?: string; readonly startedMs: number }[] | undefined,
-    strip: PieceStrip,
-    nowMs: number,
-    reducedMotion: boolean,
-): number | undefined {
-    if (!strip.play.onUse || strip.key === undefined) return undefined;
-    const run = runs?.find(effect => effect.instanceId === strip.key && (effect.kind === 'opening' || effect.kind === 'closing'));
-    return run && usedStripFrame(run.kind as UsedStripMotion, nowMs - run.startedMs, strip.frames, strip.play.fps, reducedMotion);
-}
-
 /** How long one run of a used strip lasts, ms: every frame for `1000 / fps` (0 without a rate). */
 export function usedStripMs(frames: number, fps: number): number {
     return fps > 0 ? Math.round((Math.max(1, Math.floor(frames)) * 1000) / fps) : 0;

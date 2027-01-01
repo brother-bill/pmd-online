@@ -10,7 +10,7 @@ import {
     type ParticleFlipbookSpot,
 } from '../../../../shared/lib/three/particle-flipbook';
 import { ParticleSheetPlayer } from '../../../../shared/lib/three/particle-sheet-player';
-import { HOME_3D_WORLD_PER_PX } from '../home/home-3d-layout';
+import { HOME_3D_WORLD_PER_PX } from '../shared/home-3d-layout';
 import type { CampHeightfield } from './camp-heightfield';
 
 /**

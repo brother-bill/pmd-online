@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { DeferBlockBehavior, DeferBlockState, TestBed, type ComponentFixture } from '@angular/core/testing';
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,7 +16,7 @@ import { TouchDeviceService } from '../../../core/services/touch-device/touch-de
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import { FURNITURE_REGISTRY, type FurnitureDef } from '../../../shared/config/furniture-registry';
 import { roomModelId } from '../../../shared/config/model-registry';
-import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { CAMP_FACTS, FakeCamp3dScene, campFrame } from '../../../../testing/camp-3d-view-harness';
 import { campTestField } from '../../../../testing/camp-3d-field';
 import { fakeDialogService } from '../../../../testing/fakes/dialog';
@@ -27,9 +27,7 @@ import type { Camp3dScene, Camp3dSceneOptions } from '../view-3d/camp/camp-3d-sc
 import { CAMP_3D_CROWNS, CAMP_3D_HEIGHTFIELD, CAMP_3D_SCENE_FACTORY } from '../view-3d/camp/camp-3d-view.component';
 import { CAMP_CROWNS } from '../view-3d/camp/camp-3d-crowns';
 import type { CampHeightfield } from '../view-3d/camp/camp-heightfield';
-import { home3dPieces, home3dShell } from '../view-3d/home/home-3d-layout';
-import { home3dModelSpots } from '../view-3d/home/home-3d-models';
-import { Home3dRoom, type Home3dModelSource } from '../view-3d/home/home-3d-room';
+import { Camp3dProps, type Camp3dModelSource } from '../view-3d/camp/camp-3d-props';
 import { CAMP_RENDERER_STORAGE_KEY } from './camp-renderer-preference.service';
 import { Camp3dWalkService, type PlotFrame } from './camp-3d-walk.service';
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from './home-3d-capability';
@@ -184,33 +182,26 @@ function deadlineArmed(walk: Camp3dWalkService): boolean {
 // Missing and failing models (the view must still mount)
 // ---------------------------------------------------------------------------
 
-describe('furniture whose model is missing, rejects or hangs stands as its flat picture', () => {
-    const sources: Readonly<Record<string, Home3dModelSource>> = {
-        'no model': { load: () => Promise.resolve(null) },
+describe('furniture whose model is missing or rejects stands as its flat picture', () => {
+    const sources: Readonly<Record<string, Camp3dModelSource>> = {
+        'no model': { load: (_id, placeholder) => Promise.resolve(placeholder) },
         'a rejected load': { load: () => Promise.reject(new Error('404')) },
-        'a load that never answers': { load: () => new Promise<THREE.Object3D | null>(() => undefined) },
     };
 
-    for (const [name, source] of Object.entries(sources)) {
+    for (const [name, models] of Object.entries(sources)) {
         it(`with ${name}, for a row with a model slot and any row without (picked from the registry)`, async () => {
             const items = standingItems();
-            const layout: RoomLayout = { id: 'main', w: 8, h: 6, placed: items };
-            const room = new Home3dRoom(home3dShell(layout), home3dPieces(layout), {
-                floor: { art: null, repeatY: 1 },
-                wall: { art: null, repeatY: 1 },
-                trim: 0,
-                furniture: () => null,
-            }, { load: () => new Promise(() => undefined) });
-            room.syncModels(home3dModelSpots(layout), source);
+            const yard: RoomLayout = { id: EXTERIOR_ID, w: 8, h: 6, placed: items };
+            const props = new Camp3dProps({ ...CAMP_FACTS, yard }, campTestField(), { load: () => Promise.resolve(new THREE.DataTexture(new Uint8Array(4).fill(255), 1, 1)) }, { sheets: () => undefined, models });
+            await props.settled();
             await nextMacrotask();
-            await expect(room.ready).resolves.toBe(true);
-            expect(room.modelled()).toEqual([]);
+            expect(props.modelObjects()).toEqual([]);
             for (const item of items) {
-                const picture = room.standingPieces().get(item.instanceId);
-                expect(picture, `${item.furnitureId} stands`).toBeDefined();
-                expect((picture!.material as THREE.Material).visible, `${item.furnitureId} shows its picture`).toBe(true);
+                const drawn = props.pieceObjects(item.instanceId);
+                expect(drawn, `${item.furnitureId} stands`).toHaveLength(1);
+                expect(drawn[0].visible, `${item.furnitureId} shows its picture`).toBe(true);
             }
-            room.dispose();
+            props.dispose();
         });
     }
 });
