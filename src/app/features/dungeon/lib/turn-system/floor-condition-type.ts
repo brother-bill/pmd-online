@@ -44,11 +44,11 @@ export const TERRAIN_PULSE_TYPES: Readonly<Partial<Record<FloorConditionType, st
     psychicTerrain: 'Psychic',
 };
 
-/** The moves the terrain changes by name (`floor-conditions.ts`), and the one that ends it. */
+/** The moves the terrain changes by name (`floor-conditions.ts`), and the ones that end it. */
 export const TERRAIN_PULSE_MOVE = 'Terrain Pulse';
 export const EXPANDING_FORCE_MOVE = 'Expanding Force';
 export const GRASSY_GLIDE_MOVE = 'Grassy Glide';
-export const TERRAIN_ENDING_MOVE = 'Ice Spinner';
+export const TERRAIN_ENDING_MOVES: ReadonlySet<string> = new Set(['Ice Spinner', 'Steel Roller']);
 
 /** Grassy Terrain's halved quakes (Super Mystery Dungeon). */
 export const GRASSY_HALVED_MOVES: ReadonlySet<string> = new Set(['Earthquake', 'Bulldoze', 'Magnitude']);

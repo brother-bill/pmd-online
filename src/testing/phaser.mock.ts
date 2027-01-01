@@ -194,6 +194,13 @@ export const PHASER_EVENTS = {
  */
 class GamepadPlugin {}
 
+/** `Phaser.Input.Keyboard.JustDown` (`keys/JustDown.js`): true once a press, and reading it spends it. */
+function justDown(key: { _justDown: boolean }): boolean {
+    const down = key._justDown;
+    key._justDown = false;
+    return down;
+}
+
 /**
  * The `Phaser.Input` surface the walkers reach for.
  * Key codes are Phaser's own (`Input.Keyboard.KeyCodes`), verbatim.
@@ -201,7 +208,7 @@ class GamepadPlugin {}
 export const PHASER_INPUT = {
     Events: { UPDATE: 'update' },
     Gamepad: { GamepadPlugin },
-    Keyboard: { KeyCodes: { SHIFT: 16, ESC: 27, SPACE: 32, OPEN_BRACKET: 219, CLOSED_BRACKET: 221 } },
+    Keyboard: { JustDown: justDown, KeyCodes: { SHIFT: 16, ESC: 27, SPACE: 32, OPEN_BRACKET: 219, CLOSED_BRACKET: 221 } },
 } as const;
 
 /**

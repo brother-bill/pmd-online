@@ -240,7 +240,7 @@ import { blastFloor, blastShieldLine, explosionStopped } from './explosion-blast
 import { noteStageRaises } from './stats-rose';
 import { hasLiveType, liveTypes, typeStateChangesNothing } from './live-types';
 import { castFails, smotheredBySky } from './cast-fails';
-import { noteMoveUsed, targetSparedBy } from './move-conditions';
+import { moveFailsOn, noteMoveUsed, targetSparedBy } from './move-conditions';
 
 
 /**
@@ -927,8 +927,9 @@ export class CombatResolver {
         // A move whose user does not meet its condition fails outright, before
         // it aims (`castFails`): Double Shock with no Electric to pay with
         // (doc 98), Last Resort with another move still unused, a Snore
-        // from a user that is awake (doc 83 §3.18), a Fire move in Primordial
-        // Sea's rain, which says so.
+        // from a user that is awake (doc 83 §3.18), Steel Roller with no
+        // terrain on the floor, a Fire move in Primordial Sea's rain, which
+        // says so.
         if (!isRegularAttack && castFails(attacker, moveName, context)) {
             context.addMessage(usedMove(attacker, moveName));
             const sky = smotheredBySky(attacker, moveName, context);
@@ -1232,8 +1233,12 @@ export class CombatResolver {
 
         const messages: LogLine[] = [];
         if (hit.miss) {
+            // The wire says only that it did nothing. A move that fails on
+            // this target never rolled, so that is why, not a miss.
+            const failed = moveFailsOn(moveName, attacker, target);
+            if (failed) context.addMessage(usedMoveOn(attacker, moveName, target));
             messages.push(
-                logLine('dungeon.log.combat.missed', {
+                failed ? logLine('dungeon.log.combat.failed') : logLine('dungeon.log.combat.missed', {
                     name: who(attacker),
                     move: moveName,
                     target: who(target),
@@ -3363,9 +3368,10 @@ export class CombatResolver {
 
         // A one-hit KO has no effect on a boss or on a higher level (doc 83
         // §4.5), nor a Dream Eater on a target that is awake, nor a Captivate
-        // on one that is not of the opposite gender (§3.18): said
-        // before the accuracy roll, so the refusal draws nothing and reads as
-        // what it is, not as a miss.
+        // on one that is not of the opposite gender (§3.18). Poltergeist,
+        // Synchronoise and Sky Drop fail on the targets `moveFailsOn` names.
+        // Said before the accuracy roll, so the refusal draws nothing and
+        // reads as what it is, not as a miss.
         const weather = context.getWeather?.();
         const ownAccuracy = typeless
             ? (move?.accuracy ?? 100)
@@ -3373,7 +3379,9 @@ export class CombatResolver {
               ? null
               : strikeMoveAccuracy(move, attacker, target, weather, use);
         if (ownAccuracy === null) {
-            const refused = noEffect(target);
+            const refused = !typeless && moveFailsOn(moveName, attacker, target)
+                ? logLine('dungeon.log.combat.failed')
+                : noEffect(target);
             context.addMessage(refused);
             return {
                 hit: false,

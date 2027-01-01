@@ -138,7 +138,6 @@ export class TitleScene extends BaseScene {
         // other colour between the two scenes.
         camera.setBackgroundColor(this.fadeFrom === 'white' ? '#ffffff' : '#000000');
         this.confirm = new OneShot<void>(() => this.leave());
-        this.padWasDown = false;
         this.poster = undefined;
         this.loop = undefined;
         this.loopPlaying = false;
@@ -248,12 +247,18 @@ export class TitleScene extends BaseScene {
             camera.fadeIn(BALANCE.titleSequence.fadeMs, 0, 0, 0);
         }
 
-        this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
-            if (['Enter', ' ', 'Spacebar'].includes(event.key)) this.confirm.fire();
-        });
+        this.listenForStart();
         this.input.on('pointerdown', () => this.confirm.fire());
         // Tap anywhere is the start: the touch stick must not take a tap in its corner
         this.holdCanvasTouches();
+    }
+
+    /** Enter, Space, or the pad's (`onUpdate`): a press made here, not the one that skipped the film, still held. */
+    private listenForStart(): void {
+        this.padWasDown = true;
+        this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+            if (!event.repeat && ['Enter', ' ', 'Spacebar'].includes(event.key)) this.confirm.fire();
+        });
     }
 
     override onUpdate(): void {

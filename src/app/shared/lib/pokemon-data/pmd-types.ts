@@ -208,8 +208,7 @@ export interface PMDDamageContext {
     weather?: string;
     /**
      * The terrain on the floor (#6486, part 15), read by Quark Drive as
-     * `weather` is by Protosynthesis, and by Steel Roller, which deals
-     * damage only on one. Never handed to the calc: the
+     * `weather` is by Protosynthesis. Never handed to the calc: the
      * terrain's own boost to a move is the combat resolver's floor scale
      * (`floorConditionDamageScale`). Absent is a floor without one.
      */
@@ -390,8 +389,6 @@ export interface PMDDamageContext {
      */
     defenderGrounded?: boolean;
     wonderRoom?: boolean;
-    /** The target holds an item: read by Poltergeist, which the calc gives no damage without one. */
-    defenderHoldsItem?: boolean;
     /**
      * The type this use strikes as, when it is not the move's own, for every
      * move: the turn system's answer (`strikeMoveType`). An ability's
@@ -403,7 +400,8 @@ export interface PMDDamageContext {
      * A Colosseum bout sealed under rules 1 or 2 (`colosseum-rules.ts`): the
      * roll keeps the type the calculator gives a move by its name, and the
      * chart the move's own, as both did then, and a move the calculator has
-     * no data for (Cut) still deals 1. Written for nothing else.
+     * no data for (Cut), or whose condition it finds unmet (Poltergeist),
+     * still deals 1. Written for nothing else.
      */
     oldMoveTypes?: boolean;
     /**

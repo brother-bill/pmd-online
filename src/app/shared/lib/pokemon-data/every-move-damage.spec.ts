@@ -40,8 +40,6 @@ const UNLISTED = EVERY_MOVE.filter(name => !pmdGenerations.get(9).moves.get(name
 const NEEDS: Readonly<Record<string, Partial<PMDDamageContext>>> = {
     // The user's HP below the target's.
     'Endeavor': { attackerHp: 50 },
-    'Poltergeist': { defenderHoldsItem: true },
-    'Steel Roller': { terrain: 'grassyTerrain' },
 };
 
 describe('every damaging move', () => {
@@ -53,6 +51,19 @@ describe('every damaging move', () => {
     it.each(Object.entries(NEEDS))('%s is damage where its rule is met', (move, met) => {
         expect(Math.min(...hits(move, met).map(([min]) => min))).toBeGreaterThan(20);
     });
+});
+
+/**
+ * The calculator has conditions of its own, by move name, and answers 0 where
+ * one is not met: a Synchronoise into a Golem, a Sky Drop on a Snorlax. The
+ * turn system owns those conditions and fails the move itself, so a strong
+ * move that deals 1 to anybody here is one it has to be taught.
+ */
+it('no move of 60 power or more deals 1 to any one of them', () => {
+    const met = (move: string) => NEEDS[move] ?? {};
+    const strong = EVERY_MOVE.filter(move => getPMDMove(move).basePower >= 60);
+    expect(strong.length).toBeGreaterThan(400);
+    expect(strong.filter(move => hits(move, met(move)).some(([, max]) => max <= 1))).toEqual([]);
 });
 
 describe('the moves the calculator has no data for', () => {
@@ -97,6 +108,6 @@ describe('the moves the calculator has no data for', () => {
 
     it('an old Colosseum bout still deals its 1', () => {
         for (const move of ['Cut', 'Hold Back', 'Burn Up', 'V-create']) expect(feeble(move, { oldMoveTypes: true }), move).toBe(true);
-        expect(feeble('Steel Roller', { terrain: 'grassyTerrain', oldMoveTypes: true })).toBe(true);
+        for (const move of ['Steel Roller', 'Poltergeist']) expect(feeble(move, { terrain: 'grassyTerrain', oldMoveTypes: true }), move).toBe(true);
     });
 });
