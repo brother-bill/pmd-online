@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { BOARD } from '../../../shared/config/balance.config';
 import { dungeonNameById } from '../../../shared/config/dungeon-registry';
 import {
@@ -27,9 +27,9 @@ export type StoryQuestAcceptance = 'accepted' | 'full' | 'duplicate' | 'expediti
  */
 @Injectable({ providedIn: 'root' })
 export class StoryQuestService {
+    private readonly text = injectText();
     private readonly save = inject(SaveService);
     private readonly dialogs = inject(DialogService);
-    private readonly trans = inject(TranslationService);
     private readonly storyState = inject(StoryStateService);
     private readonly grants = inject(ItemGrantService);
 
@@ -154,9 +154,5 @@ export class StoryQuestService {
             ...(cast ? { player: cast.current.hero.name, partner: cast.current.partner.name } : {}),
             ...story,
         };
-    }
-
-    private text(key: string, params?: Record<string, string | number>): string {
-        return String(this.trans.instant(key, params));
     }
 }

@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { hubVisitorForDayKey } from '@singularity/pmd-contracts';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { SaveService } from '../../../core/services/save/save.service';
 import { StoryStateService } from './story-state.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
@@ -66,9 +66,9 @@ const HISTORY_CAP = 32;
  */
 @Injectable({ providedIn: 'root' })
 export class HubChatterService {
+    private readonly t = injectText();
     private readonly save = inject(SaveService);
     private readonly storyState = inject(StoryStateService);
-    private readonly trans = inject(TranslationService);
     private readonly serverClock = inject(ServerClock);
     private readonly crashReports = inject(CrashReportService);
 
@@ -171,7 +171,7 @@ export class HubChatterService {
                 // "Nib" again after A4-7a (doc 71 §12).
                 nib: nibName(
                     stripChoicePrefix(record.choices)[NIB_NICKNAME_CHOICE_ID] ?? null,
-                    key => String(this.trans.instant(key)),
+                    key => this.t(key),
                     stripPrefix(record.beats).has(NIB_NAME_RETURNED_BEAT),
                 ),
             },
@@ -256,23 +256,16 @@ export class HubChatterService {
             return this.storyState.speciesName(PARTY_POST_KEEPERS.zangoose.species);
         }
         const key = `${member.keyBase}.name`;
-        const value = this.trans.instant(key);
-        return typeof value === 'string' && value !== key
-            ? value
-            : this.storyState.speciesName(member.species);
+        const value = this.t(key);
+        return value !== key ? value : this.storyState.speciesName(member.species);
     }
 
     private resolve(def: ChatterDef): ChatterLine[] {
         return chatterLineKeys(def).map((key, index) => ({
             speaker: chatterSpeakerAt(def, index),
-            text: this.text(key),
+            // A missing key renders AS the key: authors see the gap (doc 14 §3).
+            text: this.t(key, this.params),
         }));
-    }
-
-    /** A missing key renders AS the key — authors see the gap (doc 14 §3). */
-    private text(key: string): string {
-        const value = this.trans.instant(key, this.params);
-        return typeof value === 'string' ? value : key;
     }
 }
 

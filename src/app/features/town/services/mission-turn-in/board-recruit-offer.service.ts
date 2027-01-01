@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { ScreenNoticeService } from '../../../../core/services/screen-notice/screen-notice.service';
@@ -36,10 +36,10 @@ export type BoardRecruitAnswer = 'joined' | 'declined' | 'roster-full';
  */
 @Injectable({ providedIn: 'root' })
 export class BoardRecruitOfferService {
+    private readonly t = injectText();
     private readonly save = inject(SaveService);
     private readonly dialogs = inject(DialogService);
     private readonly notices = inject(ScreenNoticeService);
-    private readonly trans = inject(TranslationService);
     private readonly registerList = inject(RegisterListService);
 
     async ask(offer: BoardRecruitOffer): Promise<BoardRecruitAnswer> {
@@ -88,10 +88,5 @@ export class BoardRecruitOfferService {
             // A notice: OK, the frame's X and Escape all close it.
             { disableClose: false },
         );
-    }
-
-    private t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

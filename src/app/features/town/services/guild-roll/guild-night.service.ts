@@ -1,6 +1,6 @@
 import { DOCUMENT, DestroyRef, Injectable, Injector, computed, effect, inject, untracked } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { GuildNight } from '@singularity/pmd-contracts';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { ScreenNoticeService } from '../../../../core/services/screen-notice/screen-notice.service';
@@ -39,12 +39,12 @@ type Told = Partial<Record<NightLine, string>>;
  */
 @Injectable({ providedIn: 'root' })
 export class GuildNightService {
+    private readonly t = injectText();
     private readonly guilds = inject(GuildRollService);
     private readonly auth = inject(PmdAuthService);
     private readonly clock = inject(GAME_CLOCK);
     private readonly rewards = inject(GuildNightCollectService);
     private readonly notices = inject(ScreenNoticeService);
-    private readonly trans = inject(TranslationService);
     private readonly document = inject(DOCUMENT);
     private readonly injector = inject(Injector);
     private readonly destroyRef = inject(DestroyRef);
@@ -214,11 +214,6 @@ export class GuildNightService {
         if (userId === null) return {};
         if (this.told?.userId !== userId) this.told = { userId, lines: readTold(userId) };
         return this.told.lines;
-    }
-
-    private t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }
 

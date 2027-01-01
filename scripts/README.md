@@ -26,6 +26,11 @@ never as missing. `sync-sprite-coverage.ts`, `validate-boot-assets.ts`,
 `validate-dungeon-registry.ts`, `audit-item-assets.ts` and
 `audit-asset-refs.ts` use it.
 
+`audit-asset-refs.ts` also reports the reverse, files that are there and that
+nothing asks for, against
+[`assets/unused-assets.json`](assets/unused-assets.json)
+([how](../docs/asset-cdn.md#files-nothing-asks-for-any-more)).
+
 ## Pointing scripts at a local asset folder
 
 Every script that reads the asset tree (sprites, manifests, atlases,

@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, isDevMode, signal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { stallSlotsForTier } from '@singularity/pmd-contracts';
 import type { VaultItem, VaultPokemon } from '@singularity/pmd-contracts';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { rankForRp } from '../../../../dungeon/lib/progression';
 import { MarketService, refusalLine } from '../../../services/market.service';
 import type { MarketRefusal, MarketSource } from '../../../services/market.service';
@@ -79,10 +79,10 @@ export interface TradePostSummary {
  */
 @Injectable()
 export class TradePostStore {
+    readonly t = injectText();
     readonly market = inject(MarketService);
     private readonly save = inject(SaveService);
     private readonly storyState = inject(StoryStateService);
-    private readonly trans = inject(TranslationService);
 
     /** What the labels read; handed to every helper in `trade-post-labels.ts`. */
     readonly labels: PostLabelContext = {
@@ -210,10 +210,6 @@ export class TradePostStore {
     /** A read is in flight; the shell's poll waits its turn. */
     get loading(): boolean {
         return this.busy;
-    }
-
-    t(key: string, params?: Record<string, string | number>): string {
-        return String(this.trans.instant(key, params));
     }
 
     /** Size the stall from the team's rank. Called once, as the Post opens. */

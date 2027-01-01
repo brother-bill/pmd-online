@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { MusicService } from '../../../core/services/music/music.service';
 import { CAMP_BGM, NIGHT_BGM, PLOT_BGM } from '../../../shared/config/music-registry';
 
@@ -51,8 +51,8 @@ function stored(): HomeSong | null {
  */
 @Injectable({ providedIn: 'root' })
 export class HomeSongService {
+    private readonly t = injectText();
     private readonly music = inject(MusicService);
-    private readonly translations = inject(TranslationService);
     private readonly _choice = signal(stored());
     /** The song chosen for every hour, or null: the home's own by the hour. */
     readonly choice = this._choice.asReadonly();
@@ -101,9 +101,5 @@ export class HomeSongService {
     /** The song button, wherever it is drawn. */
     openMenu(): void {
         this.opener()?.();
-    }
-
-    private t(key: string, params?: Record<string, string>): string {
-        return this.translations.instant(key, params) as string;
     }
 }

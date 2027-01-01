@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
@@ -77,13 +77,13 @@ export function eggItemGrantId(eggId: string): string {
  */
 @Injectable({ providedIn: 'root' })
 export class EggHatchService {
+    private readonly t = injectText();
     private readonly eggs = inject(EggService);
     private readonly save = inject(SaveService);
     private readonly registry = inject(RegistryService);
     private readonly clock = inject(ServerClock);
     private readonly grants = inject(ItemGrantService);
     private readonly notices = inject(ScreenNoticeService);
-    private readonly trans = inject(TranslationService);
     private readonly crashReports = inject(CrashReportService);
 
     /** The hatch in progress, so a second press waits for the first. */
@@ -179,10 +179,5 @@ export class EggHatchService {
         this.noticed.add(egg.id);
         this.notices.show({ text: this.t('story.eggs.notice.moving'), dismissLabel: this.t('story.eggs.notice.dismiss') });
         return true;
-    }
-
-    private t(key: string): string {
-        const value = this.trans.instant(key);
-        return typeof value === 'string' ? value : key;
     }
 }
