@@ -108,3 +108,19 @@ export function heldToMaxHp(stats: { hp: number; maxHp: number }): void {
     stats.maxHp = Math.min(stats.maxHp, BALANCE.boostLimits.maxHp);
     stats.hp = Math.min(stats.hp, stats.maxHp);
 }
+
+/**
+ * Move a body's max HP by `by`, never past the most a Pokémon has. What that
+ * limit cuts off is kept on the body (`EntityStats.maxHpCut`) and counts
+ * again as soon as there is room, so a forme with more HP gives back exactly
+ * what it was given (doc 114 §3.3). A body built with more keeps it. Returns
+ * how much its max HP really moved; current HP is the caller's.
+ */
+export function moveMaxHp(stats: { maxHp: number; maxHpCut?: number }, by: number): number {
+    const before = stats.maxHp;
+    const whole = before + (stats.maxHpCut ?? 0) + by;
+    stats.maxHp = Math.max(1, Math.min(whole, Math.max(BALANCE.boostLimits.maxHp, before)));
+    if (whole > stats.maxHp) stats.maxHpCut = whole - stats.maxHp;
+    else delete stats.maxHpCut;
+    return stats.maxHp - before;
+}

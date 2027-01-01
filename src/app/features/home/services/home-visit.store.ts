@@ -172,7 +172,7 @@ export class HomeVisitStore {
         }
         if (visitors.length === 0) return;
 
-        // A tier-0 host sends its campsite too: the starter tent on the
+        // A tier-0 host sends its campsite too: the tent on the
         // host's ground, with the transient tent as its one room. Null only
         // when the local save would not make a home a peer could draw, and
         // then the visitor's wait times out into the authored "nobody is

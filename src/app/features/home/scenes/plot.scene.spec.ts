@@ -621,19 +621,6 @@ describe('the outdoor plot and the camp 3D view', () => {
         });
         // Copies of the scene's points, so the view cannot move the yard.
         expect(facts.yardOrigin).not.toBe(Reflect.get(f.scene, 'yardOrigin'));
-        // A themed house whose sheets are not up is drawn as the plain house, and the
-        // camp is told which house it stands for, so it can ask that house's model (#2474).
-        Object.assign(f.scene, {
-            viewStructure: () => ({ id: 'house', sheet: 'House.None', art: { w: 112, h: 112 } }),
-            standingStructure: () => ({ id: 'h1s10', sheet: 'House_Hero_Mudkip_V1.None', art: { w: 112, h: 112 } }),
-            sheetLoader: { exists: (_kind: string, key: string) => key === 'House.None' },
-        });
-        expect(Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene).house)
-            .toEqual({
-                structure: 'house', intended: 'h1s10', sheet: 'House.None', w: 112, h: 112, door: { x: 260, y: 180 },
-                modelSetbacks: { house_h1s10: houseModelSetbackWorld('house_h1s10'), house_house: houseModelSetbackWorld('house_house') },
-            });
-        Object.assign(f.scene, { standingStructure: () => ({ id: 'tent', sheet: 'Tent.None', art: { w: 48, h: 48 } }) });
         // No sheet yet, no sign on this map, no yard: nulls, never a guess.
         Object.assign(f.scene, { sheetLoader: { exists: () => false }, anchors: {}, yardRoom: () => undefined });
         expect(Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene)).toMatchObject({ house: null, sign: null, yard: null });

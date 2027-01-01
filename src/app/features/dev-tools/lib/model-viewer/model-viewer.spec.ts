@@ -39,7 +39,7 @@ describe('modelViewerEntries', () => {
     });
 
     it('puts each family where its id helper says', () => {
-        expect(modelViewerKind('house_tent_mudkip')).toBe('house');
+        expect(modelViewerKind('house_tent')).toBe('house');
         expect(modelViewerKind('flower_rose_bloom')).toBe('flower');
         expect(modelViewerKind('crop_reviver_bud')).toBe('crop');
         expect(modelViewerKind('pickup_wood')).toBe('pickup');
@@ -48,7 +48,6 @@ describe('modelViewerEntries', () => {
         expect(modelViewerKind('lake_jetty')).toBe('lake');
         expect(modelViewerKind('lake_reeds_b')).toBe('lake');
         expect(modelViewerKind('sign_crossroads')).toBe('sign');
-        expect(modelViewerKind('mission_board')).toBe('sign');
         expect(modelViewerKind('bench')).toBe('furniture-yard');
         expect(modelViewerKind('bookshelf')).toBe('furniture-room');
     });

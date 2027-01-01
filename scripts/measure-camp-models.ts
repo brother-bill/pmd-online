@@ -40,8 +40,8 @@ const CONCURRENCY = 8;
 
 /** The camp's own families, by id prefix: the landscape, the structures, the pickups, the beds. */
 const CAMP_FAMILY = /^(scenery_|house_|pickup_|flower_|crop_)/;
-/** Camp rows outside those families: Sudowoodo's stand (`WARES_STALL_MODEL`). */
-const CAMP_EXTRA: readonly string[] = ['sudowoodo_stand'];
+/** Rows outside those families: Sudowoodo's stand (`WARES_STALL_MODEL`), the road sign (`CAMP_3D_LOT_SIGN_MODEL`) and the lake's lantern. */
+const CAMP_EXTRA: readonly string[] = ['sudowoodo_stand', 'sign_crossroads', 'iron_lantern'];
 
 /**
  * Which shipped rows this measures: every row of a camp family or in

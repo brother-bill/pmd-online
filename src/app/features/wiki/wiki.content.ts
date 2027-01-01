@@ -2,7 +2,7 @@ import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
     REGISTRATION_CONFIG, BOARD_REWARD_TUNING, DAILY_JOBS_MAX, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, RESCUE_SHORTCUTS, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
-    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
+    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rescueShortcutChance, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { bagLimitFor } from '../../shared/config/bag-limits.config';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
@@ -15,9 +15,8 @@ import { FLOWER_SPECIES_DEFS, type FlowerStage } from '../../shared/config/flowe
 import { CROPS } from '../../shared/config/crops.config';
 import { stageFraction } from '../../shared/lib/garden/garden-growth';
 import { scrollRecipesFor } from '../../shared/lib/material-haul/material-haul';
-import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
+import { getFurniturePiece } from '../../shared/config/furniture-registry';
 import { EVOLUTION_STALL_DUNGEONS } from '../../shared/config/shops/evolution-stall.config';
-import type { FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import { CAMPS } from '../../shared/config/terrain-registry';
 import type { ItemCategoryId, ItemDef, MinimapReveal } from '../../shared/config/item-registry';
@@ -44,6 +43,7 @@ import { bellyDrainScale, linkedChainBellyCost } from '../dungeon/lib/turn-syste
 import { buildsMonsterHouses } from '../dungeon/lib/dungeon-generator/floor-generation-profile';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
+import { ownStat } from '../../shared/lib/permanent-boosts/boost-limits';
 import { HELD_FORMES } from '../../shared/lib/pokemon-data/held-formes';
 import { megaFormes, primalFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
@@ -573,9 +573,10 @@ function abilityDetail(effect: PMDAbilityEffect): string {
 /** The abilities only a Primal has (doc 109): left out while nobody can become one. */
 const PRIMAL_ABILITIES: ReadonlySet<string> = new Set(primalFormes().map(primal => primal.ability));
 
-/** Every ability the pages describe. */
+/** Every ability the pages describe. Power Construct waits for its switch (doc 114). */
 const WIKI_ABILITIES: readonly PMDAbilityEffect[] = Object.values(PMD_ABILITY_EFFECTS)
-    .filter(effect => BALANCE.formeItems.dropsEnabled || !PRIMAL_ABILITIES.has(effect.name));
+    .filter(effect => BALANCE.formeItems.dropsEnabled || !PRIMAL_ABILITIES.has(effect.name))
+    .filter(effect => BALANCE.zygardeComplete.enabled || effect.name !== 'Power Construct');
 
 export const ABILITY_TABLE: WikiTable = {
     caption: 'Abilities',
@@ -1201,6 +1202,26 @@ export function formeItemTopics(enabled: boolean = BALANCE.formeItems.dropsEnabl
 }
 
 /**
+ * Complete Zygarde (doc 114 §3), once Power Construct is on
+ * (`BALANCE.zygardeComplete.enabled`; off, nothing here is on the page).
+ */
+export function zygardeTopics(enabled: boolean = BALANCE.zygardeComplete.enabled): readonly WikiTopic[] {
+    const hpAt100 = (species: string) => ownStat(species, 'maxHp', 100) ?? 0;
+    return enabled
+        ? [{
+            title: 'Complete Zygarde',
+            paragraphs: [
+                `Every Zygarde has the ability Power Construct beside its Aura Break, the 50% and the 10% Forme alike. When one on your team ends its turn with ${percent(BALANCE.abilities.powerConstructHpFraction)} of its HP or less, it changes into its Complete Forme by itself, as leader or partner. It costs no turn and needs no item.`,
+                `Complete Forme has far more HP: ${hpAt100('Zygarde-Complete')} at level 100, where the 50% Forme has ${hpAt100('Zygarde')} and the 10% Forme ${hpAt100('Zygarde-10%')}. Its HP stays at the same share of the maximum, so the change does not heal it. No Pokémon has more than ${BALANCE.boostLimits.maxHp} HP, so a Zygarde with very many Life Seeds gains less.`,
+                'It stays Complete until the floor ends, however much it heals. On the next floor it is in its own form again, or Complete at once if it still has half its HP or less. A Reviver Seed brings it back in the form it fainted in.',
+                'A wild Zygarde and the one in Southern Cavern do not change.',
+            ],
+            difference: 'In the main series it keeps the damage it has taken, so the change gives it HP, and it lasts for the battle. Here it keeps its share of HP, and it lasts for the floor.',
+        }]
+        : [];
+}
+
+/**
  * The Mirror Ribbon (doc 111), once it can be found
  * (`BALANCE.genderItem.dropsEnabled`; off, nothing here is on the page). The
  * rules are `GenderItemService`'s.
@@ -1541,10 +1562,14 @@ export const RESCUE_CODE_STEPS = {
  */
 export function rescueShortcutBullets(enabled: boolean = BALANCE.rescueShortcuts.enabled): readonly string[] {
     if (!enabled) return [];
-    const { firstRankTier, floorsPerRoll, minSkip, maxSkip } = RESCUE_SHORTCUTS;
+    const { firstRankTier, lastRankTier, baseChancePercent, chancePercentPerTier, floorsPerRoll, minSkip, maxSkip } = RESCUE_SHORTCUTS;
+    const { clearsToOpen, clearsPerTier } = BALANCE.rescueShortcuts;
     const rank = RANK_TIERS.find(({ tier }) => tier === firstRankTier)?.name;
+    const most = Math.round(rescueShortcutChance(lastRankTier) * 100);
     return [
-        `On a rescue deeper than B${floorsPerRoll}F, in a dungeon you have cleared, a team of ${rank} rank or higher sometimes finds a shortcut at the stairs. It skips ${minSkip} to ${maxSkip} floors. You always walk at least half of the way.`,
+        `On a rescue deeper than B${floorsPerRoll}F, in a dungeon you have cleared, a team sometimes finds a shortcut at the stairs. It skips ${minSkip} to ${maxSkip} floors. You always walk at least half of the way.`,
+        `You find shortcuts from ${rank} rank up, or at any rank in a dungeon you have cleared ${clearsToOpen} times. There is one chance for every ${floorsPerRoll} floors above the rescue, and each is ${baseChancePercent}% to start with. Every rank above ${rank} adds ${chancePercentPerTier} points, and so do every ${clearsPerTier} clears of that dungeon after the first ${clearsToOpen}, up to ${most}%.`,
+        'In a party, everybody must have cleared the dungeon, and the rank and clears of the player who set out count. A dungeon you cleared before the game began to count starts at 1 clear.',
     ];
 }
 
@@ -1615,36 +1640,6 @@ export const TOWN_FEATURE_TABLE: WikiTable = {
         TOWN_FEATURE_NAMES[feature.id] ?? feature.id,
         sentenceCase(townFeatureOpens(feature.id)),
     ]),
-};
-
-// ─── Home ───
-
-/** A set's name and finished effect as en.json words them; the spec checks both. */
-export const FURNITURE_SET_NAMES: Readonly<Record<FurnitureSetId, string>> = {
-    cottage: 'Woodland Cottage',
-    cafe: 'Corner Café',
-    crystal: 'Crystal Grotto',
-    music: 'Music Room',
-    spooky: 'Haunted Parlor',
-    winter: 'Winter Lodge',
-    hearth: 'Hearthside Kitchen',
-    brook: 'Brookstone Washroom',
-    chart: 'Chartroom Study',
-    burrow: 'Snug Burrow',
-    ember: 'Emberglow Parlor',
-};
-export const FURNITURE_SET_EFFECTS: Readonly<Record<FurnitureSetId, string>> = {
-    cottage: 'fireflies drift here now',
-    cafe: 'morning light fills the room now',
-    crystal: 'the room sparkles under moonlight now',
-    music: 'music plays here now',
-    spooky: 'a hush falls over the room now',
-    winter: 'snow falls by candlelight here now',
-    hearth: 'the room glows like morning, and everyone lingers now',
-    brook: 'soap bubbles drift here, and everyone rests now',
-    chart: 'the room glows by candlelight, and everyone keeps still and quiet now',
-    burrow: 'moonlight fills the room, and everyone dozes off now',
-    ember: 'the room glows by candlelight, and everyone lingers by the fire now',
 };
 
 // ─── Player trade ───
@@ -1832,19 +1827,10 @@ export const STORY_RECIPES: readonly string[] = RECIPES_OFFERED
     .filter(recipe => recipe.learn === 'story')
     .map(recipeOutputName);
 
-/** What each rank-up's recipe makes, with the rank that teaches it: "Bronze Trophy at Bronze". */
-export const RANK_RECIPES: readonly string[] = RECIPES_OFFERED.flatMap(recipe => {
-    const gate = recipe.taughtBy;
-    if (gate?.kind !== 'rank') return [];
-    return [`${recipeOutputName(recipe)} at ${RANK_TIERS.find(t => t.tier === gate.tier)?.name ?? `rank ${gate.tier}`}`];
-});
-
 /** What teaches a recipe besides a scroll, where anything does. */
-const TAUGHT_RECIPES = [
-    STORY_RECIPES.length ? `The story teaches you these as it goes on: ${listAnd(STORY_RECIPES)}. ` : '',
-    RANK_RECIPES.length ? `Reaching a new rank teaches these: ${listAnd(RANK_RECIPES)}. ` : '',
-    STORY_RECIPES.length || RANK_RECIPES.length ? 'No scroll teaches them. ' : '',
-].join('');
+const TAUGHT_RECIPES = STORY_RECIPES.length
+    ? `The story teaches you these as it goes on: ${listAnd(STORY_RECIPES)}. No scroll teaches them. `
+    : '';
 
 export const CRAFT_STATION_TABLE: WikiTable = {
     caption: 'What the Crafting Table makes',
@@ -2536,7 +2522,7 @@ function junkPrize(entries: readonly FishingJunkEntry[]): string {
         case 'berry': return `${items}, into your bag`;
         case 'material': return `${items} ×${first.qty ?? 1}, into your bag`;
         case 'furniture': {
-            const pieces = listOr(entries.map(junk => FURNITURE_REGISTRY[junk.furnitureId ?? '']?.label ?? junk.id));
+            const pieces = listOr(entries.map(junk => getFurniturePiece(junk.furnitureId ?? '')?.label ?? junk.id));
             return `${pieces} for your home. One you already own trades for ${commas(BALANCE.fishPearlMoney)} Poké.`;
         }
         case 'lines': return `One of Whiscash’s ${BALANCE.fishLinesTotal} lost lines. Once all are found, ${commas(BALANCE.fishPearlMoney)} Poké instead.`;
@@ -3254,6 +3240,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')] },
             ...formeItemTopics(),
+            ...zygardeTopics(),
             ...genderItemTopics(),
             { title: 'Lookalike items', paragraphs: [
                 'A lookalike wears the icon of a real item and has a name one letter or so away from it: an Oren Berry beside an Oran Berry. Its Info text is the real item’s, with “...?” after it, and nothing in the game says what it really does. This table does.',
@@ -3705,7 +3692,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: CRAFT_STATION_TABLE },
             { title: 'Recipes', paragraphs: [
                 `There are ${RECIPES_OFFERED.length} recipes. You know ${STARTER_RECIPES.length} from the start: ${listAnd(STARTER_RECIPES)}. Recipe scrolls teach most of the rest.`,
-                `${TAUGHT_RECIPES}You never lose a recipe, even if your rank drops.`,
+                `${TAUGHT_RECIPES}You never lose a recipe.`,
                 `The Workshop shelf sells ${WARES_CONFIG.scrollsPerDay} scrolls a day at ${BALANCE.crafting.scrollPrice} Poké each, the same for every player.`,
             ] },
             { title: 'Materials', paragraphs: [

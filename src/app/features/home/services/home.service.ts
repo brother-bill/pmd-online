@@ -17,9 +17,7 @@ import {
 import type { HomeSnapshot, HomeVisibility } from '../../../shared/lib/home-snapshot/home-snapshot';
 import { EXTERIOR_ID, roomsForTier, savedSize, tentRoom, yardShape } from '../../../shared/lib/home-layout/placement';
 import { sanitizeBaseTerrain } from '../../../shared/config/terrain-registry';
-import { homeStructureFor, sanitizeHouseId } from '../../../shared/config/home/house-registry';
-import { starterHomeTheme } from '../../../shared/config/home/starter-home.config';
-import type { StarterHomeTheme } from '../../../shared/config/home/starter-home.config';
+import { houseForTier, sanitizeHouseId } from '../../../shared/config/home/house-registry';
 import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import {
     closesToSomebody,
@@ -38,7 +36,6 @@ import { CrashReportService } from '../../../core/services/crash-report/crash-re
 import { PlayerAliasService } from '../../../core/services/alias/player-alias.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
-import { StoryStateService } from '../../story/services/story-state.service';
 import { HomeDirectoryPageSchema, VisitHomeResponseSchema, pmdHome } from '@singularity/pmd-contracts';
 import type { PmdHomeUpload } from '@singularity/pmd-contracts';
 import type { z } from 'zod';
@@ -139,26 +136,6 @@ export function modelHomeEntries(): HomeDirectoryEntry[] {
     }));
 }
 
-/**
- * The ORIGINAL hero's starter line (ticket #1583, part 4; #2474) — the quiz
- * starter's roster entry, followed through evolution — not whoever leads the
- * party today: the tent and the house are the body the player woke up in,
- * and a leader swap does not move house. Undefined for a hero on no starter
- * line, and for a cast that cannot be read yet (pre-quiz, a solo roster) or
- * at all: that is the plain tent and the plain house, never a failed read,
- * because the camp still has to stand.
- *
- * One reader for the plot (`HomeTerrainService`) and the snapshot builder
- * below, so the structure a visitor walks up to is the one the host stands in.
- */
-export async function heroStarterTheme(story: Pick<StoryStateService, 'cast'>): Promise<StarterHomeTheme | undefined> {
-    try {
-        return starterHomeTheme((await story.cast())?.original.hero.species);
-    } catch {
-        return undefined;
-    }
-}
-
 @Injectable({ providedIn: 'root' })
 export class HomeService {
     private readonly auth = inject(PmdAuthService);
@@ -166,7 +143,6 @@ export class HomeService {
     private readonly save = inject(SaveService);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly appearance = inject(AppearanceService);
-    private readonly story = inject(StoryStateService);
     private readonly crashReports = inject(CrashReportService);
     /** The home routes, through their route definitions (`pmdRoute`). */
     private readonly http = inject(HttpClient);
@@ -190,7 +166,7 @@ export class HomeService {
      * Tier 0 is the campsite (doc 22 §3.3): no editable room, so its one
      * room is the transient `tentRoom()` — the shape the canonical contract
      * accepts for a tier-0 home, sent as it is rather than dressed up as a
-     * saved `main` — and its structure is the hero's starter tent.
+     * saved `main` — and its structure is the tent.
      */
     async buildMine(): Promise<HomeSnapshot | null> {
         const [home, profile, leader, residents] = await Promise.all([
@@ -202,9 +178,6 @@ export class HomeService {
         const tier = home.tier ?? 0;
         const shapes = roomsForTier(tier);
         const campsite = shapes.length === 0;
-        // The hero's line themes the tent at tier 0 and the house from the
-        // deed on (`homeStructureFor`), so it is read at every tier.
-        const heroTheme = await heroStarterTheme(this.story);
         // Each resident's saved look and its nudges (parent #7316), so a
         // live visitor sees them dressed as they stand here. The upload
         // strips them (`publishableHomeSnapshot`).
@@ -234,14 +207,9 @@ export class HomeService {
             // whichever one this client happens to be standing on.
             //
             // The structure is the one STANDING, resolved for the tier, not the
-            // raw pick — so a tent-family id (ticket #1583, part 4) is what a
-            // visitor's `houseForTier` reads back at tier 0, and a hero
-            // house's id (#2474) from tier 1. It picks the 3D model; 2D draws
-            // the plain tent and house for everyone (`drawableHouse`). It is
-            // the HOST's hero that picks it; the visitor's client only ever
-            // reads this id back, and an older one clamps it to the house.
+            // raw pick, as `HomeTerrainService.structureFor` stands it here.
             terrain: sanitizeBaseTerrain(home.terrain),
-            house: homeStructureFor(sanitizeHouseId(home.house), tier, heroTheme).id,
+            house: houseForTier(sanitizeHouseId(home.house), tier).id,
             rooms,
             residents: residents.map((entry, index) => homeResidentSnap(entry, looks[index].ids, looks[index].fit)),
             teamName: this.aliases.teamNameForOthers(profile.teamName),

@@ -271,7 +271,10 @@ export interface RunStartPayload {
 
 /** The run's shortcuts as its starter tells the party (doc 105 §4, §7). */
 export interface RunShortcuts {
-    /** Rank tier (`RANK_TIERS`) of the player who set out: theirs counts, for everybody. */
+    /**
+     * The rank tier the run's odds go by, for everybody: that of the player
+     * who set out, raised by their clears of the dungeon (`shortcutRankTier`).
+     */
     rankTier: number;
     /** Floors the run's shortcuts have skipped so far; 0 before the first. */
     skipped: number;

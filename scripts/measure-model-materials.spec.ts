@@ -260,9 +260,9 @@ test('the surfaces the models are read against', () => {
 
 test('a row stands at its own scale, and a fitted room row at the room\'s fit to its piece', () => {
     const registry = MODEL_REGISTRY as Readonly<Record<string, ModelRow>>;
-    const anvil = standScaleFor('anvil', registry['anvil']);
-    assert.equal(anvil.source, 'row');
-    assert.equal(anvil.scale([1, 1, 1]), registry['anvil'].scale);
+    const boulder = standScaleFor('scenery_boulder', registry['scenery_boulder']);
+    assert.equal(boulder.source, 'row');
+    assert.equal(boulder.scale([1, 1, 1]), registry['scenery_boulder'].scale);
     const bed = standScaleFor('bed', registry['bed']);
     assert.equal(bed.source, 'fit');
     // The bed is 2 × 3 cells with a 36 px picture; a unit cube fits its narrower side.

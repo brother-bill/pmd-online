@@ -111,7 +111,7 @@ async function takeEveryKind({ save, codes }: Device): Promise<Mission[]> {
 function dungeon({ save, run }: Device) {
     const store = TestBed.inject(DungeonTurnStore);
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
-        run, saveService: save, dungeonTurnStore: store,
+        run, saveService: save, townRecords: { dungeonClears: async () => 0 }, dungeonTurnStore: store,
         trans: { instant: (key: string) => key },
         crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
         session: { isActive: () => false },
@@ -156,7 +156,7 @@ async function resume({ save, run }: Device, party = false) {
     vi.spyOn(answer, 'isCleared').mockResolvedValue(true);
     const db = TestBed.inject(DatabaseService);
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
-        run, db, save,
+        run, db, save, townRecords: { dungeonClears: async () => 0 },
         missionPlanAnswer: answer,
         auth: { accountVersion: 1 },
         session: {

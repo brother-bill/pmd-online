@@ -2064,7 +2064,6 @@
                 "many": "{{item}} x{{qty}}",
                 "undiscovered": "Undiscovered {{category}}",
                 "level": "Needs level {{level}}",
-                "locked-rank": "Locked: from a rank-up",
                 "locked-story": "Locked: from the story"
             },
             "makes": "Makes {{qty}}",
@@ -2089,7 +2088,6 @@
                 "short": "Not enough {{items}}.",
                 "short-item": "{{item}} ({{have}} of {{need}})",
                 "level": "Upgrade the Crafting Table to level {{level}} first.",
-                "locked-rank": "Reach {{rank}} rank to learn this recipe first.",
                 "locked-story": "You learn this recipe as the story goes on."
             },
             "announce": {
@@ -2114,7 +2112,6 @@
             "category": {
                 "all": "All",
                 "decor": "Furniture",
-                "statue": "Statues",
                 "cosmetic": "Wardrobe",
                 "powerup": "Power-ups",
                 "tool": "Tools",
@@ -2122,7 +2119,6 @@
             },
             "kind": {
                 "decor": "furniture",
-                "statue": "statue",
                 "cosmetic": "Wardrobe piece",
                 "powerup": "power-up",
                 "tool": "tool",
@@ -2130,7 +2126,6 @@
             },
             "learn": {
                 "scroll-haul": "You have not learned this recipe yet. The Workshop shelf at Sudowoodo Wares sells its recipe scroll, and a clear in {{biomes}} dungeons can turn one up.",
-                "rank": "You have not learned this recipe yet. You learn it on reaching {{rank}} rank.",
                 "story": "You have not learned this recipe yet. You learn it as the story goes on."
             },
             "from": {
@@ -6522,32 +6517,6 @@
                 "diary_green": "Green Diary",
                 "diary_purple": "Purple Diary"
             },
-            "sets": {
-                "cottage": "Woodland Cottage",
-                "cafe": "Corner Café",
-                "crystal": "Crystal Grotto",
-                "music": "Music Room",
-                "spooky": "Haunted Parlor",
-                "winter": "Winter Lodge",
-                "hearth": "Hearthside Kitchen",
-                "brook": "Brookstone Washroom",
-                "chart": "Chartroom Study",
-                "burrow": "Snug Burrow",
-                "ember": "Emberglow Parlor"
-            },
-            "set-effects": {
-                "cottage": "fireflies drift here now",
-                "cafe": "morning light fills the room now",
-                "crystal": "the room sparkles under moonlight now",
-                "music": "music plays here now",
-                "spooky": "a hush falls over the room now",
-                "winter": "snow falls by candlelight here now",
-                "hearth": "the room glows like morning, and everyone lingers now",
-                "brook": "soap bubbles drift here, and everyone rests now",
-                "chart": "the room glows by candlelight, and everyone keeps still and quiet now",
-                "burrow": "moonlight fills the room, and everyone dozes off now",
-                "ember": "the room glows by candlelight, and everyone lingers by the fire now"
-            },
             "editor": {
                 "opened": "Home editor open. Arrows move the cursor.",
                 "closed": "Home editor closed. Everything is saved.",
@@ -6560,11 +6529,6 @@
                 "empty-hands": "Nothing in hand. Pick something from the palette.",
                 "selected": "{{item}} in hand.",
                 "placed": "{{item}} placed.",
-                "set-complete": "Set complete: {{set}} ({{effect}})",
-                "sets": {
-                    "all-placed": "Every {{set}} piece is already in this room.",
-                    "none-owned": "None of the pieces {{set}} is missing are in your storeroom or bag."
-                },
                 "lifted": "{{item}} lifted. Move it and Place it, or go back to leave it where it was.",
                 "lift-cancelled": "{{item}} left where it was.",
                 "lift-loaded": "Something is sitting on {{item}}. Move that first.",
@@ -6659,19 +6623,6 @@
                 }
             },
             "resident": {
-                "set": {
-                    "cottage": "All these cottage pieces belong together. It feels like a little woodland home.",
-                    "cafe": "The café is all here now. I could sit and chat for hours.",
-                    "crystal": "You finished the crystal collection. Every corner catches the light.",
-                    "music": "All the music pieces are here. Shall we start a band?",
-                    "spooky": "The spooky collection is complete. I am only a little afraid of the furniture.",
-                    "winter": "The winter pieces look lovely together. I feel warmer just looking at them.",
-                    "hearth": "The kitchen is all here now. Something smells good already.",
-                    "brook": "The washroom is all here now. I could soak in that tub all afternoon.",
-                    "chart": "The study is all here now. Let's spread out a map and plan our next expedition.",
-                    "burrow": "The bedroom is all here now. I could curl up and nap right away.",
-                    "ember": "The parlor is all here now. Let's sit by the fire and warm up."
-                },
                 "room-mood": {
                     "cosy": "This room is cozy. I think I will stay a little longer.",
                     "lively": "There is so much life in this room. I feel like dancing.",
@@ -7224,102 +7175,6 @@
                 },
                 "hut": {
                     "name": "Tree Hut"
-                },
-                "tent_bulbasaur": {
-                    "name": "Bulbasaur Tent"
-                },
-                "tent_charmander": {
-                    "name": "Charmander Tent"
-                },
-                "tent_squirtle": {
-                    "name": "Squirtle Tent"
-                },
-                "tent_pikachu": {
-                    "name": "Pikachu Tent"
-                },
-                "tent_chikorita": {
-                    "name": "Chikorita Tent"
-                },
-                "tent_cyndaquil": {
-                    "name": "Cyndaquil Tent"
-                },
-                "tent_totodile": {
-                    "name": "Totodile Tent"
-                },
-                "tent_treecko": {
-                    "name": "Treecko Tent"
-                },
-                "tent_torchic": {
-                    "name": "Torchic Tent"
-                },
-                "tent_mudkip": {
-                    "name": "Mudkip Tent"
-                },
-                "tent_turtwig": {
-                    "name": "Turtwig Tent"
-                },
-                "tent_chimchar": {
-                    "name": "Chimchar Tent"
-                },
-                "tent_piplup": {
-                    "name": "Piplup Tent"
-                },
-                "tent_shinx": {
-                    "name": "Shinx Tent"
-                },
-                "tent_riolu": {
-                    "name": "Riolu Tent"
-                },
-                "tent_phanpy": {
-                    "name": "Phanpy Tent"
-                },
-                "hero_bulbasaur": {
-                    "name": "Bulbasaur House"
-                },
-                "hero_charmander": {
-                    "name": "Charmander House"
-                },
-                "hero_squirtle": {
-                    "name": "Squirtle House"
-                },
-                "hero_pikachu": {
-                    "name": "Pikachu House"
-                },
-                "hero_chikorita": {
-                    "name": "Chikorita House"
-                },
-                "hero_cyndaquil": {
-                    "name": "Cyndaquil House"
-                },
-                "hero_totodile": {
-                    "name": "Totodile House"
-                },
-                "hero_treecko": {
-                    "name": "Treecko House"
-                },
-                "hero_torchic": {
-                    "name": "Torchic House"
-                },
-                "hero_mudkip": {
-                    "name": "Mudkip House"
-                },
-                "hero_turtwig": {
-                    "name": "Turtwig House"
-                },
-                "hero_chimchar": {
-                    "name": "Chimchar House"
-                },
-                "hero_piplup": {
-                    "name": "Piplup House"
-                },
-                "hero_shinx": {
-                    "name": "Shinx House"
-                },
-                "hero_riolu": {
-                    "name": "Riolu House"
-                },
-                "hero_phanpy": {
-                    "name": "Phanpy House"
                 }
             },
             "view3d": {
@@ -9258,16 +9113,6 @@
                 "accept": "Sell it",
                 "decline": "Keep it"
             },
-            "swatches": {
-                "wallpaper": {
-                    "none-cleared": "Sudowoodo: “Wallpaper? Clear a dungeon and bring me the memory of it: that’s how a wallpaper gets made.”",
-                    "none-here": "Sudowoodo: “None of the places you’ve cleared make a wallpaper. Clear somewhere new and bring me the memory of it!”"
-                },
-                "floor": {
-                    "none-cleared": "Sudowoodo: “Nothing for the floor yet. Clear a dungeon and bring me the memory of it: that’s how a floor gets made.”",
-                    "none-here": "Sudowoodo: “None of the places you’ve cleared make a floor. Clear somewhere new and bring me the memory of it!”"
-                }
-            },
             "loading": "{{keeper}} is stocking the shelf…",
             "refresh": {
                 "button": "Refresh ({{cost}})",
@@ -9307,24 +9152,6 @@
                 },
                 "changed": "Sudowoodo: “Today’s stock just changed! Have another look before you buy.”",
                 "refused": "Sudowoodo: “I can’t sell you that one ({{code}}). Have another look at the shelf.”",
-                "weekday": {
-                    "monday": "Monday Items",
-                    "tuesday": "Tuesday Items",
-                    "wednesday": "Wednesday Items",
-                    "thursday": "Thursday Items",
-                    "friday": "Friday Items",
-                    "saturday": "Saturday Items",
-                    "sunday": "Sunday Items"
-                },
-                "season": {
-                    "new-year": "New Year wares are in, until {{until}}",
-                    "valentines": "Valentine’s wares are in, until {{until}}",
-                    "spring": "Spring wares are in, until {{until}}",
-                    "summer": "Summer wares are in, until {{until}}",
-                    "halloween": "Halloween wares are in, until {{until}}",
-                    "harvest": "Harvest wares are in, until {{until}}",
-                    "winter-holidays": "Winter holiday wares are in, until {{until}}"
-                },
                 "season_name": {
                     "new-year": "New Year",
                     "valentines": "Valentine’s Day",
@@ -9336,7 +9163,6 @@
                 },
                 "next_stock": "New stock at {{time}}",
                 "seasonal_row": "Seasonal: {{season}}",
-                "set_progress": "{{set}} set, {{owned}} of {{total}} owned",
                 "shelf_empty": "{{keeper}}: “No {{shelf}} on that shelf today. Come back tomorrow!”"
             },
             "bagFull": "{{keeper}}: “Your bag is stuffed full! Make some room first.”",
@@ -9397,16 +9223,7 @@
                 "buy": "Buy",
                 "sell": "Sell",
                 "stock": "Stock",
-                "seating": "Seating",
-                "tables": "Tables",
-                "storage": "Storage",
-                "wall-art": "Wall art",
-                "statues": "Statues",
                 "plants": "Plants",
-                "outdoor": "Outdoor",
-                "rugs": "Rugs",
-                "wallpaper": "Wallpaper",
-                "floor": "Floor",
                 "workshop": "Workshop",
                 "ground": "Ground",
                 "wardrobe": "Wardrobe",
@@ -18966,9 +18783,8 @@
                 "reward": "Tier reward: {{money}} Poké! Bag expanded to {{slots}} slots.",
                 "bag": "Bag expanded to {{slots}} slots.",
                 "repeat": "You were paid this rank's reward when you first reached it, so the guild gives you a {{item}} this time. Bag expanded to {{slots}} slots.",
-                "recipe": "📜 New recipe: {{name}}",
                 "quest": "📌 New job on the bulletin board: {{title}}",
-                "shortcuts": "You can now find shortcuts on rescues deeper than B{{floor}}F.",
+                "shortcuts": "You can now find shortcuts on rescues deeper than B{{floor}}F, in any dungeon you have cleared.",
                 "shortcuts-more": "You will find shortcuts on long rescues more often."
             },
             "mission-title": {
@@ -21387,6 +21203,9 @@
                 "mega-evolved": "{{name}} mega-evolved into {{forme}}!",
                 "primal-reverted": "{{name}}'s Primal Reversion! It became {{forme}}!",
                 "forme-changed": "{{name}} changed into its {{forme}}!",
+                "forme-zygarde-complete": "Complete Forme",
+                "forme-zygarde-50": "50% Forme",
+                "forme-zygarde-10": "10% Forme",
                 "bide-storing": "{{name}} is storing energy!",
                 "beat-up": "{{name}} called its team! {{count}} came running!",
                 "flung": "{{name}} hurled {{target}} at {{other}}!",

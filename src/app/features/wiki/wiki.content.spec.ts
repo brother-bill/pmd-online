@@ -13,10 +13,10 @@ import {
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     bagSlotSentence, itemTable, lookalikeTable, setOutStackBullets, storageStackSentence,
-    FOOD_TABLE, formeItemTopics, genderItemTopics, PRIMAL_REVERSION_ROW, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, HAUL_TABLE, HELD_TABLE,
+    FOOD_TABLE, formeItemTopics, genderItemTopics, zygardeTopics, PRIMAL_REVERSION_ROW, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_TYPE_LINKS, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
-    RANK_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
+    RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
     WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, MAP_ABILITIES, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_EOS_SOURCE, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT, RECRUIT_KNOCKOUT_LINE,
@@ -39,13 +39,12 @@ import {
 import { FISHING_POOLS } from '../fishing/config/fishing-pools.generated';
 import { ReelSim, reelParamsFor } from '../fishing/lib/reel-sim';
 import { fishingEmotes } from '../../shared/config/emotes/emote-registry';
-import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
+import { getFurniturePiece } from '../../shared/config/furniture-registry';
 import type { WikiSection, WikiTable, WikiTopic } from './wiki.models';
 import { enInstant, enText } from '../../../testing/en-pack';
 import { resolveWikiText } from './lib/floor-generation';
 import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes.config';
 import { bagLimitFor } from '../../shared/config/bag-limits.config';
-import { FURNITURE_SETS } from '../home/config/furniture-sets.config';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { calcAbilityActsOn, calcAbilityOf, calculatePMDDamage, isCalcAbility } from '../../shared/lib/pokemon-data/pmd-damage';
 import { MARKET_CONFIG, parcelPokeFeeFor } from '@singularity/pmd-contracts';
@@ -517,7 +516,11 @@ describe('player wiki derived tables', () => {
 
     it('marks an ability handled elsewhere only while its battle mechanic is none', () => {
         // The two only a Primal has wait for its orb to drop (doc 109).
-        const waiting = BALANCE.formeItems.dropsEnabled ? [] : ['Desolate Land', 'Primordial Sea'];
+        const waiting = [
+            ...(BALANCE.formeItems.dropsEnabled ? [] : ['Desolate Land', 'Primordial Sea']),
+            // And Zygarde's for its switch (doc 114).
+            ...(BALANCE.zygardeComplete.enabled ? [] : ['Power Construct']),
+        ];
         expect(ABILITY_TABLE.rows.map(row => row[0])).toEqual(
             Object.keys(PMD_ABILITY_EFFECTS).filter(name => !waiting.includes(name)).sort((a, b) => a.localeCompare(b)));
         for (const name of Object.keys(WIKI_CURATED.abilityHandledElsewhere)) {
@@ -950,7 +953,7 @@ describe('player wiki derived tables', () => {
         expect(HAUL_TABLE.rows).toHaveLength(Object.keys(BALANCE.crafting.haul.table).length);
     });
 
-    it('names every recipe the story and the ranks teach, and only those', () => {
+    it('names every recipe the story teaches, and only those', () => {
         const text = prose('crafting');
         const names = (learn: string) => CRAFT_RECIPES.filter(recipe => recipe.learn === learn)
             .map(recipe => recipe.output.kind === 'accessory'
@@ -958,9 +961,6 @@ describe('player wiki derived tables', () => {
                 : getItemDef(recipe.output.id)!.name);
         expect(STORY_RECIPES).toEqual(names('story'));
         expect(text).toContain(`The story teaches you these as it goes on: ${listAnd(STORY_RECIPES)}.`);
-        expect(RANK_RECIPES.map(line => line.split(' at ')[0])).toEqual(names('rank'));
-        expect(RANK_RECIPES.map(line => line.split(' at ')[1])).toEqual(['Bronze', 'Silver', 'Gold', 'Diamond', 'Master']);
-        expect(text).toContain(`Reaching a new rank teaches these: ${listAnd(RANK_RECIPES)}.`);
     });
 
     describe('recipe scrolls by dungeon', () => {
@@ -1020,13 +1020,6 @@ describe('player wiki derived tables', () => {
             expect(text).toContain('The Pit teaches none');
         });
 
-    });
-
-    it('names each furniture set and its effect as the game does', () => {
-        for (const set of FURNITURE_SETS) {
-            expect(FURNITURE_SET_NAMES[set.id]).toBe(enText(set.nameKey));
-            expect(FURNITURE_SET_EFFECTS[set.id]).toBe(enText(set.effectKey));
-        }
     });
 });
 
@@ -1706,6 +1699,19 @@ describe('wiki: the items that change a form (doc 109)', () => {
     });
 });
 
+describe('wiki: Complete Zygarde (doc 114)', () => {
+    it('is on the page only while Power Construct is on, and says its numbers', () => {
+        expect(zygardeTopics(false)).toEqual([]);
+        const [page] = zygardeTopics(true);
+        const topics = WIKI_SECTIONS.flatMap(section => section.topics).map(topic => topic.title);
+        expect(topics.includes(page.title)).toBe(BALANCE.zygardeComplete.enabled);
+        const text = page.paragraphs!.join(' ');
+        expect(text).toContain('with 50% of its HP or less');
+        expect(text).toContain('557 at level 100, where the 50% Forme has 341');
+        expect(text).toContain('No Pokémon has more than 999 HP');
+    });
+});
+
 describe('wiki: the Mirror Ribbon (doc 111)', () => {
     it('is on the page only while it can be found', () => {
         expect(genderItemTopics(false)).toEqual([]);
@@ -2038,9 +2044,12 @@ describe('rescues spelled out (#6139 audit)', () => {
     it('says who finds a shortcut, where and how far, only while they are on (doc 105 §10)', () => {
         expect(rescueShortcutBullets(false)).toEqual([]);
         expect(rescueShortcutSources(false)).toEqual([]);
-        const [line, ...more] = rescueShortcutBullets(true);
-        expect(more).toEqual([]);
-        expect(line).toBe('On a rescue deeper than B20F, in a dungeon you have cleared, a team of Diamond rank or higher sometimes finds a shortcut at the stairs. It skips 10 to 20 floors. You always walk at least half of the way.');
+        const lines = rescueShortcutBullets(true);
+        expect(lines).toEqual([
+            'On a rescue deeper than B20F, in a dungeon you have cleared, a team sometimes finds a shortcut at the stairs. It skips 10 to 20 floors. You always walk at least half of the way.',
+            'You find shortcuts from Diamond rank up, or at any rank in a dungeon you have cleared 10 times. There is one chance for every 20 floors above the rescue, and each is 25% to start with. Every rank above Diamond adds 5 points, and so do every 5 clears of that dungeon after the first 10, up to 50%.',
+            'In a party, everybody must have cleared the dungeon, and the rank and clears of the player who set out count. A dungeon you cleared before the game began to count starts at 1 clear.',
+        ]);
         // The words the table's numbers stand for, held to the rule itself.
         expect([20, 21].map(rescueShortcutMaxSkipped)).toEqual([0, 10]);
         for (let floor = 1; floor <= 99; floor++) expect(rescueShortcutMaxSkipped(floor), `B${floor}F`).toBeLessThan(floor / 2);
@@ -2048,7 +2057,7 @@ describe('rescues spelled out (#6139 audit)', () => {
         expect(existsSync(join(cwd(), source)), source).toBe(true);
 
         const { enabled } = BALANCE.rescueShortcuts;
-        expect(rescues().bullets?.includes(line)).toBe(enabled);
+        for (const line of lines) expect(rescues().bullets?.includes(line), line).toBe(enabled);
         expect(section('rank').sources.includes(source)).toBe(enabled);
         expect(JSON.stringify(WIKI_SECTIONS).includes('finds a shortcut')).toBe(enabled);
     });
@@ -2413,7 +2422,7 @@ describe('Fishing at Whiscash Pond', () => {
         expect(cell('Pearl')[2]).toContain(`${BALANCE.fishPearlMoney} Poké`);
         expect(cell('Big pearl')[2]).toContain(`${BALANCE.fishBigPearlMoney} Poké`);
         for (const junk of FISHING_JUNK.filter(j => j.kind === 'furniture')) {
-            expect(cell('Sunken flotsam')[2]).toContain(FURNITURE_REGISTRY[junk.furnitureId!].label);
+            expect(cell('Sunken flotsam')[2]).toContain(getFurniturePiece(junk.furnitureId!)!.label);
         }
         const furniture = FISHING_JUNK.filter(j => j.kind === 'furniture').reduce((sum, j) => sum + j.weight, 0);
         expect(cell('Sunken flotsam')[1]).toBe(`${Math.round(BALANCE.fishJunkChance * furniture / total * 1000) / 10}%`);
@@ -2449,7 +2458,7 @@ describe('Fishing at Whiscash Pond', () => {
 describe('the guide once the old furniture is converted', () => {
     afterEach(() => vi.resetModules());
 
-    it('describes the new home, and only the recipes that are left', async () => {
+    it('describes the new home, and the recipes of the new pieces with the rest', async () => {
         vi.resetModules();
         const switches = await import('../../shared/config/pack-assets');
         switches.usePacks();
@@ -2459,9 +2468,8 @@ describe('the guide once the old furniture is converted', () => {
 
         expect(text('home')).toContain('Every furnished room at Sudowoodo Wares is a set.');
         expect(text('home')).not.toMatch(/Sets tab|A tent cannot be decorated|same in 2D/);
-        expect(wiki.CRAFT_STATION_TABLE.rows.reduce((sum, row) => sum + Number(row[2]), 0)).toBeLessThan(CRAFT_RECIPES.length);
+        expect(wiki.CRAFT_STATION_TABLE.rows.reduce((sum, row) => sum + Number(row[2]), 0)).toBeGreaterThan(CRAFT_RECIPES.length);
         expect(wiki.STORY_RECIPES).toEqual(['Guild badge']);
-        expect(wiki.RANK_RECIPES).toEqual([]);
         expect(text('crafting')).not.toMatch(/goes on: \.|teaches these/);
         expect(JSON.stringify(wiki.RECIPE_SCROLL_TABLE.rows)).not.toContain('Statue');
     }, 30_000);

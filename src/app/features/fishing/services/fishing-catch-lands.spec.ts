@@ -3,7 +3,7 @@ import { from } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { getFurniturePiece } from '../../../shared/config/furniture-registry';
 import { FISHING_JUNK } from '../../../shared/config/fishing/fishing.config';
 import type { FishingCatch } from '../lib/fishing-roll';
 import { rankForRp } from '../../dungeon/lib/progression';
@@ -306,7 +306,7 @@ describe('Fishing — a Pokémon catch can be let go', () => {
         });
 
         it('a furniture piece, on the card and in the log', async () => {
-            const name = esInstant(getFurnitureDef(PIECE_ID)!.nameKey);
+            const name = esInstant(getFurniturePiece(PIECE_ID)!.nameKey);
             const h = setup({}, [], esInstant);
             await h.land(piece);
             expect(h.fishing.lastCatch()?.label).toBe(name);

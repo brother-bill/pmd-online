@@ -31,8 +31,7 @@ export interface ShopSalesRecord {
  * The shop brothers split the counter like the original game: green
  * Kecleon sells consumables/held items, purple Kecleon sells TMs.
  *
- * 'wares' (doc 22 §5.2) is the fourth counter — the cousin, who has
- * opinions about that — and sells home furniture. Its swatch catalogue is
- * NOT part of the daily roll; see `unlockedSwatches`.
+ * 'wares' (doc 22 §5.2) is the fourth counter, Sudowoodo's: the garden, the
+ * workshop, the ground, the Wardrobe and the emotes.
  */
 export type ShopKind = 'items' | 'tms' | 'megas' | 'wares';

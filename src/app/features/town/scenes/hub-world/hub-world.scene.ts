@@ -390,6 +390,7 @@ import {
     type GiftsDialogData,
 } from '../../ui/dialog/gifts-dialog/gifts-dialog.component';
 import { rankForRp } from '../../../../shared/lib/rank/rank-engine';
+import { shortcutRankTier } from '../../../dungeon/lib/rescue-shortcut/rescue-shortcut';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { sameEmblem } from '../../ui/guild-emblem/guild-emblem-canvas';
 import type { GhostNameplate } from '../district/ghost-nameplate';
@@ -6640,7 +6641,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 story: this.storyDirector,
                 gathering: this.gatheringLine,
                 runNumber,
-                shortcutRank: async () => (BALANCE.rescueShortcuts.enabled ? rankForRp((await this.save.getProfile()).rankPoints).tier : null),
+                shortcutRank: async () => {
+                    if (!BALANCE.rescueShortcuts.enabled) return null;
+                    const [profile, clears] = await Promise.all([this.save.getProfile(), this.townRecords.dungeonClears(dungeonId)]);
+                    return shortcutRankTier(rankForRp(profile.rankPoints).tier, clears);
+                },
                 ...(floors ? { settleFloorBoosts: offers => this.settleFloorBoosts({ ...floors, offers }) } : {}),
                 chooseStory: async stories => {
                     const result = await this.sayStory([

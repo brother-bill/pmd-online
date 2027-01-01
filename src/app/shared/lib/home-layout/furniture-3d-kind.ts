@@ -7,12 +7,10 @@ import { mirrorCompass, turnClockwise, type Compass } from './facing';
  * A picture stood up as one card is a flat sign the moment the camera
  * orbits (§2.1), so a boxy piece becomes a box cut from its own art (§2.3)
  * and a piece a box cannot draw gets an eight-view turnaround (§2.5). This
- * is the one place that decides which, so the renderer, the audit's
- * `kind3d` column and the spec cannot disagree.
+ * is the one place that decides which, so the renderer and the
+ * spec cannot disagree.
  *
- * Pure, and every import is `import type` or the import-free `facing.ts`,
- * for the reason `projection-audit.ts` gives: the audit script borrows it
- * without the app's module graph.
+ * Pure, and every import is `import type` or the import-free `facing.ts`.
  */
 export type Furniture3dKind = 'floor-decal' | 'wall-decal' | 'card' | 'box' | 'turnaround';
 

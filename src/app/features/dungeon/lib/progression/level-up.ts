@@ -3,6 +3,7 @@ import { getPMDSpecies, pmdGenerations } from '../../../../shared/lib/pokemon-da
 import type { EntityStats } from '../turn-system/entity-types';
 import { MAX_LEVEL } from '../../../../shared/types/pokemon';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { moveMaxHp } from '../../../../shared/lib/permanent-boosts/boost-limits';
 
 export interface LevelUpResult {
     levelsGained: number;
@@ -66,10 +67,9 @@ export function applyLevelUps(
         gen.stats.calc(stat, base[stat], PMD_IV, PMD_EV, newLevel) -
         gen.stats.calc(stat, base[stat], PMD_IV, PMD_EV, oldLevel);
 
-    const hpGained = Math.max(0, Math.min(growth('hp'), BALANCE.boostLimits.maxHp - stats.maxHp));
+    const hpGained = moveMaxHp(stats, growth('hp'));
 
     stats.level = newLevel;
-    stats.maxHp += hpGained;
     stats.hp = Math.min(stats.maxHp, stats.hp + hpGained);
     stats.atk += growth('atk');
     stats.def += growth('def');

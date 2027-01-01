@@ -5,6 +5,7 @@ import type { PlotFacts, PlotFrame, PlotGardenFrame, PlotSceneSource, PlotTap } 
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { campBiome, WINTER_BIOME } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { campRegistry } from '../../config/season-models.config';
 import { campAtmosphere } from '../../config/camp-3d-atmosphere.config';
 import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import { CAMP_GROUND_COVER_ROWS, groundCoverDrawBudget, type CampGroundCoverRow } from '../../config/camp-ground-cover.config';
@@ -45,6 +46,9 @@ import type { WalkEffectFrame } from '../../services/walk-frame';
 import type { ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import { CAMP_CROWNS } from './camp-3d-crowns';
 import { STAGE_GRADE, STAGE_GRADE_UNIFORM } from '../../../../shared/lib/three/stage-grade';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /** A post chain with no GPU: what the scene asked of it. */
 function fakePost() {
@@ -1268,12 +1272,12 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
     it('keeps the chimney\'s smoke to its own budget on top once the chunk lands: one draw at Full on a house with a flue, none at Light', async () => {
         const { fetch, createParser } = shippedModels(1);
         const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [] };
-        const tent = { structure: 'tent' as const, intended: 'tent_phanpy' as const, sheet: 'Tent.Flip', w: 80, h: 80, door: { x: 144, y: 136 } };
+        const farm = { structure: 'house' as const, packModel: 'house_farm_1', sheet: 'House_Plain', w: 96, h: 112, door: { x: 144, y: 136 } };
         const { scene, three } = build({
-            source: { facts: () => ({ ...facts(yard), house: tent }), frame: plotFrame },
+            source: { facts: () => ({ ...facts(yard), house: farm }), frame: plotFrame },
             graphics: graphicsForQuality('full'),
             reducedMotion: false,
-            models: { registry: registryWith('house_tent_phanpy'), fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set() },
+            models: { registry: { ...registryWith(), house_farm_1: campRegistry()['house_farm_1'] }, fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set() },
         });
         await run(scene);
         await scene.propsSettled();

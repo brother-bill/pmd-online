@@ -4,6 +4,9 @@
 
 _Provenance: **written by the owner** (PR #91, 2026-09-14, from the owner's ask of the same day). Automated jobs have since edited it in place as each part shipped._
 
+_The pieces this page lists are old furniture since 2026-12-27: nothing sells, makes or places them
+([doc 22 §5.2a](22-home-building.md)). The flowers, the swatches' art and the wire rules here still hold._
+
 _2026-09-14. Extends [doc 22](22-home-building.md) (home building, ~90 %
 shipped) with the owner's ask: many more custom objects for bases and yards —
 animated flowers with cross-pollination and watering, animated wallpapers and

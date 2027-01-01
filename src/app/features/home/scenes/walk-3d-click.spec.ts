@@ -2,6 +2,9 @@ import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 import { CELL_PX, cellToWorld } from '../../../shared/lib/home-draw/furniture-draw';
 import { pieceCellInReach, pieceWalkTarget } from './walk-3d-click';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * Click to walk in the plot's 3D views (owner 2026-11-21): the piece a click

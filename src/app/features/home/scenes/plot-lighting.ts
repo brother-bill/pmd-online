@@ -1,6 +1,4 @@
-import { HERO_HOUSE_CODES } from '../../../shared/config/home/house-registry';
-import type { HeroHouseId, HouseDef, HouseId, StarterTentId } from '../../../shared/config/home/house-registry';
-import { STARTER_HOME_THEMES } from '../../../shared/config/home/starter-home.config';
+import type { HouseDef, HouseId } from '../../../shared/config/home/house-registry';
 import type { TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
 import { houseNightFrame } from '../lib/house-visual';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
@@ -40,25 +38,6 @@ interface StructureLighting {
     readonly doorPool: boolean;
 }
 
-/**
- * The starter tents (ticket #1583, part 4) are drawn as the plain tent
- * (`drawableHouse`), so its answer holds for each: no window, no lit doorway.
- * Only the drawn structure is ever lit; the rows keep the table total.
- */
-const STARTER_TENT: StructureLighting = { width: 80, height: 80, openings: [], doorPool: false };
-const STARTER_TENT_LIGHTING = Object.fromEntries(
-    STARTER_HOME_THEMES.map(theme => [`tent_${theme}`, STARTER_TENT]),
-) as Record<StarterTentId, StructureLighting>;
-
-/**
- * The hero houses (#2474) are drawn as the plain house (`drawableHouse`), which
- * is what is lit. These rows only keep the table total, as the tents' do.
- */
-const HERO_HOUSE: StructureLighting = { width: 112, height: 112, openings: [], doorPool: true };
-const HERO_HOUSE_LIGHTING = Object.fromEntries(
-    STARTER_HOME_THEMES.map(theme => [`h1s${HERO_HOUSE_CODES[theme]}`, HERO_HOUSE]),
-) as Record<HeroHouseId, StructureLighting>;
-
 export const HOUSE_LIGHTING: Readonly<Record<HouseId, StructureLighting>> = {
     // The tent's bright fabric is not a dark window/door. No invented emission.
     tent: { width: 80, height: 80, openings: [], doorPool: false },
@@ -82,8 +61,6 @@ export const HOUSE_LIGHTING: Readonly<Record<HouseId, StructureLighting>> = {
         doorPool: true,
     },
     hut: { width: 112, height: 112, openings: [], doorPool: true },
-    ...STARTER_TENT_LIGHTING,
-    ...HERO_HOUSE_LIGHTING,
 };
 
 /** The caller passes the actual houseForTier selection and the actual sprite.

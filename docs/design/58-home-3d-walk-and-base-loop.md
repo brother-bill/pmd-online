@@ -3,7 +3,8 @@
 <!-- doc-followups-baseline: 1 -->
 
 _The old rooms, their 3D walk and their editor were deleted on 2026-12-27 ([doc 22 §6.1](22-home-building.md)):
-this page is their record. The camp's 3D view ([doc 67](67-base-camp-3d.md)) and the base loop stand._
+this page is their record. The camp's 3D view ([doc 67](67-base-camp-3d.md)) and the base loop stand. The furniture sets (§4.2.1) and the old pieces' recipes went on
+2027-01-01 ([doc 22 §5.2a](22-home-building.md))._
 
 _Provenance: written 2026-10-07 by the planning run of ticket #1652, from the owner's request of the same day after trying the 3D editor (#716), and revised the same day for the owner's three decisions (§6). **Plan only.** Every claim was read in the code at `502f50fd`; line numbers drift, so a child re-reads its lines first. The decisions are the planning run's, each marked **Decided**, except the three in §6, which are the owner's._
 

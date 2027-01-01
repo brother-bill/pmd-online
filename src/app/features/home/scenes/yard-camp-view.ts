@@ -17,12 +17,10 @@ import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/pla
  */
 
 import { waresStallFor, waresStandPoint } from '../config/wares-stall';
-/** The structure on the door before it has a door: the drawn def, its sheets, and the def before the CDN's stand-in. */
+/** The structure on the door before it has a door: the drawn def and its sheets. */
 export interface CampHouse {
     readonly def: HouseDef;
     readonly visual: ResolvedHouseVisual | null;
-    /** The structure the plot stands for this owner (`intended` when it differs from `def`). */
-    readonly intended?: HouseDef;
     /** The size its 3D model stands at on this camp (`fitHouseModel`); absent, full size. */
     readonly modelScale?: number;
     /** The home's level (`packHouseFor`). */
@@ -72,7 +70,7 @@ export function campPlotFacts(ground: CampGround, yard: CampYard, house: CampHou
         ...(ground.home ? { home: { ...ground.home } } : {}),
         yard: yard.room ?? (yard.dressing.length ? { id: EXTERIOR_ID, w: yard.size.w, h: yard.size.h, placed: [] } : null),
         dressing: yard.dressing.map(item => ({ ...item })),
-        house: house ? home3dYardHouse(house.def, ground.door, house.visual, house.intended, house.modelScale, house.level) : null,
+        house: house ? home3dYardHouse(house.def, ground.door, house.visual, house.modelScale, house.level) : null,
         sign: ground.sign ? { ...ground.sign } : null,
         exits: ground.exits.map(exit => ({ dir: exit.dir, trigger: { ...exit.trigger }, path: { ...exit.path } })),
         ...(ground.stations ? { stations: ground.stations.map(point => ({ x: point.x, y: point.y })) } : {}),

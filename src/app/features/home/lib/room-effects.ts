@@ -1,52 +1,24 @@
-import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { swatchEffects } from '../../../shared/config/swatch-registry';
 import { AMBIENCE_EMITTERS, ROOM_EFFECT_FIELDS, type RoomEffects } from '../../../shared/config/room-effects.config';
-import { setEffects } from './furniture-sets';
-import type { Cell, PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
+import type { Cell, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 /**
  * What a room DOES, resolved from what is in it (design doc 31 §2.2, D3).
  *
  * A PURE module over a `RoomLayout`, which is the only shape both callers
  * have: the owner resolves it from the editor's live room, a VISITOR resolves
- * it from the sanitised snapshot, and because a room carries its wallpaper,
- * its floor and its rugs in both, the two compute the same answer without the
+ * it from the sanitised snapshot, and because a room carries its wallpaper
+ * and its floor in both, the two compute the same answer without the
  * effects ever going on the wire. Nothing is stored — an effect is a fact
  * about the rows in the room, and storing it would be a second copy that
  * could disagree with the first the moment a row is retuned.
  *
  * ## Precedence
  *
- * Each of the four fields resolves INDEPENDENTLY, first source wins:
- *
- *   rugs  →  floor  →  wallpaper  →  completed furniture sets
- *
- * Doc §2.2 states the half of that which matters — "one per room, the floor's
- * wins over the wall's" — because a floor is the larger surface and the one
- * you are standing on. Rugs go in FRONT of both, and that is this file's
- * call: a carpet is the smallest, latest, most deliberate thing in the room,
- * and a player who lays a Tidepool Mat over a Lavaflow floor to get the
- * moonlight has made a decorating decision that should stick. The rule is
- * per-field, so a mat that names only a mood leaves the floor's ambience
- * alone instead of blanking the room.
- *
- * Two rugs are ordered by the cell they sit on (top-left first) and then by
- * `instanceId`, never by their order in `placed[]` — a peer may send that
- * array in any order, and "the same room" has to mean the same music.
- *
- * A completed furniture set (doc 58 §4.2.1, `furniture-sets.ts`) comes LAST,
- * so it only fills the fields the room's surfaces leave empty: a swatch or a
- * carpet the player chose always wins over the set's default. Two completed
- * sets naming one field go in `FURNITURE_SETS` order, which both devices
- * hold, and never by placement order.
+ * Each of the four fields resolves INDEPENDENTLY: the floor's first, then
+ * the wallpaper's (doc §2.2), because a floor is the larger surface and the
+ * one you are standing on.
  */
-
-/** Rugs first, in a stable order two devices both compute. */
-function rugsInOrder(room: RoomLayout): PlacedItem[] {
-    return room.placed
-        .filter(item => getFurnitureDef(item.furnitureId)?.layer === 'rug')
-        .sort((a, b) => a.y - b.y || a.x - b.x || a.instanceId.localeCompare(b.instanceId));
-}
 
 /**
  * Every effect bundle in the room, most specific first. Exported for the
@@ -55,15 +27,10 @@ function rugsInOrder(room: RoomLayout): PlacedItem[] {
  */
 export function roomEffectSources(room: RoomLayout): RoomEffects[] {
     const sources: RoomEffects[] = [];
-    for (const rug of rugsInOrder(room)) {
-        const effects = getFurnitureDef(rug.furnitureId)?.effects;
-        if (effects) sources.push(effects);
-    }
     const floor = swatchEffects('floor', room.floor);
     if (floor) sources.push(floor);
     const wall = swatchEffects('wall', room.wallpaper);
     if (wall) sources.push(wall);
-    sources.push(...setEffects(room));
     return sources;
 }
 

@@ -13,6 +13,7 @@
  * It is a tool, not a test (`vitest.pit-sim.config.ts`). PIT_SIM_SEEDS sets
  * the runs per row and partner (default 4), PIT_SIM_LAST_FLOOR how deep one
  * may go (default 150), PIT_SIM_LEADERS a comma list of groups ("Groudon"),
+ * PIT_SIM_WEIGHS_STATS ("1") a player who picks moves by the attacking stat too,
  * PIT_SIM_SHARD ("1/3") a share of the seeds, each shard writing its runs to
  * `node_modules/.cache/pit-sim/` and the last one printing the table.
  */
@@ -30,10 +31,12 @@ const LAST_FLOOR = Number(env['PIT_SIM_LAST_FLOOR'] ?? 150);
 const [SHARD, SHARDS] = (env['PIT_SIM_SHARD'] ?? '1/1').split('/').map(Number);
 const WANTED = env['PIT_SIM_LEADERS']?.split(',');
 const OUT = resolve(env['PIT_SIM_OUT'] ?? 'node_modules/.cache/pit-sim');
+/** Moves picked by the stat behind them as well, which doc 114 measures with and doc 109 did not. */
+const WEIGHS_STATS = env['PIT_SIM_WEIGHS_STATS'] === '1';
 const PARTNERS = ['Metagross', 'Swampert', 'Togekiss'];
 const REST: PitSimOptions['rest'] = { rule: { ...BALANCE.pitRest, enabled: true }, use: 'heal' };
 
-type Form = NonNullable<PitSimOptions['leaderForm']>;
+type Form = NonNullable<PitSimOptions['leaderForm']> & Pick<PitSimOptions, 'abilityForme'>;
 const GROUPS: Readonly<Record<string, Readonly<Record<string, Form>>>> = {
     Groudon: {
         Groudon: {},
@@ -48,6 +51,12 @@ const GROUPS: Readonly<Record<string, Readonly<Record<string, Form>>>> = {
     Dialga: { Dialga: {}, 'Origin Dialga': { species: 'Dialga-Origin', heldItem: 'adamant_crystal' } },
     Palkia: { Palkia: {}, 'Origin Palkia': { species: 'Palkia-Origin', heldItem: 'lustrous_globe' } },
     Giratina: { Giratina: {}, 'Origin Giratina': { species: 'Giratina-Origin', heldItem: 'griseous_core' } },
+    // Power Construct is an ability, not an item: it changes the leader in the middle of a fight (doc 114)
+    Zygarde: {
+        Zygarde: {},
+        'Zygarde, Power Band': { heldItem: 'power_band' },
+        'Zygarde, turns Complete': { abilityForme: true },
+    },
     Rayquaza: { Rayquaza: {}, 'Mega Rayquaza': { species: 'Rayquaza-Mega', mega: 'Mega' } },
     Mewtwo: { Mewtwo: {}, 'Mega Mewtwo Y': { species: 'Mewtwo-Mega-Y', mega: 'Mega-Y', heldItem: 'mewtwonite_y' } },
 };
@@ -77,23 +86,28 @@ describe('Pit forme sim', () => {
         // Every strike logs a line; a run is tens of thousands of them
         const quiet = (['log', 'debug', 'info'] as const).map(name => vi.spyOn(console, name).mockImplementation(() => undefined));
         const mine: Floors = {};
+        const changedOn: number[] = [];
+        // What is measured is the game with the switch on
+        (BALANCE.zygardeComplete as { enabled: boolean }).enabled = true;
         for (const [group, rows] of Object.entries(GROUPS)) {
             if (WANTED && !WANTED.includes(group)) continue;
             mine[group] = Object.fromEntries(Object.keys(rows).map(name => [name, []]));
             for (const [p, partner] of PARTNERS.entries()) {
                 for (let i = 0; i < SEEDS; i++) {
                     if (i % SHARDS !== SHARD - 1) continue;
-                    for (const [name, leaderForm] of Object.entries(rows)) {
+                    for (const [name, { abilityForme, ...leaderForm }] of Object.entries(rows)) {
                         const run = await new PitRunSim({
                             seed: 1 + p * 1000 + i, players: [{ starter: group, partner, bag: PACKED }],
-                            rest: REST, leaderForm, lastFloor: LAST_FLOOR,
+                            rest: REST, leaderForm, abilityForme, weighsStats: WEIGHS_STATS, lastFloor: LAST_FLOOR,
                         }).descend();
+                        if (abilityForme) changedOn.push(run.changedOn);
                         mine[group][name]!.push(run.reached);
                     }
                 }
             }
         }
         for (const spy of quiet) spy.mockRestore();
+        if (changedOn.length > 0) console.log(`Turned on ${mean(changedOn).toFixed(1)} floors of a run`);
         const file = (shard: number) => join(OUT, `formes-${SEEDS}-to-${LAST_FLOOR}${WANTED ? `-${WANTED.join('-')}` : ''}-${shard}of${SHARDS}.json`);
         writeFileSync(file(SHARD), JSON.stringify(mine));
         const all: Floors = {};
