@@ -1,0 +1,255 @@
+# 116. Move and resize the dungeon HUD
+
+_Provenance: **a plan, for the owner to answer** (fleet job 12693, 2027-01-01),
+from the owner's idea of 2026-12-31: "add the ability to resize any panel/ui hud
+element or move them based on the player's preference, and an easy way to reset it
+if its not in the default. but that needs more testing." It changes nothing in the
+game. The code was read and the screen measured at pmd-online `60c62a642`. Every
+rule here is the planning job's proposal unless it says owner. It builds on
+[doc 69](69-dungeon-hud-and-gate.md), which owns the HUD's look._
+
+## §1 The answer
+
+**Yes, and most of the parts exist.** The log already moves and resizes, the moves
+bar already resizes (#8342). Both are kept per device, and the bar's store takes
+other pieces by name. What is missing is one place to arrange everything, and a rule for
+when the pieces do not fit.
+
+| | What the player gets |
+|---|---|
+| **Arrange the HUD** | A row in the dungeon menu. Every piece gets a frame: drag it, size it, press Done |
+| **Nothing ever covers anything** | A piece dropped on another slides to the nearest free place |
+| **Small window or bigger text** | What does not fit steps aside by itself, and comes back when there is room |
+| **Reset** | "Reset all" in the same place, "Put back" for one piece, "Undo" for a slip, and one button in Settings |
+| **Phones** | The panels stay where they are. The touch buttons can be made bigger and swap sides |
+
+**The owner's five questions are in §9.** Nothing is built before the answers,
+and nothing goes to players before the release (§8).
+
+_A drawing of the proposed mode over a real floor. The minimap is picked._
+
+_An example: map and requests on the left, party on the right, HP over the moves.
+In the real thing the party's fold tab would change sides too._
+
+## §2 What was measured
+
+The real HUD on a real floor, everything open, a party of four
+(`scripts/probe-hud-fit.cjs`, 2027-01-01).
+
+**How much of the screen the HUD covers:**
+
+| Window | Normal text | 1.5 times |
+|---|---|---|
+| 1366×768 | 45% | 64% |
+| 1920×1080 | 36% | 64% |
+| 2560×1440 | 29% | not measured |
+
+**Does an arrangement survive another screen?** 2,000 random arrangements without
+overlaps, made at 1920×1080 with normal text, were carried to other screens with
+the game's own placement function. Random ones are harsher than what players make.
+Panels were open or folded as that screen starts them.
+
+| Carried to | Pieces that stay where they were put | Arrangements where a piece finds no free place |
+|---|---|---|
+| 3440×1440 | 91% | 0 |
+| 2560×1440 | 86% | 0 |
+| 1366×768 | 78% | 0 |
+| 1024×768 | 75% | 0 |
+| 1920×1080, text 1.5 times | 17% | 1% |
+| 1920×1080, text 2 times | 10% | 0 |
+
+So:
+
+1. **Another window is fine.** Most pieces stay, the rest slide a little, and
+   every piece finds room.
+2. **Bigger text is not.** The pieces grow until the arrangement is scrambled.
+   Bigger text therefore gets an arrangement of its own (§5).
+3. **There is not room for everything everywhere**, so the no-overlap rule needs
+   a last resort: the usual layout (§4, rule 6).
+
+## §3 The pieces
+
+Sizes are for 1920×1080 at normal text and are starting numbers to tune.
+
+| Piece | Move | Resize | Notes |
+|---|---|---|---|
+| Minimap | Anywhere | 240 to 600 wide, keeps its shape | M still switches small, large and hidden. The player's size is the "small" one |
+| Requests | Anywhere | 240 to 480 wide, and its height | A long list scrolls, as today |
+| Party panel | Anywhere | 300 to 480 wide | On the right half its fold tab and the queued-move ring stand on its left side |
+| HP and Belly | Anywhere | No | The text size setting does that |
+| Floor counter | Anywhere | No | |
+| Face button (the toolbar) | Anywhere | No | Rides on the bar until it is moved. Skip tutorial comes with it |
+| Log | As today | As today | It is the same panel as the town's chat, so it moves there too, as today |
+| Moves and items bar | Along the bottom edge: left, middle or right | Width, as today | One piece, with the quick items, Bag and Menu (§9, Q3) |
+| Touch buttons | Swap sides | Four sizes | §6 |
+
+- **Size changes the box, never the text.** Text has its own setting and its own
+  smallest size, so no piece can be made unreadable.
+- **No piece can be hidden here**, so nobody can lose their HP bar.
+- **Not movable:** menus, the move and item wheels, the story box, the level-up
+  panel and floor warnings. They come and go, and keep placing themselves.
+- **Only the dungeon.** The town, the café, the Colosseum and the pond have HUDs of
+  their own.
+
+## §4 The rules for overlaps
+
+1. **No piece covers another.** While a piece is dragged, a shadow shows where it
+   will land. Over another piece that is the nearest free place. Nothing else is
+   pushed.
+2. **The middle stays free.** Three by three tiles round the leader are closed to
+   every piece. The arrange panel stands there, so it covers no piece either,
+   except in a small window.
+3. **Every piece stays wholly on the screen**, clear of a tablet's notch and home
+   bar.
+4. **A piece that grows gives way inside.** A teammate joins, a request is added:
+   the piece grows away from the edge it stands at, up to its neighbor, and then
+   scrolls. Nobody else moves. The party panel already works this way.
+5. **Moving one piece moves no other.** With the map gone from the corner, the
+   requests stay where they were.
+6. **When the room shrinks**, pieces are placed in this order: bar, HP and Belly,
+   map, party, log, requests, floor counter, Face. Each takes its own place, or a
+   smaller size there, or the nearest free place. If one finds none, the whole HUD
+   shows the usual layout until the room is back.
+7. **The screen never changes what is saved.** Only the player does.
+8. **Menus, wheels and the story box open over the HUD**, and no piece runs from
+   them. The wheels already place themselves between the pieces wherever those are.
+   In a scripted scene, a piece in the story box's place folds away until the
+   scene ends, as the bar does today.
+
+## §5 Small windows, bigger text and phones
+
+| Screen | What happens |
+|---|---|
+| Computer, normal text | The player's arrangement |
+| Computer, text over normal | A second arrangement, empty at first. The folded panels are already kept apart for the largest sizes in the same way |
+| Window under 720 px wide (the slim bar) | The usual layout. Arrange the HUD says why it is off |
+| Tablet, touch buttons hidden | As a computer, by finger |
+| Tablet, touch buttons shown | The usual layout: the buttons need the corners |
+| Phone, either way up | The usual layout. Only the touch buttons change (§6) |
+
+Everything is kept per device, like the text size, and not in the save: a laptop
+and a desktop want different arrangements.
+
+## §6 The touch buttons
+
+The same buttons serve the dungeon, the town and the café, so the choice holds
+everywhere. It lives in Settings, Controls, beside "Stick or D-pad":
+
+- **Size:** 85%, 100%, 115% or 130%. The A, B, X and Y buttons never get smaller
+  than today's smallest (48 px).
+- **Swap sides:** the stick on the right, the four buttons on the left.
+
+Free dragging is left out on phones on purpose. An upright phone keeps the
+controls in a band of their own under the picture, and on its side the slim bar,
+the log and the story box already stand in the gaps between the buttons. A button
+dragged into a gap would cover one of them.
+
+## §7 Every input, and the reset
+
+**Opening it:** dungeon menu (Tab, START), a new row above Options: "Arrange HUD".
+The floor waits as it does for the menu. Pieces that are empty or folded are shown
+open, so the player arranges them at the size they can reach.
+
+| | Mouse or finger | Keyboard | Pad |
+|---|---|---|---|
+| Pick a piece | Press it | Q / E | LB / RB |
+| Move it | Drag it | Arrows, with Shift in bigger steps | A, then the d-pad or stick, A to drop |
+| Move it without dragging | Press one of nine places in the panel | The same nine | The same nine |
+| Resize it | Drag its corner, or − and + | − and + | − and + in the panel |
+| Cancel a move | Escape, or Undo after it | Escape | B |
+| Finish | Done | Escape | B |
+
+- The nine places are needed for more than comfort: nothing may be drag-only
+  (WCAG 2.5.7), and keys alone do not answer that.
+- A screen reader hears where a piece landed: "Minimap: top left."
+- The order F6 and R3 step through the pieces never changes, wherever they stand.
+- The handles on the log and the bar stay as they are, outside the mode too.
+
+**The reset:**
+
+| Where | What |
+|---|---|
+| Arrange HUD, "Put back" | One piece, its place and its size |
+| Arrange HUD, "Reset all" | Everything, at once, with no question asked: "Undo" brings it back |
+| Settings, Interface, "Reset HUD layout" | The same from anywhere, the town too. After the press the button reads "Undo reset" until Settings closes |
+
+"Put back" and both resets are off while there is nothing to reset, and a piece
+that is not in its usual place has a gold dot in the mode. So a player always sees
+whether anything was changed.
+
+**New and changed lines** (English here; es and ja are written with the build):
+
+| Line | Today | Proposed |
+|---|---|---|
+| Menu row | (new) | Arrange HUD |
+| The panel | (new) | Arrange the HUD · Size · Put back · Undo · Reset all · Done |
+| Nowhere to arrange | (new) | There isn't enough room to arrange the HUD here. Your layout is kept. |
+| Settings button | Reset chat position and size | Reset HUD layout |
+| Its hint | Puts the chat panel back in its corner at its usual size. Remembered on this device. | Puts the chat and every piece of the dungeon HUD back in its usual place at its usual size. Remembered on this device. |
+| After the press | The chat is back in its corner. | The HUD is back to its usual layout. |
+| Settings button | Reset moves bar width | (gone: it is part of the one above) |
+
+"Reset the café's order slips" stays as it is.
+
+## §8 How it would be built
+
+Each step is its own ticket and leaves the game as it was. Until step 5 the menu
+row is only in the Dev tools hub.
+
+| Step | What | Size |
+|---|---|---|
+| 1. Store and rules | Places in the `hudPieces` store, and §4 as one pure function with specs for every window of §2 | Medium |
+| 2. Pieces stand freely | The HUD draws from that function, and the code that assumes today's places is fixed (below). With nothing chosen, every picture is the same as before | Large |
+| 3. The arrange mode | Map and requests first: drag, nine places, keys, pad, Put back, Undo, Reset all | Large |
+| 4. The other pieces | Party, HP and Belly, floor counter, Face, the bar's three places, the log, and the second arrangement for bigger text | Medium |
+| 5. Settings and release | The one reset button, es and ja, a test round with players, then the row in the menu | Small |
+| 6. Touch buttons | §6. Needs none of the other steps | Medium |
+
+**What a place is.** The edge or corner a piece is nearest to, and its distance
+from it in the HUD's own unit, so a place at the right edge stays there in a wider
+window. The log saves a share of the screen instead and keeps it. Between windows
+both do about equally well (measured). The difference is a piece that changes its
+height: halfway down the screen, a share would move it each time it folds.
+
+**Traps in today's code:**
+
+1. **The camera believes HP and Belly are on top.** `publishTop` reads where they
+   end as "covered from the top", and the Pit's mini boss arena zooms by it. Moved
+   to the bottom, they would count as covering the top 40%, which is the cap.
+2. **Boss scenes keep clear of the floor counter's whole row** across the screen
+   (`measureHudTopBand`). With the counter low, the cast would have no room.
+3. **The HUD is one grid** (`grid-template-areas` in the overlay). A piece taken
+   out of it lets the others slide into the gap, which breaks rule 5.
+4. **The party panel is taken to be on the left**: the level-up panel beside it
+   (`--dhud-side-edge`), the queued-move ring, the fold tab, the log in the
+   corner, and `fitParty`, which measures its room down to the bar.
+5. **The map's widest size is reckoned from the party panel's edge**
+   (`--dhud-map-room`), wherever the map stands.
+6. **An older tab forgets places.** `parseHudPiecePrefs` keeps only `widthEm`, so a
+   tab from before the update drops the rest the next time it saves a setting.
+7. **Touch buttons have a left and a right in the code**: the bands for the story
+   box and the slim bar (`touch-deck-band.ts`) take the stick to be on the left.
+
+**How it would be checked:** the rules in unit specs over every window and text
+size of §2; the HUD's own pictures before and after step 2; one browser journey in
+`hud-piece-sizes.spec.ts` (move the map by keyboard, reload, reset); and a round
+with players before step 5 turns it on.
+
+## §9 Questions for the owner
+
+| | Question | Recommended | Why | The other way |
+|---|---|---|---|---|
+| Q1 | Do pieces move only in an arrange mode, or always? | **Only in the mode.** The log and the bar keep their handles | No accidental drag in a fight, and no handles all over the small pieces | A small handle on every piece, always |
+| Q2 | May pieces overlap if the player wants it? | **No, never** | HP or a request hidden under the map looks like a bug, and would be reported as one | Allow it, with the picked piece on top |
+| Q3 | Do the quick items come off the moves bar? | **Not now.** The bar stays one piece on the bottom edge | The bar's shapes for small windows and the camera are built on it being one piece at the bottom. It can be a later step | Two pieces that move freely, as one more large step |
+| Q4 | What can phones change? | **The touch buttons' size and side** | There is no free room on a phone to move a panel to (§6) | Drag each touch button too, and accept that it can cover the log or the bar |
+| Q5 | One reset button in Settings, or one for each piece? | **One for the chat and the whole HUD**, in place of two of today's. Single pieces are put back in the mode | Easy to find, and it always works | Keep a button for each, which would be eight |
+
+## Open items
+
+- #8413 Step 1, `hud-layout-rules`.
+- #8414 Step 2, `hud-pieces-stand-freely`.
+- #8415 Step 3, `hud-arrange-mode`.
+- #8416 Step 4, `hud-arrange-all-pieces`.
+- #8417 Step 5, `hud-arrange-release`.
+- #8418 Step 6, `touch-buttons-size-and-side`.

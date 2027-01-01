@@ -220,10 +220,10 @@ each place is a row somebody chose.
 
 ## Open items
 
-- none (waits for the owner's answers of §8: `paradox-wild`)
-- none (waits for the owner's answers of §8: `paradox-iq`)
-- none (waits for the owner's answers of §8: `paradox-lists`)
-- none (waits for the owner's answers of §8: `paradox-server`)
+- #8411 `paradox-wild`.
+- #8411 `paradox-iq`.
+- #8412 `paradox-lists`.
+- none (the operator's server batch takes it once #8412 is merged) `paradox-server`.
 - none (waiting for SpriteCollab: the sprites of Brute Bonnet and Iron Jugulis, and
   Iron Treads' walk, attack and hurt)
 - none (the owner's call, Q2: a place for Gouging Fire, Raging Bolt, Iron Boulder and
