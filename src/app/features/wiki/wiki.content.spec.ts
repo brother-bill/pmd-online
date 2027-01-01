@@ -13,7 +13,7 @@ import {
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     bagSlotSentence, itemTable, lookalikeTable, setOutStackBullets, storageStackSentence,
-    FOOD_TABLE, formeItemTopics, genderItemTopics, PRIMAL_REVERSION_ROW, HAUL_TABLE, HELD_TABLE,
+    FOOD_TABLE, formeItemTopics, genderItemTopics, zygardeTopics, PRIMAL_REVERSION_ROW, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_TYPE_LINKS, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
@@ -516,7 +516,11 @@ describe('player wiki derived tables', () => {
 
     it('marks an ability handled elsewhere only while its battle mechanic is none', () => {
         // The two only a Primal has wait for its orb to drop (doc 109).
-        const waiting = BALANCE.formeItems.dropsEnabled ? [] : ['Desolate Land', 'Primordial Sea'];
+        const waiting = [
+            ...(BALANCE.formeItems.dropsEnabled ? [] : ['Desolate Land', 'Primordial Sea']),
+            // And Zygarde's for its switch (doc 114).
+            ...(BALANCE.zygardeComplete.enabled ? [] : ['Power Construct']),
+        ];
         expect(ABILITY_TABLE.rows.map(row => row[0])).toEqual(
             Object.keys(PMD_ABILITY_EFFECTS).filter(name => !waiting.includes(name)).sort((a, b) => a.localeCompare(b)));
         for (const name of Object.keys(WIKI_CURATED.abilityHandledElsewhere)) {
@@ -1692,6 +1696,19 @@ describe('wiki: the items that change a form (doc 109)', () => {
         expect(page().table!.rows.map(row => [row[0], row[1], row[4]])).toEqual(HELD_FORMES.map(row => [
             row.itemName, row.species, DUNGEON_REGISTRY.find(def => def.boss.species === row.species)!.displayName,
         ]));
+    });
+});
+
+describe('wiki: Complete Zygarde (doc 114)', () => {
+    it('is on the page only while Power Construct is on, and says its numbers', () => {
+        expect(zygardeTopics(false)).toEqual([]);
+        const [page] = zygardeTopics(true);
+        const topics = WIKI_SECTIONS.flatMap(section => section.topics).map(topic => topic.title);
+        expect(topics.includes(page.title)).toBe(BALANCE.zygardeComplete.enabled);
+        const text = page.paragraphs!.join(' ');
+        expect(text).toContain('with 50% of its HP or less');
+        expect(text).toContain('557 at level 100, where the 50% Forme has 341');
+        expect(text).toContain('No Pokémon has more than 999 HP');
     });
 });
 

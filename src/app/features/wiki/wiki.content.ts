@@ -43,6 +43,7 @@ import { bellyDrainScale, linkedChainBellyCost } from '../dungeon/lib/turn-syste
 import { buildsMonsterHouses } from '../dungeon/lib/dungeon-generator/floor-generation-profile';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
+import { ownStat } from '../../shared/lib/permanent-boosts/boost-limits';
 import { HELD_FORMES } from '../../shared/lib/pokemon-data/held-formes';
 import { megaFormes, primalFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
@@ -572,9 +573,10 @@ function abilityDetail(effect: PMDAbilityEffect): string {
 /** The abilities only a Primal has (doc 109): left out while nobody can become one. */
 const PRIMAL_ABILITIES: ReadonlySet<string> = new Set(primalFormes().map(primal => primal.ability));
 
-/** Every ability the pages describe. */
+/** Every ability the pages describe. Power Construct waits for its switch (doc 114). */
 const WIKI_ABILITIES: readonly PMDAbilityEffect[] = Object.values(PMD_ABILITY_EFFECTS)
-    .filter(effect => BALANCE.formeItems.dropsEnabled || !PRIMAL_ABILITIES.has(effect.name));
+    .filter(effect => BALANCE.formeItems.dropsEnabled || !PRIMAL_ABILITIES.has(effect.name))
+    .filter(effect => BALANCE.zygardeComplete.enabled || effect.name !== 'Power Construct');
 
 export const ABILITY_TABLE: WikiTable = {
     caption: 'Abilities',
@@ -1195,6 +1197,26 @@ export function formeItemTopics(enabled: boolean = BALANCE.formeItems.dropsEnabl
             paragraphs: FORME_ITEM_TEXT,
             table: FORME_ITEM_TABLE,
             difference: 'In the main series Primal Reversion happens by itself as the battle starts. Here the leader chooses it, and it lasts the rest of the expedition. An Origin Forme works as it does there.',
+        }]
+        : [];
+}
+
+/**
+ * Complete Zygarde (doc 114 §3), once Power Construct is on
+ * (`BALANCE.zygardeComplete.enabled`; off, nothing here is on the page).
+ */
+export function zygardeTopics(enabled: boolean = BALANCE.zygardeComplete.enabled): readonly WikiTopic[] {
+    const hpAt100 = (species: string) => ownStat(species, 'maxHp', 100) ?? 0;
+    return enabled
+        ? [{
+            title: 'Complete Zygarde',
+            paragraphs: [
+                `Every Zygarde has the ability Power Construct beside its Aura Break, the 50% and the 10% Forme alike. When one on your team ends its turn with ${percent(BALANCE.abilities.powerConstructHpFraction)} of its HP or less, it changes into its Complete Forme by itself, as leader or partner. It costs no turn and needs no item.`,
+                `Complete Forme has far more HP: ${hpAt100('Zygarde-Complete')} at level 100, where the 50% Forme has ${hpAt100('Zygarde')} and the 10% Forme ${hpAt100('Zygarde-10%')}. Its HP stays at the same share of the maximum, so the change does not heal it. No Pokémon has more than ${BALANCE.boostLimits.maxHp} HP, so a Zygarde with very many Life Seeds gains less.`,
+                'It stays Complete until the floor ends, however much it heals. On the next floor it is in its own form again, or Complete at once if it still has half its HP or less. A Reviver Seed brings it back in the form it fainted in.',
+                'A wild Zygarde and the one in Southern Cavern do not change.',
+            ],
+            difference: 'In the main series it keeps the damage it has taken, so the change gives it HP, and it lasts for the battle. Here it keeps its share of HP, and it lasts for the floor.',
         }]
         : [];
 }
@@ -3218,6 +3240,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')] },
             ...formeItemTopics(),
+            ...zygardeTopics(),
             ...genderItemTopics(),
             { title: 'Lookalike items', paragraphs: [
                 'A lookalike wears the icon of a real item and has a name one letter or so away from it: an Oren Berry beside an Oran Berry. Its Info text is the real item’s, with “...?” after it, and nothing in the game says what it really does. This table does.',

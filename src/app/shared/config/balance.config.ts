@@ -1638,6 +1638,20 @@ export const BALANCE = {
         certainByWin: 10,
     },
     /**
+     * Complete Zygarde (doc 114): Power Construct for every Zygarde.
+     *
+     * - `enabled`: the switch. Off, no Zygarde has the ability and the wiki
+     *   says nothing of it. The owner turns it on once the Pit's numbers are
+     *   in the doc (§8).
+     * - `seededGenerator`: the floor generator a Daily Descent or a Weekly
+     *   Trial has it from (`powerConstructPlays`): the first one after the
+     *   generator it was turned on under.
+     */
+    zygardeComplete: {
+        enabled: false as boolean,
+        seededGenerator: 24,
+    },
+    /**
      * The Mirror Ribbon, which changes a Pokémon's gender (doc 111).
      *
      * - `dropsEnabled`: the switch, on since 2026-12-29. Off,
@@ -4529,6 +4543,12 @@ export const BALANCE = {
          * or below. The main series' half.
          */
         shieldsDownHpFraction: 0.5,
+        /**
+         * Power Construct (doc 114 §3.1): Zygarde turns Complete at the end of
+         * its turn with this share of its maximum HP or less. The main
+         * series' half.
+         */
+        powerConstructHpFraction: 0.5,
         /**
          * Disguise (#6486, part 19): the share of its maximum HP Mimikyu
          * loses when its disguise takes a hit in its place. The main

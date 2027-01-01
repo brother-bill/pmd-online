@@ -132,6 +132,7 @@ import {
     createRosterStats,
     setIqSkillsOff,
     reformStats,
+    ownFormeVitals,
     createKecleonStats,
     createOutlawStats,
     outlawLevel,
@@ -385,6 +386,7 @@ import { FloorEncounter } from './floor-encounter';
 import { floorExit, storyObjectRoom, storyObjectTiles } from '../lib/story-floor-placement';
 import { contentsShinyRoll } from '../lib/floor-contents';
 import { floorWildSleepPercent } from '../lib/wild-sleep';
+import { powerConstructPlays } from '../lib/power-construct';
 import { STATUS_META } from '../lib/turn-system/status-engine';
 import { BADGE_CATEGORY } from '../lib/badges/status-badge-icons';
 import type { StoryObjectRoom } from '../lib/story-floor-placement';
@@ -595,7 +597,7 @@ import {
     clampIq,
     megaFormeByDisplayName,
     megaFormeByName,
-    battleFormeDisplayName,
+    battleFormeName,
     PRIMAL_FORME,
     primalSpeciesOf,
 } from '../../../shared/lib/pokemon-data';
@@ -5362,6 +5364,7 @@ export class DungeonScene extends BaseScene {
         // The week's omen (doc 95 §1.3, RM-2): the Weekly Trial's run
         // modifier, handed to the engine as one value. Null everywhere else.
         this.turnEngine.setSeededModifier(this.seededModifier());
+        this.turnEngine.setPowerConstruct(powerConstructPlays(this.run.isSeeded?.() === true));
         this.turnEngine.keepsForLeader = (at, itemKey) => this.keepsForLeader(at, itemKey);
 
         // Build terrain data for minimap (2D array of terrain_type)
@@ -6418,8 +6421,7 @@ export class DungeonScene extends BaseScene {
         if (this.leaderEntry && this.playerAdapter) {
             party.push({
                 rosterId: this.leaderEntry.id,
-                hp: this.playerAdapter.stats.hp,
-                maxHp: this.playerAdapter.stats.maxHp,
+                ...ownFormeVitals(this.playerAdapter),
                 // Empty pp = every move full: a run's first floor, before its PP is set up
                 pp: this.turnEngine?.getPpSnapshot(this.playerAdapter.id) ?? [],
                 ...parkedBerryGuards(this.playerAdapter.statuses),
@@ -6432,8 +6434,7 @@ export class DungeonScene extends BaseScene {
             const rosterId = memberIdOf(this.allyRoster, ally.id);
             party.push({
                 rosterId,
-                hp: ally.stats.hp,
-                maxHp: ally.stats.maxHp,
+                ...ownFormeVitals(ally),
                 pp: this.turnEngine?.getPpSnapshot(ally.id) ?? [],
                 ...parkedBerryGuards(ally.statuses),
                 ...parkedCharge(ally.stats),
@@ -14807,7 +14808,7 @@ export class DungeonScene extends BaseScene {
             const forme = cue.forme ?? '';
             this.dungeonTurnStore.addMessage('dungeon.log.combat.forme-changed', {
                 name,
-                forme: battleFormeDisplayName(forme) ?? forme,
+                forme: battleFormeName(forme),
             });
         }
     }

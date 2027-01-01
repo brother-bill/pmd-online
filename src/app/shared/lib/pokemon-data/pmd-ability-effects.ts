@@ -578,9 +578,9 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  *
  * ## Formes that change mid-floor
  *
- * Six abilities switch their holder between two formes of its species
- * (`formeChange`): Schooling, Shields Down, Hunger Switch, Zero to Hero,
- * Stance Change and Tera Shift. Which two is `battle-formes.ts`'s ability
+ * Seven abilities switch their holder between two formes of its species
+ * (`formeChange`): Schooling, Shields Down, Power Construct, Hunger Switch,
+ * Zero to Hero, Stance Change and Tera Shift. Which two is `battle-formes.ts`'s ability
  * table, beside Relic Song's move table, so the party wire's allow-list for
  * a forme (presence `fm`, `CombatSheet.formeSpecies`, a strike's
  * `self.forme`) takes the new formes by itself. When is the mechanic's
@@ -1487,6 +1487,9 @@ export type PMDAbilityMechanic =
      *    each of its turns (Hunger Switch);
      *  - `leavingFloor`: the other forme as it leaves a floor, for good
      *    (Zero to Hero);
+     *  - `hpAtOrBelow`: the other forme once its HP is at or below `fraction`
+     *    at the end of one of its turns, until the floor ends; as the next
+     *    one begins its HP is read again, both ways (Power Construct);
      *  - `floorEntry`: the other forme as a floor begins with it there, for
      *    good (Tera Shift);
      *  - `stance`: the other forme just before a damaging move or its
@@ -1577,7 +1580,7 @@ export type PMDAbilityMechanic =
     | { kind: 'floorEntryCopyAbility' };
 
 /** When a `formeChange` ability switches its holder's forme. */
-export type FormeChangeMoment = 'hpAbove' | 'eachTurn' | 'leavingFloor' | 'floorEntry' | 'stance';
+export type FormeChangeMoment = 'hpAbove' | 'hpAtOrBelow' | 'eachTurn' | 'leavingFloor' | 'floorEntry' | 'stance';
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -1752,12 +1755,12 @@ const WEIGHT_LINE = (scalar: number, other: string): string => {
 };
 
 /**
- * Who a `formeChange` ability switches, for the six lines that say it: a
+ * Who a `formeChange` ability switches, for the lines that say it: a
  * body on a player's team, as Relic Song's change (`changeForme`).
  */
 const FORME_WHO = "Only a Pokémon on a player's team changes: a wild one stays in the form it appeared in.";
 
-/** What a change of forme keeps (`reformStats`), for the six lines. */
+/** What a change of forme keeps (`reformStats`), for the same lines. */
 const FORME_KEEPS = "Its stats become the new form's, with whatever it has gained on top kept and its HP at the same share of its maximum.";
 
 /**
@@ -3337,6 +3340,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         ),
         mechanic: { kind: 'formeChange', when: 'hpAbove', fraction: ABILITY_TUNING.shieldsDownHpFraction },
         also: [{ kind: 'statusImmunity', statuses: [...MAJOR_STATUSES_AND_DROWSY], forme: 'Minior-Meteor' }],
+    },
+    // Only while `BALANCE.zygardeComplete` is on does anyone hold it (`eosAbilities`).
+    'Power Construct': {
+        name: 'Power Construct',
+        description: `At the end of one of its turns with ${shareText(ABILITY_TUNING.powerConstructHpFraction)} of its maximum HP or less, a Zygarde takes its Complete Forme and keeps it until the floor ends, however much it heals. When the next floor begins it is in its own form again, unless it still has ${shareText(ABILITY_TUNING.powerConstructHpFraction)} of its maximum HP or less. Complete Forme has far more HP. ${FORME_KEEPS} ${FORME_WHO}`,
+        mechanic: { kind: 'formeChange', when: 'hpAtOrBelow', fraction: ABILITY_TUNING.powerConstructHpFraction },
     },
     'Hunger Switch': {
         name: 'Hunger Switch',
