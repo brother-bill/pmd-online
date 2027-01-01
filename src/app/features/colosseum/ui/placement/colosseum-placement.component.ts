@@ -1,11 +1,12 @@
 import type { ElementRef } from '@angular/core';
-import { ChangeDetectionStrategy, Component, DestroyRef, afterRenderEffect, computed, inject, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, viewChild, viewChildren } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ColosseumPlacementStore } from '../../services/colosseum-placement.store';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { dialogPresses } from '../../../../core/services/dialog/dialog-presses';
 import { takeWhenNoDialog } from '../../../../core/services/dialog/take-when-no-dialog';
 import { injectText } from '../../../../core/services/i18n/inject-text';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
@@ -330,28 +331,17 @@ export class ColosseumPlacementComponent {
             },
             ([element, selfDriven]) => dialogs.claimInput({ element, cancel: () => this.onBack(), selfDriven }),
         );
-        // Nothing stood over the grid when last drawn. A dialog closes inside
-        // the press that closes it, and that press is not the grid's.
-        let uncovered = false;
-        afterRenderEffect(() => {
-            uncovered = !dialogs.hasOpenDialogs();
-        });
         const all = [...Object.values(GRID_ACTIONS), GRID_PICK, GRID_BACK];
         for (const a of all) this.gamepad.registerAction(a.name, { keyboard: [...a.keyboard], gamepad: { buttons: [...a.buttons] } });
         destroyRef.onDestroy(() => {
             for (const a of all) this.gamepad.unregisterAction(a.name);
         });
-        // The actions whose press went to a dialog: held on after it closes,
-        // their repeats are not the grid's either.
-        const dialogPresses = new Set<string>();
+        const isDialogs = dialogPresses();
         this.gamepad
             .buttonEvents()
             .pipe(takeUntilDestroyed(destroyRef))
             .subscribe(event => {
-                if (event.type === 'up') dialogPresses.delete(event.action);
-                if (event.type !== 'down' || !this.store.edit() || this.store.mode() !== 'grid') return;
-                if (!uncovered || dialogs.hasOpenDialogs()) dialogPresses.add(event.action);
-                if (dialogPresses.has(event.action)) return;
+                if (isDialogs(event) || event.type !== 'down' || !this.store.edit() || this.store.mode() !== 'grid') return;
                 const step = Object.values(GRID_ACTIONS).find(a => a.name === event.action);
                 if (step) this.store.move(step.dx, step.dy);
                 else if (event.action === GRID_PICK.name) this.store.activate();

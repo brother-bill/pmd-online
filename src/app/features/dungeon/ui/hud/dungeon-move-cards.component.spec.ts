@@ -37,6 +37,8 @@ interface Gates {
     cutscene?: boolean;
     dialog?: boolean;
     answer?: boolean;
+    /** The floor's sky. */
+    weather?: string;
     /** The floor's conditions, and the leader's types (a Grass walker by default). */
     floor?: FloorConditionType[];
     types?: string[];
@@ -59,7 +61,7 @@ function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
                 useValue: {
                     playerEntity: player,
                     requestMoveWheel,
-                    floorConditions: signal((gates.floor ?? []).map(type => ({ type, remainingTurns: 5 }))),
+                    strikeFloor: signal({ weather: gates.weather ?? null, conditions: gates.floor ?? [] }),
                     dungeonActive: () => gates.active ?? true,
                     groundMenuOpen: () => gates.groundMenu ?? false,
                     moveWheelOpen: () => gates.wheel ?? false,
@@ -162,6 +164,19 @@ describe('the move cards say everything they show (doc 69 §6.1)', () => {
         // Off the ground the terrain does nothing.
         expect(words(render([glide], { floor: ['grassyTerrain'], types: ['Flying'] }), 1)).toBe(words(plain, 1));
         expect(words(render([force], { floor: ['psychicTerrain'] }), 1)).toBe(`Psychic · ${logText(MOVE_CARD_RANGE_KEYS.room)}`);
+    });
+
+    it('says and colors the type the next strike would have: the sky’s, the terrain’s, the leader’s own', () => {
+        const slots = ['Weather Ball', 'Terrain Pulse', 'Revelation Dance'].map(name => ({ name, currentPp: 10, maxPp: 10 }));
+        const types = (gates: Gates) => {
+            const view = render(slots, gates);
+            const words = [1, 2, 3].map(slot => view.card(slot).querySelector('.words')?.textContent?.trim().split(/\s/)[0]);
+            expect([1, 2, 3].map(slot => view.card(slot).getAttribute('aria-label')!.split(', ')[2])).toEqual(words);
+            return words;
+        };
+        expect(types({})).toEqual(['Normal', 'Normal', 'Grass']);
+        expect(types({ weather: 'rain', floor: ['electricTerrain'] })).toEqual(['Water', 'Electric', 'Grass']);
+        expect(types({ weather: 'sunny', types: ['Ghost'] })).toEqual(['Fire', 'Normal', 'Ghost']);
     });
 
     it('marks a sealed card and a status-locked card refused in words, not only dimmed', () => {

@@ -423,6 +423,29 @@ describe('Wide Open (Glaive Rush, doc 83 §3.11)', () => {
     });
 });
 
+describe('a move that fails on its target (doc 83 §3.18)', () => {
+    const use = (move: string, defender: string, item = '') => calculateMatchup(variant(c => {
+        c.attacker = { species: 'Mew', level: 30, ability: 'Synchronize', item: '', stage: 0 };
+        c.defender = { species: defender, level: 30, ability: '', item, stage: 0 };
+        c.move = move;
+    }));
+
+    it.each([
+        ['Synchronoise', 'Snorlax', 'Slowbro', ''],
+        ['Sky Drop', 'Pidgeot', 'Golduck', ''],
+        ['Sky Drop', 'Snorlax', 'Golduck', ''],
+        ['Poltergeist', 'Golduck', 'Golduck', heldStatItems()[0].id],
+    ])('%s does nothing to %s, and hits %s%s', (move, spared, struck, item) => {
+        expect(use(move, spared)).toMatchObject({ noDamage: 'no-effect', range: [0, 0] });
+        expect(use(move, struck, item).noDamage).toBeNull();
+        expect(use(move, struck, item).range[0]).toBeGreaterThan(5);
+    });
+
+    it('shows Steel Roller on a floor with a terrain', () => {
+        expect(use('Steel Roller', 'Golduck').range[0]).toBeGreaterThan(5);
+    });
+});
+
 describe('Grounded (Smack Down, doc 83 §3.11)', () => {
     const quake = (species: string, ability: string, grounded: boolean) => calculateMatchup(variant(c => {
         c.attacker = { species: 'Golem', level: 30, ability: 'Rock Head', item: '', stage: 0 };

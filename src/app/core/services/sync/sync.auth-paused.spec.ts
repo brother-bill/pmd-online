@@ -12,6 +12,7 @@ import { TransferNoticeService } from '../transfer/transfer-notice.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
 import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fake-pmd-save';
+import { NOTHING_ON_THE_MOVE } from '../../../../testing/save-at-rest';
 import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { CLOUD_SAVE_PAUSED_NOTICE, SyncService } from './sync.service';
 
@@ -100,7 +101,7 @@ describe('SyncService: a save refused 401 after a failed renewal', () => {
                         getStorage: async () => local.storage ?? [],
                         getMissions: async () => local.missions ?? [],
                         getSyncExtra: async () => undefined,
-                        finishBagReturns: async () => false,
+                        ...NOTHING_ON_THE_MOVE,
                         isFreshInstall: async () => false,
                         importBlob: async (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             imports++;

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
 import { REGISTER_SYNC_ERRORS, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { NOTHING_ON_THE_MOVE } from '../../../../testing/save-at-rest';
 import { DatabaseService } from '../database/database.service';
 import { SaveService, type ImportBlobResult } from '../save/save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -90,7 +91,7 @@ describe('SyncService: a save refused over a registered Pokémon, and a loaded f
                         getStorage: async () => state.storage,
                         getMissions: async () => state.missions,
                         getSyncExtra: async () => undefined,
-                        finishBagReturns: async () => false,
+                        ...NOTHING_ON_THE_MOVE,
                         isFreshInstall: async () => false,
                         importBlob: async (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             state = structuredClone(next);

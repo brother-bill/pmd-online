@@ -8,7 +8,8 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
 import { moveDetails } from '../../../../shared/lib/pokemon-data';
-import { LibGamepadService, LibSoundFxService, pressActivationKey } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService, LibSoundFxService, pressActivationKey } from '@singularity/ngx-ui';
+import { holdPadButton } from '../../../../../testing/hold-pad-button';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enInstant } from '../../../../../testing/en-pack';
 import { FORME_MOVES } from '../../../../../testing/forme-move-cases';
@@ -542,8 +543,8 @@ describe('hub menu — Sort on the Bag page', () => {
     ];
     const SORTED = ['nectar', 'oran_berry', 'escape_orb', 'power_band'];
 
-    async function open(pad = new Subject<{ type: string; action: string }>()) {
-        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, bag: SAVED });
+    async function open(pad = new Subject<{ type: string; action: string }>(), extra: Provider[] = []) {
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, bag: SAVED, extra });
         const root = fixture.nativeElement as HTMLElement;
         const key = (value: string) => {
             fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value, cancelable: true }));
@@ -597,6 +598,23 @@ describe('hub menu — Sort on the Bag page', () => {
             view.key('Escape');
             await view.openBag();
             expect(view.ids()).toEqual(SORTED);
+        } finally {
+            view.fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('a held Y sorts once: it does not go on to say the bag is already in order', async () => {
+        const view = await open(undefined, [{ provide: LibGamepadService, useClass: LibGamepadService }]);
+        try {
+            await view.openBag();
+            const said = new Set<string | undefined>();
+            holdPadButton(TestBed.inject(LibGamepadService), LibGamepadButton.Y, () => {
+                view.fixture.detectChanges();
+                said.add(view.status());
+            });
+            expect(view.ids()).toEqual(SORTED);
+            expect([...said]).toEqual(['story.bag.sort.done']);
         } finally {
             view.fixture.destroy();
             TestBed.resetTestingModule();
@@ -717,6 +735,33 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
             expect(openDialog).toHaveBeenLastCalledWith(TownItemUseDialogComponent, {
                 data: { itemId: 'zinc', source: 'bag' },
             });
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('a held START or Escape opens the menu and leaves it open', () => {
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            extra: [{ provide: LibGamepadService, useClass: LibGamepadService }],
+        });
+        const open = () => {
+            fixture.detectChanges();
+            return (fixture.nativeElement as HTMLElement).querySelector('.ground-menu') !== null;
+        };
+        const escape = (repeat: boolean) =>
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape', repeat, cancelable: true }));
+        try {
+            const seen: boolean[] = [];
+            holdPadButton(TestBed.inject(LibGamepadService), LibGamepadButton.START, () => seen.push(open()));
+            expect(new Set(seen)).toEqual(new Set([true]));
+            escape(false);
+            expect(open()).toBe(false);
+            escape(false);
+            escape(true);
+            escape(true);
+            expect(open()).toBe(true);
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();

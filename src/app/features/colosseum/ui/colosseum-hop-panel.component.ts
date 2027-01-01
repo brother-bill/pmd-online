@@ -24,6 +24,7 @@ import {
     type HopTargetView,
 } from '../services/colosseum-hud.store';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { dialogPresses } from '../../../core/services/dialog/dialog-presses';
 import { takeWhenNoDialog } from '../../../core/services/dialog/take-when-no-dialog';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
@@ -644,13 +645,15 @@ export class ColosseumHopPanelComponent {
         });
         // The pad's face-in-place button (the dungeon's Y): held, the d-pad
         // turns the pilot instead of moving the cursor; a tap faces the next foe.
+        const isDialogs = dialogPresses();
         inject(LibGamepadService)
             .buttonEvents()
             .pipe(takeUntilDestroyed(inject(DestroyRef)))
             .subscribe(event => {
+                const taken = isDialogs(event);
                 if (event.button !== FACE_IN_PLACE_BUTTON || this.store.hop()?.phase !== 'order') return;
                 if (event.type === 'up') this.faceUp();
-                else if (!this.dialogs.hasOpenDialogs()) this.faceDown();
+                else if (!taken) this.faceDown();
             });
     }
 

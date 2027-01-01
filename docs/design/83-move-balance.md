@@ -228,7 +228,8 @@ The audit's unchecked count is 0.
   a grounded user, and Expanding Force ×1.5 on Psychic Terrain
   (`floor-conditions.ts`, `BALANCE.terrainPulseScale`,
   `BALANCE.expandingForceScale`). Ice Spinner ends the terrain on the
-  cast-level floor path, so a miss ends it too.
+  cast-level floor path, so a miss ends it too, and since 2027-01-01 so does
+  Steel Roller (§3.18).
 - **Given a floor reach** (two, #7114, 2026-12-19): Expanding Force reaches
   every foe in the room on Psychic Terrain, and Grassy Glide is the
   two-tile dash on Grassy Terrain, each under a grounded user
@@ -1914,6 +1915,8 @@ system asks both through `turn-system/move-conditions.ts`. The facts are the
 ROM's own handlers (pret/pmd-sky, pmdsky-debug's names).
 Captivate joined them on 2026-12-29: a status move, so it has no damage half,
 and its gender test is `needsOppositeGender`.
+On 2027-01-01 the four main-series moves below joined, which no Explorers game
+has. Each dealt 1 and logged a plain hit where it should fail.
 
 | Move | Rule (EoS) | Source |
 |---|---|---|
@@ -1925,6 +1928,10 @@ and its gender test is `needsOppositeGender`.
 | Last Resort | the main series': fails until each other move has been used on this floor; its own 140 power | owner 2026-12-25 |
 | Snore | used by a sleeper, by itself, when a foe strikes it; hits every foe beside it (owner 2026-12-31; Explorers: only the one that struck); fails awake | `DoMoveSnore` |
 | Skull Bash | one Defense step on the charge turn | §3.8 |
+| Steel Roller (2027-01-01) | fails with no terrain on the floor; ends the terrain it is used on, as Ice Spinner does | main series |
+| Poltergeist (2027-01-01) | fails on a target that holds no item | main series |
+| Synchronoise (2027-01-01) | fails on each target that shares no type with the user, by the types both have now (doc 98) | main series |
+| Sky Drop (2027-01-01) | fails on a Flying type, on a body of 200 kg and up (Heavy Metal and Light Metal counted), and under Gravity | main series |
 | Captivate (2026-12-29) | Sp. Atk down two steps, only on the opposite gender: no effect on the same gender, with a genderless Pokémon on either side, or on a target with Oblivious | `DoMoveCaptivate` |
 
 - **Asleep** is any of the three sleeps, and Comatose, which this game treats
@@ -1953,6 +1960,30 @@ and its gender test is `needsOppositeGender`.
 - **Behavior (decided): no AI picks Captivate where it would fail.** Explorers'
   AI skips only the same gender (`src/move_checks.c`), and wastes the turn on a
   genderless target.
+- **The four of 2027-01-01** say "...but it failed!" and spend their PP, like
+  every other failed move. Steel Roller and a Sky Drop under Gravity fail
+  before they aim (`castFails`); the rest fail target by target
+  (`moveFailsOn`), so a Synchronoise hits the foe beside its user that shares a
+  type and fails on the next one.
+  - **The damage calculator's own copy of these conditions is switched off**
+    (`conditionIsTheTurnSystems`). It knows no floor, item or changed type, and
+    its 0 became the hit of 1.
+  - **No other move does this.** Every damaging move (589) was struck through
+    the real resolver on 2027-01-01: 220,286 strikes over 14 targets, 15
+    floors, ten states on either body, with and without items, and at low HP.
+    The other 1s were weak moves on sturdy targets and the HP moves on a
+    target with 2 HP left.
+    `every-move-damage.spec.ts` fails on a move of 60 power or more that deals 1.
+  - **Behavior (decided): Sky Drop's target is judged as it comes down.** The
+    charge turn aims at nobody here, so a use that will fail still charges.
+  - **Behavior (decided): in a party** the host settles the strike, and its log
+    is what every screen prints. An older client prints the same line, which it
+    already has. For a foe's move it prints "missed", because the wire says
+    only that the hit did nothing; a client from this build works out that it
+    failed. An older client does not end the terrain under a Steel Roller on
+    its own screen, and keeps it there until it runs out. With an older host
+    the move still hits for 1.
+  - A Colosseum bout sealed by rules 1 or 2 keeps the 1 (doc 64 §11.7).
 - **The cure rides the hit** (`ReplicatedHit.cured`), so a teammate's own
   game wakes it too. A nap ended by a Wake-Up Slap pays no heal.
 - **Snore strikes out of turn**, on Shell Trap's path
@@ -1969,7 +2000,8 @@ and its gender test is `needsOppositeGender`.
   Attack and Sp. Atk, doubled in sun, on 2026-12-10, and the description
   says that.
 - **Tests.** `sky-conditions.spec.ts`, one group a move, through the real
-  resolver, and a real `TurnEngine` for Snore.
+  resolver, and a real `TurnEngine` for Snore. `failing-moves.spec.ts` for the
+  four of 2027-01-01.
 
 ### 3.19 Items moved by a move (rider)
 
@@ -2019,6 +2051,69 @@ pmdsky-debug's names.
   Fling throws.
 - **Tests.** `eos-item-and-hold-moves.spec.ts` drives all ten moves through
   the real resolver and turn engine, the party hand-offs included.
+
+### 3.20 One type a strike
+
+A strike has one type, and `strikeMoveType` settles it: the damage
+calculator rolls it, the type chart and the "super effective" line read it, and
+so do the absorbing abilities, a thaw and the move card. The calculator works a
+few moves' types out again by their name, so pmd-damage holds its move to the
+settled type (`StrikeMove`). Until 2027-01-01 these were rolled as one type and
+read as another (found by sweeping every damaging move):
+
+| Move | Rolled as | Read as | Now |
+|---|---|---|---|
+| Raging Bull, by a Paldean Tauros | the breed's type | Normal | the breed's |
+| Revelation Dance | the user's first type | Normal on the chart | the user's |
+| Terrain Pulse on a terrain | Normal | the terrain's | the terrain's |
+| Weather Ball in snow | Normal | Ice | Ice |
+| Aura Wheel, by a Morpeko stored as its Hangry Mode | Dark | Electric | Dark |
+| A Normal move with a power rule (Facade, Flail, Crush Grip, Wring Out, Present, Spit Up, Smelling Salts, Trump Card, a clear-sky Weather Ball, a berryless Natural Gift, a Normal type's Revelation Dance) under Ion Deluge | Normal | Electric by abilities, Normal on the chart | Electric |
+| Any move with a power rule, by a Normalize holder | its own type | Normal by abilities, its own on the chart | Normal |
+| A sound move, by a Liquid Voice holder | Water | its own | Water |
+| A Normal move, by a Galvanize holder | Electric | Normal | Electric |
+
+- Normalize turns Hidden Power, Weather Ball and Natural Gift Normal too. The
+  main series changed its mind on those after generation 4; the game already
+  took Explorers of Sky's "every move", and only the roll disagreed.
+- A Galvanize holder's regular attack is typeless, as Refrigerate's is. The
+  calculator had turned it Electric.
+- Flying Press still hits with two types, which is its own rule.
+- Tera Starstorm by a Stellar Terapagos is Normal throughout: no player has
+  that form, and there is no Tera type here for Stellar to mean anything.
+- A Colosseum bout sealed before keeps both types (doc 64 §11.7, rules 3).
+
+### 3.21 A move the damage calculator has no data for
+
+The calculator looks a move up in the dex's generation 9 list. Cut, Hold Back,
+Burn Up and V-create are not in it (the dex calls them unobtainable there), so
+until 2027-01-01 it rolled them at power 0 and every hit dealt 1. Now a move
+that list lacks is handed the dex's own row, with this game's power, category
+and type (`unlistedMoveRow`, `pmd-damage.ts`), at the one place the calculator
+is given a move. `every-move-damage.spec.ts` strikes five ordinary targets with
+every damaging move and fails on one that deals 1 to all of them.
+
+Level 50 Mew, each target at level 50 (every one dealt 1 before):
+
+| Move | Golem | Mew | Gengar | Snorlax |
+|---|---|---|---|---|
+| Cut (50) | 10-13 | 19-24 | 14-18 | 27-34 |
+| Hold Back (40), as Tackle | 7-10 | 15-19 | 11-14 | 21-27 |
+| Burn Up (130), as Overheat | 47-61 | 47-61 | 60-77 | 43-55 |
+| V-create (180) | 36-46 | 65-83 | 101-129 | 94-121 |
+| Flare Blitz (120), to compare | 23-30 | 43-55 | 67-87 | 63-81 |
+
+- **Nobody can have them today.** `isMoveImplemented` asks the same list, so no
+  level-up list, egg, TM, wild Pokémon, boss or dojo team has one. No fight
+  gets harder.
+- **Let's Go's partner moves, the five Torques and Nihil Light** are in none of
+  the lists this game reads. Asked for by name they read as Tackle and dealt 1;
+  now they are themselves (`dexMove`). Pika Papow and Veevee Volley are 102,
+  their power at full friendship. Nothing teaches one.
+- **Poltergeist and Steel Roller** dealt 1 always: the calculator gives them
+  no damage without an item or a terrain, and it was told of neither. They
+  deal their power now, and fail where their condition is not met (§3.18).
+- A Colosseum bout sealed by rules 1 or 2 keeps the 1 (doc 64 §11.7).
 
 ## 4. The balance system for moves EoS never had
 
@@ -2310,6 +2405,14 @@ commit or branch in this checkout on 2026-12-03, so both are **in flight**:
 
 ## Open items
 
+- none (new on 2027-01-01, no ticket yet: Sky Drop's move card says "User and
+  foe fly up turn 1. Damages on turn 2.", the dex's line. Only the user goes up
+  here, and the card does not say when it fails. Move descriptions have no es or
+  ja rows, so a new line waits for them. §3.18)
+- none (new on 2027-01-01, no ticket yet: the turn system reads a move's
+  contact flag, secondary effects and critical ratio from the generation 9 list
+  alone, so V-create lowers no stats, Burn Up does not spend the Fire type, and
+  Hold Back can knock out. It matters once something teaches one. §3.21)
 - none (new on 2026-12-30, no ticket yet: a lost charge borrows the line of a
   strike lost on the wire. Its own words are proposed: "{{name}} lost its
   charged {{move}}!" §3.8)

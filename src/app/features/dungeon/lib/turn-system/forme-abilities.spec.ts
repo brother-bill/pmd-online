@@ -207,7 +207,7 @@ describe('Hunger Switch flips each turn, quietly', () => {
         expect(leader.formeSpecies).toBe('Morpeko-Hangry');
         const hangry = strikeMoveType(leader, auraWheel, context);
         expect(hangry.effectType).toBe('Dark');
-        expect(hangry.formeType).toBe('Dark');
+        expect(hangry.calcType).toBe('Dark');
         // The calc is told the type too, so its own steps read Dark.
         expect(strikeDamageContext(leader, foe, 'Aura Wheel', {}, context, false).moveType).toBe('Dark');
 

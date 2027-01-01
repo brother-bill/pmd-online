@@ -3138,11 +3138,15 @@ export class ChatWidgetComponent {
         this.gamepad.registerAction(PAD_ACTIONS.TOGGLE, {
             gamepad: { buttons: [LibGamepadButton.SELECT] },
         });
+        // No repeat: held, RB would open the list again, its cursor back at the top.
         this.gamepad.registerAction(PAD_ACTIONS.QUICK, {
             gamepad: { buttons: [LibGamepadButton.RB] },
+            repeat: false,
         });
+        // Nor B: held, it would close the list or menu it was pressed in and then the panel.
         this.gamepad.registerAction(PAD_ACTIONS.CLOSE, {
             gamepad: { buttons: [LibGamepadButton.B] },
+            repeat: false,
         });
     }
 
@@ -3164,7 +3168,7 @@ export class ChatWidgetComponent {
         if (event.key === 'Escape' && (this.chat.panelOpen() || this.pictureLog.open()) && !editable) {
             event.preventDefault();
             event.stopPropagation();
-            this.backOut();
+            this.backOut(event);
             return;
         }
         if (
@@ -3464,7 +3468,7 @@ export class ChatWidgetComponent {
         // Keyup still reaches Phaser so a key held before opening cannot stick.
         if (event.key === 'Escape' && !event.isComposing) {
             event.preventDefault();
-            this.backOut();
+            this.backOut(event);
         } else if (!this.quickOpen() && !this.actionsFor()) {
             this.onDocumentKeydown(event);
         }
@@ -3480,16 +3484,17 @@ export class ChatWidgetComponent {
             this.sendTeamTalk();
         } else if (event.key === 'Escape') {
             event.preventDefault();
-            this.backOut();
+            this.backOut(event);
         }
     }
 
     /**
      * Escape, one step at a time: out of a line's actions menu, back to that
      * line; out of the friend picker, back to the conversation it was opened
-     * over; and otherwise out of the composer.
+     * over; and otherwise out of the composer. A held key is one step.
      */
-    private backOut(): void {
+    private backOut(event: KeyboardEvent): void {
+        if (event.repeat) return;
         if (this.actionsFor()) this.closeActions();
         else if (this.picking() && this.chat.friend()) this.closeFriendPicker();
         else if (this.pictureLog.open()) this.closePictureLog();

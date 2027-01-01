@@ -10,8 +10,8 @@ import { createEntityStats } from './entity-stats-factory';
 import type { FloorConditionType } from './floor-condition-type';
 
 /**
- * Ice Spinner ends the terrain (main series; no Mystery Dungeon game has the
- * move), on the cast-level floor path the terrain moves lay it on
+ * Ice Spinner and Steel Roller end the terrain (main series; no Mystery
+ * Dungeon game has either move), on the cast-level floor path the terrain moves lay it on
  * (`checkFloorConditionMove`, reached through `applyWeatherMove` the way a
  * replayed cast reaches it). Doc 83a's reference row records the reading.
  */
@@ -39,10 +39,10 @@ function engine(conditions: FloorConditionType[]) {
     return { turnEngine, store, state };
 }
 
-describe('Ice Spinner ends the terrain', () => {
+describe.each(['Ice Spinner', 'Steel Roller'])('%s ends the terrain', move => {
     it('takes the terrain off the floor and says so, and leaves every other condition standing', () => {
         const { turnEngine, store, state } = engine(['gravity', 'psychicTerrain']);
-        turnEngine.applyWeatherMove('Ice Spinner');
+        turnEngine.applyWeatherMove(move);
         expect(store.clearFloorCondition).toHaveBeenCalledWith('psychicTerrain');
         expect(state.conditions.map(condition => condition.type)).toEqual(['gravity']);
         expect(store.addMessage).toHaveBeenCalledWith('dungeon.log.weather.condition.ended', expect.anything());
@@ -51,7 +51,7 @@ describe('Ice Spinner ends the terrain', () => {
 
     it('does nothing and says nothing on a floor with no terrain', () => {
         const { turnEngine, store } = engine(['gravity']);
-        turnEngine.applyWeatherMove('Ice Spinner');
+        turnEngine.applyWeatherMove(move);
         expect(store.clearFloorCondition).not.toHaveBeenCalled();
         expect(store.addMessage).not.toHaveBeenCalled();
     });

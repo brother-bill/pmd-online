@@ -191,14 +191,14 @@ describe('the move card (dungeon-move-cards liveDetails)', () => {
     const bird = makeEntity({ id: 'bird', speciesName: 'Pidgey' });
 
     it('shows the range this floor gives the leader', () => {
-        expect(liveDetails(GRASSY_GLIDE_MOVE, walker, ['grassyTerrain']).range).toBe('front-2');
-        expect(liveDetails(EXPANDING_FORCE_MOVE, walker, ['psychicTerrain']).range).toBe('room');
+        expect(liveDetails(GRASSY_GLIDE_MOVE, walker, { weather: null, conditions: ['grassyTerrain'] }).range).toBe('front-2');
+        expect(liveDetails(EXPANDING_FORCE_MOVE, walker, { weather: null, conditions: ['psychicTerrain'] }).range).toBe('room');
     });
 
     it('shows the row off the terrain, off the ground and with no leader', () => {
         const row = (name: string) => getPMDMove(name).range;
-        expect(liveDetails(GRASSY_GLIDE_MOVE, walker, []).range).toBe(row(GRASSY_GLIDE_MOVE));
-        expect(liveDetails(GRASSY_GLIDE_MOVE, bird, ['grassyTerrain']).range).toBe(row(GRASSY_GLIDE_MOVE));
-        expect(liveDetails(EXPANDING_FORCE_MOVE, undefined, ['psychicTerrain']).range).toBe(row(EXPANDING_FORCE_MOVE));
+        expect(liveDetails(GRASSY_GLIDE_MOVE, walker, { weather: null, conditions: [] }).range).toBe(row(GRASSY_GLIDE_MOVE));
+        expect(liveDetails(GRASSY_GLIDE_MOVE, bird, { weather: null, conditions: ['grassyTerrain'] }).range).toBe(row(GRASSY_GLIDE_MOVE));
+        expect(liveDetails(EXPANDING_FORCE_MOVE, undefined, { weather: null, conditions: ['psychicTerrain'] }).range).toBe(row(EXPANDING_FORCE_MOVE));
     });
 });

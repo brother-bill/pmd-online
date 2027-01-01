@@ -1,5 +1,7 @@
 import { SAVE_LIMITS } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob, SaveSlotId } from '@singularity/pmd-contracts';
+import { isRecord } from '../../../shared/lib/util/is-record';
+import type { PmdPendingGrant } from '../database/local-row-types';
 import { activeSaveSlot, slotScopedKey } from '../save-slots/save-slot-pointer';
 import type { LastSyncedStamp } from './last-synced';
 
@@ -64,6 +66,17 @@ export interface ParkedSave {
     readonly stamp: LastSyncedStamp | null;
     /** The revision it had adopted (`save-revision.ts`), when it had one. */
     readonly revision: number | null;
+    /** Its grant ledger (`OwedForCopy.ledger`). Absent on a copy kept by a build from before it. */
+    readonly grants?: readonly PmdPendingGrant[];
+}
+
+/** A kept save's ledger as read back: the rows that read as rows. */
+function grantsOf(value: unknown): { grants?: readonly PmdPendingGrant[] } {
+    if (!Array.isArray(value)) return {};
+    return { grants: value.filter((row): row is PmdPendingGrant => isRecord(row)
+        && typeof row['id'] === 'string' && typeof row['itemId'] === 'string' && typeof row['createdAt'] === 'string'
+        && typeof row['qty'] === 'number' && row['qty'] >= 1
+        && (row['status'] === 'queued' || row['status'] === 'delivering' || row['status'] === 'settled')) };
 }
 
 function storage(): Storage | null {
@@ -211,6 +224,7 @@ export function readParkedSave(userId: number): ParkedSave | null {
             blob: parsed.blob,
             stamp: stamp && typeof stamp.savedAt === 'string' ? stamp : null,
             revision: typeof parsed.revision === 'number' && Number.isInteger(parsed.revision) ? parsed.revision : null,
+            ...grantsOf(parsed.grants),
         };
     } catch {
         return null;
@@ -291,6 +305,8 @@ export interface GuestSave {
     readonly keptAt: string;
     /** The save as `SyncService.buildSaveBlob` assembled it. Validated again on the way back. */
     readonly blob: unknown;
+    /** As `ParkedSave.grants`. */
+    readonly grants?: readonly PmdPendingGrant[];
 }
 
 /** The guest's kept save in the slot in use, or null. */
@@ -300,7 +316,7 @@ export function readGuestSave(): GuestSave | null {
         if (!raw) return null;
         const parsed = JSON.parse(raw) as Partial<GuestSave> | null;
         if (typeof parsed !== 'object' || parsed === null || !parsed.blob) return null;
-        return { keptAt: typeof parsed.keptAt === 'string' ? parsed.keptAt : '', blob: parsed.blob };
+        return { keptAt: typeof parsed.keptAt === 'string' ? parsed.keptAt : '', blob: parsed.blob, ...grantsOf(parsed.grants) };
     } catch {
         return null;
     }

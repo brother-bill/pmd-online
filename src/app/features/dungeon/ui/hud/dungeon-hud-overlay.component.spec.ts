@@ -30,6 +30,7 @@ import { DungeonHudOverlayComponent as Overlay, HUD_FOCUS_PAD } from './dungeon-
 import { HudAnnouncerService } from './hud-announcer.service';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
+import { holdPadButton } from '../../../../../testing/hold-pad-button';
 import { LibGamepadButton, LibGamepadService, LibToolTipDirective } from '@singularity/ngx-ui';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
@@ -675,6 +676,27 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         minimap.append(plate);
         return mapButton;
     }
+
+    it('held R3, L3 and A are one press each: a group, the map and a button\'s own toggle do not flip on and off', () => {
+        const view = setup();
+        withMap(view);
+        const pad = TestBed.inject(LibGamepadService);
+        const active = new Set<boolean>();
+        holdPadButton(pad, LibGamepadButton.R3, () => active.add(view.store.hudFocusActive()));
+        expect([...active]).toEqual([true]);
+        expect(document.activeElement).toBe(view.map);
+
+        const clicked = vi.fn();
+        view.map.addEventListener('click', clicked);
+        holdPadButton(pad, LibGamepadButton.A);
+        expect(clicked).toHaveBeenCalledTimes(1);
+
+        view.overlay.leaveFocusMode(true);
+        active.clear();
+        holdPadButton(pad, LibGamepadButton.L3, () => active.add(view.store.hudFocusActive()));
+        expect([...active]).toEqual([true]);
+        expect(view.overlay.activeFocusGroup()).toBe('map');
+    });
 
     it('F6 reaches the map second, after the toolbar (owner 2026-12-04)', () => {
         const view = setup();

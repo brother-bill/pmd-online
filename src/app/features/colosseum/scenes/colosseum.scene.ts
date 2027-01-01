@@ -357,7 +357,10 @@ export class ColosseumScene extends BaseScene {
             const cam = this.cameras.main;
             void playParticleEvent(this, this.particleLoader, data, { x: cam.midPoint.x, y: cam.midPoint.y });
         });
-        this.input.keyboard?.on('keydown-ESC', () => {
+        this.input.keyboard?.on('keydown-ESC', (event: KeyboardEvent) => {
+            // Not the Escape that closed the Kit, the Log or a dialog, still
+            // held: they stop that press, and its repeats come through here.
+            if (event.repeat) return;
             // Escape in the placement phase is the placement's own Back.
             if (this.placement.edit()) return;
             if (!this.boutRunning && this.hud.stage() !== 'loading') this.leave();

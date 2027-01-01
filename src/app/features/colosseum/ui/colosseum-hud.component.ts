@@ -21,6 +21,7 @@ import { ColosseumRenownService } from '../services/colosseum-renown.service';
 import { ColosseumRunService, type ColosseumOwnChoice } from '../services/colosseum-run.service';
 import { ColosseumHudStore, type ColosseumPanel } from '../services/colosseum-hud.store';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { dialogPresses } from '../../../core/services/dialog/dialog-presses';
 import { takeWhenNoDialog } from '../../../core/services/dialog/take-when-no-dialog';
 import { HANDBOOK } from '../../../core/services/handbook/handbook';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
@@ -1291,14 +1292,15 @@ export class ColosseumHudComponent {
         });
         destroyRef.onDestroy(() => holdPad(false));
 
-        // The two panels on the pad, for as long as the overlay is up.
+        // The HUD's toggles on the pad, for as long as the overlay is up. No
+        // repeat: a held button is one press, or it flips them on and off.
         let registered = false;
         effect(() => {
             const active = this.store.active();
             untracked(() => {
                 if (active && !registered) {
                     for (const action of COLOSSEUM_ACTIONS) {
-                        this.gamepad.registerAction(action, { gamepad: { buttons: [...this.bindings.buttonsFor(action)] } });
+                        this.gamepad.registerAction(action, { gamepad: { buttons: [...this.bindings.buttonsFor(action)] }, repeat: false });
                     }
                     registered = true;
                 } else if (!active && registered) {
@@ -1307,11 +1309,12 @@ export class ColosseumHudComponent {
                 }
             });
         });
+        const isDialogs = dialogPresses();
         this.gamepad
             .buttonEvents()
             .pipe(takeUntilDestroyed(destroyRef))
             .subscribe(event => {
-                if (event.type !== 'down' || !this.store.active() || this.dialogs.hasOpenDialogs()) return;
+                if (isDialogs(event) || event.type !== 'down' || !this.store.active()) return;
                 // On the order panel the pad's Y is the dungeon's face-in-place
                 // (the panel turns the pilot with it); the kit is K or the button.
                 if (event.action === INPUT_ACTIONS.COLOSSEUM_KIT && this.store.hop()?.phase !== 'order') this.toggle('kit');

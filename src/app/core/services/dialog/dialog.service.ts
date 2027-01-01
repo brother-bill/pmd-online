@@ -20,7 +20,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 import { ConfirmGrace } from '../../../shared/lib/input/confirm-grace';
-import { ConfirmHold } from '../../../shared/lib/input/confirm-hold';
+import { ConfirmHold, isToggle } from '../../../shared/lib/input/confirm-hold';
 import { PointerGrace } from '../../../shared/lib/input/pointer-grace';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 import { DialogPageInputService, PMD_PAGE_OWNER_ATTR } from '../input/dialog-page-input.service';
@@ -380,8 +380,11 @@ export class DialogService {
         this.gamepad.registerAction(PAD_ACTIONS.CONFIRM, {
             gamepad: { buttons: [LibGamepadButton.A] },
         });
+        // No repeat: one B closes one thing. Held, it would go on to the
+        // dialog underneath, or close the dialog it had just opened.
         this.gamepad.registerAction(PAD_ACTIONS.CANCEL, {
             gamepad: { buttons: [LibGamepadButton.B] },
+            repeat: false,
         });
         // The triggers page a scroll region — the same source a cursor list
         // and the icon grid page on (`DialogPageInputService`), so "LT/RT is
@@ -1364,10 +1367,10 @@ export class DialogService {
     }
 
     /**
-     * A B already held closes nothing more until it is let go: the pad
-     * repeats a held button, so the B that put the chat away over the pond
-     * would leave the pond on its next repeat. Armed once the press's own
-     * dispatch is over, since its repeat is only scheduled then.
+     * A B already held closes nothing more until it is let go. The dialog
+     * layer's own B has no repeat, so this only says it for a surface that
+     * hands the pad back in the middle of a press (the chat and the emote
+     * wheel over the pond). Armed once the press's own dispatch is over.
      */
     ignoreHeldCancel(): void {
         queueMicrotask(() => this.gamepad.armConfirmGrace([PAD_ACTIONS.CANCEL], { graceMs: 0 }));
@@ -1414,6 +1417,8 @@ export class DialogService {
 
     /** The dialog on top as the latest Escape went down, before anything answered it. */
     private escapeTop: DialogRef<unknown> | undefined;
+    /** Was a dialog or a claimed panel up as the latest Escape went down? Then that press is theirs until it is let go. */
+    private escapeTaken = false;
 
     /**
      * Was the latest Escape pressed over ANOTHER dialog than `ref`? For a
@@ -1426,14 +1431,37 @@ export class DialogService {
         return this.escapeTop !== undefined && this.escapeTop !== ref;
     }
 
+    /**
+     * True for a repeat of a held Escape that a dialog has, or has had: one
+     * press closes one thing. CDK closes a dialog on any Escape keydown,
+     * repeats included, so held, the key closed the dialog it had just
+     * opened, or the next one down, and then reached the game behind them.
+     *
+     * Nothing waits for the key to come up: a fresh press is never a repeat,
+     * so it works even when the release went to another window.
+     */
+    private isHeldEscape(event: KeyboardEvent): boolean {
+        if (event.key !== 'Escape') return false;
+        if (event.repeat) return this.escapeTaken || this.driving();
+        this.escapeTop = this.openRefs.at(-1);
+        this.escapeTaken = this.driving();
+        return false;
+    }
+
     private readonly onKeydown = (event: KeyboardEvent): void => {
-        if (event.key === 'Escape') this.escapeTop = this.openRefs.at(-1);
         if (!event.repeat && ConfirmGrace.activates(event.key)) {
             this.confirmHold.press(event.key, event.target instanceof Element ? event.target : null);
         }
-        if (this.isHeldDirection(event) || this.isHeldConfirm(event)) {
+        if (this.isHeldEscape(event) || this.isHeldDirection(event) || this.isHeldConfirm(event)) {
             event.preventDefault();
             event.stopPropagation();
+            return;
+        }
+        // Anywhere in the game, dialog or none: the browser clicks a button
+        // again on every repeat of a held Enter, which flips a toggle on and
+        // off. Only the click is canceled, as in `refusesConfirmKey`.
+        if (event.repeat && event.key === 'Enter' && isToggle(event.target)) {
+            event.preventDefault();
             return;
         }
         if (!this.driving() || this.selfDriven()) return;

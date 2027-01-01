@@ -3,9 +3,10 @@
  * use, and every AI asks the same question before it chooses the move, so
  * nobody spends a turn on one that would fail. No draws, nothing written.
  */
-import { answersAsleep, getPMDMove, needsOthersUsed } from '../../../../shared/lib/pokemon-data';
+import { answersAsleep, getPMDMove, liftsTarget, needsOthersUsed, needsTerrain } from '../../../../shared/lib/pokemon-data';
 import { abilitySmotheredType } from './ability-engine';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import { activeTerrain } from './floor-conditions';
 import { lacksTypeCost } from './live-types';
 import { isAsleep } from './status-engine';
 import { strikeMoveType } from './strike-inputs';
@@ -47,6 +48,18 @@ function othersUsed(user: DungeonEntity, moveName: string): boolean {
 }
 
 /**
+ * Does the floor stop `moveName`: Steel Roller with no terrain on it, Sky Drop
+ * under Gravity? Not for a fighter of an old Colosseum bout, whose move hits
+ * for 1 there (`DungeonEntity.oldMoveTypes`).
+ */
+function floorStops(user: DungeonEntity, moveName: string, context: TurnEngineContext | undefined): boolean {
+    if (!context || user.oldMoveTypes) return false;
+    const conditions = context.getFloorConditions?.() ?? [];
+    if (needsTerrain(moveName)) return activeTerrain(conditions) === null;
+    return liftsTarget(moveName) && conditions.includes('gravity');
+}
+
+/**
  * Does `moveName` fail on its user before it aims, whoever stands in front?
  * Double Shock with no Electric type to spend, Last Resort before each of the
  * other moves has been used on this floor, and Snore on a user that is awake. Snore strikes
@@ -54,11 +67,12 @@ function othersUsed(user: DungeonEntity, moveName: string): boolean {
  * floor, the Colosseum: `trapsSpring`) it stays the plain strike on its own
  * turn, as Shell Trap does there (doc 83 §3.15). A damaging Fire or Water
  * move fails too in the sky Primordial Sea or Desolate Land holds against it
- * (`smotheredBySky`).
+ * (`smotheredBySky`), and so does one the floor stops (`floorStops`: Steel
+ * Roller, Sky Drop).
  */
 export function castFails(user: DungeonEntity, moveName: string, context: TurnEngineContext | undefined): boolean {
     if (lacksTypeCost(user, moveName)) return true;
-    if (smotheredBySky(user, moveName, context)) return true;
+    if (smotheredBySky(user, moveName, context) || floorStops(user, moveName, context)) return true;
     if (needsOthersUsed(moveName)) return !othersUsed(user, moveName);
     return answersAsleep(moveName) && context?.trapsSpring?.() === true && !isAsleep(user);
 }

@@ -3,8 +3,8 @@ import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItem
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
 import { floorMoveReach } from '../../lib/turn-system/floor-conditions';
+import { liveMoveUser, type StrikeFloor } from '../../lib/turn-system/strike-inputs';
 import {
-    bodyMoveUser,
     moveRangeShortKey,
     moveRankAria,
     moveRankProgressFor,
@@ -47,15 +47,16 @@ export const MOVE_CARD_RANGE_KEYS = MOVE_RANGE_SHORT_KEYS;
  * (`floorMoveReach`, doc 83 §3.13): Expanding Force reads Room on Psychic
  * Terrain and Grassy Glide reads 2 tiles on Grassy Terrain, under a grounded
  * leader, so the card says what the press will do. The type is the one the
- * leader's forme gives the move (`userMoveDetails`: Ivy Cudgel has the worn
- * mask's, Aura Wheel Morpeko's mode's).
+ * strike would have (`liveMoveUser`: Weather Ball has the sky's, Terrain Pulse
+ * the terrain's, Ivy Cudgel the worn mask's).
  */
 export function liveDetails(
     moveName: string,
-    leader: (Parameters<typeof floorMoveReach>[1] & { speciesName: string; formeSpecies?: string }) | undefined,
-    conditions: Parameters<typeof floorMoveReach>[2],
+    leader: NonNullable<Parameters<typeof liveMoveUser>[0]> | undefined,
+    floor: StrikeFloor,
 ): MoveDetails {
-    const details = userMoveDetails(moveName, bodyMoveUser(leader));
+    const details = userMoveDetails(moveName, liveMoveUser(leader, floor));
+    const { conditions } = floor;
     const reach = leader && conditions.length > 0 ? floorMoveReach(moveName, leader, conditions) : undefined;
     return reach ? { ...details, range: reach.range, target: reach.target } : details;
 }
@@ -915,11 +916,11 @@ export class DungeonMoveCardsComponent {
     protected readonly cards = computed((): MoveCard[] => {
         const player = this.store.playerEntity();
         const slots = player?.moveSlots ?? [];
-        const conditions = this.store.floorConditions().map(condition => condition.type);
+        const floor = this.store.strikeFloor();
         return [0, 1, 2, 3].map(index => {
             const slot = slots[index] ?? null;
             const filled = slot ? ppPips(slot.currentPp, slot.maxPp) : 0;
-            const details = slot ? liveDetails(slot.name, player, conditions) : null;
+            const details = slot ? liveDetails(slot.name, player, floor) : null;
             return {
                 index,
                 slot,

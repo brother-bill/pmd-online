@@ -50,6 +50,7 @@ import { HudDockComponent } from '../../../../shared/components/overlays/hud-doc
 import { HudDockLaneComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock-lane.component';
 import { CHAT_SAID_ID, HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { tooltipText } from '../../../../../testing/tooltip-text';
+import { holdPadButton } from '../../../../../testing/hold-pad-button';
 
 /** The panel's buttons, each by its one class that names it (the head's: chat-move, log-fold, chat-resize). */
 function headButtons(root: HTMLElement): string[] {
@@ -236,7 +237,7 @@ const channelRow = (key: string) =>
 
 async function setup(
     scene: string = Scenes.HubWorld,
-    { chatRemembered = true, touch = false, portrait = false, short = false } = {},
+    { chatRemembered = true, touch = false, portrait = false, short = false, realPad = false } = {},
 ) {
     const session = new FakeSession();
     const save = new FakeSave();
@@ -293,7 +294,7 @@ async function setup(
             { provide: SaveService, useValue: save },
             { provide: FeatureGateService, useValue: gates },
             { provide: TranslationService, useValue: fakeTranslate },
-            { provide: LibGamepadService, useValue: new FakePad() },
+            ...(realPad ? [] : [{ provide: LibGamepadService, useValue: new FakePad() }]),
             { provide: PmdAuthService, useValue: { isSignedIn: signedIn } },
             { provide: PlayerProfileService, useValue: profiles },
             { provide: FriendsService, useValue: friends },
@@ -821,6 +822,44 @@ describe('ChatWidgetComponent — keyboard round trip (WCAG 2.1.1 / 2.4.3)', () 
         const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
         expect([...pad.registered.keys()]).toEqual(['chatToggle', 'chatQuickWheel', 'chatClose']);
     });
+
+    it('a held RB opens Quick Chat once: the cursor stays where the player moved it', async () => {
+        const ui = await setup(Scenes.HubWorld, { realPad: true });
+        ui.session.join('QK7PW3');
+        ui.session.peers.set([{ peerId: 'a', name: 'Team Ember', badge: '🥉' }]);
+        ui.detect();
+        const rows = () => Array.from(ui.root.querySelectorAll<HTMLElement>('.quick-menu .lib-game-menu-item'));
+        const at = () => rows().findIndex(row => row.classList.contains('active'));
+        const seen: number[] = [];
+        const pad = TestBed.inject(LibGamepadService);
+        holdPadButton(pad, LibGamepadButton.RB, () => {
+            ui.detect();
+            if (seen.length === 0) {
+                expect(at()).toBe(0);
+                pad.setVirtualButton(LibGamepadButton.DPAD_DOWN, true);
+                pad.setVirtualButton(LibGamepadButton.DPAD_DOWN, false);
+                ui.detect();
+            }
+            seen.push(at());
+        });
+        expect(new Set(seen)).toEqual(new Set([1]));
+    });
+
+    it('a held B closes the Quick Chat list and not the panel behind it; the next B closes the panel', async () => {
+        const ui = await setup(Scenes.HubWorld, { realPad: true });
+        ui.session.join('QK7PW3');
+        ui.session.peers.set([{ peerId: 'a', name: 'Team Ember', badge: '🥉' }]);
+        ui.detect();
+        const pad = TestBed.inject(LibGamepadService);
+        const list = () => ui.root.querySelector('.quick-menu');
+        holdPadButton(pad, LibGamepadButton.RB, ui.detect);
+        expect(list()).not.toBeNull();
+        holdPadButton(pad, LibGamepadButton.B, ui.detect);
+        expect(list()).toBeNull();
+        expect(ui.chat.panelOpen()).toBe(true);
+        holdPadButton(pad, LibGamepadButton.B, ui.detect);
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
 });
 
 describe('ChatWidgetComponent — an arrival you can hear', () => {
@@ -959,6 +998,21 @@ describe('ChatWidgetComponent — a line’s actions menu', () => {
         ui.detect();
         expect(ui.menu()).toBeNull();
         expect(ui.chat.panelOpen()).toBe(true);
+    });
+
+    it('a held Escape goes back to the line and no further', async () => {
+        const ui = await strangerSaid('you are bad');
+        ui.openMenu();
+        await ui.fixture.whenStable();
+        ui.press('Escape');
+        await ui.fixture.whenStable();
+        const held = new KeyboardEvent('keydown', { key: 'Escape', repeat: true, bubbles: true, cancelable: true });
+        document.activeElement!.dispatchEvent(held);
+        ui.detect();
+        expect(held.defaultPrevented).toBe(true);
+        expect(ui.chat.panelOpen()).toBe(true);
+        ui.press('Escape');
+        expect(ui.chat.panelOpen()).toBe(false);
     });
 
     it('leaves B to the menu while it is up: the pad’s close does not shut chat under it', async () => {
