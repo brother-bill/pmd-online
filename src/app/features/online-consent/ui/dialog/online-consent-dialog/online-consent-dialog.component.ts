@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';
 
@@ -125,9 +126,9 @@ type SendState = 'idle' | 'sending' | 'failed' | 'outdated';
     ],
 })
 export class OnlineConsentDialogComponent {
+    private readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<OnlineConsentChoice>>(DialogRef);
     private readonly data = inject<OnlineConsentDialogData>(DIALOG_DATA);
-    private readonly translate = inject(TranslateService);
 
     private readonly state = signal<SendState>('idle');
     protected readonly sending = computed(() => this.state() === 'sending');
@@ -167,9 +168,5 @@ export class OnlineConsentDialogComponent {
 
     protected decline(): void {
         this.dialogRef.close('declined');
-    }
-
-    private t(key: string): string {
-        return String(this.translate.instant(key));
     }
 }

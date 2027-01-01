@@ -101,8 +101,6 @@
         "src/app/features/multiplayer/ui/party-rejoin/party-rejoin-banner.component.ts": {"rawColors":2},
         "src/app/features/multiplayer/ui/scene-wait/party-scene-wait.component.ts": {"rawColors":2},
         "src/app/features/multiplayer/ui/server-notice-banner/server-notice-banner.component.ts": {"rawColors":4},
-        "src/app/features/online-consent/ui/dialog/online-ban-dialog/online-ban-dialog.component.ts": {"translator":1},
-        "src/app/features/online-consent/ui/dialog/online-consent-dialog/online-consent-dialog.component.ts": {"translator":1},
         "src/app/features/player-notices/ui/dialog/player-notice-dialog/player-notice-dialog.component.ts": {"rawColors":1},
         "src/app/features/player-notices/ui/dialog/save-correction-dialog/save-correction-dialog.component.ts": {"rawColors":1},
         "src/app/features/player-stories/ui/dialog/scene-editor-dialog/scene-editor-dialog.component.ts": {"translator":1},
