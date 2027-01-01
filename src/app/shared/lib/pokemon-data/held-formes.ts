@@ -1,8 +1,8 @@
 /**
  * Formes a held item gives (doc 109 §4): one row a forme. Primal Kyogre and
  * Primal Groudon, Origin Dialga, Palkia and Giratina, Ogerpon in each of
- * its three masks, and Mega Zygarde (doc 114), whose stone is its boss's and
- * not a counter's; a later forme (Arceus's Plates, Silvally's Memories) is
+ * its three masks, Mega Zygarde (doc 114), whose stone is its boss's and not a
+ * counter's, and Crowned Zacian and Zamazenta (doc 109 §12); a later forme (Arceus's Plates, Silvally's Memories) is
  * another row. A species may have several, one an item.
  *
  * HOW the item changes its holder is the row's `how`:
@@ -55,6 +55,8 @@ export interface HeldFormeRow {
     readonly moveTypes?: Readonly<Record<string, TypeName>>;
     /** The item is a mask its holder puts on, and the log says so (`formeChangeLine`). */
     readonly mask?: true;
+    /** One of the two crowned forms (doc 109 §12), whose drops have a switch of their own and whose words say "crowned". */
+    readonly crowned?: true;
     /** The forme its leader has to be in to act (doc 114 §3.4): Mega Zygarde comes from Complete Zygarde only. */
     readonly from?: string;
     /** More roster species that take this forme: the 10% Zygarde turns Complete too. */
@@ -65,6 +67,12 @@ export interface HeldFormeRow {
 const ogerponMask = (itemId: string, suffix: string, type: TypeName): HeldFormeRow => ({
     itemId, itemName: `${suffix} Mask`, species: 'Ogerpon', forme: `Ogerpon-${suffix}`, how: 'held',
     names: { base: 'Teal Mask', forme: `${suffix} Mask` }, boosts: 'all', moveTypes: { ivycudgel: type }, mask: true,
+});
+
+/** Crowned Zacian or Zamazenta (doc 109 §12): the dex's own stats and its Steel type, and no bonus to any move. */
+const crownedForme = (itemId: string, itemName: string, species: string, crown: string): HeldFormeRow => ({
+    itemId, itemName, species, forme: `${species}-Crowned`, how: 'held',
+    names: { base: 'Normal Form', forme: `${crown} Form` }, crowned: true,
 });
 
 export const HELD_FORMES: readonly HeldFormeRow[] = [
@@ -86,6 +94,8 @@ export const HELD_FORMES: readonly HeldFormeRow[] = [
     ogerponMask('hearthflame_mask', 'Hearthflame', 'Fire'),
     ogerponMask('cornerstone_mask', 'Cornerstone', 'Rock'),
     { itemId: 'zygardite', itemName: 'Zygardite', species: 'Zygarde', forme: 'Zygarde-Mega', how: 'action', from: 'Zygarde-Complete', alsoOf: ['Zygarde-10%'] },
+    crownedForme('rusted_sword', 'Rusted Sword', 'Zacian', 'Crowned Sword'),
+    crownedForme('rusted_shield', 'Rusted Shield', 'Zamazenta', 'Crowned Shield'),
 ];
 
 /**
@@ -138,7 +148,7 @@ export function heldFormeRowOf(formeSpecies: string | null | undefined): HeldFor
 
 /**
  * The suffix a Pokémon shows in town for the item it holds ('Primal',
- * 'Origin', 'Wellspring') or the partner it is fused with ('Black', doc 113), or '' for none.
+ * 'Origin', 'Wellspring', 'Crowned') or the partner it is fused with ('Black', doc 113), or '' for none.
  */
 export function townFormeOf(entry: FusedEntry & { readonly heldItem?: string | null }): string {
     const row = TOWN_ROWS.find(held => held.itemId === entry.heldItem);

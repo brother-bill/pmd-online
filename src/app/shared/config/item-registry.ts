@@ -542,6 +542,12 @@ export interface ItemDef {
      */
     formeMask?: { readonly type: string; readonly ability: string };
     /**
+     * What the Rusted Sword or Shield makes of its Pokémon, for the item's
+     * words (doc 109 §12): both types, and the stats that are higher. The rule
+     * is the dex's, held equal by `held-formes.spec.ts`.
+     */
+    formeCrown?: { readonly types: readonly [string, string]; readonly raises: string };
+    /**
      * The forme its Pokémon has to be in before the item works ('Complete' for
      * the Zygardite, doc 114), for the item's words. The rule is
      * `HELD_FORMES`' `from`. Set on no other row.
@@ -658,7 +664,7 @@ function def(item: ItemDef): ItemDef {
 /** A forme item's row: held, one a player, and on no shelf, floor or counter (`ItemDef.formeFor`). */
 function formeItem(
     id: string, name: string, texture: string, formeFor: string, formeBoosts?: readonly string[],
-    more?: Pick<ItemDef, 'icon' | 'formeMask' | 'formeFrom'>,
+    more?: Pick<ItemDef, 'icon' | 'formeMask' | 'formeFrom' | 'formeCrown'>,
 ): ItemDef {
     return def({
         id,
@@ -2127,6 +2133,10 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // Found once `BALANCE.zygardeMega` is on (doc 114). Its own icon waits on
         // `PENDING_UPLOAD`, and the green stone stands in until then.
         formeItem('zygardite', 'Zygardite', 'Stone_Green.None', 'Zygarde', undefined, { icon: 'item/Mega_Zygardite.None.png', formeFrom: 'Complete' }),
+        // Found once `BALANCE.crownedFormes` is on (doc 109 §12). No stand-in, as
+        // with the masks: each waits for its own icon (`PENDING_UPLOAD`).
+        formeItem('rusted_sword', 'Rusted Sword', '', 'Zacian', undefined, { icon: 'item/Rusted_Sword.None.png', formeCrown: { types: ['Fairy', 'Steel'], raises: 'Attack' } }),
+        formeItem('rusted_shield', 'Rusted Shield', '', 'Zamazenta', undefined, { icon: 'item/Rusted_Shield.None.png', formeCrown: { types: ['Fighting', 'Steel'], raises: 'Defense and Sp. Def' } }),
 
         // ─── fusion tools (doc 113 §3) ───
         // Nothing hands one out until `BALANCE.fusions` is on. No stand-in, as
@@ -2309,14 +2319,16 @@ export const MIRROR_RIBBON_ID = 'mirror_ribbon';
 /**
  * In the registry, but handed out by nothing until its switch is on: the
  * Mirror Ribbon (`BALANCE.genderItem`), Ogerpon's masks
- * (`BALANCE.ogerponMasks`), the Zygardite (`BALANCE.zygardeMega`) and the
- * fusion tools (`BALANCE.fusions`). Every source and every public list of
+ * (`BALANCE.ogerponMasks`), the Zygardite (`BALANCE.zygardeMega`), the Rusted
+ * Sword and Shield (`BALANCE.crownedFormes`) and the fusion tools
+ * (`BALANCE.fusions`). Every source and every public list of
  * items leaves such a row out; a copy somebody holds all the same still works.
  */
-export function isHeldBackItem(item: Pick<ItemDef, 'genderItem' | 'formeMask' | 'formeFrom' | 'formeFusion'>): boolean {
+export function isHeldBackItem(item: Pick<ItemDef, 'genderItem' | 'formeMask' | 'formeFrom' | 'formeCrown' | 'formeFusion'>): boolean {
     return (item.genderItem === true && !BALANCE.genderItem.dropsEnabled)
         || (item.formeMask !== undefined && !BALANCE.ogerponMasks.dropsEnabled)
         || (item.formeFrom !== undefined && !BALANCE.zygardeMega.dropsEnabled)
+        || (item.formeCrown !== undefined && !BALANCE.crownedFormes.dropsEnabled)
         || (item.formeFusion !== undefined && !BALANCE.fusions.dropsEnabled);
 }
 
@@ -2685,6 +2697,11 @@ function bossMegaStoneText(species: string, from: string): string {
     return `Lets a ${from} ${species} leader holding it become Mega ${species}: choose Mega Evolve in the dungeon menu. It costs a turn and lasts the expedition. ${FORME_ITEM_SAFE_TEXT}`;
 }
 
+/** The Rusted Sword's or Shield's whole rule (doc 109 §12): it works by itself and makes no move stronger. */
+function crownItemText(species: string, { types, raises }: NonNullable<ItemDef['formeCrown']>): string {
+    return `A ${species} holding it is in its crowned form: ${types.join('- and ')}-type, with higher ${raises}. ${FORME_ITEM_SAFE_TEXT}`;
+}
+
 /** A fusion tool's whole rule (doc 113 §3). Short: the bag's Info box shows four lines. */
 function fusionToolText(species: string, partners: readonly string[]): string {
     return `Used in town, from the bag or storage: fuses ${species} with a ${partners.join(' or ')} from the box, or separates them again. It is never used up. ${FORME_ITEM_SAFE_TEXT}`;
@@ -2693,9 +2710,10 @@ function fusionToolText(species: string, partners: readonly string[]): string {
 /** What every forme item is spared (`isFormeItem`). */
 const FORME_ITEM_SAFE_TEXT = 'Foes cannot take it, and a fallen team keeps it.';
 
-function formeItemText({ formeFor = '', formeBoosts, formeMask, formeFrom, formeFusion }: ItemDef): string {
+function formeItemText({ formeFor = '', formeBoosts, formeMask, formeFrom, formeCrown, formeFusion }: ItemDef): string {
     if (formeFusion) return fusionToolText(formeFor, formeFusion);
     if (formeMask) return maskItemText(formeFor, formeMask);
+    if (formeCrown) return crownItemText(formeFor, formeCrown);
     if (formeFrom) return bossMegaStoneText(formeFor, formeFrom);
     return formeBoosts ? originItemText(formeFor, formeBoosts) : primalOrbText(formeFor);
 }

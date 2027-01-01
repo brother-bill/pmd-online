@@ -8,7 +8,8 @@ abilities, and the 20% bonus. **The drops are on since 2026-12-29** (the owner;
 numbers in §6 were measured at pmd-online `99c56f872` with the wiki's damage
 calculator, the Pit's with `pnpm sim:pit-formes`. The forms and their art come
 from [the variant scan](../variant-scan-2026-12.md), sections 7 and 10. Ogerpon's three
-masks (§11) were added on 2027-01-01 by fleet job 12682, their drops off._
+masks (§11) were added on 2027-01-01 by fleet job 12682, their drops off, and the
+Rusted Sword and Shield (§12) the same day by fleet job 12768, their drops off too._
 
 ## §1 The answer
 
@@ -452,8 +453,132 @@ sim:pit-formes`, 2027-01-01, 27 runs a row, the same floors in every row):
 - **No mask takes her deeper than a Power Band does,** and a mask takes the band's
   place. Every one is a clear gain over nothing. No run got past floor 100.
 
+## §12 The Rusted Sword and the Rusted Shield
+
+A player asked for "the sword along with the mask", and the owner said yes on
+2027-01-01, to follow the game's own strength. Built with the `held` rule of §4 by
+fleet job 12768. **The drops are off** (`BALANCE.crownedFormes.dropsEnabled`), a
+switch of their own: while it is off neither boss gives one, and the wiki and the
+item pages do not name them.
+
+| Form | Item | Boss | Dungeon | Type | Base stats that change |
+|---|---|---|---|---|---|
+| Crowned Zacian | Rusted Sword | Zacian | Howling Forest (81st) | Fairy, now Fairy/Steel | Attack 120 → 150, Speed 138 → 148 |
+| Crowned Zamazenta | Rusted Shield | Zamazenta | Howling Forest Depths (82nd) | Fighting, now Fighting/Steel | Defense and Sp. Def 115 → 140, Speed 138 → 128 |
+
+- **The ability stays:** Intrepid Sword and Dauntless Shield. Taking the item off
+  and on again does not raise the stat a second time.
+- **The items make no move stronger,** as in the main series.
+- **Iron Head stays Iron Head.** In the main series it becomes Behemoth Blade or
+  Behemoth Bash, with 100 power in place of 80. That is left out: Crowned Zacian is
+  too strong already (below).
+- **Getting them:** §3's rules and odds. One item a boss, 10% for each win after the
+  first clear, certain by the tenth.
+- **Throwing one or putting it down** works as with the orbs. If it is gone, the boss
+  can drop it again.
+
+### What the main series' stats do here
+
+- **Attack and the defenses count in full.** A stat here is the base number plus 12
+  at level 50, and twice the base number plus 20 at level 100. Damage goes by Attack
+  against Defense, as in the main series. So 30 more Attack is 23% more damage, at
+  either level, and 25 more Defense and Sp. Def is 16% less taken.
+- **Speed does nothing for these two.** Everybody has one action a turn, whatever
+  their Speed. So Zacian's 10 more is worth nothing and Zamazenta's 10 less costs
+  nothing.
+- **The Steel type is worth more than the stats.** It makes Steel moves 50% stronger
+  and lets most types hit for less. Both learn Iron Head at level 33.
+- **The ability works on every floor,** where the main series has it once a battle.
+  A stage is smaller here: 30% more damage for Zacian, not 50%.
+
+One hit, measured as in §6 but with attacks of 70 to 95 power and no weather, against
+the 231 species of the last 20 dungeons, at level 50. Level 100 is within one point.
+
+| | Deals | Knocks out in one hit | Takes |
+|---|---|---|---|
+| Zacian | 73% | 21% | 22% |
+| **Crowned Zacian** | **85%** | **45%** | **19%** |
+| Zamazenta | 56% | 7% | 21% |
+| **Crowned Zamazenta** | **64%** | **11%** | **16%** |
+| _Mega Rayquaza_ | 85% | 37% | 23% |
+| _Primal Groudon_ | 84% | 42% | 24% |
+
+### The Pit
+
+126 runs a row, as in [doc 114](114-zygarde-complete-and-mega.md) §5.4: three
+partners, 42 seeds, the same floors for every row of a leader, 2027-01-01. "±" is the
+95% margin.
+
+| Leader | Mean floor | Best tenth from | Deepest | Past floor 100 | Against the plain leader |
+|---|---|---|---|---|---|
+| Zacian | 73.5 ± 1.6 | 87 | 100 | 0% | |
+| Zacian with a Power Band | 86.1 ± 1.7 | 97 | 105 | 2% | +12.6 ± 2.0 |
+| **Crowned Zacian** | **102.8 ± 1.7** | **116** | **129** | **49%** | **+29.3 ± 2.0** |
+| The same with 140 Attack | 98.9 ± 1.6 | 112 | 126 | 31% | +25.4 ± 1.8 |
+| The same with 130 Attack | 94.8 ± 1.4 | 104 | 119 | 13% | +21.3 ± 1.7 |
+| The same with 120 Attack, only the type | 89.6 ± 1.6 | 100 | 118 | 4% | +16.1 ± 1.8 |
+| Zamazenta | 50.7 ± 0.6 | 54 | 66 | 0% | |
+| Zamazenta with a Power Band | 57.7 ± 1.4 | 68 | 83 | 0% | +7.0 ± 1.5 |
+| **Crowned Zamazenta** | **62.3 ± 1.7** | **77** | **89** | **0%** | **+11.6 ± 1.7** |
+| _Rayquaza_ | 82.1 ± 1.9 | 99 | 103 | 1% | |
+| _Mega Rayquaza, as it levels today_ | 86.0 ± 1.6 | 100 | 103 | 1% | +3.9 ± 2.0 |
+| _Mega Rayquaza at its full strength_ | 97.6 ± 1.4 | 106 | 120 | 15% | +15.5 ± 2.0 |
+
+- **Crowned Zamazenta fits.** It ends 24 floors short of Mega Rayquaza as it levels
+  today, and 4.6 ± 1.8 deeper than with a Power Band.
+- **Crowned Zacian does not fit.** It ends 16.8 ± 1.9 floors deeper than Mega Rayquaza
+  as it levels today, and 5.2 ± 1.9 deeper than at its full strength. Half its runs
+  pass floor 100. It fails the rule doc 114 §8 set for Mega Zygarde: not deeper than
+  Mega Rayquaza.
+- **With 130 Attack it passes that rule,** 2.7 ± 1.7 floors short of the full Mega
+  Rayquaza. It is still 8.8 ± 1.8 deeper than Mega Rayquaza as it levels today, and
+  8.7 ± 2.0 deeper than Zacian with a Power Band, whose place the sword takes.
+- **No Attack gets it down to 86.** With none of the 30 it is still at 89.6, because
+  of the Steel type.
+- **Why Mega Rayquaza has two rows:** a Mega gains levels as its plain species, a form
+  by a held item as itself (doc 114 §5.4).
+- **New in the simulator:** the leader's own Intrepid Sword or Dauntless Shield as it
+  arrives on a floor. It changes no other row: Rayquaza's three are doc 114's own.
+- **Not modeled:** belly, traps and corridors. **Not measured:** the two as partners,
+  parties of several players, and ordinary dungeons.
+
+To run it again: `PIT_SIM_WEIGHS_STATS=1 PIT_SIM_LEADERS=Zacian,Zamazenta,Rayquaza
+PIT_SIM_SEEDS=42 pnpm sim:pit-formes`.
+
+### For the owner, before the switch
+
+| Question | Recommendation | The other way |
+|---|---|---|
+| How strong may Crowned Zacian be? The game has the main series' 150 Attack now | **130 Attack.** Just under Mega Rayquaza at its full strength, and still the better thing to hold | 150 as it is, the deepest of this table. Or 120, where only the type changes |
+
+Another number than 150 is a small change that is not built: every form has the main
+series' stats today. Crowned Zamazenta can go on as it is, but both are behind one
+switch.
+
+### Before it can go live
+
+- **Server.** Its item lists need the two ids, and the town server's `tf` one more
+  word, `Crowned`, for both. Until then strangers in Zosma see the plain form. The
+  order is §8's: the pmd-shared pull request, the server and the town server, the
+  game, then the switch.
+- **Saves and floors.** No new save version, and nothing on a floor moves.
+- **Art.** Sprites and portraits of both forms are on our server, plain and shiny.
+- **The icons do not exist, and there is no stand-in,** as with the masks. Until the
+  files are there a bag shows its "?". Each is a 16×16 PNG in `item/`:
+
+| File needed | What it is in the main series |
+|---|---|
+| `Rusted_Sword.None.png` | An old, broken sword, brown with rust |
+| `Rusted_Shield.None.png` | An old, worn shield, brown with rust |
+
 ## Open items
 
+- none (the owner's to turn on, after the answer to §12's question:
+  `BALANCE.crownedFormes.dropsEnabled`, once the pmd-shared lists are live on the
+  server and the town server, and the two icons of §12 are uploaded)
+- none (proposed by fleet job 12768, no ticket yet: another base Attack for Crowned
+  Zacian, if the owner picks one)
+- none (proposed by fleet job 12768, no ticket yet: the two icons of §12)
 - none (the owner's to turn on: `BALANCE.ogerponMasks.dropsEnabled`, once the
   pmd-shared lists are live on the server and the town server, and the three icons
   of §11 are uploaded)

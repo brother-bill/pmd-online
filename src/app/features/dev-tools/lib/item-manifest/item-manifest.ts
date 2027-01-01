@@ -135,7 +135,7 @@ function addShopAndLootSources(index: SourceIndex): void {
         if (item.megaStone) add(index, key, 'shop', 'Kecleon mega counter');
         if (item.genderItem && isHeldBackItem(item)) add(index, key, 'loot', "an evolution item's sources, once its switch is on (BALANCE.genderItem)");
         if (item.formeFusion) add(index, key, 'loot', 'its own boss, once its switch is on (BALANCE.fusions)');
-        else if (item.formeFor) add(index, key, 'loot', `${item.formeFor}: own boss (BALANCE.${item.formeMask ? 'ogerponMasks' : item.formeFrom ? 'zygardeMega' : 'formeItems'})`);
+        else if (item.formeFor) add(index, key, 'loot', `${item.formeFor}: own boss (BALANCE.${item.formeMask ? 'ogerponMasks' : item.formeFrom ? 'zygardeMega' : item.formeCrown ? 'crownedFormes' : 'formeItems'})`);
         if (found.importStall) add(index, key, 'shop', 'Kecleon Imports at the Post');
         if (dungeonStall.has(item.id)) {
             add(

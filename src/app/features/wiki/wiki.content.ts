@@ -1183,6 +1183,8 @@ export const FORME_ITEM_TEXT: readonly string[] = [
 ];
 /** Ogerpon's masks (doc 109 §11), a paragraph of their own once her boss drops them (`BALANCE.ogerponMasks`). */
 export const OGERPON_MASK_TEXT = `Ogerpon has three masks, and each works the same way, by itself: with the Wellspring Mask it is Grass- and Water-type with Water Absorb, with the Hearthflame Mask Grass- and Fire-type with Mold Breaker, and with the Cornerstone Mask Grass- and Rock-type with Sturdy. Ivy Cudgel takes the mask’s type, and all of Ogerpon’s moves are 20% stronger while it wears one. Its regular attack is not. Its boss gives one mask at a time, always one you do not have, and the count to the certain win starts again after each.`;
+/** The two crowned forms (doc 109 §12), a paragraph of their own once their bosses drop the items (`BALANCE.crownedFormes`). */
+export const CROWNED_FORM_TEXT = 'The Rusted Sword and the Rusted Shield work by themselves too. A Zacian holding the Rusted Sword is Crowned Zacian: Fairy- and Steel-type, with higher Attack. A Zamazenta holding the Rusted Shield is Crowned Zamazenta: Fighting- and Steel-type, with higher Defense and Sp. Def. The items make no move stronger.';
 function formeItemTable(rows: readonly HeldFormeRow[]): WikiTable {
     return {
         caption: 'Items that change a Pokémon’s form',
@@ -1192,24 +1194,29 @@ function formeItemTable(rows: readonly HeldFormeRow[]): WikiTable {
             return [
                 row.itemName,
                 row.species,
-                row.mask ? row.itemName : `${row.from ? 'Mega' : row.how === 'action' ? 'Primal' : 'Origin'} ${row.species}`,
+                row.mask ? row.itemName : `${row.crowned ? 'Crowned' : row.from ? 'Mega' : row.how === 'action' ? 'Primal' : 'Origin'} ${row.species}`,
                 row.boosts === 'all' ? 'All' : (row.boosts?.join(', ') ?? ''),
                 dungeon?.displayName ?? '',
             ];
         }),
     };
 }
-/** `masks` and `mega`: Ogerpon's three (doc 109 §11) and the Zygardite's row (doc 114), each with a switch of its own. */
+/**
+ * `masks`, `mega` and `crowned`: Ogerpon's three (doc 109 §11), the Zygardite's
+ * row (doc 114) and the Rusted Sword and Shield (doc 109 §12), each with a
+ * switch of its own.
+ */
 export function formeItemTopics(
     enabled: boolean = BALANCE.formeItems.dropsEnabled,
     masks: boolean = BALANCE.ogerponMasks.dropsEnabled,
     mega: boolean = BALANCE.zygardeMega.dropsEnabled,
+    crowned: boolean = BALANCE.crownedFormes.dropsEnabled,
 ): readonly WikiTopic[] {
     return enabled
         ? [{
             title: 'Items that change a Pokémon’s form',
-            paragraphs: masks ? [...FORME_ITEM_TEXT, OGERPON_MASK_TEXT] : FORME_ITEM_TEXT,
-            table: formeItemTable(HELD_FORMES.filter(row => (masks || !row.mask) && (mega || !row.from))),
+            paragraphs: [...FORME_ITEM_TEXT, ...(masks ? [OGERPON_MASK_TEXT] : []), ...(crowned ? [CROWNED_FORM_TEXT] : [])],
+            table: formeItemTable(HELD_FORMES.filter(row => (masks || !row.mask) && (mega || !row.from) && (crowned || !row.crowned))),
             difference: 'In the main series Primal Reversion happens by itself as the battle starts. Here the leader chooses it, and it lasts the rest of the expedition. An Origin Forme works as it does there.',
         }]
         : [];

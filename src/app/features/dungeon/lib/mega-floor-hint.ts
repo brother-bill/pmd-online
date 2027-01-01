@@ -119,7 +119,7 @@ export interface MegaHoldHint {
     readonly stone: string;
     readonly species: string;
     /** Whose words it is told in: a stone's, an orb's, or an item's that changes its holder by itself (doc 109). */
-    readonly words: 'mega' | 'primal' | 'origin' | 'mask';
+    readonly words: 'mega' | 'primal' | 'origin' | 'mask' | 'crowned';
     /** It fits and has to wait: this holder is not in the forme it needs yet (Zygarde, which is never Complete in town). */
     readonly waits?: true;
 }
@@ -135,7 +135,7 @@ export function megaHoldHint(holder: MegaHoldHolder, stoneId: string | null | un
     const row = heldFormeByItem(stoneId);
     if (row?.how === 'held') {
         const fits = heldFormeSpecies(holder.speciesName, stoneId) !== undefined;
-        return { kind: fits ? 'fits' : 'other-species', stone: row.itemName, species: row.species, words: row.mask ? 'mask' : 'origin' };
+        return { kind: fits ? 'fits' : 'other-species', stone: row.itemName, species: row.species, words: row.mask ? 'mask' : row.crowned ? 'crowned' : 'origin' };
     }
     const forme = megaFormeByStone(stoneId);
     if (!forme) return null;
@@ -163,7 +163,7 @@ export function megaHoldLogLine(
     holder: { readonly name: LogParamValue; readonly isLeader: boolean },
 ): LogLine | null {
     const { name } = holder;
-    if (hint.words === 'origin' || hint.words === 'mask') {
+    if (hint.words !== 'primal' && hint.words !== 'mega') {
         return hint.kind === 'fits'
             ? null
             : logLine('dungeon.log.item.forme-other', { name, stone: hint.stone, species: hint.species });
@@ -208,10 +208,16 @@ export const MASK_HOLD_TOWN_KEYS: Readonly<Record<MegaHoldKind, string>> = {
     'other-species': ORIGIN_HOLD_TOWN_KEYS['other-species'],
 };
 
+/** The Rusted Sword's or Shield's, in town: on anybody else it is told in the Origin items' words too. */
+export const CROWNED_HOLD_TOWN_KEYS: Readonly<Record<MegaHoldKind, string>> = {
+    fits: 'story.town_use.crowned.fits',
+    'other-species': ORIGIN_HOLD_TOWN_KEYS['other-species'],
+};
+
 /** A Zygardite's on a Zygarde, in town: the row waits for its Complete Forme. */
 export const MEGA_WAITING_TOWN_KEY = 'story.town_use.mega.fits_waiting';
 
-const HOLD_TOWN_KEYS = { mega: MEGA_HOLD_TOWN_KEYS, primal: PRIMAL_HOLD_TOWN_KEYS, origin: ORIGIN_HOLD_TOWN_KEYS, mask: MASK_HOLD_TOWN_KEYS } as const;
+const HOLD_TOWN_KEYS = { mega: MEGA_HOLD_TOWN_KEYS, primal: PRIMAL_HOLD_TOWN_KEYS, origin: ORIGIN_HOLD_TOWN_KEYS, mask: MASK_HOLD_TOWN_KEYS, crowned: CROWNED_HOLD_TOWN_KEYS } as const;
 
 export function megaHoldTownLine(hint: MegaHoldHint, name: string): LogLine {
     return logLine(hint.waits ? MEGA_WAITING_TOWN_KEY : HOLD_TOWN_KEYS[hint.words][hint.kind], { name, stone: hint.stone, species: hint.species });

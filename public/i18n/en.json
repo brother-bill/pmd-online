@@ -19383,6 +19383,9 @@
             "mask": {
                 "fits": "{{name}} wears the {{stone}} for as long as it holds it."
             },
+            "crowned": {
+                "fits": "{{name}} is in its crowned form for as long as it holds the {{stone}}."
+            },
             "gender": {
                 "hint": "Who uses it? A Pokémon whose species can be male or female becomes the other. Nothing else about it changes.",
                 "male": "male",
@@ -26040,7 +26043,9 @@
             "fairy_dust": "Fairy Dust",
             "fairy_gem": "Fairy Gem",
             "pixie_globe": "Pixie Globe",
-            "zygardite": "Zygardite"
+            "zygardite": "Zygardite",
+            "rusted_sword": "Rusted Sword",
+            "rusted_shield": "Rusted Shield"
         },
         "tm": "TM {{move}}",
         "wallpaper": "{{theme}} Wallpaper",

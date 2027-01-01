@@ -1676,6 +1676,19 @@ export const BALANCE = {
         dropsEnabled: false as boolean,
     },
     /**
+     * Crowned Zacian and Zamazenta (doc 109 §12): the Rusted Sword and the
+     * Rusted Shield, each from its own Pokémon's boss. Their odds and the
+     * certain win are `formeItems`' own.
+     *
+     * - `dropsEnabled`: a switch of their own, off until the owner has seen
+     *   the Pit's numbers (§12) and turns it on. It needs the server that knows
+     *   the two items (pmd-contracts' lists, and the town relay's `tf`) and
+     *   their icons. Off, neither boss drops one and no public page names them.
+     */
+    crownedFormes: {
+        dropsEnabled: false as boolean,
+    },
+    /**
      * The fusion tools: the DNA Splicers, the N-Solarizer and the N-Lunarizer
      * (doc 113 §3).
      *

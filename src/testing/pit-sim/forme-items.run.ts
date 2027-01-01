@@ -40,7 +40,10 @@ const MEGA_ZYGARDE_SPA = Number(env['PIT_SIM_MEGA_ZYGARDE_SPA'] ?? 0);
 const PARTNERS = ['Metagross', 'Swampert', 'Togekiss'];
 const REST: PitSimOptions['rest'] = { rule: { ...BALANCE.pitRest, enabled: true }, use: 'heal' };
 
-type Form = NonNullable<PitSimOptions['leaderForm']> & Pick<PitSimOptions, 'abilityForme' | 'megaWhenOffered' | 'growsAsOwn'>;
+type Form = NonNullable<PitSimOptions['leaderForm']> & Pick<PitSimOptions, 'abilityForme' | 'megaWhenOffered' | 'growsAsOwn'> & {
+    /** A what-if: this base Attack for the row's forme, in place of the dex's. */
+    readonly baseAtk?: number;
+};
 const GROUPS: Readonly<Record<string, Readonly<Record<string, Form>>>> = {
     Groudon: {
         Groudon: {},
@@ -75,12 +78,40 @@ const GROUPS: Readonly<Record<string, Readonly<Record<string, Form>>>> = {
         'Hearthflame Mask': { species: 'Ogerpon-Hearthflame', heldItem: 'hearthflame_mask' },
         'Cornerstone Mask': { species: 'Ogerpon-Cornerstone', heldItem: 'cornerstone_mask' },
     },
+    // The crowned forms raise base stats, where a mask does not, so they are measured beside Mega Rayquaza, Zacian with less Attack too (doc 109 §12)
+    Zacian: {
+        Zacian: {},
+        'Zacian, Power Band': { heldItem: 'power_band' },
+        'Crowned Zacian': { species: 'Zacian-Crowned', heldItem: 'rusted_sword' },
+        'Crowned Zacian, 140 Attack': { species: 'Zacian-Crowned', heldItem: 'rusted_sword', baseAtk: 140 },
+        'Crowned Zacian, 130 Attack': { species: 'Zacian-Crowned', heldItem: 'rusted_sword', baseAtk: 130 },
+        'Crowned Zacian, 120 Attack': { species: 'Zacian-Crowned', heldItem: 'rusted_sword', baseAtk: 120 },
+    },
+    Zamazenta: {
+        Zamazenta: {},
+        'Zamazenta, Power Band': { heldItem: 'power_band' },
+        'Crowned Zamazenta': { species: 'Zamazenta-Crowned', heldItem: 'rusted_shield' },
+    },
     Mewtwo: { Mewtwo: {}, 'Mega Mewtwo Y': { species: 'Mewtwo-Mega-Y', mega: 'Mega-Y', heldItem: 'mewtwonite_y' } },
 };
 
 type Floors = Record<string, Record<string, number[]>>;
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
 const margin = (xs: readonly number[]) => 1.96 * Math.sqrt(mean(xs.map(x => (x - mean(xs)) ** 2)) / Math.max(1, xs.length));
+
+/** `run` with `species`' base Attack at `atk`, and the dex's own again after it. */
+async function withBaseAtk<T>(species: string | undefined, atk: number | undefined, run: () => Promise<T>): Promise<T> {
+    if (!species || !atk) return run();
+    const stats = getPMDSpecies(species)!.baseStats as { atk: number };
+    const [own, before] = [stats.atk, createEntityStats(species, 50).atk];
+    stats.atk = atk;
+    expect(createEntityStats(species, 50).atk - before).toBe(atk - own);
+    try {
+        return await run();
+    } finally {
+        stats.atk = own;
+    }
+}
 
 function table(all: Floors): string {
     const lines = ['| Leader | runs | mean floor | median | best tenth from | past 50 | past 100 | against the plain leader |', '|---|---|---|---|---|---|---|---|'];
@@ -118,11 +149,11 @@ describe('Pit forme sim', () => {
             for (const [p, partner] of PARTNERS.entries()) {
                 for (let i = 0; i < SEEDS; i++) {
                     if (i % SHARDS !== SHARD - 1) continue;
-                    for (const [name, { abilityForme, megaWhenOffered, growsAsOwn, ...leaderForm }] of Object.entries(rows)) {
-                        const run = await new PitRunSim({
+                    for (const [name, { abilityForme, megaWhenOffered, growsAsOwn, baseAtk, ...leaderForm }] of Object.entries(rows)) {
+                        const run = await withBaseAtk(leaderForm.species, baseAtk, () => new PitRunSim({
                             seed: 1 + p * 1000 + i, players: [{ starter: group, partner, bag: PACKED }],
                             rest: REST, leaderForm, abilityForme, megaWhenOffered, growsAsOwn, weighsStats: WEIGHS_STATS, lastFloor: LAST_FLOOR,
-                        }).descend();
+                        }).descend());
                         if (abilityForme && !megaWhenOffered) changedOn.push(run.changedOn);
                         if (megaWhenOffered) megaOn.push(run.megaOn);
                         mine[group][name]!.push(run.reached);

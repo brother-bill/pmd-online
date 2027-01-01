@@ -16,7 +16,7 @@ import { hasItemIcon, itemIconChain } from './item-icon';
  * share with thirty other pieces is only the fallback behind it.
  */
 /** Waiting for their own icons (`PENDING_UPLOAD`). */
-const UNDRAWN = ['wellspring_mask', 'hearthflame_mask', 'cornerstone_mask', 'dna_splicers', 'n_solarizer', 'n_lunarizer'];
+const UNDRAWN = ['wellspring_mask', 'hearthflame_mask', 'cornerstone_mask', 'rusted_sword', 'rusted_shield', 'dna_splicers', 'n_solarizer', 'n_lunarizer'];
 
 describe('itemIconChain', () => {
     const FURNITURE = Object.values(FURNITURE_REGISTRY);
@@ -90,19 +90,19 @@ describe('itemIconChain', () => {
         expect(itemIconChain('plain_seed')).toEqual([{ path: `item/${getItemDef('plain_seed')!.texture}.png`, strip: false }]);
     });
 
-    it("draws the Life Seed's own picture, with the blue seed behind it, and gives only the undrawn masks, Zygardite and fusion tools another `icon`", () => {
+    it("draws the Life Seed's own picture, with the blue seed behind it, and gives only the undrawn masks, Zygardite, Rusted Sword and Shield and fusion tools another `icon`", () => {
         expect(itemIconChain('life_seed')).toEqual([
             { path: 'item/Seed_Life.None.png', strip: false },
             { path: 'item/Seed_Blue.None.png', strip: false },
         ]);
-        // Registry order: the Zygardite stands between the masks and the fusion tools.
+        // Registry order: the Zygardite stands right after the masks.
         expect(Object.values(ITEM_REGISTRY).filter(def => def.icon).map(def => def.id))
             .toEqual(['life_seed', ...UNDRAWN.slice(0, 3), 'zygardite', ...UNDRAWN.slice(3)]);
         // Its icon waits on `PENDING_UPLOAD` (doc 114 §10); the green stone stands in.
         expect(itemIconChain('zygardite').map(icon => icon.path)).toEqual(['item/Mega_Zygardite.None.png', 'item/Stone_Green.None.png']);
     });
 
-    it('asks for a mask’s or a fusion tool’s own icon and for no stand-in, so a bag shows its "?" until it is drawn (doc 109 §11, doc 113 §10)', () => {
+    it('asks for a mask’s, a Rusted item’s or a fusion tool’s own icon and for no stand-in, so a bag shows its "?" until it is drawn (doc 109 §11 and §12, doc 113 §10)', () => {
         const bare = Object.values(ITEM_REGISTRY).filter(def => !def.texture);
         expect(bare.map(def => def.id)).toEqual(UNDRAWN);
         for (const def of bare) {

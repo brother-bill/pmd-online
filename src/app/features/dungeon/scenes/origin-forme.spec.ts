@@ -25,7 +25,7 @@ import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
 type Call = (...args: unknown[]) => unknown;
 const method = (name: string): Call => (DungeonScene.prototype as unknown as Record<string, Call>)[name];
 
-const DEX = { Dialga: 483, Palkia: 484, Giratina: 487, Ogerpon: 1017 } as const;
+const DEX = { Dialga: 483, Palkia: 484, Giratina: 487, Ogerpon: 1017, Zacian: 888, Zamazenta: 889 } as const;
 const ROWS = HELD_FORMES.filter(row => row.how === 'held');
 
 function entry(species: string, heldItem: string | null, id = 'r1'): PmdRosterEntry {

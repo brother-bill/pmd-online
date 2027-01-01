@@ -616,3 +616,36 @@ describe.each(HELD_FORMES.filter(row => row.mask).map(row => [row.itemName, row]
         sameBody(guest, host, row.forme);
     });
 });
+
+describe.each(HELD_FORMES.filter(row => row.crowned).map(row => [row.forme, row] as const))('%s, in a party of two (doc 109 §12)', (_name, row) => {
+    const entry = (heldItem: string | null) => ({
+        id: 'r-crowned', species: row.species, dexNo: row.species === 'Zacian' ? 888 : 889, level: 50, xp: 900, iq: 20,
+        statBoosts: { maxHp: 7 }, moves: ['Iron Head', 'Crunch'], heldItem, partySlot: 0,
+    } as PmdRosterEntry);
+
+    it('has the same numbers on both screens as the item comes and goes, and after a reload', () => {
+        const { net, host, guest } = party(entry(null));
+        const same = (on: Client, forme: string): void => {
+            const own = host.leader.stats;
+            const mirror = on.mirror(HOST)!;
+            const dex = createEntityStats(forme, 50);
+            expect(own).toMatchObject({ atk: dex.atk, def: dex.def, spDef: dex.spDef, types: dex.types, ability: dex.ability });
+            expect(mirror.stats).toMatchObject({
+                hp: own.hp, maxHp: own.maxHp, atk: own.atk, def: own.def, spDef: own.spDef, types: own.types, ability: own.ability,
+            });
+            expect(strikeSpeciesOf(mirror)).toBe(forme);
+            expect(peerSpriteVariant(ghostLook(on.ghosts().find(p => p.peerId === HOST)!), 'dungeon').form).toBe(formeFormVariant(forme) ?? undefined);
+        };
+        for (const [item, forme] of [[null, row.species], [row.itemId, row.forme], [null, row.species], [row.itemId, row.forme]] as const) {
+            hold(host, item);
+            net.flush();
+            publish(host, guest);
+            tick(guest);
+            same(guest, forme);
+        }
+        const late = client(net, LATE, 'Brock', blaziken(), { x: 7, y: 5 });
+        publish(host, late);
+        tick(late);
+        same(late, row.forme);
+    });
+});

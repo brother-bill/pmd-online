@@ -301,6 +301,13 @@ describe('Primal Kyogre and Primal Groudon have their own words (doc 109)', () =
         expect(fits).toEqual({ kind: 'fits', stone: 'Adamant Crystal', species: 'Dialga', words: 'origin' });
         expect(megaHoldLogLine(fits, { name: 'Dialga', isLeader: false })).toBeNull();
         expect(megaHoldTownLine(fits, 'Dialga').key).toBe('story.town_use.origin.fits');
+        const sword = megaHoldHint({ speciesName: 'Zacian' }, 'rusted_sword')!;
+        expect(sword).toEqual({ kind: 'fits', stone: 'Rusted Sword', species: 'Zacian', words: 'crowned' });
+        expect(megaHoldLogLine(sword, { name: 'Zacian', isLeader: true })).toBeNull();
+        expect(megaHoldTownLine(sword, 'Zacian').key).toBe('story.town_use.crowned.fits');
+        const shield = megaHoldHint({ speciesName: 'Zacian' }, 'rusted_shield')!;
+        expect(megaHoldLogLine(shield, { name: 'Zacian', isLeader: true })?.key).toBe('dungeon.log.item.forme-other');
+        expect(megaHoldTownLine(shield, 'Zacian').key).toBe('story.town_use.origin.other');
         const other = megaHoldHint({ speciesName: 'Palkia' }, 'adamant_crystal')!;
         expect(megaHoldLogLine(other, { name: 'Palkia', isLeader: true })).toEqual({
             key: 'dungeon.log.item.forme-other',

@@ -96,7 +96,8 @@ export const CDN_ROOTS: readonly string[] = [
  * the three fusion tools (doc 113 §10), for the same reason.
  *
  * The Zygardite's icon went on the same day (doc 114 §10): nobody has drawn
- * it, and the green stone stands in.
+ * it, and the green stone stands in. So did those of the Rusted Sword and the
+ * Rusted Shield (doc 109 §12), whose drops wait for them.
  *
  * A key goes on this list for one of two reasons, and the reason says which:
  * the file is made and staged, waiting on the upload; or it is art somebody
@@ -109,6 +110,8 @@ export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Hearthflame_Mask.None.png': 'not drawn yet (doc 109 §11)',
     'item/Cornerstone_Mask.None.png': 'not drawn yet (doc 109 §11)',
     'item/Mega_Zygardite.None.png': 'not drawn yet (doc 114 §10)',
+    'item/Rusted_Sword.None.png': 'not drawn yet (doc 109 §12)',
+    'item/Rusted_Shield.None.png': 'not drawn yet (doc 109 §12)',
     'item/DNA_Splicers.None.png': 'not drawn yet (doc 113 §10)',
     'item/N-Solarizer.None.png': 'not drawn yet (doc 113 §10)',
     'item/N-Lunarizer.None.png': 'not drawn yet (doc 113 §10)',

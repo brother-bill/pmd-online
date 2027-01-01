@@ -36,7 +36,7 @@ const roll = (attacker: DungeonEntity, move: string): number => {
 };
 
 /** One move of each type the three items boost, and one none does. */
-const ORIGINS = HELD_FORMES.filter(row => row.how === 'held' && !row.mask);
+const ORIGINS = HELD_FORMES.filter(row => row.how === 'held' && !row.mask && !row.crowned);
 const MASKS = HELD_FORMES.filter(row => row.mask);
 const MOVES = { Steel: 'Flash Cannon', Dragon: 'Dragon Pulse', Water: 'Surf', Ghost: 'Shadow Ball', Electric: 'Thunderbolt' } as const;
 
@@ -106,6 +106,21 @@ describe.each(MASKS.map(row => [row.itemName, row] as const))('%s (doc 109 §11)
         expect(liveDetails('Wood Hammer', masked(), { weather: null, conditions: [] }).type).toBe('Grass');
         // An Ogerpon another game stored in the mask is always in it.
         expect(strikeMoveType(body(row.forme), cudgel, context).effectType).toBe(type);
+    });
+});
+
+describe.each(HELD_FORMES.filter(row => row.crowned).map(row => [row.itemName, row] as const))('%s (doc 109 §12)', (_name, row) => {
+    const crowned = (heldItem: string | null = row.itemId) => body(row.species, { formeSpecies: row.forme, heldItem }, row.forme);
+    const strike = (attacker: DungeonEntity, move: string) =>
+        calculatePMDDamage(strikeSpeciesOf(attacker), 'Mew', move, strikeDamageContext(attacker, TARGET, move, {}, context, false));
+
+    it('gives Steel moves the same-type bonus, and the item itself makes no move stronger', () => {
+        expect(strike(crowned(), 'Iron Head').isSTAB).toBe(true);
+        expect(strike(body(row.species), 'Iron Head').isSTAB).toBe(false);
+        for (const move of ['Iron Head', 'Moonblast', 'Close Combat', 'Crunch']) {
+            expect(strike(crowned(), move).damageRolls, move).toEqual(strike(crowned(null), move).damageRolls);
+        }
+        expect('attackerItem' in strikeDamageContext(crowned(), TARGET, 'Iron Head', {}, context, false)).toBe(false);
     });
 });
 

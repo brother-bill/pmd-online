@@ -62,7 +62,7 @@ import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-
 import { relearnableMoves } from '../../app/features/dungeon/lib/progression/move-learn';
 import { tutorMovePower } from '../../app/features/dungeon/lib/progression/pit-tutor';
 import { pitMiniBossItems, pitMiniBossSpecies } from '../../app/features/dungeon/lib/pit-mini-boss';
-import { abilityFormeAt, resolveFloorWeatherSetter, type FormeAbilityMoment } from '../../app/features/dungeon/lib/turn-system/ability-engine';
+import { abilityFloorEntryStages, abilityFormeAt, resolveFloorWeatherSetter, type FormeAbilityMoment } from '../../app/features/dungeon/lib/turn-system/ability-engine';
 import { heldBonuses } from '../../app/features/dungeon/lib/turn-system/held-item-gate';
 import { applyFoeStrength, createEntityStats, getBossMoveset, getDefaultMoveset, reformStats } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity, FoeStrength } from '../../app/features/dungeon/lib/turn-system/entity-types';
@@ -138,7 +138,9 @@ export interface PitSimOptions {
      * its numbers are the dex's of, its Mega or Primal suffix, and its held
      * item, whose flat bonus and forme bonus both count. Every fight of the
      * run then stands under the sky the abilities on the floor bring, so a
-     * plain Groudon has its sun too. Absent: the leader as it is, and no sky.
+     * plain Groudon has its sun too, and the leader's ability raises the stat
+     * it raises on arriving (Intrepid Sword, Dauntless Shield). Absent: the
+     * leader as it is, and no sky.
      */
     leaderForm?: { readonly species?: string; readonly mega?: string; readonly heldItem?: string };
     /**
@@ -239,6 +241,7 @@ export class PitRunSim extends OpeningRunSim {
             this.enter(floor);
             this.arriveOnFloor();
             this.changeForme('floorEntry');
+            this.raiseOnArrival();
             this.drinkElixirs();
             if (this.pit.rest && isPitRestFloor(this.pit.seed, floor, this.pit.rest.rule, this.mini)) {
                 await this.restFloor(this.pit.rest.use);
@@ -292,6 +295,17 @@ export class PitRunSim extends OpeningRunSim {
         leader.stats = reformStats(leader.stats, leader.formeSpecies ?? leader.speciesName, change.forme);
         leader.formeSpecies = change.forme === leader.speciesName ? undefined : change.forme;
         if (leader.formeSpecies) this.changedOn++;
+    }
+
+    /** Intrepid Sword and Dauntless Shield, as `applyFloorEntryAbilities` has them. */
+    private raiseOnArrival(): void {
+        const leader = this.teams[0]?.leader;
+        if (!this.pit.leaderForm || !leader) return;
+        for (const { stages } of abilityFloorEntryStages(leader)) {
+            for (const [stat, change] of Object.entries(stages) as ['atk' | 'def', number][]) {
+                leader.stats.statStages[stat] += change * BALANCE.pmdStagesPerMainlineStage;
+            }
+        }
     }
 
     protected override turnEnded(): void {

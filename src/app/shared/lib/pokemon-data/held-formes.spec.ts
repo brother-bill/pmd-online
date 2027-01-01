@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
 import { ITEM_REGISTRY, describeItem, isFormeItem, isHeldBackItem } from '../../config/item-registry';
 import { isTradeable } from '../items/item-trade';
+import { staysInBag } from '../items/stays-in-bag';
 import { DEPOSIT_BOXES } from '../../config/deposit-box.config';
 import { depositBoxPrizesFor } from '../items/deposit-box';
 import { isNeverCraftable } from '../craft-resolver/craft-catalog';
@@ -60,6 +61,8 @@ describe('a forme item comes from its boss and nowhere else (doc 109 §3, §4)',
         expect(isTradeable(itemId)).toBe(false);
         expect(isNeverCraftable(itemId)).toBe(true);
         for (const box of DEPOSIT_BOXES) expect(depositBoxPrizesFor(box.id), box.id).not.toContain(itemId);
+        // Throw, Place and the full-bag swap are the player's own to choose, as with any held item.
+        expect(staysInBag(itemId, [{ itemKey: itemId, count: 1 }])).toBe(false);
     });
 
     it.each(HELD_FORMES.map(row => [row.itemId, row.species] as const))('%s says whose it is', (itemId, species) => {
@@ -146,6 +149,45 @@ describe('Ogerpon’s masks (doc 109 §11)', () => {
                     .toBe(other === row ? null : other.forme);
             }
         }
+    });
+});
+
+describe('the crowned forms (doc 109 §12)', () => {
+    const CROWNED = HELD_FORMES.filter(row => row.crowned);
+    const STATS = { atk: 'Attack', def: 'Defense', spd: 'Sp. Def' } as const;
+
+    it('are the two, with the main series’ own stats, a Steel type and the ability they had', () => {
+        expect(CROWNED.map(row => {
+            const dex = gen.species.get(row.forme)!;
+            return [row.itemName, [...dex.types], dex.abilities[0], { ...dex.baseStats }];
+        })).toEqual([
+            ['Rusted Sword', ['Fairy', 'Steel'], 'Intrepid Sword', { hp: 92, atk: 150, def: 115, spa: 80, spd: 115, spe: 148 }],
+            ['Rusted Shield', ['Fighting', 'Steel'], 'Dauntless Shield', { hp: 92, atk: 120, def: 140, spa: 80, spd: 140, spe: 128 }],
+        ]);
+        for (const row of CROWNED) {
+            const [plain, crowned] = [row.species, row.forme].map(name => gen.species.get(name)!);
+            // The same ability, so taking the item up again never raises a stat again.
+            expect(crowned.abilities[0]).toBe(plain.abilities[0]);
+            expect(row.boosts).toBeUndefined();
+        }
+    });
+
+    it.each(CROWNED.map(row => [row.itemId, row] as const))('%s: the item’s words are the dex’s, and no public list has it until its switch is on', (itemId, row) => {
+        const [plain, crowned] = [row.species, row.forme].map(name => gen.species.get(name)!);
+        const raised = (Object.keys(STATS) as (keyof typeof STATS)[]).filter(stat => crowned.baseStats[stat] > plain.baseStats[stat]);
+        const item = ITEM_REGISTRY[itemId];
+        expect(item.formeCrown).toEqual({ types: [...crowned.types], raises: raised.map(stat => STATS[stat]).join(' and ') });
+        expect(describeItem(itemId)).toBe(`A ${row.species} holding it is in its crowned form: ${crowned.types.join('- and ')}-type, with higher ${item.formeCrown!.raises}. Foes cannot take it, and a fallen team keeps it.`);
+        expect(isHeldBackItem(item)).toBe(!BALANCE.crownedFormes.dropsEnabled);
+    });
+
+    it('show in town as crowned, each with its own item only', () => {
+        expect(townFormeOf({ species: 'Zacian', heldItem: 'rusted_sword' })).toBe('Crowned');
+        expect(townFormeOf({ species: 'Zacian', heldItem: 'rusted_shield' })).toBe('');
+        expect(townFormeSpecies('Zacian', 'Crowned')).toBe('Zacian-Crowned');
+        expect(townFormeSpecies('Zamazenta', 'Crowned')).toBe('Zamazenta-Crowned');
+        expect(townFormeSpecies('Ogerpon', 'Crowned')).toBeUndefined();
+        expect(entryFormeSpecies({ species: 'Zamazenta', moves: [], heldItem: 'rusted_shield' })).toBe('Zamazenta-Crowned');
     });
 });
 

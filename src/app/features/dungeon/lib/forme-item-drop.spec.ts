@@ -16,11 +16,14 @@ const maskSwitch = BALANCE.ogerponMasks as { dropsEnabled: boolean };
 const shippedMasks = maskSwitch.dropsEnabled;
 const megaSwitch = BALANCE.zygardeMega as { dropsEnabled: boolean };
 const megaShipped = megaSwitch.dropsEnabled;
-beforeEach(() => void (switches.dropsEnabled = maskSwitch.dropsEnabled = megaSwitch.dropsEnabled = true));
+const crownSwitch = BALANCE.crownedFormes as { dropsEnabled: boolean };
+const crownShipped = crownSwitch.dropsEnabled;
+beforeEach(() => void (switches.dropsEnabled = maskSwitch.dropsEnabled = megaSwitch.dropsEnabled = crownSwitch.dropsEnabled = true));
 afterEach(() => {
     switches.dropsEnabled = shipped;
     maskSwitch.dropsEnabled = shippedMasks;
     megaSwitch.dropsEnabled = megaShipped;
+    crownSwitch.dropsEnabled = crownShipped;
 });
 
 const CAVERN = { dungeonId: 'magma-cavern', species: 'Groudon' };
@@ -114,6 +117,33 @@ describe('the places and the odds', () => {
     it('is a roll of its own: not the boss offer’s, and another in each dungeon', () => {
         expect(formeItemRoll(77, 'magma-cavern')).toBe(formeItemRoll(77, 'magma-cavern'));
         expect(formeItemRoll(77, 'magma-cavern')).not.toBe(formeItemRoll(77, 'stormy-sea'));
+    });
+});
+
+describe('the Rusted Sword and Shield (doc 109 §12)', () => {
+    const HOWLING = { dungeonId: 'howling-forest', species: 'Zacian' };
+    const DEPTHS = { dungeonId: 'howling-forest-depths', species: 'Zamazenta' };
+
+    it('ship off behind a switch of their own', async () => {
+        expect(crownShipped).toBe(false);
+        crownSwitch.dropsEnabled = false;
+        expect([formeItemsOfBoss('Zacian'), formeItemsOfBoss('Zamazenta')]).toEqual([[], []]);
+        const s = save();
+        for (const hit of [true, false]) expect(await s.win(seedWhere(HOWLING.dungeonId, hit), [], HOWLING)).toBeNull();
+        expect([s.ledger.size, s.flags()]).toEqual([0, ['some.other.flag']]);
+        [switches.dropsEnabled, maskSwitch.dropsEnabled, megaSwitch.dropsEnabled, crownSwitch.dropsEnabled] = [false, false, false, true];
+        expect([formeItemsOfBoss('Zacian'), formeItemsOfBoss('Zamazenta'), formeItemsOfBoss('Groudon')])
+            .toEqual([['rusted_sword'], ['rusted_shield'], []]);
+    });
+
+    it.each([[HOWLING, 'rusted_sword'], [DEPTHS, 'rusted_shield']] as const)('%o: certain by the tenth win, and one only', async (where, itemId) => {
+        const s = save();
+        const seeds = missingSeeds(10, where.dungeonId);
+        for (const seed of seeds.slice(0, 9)) expect(await s.win(seed, [], where)).toBeNull();
+        expect(await s.win(seeds[9]!, [], where)).toBe(itemId);
+        s.deliver();
+        expect(await s.win(seedWhere(where.dungeonId, true), [], where)).toBeNull();
+        expect(s.bag).toEqual([{ itemId, qty: 1 }]);
     });
 });
 

@@ -30,9 +30,10 @@ import { unitHash } from '../../../shared/lib/util/rng';
 
 const MISS_FLAG_PREFIX = 'forme-item.miss.';
 
-/** Is the switch on that lets a boss drop this row's item? The masks have one of their own, and so has the Zygardite (doc 114). */
+/** Is the switch on that lets a boss drop this row's item? The masks have one of their own, and so have the Zygardite (doc 114) and the two crowned forms' items (doc 109 §12). */
 export function formeItemDropsOn(row: HeldFormeRow): boolean {
     if (row.mask) return BALANCE.ogerponMasks.dropsEnabled;
+    if (row.crowned) return BALANCE.crownedFormes.dropsEnabled;
     return row.from ? BALANCE.zygardeMega.dropsEnabled : BALANCE.formeItems.dropsEnabled;
 }
 

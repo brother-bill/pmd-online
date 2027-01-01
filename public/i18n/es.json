@@ -17997,6 +17997,9 @@
             "mask": {
                 "fits": "{{name}} lleva puesta la {{stone}} mientras la tenga equipada."
             },
+            "crowned": {
+                "fits": "{{name}} está en su forma suprema mientras lleve {{stone}}."
+            },
             "gender": {
                 "hint": "¿Quién lo usa? Un Pokémon cuya especie puede ser macho o hembra pasa a ser del otro género. No cambia nada más.",
                 "male": "macho",
@@ -25944,7 +25947,9 @@
             "fairy_dust": "Ceniza Hada",
             "fairy_gem": "Joya Hada",
             "pixie_globe": "Globo Duende",
-            "zygardite": "Zygardita"
+            "zygardite": "Zygardita",
+            "rusted_sword": "Espada Oxidada",
+            "rusted_shield": "Escudo Oxidado"
         },
         "tm": "MT {{move}}",
         "wallpaper": "Papel pintado: {{theme}}",

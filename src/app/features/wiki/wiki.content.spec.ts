@@ -1682,7 +1682,7 @@ describe('wiki: Mega Evolution (player report 2026-12-03)', () => {
 });
 
 describe('wiki: the items that change a form (doc 109)', () => {
-    const page = (masks = true, mega = true) => formeItemTopics(true, masks, mega)[0];
+    const page = (masks = true, mega = true, crowned = true) => formeItemTopics(true, masks, mega, crowned)[0];
 
     it('is on the page only while a boss drops them', () => {
         expect(formeItemTopics(false)).toEqual([]);
@@ -1706,11 +1706,26 @@ describe('wiki: the items that change a form (doc 109)', () => {
         expect(page(false).table!.rows).toHaveLength(HELD_FORMES.filter(row => !row.mask).length);
         for (const row of HELD_FORMES.filter(held => held.mask)) {
             const dex = pmdGenerations.get(9).species.get(row.forme)!;
-            expect(page().paragraphs!.at(-1)).toContain(`${dex.types.join('- and ')}-type with ${dex.abilities[0]}`);
+            expect(page(true, true, false).paragraphs!.at(-1)).toContain(`${dex.types.join('- and ')}-type with ${dex.abilities[0]}`);
             expect(page().table!.rows).toContainEqual([row.itemName, 'Ogerpon', row.itemName, 'All', 'Uproar Forest']);
         }
         const live = JSON.stringify(WIKI_SECTIONS.flatMap(section => section.topics));
         expect(live.includes('Wellspring Mask')).toBe(BALANCE.ogerponMasks.dropsEnabled);
+    });
+
+    it('says nothing of the Rusted Sword and Shield until their bosses drop them (doc 109 §12)', () => {
+        const words = (topic: ReturnType<typeof page>) => JSON.stringify([topic.paragraphs, topic.table]);
+        expect(words(page(true, true, false))).not.toMatch(/Rusted|Crowned|Zacian|Zamazenta/);
+        for (const row of HELD_FORMES.filter(held => held.crowned)) {
+            const dex = pmdGenerations.get(9).species.get(row.forme)!;
+            expect(page().paragraphs!.at(-1)).toContain(`holding the ${row.itemName} is Crowned ${row.species}: ${dex.types.join('- and ')}-type`);
+        }
+        expect(page().table!.rows.slice(-2)).toEqual([
+            ['Rusted Sword', 'Zacian', 'Crowned Zacian', '', 'Howling Forest'],
+            ['Rusted Shield', 'Zamazenta', 'Crowned Zamazenta', '', 'Howling Forest Depths'],
+        ]);
+        const live = JSON.stringify(WIKI_SECTIONS.flatMap(section => section.topics));
+        expect(live.includes('Rusted Sword')).toBe(BALANCE.crownedFormes.dropsEnabled);
     });
 });
 
