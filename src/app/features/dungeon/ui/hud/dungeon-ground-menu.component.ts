@@ -63,7 +63,7 @@ import type {
     PartyTargetMember,
     PartyTargetRow,
 } from '../../../../shared/lib/items/item-target';
-import { bodyMoveUser, isPrimalForme, megaOffer, plainMoves, type MoveUser } from '../../../../shared/lib/pokemon-data';
+import { isPrimalForme, megaOffer, plainMoves, type MoveUser } from '../../../../shared/lib/pokemon-data';
 import { canLearnMove, chainBlockAt, joinMoves, joinRefusal, linkBoxRequiredAt } from '../../lib/progression';
 import { dropFloorGains } from '../../lib/floor-gains';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -149,6 +149,7 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { FriendlyFireGuardService } from '../../services/friendly-fire-guard.service';
 import { MOVE_LOCK_REASON_KEYS, MOVE_LOCK_WORD_KEYS } from './move-cast';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
+import { liveMoveUser } from '../../lib/turn-system/strike-inputs';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../../../shared/components/cursor-list/pmd-cursor-row.directive';
@@ -336,7 +337,7 @@ let nextMoveBoxId = 0;
 interface GroundMoveBox {
     readonly name: string;
     readonly pp: MoveRowPp | null;
-    /** Whose move it is: its forme can change the type. */
+    /** Whose move it is, on this floor: both can change the type. */
     readonly user: MoveUser | undefined;
     /** The team's rank points, or undefined where the page shows no rank. */
     readonly rankPoints: number | undefined;
@@ -1151,7 +1152,7 @@ export class DungeonGroundMenuComponent {
             return {
                 name: slot.name,
                 pp: { now: slot.currentPp, max: slot.maxPp },
-                user: bodyMoveUser(this.store.playerEntity()),
+                user: this.moveUser(this.store.playerEntity()),
                 rankPoints: slot.rankPoints,
                 hint: '',
             };
@@ -1168,7 +1169,7 @@ export class DungeonGroundMenuComponent {
             return {
                 name,
                 pp,
-                user: bodyMoveUser(member),
+                user: this.moveUser(member),
                 rankPoints: slot?.rankPoints,
                 // What switching a move off does, the page's own rule.
                 hint: this.t('story.party.moves.hint', { name: this.selectedMemberName() }),
@@ -1183,7 +1184,7 @@ export class DungeonGroundMenuComponent {
             return {
                 name: row.name,
                 pp: slot ? { now: slot.currentPp, max: slot.maxPp } : null,
-                user: bodyMoveUser(this.restoreTarget()),
+                user: this.moveUser(this.restoreTarget()),
                 rankPoints: undefined,
                 hint: '',
             };
@@ -2984,19 +2985,24 @@ export class DungeonGroundMenuComponent {
         return (slot.alliesInBlast ?? 0) > 0 ? 'armed' : 'listed';
     }
 
+    /** A team member as the user of its moves on this floor. */
+    private moveUser(member: Parameters<typeof liveMoveUser>[0]): MoveUser | undefined {
+        return liveMoveUser(member, this.store.strikeFloor());
+    }
+
     /**
      * What `app-move-row` draws for a move: its registry facts, with the type
-     * `member`'s forme gives it (as the move card shows it), its PP and its
-     * state word.
+     * `member`'s next strike would give it (as the move card shows it), its PP
+     * and its state word.
      */
     private groundMoveRow(
         name: string,
         pp: MoveRowPp | null,
-        member: Parameters<typeof bodyMoveUser>[0],
+        member: Parameters<typeof liveMoveUser>[0],
         state = '',
         stateAlert = false,
     ): GroundMoveRow {
-        return { name, ...moveRowFacts(name, bodyMoveUser(member)), pp, state, stateAlert };
+        return { name, ...moveRowFacts(name, this.moveUser(member)), pp, state, stateAlert };
     }
 
     /**

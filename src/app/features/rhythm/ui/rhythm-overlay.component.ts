@@ -13,6 +13,7 @@ import type { ElementRef } from '@angular/core';
 import { LibGameButtonDirective, LibGamepadButton, LibToolTipDirective } from '@singularity/ngx-ui';
 
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { takeWhenNoDialog } from '../../../core/services/dialog/take-when-no-dialog';
 import { injectText } from '../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import type {
@@ -312,7 +313,8 @@ function rowGone(status: RhythmRowStatus): boolean {
  * - **The claim follows the ELEMENT, not the phase.** It is made when the
  *   panel renders and released when it goes, which covers the two ways it goes
  *   that are not a button press: Escape, and the club tearing itself down
- *   mid-panel (`abandon()`).
+ *   mid-panel (`abandon()`). Under an open dialog (a party invite, a notice)
+ *   the claim and the focus wait for it to close (`takeWhenNoDialog`).
  *
  * Ⓑ costing nothing in the game itself is what makes this safe: every face
  * button is a lane WHILE A SONG IS RUNNING (`rhythm-input.ts`), and by the
@@ -1455,12 +1457,6 @@ export class RhythmOverlayComponent {
     private readonly claimPanel = viewChild<ElementRef<HTMLElement>>('claimPanel');
     /** Where the walk starts when that panel (or its Start-the-music button) appears. */
     private readonly claimFocus = viewChild<ElementRef<HTMLButtonElement>>('claimFocus');
-    /** Releases the panel's hold on the pad and the arrow keys. */
-    private releaseClaim: (() => void) | null = null;
-    /** The element the live claim was made for, so it is made exactly once. */
-    private claimedPanel: HTMLElement | null = null;
-    /** The control last given focus, so it is given focus exactly once. */
-    private focusedTarget: HTMLElement | null = null;
 
     protected readonly lanes = RHYTHM_LANES;
     protected readonly reducedMotion = prefersReducedMotion();
@@ -1814,44 +1810,40 @@ export class RhythmOverlayComponent {
     protected readonly floorNotice = this._floorNotice.asReadonly();
 
     constructor() {
-        // The results panel's claim on the pad and the arrow keys, tied to the
-        // PANEL rather than to the phase that renders it: a query signal is
-        // already the answer to "is it on screen", and driving the claim off
-        // it means the element a press is scoped to is the element that
-        // exists. The identity check is what keeps a re-render from releasing
-        // and re-taking the claim — and from stealing focus back off Leave
-        // every time the panel's own change detection runs.
-        effect(() => {
-            const panel = this.claimPanel()?.nativeElement ?? null;
-            if (panel !== this.claimedPanel) {
-                this.releaseClaim?.();
-                this.releaseClaim = null;
-                this.claimedPanel = panel;
-                if (panel) {
-                    this.releaseClaim = this.dialogs.claimInput({
-                        element: panel,
-                        // Ⓑ is the Leave button, and Leave off a running song
-                        // is `close()` — see the class doc for why it is not
-                        // `quit()`. None of these panels exists mid-song.
-                        cancel: () => this.rhythm.close(),
-                        // The joining and error panels arrive under whatever
-                        // started the run — an Ⓐ still held from the club's
-                        // prompt must not press Leave on them.
-                        guardConfirm: !panel.classList.contains('results'),
-                    });
-                }
-            }
-            // A control is focused when it APPEARS, never again: a re-render,
-            // a score update or a dancer joining must not pull focus back.
-            const target = this.claimFocus()?.nativeElement ?? null;
-            if (target === this.focusedTarget) return;
-            this.focusedTarget = target;
-            target?.focus();
-        });
-        // A run does not outlive the club (`abandon()`), but the overlay can
-        // be torn down with the panel up — a claim nobody releases is a claim
-        // that eats every B press in the app afterwards.
-        inject(DestroyRef).onDestroy(() => this.releaseClaim?.());
+        // The panel's claim on the pad and the arrow keys, tied to the PANEL
+        // rather than to the phase that renders it: a query signal is already
+        // the answer to "is it on screen", and driving the claim off it means
+        // the element a press is scoped to is the element that exists. An
+        // open dialog keeps both until it closes, and a run does not outlive
+        // the club (`abandon()`) but the overlay can be torn down with the
+        // panel up: `takeWhenNoDialog` has all of that.
+        takeWhenNoDialog(
+            () => {
+                const panel = this.claimPanel()?.nativeElement;
+                return panel ? [panel] : null;
+            },
+            ([panel]) =>
+                this.dialogs.claimInput({
+                    element: panel,
+                    // Ⓑ is the Leave button, and Leave off a running song
+                    // is `close()` — see the class doc for why it is not
+                    // `quit()`. None of these panels exists mid-song.
+                    cancel: () => this.rhythm.close(),
+                    // The joining and error panels arrive under whatever
+                    // started the run — an Ⓐ still held from the club's
+                    // prompt must not press Leave on them.
+                    guardConfirm: !panel.classList.contains('results'),
+                }),
+        );
+        // A control is focused when it APPEARS, never again: a re-render,
+        // a score update or a dancer joining must not pull focus back.
+        takeWhenNoDialog(
+            () => {
+                const target = this.claimFocus()?.nativeElement;
+                return target ? [target] : null;
+            },
+            ([target]) => target.focus(),
+        );
 
         // Phase changes and sync changes in ONE effect, because they often
         // land in the same frame (a refused join starts a solo count-in; a
@@ -2381,6 +2373,9 @@ export class RhythmOverlayComponent {
     protected onKeyDown(event: KeyboardEvent): void {
         if (!this.rhythm.active()) return;
         if (event.key === 'Escape') {
+            // An open dialog's Escape is the dialog's. The one that closed it
+            // gets here with none open any more, and CDK has prevented it.
+            if (event.defaultPrevented || this.dialogs.hasOpenDialogs()) return;
             event.preventDefault();
             // A HELD Escape must not settle the run and then dismiss the
             // results in the same gesture — the repeats are the same press.

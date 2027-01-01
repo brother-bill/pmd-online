@@ -1,3 +1,4 @@
+import type { StrikeFloor } from './strike-inputs';
 import type { WeatherType } from './weather-type';
 import type { FatalDamage } from './defeat-report';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -240,6 +241,8 @@ export interface DungeonTurnState {
     statusEffects: StatusEffect[];
     weather: WeatherState | null;
     floorConditions: FloorConditionState[];
+    /** The dungeon the floor is in (`TurnEngine.setDungeonId`): Hidden Power's type is the dungeon's. */
+    dungeonId: string | undefined;
     endReason: DungeonEndReason | null;
     /** Set with `endReason` (see `DungeonEndCause`); null for every other end. */
     endCause: DungeonEndCause | null;
@@ -481,6 +484,7 @@ const initialState: DungeonTurnState = {
     statusEffects: [],
     weather: null,
     floorConditions: [],
+    dungeonId: undefined,
     endReason: null,
     endCause: null,
     fatalDamage: null,
@@ -579,6 +583,14 @@ export const DungeonTurnStore = signalStore(
         /** True while any pile is stuck (drives the HUD's bag marker). */
         hasStickyItems: computed(() => store.inventory().some(i => i.sticky)),
         currentWeather: computed(() => store.weather()?.type ?? null),
+        /** The floor as a move's type reads it (`liveMoveUser`). */
+        strikeFloor: computed(
+            (): StrikeFloor => ({
+                weather: store.weather()?.type ?? null,
+                conditions: store.floorConditions().map(condition => condition.type),
+                dungeonId: store.dungeonId(),
+            }),
+        ),
         /**
          * The EoS leader-switch rule, in one place: never while a hostile
          * stands next to the leader, and never while the scene says the swap
@@ -1541,6 +1553,9 @@ export const DungeonTurnStore = signalStore(
         setStandingTeammates(standing: StandingTeammate[]) {
             if (sameTeammates(store.standingTeammates(), standing)) return;
             patchState(store, { standingTeammates: standing });
+        },
+        setDungeonId(dungeonId: string | undefined) {
+            patchState(store, { dungeonId });
         },
         setWeather(type: WeatherType, turns: number) {
             patchState(store, { weather: { type, remainingTurns: turns } });

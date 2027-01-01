@@ -109,6 +109,7 @@ export {
     abilityFormeTarget,
     abilityFormeTo,
     formeMoveType,
+    oldFormeMoveType,
     isAbilityFormeOf,
     battleFormeDisplayName,
     battleFormeName,

@@ -766,6 +766,12 @@ export interface DungeonEntity {
      */
     formeSpecies?: string;
     /**
+     * A Colosseum fighter of a bout sealed under rules 1 or 2
+     * (`colosseum-rules.ts`): its moves keep the types they had then, so the
+     * bout replays to the blow. Set by the Colosseum sim and nothing else.
+     */
+    oldMoveTypes?: true;
+    /**
      * MP: a sprite-less grid marker mirroring a remote teammate (doc 10 §2).
      * Targetable by enemy AI, but its real damage/faints resolve on the
      * owning client — the engine must never award it XP, process its turn,
@@ -1600,6 +1606,8 @@ export interface DungeonEntitySnapshot {
     formeSpecies?: string;
     statuses?: EntityStatus[];
     heldItem?: string | null;
+    /** The floor's Neutralizing Gas (`DungeonEntity.neutralizingGas`), for a team body: its moves keep their own type under one. */
+    neutralizingGas?: NeutralizingGasCloud;
     /** The held item is stuck (doc 30 §1.4) — the menus mark it and refuse. */
     heldItemSticky?: boolean;
     /**

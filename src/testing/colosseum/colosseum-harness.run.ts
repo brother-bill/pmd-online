@@ -66,7 +66,7 @@ import { copiesCap, fighterMoves, generateRow } from '../../app/features/colosse
 import { OFFERED_KIT_TEMPLATES, makePiece } from '../../app/features/colosseum/lib/colosseum-kit';
 import { estimateOdds, favouriteShare } from '../../app/features/colosseum/lib/colosseum-odds';
 import { FINAL_BOUT, opponentRepeats, opponentSide, resolveOpponents } from '../../app/features/colosseum/lib/colosseum-opponents';
-import { COLOSSEUM_RULES } from '../../app/features/colosseum/lib/colosseum-rules';
+import { COLOSSEUM_RULES, rulesOf, type ColosseumRules } from '../../app/features/colosseum/lib/colosseum-rules';
 import { ownRefusal, ownSizeLimit, type OwnEntry } from '../../app/features/colosseum/lib/colosseum-own';
 import { ColosseumSim, formationArea, frontColumn, spawnTiles, validFormation } from '../../app/features/colosseum/lib/colosseum-sim';
 import { SCREEN_CARDS, bestBuilds, buildEntry, ordinaryPool, ordinaryRoster, type BestBuild, type OrdinaryPool } from './own-bots';
@@ -339,17 +339,30 @@ function rosterLines(bankData: ColosseumBank): string[] {
 /** The seed `bank` built a row from: the hex its id ends in (`generateRow`). */
 const rowSeed = (row: ColosseumBankRow): number => parseInt(row.matchup.id.slice(row.matchup.id.lastIndexOf('-') + 1), 16) | 0;
 
-/** A two-turn move, or a Bide, in the row: the only fighters rules 2 plays otherwise (`colosseum-rules.ts`). */
-const fieldsTwoTurnMove = ({ matchup }: ColosseumBankRow): boolean =>
-    [...matchup.red, ...matchup.blue].some(f => f.moves.some(m => getMoveMechanics(m).charge || isStoringMove(m)));
+/** A move rules 3 gives one type, whoever uses it (Ion Deluge retypes every Normal one). */
+const ONE_TYPE_MOVES: ReadonlySet<string> = new Set(['Raging Bull', 'Revelation Dance', 'Weather Ball', 'Terrain Pulse', 'Ion Deluge']);
+/** An ability that gave its holder's moves a type only the roll, or only the reactions, read before rules 3. */
+const ONE_TYPE_ABILITIES: ReadonlySet<string> = new Set(['Normalize', 'Liquid Voice', 'Galvanize']);
 
 /**
- * The shipped rows rules 2 plays otherwise, measured again by today's rules,
+ * A fighter the newest rules play otherwise than the rules the shipped bank
+ * was measured by (`colosseum-rules.ts`): a two-turn move or a Bide from rules
+ * 1 to 2, a move that had two types from 2 to 3.
+ */
+function playsOtherwise(f: ColosseumFighterSpec, measuredBy: ColosseumRules): boolean {
+    const { ability = '', secondAbility = '' } = createEntityStats(f.species, f.level);
+    return (measuredBy < 2 && f.moves.some(m => getMoveMechanics(m).charge || isStoringMove(m)))
+        || (measuredBy < 3 && (f.moves.some(m => ONE_TYPE_MOVES.has(m)) || ONE_TYPE_ABILITIES.has(ability) || ONE_TYPE_ABILITIES.has(secondAbility)));
+}
+
+/**
+ * The shipped rows today's rules play otherwise, measured again by them,
  * each on the seed it was built from. The rest play the same to the blow, so
  * their odds stand.
  */
 function odds(): void {
-    const rows = loadBank().rows.filter(fieldsTwoTurnMove);
+    const bankData = loadBank();
+    const rows = bankData.rows.filter(({ matchup }) => [...matchup.red, ...matchup.blue].some(f => playsOtherwise(f, rulesOf(bankData))));
     const out = rows.flatMap((row, job) => (mine(job) ? [{ id: row.matchup.id, odds: estimateOdds(row.matchup, C.bankSims, rowSeed(row)) }] : []));
     writeJson(`odds.${SHARD}.json`, out);
 }

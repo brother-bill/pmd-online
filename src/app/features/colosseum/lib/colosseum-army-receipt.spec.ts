@@ -731,7 +731,7 @@ describe('parsing the receipt (fail closed)', () => {
             ['a recruit before any bout', { ...fresh, pick: 'recruit' }],
             ['Spoils after a loss', { ...won, pick: 'spoils', last: { ...won.last!, outcome: 'lose' } }],
             ['a bout record for another bout', { ...sealed, boutRecord: { ...sealed.boutRecord!, bout: 3 } }],
-            ['a bout sealed under rules this build does not know', { ...sealed, boutRecord: { ...sealed.boutRecord!, rules: 3 as never } }],
+            ['a bout sealed under rules this build does not know', { ...sealed, boutRecord: { ...sealed.boutRecord!, rules: 4 as never } }],
             ['a bout record beside a pick', { ...sealed, pick: 'recruit' }],
             ['a Final bet before the Final', { ...sealed, boutRecord: { ...sealed.boutRecord!, finalBet: { stake: 0 } } }],
             ['a Final bet staking more than the purse', { ...sealedFinal, boutRecord: { ...sealedFinal.boutRecord!, finalBet: { stake: 5_000 } } }],
