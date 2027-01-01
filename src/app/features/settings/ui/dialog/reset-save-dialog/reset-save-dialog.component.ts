@@ -9,7 +9,7 @@ import {
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import type { SaveSlotId } from '@singularity/pmd-contracts';
-import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';

@@ -190,11 +190,13 @@
     //   --pmd-control-edge  an edge that must be seen: a typed field, a chip,
     //                       a notice over the canvas. 4.6:1 on the frame's
     //                       navy (WCAG 1.4.11).
+    //   --pmd-field-fill    what a typed field is filled with.
     //   --pmd-card-edge     round a card, a row or an item tile.
     //   --pmd-card-fill     what such a card is filled with.
     //   --pmd-divider       between two parts of one page.
     //   --pmd-hairline      between two rows of figures, and over a total.
     --pmd-control-edge: rgba(255, 255, 255, 0.5);
+    --pmd-field-fill: rgba(0, 0, 0, 0.35);
     --pmd-card-edge: rgba(255, 255, 255, 0.2);
     --pmd-card-fill: rgba(255, 255, 255, 0.07);
     --pmd-divider: rgba(255, 255, 255, 0.2);

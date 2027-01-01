@@ -91,7 +91,7 @@ import { injectFieldKeys } from '../chat-keyboard/field-keys';
                    at 0.5 holds 4.6:1 against the frame's navy (WCAG 1.4.11),
                    the café sign field's measurement. */
                 border: 1px solid var(--pmd-control-edge);
-                background: rgba(0, 0, 0, 0.35);
+                background: var(--pmd-field-fill);
                 color: inherit;
                 font: inherit;
                 font-size: 14px;

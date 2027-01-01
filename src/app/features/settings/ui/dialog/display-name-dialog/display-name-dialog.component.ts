@@ -15,7 +15,7 @@ import { PlayerAliasService } from '../../../../../core/services/alias/player-al
 import type { PlayerNameOutcome } from '../../../../../core/services/alias/player-alias.service';
 import { DISPLAY_NAME_DIALOG } from '../../../../../core/dialogs/display-name.dialog';
 import type { DisplayNameDialogData, DisplayNameDialogResult } from '../../../../../core/dialogs/display-name.dialog';
-import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';

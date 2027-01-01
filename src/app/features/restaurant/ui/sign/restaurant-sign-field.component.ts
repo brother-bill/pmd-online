@@ -149,7 +149,7 @@ let nextId = 0;
                    frame's navy and this element's own fill (WCAG 1.4.11);
                    --hud-panel-border, at 0.28, is only 2.5:1. */
                 border: 1px solid var(--pmd-control-edge);
-                background: rgba(0, 0, 0, 0.35);
+                background: var(--pmd-field-fill);
                 color: inherit;
                 font: inherit;
                 font-size: calc(12px * var(--ui-font-scale, 1));

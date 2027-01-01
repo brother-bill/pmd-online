@@ -8,7 +8,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { TeamNameService } from '../../../services/team/team-name.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { injectText } from '../../../../../core/services/i18n/inject-text';

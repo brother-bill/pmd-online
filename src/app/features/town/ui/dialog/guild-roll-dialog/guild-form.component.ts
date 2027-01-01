@@ -259,7 +259,7 @@ interface PartPicker {
                 /* A color, not --pmd-menu-border (a border-IMAGE value): white
                    at 0.5 holds 4.6:1 on the frame's navy (WCAG 1.4.11). */
                 border: 1px solid var(--pmd-control-edge);
-                background: rgba(0, 0, 0, 0.35);
+                background: var(--pmd-field-fill);
                 color: inherit;
                 font: inherit;
                 font-size: calc(14px * var(--ui-font-scale, 1));
