@@ -130,8 +130,25 @@ The same buttons serve the dungeon, the town and the café, so the choice holds
 everywhere. It lives in Settings, Controls, beside "Stick or D-pad":
 
 - **Size:** 85%, 100%, 115% or 130%. The A, B, X and Y buttons never get smaller
-  than today's smallest (48 px).
+  than 44 px (owner, 2027-01-01; today's smallest is 48).
 - **Swap sides:** the stick on the right, the four buttons on the left.
+
+**As built (2027-01-01;** [pictures](../reference/touch-button-sizes/index.md)**):**
+
+- The size is the stick's (or the D-pad's) and the four buttons'. L, R, START and
+  ! keep theirs, which is 44 px tall at every size. L stays on the left and R on
+  the right with the sides swapped, each over whichever cluster is under it.
+- A bigger size grows only as far as there is room, so a button never covers a
+  piece of the HUD that it did not cover before. On its side a phone keeps 318 px
+  between the clusters for the moves bar, and R stays under the map: 844x390
+  has room for all of 130%, 667x375 stops at 111%, and 640x360 or narrower
+  stays at today's size. Larger HUD text leaves less room.
+- Upright, the four buttons come first: they reach 130% from 360 px wide, and the
+  stick has what is left of the row, never less than today. The floor's picture
+  is shorter by what the buttons took.
+- The sizes are `--pmd-touch-stick` and `--pmd-touch-face`
+  (`phaser-game.component.scss`). `deckSides` in `touch-deck-band.ts` asks each
+  cluster which edge it stands at, which settles trap 7 of §8.
 
 Free dragging is left out on phones on purpose. An upright phone keeps the
 controls in a band of their own under the picture, and on its side the slim bar,
@@ -246,4 +263,4 @@ with players before step 5 turns it on.
 - #8415 Step 3, `hud-arrange-mode`.
 - #8416 Step 4, `hud-arrange-all-pieces`.
 - #8417 Step 5, `hud-arrange-release`.
-- #8418 Step 6, `touch-buttons-size-and-side`.
+- #8418 done: Step 6, `touch-buttons-size-and-side`: four sizes and Swap sides in Settings, Controls (§6).

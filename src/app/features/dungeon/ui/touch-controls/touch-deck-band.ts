@@ -29,6 +29,10 @@
  * diamond, above START and !, each side measured on its own, since the
  * stick is narrower than the diamond and the bar needs every px of it.
  *
+ * "The stick on the left" above is the usual deck. Settings, Swap sides puts
+ * the stick under R and the diamond under L, and the bands follow the rects
+ * (`deckSides`), never the names.
+ *
  * Every number is a CSS px in client coordinates, the page's own (screen
  * space: the overlay wrapper is not zoomed).
  */
@@ -96,6 +100,20 @@ function atFoot(deck: TouchDeckControls): DeckRect[] {
 }
 
 /**
+ * What stands at each edge of a deck on its side: L or R, and the cluster
+ * under it. The stick is on the left and the face buttons on the right, or
+ * the other way round (Settings, Swap sides), so each is asked where it is.
+ */
+export function deckSides(deck: TouchDeckControls): { readonly left: DeckRect[]; readonly right: DeckRect[] } {
+    const clusters = present([deck.stick, deck.faces]);
+    const onLeft = (r: DeckRect): boolean => r.left + r.right < deck.viewport.width;
+    return {
+        left: [...present([deck.shoulderL]), ...clusters.filter(onLeft)],
+        right: [...present([deck.shoulderR]), ...clusters.filter(r => !onLeft(r))],
+    };
+}
+
+/**
  * The insets for `deck`, or null when it draws nothing to keep clear of.
  * `above`: other panels the box should sit under when there is room (the
  * HUD dock, which in portrait hangs under the shoulder row).
@@ -104,8 +122,7 @@ export function storyBandInsets(deck: TouchDeckControls, above: readonly (DeckRe
     const { width, height } = deck.viewport;
     const { gap, minBandHeight } = TOUCH_DECK_BAND;
     if (deck.orientation === 'landscape') {
-        const left = present([deck.shoulderL, deck.stick]);
-        const right = present([deck.shoulderR, deck.faces]);
+        const { left, right } = deckSides(deck);
         const bottom = atFoot(deck);
         if (left.length + right.length + bottom.length === 0) return null;
         const side = Math.max(
@@ -250,14 +267,14 @@ export const END_BAND_VAR = '--pmd-touch-end-band';
 
 /**
  * How far in from the screen's right edge the landscape deck's END column
- * (R over the face diamond) reaches, plus `TOUCH_DECK_BAND.gap`, px; null
+ * (R over the face diamond, or over the stick with the sides swapped) reaches, plus `TOUCH_DECK_BAND.gap`, px; null
  * upright or with neither drawn. The HUD dock stands left of it on a phone
  * on its side off a floor (hud-dock.component.ts): on an 844x300 screen R
  * is at the top of the column, where the dock's corner was.
  */
 export function endBand(deck: TouchDeckControls): number | null {
     if (deck.orientation !== 'landscape') return null;
-    const column = present([deck.shoulderR, deck.faces]);
+    const column = deckSides(deck).right;
     if (column.length === 0) return null;
     return Math.max(0, deck.viewport.width - Math.min(...column.map(r => r.left)) + TOUCH_DECK_BAND.gap);
 }
@@ -298,7 +315,7 @@ export interface BarBand {
      * half may run before L and R, which stand level.
      */
     readonly shoulderRoom: number;
-    /** From the viewport's top: how far down the edge lane left of L may run, to the stick. */
+    /** From the viewport's top: how far down the edge lane left of L may run, to the cluster under L. */
     readonly edgeRoom: number;
     /** How wide that lane is, from the viewport's left edge to L. */
     readonly edgeLane: number;
@@ -329,8 +346,7 @@ export function barBand(deck: TouchDeckControls): BarBand | null {
     if (deck.orientation !== 'landscape') return null;
     const { width, height } = deck.viewport;
     const { gap } = TOUCH_DECK_BAND;
-    const left = present([deck.shoulderL, deck.stick]);
-    const right = present([deck.shoulderR, deck.faces]);
+    const { left, right } = deckSides(deck);
     const bottom = atFoot(deck);
     if (left.length + right.length + bottom.length === 0) return null;
     return {
@@ -338,7 +354,7 @@ export function barBand(deck: TouchDeckControls): BarBand | null {
         right: Math.max(0, ...right.map(r => width - r.left + gap)),
         bottom: Math.max(0, ...bottom.map(r => height - r.top + gap)),
         shoulderRoom: Math.max(0, Math.min(height, ...present([deck.shoulderL, deck.shoulderR]).map(r => r.top)) - gap),
-        edgeRoom: Math.max(0, Math.min(height, ...present([deck.stick]).map(r => r.top)) - gap),
+        edgeRoom: Math.max(0, Math.min(height, ...left.filter(r => r !== deck.shoulderL).map(r => r.top)) - gap),
         edgeLane: Math.max(0, Math.min(width, ...present([deck.shoulderL]).map(r => r.left))),
     };
 }

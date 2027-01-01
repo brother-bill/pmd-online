@@ -5303,6 +5303,11 @@ export class TestApiService implements TestApiHookSink {
             },
             /** Settings, Chat: `'hide'` takes the chat and the dungeon's log away, `'show'` brings them back. */
             chatUi: (choice: 'show' | 'hide') => this.uiSettings.setChatUi(choice),
+            /** Settings, Controls: Touch button size and Swap sides, live and kept as the dialog keeps them. */
+            touchButtons: (size: Parameters<UiSettingsService['setTouchButtonSize']>[0], swapped = false) => {
+                this.uiSettings.setTouchButtonSize(size);
+                this.uiSettings.setTouchSidesSwapped(swapped);
+            },
             /** Record one dungeon HUD choice, as its setting or fold does (`DungeonHudPrefs`). */
             setDungeonHud: (...choice: Parameters<UiSettingsService['setDungeonHud']>) => this.uiSettings.setDungeonHud(...choice),
 

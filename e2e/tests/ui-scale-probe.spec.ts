@@ -1437,6 +1437,11 @@ async function expectSlimRow(page: Page, where: string): Promise<void> {
     await expect(slots.last(), `${where}: on the screen`).toBeInViewport({ ratio: 0.99 });
     await quick.tap();
     await expect(slots, `${where}: the row as it was`).toHaveCount(0);
+    await expectRowBesideDeck(page, where);
+}
+
+/** No button of the slim row under a touch control, none too small for a finger, none off the screen. */
+async function expectRowBesideDeck(page: Page, where: string): Promise<void> {
     await expect
         .poll(
             () =>
@@ -1461,6 +1466,38 @@ async function expectSlimRow(page: Page, where: string): Promise<void> {
             { message: `${where}: the slim row beside the touch deck, not under it`, timeout: 15_000 },
         )
         .toEqual([]);
+}
+
+/**
+ * Settings, Touch button size and Swap sides (doc 116 §6): the smallest and
+ * the biggest, either way round. The stick is at the side it was sent to, no
+ * control is under 44px or on another, and the row still stands between them.
+ */
+async function expectTouchButtonChoices(page: Page, where: string): Promise<void> {
+    for (const swapped of [false, true]) {
+        for (const size of [85, 130]) {
+            const at = `${where}, touch buttons ${size}%${swapped ? ', sides swapped' : ''}`;
+            await page.evaluate(([s, w]) => (window as any).__pmdTestApi.touchButtons(s, w), [size, swapped] as const);
+            await expect
+                .poll(() => page.evaluate(() => {
+                    const controls = Array.from(
+                        document.querySelectorAll('app-touch-controls button, app-touch-controls .stick-base'),
+                        el => ({ name: el.className, r: el.getBoundingClientRect() }),
+                    ).filter(c => c.r.width > 0);
+                    const over = (a: DOMRect, b: DOMRect) =>
+                        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+                    const stick = controls.find(c => c.name.includes('stick-base'))!.r;
+                    return {
+                        stickOnRight: stick.left + stick.right > innerWidth,
+                        small: controls.filter(c => Math.min(c.r.width, c.r.height) < 43.9).map(c => c.name),
+                        together: controls.flatMap((a, i) => controls.slice(i + 1).filter(b => over(a.r, b.r)).map(b => `${a.name} on ${b.name}`)),
+                    };
+                }), { message: at })
+                .toEqual({ stickOnRight: swapped, small: [], together: [] });
+            await expectRowBesideDeck(page, at);
+        }
+    }
+    await page.evaluate(() => (window as any).__pmdTestApi.touchButtons(100, false));
 }
 
 /**
@@ -2098,6 +2135,7 @@ test.describe('portrait phone, 390x844', () => {
         // Put away, then asked for: one slim row between the deck's corners
         // (doc 69 §7); then the smallest phone on its side, 640x360.
         await expectSlimRow(page, 'landscape phone, 844x390');
+        await expectTouchButtonChoices(page, 'landscape phone, 844x390');
         // ─── writing there: the chat's row under the floating deck ───
         await expectComposerRowFree(page, [{ width: 844, height: 390 }, { width: 844, height: 300 }]);
         await page.setViewportSize({ width: 640, height: 360 });

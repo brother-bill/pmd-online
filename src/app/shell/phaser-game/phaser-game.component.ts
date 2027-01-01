@@ -194,6 +194,9 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
         '[class.upright-row-low]': '!!upright()?.rowLow',
         '[class.upright-grows]': '!!upright()?.grows',
         '[class.touch-deck-hidden]': 'touchDevice.isTouchDevice() && !touchDeck()',
+        // Settings, Touch button size and Swap sides: the stylesheet makes the buttons' sizes of the one.
+        '[style.--pmd-touch-size]': 'uiSettings.touchButtonSize() / 100',
+        '[class.touch-swapped]': 'uiSettings.touchSidesSwapped()',
     },
 })
 export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
@@ -211,7 +214,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly assetService = inject(AssetService);
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly audioGraph = inject(AudioGraphService);
-    private readonly uiSettings = inject(UiSettingsService);
+    protected readonly uiSettings = inject(UiSettingsService);
     private readonly titleVideo = inject(TitleVideoService);
     private readonly crashReports = inject(CrashReportService);
     private readonly inputBindings = inject(InputBindingsService);
