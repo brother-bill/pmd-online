@@ -63,6 +63,9 @@ export function liveDetails(
 /** How many pips a card's PP row draws: a share of the bar, not one per PP. */
 export const MOVE_CARD_PIPS = 10;
 
+/** A move with this share of its PP left, or less, is low on it. */
+export const LOW_PP_SHARE = 0.25;
+
 /** Filled pips for `current` of `max` PP: never zero while any PP is left. */
 export function ppPips(current: number, max: number, pips = MOVE_CARD_PIPS): number {
     if (max <= 0 || current <= 0) return 0;
@@ -151,6 +154,7 @@ interface MoveCard {
                 [class.sealed]="card.refusal === 'sealed'"
                 [class.no-pp]="card.refusal === 'no-pp' || card.refusal === 'locked'"
                 [class.allies]="card.alliesInBlast > 0"
+                [class.low-pp]="card.slot.currentPp <= card.slot.maxPp * LOW_PP_SHARE"
                 [attr.data-slot]="card.index + 1"
                 [attr.data-type]="details.type"
                 [style.--name-letters]="nameLetters(card.slot.name)"
@@ -178,7 +182,7 @@ interface MoveCard {
                     } @else if (card.refusal === 'locked' && card.slot.lockedBy) {
                     <span class="state">{{ t(lockWordKeys[card.slot.lockedBy]) }}</span>
                     } @else {
-                    <span class="pp">{{ card.slot.currentPp }}/{{ card.slot.maxPp }}</span>
+                    <span class="pp">{{ card.slot.currentPp }}<span class="pp-max">/{{ card.slot.maxPp }}</span></span>
                     }
                 </span>
                 } @else {
@@ -888,6 +892,7 @@ export class DungeonMoveCardsComponent {
     );
 
     protected readonly hiddenStateKeys = HIDDEN_STATE_KEYS;
+    protected readonly LOW_PP_SHARE = LOW_PP_SHARE;
 
     /** One of those the leader is charging (its aim is held with it), or that waits for the turn. */
     protected readonly hiddenState = computed((): { move: string; state: keyof typeof HIDDEN_STATE_KEYS } | null => {

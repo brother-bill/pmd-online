@@ -89,6 +89,8 @@ import { BarSizer } from './bar-sizer';
 import { DungeonBarHandleComponent } from './dungeon-bar-handle.component';
 import { slimBarControlPx, slimRowShort } from './quick-items';
 import { DungeonBarLayoutsComponent } from './dungeon-bar-layouts.component';
+import { DungeonSidewaysTrialComponent } from './dungeon-sideways-trial.component';
+import { SidewaysTrialService } from '../../services/sideways-trial/sideways-trial.service';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { HudDividerComponent } from './hud-divider.component';
@@ -178,6 +180,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
         DungeonMoveCardsComponent,
         DungeonBarHandleComponent,
         DungeonBarLayoutsComponent,
+        DungeonSidewaysTrialComponent,
         DungeonQuickItemsComponent,
         DungeonHudToolbarComponent,
         LevelUpPanelComponent,
@@ -213,6 +216,9 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
              (PhoneLayoutService.hudFolded); the bar also folds for any
              scene, since the story box sits over it. -->
         <app-dungeon-bar-layouts />
+        @if (sidewaysTrial(); as trial) {
+        <app-dungeon-sideways-trial [layout]="trial" />
+        }
         <!-- Off the board before the team: the picture is dark, and the
              HUD stays up over it (what folds for it: FloorWaitFold). -->
         <app-floor-wait-screen />
@@ -1093,6 +1099,8 @@ export class DungeonHudOverlayComponent {
     /** The touch buttons are up over the bottom corners: the dock and the log are along the top. */
     protected readonly corners = inject(TouchDeckService).corners;
     protected readonly pictureLog = inject(PictureLogService);
+    /** A layout on trial behind the Dev tools' gate; null for every player. */
+    protected readonly sidewaysTrial = inject(SidewaysTrialService).layout;
     /** How much of the HUD gives way to the waiting screen (`FloorWaitFold`). */
     protected readonly waitFold = inject(FloorWaitService).fold.asReadonly();
     private readonly ui = inject(UiSettingsService);
