@@ -730,6 +730,15 @@ describe('KecleonShopDialogComponent — the ground and the keeper at the Wares'
  * against a save that keeps its town records between two openings — which
  * is the whole bug: a purchase that only lived in the open dialog's signal.
  */
+/** The town records cannot be read until the answer is called. */
+function unreadable(save: { getTownRecords: () => Promise<PmdTownRecords> }): () => void {
+    const read = save.getTownRecords;
+    save.getTownRecords = async () => { throw new Error('The read failed'); };
+    return () => { save.getTownRecords = read; };
+}
+/** Longer than the counter waits between its first tries. */
+const READ_AGAIN = { timeout: BALANCE.saveReadRetry.firstMs * 3 };
+
 describe('KecleonShopDialogComponent — what Kecleon sold stays sold', () => {
     let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
 
@@ -923,6 +932,53 @@ describe('KecleonShopDialogComponent — what Kecleon sold stays sold', () => {
         expect(el.querySelector('.notice')!.textContent).toContain('story.shop.refresh.spent');
         expect(save.money).toBe(10_000 - 100 - 150);
         expect(save.town.shopRefreshes!.counts.items).toBe(2);
+    });
+
+    it('shows no shelf while the day\'s sales cannot be read, then the shelf less what was sold', async () => {
+        const ware = OVERLAP.morning[0];
+        let el = await open();
+        for (let i = 0; i < ware.qty; i++) await buy(el, ware.itemKey);
+
+        const readable = unreadable(save);
+        el = await open();
+        expect(cellButtons(el)).toEqual([]);
+        expect(el.querySelector('.cell.empty')!.textContent).toContain('story.shop.loading');
+        // Nothing to refresh yet either: which refresh of the day it is, is in the same record.
+        await pressRefresh(el);
+        expect(save.money).toBe(10_000 - ware.qty * ware.buyPrice);
+
+        readable();
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(stockOf(el, ware.itemKey)).toBe(0);
+        }, READ_AGAIN);
+    });
+
+    it('one failed read is read again at once: the shelf opens less what was sold', async () => {
+        const ware = OVERLAP.morning[0];
+        let el = await open();
+        for (let i = 0; i < ware.qty; i++) await buy(el, ware.itemKey);
+        vi.spyOn(save, 'getTownRecords').mockRejectedValueOnce(new Error('The read failed'));
+        el = await open();
+        expect(stockOf(el, ware.itemKey)).toBe(0);
+    });
+
+    it('a refresh whose sales cannot be read shows no shelf of either roll until they can', async () => {
+        const { shared, refreshed } = OVERLAP;
+        const el = await open();
+        for (let i = 0; i < shared.qty; i++) await buy(el, shared.itemKey);
+        const readable = unreadable(save);
+        await pressRefresh(el);
+        expect(cellButtons(el)).toEqual([]);
+        await pressRefresh(el);
+        expect(save.town.shopRefreshes!.counts.items).toBe(1);
+
+        readable();
+        const rolledAgain = refreshed.find(r => r.itemKey === shared.itemKey)!;
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(stockOf(el, shared.itemKey)).toBe(Math.max(0, rolledAgain.qty - shared.qty));
+        }, READ_AGAIN);
     });
 
     it('books the sale in the town records against the day and roll on screen', async () => {
@@ -1735,6 +1791,20 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         } finally {
             usePacks(false);
         }
+    });
+
+    it('shows no shelf while what it sold today cannot be read, then the shelf less that', async () => {
+        save.town = { ...save.town, shopSales: { dateUtc: SERVER_DAY, sold: { wares: { '0': { [flowers.itemKey]: flowers.qty } } } } };
+        const readable = unreadable(save);
+        const el = await open();
+        expect(labels(el)).toEqual([]);
+        expect(empty(el)).toContain('story.shop.loading');
+        readable();
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(empty(el) ?? '').not.toContain('story.shop.loading');
+        }, READ_AGAIN);
+        expect(fixture.componentInstance['stock']().find(row => row.itemKey === flowers.itemKey)?.qty).toBe(0);
     });
 
     it('puts the server rows on their shelves, at the server price and quantity, and nothing rolled', async () => {

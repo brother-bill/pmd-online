@@ -80,6 +80,8 @@ export class FurnitureTransferRecovery {
             return false;
         }
         const outcome = await this.apply(row, repair);
+        // Left open: the next load reads the save afresh and finishes it.
+        if (!outcome) return false;
         this.logger.warn(
             `[home] repaired an interrupted furniture transfer: ${row.itemId} ${outcome}`,
             row,
@@ -88,10 +90,15 @@ export class FurnitureTransferRecovery {
         return outcome !== 'abandoned';
     }
 
+    /**
+     * What came of the repair; null when a read or write of it failed, which
+     * says nothing about the piece. A repair is decided from what the save
+     * holds at the time, so trying again never moves a second copy.
+     */
     private async apply(
         row: PmdFurnitureTransfer,
         repair: TransferRepair,
-    ): Promise<PmdFurnitureTransferOutcome> {
+    ): Promise<PmdFurnitureTransferOutcome | null> {
         try {
             switch (repair.action) {
                 case 'debit': {
@@ -114,11 +121,8 @@ export class FurnitureTransferRecovery {
                         : 'abandoned';
             }
         } catch (error) {
-            // The repair is idempotent from a fresh read, but the row is
-            // settled `abandoned` rather than retried forever: a repair that
-            // fails twice is a broken save, not a race, and a row that keeps
-            // re-firing would repair the same piece on every load.
             this.logger.warn('[home] furniture transfer repair failed', error);
+            return null;
         }
         return 'abandoned';
     }

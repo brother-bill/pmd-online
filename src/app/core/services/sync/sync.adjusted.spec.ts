@@ -103,7 +103,7 @@ describe('SyncService — a push stored clamped (adjusted)', () => {
                 },
                 {
                     provide: DatabaseService,
-                    useValue: { getProgress: async () => state.progress, recreated: () => false, dexNoRepair: () => null },
+                    useValue: { listRunStates: async () => [], getProgress: async () => state.progress, recreated: () => false, dexNoRepair: () => null },
                 },
                 {
                     provide: PmdAuthService,

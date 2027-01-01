@@ -186,11 +186,15 @@ describe('the cloud save counts the wallet a run holds exactly once', () => {
     it('S36 sends nothing when the runs cannot be read while one holds the wallet', async () => {
         await freeze();
         const read = vi.spyOn(db, 'listRunStates').mockRejectedValue(new Error('closed'));
-        await expect(sync.buildSaveBlob()).rejects.toThrow('could not be read');
+        await expect(sync.buildSaveBlob()).rejects.toThrow('closed');
+        // Nor when only the first look fails: the profile may be from before the run paid it back.
         read.mockRestore();
+        vi.spyOn(db, 'listRunStates').mockRejectedValueOnce(new Error('closed')).mockRejectedValueOnce(new Error('closed'));
+        await expect(sync.buildSaveBlob()).rejects.toThrow('could not be read');
+        vi.restoreAllMocks();
         await save.settleFrozenCollapse(await row(), yes);
-        // Nothing held: a save whose runs cannot be read still goes, as before.
+        // Nothing held: still nothing without the runs, which the cloud copy would lose.
         vi.spyOn(db, 'listRunStates').mockRejectedValue(new Error('closed'));
-        expect((await sync.buildSaveBlob()).suspendedRuns).toBeUndefined();
+        await expect(sync.buildSaveBlob()).rejects.toThrow('closed');
     });
 });

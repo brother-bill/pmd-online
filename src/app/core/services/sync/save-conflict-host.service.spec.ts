@@ -128,6 +128,24 @@ describe('SaveConflictHostService', () => {
         await vi.waitFor(() => expect(keptServer).toBe(1));
     });
 
+    it('asks again when the pick could not be acted on and the question is still open', async () => {
+        const host = make();
+        host.installHost();
+        conflict.set(CONFLICT);
+        TestBed.tick();
+        vi.spyOn(TestBed.inject(SyncService), 'keepServerSave').mockResolvedValueOnce(undefined);
+
+        const answered = closed;
+        closed = new Subject<unknown>();
+        answered.next('server');
+        await vi.waitFor(() => expect(opened).toBe(2));
+        expect(shown).toEqual([CONFLICT, CONFLICT]);
+
+        closed.next('server');
+        await vi.waitFor(() => expect(keptServer).toBe(1));
+        expect(opened).toBe(2);
+    });
+
     it('never stacks a second prompt on the same unanswered offer', async () => {
         const host = make();
         host.installHost();
